@@ -425,7 +425,7 @@ async function main(): Promise<void> {
     keep.update(t);
   });
   // the hint: the key nest before the first sale (games/chest/nest.ts), the one hint of the deck
-  const nest = new KeyNest("nt_key", Math.min(uiLook.bubble.maxW, W - 32), { l1: tr("deck.hintSell"), l2: tr("deck.hintRoom") }, 0, (fn) => fn());
+  const nest = new KeyNest(Math.min(uiLook.bubble.maxW, W - 32), { l1: tr("deck.hintSell"), l2: tr("deck.hintRoom") }, 0, (fn) => fn());
   y = row(board, y, "Колода · подсказка: гнездо ключа до первой продажи", [nest], 12, 70);
   // the stage: a small copy, a card on the podium leaning to a side with its tag
   const stage = new Container();

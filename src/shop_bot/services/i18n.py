@@ -105,12 +105,16 @@ def set_screen_body(screen: Any, text: str, entities: list[dict]) -> None:
     screen.texts = {**(screen.texts or {}), lang: entry}
 
 
+def label_text(entry: str | dict) -> str:
+    """A translated label as stored: plain, or {"text", "manual", "src"} for the owner's own."""
+    return entry["text"] if isinstance(entry, dict) else entry
+
+
 def button_label(button: Any) -> str:
     texts = getattr(button, "texts", None) or {}
     for code in chain(current()):
         if code in texts:
-            found = texts[code]  # a plain string, or {"text", "manual", "src"} for the owner's own
-            return found["text"] if isinstance(found, dict) else found
+            return label_text(texts[code])
     return button.text
 
 

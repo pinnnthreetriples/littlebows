@@ -76,17 +76,15 @@ export class Deck {
   private handTl: gsap.core.Timeline | null = null;
   private drag: { card: VideoCard; x0: number; y0: number; home: { x: number; y: number }; dx: number; hist: { t: number; x: number }[] } | null = null;
   private touched = false;
-  /** the line under ПРОДАТЬ already says the surprise is won */
   /** ids of the sold cards (now and before a reload), for the server */
   readonly soldIds: number[] = [];
 
   /** `decided`: card id -> choice made before a reload (those cards are counted and not shown)
-   *  found: the room is known — a sale gives a key that flies to the nest; before that the key is a surprise
    *  (old deck.js «+ СЮРПРИЗ»), it is shown only by the first-key scene */
-  constructor(private env: Env, items: { id: number; name: string }[], private onChoice?: (id: number, kind: Kind) => void, decided: ReadonlyMap<number, Kind> = new Map(), readonly found = true) {
+  constructor(private env: Env, items: { id: number; name: string }[], private onChoice?: (id: number, kind: Kind) => void, decided: ReadonlyMap<number, Kind> = new Map()) {
     this.geo = fit(env.w, env.h);
     this.fan.sortableChildren = true;
-    this.cards = items.map((it) => new VideoCard(it.id, it.name, found, this.geo.face));
+    this.cards = items.map((it) => new VideoCard(it.id, it.name, this.geo.face));
     this.order = items.map((_, i) => i).filter((i) => !decided.has(items[i].id));
     this.early = items.map((it, i) => [i, decided.get(it.id)] as const).filter((x): x is readonly [number, Kind] => !!x[1]);
     this.finished = new Promise((r) => (this.end = r));
@@ -106,7 +104,9 @@ export class Deck {
     const sold = this.early.filter(([, k]) => k === "s").length;
     // on the buttons' grid: as wide as their row, `gap` above their tops (owner 2026-12-18: «отступы проверь»)
     const C = L.choice, CR = uiLook.lampButton.choice.ratio, btnTop = env.h - C.bottom - (this.buttonW() * CR.h) / CR.w / 2;
-    this.nest = new KeyNest(found ? "nt_key" : "fx_star", Math.min(uiLook.bubble.maxW, env.w - 2 * C.side), sold ? null : this.hintWords(), sold, env.run);
+    // exactly the row's width: on a screen wider than the phone the buttons stop growing, and the hint stood out past them
+    // (owner 2026-12-18: «плашка слишком широкая по отношению к кнопкам»)
+    this.nest = new KeyNest(2 * this.buttonW() + C.gutter, sold ? null : this.hintWords(), sold, env.run);
     this.nest.position.set(this.geo.cx, btnTop - L.nest.gap - this.nest.frame.h / 2);
     this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s, this.nest.frame.y - L.nest.pad.gap);
     this.nest.alpha = 0;
@@ -183,12 +183,12 @@ export class Deck {
     return Math.min(C.w, (this.env.w - C.side * 2 - C.gutter) / 2);
   }
 
-  /** the two choice buttons: ПРОДАТЬ (violet, a key or a surprise) and ОСТАВИТЬ (blue, the video goes to the chat) */
+  /** the two choice buttons: ПРОДАТЬ (violet, a key) and ОСТАВИТЬ (blue, the video goes to the chat) */
   private buildButtons(): void {
     const C = L.choice, R = M.ready, y = this.env.h - C.bottom;
     const bw = this.buttonW(), dx = (bw + C.gutter) / 2;
     this.choice = {
-      s: new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: this.found ? "nt_key" : "fx_star", iconSize: this.found ? "key" : "star", short: tk("deck.sell.short") }, onTap: () => this.env.run(() => this.tapSide("s")) }),
+      s: new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key", short: tk("deck.sell.short") }, onTap: () => this.env.run(() => this.tapSide("s")) }),
       g: new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video" }, onTap: () => this.env.run(() => this.tapSide("g")) }),
     };
     // one row, one size of letters
@@ -400,11 +400,11 @@ export class Deck {
     this.fly(at);
   }
 
-  /** the key (before the room is found: the surprise's star) comes out of the burst, flies on a curve over the cards into
+  /** the key comes out of the burst, flies on a curve over the cards into
    *  the nest's socket and lights it; the trail of glints behind it. It never holds the swipe: the next card is up. */
   private fly(at: { x: number; y: number }): void {
     const S = M.sell, K = S.key, env = this.env, g = this.geo, nest = this.nest, art = nest.art;
-    const w0 = (art === "nt_key" ? L.burst.key : L.burst.star) * g.s, sp = pic(art, w0), k0 = sp.scale.x;
+    const w0 = L.burst.key * g.s, sp = pic(art, w0), k0 = sp.scale.x;
     sp.label = "flyKey";
     sp.position.copyFrom(at);
     sp.scale.set(k0 * K.from);
@@ -420,7 +420,7 @@ export class Deck {
         sp.destroy();
         haptic("press");
         spray(env, S.arrive.n, "fx_glint", to.x, to.y, S.arrive.k);
-        nest.gain(this.found ? { l1: tk("deck.firstKey"), l2: tk("deck.firstKeyRoom") } : undefined);
+        nest.gain({ l1: tk("deck.firstKey"), l2: tk("deck.firstKeyRoom") });
         this.flying--;
         this.tryEnd();
       }),

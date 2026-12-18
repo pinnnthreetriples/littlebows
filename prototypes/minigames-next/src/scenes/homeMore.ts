@@ -1,12 +1,11 @@
 // Below the fold of the home (old shell/scales.js + home/scales.css): the super prize and the credit towards full access,
-// two panels with an icon that plays, the value, a progress bar with a running light and a marker, a footer line.
+// two panels with an icon that plays, the value, a progress bar with a running light, a marker and what is left inside it.
 import { Container, Graphics, Sprite } from "pixi.js";
 import { homeLook } from "../design/parts/home";
 import { palette } from "../design/tokens";
 import { t as tr } from "../services/i18n";
 import { capsule, jelly, panel, Stripes } from "../ui/pixi/frames";
 import { pic } from "../ui/pixi/kit";
-import { StarLine } from "../ui/pixi/starLine";
 import { Sticker } from "../ui/pixi/sticker";
 import { lerp } from "../fx/curves";
 import { glintMark } from "../screens/sheets/parts";
@@ -38,10 +37,15 @@ class Card extends Container {
   private ticks = new Graphics();
   private mark: Sprite;
   private icon = new Container({ label: "icon" });
-  // the letters of the winners ticker's lines, not capitals (owner 2026-12-17)
-  private saved = new StarLine("", "row");
-  private left = new StarLine("", "row");
+  // what is saved stands inside the bar, at its right end, with no words (owner 2026-12-18: no caption row under the bar,
+  // «минималистичнее», «текстом по типу "ещё" не писать»; the total is in the header, not twice): the number in gold
+  // as the header's and its star
+  private left = new Container({ label: "saved" });
+  private leftNum = new Sticker({ text: "0", role: "numS", anchor: 0 });
+  private leftStar = pic("fx_star", M.bar.left.star);
   private p = 0;
+  /** where the fill ends when full: just before what is left */
+  private track = 0;
   private anim: (t: number) => void = () => {};
 
   constructor(kind: Kind) {
@@ -54,8 +58,9 @@ class Card extends Container {
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");
     this.flow = new Stripes(sup ? "gold" : "green", M.bar.fill);
     this.mark = pic(sup ? "rb_star" : "ui_check", M.bar.mark.w);
-    this.bar.addChild(this.cap, this.ticks, this.fill, this.flow, this.mark);
-    this.inner.addChild(this.icon, this.title, this.value, this.valueStar, this.bar, this.saved, this.left);
+    this.left.addChild(this.leftNum, this.leftStar);
+    this.bar.addChild(this.cap, this.ticks, this.fill, this.flow, this.mark, this.left);
+    this.inner.addChild(this.icon, this.title, this.value, this.valueStar, this.bar);
     this.addChild(this.frame, this.inner);
     this.inner.position.set(M.layout.border, M.layout.border);
     if (sup) this.buildSuper();
@@ -134,13 +139,8 @@ class Card extends Container {
     this.bar.position.set(0, H.h + H.gap);
     const Bar = M.bar;
     this.cap.resize(this.iw, Bar.h);
-    this.saved.y = this.left.y = H.h + H.gap + Bar.h + H.gap + M.foot.h / 2;
-    // ticks: evenly spaced (space-evenly) between the inset on both sides, on whole pixels (no blurred or uneven sticks)
-    const T = Bar.tick, n = T.counts[this.kind], span = this.iw - 2 * T.inset, gap = (span - n * T.w) / (n + 1);
-    this.ticks.clear();
-    for (let k = 0; k < n; k++) this.ticks.rect(Math.round(T.inset + gap * (k + 1) + T.w * k), Math.round(Bar.h / 2 - T.h / 2), T.w, T.h).fill({ color: palette[T.color], alpha: T.alpha });
-    this.setProgress(this.p);
     this.layoutWords();
+    this.setProgress(this.p);
   }
 
   /** the header row and the captions: their places depend on the numbers' widths */
@@ -152,16 +152,28 @@ class Card extends Container {
     this.value.shrinkTo(this.title.style.size);
     this.title.position.set(x0, H.h / 2);
     this.value.position.set(this.iw - H.starPic - H.valueGap, H.h / 2);
-    // two long captions do not stand in one row of a narrow card: what is saved goes, what is left stands in the middle
-    const both = this.saved.textWidth + this.left.textWidth + H.gap <= this.iw;
-    this.saved.visible = both;
-    this.left.x = both ? this.iw - this.left.textWidth : (this.iw - this.left.textWidth) / 2;
+    // what is left: its pieces in a row at the bar's right end; the ticks stand only in the track before it, evenly spaced
+    // (space-evenly) between the inset and the words, on whole pixels (no blurred or uneven sticks)
+    const Bar = M.bar, L = Bar.left, T = Bar.tick;
+    const row: [Container, number, number][] = [[this.leftNum, this.leftNum.textWidth, 0], [this.leftStar, L.star, 0.5]];
+    let x = 0;
+    for (const [c, w, anchor] of row) {
+      c.position.set(x + w * anchor, c === this.leftStar ? L.starDy : 0);
+      x += w + L.gap;
+    }
+    const lw = Math.max(0, x - L.gap), lx = this.iw - L.pad - lw;
+    this.left.position.set(Math.round(lx), Bar.h / 2);
+    this.track = lx - L.fillGap;
+    const n = T.counts[this.kind], span = lx - L.pad - T.inset, gap = (span - n * T.w) / (n + 1);
+    this.ticks.clear();
+    for (let k = 0; k < n; k++) this.ticks.rect(Math.round(T.inset + gap * (k + 1) + T.w * k), Math.round(Bar.h / 2 - T.h / 2), T.w, T.h).fill({ color: palette[T.color], alpha: T.alpha });
   }
 
   private setProgress(p: number): void {
     this.p = p;
     const Bar = M.bar, c = Bar.h / 2;
-    const w = Math.max(Bar.minFill, (this.iw - Bar.fillExtra) * p);
+    // the fill runs up to the words, never under them (gold on gold could not be read)
+    const w = Math.max(Bar.minFill, (this.track - Bar.fillInset) * p);
     this.fill.resize(w, Bar.fill);
     this.fill.position.set(Bar.fillInset, c - Bar.fill / 2);
     this.flow.fit(Bar.fillInset, c - Bar.fill / 2, w, Bar.fill);
@@ -173,11 +185,10 @@ class Card extends Container {
   show(have: number): void {
     const T = this.kind === "super" ? M.totals.super : M.totals.full;
     const a = Math.min(T, have);
-    this.setProgress(a / T);
     this.value.text = String(T);
-    this.saved.text = tr("home.savedOnly", { n: a });
-    this.left.text = this.kind === "super" && a >= T ? tr("home.starsDone") : tr("home.left", { n: T - a });
+    this.leftNum.text = String(a);
     this.layoutWords();
+    this.setProgress(a / T);
   }
 
   update(t: number): void {

@@ -10,7 +10,7 @@ from shop_bot.services import uploads
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.live_screen import SLOTS, hint, take_over
-from shop_bot.services.messages import edit_by_id, has_media, input_media, preview_of, send
+from shop_bot.services.messages import edit_by_id, edit_text, has_media, input_media, send
 from shop_bot.services.render import Rendered
 
 if TYPE_CHECKING:  # context.py imports this module
@@ -31,13 +31,7 @@ async def _edit(message: Message, screen: Rendered) -> bool:
         uploads.note(screen.media, edited)
         return True
     if not screen.media and not has_media(message):
-        await message.edit_text(
-            screen.text,
-            entities=screen.entities,
-            reply_markup=markup,
-            parse_mode=None,
-            link_preview_options=preview_of(screen),
-        )
+        await edit_text(event_bot(message), message.chat.id, message.message_id, screen, markup)
         return True
     return False
 

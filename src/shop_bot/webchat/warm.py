@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.content import Screen
 from shop_bot.repos.uow import Uow
+from shop_bot.services.i18n import label_text
 from shop_bot.webchat import emoji
 from shop_bot.webchat.animated import SELECTOR, Animated, name_of
 from shop_bot.webchat.files import Missing
@@ -37,7 +38,7 @@ def texts(screen: Screen) -> list[str]:
     """Every text the screen shows, in every language: its own and its buttons'."""
     found = [screen.text, *(str(t.get("text") or "") for t in screen.texts.values())]
     for button in screen.buttons:
-        found += [button.text, *button.texts.values()]
+        found += [button.text, *(label_text(entry) for entry in button.texts.values())]
     return found
 
 

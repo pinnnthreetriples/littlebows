@@ -44,7 +44,9 @@
     "web_not_moved": "Tego konta ze strony nie można przenieść: do Twojego Telegrama przeniesiono już dwa konta ze strony.\n\nKontynuuj tutaj, w Telegramie: zakupy, gry i archiwum działają tak samo.",
     "web_video": "🎬 Twoje wideo jest gotowe!\n\nMożesz je obejrzeć w Telegramie: naciśnij przycisk poniżej, wideo już czeka na Ciebie w bocie.\n\nBot się nie otwiera? Napisz do menedżera, a wyśle Ci wideo osobiście.",
     "stars_bought": "✅ Gwiazdki zostały dodane do Twojego salda gier!",
-    "game_prize": "🎁 Wideo jest twoje – nagroda z Koła fortuny. Zobacz:"
+    "game_prize": "🎁 Wideo jest twoje – nagroda z Koła fortuny. Zobacz:",
+    "luck_profile": "🍀 Strefa szczęścia",
+    "stars_topup": "⭐ Ile gwiazdek doładować?"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -79,7 +81,10 @@
     "🎬 Купить видео −50%": "🎬 Kup filmy −50%",
     "🎟 5 попыток": "🎟 5 prób",
     "🎞 Пробники": "🎞 Zapowiedzi",
-    "🔑 Код для входа": "🔑 Kod logowania"
+    "🔑 Код для входа": "🔑 Kod logowania",
+    "⭐ Пополнить": "⭐ Doładuj",
+    "💸 Вывести": "💸 Wypłać",
+    "▶️ Играть": "▶️ Graj"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Ten kod promocyjny został już przez Ciebie użyty.",
@@ -248,6 +253,14 @@
     "Такого сундука нет.": "Nie ma takiej skrzyni.",
     "Не хватает звёзд. Пополните счёт.": "Za mało gwiazdek. Doładuj saldo.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} próba — {stars} ⭐ ({price})",
-    "{count} попыток — {stars} ⭐ ({price})": "{count} prób — {stars} ⭐ ({price})"
+    "{count} попыток — {stars} ⭐ ({price})": "{count} prób — {stars} ⭐ ({price})",
+    "⭐ {count}": "⭐ {count}",
+    "⭐ Звёзды — {count}": "⭐ Gwiazdki — {count}",
+    "🔑 Ключи — {count}": "🔑 Klucze — {count}",
+    "🏷 Скидка на видео −{percent}% до {time}": "🏷 Zniżka na wideo −{percent}% do {time}",
+    "Окно вывода откроется при первом входе в секретную комнату с ключом": "Okno wypłaty otworzy się przy pierwszym wejściu do tajnego pokoju z kluczem",
+    "⏳ До вывода {days} {word}": "⏳ Wypłata za {days} dn.",
+    "✅ Можно вывести {count} ★": "✅ Możesz wypłacić {count} ★",
+    "До вывода не хватает {count} ★": "Do wypłaty brakuje {count} ★"
   }
 }

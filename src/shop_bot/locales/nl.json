@@ -44,7 +44,9 @@
     "web_not_moved": "Dit website-account kan niet worden overgezet: er zijn al twee website-accounts naar je Telegram overgezet.\n\nGa hier in Telegram verder: aankopen, spellen en het archief werken op dezelfde manier.",
     "web_video": "🎬 Je video is klaar!\n\nJe kunt hem bekijken in Telegram: tik op de knop hieronder, de video wacht al op je in de bot.\n\nGaat de bot niet open? Schrijf de manager, die stuurt je de video persoonlijk.",
     "stars_bought": "✅ De sterren zijn bijgeschreven op je spelsaldo!",
-    "game_prize": "🎁 De video is van jou: een prijs van het Rad van fortuin. Kijk maar:"
+    "game_prize": "🎁 De video is van jou: een prijs van het Rad van fortuin. Kijk maar:",
+    "luck_profile": "🍀 Gelukszone",
+    "stars_topup": "⭐ Hoeveel sterren opwaarderen?"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -79,7 +81,10 @@
     "🎬 Купить видео −50%": "🎬 Video's kopen −50%",
     "🎟 5 попыток": "🎟 5 pogingen",
     "🎞 Пробники": "🎞 Voorproefjes",
-    "🔑 Код для входа": "🔑 Inlogcode"
+    "🔑 Код для входа": "🔑 Inlogcode",
+    "⭐ Пополнить": "⭐ Opwaarderen",
+    "💸 Вывести": "💸 Opnemen",
+    "▶️ Играть": "▶️ Spelen"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "U heeft deze promocode al gebruikt.",
@@ -248,6 +253,14 @@
     "Такого сундука нет.": "Die kist bestaat niet.",
     "Не хватает звёзд. Пополните счёт.": "Niet genoeg sterren. Waardeer je saldo op.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} poging — {stars} ⭐ ({price})",
-    "{count} попыток — {stars} ⭐ ({price})": "{count} pogingen — {stars} ⭐ ({price})"
+    "{count} попыток — {stars} ⭐ ({price})": "{count} pogingen — {stars} ⭐ ({price})",
+    "⭐ {count}": "⭐ {count}",
+    "⭐ Звёзды — {count}": "⭐ Sterren — {count}",
+    "🔑 Ключи — {count}": "🔑 Sleutels — {count}",
+    "🏷 Скидка на видео −{percent}% до {time}": "🏷 Videokorting −{percent}% tot {time}",
+    "Окно вывода откроется при первом входе в секретную комнату с ключом": "Het opnamevenster opent zodra je de geheime kamer voor het eerst met een sleutel betreedt",
+    "⏳ До вывода {days} {word}": "⏳ Opname over {days} d.",
+    "✅ Можно вывести {count} ★": "✅ Je kunt {count} ★ opnemen",
+    "До вывода не хватает {count} ★": "Nog {count} ★ tekort voor opname"
   }
 }

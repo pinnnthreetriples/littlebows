@@ -1,7 +1,27 @@
-from shop_bot.services.seed_buttons import b
+from shop_bot.services.seed_buttons import b, back
 
 # The stars bought for the games (services/games/wallet.py): shown once they are credited.
 WALLET_SCREENS: dict[str, dict] = {
+    # «🍀 Зона удачи» in Telegram while the game is open (services/games/profile.py): the text is
+    # the heading, the bot adds the player's numbers; sent as a rich message.
+    "luck_profile": {
+        "title": "Зона удачи (профиль)",
+        "text": "🍀 Зона удачи",
+        "rows": [
+            [
+                b("⭐ Пополнить", "sys:stars_topup", "primary"),
+                b("💸 Вывести", "sys:stars_withdraw", "primary"),  # once the withdrawal is there
+            ],
+            [b("▶️ Играть", "sys:luck_play", "success")],
+            [back("⬅️ Назад", "screen:main")],
+        ],
+    },
+    # «Пополнить»: the owner's packs, each to the common payment screen.
+    "stars_topup": {
+        "title": "Пополнить звёзды",
+        "text": "⭐ Сколько звёзд пополнить?",
+        "rows": [[b("Пакеты", "slot:star_packs")], [back("⬅️ Назад", "sys:games")]],
+    },
     "stars_bought": {
         "title": "Звёзды куплены",
         "text": "✅ Звёзды зачислены на игровой счёт!",
