@@ -30,6 +30,14 @@ export const editorLook = {
     pctMin: 56,
     /** the picture of a prize's kind at the head of its row (px) */
     picSize: 40,
+    /** the picture over each word of a prize's kind (px) */
+    kindPic: 32,
+    /** a prize line's chance and meter (px) */
+    oddsW: 64,
+    /** the weight stepper beside its chance (px) */
+    oddsBox: 140,
+    /** the open line's arrow turns this much */
+    chevTurn: 0.5,
     gripAlpha: 0.5,
     cardPad: "var(--sp-3)",
     dockFillTop: 0.97,
