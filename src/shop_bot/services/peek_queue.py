@@ -23,6 +23,7 @@ from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services.channel_posts import parse_post
+from shop_bot.services.games.peek import take_away
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.peek_cut import CutError, cut
 
@@ -114,6 +115,8 @@ async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:
         except (TelegramAPIError, CutError, OSError, TimeoutError) as error:
             logger.warning("Peek of video %s failed: %s", link.id, error)
             row.state, row.error = "failed", str(error)[:256]
+        if await uow.peeks.state_now(link.id) == "off":  # taken away by the owner meanwhile
+            await take_away(uow, link.id, config.peeks_dir)
         await uow.commit()
     return True
 
