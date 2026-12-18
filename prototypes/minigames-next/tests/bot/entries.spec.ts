@@ -112,7 +112,7 @@ test("the editor: its file comes by the signed address; a scenario and a setting
   await page.mouse.click(353, 41); // the gear has no text: its place on a 390×844 screen
   const editor = page.getByRole("dialog", { name: "РЕДАКТОР" });
   await expect(editor.getByRole("tab")).toHaveCount(4);
-  await expect(editor).toContainText("В среднем за попытку: 0,40 видео");
+  await expect(editor.locator(".ed-tile").first()).toContainText("0,40видео за попытку");
   await expect(editor).toContainText("Не выпадает: в архиве мало видео");
   expect(asked.files).toEqual(["?k=test-key"]);
 
@@ -138,6 +138,35 @@ test("the editor: its file comes by the signed address; a scenario and a setting
   await open.click();
   await expect.poll(() => w.of("/api/admin/settings").map((h) => h.body)).toEqual([{ reminder_hour: 20 }, { sapper_enabled: true }]);
   await expect(open).toBeChecked();
+  expect(errs).toEqual([]);
+});
+
+test("the wheel tab: a prize opens on a tap; a step saves once, a step past the end saves nothing", async ({ page }) => {
+  const errs = errors(page);
+  const w = watch(page);
+  await adminServer(page);
+  await openGame(page);
+  await home(page);
+  await go(page, "profile");
+  await settle(page);
+  await page.waitForTimeout(1000);
+  await page.mouse.click(353, 41); // the gear
+  const row = page.getByRole("dialog", { name: "РЕДАКТОР" }).locator(".ed-prize").nth(1);
+  const head = row.getByRole("button", { name: "1 попытка" });
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "true");
+  const weight = row.locator(".ed-fld", { has: page.getByLabel("Вес приза", { exact: true }) });
+  await weight.getByRole("button", { name: "Больше" }).click();
+  await expect.poll(() => w.of("/api/admin/prizes/2").map((h) => h.body)).toEqual([{ weight: 26 }]);
+  const paidField = row.locator(".ed-fld", { has: page.getByLabel("Вес приза за купленную попытку") });
+  const paid = paidField.getByRole("spinbutton");
+  await paid.fill("100");
+  await paid.blur();
+  await expect.poll(() => w.of("/api/admin/prizes/2").map((h) => h.body)).toEqual([{ weight: 26 }, { paid_weight: 100 }]);
+  await paidField.getByRole("button", { name: "Больше" }).click();
+  await page.waitForTimeout(1000); // the step would be sent once the finger rests
+  expect(w.of("/api/admin/prizes/2"), "100 is the most: nothing changed, nothing sent").toHaveLength(2);
   expect(errs).toEqual([]);
 });
 
