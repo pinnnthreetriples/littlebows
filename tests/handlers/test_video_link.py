@@ -71,7 +71,9 @@ async def test_the_admin_gets_a_saved_video_with_the_caption_and_the_command_goe
     assert video.chat_id == ADMIN_ID and video.video == "vf"
     assert video.caption == f"🎬 Видео №{link_id}"
     assert sent(admin, "DeleteMessage")  # the typed command does not stay in the chat
-    assert not sent(admin, "SendMessage")  # no «недоступно»
+    # no «недоступно»: the one message under the video is its piece for the game
+    [piece] = sent(admin, "SendMessage")
+    assert "🎞 Размытый кусочек для игры: ещё не сделан" in piece.text
 
 
 async def test_a_saved_document_is_sent_as_a_document(
