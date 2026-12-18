@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.video_peek import VideoPeek
@@ -54,3 +54,18 @@ class VideoPeekRepo:
             row = VideoPeek(link_id=link_id, state="failed", attempts=0, error="")
             self.session.add(row)
         return row
+
+    async def state_now(self, link_id: int) -> str | None:
+        """The video's state as the database holds it, not this session's unsaved change."""
+        with self.session.no_autoflush:
+            stmt = select(VideoPeek.state).where(VideoPeek.link_id == link_id)
+            return await self.session.scalar(stmt)
+
+    async def drop(self, row: VideoPeek) -> None:
+        await self.session.delete(row)
+        await self.session.flush()  # a `get` after it finds no row
+
+    async def counts(self) -> dict[str, int]:
+        """How many videos are in each state (db/models/video_peek.py STATES)."""
+        stmt = select(VideoPeek.state, func.count()).group_by(VideoPeek.state)
+        return {state: n for state, n in (await self.session.execute(stmt)).all()}
