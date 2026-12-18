@@ -7,12 +7,13 @@
 import type { Container } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { DEMO } from "../../services/api";
-import { buyTries, getWallet, packs, topupPacks } from "../../services/game";
+import { buyTries, freeLeft, getWallet, packs, topupPacks } from "../../services/game";
 import { toast } from "../../ui/dom/toast";
-import { violetGlass } from "../../ui/pixi/lampButton";
+import { warmLetters } from "../../ui/pixi/kit";
+import { violetGlassSteps } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
 import { pay, refuse, runTopup, tk } from "./flows";
-import { layAlmost, type Ask, type Buy } from "./almostLead";
+import { layAlmostIn, type Ask, type Buy } from "./almostLead";
 
 const K = sheetsLook, A = K.almost;
 
@@ -34,16 +35,38 @@ function planOf(need: number): { have: number; buys: Buy[]; short: boolean; near
 type Plan = ReturnType<typeof planOf>;
 const titleOf = (p: Plan): string => (!p.short ? tk("almost.enough") : p.near ? tk("almost.title") : tk("almost.noStars"));
 
-/** The pieces of the sheet, made one by one while the field stands (the sapper's scene runs one per quiet frame): the sheet as it
- *  is now is drawn on a stand-in that is never shown, with all its labels, glasses and panels. The sheet then finds them made. */
-export function almostAhead(need: number): (() => void)[] {
+/** The letters of the free try's lines: the first label of a kind makes the page of its letters (30 ms), too much for a frame of the
+ *  field: the scene makes it where nothing moves yet, as it is built. */
+export function almostLetters(need: number): void {
   const p = planOf(need);
-  let dry: Sheet | null = null;
-  return [() => void violetGlass(), () => (dry = Sheet.dry({ title: titleOf(p), tone: "legend" })), () => dry && build(dry, p), () => dry?.drop()];
+  if (p.short && !p.near) warmLetters(freeLeft() === null ? "text" : "line");
 }
 
-/** The sheet's lines on `s`; the panel's height and the lines that rise in. */
-function build(s: Sheet, plan: Plan): { h: number; rows: Container[] } {
+/** The pieces of the sheet, put at the end of the queue `q`, to be made one by one while the field stands (the sapper's scene runs one
+ *  per quiet frame, each a few milliseconds; a step may put its next in front of the rest): the sheet as it is now is drawn on a stand-in that is never shown, with all its labels, glasses and panels. The
+ *  sheet then finds them made. */
+export function almostAhead(need: number, q: (() => void)[]): void {
+  const p = planOf(need);
+  let dry: Sheet | null = null;
+  q.push(...violetGlassSteps(), () => (dry = Sheet.dry({ title: titleOf(p), tone: "legend" })));
+  q.push(() => dry?.warmFrame());
+
+  // the lines of the sheet one by one: each step lays one and puts the next in front of the rest
+  q.push(() => {
+    if (!dry) return;
+    const lay = build(dry, p);
+    const next = (): void => {
+      if (!lay.next().done) q.unshift(next);
+      // all lines are laid: now the letters of their words
+      else q.unshift(...(dry?.glyphSteps() ?? []), ...(dry?.uploadSteps() ?? []));
+    };
+    next();
+  });
+  q.push(() => dry?.drop());
+}
+
+/** The sheet's lines on `s`, a line at a time (`present` takes the panel's height and the lines that rise in when it is over). */
+function* build(s: Sheet, plan: Plan): Generator<void, { h: number; rows: Container[] }> {
   const rows: Container[] = [];
   const ticks: ((t: number) => void)[] = [];
   const act = async (b: Buy): Promise<void> => {
@@ -69,7 +92,7 @@ function build(s: Sheet, plan: Plan): { h: number; rows: Container[] } {
     }
   };
   const ask: Ask = { ...plan, act: (b) => void act(b) };
-  const y = layAlmost(s, ask, rows, ticks);
+  const y = yield* layAlmostIn(s, ask, rows, ticks);
   s.errorSlot(y - K.layout.border);
   s.tick((t) => {
     for (const f of ticks) f(t);
@@ -79,7 +102,10 @@ function build(s: Sheet, plan: Plan): { h: number; rows: Container[] } {
 
 export async function openAlmost(need: number): Promise<void> {
   const plan = planOf(need), s = await Sheet.open({ title: titleOf(plan), tone: "legend" });
-  const { h, rows } = build(s, plan);
+  const lay = build(s, plan);
+  let r = lay.next();
+  while (!r.done) r = lay.next();
+  const { h, rows } = r.value;
   s.present(h, rows);
   return s.done;
 }

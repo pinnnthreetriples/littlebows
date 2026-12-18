@@ -15,9 +15,14 @@ export class Callout extends Container {
   private dim = new Sprite(Texture.WHITE);
   private box = new Container({ label: "calloutBox" });
   private plate: HintPlate | null = null;
+  /** the plates made so far, one for each words (they are made ahead, `prepare`, and only shown and hidden: the first sight of words
+   *  costs a measure and a drawing of its letters, 20–30 ms at a slow phone, in the very frame the plate begins to slide) */
+  private made = new Map<string, HintPlate>();
   private ribbon: Ribbon | null = null;
   private tl: gsap.core.Timeline | null = null;
   private clock = 0;
+  /** the words are coming in or going out (their motion is the only thing the screen must keep smooth: no work is begun then) */
+  private moving = false;
   private w = 0;
   private h = 0;
   private look: (typeof C.v)[number];
@@ -34,6 +39,12 @@ export class Callout extends Container {
   }
 
   resize(w: number, h: number): void {
+    if (w !== this.w) {
+      // a plate is as wide as the screen allows: the ones made for another width are made again
+      for (const p of this.made.values()) p.destroy({ children: true });
+      this.made.clear();
+      this.plate = null;
+    }
     this.w = w;
     this.h = h;
     this.dim.width = w;
@@ -45,9 +56,29 @@ export class Callout extends Container {
   get dimAlpha(): number {
     return this.dim.alpha;
   }
+  /** nothing of the words moves now: they are away, or stand still in their time (the scene's work ahead runs only then) */
+  get calm(): boolean {
+    return !this.moving;
+  }
   /** the words are on the screen */
   get shown(): boolean {
     return this.visible && this.box.alpha > 0 && !!this.text;
+  }
+
+  /** Makes the plate of `text` ahead of its showing (the plate look only; the ribbon is made when shown). */
+  prepare(text: string): void {
+    if (this.look.kind === "plate" && this.w && !this.made.has(text)) this.plateOf(text);
+  }
+  private plateOf(text: string): HintPlate {
+    let p = this.made.get(text);
+    if (!p) {
+      p = new HintPlate(1, (this.w - C.side * 2) / this.look.k);
+      p.text = text;
+      p.visible = false;
+      this.box.addChild(p);
+      this.made.set(text, p);
+    }
+    return p;
   }
 
   /** Puts the words up, for `hold` seconds. */
@@ -57,10 +88,10 @@ export class Callout extends Container {
     const L = this.look, k = L.k;
     this.text = text;
     this.visible = true;
+    this.moving = !this.still;
     if (L.kind === "plate") {
-      this.plate = new HintPlate(1, (this.w - C.side * 2) / k);
-      this.plate.text = text;
-      this.box.addChild(this.plate);
+      this.plate = this.plateOf(text);
+      this.plate.visible = true;
     } else {
       const r = (this.ribbon = new Ribbon(text, L.tone));
       r.pivot.set(L.pivot.x, L.pivot.y);
@@ -76,6 +107,7 @@ export class Callout extends Container {
       return;
     }
     const f = L.in.from, tl = (this.tl = gsap.timeline());
+    tl.call(() => (this.moving = false), [], Math.max(L.in.time, L.dimIn, "tails" in L ? L.tails.at + L.tails.in : 0) + C.calm);
     this.box.alpha = f.alpha;
     this.box.scale.set(f.k * k);
     this.box.position.set(this.w / 2 + ("dx" in f ? f.dx : 0), this.h * C.y + f.dy);
@@ -97,6 +129,7 @@ export class Callout extends Container {
     const L = this.look;
     this.kill();
     const done = () => this.clear(true);
+    this.moving = true;
     if (this.still || now) {
       const tl = (this.tl = gsap.timeline({ onComplete: done }));
       tl.to(this.box, { alpha: 0, duration: C.away, ease: ease.linear }, 0);
@@ -122,9 +155,17 @@ export class Callout extends Container {
     gsap.killTweensOf([this.dim, this.box, this.box.scale, this.box.position, this.ribbon]);
   }
   private clear(hidden = false): void {
-    for (const c of this.box.removeChildren()) c.destroy({ children: true });
+    // a plate stays (made once, shown again); a ribbon goes
+    for (const c of [...this.box.children]) {
+      if (c instanceof HintPlate) c.visible = false;
+      else {
+        this.box.removeChild(c);
+        c.destroy({ children: true });
+      }
+    }
     this.plate = this.ribbon = null;
     if (hidden) {
+      this.moving = false;
       this.visible = false;
       this.text = "";
       this.dim.alpha = 0;
