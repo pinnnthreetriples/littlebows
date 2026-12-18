@@ -25,8 +25,40 @@ const css = `
 .ed-line{display:flex;align-items:center;gap:var(--sp-2)}
 .ed-line .dm-bar{flex:1;min-inline-size:0}
 .ed-n{flex:none;inline-size:${C.numW};text-align:center;font:var(--fw-label) var(--fs-label)/var(--lh-label) var(--ff-display);color:var(--c-gold5)}
-.ed-pic{flex:none;display:flex;align-items:center;justify-content:center;inline-size:${C.picSize}px;block-size:${C.picSize}px}
-.ed-pic canvas{max-inline-size:100%;max-block-size:100%}
+.ed-pic,.ed-kpic{flex:none;display:flex;align-items:center;justify-content:center;inline-size:${C.picSize}px;block-size:${C.picSize}px}
+.ed-kpic{inline-size:${C.kindPic}px;block-size:${C.kindPic}px}
+.ed-pic canvas,.ed-kpic canvas{max-inline-size:100%;max-block-size:100%}
+/* the wheel's prizes: one line each (picture, what it gives, its chance); a tap opens the line's fields */
+.ed-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2)}
+.ed-tile{display:grid;justify-items:center;align-content:start;gap:var(--sp-1);padding:var(--sp-2) var(--sp-1);border-radius:var(--r-md);text-align:center;
+  background:rgb(var(--rgb-ink5) / ${C.fieldFillAlpha});font:var(--fw-small) var(--fs-small)/var(--lh-small) var(--ff-text);color:var(--c-violet2)}
+.ed-tile b{font:var(--fw-balance) var(--fs-balance)/var(--lh-balance) var(--ff-display);color:var(--c-gold5)}
+.ed-prize{padding:0;gap:0}
+.ed-prize.off :is(.ed-pic,.ed-pg,.ed-podds){opacity:${C.offOpacity}}
+.ed-prize.ed-busy .ed-pb{opacity:${C.busyOpacity}}
+.ed-ph{display:flex;align-items:center;gap:var(--sp-2);inline-size:100%;min-block-size:var(--tap);padding:${C.cardPad};border:0;background:transparent;
+  color:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:inherit}
+.ed-ph:focus-visible{outline:var(--sp-1) solid var(--focus);outline-offset:calc(var(--sp-1) * -1)}
+.ed-pw{flex:1;min-inline-size:0;display:grid;gap:var(--sp-1)}
+.ed-pg{font:var(--fw-label) var(--fs-label)/var(--lh-label) var(--ff-display);color:var(--c-white);overflow-wrap:anywhere}
+.ed-psub{font:var(--fw-small) var(--fs-small)/var(--lh-small) var(--ff-text);color:var(--c-violet2);overflow-wrap:anywhere}
+.ed-psub[hidden]{display:none}
+.ed-podds{flex:none;display:grid;gap:var(--sp-1);inline-size:${C.oddsW}px;text-align:center}
+.ed-chev{flex:none;display:grid;place-items:center;color:var(--c-gold5);transition:transform var(--t-medium2) var(--e-out)}
+.ed-chev svg{inline-size:${C.stepIcon}px;block-size:${C.stepIcon}px;fill:none;stroke:currentColor;stroke-width:${C.stepStroke};stroke-linecap:round;stroke-linejoin:round}
+.ed-prize.on .ed-chev{transform:rotate(${C.chevTurn}turn)}
+.ed-pb{display:grid;gap:var(--sp-3);padding:0 ${C.cardPad} ${C.cardPad}}
+.ed-pb[hidden],.ed-amount[hidden]{display:none}
+.ed-seg.ed-kinds{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ed-kinds .ed-so{display:grid;justify-items:center;align-content:center;gap:var(--sp-1);padding:var(--sp-1);border-radius:var(--r-md);font-size:var(--fs-small)}
+.ed-odds{display:grid;gap:var(--sp-2)}
+.ed-oh{display:flex;justify-content:space-between;gap:var(--sp-2);font:var(--fw-small) var(--fs-small)/var(--lh-small) var(--ff-display);color:var(--c-violet2)}
+.ed-oh span:last-child{inline-size:${C.oddsBox}px;text-align:center}
+.ed-odds .ed-fld{grid-template-columns:minmax(0,1fr) ${C.oddsBox}px;align-items:center;column-gap:var(--sp-2)}
+.ed-odds .ed-fl{flex-direction:column;align-items:flex-start;gap:0;color:var(--c-white);font-family:var(--ff-text)}
+.ed-odds .ed-fl .h{font:var(--fw-label) var(--fs-label)/var(--lh-label) var(--ff-display);color:var(--c-gold5);direction:ltr;unicode-bidi:isolate}
+.ed-odds .ed-fe{grid-column:1 / -1}
+.ed-acts{display:flex;align-items:center;gap:var(--sp-2)}
 .ed-pct{flex:none;min-inline-size:${C.pctMin}px;text-align:center;font:var(--fw-label) var(--fs-caption)/var(--lh-label) var(--ff-display);color:var(--c-gold5)}
 .ed-btns{display:flex;gap:var(--sp-1);flex:none}
 .ed-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
@@ -92,7 +124,7 @@ input.ed-in:read-only{opacity:${C.busyOpacity}}
 .ed-plate{justify-items:center;gap:${C.plateGap};padding-block:${C.plateGap};text-align:center}
 .ed-lock svg{inline-size:${C.lockSize}px;block-size:${C.lockSize}px;fill:none;stroke:var(--c-gold5);stroke-width:${C.lockStroke};stroke-linecap:round;stroke-linejoin:round}
 .ed-plate .dm-tag{font-size:var(--fs-screen-title);line-height:var(--lh-screen-title)}
-@media (prefers-reduced-motion:reduce){.ed-in{animation:none}.ed-so{transition-duration:${C.reducedMs}ms}}
+@media (prefers-reduced-motion:reduce){.ed-in{animation:none}.ed-so,.ed-chev{transition-duration:${C.reducedMs}ms}}
 `;
 
 let done = false;

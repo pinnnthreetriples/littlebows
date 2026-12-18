@@ -8,7 +8,7 @@ import { noTriesAt, type Scenario } from "../../services/scenarios";
 
 // demo data: a string holds the numbers (they are a fixture, not a look)
 const POOL = JSON.parse(
-  '{"sectors_max":8,"min_sectors":4,"average":0.4,"paid_average":0.89,"per_free_try":0.53,"tries_per_play":0.25,"endless":false,"stock":37,"playable":true,"prizes":[{"id":1,"videos":1,"tries":0,"discount":0,"weight":30,"paid_weight":20,"active":true,"title":"Приз дня"},{"id":2,"videos":0,"tries":1,"discount":0,"weight":25,"paid_weight":0,"active":true},{"id":3,"videos":0,"tries":0,"discount":10,"weight":20,"paid_weight":15,"active":true},{"id":4,"videos":2,"tries":0,"discount":0,"weight":5,"paid_weight":10,"active":false},{"id":5,"videos":0,"tries":0,"discount":0,"weight":20,"paid_weight":0,"active":true}]}',
+  '{"sectors_max":12,"min_sectors":2,"average":0.4,"paid_average":0.89,"per_free_try":0.53,"tries_per_play":0.25,"endless":false,"stock":37,"playable":true,"prizes":[{"id":1,"videos":1,"tries":0,"discount":0,"weight":30,"paid_weight":20,"active":true,"title":"Приз дня"},{"id":2,"videos":0,"tries":1,"discount":0,"weight":25,"paid_weight":0,"active":true},{"id":3,"videos":0,"tries":0,"discount":10,"weight":20,"paid_weight":15,"active":true},{"id":4,"videos":2,"tries":0,"discount":0,"weight":5,"paid_weight":10,"active":false},{"id":5,"videos":0,"tries":0,"discount":0,"weight":20,"paid_weight":0,"active":true}]}',
 ) as Pool;
 const ROOM = JSON.parse(
   '{"sectors":[{"stars":0,"weight":40},{"stars":5,"weight":30},{"stars":10,"weight":20},{"stars":50,"weight":8},{"stars":200,"weight":2}],"spin_price":25,"packs":[50,100,250,500],"limits":{"stars_max":10000,"weight_max":1000,"price_max":1000,"pack_max":5000,"packs_max":6,"sectors_min":3,"sectors_max":8}}',
@@ -28,7 +28,6 @@ let failures = dev("down") ? 2 : 0;
 /** Checks a pool the way the server does and keeps it. */
 function keep(next: Pool): { pool: Pool } {
   if (sectors(next) > POOL.sectors_max) refuse(`Секторов не больше ${POOL.sectors_max}`);
-  if (sectors(next) < POOL.min_sectors) refuse(`Секторов не меньше ${POOL.min_sectors}`);
   POOL.prizes = next.prizes;
   return { pool: copy(POOL) };
 }
@@ -88,18 +87,24 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   const prizes = copy(POOL.prizes);
   const at = prizes.findIndex((x) => x.id === id);
   if (method === "POST" && path.endsWith("/prizes")) {
-    const fresh: Prize = { id: Math.max(0, ...prizes.map((x) => x.id)) + 1, videos: b.videos ?? 0, tries: 0, discount: 0, weight: b.weight ?? 1, paid_weight: 0, active: true };
+    const fresh: Prize = { id: Math.max(0, ...prizes.map((x) => x.id)) + 1, videos: b.videos ?? 0, tries: 0, discount: 0, weight: b.weight ?? 1, paid_weight: b.weight ?? 1, active: true }; // as the server: a bought try draws it with its weight
     return keep({ ...POOL, prizes: [...prizes, fresh] }) as T;
   }
   if (at < 0) refuse("Такого приза нет");
   if (method === "DELETE") {
+    if (prizes.length <= POOL.min_sectors) refuse(`Призов не меньше ${POOL.min_sectors}`);
     prizes.splice(at, 1);
     return keep({ ...POOL, prizes }) as T;
   }
   if (method === "POST" && path.endsWith("/move")) {
+    // as the server: every prize keeps its place (its id), two neighbours swap what they hold; at an end nothing moves
     const to = (body as { direction: string }).direction === "up" ? at - 1 : at + 1;
-    if (to < 0 || to >= prizes.length) refuse("Дальше некуда");
-    [prizes[at], prizes[to]] = [prizes[to], prizes[at]];
+    if (prizes[to]) {
+      const { id: mine, ...held } = prizes[at];
+      const { id: theirs, ...other } = prizes[to];
+      prizes[at] = { ...other, id: mine };
+      prizes[to] = { ...held, id: theirs };
+    }
     return keep({ ...POOL, prizes }) as T;
   }
   if (method === "PATCH") {

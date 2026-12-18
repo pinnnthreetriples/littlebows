@@ -48,7 +48,7 @@ with `dist-bot/`. The `game` CI job fails when the two differ. The source is not
 Look values live only in its `src/design/` (`tests/unit/design-guard.test.ts`). «🎞 Пробники» are the
 page `/next/?p=samples`. The owner's editor and everything that names hidden settings go into
 `src/screens/owner.ts`: the build puts it into `next/owner/`, and the server gives it only to an
-admin (`webapp/owner_js.py`); its texts are in `src/i18n/owner/`. Players get the game only after
+admin (`webapp/owner_js.py`); its texts are in `src/i18n/owner/ru.ts` (Russian only). Players get the game only after
 the owner's switch «🎡 Игра для всех» in «🍀 Зона удачи» (`services/games/new_game.py`); until then
 the bot answers with the screen `game_soon`.
 

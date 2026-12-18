@@ -63,6 +63,8 @@ export interface NumberField {
   /** shows a refusal from outside under the field (the field turns red until it is edited) */
   fail(text: string): void;
   setHint(t: string): void;
+  /** what the field holds is not yet set or committed (a step waiting for the finger to rest, a number being typed) */
+  dirty(): boolean;
 }
 
 export function numberField(o: NumberFieldOptions): NumberField {
@@ -110,9 +112,13 @@ export function numberField(o: NumberFieldOptions): NumberField {
     o.onInput?.(v.n, v.err);
     return v;
   };
+  // the last value set from outside or committed: a step against the end of the range (or retyping the same number) saves nothing
+  let last: number | null = null;
   const commit = (): void => {
     const v = edit();
-    if (v.n !== null) o.onCommit?.(v.n);
+    if (v.n === null || v.n === last) return;
+    last = v.n;
+    o.onCommit?.(v.n);
   };
   input.addEventListener("input", edit);
   input.addEventListener("change", commit);
@@ -160,12 +166,14 @@ export function numberField(o: NumberFieldOptions): NumberField {
     input,
     get: () => verdict().n,
     set(v) {
+      last = v;
       input.value = v === null ? "" : String(v);
       root.classList.toggle("filled", input.value !== "");
       show("");
     },
     fail: show,
     setHint: (t) => (hint.textContent = t),
+    dirty: () => verdict().n !== last,
   };
   if (o.value != null) f.set(o.value);
   return f;
