@@ -1410,7 +1410,7 @@ class Home implements Scene {
     this.turbo.show(false);
     if (r) applyWin(r);
     const w = getWallet();
-    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined, againCost: nextSpin() === "stars" ? { stars: w.price, balance: w.stars } : undefined }, this.L.width, this.L.height, from, s.s);
+    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined }, this.L.width, this.L.height, from, s.s);
     this.win = win;
     // Back closes the window (as its cross does)
     pushOverlay("modal", "win", () => win.close("close"));

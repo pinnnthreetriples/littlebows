@@ -355,8 +355,8 @@ class Sapper implements Scene {
   private winInfo(p: SapperPlay): WinInfo {
     const w = getWallet(), prize = p.result.prize, stars = nextSpin() === "stars";
     return {
-      prize, total: prize.kind === "ticket" ? w.tries : w.stars, againPrice: stars ? w.price : undefined, againCost: stars ? { stars: w.price, balance: w.stars } : undefined,
-      words: { again: tr("sapper.again"), cost: tr("sapper.cost", { price: num(w.price), balance: num(w.stars) }) },
+      prize, total: prize.kind === "ticket" ? w.tries : w.stars, againPrice: stars ? w.price : undefined,
+      words: { again: tr("sapper.again") },
     };
   }
   private async showWin(p: SapperPlay, at: { x: number; y: number }): Promise<WinAction> {
