@@ -24,10 +24,10 @@ import { payTap } from "./payChoice";
 import { check, note } from "./parts";
 
 const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
-export type Pack = { count: number; stars: number; cents: number };
+type Pack = { count: number; stars: number; cents: number };
 
 /** One pack: the drawn panel, a stack of tickets, the count and the price pill; chosen = lifted, green, with a tick. */
-export class PackCard extends Container {
+class PackCard extends Container {
   private lift = new Container();
   private jel: Frame;
   private halo = new Sprite(glow());

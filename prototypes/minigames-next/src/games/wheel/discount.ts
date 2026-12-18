@@ -14,6 +14,7 @@ import { Stopwatch } from "../../ui/pixi/stopwatch";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { clockCells } from "../../ui/pixi/clock";
 import { Price } from "../../ui/pixi/starLine";
+import { strikeBar } from "../../ui/pixi/strike";
 import { letterSize, Sticker } from "../../ui/pixi/sticker";
 import { getOffer } from "../../services/game";
 import { num, t as tr, time as hms } from "../../services/i18n";
@@ -207,7 +208,7 @@ export class DiscountRows {
   }
 
   private priceSeq(live: 0 | 1): void {
-    const P = D.price, n = this.pick;
+    const n = this.pick;
     if (this.unit <= 0) return;
     this.priceTl?.kill();
     this.strike?.destroy();
@@ -217,32 +218,7 @@ export class DiscountRows {
     this.oldP.text = num(total);
     this.newP.text = num(total - Math.floor((total * this.pct) / 100));
     const wo = this.oldP.textWidth;
-    // the struck line: a small shaded bar with round ends and a dark edge, a light line along its top
-    const S = P.strike, sw = wo + 2 * P.strikeOver, e = S.edge, H = S.h + 2 * e, W = sw + 2 * e;
-    this.strike = new Sprite(atlasPiece(W, H, (c) => {
-      c.beginPath();
-      c.roundRect(0, 0, W, H, H / 2);
-      c.fillStyle = rgba(S.outline, 1);
-      c.fill();
-      const g = c.createLinearGradient(0, e, 0, e + S.h);
-      for (const [at, col] of S.shade) g.addColorStop(at, rgba(col, 1));
-      c.beginPath();
-      c.roundRect(e, e, sw, S.h, S.h / 2);
-      c.fillStyle = g;
-      c.fill();
-      c.beginPath();
-      c.moveTo(e + S.h / 2, e + S.gloss.inset);
-      c.lineTo(e + sw - S.h / 2, e + S.gloss.inset);
-      c.lineCap = "round";
-      c.lineWidth = S.gloss.w;
-      c.strokeStyle = rgba("white", S.gloss.alpha);
-      c.stroke();
-    }));
-    // it grows from its lower left end, leaning across the price's middle
-    const turn = S.turn * D2R;
-    this.strike.anchor.set(0, 0.5);
-    this.strike.rotation = turn;
-    this.strike.position.set((-W / 2) * Math.cos(turn), P.strikeY - (W / 2) * Math.sin(turn));
+    this.strike = strikeBar(wo);
     this.oldP.addChild(this.strike);
     this.newP.visible = false;
     this.oldP.x = 0;

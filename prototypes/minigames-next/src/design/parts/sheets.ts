@@ -104,48 +104,25 @@ export const sheetsLook = {
   almost: {
     /** «почти хватает» only when the stars cover this share of the cheapest offer (owner 2026-12-15) */
     near: 0.8,
-    have: { h: 34 },
-    rows: { gap: 10 },
-    /** the look the sheet takes outside the demo (`?almostLay=1|2|3` there): 1 «Магазин», 2 «Одно предложение», 3 «Подожди или купи» */
-    look: 1,
-    /** the three looks (screens/sheets/almostLead.ts, owner 2026-12-18) */
-    looks: {
-      /** the free try: its caption's line and the gap under it; the capsule (the discount's timer, offer.cap) and the hero's (look 3) */
+    /** the sheet (screens/sheets/almostLead.ts, owner 2026-12-18 «Одно предложение», then «более минималистично»,
+     *  then «У тебя» and «выгодно» went): room over the hero; the hero block, the rays (soft), the fan, their spin; the name line, the
+     *  price line (the struck price's gap and dim); the buttons (width, height (one for both, one word size), the gap
+     *  between them and from the word to the price) */
+    hero: {
+      top: 0,
+      h: 104, rays: 200, raysAlpha: 0.45, spin: time.turn2, fan: 92,
+      name: 26, price: { h: 30, gap: 12, dim: 0.55 }, buyTop: 12,
+      buy: { w: 232, h: 46, gap: 8, wordGap: 8, press: 0.97 },
+      freeTop: 10,
       free: {
-        caption: 20, gap: 6,
-        cap: { h: 46, pad: 6, gap: 8, line: 24, watch: { size: 36, btn: 14.4, btnY: -20.4, hand: 4.8, handY: 2.4, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 } },
-        big: { h: 64, pad: 8, gap: 10, line: 30, watch: { size: 50, btn: 20, btnY: -28.3, hand: 6.7, handY: 3.3, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 } },
+        caption: 16, gap: 4, line: 22,
+        cap: { h: 36, pad: 5, gap: 6, watchDy: 1, watch: { size: 28, btn: 11.2, btnY: -15.9, hand: 3.7, handY: 1.9, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 } },
       },
-      /** «ВЫГОДНО» on a corner: its height, lean and rocking */
-      tag: { h: 26, turn: 5, tilt: 2, period: time.loop6 },
-      /** 1: the gap after the free try, between the two cards (the shop's), their height (shop.pack.h), the tag on the card, the button */
-      shop: { afterFree: 18, gap: 12, cardH: 129, tag: { x: -6, y: -12 }, ctaTop: 14, ctaW: 280, ctaBottom: -6 },
-      /** 2: the hero: its block, the rays, the fan, their spin; the name and the price lines; the button and the slim one under it */
-      hero: { afterHave: 10, h: 120, rays: 260, raysAlpha: 0.8, spin: time.turn2, fan: 104, name: 34, price: 28, ctaTop: 6, ctaW: 280, ctaBottom: 4, alt: { w: 240, h: 44, gap: 6, press: 0.97 }, freeTop: 10, bottom: 0 },
-      /** 3: after the hero, the line of what the player has, the two buys (a glass pill each: the name over the price) */
-      wait: { afterFree: 16, have: 22, haveGap: 10, gap: 12, h: 78, pad: 12, nameY: 26, priceY: 54, tag: { x: -6, y: -12 }, press: 0.97, bottom: 12 },
+      bottom: 4,
     },
     /** the old sheet's own demo prices of one try and the pack of five (funnel/sheets.js DEMO; signed in, both are the
      *  server's: the try price and the 5-pack, as in old) */
     demoTry1: 20, demoTry5: 90,
-    /** one layout for every row (owner 2026-12-15): the picture inside the frame, the name and the price over the bar,
-     *  one plate of what is left to pay, all the plates one width. The best offer differs by its green glass, its glow
-     *  and the «ВЫГОДНО» tag on its corner, not by its size: nothing leaves the sheet's frame */
-    row: {
-      border: 12, pad: 24, content: 46, press: 0.98,
-      jelly: 6, jellyBorder: 24,
-      /** the picture; on a sheet narrower inside than `minW` the rows go without it and the name takes its room, so the
-       *  name is not squeezed under legible.px */
-      ic: { size: 46, left: 0, flow: 44, minW: 300 },
-      gap: 6,
-      midH: 39, r1: 20, gapV: 5,
-      /** x: the name in from the bar's end (clear of the green glass's round edge); gap: from the name to the price */
-      name: { x: 7, gap: 8 },
-      /** enough stars: a round plate with the check alone (owner 2026-12-15: the word «ХВАТАЕТ» left the name no room) */
-      pay: { minW: 68, h: 34, inset: 0, star: 17, check: 20, okW: 46 },
-      tag: { x: -2, y: -11, turn: 5, tilt: 2, period: time.loop6 },
-      glow: { inset: 8, alpha: 0.9, low: 0.35, period: time.loop2 },
-    },
   },
 
   // ---- personal discount ----

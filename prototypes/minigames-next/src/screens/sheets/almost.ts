@@ -1,12 +1,12 @@
 // «НЕ ХВАТАЕТ ЗВЁЗД» / «ПОЧТИ ХВАТАЕТ» (old funnel/almost.html + sheets.js almost()): opened when no try is left and the stars do
 // not cover a spin. «ПОЧТИ ХВАТАЕТ» only when the stars cover at least `near` of the cheapest buy, else an honest «НЕ ХВАТАЕТ
-// ЗВЁЗД» (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). What is on it and how it looks: almostLead.ts (three
-// looks to choose from, owner 2026-12-18). The pack of five wears «ВЫГОДНО» only when a try in it costs less than one alone.
+// ЗВЁЗД» (owner 2026-12-15: «0 ★ — осталось чуть-чуть» read as a lie). What is on it and how it looks: almostLead.ts (owner
+// 2026-12-18). The pack of five wears «ВЫГОДНО» only when a try in it costs less than one alone.
 // Taps keep the old behaviour: a buy the stars do not cover opens the invoice of the smallest top-up that covers it, a pack of
 // tries is an invoice, one try the stars cover just closes the sheet (the spin is the player's next tap).
 import type { Container } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
-import { DEMO, variant } from "../../services/api";
+import { DEMO } from "../../services/api";
 import { buyTries, getWallet, packs, topupPacks } from "../../services/game";
 import { toast } from "../../ui/dom/toast";
 import { violetGlass } from "../../ui/pixi/lampButton";
@@ -69,7 +69,7 @@ function build(s: Sheet, plan: Plan): { h: number; rows: Container[] } {
     }
   };
   const ask: Ask = { ...plan, act: (b) => void act(b) };
-  const y = layAlmost(s, ask, variant("almostLay", A.look, 3) || A.look, rows, ticks);
+  const y = layAlmost(s, ask, rows, ticks);
   s.errorSlot(y - K.layout.border);
   s.tick((t) => {
     for (const f of ticks) f(t);
