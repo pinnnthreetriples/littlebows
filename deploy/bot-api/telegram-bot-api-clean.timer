@@ -1,0 +1,9 @@
+[Unit]
+Description=Clean the Telegram Bot API server's downloaded media every 15 minutes
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

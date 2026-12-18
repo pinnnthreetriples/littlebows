@@ -1,0 +1,77 @@
+name: Build Telegram Bot API server
+
+# Builds the official telegram-bot-api (github.com/tdlib/telegram-bot-api) at the commit pinned in
+# deploy/bot-api/PIN. The 2 GB production VPS cannot compile it, so GitHub does, on the same Ubuntu
+# release as the server (24.04). A pull request that touches the pin only checks that it builds.
+# Run by hand (Actions -> Build Telegram Bot API server) it also publishes the result as the
+# release `telegram-bot-api-<12 characters of the commit>` and prints the SHA-256 to write into PIN.
+
+on:
+  pull_request:
+    paths: [deploy/bot-api/PIN, .github/workflows/build-bot-api.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write # only to publish the release on a manual run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pin
+        id: pin
+        run: |
+          set -euo pipefail
+          echo "commit=$(sed -n 's/^COMMIT=//p' deploy/bot-api/PIN)" >> "$GITHUB_OUTPUT"
+      - name: Official source at the pinned commit
+        env:
+          COMMIT: ${{ steps.pin.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git clone --recursive https://github.com/tdlib/telegram-bot-api.git /tmp/telegram-bot-api
+          cd /tmp/telegram-bot-api
+          git checkout "$COMMIT"
+          git submodule update --init --recursive
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+      - name: Tools and libraries
+        run: sudo apt-get update && sudo apt-get install -y make git zlib1g-dev libssl-dev gperf cmake g++
+      - name: Build
+        run: |
+          set -euo pipefail
+          mkdir /tmp/telegram-bot-api/build && cd /tmp/telegram-bot-api/build
+          cmake -DCMAKE_BUILD_TYPE=Release ..
+          cmake --build . --target telegram-bot-api -j "$(nproc)"
+          strip telegram-bot-api
+          ./telegram-bot-api --version
+      - name: Pack
+        id: pack
+        run: |
+          set -euo pipefail
+          mkdir /tmp/out
+          cp /tmp/telegram-bot-api/build/telegram-bot-api /tmp/out/
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C /tmp/out -cf - telegram-bot-api \
+            | gzip -n > telegram-bot-api-linux-x86_64.tar.gz
+          sha=$(sha256sum telegram-bot-api-linux-x86_64.tar.gz | cut -d' ' -f1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "SHA-256 of telegram-bot-api-linux-x86_64.tar.gz: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+          ldd /tmp/out/telegram-bot-api
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telegram-bot-api-linux-x86_64
+          path: telegram-bot-api-linux-x86_64.tar.gz
+          retention-days: 7
+      - name: Publish the release (manual run only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.pin.outputs.commit }}
+          SHA: ${{ steps.pack.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh release create "telegram-bot-api-${COMMIT:0:12}" telegram-bot-api-linux-x86_64.tar.gz \
+            --title "telegram-bot-api ${COMMIT:0:12}" \
+            --notes "Official source tdlib/telegram-bot-api at ${COMMIT}. SHA-256: ${SHA}"

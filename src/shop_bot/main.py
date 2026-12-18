@@ -26,6 +26,7 @@ from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.middlewares.pings import PingCleanup
 from shop_bot.redact import RedactTokens
 from shop_bot.repos.uow import Uow
+from shop_bot.services import bot_api
 from shop_bot.services.commands import refresh_menus
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
@@ -157,6 +158,11 @@ async def attach_stars(config: Settings, sessionmaker, stars: StarsBot) -> None:
         resume_previous(stars, await Uow(session).settings.get(PREVIOUS))
 
 
+async def make_bot(config: Settings, sessionmaker) -> Bot:
+    session = await bot_api.choose(config, sessionmaker)
+    return Bot(config.bot_token.get_secret_value(), session=session, default=DefaultBotProperties())
+
+
 async def run() -> None:
     setup_logging()
     config = Settings()  # type: ignore[call-arg]
@@ -164,7 +170,7 @@ async def run() -> None:
         raise SystemExit(NO_ADMINS)
     clock = Clock()
     engine, sessionmaker = await open_database(config, clock)
-    bot = Bot(config.bot_token.get_secret_value(), default=DefaultBotProperties())
+    bot = await make_bot(config, sessionmaker)
     stars = build_stars(config, sessionmaker, bot)
     dp = build_dispatcher(config, sessionmaker, stars, DbStorage())
     await attach_stars(config, sessionmaker, stars)

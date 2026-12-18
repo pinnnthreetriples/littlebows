@@ -85,3 +85,8 @@ else
   exit 1
 fi
 REMOTE
+
+# Only reached when the bot came up (a failed deploy exits above). The Bot API server is a side
+# job: its failure is reported, never a failed deploy.
+bash "$(dirname "$0")/deploy_bot_api.sh" "$sha" \
+  || echo "Telegram Bot API server: not updated (the bot itself is live)" >&2
