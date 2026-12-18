@@ -7,9 +7,15 @@ export const roomLook = {
   scene: {
     /** the 390 × 700 stage the old page was drawn in */
     stage: { w: 390, h: 700 },
-    /** the wheel's camera, the same as the game's: idle centre (0.457 of the stage: the night mock-ups), the centre
-     *  when the camera is in, the tension pull; idle, the night rim stays `edge` px inside the screen's sides */
-    camera: { y0: 320, y1: 560, k: 1.06, tense: 0.055, edge: 12 },
+    /** the wheel's camera, the same as the game's: the centre when the camera is in, the zoom (k of the stage's scale) and
+     *  the tension pull. At rest the wheel is as wide as the home's (its rim = the home's column: homeLook.comp.colMax /
+     *  homeK / refW, the margin of the window) and stands in the free band between the wallet row and the window's
+     *  bottom (`rest`), `topShare` of the slack above it (as the home's hero); the camera comes in from there */
+    camera: { y1: 560, k: 1.06, tense: 0.055 },
+    /** what the wheel needs on screen at rest, in wheel units from the hub: the pointer's top above it (the stand's foot
+     *  below is pedestalLook.layout.night.foot); `above` px under the wallet row, `below` px over the window's bottom.
+     *  Too low a window: the wheel is smaller, as far as it takes to hold all of it */
+    rest: { up: 545, above: 8, below: 8 },
     /** the game's life behind and over the wheel, as the main wheel's (homeLook: its sizes, turns, shake and tension
      *  shade); only the light's tone is the night's: the glow and two ray fans in this colour */
     burst: { ray: "blue2" },

@@ -201,7 +201,7 @@ export const homeLook = {
     /** the whole ticket (picture, word, tag) at this share of the hero's scale (owner 2026-12-18: «сделай билет меньше»); the word never
      *  shows under 16 px and the tag's words never under `legible.px`, so on a small wheel it stands at its floor */
     k: 0.85, wordMin: 16,
-    bodyW: 158, wordY: -5, textFit: 107, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
+    bodyW: 158, wordY: -5, textFit: 126, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
     bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
     /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
     tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24 },

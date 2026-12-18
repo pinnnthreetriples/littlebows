@@ -761,7 +761,7 @@ class Home implements Scene {
   /** The ticket's scale at hero scale k: its share of the hero (`badge.k`), and not so small that the word «КРУТИТЬ» shows under
    * `badge.wordMin` px. */
   private badgeK(k: number): number {
-    return Math.max(k * H.badge.k, H.badge.wordMin / this.badgeText.style.size);
+    return Math.max(k * H.badge.k, H.badge.wordMin / (this.badgeText.style.size * H.hop.stX));
   }
 
   /** The tag's own scale on the ticket (1 or more): its words stay legible at their narrowest in the hop. */

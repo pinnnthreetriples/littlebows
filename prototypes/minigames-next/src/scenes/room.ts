@@ -20,6 +20,7 @@ import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
 import { haloNight, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
+import { pedestalLook } from "../design/parts/pedestal";
 import { backHome, roomSide } from "../fx/portal";
 import { Emitter, sparks } from "../fx/particles";
 import { ease, palette } from "../design/tokens";
@@ -87,6 +88,10 @@ class Room implements Scene {
   private built = false;
   private L!: Layout;
   private st = { x: 0, y: 0, s: 1 };
+  /** the wheel's place at rest: its centre's y and its scale (as wide as the home's wheel; smaller on a low window) */
+  private rest = { y: 0, k: 1 };
+  /** the stage's scale at which the old rest wheel would have this size: what hangs on the wheel (its light) goes by it */
+  private restS = 1;
   private busy = false;
   /** the spins the server was asked for (the checks) */
   private asked = 0;
@@ -195,8 +200,9 @@ class Room implements Scene {
     this.skyK = cover;
     this.sky.scale.set(cover * (1 + R.sky.zoom * clamp01(this.wheel?.S.z ?? 0)));
     this.sky.position.set(W / 2, H * R.sky.y);
-    this.burstGlow.width = this.burstGlow.height = HL.layout.burstSize * s;
-    this.burstRays.forEach((ray) => (ray.width = ray.height = HL.layout.burstSize * s));
+    this.placeRest(l);
+    this.burstGlow.width = this.burstGlow.height = HL.layout.burstSize * this.restS;
+    this.burstRays.forEach((ray) => (ray.width = ray.height = HL.layout.burstSize * this.restS));
     this.vig.position.set(W / 2, H * HL.comp.vigY);
     this.vig.width = W * HL.comp.vigW;
     this.vig.height = H * HL.comp.vigH;
@@ -221,6 +227,20 @@ class Room implements Scene {
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
+  }
+
+  /** the wheel at rest: its rim as wide as the home's (the home's column cap and scale rule), as high as the free band
+   *  between the wallet row and the window's bottom lets it be with its pointer and its stand */
+  private placeRest(l: Layout): void {
+    const C = R.camera, F = R.rest, HC = HL.comp;
+    // the night rim's visible edge is the day rim's (RO), so the same scale gives the same rim width
+    const wide = HC.homeK * (Math.min(l.width - 2 * l.margin, HC.colMax) / HC.refW);
+    const top = l.safe.top + HC.topInset + HL.starsChip.h + F.above, bottom = l.height - l.safe.bottom - F.below;
+    const down = pedestalLook.layout.night.foot * wheelLook.night.unit + pedestalLook.layout.heapDrop;
+    const k = Math.min(wide, (bottom - top) / (F.up + down));
+    const y = top + (bottom - top - (F.up + down) * k) * HC.topShare + F.up * k;
+    this.rest = { y, k };
+    this.restS = k / (K0 * C.k);
   }
 
   /** the wallet and the arrow step away from the centre with the camera's lunge */
@@ -280,12 +300,12 @@ class Room implements Scene {
     const z = Math.max(0, S.z);
     // the wheel: idle in the middle, comes closer while spinning (the game's camera)
     const C = R.camera;
-    // idle, the whole rim stays `edge` px inside the screen's sides (the night rim is wide); the camera comes in from there
-    const out = Math.min(K0 * s * C.k, (W - 2 * C.edge) / (2 * this.wheel.ro)), inK = s * C.k;
+    // idle, the wheel is as wide as the home's (placeRest); the camera comes in from there
+    const out = this.rest.k, inK = s * C.k;
     // the main wheel's shake and punch
     const SH = HL.shake;
     const shX = S.shake * SH.ampX * Math.sin(SH.freqX * t) * s, shY = S.shake * SH.ampY * Math.sin(SH.freqY * t + SH.phaseY) * s;
-    this.wheel.root.position.set(W / 2 + shX, this.st.y + (C.y0 + (C.y1 - C.y0) * S.z) * s + shY);
+    this.wheel.root.position.set(W / 2 + shX, this.rest.y + (this.st.y + C.y1 * s - this.rest.y) * S.z + shY);
     this.wheel.root.scale.set((out + (inK - out) * S.z) * (1 + C.tense * S.tense + S.punch) * this.arrive.k);
     // the light behind the wheel turns as the main wheel's; the shade grows with the tension
     this.burst.position.set(W / 2, this.wheel.root.y);
@@ -297,7 +317,7 @@ class Room implements Scene {
     this.vig.alpha = Math.min(1, S.tense * HL.life2.vigTense + lg * CL.vig);
     if (lg > 0 || this.lunging) {
       this.lunging = lg > 0;
-      const size = HL.layout.burstSize * s * (1 + lg * CL.burst.scale);
+      const size = HL.layout.burstSize * this.restS * (1 + lg * CL.burst.scale);
       this.burstGlow.width = this.burstGlow.height = size;
       this.burstRays.forEach((ray, i) => (ray.width = ray.height = size, (ray.alpha = (i ? HL.life2.ray2Alpha : HL.life2.ray1Alpha) * (1 + lg * CL.burst.rays))));
     }

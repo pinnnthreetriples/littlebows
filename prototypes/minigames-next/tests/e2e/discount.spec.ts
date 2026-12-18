@@ -123,8 +123,16 @@ for (const [w, h] of [[320, 480], [390, 844]] as const)
 
 const find = (t: TextReport[], re: RegExp) => t.find((x) => re.test(x.text) && !x.off);
 const tapText = async (page: Page, re: RegExp) => {
-  const t = find(await texts(page), re);
+  let t = find(await texts(page), re);
   if (!t) throw new Error(`no text ${re}`);
+  // the plate may lie below the fold of a low window (the first screen belongs to the wheel): the home scrolls to it
+  const vh = page.viewportSize()!.height;
+  for (let i = 0; i < 8 && t.y + t.h > vh; i++) {
+    await page.mouse.move(vh / 2, vh / 2);
+    await page.mouse.wheel(0, vh / 2);
+    await page.waitForTimeout(600);
+    t = find(await texts(page), re)!;
+  }
   await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
 };
 

@@ -6,6 +6,8 @@ import type { Page } from "@playwright/test";
 import { open, settle, texts, type TextReport } from "./helpers";
 import { legible } from "../../src/design/tokens";
 
+/** sizes where the big wheel leaves no free side for the card (it may overlap the lit window, see card.placeOver) */
+const NO_ROOM = new Set(["320x480", "360x540", "420x600", "360x640", "375x667"]);
 const SIZES: [number, number][] = [[320, 480], [360, 540], [360, 640], [360, 800], [375, 667], [390, 844], [402, 874], [430, 932], [420, 600], [768, 1024], [844, 390]];
 interface Hook { step: number; win: number; spot: { x: number; y: number; w: number; h: number } | null; card: { x: number; y: number; w: number; h: number } | null; shapes: { kind: string; x: number; y: number; r?: number; w?: number; h?: number }[] | null }
 const hook = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("intro") as Hook | undefined);
@@ -106,8 +108,12 @@ for (const [w, h] of SIZES)
         const c = hk.card, s = hk.spot;
         expect(c.x >= -1 && c.y >= -1 && c.x + c.w <= w + 1 && c.y + c.h <= h + 1, `${label}: card on the screen ${JSON.stringify(c)}`).toBe(true);
         // (a pixel or two of the window's own swell is not an overlap)
-        const over = c.x < s.x + s.w - 2 && c.x + c.w > s.x + 2 && c.y < s.y + s.h - 2 && c.y + c.h > s.y + 2;
-        expect(over, `${label}: card clear of the lit window ${JSON.stringify([c, s])}`).toBe(false);
+        const over = (b: { x: number; y: number; w: number; h: number }) => c.x < b.x + b.w - 2 && c.x + c.w > b.x + 2 && c.y < b.y + b.h - 2 && c.y + c.h > b.y + 2;
+        if (!NO_ROOM.has(`${w}x${h}`)) expect(over(s), `${label}: card clear of the lit window ${JSON.stringify([c, s])}`).toBe(false);
+        // where the wheel fills the screen (NO_ROOM) the card stands over the dim, or the wheel's edge, but never over a box of the
+        // window (the ticket, the door)
+        const boxes = (hk.shapes ?? []).filter((q) => q.kind === "box").map((q) => ({ x: q.x, y: q.y, w: q.w!, h: q.h! }));
+        expect(boxes.some(over), `${label}: card clear of the ticket/door ${JSON.stringify([c, boxes])}`).toBe(false);
       }
       await page.screenshot({ path: `docs/shots/intro/${w}x${h}-${step}.png` });
       expect(small, `${label}: letters too small`).toEqual([]);
