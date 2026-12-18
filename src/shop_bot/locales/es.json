@@ -46,7 +46,8 @@
     "stars_bought": "✅ ¡Las estrellas se han abonado a tu saldo de juegos!",
     "game_prize": "🎁 El vídeo es tuyo: premio de la Rueda de la suerte. Míralo:",
     "luck_profile": "🍀 Zona de suerte",
-    "stars_topup": "⭐ ¿Cuántas estrellas recargar?"
+    "stars_topup": "⭐ ¿Cuántas estrellas recargar?",
+    "withdraw_ready": "✅ Ya puedes retirar tus estrellas"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "La ventana de retiro se abre la primera vez que entras en la sala secreta con una llave",
     "⏳ До вывода {days} {word}": "⏳ Retiro en {days} d.",
     "✅ Можно вывести {count} ★": "✅ Puedes retirar {count} ★",
-    "До вывода не хватает {count} ★": "Faltan {count} ★ para retirar"
+    "До вывода не хватает {count} ★": "Faltan {count} ★ para retirar",
+    "Окно вывода — целое число дней от 1 до {max}.": "La ventana de retiro es un número entero de días de 1 a {max}.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "El mínimo de retiro es un número entero de estrellas de 1 a {max}.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "El retiro aún no está disponible: la ventana no ha terminado.",
+    "Для вывода нужно не меньше {count} звёзд.": "Para retirar hacen falta al menos {count} estrellas.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ Han pasado {days} d.\n\n"
   }
 }

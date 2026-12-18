@@ -46,7 +46,8 @@
     "stars_bought": "✅ Gwiazdki zostały dodane do Twojego salda gier!",
     "game_prize": "🎁 Wideo jest twoje – nagroda z Koła fortuny. Zobacz:",
     "luck_profile": "🍀 Strefa szczęścia",
-    "stars_topup": "⭐ Ile gwiazdek doładować?"
+    "stars_topup": "⭐ Ile gwiazdek doładować?",
+    "withdraw_ready": "✅ Gwiazdki można wypłacić"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "Okno wypłaty otworzy się przy pierwszym wejściu do tajnego pokoju z kluczem",
     "⏳ До вывода {days} {word}": "⏳ Wypłata za {days} dn.",
     "✅ Можно вывести {count} ★": "✅ Możesz wypłacić {count} ★",
-    "До вывода не хватает {count} ★": "Do wypłaty brakuje {count} ★"
+    "До вывода не хватает {count} ★": "Do wypłaty brakuje {count} ★",
+    "Окно вывода — целое число дней от 1 до {max}.": "Okno wypłaty to liczba całkowita dni od 1 do {max}.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "Minimum wypłaty to liczba całkowita gwiazdek od 1 do {max}.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "Wypłata jest jeszcze niedostępna: okno się nie skończyło.",
+    "Для вывода нужно не меньше {count} звёзд.": "Do wypłaty potrzeba co najmniej {count} gwiazdek.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ Minęło {days} dn.\n\n"
   }
 }

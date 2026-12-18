@@ -26,9 +26,9 @@ let lang: Lang = "ru";
 let table: Partial<Messages> = ru;
 const cache = new Map<string, IntlMessageFormat>();
 const listeners = new Set<() => void>();
-/** texts that came later, with a part of the page not every player gets (the owner's: i18n/owner) */
-let extra: Partial<Record<Lang, Record<string, string>>> = {};
-export const addTexts = (more: Record<Lang, Record<string, string>>): void => void (extra = more);
+/** Russian texts that came later, with a part of the page not every player gets (the owner's, i18n/owner/ru.ts: the editor is in Russian only) */
+let extra: Record<string, string> = {};
+export const addTexts = (more: Record<string, string>): void => void (extra = more);
 
 export type Key = keyof Messages;
 
@@ -58,8 +58,9 @@ export function t(key: Key, values?: Record<string, string | number>): string {
   const id = lang + ":" + key;
   let f = cache.get(id);
   if (!f) {
-    const src = table[key] ?? extra[lang]?.[key] ?? ru[key] ?? extra.ru?.[key] ?? key;
-    f = new IntlMessageFormat(src, lang);
+    const own = table[key];
+    // a text the language lacks is the Russian one, read with Russian plurals
+    f = new IntlMessageFormat(own ?? ru[key] ?? extra[key] ?? key, own === undefined ? "ru" : lang);
     cache.set(id, f);
   }
   return String(f.format(values));
@@ -76,4 +77,8 @@ export function time(sec: number): string {
 }
 export function date(d: Date): string {
   return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+}
+/** A day and its month in words: «8 января». */
+export function dayMonth(d: Date): string {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { day: "numeric", month: "long" }).format(d);
 }

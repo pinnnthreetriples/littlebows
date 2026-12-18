@@ -46,7 +46,8 @@
     "stars_bought": "✅ Le stelle sono state accreditate sul tuo saldo di gioco!",
     "game_prize": "🎁 Il video è tuo: un premio della Ruota della fortuna. Guardalo:",
     "luck_profile": "🍀 Zona fortuna",
-    "stars_topup": "⭐ Quante stelle ricaricare?"
+    "stars_topup": "⭐ Quante stelle ricaricare?",
+    "withdraw_ready": "✅ Le stelle si possono prelevare"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Indietro",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "La finestra di prelievo si apre al primo ingresso nella stanza segreta con una chiave",
     "⏳ До вывода {days} {word}": "⏳ Prelievo tra {days} g.",
     "✅ Можно вывести {count} ★": "✅ Puoi prelevare {count} ★",
-    "До вывода не хватает {count} ★": "Mancano {count} ★ per prelevare"
+    "До вывода не хватает {count} ★": "Mancano {count} ★ per prelevare",
+    "Окно вывода — целое число дней от 1 до {max}.": "La finestra di prelievo è un numero intero di giorni da 1 a {max}.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "Il minimo di prelievo è un numero intero di stelle da 1 a {max}.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "Il prelievo non è ancora disponibile: la finestra non è finita.",
+    "Для вывода нужно не меньше {count} звёзд.": "Per prelevare servono almeno {count} stelle.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ Sono passati {days} g.\n\n"
   }
 }

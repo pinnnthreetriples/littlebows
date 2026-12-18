@@ -24,6 +24,14 @@ const NO_DEMO = import.meta.env.MODE === "bot";
 export const DEMO = !NO_DEMO && (params.has("demo") || (!initData() && !session() && (LOCAL || sessionStorage.getItem("lbDemo") === "1")));
 /** Developer switches, only in demo (?to=3 lands on sector 3, ?show=2 opens its window, ?n=12 sectors…). */
 export const dev = (name: string): string | null => (DEMO ? params.get(name) : null);
+/** A look to choose from in the demo (`?sapText=1|2|3`, `?sapBg=1|2|3`): the number asked for, `fallback` when it is none of
+ *  `0 … most` and outside the demo. */
+export function variant(name: string, fallback: number, most: number): number {
+  const v = dev(name);
+  if (v === null) return fallback;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= most ? n : fallback;
+}
 
 /** Where the API lives: the same site. */
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
@@ -123,7 +131,13 @@ export interface ServerState {
   offer: ServerOffer | null;
   /** the latest wins of other players, newest first (the home's ticker); older servers and the game switched off leave it out */
   wins_feed?: ServerWin[];
+  /** the withdrawal of stars: its window (older servers leave it out) */
+  withdraw?: ServerWithdraw;
 }
+export type WithdrawState = "none" | "run" | "ready";
+/** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be
+ *  taken out now (`available`, the whole balance when ready), `ask`: the last day's window is still to be shown. */
+export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean }
 /** One line of the winners feed: `who` is masked by the server ("А***", or empty), `n` is the amount of `kind`. */
 export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" | "stars" | "keys"; n: number }
 /** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's

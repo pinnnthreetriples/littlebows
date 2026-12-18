@@ -24,6 +24,7 @@ URL = "https://games.test"
 GAME = f"{URL}/next/"
 PLAY, WITHDRAW = "▶️ Играть", "💸 Вывести"
 TOP = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>0</b><br>🔑 Ключи — <b>0</b>"
+NOT_OPEN = "<hr/><p>Окно вывода откроется при первом входе в секретную комнату с ключом</p>"
 
 
 @pytest.fixture
@@ -55,7 +56,7 @@ async def test_a_discount_ends_at_the_players_own_time(
     await _open(client, sessionmaker)
     unix = int(ends.replace(tzinfo=UTC).timestamp())
     time = f'<tg-time unix="{unix}" format="t">15:00</tg-time>'  # Moscow, for an old client
-    assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>"
+    assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>{NOT_OPEN}"
 
 
 @pytest.mark.parametrize(
@@ -104,9 +105,12 @@ async def test_a_refused_rich_message_leaves_the_plain_screen(
 
     monkeypatch.setattr(RecordingSession, "make_request", refusing)
     await _open(client, sessionmaker)
-    assert client.text() == "🍀 Зона удачи\n\n⭐ Звёзды — 0\n🔑 Ключи — 0"
-    assert client.buttons() == ["⭐ Пополнить", PLAY, "Назад"]
-    assert _web_apps(client) == [(PLAY, GAME)]
+    assert client.text() == (
+        "🍀 Зона удачи\n\n⭐ Звёзды — 0\n🔑 Ключи — 0\n\n"
+        "Окно вывода откроется при первом входе в секретную комнату с ключом"
+    )
+    assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
+    assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]
 
 
 async def test_a_second_press_leaves_one_screen(

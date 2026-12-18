@@ -26,7 +26,8 @@ The body of `state` (the contract of GET /api/state):
     name: the player's first name as the bot has it ("" when there is none)
     room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
-    topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)"""
+    topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)
+    withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -51,6 +52,7 @@ from shop_bot.services.games.streak import days_of
 from shop_bot.services.games.tries import terms_of
 from shop_bot.services.games.wallet import PACKS_KEY, packs_of
 from shop_bot.services.games.wins_feed import wins_feed
+from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
@@ -158,6 +160,7 @@ async def _new_game_json(
         "spin_price": spin_price,
         "topup": {"packs": packs_of(packs)},
         "wins_feed": await wins_feed(uow),
+        "withdraw": await withdraw_json(uow, user, utc_now()),
     }
 
 

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
 import { ru } from "../../src/i18n/ru";
-import { owner } from "../../src/i18n/owner";
+import { ru as owner } from "../../src/i18n/owner/ru";
 
 const files = import.meta.glob("../../src/i18n/*.ts", { eager: true }) as Record<string, { default?: Record<string, string> }>;
 const langs = Object.fromEntries(Object.entries(files).map(([p, m]) => [p.match(/(\w+)\.ts$/)![1], (m.default ?? {}) as Record<string, string>]));
@@ -37,15 +37,12 @@ describe("translations", () => {
   }
 });
 
-// the owner's texts travel in his own file (src/screens/owner.ts): the same rules, and the players' dictionaries hold none of them
-describe("the owner's translations", () => {
-  const known = Object.keys(owner.ru);
-  for (const [l, m] of Object.entries(owner)) {
-    it(`${l}: exactly the Russian keys, the same placeholders`, () => {
-      expect(Object.keys(m).sort()).toEqual([...known].sort());
-      for (const [k, v] of Object.entries(m)) expect(holes(v, l), `${l} ${k}`).toEqual(holes(owner.ru[k]));
-    });
-  }
+// the owner's texts travel in the owner's own file (src/screens/owner.ts), in Russian only; the players' dictionaries hold none of them
+describe("the owner's texts", () => {
+  const known = Object.keys(owner);
+  it("parse as Russian messages", () => {
+    for (const [k, v] of Object.entries(owner)) expect(() => new IntlMessageFormat(v, "ru"), k).not.toThrow();
+  });
   it("are apart from the players'", () => expect(known.filter((k) => k in ru)).toEqual([]));
   it("have every key the owner's screens name, and no other", () => {
     const src = import.meta.glob("../../src/**/*.ts", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
