@@ -44,7 +44,9 @@
     "web_not_moved": "Dieses Website-Konto kann nicht übertragen werden: Zu deinem Telegram wurden bereits zwei Website-Konten übertragen.\n\nMach hier in Telegram weiter: Käufe, Spiele und Archiv funktionieren genauso.",
     "web_video": "🎬 Ihr Video ist fertig!\n\nSie können es in Telegram ansehen: Tippen Sie auf die Schaltfläche unten, das Video wartet bereits im Bot auf Sie.\n\nDer Bot öffnet sich nicht? Schreiben Sie dem Manager, er schickt Ihnen das Video persönlich.",
     "stars_bought": "✅ Die Sterne wurden deinem Spielguthaben gutgeschrieben!",
-    "game_prize": "🎁 Das Video gehört dir – ein Preis vom Glücksrad. Schau rein:"
+    "game_prize": "🎁 Das Video gehört dir – ein Preis vom Glücksrad. Schau rein:",
+    "luck_profile": "🍀 Glückszone",
+    "stars_topup": "⭐ Wie viele Sterne aufladen?"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -79,7 +81,10 @@
     "🎬 Купить видео −50%": "🎬 Videos kaufen −50 %",
     "🎟 5 попыток": "🎟 5 Versuche",
     "🎞 Пробники": "🎞 Vorschauen",
-    "🔑 Код для входа": "🔑 Anmeldecode"
+    "🔑 Код для входа": "🔑 Anmeldecode",
+    "⭐ Пополнить": "⭐ Aufladen",
+    "💸 Вывести": "💸 Auszahlen",
+    "▶️ Играть": "▶️ Spielen"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Sie haben diesen Gutscheincode bereits verwendet.",
@@ -248,6 +253,14 @@
     "Такого сундука нет.": "Diese Truhe gibt es nicht.",
     "Не хватает звёзд. Пополните счёт.": "Nicht genug Sterne. Lade dein Guthaben auf.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} Versuch – {stars} ⭐ ({price})",
-    "{count} попыток — {stars} ⭐ ({price})": "{count} Versuche – {stars} ⭐ ({price})"
+    "{count} попыток — {stars} ⭐ ({price})": "{count} Versuche – {stars} ⭐ ({price})",
+    "⭐ {count}": "⭐ {count}",
+    "⭐ Звёзды — {count}": "⭐ Sterne — {count}",
+    "🔑 Ключи — {count}": "🔑 Schlüssel — {count}",
+    "🏷 Скидка на видео −{percent}% до {time}": "🏷 Videorabatt −{percent}% bis {time}",
+    "Окно вывода откроется при первом входе в секретную комнату с ключом": "Das Auszahlungsfenster öffnet sich, wenn du den geheimen Raum zum ersten Mal mit einem Schlüssel betrittst",
+    "⏳ До вывода {days} {word}": "⏳ Auszahlung in {days} T.",
+    "✅ Можно вывести {count} ★": "✅ Du kannst {count} ★ auszahlen",
+    "До вывода не хватает {count} ★": "Bis zur Auszahlung fehlen {count} ★"
   }
 }

@@ -44,7 +44,9 @@
     "web_not_moved": "Esta cuenta del sitio web no se puede trasladar: ya se han trasladado dos cuentas del sitio a tu Telegram.\n\nContinúa aquí, en Telegram: las compras, los juegos y el archivo funcionan igual.",
     "web_video": "🎬 ¡Tu vídeo está listo!\n\nPuedes verlo en Telegram: pulsa el botón de abajo, el vídeo ya te espera en el bot.\n\n¿El bot no se abre? Escribe al mánager y te enviará el vídeo personalmente.",
     "stars_bought": "✅ ¡Las estrellas se han abonado a tu saldo de juegos!",
-    "game_prize": "🎁 El vídeo es tuyo: premio de la Rueda de la suerte. Míralo:"
+    "game_prize": "🎁 El vídeo es tuyo: premio de la Rueda de la suerte. Míralo:",
+    "luck_profile": "🍀 Zona de suerte",
+    "stars_topup": "⭐ ¿Cuántas estrellas recargar?"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -79,7 +81,10 @@
     "🎬 Купить видео −50%": "🎬 Comprar vídeos −50 %",
     "🎟 5 попыток": "🎟 5 intentos",
     "🎞 Пробники": "🎞 Avances",
-    "🔑 Код для входа": "🔑 Código de acceso"
+    "🔑 Код для входа": "🔑 Código de acceso",
+    "⭐ Пополнить": "⭐ Recargar",
+    "💸 Вывести": "💸 Retirar",
+    "▶️ Играть": "▶️ Jugar"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Ya has usado este código promocional.",
@@ -248,6 +253,14 @@
     "Такого сундука нет.": "No existe ese cofre.",
     "Не хватает звёзд. Пополните счёт.": "No tienes suficientes estrellas. Recarga tu saldo.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} intento — {stars} ⭐ ({price})",
-    "{count} попыток — {stars} ⭐ ({price})": "{count} intentos — {stars} ⭐ ({price})"
+    "{count} попыток — {stars} ⭐ ({price})": "{count} intentos — {stars} ⭐ ({price})",
+    "⭐ {count}": "⭐ {count}",
+    "⭐ Звёзды — {count}": "⭐ Estrellas — {count}",
+    "🔑 Ключи — {count}": "🔑 Llaves — {count}",
+    "🏷 Скидка на видео −{percent}% до {time}": "🏷 Descuento en vídeos −{percent}% hasta las {time}",
+    "Окно вывода откроется при первом входе в секретную комнату с ключом": "La ventana de retiro se abre la primera vez que entras en la sala secreta con una llave",
+    "⏳ До вывода {days} {word}": "⏳ Retiro en {days} d.",
+    "✅ Можно вывести {count} ★": "✅ Puedes retirar {count} ★",
+    "До вывода не хватает {count} ★": "Faltan {count} ★ para retirar"
   }
 }
