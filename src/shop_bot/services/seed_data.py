@@ -13,7 +13,7 @@ BACK_MAIN = back("⬅️ Назад", "screen:main")
 BACK_VIDEOS = back("⬅️ Назад", "sys:videos")
 BACK_VIDEOS_REGULAR = back("⬅️ Назад", "sys:videos_regular")
 ARCHIVE_HOME = [[b("📂 Мой архив", "sys:archive")], [b("🏠 В главное меню", "screen:main")]]
-SAMPLES = b("🎞 Пробники", "sys:samples")  # the bot hides it while no sample is shown
+SAMPLES = b("🎞 Пробники", "sys:samples", "primary")  # the bot hides it while no sample is shown
 VIDEO_SCREENS: dict[str, dict] = {
     "videos": {
         "title": "Купить видео",
@@ -36,7 +36,7 @@ VIDEO_SCREENS: dict[str, dict] = {
         ),
         "rows": [
             [b("Количество", "slot:video_options")],
-            [b("✍️ Своё количество", "sys:video_custom", "success")],
+            [b("✍️ Своё количество", "sys:video_custom", "primary")],
             [SAMPLES],
             [BACK_VIDEOS],
         ],
@@ -281,7 +281,7 @@ SCREENS: dict[str, dict] = {
         "text": "📂 Мой архив",
         "rows": [
             [b("Листание", "slot:archive_pages")],
-            [b("🔄 Обновить", "sys:archive")],
+            [b("🔄 Обновить", "sys:archive", "primary")],
             [BACK_MAIN],
         ],
     },
@@ -290,6 +290,9 @@ SCREENS: dict[str, dict] = {
     "support": {
         "title": "Поддержка",
         "text": "💬 Поддержка\n\nЕсть вопрос или проблема? Напиши нашему менеджеру.",
-        "rows": [[b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport")], [BACK_MAIN]],
+        "rows": [
+            [b("✉️ Написать менеджеру", "url:https://t.me/lbwssupport", "primary")],
+            [BACK_MAIN],
+        ],
     },
 }

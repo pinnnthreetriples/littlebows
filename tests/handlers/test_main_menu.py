@@ -57,7 +57,9 @@ async def test_the_archive_is_empty_before_a_video(client: Chatter) -> None:
     await client.say("/start")
     await client.tap("📂 Мой архив")
     assert client.text() == f"📂 Мой архив\n\n{EMPTY}"
+    assert client.rich() == f"<h3>📂 Мой архив</h3><blockquote>{EMPTY}</blockquote>"
     assert client.buttons() == ["🔄 Обновить", "Назад"]
+    assert client.markup().inline_keyboard[0][0].style == "primary"
 
 
 async def test_the_archive_lists_the_links_newest_first(
@@ -103,6 +105,7 @@ async def test_support_is_a_link_to_the_manager_with_a_way_back(client: Chatter)
     assert client.text() == "💬 Поддержка\n\nЕсть вопрос или проблема? Напиши нашему менеджеру."
     assert client.buttons() == ["✉️ Написать менеджеру", "Назад"]
     assert client.markup().inline_keyboard[0][0].url == MANAGER
+    assert client.markup().inline_keyboard[0][0].style == "primary"
     await client.press("Назад")
     assert client.menu()[0] == ["🎬 Купить видео", "🍀 Зона удачи"]
 
@@ -132,6 +135,12 @@ async def test_an_old_support_link_is_a_plain_start(
     async with sessionmaker() as session:
         user = await session.get(User, USER_ID)
         assert user is not None and user.source is None
+
+
+async def test_the_main_menu_says_its_one_line_as_plain_text(client: Chatter) -> None:
+    await client.say("/start")
+    await client.say("/start")
+    assert client.rich() == "<p>Выбери раздел в меню внизу.</p>"
 
 
 def _menu_messages(client: Chatter) -> list[int]:
