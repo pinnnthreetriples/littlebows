@@ -137,14 +137,17 @@ export const homeLook = {
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
      *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
     chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
-    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 228, badgeDx: 68, badgeY: 409,
+    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 244, badgeDx: 68, badgeY: 409,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     meterY: 620, burstDrop: 52, turboBurstY: 588,
-    /** a window too low for the composition as drawn: the gaps give way first — the room over the wheel, the gap between the
-     *  plate and the cards down to `tight.cardGap`, the peek of the section below the cards. Still too low (owner 2026-12-18,
-     *  replacing 2026-12-15: «да сделай больше»): the wheel keeps the size its width gives it, smaller only as far as the hero
-     *  itself would not fit, and the plate and the cards go below the fold */
-    tight: { cardGap: 8 },
+    /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
+     *  the wheel): the gaps give way first — the room over the wheel, the gap between the plate and the cards down to
+     *  `tight.cardGap`, the peek of the section below the cards — then the wheel gets smaller, not under `minK` of the size
+     *  the window's width gives it (the accepted 0.93), and under that only so far as the cards would leave the window */
+    tight: { cardGap: 8 }, minK: 0.93,
+    /** px the door's key plate reaches under its drawn height (its 9-slice frame never gets shorter than its corners + 1): the plate under
+     *  the hero keeps its grid step from it even when the door, not the ticket, is the hero's lowest part */
+    doorPad: 1,
   },
   /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
    *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */
