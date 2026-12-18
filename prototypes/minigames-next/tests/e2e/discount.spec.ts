@@ -8,7 +8,7 @@
 //     its ONE plain line share a left edge (±1 px), the line is at least 12 px and never squeezed, the pill is as wide at
 //     every second of the clock (digits in cells of one width).
 //   - Data: the plate, the «ЛИЧНАЯ СКИДКА» sheet and the tag in it show the player's own discount (demo: ?disc=N,
-//     ?disc=0 none, ?disct=N seconds left); one- and three-digit percents fit without squeezing under 0.8; a discount
+//     none without it, ?disct=N seconds left); one- and three-digit percents fit without squeezing under 0.8; a discount
 //     won on the wheel shows at once if it is the bigger one; the plate goes when the time runs out.
 import { test, expect, type Page } from "./fast";
 import { HASH, QUERY, installTelegram, mockServer, stateBody } from "../bot/tg";
@@ -22,7 +22,7 @@ type Rects = Record<"wheel" | "ticket" | "tag" | "cards", Box> & Record<"plate" 
 const gap = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
 const rects = (page: Page) => probe<Rects>(page, "hook", "homeRects");
 
-const TICKETS: [string, string][] = [["free", ""], ["×N", "&free=0&tr=3"], ["buy", "&free=0&tr=0&bal=0"], ["no discount", "&disc=0"]];
+const TICKETS: [string, string][] = [["free", "&disc=50"], ["×N", "&disc=50&free=0&tr=3"], ["buy", "&disc=50&free=0&tr=0&bal=0"], ["no discount", ""]];
 for (const [w, h] of SIZES)
   for (const [name, q] of TICKETS)
     test(`plate room ${w}x${h} ${name}`, async ({ page }) => {
@@ -34,7 +34,7 @@ for (const [w, h] of SIZES)
         await probe(page, "freeze", 33_000 + i * 360);
         await page.waitForTimeout(400);
         const r = await rects(page);
-        expect(!!r.plate, "the plate is there with a discount, not without").toBe(!q.includes("disc=0"));
+        expect(!!r.plate, "the plate is there with a discount, not without").toBe(q.includes("disc="));
         expect(r.door, "the door with its keys is on the home").not.toBeNull();
         const under = r.plate ?? r.cards;
         for (const part of ["wheel", "ticket", "tag", "door", "keys"] as const) {
@@ -52,7 +52,7 @@ const mid = (b: Box) => b.y + b.h / 2;
 for (const [w, h] of SIZES)
   test(`plate look ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    const errors = await open(page, "q=low&keys=2");
+    const errors = await open(page, "q=low&keys=2&disc=50");
     const r = await rects(page);
     const p = r.plateParts!;
     expect(p, "the plate's parts").toBeTruthy();
@@ -111,7 +111,8 @@ for (const [w, h] of SIZES)
 for (const [w, h] of [[320, 480], [390, 844]] as const)
   test(`the discount window's prices are in stars ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    expect(await open(page, "q=low&show=2&to=2")).toEqual([]);
+    // ?show opens the window without a spin (no win is credited): the 20 % is given as held, so the window has its price
+    expect(await open(page, "q=low&show=2&to=2&disc=20")).toEqual([]);
     await expect.poll(async () => !!find(await texts(page), /^КУПИТЬ$/), { timeout: 30_000 }).toBe(true);
     await page.waitForTimeout(3500);
     const t = (await texts(page)).filter((x) => !x.off);
@@ -129,8 +130,9 @@ const tapText = async (page: Page, re: RegExp) => {
 
 test("the plate shows the player's discount; none, no plate", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // without ?disc the demo player has no discount: no plate until one is won
   expect(await open(page, "q=low")).toEqual([]);
-  expect(find(await texts(page), /^СКИДКА −50%$/), "the demo's default").toBeTruthy();
+  expect((await texts(page)).filter((x) => /^СКИДКА/.test(x.text)), "no plate by default").toEqual([]);
   await open(page, "q=low&disc=25");
   const t = await texts(page);
   expect(find(t, /^СКИДКА −25%$/)).toBeTruthy();

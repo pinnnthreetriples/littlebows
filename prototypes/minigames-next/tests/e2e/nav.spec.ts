@@ -25,7 +25,7 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
   await page.setViewportSize({ width: 390, height: 844 });
   const paths: string[] = [];
   page.on("framenavigated", (f) => f === page.mainFrame() && paths.push(new URL(f.url()).pathname));
-  await open(page, `q=high&${query}`);
+  await open(page, `q=high&disc=50&${query}`);
   const start = await page.evaluate(() => location.pathname);
   if (!/show=/.test(query)) {
     await expect.poll(async () => (await texts(page)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/СКИДКА/);

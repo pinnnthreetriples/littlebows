@@ -61,9 +61,10 @@ export const offerLeft = (o: Offer): number => Math.max(0, Math.ceil(o.end - clo
 const better = (a: Offer | null, b: Offer): Offer => (!a || b.pct > a.pct || (b.pct === a.pct && b.end < a.end) ? b : a);
 
 // ---- demo world (old game's demo values) ----
-/** the demo's discount: ?disc=25 (any percent), ?disc=0 for none, ?disct=5 seconds left; without the flags 50 % with
- * 23:59:41 left; a discount won on the demo's wheel lasts DEMO_HOURS */
-const DEMO_OFFER = { pct: 50, left: 86381 };
+/** the demo's discount: ?disc=25 (any percent), ?disct=5 seconds left (else 23:59:41); without ?disc none, as a player
+ * has none until it is won (owner 2026-12-18: «скидка должна появляться только тогда, когда она реально выпала»); a
+ * discount won on the demo's wheel lasts DEMO_HOURS */
+const DEMO_OFFER = { pct: 0, left: 86381 };
 /** the demo's price of a video in stars (the server's default `video_price_stars`) */
 const DEMO_VIDEO_STARS = 80;
 const DEMO_HOURS = 24;
