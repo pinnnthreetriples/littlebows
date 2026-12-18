@@ -3,7 +3,7 @@
 // paths: trio-<variant>[-none], deck<N>-<variant>[-none] (N videos), e.g. trio-1 deck5-1 deck10-2-none.
 // Each path leaves numbered frames <path>-NN.png at 390 × 844 and a contact sheet is made by tools outside (ffmpeg / PIL).
 import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { GL_ARGS } from "./gl.mjs";
 
 const [base, out, ...paths] = process.argv.slice(2);
@@ -54,7 +54,7 @@ for (const path of paths) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   let n = 0;
-  const shot = async (label = "") => process.env.PEEK_CPU || process.env.PEEK_REC ? wait(150) : page.screenshot({ path: `${out}/${path}-${String(n++).padStart(2, "0")}${label ? "-" + label : ""}.png` });
+  const shot = async (label = "") => process.env.PEEK_CPU || process.env.PEEK_REC || process.env.PEEK_CAST ? wait(150) : page.screenshot({ path: `${out}/${path}-${String(n++).padStart(2, "0")}${label ? "-" + label : ""}.png` });
   const burst = async (count, every) => {
     for (let i = 0; i < count; i++) {
       await shot();
@@ -64,6 +64,18 @@ for (const path of paths) {
   const q = kind === "trio" ? "trio=1&bal=500&keys=0" : `keys=0&show=${kind === "deck10" ? 7 : 4}&cards=${kind.slice(4)}`;
   await page.goto(`${base}index.html?demo&lang=ru&q=high&bar=0&${q}&peek=${v}${none ? "&nopiece" : ""}`);
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60000 });
+  // PEEK_CAST=1: the screen's frames from here on (no loading screen), <out>/cast-<path>/<ms>.jpg, for an animation
+  let cast = null;
+  if (process.env.PEEK_CAST) {
+    const dir = `${out}/cast-${path}`;
+    mkdirSync(dir, { recursive: true });
+    cast = await page.context().newCDPSession(page);
+    cast.on("Page.screencastFrame", (f) => {
+      writeFileSync(`${dir}/${String(Math.round(f.metadata.timestamp * 1000)).padStart(16, "0")}.jpg`, Buffer.from(f.data, "base64"));
+      void cast.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => undefined);
+    });
+    await cast.send("Page.startScreencast", { format: "jpeg", quality: 80, everyNthFrame: 1 });
+  }
   if (kind === "trio") {
     await page.waitForFunction(() => !!window.__probe.hook("trio"), null, { timeout: 30000 });
     await wait(2600);
@@ -109,6 +121,7 @@ for (const path of paths) {
     console.log(path, `fps ${(1000 / avg).toFixed(0)}, p95 ${p95.toFixed(0)} ms, frames over 50 ms: ${f.filter((x) => x > 50).length} of ${f.length}`);
   }
   console.log(path, n, "frames");
+  if (cast) await cast.send("Page.stopScreencast").catch(() => undefined);
   await page.close();
   await context.close();
   if (rec) await page.video()?.saveAs(`${out}/${path}.webm`);
