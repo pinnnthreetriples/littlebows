@@ -14,12 +14,14 @@ branch_labels = None
 depends_on = None
 
 OLD = "🌐 Choose your language\nВыбери язык"
+OLDER = "🌐 Choose your language\nВыберите язык"  # x2langtext's text, never reseeded since
 NEW = "🌐 Choose your language"
 SET_TEXT = sa.text("UPDATE screens SET text = :new WHERE \"key\" = 'language' AND text = :old")
 
 
 def upgrade() -> None:
-    op.get_bind().execute(SET_TEXT, {"new": NEW, "old": OLD})
+    for old in (OLD, OLDER):
+        op.get_bind().execute(SET_TEXT, {"new": NEW, "old": old})
 
 
 def downgrade() -> None:
