@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.room import RoomSector, RoomSpin, StarMove
+from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 
 
@@ -115,6 +115,61 @@ class WalletRepo:
             StarMove.user_id == user_id, StarMove.kind == "win"
         )
         return int(await self.session.scalar(stmt) or 0)
+
+    async def payout_by_request(self, request_id: str) -> Payout | None:
+        return await self.session.scalar(select(Payout).where(Payout.request_id == request_id))
+
+    async def add_payout(self, user_id: int, amount: int, request_id: str) -> Payout:
+        payout = Payout(user_id=user_id, amount=amount, request_id=request_id, status="new")
+        self.session.add(payout)
+        await self.session.flush()
+        return payout
+
+    async def payout(self, payout_id: int) -> Payout | None:
+        return await self.session.get(Payout, payout_id)
+
+    async def payouts(self, status: str, limit: int) -> list[tuple[Payout, str, str]]:
+        """The payouts in `status`, newest first, with the player's first name and username."""
+        stmt = (
+            select(Payout, User.first_name, func.coalesce(User.username, ""))
+            .join(User, User.id == Payout.user_id)
+            .where(Payout.status == status)
+            .order_by(Payout.id.desc())
+            .limit(limit)
+        )
+        return [
+            (p, str(name), str(nick)) for p, name, nick in (await self.session.execute(stmt)).all()
+        ]
+
+    async def payouts_waiting(self) -> int:
+        stmt = select(func.count()).select_from(Payout).where(Payout.status == "new")
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def withdraw_ready(
+        self, started_before: datetime, least: int, limit: int
+    ) -> list[tuple[int, str | None]]:
+        """Players whose window began before `started_before` (so its days are over), who have at
+        least `least` stars (they can take them out) and were not told yet: (user id, language), not
+        blocked, not banned, Telegram only."""
+        stmt = (
+            select(User.id, User.lang)
+            .where(
+                User.withdraw_started_at <= started_before,
+                User.game_stars >= least,
+                User.withdraw_notified.is_(False),
+                User.platform == "tg",
+                User.blocked.is_(False),
+                User.banned.is_(False),
+            )
+            .order_by(User.id)
+            .limit(limit)
+        )
+        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
+
+    async def mark_withdraw_notified(self, user_id: int, notified: bool = True) -> None:
+        await self.session.execute(
+            update(User).where(User.id == user_id).values(withdraw_notified=notified)
+        )
 
 
 def iso(moment: datetime) -> str:

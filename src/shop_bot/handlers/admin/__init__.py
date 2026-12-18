@@ -17,6 +17,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     notice_inputs,
     notices,
     order_card,
+    payouts,
     premium_inputs,
     premium_offers,
     promo_wizard,
