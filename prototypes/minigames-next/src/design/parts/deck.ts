@@ -36,8 +36,9 @@ export const deckLook = {
     /** the arch: its left half from the middle leftwards (the right half mirrored), top y */
     arch: { w: 205, y: 8 },
     crown: { w: 85, y: -6 },
-    /** the curtains: left edge x (the right one mirrored), top y */
-    curtain: { w: 110, x: -213, y: 14 },
+    /** the curtains hang from the screen's edges, whatever its width (owner 2026-12-18: on a wide screen they stood
+     *  away from the edges and from the top): `x` past the left edge (the right one mirrored), top `y` (above the top) */
+    curtain: { w: 110, x: -18, y: -8 },
     /** the spotlights hang on the arch (owner 2026-12-17: they hung on nothing): the clamp's rail lies `y` down, the bolt
      *  the lamp turns on `x` from the middle (mirrored on the right); the lamp `w` wide, its bolt and the middle of its
      *  glass, where the beam starts (shares of its picture); the clamp as wide as `mount.w` of the lamp, its bolt at

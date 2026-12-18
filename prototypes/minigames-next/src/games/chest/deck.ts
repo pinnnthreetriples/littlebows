@@ -104,7 +104,9 @@ export class Deck {
     const sold = this.early.filter(([, k]) => k === "s").length;
     // on the buttons' grid: as wide as their row, `gap` above their tops (owner 2026-12-18: «отступы проверь»)
     const C = L.choice, CR = uiLook.lampButton.choice.ratio, btnTop = env.h - C.bottom - (this.buttonW() * CR.h) / CR.w / 2;
-    this.nest = new KeyNest(Math.min(uiLook.bubble.maxW, env.w - 2 * C.side), sold ? null : this.hintWords(), sold, env.run);
+    // exactly the row's width: on a screen wider than the phone the buttons stop growing, and the hint stood out past them
+    // (owner 2026-12-18: «плашка слишком широкая по отношению к кнопкам»)
+    this.nest = new KeyNest(2 * this.buttonW() + C.gutter, sold ? null : this.hintWords(), sold, env.run);
     this.nest.position.set(this.geo.cx, btnTop - L.nest.gap - this.nest.frame.h / 2);
     this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s, this.nest.frame.y - L.nest.pad.gap);
     this.nest.alpha = 0;
