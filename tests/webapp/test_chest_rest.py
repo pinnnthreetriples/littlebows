@@ -70,7 +70,9 @@ async def test_without_the_switch_the_page_gets_no_pieces_and_the_others_go_back
     assert answer["rest"] is None
     lines, _, mine = await owned(sessionmaker, body["order_id"])
     assert len(lines) == 1 and mine == 1
-    assert (await web.get(next(iter(made.values())))).status == 404  # no piece is served while the switch is off
+    assert (
+        await web.get(next(iter(made.values())))
+    ).status == 404  # no piece is served while the switch is off
 
 
 @pytest.mark.usefixtures("peek_on")
