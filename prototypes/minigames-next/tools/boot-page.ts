@@ -7,14 +7,13 @@ import { bootCss, bootHtml } from "../src/design/boot-css";
 import { bootLook as B } from "../src/design/parts/boot";
 import { backdropLook } from "../src/design/parts/backdrop";
 
-export function bootPage(demo: boolean): Plugin {
-  // the bot's page carries only the chosen variant; the demo carries all of them (?boot=1|2|3)
-  const vs = demo ? B.variants : [B.variant];
+export function bootPage(): Plugin {
   const script = (): string => {
     const St = backdropLook.stage;
     const data = {
       art: "./assets/home/", w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
-      steps: B.steps, creep: B.creep, from: B.shade.from, to: B.shade.to, stage: B.spots.box.w, wide: B.wide.ratio, boot: "./assets/boot/", pick: demo, variants: B.variants.map(String), holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000,
+      steps: B.steps, creep: B.creep, from: B.shade.from, to: B.shade.to, holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000, openMs: B.open.s * 1000, fadeAt: B.end.fadeAt,
+      stagger: B.bulb.stagger, staggerMax: B.bulb.staggerMax,
     };
     // the comments and the indents stay here: the page carries only the code
     const code = (file: string): string => readFileSync(new URL(`../src/boot/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n")
@@ -28,8 +27,8 @@ export function bootPage(demo: boolean): Plugin {
       handler(html) {
         // the lab's pages have no loading screen: their html has neither mark
         return html
-          .replace("<!--boot-css-->", () => `<style>${bootCss(vs)}</style>`)
-          .replace("<!--boot-->", () => `${bootHtml(vs)}<script>${script()}</script>`);
+          .replace("<!--boot-css-->", () => `<style>${bootCss()}</style>`)
+          .replace("<!--boot-->", () => `${bootHtml()}<script>${script()}</script>`);
       },
     },
   };

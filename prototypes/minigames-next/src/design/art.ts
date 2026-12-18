@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "boot";
+export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -118,8 +118,6 @@ export const art = {
   bg_glow: a("bg_glow.png", "home", 64),
   dice_sq: big("dice_sq.jpg", "home", 200),
   mines_sq: big("mines_sq.jpg", "home", 200), // the hats of «Сапёр», composed by tools/polish/sapper-tile.py
-  // ---- boot: the loading screen's second variant: lamps and beams (design/parts/boot.ts). The page itself shows them as plain pictures; the game never loads this bundle ----
-  boot_lamp: big("boot_lamp.webp", "boot", 90), boot_beam: big("boot_beam.webp", "boot", 128),
   // ---- win window ----
   winrays: big("winrays.jpg", "win", 360),
   rays_common: big("rays_common.jpg", "win", 360),
@@ -153,7 +151,7 @@ export const art = {
   sc_curtain: a("sc_curtain.webp", "chest", 410),
   sc_spot_lamp: a("sc_spot_lamp.webp", "chest", 90), // the spotlight in two parts: the lamp, which turns on its bolt,
   sc_spot_mount: a("sc_spot_mount.webp", "chest", 72), // and its clamp on a piece of rail, which holds still
-  sc_beam: a("boot_beam.webp", "chest", 128), // the loading page's beam, for the stage's spotlights
+  sc_beam: a("boot_beam.webp", "chest", 128), // the stage's spotlights' beam
   sc_chain: a("sc_chain.webp", "chest", 80),
   sc_podium: a("sc_podium.webp", "chest", 350),
   bt_rim_box: a("bt_rim_box.webp", "chest", 200), // the gold frame of ПРОДАТЬ / ОСТАВИТЬ (tools/make-frames.mjs)

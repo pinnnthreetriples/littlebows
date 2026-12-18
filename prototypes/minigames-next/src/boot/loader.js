@@ -6,37 +6,30 @@
 (function () {
   var D = __BOOT__;
   var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic"), shade = root.querySelector(".shade");
-  var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null, v = root.dataset.v;
-  // the demo carries every variant: ?boot=2 picks one
-  if (D.pick && D.variants.indexOf(q.get("boot")) >= 0) { v = q.get("boot"); root.dataset.v = v; }
-  var lights = [].slice.call(root.querySelectorAll(".v" + v + " [data-at]" + (v === "1" ? ",.b" : "")));
+  var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
+  var lights = [].slice.call(root.querySelectorAll("[data-at]"));
   lights.forEach(function (l) { l.at = +l.dataset.at; });
+  lights.sort(function (a, b) { return a.at - b.at; });
+  var next = 0; // the first light that is not on yet (they come on in their order)
 
   // the same files the game will ask for (core/quality.ts): sharp ones for a strong phone
   var mem = navigator.deviceMemory, cls = (/Telegram-Android\/[^(]*\([^)]*;\s*(LOW|AVERAGE|HIGH)\)/i.exec(ua) || [])[1];
   cls = cls && cls.toUpperCase();
   var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4;
   var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
-  if (sharp) root.dataset.sharp = "1"; // the variant's own pictures take the same size
-  var left = 2; // the curtain and the portal show together
+  var left = 3; // the curtain's two halves and the portal show together
   [].forEach.call(root.querySelectorAll(".full"), function (im) {
-    im.onload = function () { if (--left) return; root.classList.add("art"); load(); };
+    im.onload = function () { if (--left) return; root.classList.add("art"); };
     im.setAttribute("fetchpriority", "high");
     im.src = D.art + im.dataset.p + (sharp ? "@2x" : "") + ".webp";
   });
-
-  // the variant's own pictures (the second one's lamps and beams), after the foyer's
-  function load() {
-    [].forEach.call(root.querySelectorAll(".v" + v + " img[data-a]"), function (im) { im.src = D.boot + im.dataset.a + (sharp ? "@2x" : "") + ".webp"; });
-  }
 
   // the place of ui/pixi/backdrop.ts (Backdrop.place, the foyer)
   function lay() {
     var w = innerWidth, h = innerHeight, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
     var cy = h * (w > h ? D.focusY.landscape : D.focusY.portrait), y = Math.max(h - bot, Math.min(top, cy));
-    root.dataset.wide = w > h * D.wide ? "1" : "";
     box = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s };
-    pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;font-size:" + (box.w * D.stage) / 100 + "px"; // 1em = a hundredth of the stage's width
+    pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
   lay();
   addEventListener("resize", lay);
@@ -48,7 +41,11 @@
     p = x;
     root.style.setProperty("--p", p.toFixed(3));
     if (shade) shade.style.transform = "translateY(" + -(1 - (D.from + (D.to - D.from) * p)) * 50 + "%)"; // not-look: 50 % of the shade = one picture (the shade is 200 % tall: design/boot-css.ts)
-    for (var i = 0; i < lights.length; i++) if (lights[i].at <= p) lights[i].classList.add("on");
+    // the bulbs that this move passes come on one after another, not all in one frame
+    for (var k = 0; next < lights.length && lights[next].at <= p; next++, k++) {
+      lights[next].style.setProperty("--d", Math.min(k * D.stagger, D.staggerMax).toFixed(2) + "s");
+      lights[next].classList.add("on");
+    }
   }
   function creep() {
     var t = (Date.now() - since) / 1000;
@@ -71,9 +68,13 @@
       if (!root.parentNode) return;
       removeEventListener("resize", lay);
       if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
+      // the flare is seen first, then the curtains part onto the home, and the rest of the screen fades while they gather
       setTimeout(function () {
-        root.classList.add("out");
-        setTimeout(function () { root.remove(); }, D.fadeMs);
+        root.classList.add("open");
+        setTimeout(function () {
+          root.classList.add("out");
+          setTimeout(function () { root.remove(); }, D.fadeMs);
+        }, D.openMs * D.fadeAt);
       }, at ? Math.max(0, D.holdMs - (Date.now() - ended)) : 0);
     },
     lost: function () { root.classList.add("lost"); return root.parentNode ? root : null; },
