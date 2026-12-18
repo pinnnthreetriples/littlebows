@@ -94,7 +94,7 @@ async def test_the_owner_turns_the_preview_on_and_sees_the_counts(
     await add_video(sessionmaker, "big")
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    assert "🎞 Кусочков готово: 1 · больше 20 МБ: 1 · убрано: 0" in admin.text()
+    assert "🎞 Кусочков готово: 1 · слишком большие: 1 · убрано: 0" in admin.text()
     assert len(admin.text()) < 4096  # still one Telegram message
     await admin.press("🎞 Предпоказ видео: выкл")
     async with sessionmaker() as s:

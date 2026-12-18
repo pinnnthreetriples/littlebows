@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.video_peek import VideoPeek
@@ -64,6 +64,17 @@ class VideoPeekRepo:
     async def drop(self, row: VideoPeek) -> None:
         await self.session.delete(row)
         await self.session.flush()  # a `get` after it finds no row
+
+    async def retry_big(self, now: datetime) -> int:
+        """The videos left without a piece for their size go back into the queue (our own Bot API
+        server fetches up to 2 GB); how many."""
+        stmt = (
+            update(VideoPeek)
+            .where(VideoPeek.state == "big")
+            .values(state="failed", attempts=0, next_at=now, error="")
+        )
+        result = await self.session.execute(stmt)
+        return getattr(result, "rowcount", 0) or 0
 
     async def counts(self) -> dict[str, int]:
         """How many videos are in each state (db/models/video_peek.py STATES)."""

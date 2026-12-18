@@ -11,12 +11,14 @@ from aiogram.types import Chat, Document, File, Message
 from shop_bot.config import Settings
 from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
-from shop_bot.services.peek_queue import LIMIT, step
+from shop_bot.repos.uow import Uow
+from shop_bot.services.peek_queue import LIMIT, LOCAL_LIMIT, limit, on_local, step
 from tests.handlers.harness import TEST_TOKEN
 from tests.unit.test_peek_cut import clip
 
 OWNER = 7
 POST = "https://t.me/c/3896212205/{}"
+PIECE = "piece-name"  # noqa: S105 - a piece's file name, not a secret
 
 
 class FakeBot:
@@ -157,3 +159,62 @@ async def test_a_piece_taken_away_while_it_was_cut_is_deleted_and_stays_off(
     row = await peek_of(sessionmaker, link_id)
     assert (row.state, row.token) == ("off", None)
     assert not list(config_.peeks_dir.glob("*.webp"))
+
+
+class LocalBot(FakeBot):
+    """The bot on our own Bot API server: getFile gives a path on the server's disk."""
+
+    class session:  # noqa: N801 - the shape of aiogram's bot.session.api.is_local
+        class api:  # noqa: N801
+            is_local = True
+
+    def __init__(self, video: Path, size: int, disk: Path) -> None:
+        super().__init__(video, size)
+        self.disk = disk
+
+    async def get_file(self, file_id) -> File:
+        shutil.copy(self.video, self.disk)  # the server fetched it from Telegram
+        return File(
+            file_id=file_id, file_unique_id="u", file_size=self.size, file_path=str(self.disk)
+        )
+
+    async def download_file(self, file_path, destination: Path, timeout: int = 30) -> None:
+        shutil.copy(file_path, destination)
+        self.downloads.append(destination)
+
+
+def test_the_limit_is_20_mb_on_the_public_api_and_2_gb_on_our_server(tmp_path: Path) -> None:
+    public, ours = FakeBot(None), LocalBot(tmp_path / "v", 1, tmp_path / "disk")
+    assert (on_local(public), limit(public)) == (False, LIMIT)
+    assert (on_local(ours), limit(ours)) == (True, LOCAL_LIMIT)
+
+
+async def test_on_our_server_a_video_over_20_mb_gets_a_piece_and_the_servers_copy_is_removed(
+    sessionmaker, tmp_path: Path
+) -> None:
+    link_id = await add(sessionmaker, POST.format(11), file_id="stored")
+    disk = tmp_path / "server-copy.mp4"
+    bot = LocalBot(clip(tmp_path / "v.mp4", 1), LIMIT + 1, disk)
+    await step(bot, sessionmaker, config(tmp_path))
+    row = await peek_of(sessionmaker, link_id)
+    assert row.state == "ready" and not disk.exists()
+    assert not bot.downloads[0].exists()
+
+
+async def test_the_ones_too_big_go_back_into_the_queue_once_and_only_they(
+    sessionmaker, tmp_path: Path
+) -> None:
+    big, ready = await add(sessionmaker, POST.format(12)), await add(sessionmaker, POST.format(13))
+    async with sessionmaker() as session:
+        session.add(VideoPeek(link_id=big, state="big", attempts=3, error="", size=LIMIT + 1))
+        session.add(VideoPeek(link_id=ready, state="ready", attempts=1, error="", token=PIECE))
+        await session.commit()
+    now = datetime(2030, 1, 1)
+    async with sessionmaker() as session:
+        assert await Uow(session).peeks.retry_big(now) == 1
+        await session.commit()
+    row = await peek_of(sessionmaker, big)
+    assert (row.state, row.attempts) == ("failed", 0)
+    assert (await peek_of(sessionmaker, ready)).state == "ready"
+    async with sessionmaker() as session:
+        assert await Uow(session).peeks.retry_big(now) == 0
