@@ -1,10 +1,11 @@
-// The tab «НАСТРОЙКИ», three groups: the games (the wheel and «Сапёр» for the players, what the wheel's free tries really gave),
+// The tab «НАСТРОЙКИ», three groups: the games (the owner's practice, the wheel and «Сапёр» for the players, what the wheel's free tries really gave),
 // the tries (the price of one in cents, the reminder and its hour, the bonus for days in a row) and the hidden limits of the free
 // game. Every setting saves itself; a refusal of the server stands under its group.
 import {
   admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, wording,
   type EditorState, type GameInfo, type Settings,
 } from "../../services/admin";
+import { inPractice, setPractice } from "../../services/game";
 import { toast } from "../../ui/dom/toast";
 import { dollars } from "./fmt";
 import { infoRow, noteBlock, tk } from "./kit";
@@ -37,6 +38,14 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
 
   function draw(col: Column): void {
     page.group(col, tk("editor.setGames"), (c, rw) => {
+      // the owner's practice lives on this page alone (services/game.ts): no server is asked to change anything
+      page.toggle(c, rw, {
+        id: "practice", title: tk("editor.setPractice"), hint: tk("editor.hintPractice"), value: inPractice(),
+        set: (on) => void setPractice(on).then(() => {
+          toast(tk(on ? "editor.practiceOn" : "editor.practiceOff"));
+          page.render();
+        }),
+      });
       const wheel = game;
       if (wheel) {
         page.toggle(c, rw, {

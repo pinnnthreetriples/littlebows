@@ -120,6 +120,7 @@ export async function load(): Promise<void> {
     freeEnd = dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null;
     offer = demoOffer();
     wd = demoWithdraw();
+    practiceRestore(dev("owner") !== null);
     emit();
     await checkHeld();
     return;
@@ -143,6 +144,7 @@ export async function load(): Promise<void> {
   roomSectors = s.room.prizes.map((p) => prizeOf({ stars: p.stars }));
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   remember(s.admin === true);
+  practiceRestore(s.admin === true);
   lastWake = Date.now();
   await checkHeld();
 }
@@ -174,6 +176,8 @@ const prizeOfPlay = (res: Play): Prize =>
   prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents, price_stars: res.price_stars });
 /** Asks the server whether the last play still waits for the deck's choice. Never throws. */
 export async function checkHeld(): Promise<boolean> {
+  // the practice keeps its own made-up deck and never opens a real one (its choice would not reach the server)
+  if (practice) return !!held;
   if (DEMO) {
     // ?demo&held=N: a held deck of N videos (to try a reload in the middle of the deck without the server)
     const n = Number(dev("held") ?? 0);
@@ -202,6 +206,70 @@ export function takeHeld(): { play: Play; prize: Prize } | null {
   if (!p) return null;
   lastPlay = p;
   return { play: p, prize: prizeOfPlay(p) };
+}
+
+// ---- «👑 Режим владельца» (owner 2026-12-18): the owner spins the real wheels on the page alone, as the demo does ----
+// No play, spin, chest or deck reaches the server while it is on, so nothing is spent, given or counted; the server is only
+// asked for real blurred pieces and the chests' price (webapp/admin_practice.py, an admin's endpoint). The owner picks the
+// sector a wheel stops on (a tap on it; another tap: chance again). Only the owner may switch it on; the numbers the page
+// shows meanwhile are its own, and the server's come back when it is switched off.
+const PRACTICE_KEY = "lbPractice";
+let practice = false;
+let practiceInfo: { peeks: string[]; chest_price: number } = { peeks: [], chest_price: 0 };
+const picks = { wheel: null as number | null, room: null as number | null };
+const practiceSubs = new Set<(on: boolean) => void>();
+/** The owner's practice is on. */
+export const inPractice = (): boolean => practice;
+export const onPractice = (f: (on: boolean) => void): (() => void) => (practiceSubs.add(f), () => practiceSubs.delete(f));
+/** The keys a chip or the door shows: in practice the room needs none («∞»). */
+export const keysShown = (n: number): number => (practice ? Infinity : n);
+/** The sector the owner picked on a wheel (null: chance). */
+export const pickOf = (w: "wheel" | "room"): number | null => (practice ? picks[w] : null);
+/** A tap on sector `i`: it is picked; a tap on the picked one gives it back to chance. */
+export function pickSector(w: "wheel" | "room", i: number): number | null {
+  picks[w] = picks[w] === i ? null : i;
+  return picks[w];
+}
+async function practiceLoad(): Promise<void> {
+  if (DEMO) return;
+  practiceInfo = await call<{ peeks: string[]; chest_price: number }>("/api/admin/practice").catch(() => practiceInfo);
+}
+/** Switches the practice; only for the owner. Off: the server's numbers are read again and a made-up deck is dropped. */
+export async function setPractice(on: boolean): Promise<void> {
+  if (on && !(await isOwner())) return;
+  practice = on;
+  picks.wheel = picks.room = null;
+  try {
+    localStorage.setItem(PRACTICE_KEY, on ? "1" : "0");
+  } catch {
+    /* storage off: the practice lasts this page */
+  }
+  if (on) await practiceLoad();
+  else {
+    held = null;
+    lastPlay = null;
+    await refresh().catch(() => undefined);
+  }
+  practiceSubs.forEach((f) => f(on));
+  emit();
+}
+function practiceRestore(owner: boolean): void {
+  let stored = false;
+  try {
+    stored = localStorage.getItem(PRACTICE_KEY) === "1";
+  } catch {
+    /* storage off */
+  }
+  practice = owner && stored;
+  if (practice) void practiceLoad();
+}
+/** The practice's pieces for `n` videos, in turn ("" when there are none). */
+const practicePeeks = (n: number): string[] => Array.from({ length: n }, (_, i) => practiceInfo.peeks[i % Math.max(1, practiceInfo.peeks.length)] ?? "");
+/** The made-up cards of a practice deck of `n` videos, with real pieces; null outside the practice. */
+export function practiceCards(n: number): { id: number; name: string; peek: string | null }[] | null {
+  if (!practice) return null;
+  const urls = practicePeeks(n);
+  return Array.from({ length: n }, (_, i) => ({ id: i + 1, name: t("deck.video", { n: i + 1 }), peek: urls[i] || null }));
 }
 
 // ---- the owner sees the editor's gear (/api/state says `admin` to him alone) ----
@@ -249,6 +317,7 @@ export async function refresh(): Promise<void> {
   state = s;
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   remember(s.admin === true);
+  if (practice && s.admin !== true) practice = false;
   // the wheel itself, while no spin is asked: an edited (or emptied) wheel is noted; the idle home starts the page over
   if (!asking) {
     try {
@@ -289,7 +358,7 @@ export async function onReturn(busy: () => boolean): Promise<boolean> {
 
 /** What the next spin costs: a try, stars, or nothing possible. */
 export function nextSpin(): "try" | "stars" | "none" {
-  if (wallet.tries > 0) return "try";
+  if (practice || wallet.tries > 0) return "try";
   if (wallet.stars >= wallet.price) return "stars";
   return "none";
 }
@@ -320,6 +389,10 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
   past.played = true;
   try {
     const mode = nextSpin();
+    if (practice) {
+      lastPlay = null;
+      return { play: null, prize: null, paid: false };
+    }
     if (DEMO) {
       if (mode === "none") throw new ApiError("no tries", "no_tries", 400);
       if (mode === "try") {
@@ -347,8 +420,8 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
 export async function spin(): Promise<SpinResult> {
   const { play: res, prize, paid } = await askPlay(gameId, tierId);
   if (!res || !prize) {
-    const forced = dev("to");
-    const index = forced !== null ? Math.max(0, Math.min(sectors.length - 1, Number(forced))) : Math.floor(Math.random() * sectors.length);
+    const forced = pickOf("wheel") ?? (dev("to") !== null ? Number(dev("to")) : null);
+    const index = forced !== null ? Math.max(0, Math.min(sectors.length - 1, forced)) : Math.floor(Math.random() * sectors.length);
     return { index, prize: sectors[index].prize, play: null, paid, wallet: { ...wallet } };
   }
   let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
@@ -367,6 +440,7 @@ export async function spin(): Promise<SpinResult> {
 /** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the
  * prize was shown. */
 export function applyWin(r: SpinResult): void {
+  if (practice && !r.play) return; // the practice gives nothing: the win window shows the prize, the numbers stay
   if (r.play) wallet.tries = r.play.tries + (wallet.free ? 1 : 0);
   else if (r.prize.kind === "ticket") wallet.tries += r.prize.n;
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
@@ -377,6 +451,11 @@ export function applyWin(r: SpinResult): void {
 }
 
 export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null }> {
+  if (practice) {
+    // the balance stays the real one: the practice gives nothing
+    const index = pickOf("room") ?? Math.floor(Math.random() * roomSectors.length);
+    return { index, prize: roomSectors[index], res: null };
+  }
   if (wallet.keys <= 0) throw new ApiError("no keys", "no_keys", 400);
   if (DEMO) {
     const index = dev("to") !== null ? Number(dev("to")) : Math.floor(Math.random() * roomSectors.length);
@@ -421,6 +500,7 @@ const DEMO_CHESTS: Chests = { count: 3, price: 120, left: 900 };
 const demoTrio = (): boolean => dev("trio") !== null && sessionStorage.getItem("lbDemoTrioDone") !== "1";
 /** The chests of this play (a win of one video, every time: owner 2026-12-17), or null: the cards as usual. */
 export function chestsOf(play: Play | null, prize: Prize): Chests | null {
+  if (practice) return prize.kind === "video" && prize.n === 1 ? { count: 3, price: practiceInfo.chest_price || DEMO_CHESTS.price, left: DEMO_CHESTS.left, peeks: practicePeeks(3) } : null;
   // demo: `&cards=N` asks for a deck of N cards instead
   if (DEMO) return prize.kind === "video" && prize.n === 1 && dev("cards") === null ? DEMO_CHESTS : null;
   return play?.chests ?? null;
@@ -430,6 +510,11 @@ export function chestsOf(play: Play | null, prize: Prize): Chests | null {
  * «all» or «rest» costs more than the balance (the page offers
  * a top-up and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
 export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "skip", chest: number | null): Promise<ChestAnswer> {
+  if (practice) {
+    // nothing is paid: «all» and «rest» open as if the stars were there; the two others wait when there are pieces
+    const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && practiceInfo.peeks.length ? "held" : null;
+    return { outcome: action === "rest" || action === "skip" ? "one" : action, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
+  }
   if (DEMO || !lastPlay) {
     const pay = action === "all" || action === "rest";
     if (pay && wallet.stars < DEMO_CHESTS.price) throw new ApiError(t("trio.needStars", { n: DEMO_CHESTS.price - wallet.stars }), "no_stars", 400);
@@ -453,6 +538,10 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
 
 /** Deck decision: sold cards give keys. */
 export async function choose(sell: number[]): Promise<number> {
+  if (practice) {
+    lastPlay = null;
+    return wallet.keys;
+  }
   if (DEMO && lastPlay) {
     localStorage.removeItem(deckKey(lastPlay.play_id));
     localStorage.setItem("lbDemoHeldDone", "1");
@@ -555,6 +644,7 @@ export async function withdraw(): Promise<number> {
  *  (the room shows «ОКНО ОТКРЫТО» once a window). Never throws. Demo: &wdnew=1, once a page. */
 let demoOpened = false;
 export async function enterRoom(): Promise<boolean> {
+  if (practice) return false; // the server would start a withdrawal's window for a real key
   if (DEMO) {
     if (dev("wdnew") !== "1" || demoOpened || wd.state !== "none" || wallet.keys <= 0) return false;
     demoOpened = true;

@@ -66,6 +66,10 @@ export const wheelLook = {
     /** a press on the wheel: from the next frame each layer gives in, bounces past its size and settles, one a beat
      *  after the other (disc → rim and pointer → lamps → hub). A layer's scale is
      *  1 − strength · amp · e^(−u / decay) · sin(2π · hz · u + phase), u = seconds since the press minus its lag. */
+    /** «👑 Режим владельца»: the sector the owner picked glows and breathes (its cell light, 0..1, `hz` breaths a second);
+     *  the others are dimmed as the losers after a landing (`dim`: that shade's alpha); a tap farther than `slop` px from
+     *  where it began is a drag, not a pick; `probeR`: where on the glass the tests tap (a share of the glass's radius) */
+    pick: { light: 0.75, breathe: 0.25, hz: 0.8, slop: 10, dim: 0.55, probeR: 0.6 },
     press: {
       hz: 3.1, decay: 0.17, phase: 0.55,
       disc: { amp: 0.05, lag: 0 },

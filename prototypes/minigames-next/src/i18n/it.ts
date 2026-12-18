@@ -6,6 +6,7 @@ const it: Messages = {
   "home.triesTag": "{n, plural, one {#\u00A0GIRO} other {#\u00A0GIRI}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "Giocatore",
+  "home.practice": "👑 MODALITÀ PROPRIETARIO · non si spende nulla",
   "feed.videos": "{n, plural, one {#\u00A0video} other {#\u00A0video}}",
   "feed.tries": "{n, plural, one {#\u00A0giro} other {#\u00A0giri}}",
   "feed.discount": "sconto del {n}%",

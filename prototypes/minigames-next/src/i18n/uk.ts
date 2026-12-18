@@ -6,6 +6,7 @@ const uk: Messages = {
   "home.triesTag": "{n, plural, one {#\u00A0СПРОБА} few {#\u00A0СПРОБИ} many {#\u00A0СПРОБ} other {#\u00A0СПРОБИ}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "Гравець",
+  "home.practice": "👑 РЕЖИМ ВЛАСНИКА · нічого не витрачається",
   "feed.videos": "{n, plural, one {#\u00A0відео} few {#\u00A0відео} many {#\u00A0відео} other {#\u00A0відео}}",
   "feed.tries": "{n, plural, one {#\u00A0спроба} few {#\u00A0спроби} many {#\u00A0спроб} other {#\u00A0спроби}}",
   "feed.discount": "знижка\u00A0{n}%",

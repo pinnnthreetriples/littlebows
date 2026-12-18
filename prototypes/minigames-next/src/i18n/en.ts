@@ -6,6 +6,7 @@ const en: Messages = {
   "home.triesTag": "{n, plural, one {#\u00A0SPIN} other {#\u00A0SPINS}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "Player",
+  "home.practice": "👑 OWNER MODE · nothing is spent",
   "feed.videos": "{n, plural, one {#\u00A0video} other {#\u00A0videos}}",
   "feed.tries": "{n, plural, one {#\u00A0spin} other {#\u00A0spins}}",
   "feed.discount": "{n}% off",

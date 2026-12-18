@@ -93,6 +93,7 @@ export const freshState = (): WheelState => ({
 });
 
 const HUB_PARTS = wheelLook.view.hubParts;
+const PICK = wheelLook.view.pick;
 type HubK = keyof typeof HUB_PARTS;
 let HP: Record<HubK, Part> | null = null;
 let HPN: Record<keyof typeof N.hubParts, Part> | null = null;
@@ -439,6 +440,17 @@ export class WheelView {
     return mod(Math.round(theta / this.g.step), this.g.n);
   }
 
+  /** The sector the owner picked in practice (services/game.ts), lit until it is given back to chance; -1: none. */
+  pick = -1;
+  /** The sector under a point of the screen (null: off the glass; the scenes take the hub's tap first). Sector i stands at `theta - i * step` from
+   *  the pointer, clockwise. */
+  sectorAt(global: { x: number; y: number }): number | null {
+    const p = this.root.toLocal(global);
+    const r = Math.hypot(p.x, p.y);
+    if (r > RS) return null;
+    return mod(Math.round((this.S.theta - Math.atan2(p.x, -p.y)) / this.g.step), this.g.n);
+  }
+
   update(dt: number, t: number): void {
     const S = this.S, g = this.g;
     // one step is at most 50 ms (old tick.js): a slow frame must not throw the pointer's spring out of its range
@@ -536,6 +548,7 @@ export class WheelView {
       if (idle) for (const h of hop) tau = Math.min(tau, mod(h.p - HOP.slide - (mod(-i, g.n) - 1), g.n) * HOP.period);
       let l = idle ? LK.update.k32 * Math.exp(-tau * LK.update.k31) * Math.min(1, LK.update.k30 * tau) : 0;
       if (S.win === i) l += S.glow * LK.update.k33;
+      if (this.pick === i && !S.spinning) l = Math.max(l, PICK.light + PICK.breathe * Math.sin(t * PICK.hz * Math.PI * 2));
       if (S.tense > LK.update.k34 && i === under) {
         const d = Math.abs(mod(S.theta / g.step - i + 0.5, g.n) - 0.5);
         l += LK.update.k35 * S.tense * smooth(1, 0, d);
@@ -556,11 +569,12 @@ export class WheelView {
       } else sh.visible = false;
       this.callTau[i] = idle ? tau : S.win === i ? t - S.winT : LK.update.k44;
     }
-    // dimming of the losers after a landing
-    if (S.dim > LK.update.k45) {
-      if (this.dimFor !== S.win) this.drawDim();
+    // dimming of the losers after a landing; in the owner's practice, of all but the sector he picked while the wheel waits
+    const landed = S.dim > LK.update.k45, hole = landed ? S.win : this.pick >= 0 && !S.spinning ? this.pick : null;
+    if (hole !== null) {
+      if (this.dimFor !== hole) this.drawDim(hole);
       this.dimG.visible = true;
-      this.dimG.alpha = S.dim;
+      this.dimG.alpha = landed ? S.dim : PICK.dim;
       this.dimG.rotation = S.theta;
     } else this.dimG.visible = false;
 
@@ -744,12 +758,12 @@ export class WheelView {
     }
   }
 
-  private drawDim(): void {
-    this.dimFor = this.S.win;
+  private drawDim(hole: number): void {
+    this.dimFor = hole;
     const g = this.g, d = this.dimG;
     d.clear();
     for (let i = 0; i < g.n; i++) {
-      if (i === this.S.win) continue;
+      if (i === hole) continue;
       const a0 = -Math.PI / 2 - i * g.step - g.step / 2;
       d.moveTo(0, 0).arc(0, 0, RS, a0, a0 + g.step).lineTo(0, 0);
     }

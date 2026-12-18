@@ -6,6 +6,7 @@ export const ru = {
   "home.triesTag": "{n, plural, one {#\u00A0ПОПЫТКА} few {#\u00A0ПОПЫТКИ} many {#\u00A0ПОПЫТОК} other {#\u00A0ПОПЫТКИ}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "Игрок",
+  "home.practice": "👑 РЕЖИМ ВЛАДЕЛЬЦА · ничего не тратится",
   "feed.videos": "+{n, plural, one {#\u00A0видео} few {#\u00A0видео} many {#\u00A0видео} other {#\u00A0видео}}",
   "feed.tries": "+{n, plural, one {#\u00A0попытка} few {#\u00A0попытки} many {#\u00A0попыток} other {#\u00A0попытки}}",
   "feed.discount": "скидка\u00A0{n}%",

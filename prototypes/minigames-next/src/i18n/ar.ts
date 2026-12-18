@@ -6,6 +6,7 @@ const ar: Messages = {
   "home.triesTag": "{n, plural, zero {#\u00A0محاولة} one {محاولة} two {محاولتان} few {#\u00A0محاولات} many {#\u00A0محاولة} other {#\u00A0محاولة}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "لاعب",
+  "home.practice": "👑 وضع المالك · لا يُصرف شيء",
   "feed.videos": "{n, plural, zero {#\u00A0فيديو} one {فيديو واحد} two {فيديوهان} few {#\u00A0فيديوهات} many {#\u00A0فيديو} other {#\u00A0فيديو}}",
   "feed.tries": "{n, plural, zero {#\u00A0محاولة} one {محاولة واحدة} two {محاولتان} few {#\u00A0محاولات} many {#\u00A0محاولة} other {#\u00A0محاولة}}",
   "feed.discount": "خصم {n}%",

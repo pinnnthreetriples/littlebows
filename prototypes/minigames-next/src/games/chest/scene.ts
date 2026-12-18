@@ -18,7 +18,7 @@ import { haptic } from "../../core/telegram";
 import { D2R } from "../../fx/curves";
 import { Emitter, fountain, sparks } from "../../fx/particles";
 import { beam, glow, rays, ring as ringTex } from "../../fx/textures";
-import { deckChoices, last, saveDeckChoice } from "../../services/game";
+import { deckChoices, inPractice, last, practiceCards, saveDeckChoice } from "../../services/game";
 import { dev } from "../../services/api";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { pic } from "../../ui/pixi/kit";
@@ -79,10 +79,10 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const env: Env = { w: W, h: H, cx, world, ui, fx, run, ctx };
 
   // ---- the cards: the held play's, or demo ones ----
-  const play = last();
+  const play = inPractice() ? null : last();
   // demo ?cards=N: that many cards (old chest.html ?v=lll = three)
   const demoN = Number(dev("cards")) || prize.n;
-  const items = play?.cards?.length ? play.cards : Array.from({ length: Math.max(1, demoN) }, (_, i) => ({ id: i + 1, name: tk("deck.video", { n: i + 1 }), peek: null }));
+  const items = play?.cards?.length ? play.cards : practiceCards(Math.max(1, prize.n)) ?? Array.from({ length: Math.max(1, demoN) }, (_, i) => ({ id: i + 1, name: tk("deck.video", { n: i + 1 }), peek: null }));
   const N = items.length;
   const playId = play?.cards?.length ? play.play_id : undefined;
   const deck = new Deck(env, items, (id, kind) => saveDeckChoice(playId, id, kind), deckChoices(playId));

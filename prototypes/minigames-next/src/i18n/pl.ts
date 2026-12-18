@@ -6,6 +6,7 @@ const pl: Messages = {
   "home.triesTag": "{n, plural, one {#\u00A0PRÓBA} few {#\u00A0PRÓBY} many {#\u00A0PRÓB} other {#\u00A0PRÓBY}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "Gracz",
+  "home.practice": "👑 TRYB WŁAŚCICIELA · nic nie jest wydawane",
   "feed.videos": "{n, plural, one {#\u00A0film} few {#\u00A0filmy} many {#\u00A0filmów} other {#\u00A0filmu}}",
   "feed.tries": "{n, plural, one {#\u00A0próba} few {#\u00A0próby} many {#\u00A0prób} other {#\u00A0próby}}",
   "feed.discount": "rabat {n}%",

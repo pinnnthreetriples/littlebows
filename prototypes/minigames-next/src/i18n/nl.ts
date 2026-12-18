@@ -6,6 +6,7 @@ const nl: Messages = {
   "home.triesTag": "{n, plural, one {#\u00A0SPIN} other {#\u00A0SPINS}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "Speler",
+  "home.practice": "👑 EIGENAARMODUS · niets wordt besteed",
   "feed.videos": "{n, plural, one {#\u00A0video} other {#\u00A0video’s}}",
   "feed.tries": "{n, plural, one {#\u00A0spin} other {#\u00A0spins}}",
   "feed.discount": "{n}% korting",
