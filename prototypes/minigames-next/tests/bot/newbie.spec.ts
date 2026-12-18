@@ -75,11 +75,11 @@ test("door: a newbie's door stands locked on the home; a tap says how to get a k
 });
 
 // «almost» only when the stars cover 80 % of the cheapest offer (design/parts/sheets.ts `near`): 15 of 25 is still «not enough»
-// the sheet's one main line says the price and the wallet (owner 2026-12-18: no lone «Нужно» under the plates)
+// the sheet's top says what the player has; the prices are on the offers' rows (owner 2026-12-18: no «Нужно», no video)
 for (const [name, stars, title, line, far] of [
-  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^Нужно\s25\s★\s—\sу\sтебя\s0\s★$/, true],
-  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^Нужно\s25\s★\s—\sу\sтебя\s15\s★$/, true],
-  ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, /^Почти\sесть:\s22\s★\sиз\s25\s★$/, false],
+  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^У\sтебя\s0\s★$/, true],
+  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^У\sтебя\s15\s★$/, true],
+  ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, /^У\sтебя\s22\s★$/, false],
 ] as const)
   test(`«not enough» with ${name}: an honest title and line, «ВЫГОДНО» only for a cheaper try`, async ({ page }) => {
     await installTelegram(page);
@@ -94,12 +94,12 @@ for (const [name, stars, title, line, far] of [
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
     expect(all.some((t) => line.test(t)), `the line ${line} among ${all.join(" | ")}`).toBe(true);
-    expect(all.filter((t) => /^нужно$/i.test(t)), "no lone «Нужно»").toEqual([]);
+    expect(all.filter((t) => /нужно/i.test(t)), "no «Нужно»").toEqual([]);
     // 5 tries for 125 ★ at 25 ★ a try: nothing cheaper, no «ВЫГОДНО»
     expect(all.filter((t) => /ВЫГОДНО/.test(t))).toEqual([]);
-    // far from enough: the free try's time from the state (39954 s: 11:05:54, less the time since), its digits in cells;
-    // almost: no such line
-    expect(all.some((t) => /^БЕСПЛАТНАЯ\sПОПЫТКА\sЧЕРЕЗ$/.test(t)), "the free try's caption").toBe(far);
+    // far from enough: the free try's caption and clock, its time from the state (39954 s: 11:05:54, less the time since),
+    // its digits in cells; almost: neither
+    expect(all.some((t) => /^Бесплатная\sпопытка\sчерез$/.test(t)), "the free try's caption").toBe(far);
     const digits = (await texts(page)).filter((t) => !t.off && /^[\d:]$/.test(t.text));
     const colon = digits.find((t) => t.text === ":");
     const time = colon ? digits.filter((t) => Math.abs(t.y - colon.y) < 6).sort((a, b) => a.x - b.x).map((t) => t.text).join("") : "";

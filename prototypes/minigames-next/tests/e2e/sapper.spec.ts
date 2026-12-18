@@ -201,10 +201,10 @@ async function clock(page: Page): Promise<number> {
   const [h, m, sec] = s.split(":").map(Number);
   return h * 3600 + m * 60 + sec;
 }
-for (const lay of [1, 2])
-  test(`the free try's timer ticks every second, layout ${lay}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const errors = await open(page, `q=low&sapper=win&bal=0&free=0&tr=0&freeIn=1000&almostLay=${lay}`);
+for (const w of [390, 360])
+  test(`the free try's timer ticks every second, no «Нужно», no video, ${w} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: w === 360 ? 640 : 844 });
+    const errors = await open(page, `q=low&sapper=win&bal=0&free=0&tr=0&freeIn=1000`);
     await enter(page);
     const h = (await state(page))!.hats[4];
     await page.mouse.click(h.x, h.y);
@@ -218,8 +218,10 @@ for (const lay of [1, 2])
     for (let i = 1; i < seen.length; i++) expect(seen[i - 1] - seen[i], `second ${i}: ${seen.join(" ")}`).toBeGreaterThanOrEqual(1);
     expect(seen[0] - seen[3], seen.join(" ")).toBeLessThanOrEqual(5);
     expect(seen[0]).toBeLessThanOrEqual(1000);
-    // no «Нужно» over the column of plates, and the words of the sheet are whole and on the screen
-    expect((await texts(page)).filter((t) => /^нужно$/i.test(t.text))).toEqual([]);
-    await readable(page, `almost layout ${lay}`);
+    // the top (owner 2026-12-18): what the player has and the free try's row; no «Нужно», no video offer; the words whole and on the screen
+    const words = (await texts(page)).map((t) => t.text);
+    expect(words).toContain("Бесплатная попытка через");
+    expect(words.filter((t) => /нужно|^видео$/i.test(t))).toEqual([]);
+    await readable(page, `almost ${w}`);
     expect(errors).toEqual([]);
   });
