@@ -92,7 +92,9 @@ export class Scenery {
       foot.height = cloth.height;
       cloth.mask = foot;
       c.addChild(cloth, foot);
-      c.position.set(cx + (side < 0 ? S.curtain.x : -S.curtain.x), S.curtain.y);
+      // from the screen's edges (cx is its middle, so cx + cx its right edge), not from the middle: a wide screen left a
+      // gap beside them
+      c.position.set(side < 0 ? S.curtain.x : cx + cx - S.curtain.x, S.curtain.y);
       this.curtains.push(c);
     }
     // the arch: two mirrored halves meeting in the middle, the crown over the seam, bulbs in its sockets

@@ -51,9 +51,8 @@ export class VideoCard extends Container {
   private paint = new Painter(this.normal, this.add);
   private phase = Math.random() * C.phaseSpan;
 
-  /** found: the room is known — the sell tag shows a key; before that a star (the key is a surprise); face: the scale the
-   *  deck draws the card at */
-  constructor(readonly id: number, readonly cardName: string, found = true, face = 1) {
+  /** face: the scale the deck draws the card at */
+  constructor(readonly id: number, readonly cardName: string, face = 1) {
     super({ label: "videoCard" });
     this.halo = new Sprite(glow());
     this.halo.anchor.set(0.5);
@@ -70,7 +69,7 @@ export class VideoCard extends Container {
     this.wash.width = CARD_W * C.tint.k;
     this.wash.height = CARD_H * C.tint.k;
     this.wash.alpha = 0;
-    this.tags = { s: tag("s", found ? "nt_key" : "fx_star", "+1", face), g: tag("g", "ic_video", tk("deck.tagChat"), face) };
+    this.tags = { s: tag("s", "nt_key", "+1", face), g: tag("g", "ic_video", tk("deck.tagChat"), face) };
     this.body.addChild(this.halo, this.frame, this.normal, this.add, this.wash, this.tags.s, this.tags.g);
     this.addChild(this.body);
     this.draw(0);

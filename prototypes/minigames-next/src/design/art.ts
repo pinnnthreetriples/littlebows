@@ -203,7 +203,8 @@ export const art = {
   nb_heap: a("nb_heap.webp", "night", 260),
   nb_heap_gem: a("nb_heap_gem.webp", "night", 220),
   nb_coin: a("nb_coin.webp", "night", 60),
-  nt_key: a("nt_key.webp", "core", 60),
+  // drawn up to 110 px (the sale's burst, the summary's medal): kept that big, or it came out blurred (owner 2026-12-18)
+  nt_key: a("nt_key.webp", "core", 120),
   nt_key_gem: a("nt_key_gem.webp", "core", 60),
   nt_key_xl: a("nt_key_xl.webp", "room", 260),
   nt_key_gem_xl: a("nt_key_gem_xl.webp", "room", 260),

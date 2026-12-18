@@ -17,8 +17,8 @@ import { firstKey } from "./firstKey";
 import { openChest, type ChestEnd } from "./scene";
 import { openTrio } from "./trio";
 
-/** the player has found the secret room (he had a key): the first-key scene then does not play again, the deck's key is
- *  no surprise any more, the door's tap without a key shows what the room gives */
+/** the player has found the secret room (he had a key): the first-key scene then does not play again, the door's tap
+ *  without a key shows what the room gives */
 export function roomKnown(): boolean {
   try {
     return dev("secret") !== null || localStorage.getItem("lbRoom.found") === "1";
@@ -61,7 +61,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize): Promise<bo
       host.scale.set(k);
       host.position.set((l.width - size.w * k) / 2, l.safe.top + (h - size.h * k) / 2);
     });
-    end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left, known);
+    end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
     const r = end.result;
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
     // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
