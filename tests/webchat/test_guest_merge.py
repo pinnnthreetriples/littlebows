@@ -29,6 +29,7 @@ from shop_bot.services.seed import seed
 from shop_bot.services.seed_web import WEB_SCREENS
 from shop_bot.services.web_guests import Merged
 from shop_bot.webapp.keys import BOT
+from tests.handlers.harness_calls import screen_text
 from tests.webchat.conftest import BUYER
 
 TG = 777
@@ -191,7 +192,7 @@ async def test_a_third_guest_is_not_moved_and_the_bot_says_so(
         assert record is not None and record.merged_into is None
         assert await uow.users.get(third) is not None
         assert await uow.web_chat.guests_merged_into(BUYER) == web_guests.MAX_GUESTS
-    said = [getattr(call, "text", "") or "" for call in calls[seen:]]
+    said = [screen_text(call.model_dump()) or "" for call in calls[seen:]]
     refusal = WEB_SCREENS["web_not_moved"]["text"]
     assert any(refusal in line for line in said), said
 

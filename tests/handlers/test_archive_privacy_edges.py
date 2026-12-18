@@ -10,14 +10,12 @@ from aiogram.types import Chat, Message
 from shop_bot.handlers.user.archive import PER_PAGE
 from tests.handlers.archive_helpers import POST, counts, issued, media_calls, reset_rate
 from tests.handlers.harness import USER_ID
+from tests.handlers.harness_calls import as_plain
 
 
 def screen_call(client):
-    return next(
-        call
-        for call in reversed(client.session.calls)
-        if getattr(call, "text", "") == client.text()
-    )
+    calls = (as_plain(c) for c in reversed(client.session.calls) if hasattr(c, "reply_markup"))
+    return next(call for call in calls if call.text == client.text())
 
 
 def linked_text(screen):

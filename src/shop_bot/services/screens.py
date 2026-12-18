@@ -12,6 +12,7 @@ from shop_bot.services.i18n import screen_body
 from shop_bot.services.limits import fit_caption
 from shop_bot.services.looks import apply_looks
 from shop_bot.services.render import EMPTY_TEXT, BtnSpec, Media, Rendered, Rows, build_rows
+from shop_bot.services.rich import Parts
 
 
 def admin_row(screen_id: int) -> list[BtnSpec]:
@@ -61,6 +62,9 @@ async def compose(
         own_text, raw = screen_body(screen)
         body = (own_text, load_entities(raw))
     text, entities = body
+    parts = Parts(
+        (head, list(head_entities or [])), (text, entities), (tail, list(tail_entities or []))
+    )
     shift = utf16_len(f"{text}\n\n") if text and tail else 0
     text, entities = append_plain(text, entities, tail)
     entities = entities + [
@@ -79,7 +83,7 @@ async def compose(
     fitted = fit_caption(text or ("" if final_media else EMPTY_TEXT), final_media is not None)
     size = utf16_len(fitted)
     kept = [e for e in entities if e.offset + e.length <= size] if text else []
-    rendered = Rendered(text=fitted, entities=kept, media=final_media, rows=rows)
+    rendered = Rendered(text=fitted, entities=kept, media=final_media, rows=rows, rich=parts)
     return await apply_looks(uow, rendered)
 
 

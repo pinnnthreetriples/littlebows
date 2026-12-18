@@ -70,7 +70,7 @@ async def test_games_screen_is_the_profile_that_opens_the_mini_app(
     await _only_wheel(sessionmaker)
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    assert client.text() == PROFILE.format(stars=0, keys=0)
+    assert client.rich() == PROFILE.format(stars=0, keys=0)
     assert _web_apps(client) == [OPEN_WITHDRAW, (PLAY, GAME)]
     assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
     await client.press("Назад")
@@ -131,7 +131,7 @@ async def test_the_profile_shows_the_players_stars_and_keys(
         await session.commit()
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    assert client.text() == PROFILE.format(stars=600, keys=2)
+    assert client.rich() == PROFILE.format(stars=600, keys=2)
 
 
 async def test_no_playable_game_means_no_play_and_no_buy_button(client: Chatter) -> None:
@@ -184,7 +184,7 @@ async def test_buying_tries_in_the_bot_goes_through_the_common_payment_screen(
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
     assert client.buttons()[0] == "1 попытка — 25 ⭐ ($0.50)"
     await client.press("Назад")
-    assert client.text().startswith("<h3>🍀 Зона удачи</h3>")
+    assert client.text().startswith("🍀 Зона удачи\n\n⭐ Звёзды")
 
 
 async def test_a_stale_pack_button_is_refused(

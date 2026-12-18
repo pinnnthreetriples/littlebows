@@ -110,9 +110,10 @@ async def test_a_banned_buyer_is_refused(
 
 async def test_chatting_through_the_api(site: TestClient, sessionmaker: async_sessionmaker) -> None:
     headers = await _signed_in(site, sessionmaker)
-    ops = (await (await site.post("/w/api/send", headers=headers, json={"text": "/start"})).json())[
-        "ops"
-    ]
+    started = await site.post("/w/api/send", headers=headers, json={"text": "/start"})
+    assert any(op["op"] == "msg" for op in (await started.json())["ops"])  # the main menu
+    language = await site.post("/w/api/send", headers=headers, json={"text": "🌐 Язык"})
+    ops = (await language.json())["ops"]
     shown = [op for op in ops if op["op"] == "msg" and op["body"]["out"]]
     assert shown and shown[-1]["body"]["rows"]
     button = shown[-1]["body"]["rows"][0][0]

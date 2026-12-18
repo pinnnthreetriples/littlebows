@@ -28,7 +28,7 @@ from aiogram.types import (
 )
 
 from shop_bot.handlers.ui import MENU_NOTE
-from tests.handlers.harness_calls import MESSAGE_METHODS, SIDE_MESSAGES, screen_text
+from tests.handlers.harness_calls import MESSAGE_METHODS, SIDE_MESSAGES, rich_html, screen_text
 from tests.handlers.harness_media import caption_of, is_screen_media, media_fields
 
 USER_ID = 1001
@@ -284,6 +284,11 @@ class Chatter:
     def text(self) -> str:
         assert self.last is not None
         return self.last.text or self.last.caption or ""
+
+    def rich(self) -> str | None:
+        """The markup of the latest rich message the bot sent or edited."""
+        found = (rich_html(c.model_dump()) for c in reversed(self.session.calls))
+        return next((html for html in found if html), None)
 
     def alerts(self) -> list[str]:
         return [

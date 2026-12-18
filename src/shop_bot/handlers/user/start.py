@@ -28,16 +28,15 @@ async def _register(ctx: Ctx, message: Message, args: str) -> User:
     return record
 
 
-async def _restart(message: Message, data: dict[str, object], args: str, *, pick: bool) -> None:
+async def _restart(message: Message, data: dict[str, object], args: str) -> None:
+    """«🏠 Главное меню» (/start) and the start words: the main menu with its keys under the
+    chat. Only a person without a language is asked for one first; «🌐 Язык» changes it later."""
     ctx = make_ctx(message, data)
     record = await _register(ctx, message, args)
     await ctx.state.clear()
     # A command sends a new screen: editing the old one in place is invisible to a user who
     # cleared the chat on their side, and the command itself is deleted, so nothing would show.
-    if pick or record.lang is None:  # /start asks for the language; the menu comes after it
-        await run(message, ctx, "language", fresh=True)
-        return
-    await run(message, ctx, "main", fresh=True)
+    await run(message, ctx, "main" if record.lang else "language", fresh=True)
 
 
 def _videos_link(args: str) -> int | None:
@@ -105,11 +104,11 @@ async def on_start(message: Message, command: CommandObject, **data: object) -> 
         await ctx.state.clear()
         await run(message, ctx, "archive_video", fresh=True)
         return
-    await _restart(message, data, args[:64], pick=True)
+    await _restart(message, data, args[:64])
 
 
 async def on_start_word(message: Message, **data: object) -> None:
-    await _restart(message, data, "", pick=False)
+    await _restart(message, data, "")
 
 
 def register(router: Router) -> None:

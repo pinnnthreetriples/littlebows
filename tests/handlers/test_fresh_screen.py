@@ -1,4 +1,4 @@
-from aiogram.methods import EditMessageText, SendMessage
+from aiogram.methods import EditMessageText, SendMessage, SendRichMessage
 
 from tests.handlers.harness import Chatter
 
@@ -7,7 +7,7 @@ def _edits_and_sends(chat: Chatter, since: int) -> tuple[int, int]:
     calls = chat.session.calls[since:]
     return (
         sum(isinstance(c, EditMessageText) for c in calls),
-        sum(isinstance(c, SendMessage) for c in calls),
+        sum(isinstance(c, SendMessage | SendRichMessage) for c in calls),
     )
 
 

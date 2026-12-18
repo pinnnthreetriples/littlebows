@@ -21,7 +21,7 @@ from shop_bot.repos.newbie_pings import NewbiePingRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.services.ping_cleanup import clear
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
-from tests.unit.pings_fakes import NEWBIE, T0, Clock, first_button, newbie, sent, tick
+from tests.unit.pings_fakes import NEWBIE, T0, Clock, first_button, newbie, sent, shown, tick
 from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import clock as clock
 from tests.unit.pings_fakes import config as config
@@ -132,7 +132,7 @@ async def test_a_message_that_cannot_be_deleted_is_forgotten_and_the_update_hand
         await _write(dp, bot, "/start")
     assert _deleted(bot) == [(NEWBIE, ping)]
     assert "not deleted" in caplog.text
-    assert len(sent(bot)) > 1  # the menu came all the same
+    assert len(shown(bot)) > 1  # the menu came all the same
     assert await _kept(uow) == [("no_luck", GONE)]
 
 
@@ -179,4 +179,4 @@ async def test_a_broken_cleanup_never_stops_the_update(
 
     monkeypatch.setattr(NewbiePingRepo, "shown", broken)
     await _write(dp, bot, "/start")
-    assert sent(bot)  # the menu came all the same
+    assert shown(bot)  # the menu came all the same
