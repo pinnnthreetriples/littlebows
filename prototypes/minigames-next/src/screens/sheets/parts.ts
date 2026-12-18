@@ -97,21 +97,20 @@ export function pill(w: number, h: number, kind: "jelly" | "gold" | "pink" | "ca
   c.addChild(rim, glass);
   return c;
 }
-/**
- * The small button (old .sb): a jelly (green or gold) or a capsule with a word or a number (`role`) and an optional picture before
- * or after it. `w` stays the content's width plus the padding (`tight`: a tag's) unless a minimum or a fixed width is given. Origin: its top-left.
- */
-export function smallButton(
-  value: string,
-  o: { kind: "jelly" | "gold" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; fit?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean },
-): SmallButton {
+export type SmallOpts = { kind: "jelly" | "gold" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; fit?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean };
+/** the parts of a small button laid out in a row, and the width they need, before the pill under them exists */
+interface Prepared { value: string; o: SmallOpts; h: number; word: Sticker; icon: Sprite | null; after: Sprite | null; content: number; need: number }
+function prepare(value: string, o: SmallOpts): Prepared {
   const S = K.small, h = o.h ?? S.h;
   const word = new Sticker({ text: value, role: o.role ?? "btnS", shown: o.shown, fit: o.fit });
   const icon = o.icon ? pic(o.icon.art, o.icon.w) : null;
   const after = o.after ? pic(o.after.art, o.after.w) : null;
   const parts = [icon, value ? word : null, after].filter(Boolean).length;
   const content = (icon ? o.icon!.w : 0) + word.textWidth + (after ? o.after!.w : 0) + S.gap * (parts - 1);
-  const w = o.w ?? Math.max(o.minW ?? 0, content + (o.tight ? uiLook.tag.pad : S.pad) * 2);
+  return { value, o, h, word, icon, after, content, need: o.w ?? Math.max(o.minW ?? 0, content + (o.tight ? uiLook.tag.pad : S.pad) * 2) };
+}
+function assemble(p: Prepared, w: number): SmallButton {
+  const { o, h, word, icon, after, content, value } = p, S = K.small;
   const c = new Container({ label: "smallButton" }) as SmallButton;
   c.addChild(pill(w, h, o.kind));
   let x = (w - content) / 2;
@@ -130,6 +129,19 @@ export function smallButton(
   }
   Object.assign(c, { w, h, word });
   return c;
+}
+/**
+ * The small button (old .sb): a jelly (green or gold) or a capsule with a word or a number (`role`) and an optional picture before
+ * or after it. `w` stays the content's width plus the padding (`tight`: a tag's) unless a minimum or a fixed width is given. Origin: its top-left.
+ */
+export function smallButton(value: string, o: SmallOpts): SmallButton {
+  const p = prepare(value, o);
+  return assemble(p, p.need);
+}
+/** Buttons of one width, the widest one's: every word is laid out once and every glass is drawn once, at that width. */
+export function smallButtons(items: readonly (readonly [string, SmallOpts])[]): SmallButton[] {
+  const ps = items.map(([v, o]) => prepare(v, o)), w = Math.max(...ps.map((p) => p.need));
+  return ps.map((p) => assemble(p, w));
 }
 /** Advances the sheen of a small button. */
 export function tickSmall(b: SmallButton, now: number): void {
@@ -211,6 +223,11 @@ export class Bar extends Container {
   /** grows to p (0..1) after the old half-second */
   grow(p: number): gsap.core.Tween {
     return gsap.to(this.v, { p, duration: K.bar.duration, delay: K.bar.at, ease: ease.outStrong, onUpdate: () => this.set(this.v.p) });
+  }
+  /** the growth ends with the bar (a tween that writes to a destroyed bar throws on every frame) */
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    gsap.killTweensOf(this.v);
+    super.destroy(options);
   }
 }
 
