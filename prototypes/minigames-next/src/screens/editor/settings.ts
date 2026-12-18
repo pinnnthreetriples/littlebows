@@ -1,95 +1,76 @@
-// The tab «НАСТРОЙКИ»: the wheel for the players (on or off, what its free tries really gave), «Сапёр» for them, the price of a try in dollars, the
-// reminder, the bonus for days in a row and the hidden limits of the free game. Every field saves itself when it is settled.
+// The tab «НАСТРОЙКИ», three groups: the games (the wheel and «Сапёр» for the players, what the wheel's free tries really gave),
+// the tries (the price of one in cents, the reminder and its hour, the bonus for days in a row) and the hidden limits of the free
+// game. Every setting saves itself; a refusal of the server stands under its group.
 import {
-  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, LIMITS, SETTINGS_PATH, wording,
-  type EditorState, type GameInfo, type Limit, type Settings,
+  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, wording,
+  type EditorState, type GameInfo, type Settings,
 } from "../../services/admin";
-import { el, tk } from "../../ui/dom/parts";
 import { toast } from "../../ui/dom/toast";
-import { block, onOff, type Block } from "./block";
-import { numberField, type NumberField } from "./fields";
-import { dollars, richText } from "./fmt";
+import { dollars } from "./fmt";
+import { infoRow, noteBlock, tk } from "./kit";
+import { Page, type Column, type Host, type Tab } from "./page";
 
-const LABEL: Record<Limit, string> = { week_video_cap: "editor.limitWeek", day_bonus_cap: "editor.limitDay", week_video_budget: "editor.limitBudget" };
+type Group = "games" | "tries" | "limits";
 
-/** Saves one change of a card: a word says it is saved; on a refusal the card shows what the server has and says why. */
-async function save(card: Block, job: () => Promise<void>, back: () => void): Promise<void> {
-  card.busy(true);
-  card.fail(null);
-  try {
-    await job();
-    toast(tk("editor.saved"));
-  } catch (e) {
-    card.fail(wording(e));
-  } finally {
-    back();
-    card.busy(false);
-  }
-}
-
-function wheelCard(state: EditorState): HTMLElement {
-  let game = state.games.find((g) => g.kind === "wheel");
-  const week = el("p", "dm-note");
-  const hidden = el("p", "dm-note ed-warn", tk("editor.notPlayable"));
-  const paint = (): void => {
-    if (!game) return;
-    sw.set(game.enabled);
-    if (game.week_plays) richText(week, "editor.week", { v: game.week_videos, p: game.week_plays });
-    else week.textContent = tk("editor.weekNone");
-    hidden.hidden = !game.enabled || state.pool.playable;
-  };
-  const sw = onOff({
-    aria: tk("editor.setWheel"),
-    value: !!game?.enabled,
-    onChange: (enabled) =>
-      void save(card, async () => void (game = (await admin<{ game: GameInfo }>("PATCH", `${GAMES_PATH}/${game?.id}`, { enabled })).game), paint),
-  });
-  const card = block(tk("editor.setWheel"), sw.el, week, hidden);
-  card.el.hidden = !game;
-  paint();
-  return card.el;
-}
-
-export function buildSettings(state: EditorState): { el: HTMLElement } {
+export function buildSettings(state: EditorState, width: number, host: Host): Tab {
   let now: Settings = state;
-  const root = el("section", "ed-sec ed-settings");
-  const send = (card: Block, patch: Record<string, number | boolean>): void =>
-    void save(card, async () => void (now = await admin<Settings>("PATCH", SETTINGS_PATH, patch)), paint);
+  let game = state.games.find((g) => g.kind === "wheel");
+  let err: { at: Group; text: string } | null = null;
+  const page = new Page(width, host, draw);
 
-  const open = onOff({ aria: tk("editor.setSapper"), value: now.sapper_enabled, onChange: (on) => send(sapper, { sapper_enabled: on }) });
-  const sapper = block(tk("editor.setSapper"), el("p", "dm-note", tk("editor.sapperNote")), open.el);
-
-  const cents: NumberField = numberField({
-    label: tk("editor.cents"), min: 1, max: CENTS_MAX, aria: tk("editor.setTries"),
-    onInput: (n) => cents.setHint(n === null ? "" : dollars(n)),
-    onCommit: (n) => send(price, { price_cents: n }),
-  });
-  const price = block(tk("editor.setTries"), cents.el, el("p", "dm-note", tk("editor.starsNote")));
-
-  const remind = onOff({ aria: tk("editor.setReminder"), value: now.reminder_enabled, onChange: (on) => send(reminder, { reminder_enabled: on }) });
-  const hour = numberField({ label: tk("editor.hour"), hint: tk("editor.hourHint"), min: 0, max: HOUR_MAX, onCommit: (n) => send(reminder, { reminder_hour: n }) });
-  const reminder = block(tk("editor.setReminder"), el("p", "dm-note", tk("editor.reminderNote")), remind.el, hour.el);
-
-  const days = onOff({ aria: tk("editor.setStreak"), value: now.streak_enabled, onChange: (on) => send(streak, { streak_enabled: on }) });
-  const streak = block(tk("editor.setStreak"), el("p", "dm-note", tk("editor.streakNote")), days.el);
-
-  const caps = LIMITS.map((k) => ({ k, field: numberField({ label: tk(LABEL[k]), min: 0, max: CAP_MAX, onCommit: (n) => send(limits, { [k]: n }) }) }));
-  const limits = block(tk("editor.setLimits"), el("p", "dm-note", tk("editor.limitsNote")), ...caps.map((c) => c.field.el));
-
-  // a field the owner is typing in is not overwritten by an answer about another one
-  const sync = (f: NumberField, v: number): void => {
-    if (document.activeElement !== f.input || f.get() === null) f.set(v);
-  };
-  function paint(): void {
-    open.set(now.sapper_enabled);
-    sync(cents, now.tries.price_cents);
-    cents.setHint(dollars(now.tries.price_cents));
-    remind.set(now.reminder_enabled);
-    sync(hour, now.reminder_hour);
-    days.set(now.streak_enabled);
-    for (const c of caps) sync(c.field, now.limits[c.k]);
+  /** one change: the tab waits for the answer; a refusal stands under the group */
+  async function send(at: Group, job: () => Promise<void>): Promise<void> {
+    page.busy(true);
+    err = null;
+    try {
+      await job();
+      toast(tk("editor.saved"));
+    } catch (e) {
+      err = { at, text: wording(e) };
+    } finally {
+      page.busy(false);
+      page.render();
+    }
   }
-  paint();
-  root.append(wheelCard(state), sapper.el, price.el, reminder.el, streak.el, limits.el);
-  return { el: root };
+  const patch = (at: Group, body: Record<string, number | boolean>): void => void send(at, async () => void (now = await admin<Settings>("PATCH", SETTINGS_PATH, body)));
+  const said = (at: Group): string | null => (err?.at === at ? err.text : null);
+
+  function draw(col: Column): void {
+    page.group(col, tk("editor.setGames"), (c, rw) => {
+      const wheel = game;
+      if (wheel) {
+        page.toggle(c, rw, {
+          id: "wheel", title: tk("editor.setWheel"), hint: tk("editor.hintWheel"), value: wheel.enabled,
+          set: (enabled) => void send("games", async () => void (game = (await admin<{ game: GameInfo }>("PATCH", `${GAMES_PATH}/${wheel.id}`, { enabled })).game)),
+        });
+        c.put(infoRow(rw, tk("editor.week"), wheel.week_plays ? tk("editor.weekOf", { v: wheel.week_videos, p: wheel.week_plays }) : tk("editor.weekNone")));
+        if (wheel.enabled && !state.pool.playable) c.put(noteBlock(rw, tk("editor.notPlayable"), true));
+      }
+      page.toggle(c, rw, { id: "sapper", title: tk("editor.setSapper"), hint: tk("editor.hintSapper"), value: now.sapper_enabled, set: (on) => patch("games", { sapper_enabled: on }) });
+    }, { err: said("games") });
+
+    page.group(col, tk("editor.setTries"), (c, rw) => {
+      page.number(c, rw, {
+        id: "cents", title: tk("editor.cents"), sheet: tk("editor.centsShort"), hint: tk("editor.hintCents"), value: now.tries.price_cents, min: 1, max: CENTS_MAX,
+        note: dollars(now.tries.price_cents), mid: true, set: (n) => patch("tries", { price_cents: n }),
+      });
+      page.toggle(c, rw, { id: "reminder", title: tk("editor.setReminder"), hint: tk("editor.hintReminder"), value: now.reminder_enabled, set: (on) => patch("tries", { reminder_enabled: on }) });
+      page.number(c, rw, {
+        id: "hour", title: tk("editor.hour"), sheet: tk("editor.hourShort"), hint: tk("editor.hintHour"), value: now.reminder_hour, min: 0, max: HOUR_MAX,
+        set: (n) => patch("tries", { reminder_hour: n }),
+      });
+      page.toggle(c, rw, { id: "streak", title: tk("editor.setStreak"), hint: tk("editor.hintStreak"), value: now.streak_enabled, set: (on) => patch("tries", { streak_enabled: on }) });
+    }, { err: said("tries") });
+
+    page.group(col, tk("editor.setLimits"), (c, rw) => {
+      const L = now.limits, limit = (id: keyof typeof L, title: string, hint: string): void =>
+        page.number(c, rw, { id, title, sheet: tk("editor.limitShort"), hint, value: L[id], min: 0, max: CAP_MAX, set: (n) => patch("limits", { [id]: n }) });
+      limit("week_video_cap", tk("editor.limitWeek"), tk("editor.hintLimitWeek"));
+      limit("day_bonus_cap", tk("editor.limitDay"), tk("editor.hintLimitDay"));
+      limit("week_video_budget", tk("editor.limitBudget"), tk("editor.hintLimitBudget"));
+    }, { err: said("limits") });
+  }
+
+  page.render();
+  return page;
 }
