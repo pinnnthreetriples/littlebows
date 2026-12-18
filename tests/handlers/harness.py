@@ -28,21 +28,12 @@ from aiogram.types import (
 )
 
 from shop_bot.handlers.ui import MENU_NOTE
+from tests.handlers.harness_calls import MESSAGE_METHODS, SIDE_MESSAGES, screen_text
 from tests.handlers.harness_media import caption_of, is_screen_media, media_fields
 
 USER_ID = 1001
 TEST_TOKEN = "1:test"  # noqa: S105
 ADMIN_ID = 42
-MESSAGE_METHODS = {"SendMessage", "SendPhoto", "EditMessageText", "EditMessageMedia"}
-SIDE_MESSAGES = {
-    "SendAnimation",
-    "SendVideo",
-    "SendDocument",
-    "SendVoice",
-    "SendAudio",
-    "SendSticker",
-    "SendVideoNote",
-}  # media under the screen, never the screen itself
 INVOICE_LINK = "https://t.me/$stars-invoice"
 
 
@@ -108,7 +99,7 @@ class RecordingSession(BaseSession):
             message_id=fields.get("message_id") or next(self._ids),
             date=datetime.now(),
             chat=Chat(id=fields.get("chat_id") or USER_ID, type="private"),
-            text=None if media else fields.get("text"),
+            text=None if media else screen_text(fields),
             caption=caption_of(method),
             reply_markup=inline,
             **media,

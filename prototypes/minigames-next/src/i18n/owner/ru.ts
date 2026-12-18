@@ -1,6 +1,6 @@
 // The owner's texts (the editor of the wheels, the newbies' scenarios, the settings, the previews): apart from the players'
-// dictionaries, they live in the owner's own file of the build (screens/owner.ts), which no player gets. Other languages
-// translate these keys.
+// dictionaries, they live in the owner's own file of the build (screens/owner.ts), which no player gets. The editor is in
+// Russian only: whatever the player's language, the owner reads these.
 export const ru = {
   "editor.title": "РЕДАКТОР",
   "editor.lockTitle": "Только для владельца",
@@ -8,24 +8,21 @@ export const ru = {
   "editor.tabWheel": "КОЛЕСО",
   "editor.tabRoom": "КОМНАТА",
   "editor.prizesTitle": "ПРИЗЫ КОЛЕСА",
-  "editor.sectorsOf": "Секторов: {n} из {max}",
+  "editor.sectorsOf": "Секторов на колесе: {n} из {max}",
   "editor.kindAria": "Что выпадает",
   "editor.kindVideos": "Видео",
   "editor.kindTries": "Попытки",
   "editor.kindDiscount": "Скидка",
   "editor.kindEmpty": "Пусто",
-  "editor.nounVideos": "ВИДЕО",
-  "editor.nounTries": "ПОПЫТОК",
+  "editor.nounVideos": "СКОЛЬКО ВИДЕО",
+  "editor.nounTries": "СКОЛЬКО ПОПЫТОК",
   "editor.nounDiscount": "СКИДКА, %",
   "editor.weight": "ВЕС",
   "editor.weightAria": "Вес приза",
-  "editor.paid": "ПЛАТНЫЙ ВЕС",
   "editor.paidAria": "Вес приза за купленную попытку",
-  "editor.none": "нет",
   "editor.up": "Выше",
   "editor.down": "Ниже",
   "editor.removePrize": "Убрать приз",
-  "editor.prizeAria": "Приз колеса",
   "editor.addPrize": "+ ПРИЗ",
   "editor.addSector": "+ СЕКТОР",
   "editor.askPrizeTitle": "УБРАТЬ ПРИЗ?",
@@ -69,11 +66,19 @@ export const ru = {
   "editor.tabSettings": "НАСТРОЙКИ",
   "editor.name": "НАЗВАНИЕ",
   "editor.inactive": "Не выпадает: в архиве мало видео",
-  "editor.avgFree": "В среднем за попытку: {n} видео",
-  "editor.avgPaid": "За купленную попытку: {n} видео",
-  "editor.avgChain": "Вместе с выигранными попытками: {n} видео",
+  "editor.tileFree": "видео за попытку",
+  "editor.tilePaid": "видео за купленную",
+  "editor.tileStock": "видео в архиве",
+  "editor.oddsTitle": "ШАНС ВЫПАСТЬ",
+  "editor.oddsWeight": "ВЕС",
+  "editor.oddsFree": "Обычная попытка",
+  "editor.oddsPaid": "Купленная попытка",
+  "editor.oddsNever": "не выпадает",
+  "editor.amtVideos": "{n} видео",
+  "editor.amtTries": "{n, plural, one {# попытка} few {# попытки} other {# попыток}}",
+  "editor.amtDiscount": "Скидка {n} %",
+  "editor.avgChain": "С выигранными попытками: {n} видео",
   "editor.endless": "Попытки выигрывают новые попытки без конца. Уменьши вес призов с попытками.",
-  "editor.stock": "Видео в архиве: {n}",
   "editor.notPlayable": "Игроки сейчас не видят колесо: в архиве мало видео.",
   "editor.on": "ВКЛ",
   "editor.off": "ВЫКЛ",
@@ -133,5 +138,3 @@ export const ru = {
   "editor.smToChat": "В ЧАТ С БОТОМ",
   "editor.askSmTitle": "УДАЛИТЬ ПРОБНИК?",
 } as const;
-
-export type OwnerMessages = { [K in keyof typeof ru]: string };

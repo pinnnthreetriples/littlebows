@@ -60,6 +60,9 @@ class Rendered:
     # `media` alone. Either one given makes the other agree. A drawn picture (`Media.upload`)
     # has no file id yet, so `photo` stays empty for it.
     media: Media | None = None
+    # Sent and edited as a rich message (services/rich.py) when it has no media; the plain
+    # message is the fallback when Telegram refuses it.
+    rich: bool = False
 
     def __post_init__(self) -> None:
         if self.media is None and self.photo:

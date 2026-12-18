@@ -46,12 +46,17 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
   await installTelegram(page);
   await mockServer(page, state);
   const samples = SAMPLES.map((s) => ({ ...s, visible: true }));
+  const pool = structuredClone(POOL);
   await page.route("**/api/samples", (r) => json(r, samplesBody({ admin: true, samples })));
   await page.route("**/api/admin/**", (r) => {
     const path = new URL(r.request().url()).pathname.slice("/api/admin/".length);
     const body = (r.request().postDataJSON() ?? {}) as Record<string, unknown>;
     if (path === "module") return json(r, { key: "test-key" });
-    if (path === "editor") return json(r, { games: [{ id: 1, kind: "wheel", title: "Колесо", enabled: true, week_plays: 412, week_videos: 96 }], sectors_over: 0, pool: POOL, scenarios: SCENARIOS, ...SETTINGS });
+    if (path === "editor") return json(r, { games: [{ id: 1, kind: "wheel", title: "Колесо", enabled: true, week_plays: 412, week_videos: 96 }], sectors_over: 0, pool, scenarios: SCENARIOS, ...SETTINGS });
+    if (/^prizes\/\d+$/.test(path)) {
+      Object.assign(pool.prizes.find((p) => path === `prizes/${p.id}`) ?? {}, body);
+      return json(r, { pool });
+    }
     if (path === "room") return json(r, ROOM);
     if (path === "settings") return json(r, { ...SETTINGS, ...body });
     if (path.startsWith("scenarios/")) return json(r, { scenarios: SCENARIOS.map((s) => (path === `scenarios/${s.id}` ? { ...s, ...body } : s)) });
