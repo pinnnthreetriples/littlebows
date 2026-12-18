@@ -20,6 +20,7 @@ from shop_bot.webapp import (
     login_route,
     next_game,
     owner_js,
+    peek_files,
     photo,
     samples_api,
     static_files,
@@ -62,6 +63,7 @@ def build_app(
     login_route.add_routes(app)
     owner_js.add_routes(app)
     photo.add_routes(app)
+    peek_files.add_routes(app)
     if dp is not None:
         web_chat.install(app, config, dp, bot)
     next_game.add_routes(app)

@@ -28,7 +28,10 @@ from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import chest_rest
+from shop_bot.services.games.chest_rest import NO_STARS, NoStars
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
+from shop_bot.services.games.peek import addresses, on
 from shop_bot.services.games.scenarios import VIDEO, Scripted
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.video_starter import available, pick_gifts
@@ -45,12 +48,6 @@ KEYS_FOR_SELL = 1  # the chests are one video's worth: one key, as a sold card
 NOT_HELD = mark("Этот выбор недоступен.")
 TOO_LATE = mark("Время выбора вышло: первое видео уже отправлено в чат.")
 BAD_CHEST = mark("Такого сундука нет.")
-NO_STARS = mark("Не хватает звёзд. Пополните счёт.")
-
-
-class NoStars(Notice):
-    """«Open all» costs more stars than the player has: the page offers to top up (it gets
-    error "no_stars") and asks again once they arrive."""
 
 
 async def price(uow: Uow) -> int:
@@ -84,20 +81,18 @@ async def hold(uow: Uow, play: GamePlay) -> None:
     )
 
 
-def chests_json(chest: NewbieChest, play: GamePlay, now: datetime) -> dict[str, Any]:
+async def chests_json(
+    uow: Uow, chest: NewbieChest, play: GamePlay, now: datetime
+) -> dict[str, Any]:
     """What the page knows of the chests before the choice: how many, the price of all, the
-    seconds left (`now` is UTC); never which videos they hold."""
+    seconds left (`now` is UTC); never which videos they hold, only, with the video preview on,
+    their blurred pieces in the chests' order (`peeks`, "" for a video without one: peek.py)."""
     left = (play.held_at + HOLD_TIMEOUT - now).total_seconds() if play.held_at else 0
-    return {"count": COUNT, "price": chest.price, "left": max(0, int(left))}
-
-
-def _answer(chest: NewbieChest, keys: int, stars: int) -> dict[str, Any]:
-    return {
-        "outcome": chest.outcome,
-        "chest": chest.chest,
-        "keys": keys,
-        "stars_balance": stars,
-    }
+    body: dict[str, Any] = {"count": COUNT, "price": chest.price, "left": max(0, int(left))}
+    if await on(uow):
+        cards = await uow.deck.cards(play.order_id) if play.order_id else []
+        body["peeks"] = await addresses(uow, [link for _, link in cards])
+    return body
 
 
 async def _release(uow: Uow, order: Order, now: datetime) -> None:
@@ -133,7 +128,11 @@ async def _settle(
     cards = await uow.deck.cards(order.id) if order is not None else []
     kept = {ONE: [opened], LATE: [0], ALL: list(range(COUNT)), SELL: []}[outcome]
     kept = [n for n in kept if n is not None and n < len(cards)]
-    if order is not None:
+    rest = [card for n, card in enumerate(cards) if n not in kept]
+    if order is not None and outcome == ONE and len(rest) == COUNT - 1 and await on(uow):
+        await chest_rest.hold(uow, order, chest, rest)  # «Забрать оба» (chest_rest.py)
+        await _release(uow, order, now)
+    elif order is not None:
         await _keep(uow, order, cards, kept, now)
     play.deck_sold, play.deck_kept = (KEYS_FOR_SELL if outcome == SELL else 0), len(kept)
     chest.outcome, chest.chest, chest.settled_at = outcome, opened, now
@@ -154,7 +153,7 @@ async def choose(
         await uow.refresh(play)
         await uow.refresh(user)
         if chest.outcome is not None:
-            return _answer(chest, user.game_keys, user.game_stars), False
+            return chest_rest.answer(chest, user.game_keys, user.game_stars), False
         if not waiting(play, now):
             raise Notice(t(TOO_LATE))
         if action == ONE and (opened is None or not 0 <= opened < COUNT):
@@ -169,7 +168,7 @@ async def choose(
         await _settle(uow, play, chest, action, opened, now)
         await uow.commit()
         await uow.refresh(user)
-        return _answer(chest, user.game_keys, user.game_stars), True
+        return chest_rest.answer(chest, user.game_keys, user.game_stars), True
     except BaseException:  # Includes cancellation: never leave a writer lock open.
         await uow.rollback()
         raise

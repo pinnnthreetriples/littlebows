@@ -27,6 +27,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.chests import settle_late
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
+from shop_bot.services.games.peek import addresses
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import made_by, send_offer
@@ -40,9 +41,14 @@ CARD_NAME = mark("Видео №{n}")
 
 
 async def cards_json(uow: Uow, play: GamePlay) -> list[dict[str, Any]]:
-    """The deck as the page shows it: a card per video, its id is the video's issue."""
+    """The deck as the page shows it: a card per video, its id is the video's issue, `peek` the
+    address of the video's blurred piece (peek.py; null: none)."""
     cards = await uow.deck.cards(play.order_id) if play.order_id else []
-    return [{"id": issue.id, "name": t(CARD_NAME, n=n)} for n, (issue, _) in enumerate(cards, 1)]
+    peeks = await addresses(uow, [link for _, link in cards])
+    return [
+        {"id": issue.id, "name": t(CARD_NAME, n=n), "peek": peek or None}
+        for n, ((issue, _), peek) in enumerate(zip(cards, peeks, strict=True), 1)
+    ]
 
 
 def _answer(keys: int, play: GamePlay) -> dict[str, int]:

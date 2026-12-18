@@ -20,16 +20,24 @@ OWNERS = {"repos/video_roles.py", "db/models/videos.py"}
 # `repos/deck.py` reads only the links of one order already given to the player.
 # `services/games/award.py` and `services/games/chests.py` only pass on the newbie's gift videos that
 # `services/video_starter.py` (reviewed above) picked from the starter pool, and the cards of one order.
+# `repos/video_peek.py` and `services/peek_queue.py` make the blurred piece of every active video,
+# whatever its pool, and give no video to anybody. `services/games/peek.py` and
+# `services/games/chest_rest.py` only read the pieces of, and move, the videos of one order already
+# given to the player.
 ROLE_AGNOSTIC = {
     "repos/deck.py",
     "repos/order_card.py",
     "repos/video_aliases.py",
     "repos/video_archive.py",
     "repos/video_discord.py",
+    "repos/video_peek.py",
     "repos/video_removal.py",
     "repos/video_source_index.py",
     "services/games/award.py",
+    "services/games/chest_rest.py",
     "services/games/chests.py",
+    "services/games/peek.py",
+    "services/peek_queue.py",
     "services/premium_publish.py",
     "services/video_media.py",
     "services/video_peek.py",

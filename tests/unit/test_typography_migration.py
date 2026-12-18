@@ -97,9 +97,13 @@ async def _db(tmp_path: Path, owner: bool = False) -> Path:
     return db
 
 
+# Texts a later migration changed again: z7langtext left the picker one line.
+LATER = {"language": "🌐 Choose your language"}
+
+
 def test_the_frozen_texts_are_the_shipped_ones() -> None:
     for key, (_, new, reset) in MODULE.TEXTS.items():
-        assert seed_data.SCREENS[key]["text"] == new, key
+        assert seed_data.SCREENS[key]["text"] == LATER.get(key, new), key
         if reset:
             for lang in ("en", "uk", "ar"):
                 assert catalog(lang)["screens"][key], (key, lang)
@@ -116,7 +120,7 @@ async def test_untouched_defaults_are_rewritten_and_stale_translations_go(tmp_pa
     await asyncio.to_thread(_migrate, _url(db), "head")  # a second run changes nothing
     screens = _screens(db)
     for key, (_, new, _) in MODULE.TEXTS.items():
-        assert screens[key][1] == new, key
+        assert screens[key][1] == LATER.get(key, new), key
     assert screens["games"][2] == {"de": MANUAL}  # the shipped old one is gone, the owner's stays
     assert screens["videos"][2] == {"en": SHIPPED}  # only the register changed: it stays
     assert screens["videos"][1] == "Какое видео хочешь?"

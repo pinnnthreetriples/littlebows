@@ -11,6 +11,7 @@ import gsap from "gsap";
 import { Container, Rectangle, Sprite, type FederatedPointerEvent } from "pixi.js";
 import { ease, quality, time } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
+import { peekLook } from "../../design/parts/peek";
 import { uiLook } from "../../design/parts/ui";
 import { release, type SwipeKind } from "./swipe";
 import { D2R } from "../../fx/curves";
@@ -78,6 +79,9 @@ export class Deck {
   private touched = false;
   /** ids of the sold cards (now and before a reload), for the server */
   readonly soldIds: number[] = [];
+  /** the blurred preview (games/chest/peek.ts): the facing card turns over and shows its piece, again on a tap */
+  peek = false;
+  private turning: gsap.core.Timeline | null = null;
 
   /** `decided`: card id -> choice made before a reload (those cards are counted and not shown)
    *  (old deck.js «+ СЮРПРИЗ»), it is shown only by the first-key scene */
@@ -175,6 +179,16 @@ export class Deck {
     if (!this.early.length) this.showHand();
     if (!this.order.length) this.finishSoon();
     this.rest();
+    this.peekTop();
+  }
+
+  /** the facing card turns over and plays its piece (again on a tap); a card without one stays as it is */
+  private peekTop(): void {
+    if (!this.peek || this.ended) return;
+    const c = this.cards[this.order[0]];
+    if (!c) return;
+    this.turning?.progress(1).kill();
+    this.turning = c.turnOver(peekLook.card.show, peekLook.card.delay);
   }
 
   /** a choice button's width: the 390 phone's, narrower on a narrower screen so that both stand inside the margins */
@@ -307,6 +321,8 @@ export class Deck {
     const kind = release(d.dx, d.hist);
     if (kind) return this.decide(kind);
     this.goBack(d);
+    // a tap (the finger hardly moved): the piece plays again
+    if (Math.abs(d.dx) < peekLook.card.slop && !this.turning?.isActive()) this.peekTop();
   }
   private cancel(i: number): void {
     const d = this.drag;
@@ -348,6 +364,8 @@ export class Deck {
     if (this.busy || this.ended || !this.order.length) return;
     this.drag = null;
     this.hideHand();
+    this.turning?.progress(1).kill();
+    this.turning = null;
     const idx = this.order.shift()!, c = this.cards[idx];
     this.onChoice?.(c.id, kind);
     this.chosen[kind]++;
@@ -487,6 +505,7 @@ export class Deck {
       this.busy = false;
       for (const i of this.order) this.cards[i].eventMode = "static";
       this.rest();
+      this.peekTop();
     }));
   }
 

@@ -20,6 +20,8 @@ LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
 KEYS = "/w/api/anim"
 MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web chat picture
+# A video's blurred piece (peek_files.py): may be taken away by the owner, so kept a day at most.
+PIECES = "/next/peek/"
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL)
 TELEGRAM_FRAMES = "https://web.telegram.org https://webk.telegram.org https://webz.telegram.org"
 # aiohttp types a file by Python's own table, which has no fonts and, on the server, no WebP:
@@ -63,6 +65,8 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
         cache = "no-store"
     elif request.path.startswith(MEDIA):
         cache = "private, max-age=3600"
+    elif request.path.startswith(PIECES):
+        cache = "private, max-age=86400" if response.status == 200 else "no-store"
     elif request.path.startswith(LONG_CACHE) and not request.path.endswith("/index.html"):
         # A page is asked every time: its CSP may change while its files stay the same.
         # Only a file kept for a year: a 404 so marked would stay in Cloudflare after a deploy.

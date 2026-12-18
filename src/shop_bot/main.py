@@ -31,6 +31,7 @@ from shop_bot.services.commands import refresh_menus
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices.ticker import run_ticker
+from shop_bot.services.peek_queue import run_peeks
 from shop_bot.services.seed import seed
 from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
 from shop_bot.services.stars_bot import SETTING as STARS_TOKEN_SETTING
@@ -183,6 +184,7 @@ async def run() -> None:
     stop_delivery = asyncio.Event()
     deliveries = asyncio.create_task(dispatch_videos(bot, sessionmaker, config, stop_delivery))
     timers = asyncio.create_task(run_ticker(bot, sessionmaker))
+    peeks = asyncio.create_task(run_peeks(bot, sessionmaker, config))
     discord_bot = start_discord(config, sessionmaker, bot)
     if discord_bot is not None:
         install_discord_messenger(discord_bot.client, sessionmaker, Photos(bot))
@@ -196,10 +198,10 @@ async def run() -> None:
             await discord_bot.stop()
         if webapp is not None:
             await webapp.cleanup()
-        for task in (menus, jobs, timers):
+        for task in (menus, jobs, timers, peeks):
             task.cancel()
         stop_delivery.set()
-        await _stop_tasks(deliveries, [menus, jobs, timers], bot)
+        await _stop_tasks(deliveries, [menus, jobs, timers, peeks], bot)
         await stars.close()
         await engine.dispose()
 

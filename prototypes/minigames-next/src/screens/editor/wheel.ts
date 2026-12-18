@@ -1,367 +1,251 @@
-// The tab «КОЛЕСО»: the ordinary wheel's one shared prize pool. At the top three tiles say what a try gives and what the archive holds;
-// below, every prize is one short line (its picture, what it gives, its chance). A tap opens the line: what drops, how much, its weight
-// for an ordinary and for a bought try (each with the chance it makes), its name, up/down and remove. Every field saves itself when it is
-// settled (a rollback and a red line when the server refuses); the saves of one prize go one after another. Prizes with the same kind
-// and amount share one sector of the players' wheel.
-import gsap from "gsap";
+// The tab «КОЛЕСО»: the ordinary wheel's one shared prize pool. On top three numbers say what a try gives and what the archive
+// holds; below, every prize is one short line (its picture, what it gives, its chance). A tap opens the line: what drops, how
+// much, its weight for an ordinary and for a bought try (each with the chance it makes), its name, up/down and remove. Every
+// setting has a «?» that opens a short hint under it. A change is sent at once; while it is saved the tab takes no taps, and a
+// refusal of the server stands under the prize. Prizes with the same kind and amount share one sector of the players' wheel.
+// The tab is drawn again from the server's answer after every change (its pieces are cached, so this is cheap).
+import { Container } from "pixi.js";
+import type { ArtName } from "../../design/art";
 import { editorLook } from "../../design/parts/editor";
-import { ease, time } from "../../design/tokens";
 import {
   admin, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
   type Pool, type Prize, type PrizeKind,
 } from "../../services/admin";
-import { has, tex } from "../../core/assets";
-import type { ArtName } from "../../design/art";
-import { button } from "../../ui/dom/sheet";
 import { toast } from "../../ui/dom/toast";
-import { el, tk } from "../../ui/dom/parts";
-import { textField, type TextField } from "./block";
-import { ask } from "./confirm";
-import { iconBtn, meter, numberField, segmented, type NumberField, type Segmented } from "./fields";
-import { pct, richText, two } from "./fmt";
+import { plate } from "../../ui/pixi/frames";
+import { label, pic, pressable } from "../../ui/pixi/kit";
+import { Sticker } from "../../ui/pixi/sticker";
+import { askNumber, askSure, askText } from "./ask";
+import { pct, two } from "./fmt";
+import { cut, errorBlock, glyph, helpMark, hintBlock, infoRow, lines, noteBlock, reveal, roundButton, segments, settingRow, textButton, titleBlock, tk, valueBox, type Block } from "./kit";
+import { column, Page, type Column, type Host, type Tab } from "./page";
 
-const M = editorLook.motion;
+const E = editorLook.px;
 const KINDS: PrizeKind[] = ["videos", "tries", "discount", "empty"];
 const LABEL: Record<PrizeKind, string> = { videos: "editor.kindVideos", tries: "editor.kindTries", discount: "editor.kindDiscount", empty: "editor.kindEmpty" };
 const NOUN: Record<PrizeKind, string> = { videos: "editor.nounVideos", tries: "editor.nounTries", discount: "editor.nounDiscount", empty: "" };
 /** what a prize gives, as its line says it: «1 видео», «3 попытки», «Скидка 20 %», «Пусто» */
 const GIVES: Record<PrizeKind, string> = { videos: "editor.amtVideos", tries: "editor.amtTries", discount: "editor.amtDiscount", empty: "editor.kindEmpty" };
+/** the hint under each setting of a prize, and under the three numbers */
+const HINT = {
+  Sums: "editor.hintSums", Kind: "editor.hintKind", Amount: "editor.hintAmount", Weight: "editor.hintWeight", Paid: "editor.hintPaid", Name: "editor.hintName",
+} as const;
 const ICON: Record<PrizeKind, ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", empty: "ic_empty" };
-const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-/** Draws an art picture (an atlas frame) into a canvas for the DOM; an empty canvas when its bundle is not loaded. */
-function artPic(name: ArtName, into: HTMLCanvasElement): void {
-  const ctx = into.getContext("2d");
-  if (!ctx || !has(name)) return;
-  const t = tex(name);
-  const res = t.source.resolution;
-  const f = t.frame;
-  const src = t.source.resource as CanvasImageSource;
-  into.width = Math.round(f.width * res);
-  into.height = Math.round(f.height * res);
-  ctx.clearRect(0, 0, into.width, into.height);
-  ctx.drawImage(src, f.x * res, f.y * res, f.width * res, f.height * res, 0, 0, into.width, into.height);
-}
-const picture = (name: ArtName, cls: string): HTMLElement => {
-  const box = el("span", cls);
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  artPic(name, canvas);
-  box.append(canvas);
-  return box;
-};
-
-interface Row {
-  el: HTMLElement;
-  p: Prize;
-  kind: PrizeKind | "";
-  head: HTMLButtonElement;
-  pic: HTMLCanvasElement;
-  gives: HTMLElement;
-  /** the prize's name, or «does not drop: too few videos in the archive» */
-  sub: HTMLElement;
-  pct: HTMLElement;
-  m: ReturnType<typeof meter>;
-  body: HTMLElement;
-  seg: Segmented<PrizeKind>;
-  amountBox: HTMLElement;
-  amount: NumberField | null;
-  weight: NumberField;
-  paid: NumberField;
-  title: TextField;
-  foot: HTMLElement;
-  up: HTMLButtonElement;
-  down: HTMLButtonElement;
-  rm: HTMLButtonElement;
-  /** the saves of this prize go one after another; `waiting` counts the ones not finished yet */
-  queue: Promise<void>;
-  waiting: number;
-}
-
-/** Builds the tab from the server's pool ({ prizes, sectors_max, min_sectors, averages, stock }). */
-export function buildWheel(first: Pool): { el: HTMLElement } {
-  const root = el("section", "ed-sec ed-wheel");
-  const sums = el("section", "dm-card ed-sums");
-  const list = el("div", "ed-list");
-  const addBox = el("div", "ed-add");
-  const note = el("p", "dm-err");
-  note.setAttribute("role", "alert");
-  note.hidden = true;
-  root.append(el("h2", "dm-h ed-hd", tk("editor.prizesTitle")), sums, list, addBox, note);
-  const rows = new Map<number, Row>();
-  const gone = ask({ title: tk("editor.askPrizeTitle"), no: tk("editor.cancel"), yes: tk("editor.remove") });
+/** Builds the tab from the server's pool ({ prizes, sectors_max, min_sectors, averages, stock }), `width` wide. */
+export function buildWheel(first: Pool, width: number, host: Host): Tab {
   let pool = first;
-  let opened: Row | null = null;
+  /** the open prize */
+  let opened: number | null = null;
+  /** the server's refusal: under a prize, or (null) under «+ ПРИЗ» */
+  let err: { id: number | null; text: string } | null = null;
+  const places = new Map<number, { y: number; h: number }>();
+  const page = new Page(width, host, draw);
+  const { tap, again, render } = page, help = (id: string): { on: boolean; tap: () => void } => page.help(id);
 
-  /** opens one prize's line (and closes the one that was open); `null` closes them all */
-  function openRow(r: Row | null): void {
-    for (const x of rows.values()) {
-      const on = x === r;
-      x.body.hidden = !on;
-      x.head.setAttribute("aria-expanded", String(on));
-      x.el.classList.toggle("on", on);
-    }
-    opened = r;
-  }
-
-  function makeRow(p: Prize): Row {
-    const row = el("article", "dm-card ed-prize");
-    const head = el("button", "ed-ph");
-    head.type = "button";
-    head.setAttribute("aria-expanded", "false");
-    const pic = picture(ICON[kindOf(p)], "ed-pic");
-    const words = el("span", "ed-pw");
-    const gives = el("b", "ed-pg");
-    const sub = el("span", "ed-psub");
-    words.append(gives, sub);
-    const odds = el("span", "ed-podds");
-    const pctText = el("span", "ed-pct dm-num");
-    const m = meter(0);
-    odds.append(pctText, m);
-    const chev = el("span", "ed-chev");
-    chev.innerHTML = CHEVRON;
-    head.append(pic, words, odds, chev);
-
-    const body = el("div", "ed-pb");
-    body.hidden = true;
-    const amountBox = el("div", "ed-amount");
-    const oddsBox = el("div", "ed-odds");
-    const oddsHead = el("div", "ed-oh");
-    oddsHead.append(el("span", "", tk("editor.oddsTitle")), el("span", "", tk("editor.oddsWeight")));
-    const foot = el("p", "dm-err");
-    foot.hidden = true;
-    const acts = el("div", "ed-acts");
-    const r = {
-      el: row, p, kind: "", head, pic: pic.querySelector("canvas")!, gives, sub, pct: pctText, m, body, amountBox, amount: null, foot,
-      queue: Promise.resolve(), waiting: 0,
-    } as unknown as Row;
-
-    const clear = (): void => {
-      r.foot.hidden = true;
-      row.classList.remove("err");
-      update();
-    };
-    r.seg = segmented<PrizeKind>({
-      aria: tk("editor.kindAria"),
-      value: kindOf(p),
-      options: KINDS.map((id) => ({ id, label: tk(LABEL[id]) })),
-      onChange: (k) => void commit(r, patchFor(k, PRIZE_KINDS[k].def)),
-    });
-    r.seg.el.classList.add("ed-kinds");
-    // every choice of kind carries its picture over its word
-    r.seg.el.querySelectorAll<HTMLElement>(".ed-so").forEach((b) => b.prepend(picture(ICON[b.dataset.id as PrizeKind], "ed-kpic")));
-    r.weight = numberField({
-      label: tk("editor.oddsFree"),
-      min: WEIGHT.min,
-      max: WEIGHT.max,
-      aria: tk("editor.weightAria"),
-      onInput: clear,
-      onCommit: (n) => void commit(r, { weight: n }),
-    });
-    r.paid = numberField({
-      label: tk("editor.oddsPaid"),
-      min: PAID_WEIGHT.min,
-      max: PAID_WEIGHT.max,
-      aria: tk("editor.paidAria"),
-      onInput: clear,
-      onCommit: (n) => void commit(r, { paid_weight: n }),
-    });
-    oddsBox.append(oddsHead, r.weight.el, r.paid.el);
-    r.title = textField({ label: tk("editor.name"), value: p.title ?? "", max: PRIZE_TITLE_MAX, onCommit: (v) => void commit(r, { title: v }) });
-    r.up = iconBtn("up", { label: tk("editor.up") });
-    r.down = iconBtn("down", { label: tk("editor.down") });
-    r.rm = button(tk("editor.remove"), "violet", false);
-    r.rm.setAttribute("aria-label", tk("editor.removePrize"));
-    r.up.addEventListener("click", () => void move(r, "up"));
-    r.down.addEventListener("click", () => void move(r, "down"));
-    r.rm.addEventListener("click", () => gone.show(tk("editor.askPrizeText"), () => void send(r, () => admin<{ pool: Pool }>("DELETE", `${PRIZES_PATH}/${r.p.id}`))));
-    acts.append(r.up, r.down, el("span", "ed-grow"), r.rm);
-    body.append(r.seg.el, amountBox, oddsBox, r.title.el, acts, foot);
-    row.append(head, body);
-    head.addEventListener("click", () => openRow(opened === r ? null : r));
-    return r;
-  }
-
-  /** puts a row in line with the server's prize: what it gives, its kind, amount, weights and name */
-  function paint(r: Row): void {
-    const p = r.p;
-    const k = kindOf(p);
-    const n = k === "empty" ? 0 : p[k];
-    r.gives.textContent = tk(GIVES[k], { n });
-    r.head.setAttribute("aria-label", p.title ? `${r.gives.textContent} · ${p.title}` : r.gives.textContent);
-    r.sub.textContent = p.active ? (p.title ?? "") : tk("editor.inactive");
-    r.sub.classList.toggle("ed-warn", !p.active);
-    r.sub.hidden = !r.sub.textContent;
-    r.el.classList.toggle("off", !p.active);
-    if (r.kind !== k) {
-      artPic(ICON[k], r.pic);
-      r.amount = k === "empty" ? null : numberField({
-        label: tk(NOUN[k]),
-        min: 1,
-        max: PRIZE_KINDS[k].max,
-        aria: tk(LABEL[k]),
-        onInput: () => {
-          r.foot.hidden = true;
-          r.el.classList.remove("err");
-        },
-        onCommit: (v) => void commit(r, patchFor(r.kind as PrizeKind, v)),
-      });
-      r.amountBox.replaceChildren(...(r.amount ? [r.amount.el] : []));
-      r.amountBox.hidden = !r.amount;
-      r.kind = k;
-    }
-    r.seg.set(k);
-    // a field the owner is typing in, or one whose save still waits behind this answer, keeps what is in it
-    if (r.waiting > 1) return;
-    const sync = (f: NumberField | null, v: number): void => {
-      if (f && document.activeElement !== f.input && !f.dirty()) f.set(v);
-    };
-    sync(r.amount, n);
-    sync(r.weight, p.weight);
-    sync(r.paid, p.paid_weight);
-    if (document.activeElement !== r.title.input) r.title.input.value = p.title ?? "";
-  }
-
-  /** the chances follow what is typed in the weight fields, before anything is saved */
-  function update(): void {
-    const all = [...rows.values()];
-    const free = (r: Row): number => (r.p.active ? (r.weight.get() ?? r.p.weight) : 0);
-    // a bought try never draws a prize the players see at 0 % (the server's rule)
-    const paid = (r: Row): number => (free(r) > 0 ? (r.paid.get() ?? r.p.paid_weight) : 0);
-    const freeSum = all.reduce((a, r) => a + free(r), 0);
-    const paidSum = all.reduce((a, r) => a + paid(r), 0);
-    for (const r of all) {
-      const share = freeSum ? free(r) / freeSum : 0;
-      const bought = paidSum ? paid(r) / paidSum : 0;
-      r.m.set(share);
-      r.pct.textContent = pct(share);
-      r.weight.setHint(pct(share));
-      r.paid.setHint(bought ? pct(bought) : tk("editor.oddsNever"));
-    }
-  }
-
-  /** the tiles: what a free and a bought try give on average, the archive; under them the sectors and what is wrong */
-  function sum(p: Pool): void {
-    const tiles = el("div", "ed-tiles");
-    const tile = (value: string, label: string): HTMLElement => {
-      const t = el("div", "ed-tile");
-      t.append(el("b", "dm-num", value), el("span", "", label));
-      return t;
-    };
-    tiles.append(tile(two(p.average), tk("editor.tileFree")), tile(two(p.paid_average), tk("editor.tilePaid")), tile(String(p.stock), tk("editor.tileStock")));
-    const out: HTMLElement[] = [tiles];
-    if (!p.endless && p.tries_per_play > 0 && p.per_free_try !== null) {
-      const chain = el("p", "dm-note");
-      richText(chain, "editor.avgChain", { n: two(p.per_free_try) });
-      out.push(chain);
-    }
-    const sectors = new Set(p.prizes.map((x) => `${x.videos}/${x.tries}/${x.discount}`)).size;
-    const count = el("p", "dm-note ed-count");
-    richText(count, "editor.sectorsOf", { n: sectors }, { max: p.sectors_max });
-    count.classList.toggle("ed-warn", sectors > p.sectors_max);
-    out.push(count);
-    if (p.endless) out.push(el("p", "dm-note ed-warn", tk("editor.endless")));
-    if (!p.playable) out.push(el("p", "dm-note ed-warn", tk("editor.notPlayable")));
-    sums.replaceChildren(...out);
-  }
-
-  /** takes the pool the server answered with: rows are added, removed, reordered and repainted to match it */
-  function apply(next: Pool): Row[] {
-    pool = next;
-    sum(next);
-    const ids = new Set(next.prizes.map((p) => p.id));
-    const fresh: Row[] = [];
-    for (const [id, r] of rows) {
-      if (ids.has(id)) continue;
-      rows.delete(id);
-      if (opened === r) opened = null;
-      r.el.dataset.gone = "1"; // still fading out: not a place in the list any more
-      gsap.to(r.el, { opacity: 0, scale: M.goneScale, duration: time.medium1, ease: ease.in, onComplete: () => r.el.remove() });
-    }
-    next.prizes.forEach((p, i) => {
-      let r = rows.get(p.id);
-      if (!r) {
-        r = makeRow(p);
-        rows.set(p.id, r);
-        fresh.push(r);
-      }
-      r.p = p;
-      paint(r);
-      r.up.disabled = i === 0;
-      r.down.disabled = i === next.prizes.length - 1;
-      const places = [...list.children].filter((c) => !(c as HTMLElement).dataset.gone);
-      if (places[i] !== r.el) list.insertBefore(r.el, places[i] ?? null); // a row is moved only when it has to be: a focused field keeps its focus
-    });
-    update();
-    return fresh;
-  }
-
-  // a change of one prize waits for the one before it: the row is busy (at least busyMinMs, so a quick answer is still seen), a word
-  // says it is saved, and on a refusal the row goes back to what the server has and says why
-  function send(r: Row, call: () => Promise<{ pool: Pool }>): Promise<boolean> {
-    r.waiting += 1;
-    r.el.classList.add("ed-busy");
-    const job = r.queue.then(async () => {
-      if (!rows.has(r.p.id)) return false; // removed while it waited
-      const t0 = performance.now();
-      r.foot.hidden = true;
-      let ok = false;
-      try {
-        apply((await call()).pool);
-        ok = true;
-      } catch (e) {
-        paint(r);
-        update();
-        r.foot.textContent = wording(e);
-        r.foot.hidden = false;
-        r.el.classList.add("err");
-        openRow(r);
-      }
-      await new Promise((go) => setTimeout(go, Math.max(0, editorLook.busyMinMs - (performance.now() - t0))));
-      if (ok) toast(tk("editor.saved"));
-      return ok;
-    }).finally(() => {
-      r.waiting -= 1;
-      if (!r.waiting) r.el.classList.remove("ed-busy");
-    });
-    r.queue = job.then(() => undefined);
-    return job;
-  }
-  const commit = (r: Row, patch: Record<string, number | string>): Promise<boolean> => send(r, () => admin<{ pool: Pool }>("PATCH", `${PRIZES_PATH}/${r.p.id}`, patch));
-  // the server keeps every prize in its place and swaps what two neighbours hold: the open line follows the prize to its new place
-  async function move(r: Row, direction: "up" | "down"): Promise<void> {
-    let from = -1;
-    const call = (): Promise<{ pool: Pool }> => {
-      from = pool.prizes.findIndex((p) => p.id === r.p.id); // where the prize is when its turn comes, after the moves before it
-      return admin<{ pool: Pool }>("POST", `${PRIZES_PATH}/${r.p.id}/move`, { direction });
-    };
-    if (!(await send(r, call))) return;
-    const to = rows.get(pool.prizes[from + (direction === "up" ? -1 : 1)]?.id ?? -1);
-    if (!to) return;
-    openRow(to);
-    to.el.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
-
-  const add = button(tk("editor.addPrize"), "gold", false);
-  addBox.append(add);
-  add.addEventListener("click", async () => {
-    add.disabled = true;
-    note.hidden = true;
+  /** one change: the tab waits for the answer, then shows the server's pool, or its refusal under the prize */
+  async function send(id: number | null, call: () => Promise<{ pool: Pool }>): Promise<boolean> {
+    page.busy(true);
+    err = null;
     try {
-      const [row] = apply((await admin<{ pool: Pool }>("POST", PRIZES_PATH, NEW_PRIZE)).pool);
-      if (row) {
-        openRow(row);
-        gsap.from(row.el, { y: M.rowEnterY, opacity: 0, scale: M.rowEnterScale, duration: time.long1, ease: ease.pop });
-        row.el.scrollIntoView({ block: "center", behavior: "smooth" });
-      }
+      pool = (await call()).pool;
+      toast(tk("editor.saved"));
+      return true;
     } catch (e) {
-      note.textContent = wording(e);
-      note.hidden = false;
+      err = { id, text: wording(e) };
+      if (id !== null) opened = id;
+      return false;
     } finally {
-      add.disabled = false;
+      page.busy(false);
+      render();
     }
-  });
+  }
+  const commit = (id: number, patch: Record<string, number | string>): Promise<boolean> => send(id, () => admin<{ pool: Pool }>("PATCH", `${PRIZES_PATH}/${id}`, patch));
+  const look = (id: number | null): void => {
+    const at = id === null ? null : places.get(id);
+    if (at) host.show(at.y, at.h);
+  };
+  // the server keeps every prize in its place and swaps what two neighbours hold: the open line follows the prize to its new place
+  async function move(p: Prize, direction: "up" | "down"): Promise<void> {
+    const from = pool.prizes.findIndex((x) => x.id === p.id);
+    if (!(await send(p.id, () => admin<{ pool: Pool }>("POST", `${PRIZES_PATH}/${p.id}/move`, { direction })))) return;
+    opened = pool.prizes[from + (direction === "up" ? -1 : 1)]?.id ?? opened;
+    render();
+    look(opened);
+  }
+  async function remove(p: Prize): Promise<void> {
+    if (!(await askSure({ title: tk("editor.askPrizeTitle"), text: tk("editor.askPrizeText"), no: tk("editor.cancel"), yes: tk("editor.remove") }))) return;
+    if (await send(p.id, () => admin<{ pool: Pool }>("DELETE", `${PRIZES_PATH}/${p.id}`))) opened = null;
+  }
+  async function add(): Promise<void> {
+    const had = new Set(pool.prizes.map((p) => p.id));
+    if (!(await send(null, () => admin<{ pool: Pool }>("POST", PRIZES_PATH, NEW_PRIZE)))) return;
+    opened = pool.prizes.find((p) => !had.has(p.id))?.id ?? null;
+    page.fresh = `body:${opened}`;
+    render();
+    look(opened);
+  }
+  async function number(p: Prize, title: string, value: number, range: { min: number; max: number }, patch: (n: number) => Record<string, number>): Promise<void> {
+    const n = await askNumber({ title, value, ...range });
+    if (n !== null && n !== value) void commit(p.id, patch(n));
+  }
 
-  apply(first);
-  return { el: root };
+  /** the wheel's numbers: three in thirds (what a free and a bought try give on average, the archive), then rows «what: how much»
+   *  and, in full lines, what is wrong */
+  function sums(): Block {
+    const S = E.sums, w = page.w, hint = page.hint, box = new Container({ label: "sums" }), X = lines(w - 2 * E.pad);
+    const name = label(tk("editor.sumTitle"), "cap");
+    name.position.set(E.pad, E.pad + S.headH / 2);
+    const q = helpMark(hint === "sums", help("sums").tap);
+    q.position.set(E.pad + X.help, E.pad + S.headH / 2);
+    box.addChild(name, q);
+    let y = E.pad + S.headH + E.gap;
+    const tiles = [[two(pool.average), "editor.tileFree"], [two(pool.paid_average), "editor.tilePaid"], [String(pool.stock), "editor.tileStock"]];
+    const tw = (w - 2 * E.pad) / tiles.length;
+    tiles.forEach(([value, caption], i) => {
+      const x = E.pad + tw * (i + 0.5);
+      const n = new Sticker({ text: value, role: "numS" });
+      n.position.set(x, y + S.numH / 2);
+      const cap = label(tk(caption), "line", { align: "center" });
+      cap.position.set(x, y + S.numH + S.capGap + S.capH / 2);
+      box.addChild(n, cap);
+    });
+    y += S.numH + S.capGap + S.capH + E.pad;
+    const put = (b: Block): void => {
+      b.root.position.set(E.pad, y);
+      y += b.h;
+      box.addChild(b.root);
+    };
+    const row = (what: string, much: string, warn = false): void => put(infoRow(w - 2 * E.pad, what, much, warn));
+    const warn = (text: string): void => put(noteBlock(w - 2 * E.pad, text, true));
+    if (!pool.endless && pool.tries_per_play > 0 && pool.per_free_try !== null) row(tk("editor.sumChain"), two(pool.per_free_try));
+    const sectors = new Set(pool.prizes.map((x) => `${x.videos}/${x.tries}/${x.discount}`)).size;
+    row(tk("editor.sumSectors"), tk("editor.sumOf", { n: sectors, max: pool.sectors_max }), sectors > pool.sectors_max);
+    if (pool.endless) warn(tk("editor.endless"));
+    if (!pool.playable) warn(tk("editor.notPlayable"));
+    box.addChildAt(plate(w, y + E.pad, E.card), 0);
+    return { root: box, h: y + E.pad };
+  }
+
+  /** what opens under a prize's line: what drops, how much, the two weights with the chances they make, the name, the actions */
+  function body(p: Prize, i: number, share: number, bought: number): Block {
+    const A = E.act, w = page.w, hint = page.hint, fresh = page.fresh, k = kindOf(p), box = new Container({ label: "body" });
+    const rw = w - 2 * E.pad, X = lines(rw), id = (name: string): string => `${p.id}:${name}`;
+    const col = column(box, E.pad, 0, E.pad);
+    const row = (name: keyof typeof HINT, b: Block): void => {
+      col.put(b);
+      if (hint === id(name)) col.put(hintBlock(rw, tk(HINT[name])), fresh === `hint:${id(name)}`);
+    };
+
+    const kinds = new Container({ label: "kinds" });
+    const seg = segments(X.boxEnd, E.seg.kindH, KINDS.map((x) => ({ id: x, text: tk(LABEL[x]) })), k, (x) => tap(() => void commit(p.id, patchFor(x, PRIZE_KINDS[x].def)))());
+    seg.root.y = (E.row.h - seg.h) / 2;
+    const q = helpMark(hint === id("Kind"), help(id("Kind")).tap);
+    q.position.set(X.help, E.row.h / 2);
+    kinds.addChild(seg.root, q);
+    row("Kind", { root: kinds, h: E.row.h });
+
+    if (k !== "empty")
+      row("Amount", settingRow(rw, {
+        title: tk(NOUN[k]), help: help(id("Amount")),
+        control: valueBox(String(p[k]), tap(() => void number(p, tk(NOUN[k]), p[k], { min: 1, max: PRIZE_KINDS[k].max }, (n) => patchFor(k, n)))),
+      }));
+    row("Weight", settingRow(rw, {
+      title: tk("editor.weightFree"), help: help(id("Weight")), note: pct(share),
+      control: valueBox(String(p.weight), tap(() => void number(p, tk("editor.weightFree"), p.weight, WEIGHT, (n) => ({ weight: n })))),
+    }));
+    row("Paid", settingRow(rw, {
+      title: tk("editor.weightPaid"), help: help(id("Paid")), note: bought ? pct(bought) : tk("editor.oddsNever"),
+      control: valueBox(String(p.paid_weight), tap(() => void number(p, tk("editor.weightPaid"), p.paid_weight, PAID_WEIGHT, (n) => ({ paid_weight: n })))),
+    }));
+    const name = valueBox(p.title || tk("editor.noName"), tap(() => {
+      const b = name.getBounds();
+      void askText({ x: b.x, y: b.y, width: b.width, height: b.height }, p.title ?? "", PRIZE_TITLE_MAX).then((v) => v !== null && void commit(p.id, { title: v }));
+    }), "plain");
+    row("Name", settingRow(rw, { title: tk("editor.prizeName"), help: help(id("Name")), control: name }));
+
+    // the actions: up and down at the start of the line, «УБРАТЬ» at its end
+    const acts = new Container({ label: "actions" });
+    const up = roundButton("up", tap(() => void move(p, "up")), i === 0);
+    const down = roundButton("down", tap(() => void move(p, "down")), i === pool.prizes.length - 1);
+    up.position.set(A.size / 2, A.h / 2);
+    down.position.set(A.size + E.gap + A.size / 2, A.h / 2);
+    const rm = textButton(tk("editor.remove"), "cap", tap(() => void remove(p)));
+    rm.position.set(rw - rm.w / 2, A.h / 2);
+    acts.addChild(up, down, rm);
+    col.put({ root: acts, h: A.h });
+    if (err?.id === p.id) {
+      col.space(E.gap);
+      col.put(errorBlock(rw, err.text));
+    }
+
+    const bh = col.h + E.pad;
+    box.addChildAt(plate(w, bh, E.body.plate), 0);
+    return { root: box, h: bh };
+  }
+
+  /** a prize: its line, and under it (when open) its settings */
+  function prize(p: Prize, i: number, share: number, bought: number): Block {
+    const P = E.prize, w = page.w, k = kindOf(p), on = opened === p.id, box = new Container({ label: `prize${p.id}` });
+    const X = lines(w - 2 * E.pad), head = new Container({ label: "head" });
+    const icon = pic(ICON[k], P.icon);
+    icon.position.set(E.pad + P.icon / 2, P.h / 2);
+    // the arrow stands in the «?» column, the chance ends where the values' boxes end
+    const mark = glyph(on ? "shut" : "open");
+    mark.position.set(E.pad + X.help, P.h / 2);
+    const chance = label(pct(share), "hot", { align: "right" });
+    chance.position.set(E.pad + X.boxEnd, P.h / 2);
+    const tx = E.pad + P.icon + E.pad, room = E.pad + X.boxEnd - P.pctW - E.gap - tx;
+    const sub = p.active ? (p.title ?? "") : tk("editor.inactive");
+    const gives = cut(tk(GIVES[k], { n: k === "empty" ? 0 : p[k] }), "row", room);
+    gives.position.set(tx, P.h / 2 - (sub ? P.pairUp : 0));
+    head.addChild(plate(w, P.h, on ? E.cardOn : E.card), icon, gives, chance, mark);
+    if (sub) {
+      const under = cut(sub, p.active ? "line" : "hot", room);
+      under.position.set(tx, P.h / 2 + P.pairDown);
+      head.addChild(under);
+    }
+    if (!p.active) icon.alpha = gives.alpha = chance.alpha = P.offAlpha;
+    head.pivot.set(w / 2, P.h / 2);
+    head.position.set(w / 2, P.h / 2);
+    pressable(head, tap(() => {
+      opened = on ? null : p.id;
+      page.fresh = on ? null : `body:${p.id}`;
+      page.hint = null;
+      again();
+    }), { scale: P.press, hit: { x: 0, y: 0, w, h: P.h } });
+    box.addChild(head);
+    if (!on) return { root: box, h: P.h };
+    const b = body(p, i, share, bought);
+    b.root.y = P.h + E.body.top;
+    box.addChild(b.root);
+    if (page.fresh === `body:${p.id}`) reveal(b.root);
+    return { root: box, h: P.h + E.body.top + b.h };
+  }
+
+  function draw(col: Column): void {
+    const w = page.w;
+    places.clear();
+    col.put(sums());
+    page.hintOf(col, "sums", tk(HINT.Sums), w);
+    col.space(E.group - E.gap);
+    col.put(titleBlock(w, tk("editor.prizesTitle")));
+    // a prize the archive cannot pay out has no chance; a bought try never draws a prize the players see at 0 % (the server's rule)
+    const free = (p: Prize): number => (p.active ? p.weight : 0), paid = (p: Prize): number => (free(p) > 0 ? p.paid_weight : 0);
+    const freeSum = pool.prizes.reduce((a, p) => a + free(p), 0), paidSum = pool.prizes.reduce((a, p) => a + paid(p), 0);
+    pool.prizes.forEach((p, i) => {
+      const y = col.y, b = col.put(prize(p, i, freeSum ? free(p) / freeSum : 0, paidSum ? paid(p) / paidSum : 0));
+      places.set(p.id, { y, h: b.h });
+    });
+    col.space(E.group - E.gap);
+    const more = new Container({ label: "add" });
+    const plus = textButton(tk("editor.addPrize"), "gold", tap(() => void add()), { h: E.act.addH, minW: E.act.addMinW });
+    plus.position.set(w / 2, E.act.addH / 2);
+    more.addChild(plus);
+    col.put({ root: more, h: E.act.addH });
+    if (err && err.id === null) col.put(errorBlock(w, err.text));
+  }
+
+  render();
+  return page;
 }

@@ -106,3 +106,9 @@ async def test_a_language_without_its_own_text_falls_back_to_english(
     await client.say("/start")
     assert client.text().startswith("Choose a section")
     assert "🍀 Strefa szczęścia" in client.menu()[0]  # the Polish button label is still there
+
+
+async def test_the_picker_asks_in_english_without_a_quote(client: Chatter) -> None:
+    client.auto_lang = None
+    await client.say("/start")
+    assert client.rich() == "<h3>🌐 Choose your language</h3>"  # a title, no quote

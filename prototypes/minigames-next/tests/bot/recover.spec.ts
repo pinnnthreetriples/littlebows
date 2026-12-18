@@ -40,20 +40,28 @@ test("an atlas does not load: «no connection» screen, its button reloads via /
   await brokenPiece(page, "core/core*.webp");
 });
 
-test("WebGL context lost and never restored: the page reloads via /next/ within ~5 s", async ({ page }) => {
+test("WebGL context lost and never restored: the page reloads via /next/ after the game's 3 s wait", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
   await home(page);
-  const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: 8_000 });
-  const lost = await page.evaluate(() => {
+  // Armed before the trigger. The game waits 3 s after the loss (src/core/app.ts, watchLost) and then reloads; on a loaded
+  // machine (CI, software GL) that timer and the navigation itself run late, so the budget is the game's 3 s plus a wide
+  // margin for a slow machine, not a tight ~5 s that only a quiet one meets.
+  const GAME_WAIT_MS = 3_000;
+  const reload = page.waitForRequest((r) => isEntry(r.url()), { timeout: GAME_WAIT_MS + 25_000 });
+  // the real signal: the page itself saw the context go (the event), so the game's timer is surely running
+  const lost = await page.evaluate(async () => {
     const c = document.querySelector("#app canvas") as HTMLCanvasElement | null;
     const gl = (c?.getContext("webgl2") ?? c?.getContext("webgl")) as WebGLRenderingContext | null;
     const ext = gl?.getExtension("WEBGL_lose_context");
-    ext?.loseContext();
-    return !!ext;
+    if (!c || !ext) return false;
+    const seen = new Promise<void>((res) => c.addEventListener("webglcontextlost", () => res(), { once: true }));
+    ext.loseContext();
+    await seen;
+    return true;
   });
-  expect(lost, "the game's canvas has a WebGL context to lose").toBe(true);
+  expect(lost, "the game's canvas has a WebGL context to lose, and the page saw it lost").toBe(true);
   const req = await reload;
   expect(new URL(req.url()).search).toBe(QUERY);
 });

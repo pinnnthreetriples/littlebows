@@ -402,7 +402,7 @@ class Room implements Scene {
       const st = this.st;
       take(this.wheel, r.prize);
       this.turbo.show(false);
-      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, againCost: { keys: getWallet().keys } }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s }, st.s);
+      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, room: true }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s }, st.s);
       this.win = win;
       // Back closes the window (as its cross does), it does not leave the room
       pushOverlay("modal", "roomWin", () => win.close("close"));

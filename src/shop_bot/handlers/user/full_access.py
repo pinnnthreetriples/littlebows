@@ -22,7 +22,8 @@ async def list_view(ctx: Ctx) -> Rendered:
     tariffs = await on_sale(ctx.uow)
     if not tariffs:
         return await compose(ctx.uow, "full_access_soon", admin=ctx.edit_mode)
-    rows: Rows = [[cb(name_of(x), SysCb(name=OPEN, arg=x.id).pack())] for x in tariffs]
+    tariff = [cb(name_of(x), SysCb(name=OPEN, arg=x.id).pack(), style="primary") for x in tariffs]
+    rows: Rows = [[button] for button in tariff]
     return await compose(
         ctx.uow,
         "full_access",
