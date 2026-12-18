@@ -1,7 +1,7 @@
 // The home's discount plate (owner 2026-12-15: «плашка Скидка -50% наезжает на колесо, на билет, на двери в комнату …
 // должна быть та, которую он реально выиграл»; later «снова поехала и стала кривой»).
 //   - Room: on every window size, with each word on the ticket (free / ×N / buy) and with no discount at all, the plate
-//     (without it: the game cards that take its place) keeps at least a grid step from the wheel's rim, the ticket, its
+//     (without it: the game cards that take its place) keeps at least `comp.gap` (12 px) from the wheel's rim, the ticket, its
 //     tag, the door and its key plate, all through the ticket's hop (the home's `homeRects` probe: rectangles round what
 //     is drawn). The game cards wear their «СКОРО» tag inside their frame.
 //   - Look: on every window size the tag, the clock's pill and the arrow stand on one horizontal axis (±1 px), the title and
@@ -14,6 +14,7 @@ import { test, expect, type Page } from "./fast";
 import { HASH, QUERY, installTelegram, mockServer, stateBody } from "../bot/tg";
 import { open, probe, settle, SIZES, texts, type TextReport } from "./helpers";
 import { grid } from "../../src/design/tokens";
+import { homeLook } from "../../src/design/parts/home";
 
 
 interface Box { x: number; y: number; w: number; h: number }
@@ -39,13 +40,13 @@ for (const [w, h] of SIZES)
         const under = r.plate ?? r.cards;
         for (const part of ["wheel", "ticket", "tag", "door", "keys"] as const) {
           const g = gap(under, r[part]!);
-          if (g < grid.step) bad.push(`${r.plate ? "plate" : "cards"} – ${part}: ${g.toFixed(1)} px @${i}`);
+          if (g < homeLook.comp.gap) bad.push(`${r.plate ? "plate" : "cards"} – ${part}: ${g.toFixed(1)} px @${i}`);
         }
         if (r.plate && gap(r.plate, r.cards) < grid.step) bad.push(`plate – cards: ${gap(r.plate, r.cards).toFixed(1)} px @${i}`);
       }
       await probe(page, "freeze", null);
       expect(errors, "page errors").toEqual([]);
-      expect(bad, "parts closer to the plate than a grid step").toEqual([]);
+      expect(bad, "parts closer to the plate than comp.gap").toEqual([]);
     });
 
 const mid = (b: Box) => b.y + b.h / 2;

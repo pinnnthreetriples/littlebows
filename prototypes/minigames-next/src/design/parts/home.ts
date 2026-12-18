@@ -142,12 +142,12 @@ export const homeLook = {
     meterY: 620, burstDrop: 52, turboBurstY: 588,
     /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
      *  the wheel): the gaps give way first — the room over the wheel, the gap between the plate and the cards down to
-     *  `tight.cardGap`, the peek of the section below the cards — then the wheel gets smaller, not under `minK` of the size
-     *  the window's width gives it (the accepted 0.93), and under that only so far as the cards would leave the window */
-    tight: { cardGap: 8 }, minK: 0.93,
-    /** px the door's key plate reaches under its drawn height (its 9-slice frame never gets shorter than its corners + 1): the plate under
-     *  the hero keeps its grid step from it even when the door, not the ticket, is the hero's lowest part */
-    doorPad: 1,
+     *  `tight.cardGap`, the peek of the section below the cards — then the wheel gets smaller, first to `minK` of the size
+     *  the window's width gives it (the accepted 0.93), then on down to `floorK` of it (0.69: the smallest the wheel was on
+     *  ordinary phones, 360 × 640 measured 0.693, owner 2026-12-19 «не давать мельчать»); at the floor the discount plate
+     *  and the game cards go under the fold (the page scrolls) instead. The plate (the cards, with no plate) stands `gap`
+     *  under the hero's foot at every step */
+    tight: { cardGap: 8 }, minK: 0.93, floorK: 0.69,
   },
   /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
    *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */

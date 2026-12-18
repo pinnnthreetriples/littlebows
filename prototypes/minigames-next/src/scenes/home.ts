@@ -771,11 +771,13 @@ class Home implements Scene {
   }
 
   /** The first screen under the ticker (portrait): the hero (wheel, the ticket and the door at its foot), the
-   * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least a grid step under the hero's foot
+   * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least `comp.gap` under the hero's foot
    * (and no plate: the cards come up to its place). Else the gaps give way first (the room over the wheel, the gap
    * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
-   * comp.minK of the size the window's width gives it, and under that only as far as the cards would leave the window.
-   * Nothing overlaps: the plate always starts a grid step under the hero's foot. */
+   * comp.minK of the size the window's width gives it and on down to comp.floorK of it; at the floor the plate and the
+   * cards stay under the hero with the usual gaps, partly or wholly below the fold (the page scrolls). The floor gives way
+   * only as far as the hero itself would leave the window. Nothing overlaps: the plate (the cards, with no plate) always
+   * starts `comp.gap` under the hero's foot. */
   private stack(top: number, bottom: number, gh: number, kw: number, plate: boolean): { k: number; compTop: number; oy: number; gy: number } {
     const C = H.comp, T = C.tight;
     // the cards bob up this much
@@ -790,7 +792,7 @@ class Home implements Scene {
     // the stack under a hero of scale k at compTop, with the gaps t of the way to their least (0: as drawn)
     const place = (k: number, ct: number, t: number) => {
       // pushed down, the plate stands on whole pixels (it is drawn rounded anyway); as drawn, everything stays put
-      const foot = ct + this.foot(k), free = foot + grid.step;
+      const foot = ct + this.foot(k), free = foot + C.gap;
       // as drawn with a plate and room to spare: the gaps hero → plate and plate → cards are the same
       const even = Math.round(foot + (gy0 - foot - H.offerBar.h) / 2);
       if (plate && t === 0 && even >= free && gy0 - even - H.offerBar.h >= C.cardGap) {
@@ -800,17 +802,25 @@ class Home implements Scene {
       const gy = plate ? gy0 + (oy - oy0) + lerp(C.cardGap, Math.max(T.cardGap, grid.step), t) - C.cardGap : Math.max(oy0, free + bob);
       return { k, compTop: ct, oy, gy, fits: gy + gh <= bottom + t * C.bottomExtra };
     };
+    // the hero in the window: the wheel's width size, smaller only while its foot would stand under the window's bottom
+    const hero = (k: number) => top + this.foot(k) <= bottom + C.bottomExtra;
+    const kHero = hero(kw) ? kw : search(0, kw, hero, false);
+    // the floor: not under floorK of the width's size, unless the hero itself would not fit
+    const kFloor = Math.min(C.floorK * kw, kHero);
+    // the window's room made the wheel smaller than the floor: the hero is whole, the rest follows under it
+    if (k0 < kFloor) return place(kFloor, top, 0);
     const first = place(k0, ct0, 0);
     if (first.fits) return first;
     // the gaps give way, as little as needed
     const gaps = (t: number) => place(k0, lerp(ct0, top, t), t);
     if (gaps(1).fits) return gaps(search(0, 1, (t) => gaps(t).fits, true));
-    // then the wheel: down to minK of its width's size, under that only to keep the cards on the screen
+    // then the wheel: down to minK of its width's size, then on down to the floor
     const wheel = (k: number) => place(k, top, 1);
-    const kMin = Math.min(k0, C.minK * kw);
+    const kMin = Math.max(kFloor, Math.min(k0, C.minK * kw));
     if (wheel(kMin).fits) return wheel(search(kMin, k0, (k) => wheel(k).fits, false));
-    const low = search(0, kMin, (k) => wheel(k).fits, false);
-    return wheel(wheel(low).fits ? low : kMin);
+    if (wheel(kFloor).fits) return wheel(search(kFloor, kMin, (k) => wheel(k).fits, false));
+    // at the floor: the rest stays below the fold
+    return place(kFloor, ct0, 0);
   }
 
   /** How far under the hero's top its lowest part reaches at hero scale k: the ticket (its notched corners and its tag, at
@@ -818,7 +828,7 @@ class Home implements Scene {
   private foot(k: number): number {
     const C = H.comp;
     const ticket = (C.badgeY + C.badgeDy) * k + this.badgeK(k) * this.badgeLow(this.tagK(k));
-    const door = C.doorY * k + legibleScale(k, C.doorSize) * doorFoot() + C.doorPad;
+    const door = C.doorY * k + legibleScale(k, C.doorSize) * doorFoot();
     const rim = C.wheelY * k + RO * HOME_K * k;
     return Math.max(ticket, door, rim);
   }
