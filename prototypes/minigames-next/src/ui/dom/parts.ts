@@ -1,4 +1,4 @@
-// Small DOM building blocks shared by the DOM pages (the owner's editor, «🎞 Пробники», the "down" screen).
+// Small DOM building blocks shared by the DOM pages («🎞 Пробники» with the owner's tools, the "down" screen).
 import { t as tr, type Key } from "../../services/i18n";
 
 export const tk = (k: string, v?: Record<string, string | number>) => tr(k as Key, v);

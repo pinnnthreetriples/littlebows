@@ -1,4 +1,4 @@
-// Styles of the DOM screens (the owner's editor, «🎞 Пробники», the DOM sheet they open). Only variables from design/css.ts
+// Styles of the DOM screens («🎞 Пробники», «no connection», the DOM sheet they open). Only variables from design/css.ts
 // and numbers of design/parts/shell.ts (`css`); logical properties, so dir="rtl" mirrors everything; numbers carry
 // direction:ltr. Injected once.
 import { shellLook } from "../../design/parts/shell";
