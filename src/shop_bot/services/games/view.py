@@ -273,7 +273,7 @@ async def play_json(
         chest = await uow.chests.of_play(play.id)
         body["held"] = True
         if chest is not None:  # the newbie's chests: what they hold stays unknown to the page
-            body["chests"] = chests_json(chest, play, now)
+            body["chests"] = await chests_json(uow, chest, play, now)
         else:
             body["cards"] = await cards_json(uow, play)
     return body
