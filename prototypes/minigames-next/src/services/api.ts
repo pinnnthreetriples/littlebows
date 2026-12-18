@@ -140,13 +140,17 @@ export interface Play {
   product_name: string; price_cents: number; free: boolean;
   /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
   price_stars?: number; tries: number; rarity: number; params?: { segment?: number; /** «Сапёр»: the sectors the hats show, in order (the last of a bomb is its «Пусто») */ reveal?: number[]; bomb?: boolean };
-  sector: number | null; stars_balance: number; held?: boolean; cards?: { id: number; name: string }[];
+  sector: number | null; stars_balance: number; held?: boolean;
+  /** `peek`: the address of the video's blurred piece (a frame sheet the bot cut from it); not sent yet (games/chest/peek.ts) */
+  cards?: { id: number; name: string; peek?: string | null }[];
   /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
   chests?: Chests;
   /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
   offer: ServerOffer | null;
 }
-export interface Chests { count: number; price: number; left: number }
+/** `peeks`: the blurred pieces of the videos the three chests hold, in order (not sent yet: the server would have to
+ * know them before the choice; games/chest/peek.ts) */
+export interface Chests { count: number; price: number; left: number; peeks?: (string | null)[] }
 /** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
 export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }

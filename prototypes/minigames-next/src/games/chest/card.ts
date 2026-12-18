@@ -2,9 +2,11 @@
 // as old: the video's name is only the card's title for a screen reader), and what grows with the drag: a colour wash
 // and a tag in the corner of that side («+1» with a key to sell, «В ЧАТ» with a video to keep). Built at its face size
 // (see deckLook.card.size); the deck scales it, so a card never has to be redrawn. The clapper claps on a slow loop.
+import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { glow } from "../../fx/textures";
-import { palette } from "../../design/tokens";
+import { ease, palette } from "../../design/tokens";
+import { peekLook } from "../../design/parts/peek";
 import { deckLook } from "../../design/parts/deck";
 import type { ArtName } from "../../design/art";
 import { capsule, Frame, panel } from "../../ui/pixi/frames";
@@ -15,6 +17,7 @@ import { drawRig } from "../wheel/rigs";
 import { D2R } from "../../fx/curves";
 import { tk } from "./common";
 import type { SwipeKind } from "./swipe";
+import { PeekFilm, type Piece } from "./peek";
 
 const C = deckLook.card;
 
@@ -48,6 +51,11 @@ export class VideoCard extends Container {
   private frame = panel(CARD_W, CARD_H, C.frameRadius);
   private normal = new Container();
   private add = new Container();
+  /** the clapper (it turns over to show the video's piece on its back) */
+  private face = new Container({ label: "clapperFace" });
+  /** the video's piece on the clapper's back, if the video has one */
+  private film: PeekFilm | null = null;
+  piece: Piece | null = null;
   private paint = new Painter(this.normal, this.add);
   private phase = Math.random() * C.phaseSpan;
 
@@ -70,7 +78,10 @@ export class VideoCard extends Container {
     this.wash.height = CARD_H * C.tint.k;
     this.wash.alpha = 0;
     this.tags = { s: tag("s", "nt_key", "+1", face), g: tag("g", "ic_video", tk("deck.tagChat"), face) };
-    this.body.addChild(this.halo, this.frame, this.normal, this.add, this.wash, this.tags.s, this.tags.g);
+    this.face.addChild(this.normal, this.add);
+    this.face.y = C.clapper.y;
+    this.normal.y = this.add.y = -C.clapper.y;
+    this.body.addChild(this.halo, this.frame, this.face, this.wash, this.tags.s, this.tags.g);
     this.addChild(this.body);
     this.draw(0);
   }
@@ -88,8 +99,59 @@ export class VideoCard extends Container {
     if (kind) this.wash.tint = palette[kind === "s" ? C.tint.sell : C.tint.keep];
   }
 
+  /** the video's piece: the clapper's back (a video without one keeps the plain clapper) */
+  setPiece(p: Piece | null): void {
+    if (!p || this.film || this.destroyed) return;
+    this.piece = p;
+    const f = (this.film = new PeekFilm(CARD_W * peekLook.card.k, [p]));
+    f.y = C.clapper.y;
+    f.visible = false;
+    f.scale.x = 0;
+    this.body.addChildAt(f, this.body.getChildIndex(this.face) + 1);
+  }
+  get hasPiece(): boolean {
+    return !!this.film;
+  }
+
+  /** the clapper turns over, its back plays the piece `show` s, then it turns back; null: no piece */
+  turnOver(show: number = peekLook.card.show, delay = 0): gsap.core.Timeline | null {
+    const f = this.film;
+    if (!f) return null;
+    const P = peekLook.card, T = P.turn;
+    gsap.killTweensOf([this.face.scale, f.scale]);
+    const tl = gsap.timeline({ delay });
+    this.backOut(tl, 0);
+    tl.to(f.scale, { x: 0, duration: T, ease: ease.in }, T + show);
+    tl.add(() => void (f.visible = false), T * 2 + show);
+    tl.to(this.face.scale, { x: peekLook.unit.x, duration: T * 2, ease: ease.pop }, T * 2 + show);
+    tl.to(this.halo, { alpha: C.halo.alpha, duration: T * 2 }, T * 2 + show);
+    return tl;
+  }
+  /** the first half of the turn: the clapper's edge, then its back with the piece playing from the start */
+  backOut(tl: gsap.core.Timeline, at: number, T: number = peekLook.card.turn): void {
+    const f = this.film;
+    if (!f) return;
+    tl.to(this.face.scale, { x: 0, duration: T, ease: ease.in }, at);
+    tl.to(this.halo, { alpha: peekLook.card.flash, duration: T }, at);
+    tl.add(() => {
+      f.visible = true;
+      f.start();
+    }, at + T);
+    tl.fromTo(f.scale, { x: 0 }, { x: peekLook.unit.x, duration: T, ease: ease.out, immediateRender: false }, at + T);
+  }
+  /** the back turns to the clapper again */
+  backIn(tl: gsap.core.Timeline, at: number, T: number = peekLook.card.turn): void {
+    const f = this.film;
+    if (!f) return;
+    tl.to(f.scale, { x: 0, duration: T, ease: ease.in }, at);
+    tl.add(() => void (f.visible = false), at + T);
+    tl.to(this.face.scale, { x: peekLook.unit.x, duration: T, ease: ease.out }, at + T);
+    tl.to(this.halo, { alpha: C.halo.alpha, duration: T }, at + T);
+  }
+
   /** redraw the clapper at clock `t` (seconds); cards deep in the stack skip it */
   draw(t: number): void {
+    if (this.film?.visible) this.film.update(t);
     const c = this.paint;
     c.begin();
     c.save();
