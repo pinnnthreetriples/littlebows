@@ -14,14 +14,16 @@ from shop_bot.services.i18n import BASE, LANGS, mark, t, using
 
 logger = logging.getLogger(__name__)
 
-START_OVER = mark("🏠 Начать сначала")
+MAIN_MENU = mark("🏠 Главное меню")
 WEB_VERSION = mark("🌐 Веб-версия")
-CLIENT_COMMANDS = [
-    BotCommand(command="start", description=START_OVER),
+# A player has only the main menu: the site sends people into the bot, never back. The web
+# version is for the admins, beside «⚙️ Админка».
+CLIENT_COMMANDS = [BotCommand(command="start", description=MAIN_MENU)]
+STAFF_COMMANDS = [
     BotCommand(command="web", description=WEB_VERSION),
+    BotCommand(command="admin", description="⚙️ Админка"),
 ]
-ADMIN_COMMAND = BotCommand(command="admin", description="⚙️ Админка")
-ADMIN_COMMANDS = [*CLIENT_COMMANDS, ADMIN_COMMAND]
+ADMIN_COMMANDS = [*CLIENT_COMMANDS, *STAFF_COMMANDS]
 START_WORDS = frozenset({"начать", "старт", "меню", "start", "/начать"})
 _bot_username: dict[str, str] = {}
 OTHER_LANGS = [lang for lang in LANGS if lang != BASE]
@@ -77,7 +79,7 @@ def _digest(bot_id: int, admins: list[int]) -> str:
         "bot": bot_id,
         "admins": admins,
         "client": [c.model_dump() for c in CLIENT_COMMANDS],
-        "admin": ADMIN_COMMAND.model_dump(),
+        "admin": [c.model_dump() for c in STAFF_COMMANDS],
         "menus": menus,
     }
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()
@@ -108,15 +110,21 @@ async def _admin_commands(bot: Bot, admin_id: int) -> None:
     scope = BotCommandScopeChat(chat_id=admin_id)
     await bot.set_my_commands(ADMIN_COMMANDS, scope=scope)
     for lang in OTHER_LANGS:
-        await bot.set_my_commands([*_client(lang), ADMIN_COMMAND], scope=scope, language_code=lang)
+        await bot.set_my_commands(
+            _translated(lang, ADMIN_COMMANDS), scope=scope, language_code=lang
+        )
 
 
-def _client(lang: str) -> list[BotCommand]:
+def _translated(lang: str, commands: list[BotCommand]) -> list[BotCommand]:
     with using(lang):
         return [
             BotCommand(command=command.command, description=t(command.description))
-            for command in CLIENT_COMMANDS
+            for command in commands
         ]
+
+
+def _client(lang: str) -> list[BotCommand]:
+    return _translated(lang, CLIENT_COMMANDS)
 
 
 async def bot_username(bot: Bot) -> str:
