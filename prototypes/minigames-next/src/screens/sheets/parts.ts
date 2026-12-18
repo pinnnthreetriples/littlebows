@@ -103,10 +103,10 @@ export function pill(w: number, h: number, kind: "jelly" | "gold" | "pink" | "ca
  */
 export function smallButton(
   value: string,
-  o: { kind: "jelly" | "gold" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean },
+  o: { kind: "jelly" | "gold" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; fit?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean },
 ): SmallButton {
   const S = K.small, h = o.h ?? S.h;
-  const word = new Sticker({ text: value, role: o.role ?? "btnS", shown: o.shown });
+  const word = new Sticker({ text: value, role: o.role ?? "btnS", shown: o.shown, fit: o.fit });
   const icon = o.icon ? pic(o.icon.art, o.icon.w) : null;
   const after = o.after ? pic(o.after.art, o.after.w) : null;
   const parts = [icon, value ? word : null, after].filter(Boolean).length;

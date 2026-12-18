@@ -27,12 +27,17 @@ export const profileLook = {
      *  the name with the @username `pair` around `name.y`, the balance (the star `gap` before the number), its caption,
      *  and «ПОПОЛНИТЬ» as wide as the card's inside, its top at `btn.y`. */
     wallet: {
-      y: 108, h: 296, border: 16, pad: space[5],
+      y: 108, h: 316, border: 16, pad: space[5],
       av: { size: 88, y: 64, glass: 0.72 },
       name: { y: 132, pair: 11 },
       bal: { y: 186, star: 34, gap: space[2] },
       cap: { y: 214 },
-      btn: { y: 232, h: 44 },
+      /** «ПОПОЛНИТЬ» and «ВЫВЕСТИ» side by side, half the inside each, `gap` apart; under «ВЫВЕСТИ» its line (the days
+       *  left, the stars available or missing) `sub` under the buttons' bottom; with no line the pair stands `lone` lower; a word
+       *  keeps `pad` from the capsule's ends (a narrow screen: the half is small) */
+      btn: { y: 232, h: 44, gap: space[2], sub: 14, lone: 10, pad: space[2] },
+      /** «ВЫВЕСТИ» when the stars can be taken out: the green capsule and its soft green light breathing under it */
+      ready: { tint: "green5", w: 1.3, h: 1.9, lo: 0.3, hi: 0.65, period: time.loop2 },
       num: { fit: 220 },
     },
     mini: {

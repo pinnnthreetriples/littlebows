@@ -21,12 +21,16 @@ import { playLook } from "../design/parts/play";
 import { haloNight, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
 import { backHome, roomSide } from "../fx/portal";
-import { Emitter } from "../fx/particles";
+import { Emitter, sparks } from "../fx/particles";
+import { ease, palette } from "../design/tokens";
 import { probeHook } from "../core/probe";
 import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
-import { getRoom, getWallet, onWallet, refresh, roomSpin } from "../services/game";
+import { enterRoom, getRoom, getWallet, getWithdraw, onWallet, refresh, roomSpin } from "../services/game";
+import { WindowOpened } from "./roomWindow";
+import { withdrawLook } from "../design/parts/withdraw";
+import { glow } from "../fx/textures";
 import { ApiError, wording } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
@@ -38,6 +42,7 @@ import { TurboFx } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey } from "../screens/sheets";
+import { openWithdraw } from "../screens/sheets/withdraw";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
 
@@ -91,6 +96,10 @@ class Room implements Scene {
   private spread = 0;
   private lunging = false;
   private skyK = 1;
+  /** «ОКНО ОТКРЫТО»: the window of the withdrawal has just started (asked of the server on the way in); it plays once
+   *  the room is shown, and no spin or hint while it plays */
+  private openNow = false;
+  private opening: WindowOpened | null = null;
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
@@ -120,7 +129,7 @@ class Room implements Scene {
     // a finger on the wheel: the pad under the UI takes it (the wallet and the arrow sit above)
     this.grabPad.eventMode = "static";
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
-      can: () => !this.busy && !this.wheel.S.spinning && !this.win && this.wheel.S.z < playLook.swipe.zMax,
+      can: () => !this.opening && !this.openNow && !this.busy && !this.wheel.S.spinning && !this.win && this.wheel.S.z < playLook.swipe.zMax,
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: this.wheel.ro * this.wheel.root.scale.x, s: this.st.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => undefined,
@@ -246,6 +255,15 @@ class Room implements Scene {
     // waits under its tunnel, which lets it in
     const incoming = !!(params as { portal?: boolean } | undefined)?.portal;
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
+    // the server is told the room was opened: the first time with a key it starts the window of the withdrawal
+    let gone = false;
+    void enterRoom().then((now) => void (this.openNow = now && !gone));
+    this.stops.push(() => {
+      gone = true;
+      this.openNow = false;
+      this.opening?.dispose();
+      this.opening = null;
+    });
     this.frame(0, performance.now());
   }
 
@@ -296,9 +314,12 @@ class Room implements Scene {
     this.turbo.place(this.wheel.root.x, this.wheel.root.y, this.wheel.ro * this.wheel.root.scale.x, W, this.L.height);
     this.turbo.update(S, t, dt, W, this.L.height);
     this.backBtn.renderable = !this.turbo.plaqueUp;
-    const waiting = !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
+    // «ОКНО ОТКРЫТО» once the room is shown (the portal's light gone, the UI in) and nothing covers it
+    if (this.openNow && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
+    this.opening?.update(t);
+    const waiting = !this.opening && !this.openNow && !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     // no hint over a sheet, the win window or a scene change
-    const covered = !!this.win || overlayOpen();
+    const covered = !!this.win || !!this.opening || overlayOpen();
     if (covered) {
       this.swipeHint.hold(t);
       this.tapHint.hold();
@@ -313,6 +334,32 @@ class Room implements Scene {
     this.win?.update(dt, now);
   };
 
+  private openWindow(): void {
+    this.openNow = false;
+    const chip = this.wallet.second, at = () => chip.toGlobal({ x: chip.w / 2, y: HL.starsChip.h / 2 });
+    const o = (this.opening = new WindowOpened({ days: getWithdraw().days, w: this.L.width, h: this.L.height, target: at, flash: () => this.flashStars(at()), fx: this.front, more: () => void openWithdraw() }));
+    this.root.addChild(o);
+    void o.play().then(() => {
+      if (this.opening === o) this.opening = null;
+    });
+  }
+
+  /** the stars chip flashes once: a gold light over it, a few sparks */
+  private flashStars(p: { x: number; y: number }): void {
+    const F = withdrawLook.open.flash, g = new Sprite(glow());
+    g.anchor.set(0.5);
+    g.blendMode = "add";
+    g.tint = palette[F.tint];
+    g.position.set(p.x, p.y);
+    g.width = g.height = F.glow;
+    const k = g.scale.x;
+    this.root.addChild(g);
+    gsap.fromTo(g, { alpha: 1 }, { alpha: 0, duration: F.duration, ease: ease.out, onComplete: () => g.destroy() });
+    gsap.fromTo(g.scale, { x: k, y: k }, { x: k * F.bump, y: k * F.bump, duration: F.duration, ease: ease.out });
+    sparks(this.front, p.x, p.y, F.sparks);
+    haptic("tick");
+  }
+
   /** (x, y) of the screen is on the sapphire in the hub (at least an 88 px target) */
   private onHub(x: number, y: number): boolean {
     const r = Math.max(R.hub.tapMin, R.hub.tap * this.st.s);
@@ -321,7 +368,7 @@ class Room implements Scene {
 
   /** a press on the button or a throw of the rim (`flick`: its speed) */
   private async spin(flick = 0): Promise<void> {
-    if (this.busy || this.wheel.S.spinning || this.win) return;
+    if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow) return;
     if (getWallet().keys <= 0) {
       if (this.grab.release()) this.grab.settle();
       haptic("error");

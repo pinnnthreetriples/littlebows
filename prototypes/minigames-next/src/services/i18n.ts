@@ -77,3 +77,7 @@ export function time(sec: number): string {
 export function date(d: Date): string {
   return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 }
+/** A day and its month in words: «8 января». */
+export function dayMonth(d: Date): string {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { day: "numeric", month: "long" }).format(d);
+}

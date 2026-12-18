@@ -25,6 +25,7 @@ import { Sticker } from "../ui/pixi/sticker";
 import { shine } from "../ui/pixi/letters";
 import { type WalletCard, gearButton, emptyState, historyRow, walletCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
+import { openWithdraw, withdrawLine } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { pressable } from "../ui/pixi/kit";
 import { scrolls } from "../core/probe";
@@ -50,6 +51,7 @@ const ROWS = {
   won_tries: { title: "hist.wonTries", unit: "ic_ticket" },
   won_key: { title: "hist.wonKey", unit: "nt_key" },
   won_discount: { title: "hist.wonDiscount", unit: null },
+  withdraw: { title: "hist.withdraw", unit: "rb_star" },
 } as const satisfies Record<string, { title: Key; unit: ArtName | null }>;
 function rowOf(it: HistoryItem): { kind: keyof typeof ROWS; title: Key; unit: ArtName | null } {
   const kind = it.kind in ROWS ? (it.kind as keyof typeof ROWS) : "win";
@@ -152,7 +154,7 @@ class Profile implements Scene {
     void isOwner().then((yes) => (yes ? this.showGear(true) : this.gear?.destroy()));
     // cards
     const wc = card(0, L.wallet.h, L.wallet.border);
-    this.wallet = walletCard(() => !this.moved && void openTopup());
+    this.wallet = walletCard(() => !this.moved && void openTopup(), () => !this.moved && void openWithdraw());
     // the player's Telegram photo comes from the bot's server once (the initial stands until then, or for good)
     void playerPhoto().then((img) => this.wallet.setPhoto(img));
     wc.inner.addChild(this.wallet.root);
@@ -257,7 +259,7 @@ class Profile implements Scene {
     // Telegram's first name, else the bot's (the server's), else «Игрок»
     this.wallet.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
     this.wallet.caption.text = tr("profile.stars");
-    this.wallet.setTopup(tr("profile.topup"));
+    this.wallet.setButtons(tr("profile.topup"), tr("profile.withdraw"));
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));
     this.histTitle.text = tr("profile.history");
@@ -271,6 +273,8 @@ class Profile implements Scene {
     this.tiles[0].num.text = num(w.tries);
     this.tiles[1].num.text = num(w.keys);
     this.tiles[2].num.text = num(w.won);
+    const out = withdrawLine(w.stars);
+    this.wallet.setWithdraw(out.text, out.ready);
     if (this.shown < 0 || !bump) {
       this.count.v = w.stars;
       M2.setNum(num(w.stars));
