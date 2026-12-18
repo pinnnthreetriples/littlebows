@@ -17,7 +17,7 @@ PLAY, WITHDRAW = "▶️ Играть", "💸 Вывести"
 NOT_OPEN = "Окно вывода откроется при первом входе в секретную комнату с ключом"
 PROFILE = (
     "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>{stars}</b><br>🔑 Ключи — <b>{keys}</b></p>"
-    f"<hr/><p>{NOT_OPEN}</p>"
+    f"<blockquote>{NOT_OPEN}</blockquote>"
 )
 OPEN_WITHDRAW = (WITHDRAW, f"{GAME}?open=withdraw")
 

@@ -24,7 +24,9 @@ URL = "https://games.test"
 GAME = f"{URL}/next/"
 PLAY, WITHDRAW = "▶️ Играть", "💸 Вывести"
 TOP = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>0</b><br>🔑 Ключи — <b>0</b>"
-NOT_OPEN = "<hr/><p>Окно вывода откроется при первом входе в секретную комнату с ключом</p>"
+NOT_OPEN = (
+    "<blockquote>Окно вывода откроется при первом входе в секретную комнату с ключом</blockquote>"
+)
 
 
 @pytest.fixture
@@ -84,7 +86,8 @@ async def test_the_withdrawal_line_and_button_come_with_the_withdrawal(
 
     monkeypatch.setattr(games_handler, "withdrawal", withdrawal)
     await _open(client, sessionmaker)
-    assert client.rich() == f"{TOP}</p><hr/><p>{shown}</p>"
+    tag = "blockquote" if shown[:1].isalpha() else "p"  # a sentence is a note, a number line not
+    assert client.rich() == f"{TOP}</p><{tag}>{shown}</{tag}>"
     assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
     assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]
 
@@ -151,6 +154,9 @@ async def test_top_up_picks_a_pack_then_pays_in_the_bot(
     await client.press("⭐ Пополнить")
     assert client.text() == "⭐ Сколько звёзд пополнить?"
     assert client.buttons() == ["⭐ 50", "⭐ 100", "⭐ 250", "⭐ 500", "Назад"]
+    assert client.rich() == "<p>⭐ Сколько звёзд пополнить?</p>"  # a prompt, no quote
+    packs = [b.style for row in client.markup().inline_keyboard[:-1] for b in row]
+    assert packs == ["primary"] * 4
     assert _web_apps(client) == []  # no Mini App on the way to pay
     await client.press("⭐ 100")
     assert client.text().startswith("Звёзды для игр: 100\n⭐ 100")
