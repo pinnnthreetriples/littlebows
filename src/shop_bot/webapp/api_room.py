@@ -11,8 +11,9 @@ from aiohttp import web
 
 from shop_bot.services.checkout import open_invoice
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import chests, new_game
+from shop_bot.services.games import chest_rest, chests, new_game
 from shop_bot.services.games.deck import choose, deliver
+from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.history import history_json, parse_cursor
 from shop_bot.services.games.room import NoKeys, spin
 from shop_bot.services.games.wallet import KEY
@@ -59,14 +60,17 @@ async def post_choose(request: web.Request) -> web.Response:
 
 
 async def post_chest(request: web.Request) -> web.Response:
-    """The newbie's choice of the chests: `action` «one» (with `chest` 0..2), «all» or «sell»."""
+    """The newbie's choice of the chests: `action` «one» (with `chest` 0..2), «all» or «sell»;
+    after «one», «rest» (buy the two others) or «skip» (chest_rest.py)."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, action = _int(body.get("play_id")), body.get("action")
     opened = _int(body.get("chest"), nullable=True)
-    if play_id is None or action not in chests.ACTIONS:
+    if play_id is None or action not in chests.ACTIONS + chest_rest.ACTIONS:
         raise Notice(t(BAD_REQUEST))
     try:
+        if action in chest_rest.ACTIONS:
+            return await _rest(request, play_id, action)
         answer, fresh = await chests.choose(uow, user_id, play_id, action, opened, utc_now())
     except chests.NoStars as notice:  # the page offers to top up and asks again
         return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
@@ -77,6 +81,15 @@ async def post_chest(request: web.Request) -> web.Response:
         )
     # the scenario ended at the play: the offer as the play's own answer gives it (the lobby's badge)
     return web.json_response(answer | {"offer": await _offer(request, play_id)})
+
+
+async def _rest(request: web.Request, play_id: int, action: str) -> web.Response:
+    answer, sent = await chest_rest.choose(
+        request[UOW], request[USER_ID], play_id, action, utc_now()
+    )
+    if sent is not None:  # the two bought videos go to the chat
+        _later(request, send_prize(request.app[BOT], request.app[MAKER], sent))
+    return web.json_response(answer)
 
 
 def _later(request: web.Request, job: Coroutine[Any, Any, None]) -> None:

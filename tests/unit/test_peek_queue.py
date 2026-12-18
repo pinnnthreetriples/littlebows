@@ -91,7 +91,8 @@ async def test_a_video_over_20_mb_gets_no_piece_and_is_not_downloaded(
     link_id = await add(sessionmaker, POST.format(6))
     bot = FakeBot(tmp_path / "unused", size=LIMIT + 1)
     await step(bot, sessionmaker, config(tmp_path))
-    assert (await peek_of(sessionmaker, link_id)).state == "big" and bot.downloads == []
+    row = await peek_of(sessionmaker, link_id)
+    assert row.state == "big" and row.error == "" and bot.downloads == []
 
 
 async def test_a_stored_file_is_used_without_a_forward(sessionmaker, tmp_path: Path) -> None:

@@ -253,6 +253,7 @@
     "Время выбора вышло: первое видео уже отправлено в чат.": "O tempo de escolha acabou: o primeiro vídeo já foi enviado para o chat.",
     "Такого сундука нет.": "Esse baú não existe.",
     "Не хватает звёзд. Пополните счёт.": "Estrelas insuficientes. Recarregue o saldo.",
+    "Предложение больше не действует.": "A oferta já não está disponível.",
     "{count} попытка — {stars} ⭐ ({price})": "{count} tentativa — {stars} ⭐ ({price})",
     "{count} попыток — {stars} ⭐ ({price})": "{count} tentativas — {stars} ⭐ ({price})",
     "⭐ {count}": "⭐ {count}",
