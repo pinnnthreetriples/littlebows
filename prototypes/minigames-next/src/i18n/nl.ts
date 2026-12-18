@@ -1,6 +1,5 @@
 import type { Messages } from "./ru";
 const nl: Messages = {
-  "home.starsDone": "sterren verzameld",
   "home.wheel": "RAD VAN FORTUIN",
   "home.free": "GRATIS",
   "home.triesBadge": "×{n}",
@@ -20,8 +19,6 @@ const nl: Messages = {
   "home.superPrize": "SUPERPRIJS",
   "home.superPrize.short": "SUPERPRIJS",
   "home.fullAccess": "VOLLEDIGE TOEGANG",
-  "home.savedOnly": "{n}\u00A0★ gespaard",
-  "home.left": "nog {n}\u00A0★",
   "wheel.spin": "DRAAI",
   "wheel.luck": "SUCCES!",
   "wheel.tapHint": "TIK\u00A0— GA SNELLER!",

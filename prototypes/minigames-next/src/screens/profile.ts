@@ -22,7 +22,6 @@ import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, type Frame } from "../ui/pixi/frames";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
-import { shine } from "../ui/pixi/letters";
 import { type WalletCard, gearButton, emptyState, historyRow, walletCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { openTopup } from "./sheets";
 import { smallButton, type SmallButton } from "./sheets/parts";
@@ -132,7 +131,6 @@ class Profile implements Scene {
   private count = { v: 0 };
   private stops: (() => void)[] = [];
   private tl: gsap.core.Timeline | null = null;
-  private shines: gsap.core.Animation[] = [];
 
   async prepare(): Promise<void> {
     await acquire("home", "profile");
@@ -454,8 +452,6 @@ class Profile implements Scene {
     this.stops.push(onWallet((w) => this.show(w, true)), onLang(this.texts), onFrame(this.frame));
     window.addEventListener("wheel", this.wheel, { passive: true });
     this.stops.push(() => window.removeEventListener("wheel", this.wheel));
-    this.shines.forEach((s) => s.kill());
-    this.shines = [shine(this.ribbon.title, { ...M.shine.ribbon })];
     this.scroll = 0;
     this.target = null;
     this.vel = 0;
@@ -468,8 +464,6 @@ class Profile implements Scene {
     // keep what build() subscribed (layout); drop the per-visit stops
     this.visitStops();
     this.tl?.kill();
-    this.shines.forEach((s) => s.kill());
-    this.shines = [];
     release("home", "profile");
   }
 

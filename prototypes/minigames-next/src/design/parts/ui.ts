@@ -54,7 +54,9 @@ export const uiLook = {
     minAlpha: 0.004,
   },
   /** pictures drawn at their on-screen size (ui/pixi/smooth.ts): how much edge contrast is put back after shrinking */
-  smooth: { sharpen: 0.7 },
+  /** `icon`: a picture up to this many CSS px a side shown at half its art or smaller is drawn once at its size (kit.pic):
+   *  shrunk in one GPU step it lost its edges (owner 2026-12-18: the stars next to the amounts «очень плохого качества») */
+  smooth: { sharpen: 0.7, icon: 128 },
   sticker: {
     /** sharpness boost over the device pixel ratio for baked text */
     dprBoost: 1.25,
@@ -168,8 +170,6 @@ export const uiLook = {
     starSwaySpeed: 1.6,
     /** the star turns this much (rad) while it grows in */
     starSpinIn: 3,
-    /** the glint on a star: size (px) at full pulse */
-    glintSize: 46,
     /** the glow behind a star */
     glowAlpha: 0.7,
     /** the band on the 362 x 140 box: left, width, texture size, top pad (px) */
@@ -178,13 +178,15 @@ export const uiLook = {
     cols: 28,
     /** the tail picture's drawn width */
     tailW: 86,
-    /** the title's arc: parabola a, b, c; centre x; widest title (px) */
-    face: { a: 0.00148, b: -0.527, c: 83, cx: 181, max: 266 },
+    /** the title's middle x on the band; widest title (px, its length along the arc: the tilted end letters of a long
+     *  title keep off the gold rims) */
+    face: { cx: 181, max: 250 },
     // the title's letters are the set's `ribbon` role (design/type-set.ts), the same size on the screen whatever scale the ribbon
-    // is drawn at; only a longer word shrinks, to the face's width (the red face is 269 of the band's 330)
-    /** the title's height on the band (share of it: the middle of the red face, measured on rb_band 2026-12-14), how much
-     *  of the arc's height and tilt the letters follow (they ride the face, so the ends stay in the middle too) */
-    titleY: 0.31, arcY: 0.9, arcRot: 0.45,
+    // is drawn at; only a longer word shrinks, to the face's width (the red face is 269 of the band's 330, less at its tilted ends)
+    /** the title's height on the band (share of it: the middle of the red face, measured on rb_band 2026-12-14) and the
+     *  radius of the circle its letters sit on, a share of the band's width (the red face's middle line fitted on rb_band
+     *  2026-12-18: the letters ride the face, so the ends stay in its middle too) */
+    titleY: 0.31, arcR: 1.01,
     /** below this a tail or star is hidden */
     minVisible: 0.01,
     /** cloth wave: centre and half width (px); two sines: amplitude, speed, lag */
@@ -201,8 +203,6 @@ export const uiLook = {
       pulseHz: 2.1, pulsePow: 6, size: 40, pulseGrow: 0.2,
       /** the glow shows above this pulse */
       glowMin: 0.02,
-      /** where the glint sits on the star (shares of its width and height) */
-      glintDx: 0.2, glintDy: 0.22,
     },
   },
 } as const;

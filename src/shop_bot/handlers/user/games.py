@@ -1,23 +1,23 @@
 from shop_bot.handlers.context import Ctx, view
-from shop_bot.services.games import new_game
-from shop_bot.services.games.buttons import WHEEL_BUTTON, play_slot
+from shop_bot.handlers.user.pay import pay_screen
+from shop_bot.keyboards.builder import cb
+from shop_bot.keyboards.callbacks import SysCb
+from shop_bot.services.games import new_game, wallet
+from shop_bot.services.games.buttons import WHEEL_BUTTON
 from shop_bot.services.games.pool import any_playable
+from shop_bot.services.games.profile import profile_tail, withdrawal
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.render import Rendered
-from shop_bot.services.screens import compose
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.render import Rendered, Rows
+from shop_bot.services.screens import compose, rebind
 
 SOON = mark("Игры скоро появятся")
+PACK = mark("⭐ {count}")
 TRIES_BUTTON = "sys:tries"
-
-
-async def tries_line(ctx: Ctx) -> str:
-    """«Попыток на счёте: N» when the user has tries left (won or bought), else nothing."""
-    user = await ctx.uow.users.get(ctx.user_id)
-    return (
-        t("Попыток на счёте: {count}", count=user.tries_balance)
-        if user and user.tries_balance
-        else ""
-    )
+PROFILE = "luck_profile"
+TOPUP = "stars_topup"
+PLAY_BUTTON, WITHDRAW_BUTTON = "sys:luck_play", "sys:stars_withdraw"
+PACKS_PER_ROW = 2
 
 
 async def soon_screen(ctx: Ctx) -> Rendered:
@@ -25,10 +25,34 @@ async def soon_screen(ctx: Ctx) -> Rendered:
     return await compose(ctx.uow, "game_soon", admin=ctx.edit_mode)
 
 
+def _opens(rows: Rows, button: str, url: str) -> Rows:
+    """The screen's own button `button` (its label, colour and icon the owner's) opens `url`."""
+    return rebind(rows, SysCb(name=button.partition(":")[2]).pack(), callback=None, web_app=url)
+
+
+async def profile(ctx: Ctx, game: str) -> Rendered:
+    """The player's profile (services/games/profile.py) as a rich message: «Пополнить» picks a
+    pack of stars here in the bot, «Вывести» and «Играть» open the game."""
+    found = await withdrawal(ctx.uow, ctx.user_id)
+    tail, entities = await profile_tail(ctx.uow, ctx.user_id, utc_now(), ctx.config.tz, found)
+    rendered = await compose(
+        ctx.uow,
+        PROFILE,
+        tail=tail,
+        tail_entities=entities,
+        hide=frozenset() if found else frozenset({WITHDRAW_BUTTON}),
+        admin=ctx.edit_mode,
+    )
+    rows = _opens(rendered.rows, PLAY_BUTTON, game)
+    rendered.rows = _opens(rows, WITHDRAW_BUTTON, f"{game}?open=withdraw")
+    rendered.rich = True
+    return rendered
+
+
 @view("games")
 async def games(ctx: Ctx) -> Rendered:
-    """The «Играть» button opens the Mini App; without its address or a game there is none (and
-    nothing to buy tries for). Closed to this person: «Идут технические работы»."""
+    """The profile with «Играть» that opens the Mini App; without its address or a game there is
+    none: «Игры скоро появятся». Closed to this person: «Идут технические работы»."""
     await ctx.uow.visits.mark(ctx.user_id, "games")
     url = ctx.config.webapp_url
     if not url or not await any_playable(ctx.uow, ctx.user_id):
@@ -42,11 +66,24 @@ async def games(ctx: Ctx) -> Rendered:
     game = await new_game.games_url(ctx.uow, url, ctx.is_admin)
     if not game:
         return await soon_screen(ctx)
-    return await compose(
-        ctx.uow,
-        "games",
-        slots={"play": play_slot(game)},
-        tail=await tries_line(ctx),
-        hide=frozenset({WHEEL_BUTTON}),
-        admin=ctx.edit_mode,
-    )
+    return await profile(ctx, game)
+
+
+@view(TOPUP)
+async def topup_view(ctx: Ctx) -> Rendered:
+    """«Пополнить»: the owner's packs of game stars, each to the common payment screen (Telegram
+    Stars or CryptoBot, handlers/user/pay.py). None are sold while the game is closed."""
+    if not await new_game.games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin):
+        return await soon_screen(ctx)
+    buttons = [
+        cb(t(PACK, count=count), SysCb(name="stars_pack", arg=count).pack())
+        for count in await wallet.packs(ctx.uow)
+    ]
+    rows = [buttons[i : i + PACKS_PER_ROW] for i in range(0, len(buttons), PACKS_PER_ROW)]
+    return await compose(ctx.uow, TOPUP, slots={"star_packs": rows}, admin=ctx.edit_mode)
+
+
+@view("stars_pack")
+async def pack_view(ctx: Ctx) -> Rendered:
+    """`ctx.arg` is the number of stars: the common payment screen for that pack."""
+    return await pay_screen(ctx, wallet.KEY, ctx.arg)

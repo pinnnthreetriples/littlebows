@@ -13,7 +13,8 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 URL = "https://games.test"
 GAME = f"{URL}/next/"
-BUY = "🎟 Купить попытки"
+PLAY = "▶️ Играть"
+PROFILE = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>{stars}</b><br>🔑 Ключи — <b>{keys}</b></p>"
 
 
 @pytest.fixture
@@ -57,16 +58,16 @@ def _web_apps(client: Chatter) -> list[tuple[str, str]]:
     ]
 
 
-async def test_games_screen_opens_the_mini_app_and_offers_tries(
+async def test_games_screen_is_the_profile_that_opens_the_mini_app(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
+    """«🎟 Купить попытки» left this screen; «Вывести» waits for the stars withdrawal."""
     await _only_wheel(sessionmaker)
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    assert client.text().startswith("🎡 Колесо удачи")
-    assert "Игры скоро" not in client.text() and "Попыток на счёте" not in client.text()
-    assert _web_apps(client) == [("🎮 Играть", GAME)]
-    assert client.buttons() == ["🎮 Играть", BUY, "Назад"]
+    assert client.text() == PROFILE.format(stars=0, keys=0)
+    assert _web_apps(client) == [(PLAY, GAME)]
+    assert client.buttons() == ["⭐ Пополнить", PLAY, "Назад"]
     await client.press("Назад")
     assert client.text().startswith("Выбери раздел")
 
@@ -113,19 +114,19 @@ async def test_the_owner_opens_the_game_while_it_is_off(
     assert ("🎮 Открыть игру (проверка)", f"{URL}/next/?intro=1") in _web_apps(admin)
     await admin.say("/start")
     await admin.tap("🍀 Зона удачи")
-    assert _web_apps(admin) == [("🎮 Играть", GAME)]
+    assert _web_apps(admin) == [(PLAY, GAME)]
 
 
-async def test_the_games_screen_shows_the_bought_tries(
+async def test_the_profile_shows_the_players_stars_and_keys(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _only_wheel(sessionmaker)
     async with sessionmaker() as session:
-        session.add(User(id=USER_ID, first_name="t", game_tries=3, lang="ru"))
+        session.add(User(id=USER_ID, first_name="t", game_stars=600, game_keys=2, lang="ru"))
         await session.commit()
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    assert client.text().endswith("Попыток на счёте: 3")
+    assert client.text() == PROFILE.format(stars=600, keys=2)
 
 
 async def test_no_playable_game_means_no_play_and_no_buy_button(client: Chatter) -> None:
@@ -163,7 +164,7 @@ async def test_buying_tries_in_the_bot_goes_through_the_common_payment_screen(
     await _only_wheel(sessionmaker)
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
-    await client.press(BUY)
+    await client.press_data("s:tries:0")  # still offered by the newbie's messages
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
     assert client.buttons() == [
         "1 попытка — 25 ⭐ ($0.50)",
@@ -178,7 +179,7 @@ async def test_buying_tries_in_the_bot_goes_through_the_common_payment_screen(
     assert client.text().startswith("🎟 Попытки в играх\n\nКаждый день")
     assert client.buttons()[0] == "1 попытка — 25 ⭐ ($0.50)"
     await client.press("Назад")
-    assert client.text().startswith("🎡 Колесо удачи")
+    assert client.text().startswith("<h3>🍀 Зона удачи</h3>")
 
 
 async def test_a_stale_pack_button_is_refused(
