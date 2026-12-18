@@ -12,24 +12,27 @@ import type { Rig } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
-import { DEMO } from "../../services/api";
-import { buyTries, freeLeft, getWallet, packs, topupPacks } from "../../services/game";
-import { num, time as hms } from "../../services/i18n";
+import { DEMO, variant } from "../../services/api";
+import { buyTries, getWallet, packs, topupPacks } from "../../services/game";
+import { num } from "../../services/i18n";
 import { toast } from "../../ui/dom/toast";
 import { Frame, panel } from "../../ui/pixi/frames";
 import { uiLook } from "../../design/parts/ui";
-import { label, pic, pressable } from "../../ui/pixi/kit";
-import { Price, StarLine } from "../../ui/pixi/starLine";
+import { pressable } from "../../ui/pixi/kit";
+import { Price } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
+import { violetGlass } from "../../ui/pixi/lampButton";
 import { palette } from "../../design/tokens";
 import { Sheet } from "./base";
 import { pay, refuse, runTopup, tk } from "./flows";
-import { Bar, note, RigIcon, smallButton, tickSmall, type SmallButton } from "./parts";
+import { lead } from "./almostLead";
+import { Bar, RigIcon, smallButton, smallButtons, tickSmall, type SmallButton } from "./parts";
 
 const K = sheetsLook, A = K.almost, R = A.row, B = K.layout.border;
 interface Offer { id: "video" | "try5" | "try1"; rig: Rig; name: string; short?: string; price: number; hot?: boolean; count?: number }
 
-export async function openAlmost(need: number): Promise<void> {
+/** what the sheet is about: the offers, what the player has, how far from the cheapest he is */
+function planOf(need: number): { have: number; offers: Offer[]; enough: (o: Offer) => boolean; short: boolean; cheapest: number; near: boolean } {
   const wallet = getWallet();
   const have = wallet.stars;
   const one = DEMO ? A.demoTry1 : need > 0 ? need : wallet.price;
@@ -44,46 +47,40 @@ export async function openAlmost(need: number): Promise<void> {
   const short = offers.some((o) => !enough(o));
   // "almost" only when it is: the stars cover `near` of the cheapest offer at least
   const cheapest = Math.min(...offers.map((o) => o.price));
-  const near = have >= cheapest * A.near;
-  const s = await Sheet.open({ title: !short ? tk("almost.enough") : near ? tk("almost.title") : tk("almost.noStars"), tone: "legend" });
+  return { have, offers, enough, short, cheapest, near: have >= cheapest * A.near };
+}
+type Plan = ReturnType<typeof planOf>;
+const titleOf = (p: Plan): string => (!p.short ? tk("almost.enough") : p.near ? tk("almost.title") : tk("almost.noStars"));
+
+/** What is left to pay: one plate per row, all one width, each one's glass drawn once. */
+function platesOf(p: Plan): SmallButton[] {
+  const P = A.row.pay;
+  return smallButtons(p.offers.map((o) => {
+    const hot = !!o.hot;
+    return p.enough(o)
+      ? (["", { tight: true, kind: hot ? "jelly" : "cap", h: P.h, minW: P.okW, icon: { art: "ui_check", w: P.check } }] as const)
+      : ([num(o.price - p.have), { tight: true, kind: hot ? "jelly" : "cap", role: "numS", h: P.h, minW: P.minW, after: { art: "rb_star", w: P.star } }] as const);
+  }));
+}
+
+/** The pieces of the sheet, made one by one while the field stands (the sapper's scene runs one per quiet frame): the sheet as it
+ *  is now is drawn on a stand-in that is never shown, with all its labels, glasses and panels. The sheet then finds them made. */
+export function almostAhead(need: number): (() => void)[] {
+  const p = planOf(need);
+  let dry: Sheet | null = null;
+  return [() => void violetGlass(), () => (dry = Sheet.dry({ title: titleOf(p), tone: "legend" })), () => dry && build(dry, p), () => dry?.drop()];
+}
+
+/** The sheet's lines on `s`; the panel's height and the lines that rise in. */
+function build(s: Sheet, plan: Plan): { h: number; rows: Container[] } {
+  const { have, offers, enough, short, cheapest, near } = plan;
   const cw = s.inner;
   const rows: Container[] = [];
   const ticks: ((t: number) => void)[] = [];
   const smalls: SmallButton[] = [];
   let y = s.top;
 
-  // the line "you have (star) N, just a little left" (or how many are missing)
-  const H = A.have;
-  const have1 = new Container({ label: "have" });
-  const parts: Container[] = [label(tk("sheets.youHave"), "cap")];
-  const star = pic("rb_star", H.star);
-  const n = new Sticker({ text: num(have), role: "num" });
-  parts.push(n, star);
-  if (short && have < cheapest) parts.push(new StarLine(near ? tk("sheets.almostLeft") : tk("sheets.shortBy", { n: num(cheapest - have) }), "cap"));
-  const widthOf = (p: Container): number => (p === n ? n.textWidth : p === star ? H.star : (p as unknown as { textWidth: number }).textWidth);
-  const wide = () => parts.reduce((a, p) => a + widthOf(p), 0) + H.gap * (parts.length - 1);
-  // too long for a narrow sheet: the words after the number go (the ribbon and the plates say the same)
-  if (parts.length > 3 && wide() > cw) parts.pop()!.destroy({ children: true });
-  const widths = parts.map(widthOf), total = wide();
-  let x = (cw - total) / 2;
-  parts.forEach((p, i) => {
-    p.position.set(x + (p === star || p === n ? widths[i] / 2 : 0), 0);
-    have1.addChild(p);
-    x += widths[i] + H.gap;
-  });
-  have1.position.set(B, y + H.h / 2);
-  s.content.addChild(have1);
-  rows.push(have1);
-  y += H.h + s.gap;
-  // far from enough: when the free try comes (its time when the server said it)
-  if (!near) {
-    const left = freeLeft();
-    const free = note(left === null ? tk("almost.freeTomorrow") : tk("almost.freeIn", { time: hms(left) }), cw);
-    free.position.set(s.bw / 2, y + free.height / 2);
-    s.content.addChild(free);
-    rows.push(free);
-    y += free.height + s.gap;
-  }
+  y = lead(s, { have, cheapest, short, near }, variant("almostLay", 1, 2) || 1, y, rows, ticks);
 
   const pics = cw >= R.ic.minW;
   const act = async (o: Offer): Promise<void> => {
@@ -110,30 +107,9 @@ export async function openAlmost(need: number): Promise<void> {
     }
   };
 
-  // what is left to pay: one plate per row, all one width
   const P = R.pay;
-  const plate = (o: Offer, w?: number): SmallButton => {
-    const hot = !!o.hot, size = w ? { w } : { minW: P.minW };
-    return enough(o)
-      ? smallButton("", { tight: true, kind: hot ? "jelly" : "cap", h: P.h, ...(w ? { w } : { minW: P.okW }), icon: { art: "ui_check", w: P.check } })
-      : smallButton(num(o.price - have), { tight: true, kind: hot ? "jelly" : "cap", role: "numS", h: P.h, ...size, after: { art: "rb_star", w: P.star } });
-  };
-  const firsts = offers.map((o) => plate(o));
-  const payW = Math.max(...firsts.map((b) => b.w));
-  const plates = firsts.map((b, i) => {
-    if (b.w === payW) return b;
-    b.destroy({ children: true });
-    return plate(offers[i], payW);
-  });
+  const plates = platesOf(plan), payW = plates[0].w;
   const right = cw - R.border - P.inset;
-  if (short) {
-    const head = label(near ? tk("sheets.payShort") : tk("almost.need"), "cap", { align: "center" });
-    head.position.set(B + right - payW / 2, y + A.head.h / 2);
-    s.content.addChild(head);
-    rows.push(head);
-    y += A.head.h + A.head.gap;
-  }
-
   offers.forEach((o, i) => {
     const hot = !!o.hot;
     const h = R.content + R.pad;
@@ -207,6 +183,12 @@ export async function openAlmost(need: number): Promise<void> {
     for (const f of ticks) f(t);
     for (const b of smalls) tickSmall(b, t * 1000);
   });
-  s.present(y + B, rows);
+  return { h: y + B, rows };
+}
+
+export async function openAlmost(need: number): Promise<void> {
+  const plan = planOf(need), s = await Sheet.open({ title: titleOf(plan), tone: "legend" });
+  const { h, rows } = build(s, plan);
+  s.present(h, rows);
   return s.done;
 }

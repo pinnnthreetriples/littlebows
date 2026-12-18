@@ -105,9 +105,11 @@ export const sheetsLook = {
   almost: {
     /** «почти хватает» only when the stars cover this share of the cheapest offer (owner 2026-12-15) */
     near: 0.8,
-    have: { h: 34, gap: 5, star: 22 },
-    /** «ДОПЛАТИТЬ» once, over the column of what is left to pay (owner 2026-12-15: it stood in every row) */
-    head: { h: 12, gap: 5 },
+    have: { h: 34 },
+    /** the top of the sheet, two layouts to choose from (`?almostLay=1|2`): the caption over the timer and its gap; layout 2's two chips (what the
+     *  player has, what a try costs): their height, the gap between them, the caption's and the number's middle from a chip's top; its clock,
+     *  moved this far from its place at the right end of the capsule */
+    lay: { caption: { h: 14, gap: 4 }, chip: { h: 56, gap: 10, capY: 17, priceY: 38 }, row: { clockIn: 0 } },
     rows: { gap: 10 },
     /** the video offer's price: the old demo's (the server states none) */
     demoVideo: 60,

@@ -101,6 +101,18 @@ export class Sheet {
     return new Sheet(o, id);
   }
 
+  /** A sheet that is never shown, to draw its lines ahead of time (the pieces they are made of stay made). */
+  static dry(o: SheetOpts): Sheet {
+    return new Sheet(o, "dry");
+  }
+  /** takes a dry sheet apart */
+  drop(): void {
+    stopTree(this.content);
+    stopTree(this.ribbon);
+    this.ribbon.destroy({ children: true });
+    this.content.destroy({ children: true, context: true });
+  }
+
   /** the tallest the panel can be on this screen with its ribbon and cross still in view */
   get maxH(): number {
     const l = layout();

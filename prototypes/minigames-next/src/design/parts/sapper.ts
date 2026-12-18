@@ -1,7 +1,7 @@
 // The look of «Сапёр» (scenes/sapper.ts, games/sapper/): nine hats «Шатёр» on their podiums in a gold frame, the wand, the
 // somersault, the prize, the nests, the bomb and the win. Sizes in px of the 390 × 844 stage, times in seconds, turns in
 // degrees. The drawings themselves and where their layers lie: sapperArt.ts.
-import { ease } from "../tokens";
+import { ease, type ColorName } from "../tokens";
 
 /** One step of a motion: when it starts, how long it takes (0: at once), where the values go, the curve. Values are added to
  *  where the thing stands: dx, dy px; deg; sx, sy, k (both) in shares of its size; alpha as it is. Played by `play()` (games/sapper/parts.ts). */
@@ -9,6 +9,51 @@ export type Key = readonly [at: number, duration: number, to: Readonly<Partial<R
 export type Track = readonly Key[];
 
 const out = ease.out, sharp = ease.outStrong, into = ease.in, wave = ease.wave;
+
+/** The field's frame: the game's gold panel with dark velvet on its glass and lamps all round it. `panel`: the gold panel is there at all; `lamps.rows`:
+ *  the lamps stand in rows (their y, from x to x) instead of round the frame; `floor`, `beams`: light on the stage's floor and from above (added by the open-stage look). */
+const frame: FrameLook = {
+  x: 5, y: 108, w: 380, h: 636, border: 36,
+  /** the velvet on the panel's glass: this far inside the frame, its corners, its picture at `res` of the size (soft light) */
+  velvet: {
+    alpha: 1, inset: 16, radius: 18, res: 1, glow: { x: 0.5, y: 0.38, r: 0.62, stops: [[0, "velvet1"], [0.6, "velvet2"], [1, "velvet3"]] },
+    dots: { step: 22, r: 1.1, color: "gold3", alpha: 0.16 }, line: { w: 2, color: "violet7", alpha: 0.75 }, shade: { w: 16, color: "ink6", alpha: 0.5 },
+  },
+  /** the lamps round the frame: how many, how far inside its edge, their light at rest */
+  lamps: { n: 46, inset: 10, size: 17, rest: 0.6, color: "gold4" },
+};
+
+export interface FrameLook {
+  x: number; y: number; w: number; h: number; border: number;
+  velvet: {
+    alpha: number; inset: number; radius: number; res: number; glow: { x: number; y: number; r: number; stops: readonly (readonly [number, ColorName])[] };
+    dots: { step: number; r: number; color: ColorName; alpha: number }; line: { w: number; color: ColorName; alpha: number }; shade: { w: number; color: ColorName; alpha: number };
+  };
+  lamps: { n: number; inset: number; size: number; rest: number; color: ColorName; rows?: readonly { y: number; from: number; to: number; n: number }[] };
+  panel?: boolean;
+  /** instead of the panel: a pane of dark glass in a thin gold line (frames.ts plate) */
+  glass?: { r: number; fill: ColorName; alpha: number; rim: ColorName; rimAlpha: number; rimW: number };
+  floor?: { x: number; y: number; w: number; h: number; color: ColorName; alpha: number };
+  beams?: { y: number; w: number; h: number; color: ColorName; alpha: number };
+}
+
+/** The room's looks to choose from, `?sapBg=1|2|3` in the demo (0: the gold frame as it was). They differ from it only in the frame: the hats stand where they stood.
+ *  1: the same frame, slim, the velvet half see-through; 2: no frame, the hats on an open stage floor under three spotlights, the lamps in two rows;
+ *  3: a pane of dark glass in a thin gold line across the whole width of the screen, the room shows through it. */
+const slim: FrameLook = {
+  ...frame, x: 14, y: 116, w: 362, h: 620, border: 14,
+  velvet: { ...frame.velvet, alpha: 0.55, inset: 7, radius: 12, line: { ...frame.velvet.line, w: 1 } }, lamps: { ...frame.lamps, n: 36, inset: 5, size: 13 },
+};
+const stage: FrameLook = {
+  ...frame, panel: false, velvet: { ...frame.velvet, alpha: 0 },
+  lamps: { ...frame.lamps, n: 30, size: 15, inset: 0, rows: [{ y: 112, from: 34, to: 356, n: 15 }, { y: 752, from: 34, to: 356, n: 15 }] },
+  floor: { x: 195, y: 440, w: 440, h: 620, color: "violet7", alpha: 0.42 },
+  beams: { y: 96, w: 118, h: 660, color: "gold7", alpha: 0.12 },
+};
+const wide: FrameLook = {
+  ...frame, x: 2, y: 112, w: 386, h: 628, panel: false, glass: { r: 14, fill: "ink6", alpha: 0.38, rim: "gold4", rimAlpha: 0.95, rimW: 3 },
+  lamps: { ...frame.lamps, n: 44, inset: 3, size: 12 },
+};
 
 export const sapperLook = {
   stage: { w: 390, h: 844 },
@@ -18,20 +63,30 @@ export const sapperLook = {
   hud: { top: 10 },
   /** the words over the field: the plate's middle, its small jump when they change */
   hint: { y: 80, change: [[0, 0.08, { k: 0.94 }, out], [0.08, 0.3, { k: 1 }, "back.out(2.4)"]] as Track },
+  /**
+   * The words in the middle of the screen over a dimmed room (games/sapper/callout.ts). Three looks to choose from, `?sapText=1|2|3` in the demo
+   * (0: the old plate at the top). `y`: the middle, a share of the screen's height; `hold`: seconds a line stays (the first one, the others, the
+   * end of a game); a finger on the screen takes it away at once, and it never takes a touch itself. `v`: dim, the plate, how it comes and goes.
+   */
+  callout: {
+    y: 0.5, side: 24, first: 0.9, away: 0.16, tint: "ink6",
+    hold: { start: 2.6, line: 1.5, end: 1.9 },
+    v: [
+      // 1: the game's capsule plate as it was, now in the middle: pops in, rises and fades out; a light dim
+      { kind: "plate", dim: 0.4, k: 1, in: { time: 0.26, from: { alpha: 0, k: 0.8, dy: 14 }, ease: ease.popStrong }, out: { time: 0.24, to: { alpha: 0, k: 0.94, dy: -12 }, ease: ease.in }, dimIn: 0.2, dimOut: 0.3 },
+      // 2: a ribbon across the middle, the title on its band (the sheets' ribbon): the ribbon swings in with its tails and stars; a middle dim
+      { kind: "ribbon", dim: 0.55, k: 0.92, tone: "legend", pivot: { x: 181, y: 42 }, in: { time: 0.42, from: { alpha: 0, k: 0.5, dy: 0 }, ease: ease.popStrong }, out: { time: 0.26, to: { alpha: 0, k: 0.8, dy: 0 }, ease: ease.in }, dimIn: 0.25, dimOut: 0.3, tails: { in: 0.5, at: 0.1 } },
+      // 3: a wide plate that slides across the screen from the side, a deep dim (the strongest, the shortest stay)
+      { kind: "plate", dim: 0.68, k: 1.22, in: { time: 0.32, from: { alpha: 0, k: 1, dy: 0, dx: -150 }, ease: ease.out }, out: { time: 0.28, to: { alpha: 0, k: 1, dy: 0, dx: 150 }, ease: ease.in }, dimIn: 0.2, dimOut: 0.3 },
+    ],
+  },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, pair: 0.2, hush: 0.14 }, shade: { pair: 0.5, rest: 0.28, hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 
   // ---- the field ----
-  frame: {
-    x: 5, y: 108, w: 380, h: 636, border: 36,
-    /** the velvet on the panel's glass: this far inside the frame, its corners, its picture at `res` of the size (soft light) */
-    velvet: {
-      inset: 16, radius: 18, res: 1, glow: { x: 0.5, y: 0.38, r: 0.62, stops: [[0, "velvet1"], [0.6, "velvet2"], [1, "velvet3"]] },
-      dots: { step: 22, r: 1.1, color: "gold3", alpha: 0.16 }, line: { w: 2, color: "violet7", alpha: 0.75 }, shade: { w: 16, color: "ink6", alpha: 0.5 },
-    },
-    /** the lamps round the frame: how many, how far inside its edge, their light at rest */
-    lamps: { n: 46, inset: 10, size: 17, rest: 0.6, color: "gold4" },
-  },
+  frame,
+  /** the room's looks to choose from (`bgs[n - 1]`) */
+  bgs: [slim, stage, wide] as readonly FrameLook[],
   grid: {
     n: 9, cols: 3, x: 27, y: 133, w: 112, h: 197.3,
     /** in a cell: the podium's width and how far its foot is over the cell's, where the hat stands, its shadow, the light from above, the podium's ring of light */
