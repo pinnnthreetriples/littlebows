@@ -33,7 +33,10 @@ for (const path of paths) {
   const [kind, v, none] = path.split("-");
   // PEEK_VP=360x640: another window; PEEK_CPU=4: a slow phone (the CPU 4× slower), the frame times are printed
   const [vw, vh] = (process.env.PEEK_VP ?? "390x844").split("x").map(Number);
-  const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1 });
+  // PEEK_REC=1: a real-time video of the path (<out>/<path>.webm) instead of the frames
+  const rec = !!process.env.PEEK_REC;
+  const context = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1, ...(rec ? { recordVideo: { dir: `${out}/rec-${path}`, size: { width: vw, height: vh } } } : {}) });
+  const page = await context.newPage();
   if (process.env.PEEK_CPU) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.PEEK_CPU) });
@@ -51,7 +54,7 @@ for (const path of paths) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   let n = 0;
-  const shot = async (label = "") => process.env.PEEK_CPU ? wait(150) : page.screenshot({ path: `${out}/${path}-${String(n++).padStart(2, "0")}${label ? "-" + label : ""}.png` });
+  const shot = async (label = "") => process.env.PEEK_CPU || process.env.PEEK_REC ? wait(150) : page.screenshot({ path: `${out}/${path}-${String(n++).padStart(2, "0")}${label ? "-" + label : ""}.png` });
   const burst = async (count, every) => {
     for (let i = 0; i < count; i++) {
       await shot();
@@ -107,5 +110,7 @@ for (const path of paths) {
   }
   console.log(path, n, "frames");
   await page.close();
+  await context.close();
+  if (rec) await page.video()?.saveAs(`${out}/${path}.webm`);
 }
 await browser.close();
