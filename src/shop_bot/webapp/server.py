@@ -16,6 +16,7 @@ from shop_bot.webapp import (
     admin_scenarios,
     api,
     api_room,
+    api_withdraw,
     login_route,
     next_game,
     owner_js,
@@ -52,6 +53,7 @@ def build_app(
     app[STARS] = stars or StarsBot()
     api.add_routes(app)
     api_room.add_routes(app)
+    api_withdraw.add_routes(app)
     admin_api.add_routes(app)
     admin_room.add_routes(app)
     admin_scenarios.add_routes(app)

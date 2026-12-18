@@ -106,11 +106,15 @@ export interface RoomLimits {
   packs_max: number;
   sectors_min: number;
   sectors_max: number;
+  withdraw_days_max: number;
+  withdraw_min_max: number;
 }
 export interface RoomState {
   sectors: { stars: number; weight: number }[];
   spin_price: number;
   packs: number[];
+  withdraw_days: number;
+  withdraw_min: number;
   limits: RoomLimits;
 }
 

@@ -32,7 +32,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getOffer, getSectors, getWallet, getWithdraw, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, getOffer, getSectors, getWallet, getWithdraw, wantsWithdraw, withdrawOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -1454,15 +1454,18 @@ class Home implements Scene {
   // ------------------------------------------------------------------ the last day of the withdrawal window
   private askCall: gsap.core.Tween | null = null;
   /** The window's days are over and its sheet was not shown yet: «21 ДЕНЬ ПРОШЁЛ» opens once the home is free (no tutorial,
-   *  spin, win, deck, chests or other sheet); the server remembers it was shown, once a window. */
+   *  spin, win, deck, chests or other sheet); the server remembers it was shown, once a window. The bot's «Вывести»
+   *  (?open=withdraw) opens the sheet the same way, in the state the window is in. */
   private askWithdraw(): void {
     this.askCall?.kill();
     this.askCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
-      const w = getWithdraw();
-      if (activeScene() !== this || !w.ask || w.state !== "ready") return;
+      // the last day's sheet (once a window), or the sheet the bot's «Вывести» asked for
+      const w = getWithdraw(), ask = w.ask && w.state === "ready";
+      if (activeScene() !== this || (!ask && !wantsWithdraw())) return;
       if (top()?.id !== this.id || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return this.askWithdraw();
-      withdrawSeen();
-      void openWithdraw({ festive: true });
+      withdrawOpened();
+      if (ask) withdrawSeen();
+      void openWithdraw({ festive: ask });
     });
   }
 

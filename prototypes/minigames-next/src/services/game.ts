@@ -560,6 +560,13 @@ export async function enterRoom(): Promise<boolean> {
   emit();
   return r.opened_now;
 }
+/** The bot's «Вывести» (its profile, the message of the last day) opens the game at the withdrawal: `?open=withdraw`
+ *  asks the home for the sheet, once a page. */
+let withdrawLink = typeof location !== "undefined" && new URLSearchParams(location.search).get("open") === "withdraw";
+export const wantsWithdraw = (): boolean => withdrawLink;
+export function withdrawOpened(): void {
+  withdrawLink = false;
+}
 /** The last day's window was shown: once a window (the server remembers it). */
 export function withdrawSeen(): void {
   wd = { ...wd, ask: false };

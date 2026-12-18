@@ -13,8 +13,13 @@ from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 
 URL = "https://games.test"
 GAME = f"{URL}/next/"
-PLAY = "▶️ Играть"
-PROFILE = "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>{stars}</b><br>🔑 Ключи — <b>{keys}</b></p>"
+PLAY, WITHDRAW = "▶️ Играть", "💸 Вывести"
+NOT_OPEN = "Окно вывода откроется при первом входе в секретную комнату с ключом"
+PROFILE = (
+    "<h3>🍀 Зона удачи</h3><p>⭐ Звёзды — <b>{stars}</b><br>🔑 Ключи — <b>{keys}</b></p>"
+    f"<hr/><p>{NOT_OPEN}</p>"
+)
+OPEN_WITHDRAW = (WITHDRAW, f"{GAME}?open=withdraw")
 
 
 @pytest.fixture
@@ -61,13 +66,13 @@ def _web_apps(client: Chatter) -> list[tuple[str, str]]:
 async def test_games_screen_is_the_profile_that_opens_the_mini_app(
     client: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
-    """«🎟 Купить попытки» left this screen; «Вывести» waits for the stars withdrawal."""
+    """«🎟 Купить попытки» left this screen; «Вывести» opens the game at the stars withdrawal."""
     await _only_wheel(sessionmaker)
     await client.say("/start")
     await client.tap("🍀 Зона удачи")
     assert client.text() == PROFILE.format(stars=0, keys=0)
-    assert _web_apps(client) == [(PLAY, GAME)]
-    assert client.buttons() == ["⭐ Пополнить", PLAY, "Назад"]
+    assert _web_apps(client) == [OPEN_WITHDRAW, (PLAY, GAME)]
+    assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
     await client.press("Назад")
     assert client.text().startswith("Выбери раздел")
 
@@ -114,7 +119,7 @@ async def test_the_owner_opens_the_game_while_it_is_off(
     assert ("🎮 Открыть игру (проверка)", f"{URL}/next/?intro=1") in _web_apps(admin)
     await admin.say("/start")
     await admin.tap("🍀 Зона удачи")
-    assert _web_apps(admin) == [(PLAY, GAME)]
+    assert _web_apps(admin) == [OPEN_WITHDRAW, (PLAY, GAME)]
 
 
 async def test_the_profile_shows_the_players_stars_and_keys(

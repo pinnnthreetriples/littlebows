@@ -1,5 +1,5 @@
 // The tab «КОМНАТА»: the star wheel of the secret room. The owner edits the sectors (stars and weight), the price of a spin and the
-// star packs, sees the chance of every sector and the average win of a key, and saves everything at once (PUT /api/admin/room).
+// star packs and the stars withdrawal (window in days, least balance), sees the chance of every sector and the average win of a key, and saves everything at once (PUT /api/admin/room).
 import gsap from "gsap";
 import { editorLook } from "../../design/parts/editor";
 import { ease, time } from "../../design/tokens";
@@ -26,18 +26,21 @@ interface Snapshot {
   sectors: { stars: number | null; weight: number | null }[];
   spin_price: number | null;
   packs: number[];
+  withdraw_days: number | null;
+  withdraw_min: number | null;
 }
 
-/** Builds the tab from the server's answer ({ sectors, spin_price, packs, limits }). */
+/** Builds the tab from the server's answer ({ sectors, spin_price, packs, withdraw_days, withdraw_min, limits }). */
 export function buildRoom(state: RoomState): { el: HTMLElement; dirty(): boolean } {
   const L = state.limits;
   const root = el("section", "ed-sec ed-room");
-  const heads = [tk("editor.roomSectors"), tk("editor.roomSpin"), tk("editor.roomPacks")].map((t) => el("h2", "dm-h ed-hd", t));
+  const heads = [tk("editor.roomSectors"), tk("editor.roomSpin"), tk("editor.roomPacks"), tk("editor.roomWithdraw")].map((t) => el("h2", "dm-h ed-hd", t));
   const count = el("p", "dm-note ed-count");
   const list = el("div", "ed-list");
   const addBox = el("div", "ed-add");
   const priceCard = el("section", "dm-card");
   const packsCard = el("section", "dm-card");
+  const withdrawCard = el("section", "dm-card");
   const chips = el("div", "ed-chips");
   const addRow = el("div", "ed-addrow");
   const dock = el("section", "dm-card ed-dock");
@@ -49,7 +52,8 @@ export function buildRoom(state: RoomState): { el: HTMLElement; dirty(): boolean
   dock.append(avg, note, save);
   packsCard.append(heads[2], chips, addRow);
   priceCard.append(heads[1]);
-  root.append(heads[0], count, list, addBox, priceCard, packsCard, dock);
+  withdrawCard.append(heads[3]);
+  root.append(heads[0], count, list, addBox, priceCard, packsCard, withdrawCard, dock);
 
   let saved = "";
   let saving = false;
@@ -154,8 +158,35 @@ export function buildRoom(state: RoomState): { el: HTMLElement; dirty(): boolean
   plus.addEventListener("click", addPack);
   pack.input.addEventListener("keydown", (e) => e.key === "Enter" && addPack());
 
+  // ---- the stars withdrawal: the window in days and the least balance ----------------------------------------------------
+  const days = numberField({
+    label: tk("editor.withdrawDays"),
+    hint: tk("editor.withdrawDaysHint"),
+    min: 1,
+    max: L.withdraw_days_max,
+    value: state.withdraw_days,
+    aria: tk("editor.withdrawDaysAria"),
+    onInput: () => void update(),
+  });
+  const least = numberField({
+    label: tk("editor.withdrawMin"),
+    hint: tk("editor.withdrawMinHint"),
+    min: 1,
+    max: L.withdraw_min_max,
+    value: state.withdraw_min,
+    aria: tk("editor.withdrawMinAria"),
+    onInput: () => void update(),
+  });
+  withdrawCard.append(days.el, least.el);
+
   // ---- what is shown and what can be pressed, recomputed on every change ------------------------------------------------
-  const snapshot = (): Snapshot => ({ sectors: rows.map((r) => ({ stars: r.stars.get(), weight: r.weight.get() })), spin_price: price.get(), packs });
+  const snapshot = (): Snapshot => ({
+    sectors: rows.map((r) => ({ stars: r.stars.get(), weight: r.weight.get() })),
+    spin_price: price.get(),
+    packs,
+    withdraw_days: days.get(),
+    withdraw_min: least.get(),
+  });
   const dirty = (): boolean => JSON.stringify(snapshot()) !== saved;
   function update(): Snapshot {
     const s = snapshot();
@@ -174,7 +205,7 @@ export function buildRoom(state: RoomState): { el: HTMLElement; dirty(): boolean
     richText(count, "editor.sectorsOf", { n: rows.length }, { max: L.sectors_max });
     add.disabled = rows.length >= L.sectors_max;
     richText(avg, "editor.avg", { n: one(mean) });
-    const valid = s.sectors.every((x) => x.stars !== null && x.weight !== null) && total > 0 && s.spin_price !== null;
+    const valid = s.sectors.every((x) => x.stars !== null && x.weight !== null) && total > 0 && s.spin_price !== null && s.withdraw_days !== null && s.withdraw_min !== null;
     save.disabled = !(valid && dirty() && !saving);
     return s;
   }
@@ -207,6 +238,8 @@ export function buildRoom(state: RoomState): { el: HTMLElement; dirty(): boolean
       x.weight.set(r.sectors[i].weight);
     });
     price.set(r.spin_price);
+    days.set(r.withdraw_days);
+    least.set(r.withdraw_min);
     packs = [...r.packs];
     drawChips();
     saved = JSON.stringify(snapshot());

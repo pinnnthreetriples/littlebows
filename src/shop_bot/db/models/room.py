@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
 
-MOVE_KINDS = ("topup", "spin", "win", "chests")
+MOVE_KINDS = ("topup", "spin", "win", "chests", "withdraw")
 
 
 class RoomSpin(Base):
@@ -39,7 +39,9 @@ class StarMove(Base):
     """The ledger of `users.game_stars`: every change of the balance has exactly one row, written
     in the same transaction. `kind`: «topup» (bought with Telegram Stars; ref = the invoice),
     «spin» (paid for a play, negative; ref = the play), «win» (won on the room's wheel; ref = the
-    room spin), «chests» (the newbie's «open all», negative; ref = the play, games/chests.py)."""
+    room spin), «chests» (the newbie's «open all», negative; ref = the play, games/chests.py),
+    «withdraw» (the whole balance taken out, negative; no ref: the payout is found by its
+    player and time, services/games/withdraw.py)."""
 
     __tablename__ = "star_moves"
     __table_args__ = (Index("ix_star_moves_user_id_id", "user_id", "id"),)
@@ -50,3 +52,19 @@ class StarMove(Base):
     kind: Mapped[str] = mapped_column(String(8))
     ref: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Payout(Base):
+    """Stars a player withdrew (services/games/withdraw.py), to be sent to them by hand until the
+    sending is automatic (services/games/pay_out.py). `status`: «new» (waits for the owner), «sent».
+    `request_id` makes a retried request return the same payout."""
+
+    __tablename__ = "payouts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    amount: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(8), default="new", server_default="new")
+    request_id: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)

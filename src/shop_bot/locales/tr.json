@@ -46,7 +46,8 @@
     "stars_bought": "✅ Yıldızlar oyun bakiyene eklendi!",
     "game_prize": "🎁 Video senin: Şans Çarkı ödülü. İzle:",
     "luck_profile": "🍀 Şans bölgesi",
-    "stars_topup": "⭐ Kaç yıldız yüklensin?"
+    "stars_topup": "⭐ Kaç yıldız yüklensin?",
+    "withdraw_ready": "✅ Yıldızlar çekilebilir"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "Çekim penceresi, gizli odaya ilk kez anahtarla girdiğinde açılır",
     "⏳ До вывода {days} {word}": "⏳ Çekime {days} gün",
     "✅ Можно вывести {count} ★": "✅ {count} ★ çekebilirsin",
-    "До вывода не хватает {count} ★": "Çekim için {count} ★ eksik"
+    "До вывода не хватает {count} ★": "Çekim için {count} ★ eksik",
+    "Окно вывода — целое число дней от 1 до {max}.": "Çekim penceresi 1 ile {max} arasında tam sayıda gündür.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "Çekim alt sınırı 1 ile {max} arasında tam sayıda yıldızdır.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "Çekim henüz kullanılamıyor: pencere bitmedi.",
+    "Для вывода нужно не меньше {count} звёзд.": "Çekmek için en az {count} yıldız gerekir.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} gün geçti.\n\n"
   }
 }

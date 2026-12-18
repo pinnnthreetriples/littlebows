@@ -3,7 +3,7 @@
 // resent with the same request_id), POST /api/room/enter (the window starts: «ОКНО ОТКРЫТО» once), POST
 // /api/withdraw/seen (the last day's sheet on the home, once).
 import { test, expect, type Page } from "@playwright/test";
-import { go, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
+import { HASH, QUERY, go, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
 
 const READY = withdrawBody({ state: "ready", available: 600 });
 const shows = async (page: Page, re: RegExp) => (await texts(page)).some((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
@@ -91,4 +91,15 @@ test("the last day: the festive sheet on the home, /api/withdraw/seen once", asy
   await home(page);
   await expect.poll(() => shows(page, /^21 ДЕНЬ ПРОШЁЛ$/), { timeout: 20_000 }).toBe(true);
   await expect.poll(() => w.count("/api/withdraw/seen"), { timeout: 10_000 }).toBe(1);
+});
+
+test("the bot's «Вывести» (?open=withdraw): the sheet in the window's state, no /seen without the last day", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ stars: 600, withdraw: withdrawBody({ state: "run", left: 14 * 86400 }) }));
+  await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
+  await home(page);
+  await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
+  expect(await shows(page, /^14 ДНЕЙ$/)).toBe(true);
+  expect(w.count("/api/withdraw/seen")).toBe(0);
 });
