@@ -67,4 +67,4 @@ async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = Fal
 
 
 # Code 5: 1-4 are taken (videos, full access, tries, premium); it never changes once buttons carry it.
-KIND = Kind(code=5, key=KEY, quote=quote, deliver=deliver, screen=bought_screen, back="games")
+KIND = Kind(code=5, key=KEY, quote=quote, deliver=deliver, screen=bought_screen, back="stars_topup")
