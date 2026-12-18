@@ -66,7 +66,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     ready: () => {
       rec("ready");
       // when it first came: with the loading screen's scene in the page, not as the very first thing
-      w.__tgReadyAt ??= { scene: !!document.querySelector("#lb-boot .shade"), call: calls.length };
+      w.__tgReadyAt ??= { scene: !!document.querySelector("#lb-boot .pic"), call: calls.length };
     },
     expand: fn("expand"),
     setHeaderColor: (c: string) => {

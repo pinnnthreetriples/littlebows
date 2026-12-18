@@ -8,7 +8,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "z6peekrest"
-down_revision = "z5videopeek"
+down_revision = "z5blue"
 branch_labels = None
 depends_on = None
 

@@ -75,7 +75,7 @@ async def topup_view(ctx: Ctx) -> Rendered:
     if not await new_game.games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin):
         return await soon_screen(ctx)
     buttons = [
-        cb(t(PACK, count=count), SysCb(name="stars_pack", arg=count).pack())
+        cb(t(PACK, count=count), SysCb(name="stars_pack", arg=count).pack(), style="primary")
         for count in await wallet.packs(ctx.uow)
     ]
     rows = [buttons[i : i + PACKS_PER_ROW] for i in range(0, len(buttons), PACKS_PER_ROW)]

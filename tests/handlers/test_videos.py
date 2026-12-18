@@ -99,7 +99,8 @@ async def test_the_screen_offers_the_counts_and_a_custom_one(
     assert client.buttons() == ["1 видео", "5 видео", "✍️ Своё количество", "Назад"]
     rows = client.markup().inline_keyboard
     assert [len(row) for row in rows[:2]] == [2, 1]
-    assert rows[1][0].style == "success"
+    assert [b.style for b in rows[0]] == ["success", "success"]  # the counts are green
+    assert rows[1][0].style == "primary"  # «Своё количество» is blue
 
 
 async def test_an_empty_archive_shows_coming_soon(client: Chatter) -> None:

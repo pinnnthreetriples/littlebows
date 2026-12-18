@@ -85,7 +85,10 @@ async def _regular(ctx: Ctx) -> Rendered:
     if not await ctx.uow.videos.count() and not starter:  # nothing to sell yet
         return await compose(ctx.uow, "videos_soon", admin=ctx.edit_mode)
     options = (await terms(ctx.uow)).options
-    buttons = [cb(t("{count} видео", count=n), _option(n), look="video_options") for n in options]
+    buttons = [
+        cb(t("{count} видео", count=n), _option(n), style="success", look="video_options")
+        for n in options
+    ]
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
     rendered = await compose(
         ctx.uow,

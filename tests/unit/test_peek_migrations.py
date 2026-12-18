@@ -11,7 +11,8 @@ from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI
 
-BEFORE, TABLE, COLUMNS = "z4withdraw", "z5videopeek", "z6peekrest"
+# z5blue (the buttons' colours) stands between the two
+BEFORE, BLUE, COLUMNS = "z4withdraw", "z5blue", "z6peekrest"
 
 
 def _config(db: Path) -> Config:
@@ -38,7 +39,7 @@ async def test_the_table_and_the_columns_come_and_go(tmp_path: Path) -> None:
     await asyncio.to_thread(command.upgrade, config, COLUMNS)
     assert _columns(db, "video_peeks")[:3] == ["link_id", "state", "token"]
     assert _columns(db, "newbie_chests") == [*chests, "rest_order_id", "rest"]
-    await asyncio.to_thread(command.downgrade, config, TABLE)
+    await asyncio.to_thread(command.downgrade, config, BLUE)
     assert _columns(db, "newbie_chests") == chests
     await asyncio.to_thread(command.downgrade, config, BEFORE)
     assert _rows(db, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") == tables
