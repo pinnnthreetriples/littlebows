@@ -137,14 +137,14 @@ export const homeLook = {
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
      *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
     chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
-    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 240, badgeDx: 68, badgeY: 416,
+    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 228, badgeDx: 68, badgeY: 409,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     meterY: 620, burstDrop: 52, turboBurstY: 588,
-    /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
-     *  the wheel): the gaps give way first — the room over the wheel, the gap between the plate and the cards down to
-     *  `tight.cardGap`, the peek of the section below the cards — then the wheel gets smaller, not under `minK` of the size
-     *  the window's width gives it (the accepted 0.93), and under that only so far as the cards would leave the window */
-    tight: { cardGap: 8 }, minK: 0.93,
+    /** a window too low for the composition as drawn: the gaps give way first — the room over the wheel, the gap between the
+     *  plate and the cards down to `tight.cardGap`, the peek of the section below the cards. Still too low (owner 2026-12-18,
+     *  replacing 2026-12-15: «да сделай больше»): the wheel keeps the size its width gives it, smaller only as far as the hero
+     *  itself would not fit, and the plate and the cards go below the fold */
+    tight: { cardGap: 8 },
   },
   /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
    *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */
@@ -198,6 +198,9 @@ export const homeLook = {
    *  what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
    *  (inside the ticket's own outline: it covers nothing more of the wheel); with nothing to spin with the word is «КУПИТЬ». Sizes and the hop cycle */
   badge: {
+    /** the whole ticket (picture, word, tag) at this share of the hero's scale (owner 2026-12-18: «сделай билет меньше»); the word never
+     *  shows under 16 px and the tag's words never under `legible.px`, so on a small wheel it stands at its floor */
+    k: 0.85, wordMin: 16,
     bodyW: 158, wordY: -5, textFit: 107, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
     bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
     /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */

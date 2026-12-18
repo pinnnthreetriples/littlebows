@@ -727,6 +727,7 @@ class Home implements Scene {
     const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
     this.badge.position.set(bp.x, bp.y);
     this.badge.scale.set(this.badgeK(k));
+    this.badgeTag.scale.set(this.tagK(k));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
@@ -757,17 +758,25 @@ class Home implements Scene {
     this.winLayer.scale.set(s);
   }
 
-  /** The ticket's scale at hero scale k: its smallest words are the tag's, at their narrowest in the ticket's hop. */
+  /** The ticket's scale at hero scale k: its share of the hero (`badge.k`), and not so small that the word «КРУТИТЬ» shows under
+   * `badge.wordMin` px. */
   private badgeK(k: number): number {
-    return legibleScale(k, this.badgeTagText.style.size * H.hop.stX);
+    return Math.max(k * H.badge.k, H.badge.wordMin / this.badgeText.style.size);
   }
 
-  /** The first screen under the ticker (portrait): the hero (wheel, the ticket and the door at its foot), the
-   * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least a grid step under the hero's foot
-   * (and no plate: the cards come up to its place). Else the gaps give way first (the room over the wheel, the gap
-   * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
-   * comp.minK of the size the window's width gives it, and under that only as far as the cards would leave the window.
-   * Nothing overlaps: the plate always starts a grid step under the hero's foot. */
+  /** The tag's own scale on the ticket (1 or more): its words stay legible at their narrowest in the hop. */
+  private tagK(k: number): number {
+    const s = this.badgeK(k);
+    return legibleScale(s, this.badgeTagText.style.size * H.hop.stX) / s;
+  }
+
+  /** The first screen under the ticker (portrait) belongs to the hero (wheel, the ticket and the door at its foot); the
+   * discount plate and the game cards follow under it. As drawn for 390 × 844 while that leaves at least a grid step under
+   * the hero's foot (and no plate: the cards come up to its place); else the gaps give way first (the room over the wheel,
+   * the gap between the plate and the cards, the peek of the section below the cards). On a low window the wheel keeps the
+   * size its width gives it (owner 2026-12-18: «да сделай больше») and gets smaller only as far as the hero itself would
+   * leave the window; the plate and the cards stand under it with the usual gaps, partly or wholly below the fold (the page
+   * scrolls). Nothing overlaps: the plate always starts under the hero's foot. */
   private stack(top: number, bottom: number, gh: number, kw: number, plate: boolean): { k: number; compTop: number; oy: number; gy: number } {
     const C = H.comp, T = C.tight;
     // the cards bob up this much
@@ -780,9 +789,9 @@ class Home implements Scene {
     // goes to the gaps under the hero, which come out equal
     const ct0 = top + Math.min(C.heroGap, hh - C.refH * k0);
     // the stack under a hero of scale k at compTop, with the gaps t of the way to their least (0: as drawn)
-    const place = (k: number, ct: number, t: number) => {
+    const place = (k: number, ct: number, t: number, under: number = grid.step) => {
       // pushed down, the plate stands on whole pixels (it is drawn rounded anyway); as drawn, everything stays put
-      const foot = ct + this.foot(k), free = foot + grid.step;
+      const foot = ct + this.foot(k), free = foot + under;
       // as drawn with a plate and room to spare: the gaps hero → plate and plate → cards are the same
       const even = Math.round(foot + (gy0 - foot - H.offerBar.h) / 2);
       if (plate && t === 0 && even >= free && gy0 - even - H.offerBar.h >= C.cardGap) {
@@ -792,24 +801,25 @@ class Home implements Scene {
       const gy = plate ? gy0 + (oy - oy0) + lerp(C.cardGap, Math.max(T.cardGap, grid.step), t) - C.cardGap : Math.max(oy0, free + bob);
       return { k, compTop: ct, oy, gy, fits: gy + gh <= bottom + t * C.bottomExtra };
     };
+    // the hero in the window: the wheel's width size, smaller only while its foot would stand under the window's bottom
+    const hero = (k: number) => top + this.foot(k) <= bottom + C.bottomExtra;
+    const kHero = hero(kw) ? kw : search(0, kw, hero, false);
+    // the window's room made the hero smaller than its width gives it: the hero is whole, the rest follows under it
+    if (k0 < kHero) return place(kHero, top, 0, C.gap);
     const first = place(k0, ct0, 0);
     if (first.fits) return first;
     // the gaps give way, as little as needed
     const gaps = (t: number) => place(k0, lerp(ct0, top, t), t);
     if (gaps(1).fits) return gaps(search(0, 1, (t) => gaps(t).fits, true));
-    // then the wheel: down to minK of its width's size, under that only to keep the cards on the screen
-    const wheel = (k: number) => place(k, top, 1);
-    const kMin = Math.min(k0, C.minK * kw);
-    if (wheel(kMin).fits) return wheel(search(kMin, k0, (k) => wheel(k).fits, false));
-    const low = search(0, kMin, (k) => wheel(k).fits, false);
-    return wheel(wheel(low).fits ? low : kMin);
+    // no room for everything: the rest stays below the fold
+    return place(kHero, ct0, 0, C.gap);
   }
 
   /** How far under the hero's top its lowest part reaches at hero scale k: the ticket (its notched corners and its tag, at
    * the hop's most tilted rest), the door with its key plate (shown or not yet), the wheel's rim. */
   private foot(k: number): number {
     const C = H.comp;
-    const ticket = (C.badgeY + C.badgeDy) * k + this.badgeK(k) * this.badgeLow();
+    const ticket = (C.badgeY + C.badgeDy) * k + this.badgeK(k) * this.badgeLow(this.tagK(k));
     const door = C.doorY * k + legibleScale(k, C.doorSize) * doorFoot();
     const rim = C.wheelY * k + RO * HOME_K * k;
     return Math.max(ticket, door, rim);
@@ -826,9 +836,9 @@ class Home implements Scene {
 
   /** The ticket's lowest point in the badge's units over its whole hop (the hop turns, squashes and lifts it about its
    * pivot; the tag's capsule ends are half circles). */
-  private badgeLow(): number {
+  private badgeLow(tk: number): number {
     const B = H.badge;
-    const { ends, r } = this.tagEnds();
+    const { ends, r } = this.tagEnds(tk);
     const px = B.bodyW * (B.pivotX - 0.5), py = B.bodyH * (B.pivotY - 0.5);
     let low = -Infinity;
     for (let i = 0; i < 60; i++) {
@@ -843,9 +853,9 @@ class Home implements Scene {
 
   /** The tag's capsule in the ticket's units: the middles of its round ends and their radius (drawn `inset` inside its
    * frame). */
-  private tagEnds(): { ends: { x: number; y: number }[]; r: number } {
+  private tagEnds(tk: number): { ends: { x: number; y: number }[]; r: number } {
     const TG = H.badge.tag;
-    const r = uiLook.tag.h / 2 - TG.inset, e = Math.max(0, this.tagW / 2 - uiLook.tag.h / 2), tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
+    const r = (uiLook.tag.h / 2 - TG.inset) * tk, e = Math.max(0, this.tagW / 2 - uiLook.tag.h / 2) * tk, tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
     return { ends: [-1, 1].map((sx) => ({ x: TG.x + sx * e * tc, y: TG.y + sx * e * ts })), r };
   }
 
@@ -1041,7 +1051,7 @@ class Home implements Scene {
     const r = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
     const d = this.door?.visible ? this.door.bodies() : null;
     const rim = RO * this.wheel.root.scale.x;
-    const tag = this.tagEnds(), wt = this.badgeInner.worldTransform;
+    const tag = this.tagEnds(this.badgeTag.scale.x), wt = this.badgeInner.worldTransform;
     // the round ends: circles under the ticket's turn and squash (half extents r·|(a, c)| and r·|(b, d)|)
     const ends = tag.ends.map((p) => this.badgeInner.toGlobal(p));
     const rx = tag.r * Math.hypot(wt.a, wt.c), ry = tag.r * Math.hypot(wt.b, wt.d);
