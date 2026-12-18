@@ -1,6 +1,5 @@
 // Russian: the main language and the list of every key. Other languages translate these keys (ICU MessageFormat).
 export const ru = {
-  "home.starsDone": "Звёзды собраны",
   "home.wheel": "КОЛЕСО УДАЧИ",
   "home.free": "БЕСПЛАТНО",
   "home.triesBadge": "×{n}",
@@ -20,8 +19,6 @@ export const ru = {
   "home.superPrize": "СУПЕР-ПРИЗ",
   "home.superPrize.short": "СУПЕР-ПРИЗ",
   "home.fullAccess": "ПОЛНЫЙ ДОСТУП",
-  "home.savedOnly": "Накоплено {n}\u00A0★",
-  "home.left": "Осталось {n}\u00A0★",
   "wheel.spin": "КРУТИТЬ",
   "wheel.luck": "УДАЧИ!",
   "wheel.tapHint": "ТАПАЙ\u00A0— РАЗГОНЯЙ!",

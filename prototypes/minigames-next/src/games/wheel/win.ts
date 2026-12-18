@@ -367,7 +367,6 @@ export class WinWindow {
     tl.fromTo(R, { tailK: 0 }, { tailK: 1, duration: RB.tail.duration, ease: RB.tail.ease }, t0 + RB.tail.at);
     tl.fromTo(R, { starK: 0 }, { starK: 1, duration: RB.star.duration, ease: RB.star.ease }, t0 + RB.star.at);
     tl.add(stamp(R.title), t0 + RB.stampAt);
-    tl.call(() => void this.loops.push(shine(R.title, { delay: RB.shine.delay, rest: RB.shine.rest, each: RB.shine.each, lift: RB.shine.lift })), [], t0 + RB.shine.at);
     let tD = t0;
     if (this.value) {
       const v = this.value;
