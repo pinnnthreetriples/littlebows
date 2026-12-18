@@ -210,7 +210,7 @@ PING_SCREENS: dict[str, dict] = {
 SCREENS: dict[str, dict] = {
     "language": {
         "title": "Выбор языка",
-        "text": "🌐 Choose your language\nВыбери язык",
+        "text": "🌐 Choose your language",
         "rows": [[b("Языки", "slot:langs")]],
     },
     "welcome": {
