@@ -95,6 +95,7 @@ async def test_the_owner_turns_the_preview_on_and_sees_the_counts(
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
     assert "🎞 Кусочков готово: 1 · больше 20 МБ: 1 · убрано: 0" in admin.text()
+    assert len(admin.text()) < 4096  # still one Telegram message
     await admin.press("🎞 Предпоказ видео: выкл")
     async with sessionmaker() as s:
         assert await peek.on(Uow(s))
