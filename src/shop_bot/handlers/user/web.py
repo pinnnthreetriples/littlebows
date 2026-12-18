@@ -1,11 +1,11 @@
-"""«🌐 Веб-версия» (/web): the one-time link into the web version of the bot and a code to sign
+"""«🌐 Веб-версия» (/web, the admins only): the one-time link into the web version of the bot and a code to sign
 in with when Telegram does not open (services/web_access.py, webchat/)."""
 
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message, MessageEntity
 
-from shop_bot.handlers.context import Ctx, make_ctx, run, view
+from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
 from shop_bot.handlers.ui import send
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.errors import Notice
@@ -29,6 +29,8 @@ async def _screen(
     ctx: Ctx, tail: str = "", entities: list[MessageEntity] | None = None, key: str = SCREEN
 ) -> Rendered:
     await ctx.state.set_state(None)
+    if key == SCREEN and not ctx.is_admin:  # people come from the site into the bot, not back
+        return await open_view(ctx, "main")
     if not ctx.config.webapp_url:
         raise Notice(t(NOT_SET_UP))
     token = ctx.config.bot_token.get_secret_value()

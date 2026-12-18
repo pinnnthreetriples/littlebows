@@ -46,7 +46,8 @@
     "stars_bought": "✅ Stars have been added to your game balance!",
     "game_prize": "🎁 The video is yours — a Wheel of Luck prize. Take a look:",
     "luck_profile": "🍀 Luck Zone",
-    "stars_topup": "⭐ How many stars to add?"
+    "stars_topup": "⭐ How many stars to add?",
+    "withdraw_ready": "✅ Stars can be withdrawn"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -112,7 +113,7 @@
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promo code used. Thank you for your purchase!",
     "🎟 Ваш промокод: {code}": "🎟 Your promo code: {code}",
     "🏠 В меню": "🏠 Menu",
-    "🏠 Начать сначала": "🏠 Start over",
+    "🏠 Главное меню": "🏠 Main menu",
     "Игра сейчас недоступна.": "The game is unavailable right now.",
     "Призы закончились. Загляни позже.": "The prizes are gone. Check back later.",
     "Открой игры из бота.": "Open the games from the bot.",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "The withdrawal window opens when you first enter the secret room with a key",
     "⏳ До вывода {days} {word}": "⏳ Withdrawal in {days} d.",
     "✅ Можно вывести {count} ★": "✅ You can withdraw {count} ★",
-    "До вывода не хватает {count} ★": "{count} ★ short of the withdrawal minimum"
+    "До вывода не хватает {count} ★": "{count} ★ short of the withdrawal minimum",
+    "Окно вывода — целое число дней от 1 до {max}.": "The withdrawal window is a whole number of days from 1 to {max}.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "The withdrawal minimum is a whole number of stars from 1 to {max}.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "Withdrawal is not available yet: the window has not ended.",
+    "Для вывода нужно не меньше {count} звёзд.": "You need at least {count} stars to withdraw.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. have passed.\n\n"
   }
 }

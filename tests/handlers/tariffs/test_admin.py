@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.services import translate
 from tests.handlers.harness import Chatter
+from tests.handlers.harness_calls import as_plain
 from tests.handlers.tariffs.helpers import LINK, buy, know_user, sell, tariff
 
 EDIT_BUTTONS = [
@@ -106,7 +107,7 @@ async def test_filling_in_the_card_puts_the_tariff_on_sale(
     await client.press("Максимум")
     assert "Всё включено, навсегда" in client.text()
     shown = [c for c in client.session.calls if type(c).__name__ == "EditMessageText"][-1]
-    assert any(e.type == "bold" for e in shown.entities or [])
+    assert any(e.type == "bold" for e in as_plain(shown).entities)
 
 
 async def test_the_link_is_removed_with_a_dash_and_the_tariff_hides(

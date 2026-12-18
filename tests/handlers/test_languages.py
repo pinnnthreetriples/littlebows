@@ -37,14 +37,15 @@ async def test_first_start_asks_the_language_then_speaks_it(
     assert client.text().startswith("📂 Mein Archiv")
 
 
-async def test_every_start_asks_the_language_again(client: Chatter) -> None:
-    """After the chat is cleared Telegram sends /start: it is the place to change the language."""
+async def test_a_later_start_opens_the_menu_in_the_chosen_language(client: Chatter) -> None:
+    """«🏠 Главное меню» (/start) brings the menu and its keys back without asking the language
+    again; «🌐 Язык» is where it changes."""
     await client.say("/start")  # picks Russian
     client.auto_lang = None
     await client.say("/start")
-    assert set(LANGS.values()) <= set(client.buttons())
-    await client.press("🇬🇧 English")
-    assert client.text().startswith("Choose a section")
+    assert not set(LANGS.values()) & set(client.buttons())
+    assert client.text().startswith("Выбери раздел")
+    assert "🌐 Язык" in [key for row in client.menu() for key in row]
 
 
 async def test_language_is_changed_from_the_menu(client: Chatter) -> None:

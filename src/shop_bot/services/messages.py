@@ -18,10 +18,21 @@ from aiogram.types import (
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services import uploads
 from shop_bot.services.render import BLANK, EMPTY_TEXT, Media, Rendered
-from shop_bot.services.rich import rich_message
+from shop_bot.services.rich import rich_html, rich_message
+from shop_bot.services.web_scope import in_web
 
 logger = logging.getLogger(__name__)
 FALLBACK_TEXT = "·"
+
+
+def rich_of(screen: Rendered) -> str | None:
+    """The screen's rich markup; None for a plain one (media, no parts, a changed text, a
+    message that is not a screen of the navigation)."""
+    if (
+        screen.media or screen.rich is None or not screen.navigated or in_web()
+    ):  # the site's page draws plain messages
+        return None
+    return rich_html(screen.rich, screen.text)
 
 
 def preview_of(screen: Rendered) -> LinkPreviewOptions | None:
@@ -68,11 +79,12 @@ async def send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
 async def _send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
     if screen.media:
         return await send_media(bot, chat_id, screen)
-    if screen.rich:
+    html = rich_of(screen)
+    if html:
         try:
             return await bot.send_rich_message(
                 chat_id=chat_id,
-                rich_message=rich_message(screen.text, screen.entities),
+                rich_message=rich_message(html),
                 reply_markup=to_markup(screen.rows) or screen.reply_keyboard,
             )
         except TelegramBadRequest as error:
@@ -163,11 +175,12 @@ async def edit_text(
 ) -> None:
     """Puts a screen without media into a text message, as a rich one when the screen is. A
     refusal is raised: the caller sends the screen anew, where the plain one is the fallback."""
-    if screen.rich:
+    html = rich_of(screen)
+    if html:
         await bot.edit_message_text(
             chat_id=chat_id,
             message_id=message_id,
-            rich_message=rich_message(screen.text, screen.entities),
+            rich_message=rich_message(html),
             reply_markup=markup,
         )
         return

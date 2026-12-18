@@ -35,8 +35,8 @@ const SCENARIOS = [
   { id: 2, title: "Короткий", steps: ["try1", "video"], enabled: false, started: 0, finished: 0, locked: false },
 ];
 const ROOM = {
-  sectors: [0, 5, 10, 50].map((stars, i) => ({ stars, weight: 40 - i * 10 })), spin_price: 25, packs: [50, 100],
-  limits: { stars_max: 10000, weight_max: 1000, price_max: 1000, pack_max: 5000, packs_max: 6, sectors_min: 3, sectors_max: 8 },
+  sectors: [0, 5, 10, 50].map((stars, i) => ({ stars, weight: 40 - i * 10 })), spin_price: 25, packs: [50, 100], withdraw_days: 21, withdraw_min: 100,
+  limits: { stars_max: 10000, weight_max: 1000, price_max: 1000, pack_max: 5000, packs_max: 6, sectors_min: 3, sectors_max: 8, withdraw_days_max: 365, withdraw_min_max: 100000 },
 };
 
 /** The server of the owner. `files`: the query of every request for the owner's file. */
@@ -57,7 +57,7 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
       Object.assign(pool.prizes.find((p) => path === `prizes/${p.id}`) ?? {}, body);
       return json(r, { pool });
     }
-    if (path === "room") return json(r, ROOM);
+    if (path === "room") return json(r, r.request().method() === "PUT" ? { ...ROOM, ...body } : ROOM);
     if (path === "settings") return json(r, { ...SETTINGS, ...body });
     if (path.startsWith("scenarios/")) return json(r, { scenarios: SCENARIOS.map((s) => (path === `scenarios/${s.id}` ? { ...s, ...body } : s)) });
     if (path === "samples/wait") return json(r, { ok: true });

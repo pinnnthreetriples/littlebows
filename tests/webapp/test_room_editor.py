@@ -61,6 +61,8 @@ async def test_the_owner_reads_the_shipped_wheel_with_chances(web: TestClient) -
         "price_max": 100_000,
         "pack_max": 10_000,
         "packs_max": 8,
+        "withdraw_days_max": 365,
+        "withdraw_min_max": 100_000,
     }
 
 

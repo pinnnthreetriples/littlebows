@@ -46,7 +46,8 @@
     "stars_bought": "✅ De sterren zijn bijgeschreven op je spelsaldo!",
     "game_prize": "🎁 De video is van jou: een prijs van het Rad van fortuin. Kijk maar:",
     "luck_profile": "🍀 Gelukszone",
-    "stars_topup": "⭐ Hoeveel sterren opwaarderen?"
+    "stars_topup": "⭐ Hoeveel sterren opwaarderen?",
+    "withdraw_ready": "✅ Sterren kunnen worden opgenomen"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -112,7 +113,7 @@
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promocode gebruikt. Bedankt voor je aankoop!",
     "🎟 Ваш промокод: {code}": "🎟 Je promocode: {code}",
     "🏠 В меню": "🏠 Menu",
-    "🏠 Начать сначала": "🏠 Opnieuw beginnen",
+    "🏠 Главное меню": "🏠 Hoofdmenu",
     "Игра сейчас недоступна.": "Het spel is nu niet beschikbaar.",
     "Призы закончились. Загляни позже.": "De prijzen zijn op. Kom later terug.",
     "Открой игры из бота.": "Open de spellen via de bot.",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "Het opnamevenster opent zodra je de geheime kamer voor het eerst met een sleutel betreedt",
     "⏳ До вывода {days} {word}": "⏳ Opname over {days} d.",
     "✅ Можно вывести {count} ★": "✅ Je kunt {count} ★ opnemen",
-    "До вывода не хватает {count} ★": "Nog {count} ★ tekort voor opname"
+    "До вывода не хватает {count} ★": "Nog {count} ★ tekort voor opname",
+    "Окно вывода — целое число дней от 1 до {max}.": "Het opnamevenster is een geheel aantal dagen van 1 tot {max}.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "Het opnameminimum is een geheel aantal sterren van 1 tot {max}.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "Opnemen kan nog niet: het venster is nog niet voorbij.",
+    "Для вывода нужно не меньше {count} звёзд.": "Om op te nemen heb je minstens {count} sterren nodig.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. zijn voorbij.\n\n"
   }
 }

@@ -1,0 +1,195 @@
+// The withdrawal of stars (demo: &wd=none|run|ready, &wdleft=<days>, &wdask=1, the balance from &bal). Every window size ×
+// ru, de, ar: the profile's «ВЫВЕСТИ» with its line and the sheet in each state — no text off the screen, under the game's
+// rule (legible) or on another text. Then the flows on the phone: «ВЫВЕСТИ» takes the whole balance once (a double tap
+// too), writes «Вывод звёзд» into the history and shows the result; under the least withdrawal there is no such button;
+// the last day's sheet opens by itself on the home. WD_SHOTS=1 also saves pictures for the owner's review.
+import { IntlMessageFormat } from "intl-messageformat";
+import { test, expect, type Page } from "./fast";
+import { clashes, open, probe, settle, SIZES, texts, type TextReport } from "./helpers";
+import { legible } from "../../src/design/tokens";
+import { MESSAGES, type Lang } from "./langs";
+
+const flat = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
+const msg = (lang: Lang, key: string, v: Record<string, string | number> = {}) => String(new IntlMessageFormat(MESSAGES[lang][key], lang).format(v));
+const SHOTS = !!process.env.WD_SHOTS;
+
+/** the texts of the top layer (the sheet over the page, or the page) */
+async function shown(page: Page): Promise<TextReport[]> {
+  const all = await texts(page);
+  const top = Math.max(...all.map((t) => t.layer));
+  return all.filter((t) => t.layer === top);
+}
+function faults(where: string, list: TextReport[]): string[] {
+  const broken = (x: TextReport) => x.off || x.over > 0.5 || x.px < legible.px || x.squeeze < legible.squeeze;
+  return [...list.filter(broken).map((x) => `${where}: ${x.text} ${x.px}px ×${x.squeeze}${x.off ? " off the screen" : ""}`), ...clashes(list).map((c) => `${where}: ${c}`)];
+}
+/** waits for a text (its start, as the player reads it) on the top layer */
+async function waitFor(page: Page, text: string): Promise<TextReport> {
+  const want = flat(text);
+  const find = async () => (await shown(page)).find((t) => flat(t.text).startsWith(want) && !t.off);
+  await expect.poll(async () => !!(await find()), { timeout: 30_000, message: `«${text}» on the screen` }).toBe(true);
+  await page.waitForTimeout(1500);
+  await settle(page);
+  return (await find())!;
+}
+async function tap(page: Page, text: string): Promise<void> {
+  const t = await waitFor(page, text);
+  await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
+}
+async function toProfile(page: Page, query: string, lang: Lang): Promise<string[]> {
+  const errors = await open(page, `q=high&intro=0&lang=${lang}&${query}`);
+  await probe(page, "go", "profile");
+  await waitFor(page, MESSAGES[lang]["profile.withdraw"]);
+  return errors;
+}
+
+const STATES: [string, string, string][] = [
+  ["none", "wd=none&bal=600", "wd.none"],
+  ["run", "wd=run&wdleft=14&bal=600", "wd.left"],
+  ["last", "wd=run&wdleft=0.5&bal=600", "wd.left"],
+  ["ready", "wd=ready&bal=600", "wd.can"],
+  ["short", "wd=ready&bal=60", "wd.need"],
+];
+
+const LANGS = (process.env.PW_LANGS ?? "ru,de,ar").split(",") as Lang[];
+for (const lang of LANGS)
+  for (const [w, h] of SIZES)
+    test(`withdraw ${lang} ${w}x${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      const bad: string[] = [];
+      for (const [name, query, key] of STATES) {
+        const errors = await toProfile(page, query, lang);
+        expect(errors, "page errors").toEqual([]);
+        bad.push(...faults(`profile ${name}`, await shown(page)));
+        await tap(page, MESSAGES[lang]["profile.withdraw"]);
+        await waitFor(page, MESSAGES[lang][key]);
+        const on = await shown(page);
+        bad.push(...faults(`sheet ${name}`, on));
+        if (name === "ready") {
+          // the result: «ВЫВЕСТИ 600 ★» (side by side on a low screen: «ВЫВЕСТИ»)
+          const go = on.find((t) => flat(t.text).startsWith(flat(MESSAGES[lang]["wd.go.short"])));
+          expect(go, "«ВЫВЕСТИ»").toBeTruthy();
+          await page.mouse.click(go!.x + go!.w / 2, go!.y + go!.h / 2);
+          await waitFor(page, MESSAGES[lang]["wd.done"]);
+          bad.push(...faults("sheet done", await shown(page)));
+          continue;
+        }
+        // a low screen: the terms wait on the second page
+        const more = on.find((t) => flat(t.text) === flat(MESSAGES[lang]["wd.terms"]));
+        if (more) {
+          await page.mouse.click(more.x + more.w / 2, more.y + more.h / 2);
+          await waitFor(page, msg(lang, "wd.term4"));
+          bad.push(...faults(`terms ${name}`, await shown(page)));
+        }
+      }
+      expect(bad).toEqual([]);
+    });
+
+test.describe("the flows", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const shot = (page: Page, name: string) => (SHOTS ? page.screenshot({ path: `docs/review/withdraw/${name}.png` }) : Promise.resolve());
+
+  test("every state, for the review", async ({ page }) => {
+    test.skip(!SHOTS, "pictures only");
+    for (const [name, query, key] of STATES) {
+      await toProfile(page, query, "ru");
+      await shot(page, `profile-${name}`);
+      await tap(page, MESSAGES.ru["profile.withdraw"]);
+      await waitFor(page, MESSAGES.ru[key]);
+      await shot(page, `sheet-${name}`);
+    }
+  });
+
+  test("«ВЫВЕСТИ» takes the whole balance once and writes the history", async ({ page }) => {
+    const errors = await toProfile(page, "wd=ready&bal=600", "ru");
+    await tap(page, MESSAGES.ru["profile.withdraw"]);
+    const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }));
+    // a double tap (a finger's, a few frames apart): one withdrawal
+    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
+    await page.waitForTimeout(120);
+    await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
+    await waitFor(page, MESSAGES.ru["wd.done"]);
+    const res = await shown(page);
+    expect(res.some((t) => flat(t.text) === "600"), `the sum taken out: ${res.map((t) => t.text).join(" | ")}`).toBe(true);
+    await shot(page, "sheet-done");
+    await tap(page, MESSAGES.ru["deck.toWheel"]);
+    // back on the home: its wallet says 0; the profile's history has one «Вывод звёзд» and «ВЫВЕСТИ» has no line
+    await expect.poll(async () => (await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["home.superPrize"])), { timeout: 30_000 }).toBe(true);
+    // the way home has ended before the next one starts
+    await page.waitForTimeout(1500);
+    await probe(page, "go", "profile");
+    await waitFor(page, MESSAGES.ru["hist.withdraw"]);
+    const t = await shown(page);
+    expect(t.filter((x) => flat(x.text) === flat(MESSAGES.ru["hist.withdraw"])).length, "one withdrawal in the history").toBe(1);
+    expect(t.some((x) => flat(x.text) === "−600"), "its sum").toBe(true);
+    expect(t.some((x) => flat(x.text).startsWith(flat(msg("ru", "wd.avail", { n: "0" })).split(" ")[0])), "no line under «ВЫВЕСТИ»").toBe(false);
+    await shot(page, "profile-after");
+    expect(errors).toEqual([]);
+  });
+
+  test("under the least withdrawal there is nothing to take out", async ({ page }) => {
+    await toProfile(page, "wd=ready&bal=60", "ru");
+    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.short", { n: "40" }))), "«не хватает 40 ★»").toBe(true);
+    await tap(page, MESSAGES.ru["profile.withdraw"]);
+    await waitFor(page, MESSAGES.ru["wd.need"]);
+    const t = await shown(page);
+    expect(t.some((x) => flat(x.text).startsWith(flat(MESSAGES.ru["wd.go.short"]))), "a «ВЫВЕСТИ» button").toBe(false);
+    expect(t.some((x) => flat(x.text) === flat(MESSAGES.ru["wd.play"])), "«ИГРАТЬ ДАЛЬШЕ»").toBe(true);
+  });
+
+  test("the last day's sheet opens by itself on the home, once", async ({ page }) => {
+    const errors = await open(page, "q=high&intro=0&wd=ready&bal=600&wdask=1");
+    await waitFor(page, msg("ru", "wd.festive", { n: 21 }));
+    expect((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.always"])), "the line under the buttons").toBe(true);
+    await shot(page, "home-day21");
+    await tap(page, MESSAGES.ru["wd.play"]);
+    await expect.poll(async () => new Set((await texts(page)).map((t) => t.layer)).size, { timeout: 30_000 }).toBe(1);
+    await probe(page, "go", "profile");
+    await waitFor(page, MESSAGES.ru["profile.withdraw"]);
+    await probe(page, "back");
+    await page.waitForTimeout(4000);
+    expect((await texts(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.festive", { n: 21 }))), "shown again").toBe(false);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("«ОКНО ОТКРЫТО» in the room", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+
+  test("plays once on the way in, the wheel waits, it ends in the stars chip", async ({ page }) => {
+    const errors = await open(page, "q=high&intro=0&wd=none&wdnew=1&keys=2&bal=600");
+    await probe(page, "go", "room");
+    const on = async () => (await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"]));
+    await expect.poll(on, { timeout: 30_000, intervals: [50], message: "«ОКНО ОТКРЫТО»" }).toBe(true);
+    // its moments for the review, in the game's time from the ribbon's first frame (run with PW_FAST=1)
+    if (SHOTS) for (const [wait, name] of [[700, "room-open-1"], [800, "room-open-2"], [600, "room-open-3"], [650, "room-open-4"]] as const) {
+      await page.waitForTimeout(wait);
+      await page.screenshot({ path: `docs/review/withdraw/${name}.png` });
+    }
+    await expect.poll(async () => (await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"])), { timeout: 30_000, message: "it ends" }).toBe(false);
+    const spin = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { hands: boolean; asked: number } } }).__probe.hook("roomSpinShow"));
+    expect(spin.asked, "no spin under it").toBe(0);
+    // once a window: in again, nothing
+    await probe(page, "back");
+    await page.waitForTimeout(3000);
+    await probe(page, "go", "room");
+    await page.waitForTimeout(6000);
+    expect((await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"])), "a second time").toBe(false);
+    // and the profile counts the days
+    await probe(page, "go", "profile");
+    await waitFor(page, msg("ru", "wd.in", { n: 21 }));
+    expect(errors).toEqual([]);
+  });
+
+  test("«ПОДРОБНЕЕ» waits for a tap and opens the sheet with the terms", async ({ page }) => {
+    const errors = await open(page, "q=high&intro=0&wd=none&wdnew=1&keys=2&bal=600");
+    await probe(page, "go", "room");
+    const more = await waitFor(page, MESSAGES.ru["wd.more"]);
+    if (SHOTS) await page.screenshot({ path: "docs/review/withdraw/room-open-more.png" });
+    await page.mouse.click(more.x + more.w / 2, more.y + more.h / 2);
+    await waitFor(page, MESSAGES.ru["wd.left"]);
+    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.days", { n: 21 }))), "21 days left").toBe(true);
+    if (SHOTS) await page.screenshot({ path: "docs/review/withdraw/room-more-sheet.png" });
+    expect(errors).toEqual([]);
+  });
+});

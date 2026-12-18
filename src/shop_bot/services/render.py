@@ -7,6 +7,7 @@ from aiogram.types import MessageEntity, ReplyKeyboardMarkup
 
 from shop_bot.keyboards.callbacks import NavCb, SysCb
 from shop_bot.services.i18n import button_label
+from shop_bot.services.rich import Parts
 
 # Telegram rejects empty texts: an icon-only button gets BLANK, a text-less screen EMPTY_TEXT.
 BLANK = "\u3164"
@@ -60,9 +61,12 @@ class Rendered:
     # `media` alone. Either one given makes the other agree. A drawn picture (`Media.upload`)
     # has no file id yet, so `photo` stays empty for it.
     media: Media | None = None
-    # Sent and edited as a rich message (services/rich.py) when it has no media; the plain
-    # message is the fallback when Telegram refuses it.
-    rich: bool = False
+    # The parts compose() made the text of (services/rich.py): without media the screen is sent
+    # and edited as a rich message while they still make its text; the plain one is the fallback.
+    rich: Parts | None = None
+    # Set by the screens a button or a menu key opens (handlers/ui.py): only they go rich. A message
+    # that arrives on its own (a notice with its timer, a delivery, a reminder) stays plain.
+    navigated: bool = False
 
     def __post_init__(self) -> None:
         if self.media is None and self.photo:

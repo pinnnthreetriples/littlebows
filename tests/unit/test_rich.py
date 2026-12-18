@@ -3,23 +3,42 @@
 from aiogram.types import MessageEntity
 
 from shop_bot.services.games.profile import days_word, joined, line
-from shop_bot.services.rich import rich_html
+from shop_bot.services.rich import Parts, rich_html
 
 
-def test_the_first_paragraph_is_the_heading_and_the_rest_are_blocks() -> None:
-    text = "🍀 Зона\n\nа\nб\n\nв"
-    bold = MessageEntity(type="bold", offset=11, length=1)  # «б»: the emoji counts as two
-    assert rich_html(text, [bold]) == "<h3>🍀 Зона</h3><p>а<br><b>б</b></p><hr/><p>в</p>"
+def _body(text: str, entities: list[MessageEntity] | None = None) -> Parts:
+    return Parts(body=(text, entities or []))
+
+
+def test_a_title_then_the_description_in_a_quote() -> None:
+    text = "🎬 Видео\n\nа\nб\n\nв"
+    bold = MessageEntity(type="bold", offset=12, length=1)  # «б»: the emoji counts as two
+    html = rich_html(_body(text, [bold]), text)
+    assert html == "<h3>🎬 Видео</h3><blockquote>а<br><b>б</b><br><br>в</blockquote>"
+
+
+def test_a_sentence_is_not_a_title() -> None:
+    text = "Выбери раздел в меню внизу."
+    assert rich_html(_body(text), text) == f"<blockquote>{text}</blockquote>"
+
+
+def test_the_bots_lines_are_blocks_around_the_owners_text() -> None:
+    parts = Parts(("Привет", []), ("💬 Поддержка", []), ("⭐ 5\n🔑 1\n\nещё", []))
+    text = "Привет\n\n💬 Поддержка\n\n⭐ 5\n🔑 1\n\nещё"
+    html = rich_html(parts, text)
+    assert html == "<p>Привет</p><h3>💬 Поддержка</h3><p>⭐ 5<br>🔑 1</p><hr/><p>ещё</p>"
 
 
 def test_the_owners_formatting_and_custom_emoji_are_kept() -> None:
     emoji = MessageEntity(type="custom_emoji", offset=0, length=2, custom_emoji_id="77")
-    html = rich_html("🍀 <Зона> & ко", [emoji])
+    text = "🍀 <Зона> & ко"
+    html = rich_html(_body(text, [emoji]), text)
     assert html == '<h3><tg-emoji emoji-id="77">🍀</tg-emoji> &lt;Зона&gt; &amp; ко</h3>'
 
 
-def test_a_screen_with_only_a_title_has_no_blocks() -> None:
-    assert rich_html("Заголовок", []) == "<h3>Заголовок</h3>"
+def test_a_text_changed_after_compose_goes_plain() -> None:
+    assert rich_html(_body("🎬 Видео"), "🎬 Видео\n\n(обрезано)") is None
+    assert rich_html(Parts(), "") is None
 
 
 def test_values_are_bold_and_the_russian_word_is_plain() -> None:

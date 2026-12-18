@@ -1,4 +1,4 @@
-from aiogram.methods import EditMessageText, SendMessage
+from aiogram.methods import EditMessageText, SendMessage, SendRichMessage
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -6,6 +6,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, PromoUse
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import USER_ID, Chatter
+from tests.handlers.harness_calls import as_plain
 
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
 STARS, CRYPTO = "⭐ Оплатить звёздами", "💲 Оплатить CryptoBot"
@@ -45,8 +46,12 @@ def notes(chatter: Chatter) -> list[str]:
 
 def struck(chatter: Chatter) -> list[str]:
     """The pieces of the latest screen's text that are struck out."""
-    calls = [c for c in chatter.session.calls if isinstance(c, SendMessage | EditMessageText)]
-    last = calls[-1]
+    calls = [
+        c
+        for c in chatter.session.calls
+        if isinstance(c, SendMessage | SendRichMessage | EditMessageText)
+    ]
+    last = as_plain(calls[-1])
     data = (last.text or "").encode("utf-16-le")
     return [
         data[e.offset * 2 : (e.offset + e.length) * 2].decode("utf-16-le")

@@ -8,8 +8,8 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.ui import MENU_NOTE
 from shop_bot.repos.uow import Uow
-from shop_bot.services.entities import utf16_len
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.handlers.harness_calls import screen_text
 
 URL = "https://games.test"
 GREETING = "👋 Привет, Тест!"
@@ -57,7 +57,7 @@ def _web_apps(client: Chatter) -> list[tuple[str, str]]:
 
 def _welcomes(client: Chatter) -> int:
     return sum(
-        1 for c in client.session.calls if (getattr(c, "text", None) or "").startswith(GREETING)
+        1 for c in client.session.calls if (screen_text(c.model_dump()) or "").startswith(GREETING)
     )
 
 
@@ -77,12 +77,7 @@ async def test_the_name_in_the_greeting_is_bold_italic(
 ) -> None:
     await _make_playable(sessionmaker)
     await _start(client)
-    welcome = next(
-        c for c in client.session.calls if (getattr(c, "text", None) or "").startswith(GREETING)
-    )
-    marks = {(e.type, e.offset, e.length) for e in welcome.entities or []}
-    at = utf16_len("👋 Привет, ")
-    assert {("bold", at, 4), ("italic", at, 4)} <= marks  # «Тест»
+    assert (client.rich() or "").startswith("<p>👋 Привет, <b><i>Тест</i></b>!</p>")
 
 
 async def test_the_menu_keyboard_follows_the_welcome_without_a_second_welcome(
@@ -126,8 +121,7 @@ async def test_it_is_shown_once_in_the_account_life(
 ) -> None:
     await _start(client)
     assert client.text().startswith(GREETING)
-    await client.say("/start")  # picks the language again
-    await client.press("🇷🇺 Русский")
+    await client.say("/start")  # the menu: the language is not asked again
     assert client.text() == MAIN
     await client.tap("🌐 Язык")
     await client.press("🇷🇺 Русский")
@@ -144,7 +138,8 @@ async def test_a_user_who_was_already_welcomed_never_sees_it(
     async with sessionmaker() as session:
         session.add(User(id=USER_ID, first_name="Тест", lang="ru", welcomed=True))
         await session.commit()
-    await _start(client)
+    client.auto_lang = None
+    await client.say("/start")  # the language is known: straight to the menu
     assert client.text() == MAIN
     assert _welcomes(client) == 0
 

@@ -46,7 +46,8 @@
     "stars_bought": "✅ Die Sterne wurden deinem Spielguthaben gutgeschrieben!",
     "game_prize": "🎁 Das Video gehört dir – ein Preis vom Glücksrad. Schau rein:",
     "luck_profile": "🍀 Glückszone",
-    "stars_topup": "⭐ Wie viele Sterne aufladen?"
+    "stars_topup": "⭐ Wie viele Sterne aufladen?",
+    "withdraw_ready": "✅ Sterne können ausgezahlt werden"
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Zurück",
@@ -112,7 +113,7 @@
     "✅ Промокод использован. Спасибо за покупку!": "✅ Promocode eingelöst. Vielen Dank für Ihren Kauf!",
     "🎟 Ваш промокод: {code}": "🎟 Ihr Promocode: {code}",
     "🏠 В меню": "🏠 Menü",
-    "🏠 Начать сначала": "🏠 Neu starten",
+    "🏠 Главное меню": "🏠 Hauptmenü",
     "Игра сейчас недоступна.": "Das Spiel ist gerade nicht verfügbar.",
     "Призы закончились. Загляни позже.": "Die Preise sind vergriffen. Schauen Sie später wieder vorbei.",
     "Открой игры из бота.": "Öffne die Spiele über den Bot.",
@@ -261,6 +262,11 @@
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "Das Auszahlungsfenster öffnet sich, wenn du den geheimen Raum zum ersten Mal mit einem Schlüssel betrittst",
     "⏳ До вывода {days} {word}": "⏳ Auszahlung in {days} T.",
     "✅ Можно вывести {count} ★": "✅ Du kannst {count} ★ auszahlen",
-    "До вывода не хватает {count} ★": "Bis zur Auszahlung fehlen {count} ★"
+    "До вывода не хватает {count} ★": "Bis zur Auszahlung fehlen {count} ★",
+    "Окно вывода — целое число дней от 1 до {max}.": "Das Auszahlungsfenster ist eine ganze Zahl von Tagen von 1 bis {max}.",
+    "Минимум для вывода — целое число звёзд от 1 до {max}.": "Das Auszahlungsminimum ist eine ganze Zahl von Sternen von 1 bis {max}.",
+    "Вывод пока недоступен: окно ещё не закончилось.": "Die Auszahlung ist noch nicht möglich: das Fenster ist noch nicht vorbei.",
+    "Для вывода нужно не меньше {count} звёзд.": "Für die Auszahlung braucht man mindestens {count} Sterne.",
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} T. sind vergangen.\n\n"
   }
 }

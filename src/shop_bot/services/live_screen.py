@@ -77,6 +77,19 @@ class ScreenSlots:
         ids = [i for i in ids if i != message_id] + ([message_id] if on else [])
         await self.storage.set_data(self._pins(chat_id), {"ids": ids[-PINNED_MAX:]})
 
+    def _menu(self, chat_id: int) -> StorageKey:
+        return StorageKey(
+            bot_id=self.bot_id, chat_id=chat_id, user_id=chat_id, destiny=_own("menu")
+        )
+
+    async def menu(self, chat_id: int) -> int | None:
+        """The message that brought the keys under the chat (Rendered.reply_keyboard)."""
+        found = (await self.storage.get_data(self._menu(chat_id))).get("id")
+        return int(found) if found is not None else None
+
+    async def set_menu(self, chat_id: int, message_id: int) -> None:
+        await self.storage.set_data(self._menu(chat_id), {"id": message_id})
+
     async def add(self, chat_id: int, message_id: int) -> None:
         """A message that belongs to the current screen and leaves together with it."""
         await self.keep(chat_id, [*await self.ids(chat_id), message_id], await self.tag(chat_id))
@@ -92,6 +105,19 @@ async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
         # Bots cannot delete messages older than 48 hours; such a leftover simply stays.
         with suppress(TelegramAPIError):
             await bot.delete_message(chat_id, message_id)
+
+
+async def carry_menu(bot: Bot, chat_id: int, message_id: int) -> None:
+    """`message_id` brought the keys under the chat. Telegram takes the keys away together with
+    the message that brought them, so it stays (pinned: never deleted, never edited into another
+    screen) until the next one brings them; then the older one goes, and the chat has one."""
+    old = await SLOTS.menu(chat_id)
+    await SLOTS.pin(chat_id, message_id)
+    await SLOTS.set_menu(chat_id, message_id)
+    if old is not None and old != message_id:
+        await SLOTS.pin(chat_id, old, on=False)
+        with suppress(TelegramAPIError):
+            await bot.delete_message(chat_id, old)
 
 
 async def take_over(bot: Bot, chat_id: int, message_id: int, tag: str | None = None) -> None:
@@ -110,9 +136,12 @@ async def hint(
     reply_markup: ReplyKeyboardMarkup | None = None,
 ) -> None:
     """A short note under the screen (an input error, a confirmation); the next screen removes it.
-    `reply_markup` is for a reply keyboard the note carries (it stays after the note is deleted)."""
+    A note that brings the keys under the chat (`reply_markup`) stays instead: `carry_menu`."""
     markup = reply_markup or to_markup(rows or [])
     message = await bot.send_message(chat_id, text, reply_markup=markup, parse_mode=parse_mode)
+    if reply_markup is not None:
+        await carry_menu(bot, chat_id, message.message_id)
+        return
     await SLOTS.add(chat_id, message.message_id)
 
 

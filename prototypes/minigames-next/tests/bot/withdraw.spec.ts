@@ -1,0 +1,105 @@
+// The withdrawal of stars against the server's contract (webapp/api_withdraw.py): /api/state's `withdraw`, POST
+// /api/withdraw { request_id } (the whole balance; refusals not_ready / below_min in the server's words; a lost answer
+// resent with the same request_id), POST /api/room/enter (the window starts: «ОКНО ОТКРЫТО» once), POST
+// /api/withdraw/seen (the last day's sheet on the home, once).
+import { test, expect, type Page } from "@playwright/test";
+import { HASH, QUERY, go, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
+
+const READY = withdrawBody({ state: "ready", available: 600 });
+const shows = async (page: Page, re: RegExp) => (await texts(page)).some((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
+
+async function profile(page: Page, withdraw: Record<string, unknown>, stars = 600): Promise<ReturnType<typeof watch>> {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ stars, withdraw }));
+  await openGame(page);
+  await home(page);
+  await go(page, "profile");
+  await tapText(page, /^ВЫВЕСТИ$/);
+  return w;
+}
+
+test("«ВЫВЕСТИ 600 ★»: one request with a request_id, the result from the server's answer", async ({ page }) => {
+  const w = await profile(page, READY);
+  await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() }));
+  await tapText(page, /^ВЫВЕСТИ 600/);
+  await expect.poll(() => shows(page, /^ВЫВЕДЕНО$/), { timeout: 15_000 }).toBe(true);
+  const hits = w.of("/api/withdraw");
+  expect(hits.length).toBe(1);
+  expect(hits[0].body?.request_id, "a request_id").toBeTruthy();
+  expect(await shows(page, /^Звёзды отправлены в Telegram$/)).toBe(true);
+});
+
+test("a lost answer: resent with the same request_id, the stars are taken out once", async ({ page }) => {
+  const w = await profile(page, READY);
+  let n = 0;
+  await page.route("**/api/withdraw", (r) => (++n === 1 ? r.abort("internetdisconnected") : json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() })));
+  await tapText(page, /^ВЫВЕСТИ 600/);
+  await expect.poll(() => shows(page, /^ВЫВЕДЕНО$/), { timeout: 20_000 }).toBe(true);
+  const ids = w.of("/api/withdraw").map((h) => h.body?.request_id);
+  expect(ids.length).toBe(2);
+  expect(new Set(ids).size, "one request_id for the resend").toBe(1);
+});
+
+test("a refusal: the server's words in the sheet, nothing taken out", async ({ page }) => {
+  await profile(page, READY);
+  await page.route("**/api/withdraw", (r) => json(r, { error: "below_min", message: "До вывода не хватает 40 ★" }, 400));
+  await tapText(page, /^ВЫВЕСТИ 600/);
+  await expect.poll(async () => (await shows(page, /не хватает 40/)) || (await toasts(page)).some((t) => /не хватает 40/.test(t)), { timeout: 15_000 }).toBe(true);
+  expect(await shows(page, /^ВЫВЕДЕНО$/)).toBe(false);
+  expect((await toasts(page)).filter((t) => /Error/i.test(t))).toEqual([]);
+});
+
+test("the window runs: days left from the server, no «ВЫВЕСТИ 600 ★»", async ({ page }) => {
+  await profile(page, withdrawBody({ state: "run", left: 14 * 86400 }));
+  await expect.poll(() => shows(page, /^14 ДНЕЙ$/), { timeout: 15_000 }).toBe(true);
+  expect(await shows(page, /^ВЫВЕСТИ 600/)).toBe(false);
+});
+
+test("the room tells the server it was opened; «ОКНО ОТКРЫТО» only when the window starts now", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ keys: 2 }));
+  let opened = true;
+  await page.route("**/api/room/enter", (r) => {
+    const now = opened;
+    opened = false;
+    json(r, { withdraw: withdrawBody({ state: "run", left: 21 * 86400 }), opened_now: now });
+  });
+  await openGame(page);
+  await home(page);
+  await go(page, "room");
+  await expect.poll(() => shows(page, /^ОКНО ОТКРЫТО$/), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => shows(page, /^ОКНО ОТКРЫТО$/), { timeout: 20_000 }).toBe(false);
+  expect(w.count("/api/room/enter")).toBe(1);
+  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  // the way home (through the portal) has ended
+  await expect.poll(() => shows(page, /^КОСТИ$/), { timeout: 20_000 }).toBe(true);
+  await settle(page);
+  await go(page, "room");
+  await expect.poll(() => w.count("/api/room/enter"), { timeout: 10_000 }).toBe(2);
+  await page.waitForTimeout(3000);
+  expect(await shows(page, /^ОКНО ОТКРЫТО$/), "not a second time").toBe(false);
+});
+
+test("the last day: the festive sheet on the home, /api/withdraw/seen once", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await page.route("**/api/withdraw/seen", (r) => json(r, { ok: true }));
+  await mockServer(page, stateBody({ stars: 600, withdraw: { ...READY, ask: true } }));
+  await openGame(page);
+  await home(page);
+  await expect.poll(() => shows(page, /^21 ДЕНЬ ПРОШЁЛ$/), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => w.count("/api/withdraw/seen"), { timeout: 10_000 }).toBe(1);
+});
+
+test("the bot's «Вывести» (?open=withdraw): the sheet in the window's state, no /seen without the last day", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ stars: 600, withdraw: withdrawBody({ state: "run", left: 14 * 86400 }) }));
+  await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
+  await home(page);
+  await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
+  expect(await shows(page, /^14 ДНЕЙ$/)).toBe(true);
+  expect(w.count("/api/withdraw/seen")).toBe(0);
+});
