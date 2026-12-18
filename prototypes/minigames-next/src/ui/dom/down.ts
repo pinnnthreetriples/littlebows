@@ -80,7 +80,9 @@ function build(): Screen {
   const ed = button(tk("down.editor"), "violet");
   ed.style.display = "none";
   ed.addEventListener("click", async () => {
-    root.style.display = "none"; // the editor is drawn on the canvas under this screen; after it the page starts over
+    // the editor is drawn on the canvas under this screen and under the loading scene it sits in (z-index above the
+    // canvas): both step aside; after the editor the page starts over
+    (scene ?? root).style.display = "none";
     await door?.open();
   });
   root.append(h, p, b, ed, c);
