@@ -1,7 +1,6 @@
 // The deck's end (old deck-end.js summary) on the carnival stage: the buttons leave, «ГОТОВО» on its ribbon and two
 // medals on the podium pop in —
-// the keys the sales gave (the key flies up into its medal out of the deck's key nest, which leaves; before the room is
-// found: «СЮРПРИЗ ТВОЙ», the key stays a surprise, a star flies) and the videos that go to the chat (with no sale: that
+// the keys the sales gave (the key flies up into its medal out of the deck's key nest, which leaves) and the videos that go to the chat (with no sale: that
 // medal alone, in the middle); a line says what comes next. The choice is sent to the server (choose); then the way on:
 // back to the wheel, or (after a sale) into the room. If the server cannot be reached a toast says so and a retry button
 // appears.
@@ -59,7 +58,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     const words = (text: string) => label(text, "cap", { align: "center", wrap: pair ? half : env.w - 2 * L.line.side });
     let linesEnd = lineTop, textDx = L.medal.dx * s;
     /** `flyer`: the icon is not there until the key from the nest arrives (and bumps) */
-    const medal = (side: number, icon: "nt_key" | "fx_star" | "ic_video", iw: number, num: string, l: Label, at: number, flyer?: Sprite): Container => {
+    const medal = (side: number, icon: "nt_key" | "ic_video", iw: number, num: string, l: Label, at: number, flyer?: Sprite): Container => {
       const c = new Container({ label: "medal" }), x = cx + side * L.medal.dx * s, tx = cx + side * textDx;
       const m = pic("bt_medal", L.medal.w * s);
       m.position.set(x, F.y + L.medal.dy * s);
@@ -83,9 +82,9 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       return c;
     };
     const medals: { name: string; ring: Container; icon: Container }[] = [];
-    // the keys' medal (a sale): the key (or the star) rises out of the nest into it, the nest leaves; no sale: the nest
+    // the keys' medal (a sale): the key rises out of the nest into it, the nest leaves; no sale: the nest
     // just leaves and the videos' medal stands alone in the middle
-    const nest = deck.nest, art = nest.art, keyIcon = art === "nt_key" ? L.medal.key : L.medal.star;
+    const nest = deck.nest, art = nest.art, keyIcon = L.medal.key;
     // two medals side by side; a lone one (no sale, or nothing kept) stands in the middle
     const keySide = nKept ? -1 : 0;
     let flyer: Sprite | undefined;
@@ -108,7 +107,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       }, F2.at);
     }
     nest.dismiss(!!nSold);
-    const keyLine = words(deck.found ? tk("deck.sumKeys", { n: nSold }) : tk("deck.surpriseYours", { n: nSold }));
+    const keyLine = words(tk("deck.sumKeys", { n: nSold }));
     const videoLine = words(tk("deck.sumVideos", { n: nKept }));
     if (pair) textDx = Math.max(textDx, ((keyLine.textWidth + videoLine.textWidth) / 2 + L.line.apart) / 2);
     linesEnd += Math.max(nSold ? keyLine.height : 0, nKept || !nSold ? videoLine.height : 0);
@@ -116,7 +115,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     if (keyMedal) board.addChild(keyMedal);
     if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), videoLine, A.videos));
     // what comes next, above the way on
-    const noteText = !nSold ? tk("deck.sumChat") : deck.found ? tk("deck.sumRoom") : tk("deck.sumSurprise");
+    const noteText = nSold ? tk("deck.sumRoom") : tk("deck.sumChat");
     const note = label(noteText, "text", { align: "center", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });
     note.position.set(cx, Math.min(linesEnd + L.note.gap + note.height / 2, env.h - L.exit.y - L.note.up));
     note.alpha = 0;

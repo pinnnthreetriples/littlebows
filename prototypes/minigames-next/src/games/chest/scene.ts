@@ -66,7 +66,7 @@ export interface ChestEnd { result: SummaryResult | null; dispose(): void }
 
 /** `leave`: resolves when the player goes Back: the chest closes at once (choices made so far stay stored, the server
  *  still holds the deck, it opens again later); the result is then null. */
-export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }, leave: Promise<void> = new Promise(() => {}), found = true): Promise<ChestEnd> {
+export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }, leave: Promise<void> = new Promise(() => {})): Promise<ChestEnd> {
   const W = size.w, H = size.h, cx = W / 2, X = cx, Y = H / 2, chestSize = Math.min(L.chestMax, H * L.chestFrac);
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
@@ -84,7 +84,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const items = play?.cards?.length ? play.cards : Array.from({ length: Math.max(1, demoN) }, (_, i) => ({ id: i + 1, name: tk("deck.video", { n: i + 1 }) }));
   const N = items.length;
   const playId = play?.cards?.length ? play.play_id : undefined;
-  const deck = new Deck(env, items, (id, kind) => saveDeckChoice(playId, id, kind), deckChoices(playId), found);
+  const deck = new Deck(env, items, (id, kind) => saveDeckChoice(playId, id, kind), deckChoices(playId));
   const tier = N === 1 ? "clapper" : N < deckLook.motion.fan.max ? "fan" : "chest";
 
   // ---- layers ----

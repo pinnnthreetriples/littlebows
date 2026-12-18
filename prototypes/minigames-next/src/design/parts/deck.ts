@@ -79,9 +79,9 @@ export const deckLook = {
       // `lift`: the letters sit low in their line boxes (room for accents above), so the pair is raised to look centred
       // (owner 2026-12-18: «снизу маленький отступ а сверху большой»; measured: ink 4 px under the boxes' middle)
       hint: { padY: space[3], padX: space[4], gapX: space[2], lift: space[1] },
-      /** the socket: its width, the rim, the dark hole and the rim's colours, the key's width inside it (a star: its own),
+      /** the socket: its width, the rim, the dark hole and the rim's colours, the key's width inside it,
        *  the empty key's tint and alpha, the glow behind a key, the flash and the ring when a key arrives */
-      socket: { d: 40, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 32, star: 24, keyRot: -40, ghost: "white", ghostAlpha: 0.85, glow: { w: 56, alpha: 0.55, tint: "gold5" }, flash: { w: 76, tint: "gold3" }, ring: { w: 64 } },
+      socket: { d: 40, rim: 2.5, inner: 2, hole: "violet12", holeAlpha: 1, rimColor: "gold8", innerColor: "ink5", key: 32, keyRot: -40, ghost: "white", ghostAlpha: 0.85, glow: { w: 56, alpha: 0.55, tint: "gold5" }, flash: { w: 76, tint: "gold3" }, ring: { w: 64 } },
       /** the number: the room it keeps (the digits grow), its look while the nest is empty */
       num: { minW: 14, empty: 0.55 },
     },
@@ -93,7 +93,7 @@ export const deckLook = {
     /** the envelope: width, its top from the card's centre; the seal's width */
     envelope: { w: 210, dy: -49.5, seal: 56, flapLap: 6, sealUp: 36 },
     /** the sold card bursts into a key here (from the card's centre); the key's size and the light ring's */
-    burst: { dy: -150, key: 110, star: 84, ring: 160 },
+    burst: { dy: -150, key: 110, ring: 160 },
   },
   motion: {
     /** scale back to normal */

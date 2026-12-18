@@ -31,7 +31,7 @@ export const summaryLook = {
     ribbon: { tone: "legend", w: 362, k: 0.95, mid: 52, dy: -106 },
     /** the two medals: centre x (∓), centre y (they stand on the podium: its top is 118.5 under the card's centre); the
      *  icon on each; the number and the line under the podium */
-    medal: { dx: 84, dy: 58, w: 140, key: 104, video: 98, star: 88 },
+    medal: { dx: 84, dy: 58, w: 140, key: 104, video: 98 },
     /** the podium's lower edge under the card's centre (scaled with the zone); under it, in px at any zone: the number `gap`
      *  below, its line `gap` below the number (a long one goes in two lines, the two
      *  medals' lines `apart` at least), the line of what comes next `gap` below those (at most as low as `up` above the

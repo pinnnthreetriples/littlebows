@@ -303,12 +303,23 @@ test("no sale: the summary has no key medal, the line says the videos come to th
   expect(await strays(page)).toBe(0);
 });
 
-test("before the room is found the nest holds a surprise: a star flies, the number is a question mark", async ({ page }) => {
+// before the room is found a sale gives a key too, and the screen says and shows the same (owner 2026-12-18: the summary
+// said «5 КЛЮЧЕЙ ТВОИ» under a star, the nest counted «?», the line spoke of a surprise)
+test("before the room is found a sale shows a key: the nest counts, the summary's medal is a key, no surprise", async ({ page }) => {
   await deckAt(page, 390, 844, 3, "keys=0");
-  await tap(page, /^ПРОДАТЬ$/);
-  await expect.poll(async () => (await hook<DeckHook>(page, "deck"))?.keys, { timeout: 15_000 }).toBe(1);
-  await page.waitForTimeout(4500);
-  expect(await has(page, /^\?$/)).toBe(true);
+  for (let i = 0; i < 3; i++) {
+    await nextCard(page, 3 - i);
+    await page.waitForTimeout(600);
+    await tap(page, /^ПРОДАТЬ$/);
+    await page.waitForTimeout(700);
+  }
+  await expect.poll(() => has(page, /^В КОМНАТУ$/), { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(1200);
+  const s = (await hook<SummaryHook>(page, "summary"))!;
+  expect(s.medals.map((m) => m.name)).toEqual(["nt_key"]);
+  expect(await has(page, /^КЛЮЧА$/)).toBe(true);
+  expect(await has(page, /Ключи откроют секретную комнату/)).toBe(true);
+  expect(await has(page, /сюрприз|^\?$/i)).toBe(false);
 });
 
 // the two buttons (ПРОДАТЬ, ОСТАВИТЬ) stand whole inside the screen, apart from each other, on every window size

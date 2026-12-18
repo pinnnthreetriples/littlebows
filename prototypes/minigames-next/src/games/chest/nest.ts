@@ -2,8 +2,8 @@
 // and stayed behind the summary). A capsule of the game's own kind under the podium, above the two buttons: a round socket
 // for the key at its left and the number. Empty, the socket holds the key's dark outline; a key that arrives lights it
 // (and the number counts). Before the first sale the same capsule is wider and carries the hint's two lines; when the first
-// key has come it says so, then closes to its small size. Before the room is found the key stays a surprise: a star is
-// the thing that flies and lights, the number is a «?».
+// key has come it says so, then closes to its small size. A sale always gives a key, also before the room is found
+// (owner 2026-12-18: the words said «ключ» while a star flew in and the number was a «?»).
 // It lives in the deck's ui layer, above the cards (a dragged card passes under it) and under the flying key.
 import gsap from "gsap";
 import { Container, Sprite, type Point } from "pixi.js";
@@ -17,8 +17,6 @@ import { Sticker } from "../../ui/pixi/sticker";
 
 const N = deckLook.layout.nest, S = N.socket, P = N.pad, M = deckLook.motion.nest, U = deckLook.motion.unit, H = N.hint;
 
-/** what flies and lights: the key, or (before the room is found) the surprise's star */
-export type NestArt = "nt_key" | "fx_star";
 export interface HintWords { l1: string; l2: string }
 
 export class KeyNest extends Container {
@@ -46,7 +44,10 @@ export class KeyNest extends Container {
   private k = { gold: 1, flash: 1, ring: 1 };
 
   /** `run`: the scene's gsap context (tweens made later, from a timer, die with the scene) */
-  constructor(readonly art: NestArt, private maxW: number, hint: HintWords | null, count: number, private run: <T>(fn: () => T) => T) {
+  /** what flies and lights */
+  readonly art = "nt_key";
+
+  constructor(private maxW: number, hint: HintWords | null, count: number, private run: <T>(fn: () => T) => T) {
     super({ label: "keyNest" });
     this.count = count;
     this.hinting = !!hint;
@@ -59,11 +60,11 @@ export class KeyNest extends Container {
     outer.anchor.set(0.5);
     inner.anchor.set(0.5);
     hole.addChild(outer, inner);
-    const w = art === "nt_key" ? S.key : S.star, rot = art === "nt_key" ? S.keyRot * D2R : 0;
-    this.ghost = sharpPic(art, w);
+    const w = S.key, rot = S.keyRot * D2R;
+    this.ghost = sharpPic(this.art, w);
     this.ghost.tint = palette[S.ghost];
     this.ghost.alpha = S.ghostAlpha;
-    this.gold = sharpPic(art, w);
+    this.gold = sharpPic(this.art, w);
     this.halo = new Sprite(glow());
     this.halo.anchor.set(0.5);
     this.halo.blendMode = "add";
@@ -118,7 +119,7 @@ export class KeyNest extends Container {
 
   /** the socket's key width: what a flying key shrinks to */
   get keyWidth(): number {
-    return this.art === "nt_key" ? S.key : S.star;
+    return S.key;
   }
 
   /** the key's turn in the socket (radians): a flying key ends turned like this */
@@ -171,7 +172,7 @@ export class KeyNest extends Container {
   }
 
   private shown(): string {
-    return this.art === "fx_star" ? "?" : String(this.count);
+    return String(this.count);
   }
 
   /** the socket lit (a key is in it) or dark (only its outline) */
