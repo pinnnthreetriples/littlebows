@@ -8,6 +8,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.handlers.harness_calls import as_plain
 
 
 async def test_web_opens_the_screen_with_a_link_that_signs_in(
@@ -40,7 +41,8 @@ async def test_a_new_code_is_shown_once_and_signs_in(
     await admin.say("/start")
     await admin.say("/web")
     await admin.press("🔑 Код для входа")
-    shown = next(c for c in reversed(admin.session.calls) if getattr(c, "text", None))
+    calls = (as_plain(c) for c in reversed(admin.session.calls) if hasattr(c, "reply_markup"))
+    shown = next(c for c in calls if c.text)
     entity = next(e for e in shown.entities or [] if e.type == "code")
     text = shown.text.encode("utf-16-le")
     code = text[entity.offset * 2 : (entity.offset + entity.length) * 2].decode("utf-16-le")

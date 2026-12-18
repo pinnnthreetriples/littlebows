@@ -1,5 +1,5 @@
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.methods import EditMessageText, SendMessage
+from aiogram.methods import EditMessageText, SendMessage, SendRichMessage
 
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
@@ -36,7 +36,7 @@ async def test_screen_still_sent_when_telegram_rejects_icons(client: Chatter, se
         markup = getattr(method, "reply_markup", None)
         inline = getattr(markup, "inline_keyboard", [])
         has_icon = any(b.icon_custom_emoji_id for r in inline for b in r)
-        if isinstance(method, SendMessage | EditMessageText) and has_icon:
+        if isinstance(method, SendMessage | SendRichMessage | EditMessageText) and has_icon:
             raise TelegramBadRequest(method=method, message="custom emoji not allowed")
         return await original(bot, method, timeout)
 

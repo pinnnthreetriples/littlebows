@@ -20,7 +20,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import ping_legacy
 from shop_bot.services.ping_cleanup import clear
 from tests.handlers.harness import RecordingSession
-from tests.unit.pings_fakes import NEWBIE, T0, newbie, sent
+from tests.unit.pings_fakes import NEWBIE, T0, newbie, shown
 from tests.unit.pings_fakes import bot as bot
 from tests.unit.pings_fakes import config as config
 
@@ -82,7 +82,7 @@ async def test_an_old_telegram_message_is_settled_on_the_next_message(
     await _old(uow)
     await _old(uow, "free_try", status="failed")  # never sent: nothing to look for
     await _write(dp, bot)
-    assert sent(bot) and _deleted(bot) == []  # the menu came; nothing to delete in Telegram
+    assert shown(bot) and _deleted(bot) == []  # the menu came; nothing to delete in Telegram
     assert await _rows(uow) == [("free_try", None), ("no_luck", GONE)]
     assert site.reads == 1
     await _write(dp, bot)
@@ -95,7 +95,7 @@ async def test_without_the_web_chat_the_row_is_settled_all_the_same(
     await newbie(uow)
     await _old(uow)
     await _write(dp, bot)
-    assert sent(bot) and await _rows(uow) == [("no_luck", GONE)]
+    assert shown(bot) and await _rows(uow) == [("no_luck", GONE)]
 
 
 async def test_once_settled_an_update_costs_one_look(

@@ -45,7 +45,6 @@ async def profile(ctx: Ctx, game: str) -> Rendered:
     )
     rows = _opens(rendered.rows, PLAY_BUTTON, game)
     rendered.rows = _opens(rows, WITHDRAW_BUTTON, f"{game}?open=withdraw")
-    rendered.rich = True
     return rendered
 
 

@@ -127,6 +127,7 @@ async def _show(
     toast: str | None,
     keep_input: bool,
 ) -> None:
+    screen.navigated = True  # services/render.py: the screens of the navigation go rich
     # A keyboard can only be set on a new message, so the screen that carries it is sent anew.
     screen.fresh = screen.fresh or (screen.reply_keyboard is not None and not screen.rows)
     if isinstance(event, CallbackQuery):

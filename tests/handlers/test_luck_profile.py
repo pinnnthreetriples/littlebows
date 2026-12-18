@@ -55,7 +55,7 @@ async def test_a_discount_ends_at_the_players_own_time(
     await _open(client, sessionmaker)
     unix = int(ends.replace(tzinfo=UTC).timestamp())
     time = f'<tg-time unix="{unix}" format="t">15:00</tg-time>'  # Moscow, for an old client
-    assert client.text() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>"
+    assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>"
 
 
 @pytest.mark.parametrize(
@@ -83,7 +83,7 @@ async def test_the_withdrawal_line_and_button_come_with_the_withdrawal(
 
     monkeypatch.setattr(games_handler, "withdrawal", withdrawal)
     await _open(client, sessionmaker)
-    assert client.text() == f"{TOP}</p><hr/><p>{shown}</p>"
+    assert client.rich() == f"{TOP}</p><hr/><p>{shown}</p>"
     assert client.buttons() == ["⭐ Пополнить", WITHDRAW, PLAY, "Назад"]
     assert _web_apps(client) == [(WITHDRAW, f"{GAME}?open=withdraw"), (PLAY, GAME)]
 
@@ -137,7 +137,7 @@ async def test_coming_back_by_a_button_edits_the_same_message(
     assert [type(c).__name__ for c in edit if "Send" in type(c).__name__] == []
     rich = next(c for c in edit if type(c).__name__ == "EditMessageText")
     assert rich.message_id == shown and rich.rich_message is not None
-    assert client.text().startswith(TOP)
+    assert (client.rich() or "").startswith(TOP)
 
 
 async def test_top_up_picks_a_pack_then_pays_in_the_bot(
@@ -154,7 +154,7 @@ async def test_top_up_picks_a_pack_then_pays_in_the_bot(
     await client.press("Назад")  # back from the payment screen to the packs
     assert client.text() == "⭐ Сколько звёзд пополнить?"
     await client.press("Назад")
-    assert client.text().startswith(TOP)
+    assert (client.rich() or "").startswith(TOP)
 
 
 async def test_no_stars_are_sold_while_the_game_is_closed(

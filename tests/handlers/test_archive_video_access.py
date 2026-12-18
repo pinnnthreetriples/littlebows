@@ -7,17 +7,15 @@ from sqlalchemy import select
 from shop_bot.db.models.shop import User
 from tests.handlers.archive_helpers import POST, counts, issued, media_calls, reset_rate
 from tests.handlers.harness import USER_ID
+from tests.handlers.harness_calls import as_plain
 
 
 async def test_channel_archive_replaces_source_with_a_link_to_one_owned_issue(client, sessionmaker):
     issue_id = await issued(sessionmaker, file_id="cached-file")
     await client.say("/start")
     await client.tap("📂 Мой архив")
-    screen = next(
-        call
-        for call in reversed(client.session.calls)
-        if getattr(call, "text", "") == client.text()
-    )
+    calls = (as_plain(c) for c in reversed(client.session.calls) if hasattr(c, "reply_markup"))
+    screen = next(call for call in calls if call.text == client.text())
     links = [entity.url for entity in screen.entities or [] if entity.type == "text_link"]
     assert links == [f"https://t.me/shop_test_bot?start=archive_{issue_id}"]
     assert "🎬 Видео №1" in client.text()

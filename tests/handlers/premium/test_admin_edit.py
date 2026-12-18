@@ -8,11 +8,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.handlers.admin.premium_offer_card import premium_cb
 from shop_bot.services.entities import utf16_len
 from tests.handlers.harness import Chatter
+from tests.handlers.harness_calls import as_plain
 from tests.handlers.premium.helpers import offer_row, open_card, open_premium
 from tests.unit.premium_shop import hold, invoice, offer, pay
 
 CARD = "✅ Эксклюзив 1"
-SCREEN_TEXT = {"SendMessage", "EditMessageText"}
+SCREEN_TEXT = {"SendMessage", "SendRichMessage", "EditMessageText"}
 
 
 async def _sell(maker: async_sessionmaker, offer_id: int, *buyers: int) -> None:
@@ -48,7 +49,7 @@ async def test_the_name_the_description_and_both_prices_are_typed_and_shown_to_b
     assert client.text().startswith("Ночной показ\n⭐ 300 · 💲 $4.50\nОсталось 3 из 3")
     assert client.text().endswith("Жирный текст")
     shown = [c for c in client.session.calls if type(c).__name__ in SCREEN_TEXT]
-    entities = shown[-1].entities or []
+    entities = as_plain(shown[-1]).entities
     assert [(e.type, e.offset, e.length) for e in entities if e.type == "bold"][-2:] == [
         ("bold", 0, 12),
         ("bold", utf16_len(client.text().split("Жирный текст")[0]), 5),  # 💲 is two units

@@ -144,7 +144,8 @@ async def test_a_guest_of_the_site_moves_to_telegram(
         await uow.commit()
     link = web_guests.adopt_link("shop_test_bot", TEST_TOKEN, guest)
     await client.say(f"/start {link.partition('start=')[2]}")
-    assert sum(name == "SendMessage" for name in crowd.asked) >= 2  # the menu and the sign-in
+    sends = ("SendMessage", "SendRichMessage")
+    assert sum(name in sends for name in crowd.asked) >= 2  # the menu and the sign-in
     crowd.check()
 
 

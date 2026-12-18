@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from aiogram import Bot
-from aiogram.methods import SendMessage
+from aiogram.methods import SendMessage, SendRichMessage
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from shop_bot.config import Settings
@@ -76,6 +76,12 @@ async def play(uow: Uow, at: datetime, user_id: int = NEWBIE) -> None:
 def sent(bot: Bot) -> list[SendMessage]:
     assert isinstance(bot.session, RecordingSession)
     return [c for c in bot.session.calls if isinstance(c, SendMessage)]
+
+
+def shown(bot: Bot) -> list[SendMessage | SendRichMessage]:
+    """Every message sent, the rich screens of the navigation included."""
+    assert isinstance(bot.session, RecordingSession)
+    return [c for c in bot.session.calls if isinstance(c, SendMessage | SendRichMessage)]
 
 
 def first_button(bot: Bot, n: int) -> InlineKeyboardButton:
