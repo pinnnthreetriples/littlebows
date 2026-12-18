@@ -1,42 +1,41 @@
-// The loading screen is the light coming on (design/boot-css.ts): nothing lights to «all» before the game is up, and the
-// curtains are two halves, each its own layers.
-// The way of the light never passes `steps.pics` + `creep.share` of what is left of it until the step `home`, so a light that
-// waits for more than that waits for the game; the last light waits for exactly that.
+// The loading screen is the room's light coming up (design/boot-css.ts): one lit stage under one layer of darkness that
+// thins with the real loading. No curtains that part, no flare.
 import { describe, expect, it } from "vitest";
 import { bootBulbs, bootCss, bootHtml } from "../../src/design/boot-css";
 import { bootLook as B } from "../../src/design/parts/boot";
 
-const reach = B.steps.pics + (1 - B.steps.pics) * B.creep.share;
-const ats = (html: string): number[] => [...html.matchAll(/data-at="([\d.]+)"/g)].map((m) => Number(m[1]));
-
 describe("loading light", () => {
-  it("it has lights, the last of them waits for the game, something is lit at the start", () => {
-    const own = ats(bootHtml());
-    expect(own.length).toBeGreaterThan(10);
-    expect(Math.max(...own), "the last light waits for the game").toBeGreaterThan(reach);
-    expect(own.every((a) => a <= 1)).toBe(true);
-    expect(Math.min(...own), "something is lit at the start").toBeLessThan(B.steps.lang);
-  });
-
-  it("the arch's bulbs are all there and the garland waits for the game", () => {
-    expect(bootBulbs.length).toBeGreaterThan(10);
-    expect(Math.max(...bootBulbs.map((b) => b.at))).toBeGreaterThan(reach);
-  });
-
-  it("the curtain is two halves of its own, with folds and the shadow of their edge, over which the portal stands", () => {
+  it("the stage is the home's two pictures with all the portal's bulbs lit, and one dark layer over everything", () => {
     const html = bootHtml();
-    expect(html.match(/class="ch c[lr]"/g)).toHaveLength(2);
-    expect(html.match(/class="fd"/g)).toHaveLength(2);
-    expect(html.match(/class="eg"/g)).toHaveLength(2);
-    expect(html.indexOf('data-p="bg_portal"'), "the portal over the curtain").toBeGreaterThan(html.lastIndexOf('class="ch cr"'));
-    expect(bootCss()).toContain("#lb-boot.open .ch{transform:scaleX(");
+    expect(bootBulbs.length).toBeGreaterThan(10);
+    expect(html.match(/class="b"/g)).toHaveLength(bootBulbs.length);
+    expect(html.match(/data-p="bg_(curtain|portal)"/g)).toHaveLength(2);
+    expect(html.indexOf('class="dark"'), "the dark is over the pictures").toBeGreaterThan(html.lastIndexOf('data-p="bg_'));
+    expect(html.indexOf('class="dark"'), "the bulbs shine over the dark").toBeLessThan(html.indexOf('class="b"'));
   });
 
-  it("the finale is brighter than any step: the flare, the swelling bulbs, the spotlights", () => {
+  it("the bulbs come on one after another with the loading, the garland on top before the pillars, the last one at the end", () => {
+    const k = [...bootHtml().matchAll(/data-k="([\d.]+)" style="left:([\d.]+)%;top:([\d.]+)%"/g)].map((m) => ({ k: +m[1], v: +m[3] }));
+    expect(k).toHaveLength(bootBulbs.length);
+    expect(Math.max(...k.map((b) => b.k))).toBe(1);
+    const lowest = k.reduce((a, b) => (b.v > a.v ? b : a)), highest = k.reduce((a, b) => (b.v < a.v ? b : a));
+    expect(highest.k).toBeLessThan(lowest.k);
+    expect(bootCss(), "dark until the chase lights them").toContain("#lb-boot .b{opacity:0");
+    expect(B.chase.cap).toBeLessThan(1);
+  });
+
+  it("the start is dark and the light only grows to full", () => {
+    expect(B.steps.start).toBeLessThan(0.1);
+    expect(B.steps.home).toBe(1);
     const css = bootCss();
-    expect(css).toContain("#lb-boot.fin .wash");
-    expect(css).toContain(`scale(${B.finale.swell})`);
-    expect(B.finale.wash.peak).toBeGreaterThan(B.finale.wash.rest);
-    expect(css).toContain("#lb-boot.fin .spot");
+    expect(css).toContain(`opacity:${B.dark.from}}`);
+    expect(B.dark.atCap).toBeLessThan(B.dark.from);
+    expect(B.dark.atCap).toBeGreaterThan(0);
+  });
+
+  it("the curtains do not open any more", () => {
+    const html = bootHtml(), css = bootCss();
+    expect(html).not.toContain('class="ch');
+    expect(css).not.toContain(".open");
   });
 });
