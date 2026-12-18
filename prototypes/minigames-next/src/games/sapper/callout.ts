@@ -66,14 +66,14 @@ export class Callout extends Container {
   }
 
   /** Makes the plate of `text` ahead of its showing (the plate look only; the ribbon is made when shown). */
-  prepare(text: string): void {
-    if (this.look.kind === "plate" && this.w && !this.made.has(text)) this.plateOf(text);
+  prepare(text: string, short?: string): void {
+    if (this.look.kind === "plate" && this.w && !this.made.has(text)) this.plateOf(text, short);
   }
-  private plateOf(text: string): HintPlate {
+  private plateOf(text: string, short?: string): HintPlate {
     let p = this.made.get(text);
     if (!p) {
       p = new HintPlate(1, (this.w - C.side * 2) / this.look.k);
-      p.text = text;
+      p.say(text, short);
       p.visible = false;
       this.box.addChild(p);
       this.made.set(text, p);
@@ -82,7 +82,7 @@ export class Callout extends Container {
   }
 
   /** Puts the words up, for `hold` seconds. */
-  show(text: string, kind: CalloutKind): void {
+  show(text: string, kind: CalloutKind, short?: string): void {
     this.kill();
     this.clear();
     const L = this.look, k = L.k;
@@ -90,7 +90,7 @@ export class Callout extends Container {
     this.visible = true;
     this.moving = !this.still;
     if (L.kind === "plate") {
-      this.plate = this.plateOf(text);
+      this.plate = this.plateOf(text, short);
       this.plate.visible = true;
     } else {
       const r = (this.ribbon = new Ribbon(text, L.tone));

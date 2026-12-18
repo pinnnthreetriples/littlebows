@@ -9,6 +9,7 @@ import { CanvasSource, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
 import { Sticker, type StickerOpts } from "./sticker";
+import { screenHit } from "./hit";
 import { keepSharp, pic, pressable } from "./kit";
 import { smooth } from "./smooth";
 import { ease, palette } from "../../design/tokens";
@@ -103,7 +104,7 @@ export class LampButton extends Container {
       this.h = (w * CH.ratio.h) / CH.ratio.w;
       [this.glass, this.band, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
       this.stop = keepSharp(this, this.art, () => this.corner);
-      if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
+      if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: -this.h / 2, w, h: this.h });
       return;
     }
     // `h`: a longer button of this height (two buttons of one height side by side, the newbie's chests); smooth() keeps
@@ -148,7 +149,14 @@ export class LampButton extends Container {
     this.art.addChild(this.glass, this.band, fr);
     this.addChild(this.art, ...this.glints, this.word);
     this.stop = keepSharp(this, this.art, () => this.corner);
-    if (opts.onTap) pressable(this, opts.onTap, { scale: L.pressScale, hit: { x: -w / 2, y: -this.h / 2, w, h: this.h } });
+    // the zone is the gold frame (the box's rest is its shadow and light: two buttons one above the other would overlap there)
+    if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: y0 - fh / 2, w, h: fh });
+  }
+
+  /** the button catches taps over its box, grown to the touch minimum on the screen (a scaled-down scene shrinks it) */
+  private tap(onTap: () => void, hit: { x: number; y: number; w: number; h: number }): void {
+    pressable(this, onTap, { scale: L.pressScale, hit });
+    screenHit(this, hit);
   }
 
   /** the choice variant: rim, glass, medal + icon and the word on the glass's middle line (owner 2026-12-18: no line

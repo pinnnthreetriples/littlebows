@@ -118,7 +118,7 @@ export function buildNewbies(first: Scenario[], width: number, host: Host): Tab 
           v.position.set(X.boxEnd, y);
           row.addChild(v);
         } else {
-          const seg = segments(E.step.w, E.seg.kindH, GIFTS.map((g) => ({ id: g, text: name(g) })), step as Gift, (g) => tap(() => change(s, { ...d, steps: d.steps.map((x, k) => (k === i ? g : x)) }))());
+          const seg = segments(E.step.w, E.seg.kindH, GIFTS.map((g) => ({ id: g, text: name(g) })), step as Gift, (g) => tap(() => change(s, { ...d, steps: d.steps.map((x, k) => (k === i ? g : x)) }))(), E.row.h);
           seg.root.position.set(X.boxEnd - E.step.w, y - seg.h / 2);
           const rm = signButton("cross", tap(() => change(s, { ...d, steps: d.steps.filter((_, k) => k !== i) })), d.steps.length <= STEPS.min);
           rm.position.set(X.help, y);
@@ -179,7 +179,7 @@ export function buildNewbies(first: Scenario[], width: number, host: Host): Tab 
     if (err) col.put(errorBlock(w, err));
     col.space(E.group - E.gap);
     const more = new Container({ label: "add" });
-    const plus = textButton(tk("editor.scAdd"), "gold", tap(() => void add()), { h: E.act.addH, minW: E.act.addMinW });
+    const plus = textButton(tk("editor.scAdd"), "gold", tap(() => void add()), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH });
     plus.position.set(w / 2, E.act.addH / 2);
     more.addChild(plus);
     col.put({ root: more, h: E.act.addH });

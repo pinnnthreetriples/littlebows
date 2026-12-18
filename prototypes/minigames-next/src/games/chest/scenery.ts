@@ -3,7 +3,7 @@
 // and the podium under the card with its own bulbs and light. `back` goes behind the cards, `floor` right under them.
 // Time based: update(t) each frame (the bulbs' chase, the beams' sway, the podium's light), no tweens of its own.
 import gsap from "gsap";
-import { Container, Sprite } from "pixi.js";
+import { Container, Graphics, Sprite } from "pixi.js";
 import { ease, palette } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { D2R, TAU } from "../../fx/curves";
@@ -113,13 +113,22 @@ export class Scenery {
     const crown = pic("sc_crown", S.crown.w, 0.5, 0);
     crown.position.set(cx, S.crown.y);
     this.arch.addChild(crown);
-    // the plaque on its chains
+    // the plaque on its chains; drawn `up` on a low screen, the chains hang from the same place and end behind it
+    const P = S.plaque, up = Math.max(0, P.y + P.h - low), chains = new Container({ label: "chains" });
     for (const side of [-1, 1]) {
       const ch = pic("sc_chain", S.chain.w, 0.5, 0);
-      ch.position.set(cx + side * S.chain.dx, S.chain.y);
-      this.plaque.addChild(ch);
+      ch.position.set(cx + side * S.chain.dx, S.chain.y + up);
+      chains.addChild(ch);
     }
-    const P = S.plaque, pl = new Frame("bt_pill", P.w, P.h, P.h / 2);
+    this.plaque.addChild(chains);
+    if (up > 0) {
+      const room = P.y + P.h / 2 - S.chain.y - up;
+      const cut = new Graphics().rect(cx - S.chain.dx - S.chain.w, S.chain.y + up, 2 * (S.chain.dx + S.chain.w), Math.max(0, room)).fill({ color: palette.white });
+      chains.mask = cut;
+      chains.visible = room > 0;
+      this.plaque.addChild(cut);
+    }
+    const pl = new Frame("bt_pill", P.w, P.h, P.h / 2);
     pl.position.set(cx - P.w / 2, P.y);
     this.count = new Sticker({ text: " ", role: "num", fit: P.fit });
     this.count.position.set(cx, P.y + P.h / 2);

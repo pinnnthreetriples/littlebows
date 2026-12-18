@@ -77,7 +77,7 @@ function tag(c: Painter, tau: number, a: number, t: number, big: boolean): void 
   const hop = big && live ? LK.tag.k13 * bell(tau / LK.tag.k12) * a : 0;
   c.save();
   c.translate(0, -hop);
-  c.put(p.ringp, px + LK.tag.k15, py - 16, -sw * LK.tag.k14 * a);
+  c.put(p.ringp, px + LK.tag.k15, py - LK.tag.ringLift, -sw * LK.tag.k14 * a);
   c.save();
   c.translate(px, py);
   c.rotate(ang);
@@ -188,7 +188,7 @@ function emptybox(c: Painter, tau: number, a: number, t: number): void {
   const lidY = by - p.ebox.h * LK.emptybox.k9 - LK.emptybox.k8 - LK.emptybox.k7 * lift * a - (a ? 3 * Math.sin(t * LK.emptybox.k6) : 0);
   if (live && tau > LK.if.k145 && tau < LK.if.k144) {
     const u = (tau - LK.if.k147) / LK.if.k146;
-    c.put(p.puff, -LK.if.k156 + 16 * u, by - p.ebox.h * LK.if.k155 - LK.if.k154 * outCubic(u), -LK.if.k153 * u, LK.if.k152 + LK.if.k151 * outCubic(u), LK.if.k150 + LK.if.k149 * outCubic(u), 0.5, 0.5, LK.if.k148 * (1 - inCubic(u)));
+    c.put(p.puff, -LK.if.k156 + LK.if.puffDrift * u, by - p.ebox.h * LK.if.k155 - LK.if.k154 * outCubic(u), -LK.if.k153 * u, LK.if.k152 + LK.if.k151 * outCubic(u), LK.if.k150 + LK.if.k149 * outCubic(u), 0.5, 0.5, LK.if.k148 * (1 - inCubic(u)));
   }
   c.put(p.ebox, 0, by, 0, 1 + LK.if.k158 * hop * a, 1 - LK.if.k157 * hop * a, 0.5, 1);
   if (a) {
@@ -254,7 +254,7 @@ function heap(c: Painter, tau: number, a: number, t: number, jack: boolean): voi
     for (let n = 0; n < (jack ? LK.if.k201 : 4); n++) {
       const u = clamp01((tau - n * LK.if.k204) / LK.if.k203), dir = (n - (jack ? 3 : LK.if.k202)) / 2;
       if (u <= 0 || u >= 1) continue;
-      c.put(p.scoin, dir * 60 * u, by - LK.if.k211 - LK.if.k210 * u + LK.if.k209 * u * u, u * LK.if.k208 + n, LK.if.k207, LK.if.k206 * Math.abs(Math.cos(u * 10 + n)) + LK.if.k205, 0.5, 0.5, 1 - inCubic(u));
+      c.put(p.scoin, dir * LK.if.coinSpread * u, by - LK.if.k211 - LK.if.k210 * u + LK.if.k209 * u * u, u * LK.if.k208 + n, LK.if.k207, LK.if.k206 * Math.abs(Math.cos(u * LK.if.coinSpin + n)) + LK.if.k205, 0.5, 0.5, 1 - inCubic(u));
     }
   twinkles(c, a, t, rigsLook.tables.heap.twinkles);
 }

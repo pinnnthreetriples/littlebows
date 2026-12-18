@@ -4,12 +4,13 @@
 // soft rays, its name, its price, struck one first when it is cheaper a try), two plain glass buttons (green «ОПЛАТИТЬ» for the pack,
 // violet with one try's word and price), and, far from enough, when the free try comes: a small caption over a capsule with the
 // stopwatch and the live clock (it follows `freeLeft()` every frame and changes once a second). No video here.
-import { Container, Rectangle, Sprite } from "pixi.js";
+import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { freeLeft } from "../../services/game";
 import { num, time as hms } from "../../services/i18n";
 import { DigitClock } from "../../ui/pixi/clock";
 import { capsule } from "../../ui/pixi/frames";
+import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable } from "../../ui/pixi/kit";
 import { Price } from "../../ui/pixi/starLine";
 import { Stopwatch } from "../../ui/pixi/stopwatch";
@@ -104,8 +105,9 @@ function buyButton(b: Buy, w: number, main: boolean, act: () => void): Container
     row.addChild(price);
   }
   row.pivot.set(w / 2, h / 2);
-  row.hitArea = new Rectangle(0, 0, w, h);
   pressable(row, act, { scale: P.press });
+  // at least `touch.min` on the screen; the other row is `gap` away, so each may take half of it
+  screenHit(row, { x: 0, y: 0, w, h }, { y: P.gap / 2 });
   return row;
 }
 

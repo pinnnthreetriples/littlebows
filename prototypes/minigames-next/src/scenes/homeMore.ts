@@ -52,7 +52,7 @@ class Card extends Container {
     super({ label: kind === "super" ? "superPrize" : "fullAccess" });
     this.kind = kind;
     const sup = kind === "super";
-    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: sup ? tr("home.superPrize.short") : undefined, role: "head", anchor: 0 });
+    this.title = new Sticker({ text: tr(sup ? "home.superPrize" : "home.fullAccess"), short: tr(sup ? "home.superPrize.short" : "home.fullAccess.short"), role: "head", anchor: 0 });
     this.value = new Sticker({ text: "0", role: "numS", anchor: 1 });
     this.valueStar = pic("fx_star", M.head.starPic);
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");

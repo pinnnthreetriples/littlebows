@@ -158,6 +158,10 @@ export const wheelLook = {
       k18: 84, // for (const [r, al] of [[RO - 84, 0], [RO - 62, 0.3], [RO - 48, 0.72], [R
       k19: 84, // shade.addColorStop((r - RO + 84) / 100, rgba("ink5", al));
       k20: 84, // c.arc(0, 0, RO - 84, 0, Math.PI * 2, true);
+      /** the outer shade ring reaches this far beyond the rim (wheel units) */
+      shadeReach: 16,
+      /** its two bright stops sit this far inside and outside the rim */
+      shadeRimHalf: 2,
       k21: 6, // for (let m = 0; m < 6; m++) {
       k22: 0.002, // c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + 
       k23: 6, // c.arc(0, 0, RO + 30, -Math.PI / 2 - Math.PI / 6 - 0.002, -Math.PI / 2 + 

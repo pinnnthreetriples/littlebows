@@ -5,7 +5,8 @@ import gsap from "gsap";
 import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { grade, raysArt, rigOf, toneOf, type Prize } from "../../design/catalog";
-import { ease, palette, rgba } from "../../design/tokens";
+import { ease, grid, palette, rgba } from "../../design/tokens";
+import { homeLook } from "../../design/parts/home";
 import { haptic } from "../../core/telegram";
 import { glow, ring as ringTex } from "../../fx/textures";
 import { confetti, Emitter, firework, fountain, puff } from "../../fx/particles";
@@ -66,6 +67,8 @@ export class WinWindow {
   private resolve!: (a: WinAction) => void;
   readonly result: Promise<WinAction>;
   private tier: number;
+  /** the ribbon's resting y on the stage (lower on a small screen: clear of the back arrow and the cross) */
+  private ribbonY: number = W.layout.ribbon.y;
   private miss: boolean;
 
   /** `stage`: the scale the 390 × 700 stage is drawn at (under 1 on a small window: the small lines grow back to
@@ -75,7 +78,10 @@ export class WinWindow {
     const p = info.prize;
     this.miss = p.kind === "empty";
     const DR = W.layout.drop;
-    this.hy += this.miss ? DR.miss : p.kind === "ticket" ? DR.ticket : p.kind === "stars" ? DR.stars : 0;
+    const top = Math.max(0, this.screenH - homeLook.comp.stageH * this.stage) / 2;
+    this.ribbonY = Math.max(W.layout.ribbon.y, (W.layout.ribbon.clear - top) / this.stage);
+    // a miss's box (and its butterfly) goes down with the lowered ribbon
+    this.hy += this.miss ? DR.miss + this.ribbonY - W.layout.ribbon.y : p.kind === "ticket" ? DR.ticket : p.kind === "stars" ? DR.stars : 0;
     this.tier = this.miss ? 0 : p.rarity;
     const G = grade[this.tier];
     const tone = toneOf(p);
@@ -126,7 +132,7 @@ export class WinWindow {
     // ribbon
     // the ribbon says what was won (not how rare it is)
     this.ribbon = new Ribbon(titleOf(p), tone);
-    this.ribbon.position.set(W.layout.ribbon.x, W.layout.ribbon.y);
+    this.ribbon.position.set(W.layout.ribbon.x, this.ribbonY);
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
     this.buildBody();
@@ -209,7 +215,11 @@ export class WinWindow {
     const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
     // on a small window the button grows with its word (one share of the word to the glass at every size)
     const b = mainButton(this.info, this.stage, () => this.close(act));
-    b.position.set(CX, p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2));
+    // never lower than the grid margin above the screen's bottom edge: the stage is scaled by `stage`, so the margin is its px / scale,
+    // and a stage that fits the screen with room to spare (a tall screen) leaves that room below it
+    const gap = Math.max(0, this.screenH - homeLook.comp.stageH * this.stage) / 2;
+    const edge = (this.screenW < grid.narrowBelow ? grid.marginNarrow : grid.margin) / this.stage - gap / this.stage;
+    b.position.set(CX, Math.min(p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2), homeLook.comp.stageH - edge - b.getLocalBounds().maxY));
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);
@@ -352,7 +362,7 @@ export class WinWindow {
     tl.fromTo(R, { alpha: 0 }, { alpha: 1, ...RB.fade }, t0);
     if (this.shade) tl.to(this.shade, { alpha: Lay.shade.alpha, ...RB.fade }, t0);
     tl.fromTo(R.scale, { ...RB.scaleFrom }, { ...W.rest, ...RB.fade }, t0);
-    tl.fromTo(R, { y: Lay.ribbon.y - Lay.ribbon.rise }, { y: Lay.ribbon.y, ...RB.drop }, t0);
+    tl.fromTo(R, { y: this.ribbonY - Lay.ribbon.rise }, { y: this.ribbonY, ...RB.drop }, t0);
     tl.fromTo(R, { tailK: 0 }, { tailK: 1, duration: RB.tail.duration, ease: RB.tail.ease }, t0 + RB.tail.at);
     tl.fromTo(R, { starK: 0 }, { starK: 1, duration: RB.star.duration, ease: RB.star.ease }, t0 + RB.star.at);
     tl.add(stamp(R.title), t0 + RB.stampAt);

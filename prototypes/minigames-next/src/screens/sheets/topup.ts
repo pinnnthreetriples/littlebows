@@ -3,7 +3,7 @@
 // chips are; owner 2026-12-16: gold words on gold glass could not be read, the pills «моргают и лагают») and the green
 // «ОПЛАТИТЬ» lamp button with the amount on a tag. The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
 import gsap from "gsap";
-import { Container, Rectangle, Sprite } from "pixi.js";
+import { Container, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { palette } from "../../design/tokens";
@@ -11,6 +11,7 @@ import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
 import { methods, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
+import { screenHit } from "../../ui/pixi/hit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
@@ -60,7 +61,8 @@ export async function openTopup(): Promise<void> {
     node.addChild(halo, rest, on, tick);
     node.pivot.set(colW / 2, P.h / 2);
     node.position.set(B + P.padX + (i % P.cols) * (colW + P.gapX) + colW / 2, y + Math.floor(i / P.cols) * (P.h + P.gapY) + P.h / 2);
-    node.hitArea = new Rectangle(0, 0, colW, P.h);
+    // 48 high on the screen; the rows are P.gapY apart, so each may take half of it
+    screenHit(node, { x: 0, y: 0, w: colW, h: P.h }, { y: P.gapY / 2 });
     node.eventMode = "static";
     node.cursor = "pointer";
     node.on("pointertap", () => {
@@ -99,7 +101,7 @@ export async function openTopup(): Promise<void> {
   let cta: LampButton | null = null;
   choose(pick, false);
   if (wantStars || wantCrypto) {
-    cta = new LampButton(tk("topup.pay"), U.cta.w, { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(list[pick], s, m)) });
+    cta = new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(list[pick], s, m)) });
     const top = y + U.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);

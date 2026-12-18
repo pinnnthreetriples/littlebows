@@ -33,6 +33,8 @@ export interface Geo {
   cx: number;
   /** the card zone's scale (1 on a 844-tall screen), the facing card's container scale */
   s: number; face: number;
+  /** how far the plaque is drawn up on a short screen */
+  lift: number;
   /** the facing card's centre */
   foc: { x: number; y: number };
 }
@@ -43,9 +45,11 @@ const stamp = (e: FederatedPointerEvent): number => (e.nativeEvent as Event | un
 
 /** the card zone: between the plaque and the hint bubble, the card stands its full size above the zone's bottom */
 export function fit(w: number, h: number): Geo {
-  const cx = w / 2, top = G.zoneTop, bottom = h - G.zoneBottom;
-  const s = clamp((bottom - top) / (G.below + G.above), G.minS, 1);
-  return { cx, s, face: (s * G.cardW) / CARD_W, foc: { x: cx, y: bottom - G.below * s } };
+  const cx = w / 2, bottom = h - G.zoneBottom, span = G.below + G.above;
+  // a short screen: the card stops shrinking at minS, and the zone's top rises with the plaque (up to zoneTopLow)
+  const top = Math.min(G.zoneTop, Math.max(G.zoneTopLow, bottom - span * G.minS));
+  const s = clamp((bottom - top) / span, G.minS, 1);
+  return { cx, s, lift: G.zoneTop - top, face: (s * G.cardW) / CARD_W, foc: { x: cx, y: bottom - G.below * s } };
 }
 
 type Kind = SwipeKind;
@@ -112,7 +116,8 @@ export class Deck {
     // (owner 2026-12-18: «плашка слишком широкая по отношению к кнопкам»)
     this.nest = new KeyNest(2 * this.buttonW() + C.gutter, sold ? null : this.hintWords(), sold, env.run);
     this.nest.position.set(this.geo.cx, btnTop - L.nest.gap - this.nest.frame.h / 2);
-    this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s, this.nest.frame.y - L.nest.pad.gap);
+    const P = deckLook.stage.plaque;
+    this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s, Math.min(this.nest.frame.y - L.nest.pad.gap, P.y + P.h - this.geo.lift));
     this.nest.alpha = 0;
     this.pui.addChild(this.nest);
     probeHook("deck", () => ({ left: this.order.length, sold: this.chosen.s, kept: this.chosen.g, keys: this.nest.count, flying: this.flying, busy: this.busy, nest: this.nest.frame, buttons: this.choice ? { s: rectOf(this.choice.s), g: rectOf(this.choice.g) } : null }));

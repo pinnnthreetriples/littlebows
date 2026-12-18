@@ -18,7 +18,9 @@ export const winLook = {
     darkSize: 4000,
     darkAlpha: 0.88,
     flashSize: 1500,
-    ribbon: { x: 14, y: 6, rise: 90 },
+    /** `clear`: the ribbon's origin stands at least this many screen px from the screen's top, so on a narrow phone (stage under 1,
+     *  no room above the stage) its tails do not lie under the back arrow and the close cross */
+    ribbon: { x: 14, y: 6, rise: 90, clear: 30 },
     /** body column: top, gap between rows, row heights */
     bodyTop: 330,
     rowGap: 4,

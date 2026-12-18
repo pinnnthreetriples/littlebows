@@ -187,7 +187,7 @@ export async function openShop(): Promise<void> {
   if (wantStars || wantCrypto) {
     // one button; with both ways on it opens the pay window (payChoice.ts). No price tag under it (owner 2026-12-16: «125 звёзд
     // убери»): the chosen pack's card says its price
-    cta = new LampButton(tk("sheets.starsBtn"), SH.cta.w, { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void run(m)) });
+    cta = new LampButton(tk("sheets.starsBtn"), s.ctaW(SH.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void run(m)) });
     const top = y + SH.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);

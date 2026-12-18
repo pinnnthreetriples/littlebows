@@ -232,6 +232,8 @@ export const rigsLook = {
     k208: 8, // c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n,
     k209: 150, // c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n,
     k210: 120, // c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n,
+    /** the puff drifts this far sideways; a coin flies out this far to each side; the coin's flip speed */
+    puffDrift: 16, coinSpread: 60, coinSpin: 10,
     k211: 40, // c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n,
     k212: 6, // if (rig === "chest") c.translate(0, -6);
     k213: 8, // if (rig === "emptyBox") c.translate(0, -8);
@@ -256,6 +258,8 @@ export const rigsLook = {
     k13: 12, // const hop = big && live ? 12 * bell(tau / 0.36) * a : 0;
     k14: 0.35, // c.put(p.ringp, px + 8, py - 16, -sw * 0.35 * a);
     k15: 8, // c.put(p.ringp, px + 8, py - 16, -sw * 0.35 * a);
+    /** the ring hangs this far above the tag's hook */
+    ringLift: 16,
     k16: 0.19, // c.put(p.tag, 0, 0, 0, 1, 1, 0.5, 0.19);
     k17: 20, // const pop = live ? ring(tau - 0.12, 15, 4.2) * clamp01((tau - 0.12) * 20
     k18: 0.12, // const pop = live ? ring(tau - 0.12, 15, 4.2) * clamp01((tau - 0.12) * 20

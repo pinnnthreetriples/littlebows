@@ -11,9 +11,10 @@ import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
 import type { RibbonTone } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
-import { ease, palette, time, z } from "../../design/tokens";
+import { ease, grid, palette, time, z } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
+import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable, sharpPic } from "../../ui/pixi/kit";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { keyframes } from "./parts";
@@ -74,12 +75,18 @@ export class Sheet {
   private restY = 0;
   private closed = false;
   private dimA: number;
+  /** a screen narrower than the grid's narrow mark: the sheet keeps the grid's narrow margin, its buttons stay inside it */
+  private narrow: boolean;
+  /** the ribbon's size: its own, less where the screen is narrower than the ribbon with its tails */
+  private rk: number;
   private dom: boolean;
   private bundles: string[];
 
   private constructor(o: SheetOpts, private id: string) {
     const l = layout();
-    this.bw = Math.min(l.width, LY.maxW) - LY.side * 2;
+    this.narrow = l.width < grid.narrowBelow;
+    this.bw = Math.min(l.width, LY.maxW) - (this.narrow ? grid.marginNarrow : LY.side) * 2;
+    this.rk = Math.min(LY.ribbon.scale, (l.width - LY.ribbon.side * 2) / LY.ribbon.w);
     const tight = l.height < LY.tight.under;
     this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
     this.top = LY.border + (tight ? LY.tight.padTop : LY.padTop);
@@ -155,6 +162,11 @@ export class Sheet {
     return this.bw - LY.border * 2;
   }
 
+  /** the width of a main button `w` wide: on a narrow screen never wider than the panel's inside (its star ends stood out of the frame) */
+  ctaW(w: number): number {
+    return this.narrow ? Math.min(w, this.inner) : w;
+  }
+
   tick(fn: (t: number) => void): void {
     this.ticks.push(fn);
   }
@@ -227,7 +239,7 @@ export class Sheet {
     this.box.eventMode = "static";
     this.ribbon.pivot.set(LY.ribbon.pivotX, LY.ribbon.pivotY);
     this.ribbon.position.set(this.bw / 2, LY.border + LY.ribbon.top + LY.ribbon.pivotY);
-    this.ribbon.scale.set(LY.ribbon.scale);
+    this.ribbon.scale.set(this.rk);
     const base = sharpPic("cx_base", LY.close.size);
     const x = sharpPic("cx_x", LY.close.inner);
     this.flip.addChild(x);
@@ -235,6 +247,7 @@ export class Sheet {
     this.cross.position.set(this.bw - LY.border - LY.close.right - LY.close.size / 2, LY.border + LY.close.top + LY.close.size / 2);
     const half = LY.close.size / 2;
     pressable(this.cross, () => this.dismiss(), { hit: { x: -half, y: -half, w: LY.close.size, h: LY.close.size } });
+    screenHit(this.cross, { x: -half, y: -half, w: LY.close.size, h: LY.close.size });
     this.body = panel(this.bw, h, LY.border);
     inside.addChild(this.body, this.content, this.ribbon, this.cross);
     this.dim.eventMode = "static";
@@ -262,7 +275,7 @@ export class Sheet {
     const tl = gsap.timeline();
     tl.to(this.dim, { alpha: this.dimA, duration: time.medium2 }, 0);
     tl.to(this.box, { y: this.restY, duration: time.long2, ease: ease.pop }, 0);
-    const ry = this.ribbon.y, rs = LY.ribbon.scale;
+    const ry = this.ribbon.y, rs = this.rk;
     tl.fromTo(this.ribbon, { y: ry + M.ribbon.dy }, { y: ry, duration: time.long3, ease: ease.popStrong }, M.ribbon.at);
     tl.fromTo(this.ribbon.scale, { x: M.ribbon.from, y: M.ribbon.from }, { x: rs, y: rs, duration: time.long3, ease: ease.popStrong }, M.ribbon.at);
     tl.fromTo(this.cross.scale, { x: 0, y: 0 }, { ...K.rest, duration: time.long1, ease: ease.pop }, M.cross.at);

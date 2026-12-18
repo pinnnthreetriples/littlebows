@@ -207,11 +207,11 @@ class Room implements Scene {
       c.scale.set((R.clouds.widths[i] / c.texture.width) * s);
     });
     // right-to-left: the arrow on the right, pointing right; the wallet on the left
-    const top = l.safe.top + R.top, BK = playLook.back;
-    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + BK.edge };
+    const top = l.safe.top + HL.comp.topInset, BK = playLook.back;
+    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + HL.starsChip.h / 2 };
     // the wallet ends at the margin (its right end at the stars chip's design width; right to left: its left end)
     const wl = this.wallet, left = Math.min(wl.first.x, wl.second.x);
-    this.hudAt = { x: l.rtl ? l.margin - left : W - l.margin - HL.starsChip.w, y: top + R.hud.top };
+    this.hudAt = { x: l.rtl ? l.margin - left : W - l.margin - HL.starsChip.w, y: top };
     this.placeSpread();
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);

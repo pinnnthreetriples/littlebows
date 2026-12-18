@@ -7,6 +7,9 @@ import { onFrame } from "../../core/loop";
 import { app } from "../../core/app";
 
 const SIZE = 1024;
+// a piece larger than a page (a row as wide as the tablet's column on a 2× screen) goes to pages of this size; one
+// larger still gets a texture of its own, drawn coarser when it has to be (place, solo)
+const BIG = SIZE * 2;
 // between two pieces: the page has smaller copies of itself (mip levels) for pieces drawn small, and in the third one
 // 8 px are one — with less, a piece drawn small took a line of its neighbour's colour along its edge
 const GAP = 8;
@@ -19,19 +22,19 @@ export function setAtlasRes(r: number): void {
 }
 
 interface Seg { x: number; y: number; w: number }
-interface Page { res: number; cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean; rects: { x: number; y: number; w: number; h: number }[] }
+interface Page { res: number; size: number; cv: HTMLCanvasElement; c: CanvasRenderingContext2D; source: CanvasSource; sky: Seg[]; dirty: boolean; rects: { x: number; y: number; w: number; h: number }[] }
 const pages: Page[] = [];
 let hooked = false;
 let used = 0;
 const sizes: string[] = [];
 
-function newPage(res: number): Page {
+function newPage(res: number, size: number): Page {
   const cv = document.createElement("canvas");
-  cv.width = SIZE;
-  cv.height = SIZE;
+  cv.width = size;
+  cv.height = size;
   const c = cv.getContext("2d")!;
   c.imageSmoothingQuality = "high";
-  const p: Page = { res, cv, c, source: new CanvasSource({ resource: cv, resolution: res, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: SIZE }], dirty: false, rects: [] };
+  const p: Page = { res, size, cv, c, source: new CanvasSource({ resource: cv, resolution: res, autoGenerateMipmaps: true }), sky: [{ x: 0, y: 0, w: size }], dirty: false, rects: [] };
   pages.push(p);
   if (!hooked) {
     hooked = true;
@@ -51,14 +54,14 @@ function fit(p: Page, W: number, H: number): { i: number; x: number; y: number }
   let best: { i: number; x: number; y: number } | null = null;
   for (let i = 0; i < p.sky.length; i++) {
     const x = p.sky[i].x;
-    if (x + W > SIZE) break;
+    if (x + W > p.size) break;
     let y = 0, left = W, j = i;
     while (left > 0) {
       y = Math.max(y, p.sky[j].y);
       left -= p.sky[j].w;
       j++;
     }
-    if (y + H <= SIZE && (!best || y < best.y)) best = { i, x, y };
+    if (y + H <= p.size && (!best || y < best.y)) best = { i, x, y };
   }
   return best;
 }
@@ -137,18 +140,20 @@ function flush(pg: Page): void {
   gl.generateMipmap(gl.TEXTURE_2D);
 }
 
-function place(W0: number, H0: number, res: number): { p: Page; x: number; y: number } {
-  if (W0 > SIZE || H0 > SIZE) throw new Error(`atlas piece too big ${W0}×${H0}`);
-  const W = Math.min(SIZE, W0 + GAP), H = Math.min(SIZE, H0 + GAP);
+/** A place for a piece of W0×H0 device px; null when it is larger than the largest page. */
+function place(W0: number, H0: number, res: number): { p: Page; x: number; y: number } | null {
+  if (W0 > BIG || H0 > BIG) return null;
+  const size = W0 > SIZE || H0 > SIZE ? BIG : SIZE;
+  const W = Math.min(size, W0 + GAP), H = Math.min(size, H0 + GAP);
   for (const p of pages) {
-    if (p.res !== res) continue;
+    if (p.res !== res || p.size !== size) continue;
     const at = fit(p, W, H);
     if (at) {
       put(p, at, W, H);
       return { p, x: at.x, y: at.y };
     }
   }
-  const p = newPage(res);
+  const p = newPage(res, size);
   const at = fit(p, W, H)!;
   put(p, at, W, H);
   return { p, x: at.x, y: at.y };
@@ -157,12 +162,28 @@ function place(W0: number, H0: number, res: number): { p: Page; x: number; y: nu
 /** Whether a piece w×h (CSS px) fits on an atlas page of `res` device px per CSS px. */
 export const atlasFits = (w: number, h: number, res = ATLAS_RES): boolean => w * res <= SIZE && h * res <= SIZE;
 
+// A piece no page can hold: a canvas and a texture of its own, at most BIG device px on its longer side (drawn
+// coarser than `res` for that), so a screen never fails on the size of what it draws.
+function solo(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, res: number): Texture {
+  const r = Math.min(res, BIG / Math.max(w, h));
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.ceil(w * r));
+  cv.height = Math.max(1, Math.ceil(h * r));
+  const c = cv.getContext("2d")!;
+  c.imageSmoothingQuality = "high";
+  c.scale(r, r);
+  paint(c);
+  return new Texture({ source: new CanvasSource({ resource: cv, resolution: r, autoGenerateMipmaps: true }), frame: new Rectangle(0, 0, w, h) });
+}
+
 /** Draws a piece w×h (CSS px) into the atlas; `paint` gets a context in CSS px with (0,0) at the piece's corner.
  *  `res`: device px per CSS px (text asks for the screen's own, which on Low is finer than the art's); pieces of one
  *  `res` share pages. */
 export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, res = ATLAS_RES): Texture {
   const W = Math.max(1, Math.ceil(w * res)), H = Math.max(1, Math.ceil(h * res));
-  const { p, x, y } = place(W, H, res);
+  const at = place(W, H, res);
+  if (!at) return solo(w, h, paint, res);
+  const { p, x, y } = at;
   used += W * H;
   if (import.meta.env.DEV) sizes.push(`${W}x${H}@${pages.indexOf(p)}`);
   const c = p.c;
@@ -183,4 +204,7 @@ export function atlasPiece(w: number, h: number, paint: (c: CanvasRenderingConte
 export const openPages = (): CanvasSource[] => pages.slice(-1).map((p) => p.source);
 
 /** How many pages (texture sources) the atlas uses, and their GPU size. */
-export const atlasStats = (): { pages: number; mib: number; fill: number; sizes: string[] } => ({ pages: pages.length, mib: (pages.length * SIZE * SIZE * 4 * 1.33) / 1048576, fill: used / Math.max(1, pages.length * SIZE * SIZE), sizes });
+export function atlasStats(): { pages: number; mib: number; fill: number; sizes: string[] } {
+  const px = pages.reduce((s, p) => s + p.size * p.size, 0);
+  return { pages: pages.length, mib: (px * 4 * 1.33) / 1048576, fill: used / Math.max(1, px), sizes };
+};

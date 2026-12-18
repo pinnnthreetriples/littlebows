@@ -332,12 +332,12 @@ export class WheelView {
     // the rim is mostly gold rings and bulbs: a little less sharp than the glass is invisible and saves 3 MiB
     this.rim.texture = night ? this.nightRim(res) : bakeCanvas(rh * 2, res * LK.build.k10, (c) => {
       c.translate(rh, rh);
-      const shade = c.createRadialGradient(0, 0, RO - LK.build.k11, 0, 0, RO + 16);
-      for (const [r, al] of [[RO - LK.build.k18, 0], [RO - LK.build.k17, LK.build.k16], [RO - LK.build.k15, LK.build.k14], [RO - 2, LK.build.k13], [RO + 2, LK.build.k12], [RO + 16, 0]])
+      const shade = c.createRadialGradient(0, 0, RO - LK.build.k11, 0, 0, RO + LK.build.shadeReach);
+      for (const [r, al] of [[RO - LK.build.k18, 0], [RO - LK.build.k17, LK.build.k16], [RO - LK.build.k15, LK.build.k14], [RO - LK.build.shadeRimHalf, LK.build.k13], [RO + LK.build.shadeRimHalf, LK.build.k12], [RO + LK.build.shadeReach, 0]])
         shade.addColorStop((r - RO + LK.build.k19) / 100, rgba("ink5", al));
       c.fillStyle = shade;
       c.beginPath();
-      c.arc(0, 0, RO + 16, 0, Math.PI * 2);
+      c.arc(0, 0, RO + LK.build.shadeReach, 0, Math.PI * 2);
       c.arc(0, 0, RO - LK.build.k20, 0, Math.PI * 2, true);
       c.fill();
       for (let m = 0; m < LK.build.k21; m++) {

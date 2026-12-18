@@ -91,5 +91,5 @@ export const playLook = {
   /** where the back arrow (ui/pixi/back.ts) stands on the game screens: from the side and the top */
   /** the wallet in the corner steps aside while the wheel turns and comes back when the round is over (owner 2026-12-14) */
   hud: { duration: time.medium3 },
-  back: { edge: 20, top: 10 },
+  back: { edge: 20 },
 } as const;

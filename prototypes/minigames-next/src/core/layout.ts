@@ -18,7 +18,7 @@ export interface Layout {
   margin: number;
   gutter: number;
   columns: number;
-  /** the content column (centred, at most tabletColumn wide on tablets) */
+  /** the content column (centred, at most tabletColumn wide in any window) */
   column: Rect;
   colWidth: number;
   /** below the top bar, above the bottom area */
@@ -47,7 +47,9 @@ export function computeLayout(v: ViewportInput): Layout {
   const margin = width < grid.narrowBelow ? grid.marginNarrow : grid.margin;
   const gutter = grid.gutter;
   const usable = width - safe.left - safe.right;
-  let colW = Math.min(usable, mode === "tablet" ? grid.tabletColumn : usable);
+  // never wider than the tablet's column: a wide window that is not a tablet (an unfolded phone, a desktop pane)
+  // keeps the page's cards and rows at a readable width
+  let colW = Math.min(usable, grid.tabletColumn);
   let colX = safe.left + (usable - colW) / 2;
   let side: Rect = { x: 0, y: 0, w: 0, h: 0 };
   if (mode === "landscape") {

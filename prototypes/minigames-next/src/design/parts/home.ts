@@ -123,12 +123,12 @@ export const homeLook = {
   /** the game card picture baked once per size: corner radius, the focus of the cover crop, the dark band under the name */
   card: {
     /** inset: the picture sits this far inside the gold frame (old .art inset -8 inside a 20 px border) */
-    inset: 12, radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
+    inset: 12, /** the art is drawn this much larger than the tile in both directions (px) */ bleed: 16, radius: 12, focusY: 0.3, shiftY: 8, bandH: 52, bandMidAt: 0.35, bandMidAlpha: 0.6, bandEndAlpha: 0.75,
   },
   /** the home composition (the computed expressions stay in the scene): column widths, gaps, the reference 386 x 496 hero box (no title ribbon over the wheel: the pointer's top, `pointerUp` over the rim's top, is the box's top; the rim is the box's whole width), the 390 x 700 game stage */
   comp: {
     homeK: 0.4327, landRatio: 1.15, colMaxLand: 860, colMax: 398, sideMax: 380, sideShare: 0.46, topInset: 12,
-    bottomInset: 14, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
+    bottomInset: 14, /** landscape: the gap between the wheel's zone and the right column */ landGap: 16, bottomExtra: 34, narrowW: 380, avNarrow: 42, gap: 12,
     lampOut: 6, lampHalf: 9, cardGap: 12, landCardMin: 84, landCardMax: 150, shortH: 600, cardMinShort: 76,
     cardMin: 96, cardMax: 132, cardShare: 0.145, nameInset: 8, nameLift: 26,
     /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it

@@ -25,8 +25,10 @@ export const deckLook = {
     zoneTop: 186, zoneBottom: 240,
     /** at full size the card's centre stands this far above the zone's bottom; the stack rises this far above it */
     below: 162.5, above: 146.5,
-    /** the zone never shrinks the card below this */
-    minS: 0.6,
+    /** the zone never shrinks the card below this (its tags' words would go under 12 px). A screen too short for that
+     *  card under the plaque draws the plaque up instead, the zone's top with it, as far as `zoneTopLow` (the plaque at
+     *  the screen's top, over the crown): the card covered the counter on 320 × 480 and 320 × 568 */
+    minS: 0.6, zoneTopLow: 54,
     /** the stack: each deeper card steps right and up, turns a little, shrinks; deeper than `max` they hide */
     slot: { dx: 7, dy: 9, rot: 4, scale: 0.035, max: 3 },
   },
