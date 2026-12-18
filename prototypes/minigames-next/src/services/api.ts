@@ -148,9 +148,9 @@ export interface Play {
   /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
   offer: ServerOffer | null;
 }
-/** `peeks`: the blurred pieces of the videos the three chests hold, in order (not sent yet: the server would have to
- * know them before the choice; games/chest/peek.ts) */
-export interface Chests { count: number; price: number; left: number; peeks?: (string | null)[] }
+/** `peeks`: the addresses of the blurred pieces of the videos the three chests hold, in order, "" for a video without one
+ * (not sent yet: the server would have to know them before the choice; games/chest/peek.ts) */
+export interface Chests { count: number; price: number; left: number; peeks?: string[] }
 /** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
 export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }

@@ -30,7 +30,7 @@ export class TrioPeek {
   readonly ready: Promise<void>;
 
   constructor(readonly v: number, private row: Chest[], private lay: TrioLayout, private hint: Container, info: Chests) {
-    this.ready = piecesOf(row.map((_, i) => ({ id: i, peek: info.peeks?.[i] ?? null }))).then((ps) => void (this.pieces = ps));
+    this.ready = piecesOf(row.map((_, i) => ({ id: i, peek: info.peeks?.[i] || null }))).then((ps) => void (this.pieces = ps));
   }
 
   has(i: number): boolean {
