@@ -45,7 +45,7 @@ async def test_support_becomes_a_link_to_the_manager(tmp_path: Path) -> None:
             "SELECT b.text, b.action, b.style FROM buttons b JOIN screens s ON s.id = b.screen_id "
             "WHERE s.key = 'support' ORDER BY b.row, b.pos",
         ) == [
-            ("✉️ Написать менеджеру", "url:https://t.me/lbwssupport", None),
+            ("✉️ Написать менеджеру", "url:https://t.me/lbwssupport", "primary"),  # z5blue
             ("⬅️ Назад", "screen:main", "danger"),
         ]
         assert not _rows(db, "SELECT id FROM buttons WHERE action LIKE 'sys:support%'")
