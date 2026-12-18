@@ -173,7 +173,7 @@ const it: Messages = {
   "trio.doneKey": "LA CHIAVE È TUA",
   "trio.takeBoth": "PRENDILI ENTRAMBI",
   "trio.moreWait": "Altri 2 video ti aspettano",
-  "trio.hintHold": "Tieni premuto per sbirciare",
+  "trio.restGone": "L'offerta non è più valida",
   "hist.chests": "Forzieri del principiante",
   "samples.title": "ANTEPRIME",
   "samples.hint": "Tocca un video per guardarlo.",

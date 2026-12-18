@@ -41,8 +41,6 @@ async function main(): Promise<void> {
   tgBoot(hex(role.pageBg));
   bootStep("lang");
   const params = new URLSearchParams(location.search);
-  // the demo of the blurred preview: the owner's bar of its variants (never in the bot's build)
-  if (!BOT && DEMO && params.has("peek")) void import("./lab/peekDemo").then((m) => m.peekBar());
   await setLang(pickLang(params.get("lang") ?? userLanguage()));
   // Telegram's sign-in older than the server takes (24 h, e.g. a tab kept open): only the bot can give a new one
   if (!DEMO && !session() && initDataStale(initData(), Date.now())) return fatal("auth");

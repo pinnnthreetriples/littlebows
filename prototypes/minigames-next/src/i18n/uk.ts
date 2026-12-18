@@ -173,7 +173,7 @@ const uk: Messages = {
   "trio.doneKey": "КЛЮЧ ТВІЙ",
   "trio.takeBoth": "ЗАБРАТИ ОБИДВА",
   "trio.moreWait": "Ще 2 відео чекають",
-  "trio.hintHold": "Затисни скриню\u00A0— підглянь",
+  "trio.restGone": "Пропозиція вже не діє",
   "hist.chests": "Скрині новачка",
   "samples.title": "ПРОБНИКИ",
   "samples.hint": "Натисни на відео, щоб переглянути.",

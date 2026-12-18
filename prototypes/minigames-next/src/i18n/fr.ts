@@ -173,7 +173,7 @@ const fr: Messages = {
   "trio.doneKey": "LA CLÉ EST À TOI",
   "trio.takeBoth": "PRENDS LES DEUX",
   "trio.moreWait": "2 autres vidéos t'attendent",
-  "trio.hintHold": "Maintiens pour jeter un œil",
+  "trio.restGone": "L'offre n'est plus valable",
   "hist.chests": "Coffres du débutant",
   "samples.title": "APERÇUS",
   "samples.hint": "Touche une vidéo pour la regarder.",

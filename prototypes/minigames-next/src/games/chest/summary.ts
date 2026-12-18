@@ -22,8 +22,6 @@ import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sticker, sameSize } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import type { Deck } from "./deck";
-import { PeekFilm, popIn } from "./peek";
-import { peekLook } from "../../design/parts/peek";
 
 const M = summaryLook.motion, L = summaryLook.layout, A = M.at, U = M.unit;
 
@@ -108,19 +106,6 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     const keyMedal = nSold ? medal(keySide, art, keyIcon, `+${nSold}`, A.keys, flyer) : null;
     if (keyMedal) board.addChild(keyMedal);
     if (nKept || !nSold) board.addChild(medal(nSold ? 1 : 0, "ic_video", L.medal.video, String(nKept), A.videos));
-    // the blurred preview, variant 3 (games/chest/peek.ts): the kept videos' pieces, one moment of each in turn, in the medal
-    const kept = deck.peek === 3 ? deck.cards.filter((c) => !deck.soldIds.includes(c.id) && c.piece).map((c) => c.piece!) : [];
-    const vm = medals.find((m) => m.name === "ic_video");
-    if (kept.length && vm) {
-      const film = new PeekFilm(L.medal.w * s * peekLook.summary.k, kept, true);
-      film.position.copyFrom(vm.icon.position);
-      film.alpha = 0;
-      vm.icon.parent?.addChild(film);
-      onFrame((t) => film.update(t));
-      tl.add(() => film.start(), A.videos);
-      tl.to(vm.icon, { alpha: 0, duration: time.medium1 }, A.videos);
-      popIn(tl, film, A.videos);
-    }
     // what comes next, above the way on
     const noteText = !nSold ? tk("deck.sumChat") : nKept ? tk("deck.sumBoth") : tk("deck.sumRoom");
     const note = label(noteText, "text", { align: "center", wrap: Math.min(L.note.w, env.w - 2 * L.note.side) });

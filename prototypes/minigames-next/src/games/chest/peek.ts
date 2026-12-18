@@ -1,8 +1,8 @@
 // The blurred preview of a won video («предпоказ», design/parts/peek.ts): a few moments of the very video the player won,
-// blurred by the bot, played in a small film window drawn in layers. The bot cuts them out of the video itself; the page
-// never shows a piece of any other video, and a video without its piece shows what it always showed (the clapper, the
-// closed chest). Where it shows is still the owner's choice: the demo switches the variants with `&peek=N`
-// (lab/peekDemo.ts; the game has no piece from the server yet, so outside the demo nothing here runs).
+// blurred by the bot, played in a small film window drawn in layers. The bot cuts them out of the video itself
+// (services/peek_queue.py) and the server sends their addresses with the cards and the chests (`peek`, `peeks`) while the
+// owner's switch «Предпоказ видео» is on. A video without its piece shows what it always showed (the clapper, the closed
+// chest). The demo's `&peek` shows drawn stand-ins instead (lab/peekDemo.ts, never in the bot's build).
 import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { peekLook } from "../../design/parts/peek";
 import { ease, palette, rgba } from "../../design/tokens";
@@ -15,10 +15,8 @@ import { pic } from "../../ui/pixi/kit";
 
 const S = peekLook.sheet, F = peekLook.film;
 
-/** The variant the demo shows (`&peek=N`), 0 = as now. Never on outside the demo. */
-export function peekVariant(): number {
-  return DEMO ? Number(dev("peek") ?? 0) || 0 : 0;
-}
+/** The demo shows its stand-in pieces (`&peek`); never outside the demo. */
+export const demoPeek = (): boolean => import.meta.env.MODE !== "bot" && DEMO && dev("peek") !== null;
 
 /** A video's piece: its frames cut from the sheet (one texture), or null (no piece: nothing is shown). */
 export interface Piece { frames: Texture[] }
@@ -35,21 +33,31 @@ function cut(sheet: Texture): Piece {
   return { frames };
 }
 
+// one sheet at a time: a deck of ten does not ask for ten pictures at once on a slow network
+let queue: Promise<unknown> = Promise.resolve();
 /** The piece of a sheet at `url` (loaded once; a failed load is no piece) */
 export function loadPiece(url: string | null | undefined): Promise<Piece | null> {
   if (!url) return Promise.resolve(null);
   let p = pieces.get(url);
   if (!p) {
-    p = Assets.load<Texture>(url).then(cut, () => null);
+    p = queue.then(() => Assets.load<Texture>(url)).then(cut, () => null);
+    queue = p;
     pieces.set(url, p);
   }
   return p;
 }
 
-/** The pieces of these videos, in order: the server's `peek` field (not sent yet), in the demo its stand-ins */
-export async function piecesOf(items: readonly { id: number; peek?: string | null }[]): Promise<(Piece | null)[]> {
-  const urls = import.meta.env.MODE !== "bot" && DEMO && peekVariant() ? (await import("../../lab/peekDemo")).demoPeeks(items.length) : items.map((i) => i.peek ?? null);
-  return Promise.all(urls.map(loadPiece));
+/** The pieces of these addresses, in order (the server's `peek` / `peeks`; "" or null: none), in the demo its stand-ins */
+export async function piecesOf(urls: readonly (string | null | undefined)[]): Promise<(Piece | null)[]> {
+  // the mode is spelt out here so that the bot's build drops the stand-ins' module altogether
+  const shown = import.meta.env.MODE !== "bot" && demoPeek() ? (await import("../../lab/peekDemo")).demoPeeks(urls.length) : urls;
+  return Promise.all(shown.map(loadPiece));
+}
+
+/** The screen that showed them is gone: their sheets leave the memory (a deck of ten is ten sheets) */
+export function dropPieces(): void {
+  for (const url of pieces.keys()) void Assets.unload(url).catch(() => undefined);
+  pieces.clear();
 }
 
 // ---- the film's perforation: a strip of dark film with its holes, painted into the atlas once per size in `phases`
@@ -93,8 +101,8 @@ function rimTex(s: number, rim: number): Texture {
   });
 }
 
-/** The film window: `size` px square around its origin. Alive by `update(t)` (seconds, the page's clock). Pieces in turn:
- *  each plays one moment, then the next one comes (the summary); one piece plays all its moments, round and round. */
+/** The film window: `size` px square around its origin. Alive by `update(t)` (seconds, the page's clock). Its piece plays
+ *  all its moments, round and round, jumping from one to the next. */
 export class PeekFilm extends Container {
   readonly halo = new Sprite(glow());
   private pic = new Sprite();
@@ -115,7 +123,7 @@ export class PeekFilm extends Container {
   private hk: number;
   private inH: number;
 
-  constructor(readonly size: number, private list: Piece[], private oneMoment = false) {
+  constructor(readonly size: number, private shown: Piece | null) {
     super({ label: "peek" });
     const s = size, rim = Math.max(F.rimMin, s * F.rimK), sw = s * F.stripK, inner = s - 2 * rim;
     this.pitch = s * F.pitchK;
@@ -164,9 +172,9 @@ export class PeekFilm extends Container {
     this.frame(0);
   }
 
-  /** the pieces it plays (the summary adds the kept ones) */
-  set pieces(list: Piece[]) {
-    this.list = list;
+  /** the piece it plays (a card's comes after the card was drawn) */
+  set piece(p: Piece | null) {
+    this.shown = p;
   }
 
   /** play again from the first frame (at the next update) */
@@ -176,10 +184,9 @@ export class PeekFilm extends Container {
   }
 
   private frame(n: number): void {
-    if (!this.list.length) return;
-    const per = S.frames / S.moments, k = this.oneMoment ? Math.floor(n / per) % this.list.length : 0;
-    const p = this.list[k], f = this.oneMoment ? (Math.floor(n / per) * per) % S.frames + (n % per) : n % S.frames;
-    this.pic.texture = p.frames[f % p.frames.length];
+    const p = this.shown;
+    if (!p) return;
+    this.pic.texture = p.frames[n % p.frames.length];
     this.pic.width = this.clipW;
     this.pic.height = this.inH;
   }

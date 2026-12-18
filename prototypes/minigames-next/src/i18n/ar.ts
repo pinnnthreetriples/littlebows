@@ -173,7 +173,7 @@ const ar: Messages = {
   "trio.doneKey": "المفتاح لك",
   "trio.takeBoth": "خذ الاثنين",
   "trio.moreWait": "فيديوهان آخران بانتظارك",
-  "trio.hintHold": "اضغط مطولاً لتلقي نظرة",
+  "trio.restGone": "انتهى هذا العرض",
   "hist.chests": "صناديق المبتدئ",
   "samples.title": "معاينات",
   "samples.hint": "اضغط على فيديو لمشاهدته.",

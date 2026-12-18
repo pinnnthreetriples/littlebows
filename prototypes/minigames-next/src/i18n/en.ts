@@ -173,7 +173,7 @@ const en: Messages = {
   "trio.doneKey": "THE KEY IS YOURS",
   "trio.takeBoth": "TAKE BOTH",
   "trio.moreWait": "2 more videos are waiting",
-  "trio.hintHold": "Hold a chest to peek",
+  "trio.restGone": "This offer has ended",
   "hist.chests": "Newbie chests",
   "samples.title": "PREVIEWS",
   "samples.hint": "Tap a video to watch it.",

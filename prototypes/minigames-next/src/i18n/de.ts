@@ -173,7 +173,7 @@ const de: Messages = {
   "trio.doneKey": "DER SCHLÜSSEL IST DEIN",
   "trio.takeBoth": "BEIDE NEHMEN",
   "trio.moreWait": "2 weitere Videos warten",
-  "trio.hintHold": "Truhe halten zum Spähen",
+  "trio.restGone": "Das Angebot gilt nicht mehr",
   "hist.chests": "Truhen für Neue",
   "samples.title": "VORSCHAUEN",
   "samples.hint": "Tippe auf ein Video, um es anzusehen.",

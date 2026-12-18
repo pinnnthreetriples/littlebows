@@ -30,7 +30,7 @@ import { killDeep, rnd, tk, type Env } from "./common";
 import { Deck } from "./deck";
 import { ChestRig } from "./rig";
 import { summary, type SummaryResult } from "./summary";
-import { peekVariant, piecesOf } from "./peek";
+import { dropPieces, piecesOf } from "./peek";
 
 /** the winrays picture with soft round edges (the light behind the chest) */
 function roundRays(): Texture {
@@ -82,14 +82,16 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const play = last();
   // demo ?cards=N: that many cards (old chest.html ?v=lll = three)
   const demoN = Number(dev("cards")) || prize.n;
-  const items = play?.cards?.length ? play.cards : Array.from({ length: Math.max(1, demoN) }, (_, i) => ({ id: i + 1, name: tk("deck.video", { n: i + 1 }) }));
+  const items = play?.cards?.length ? play.cards : Array.from({ length: Math.max(1, demoN) }, (_, i) => ({ id: i + 1, name: tk("deck.video", { n: i + 1 }), peek: null }));
   const N = items.length;
   const playId = play?.cards?.length ? play.play_id : undefined;
   const deck = new Deck(env, items, (id, kind) => saveDeckChoice(playId, id, kind), deckChoices(playId));
   const tier = N === 1 ? "clapper" : N < deckLook.motion.fan.max ? "fan" : "chest";
-  // the blurred preview (demo variants only for now): each video's piece, as it comes
-  deck.peek = peekVariant();
-  if (deck.peek) void piecesOf(items).then((ps) => ps.forEach((p, i) => deck.cards[i]?.setPiece(p)));
+  // the blurred preview: each video's piece, as it comes (none: the cards as they always were)
+  void piecesOf(items.map((i) => i.peek)).then((ps) => {
+    deck.peek = ps.some(Boolean);
+    ps.forEach((p, i) => deck.cards[i]?.setPiece(p));
+  });
 
   // ---- layers ----
   const dark = new Graphics().rect(-L.cover, -L.cover, L.cover * 2, L.cover * 2).fill({ color: palette.ink6, alpha: L.darkAlpha });
@@ -403,6 +405,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     gsap.killTweensOf([cam, shake]);
     host.removeChildren().forEach((c) => c.destroy({ children: true, context: true }));
     rayTex.destroy(true);
+    dropPieces();
   };
   if (!result?.room) dispose();
   return { result, dispose };

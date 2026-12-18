@@ -173,7 +173,7 @@ export const ru = {
   "trio.doneKey": "КЛЮЧ ТВОЙ",
   "trio.takeBoth": "ЗАБРАТЬ ОБА",
   "trio.moreWait": "Ещё 2 видео ждут",
-  "trio.hintHold": "Зажми сундук\u00A0— подсмотри",
+  "trio.restGone": "Предложение больше не действует",
   "hist.chests": "Сундуки новичка",
   "samples.title": "ПРОБНИКИ",
   "samples.hint": "Нажми на\u00A0видео, чтобы посмотреть.",

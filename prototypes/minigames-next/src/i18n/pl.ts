@@ -173,7 +173,7 @@ const pl: Messages = {
   "trio.doneKey": "KLUCZ JEST TWÓJ",
   "trio.takeBoth": "WEŹ OBA",
   "trio.moreWait": "Czekają jeszcze 2 filmy",
-  "trio.hintHold": "Przytrzymaj, by podejrzeć",
+  "trio.restGone": "Oferta jest już nieaktualna",
   "hist.chests": "Skrzynie nowicjusza",
   "samples.title": "ZAPOWIEDZI",
   "samples.hint": "Dotknij filmu, aby go obejrzeć.",

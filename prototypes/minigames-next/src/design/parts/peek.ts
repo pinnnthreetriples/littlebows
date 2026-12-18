@@ -1,9 +1,9 @@
-// The blurred preview of a won video («предпоказ», owner's idea 2026-12-17; variants 2026-12-18): a few moments of the
+// The blurred preview of a won video («предпоказ», owner's idea 2026-12-17; chosen 2026-12-18): a few moments of the
 // very video the player won, strongly blurred (6 px on 160 × 160: the owner's choice), shown in a small film window. The
 // window is drawn in layers, each alive: its light behind, the gold rim, the dark film with the perforations that run as
 // the frames go, the picture, a vignette, the flicker of the lamp, a glint on the corner, the ▶ that breathes. Where it
-// stands: on the card of the deck (it turns over like the clapper and shows its back), above the chests of the newbie's
-// three, in the summary's medal. Every value of its look lives here. Sizes in px of the window's host; seconds.
+// stands: on the card of the deck (it turns over like the clapper and shows its back) and above the newbie's three
+// chests. Every value of its look lives here. Sizes in px of the window's host; seconds.
 
 export const peekLook = {
   /** a part at its full size */
@@ -40,25 +40,19 @@ export const peekLook = {
    *  at the clapper's place; it shows `show` s, then turns back. A tap that moved less than `slop` px shows it again.
    *  The card's light flashes `flash` at each turn; `sparks` glints fly at the turn's middle */
   card: { turn: 0.2, show: 2.4, k: 0.66, slop: 8, flash: 0.75, sparks: { n: 6, k: 0.6 }, lift: 6, delay: 0.15 },
-  /** the fan of cards out of the chest: each card shows its window while it flies and stands (turned at once) */
-  fan: { turn: 0.16, at: 0.15 },
-  /** the summary: the window in the videos' medal, `k` × the medal's width; one moment of each kept video in turn */
-  summary: { k: 0.5 },
   /** the newbie's three chests (games/chest/trio.ts) */
   trio: {
     /** a window above a chest: `k` × the chest's drawn width, its middle `lift` × the chest's size above the chest's
-     *  middle; on the closed chest's front (variant «окошки»): `frontK` × the drawn width, `frontY` × the size below */
-    k: 0.8, lift: 0.74, frontK: 0.56, frontY: 0.1,
+     *  middle */
+    k: 0.8, lift: 0.74,
     /** the player's own video over the open chest: `own` × the row's width (at most `ownMax`), `ownLift` × the chest's
      *  size above it; it comes `ownAt` s after the burst, shows `show` s and sinks into the chest */
     own: 0.4, ownMax: 150, ownLift: 0.3, ownAt: 0.35, show: 2.4,
-    /** the two others crack open (variant «щёлка»): `crackLap` s before the own piece is gone, one after another `lag` s; the
+    /** the two others crack open: `crackLap` s before the own piece is gone, one after another `lag` s; the
      *  chest frets `fret` s; a light fans up out of the lid's seam (`seam` × the size above the chest's middle), `k` × the
      *  size tall, `w` × wide, its alpha `alpha` breathing `lo`..`hi` every `period` */
     crackLap: 1, lag: 0.25, fret: 0.45, leak: { k: 1.1, alpha: 0.55, lo: 0.7, hi: 1, period: 1.4, w: 0.7, seam: 0.12 },
     /** the offer comes `offerAt` s after the crack */
     offerAt: 0.6,
-    /** press and hold (variant «зажми»): held `hold` s, the chest frets and its window rises; a shorter press opens it */
-    hold: 0.3,
   },
 } as const;

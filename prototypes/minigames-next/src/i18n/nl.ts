@@ -173,7 +173,7 @@ const nl: Messages = {
   "trio.doneKey": "DE SLEUTEL IS VAN JOU",
   "trio.takeBoth": "NEEM ZE ALLEBEI",
   "trio.moreWait": "Nog 2 video's wachten",
-  "trio.hintHold": "Houd vast om te gluren",
+  "trio.restGone": "Het aanbod is verlopen",
   "hist.chests": "Kisten voor nieuwkomers",
   "samples.title": "VOORPROEFJES",
   "samples.hint": "Tik op een video om hem te bekijken.",

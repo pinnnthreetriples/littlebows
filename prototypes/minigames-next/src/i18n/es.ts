@@ -173,7 +173,7 @@ const es: Messages = {
   "trio.doneKey": "LA LLAVE ES TUYA",
   "trio.takeBoth": "LLÉVATE LOS DOS",
   "trio.moreWait": "Te esperan 2 vídeos más",
-  "trio.hintHold": "Mantén pulsado para espiar",
+  "trio.restGone": "La oferta ya no está disponible",
   "hist.chests": "Cofres de novato",
   "samples.title": "AVANCES",
   "samples.hint": "Toca un vídeo para verlo.",

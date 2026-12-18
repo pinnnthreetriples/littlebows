@@ -79,9 +79,8 @@ export class Deck {
   private touched = false;
   /** ids of the sold cards (now and before a reload), for the server */
   readonly soldIds: number[] = [];
-  /** the blurred preview's variant (games/chest/peek.ts): 1 the facing card turns over and shows its piece, 2 the
-   *  cards show theirs in the opening's fan; 0 none */
-  peek = 0;
+  /** the blurred preview (games/chest/peek.ts): the facing card turns over and shows its piece, again on a tap */
+  peek = false;
   private turning: gsap.core.Timeline | null = null;
 
   /** `decided`: card id -> choice made before a reload (those cards are counted and not shown)
@@ -140,7 +139,6 @@ export class Deck {
       tl.to(c, { x: x + Math.cos(a) * RX, y: y - F.startY + Math.sin(a) * RY, rotation: o * F.rotEnd * D2R, duration: F.duration, ease: ease.pop }, t);
       tl.to(c.scale, { x: fs, y: fs, duration: F.duration, ease: ease.pop }, t);
       tl.to(c, { y: `-=${F.bob}`, duration: F.bobBase + k * F.bobGap, ease: ease.wave, yoyo: true, repeat: 1 }, t + F.bobStart);
-      if (this.peek === 2) c.backOut(tl, t + peekLook.fan.at, peekLook.fan.turn);
     }
   }
 
@@ -164,10 +162,6 @@ export class Deck {
       }
       // the opening's fan (its bob may still run) lets go of the card
       gsap.killTweensOf([c, c.scale]);
-      if (this.peek === 2 && c.hasPiece) {
-        const back = gsap.timeline();
-        c.backIn(back, (n - 1 - k) * M.deal.gap, peekLook.fan.turn);
-      }
       c.alpha = 1;
       c.zIndex = M.deal.zBase + n - k;
       const d = (n - 1 - k) * M.deal.gap;
@@ -188,9 +182,9 @@ export class Deck {
     this.peekTop();
   }
 
-  /** variant 1: the facing card turns over and plays its piece (again on a tap) */
+  /** the facing card turns over and plays its piece (again on a tap); a card without one stays as it is */
   private peekTop(): void {
-    if (this.peek !== 1 || this.ended) return;
+    if (!this.peek || this.ended) return;
     const c = this.cards[this.order[0]];
     if (!c) return;
     this.turning?.progress(1).kill();

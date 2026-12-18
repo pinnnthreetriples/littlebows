@@ -173,7 +173,7 @@ const tr: Messages = {
   "trio.doneKey": "ANAHTAR SENİN",
   "trio.takeBoth": "İKİSİNİ DE AL",
   "trio.moreWait": "2 video daha seni bekliyor",
-  "trio.hintHold": "Göz atmak için basılı tut",
+  "trio.restGone": "Teklifin süresi doldu",
   "hist.chests": "Yeni oyuncu sandıkları",
   "samples.title": "ÖN İZLEMELER",
   "samples.hint": "İzlemek için bir videoya dokun.",

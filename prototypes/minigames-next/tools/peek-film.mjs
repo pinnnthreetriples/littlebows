@@ -1,6 +1,6 @@
-// Films the blurred preview's demo variants (src/lab/peekDemo.ts) path by path, by events, for the owner's report:
+// Films the blurred preview in the demo (its stand-in pieces: src/lab/peekDemo.ts) path by path, by events:
 //   node tools/peek-film.mjs <base url> <out folder> [path …]
-// paths: trio-<variant>[-none], deck<N>-<variant>[-none] (N videos), e.g. trio-1 deck5-1 deck10-2-none.
+// paths: trio-<0|1>[-none], deck<N>-<0|1>[-none] (N videos; 0 without the preview, 1 with it), e.g. trio-1 deck10-1-none.
 // Each path leaves numbered frames <path>-NN.png at 390 × 844 and a contact sheet is made by tools outside (ffmpeg / PIL).
 import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -62,7 +62,7 @@ for (const path of paths) {
     }
   };
   const q = kind === "trio" ? "trio=1&bal=500&keys=0" : `keys=0&show=${kind === "deck10" ? 7 : 4}&cards=${kind.slice(4)}`;
-  await page.goto(`${base}index.html?demo&lang=ru&q=high&bar=0&${q}&peek=${v}${none ? "&nopiece" : ""}`);
+  await page.goto(`${base}index.html?demo&lang=ru&q=high&${q}${v === "1" ? "&peek" : ""}${none ? "&nopiece" : ""}`);
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60000 });
   // PEEK_CAST=1: the screen's frames from here on (no loading screen), <out>/cast-<path>/<ms>.jpg, for an animation
   let cast = null;
@@ -81,16 +81,6 @@ for (const path of paths) {
     await wait(2600);
     await shot("choose");
     const pos = await page.evaluate(() => window.__probe.hook("trio").chests);
-    if (v === "3") {
-      // press and hold the left chest
-      await page.mouse.move(pos[0].x, pos[0].y);
-      await page.mouse.down();
-      await wait(500);
-      await burst(4, 400);
-      await page.mouse.up();
-      await wait(600);
-      await shot("released");
-    }
     await page.mouse.click(pos[1].x, pos[1].y);
     await burst(14, 400);
     if (v === "1") {
@@ -101,7 +91,7 @@ for (const path of paths) {
     }
   } else {
     await tap(page, /^ОТКРЫТЬ СУНДУК$/);
-    await burst(v === "2" ? 16 : 10, 300);
+    await burst(10, 300);
     await page.waitForFunction(() => window.__probe.hook("deck")?.buttons && !window.__probe.hook("deck").busy, null, { timeout: 30000 });
     await burst(10, 300);
     const N = Number(kind.slice(4));
