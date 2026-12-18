@@ -1,0 +1,7 @@
+# The official source of the Telegram Bot API server (https://github.com/tdlib/telegram-bot-api),
+# pinned to one commit (version 10.5). It is built by .github/workflows/build-bot-api.yml and
+# published as a release of this repository; scripts/deploy_bot_api.sh installs exactly the file
+# whose SHA-256 is written below. While SHA256 is empty the deploy skips the server.
+COMMIT=5df614c91dab8662cfbb24a501ec89949fdcfebb
+VERSION=10.5
+SHA256=

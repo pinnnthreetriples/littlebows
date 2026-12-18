@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -9,6 +10,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 MYMEMORY_PUBLIC = "https://api.mymemory.translated.net/"
+LOOPBACK = re.compile(r"http://(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}")
 OWNER_DISCORD_ID = 1076926540429926470  # the shop owner's Discord account
 
 
@@ -48,6 +50,11 @@ class Settings(BaseSettings):
     heleket_api_base: str = "https://api.heleket.com"
 
     stars_bot_token: SecretStr | None = None
+
+    # The Telegram Bot API server on this machine (services/bot_api.py), e.g. http://127.0.0.1:8088:
+    # the main bot downloads files up to 2 GB through it instead of 20 MB. Empty: the public Bot API,
+    # exactly as before. Only a loopback address is accepted, so the token never travels a network.
+    bot_api_url: str = ""
 
     # «Я не робот» of the web chat's sign-in (Cloudflare Turnstile, webchat/human.py): the
     # widget's public key and its secret. Either empty: the check is off.
@@ -98,6 +105,14 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("bot_api_url")
+    @classmethod
+    def _local_bot_api_only(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if value and not LOOPBACK.match(value):
+            raise ValueError("BOT_API_URL: only http://127.0.0.1:<port> or http://localhost:<port>")
+        return value
 
     @field_validator("mymemory_api_base", mode="before")
     @classmethod

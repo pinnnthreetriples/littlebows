@@ -1,0 +1,17 @@
+[Unit]
+Description=Remove downloaded media the Telegram Bot API server keeps (older than an hour)
+
+[Service]
+Type=oneshot
+User=littlebows
+Group=littlebows
+Nice=19
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/littlebows/bot-api
+# data/<bot>/<kind>/<file> are downloaded media (depth 3); the server's own database
+# (data/<bot>/td.binlog, db.sqlite) sits at depth 2 and is never touched. TDLib downloads a
+# removed file again if it is asked for.
+ExecStart=/usr/bin/find /opt/littlebows/bot-api/data /opt/littlebows/bot-api/tmp -mindepth 3 -type f -mmin +60 -delete

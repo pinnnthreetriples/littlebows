@@ -1,0 +1,29 @@
+[Unit]
+Description=Telegram Bot API server (local mode) for LittleBows
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/littlebows/bin/telegram-bot-api
+
+[Service]
+User=littlebows
+Group=littlebows
+EnvironmentFile=/opt/littlebows/app/.env
+ExecStart=/opt/littlebows/bin/telegram-bot-api-run
+Restart=always
+RestartSec=5
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/opt/littlebows/bot-api
+MemoryMax=450M
+TasksMax=200
+
+[Install]
+WantedBy=multi-user.target
