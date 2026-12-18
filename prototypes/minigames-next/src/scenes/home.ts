@@ -625,6 +625,9 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ layout
   private layoutAll(l: Layout): void {
+    // a new window size while the home still comes in (Telegram's sheet opening): the entrance ends at once, else its
+    // tweens would bring the plate and the cards back to the old window's places, over the wheel (owner 2026-12-18)
+    this.enterTl?.progress(1);
     this.L = l;
     const W = l.width, Hh = l.height;
     // landscape (a wide, low window): the wheel on the left, the discount and the game cards in a column on the right
@@ -1110,8 +1113,11 @@ class Home implements Scene {
   }
 
   private entered = false;
+  /** the entrance while it plays: its tweens bring the parts to where the layout stood when it began */
+  private enterTl: gsap.core.Timeline | null = null;
   private entrance(): void {
-    const tl = gsap.timeline();
+    const tl = gsap.timeline({ onComplete: () => (this.enterTl = null) });
+    this.enterTl = tl;
     const [av] = this.top.children as Container[], { stars, tries } = this.wallet;
     const E = H.enter;
     tl.from(av.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.avatar.at);
