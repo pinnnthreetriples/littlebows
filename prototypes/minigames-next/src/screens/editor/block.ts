@@ -1,21 +1,7 @@
-// The editor's blocks that the newer tabs are made of: a card with a title, a line of words and a red line for a refusal; the on/off
-// choice; the text field. Their look is in ui/dom/editorStyles.ts.
-import { el, errBox, tk } from "../../ui/dom/parts";
+// The on/off choice and the text field of the owner's tools of «🎞 Пробники» (screens/editor/samples.ts). Their look is in
+// ui/dom/editorStyles.ts.
+import { el, tk } from "../../ui/dom/parts";
 import { segmented, type Segmented } from "./fields";
-
-export interface Block {
-  el: HTMLElement;
-  /** a refusal of the server under the card's content (null: none) */
-  fail(text: string | null): void;
-  /** the card waits for the server */
-  busy(on: boolean): void;
-}
-export function block(title: string, ...content: HTMLElement[]): Block {
-  const card = el("section", "dm-card ed-block");
-  const err = errBox();
-  card.append(el("h2", "dm-h ed-hd", title), ...content, err.root);
-  return { el: card, fail: err.show, busy: (on) => card.classList.toggle("ed-busy", on) };
-}
 
 type Side = "on" | "off";
 export interface Switch {

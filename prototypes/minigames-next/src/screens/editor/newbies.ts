@@ -1,20 +1,21 @@
-// The tab «НОВИЧКИ»: the newbies' scenarios, a card each. A scenario nobody has played is edited in place (its name and its steps; the
-// video is always the last one) and saved with a button; a played one keeps its steps for the statistics and is only switched and
-// copied. Every change answers with all the scenarios.
+// The tab «НОВИЧКИ»: the newbies' scenarios, a line each (its name, how many started and got the video); a tap opens it. A scenario
+// nobody has played is edited in place (its name and its steps; the video is always the last one) and saved with a button; a played
+// one keeps its steps for the statistics and is only switched and copied. Every change answers with all the scenarios.
+import { Container } from "pixi.js";
+import { editorLook } from "../../design/parts/editor";
 import { admin, SCENARIOS_PATH, wording, type Method } from "../../services/admin";
 import { GIFTS, goodTitle, NEW_STEPS, noTriesAt, SCENARIO_TITLE_MAX, STEPS, type Gift, type Scenario, type Step } from "../../services/scenarios";
-import { el, tk } from "../../ui/dom/parts";
-import { button } from "../../ui/dom/sheet";
 import { toast } from "../../ui/dom/toast";
-import { block, onOff, textField } from "./block";
-import { ask } from "./confirm";
-import { iconBtn, segmented } from "./fields";
-import { pct, richText } from "./fmt";
+import { plate } from "../../ui/pixi/frames";
+import { label, pressable } from "../../ui/pixi/kit";
+import { askSure, askText } from "./ask";
+import { pct } from "./fmt";
+import { cut, errorBlock, glyph, lines, noteBlock, reveal, segments, settingRow, signButton, textButton, titleBlock, tk, valueBox, type Block } from "./kit";
+import { card, Page, type Column, type Host, type Tab } from "./page";
 
-interface Draft {
-  title: string;
-  steps: Step[];
-}
+const E = editorLook.px;
+
+interface Draft { title: string; steps: Step[] }
 type Answer = { scenarios: Scenario[] };
 const LABEL: Record<Step, string> = { try1: "+1", try3: "+3", empty: "editor.kindEmpty", video: "editor.scVideo" };
 const name = (s: Step): string => (LABEL[s].startsWith("+") ? LABEL[s] : tk(LABEL[s]));
@@ -26,140 +27,164 @@ function problem(d: Draft): string {
   return goodTitle(d.title) ? "" : tk("editor.nameRange", { max: SCENARIO_TITLE_MAX });
 }
 
-export function buildNewbies(first: Scenario[]): { el: HTMLElement; dirty(): boolean } {
-  const root = el("section", "ed-sec ed-newbies");
-  const list = el("div", "ed-list");
-  const addBox = el("div", "ed-add");
-  const add = button(tk("editor.scAdd"), "gold", false);
-  addBox.append(add);
-  const about = el("section", "dm-card ed-sums");
-  about.append(el("p", "dm-note", tk("editor.scNote")));
-  root.append(el("h2", "dm-h ed-hd", tk("editor.scTitle")), about, list, addBox);
-
+export function buildNewbies(first: Scenario[], width: number, host: Host): Tab {
   let all = first;
+  let opened: number | null = null;
+  let err: string | null = null;
   /** the changes not saved yet, by the scenario's id: they stay when another one is saved */
   const drafts = new Map<number, Draft>();
-  const gone = ask({ title: tk("editor.askScTitle"), no: tk("editor.cancel"), yes: tk("editor.delete") });
+  const places = new Map<number, { y: number; h: number }>();
+  const page = new Page(width, host, draw, () => drafts.size > 0);
+  const { tap, again, render } = page;
 
-  async function send(method: Method, path: string, body: unknown, done: string, after?: () => void): Promise<void> {
-    root.classList.add("ed-wait");
+  async function send(method: Method, path: string, body: unknown, done: string, after?: () => void): Promise<boolean> {
+    page.busy(true);
+    err = null;
     try {
       all = (await admin<Answer>(method, SCENARIOS_PATH + path, body)).scenarios;
       after?.();
-      paint();
       toast(tk(done));
+      return true;
     } catch (e) {
-      paint(); // a switch the server refused goes back
-      toast(wording(e));
+      err = wording(e);
+      return false;
     } finally {
-      root.classList.remove("ed-wait");
+      page.busy(false);
+      render();
     }
   }
-
-  function stats(s: Scenario): HTMLElement {
-    const p = el("p", "dm-note");
-    if (s.started) richText(p, "editor.scStats", { n: s.started, v: s.finished, p: pct(s.finished / s.started) });
-    else p.textContent = tk("editor.scNone");
-    return p;
+  /** the draft of a scenario follows what the owner changes: one that equals the saved scenario is no draft */
+  function change(s: Scenario, next: Draft): void {
+    if (next.title.trim() !== s.title || next.steps.join() !== s.steps.join()) drafts.set(s.id, next);
+    else drafts.delete(s.id);
+    again();
+  }
+  async function remove(s: Scenario): Promise<void> {
+    if (!(await askSure({ title: tk("editor.askScTitle"), text: `${s.title}. ${tk("editor.askGone")}`, no: tk("editor.cancel"), yes: tk("editor.delete") }))) return;
+    void send("DELETE", `/${s.id}`, undefined, "editor.deleted", () => (drafts.delete(s.id), (opened = null)));
+  }
+  async function add(): Promise<void> {
+    const had = new Set(all.map((s) => s.id));
+    if (!(await send("POST", "", { title: tk("editor.scNew"), steps: NEW_STEPS }, "editor.scAdded"))) return;
+    opened = all.find((s) => !had.has(s.id))?.id ?? null;
+    page.fresh = `body:${opened}`;
+    render();
+    const at = opened === null ? null : places.get(opened);
+    if (at) host.show(at.y, at.h);
   }
 
-  /** one step: its number, the buttons and what it gives */
-  function stepRow(steps: Step[], i: number, change: (next: Step[]) => void): HTMLElement {
-    const row = el("div", "ed-step");
-    const line = el("div", "ed-line");
-    line.append(el("span", "dm-cap ed-grow", tk("editor.scStep", { n: i + 1 })));
-    if (steps[i] === "video") {
-      line.append(el("b", "dm-h", name("video")));
-      row.append(line);
-      return row;
+  /** a line of buttons: the first at the start of the line, the second at its end */
+  function buttons(rw: number, a: Container & { w: number }, b?: Container & { w: number }): Block {
+    const root = new Container({ label: "buttons" }), h = E.act.h;
+    a.position.set(a.w / 2, h / 2);
+    root.addChild(a);
+    if (b) {
+      b.position.set(rw - b.w / 2, h / 2);
+      root.addChild(b);
     }
-    const gifts = steps.length - 1;
-    const swap = (to: number) => (): void => {
-      const next = [...steps];
-      [next[i], next[to]] = [next[to], next[i]];
-      change(next);
-    };
-    const up = iconBtn("up", { label: tk("editor.up") }), down = iconBtn("down", { label: tk("editor.down") }), rm = iconBtn("rm", { label: tk("editor.scRemoveStep", { n: i + 1 }) });
-    up.disabled = i === 0;
-    down.disabled = i === gifts - 1;
-    rm.disabled = steps.length <= STEPS.min;
-    up.addEventListener("click", swap(i - 1));
-    down.addEventListener("click", swap(i + 1));
-    rm.addEventListener("click", () => change(steps.filter((_, k) => k !== i)));
-    const btns = el("div", "ed-btns");
-    btns.append(up, down, rm);
-    line.append(btns);
-    const kind = segmented<Gift>({
-      aria: tk("editor.scStep", { n: i + 1 }),
-      value: steps[i] as Gift,
-      options: GIFTS.map((id) => ({ id, label: name(id) })),
-      onChange: (g) => change(steps.map((s, k) => (k === i ? g : s))),
-    });
-    kind.el.classList.add("ed-three");
-    row.append(line, kind.el);
-    return row;
+    return { root, h };
   }
 
-  function editable(s: Scenario, into: HTMLElement): void {
-    const d: Draft = drafts.get(s.id) ?? { title: s.title, steps: [...s.steps] };
-    const err = el("p", "dm-err");
-    err.setAttribute("role", "status");
-    const ok = button(tk("editor.save"));
-    const check = (): void => {
-      const changed = d.title.trim() !== s.title || d.steps.join() !== s.steps.join();
-      if (changed) drafts.set(s.id, d);
-      else drafts.delete(s.id);
-      err.textContent = problem(d);
-      err.hidden = !err.textContent;
-      ok.disabled = !changed || !!err.textContent;
-    };
-    const title = textField({ label: tk("editor.name"), value: d.title, onInput: (v) => ((d.title = v), check()) });
-    const steps = el("div", "ed-steps");
-    const draw = (): void => {
-      steps.replaceChildren(...d.steps.map((_, i) => stepRow(d.steps, i, (next) => ((d.steps = next), draw(), check()))));
-      more.disabled = d.steps.length >= STEPS.max;
-    };
-    const more = button(tk("editor.scAddStep"), "violet", false);
-    more.addEventListener("click", () => ((d.steps = [...d.steps.slice(0, -1), "try1", "video"]), draw(), check()));
-    ok.addEventListener("click", () =>
-      void send("PATCH", `/${s.id}`, { title: d.title.trim(), steps: d.steps }, "editor.saved", () => drafts.delete(s.id)));
-    const addStep = el("div", "ed-add");
-    addStep.append(more);
-    into.append(title.el, el("p", "dm-h", tk("editor.scSteps")), steps, addStep, err, ok);
-    draw();
-    check();
+  /** what opens under a scenario's line */
+  function body(s: Scenario): Block {
+    const id = (x: string): string => `${s.id}:${x}`;
+    return card(page.w, (c, rw) => {
+      const X = lines(rw);
+      page.toggle(c, rw, { id: id("on"), title: tk("editor.scOn"), hint: tk("editor.hintScOn"), value: s.enabled, set: (enabled) => void send("PATCH", `/${s.id}`, { enabled }, "editor.saved") });
+      const copy = textButton(tk("editor.scCopy"), "cap", tap(() => void send("POST", `/${s.id}/copy`, {}, "editor.scCopied")));
+      if (s.locked) {
+        // played: its way is only shown
+        c.put(noteBlock(rw, s.steps.map(name).join("  →  ")));
+        c.put(noteBlock(rw, tk("editor.scLocked")));
+        c.put(buttons(rw, copy));
+        return;
+      }
+      const d: Draft = drafts.get(s.id) ?? { title: s.title, steps: [...s.steps] };
+      const box = valueBox(d.title || tk("editor.noName"), tap(() => {
+        const b = box.getBounds();
+        void askText({ x: b.x, y: b.y, width: b.width, height: b.height }, d.title, SCENARIO_TITLE_MAX).then((v) => v !== null && change(s, { ...d, title: v }));
+      }), "plain");
+      c.put(settingRow(rw, { title: tk("editor.prizeName"), help: page.help(id("name")), control: box }));
+      page.hintOf(c, id("name"), tk("editor.hintScName"), rw);
+
+      d.steps.forEach((step, i) => {
+        const row = new Container({ label: `step${i}` }), y = E.row.h / 2;
+        const n = label(tk("editor.scStep", { n: i + 1 }), "row");
+        n.y = y;
+        row.addChild(n);
+        if (step === "video") {
+          // the last step is always the video
+          const v = label(name("video"), "hot", { align: "right" });
+          v.position.set(X.boxEnd, y);
+          row.addChild(v);
+        } else {
+          const seg = segments(E.step.w, E.seg.kindH, GIFTS.map((g) => ({ id: g, text: name(g) })), step as Gift, (g) => tap(() => change(s, { ...d, steps: d.steps.map((x, k) => (k === i ? g : x)) }))());
+          seg.root.position.set(X.boxEnd - E.step.w, y - seg.h / 2);
+          const rm = signButton("cross", tap(() => change(s, { ...d, steps: d.steps.filter((_, k) => k !== i) })), d.steps.length <= STEPS.min);
+          rm.position.set(X.help, y);
+          row.addChild(seg.root, rm);
+        }
+        c.put({ root: row, h: E.row.h });
+      });
+      const why = problem(d);
+      if (why) c.put(noteBlock(rw, why, true));
+      const more = textButton(tk("editor.scAddStep"), "cap", tap(() => change(s, { ...d, steps: [...d.steps.slice(0, -1), "try1", "video"] })), { off: d.steps.length >= STEPS.max });
+      const changed = drafts.has(s.id);
+      c.put(buttons(rw, more, changed ? textButton(tk("editor.save"), "gold", tap(() =>
+        void send("PATCH", `/${s.id}`, { title: d.title.trim(), steps: d.steps }, "editor.saved", () => drafts.delete(s.id))), { off: !!why }) : undefined));
+      c.put(buttons(rw, copy, textButton(tk("editor.delete"), "cap", tap(() => void remove(s)))));
+    }, E.body.plate);
   }
 
-  function card(s: Scenario): HTMLElement {
-    const sw = onOff({
-      aria: s.title,
-      value: s.enabled,
-      onChange: (enabled) => void send("PATCH", `/${s.id}`, { enabled }, "editor.saved"),
-    });
-    const body = el("div", "ed-sec");
-    if (s.locked) {
-      const line = el("p", "dm-note ed-way");
-      s.steps.forEach((x) => line.append(el("bdi", "", name(x))));
-      body.append(line, el("p", "dm-note", tk("editor.scLocked")));
-    } else editable(s, body);
-    const copy = button(tk("editor.scCopy"), "violet");
-    copy.addEventListener("click", () => void send("POST", `/${s.id}/copy`, {}, "editor.scCopied"));
-    const foot = el("div", "ed-pair");
-    foot.append(copy);
-    if (!s.locked) {
-      const rm = button(tk("editor.delete"), "violet");
-      rm.addEventListener("click", () => gone.show(`${s.title}. ${tk("editor.askGone")}`, () =>
-        void send("DELETE", `/${s.id}`, undefined, "editor.deleted", () => drafts.delete(s.id))));
-      foot.append(rm);
+  /** a scenario: its line (the name, how it went, on or off), and under it (when open) its settings */
+  function scenario(s: Scenario): Block {
+    const P = E.prize, w = page.w, on = opened === s.id, box = new Container({ label: `scenario${s.id}` });
+    const X = lines(w - 2 * E.pad), head = new Container({ label: "head" });
+    const mark = glyph(on ? "shut" : "open");
+    mark.position.set(E.pad + X.help, P.h / 2);
+    const state = label(tk(s.enabled ? "editor.on" : "editor.off"), s.enabled ? "good" : "line", { align: "right" });
+    state.position.set(E.pad + X.boxEnd, P.h / 2);
+    const room = E.pad + X.boxEnd - P.pctW - E.gap - E.pad;
+    const title = cut(s.title + (drafts.has(s.id) ? " •" : ""), "row", room);
+    title.position.set(E.pad, P.h / 2 - P.pairUp);
+    const stats = cut(s.started ? tk("editor.scStats", { n: s.started, v: s.finished, p: pct(s.finished / s.started) }) : tk("editor.scNone"), "line", room);
+    stats.position.set(E.pad, P.h / 2 + P.pairDown);
+    head.addChild(plate(w, P.h, on ? E.cardOn : E.card), title, stats, state, mark);
+    head.pivot.set(w / 2, P.h / 2);
+    head.position.set(w / 2, P.h / 2);
+    pressable(head, tap(() => {
+      opened = on ? null : s.id;
+      page.fresh = on ? null : `body:${s.id}`;
+      page.hint = null;
+      again();
+    }), { scale: P.press, hit: { x: 0, y: 0, w, h: P.h } });
+    box.addChild(head);
+    if (!on) return { root: box, h: P.h };
+    const b = body(s);
+    b.root.y = P.h + E.body.top;
+    box.addChild(b.root);
+    if (page.fresh === `body:${s.id}`) reveal(b.root);
+    return { root: box, h: P.h + E.body.top + b.h };
+  }
+
+  function draw(col: Column): void {
+    const w = page.w;
+    places.clear();
+    col.put(titleBlock(w, tk("editor.scTitle"), page.help("about")));
+    page.hintOf(col, "about", tk("editor.hintScenarios"), w);
+    for (const s of all) {
+      const y = col.y, b = col.put(scenario(s));
+      places.set(s.id, { y, h: b.h });
     }
-    const b = block(s.title, sw.el, stats(s), body, foot);
-    b.el.dataset.id = String(s.id);
-    return b.el;
+    if (err) col.put(errorBlock(w, err));
+    col.space(E.group - E.gap);
+    const more = new Container({ label: "add" });
+    const plus = textButton(tk("editor.scAdd"), "gold", tap(() => void add()), { h: E.act.addH, minW: E.act.addMinW });
+    plus.position.set(w / 2, E.act.addH / 2);
+    more.addChild(plus);
+    col.put({ root: more, h: E.act.addH });
   }
 
-  const paint = (): void => list.replaceChildren(...all.map(card));
-  add.addEventListener("click", () =>
-    void send("POST", "", { title: tk("editor.scNew"), steps: NEW_STEPS }, "editor.scAdded").then(() => list.lastElementChild?.scrollIntoView({ block: "start", behavior: "smooth" })));
-  paint();
-  return { el: root, dirty: () => drafts.size > 0 };
+  render();
+  return page;
 }
