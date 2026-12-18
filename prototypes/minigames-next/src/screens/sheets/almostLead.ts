@@ -111,6 +111,15 @@ function buyButton(b: Buy, w: number, main: boolean, act: () => void): Container
 
 /** Lays the sheet out; returns the panel's height. */
 export function layAlmost(s: Sheet, a: Ask, rows: Container[], ticks: Ticks): number {
+  const lay = layAlmostIn(s, a, rows, ticks);
+  for (;;) {
+    const r = lay.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The same, in pieces: it stops after each line of the sheet, so a scene drawing it ahead does one line a frame. */
+export function* layAlmostIn(s: Sheet, a: Ask, rows: Container[], ticks: Ticks): Generator<void, number> {
   const cx = s.bw / 2, cw = s.inner, bw = Math.min(H.buy.w, cw);
   const main = a.buys.find((b) => b.hot) ?? a.buys[a.buys.length - 1], rest = a.buys.filter((b) => b !== main);
   let y = s.top + H.top;
@@ -130,13 +139,16 @@ export function layAlmost(s: Sheet, a: Ask, rows: Container[], ticks: Ticks): nu
     fan.tick(t);
   });
   y += H.h;
+  yield;
   const name = new Sticker({ text: main.name, short: main.short, role: "head", fit: cw });
   name.position.set(cx, y + H.name / 2);
   s.content.addChild(name);
   rows.push(name);
   y += H.name;
+  yield;
   y = priceLine(s, main, rest.find((b) => b.count === 1), y, rows);
   y += H.buyTop;
+  yield;
   for (const b of [main, ...rest]) {
     const isMain = b === main, h = H.buy.h;
     const row = buyButton(b, bw, isMain, () => a.act(b));
@@ -144,6 +156,7 @@ export function layAlmost(s: Sheet, a: Ask, rows: Container[], ticks: Ticks): nu
     s.content.addChild(row);
     rows.push(row);
     y += h + H.buy.gap;
+    yield;
   }
   if (a.short && !a.near) y = freeBlock(s, y + H.freeTop, rows, ticks);
   return y + H.bottom + B;
