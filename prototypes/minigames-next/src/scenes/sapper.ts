@@ -26,7 +26,7 @@ import { Body, play as motion } from "../games/sapper/parts";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop } from "../screens/sheets";
-import { almostAhead } from "../screens/sheets/almost";
+import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant, wording } from "../services/api";
 import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld } from "../services/game";
 import { num, t as tr } from "../services/i18n";
@@ -101,6 +101,8 @@ class Sapper implements Scene {
   private settled = false;
   private line: Line | "bomb" = "start";
   private built = false;
+  /** the words of the field now (the plate at the top shows them only without the words in the middle) */
+  private said = "";
   private left = false;
   /** the home under the game has given the GPU back */
   private alone = false;
@@ -114,6 +116,7 @@ class Sapper implements Scene {
     await acquire("sapper", ID, undefined, true);
     this.tearDown(); // he came back before the last visit was cleared (a deck stood open then)
     this.build();
+    almostLetters(getWallet().price);
   }
 
   private build(): void {
@@ -158,6 +161,8 @@ class Sapper implements Scene {
     this.root.eventMode = "passive";
     this.sync();
     this.place(this.L);
+    // the words of the first moment have their plate made before the scene shows (it is made where nothing moves yet)
+    this.callout?.prepare(this.lineText());
   }
 
   enter(): void {
@@ -181,7 +186,11 @@ class Sapper implements Scene {
   /** the sheet's pictures come to the GPU one by one, then its pieces are drawn, each in a quiet frame */
   private warmSheet(): void {
     void acquire("win", ID, undefined, true).then(() => {
-      if (!this.left) this.warm = almostAhead(getWallet().price);
+      if (this.left) return;
+      // the plates of the words the game says later, then the sheet
+      const lines = [tr("sapper.pair"), tr("sapper.last"), tr("sapper.won"), tr("sapper.bomb")].map((t) => () => this.callout?.prepare(t));
+      this.warm = lines;
+      almostAhead(getWallet().price, this.warm);
     }, () => undefined);
   }
 
@@ -271,12 +280,17 @@ class Sapper implements Scene {
     tl.call(() => this.write(true), [], L.hint.change[0][1]);
     this.stir();
   }
-  private write(say = false): void {
-    if (!this.built) return;
+  private lineText(): string {
     // a new game for stars says its price before the first hat
     const paid = !this.turns.play && nextSpin() === "stars";
-    const text = this.line === "start" ? (paid ? tr("sapper.price", { price: num(getWallet().price) }) : tr("sapper.start")) : tr(`sapper.${this.line}`);
-    this.hint.text = text;
+    return this.line === "start" ? (paid ? tr("sapper.price", { price: num(getWallet().price) }) : tr("sapper.start")) : tr(`sapper.${this.line}`);
+  }
+  private write(say = false): void {
+    if (!this.built) return;
+    const text = this.lineText();
+    this.said = text;
+    // the plate at the top is drawn only when it is the one on show (the words in the middle have their own plates)
+    if (!this.callout) this.hint.text = text;
     if (!this.callout) return;
     // the words stand up when a line changes (not at every change of the wallet), or when what they say has changed while they stand
     if (say || (this.callout.shown && this.callout.text !== text)) this.callout.show(text, this.line === "start" ? "start" : this.line === "bomb" || this.line === "won" ? "end" : "line");
@@ -393,7 +407,9 @@ class Sapper implements Scene {
   private still = (): boolean => !this.win && !this.deck && !navBusy() && this.board.quiet && performance.now() - this.stirred > L.idle.awake * 1000;
   private frame = (dt: number, now: number): void => {
     this.board.step(dt);
-    if (this.board.quiet) (this.ahead.length ? this.ahead : this.warm).shift()?.();
+    // the work ahead (the sheet's, the win window's) goes one piece a frame, and never while the words come or go: a piece taking
+    // 20 ms was the jerk of their slide
+    if (this.board.quiet && (this.callout?.calm ?? true)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
     this.win?.update(dt, now);
     this.callout?.update(now);
     if (!this.alone && !navBusy()) {
@@ -404,7 +420,7 @@ class Sapper implements Scene {
   /** for the checks (tests/e2e/sapper.spec.ts) */
   private report(): Record<string, unknown> {
     return {
-      s: this.s, line: this.line, text: this.hint.text, callout: this.callout ? { shown: this.callout.shown, text: this.callout.text, dim: this.callout.dimAlpha } : null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
+      s: this.s, line: this.line, text: this.said, callout: this.callout ? { shown: this.callout.shown, text: this.callout.text, dim: this.callout.dimAlpha } : null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
       hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
     };
   }
