@@ -20,12 +20,14 @@ import type { Prize } from "../design/catalog";
 import { vignette } from "../fx/textures";
 import { openDeck } from "../games/chest/open";
 import { Board } from "../games/sapper/board";
+import { Callout } from "../games/sapper/callout";
 import type { Hat } from "../games/sapper/hat";
 import { Body, play as motion } from "../games/sapper/parts";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop } from "../screens/sheets";
-import { ApiError, wording } from "../services/api";
+import { almostAhead } from "../screens/sheets/almost";
+import { ApiError, variant, wording } from "../services/api";
 import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { markIntroDone } from "../services/intro";
@@ -84,6 +86,8 @@ class Sapper implements Scene {
   private arrow!: ReturnType<typeof backArrow>;
   private hint!: HintPlate;
   private word!: Body;
+  /** the words in the middle of the screen over a dimmed room (variants 1 … 3 of `?sapText`); 0: the old plate at the top */
+  private callout: Callout | null = null;
   private winLayer!: Container;
   private board!: Board;
   private turns!: Turns<Hat>;
@@ -91,6 +95,8 @@ class Sapper implements Scene {
   private deck = false;
   /** pieces of the window of the game under way, made one by one while the field stands (games/wheel/win.ts winAhead) */
   private ahead: (() => void)[] = [];
+  /** pieces of the «не хватает звёзд» sheet, made the same way: its first opening costs nothing then */
+  private warm: (() => void)[] = [];
   /** the prize of the game under way is counted in and its window was shown */
   private settled = false;
   private line: Line | "bomb" = "start";
@@ -120,10 +126,12 @@ class Sapper implements Scene {
     this.under = new Container({ label: "stageUnder" });
     this.over = new Container({ label: "stageOver" });
     this.winLayer = new Container({ label: "winLayer" });
+    // the owner chose the open stage (2026-12-18); `?sapBg` in the demo still shows the others
+    const bg = variant("sapBg", L.chosen.bg, L.bgs.length), bgLook = bg ? L.bgs[bg - 1] : undefined;
     this.board = new Board({ shown: () => Math.min(1, this.s), shade: this.dim, boom: () => this.say("bomb"), still: matchMedia("(prefers-reduced-motion: reduce)").matches }, (h) => {
       this.stir();
       void this.turns.tap(h);
-    });
+    }, bgLook);
     this.turns = new Turns<Hat>(this.board, {
       can: () => !this.win && !this.deck && !navBusy() && top()?.id === ID,
       afford: () => nextSpin() !== "none", ask: this.ask, say: (l) => this.say(l),
@@ -141,7 +149,12 @@ class Sapper implements Scene {
     this.word.addChild(this.hint);
     this.under.addChild(this.board.field);
     this.over.addChild(this.word, this.board.top);
-    this.root.addChild(this.bd, this.under, this.shade, this.over, this.hud, this.winLayer);
+    // the owner chose the wide plate that flies in from the side (2026-12-18); `?sapText` in the demo still shows the others
+    const text = variant("sapText", L.chosen.text, 3);
+    if (text) this.callout = new Callout(text as 1 | 2 | 3, matchMedia("(prefers-reduced-motion: reduce)").matches);
+    // the old plate at the top stays only for the look of `?sapText=0`
+    this.word.visible = !this.callout;
+    this.root.addChild(this.bd, this.under, this.shade, this.over, ...(this.callout ? [this.callout] : []), this.hud, this.winLayer);
     this.root.eventMode = "passive";
     this.sync();
     this.place(this.L);
@@ -152,13 +165,24 @@ class Sapper implements Scene {
     const back = () => void this.returned();
     document.addEventListener("visibilitychange", back);
     addEventListener("pointerdown", this.stir);
-    this.stops.push(() => document.removeEventListener("visibilitychange", back), () => removeEventListener("pointerdown", this.stir), tgOn("activated", back));
+    // a finger on the screen takes the words away at once (they never take the touch: the hat under them is tapped as if they were not there)
+    const touch = () => this.callout?.hide(true);
+    addEventListener("pointerdown", touch, true);
+    this.stops.push(() => document.removeEventListener("visibilitychange", back), () => removeEventListener("pointerdown", this.stir), () => removeEventListener("pointerdown", touch, true), tgOn("activated", back));
     setRest(this.still);
     this.stops.push(() => setRest(null));
     probeHook("sapper", () => this.report());
     this.stops.push(() => probeHook("sapper", null));
     this.stir();
     this.board.enter();
+    this.warmSheet();
+    if (this.callout) gsap.delayedCall(L.callout.first, () => (this.built && !this.left && this.line === "start" ? this.write(true) : undefined));
+  }
+  /** the sheet's pictures come to the GPU one by one, then its pieces are drawn, each in a quiet frame */
+  private warmSheet(): void {
+    void acquire("win", ID, undefined, true).then(() => {
+      if (!this.left) this.warm = almostAhead(getWallet().price);
+    }, () => undefined);
   }
 
   /** On the way out: a game begun and not finished is over, its prize is the player's; a deck it won opens at the home. */
@@ -172,6 +196,7 @@ class Sapper implements Scene {
     for (const s of this.stops) s();
     this.stops = [];
     this.ahead = [];
+    this.warm = [];
     this.turns.dispose();
     // the deck's way into the room still stands on this scene: it goes when that is over (showDeck)
     if (!this.deck) this.tearDown();
@@ -204,6 +229,7 @@ class Sapper implements Scene {
     }
     this.bd.resize(W, H, W / 2, y + (L.frame.y + L.frame.h * L.room.focusY) * this.s);
     this.shade.resize(W, H);
+    this.callout?.resize(W, H);
     const BK = playLook.back;
     this.arrow.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + BK.top + BK.edge);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
@@ -242,14 +268,18 @@ class Sapper implements Scene {
     this.line = line;
     const tl = gsap.timeline();
     motion(tl, this.word, L.hint.change);
-    tl.call(() => this.write(), [], L.hint.change[0][1]);
+    tl.call(() => this.write(true), [], L.hint.change[0][1]);
     this.stir();
   }
-  private write(): void {
+  private write(say = false): void {
     if (!this.built) return;
     // a new game for stars says its price before the first hat
     const paid = !this.turns.play && nextSpin() === "stars";
-    this.hint.text = this.line === "start" ? (paid ? tr("sapper.price", { price: num(getWallet().price) }) : tr("sapper.start")) : tr(`sapper.${this.line}`);
+    const text = this.line === "start" ? (paid ? tr("sapper.price", { price: num(getWallet().price) }) : tr("sapper.start")) : tr(`sapper.${this.line}`);
+    this.hint.text = text;
+    if (!this.callout) return;
+    // the words stand up when a line changes (not at every change of the wallet), or when what they say has changed while they stand
+    if (say || (this.callout.shown && this.callout.text !== text)) this.callout.show(text, this.line === "start" ? "start" : this.line === "bomb" || this.line === "won" ? "end" : "line");
   }
 
   // ---- the game ----
@@ -325,6 +355,7 @@ class Sapper implements Scene {
     const win = (this.win = new WinWindow(this.winInfo(p), this.L.width, this.L.height, from, f.s));
     pushOverlay("modal", "win", () => win.close("close"));
     setTeleScene("win");
+    this.callout?.hide(true);
     this.winLayer.addChild(win.dark, win.root);
     this.board.taken();
     this.shade.power = L.room.shade.window;
@@ -362,8 +393,9 @@ class Sapper implements Scene {
   private still = (): boolean => !this.win && !this.deck && !navBusy() && this.board.quiet && performance.now() - this.stirred > L.idle.awake * 1000;
   private frame = (dt: number, now: number): void => {
     this.board.step(dt);
-    if (this.ahead.length && this.board.quiet) this.ahead.shift()!();
+    if (this.board.quiet) (this.ahead.length ? this.ahead : this.warm).shift()?.();
     this.win?.update(dt, now);
+    this.callout?.update(now);
     if (!this.alone && !navBusy()) {
       this.alone = true;
       park(this.root, { bundles: ["win"], sources: openPages() });
@@ -372,7 +404,7 @@ class Sapper implements Scene {
   /** for the checks (tests/e2e/sapper.spec.ts) */
   private report(): Record<string, unknown> {
     return {
-      s: this.s, line: this.line, text: this.hint.text, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
+      s: this.s, line: this.line, text: this.hint.text, callout: this.callout ? { shown: this.callout.shown, text: this.callout.text, dim: this.callout.dimAlpha } : null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
       hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
     };
   }

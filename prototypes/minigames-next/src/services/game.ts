@@ -115,6 +115,8 @@ export async function load(): Promise<void> {
       tries: Number(dev("tr") ?? 2), stars: Number(dev("bal") ?? 15), keys: Number(dev("keys") ?? 0), won: 340,
       free: dev("free") !== "0", price: 25,
     });
+    // no free try (?free=0): the next one comes in ?freeIn seconds (3 h 12 min 45 s by default; ?freeIn=tomorrow: the server gave no time)
+    freeEnd = dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null;
     offer = demoOffer();
     emit();
     await checkHeld();

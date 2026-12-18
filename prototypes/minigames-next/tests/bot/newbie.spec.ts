@@ -75,12 +75,13 @@ test("door: a newbie's door stands locked on the home; a tap says how to get a k
 });
 
 // «almost» only when the stars cover 80 % of the cheapest offer (design/parts/sheets.ts `near`): 15 of 25 is still «not enough»
-for (const [name, stars, title, line, head, far] of [
-  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^—\sНЕ\sХВАТАЕТ\s25\s★$/, /^НУЖНО$/, true],
-  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, /^—\sНЕ\sХВАТАЕТ\s10\s★$/, /^НУЖНО$/, true],
-  ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, /^—\sЕЩЁ\sНЕ\sХВАТАЕТ$/, /^НЕ\sХВАТАЕТ$/, false],
+// the stars are on the top bar, not on the sheet (owner 2026-12-18: no «У тебя», no «Нужно», no «выгодно», no video)
+for (const [name, stars, title, far] of [
+  ["0 stars", 0, /^НЕ ХВАТАЕТ ЗВЁЗД$/, true],
+  ["15 of 25 stars", 15, /^НЕ ХВАТАЕТ ЗВЁЗД$/, true],
+  ["22 of 25 stars", 22, /^ПОЧТИ ХВАТАЕТ$/, false],
 ] as const)
-  test(`«not enough» with ${name}: an honest title and line, «ВЫГОДНО» only for a cheaper try`, async ({ page }) => {
+  test(`«not enough» with ${name}: an honest title, a struck price only for a cheaper pack`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page, stateBody({ tries: 0, stars, free: false }));
     await page.route("**/api/play", (r) => json(r, { error: stars ? "no_stars" : "no_tries", message: "Нет попыток" }, 400));
@@ -92,16 +93,30 @@ for (const [name, stars, title, line, head, far] of [
     await settle(page);
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
-    expect(all.some((t) => line.test(t)), `the line ${line}`).toBe(true);
-    expect(all.some((t) => head.test(t)), `the head ${head}`).toBe(true);
-    // 5 tries for 125 ★ at 25 ★ a try: nothing cheaper, no «ВЫГОДНО»
-    expect(all.filter((t) => /ВЫГОДНО/.test(t))).toEqual([]);
-    // far from enough: the free try's time from the state (39954 s: 11:05:54, less the time since); almost: no such line
-    expect(all.some((t) => /^Бесплатная\sпопытка\s—\sчерез\s11:0\d:\d\d$/.test(t)), "the free try's time").toBe(far);
-    expect(all.some((t) => /ЕЩЁ\s+НЕ\s+ХВАТАЕТ/.test(t)), "«ещё не хватает» only when it is almost enough").toBe(!far);
+    expect(all.filter((t) => /^у\sтебя$/i.test(t)), "no «У тебя»").toEqual([]);
+    expect(all.filter((t) => /нужно/i.test(t)), "no «Нужно»").toEqual([]);
+    // 5 tries for 125 ★ at 25 ★ a try: nothing cheaper, nothing struck out; «выгодно» is gone for good
+    expect(all.filter((t) => /выгодно/i.test(t))).toEqual([]);
+    expect(await struck(page)).toBe(false);
+    // far from enough: the free try's caption and clock, its time from the state (39954 s: 11:05:54, less the time since),
+    // its digits in cells; almost: neither
+    expect(all.some((t) => /^Бесплатная\sпопытка\sчерез$/.test(t)), "the free try's caption").toBe(far);
+    const digits = (await texts(page)).filter((t) => !t.off && /^[\d:]$/.test(t.text));
+    const colon = digits.find((t) => t.text === ":");
+    const time = colon ? digits.filter((t) => Math.abs(t.y - colon.y) < 6).sort((a, b) => a.x - b.x).map((t) => t.text).join("") : "";
+    expect(/^11:0\d:\d\d$/.test(time), `the free try's time: ${time}`).toBe(far);
   });
 
-test("«ВЫГОДНО» on the pack of five when a try in it costs less than one alone", async ({ page }) => {
+/** whether the screen shows a price struck out: a visible strike bar (ui/pixi/strike.ts labels it «strike») on the stage */
+async function struck(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    type Node = { label?: string; visible: boolean; children?: Node[] };
+    const seek = (n: Node): boolean => n.visible && (n.label === "strike" || (n.children ?? []).some(seek));
+    return seek((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
+  });
+}
+
+test("the pack of five's price comes with five single tries' price struck out when a try in it costs less", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ tries: 0, stars: 0, free: false, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 200, stars: 100 }] }));
   await page.route("**/api/play", (r) => json(r, { error: "no_tries", message: "Нет попыток" }, 400));
@@ -109,7 +124,13 @@ test("«ВЫГОДНО» on the pack of five when a try in it costs less than on
   await openGame(page);
   await home(page);
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await seen(page, /^ВЫГОДНО$/);
+  // five tries alone: 125 ★, struck out; the pack: 100 ★
+  await seen(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/);
+  await settle(page);
+  const all = await words(page);
+  expect(all, all.join(" | ")).toContain("125");
+  expect(all, all.join(" | ")).toContain("100");
+  expect(await struck(page)).toBe(true);
 });
 
 test("tries won: «+3 ПОПЫТКИ» over the balance after the credit", async ({ page }) => {
