@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "z5blue"
-down_revision = "z4withdraw"
+down_revision = "z5videopeek"
 branch_labels = None
 depends_on = None
 

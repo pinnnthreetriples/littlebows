@@ -11,7 +11,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from tests.unit.test_migrations import _migrate
 
-BEFORE, THIS = "z4withdraw", "z5blue"
+BEFORE, THIS = "z5videopeek", "z5blue"
 BUTTONS = [
     ("videos_regular", "sys:video_custom", "success"),
     ("videos_regular", "sys:samples", None),
