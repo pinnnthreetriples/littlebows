@@ -113,6 +113,12 @@ function letterFont(family: string[], weight: string, size: number): string {
   return name;
 }
 
+/** Makes the letter page of a role ahead of its first label (a page's first drawing took 15 ms): a scene that draws ahead calls it. */
+export function warmLetters(role: PlainRole): void {
+  const r = typeSet[role];
+  letterFont(pixiFamilies(r.face), String(r.weight), Math.max(r.size, legible.px));
+}
+
 /** The narrowest width (not under half of `w`) at which a paragraph still `keeps` its number of lines. */
 export function narrowest(w: number, keeps: (x: number) => boolean): number {
   let lo = w / 2, hi = w;

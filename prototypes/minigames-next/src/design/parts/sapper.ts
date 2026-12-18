@@ -72,6 +72,8 @@ export const sapperLook = {
    */
   callout: {
     y: 0.5, side: 24, first: 0.9, away: 0.16, tint: "ink6",
+    /** the words count as standing still this long after their slide ends (the scene begins no work ahead before) */
+    calm: 0.04,
     hold: { start: 2.6, line: 1.5, end: 1.9 },
     v: [
       // 1: the game's capsule plate as it was, now in the middle: pops in, rises and fades out; a light dim

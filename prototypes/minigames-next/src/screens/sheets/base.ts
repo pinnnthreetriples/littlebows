@@ -2,9 +2,9 @@
 // (with its tone) on the panel's top edge, the round cross in its corner. Pixi, on its own layer above every scene. One
 // sheet at a time; Back, Escape, the cross and a tap on the dim close it.
 import gsap from "gsap";
-import { Container, Graphics, Rectangle } from "pixi.js";
+import { BitmapFontManager, BitmapText, Container, Graphics, Rectangle, type TextureSource } from "pixi.js";
 import { app } from "../../core/app";
-import { acquire, release } from "../../core/assets";
+import { acquire, release, warm } from "../../core/assets";
 import { onFrame, setRenderPaused } from "../../core/loop";
 import { activeScene, popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
@@ -102,6 +102,39 @@ export class Sheet {
   /** A sheet that is never shown, to draw its lines ahead of time (the pieces they are made of stay made). */
   static dry(o: SheetOpts): Sheet {
     return new Sheet(o, "dry");
+  }
+  /** The sheet's frame pieces drawn ahead of the sheet: the panel's gold border and the cross (pictures drawn once at their size
+   *  by smooth(), kept: the sheet finds them made, and its opening draws and sends nothing of them). */
+  warmFrame(): void {
+    sharpPic("cx_base", LY.close.size).destroy();
+    sharpPic("cx_x", LY.close.inner).destroy();
+    panel(this.bw, 40, LY.border).destroy({ children: true }); // not-look: any height, the pieces are cut for the border alone
+  }
+  /** The letters of its words, one step for each line of letters: a letter page is drawn with the first frame that shows a new letter
+   *  (with its pairs: 20–90 ms), and a dry sheet is never shown. */
+  glyphSteps(): (() => void)[] {
+    const out: (() => void)[] = [];
+    const walk = (c: Container): void => {
+      if (c instanceof BitmapText) {
+        const t = c;
+        out.push(() => void BitmapFontManager.getFont(t.text, t.style));
+      }
+      for (const k of c.children) walk(k as Container);
+    };
+    walk(this.content);
+    return out;
+  }
+  /** The pictures its lines draw, one step for each (a picture goes to the graphics card with the first frame that draws it: 20 ms
+   *  at a slow phone, in the very frame the sheet opens). */
+  uploadSteps(): (() => void)[] {
+    const seen = new Set<TextureSource>();
+    const walk = (c: Container): void => {
+      const src = (c as { texture?: { source?: TextureSource } }).texture?.source;
+      if (src) seen.add(src);
+      for (const k of c.children) walk(k as Container);
+    };
+    walk(this.content);
+    return [...seen].map((s) => () => warm([s]));
   }
   /** takes a dry sheet apart */
   drop(): void {
