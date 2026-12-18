@@ -286,6 +286,11 @@ export class Sheet {
     this.resize(was.h);
   }
 
+  /** The lines were laid out again (the sheet's state changed while it was open): the panel becomes `h` tall. */
+  refit(h: number): void {
+    if (!this.closed) this.resize(h);
+  }
+
   /** the second page is on screen */
   get onPage(): boolean {
     return !!this.pageNode;

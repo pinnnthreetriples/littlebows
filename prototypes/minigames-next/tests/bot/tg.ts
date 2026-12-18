@@ -134,7 +134,7 @@ const game = (id: number, kind: string, title: string) => ({ id, kind, title, fr
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; packs?: { count: number; cents: number; stars: number }[] } = {}) {
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[] } = {}) {
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
   const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
   games[0].free_available = over.free ?? true;
@@ -155,6 +155,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     reminder: { on: true, enabled: true },
     recent_wins: [],
     offer: over.offer ?? null,
+    withdraw: over.withdraw ?? withdrawBody(),
     admin: over.admin ?? false,
     lang: "ru",
     ...(over.name === undefined ? {} : { name: over.name }),
@@ -170,6 +171,11 @@ export function playBody(over: Record<string, unknown> = {}) {
     cards: [{ id: 1, name: "Видео №1" }, { id: 2, name: "Видео №2" }, { id: 3, name: "Видео №3" }], offer: null,
     ...over,
   };
+}
+
+/** The withdrawal of stars in /api/state and the answers of /api/room/enter, /api/withdraw: no window by default. */
+export function withdrawBody(over: Record<string, unknown> = {}) {
+  return { state: "none", left: 0, days: 21, min: 100, available: 0, ask: false, ...over };
 }
 
 /** POST /api/room/spin: the key paid sector 6 (10 stars). */
@@ -190,6 +196,7 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/play", (r) => json(r, playBody()));
   await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
+  await page.route("**/api/room/enter", (r) => json(r, { withdraw: state.withdraw, opened_now: false }));
   await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администраторам." }, 403));
 }
 

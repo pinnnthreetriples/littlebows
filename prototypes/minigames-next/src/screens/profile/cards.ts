@@ -12,6 +12,8 @@ import { label, pic, pressable } from "../../ui/pixi/kit";
 import { StarLine } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { smallButton, type SmallButton } from "../sheets/parts";
+import { glow } from "../../fx/textures";
+import { isRtl } from "../../services/i18n";
 
 const L = profileLook.layout, M = profileLook.motion;
 const TAU = Math.PI * 2;
@@ -64,13 +66,15 @@ const bob = (c: Container, base: number, period: number, dy: number, delay = 0):
 // the number and the star) on the start side and the quiet «ПОПОЛНИТЬ» capsule on the other.
 export interface WalletCard extends Part {
   name: Sticker; num: Sticker; numHolder: Container; caption: Sticker;
-  setName(n: string, handle?: string): void; setNum(text: string): void; setTopup(text: string): void;
+  setName(n: string, handle?: string): void; setNum(text: string): void; setButtons(topup: string, withdraw: string): void;
+  /** the line under «ВЫВЕСТИ» (empty: none) and whether the stars can be taken out now (the capsule turns green and glows) */
+  setWithdraw(sub: string, ready: boolean): void;
   /** the player's Telegram photo on the avatar's glass (none: the initial stays) */
   setPhoto(img: ImageBitmap | null): void;
   /** the card's width: the column of the screen's grid */
   setW(w: number): void;
 }
-export function walletCard(onTopup: () => void): WalletCard {
+export function walletCard(onTopup: () => void, onWithdraw: () => void): WalletCard {
   const C = L.wallet, A = C.av, N = C.name, B = C.bal, pad = C.pad;
   let W = 0;
   const root = new Container({ label: "wallet" }), anims: Anim[] = [];
@@ -98,17 +102,45 @@ export function walletCard(onTopup: () => void): WalletCard {
     star.position.set(-w / 2 + B.star / 2, 0);
     numHolder.position.set(-w / 2 + B.star + B.gap, 0);
   };
-  // «ПОПОЛНИТЬ»: the capsule of «ПОКАЗАТЬ ЕЩЁ», as wide as the card's inside (made again for a language or a width)
-  let btn: SmallButton | null = null, btnText = "";
+  // «ПОПОЛНИТЬ» and «ВЫВЕСТИ»: capsules of «ПОКАЗАТЬ ЕЩЁ», half the card's inside each (made again for a language, a width
+  // or a state); «ВЫВЕСТИ» is the green one in its own light when the stars can be taken out, its line stands under it
+  const R = C.ready;
+  const light = new Sprite(glow());
+  light.anchor.set(0.5);
+  light.blendMode = "add";
+  light.tint = palette[R.tint];
+  light.visible = false;
+  const sub = new StarLine(" ", "line", { align: 0.5 });
+  root.addChild(light, sub);
+  let btns: SmallButton[] = [], texts = ["", ""], subText = "", ready = false;
   const makeBtn = (): void => {
-    btn?.destroy({ children: true });
-    btn = null;
-    if (!btnText || !W) return;
-    btn = smallButton(btnText, { kind: "cap", h: C.btn.h, w: W - 2 * pad });
-    btn.position.set(pad, C.btn.y);
-    pressable(btn, onTopup);
-    root.addChild(btn);
+    for (const b of btns) b.destroy({ children: true });
+    btns = [];
+    if (!texts[0] || !W) return;
+    const bw = (W - 2 * pad - C.btn.gap) / 2, y = C.btn.y + (subText ? 0 : C.btn.lone);
+    const fit = bw - 2 * C.btn.pad;
+    const top = smallButton(texts[0], { kind: "cap", h: C.btn.h, w: bw, fit });
+    const out = smallButton(texts[1], { kind: ready ? "jelly" : "cap", h: C.btn.h, w: bw, fit });
+    pressable(top, onTopup);
+    pressable(out, onWithdraw);
+    // right to left the pair turns round: «ПОПОЛНИТЬ» stays on the start side
+    const [a, b] = isRtl() ? [out, top] : [top, out];
+    a.position.set(pad, y);
+    b.position.set(pad + bw + C.btn.gap, y);
+    btns = [top, out];
+    root.addChild(top, out);
+    const mid = out.x + bw / 2;
+    light.position.set(mid, y + C.btn.h / 2);
+    light.width = bw * R.w;
+    light.height = C.btn.h * R.h;
+    light.visible = ready;
+    sub.position.set(mid, y + C.btn.h + C.btn.sub);
+    sub.text = subText || " ";
+    sub.visible = !!subText;
   };
+  anims.push((t) => {
+    if (light.visible) light.alpha = R.lo + (R.hi - R.lo) * unit(t, R.period);
+  });
   return {
     // the count-up's bump swells the star and the number together, about their middle
     root, anims, name, num, numHolder: balance, caption, setNum,
@@ -133,8 +165,14 @@ export function walletCard(onTopup: () => void): WalletCard {
       photo.addChild(sp, m);
       sp.mask = m;
     },
-    setTopup(text) {
-      btnText = text;
+    setButtons(topup, withdraw) {
+      texts = [topup, withdraw];
+      makeBtn();
+    },
+    setWithdraw(line, on) {
+      if (line === subText && on === ready) return;
+      subText = line;
+      ready = on;
       makeBtn();
     },
     setW(w) {
@@ -202,7 +240,7 @@ export function tile(kind: "tries" | "keys" | "won"): Tile {
 // ---- a history row -----------------------------------------------------------------------------------------------
 /** the row's picture by the ledger's kind: stars topped up, spent on a spin or on the newbie's chests, won in the room; the wheel's wins */
 const KIND_ART: Record<string, ArtName> = {
-  topup: "rb_star", spin: "tk_body", win: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest",
+  topup: "rb_star", spin: "tk_body", win: "st_coin", won_video: "ic_video", won_tries: "ic_ticket", won_key: "nt_key", won_discount: "ic_discount", chests: "ic_vchest", withdraw: "rb_star",
 };
 /** `after`: the small picture after the amount (a star for stars; null: the amount says it all, e.g. a percent) */
 export function historyRow(kind: string, title: string, date: string, plus: boolean, amount: string, w: number, k: number, after: ArtName | null = "rb_star"): Part {

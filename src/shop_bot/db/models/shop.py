@@ -41,6 +41,12 @@ class User(Base):
     # `star_moves` (db/models/room.py).
     game_keys: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The stars withdrawal's window (services/games/withdraw.py): when the first entry into the
+    # secret room with a key started it (None: no window), the day-21 window was shown in the
+    # game, the day-21 message was sent by the bot. A withdrawal clears all three.
+    withdraw_started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    withdraw_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    withdraw_notified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # «🍀 Бесплатная попытка снова доступна»: wanted by the user, and the shop-time date of the
     # last one sent (at most one a day).
     luck_reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")

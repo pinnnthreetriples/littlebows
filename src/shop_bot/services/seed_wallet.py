@@ -22,6 +22,13 @@ WALLET_SCREENS: dict[str, dict] = {
         "text": "⭐ Сколько звёзд пополнить?",
         "rows": [[b("Пакеты", "slot:star_packs")], [back("⬅️ Назад", "sys:games")]],
     },
+    # The bot's message once the stars withdrawal's days are over (services/games/withdraw_notice.py):
+    # the days passed are added above the text, the button opens the game at the withdrawal.
+    "withdraw_ready": {
+        "title": "Вывод звёзд: время пришло",
+        "text": "✅ Звёзды можно вывести",
+        "rows": [[b("💸 Вывести", "sys:stars_withdraw", "primary")]],
+    },
     "stars_bought": {
         "title": "Звёзды куплены",
         "text": "✅ Звёзды зачислены на игровой счёт!",

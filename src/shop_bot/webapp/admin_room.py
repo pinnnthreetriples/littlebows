@@ -7,7 +7,9 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
     PUT /api/admin/room  {sectors: [{stars, weight}] × 4..12 in order (an `id` may come along
                           and must be the sector's place 1..N), packs: [...], spin_price (only
                           when the owner changed it here: it is the live price of a try, which
-                          the main editor sets too, so a save of the wheel leaves it alone)}
+                          the main editor sets too, so a save of the wheel leaves it alone),
+                          withdraw_days and withdraw_min (the stars withdrawal's window and least
+                          balance: both or none; withdraw.py)}
                          -> room_wheel_json as saved; a refusal is {"message"} with 400 and
                             writes nothing"""
 
@@ -21,6 +23,7 @@ from shop_bot.webapp.keys import UOW
 
 FIELDS = {"sectors", "packs"}
 PRICE = "spin_price"
+WITHDRAW = ("withdraw_days", "withdraw_min")
 
 
 async def get_room(request: web.Request) -> web.Response:
@@ -29,12 +32,14 @@ async def get_room(request: web.Request) -> web.Response:
 
 async def put_room(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    if set(body) - {PRICE} != FIELDS:
+    given = set(body) & set(WITHDRAW)
+    if set(body) - {PRICE, *WITHDRAW} != FIELDS or given not in (set(), set(WITHDRAW)):
         raise Notice(t(BAD_REQUEST))
     sectors = room_editor.check_sectors(body["sectors"])
     price = room_editor.check_price(body[PRICE]) if PRICE in body else None
     packs = room_editor.check_packs(body["packs"])
-    await room_editor.save_room_wheel(uow, sectors, price, packs)
+    window = room_editor.check_withdraw(*(body[key] for key in WITHDRAW)) if given else None
+    await room_editor.save_room_wheel(uow, sectors, price, packs, window)
     return web.json_response(await room_editor.room_wheel_json(uow))
 
 

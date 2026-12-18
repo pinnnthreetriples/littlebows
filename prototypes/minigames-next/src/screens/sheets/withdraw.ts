@@ -1,0 +1,309 @@
+// «ВЫВОД ЗВЁЗД»: the state of the player's window on top, the terms under it, the buttons. Three states (the server's,
+// services/game.ts `getWithdraw`): no window yet — it only explains; the window runs — the days left, a bar of its days,
+// the day it opens (a clock on the last day); the days are over — the whole balance can be taken out at once (or, under
+// the least withdrawal, what is missing). «ВЫВЕСТИ» takes the stars out and the sheet shows the result. The numbers follow
+// the wallet while the sheet is open; the window's days and the least withdrawal are the owner's settings.
+import gsap from "gsap";
+import { Container, Sprite } from "pixi.js";
+import { back, top } from "../../core/nav";
+import { haptic } from "../../core/telegram";
+import { sheetsLook } from "../../design/parts/sheets";
+import { withdrawLook } from "../../design/parts/withdraw";
+import { palette } from "../../design/tokens";
+import { glow, haloNight } from "../../fx/textures";
+import { DAY, getWallet, getWithdraw, onWallet, withdraw } from "../../services/game";
+import { dayMonth, isRtl, num, time } from "../../services/i18n";
+import { DigitClock } from "../../ui/pixi/clock";
+import { plate } from "../../ui/pixi/frames";
+import { label, pic, pressable } from "../../ui/pixi/kit";
+import { LampButton } from "../../ui/pixi/lampButton";
+import { Price, StarLine } from "../../ui/pixi/starLine";
+import { Sticker } from "../../ui/pixi/sticker";
+import { Sheet } from "./base";
+import { refuse, tk } from "./flows";
+import { Bar, glintMark, note, smallButton, tickSmall } from "./parts";
+
+const W = withdrawLook.sheet, B = sheetsLook.layout.border;
+/** whole days left (a part of a day counts as a day) */
+export const daysLeft = (left: number): number => Math.ceil(left / DAY);
+
+/** The line under «ВЫВЕСТИ» in the profile and whether the button glows (the stars can be taken out now). */
+export function withdrawLine(stars: number): { text: string; ready: boolean } {
+  const w = getWithdraw();
+  if (w.state === "run") return { text: tk("wd.in", { n: daysLeft(w.left) }), ready: false };
+  if (w.state !== "ready") return { text: "", ready: false };
+  return stars >= w.min ? { text: tk("wd.avail", { n: num(stars) }), ready: true } : { text: tk("wd.short", { n: num(w.min - stars) }), ready: false };
+}
+
+type Mode = "none" | "run" | "ready" | "short" | "done";
+const modeOf = (): Mode => {
+  const w = getWithdraw();
+  return w.state === "ready" ? (getWallet().stars >= w.min ? "ready" : "short") : w.state;
+};
+
+/** Opens the sheet in the state the window is in. `festive`: the window of the last day (its own title and a line under
+ *  the buttons). */
+export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void> {
+  const first = getWithdraw();
+  const s = await Sheet.open({ title: o.festive ? tk("wd.festive", { n: first.days }) : tk("wd.title"), tone: o.festive ? "legend" : "epic", home: true });
+  const cx = s.bw / 2, cw = s.inner;
+  let ticks: ((t: number) => void)[] = [];
+  let busy = false, done = 0, doneAt = 0;
+  s.tick((t) => ticks.forEach((f) => f(t)));
+
+  /** lays the lines out for the state now; returns the rows (they rise in on the first time) and the panel's height.
+   *  `fold`: a low screen — the terms wait on the sheet's second page behind a small «УСЛОВИЯ ВЫВОДА» */
+  const build = (fold: boolean): { rows: Container[]; h: number } => {
+    const mode: Mode = done ? "done" : modeOf();
+    const w = getWithdraw(), stars = getWallet().stars;
+    ticks = [];
+    const rows: Container[] = [];
+    let y = s.top;
+    const add = (c: Container, h: number, gap = s.gap): void => {
+      c.y += y;
+      s.content.addChild(c);
+      rows.push(c);
+      y += h + gap;
+    };
+
+    // ---- the state ----
+    if (mode === "done") {
+      const D = W.done, hero = new Container({ label: "done" }), hk = fold ? W.fold.hero : 1;
+      const halo = new Sprite(haloNight());
+      halo.anchor.set(0.5);
+      halo.width = halo.height = D.halo;
+      halo.position.set(cx, D.h / 2);
+      const k0 = halo.scale.x;
+      const star = pic("rb_star", D.star);
+      star.position.set(cx, D.h / 2);
+      hero.addChild(halo, star);
+      for (const g of D.glints) {
+        const m = glintMark(g.size, g.lag);
+        m.position.set(B + cw * g.x, D.h * g.y);
+        hero.addChild(m);
+        ticks.push((t) => m.tick(t));
+      }
+      ticks.push((t) => halo.scale.set(k0 * (D.lo + (D.hi - D.lo) * (0.5 - 0.5 * Math.cos((t / D.period) * Math.PI * 2)))));
+      hero.scale.set(hk);
+      hero.x = cx * (1 - hk);
+      add(hero, D.h * hk);
+    }
+    if (mode === "none") {
+      const n = note(tk("wd.none"), cw);
+      n.position.set(cx, n.height / 2);
+      add(n, n.height);
+    } else {
+      // a gold heading over one big line
+      const head = new Sticker({ text: tk(mode === "run" ? "wd.left" : mode === "short" ? "wd.need" : mode === "done" ? "wd.done" : "wd.can"), role: "head", fit: cw });
+      head.position.set(cx, W.head.h / 2);
+      const block = new Container({ label: "state" });
+      block.addChild(head);
+      if (mode !== "done" && !fold) y += W.head.top;
+      const bigY = W.head.h + W.big.gap + W.big.h / 2;
+      if (mode === "run") {
+        if (w.left < DAY) {
+          const clock = new DigitClock("big", cw);
+          clock.position.set(cx, bigY);
+          clock.text = time(w.left);
+          ticks.push(() => (clock.text = time(getWithdraw().left)));
+          block.addChild(clock);
+        } else {
+          const big = new Sticker({ text: tk("wd.days", { n: daysLeft(w.left) }), role: "big", fit: cw });
+          big.position.set(cx, bigY);
+          block.addChild(big);
+        }
+      } else {
+        const sum = mode === "short" ? w.min - stars : mode === "done" ? done : stars;
+        if (mode === "ready") {
+          const G = W.glow, light = new Sprite(glow());
+          light.anchor.set(0.5);
+          light.blendMode = "add";
+          light.tint = palette[G.tint];
+          light.width = G.w;
+          light.height = G.h;
+          light.position.set(cx, bigY);
+          block.addChild(light);
+          ticks.push((t) => (light.alpha = G.lo + (G.hi - G.lo) * (0.5 - 0.5 * Math.cos((t / G.period) * Math.PI * 2))));
+        }
+        const price = new Price(num(sum), "big");
+        price.position.set(cx, bigY);
+        block.addChild(price);
+      }
+      add(block, W.head.h + W.big.gap + W.big.h, mode === "run" ? 0 : s.gap);
+    }
+    if (mode === "run") {
+      const bar = dayBar(cw, w.days, w.days - daysLeft(w.left));
+      bar.node.position.set(B, W.bar.top);
+      ticks.push(bar.tick);
+      add(bar.node, W.bar.top + W.bar.h, 0);
+      const d = note(tk("wd.opens", { date: dayMonth(new Date(Date.now() + w.left * 1000)) }), cw);
+      d.position.set(cx, W.date.top + d.height / 2);
+      add(d, W.date.top + d.height);
+    }
+    if (mode === "done") {
+      const n = note(tk("wd.sent"), cw);
+      n.position.set(cx, n.height / 2);
+      add(n, n.height);
+    }
+
+    // ---- the terms (not on the result) ----
+    if (mode !== "done" && fold) {
+      const b = smallButton(tk("wd.terms"), { kind: "cap", fit: cw });
+      b.position.set(cx - b.w / 2, 0);
+      pressable(b, openTerms);
+      ticks.push((t) => tickSmall(b, t));
+      add(b, b.h);
+    } else if (mode !== "done") {
+      const t = terms(cw, w.days, w.min);
+      t.node.position.set(B, W.terms.top - s.gap);
+      add(t.node, W.terms.top - s.gap + t.h);
+    }
+
+    // ---- the buttons ----
+    const slot = y;
+    // folded on a wide panel, the two buttons stand side by side (start: «ВЫВЕСТИ»)
+    const C = W.cta, row = fold && mode === "ready" && (cw - C.gap) / 2 >= W.fold.rowMin, bw = row ? Math.min(C.w, (cw - C.gap) / 2) : Math.min(C.w, cw), btns: LampButton[] = [];
+    const side = (isRtl() ? -1 : 1) * (bw + C.gap) / 2;
+    const button = (text: string, short: string | undefined, violet: boolean, onTap: () => void): void => {
+      const b = new LampButton(text, bw, { short, violet, onTap, ...(fold && !row ? { h: W.fold.btnH } : {}) });
+      const at = row && btns.length ? y - b.h : y + (btns.length ? C.gap : C.top);
+      b.position.set(row ? cx + (btns.length ? side : -side) : cx, at + b.h / 2);
+      s.content.addChild(b);
+      btns.push(b);
+      y = at + b.h;
+      ticks.push((t) => b.update(t));
+    };
+    if (mode === "ready") {
+      button(tk("wd.go", { n: num(stars) }), tk("wd.go.short"), false, () => void take());
+      button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
+    } else if (mode === "short") button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
+    else if (mode === "done") button(tk("deck.toWheel"), tk("deck.toWheel.short"), false, () => {
+      if (performance.now() - doneAt < W.done.lock * 1000) return;
+      s.close();
+      if (top()?.id === "profile") back();
+    });
+    else button(tk("wd.ok"), undefined, true, () => s.close());
+    y += C.bottom;
+    const below: Container[] = [...btns];
+    if (o.festive && (mode === "ready" || mode === "short")) {
+      const a = note(tk("wd.always"), cw);
+      a.position.set(cx, y + W.after.top + a.height / 2);
+      s.content.addChild(a);
+      below.push(a);
+      y += W.after.top + a.height;
+    }
+    s.errorSlot(slot, below);
+    return { rows, h: y + B };
+  };
+
+  const clear = (): void => {
+    for (const c of s.content.removeChildren()) {
+      gsap.killTweensOf(c);
+      c.destroy({ children: true, context: true });
+    }
+  };
+  /** the lines with the terms in them, or, when the panel would be taller than the screen allows, folded */
+  const lay = (): { rows: Container[]; h: number } => {
+    const full = build(false);
+    if (full.h <= s.maxH) return full;
+    clear();
+    return build(true);
+  };
+  /** the terms on the sheet's second page (Back returns to the lines) */
+  const openTerms = (): void => {
+    const w = getWithdraw(), t = terms(s.inner, w.days, w.min), page = new Container({ label: "terms" });
+    t.node.position.set(B, s.top);
+    page.addChild(t.node);
+    s.page(page, s.top + t.h + W.terms.page + B, tk("wd.terms"));
+  };
+
+  /** the lines again for the state now (the wallet changed, the stars were taken out) */
+  const rebuild = (): void => {
+    s.showError(null);
+    if (s.onPage) s.leavePage();
+    clear();
+    s.refit(lay().h);
+  };
+
+  /** «ВЫВЕСТИ»: one request at a time; the result, or the server's refusal in the sheet */
+  const take = async (): Promise<void> => {
+    // a second tap of a double tap comes after the first one's answer: the stars are out already
+    if (busy || done) return;
+    busy = true;
+    s.busy(true);
+    try {
+      done = await withdraw();
+      doneAt = performance.now();
+      haptic("win");
+      rebuild();
+    } catch (e) {
+      refuse(e, s);
+    } finally {
+      busy = false;
+      s.busy(false);
+    }
+  };
+
+  // only a change the sheet shows lays it out again (the wallet is told of every refresh)
+  const shows = (): string => `${modeOf()} ${getWallet().stars} ${daysLeft(getWithdraw().left)}`;
+  let was = shows();
+  const stop = onWallet(() => {
+    if (busy || done || shows() === was) return;
+    was = shows();
+    rebuild();
+  });
+  void s.done.then(stop);
+  const { rows, h } = lay();
+  s.present(h, rows);
+  return s.done;
+}
+
+/** The bar of the window's days: the sheets' bar (a dark capsule, the gold jelly with its running stripes) filled up to
+ *  today, thin notches between the days, a glint twinkling on the fill's end (today). Right to left it fills from the right. */
+function dayBar(w: number, days: number, gone: number): { node: Container; tick: (t: number) => void } {
+  const R = W.bar, K = sheetsLook.bar, node = new Container({ label: "dayBar" });
+  const bar = new Bar(w), run = w - K.edge, lit = Math.min(days, gone + 1);
+  node.addChild(bar);
+  for (let k = 1; k < days; k++) {
+    const n = plate(R.notch.w, K.fillH, { fill: k < lit ? R.notch.on : R.notch.off, alpha: k < lit ? R.notch.onAlpha : R.notch.offAlpha, r: R.notch.w / 2 });
+    n.anchor.set(0.5, 0);
+    n.position.set(K.fillInset + (run * k) / days, K.fillInset);
+    node.addChild(n);
+  }
+  const end = K.fillInset + (run * lit) / days;
+  const glint = glintMark(R.glint.size, R.glint.lag);
+  glint.position.set(end - R.glint.in, K.h / 2);
+  glint.alpha = 0;
+  node.addChild(glint);
+  const p = (run * lit) / days / (run + K.fillGrow);
+  bar.grow(p).eventCallback("onComplete", () => void (glint.alpha = 1));
+  if (isRtl()) {
+    node.scale.x *= -1;
+    node.pivot.x = w;
+  }
+  return { node, tick: (t) => (bar.tick(t), glint.tick(t)) };
+}
+
+/** The terms: a dark plate with numbered lines (the window's days and the least withdrawal from the settings). */
+function terms(w: number, days: number, min: number): { node: Container; h: number } {
+  const T = W.terms, node = new Container({ label: "terms" }), rtl = isRtl();
+  const texts = [tk("wd.term1", { d: days }), tk("wd.term2", { d: days }), tk("wd.term3", { min: num(min) }), tk("wd.term4")];
+  const wrap = w - 2 * T.pad - T.num;
+  let y = T.pad;
+  const lines: Container[] = [];
+  texts.forEach((text, i) => {
+    const n = label(`${i + 1}.`, "hot", { align: rtl ? "right" : "left" });
+    // a line with a star is drawn with the game's star (a price), when it stands on one line
+    const starred = text.includes("★") ? new StarLine(text, "text", { align: rtl ? 1 : 0 }) : null;
+    const l = starred && starred.textWidth <= wrap ? starred : label(text, "text", { align: rtl ? "right" : "left", wrap });
+    if (l !== starred) starred?.destroy({ children: true });
+    const lh = l === starred ? n.height : l.height;
+    n.position.set(rtl ? w - T.pad : T.pad, y + n.height / 2);
+    l.position.set(rtl ? w - T.pad - T.num : T.pad + T.num, y + lh / 2);
+    lines.push(n, l);
+    y += lh + T.gap;
+  });
+  const h = y - T.gap + T.pad, P = T.plate;
+  node.addChild(plate(w, h, { r: P.r, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW }), ...lines);
+  return { node, h };
+}

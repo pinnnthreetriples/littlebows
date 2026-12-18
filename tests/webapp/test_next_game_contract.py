@@ -7,14 +7,18 @@ here, naming it."""
 
 import re
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from aiohttp.test_utils import TestClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.shop import User
 from shop_bot.services.games import room
+from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import auth, open_game
 from tests.webapp.deck_helpers import give, play
 from tests.webapp.test_game_discount_api import _game as discount_game
@@ -104,13 +108,17 @@ class Parser:
 
 
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+ALIAS = re.compile(r"export type (\w+) = ([^;]+);")
 INTERFACE = re.compile(r"export interface (\w+)(?:\s+extends\s+Omit<(\w+),\s*\"(\w+)\">)?\s*\{")
 
 
 def shapes(source: str) -> dict[str, Type]:
-    """Every `export interface` of the file as an object type (`extends Omit<Base, "x">` included)."""
+    """Every `export interface` of the file as an object type (`extends Omit<Base, "x">` included),
+    and every `export type X = "a" | "b"` as the union it names."""
     found: dict[str, Type] = {}
     source = COMMENT.sub("", source)
+    for alias in ALIAS.finditer(source):
+        found[alias.group(1)] = Parser(alias.group(2)).union()
     for match in INTERFACE.finditer(source):
         parser = Parser(source[match.end() :])
         own = parser.members()
@@ -228,6 +236,27 @@ async def test_a_won_discount_fits_server_offer(
     check(state, "ServerState")
     offer = state["offer"]
     assert (offer["percent"], offer["scope"]) == (25, "video") and 0 < offer["left"] <= 86400
+
+
+async def test_the_withdrawal_answers_fit_server_withdraw(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=300)
+    opened = await web.post("/api/room/enter", headers=auth(), json={})
+    assert (await opened.json())["opened_now"] is True
+    check((await opened.json())["withdraw"], "ServerWithdraw")
+    state = await (await web.get("/api/state", headers=auth())).json()
+    check(state["withdraw"], "ServerWithdraw")
+    async with sessionmaker() as session:
+        await session.execute(
+            update(User).values(withdraw_started_at=utc_now() - timedelta(days=30))
+        )
+        await session.commit()
+    taken = await web.post("/api/withdraw", headers=auth(), json={"request_id": "next-wd-000001"})
+    body = await taken.json()
+    assert taken.status == 200 and body["amount"] == 300
+    check(body["withdraw"], "ServerWithdraw")
 
 
 async def test_a_room_spin_and_the_history_fit_their_shapes(
