@@ -8,7 +8,7 @@ const CARD = { x: 195, y: 425 };
 /** opens the 5-video win window, the chest, and waits for the deck */
 async function toDeck(page: Page, q = "high"): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, `q=${q}&keys=0&show=4&tele=1`);
+  await open(page, `q=${q}&keys=0&show=4&tele=1&disc=50`);
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "ОТКРЫТЬ СУНДУК"), null, { timeout: 30_000 });
   await page.waitForTimeout(1500);
   const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;

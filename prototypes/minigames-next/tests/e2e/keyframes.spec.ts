@@ -3,7 +3,7 @@
 import { test, expect } from "@playwright/test";
 import { open, probe } from "./helpers";
 
-for (const [name, query, at] of [["home", "q=high", 20_000], ["home-ar", "q=high&lang=ar", 20_000], ["home-door", "q=high&keys=2", 33_000]] as const)
+for (const [name, query, at] of [["home", "q=high&disc=50", 20_000], ["home-ar", "q=high&lang=ar&disc=50", 20_000], ["home-door", "q=high&keys=2&disc=50", 33_000]] as const)
   test(`keyframe ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, query);

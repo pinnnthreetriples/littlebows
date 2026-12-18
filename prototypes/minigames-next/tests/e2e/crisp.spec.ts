@@ -8,7 +8,7 @@ import { open, probe } from "./helpers";
 
 test("every word on the home and in the game sits on whole pixels", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const errors = await open(page, "q=lite");
+  const errors = await open(page, "q=lite&disc=50");
   expect(await probe<string[]>(page, "soft")).toEqual([]);
   await page.mouse.click(195, 376);
   await page.waitForTimeout(3000);
@@ -18,7 +18,7 @@ test("every word on the home and in the game sits on whole pixels", async ({ pag
 
 test("the check can fail: letters moved off the grid are named", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, "q=lite");
+  await open(page, "q=lite&disc=50");
   await page.waitForTimeout(500);
   // every standing sticker's letters 0.3 px to the side, as a layout that forgot the grid would put them
   await page.evaluate(async () => {

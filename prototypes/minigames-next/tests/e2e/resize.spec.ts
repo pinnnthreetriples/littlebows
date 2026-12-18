@@ -22,13 +22,13 @@ async function ready(page: Page, query: string): Promise<void> {
 
 test("a resize during the entrance leaves the home as a fresh load draws it", async ({ page }) => {
   await page.setViewportSize(BIG);
-  await ready(page, "q=low");
+  await ready(page, "q=low&disc=50");
   await settle(page);
   const fresh = await places(page);
   expect(Object.values(fresh).every((y) => y > 0), JSON.stringify(fresh)).toBe(true);
 
   await page.setViewportSize(SMALL);
-  await ready(page, "q=low");
+  await ready(page, "q=low&disc=50");
   // the plate and the first card are already rising, the second not yet
   await page.waitForTimeout(300);
   await page.setViewportSize(BIG);

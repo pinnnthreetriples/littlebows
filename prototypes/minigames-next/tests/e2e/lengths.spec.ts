@@ -70,7 +70,7 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
     }
   },
   async sheets(page, lang, look, q) {
-    await open(page, `${q}&bal=15`);
+    await open(page, `${q}&bal=15&disc=50`);
     await tapPart(page, "triesChip");
     await shows(page, lang, "shop.title");
     await look("shop");
