@@ -11,6 +11,7 @@
   lights.forEach(function (l) { l.at = +l.dataset.at; });
   lights.sort(function (a, b) { return a.at - b.at; });
   var next = 0; // the first light that is not on yet (they come on in their order)
+  var leaving = false; // done() was called: the scene is fading out and will be removed
 
   // the same files the game will ask for (core/quality.ts): sharp ones for a strong phone
   var mem = navigator.deviceMemory, cls = (/Telegram-Android\/[^(]*\([^)]*;\s*(LOW|AVERAGE|HIGH)\)/i.exec(ua) || [])[1];
@@ -66,6 +67,7 @@
     done: function (at) {
       clearInterval(timer);
       if (!root.parentNode) return;
+      leaving = true;
       removeEventListener("resize", lay);
       if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
       // the flare is seen first, then the curtains part onto the home, and the rest of the screen fades while they gather
@@ -77,7 +79,13 @@
         }, D.openMs * D.fadeAt);
       }, at ? Math.max(0, D.holdMs - (Date.now() - ended)) : 0);
     },
-    lost: function () { root.classList.add("lost"); return root.parentNode ? root : null; },
+    // once the curtains part, the scene is on its way out (it fades and is removed): a «no connection» screen put in it would go with
+    // it, so then the screen stands on its own
+    lost: function () {
+      if (leaving || !root.parentNode) return null;
+      root.classList.add("lost");
+      return root;
+    },
     found: function () { root.classList.remove("lost"); }
   };
 })();

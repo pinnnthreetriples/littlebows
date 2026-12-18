@@ -97,6 +97,7 @@ var lights = [].slice.call(root.querySelectorAll("[data-at]"));
 lights.forEach(function (l) { l.at = +l.dataset.at; });
 lights.sort(function (a, b) { return a.at - b.at; });
 var next = 0; // the first light that is not on yet (they come on in their order)
+var leaving = false; // done() was called: the scene is fading out and will be removed
 var mem = navigator.deviceMemory, cls = (/Telegram-Android\/[^(]*\([^)]*;\s*(LOW|AVERAGE|HIGH)\)/i.exec(ua) || [])[1];
 cls = cls && cls.toUpperCase();
 var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4;
@@ -144,6 +145,7 @@ if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.
 done: function (at) {
 clearInterval(timer);
 if (!root.parentNode) return;
+leaving = true;
 removeEventListener("resize", lay);
 if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
 setTimeout(function () {
@@ -154,7 +156,11 @@ setTimeout(function () { root.remove(); }, D.fadeMs);
 }, D.openMs * D.fadeAt);
 }, at ? Math.max(0, D.holdMs - (Date.now() - ended)) : 0);
 },
-lost: function () { root.classList.add("lost"); return root.parentNode ? root : null; },
+lost: function () {
+if (leaving || !root.parentNode) return null;
+root.classList.add("lost");
+return root;
+},
 found: function () { root.classList.remove("lost"); }
 };
 })();</script>
