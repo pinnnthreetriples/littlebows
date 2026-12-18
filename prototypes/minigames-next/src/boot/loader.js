@@ -1,8 +1,8 @@
 // The loading screen's script, written into index.html as it is (tools/boot-page.ts puts its numbers in place of __BOOT__).
 // Plain old JavaScript: it runs before everything else and on every phone the game runs on. The game drives it through
 // window.lbBoot (src/ui/dom/down.ts): step(name, share of the step), done(where the home's foyer is), lost() and found()
-// (the connection is gone, and back: the lights go out under the «no connection» screen). The light: the dark layer over the stage
-// thins as the way of the loading goes (--d on the screen = 1 - the way, design/boot-css.ts); it only ever grows.
+// (the connection is gone, and back: the lights go out under the «no connection» screen). The light: the portal's bulbs come on
+// one pair after another and the dark layer over the stage thins with them (design/boot-css.ts); it only ever grows.
 (function () {
   var D = __BOOT__;
   var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic");
@@ -16,7 +16,7 @@
   var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
   var left = 2; // the curtain and the portal show together
   [].forEach.call(root.querySelectorAll(".full"), function (im) {
-    im.onload = function () { if (--left) return; root.classList.add("art"); };
+    im.onload = function () { if (--left) return; root.classList.add("art"); go(); };
     im.setAttribute("fetchpriority", "high");
     im.src = D.art + im.dataset.p + (sharp ? "@2x" : "") + ".webp";
   });
@@ -31,34 +31,71 @@
   lay();
   addEventListener("resize", lay);
 
-  // the light: p of its way, never back
+  // the light: p of its way, never back (--d on the screen = 1 - p, what the tests and a look in the browser read)
   var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
-  // the bulbs in the order they come on (data-k: the share of the way at which each one does)
-  var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; }), lit = 0;
+  // The bulbs and the room's light run on the browser's own clock (Web Animations of opacity and transform: the compositor keeps
+  // them going while the game's script holds the page, seconds on a phone, when no timer of ours can run). The chase is laid
+  // out for a usual loading of chaseMs: the bulbs up to the share cap come on in turn, the room brightens with them; the rest wait
+  // for the game. When the page is free the loading steers it: ahead of the chase, it runs faster; at the end the rest runs on.
+  var slow = +q.get("slow") || 1, T = D.chaseMs * slow, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var dark = root.querySelector(".dark"), anims = [], ended = 0, endMs = 0;
+  var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; });
+  var pop = [{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: "scale(" + D.halo + ")" }];
+  function popAt(el, delay) {
+    return el.animate(pop, { duration: reduce ? 1 : D.popMs, delay: delay, fill: "both", easing: "ease-out" });
+  }
+  var rest = bulbs.filter(function (el) { return +el.dataset.k > D.cap; });
+  bulbs.forEach(function (el) { if (+el.dataset.k <= D.cap) anims.push(popAt(el, (+el.dataset.k / D.cap) * T - D.popMs)); });
+  var room = dark.animate([{ opacity: D.dark0 }, { opacity: D.darkCap }], { duration: T, fill: "both" });
+  anims.push(room);
+  // the chase starts on the sharp stage (both pictures shown), or after artWaitMs over the blurred one if they are slow
+  var going = false;
+  anims.forEach(function (a) { a.pause(); });
+  function go() {
+    if (going) return;
+    going = true;
+    anims.forEach(function (a) { a.play(); });
+  }
+  setTimeout(go, D.artWaitMs);
+  function rate(r) {
+    anims.forEach(function (a) { if (a.updatePlaybackRate) a.updatePlaybackRate(r); else a.playbackRate = r; });
+  }
   function light(x) {
     if (x <= p) return;
     p = Math.min(x, 1);
-    root.style.setProperty("--d", (D.dark0 * (1 - Math.pow(p, D.curve))).toFixed(3));
+    root.style.setProperty("--d", (1 - p).toFixed(3));
+    if (ended) return;
+    // where the chase should be for this much loading: a chase behind it runs on faster, one far ahead slows down
+    var want = (Math.min(p, D.cap) / D.cap) * T, now = room.currentTime || 0;
+    rate(want > now + D.catchMs ? D.fast : now > want + T * D.aheadShare ? D.slowRate : 1);
   }
-  // the next pair of bulbs, if the way has come to it: one pair a tick, so they run on evenly
-  function bulb() {
-    if (lit >= bulbs.length || +bulbs[lit].dataset.k > p) return;
-    var k = bulbs[lit].dataset.k;
-    while (lit < bulbs.length && bulbs[lit].dataset.k === k) bulbs[lit++].classList.add("on");
-  }
-  // the pairs still dark, as time (ms): the end waits for them
-  function bulbsLeft() {
-    var n = 0, k = null;
-    for (var i = lit; i < bulbs.length; i++) if (bulbs[i].dataset.k !== k) { n++; k = bulbs[i].dataset.k; }
-    return n * D.bulbMs;
-  }
-  var bulbTimer = setInterval(bulb, D.bulbMs);
   function creep() {
     var t = (Date.now() - since) / 1000;
     light(from + (to - from) * D.creep.share * Math.max(share, 1 - Math.exp(-t / D.creep.tau)));
   }
-  var timer = setInterval(creep, D.creep.everyMs), ended = 0;
+  var timer = setInterval(creep, D.creep.everyMs);
   creep();
+  // the game is up: what is left of the chase runs in endMs, then the last bulbs one pair after another, the room to full light,
+  // the halos back to the home's size
+  function finish() {
+    go();
+    var now = room.currentTime || 0;
+    rate(Math.max(1, (T - now) / D.endMs));
+    var op = +getComputedStyle(dark).opacity;
+    room.cancel();
+    dark.style.opacity = "0";
+    dark.animate([{ opacity: op }, { opacity: 0 }], { duration: D.endMs + rest.length * D.bulbMs / 2, easing: "ease-in-out" });
+    var k = null, n = 0;
+    rest.forEach(function (el) {
+      if (el.dataset.k !== k) { n++; k = el.dataset.k; }
+      popAt(el, D.endMs * D.restAt + n * D.bulbMs);
+    });
+    var shrink = D.endMs * D.restAt + n * D.bulbMs + D.popMs;
+    bulbs.forEach(function (el) {
+      el.animate([{ opacity: 1, transform: "scale(" + D.halo + ")" }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: shrink, fill: "forwards", easing: "ease-in-out" });
+    });
+    endMs = shrink + D.haloMs;
+  }
 
   window.lbBoot = {
     step: function (name, part) {
@@ -67,7 +104,7 @@
       if (part !== undefined) { share = Math.max(share, part); return creep(); }
       from = D.steps[name]; to = D.steps[order[i + 1]] || 1; since = Date.now(); share = 0;
       light(from);
-      if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.add("fin"); }
+      if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.add("fin"); finish(); }
     },
     done: function (at) {
       clearInterval(timer);
@@ -77,12 +114,11 @@
       root.style.pointerEvents = "none";
       removeEventListener("resize", lay);
       if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
-      // the light has come to its full (its last move takes a moment), then the screen fades onto the home
+      // the last bulbs and the full light first, then the screen fades onto the home
       setTimeout(function () {
-        clearInterval(bulbTimer);
         root.classList.add("out");
         setTimeout(function () { root.remove(); }, D.fadeMs);
-      }, at ? Math.max(0, D.holdMs - (Date.now() - ended), bulbsLeft() ? bulbsLeft() + D.holdMs / 2 : 0) : 0);
+      }, at ? Math.max(0, Math.max(D.holdMs, endMs) - (Date.now() - ended)) : 0);
     },
     // once done() is called, the scene is on its way out (it fades and is removed): a «no connection» screen put in it would go with
     // it, so then the screen stands on its own

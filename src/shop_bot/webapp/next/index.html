@@ -16,14 +16,12 @@
 #lb-boot.art .full{opacity:1}
 #lb-boot .grp{position:absolute;left:0;top:0;width:100%;height:100%;animation:lbt 2.6s ease-in-out infinite}
 @keyframes lbt{50%{opacity:0.62}}
-#lb-boot .b{opacity:0;transform:scale(0.4);transition:opacity 0.3s ease-out,transform 0.3s ease-out;position:absolute;width:10.5%;height:5.86%;margin:-5.25% 0 0 -5.25%;background:radial-gradient(closest-side,#ffffff 12%,#ffec96 24%,rgba(255,214,107,0.5) 42%,rgba(255,184,28,0.16) 70%,rgba(255,184,28,0))}
-#lb-boot .b.on{opacity:1;transform:scale(1.7)}
-#lb-boot.fin .b.on{transform:none;transition:transform 0.6s ease-in-out}
-#lb-boot .dark{position:absolute;left:0;top:0;width:100%;height:100%;background:#09072b;opacity:var(--d,0.79);transition:opacity 1s linear}
+#lb-boot .b{opacity:0;transform:scale(0.4);position:absolute;width:10.5%;height:5.86%;margin:-5.25% 0 0 -5.25%;background:radial-gradient(closest-side,#ffffff 12%,#ffec96 24%,rgba(255,214,107,0.5) 42%,rgba(255,184,28,0.16) 70%,rgba(255,184,28,0))}
+#lb-boot .dark{position:absolute;left:0;top:0;width:100%;height:100%;background:#09072b;opacity:0.79}
 #lb-boot .veil{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(9,7,43,0.82);opacity:0;transition:opacity 0.6s}
 #lb-boot.lost .veil{opacity:1}
 #lb-boot.lost .grp{animation:none;opacity:0;transition:opacity 0.6s}
-@media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}#lb-boot .dark{transition-duration:.01s}}</style>
+@media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}}</style>
     <script type="module" crossorigin src="./assets/main-Bw3ul_8Y.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/Filter-Bnwa1G87.js">
     <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-Ca-KIHaO.js">
@@ -36,7 +34,7 @@
     <div id="app"></div>
     <div id="ui"></div>
     <div id="lb-boot" role="status" aria-busy="true"><div class="pic"><img class="pre" alt="" src="data:image/webp;base64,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"><img class="full" data-p="bg_curtain" alt=""><img class="full" data-p="bg_portal" alt=""><div class="dark"></div><div class="grp" style="animation-delay:0.00s"><b class="b" data-k="0.231" style="left:4.2%;top:9.9%"></b><b class="b" data-k="0.115" style="left:28.2%;top:9%"></b><b class="b" data-k="0.038" style="left:57.2%;top:5.9%"></b><b class="b" data-k="0.154" style="left:79.1%;top:10%"></b><b class="b" data-k="0.269" style="left:19.2%;top:16.6%"></b><b class="b" data-k="0.308" style="left:70.3%;top:20%"></b><b class="b" data-k="0.5" style="left:10.4%;top:41.2%"></b><b class="b" data-k="0.769" style="left:10.4%;top:52.7%"></b><b class="b" data-k="0.346" style="left:89.4%;top:34%"></b><b class="b" data-k="0.577" style="left:89.4%;top:45.6%"></b><b class="b" data-k="0.846" style="left:89.4%;top:57.2%"></b><b class="b" data-k="0.462" style="left:1.3%;top:40.2%"></b><b class="b" data-k="0.654" style="left:1.3%;top:48.8%"></b><b class="b" data-k="0.885" style="left:1.3%;top:57.7%"></b><b class="b" data-k="0.385" style="left:98.4%;top:36.1%"></b><b class="b" data-k="0.615" style="left:98.4%;top:46.2%"></b><b class="b" data-k="0.808" style="left:98.4%;top:54.6%"></b><b class="b" data-k="1" style="left:98.4%;top:64.2%"></b></div><div class="grp" style="animation-delay:-0.87s"><b class="b" data-k="0.192" style="left:11.7%;top:10.2%"></b><b class="b" data-k="0.077" style="left:36.2%;top:7.4%"></b><b class="b" data-k="0.077" style="left:64%;top:7.4%"></b><b class="b" data-k="0.192" style="left:87.4%;top:10.3%"></b><b class="b" data-k="0.269" style="left:80.3%;top:16.8%"></b><b class="b" data-k="0.346" style="left:10.4%;top:34%"></b><b class="b" data-k="0.577" style="left:10.4%;top:45.6%"></b><b class="b" data-k="0.846" style="left:10.4%;top:57.2%"></b><b class="b" data-k="0.423" style="left:89.4%;top:36.8%"></b><b class="b" data-k="0.692" style="left:89.4%;top:48.9%"></b><b class="b" data-k="0.962" style="left:89.4%;top:62.5%"></b><b class="b" data-k="0.538" style="left:1.3%;top:43.2%"></b><b class="b" data-k="0.731" style="left:1.3%;top:52.2%"></b><b class="b" data-k="0.923" style="left:1.3%;top:60.7%"></b><b class="b" data-k="0.462" style="left:98.4%;top:40.2%"></b><b class="b" data-k="0.654" style="left:98.4%;top:48.8%"></b><b class="b" data-k="0.885" style="left:98.4%;top:57.7%"></b></div><div class="grp" style="animation-delay:-1.73s"><b class="b" data-k="0.154" style="left:20%;top:10%"></b><b class="b" data-k="0.038" style="left:43.8%;top:5.9%"></b><b class="b" data-k="0.115" style="left:70.4%;top:8.8%"></b><b class="b" data-k="0.231" style="left:95.3%;top:10%"></b><b class="b" data-k="0.308" style="left:29.6%;top:20%"></b><b class="b" data-k="0.423" style="left:10.4%;top:36.8%"></b><b class="b" data-k="0.692" style="left:10.4%;top:48.9%"></b><b class="b" data-k="0.962" style="left:10.4%;top:62.5%"></b><b class="b" data-k="0.5" style="left:89.4%;top:41.2%"></b><b class="b" data-k="0.769" style="left:89.4%;top:52.7%"></b><b class="b" data-k="0.385" style="left:1.3%;top:36.1%"></b><b class="b" data-k="0.615" style="left:1.3%;top:46.2%"></b><b class="b" data-k="0.808" style="left:1.3%;top:54.6%"></b><b class="b" data-k="1" style="left:1.3%;top:64.2%"></b><b class="b" data-k="0.538" style="left:98.4%;top:43.2%"></b><b class="b" data-k="0.731" style="left:98.4%;top:52.2%"></b><b class="b" data-k="0.923" style="left:98.4%;top:60.7%"></b></div><div class="veil"></div></div></div><script>(function () {
-var D = {"art":"./assets/home/","w":922,"h":1652,"overscan":1.04,"anchorY":0.42,"below":0.58,"focusY":{"portrait":0.4,"landscape":0.5},"steps":{"start":0,"lang":0.08,"gl":0.16,"pics":0.26,"home":1},"creep":{"share":0.9,"tau":4.5,"everyMs":120},"curve":2,"dark0":0.79,"bulbMs":70,"holdMs":700,"fadeMs":400};
+var D = {"art":"./assets/home/","w":922,"h":1652,"overscan":1.04,"anchorY":0.42,"below":0.58,"focusY":{"portrait":0.4,"landscape":0.5},"steps":{"start":0,"lang":0.08,"gl":0.16,"pics":0.26,"home":1},"creep":{"share":0.9,"tau":4.5,"everyMs":120},"dark0":0.79,"darkCap":0.3,"chaseMs":4500,"cap":0.85,"catchMs":300,"fast":3,"slowRate":0.4,"aheadShare":0.3,"endMs":700,"restAt":0.6,"artWaitMs":1500,"bulbMs":70,"popMs":300,"popFrom":0.4,"halo":1.35,"haloMs":600,"holdMs":700,"fadeMs":400};
 var root = document.getElementById("lb-boot"), pic = root.querySelector(".pic");
 var q = new URLSearchParams(location.search), ua = navigator.userAgent, box = null;
 var leaving = false; // done() was called: the scene is fading out and will be removed
@@ -46,7 +44,7 @@ var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4;
 var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
 var left = 2; // the curtain and the portal show together
 [].forEach.call(root.querySelectorAll(".full"), function (im) {
-im.onload = function () { if (--left) return; root.classList.add("art"); };
+im.onload = function () { if (--left) return; root.classList.add("art"); go(); };
 im.setAttribute("fetchpriority", "high");
 im.src = D.art + im.dataset.p + (sharp ? "@2x" : "") + ".webp";
 });
@@ -59,29 +57,61 @@ pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + 
 lay();
 addEventListener("resize", lay);
 var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
-var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; }), lit = 0;
+var slow = +q.get("slow") || 1, T = D.chaseMs * slow, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+var dark = root.querySelector(".dark"), anims = [], ended = 0, endMs = 0;
+var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; });
+var pop = [{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: "scale(" + D.halo + ")" }];
+function popAt(el, delay) {
+return el.animate(pop, { duration: reduce ? 1 : D.popMs, delay: delay, fill: "both", easing: "ease-out" });
+}
+var rest = bulbs.filter(function (el) { return +el.dataset.k > D.cap; });
+bulbs.forEach(function (el) { if (+el.dataset.k <= D.cap) anims.push(popAt(el, (+el.dataset.k / D.cap) * T - D.popMs)); });
+var room = dark.animate([{ opacity: D.dark0 }, { opacity: D.darkCap }], { duration: T, fill: "both" });
+anims.push(room);
+var going = false;
+anims.forEach(function (a) { a.pause(); });
+function go() {
+if (going) return;
+going = true;
+anims.forEach(function (a) { a.play(); });
+}
+setTimeout(go, D.artWaitMs);
+function rate(r) {
+anims.forEach(function (a) { if (a.updatePlaybackRate) a.updatePlaybackRate(r); else a.playbackRate = r; });
+}
 function light(x) {
 if (x <= p) return;
 p = Math.min(x, 1);
-root.style.setProperty("--d", (D.dark0 * (1 - Math.pow(p, D.curve))).toFixed(3));
+root.style.setProperty("--d", (1 - p).toFixed(3));
+if (ended) return;
+var want = (Math.min(p, D.cap) / D.cap) * T, now = room.currentTime || 0;
+rate(want > now + D.catchMs ? D.fast : now > want + T * D.aheadShare ? D.slowRate : 1);
 }
-function bulb() {
-if (lit >= bulbs.length || +bulbs[lit].dataset.k > p) return;
-var k = bulbs[lit].dataset.k;
-while (lit < bulbs.length && bulbs[lit].dataset.k === k) bulbs[lit++].classList.add("on");
-}
-function bulbsLeft() {
-var n = 0, k = null;
-for (var i = lit; i < bulbs.length; i++) if (bulbs[i].dataset.k !== k) { n++; k = bulbs[i].dataset.k; }
-return n * D.bulbMs;
-}
-var bulbTimer = setInterval(bulb, D.bulbMs);
 function creep() {
 var t = (Date.now() - since) / 1000;
 light(from + (to - from) * D.creep.share * Math.max(share, 1 - Math.exp(-t / D.creep.tau)));
 }
-var timer = setInterval(creep, D.creep.everyMs), ended = 0;
+var timer = setInterval(creep, D.creep.everyMs);
 creep();
+function finish() {
+go();
+var now = room.currentTime || 0;
+rate(Math.max(1, (T - now) / D.endMs));
+var op = +getComputedStyle(dark).opacity;
+room.cancel();
+dark.style.opacity = "0";
+dark.animate([{ opacity: op }, { opacity: 0 }], { duration: D.endMs + rest.length * D.bulbMs / 2, easing: "ease-in-out" });
+var k = null, n = 0;
+rest.forEach(function (el) {
+if (el.dataset.k !== k) { n++; k = el.dataset.k; }
+popAt(el, D.endMs * D.restAt + n * D.bulbMs);
+});
+var shrink = D.endMs * D.restAt + n * D.bulbMs + D.popMs;
+bulbs.forEach(function (el) {
+el.animate([{ opacity: 1, transform: "scale(" + D.halo + ")" }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: shrink, fill: "forwards", easing: "ease-in-out" });
+});
+endMs = shrink + D.haloMs;
+}
 window.lbBoot = {
 step: function (name, part) {
 var i = order.indexOf(name);
@@ -89,7 +119,7 @@ if (i < 0 || ended) return;
 if (part !== undefined) { share = Math.max(share, part); return creep(); }
 from = D.steps[name]; to = D.steps[order[i + 1]] || 1; since = Date.now(); share = 0;
 light(from);
-if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.add("fin"); }
+if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.add("fin"); finish(); }
 },
 done: function (at) {
 clearInterval(timer);
@@ -99,10 +129,9 @@ root.style.pointerEvents = "none";
 removeEventListener("resize", lay);
 if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
 setTimeout(function () {
-clearInterval(bulbTimer);
 root.classList.add("out");
 setTimeout(function () { root.remove(); }, D.fadeMs);
-}, at ? Math.max(0, D.holdMs - (Date.now() - ended), bulbsLeft() ? bulbsLeft() + D.holdMs / 2 : 0) : 0);
+}, at ? Math.max(0, Math.max(D.holdMs, endMs) - (Date.now() - ended)) : 0);
 },
 lost: function () {
 if (leaving || !root.parentNode) return null;

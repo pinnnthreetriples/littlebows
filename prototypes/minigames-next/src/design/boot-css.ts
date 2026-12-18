@@ -3,7 +3,7 @@
 // move: the browser's compositor keeps them going while the game's script works. No `inset`, no `aspect-ratio`: Chrome 79.
 // The room's light: the home's foyer (the curtain and the gold portal) under one dark layer (.dark) whose opacity falls as the
 // game really loads (src/boot/loader.js sets --d on the screen); the portal's bulbs shine over the dark and come on one pair
-// after another with the loading (.on); at full light it is the home's backdrop.
+// after another on the browser's own clock, steered by the loading (src/boot/loader.js); at full light it is the home's backdrop.
 import { backdropLook } from "./parts/backdrop";
 import { bootLook as B } from "./parts/boot";
 import { hex, rgba } from "./tokens";
@@ -27,14 +27,12 @@ export function bootCss(): string {
 #lb-boot.art .full{opacity:1}
 #lb-boot .grp{${FILL};animation:lbt ${L.twinkleS}s ease-in-out infinite}
 @keyframes lbt{50%{opacity:${L.twinkle}}}
-#lb-boot .b{opacity:0;transform:scale(${L.popFrom});transition:opacity ${L.popS}s ease-out,transform ${L.popS}s ease-out;position:absolute;width:${pc(L.w)};height:${pc(L.w * ratio)};margin:${pc(-(L.w / 2))} 0 0 ${pc(-L.w / 2)};background:radial-gradient(closest-side,${hex("white")} 12%,${hex("gold4")} 24%,${rgba("gold6", 0.5)} 42%,${rgba("gold9", 0.16)} 70%,${rgba("gold9", 0)})}
-#lb-boot .b.on{opacity:1;transform:scale(${L.halo})}
-#lb-boot.fin .b.on{transform:none;transition:transform ${L.haloS}s ease-in-out}
-#lb-boot .dark{${FILL};background:${hex(K.color)};opacity:var(--d,${K.from});transition:opacity ${K.moveS}s linear}
+#lb-boot .b{opacity:0;transform:scale(${L.popFrom});position:absolute;width:${pc(L.w)};height:${pc(L.w * ratio)};margin:${pc(-(L.w / 2))} 0 0 ${pc(-L.w / 2)};background:radial-gradient(closest-side,${hex("white")} 12%,${hex("gold4")} 24%,${rgba("gold6", 0.5)} 42%,${rgba("gold9", 0.16)} 70%,${rgba("gold9", 0)})}
+#lb-boot .dark{${FILL};background:${hex(K.color)};opacity:${K.from}}
 #lb-boot .veil{${FILL};background:${rgba(K.color, B.lost.veil)};opacity:0;transition:opacity ${B.lost.fadeS}s}
 #lb-boot.lost .veil{opacity:1}
 #lb-boot.lost .grp{animation:none;opacity:0;transition:opacity ${B.lost.fadeS}s}
-@media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}#lb-boot .dark{transition-duration:.01s}}`;
+@media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}}`;
 }
 
 /** The screen's elements: back to front, the pictures, the dark over them, the bulbs shining over the dark, the veil of a lost

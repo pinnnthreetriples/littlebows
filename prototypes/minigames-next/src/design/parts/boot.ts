@@ -19,17 +19,22 @@ export const bootLook = {
   creep: { share: 0.9, tau: 4.5, everyMs: 120 },
   /** the dark: its colour, and how long the light takes to catch up with the loading's way (s): the light only ever grows,
    *  evenly, with no steps */
-  /*  curve: the light seen is the way to this power (the eye takes a dim light for more than it is: a straight line looks lit at once) */
   /*  from: how dark the room is at the start (the dark layer's alpha): the stage is seen dimly from the first moment, the bulbs
-   *  bring the rest (owner 2026-12-18: «сильно темно, надо чтобы начиналось с 5 кадра» — the frame with this much light) */
-  dark: { color: "night5", moveS: 1, curve: 2, from: 0.79 },
+   *  bring the rest (owner 2026-12-18: «сильно темно, надо чтобы начиналось с 5 кадра» — the frame with this much light); atCap:
+   *  how dark when the chase has lit its share (the full light comes with the game) */
+  dark: { color: "night5", from: 0.79, atCap: 0.3 },
+  /** the chase on the browser's own clock (it goes on while the game's script holds the page): a usual loading's time (ms), the
+   *  share of the bulbs it lights by itself (the rest wait for the game), how far behind the loading it may be before it runs
+   *  fast times faster (ms), how far ahead (share of its time) before it slows to slow; the end: what is left of it runs in endMs,
+   *  the last bulbs start at restAt of it; it starts when the stage's pictures are shown, or after artWaitMs anyway */
+  chase: { ms: 4500, cap: 0.85, catchMs: 300, fast: 3, slow: 0.4, ahead: 0.3, endMs: 700, restAt: 0.6, artWaitMs: 1500 },
   /** the bulbs of the portal (the home draws them too): size (share of the picture's width), how many groups twinkle apart,
    *  the dip of the twinkle (alpha), its period (s); they shine over the dark and come on one pair after another with the
    *  loading (owner 2026-12-18: «лампочки включались постепенно по мере загрузки»): the garland on top first, from its middle out
    *  (it is what a phone shows best), then the arch, then down the pillars; each one pops on in popS from popFrom of its size,
-   *  with a halo of halo times its size while the room is dark (back to the home's size in haloS at the end); one pair at most every everyMs, so a jump of the loading
-   *  is a quick run of bulbs, never a burst */
-  bulb: { w: 0.105, groups: 3, twinkle: 0.62, twinkleS: 2.6, popS: 0.3, popFrom: 0.4, everyMs: 70, halo: 1.7, haloS: 0.6 },
+   *  with a halo of halo times its size while the room is dark (back to the home's size in haloS at the end); the last ones (past the chase's share) come on at the end one pair
+   *  every everyMs */
+  bulb: { w: 0.105, groups: 3, twinkle: 0.62, twinkleS: 2.6, popS: 0.3, popFrom: 0.4, everyMs: 70, halo: 1.35, haloS: 0.6 },
   /** the lost connection (the «no connection» screen over the loading scene): the light goes out under this veil (alpha, s) */
   lost: { veil: 0.82, fadeS: 0.6, z: 10 },
   /** the end: at least this long between the last signal and the fade (the light reaches its full, ms), the fade of the screen (s), the slide to the home's place (s) */

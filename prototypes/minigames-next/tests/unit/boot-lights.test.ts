@@ -20,15 +20,17 @@ describe("loading light", () => {
     expect(Math.max(...k.map((b) => b.k))).toBe(1);
     const lowest = k.reduce((a, b) => (b.v > a.v ? b : a)), highest = k.reduce((a, b) => (b.v < a.v ? b : a));
     expect(highest.k).toBeLessThan(lowest.k);
-    expect(bootCss()).toContain("#lb-boot .b.on{opacity:1");
+    expect(bootCss(), "dark until the chase lights them").toContain("#lb-boot .b{opacity:0");
+    expect(B.chase.cap).toBeLessThan(1);
   });
 
   it("the start is dark and the light only grows to full", () => {
     expect(B.steps.start).toBeLessThan(0.1);
     expect(B.steps.home).toBe(1);
     const css = bootCss();
-    expect(css).toContain(`opacity:var(--d,${B.dark.from})`);
-    expect(css).toContain(`transition:opacity ${B.dark.moveS}s linear`);
+    expect(css).toContain(`opacity:${B.dark.from}}`);
+    expect(B.dark.atCap).toBeLessThan(B.dark.from);
+    expect(B.dark.atCap).toBeGreaterThan(0);
   });
 
   it("the curtains do not open any more", () => {
