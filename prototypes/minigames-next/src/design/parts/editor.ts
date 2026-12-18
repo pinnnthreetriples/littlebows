@@ -14,8 +14,9 @@ export const editorLook = {
     pad: space[3], gap: space[2], group: space[4],
     /** the tabs' strip and the page under it, from the column's top */
     tabsY: 104, bodyY: 156, bottomPad: space[8],
-    /** a strip of choices (the tabs, a prize's kind): a dark capsule, the chosen one on the violet glass */
-    seg: { h: 36, kindH: 32, pad: space[1], plate: { fill: "ink6", alpha: 0.8, rim: "gold5", rimAlpha: 0.4, rimW: 1 } },
+    /** a strip of choices (the tabs, a prize's kind): a dark capsule, the chosen one on the violet glass. The choices are of one
+     *  width while every word keeps `wordPad` from its sides; on a narrow strip each is as wide as its word needs */
+    seg: { h: 36, kindH: 32, pad: space[1], wordPad: space[1], plate: { fill: "ink6", alpha: 0.8, rim: "gold5", rimAlpha: 0.4, rimW: 1 } },
     /** a card: the wheel's numbers, a prize's line (its rim lights up when open), what opens under it */
     card: { r: radius.lg, fill: "violet16", alpha: 0.88, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
     cardOn: { r: radius.lg, fill: "violet16", alpha: 0.95, rim: "gold5", rimAlpha: 1, rimW: 1.5 },
@@ -29,7 +30,8 @@ export const editorLook = {
     prize: { h: 48, press: 0.98, icon: 28, pairUp: 8, pairDown: 10, pctW: 56, offAlpha: 0.55 },
     /** what opens under a prize's line: a box as wide as the line, `top` under it */
     body: { top: space[1], plate: { r: radius.lg, fill: "ink6", alpha: 0.85, rim: "gold5", rimAlpha: 0.3, rimW: 1 } },
-    /** a setting: its name, then at the end of the line the note (a chance), the value's box and the «?» */
+    /** a setting: its name, then at the end of the line the note (a chance), the value's box and the «?»; a name longer than
+     *  its room (a narrow screen) goes onto two lines, and the row grows to keep `gap` around them */
     row: { h: 40 },
     /** the «?»: a small round plate; lit while its hint is open */
     help: {

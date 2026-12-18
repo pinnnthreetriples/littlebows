@@ -17,8 +17,9 @@ export const profileLook = {
       teeth: [41.8, 17, 42.2, 0.6, 57.8, 0.6, 58.2, 17, 67.5, 20.9, 79.4, 9.5, 90.5, 20.6, 79.1, 32.5, 83, 41.8, 99.4, 42.2, 99.4, 57.8, 83, 58.2, 79.1, 67.5, 90.5, 79.4, 79.4, 90.5, 67.5, 79.1, 58.2, 83, 57.8, 99.4, 42.2, 99.4, 41.8, 83, 32.5, 79.1, 20.6, 90.5, 9.5, 79.4, 20.9, 67.5, 17, 58.2, 0.6, 57.8, 0.6, 42.2, 17, 41.8, 20.9, 32.5, 9.5, 20.6, 20.6, 9.5, 32.5, 20.9],
       pop: { rot: -90 },
     },
-    /** the ribbon "ПРОФИЛЬ": box width, scale, top (page y) */
-    ribbon: { w: 362, scale: 0.8, top: -6 },
+    /** the ribbon "ПРОФИЛЬ": box width, scale, top (page y). Its box keeps `free` from the column's sides: on a narrow
+     *  screen the ribbon is drawn smaller, so its tails do not lie on the back arrow and the gear */
+    ribbon: { w: 362, scale: 0.8, top: -6, free: 34 },
     /** the cards one under another, `gap` apart (the spacing scale), from the wallet's top */
     gap: space[3],
     /** the wallet: the player's card (owner 2026-12-14: one card, a quiet «ПОПОЛНИТЬ», no price of a spin; 2026-12-17:

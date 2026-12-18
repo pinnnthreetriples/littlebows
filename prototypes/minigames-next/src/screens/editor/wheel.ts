@@ -138,9 +138,9 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     };
 
     const kinds = new Container({ label: "kinds" });
-    const seg = segments(X.boxEnd, E.seg.kindH, KINDS.map((x) => ({ id: x, text: tk(LABEL[x]) })), k, (x) => tap(() => void commit(p.id, patchFor(x, PRIZE_KINDS[x].def)))());
+    const seg = segments(X.boxEnd, E.seg.kindH, KINDS.map((x) => ({ id: x, text: tk(LABEL[x]) })), k, (x) => tap(() => void commit(p.id, patchFor(x, PRIZE_KINDS[x].def)))(), E.row.h);
     seg.root.y = (E.row.h - seg.h) / 2;
-    const q = helpMark(hint === id("Kind"), help(id("Kind")).tap);
+    const q = helpMark(hint === id("Kind"), help(id("Kind")).tap, E.row.h);
     q.position.set(X.help, E.row.h / 2);
     kinds.addChild(seg.root, q);
     row("Kind", { root: kinds, h: E.row.h });
@@ -166,8 +166,8 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
 
     // the actions: up and down at the start of the line, «УБРАТЬ» at its end
     const acts = new Container({ label: "actions" });
-    const up = roundButton("up", tap(() => void move(p, "up")), i === 0);
-    const down = roundButton("down", tap(() => void move(p, "down")), i === pool.prizes.length - 1);
+    const up = roundButton("up", tap(() => void move(p, "up")), i === 0, A.size, { rowH: A.h, x: [Infinity, E.gap / 2] });
+    const down = roundButton("down", tap(() => void move(p, "down")), i === pool.prizes.length - 1, A.size, { rowH: A.h, x: [E.gap / 2, Infinity] });
     up.position.set(A.size / 2, A.h / 2);
     down.position.set(A.size + E.gap + A.size / 2, A.h / 2);
     const rm = textButton(tk("editor.remove"), "cap", tap(() => void remove(p)));
@@ -239,7 +239,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     });
     col.space(E.group - E.gap);
     const more = new Container({ label: "add" });
-    const plus = textButton(tk("editor.addPrize"), "gold", tap(() => void add()), { h: E.act.addH, minW: E.act.addMinW });
+    const plus = textButton(tk("editor.addPrize"), "gold", tap(() => void add()), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH });
     plus.position.set(w / 2, E.act.addH / 2);
     more.addChild(plus);
     col.put({ root: more, h: E.act.addH });

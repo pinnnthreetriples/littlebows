@@ -4,15 +4,25 @@ import gsap from "gsap";
 import { Container, Sprite, type Texture } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { sheetsLook } from "../../design/parts/sheets";
-import { ease, rgba, time } from "../../design/tokens";
+import { ease, legible, rgba, time } from "../../design/tokens";
 import { t as tr, type Key } from "../../services/i18n";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import { plate } from "../../ui/pixi/frames";
+import { screenHit, type HitBox, type Side } from "../../ui/pixi/hit";
 import { label, pressable, type Label } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 import { pill, smallButton } from "../sheets/parts";
 
 const E = editorLook.px;
+
+/** The tap zone of a part of a line: at least `touch.min` square on the SCREEN, but never into a neighbour. Vertically it keeps to its own
+ *  row (`rowH`: lines are stacked), along the line `x` is how far it may go before and after itself (the gap between two parts is shared). */
+function zone(c: Container, onTap: () => void, hit: HitBox, o: { rowH?: number; x?: Side } = {}): void {
+  pressable(c, onTap, { hit });
+  screenHit(c, hit, { x: o.x ?? E.gap / 2, y: Math.max(0, ((o.rowH ?? E.row.h) - hit.h) / 2) });
+}
+/** The parts of the «?» column (the «?», a cross) have the values' boxes at their start, `gap` away, and nothing tappable at the end. */
+const COLUMN_X: Side = [E.gap, Infinity];
 
 export const tk = (k: string, v?: Record<string, string | number>): string => tr(k as Key, v);
 
@@ -70,33 +80,49 @@ export function cut(text: string, role: "row" | "line" | "hot", room: number): L
   return l;
 }
 
-/** A strip of choices, `w` wide: the chosen one stands on the violet glass, a tap on another picks it. Origin: its top-left. */
-export function segments<K extends string>(w: number, h: number, items: readonly { id: K; text: string }[], value: K, onPick: (id: K) => void): Block {
+/** A strip of choices, `w` wide (`rowH`: the height of its row, its zone does not go past it; none: free): the chosen one stands on the violet glass, a tap on another picks it. Origin: its top-left. */
+export function segments<K extends string>(w: number, h: number, items: readonly { id: K; text: string }[], value: K, onPick: (id: K) => void, rowH = Infinity): Block {
   const S = E.seg, root = new Container({ label: "segments" });
   root.addChild(plate(w, h, S.plate));
-  const sw = (w - 2 * S.pad) / items.length;
+  const words = items.map((it) => label(it.text, it.id === value ? "cap" : "line", { align: "center" }));
+  // of one width while every word has its room; else each as wide as its word, the spare room shared (the words squeezed last)
+  const room = w - 2 * S.pad, even = room / items.length, sum = words.reduce((a, l) => a + l.textWidth, 0);
+  const fits = words.every((l) => l.textWidth + 2 * S.wordPad <= even);
+  const k = Math.min(1, Math.max(legible.squeeze, (room - items.length * 2 * S.wordPad) / sum));
+  let x = S.pad;
   items.forEach((it, i) => {
     const on = it.id === value, c = new Container({ label: it.id });
+    const sw = fits ? even : words[i].textWidth * k + (room - sum * k) / items.length;
+    if (!fits) words[i].scale.x = k;
     if (on) {
       const glass = pill(sw, h - 2 * S.pad, "cap");
       glass.position.set(-sw / 2, -(h - 2 * S.pad) / 2);
       c.addChild(glass);
     }
-    c.addChild(label(it.text, on ? "cap" : "line", { align: "center" }));
-    c.position.set(S.pad + sw * (i + 0.5), h / 2);
-    if (!on) pressable(c, () => onPick(it.id), { hit: { x: -sw / 2, y: -h / 2, w: sw, h } });
+    c.addChild(words[i]);
+    c.position.set(x + sw / 2, h / 2);
+    x += sw;
+    if (!on) {
+      const hit = { x: -sw / 2, y: -h / 2, w: sw, h };
+      pressable(c, () => onPick(it.id), { hit });
+      // the whole segment of the bar, at least `touch.min` high on the screen: a low bar's zone goes above and below it
+      screenHit(c, hit, { x: 0, y: (rowH - h) / 2 });
+    }
     root.addChild(c);
   });
   return { root, h };
 }
 
-/** The «?» of a setting: lit while its hint is open. Origin: its middle. */
-export function helpMark(on: boolean, onTap: () => void): Container {
+/** The «?» of a setting: lit while its hint is open; `rowH`: the height of its row (its zone does not go past it; none: free). Origin: its middle. */
+export function helpMark(on: boolean, onTap: () => void, rowH = Infinity): Container {
   const H = E.help, c = new Container({ label: "help" });
   const p = plate(H.size, H.size, on ? H.on : H.off);
   p.anchor.set(0.5);
   c.addChild(p, label("?", "hot", { align: "center" }));
-  pressable(c, onTap, { hit: { x: -H.size / 2, y: -H.size / 2, w: H.size, h: H.size } });
+  const hit = { x: -H.size / 2, y: -H.size / 2, w: H.size, h: H.size };
+  pressable(c, onTap, { hit });
+  // at least `touch.min` wide on the screen (the values' box stands `gap` before it), but only as high as its own row: the rows are stacked
+  screenHit(c, hit, { x: COLUMN_X, y: (rowH - H.size) / 2 });
   return c;
 }
 
@@ -124,7 +150,7 @@ export function hintBlock(w: number, text: string): Block {
 }
 
 /** The box of a value: a number in gold (`mid`: a wider box for a long one), or (`plain`) a name in ordinary letters in the wide box. A tap changes it. */
-export function valueBox(text: string, onTap: () => void, kind: "num" | "mid" | "plain" = "num"): Control {
+export function valueBox(text: string, onTap: () => void, kind: "num" | "mid" | "plain" = "num", rowH?: number): Control {
   const V = E.value, plain = kind === "plain", w = plain ? V.wide : kind === "mid" ? V.mid : V.w, c = new Container({ label: "value" }) as Control;
   const p = plate(w, V.h, V.plate);
   p.anchor.set(0.5);
@@ -132,12 +158,12 @@ export function valueBox(text: string, onTap: () => void, kind: "num" | "mid" | 
   if (plain) word.x = -(word as Label).textWidth / 2;
   c.addChild(p, word);
   c.w = w;
-  pressable(c, onTap, { hit: { x: -w / 2, y: -V.h / 2, w, h: V.h } });
+  zone(c, onTap, { x: -w / 2, y: -V.h / 2, w, h: V.h }, { rowH });
   return c;
 }
 
 /** A switch: green with the knob at the end when on. A tap turns it. Origin: its middle. */
-export function toggle(on: boolean, onTap: () => void): Control {
+export function toggle(on: boolean, onTap: () => void, rowH?: number): Control {
   const T = E.toggle, c = new Container({ label: "toggle" }) as Control;
   const track = plate(T.w, T.h, on ? T.on : T.off), knob = plate(T.knob, T.knob, on ? T.knobOn : T.knobOff);
   track.anchor.set(0.5);
@@ -145,36 +171,36 @@ export function toggle(on: boolean, onTap: () => void): Control {
   knob.x = (on ? 1 : -1) * (T.w - T.h) / 2;
   c.addChild(track, knob);
   c.w = T.w;
-  pressable(c, onTap, { hit: { x: -T.w / 2, y: -T.h / 2, w: T.w, h: T.h } });
+  zone(c, onTap, { x: -T.w / 2, y: -T.h / 2, w: T.w, h: T.h }, { rowH });
   return c;
 }
 
-/** A button with a word: gold for the main action, violet for the others; `off`: pale, takes no taps. Origin: its middle. */
-export function textButton(text: string, kind: "gold" | "cap", onTap: () => void, o: { h?: number; w?: number; minW?: number; off?: boolean } = {}): Control {
+/** A button with a word: gold for the main action, violet for the others; `off`: pale, takes no taps; `rowH`: the height of its line (the actions' line: none). Origin: its middle. */
+export function textButton(text: string, kind: "gold" | "cap", onTap: () => void, o: { h?: number; w?: number; minW?: number; off?: boolean; rowH?: number } = {}): Control {
   const b = smallButton(text, { kind, h: o.h ?? E.act.rmH, w: o.w, minW: o.minW, fit: o.w ? o.w - 2 * E.pad : undefined, sheen: false });
   b.pivot.set(b.w / 2, b.h / 2);
   if (o.off) b.alpha = E.act.offAlpha;
-  else pressable(b, onTap, { hit: { x: 0, y: 0, w: b.w, h: b.h } });
+  else zone(b, onTap, { x: 0, y: 0, w: b.w, h: b.h }, { rowH: o.rowH ?? E.act.h });
   return b as unknown as Control;
 }
 
 /** A sign that is a button (remove a sector, a step); `off`: pale, takes no taps. Origin: its middle. */
-export function signButton(kind: Glyph, onTap: () => void, off = false): Container {
+export function signButton(kind: Glyph, onTap: () => void, off = false, rowH?: number): Container {
   const c = new Container({ label: kind }), H = E.help.size;
   c.addChild(glyph(kind));
   if (off) c.alpha = E.act.offAlpha;
-  else pressable(c, onTap, { hit: { x: -H / 2, y: -H / 2, w: H, h: H } });
+  else zone(c, onTap, { x: -H / 2, y: -H / 2, w: H, h: H }, { rowH, x: COLUMN_X });
   return c;
 }
 
 /** A box with a sign (a prize goes up or down; `w`: as wide as a value's box, to add one more); `off`: pale, takes no taps. Origin: its middle. */
-export function roundButton(kind: Glyph, onTap: () => void, off = false, w: number = E.act.size): Container {
+export function roundButton(kind: Glyph, onTap: () => void, off = false, w: number = E.act.size, o: { rowH?: number; x?: Side } = {}): Container {
   const A = E.act, c = new Container({ label: kind });
   const p = plate(w, A.size, E.value.plate);
   p.anchor.set(0.5);
   c.addChild(p, glyph(kind));
   if (off) c.alpha = A.offAlpha;
-  else pressable(c, onTap, { hit: { x: -w / 2, y: -A.size / 2, w, h: A.size } });
+  else zone(c, onTap, { x: -w / 2, y: -A.size / 2, w, h: A.size }, o);
   return c;
 }
 
@@ -184,18 +210,35 @@ export const lines = (w: number): { help: number; boxEnd: number } => ({ help: w
 /** One setting: its name at the start; at the end of the line a note (a chance), the value's box and the «?», each on its own line of the page. */
 export function settingRow(w: number, o: { title: string; help: { on: boolean; tap: () => void }; note?: string; control: Control }): Block {
   const R = E.row, root = new Container({ label: "setting" }), X = lines(w);
-  const name = label(o.title, "row");
-  name.y = R.h / 2;
-  const q = helpMark(o.help.on, o.help.tap);
-  q.position.set(X.help, R.h / 2);
-  o.control.position.set(X.boxEnd - o.control.w / 2, R.h / 2);
+  const n = o.note ? label(o.note, "hot", { align: "right" }) : null;
+  // the name's room: up to the note (or the box), `gap` before it; a longer name goes onto two lines
+  const room = X.boxEnd - o.control.w - E.gap - (n ? n.textWidth + E.gap : 0);
+  let name = label(o.title, "row");
+  if (name.textWidth > room) {
+    name.destroy();
+    name = label(o.title, "row", { wrap: room });
+    // lines of about one length: the narrowest column that keeps their number
+    for (let cw = room - E.gap; cw > room / 2; cw -= E.gap) {
+      const even = label(o.title, "row", { wrap: cw });
+      if (even.height > name.height) {
+        even.destroy();
+        break;
+      }
+      name.destroy();
+      name = even;
+    }
+  }
+  const h = Math.max(R.h, name.height + E.gap);
+  name.y = h / 2;
+  const q = helpMark(o.help.on, o.help.tap, h);
+  q.position.set(X.help, h / 2);
+  o.control.position.set(X.boxEnd - o.control.w / 2, h / 2);
   root.addChild(name, o.control, q);
-  if (o.note) {
-    const n = label(o.note, "hot", { align: "right" });
-    n.position.set(X.boxEnd - o.control.w - E.gap, R.h / 2);
+  if (n) {
+    n.position.set(X.boxEnd - o.control.w - E.gap, h / 2);
     root.addChild(n);
   }
-  return { root, h: R.h };
+  return { root, h };
 }
 
 /** The server's refusal, on the sheets' red plaque, `w` wide. */
@@ -215,7 +258,8 @@ export function titleBlock(w: number, text: string, help?: { on: boolean; tap: (
   s.position.set(E.pad, E.title.h / 2);
   root.addChild(s);
   if (help) {
-    const q = helpMark(help.on, help.tap);
+    // the name's line has only `gap` before the next block: its zone takes half of it on each side
+    const q = helpMark(help.on, help.tap, E.title.h + E.gap);
     q.position.set(E.pad + X.help, E.title.h / 2);
     root.addChild(q);
   }

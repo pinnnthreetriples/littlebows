@@ -4,7 +4,7 @@
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { winLook } from "../../design/parts/win";
-import { rgba } from "../../design/tokens";
+import { rgba, touch } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import { Sheen } from "../../ui/pixi/frames";
@@ -162,7 +162,7 @@ export class DiscountRows {
 
   // ------------------------------------------------------------------ 1 / 3 / 5 / 10
   private buildChips(): void {
-    const C = D.chip;
+    const C = D.chip, hitH = Math.max(C.h, touch.min / this.stage); // the tap zone is 48 px on the screen, whatever the stage's scale
     C.values.forEach((n, i) => {
       const holder = new Container({ label: `chip${n}` });
       holder.position.set(CX + (i - (C.values.length - 1) / 2) * C.pitch, D.y.chips);
@@ -173,7 +173,7 @@ export class DiscountRows {
       const btn = new Container({ label: "plate" });
       btn.addChild(rest, on);
       btn.position.set(-C.w / 2, -C.h / 2);
-      pressable(holder, () => this.setQty(n, 1), { hit: { x: -C.pitch / 2, y: -C.h / 2, w: C.pitch, h: C.h } });
+      pressable(holder, () => this.setQty(n, 1), { hit: { x: -C.pitch / 2, y: -hitH / 2, w: C.pitch, h: hitH } });
       holder.addChild(btn, new Sticker({ text: String(n), role: "num" }));
       this.chips.push({ n, holder, rest, on, sheen });
       this.later.push(holder);

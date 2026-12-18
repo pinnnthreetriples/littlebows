@@ -19,8 +19,9 @@ export const sheetsLook = {
     /** on a screen lower than `under` the lines stand closer: the same room above the first line and between them */
     tight: { under: 560, padTop: space[3], gap: 6 },
     dim: { funnel: 0.74, home: 0.72 },
-    /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size */
-    ribbon: { pivotX: 181, pivotY: 42, top: -110, scale: 0.96 },
+    /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size; on a screen narrower
+     *  than the holder (`w`) at that size it shrinks to stand `side` off the screen's edges (at 320 its tails were cut) */
+    ribbon: { pivotX: 181, pivotY: 42, top: -110, scale: 0.96, w: 362, side: 6 },
     /** the cross: size, the inner cross, its place from the panel's inside (right, top): over the ribbon's right
      *  shoulder, as in the win window */
     close: { size: 44, inner: 22, right: -22, top: -104 },

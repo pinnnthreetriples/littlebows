@@ -162,7 +162,7 @@ class Sapper implements Scene {
     this.sync();
     this.place(this.L);
     // the words of the first moment have their plate made before the scene shows (it is made where nothing moves yet)
-    this.callout?.prepare(this.lineText());
+    this.callout?.prepare(this.lineText(), this.shortText());
   }
 
   enter(): void {
@@ -240,7 +240,7 @@ class Sapper implements Scene {
     this.shade.resize(W, H);
     this.callout?.resize(W, H);
     const BK = playLook.back;
-    this.arrow.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + BK.top + BK.edge);
+    this.arrow.position.set(l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, l.safe.top + homeLook.comp.topInset + homeLook.starsChip.h / 2);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
     this.placeWallet();
     const w = this.winFit();
@@ -250,7 +250,7 @@ class Sapper implements Scene {
   /** the wallet ends at the margin across from the arrow */
   private placeWallet(): void {
     const l = this.L, row = this.wallet;
-    row.position.set(l.rtl ? l.margin - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - homeLook.starsChip.w, l.safe.top + L.hud.top);
+    row.position.set(l.rtl ? l.margin - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - homeLook.starsChip.w, l.safe.top + homeLook.comp.topInset);
   }
   /** the win window's own stage (390 × 700), as the wheel's */
   private winFit(): { x: number; y: number; s: number } {
@@ -285,6 +285,10 @@ class Sapper implements Scene {
     const paid = !this.turns.play && nextSpin() === "stars";
     return this.line === "start" ? (paid ? tr("sapper.price", { price: num(getWallet().price) }) : tr("sapper.start")) : tr(`sapper.${this.line}`);
   }
+  /** the first line's shorter wording, for a window too narrow for it (the others are short already) */
+  private shortText(): string | undefined {
+    return this.line === "start" && this.lineText() === tr("sapper.start") ? tr("sapper.start.short") : undefined;
+  }
   private write(say = false): void {
     if (!this.built) return;
     const text = this.lineText();
@@ -293,7 +297,7 @@ class Sapper implements Scene {
     if (!this.callout) this.hint.text = text;
     if (!this.callout) return;
     // the words stand up when a line changes (not at every change of the wallet), or when what they say has changed while they stand
-    if (say || (this.callout.shown && this.callout.text !== text)) this.callout.show(text, this.line === "start" ? "start" : this.line === "bomb" || this.line === "won" ? "end" : "line");
+    if (say || (this.callout.shown && this.callout.text !== text)) this.callout.show(text, this.line === "start" ? "start" : this.line === "bomb" || this.line === "won" ? "end" : "line", this.shortText());
   }
 
   // ---- the game ----

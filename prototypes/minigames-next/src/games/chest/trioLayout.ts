@@ -60,6 +60,8 @@ export function trioLayout(W: number, H: number): TrioLayout {
   const base = midTop + r.sizes[1] * (C.topK + C.baseK) - C.forward;
   const at = r.dx.map((dx, i) => ({ x: cx + dx, y: base + (i === 1 ? C.forward : 0) - r.sizes[i] * C.baseK }));
   const podium = { x: cx, y: base + P.stand * r.pk, k: r.pk };
-  const resultY = blockTop - L.result.reserve / 2;
+  // in its room over the buttons; a low screen packs the podium into that room, so the line goes down clear of its rim
+  // (after a choice the upper button's frame starts lower than its box)
+  const resultY = Math.max(blockTop - L.result.reserve / 2, podium.y + P.below * r.pk + L.result.clear);
   return { rk, ribbonY: y0, hintY, sizes: r.sizes, at, base, rowW: r.rowW, podium, sell: btn.sell, all: btn.all, exits: btn.exits, resultY };
 }

@@ -26,6 +26,7 @@ import { type WalletCard, gearButton, emptyState, historyRow, walletCard, tile, 
 import { openTopup } from "./sheets";
 import { openWithdraw, withdrawLine } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
+import { screenHit } from "../ui/pixi/hit";
 import { pressable } from "../ui/pixi/kit";
 import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
@@ -170,6 +171,7 @@ class Profile implements Scene {
     const Mo = L.hist.more;
     this.moreBtn = smallButton(tr("profile.more"), { kind: "cap", h: Mo.h, minW: Mo.minW });
     pressable(this.moreBtn, () => !this.moved && void this.showMore());
+    screenHit(this.moreBtn, { x: 0, y: 0, w: this.moreBtn.w, h: this.moreBtn.h }, { y: Mo.gap / 2 });
     this.moreBtn.visible = false;
     this.histCard.inner.addChild(this.histTitle, this.list, this.moreBtn);
     this.cards.push(this.histCard);
@@ -213,8 +215,10 @@ class Profile implements Scene {
     this.backBtn.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     if (this.gear) this.gear.x = l.rtl ? L.back.x : cw - L.back.x;
-    this.ribbon.scale.set(L.ribbon.scale);
-    this.ribbonWrap.position.set(cw / 2 - (L.ribbon.w * L.ribbon.scale) / 2, L.ribbon.top - L.topPad);
+    // a narrow column: the ribbon is smaller, clear of the arrow and the gear
+    const rk = Math.min(L.ribbon.scale, (cw - 2 * L.ribbon.free) / L.ribbon.w);
+    this.ribbon.scale.set(rk);
+    this.ribbonWrap.position.set(cw / 2 - (L.ribbon.w * rk) / 2, L.ribbon.top - L.topPad);
     // the rows are as wide as the column: a new width draws them again
     if (was && was !== cw) this.renderRows(false);
     else this.layoutHistory();

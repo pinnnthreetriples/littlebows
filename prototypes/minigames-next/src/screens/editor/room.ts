@@ -134,7 +134,7 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     col.put(centred(w, textButton(tk("editor.addSector"), "cap", tap(() => {
       d.sectors.push({ ...NEW_SECTOR });
       again();
-    }), { h: E.act.addH, minW: E.act.addMinW, off: d.sectors.length >= L.sectors_max }), E.act.addH));
+    }), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH, off: d.sectors.length >= L.sectors_max }), E.act.addH));
     col.space(E.group - E.gap);
 
     page.group(col, tk("editor.roomSpin"), (c, rw) => {
@@ -150,7 +150,7 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     // saving: everything at once; nothing to save, or weights that sum to nothing: the button is pale
     if (!sum) col.put(errorBlock(w, tk("editor.noWeight")));
     if (err) col.put(errorBlock(w, err));
-    col.put(centred(w, textButton(tk("editor.save"), "gold", tap(() => void save()), { h: E.act.addH, w, off: !dirty() || !sum }), E.act.addH));
+    col.put(centred(w, textButton(tk("editor.save"), "gold", tap(() => void save()), { h: E.act.addH, w, rowH: E.act.addH, off: !dirty() || !sum }), E.act.addH));
   }
 
   render();

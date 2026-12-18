@@ -136,8 +136,10 @@ class Editor implements Scene {
     this.head.y = L.topPad;
     this.backBtn.position.set(l.rtl ? cw - L.back.x : L.back.x, L.back.y);
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
-    this.ribbon.scale.set(L.ribbon.scale);
-    this.ribbonWrap.position.set(cw / 2 - (L.ribbon.w * L.ribbon.scale) / 2, L.ribbon.top - L.topPad);
+    // a narrow column: the ribbon is smaller, clear of the arrow and the gear
+    const rk = Math.min(L.ribbon.scale, (cw - 2 * L.ribbon.free) / L.ribbon.w);
+    this.ribbon.scale.set(rk);
+    this.ribbonWrap.position.set(cw / 2 - (L.ribbon.w * rk) / 2, L.ribbon.top - L.topPad);
     if (this.tab) this.tabs();
     for (const t of Object.values(this.made)) t.setW(cw);
   }

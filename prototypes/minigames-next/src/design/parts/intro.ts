@@ -29,6 +29,8 @@ export const introLook = {
     padX: 20, padTop: 24, padBottom: 14, border: 20,
     /** words → button, button → bottom edge */
     gap: 8,
+    /** a card that does not fit its room even at the smallest scale (a short window) is laid out tighter: the same, with less air */
+    tight: { padX: 12, padTop: 16, padBottom: 10, gap: 4 },
     /** its button (the lamp button's «main» size, the same everywhere) */
     button: { w: 200 },
     /** the tail pointing at the window: width, height, colour, how far it starts inside the card's rim */

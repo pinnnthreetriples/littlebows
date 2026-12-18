@@ -21,6 +21,9 @@ export class Card extends Container {
   private frame: Frame | null = null;
   private tail = new Graphics();
   private cw = 0;
+  /** the card is laid out with its tight paddings (a short window) */
+  private tight = false;
+  private laid = false;
   /** the card's natural height at its width */
   private ch = 0;
 
@@ -34,15 +37,17 @@ export class Card extends Container {
 
   /** the words and the button laid out for a card `w` wide */
   private build(w: number): void {
-    if (w === this.cw) return;
+    if (w === this.cw && this.tight === this.laid) return;
     this.cw = w;
-    const text = this.words.layout(w - C.padX * 2);
-    this.ch = C.padTop + text.h + C.gap + this.button.h + C.padBottom;
+    this.laid = this.tight;
+    const P = this.tight ? C.tight : C;
+    const text = this.words.layout(w - P.padX * 2);
+    this.ch = P.padTop + text.h + P.gap + this.button.h + P.padBottom;
     this.frame?.destroy({ children: true });
     this.frame = panel(w, this.ch, C.border);
     this.body.addChildAt(this.frame, 0);
-    this.words.position.set(w / 2, C.padTop);
-    this.button.position.set(w / 2, C.padTop + text.h + C.gap + this.button.h / 2);
+    this.words.position.set(w / 2, P.padTop);
+    this.button.position.set(w / 2, P.padTop + text.h + P.gap + this.button.h / 2);
   }
 
   /** the panel's box on the screen (without the tail, which points into the window on purpose) */
@@ -55,20 +60,26 @@ export class Card extends Container {
   place(spot: Rect, W: number, top: number, bottom: number, m: number): void {
     // a card shrunk under its size above or below the window grows as wide as the screen lets it, so its words take fewer lines
     let side: Side = "below", s = 1;
-    for (let bw = Math.min(C.maxW, W - m * 2), pass = 0; pass < 2; pass++) {
-      this.build(bw);
-      const { cw, ch } = this;
-      const room: Record<Side, number> = {
-        below: (bottom - (spot.y + spot.h) - C.away) / ch,
-        above: (spot.y - C.away - top) / ch,
-        right: Math.min((W - m - (spot.x + spot.w) - C.away) / cw, (bottom - top) / ch),
-        left: Math.min((spot.x - C.away - m) / cw, (bottom - top) / ch),
-      };
-      side = "below";
-      for (const k of ["above", "right", "left"] as const) if (room[k] > room[side]) side = k;
-      s = Math.max(C.minScale, Math.min(1, room[side], (W - m * 2) / cw));
-      if (s >= 1 || side === "left" || side === "right") break;
-      bw = Math.max(bw, (W - m * 2) / s);
+    for (const tight of [false, true]) {
+      this.tight = tight;
+      let fits = 0;
+      for (let bw = Math.min(C.maxW, W - m * 2), pass = 0; pass < 2; pass++) {
+        this.build(bw);
+        const { cw, ch } = this;
+        const room: Record<Side, number> = {
+          below: (bottom - (spot.y + spot.h) - C.away) / ch,
+          above: (spot.y - C.away - top) / ch,
+          right: Math.min((W - m - (spot.x + spot.w) - C.away) / cw, (bottom - top) / ch),
+          left: Math.min((spot.x - C.away - m) / cw, (bottom - top) / ch),
+        };
+        side = "below";
+        for (const k of ["above", "right", "left"] as const) if (room[k] > room[side]) side = k;
+        fits = room[side];
+        s = Math.max(C.minScale, Math.min(1, room[side], (W - m * 2) / cw));
+        if (s >= 1 || side === "left" || side === "right") break;
+        bw = Math.max(bw, (W - m * 2) / s);
+      }
+      if (fits >= C.minScale) break;
     }
     const { cw, ch } = this;
     const w = cw * s, h = ch * s;

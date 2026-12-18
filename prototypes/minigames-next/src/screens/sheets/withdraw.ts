@@ -9,12 +9,13 @@ import { back, top } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { withdrawLook } from "../../design/parts/withdraw";
-import { palette } from "../../design/tokens";
+import { palette, touch } from "../../design/tokens";
 import { glow, haloNight } from "../../fx/textures";
 import { DAY, getWallet, getWithdraw, onWallet, withdraw } from "../../services/game";
 import { dayMonth, isRtl, num, time } from "../../services/i18n";
 import { DigitClock } from "../../ui/pixi/clock";
 import { plate } from "../../ui/pixi/frames";
+import { screenHit } from "../../ui/pixi/hit";
 import { label, pic, pressable } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Price, StarLine } from "../../ui/pixi/starLine";
@@ -151,6 +152,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       const b = smallButton(tk("wd.terms"), { kind: "cap", fit: cw });
       b.position.set(cx - b.w / 2, 0);
       pressable(b, openTerms);
+      screenHit(b, { x: 0, y: 0, w: b.w, h: b.h }, { y: touch.gap / 2 }); // the lamp button stands close under it: the gap is shared by halves
       ticks.push((t) => tickSmall(b, t));
       add(b, b.h);
     } else if (mode !== "done") {

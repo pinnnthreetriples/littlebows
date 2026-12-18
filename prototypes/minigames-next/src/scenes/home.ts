@@ -15,7 +15,7 @@ import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, fetchAhead, preload, tex, upload } from "../core/assets";
 import { enterRoom } from "../fx/portal";
-import { ease, grid, hex, palette, rgba, time } from "../design/tokens";
+import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -27,6 +27,7 @@ import { Backdrop } from "../ui/pixi/backdrop";
 import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
 import { label, legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
+import { screenHit } from "../ui/pixi/hit";
 import { blit } from "../ui/pixi/painter";
 import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
@@ -84,9 +85,9 @@ function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<
     c.roundRect(0, 0, w, h, H.card.radius);
     c.clip();
     const src = tex(art);
-    const s = Math.max((w + 16) / src.width, (h + 16) / src.height);
+    const s = Math.max((w + H.card.bleed) / src.width, (h + H.card.bleed) / src.height);
     const pw = src.width * s, phh = src.height * s;
-    blit(c, art, w / 2 - pw / 2, (h + 16) * H.card.focusY - H.card.shiftY - phh * H.card.focusY, pw, phh);
+    blit(c, art, w / 2 - pw / 2, (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY, pw, phh);
     const g = c.createLinearGradient(0, h - H.card.bandH, 0, h);
     g.addColorStop(0, rgba("ink5", 0));
     g.addColorStop(H.card.bandMidAt, rgba("ink5", H.card.bandMidAlpha));
@@ -380,6 +381,8 @@ class Home implements Scene {
     const name = user()?.first_name;
     if (name) av.accessibleTitle = name;
     pressable(av, () => void go("profile"), { hit: { ...H.top.avHit } });
+    // the narrow window draws it smaller: the zone grows back to the touch minimum on the screen, a gap short of the chips
+    screenHit(av, H.top.avHit, { x: touch.gap, y: touch.gap });
     av.label = "avatar";
     // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the star balance tops the stars up
     // (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
@@ -674,7 +677,7 @@ class Home implements Scene {
     const gw = (sideW - H.comp.cardGap) / 2;
     const gh = land ? Math.max(H.comp.landCardMin, Math.min(H.comp.landCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
     const heroTop = y;
-    const hw = land ? colW - sideW - 16 : colW;
+    const hw = land ? colW - sideW - H.comp.landGap : colW;
     const cx = land ? x0 + hw / 2 : W / 2;
     let k: number, compTop: number, oy: number, gy: number;
     if (land) {
@@ -739,10 +742,10 @@ class Home implements Scene {
     this.vig.position.set(W / 2, Hh * H.comp.vigY);
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
-    this.hudAt = { x: W - l.margin - H.starsChip.w, y: l.safe.top + 10 };
+    this.hudAt = { x: W - l.margin - H.starsChip.w, y: l.safe.top + H.comp.topInset };
     this.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
     const BK = playLook.back;
-    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + BK.top + BK.edge };
+    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + H.comp.topInset + H.starsChip.h / 2 };
     this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.tapHint.position.set(this.stageFit.x + playLook.tap.x * s, this.stageFit.y + playLook.tap.y * s);

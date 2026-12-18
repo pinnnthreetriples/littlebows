@@ -46,8 +46,9 @@ export const trioLook = {
     /** the pocket: a dark capsule with a fine gold rim inside the glass; the room around it up and down (`pad`), to the frame's star (`end`), to
      *  the word (`gap`), and from the other star to the word (`start`) */
     pocket: { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5, pad: 8, end: 13, gap: 8, start: 9 },
-    /** the room the line of the outcome needs between the podium and the buttons */
-    result: { reserve: 28 },
+    /** the room the line of the outcome needs between the podium and the buttons; its middle stands at least `clear`
+     *  under the podium's rim of lamps (on a low screen the rim reaches into that room: the line lay on it) */
+    result: { reserve: 28, clear: 12 },
     /** what a sale gives, in its pocket: the key's width and the gap after «+1» */
     line: { key: { w: 46, gap: 2 } },
     /** after a sale: the big key over the row (the «НУЖЕН КЛЮЧ» sheet's key in its light), its width as a share of the

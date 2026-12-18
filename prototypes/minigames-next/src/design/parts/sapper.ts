@@ -59,8 +59,6 @@ export const sapperLook = {
   stage: { w: 390, h: 844 },
   /** what of the stage is kept on every screen (from the hint's top to the nests' foot) and the room round it on the screen: under the wallet, over the bottom */
   keep: { top: 56, bottom: 814, under: 54, over: 6, most: 1.35 },
-  /** the arrow and the wallet stand this far from the top; the wallet's right end this far inside the margin */
-  hud: { top: 10 },
   /** the looks the owner chose (2026-12-18): the room's (`bgs`, 2: the open stage) and the words' in the middle (`callout.v`, 3: the wide plate) */
   chosen: { bg: 2, text: 3 },
   /** the words over the field: the plate's middle, its small jump when they change */

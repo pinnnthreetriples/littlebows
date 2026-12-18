@@ -5,10 +5,11 @@ import type { ArtName } from "../../design/art";
 import type { Rig } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
 import { typeSet } from "../../design/type-set";
-import { ease, rgba } from "../../design/tokens";
+import { ease, rgba, touch } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
 import { capsule, jelly, Sheen, Stripes } from "../../ui/pixi/frames";
+import { screenHit } from "../../ui/pixi/hit";
 import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { smooth } from "../../ui/pixi/smooth";
@@ -307,5 +308,6 @@ export function payRow(art: ArtName, word: string, w: number, onTap: () => void,
   row.addChild(pill(w, R.h, "cap"), icon, label);
   row.pivot.set(w / 2, R.h / 2);
   pressable(row, onTap, { scale: R.press, hit: { x: 0, y: 0, w, h: R.h } });
+  screenHit(row, { x: 0, y: 0, w, h: R.h }, { y: touch.gap / 2 });
   return row;
 }
