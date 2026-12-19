@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
+from shop_bot.repos.video_starter import VideoStarterRepo
 
 
 class DeckRepo:
@@ -33,6 +34,8 @@ class DeckRepo:
         await self.session.execute(
             delete(VideoIssue).where(VideoIssue.id.in_([issue.id for issue, _ in sold]))
         )
+        # a beginners' video given back comes next in the player's plan, not lost to it
+        await VideoStarterRepo(self.session).give_back(order.user_id, {link.id for _, link in sold})
         lines = order.content.splitlines()
         moved: dict[int, int] = {}
         for index, line in enumerate(lines):
