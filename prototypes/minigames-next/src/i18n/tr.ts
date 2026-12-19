@@ -6,6 +6,7 @@ const tr: Messages = {
   "home.triesTag": "{n, plural, other {#\u00A0ÇEVİRME}}",
   "home.forPrice": "{price}\u00A0★",
   "feed.player": "Oyuncu",
+  "home.practice": "👑 SAHİP MODU · hiçbir şey harcanmaz",
   "feed.videos": "{n, plural, other {#\u00A0video}}",
   "feed.tries": "{n, plural, other {#\u00A0çevirme}}",
   "feed.discount": "%{n} indirim",

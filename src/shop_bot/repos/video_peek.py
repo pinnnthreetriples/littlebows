@@ -42,6 +42,16 @@ class VideoPeekRepo:
             link_id: token for link_id, token in (await self.session.execute(stmt)).all() if token
         }
 
+    async def some_ready(self, limit: int) -> list[str]:
+        """Up to `limit` made pieces' tokens in a random order (the owner's practice)."""
+        stmt = (
+            select(VideoPeek.token)
+            .where(VideoPeek.state == "ready", VideoPeek.token.is_not(None))
+            .order_by(func.random())
+            .limit(limit)
+        )
+        return [t for t in (await self.session.scalars(stmt)).all() if t]
+
     async def shown(self, token: str) -> bool:
         """The piece of this name is made and not taken away."""
         stmt = select(VideoPeek.link_id).where(VideoPeek.token == token, VideoPeek.state == "ready")

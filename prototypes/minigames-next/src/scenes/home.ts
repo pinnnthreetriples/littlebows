@@ -33,7 +33,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, getOffer, getSectors, getWallet, getWithdraw, wantsWithdraw, withdrawOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, getOffer, getSectors, getWallet, getWithdraw, inPractice, keysShown, onPractice, pickSector, wantsWithdraw, withdrawOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -41,7 +41,7 @@ import { ApiError, dev, wording } from "../services/api";
 import { reloadOnce } from "../services/reload";
 import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
-import { K0, RO } from "../games/wheel/geometry";
+import { K0, RO, RS } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
 import { playLook } from "../design/parts/play";
@@ -176,6 +176,9 @@ class Home implements Scene {
   /** a press on the ruby in the hub (it is the spin button, owner 2026-12-16: no «КРУТИТЬ» over it), and a tap that came while
    *  the camera was still coming in: it spins once the wheel can */
   private hubDown: { x: number; y: number } | null = null;
+  /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
+  private glassDown: { x: number; y: number } | null = null;
+  private practiceTag: Container | null = null;
   private spinQueued = false;
   private hud = new Container({ label: "hud" });
   private gameWallet!: WalletRow;
@@ -242,6 +245,7 @@ class Home implements Scene {
   private door: HomeDoor | null = null;
   private doorAt = { x: 0, y: 0, k: 1 };
   private layoutStop: (() => void) | null = null;
+  private stopPractice: (() => void) | null = null;
   /** the first-visit tutorial while it is open (the page does not scroll, and nothing else answers a tap) */
   private intro: Intro | null = null;
   private introTried = false;
@@ -314,19 +318,26 @@ class Home implements Scene {
         this.hubDown = { x: e.global.x, y: e.global.y };
       } else if (this.grab.down(e.global.x, e.global.y)) {
         this.wheel.press();
+        this.glassDown = { x: e.global.x, y: e.global.y };
         onCancel(e.pointerId, () => this.grab.cancel());
       } else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
     });
     this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
     this.grabPad.on("pointerup", (e) => {
-      const d = this.hubDown;
-      this.hubDown = null;
+      const d = this.hubDown, g = this.glassDown;
+      this.hubDown = this.glassDown = null;
       if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.hubTap();
+      else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
       this.grab.up();
     });
     this.grabPad.on("pointerupoutside", () => {
-      this.hubDown = null;
+      this.hubDown = this.glassDown = null;
       this.grab.up();
+    });
+    this.stopPractice = onPractice(() => {
+      this.wheel.pick = -1;
+      this.layoutAll(layout());
+      if (this.door) this.door.keys = keysShown(getWallet().keys);
     });
     // during cruise a tap anywhere drives the wheel (the result is already decided; taps only change the show)
     this.root.on("pointerdown", (e) => {
@@ -399,9 +410,10 @@ class Home implements Scene {
    *  ticker at all (the layout gives its place to the hero); nothing in it is made up outside the demo. */
   private buildTicker(): void {
     const T = H.tickerBar;
-    const feed = winsFeed().filter((w) => w.n > 0 && w.kind in FEED_ART).slice(0, T.maxItems);
-    if (feed.length < T.minItems) return;
-    this.tickOn = true;
+    const all = winsFeed().filter((w) => w.n > 0 && w.kind in FEED_ART).slice(0, T.maxItems);
+    // too short a feed is no ticker; its capsule is still made for the owner's practice tag
+    this.tickOn = all.length >= T.minItems;
+    const feed = this.tickOn ? all : [];
     const cap = capsule(T.w, T.h);
     cap.label = "cap";
     // one cycle of the feed; copies follow it until a band of the widest column is covered at any moment of the run
@@ -438,7 +450,11 @@ class Home implements Scene {
       return x - x0;
     };
     this.tickW = cycle(0, this.tickRun);
-    for (let k = 1; k <= Math.ceil(H.comp.colMax / this.tickW); k++) cycle(k * this.tickW, this.tickRun);
+    if (this.tickW > 0) for (let k = 1; k <= Math.ceil(H.comp.colMax / this.tickW); k++) cycle(k * this.tickW, this.tickRun);
+    else this.tickW = 1;
+    const tag = label(tr("home.practice"), "hot");
+    tag.label = "practiceTag";
+    this.practiceTag = tag;
     const lamps: Sprite[] = [];
     for (const side of [0, 1]) {
       const off = pic("bulb_off", H.tickerBar.lampSize);
@@ -447,7 +463,7 @@ class Home implements Scene {
       off.label = on.label = side ? "lampR" : "lampL";
       lamps.push(off, on);
     }
-    this.tick.addChild(cap, this.tickRun, ...lamps, this.tickMask);
+    this.tick.addChild(cap, this.tickRun, ...lamps, this.tickMask, tag);
     this.tickRun.setMask({ mask: this.tickMask, channel: "alpha" });
     this.tickLampsOn = [lamps[1], lamps[3]];
     this.homeAnims.push({ el: this.tick, fn: (t) => {
@@ -652,8 +668,18 @@ class Home implements Scene {
     wallet.x = colW - H.starsChip.w;
     // ticker
     let y = top + H.starsChip.h + H.comp.gap;
-    this.tick.visible = this.tickOn && !compact && !land;
+    const practice = inPractice();
+    this.tick.visible = (this.tickOn || practice) && !compact && !land;
     if (this.tick.visible) {
+      this.tickRun.visible = !practice;
+      if (this.practiceTag) {
+        // in the middle of the band, between its lamps (smaller when the column is narrow)
+        const tag = this.practiceTag, room = colW - 2 * (H.layout.ticker.lampX + H.tickerBar.lampSize);
+        tag.visible = practice;
+        const own = tag.width / tag.scale.x;
+        tag.scale.set(Math.min(1, room / Math.max(1, own)));
+        tag.position.set(Math.round((colW - tag.width) / 2), H.layout.ticker.midY + H.tickerBar.textDy);
+      }
       this.tick.position.set(Math.round(x0), Math.round(y));
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
       cap.resize(colW, H.tickerBar.h);
@@ -884,7 +910,8 @@ class Home implements Scene {
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken), the tag keeps the count
     const none = !w.free && nx === "none";
     this.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
-    const tag = w.free ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
+    // the owner's practice spins for nothing: «БЕСПЛАТНО»
+    const tag = w.free || inPractice() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
     if (this.badgeTagText.text !== tag) {
       this.badgeTagText.text = tag;
       this.layoutTag();
@@ -1090,6 +1117,8 @@ class Home implements Scene {
       camSettled: camera.settled, z: this.wheel.S.z, meterVisible: st.visible, meterAlive: !st.spent, asked: this.asked,
       hands: [sh, th].some((h) => h.visible && h.alpha > playLook.swipe.shown),
       wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
+      // the owner's practice: a point on the sector under the pointer, the picked sector, the one under the pointer
+      pickAt: this.wheel.root.toGlobal({ x: 0, y: -RS * wheelLook.view.pick.probeR }), pick: this.wheel.pick, under: this.wheel.indexAt(),
     };
   }
 
@@ -1329,6 +1358,15 @@ class Home implements Scene {
   }
 
   /** a tap on the ruby spins; while the camera is still coming in it waits for it */
+  /** The owner's practice: a tap on a sector of the waiting wheel picks it (another tap on it: chance again). */
+  private pickAt(at: { x: number; y: number }): void {
+    if (this.mode !== "game" || this.busy || this.wheel.S.spinning || this.win || this.chestOpen) return;
+    const i = this.wheel.sectorAt(at);
+    if (i === null) return;
+    this.wheel.pick = pickSector("wheel", i) ?? -1;
+    haptic("tick");
+  }
+
   private hubTap(): void {
     if (this.busy && !this.wheel.S.spinning && !this.win && this.mode === "game" && !this.spinCtl) this.spinQueued = true;
     else void this.spin();
@@ -1473,7 +1511,7 @@ class Home implements Scene {
   private maybeDoor(): Promise<void> {
     const w = getWallet();
     if (this.door) {
-      this.door.keys = w.keys;
+      this.door.keys = keysShown(w.keys);
       markFound();
       return Promise.resolve();
     }
@@ -1485,7 +1523,7 @@ class Home implements Scene {
       this.door = d;
       // the way in is fetched behind the home's back; it goes to the GPU only at the tap
       fetchAhead("portal", H.timing.portalAhead);
-      d.keys = getWallet().keys;
+      d.keys = keysShown(getWallet().keys);
       this.page.addChildAt(d, this.page.getChildIndex(this.heroTap) + 1);
       this.placeDoor();
       gsap.from(d.scale, { x: 0, y: 0, ...H.timing.doorPop });
@@ -1563,7 +1601,7 @@ class Home implements Scene {
   private async openDoor(): Promise<void> {
     const d = this.door;
     if (!d || this.busy || this.mode !== "home") return;
-    if (getWallet().keys <= 0) {
+    if (getWallet().keys <= 0 && !inPractice()) {
       d.knock();
       // a newbie's locked door: «НУЖЕН КЛЮЧ» says how a key is got (a video sold in the chest); once the room is
       // known, it shows what it gives, and the way there leads through the game's wheel
@@ -1596,6 +1634,7 @@ class Home implements Scene {
   dispose(): void {
     this.leave();
     this.layoutStop?.();
+    this.stopPractice?.();
     this.loops.forEach((l) => l.kill());
     this.intro?.dispose();
     this.swipeHint.dispose();
