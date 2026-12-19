@@ -11,8 +11,10 @@ import { stakingLook } from "../../design/parts/staking";
 import { ease } from "../../design/tokens";
 import { getWallet } from "../../services/game";
 import { dayMonth, num, t as tr } from "../../services/i18n";
-import { label } from "../../ui/pixi/kit";
-import { stake, SUGGEST_DAYS, TERM, yieldOf, type Plan } from "../../services/staking";
+import { label, pressable } from "../../ui/pixi/kit";
+import { plate } from "../../ui/pixi/frames";
+import { askAmount } from "../../ui/dom/amountField";
+import { FLEX_PER100, lockPer100, stake, SUGGEST_DAYS, TERM, yieldOf, type Plan } from "../../services/staking";
 import { screenHit } from "../../ui/pixi/hit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Price, StarLine } from "../../ui/pixi/starLine";
@@ -30,7 +32,11 @@ export async function openStake(plan: Plan, want?: number): Promise<void> {
   const s = await Sheet.open({ title: tr(locked ? "stake.sheetLock" : "stake.sheetFlex"), tone: plan.best ? "epic" : "legend" });
   const cx = s.bw / 2, cw = s.inner, rows: Container[] = [];
   let y = B + K.layout.padTop + S.note.top;
-  const nt = note(tr(locked ? "stake.noteLock" : "stake.noteFlex"), cw);
+  // the plan in full (its card says only when the stars can be taken)
+  const about = locked
+    ? tr("stake.aboutLock", { a: num(lockPer100(TERM.min)), b: num(lockPer100(TERM.max)), from: TERM.min, to: TERM.max })
+    : tr("stake.aboutFlex", { n: num(FLEX_PER100) });
+  const nt = note(about, cw);
   nt.position.set(cx, y + nt.height / 2);
   s.content.addChild(nt);
   rows.push(nt);
@@ -69,12 +75,33 @@ export async function openStake(plan: Plan, want?: number): Promise<void> {
   const wanted = want === undefined ? -1 : amounts.indexOf(want);
   let pick = wanted >= 0 ? wanted : amounts.length ? Math.min(amounts.length - 1, Math.max(0, amounts.length - 2)) : -1;
 
-  // the chosen amount, big, and the income it brings
-  const big = new Price(num(amounts[pick] ?? plan.min), "big");
-  big.position.set(cx, y + S.amount.h / 2);
-  s.content.addChild(big);
-  rows.push(big);
+  // the chosen amount, big, in its field: a tap types an amount of the player's own with the phone's keys
+  let amount = amounts[pick] ?? plan.min;
+  const field = new Container({ label: "amount" }), F = S.field;
+  const box = plate(F.w, S.amount.h, { r: F.r, fill: F.fill, alpha: F.alpha, rim: F.rim, rimAlpha: F.rimAlpha, rimW: F.rimW });
+  box.position.set(-F.w / 2, -S.amount.h / 2);
+  const big = new Price(num(amount), "big");
+  field.addChild(box, big);
+  field.position.set(cx, y + S.amount.h / 2);
+  s.content.addChild(field);
+  rows.push(field);
   y += S.amount.h;
+  if (enough) {
+    const hint = label(tr("stake.own"), "line", { align: "center" });
+    hint.position.set(cx, y + F.hint / 2);
+    s.content.addChild(hint);
+    rows.push(hint);
+    y += F.hint;
+    pressable(field, () => {
+      const b = box.getBounds();
+      void askAmount(b, amount).then((v) => {
+        if (v === null) return;
+        if (v < plan.min || v > bal) return s.showError(tr("stake.ownRange", { min: num(plan.min), max: num(bal) }));
+        s.showError(null);
+        own(v);
+      });
+    });
+  }
 
   const chips = new Container({ label: "chips" });
   const cells: { rest: SmallButton; on: SmallButton; node: Container }[] = [];
@@ -121,17 +148,16 @@ export async function openStake(plan: Plan, want?: number): Promise<void> {
     y += S.keep.h;
   }
 
+  /** an amount typed by the player: no pill stands lit */
+  function own(v: number): void {
+    pick = amounts.indexOf(v);
+    if (pick >= 0) return choose(pick, true);
+    show(v, true);
+    cells.forEach((c) => gsap.to(c.on, { alpha: 0, duration: K.topup.on.duration, ease: ease.out }));
+  }
   function choose(i: number, animate: boolean): void {
     pick = i;
-    const v = amounts[i] ?? plan.min;
-    big.text = num(v);
-    const inc = yieldOf(plan, v, days), perDay = Math.floor((inc / Math.max(1, days)) * TENTHS) / TENTHS;
-    line.text = !enough ? tr("stake.low", { n: num(plan.min) }) : locked ? tr("stake.incSum", { n: num(inc), m: num(perDay) }) : tr("stake.incDay", { n: num(inc) });
-    keep.visible = bal - v > 0;
-    keepNone.visible = !keep.visible;
-    if (keep.visible) keep.text = tr("stake.keep", { n: num(bal - v) });
-    if (enough) cta.word.text = tr("stake.putN", { n: num(v) });
-    if (animate) gsap.fromTo(big.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: K.topup.on.duration, ease: ease.pop });
+    show(amounts[i] ?? plan.min, animate);
     cells.forEach((c, j) => {
       const on = j === i, d = animate ? K.topup.on.duration : 0;
       gsap.killTweensOf(c.on);
@@ -140,6 +166,19 @@ export async function openStake(plan: Plan, want?: number): Promise<void> {
       c.node.scale.set(K.rest.x, K.rest.y);
       if (on && animate) gsap.fromTo(c.node.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: d, ease: ease.pop });
     });
+  }
+  /** the amount big, the income it brings, what stays for the games, the button's word */
+  function show(v: number, animate: boolean): void {
+    amount = v;
+    big.text = num(v);
+    big.scale.set(Math.min(1, (F.w - 2 * F.pad) / Math.max(1, big.textWidth)));
+    const inc = yieldOf(plan, v, days), perDay = Math.floor((inc / Math.max(1, days)) * TENTHS) / TENTHS;
+    line.text = !enough ? tr("stake.low", { n: num(plan.min) }) : locked ? tr("stake.incSum", { n: num(inc), m: num(perDay) }) : tr("stake.incDay", { n: num(inc) });
+    keep.visible = bal - v > 0;
+    keepNone.visible = !keep.visible;
+    if (keep.visible) keep.text = tr("stake.keep", { n: num(bal - v) });
+    if (enough) cta.word.text = tr("stake.putN", { n: num(v) });
+    if (animate) gsap.fromTo(field.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: K.topup.on.duration, ease: ease.pop });
   }
 
   // «ВЛОЖИТЬ 500», or «ПОПОЛНИТЬ» while the balance is short of the plan's smallest stake
@@ -150,7 +189,7 @@ export async function openStake(plan: Plan, want?: number): Promise<void> {
         void openTopup();
         return;
       }
-      if (!stake(plan.id, amounts[pick], days)) return s.showError(tr("stake.low", { n: num(plan.min) }));
+      if (!stake(plan.id, amount, days)) return s.showError(tr("stake.low", { n: num(plan.min) }));
       haptic("win");
       s.close();
     },
@@ -165,3 +204,4 @@ export async function openStake(plan: Plan, want?: number): Promise<void> {
   s.present(y + B, rows);
   return s.done;
 }
+

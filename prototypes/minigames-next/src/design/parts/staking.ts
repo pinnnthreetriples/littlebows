@@ -21,22 +21,23 @@ export const stakingLook = {
       speed: { y: 258 },
       /** «ЗАБРАТЬ 3 ★»: the green jelly; a grey capsule «звезда через 4 ч» while less than a star dripped */
       btn: { y: 284, h: 50, w: 236, star: 22, offAlpha: 0.7 },
+      /** «+» beside it (put more stars in): its width, the gap between them; `word` the main button's word keeps from its ends */
+      plus: { w: 56, gap: space[3], word: space[3], dy: -2 },
       /** two dark pockets at the bottom, side by side `gap` apart: on the balance (the claimed stars fly to its star) and
        *  staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
     /** the block titles: `gap` over them, their content `below` under their middle */
     head: { gap: 36, below: 26 },
-    /** the word under the vault (stars can be taken out only after the withdrawal's days): a dark pocket with its line,
-     *  what the idle balance would bring (`gain` tall) and the gold reminder to keep a part for the games; `pad` inside,
-     *  `gap` between them */
-    promo: { pad: space[4], gap: space[3], gain: 32, r: 16, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, below: space[4] },
+    /** the window on the way in (sheets/stakeIntro): its line, what the idle balance would bring (`gain` tall), the gold
+     *  reminder for the games, `gap` between them, the button */
+    intro: { gap: space[4], gain: 44, cta: { ...cta.main, top: 2, bottom: -8 } },
     plan: {
-      h: 232, border: 14, cols: 2,
-      icon: { y: 42 }, coin: { w: 58 }, lock: { w: 44 },
-      /** the plan's name, its income, the line under it and the quiet line of its term */
-      title: { y: 88 }, price: { y: 118 }, sub: { y: 142 }, term: { y: 160 },
-      btn: { y: 180, h: 36, pad: space[5], word: space[3] },
+      h: 184, border: 14, cols: 2,
+      icon: { y: 40 }, coin: { w: 56 }, lock: { w: 42 },
+      /** the plan's name and the one line of when its stars can be taken (the numbers are in its sheet) */
+      title: { y: 86 }, term: { y: 112 },
+      btn: { y: 132, h: 36, pad: space[4], word: space[3] },
       /** «ВЫГОДНО» on the best plan's corner: a gold tag leaning a little, breathing */
       tag: { x: -8, y: 18, h: 26, deg: 8 },
       /** the best plan's own warm light under its frame */
@@ -44,15 +45,14 @@ export const stakingLook = {
     },
     mine: {
       border: 16, padX: 14, padTop: 14, padB: 14,
+      /** a stake on its 16 px grid: `pad` inside; the top two lines (`line1`, `line2` their middles) next to the picture
+       *  (its middle `top`, its column `box` wide and `gap` before the text); the lower line from `low` across the row:
+       *  the term's bar (`scale` of the sheets' bar, its words `text` under the bar's top) or the row's button */
       row: {
-        h: 78, gap: 8, r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
-        icon: { x: 30, coin: 40, lock: 30 },
-        title: { x: 60, y: 24 }, sub: { x: 60, y: 54 },
-        bar: { w: 104, scale: 0.7, gap: 8 },
-        /** the dripping income on the row's end and its small button under it */
-        inc: { right: 14, y: 24 }, act: { right: 12, h: 28 },
-        /** the least room between a line and what stands after it (the income, the button): a line with less takes its short wording */
-        room: 10,
+        h: 112, gap: space[3], r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
+        pad: space[4], top: 36, line1: 26, line2: 47,
+        icon: { box: 40, gap: space[3], coin: 40, lock: 30 },
+        low: 66, bar: { scale: 0.7, text: 32 }, act: { h: 32, star: 18 },
         /** a term that is over: the row stands first with a bright gold rim */
         done: { rimA: 1, rimW: 2.5 },
       },
@@ -71,7 +71,9 @@ export const stakingLook = {
     /** the sheet that puts stars in: the note, the chosen amount, the amounts to pick, the income line, the button */
     sheet: {
       note: { top: 1, gap: 14 },
-      amount: { h: 44 },
+      amount: { h: 52 },
+      /** the amount's field (a tap types the player's own amount): its box, the number's room inside, the hint under it */
+      field: { w: 200, r: 14, fill: "violet16", alpha: 0.85, rim: "gold5", rimAlpha: 0.7, rimW: 1.5, pad: space[3], hint: 22 },
       /** the locked plan: the term picked big, the date the stars come back under it, the slider under them */
       days: { h: 32, date: 20, gap: space[2] },
       slider: {
