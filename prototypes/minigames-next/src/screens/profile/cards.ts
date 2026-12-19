@@ -31,7 +31,7 @@ function beat(s: Sprite, delay = 0): Anim {
   };
 }
 /** a light glint that pulses (old `sparkle`) */
-function glint(w: number, x: number, y: number, delay: number): { s: Sprite; anim: Anim } {
+export function glint(w: number, x: number, y: number, delay: number): { s: Sprite; anim: Anim } {
   const s = pic("fx_glint", w);
   s.blendMode = "add";
   s.position.set(x, y);

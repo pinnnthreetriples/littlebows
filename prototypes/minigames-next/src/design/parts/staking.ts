@@ -36,13 +36,6 @@ export const stakingLook = {
     /** the window on the way in (sheets/stakeIntro): its line, what the idle balance would bring (`gain` tall), the gold
      *  reminder for the games, `gap` between them, the button */
     intro: { gap: space[4], gain: 44, cta: { ...cta.main, top: 2, bottom: -8 } },
-    /** the profile's card «СТЕЙКИНГ» between the tiles and the history */
-    card: {
-      h: 112, border: 14,
-      heap: { x: 62, y: 58, w: 78 },
-      title: { x: 114, y: 34 }, sub: { x: 114, y: 60 }, inc: { x: 114, y: 84, star: 18, gap: 4 },
-      arrow: { right: 40, y: 56, size: 32 },
-    },
     /** the sheet that puts stars in or takes them out: the note, the term (putting in), the chosen amount, the amounts to pick, the income line, the button */
     sheet: {
       note: { top: 1, gap: 14 },
@@ -75,7 +68,7 @@ export const stakingLook = {
     heap: { period: time.loop7, dy: 4 },
     crown: { period: time.loop5, from: 0.92, to: 1.1, deg: 8 },
     drip: { life: [time.loop2, time.loop5], fadeIn: 0.15, fadeOut: 0.45 },
-    /** digits of a star shown on the vault's and the card's counters */
+    /** digits of a star shown on the vault's counter */
     digits: 4,
     /** a digit rolls over (the old one up and out, the new one from below) */
     roll: { duration: time.medium3, ease: "outStrong" as const },
@@ -86,9 +79,5 @@ export const stakingLook = {
      *  in (`hold` s before it rises away); the sparks over a stake whose term just ended */
     pop: { dy: 44, duration: time.xlong2, hold: 2.4, at: 70, sparks: 18, h: 32, padX: 14, fill: "violet16", alpha: 0.9, rim: "gold5", rimAlpha: 0.6, rimW: 1.5 },
     claim: { n: 10, size: 22, duration: time.xlong2, stagger: 0.045, arc: 110, spread: 40, shrink: 0.35, bump: 1.16, bumpDuration: time.long3 },
-    /** the profile card's income dripping glint and its arrow nudging */
-    nudge: { period: time.loop4, dx: 4 },
-    /** the profile card's light behind its counter while there are whole stars to take */
-    ready: { w: 220, h: 80, alpha: 1, tint: "gold7", period: time.loop2 },
   },
 } as const;

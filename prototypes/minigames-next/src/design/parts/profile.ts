@@ -30,31 +30,38 @@ export const profileLook = {
       av: { size: 88, y: 64, glass: 0.72 },
       name: { y: 132, pair: 11 },
     },
-    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking in one block). One card, nothing boxed
-     *  inside it: the groups stand apart by air alone. Three layouts to choose from (`&sv=a|b|c` in the demo), each its rows'
-     *  middles from the card's top and its height (`h0`: without the staking's rows):
-     *  a — the stars to play big with «ПОПОЛНИТЬ», «из них к выводу» with «ВЫВЕСТИ» and the window's line, the staking's two rows;
-     *  b — the two accounts side by side, each over its button, the staking's two rows;
-     *  c — the stars to play on the middle over one wide «ПОПОЛНИТЬ», then rows that lead on: к выводу ›, в стейкинге ›. */
+    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking). One card with one hero, one button and
+     *  two ways on (after the references the owner asked for: a tap game's hero number over its one action, a casual
+     *  game's vault panel, a savings jar that shows its state by itself). Top down, middles from the card's top unless said:
+     *  the big star in its turning light, the number of stars that can be played, «ПОПОЛНИТЬ», then two gold chips of the
+     *  wallet's look side by side, each with its word under it: the chest of the wins (the stars that can be taken out)
+     *  and the heap (the stars staked; only while staking is on, else the chest's chip stands alone on the middle). */
     stars: {
-      border: 16, pad: space[5],
-      /** the main number is the role's letters this much bigger; the stars before the numbers; the room between a word and its number */
-      zoom: 1.25, star: { main: 32, out: 22, row: 16 }, gap: space[2], word: space[2],
-      /** «ПОПОЛНИТЬ», «ВЫВЕСТИ», «ЗАБРАТЬ»: their heights; the least width of the first two; a word keeps `side` from the ends of
-       *  a button of a set width. Layout a: «ПОПОЛНИТЬ» stands beside the number with `wide` of room, with less room around its
-       *  word down to `narrow`, and under the number below that */
-      btn: { topup: 42, out: 36, claim: 34, minW: 118, side: space[3], wide: 164, narrow: 142 },
-      /** «›» at the end of a row that leads on */
-      arrow: { size: 22 },
-      /** digits of a star the dripping income shows here */
-      digits: 3,
-      /** the rows that lead on are pressed this far around their words */
-      hit: 14,
-      /** an empty «к выводу»: its words and number this pale */
-      off: 0.5,
-      a: { cap1: 28, main: 58, cap2: 102, out: 128, status: 152, stake: 194, income: 224, h: 258, h0: 178 },
-      b: { cap: 28, num: 58, status: 84, lineH: 13, btn: 106, btnH: 40, gap: space[3], stake: 186, income: 216, h: 250, h0: 168 },
-      c: { cap: 28, main: 62, btn: 90, btnH: 44, btnW: 230, out: 168, status: 190, stake: 230, income: 256, h: 292, h0: 216 },
+      border: 16, pad: space[4], h: 350,
+      hero: {
+        y: 80, star: 94,
+        rays: { size: 236, tint: "gold7", alpha: 0.3, turn: 40 },
+        glow: { w: 230, h: 170, tint: "gold8", alpha: 0.5 },
+        /** glints around the star: [x, y, width, delay] */
+        glints: [[-50, -26, 22, 0], [48, -34, 18, -1.3], [56, 22, 14, -2.4]],
+      },
+      num: { y: 154, side: space[5] },
+      /** «ПОПОЛНИТЬ»: its top, height, width (never wider than the card's inside) */
+      btn: { y: 186, h: 48, w: 232 },
+      /** the chips: their top, height, the gap between them; the picture at a chip's start (`iconS` in a chip narrower
+       *  than `narrow`; the chest's star looks out of the open box: its share of the box's width and how far up);
+       *  the words under them; a pressed chip */
+      chips: {
+        y: 258, h: 48, gap: space[3], capY: 322, press: 0.96,
+        icon: 46, iconS: 38, narrow: 140, bstar: 0.46, bstarUp: 0.17,
+      },
+      /** the sign on a chip's top end corner (its middle `in` from the chip's end and `down` from its top; a wide one
+       *  hangs `out` past the end at most): the stopwatch (the withdrawal window counts), the check (the stars can be
+       *  taken out now); the check breathes between these scales */
+      sign: { size: 26, in: 12, out: 4, down: 4, from: 0.94, to: 1.08 },
+      watch: { size: 24, btn: 9.6, btnY: -13.6, hand: 3.2, handY: 1.6, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 },
+      /** the staking's income that can be taken («+3»): a green pill in the sign's place */
+      pill: { h: 22, pad: space[2], fill: "green8", fillA: 1, rim: "green3", rimW: 1.5 },
     },
     mini: {
       h: 133, border: 14,

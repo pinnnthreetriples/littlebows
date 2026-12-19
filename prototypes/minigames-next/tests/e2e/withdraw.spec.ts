@@ -1,5 +1,5 @@
-// The withdrawal of stars (demo: &wd=none|run|ready, &wdleft=<days>, &wdask=1, the balance from &bal). Every window size ×
-// ru, de, ar: the profile's «ВЫВЕСТИ» with its line and the sheet in each state — no text off the screen, under the game's
+// The withdrawal of stars (demo: &wd=none|run|ready, &wdleft=<days>, &wdask=1, the stars that can be taken out from &out). Every window size ×
+// ru, de, ar: the profile with its «К ВЫВОДУ» tile and the sheet it opens in each state — no text off the screen, under the game's
 // rule (legible) or on another text. Then the flows on the phone: «ВЫВЕСТИ» takes the whole balance once (a double tap
 // too), writes «Вывод звёзд» into the history and shows the result; under the least withdrawal there is no such button;
 // the last day's sheet opens by itself on the home. WD_SHOTS=1 also saves pictures for the owner's review.
@@ -39,16 +39,16 @@ async function tap(page: Page, text: string): Promise<void> {
 async function toProfile(page: Page, query: string, lang: Lang): Promise<string[]> {
   const errors = await open(page, `q=high&intro=0&lang=${lang}&${query}`);
   await probe(page, "go", "profile");
-  await waitFor(page, MESSAGES[lang]["profile.withdraw"]);
+  await waitFor(page, MESSAGES[lang]["stars.out"]);
   return errors;
 }
 
 const STATES: [string, string, string][] = [
-  ["none", "wd=none&bal=600", "wd.none"],
-  ["run", "wd=run&wdleft=14&bal=600", "wd.left"],
-  ["last", "wd=run&wdleft=0.5&bal=600", "wd.left"],
-  ["ready", "wd=ready&bal=600", "wd.can"],
-  ["short", "wd=ready&bal=60", "wd.need"],
+  ["none", "wd=none&play=0&out=600", "wd.none"],
+  ["run", "wd=run&wdleft=14&play=0&out=600", "wd.left"],
+  ["last", "wd=run&wdleft=0.5&play=0&out=600", "wd.left"],
+  ["ready", "wd=ready&play=0&out=600", "wd.can"],
+  ["short", "wd=ready&play=0&out=60", "wd.need"],
 ];
 
 const LANGS = (process.env.PW_LANGS ?? "ru,de,ar").split(",") as Lang[];
@@ -61,7 +61,7 @@ for (const lang of LANGS)
         const errors = await toProfile(page, query, lang);
         expect(errors, "page errors").toEqual([]);
         bad.push(...faults(`profile ${name}`, await shown(page)));
-        await tap(page, MESSAGES[lang]["profile.withdraw"]);
+        await tap(page, MESSAGES[lang]["stars.out"]);
         await waitFor(page, MESSAGES[lang][key]);
         const on = await shown(page);
         bad.push(...faults(`sheet ${name}`, on));
@@ -94,15 +94,15 @@ test.describe("the flows", () => {
     for (const [name, query, key] of STATES) {
       await toProfile(page, query, "ru");
       await shot(page, `profile-${name}`);
-      await tap(page, MESSAGES.ru["profile.withdraw"]);
+      await tap(page, MESSAGES.ru["stars.out"]);
       await waitFor(page, MESSAGES.ru[key]);
       await shot(page, `sheet-${name}`);
     }
   });
 
   test("«ВЫВЕСТИ» takes the whole balance once and writes the history", async ({ page }) => {
-    const errors = await toProfile(page, "wd=ready&bal=600", "ru");
-    await tap(page, MESSAGES.ru["profile.withdraw"]);
+    const errors = await toProfile(page, "wd=ready&play=0&out=600", "ru");
+    await tap(page, MESSAGES.ru["stars.out"]);
     const go = await waitFor(page, msg("ru", "wd.go", { n: "600" }));
     // a double tap (a finger's, a few frames apart): one withdrawal
     await page.mouse.click(go.x + go.w / 2, go.y + go.h / 2);
@@ -113,7 +113,7 @@ test.describe("the flows", () => {
     expect(res.some((t) => flat(t.text) === "600"), `the sum taken out: ${res.map((t) => t.text).join(" | ")}`).toBe(true);
     await shot(page, "sheet-done");
     await tap(page, MESSAGES.ru["deck.toWheel"]);
-    // back on the home: its wallet says 0; the profile's history has one «Вывод звёзд» and «ВЫВЕСТИ» has no line
+    // back on the home: its wallet says 0; the profile's history has one «Вывод звёзд»
     await expect.poll(async () => (await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["home.superPrize"])), { timeout: 30_000 }).toBe(true);
     // the way home has ended before the next one starts
     await page.waitForTimeout(1500);
@@ -122,15 +122,13 @@ test.describe("the flows", () => {
     const t = await shown(page);
     expect(t.filter((x) => flat(x.text) === flat(MESSAGES.ru["hist.withdraw"])).length, "one withdrawal in the history").toBe(1);
     expect(t.some((x) => flat(x.text) === "−600"), "its sum").toBe(true);
-    expect(t.some((x) => flat(x.text).startsWith(flat(msg("ru", "wd.avail", { n: "0" })).split(" ")[0])), "no line under «ВЫВЕСТИ»").toBe(false);
     await shot(page, "profile-after");
     expect(errors).toEqual([]);
   });
 
   test("under the least withdrawal there is nothing to take out", async ({ page }) => {
-    await toProfile(page, "wd=ready&bal=60", "ru");
-    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.short", { n: "40" }))), "«не хватает 40 ★»").toBe(true);
-    await tap(page, MESSAGES.ru["profile.withdraw"]);
+    await toProfile(page, "wd=ready&play=0&out=60", "ru");
+    await tap(page, MESSAGES.ru["stars.out"]);
     await waitFor(page, MESSAGES.ru["wd.need"]);
     const t = await shown(page);
     expect(t.some((x) => flat(x.text).startsWith(flat(MESSAGES.ru["wd.go.short"]))), "a «ВЫВЕСТИ» button").toBe(false);
@@ -138,14 +136,14 @@ test.describe("the flows", () => {
   });
 
   test("the last day's sheet opens by itself on the home, once", async ({ page }) => {
-    const errors = await open(page, "q=high&intro=0&wd=ready&bal=600&wdask=1");
+    const errors = await open(page, "q=high&intro=0&wd=ready&play=0&out=600&wdask=1");
     await waitFor(page, msg("ru", "wd.festive", { n: 21 }));
     expect((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.always"])), "the line under the buttons").toBe(true);
     await shot(page, "home-day21");
     await tap(page, MESSAGES.ru["wd.play"]);
     await expect.poll(async () => new Set((await texts(page)).map((t) => t.layer)).size, { timeout: 30_000 }).toBe(1);
     await probe(page, "go", "profile");
-    await waitFor(page, MESSAGES.ru["profile.withdraw"]);
+    await waitFor(page, MESSAGES.ru["stars.out"]);
     await probe(page, "back");
     await page.waitForTimeout(4000);
     expect((await texts(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.festive", { n: 21 }))), "shown again").toBe(false);
@@ -175,9 +173,11 @@ test.describe("«ОКНО ОТКРЫТО» in the room", () => {
     await probe(page, "go", "room");
     await page.waitForTimeout(6000);
     expect((await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"])), "a second time").toBe(false);
-    // and the profile counts the days
+    // and the window counts the days: the profile's «К ВЫВОДУ» opens the sheet that says so
     await probe(page, "go", "profile");
-    await waitFor(page, msg("ru", "wd.in", { n: 21 }));
+    await tap(page, MESSAGES.ru["stars.out"]);
+    await waitFor(page, MESSAGES.ru["wd.left"]);
+    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.days", { n: 21 }))), "21 days left").toBe(true);
     expect(errors).toEqual([]);
   });
 

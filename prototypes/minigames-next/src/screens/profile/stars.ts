@@ -1,28 +1,29 @@
-// «ЗВЁЗДЫ» in the profile (owner 2026-12-19, the casino's rule): one card that shows at once how many stars can be played,
-// how many of them can be taken out and how many work in the staking. Nothing is boxed inside the card: the groups stand
-// apart by air alone. Three layouts to choose from (design/parts/profile.ts `stars`; `&sv=a|b|c` in the demo). Numbers
-// count up or down to a new value.
+// «ЗВЁЗДЫ» in the profile (owner 2026-12-19, the casino's rule): one card with one hero, one button and two ways on.
+// The hero: the big star in its turning light and the number of stars that can be played; under it «ПОПОЛНИТЬ», the
+// card's only button. Then two gold chips of the wallet's look, each with its word under it and a sign on its corner:
+// the chest of the wins (the stars that can be taken out; the stopwatch while the withdrawal window counts, the check
+// once they can go) and the heap (the stars staked; a green «+3» when its income can be taken). A tap on a chip opens
+// its window, where the rest is said. Numbers count up or down to a new value.
 import gsap from "gsap";
-import { Container, Rectangle, type Sprite } from "pixi.js";
+import { Container, Rectangle, Sprite } from "pixi.js";
 import { profileLook } from "../../design/parts/profile";
-import { ease } from "../../design/tokens";
-import { DAY, getWithdraw, type Wallet } from "../../services/game";
-import { num, numParts, t as tr, time } from "../../services/i18n";
+import { ease, palette } from "../../design/tokens";
+import { glow, rays } from "../../fx/textures";
+import { getWithdraw, type Wallet } from "../../services/game";
+import { num, t as tr } from "../../services/i18n";
 import type { Totals } from "../../services/staking";
+import { ValueChip } from "../../ui/pixi/chip";
+import { plate } from "../../ui/pixi/frames";
 import { label, pic, pressable } from "../../ui/pixi/kit";
-import { Odometer } from "../../ui/pixi/odometer";
 import { StarLine } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
+import { Stopwatch } from "../../ui/pixi/stopwatch";
 import { smallButton, tickSmall, type SmallButton } from "../sheets/parts";
-import type { Anim, Part } from "./cards";
+import { glint, type Anim, type Part } from "./cards";
 
 const S = profileLook.layout.stars, M = profileLook.motion;
 const TAU = Math.PI * 2;
 const unit = (t: number, period: number): number => 0.5 + 0.5 * Math.sin((t / period) * TAU);
-/** whole days left (a part of a day counts as a day) */
-const daysOf = (left: number): number => Math.ceil(left / DAY);
-
-export type StarsVariant = "a" | "b" | "c";
 
 /** A number that counts to a new value (up or down) instead of jumping. */
 function counter(set: (v: number) => void): { to(v: number, roll: boolean): void } {
@@ -49,221 +50,160 @@ function counter(set: (v: number) => void): { to(v: number, roll: boolean): void
   };
 }
 
-/** The drawn star and a gold number after it. Origin: its start, the middle of its letters; `w` its width now. */
-interface Amount { c: Container; star: Sprite; w: number; set(text: string): void }
-function amount(role: "big" | "num" | "numS", star: number, zoom = 1): Amount {
-  const c = new Container({ label: "amount" });
-  const st = pic("rb_star", star), n = new Sticker({ text: "0", role, zoom, anchor: 0 });
-  st.x = star / 2;
-  n.x = star + S.gap;
-  c.addChild(st, n);
-  const a: Amount = {
-    c, star: st, w: 0,
-    set(text) {
-      n.text = text;
-      a.w = star + S.gap + n.textWidth;
+/** the sign on a chip's corner: none, the stopwatch, the check, or a green pill with the income to take (its text) */
+type Sign = "" | "wait" | "ok" | string;
+/** A way on: the gold chip (its picture and the number), the sign on its top end corner and its word under it. Origin:
+ *  the chip's middle. `icon(w)`: the picture, `w` wide. */
+interface Way { root: Container; set(n: number): void; look(w: number, sign: Sign): void; say(text: string): void; tick(t: number): void }
+function way(icon: (w: number) => Container, tap: () => void): Way {
+  const C = S.chips, root = new Container({ label: "way" }), cap = new StarLine(" ", "cap", { align: 0.5 }), mark = new Container({ label: "sign" });
+  cap.y = C.capY - C.y - C.h / 2;
+  root.addChild(cap, mark);
+  pressable(root, tap, { scale: C.press });
+  let chip: ValueChip | null = null, width = 0, shown: Sign | null = null, value = "0", watch: Stopwatch | null = null, check: Sprite | null = null;
+  return {
+    root,
+    set(n) {
+      value = num(n);
+      if (chip) chip.text = value;
+    },
+    look(w, sign) {
+      if (w !== width) {
+        width = w;
+        chip?.destroy({ children: true });
+        // a narrow chip: a smaller picture, so the number keeps its room
+        const iw = w < C.narrow ? C.iconS : C.icon;
+        chip = new ValueChip({ h: C.h, minW: w, maxW: w, role: "num", lead: icon(iw), leadW: iw });
+        chip.text = value;
+        chip.position.set(-w / 2, -C.h / 2);
+        root.addChildAt(chip, 0);
+        root.hitArea = new Rectangle(-w / 2, -C.h / 2, w, cap.y + C.h);
+      }
+      if (sign !== shown) {
+        shown = sign;
+        mark.removeChildren().forEach((c) => c.destroy({ children: true }));
+        watch = check = null;
+        let tw: number = S.sign.size;
+        if (sign === "wait") mark.addChild((watch = new Stopwatch(S.watch)));
+        else if (sign === "ok") mark.addChild((check = pic("ui_check", S.sign.size)));
+        else if (sign) {
+          const P = S.pill, l = label(sign, "cap", { align: "center" });
+          tw = Math.ceil(l.textWidth) + 2 * P.pad;
+          const bg = plate(tw, P.h, { fill: P.fill, alpha: P.fillA, rim: P.rim, rimW: P.rimW });
+          bg.position.set(-tw / 2, -P.h / 2);
+          mark.addChild(bg, l);
+        }
+        mark.position.set(width / 2 - Math.max(S.sign.in, tw / 2 - S.sign.out), -C.h / 2 + S.sign.down);
+      }
+    },
+    say(text) {
+      cap.text = text;
+    },
+    tick(t) {
+      watch?.tick(t);
+      check?.scale.set((S.sign.size / check.texture.width) * (S.sign.from + (S.sign.to - S.sign.from) * unit(t, M.twinkle.period)));
     },
   };
-  a.set("0");
-  return a;
-}
-
-/** what «к выводу» says and offers now: its line, whether it has a button (`go`: the stars can be taken out now) */
-interface OutLook { line: string; btn: boolean; go: boolean; off: boolean }
-function outLook(out: number): OutLook {
-  const w = getWithdraw();
-  if (out <= 0) return { line: tr("stars.outEmpty"), btn: false, go: false, off: true };
-  if (w.state === "run") return { line: w.left < DAY ? tr("stars.wdClock", { t: time(w.left) }) : tr("stars.wdIn", { n: daysOf(w.left) }), btn: true, go: false, off: false };
-  if (w.state !== "ready") return { line: tr("stars.wdNone"), btn: true, go: false, off: false };
-  return out >= w.min ? { line: tr("stars.wdOpen"), btn: true, go: true, off: false } : { line: tr("stars.wdShort", { n: num(w.min - out) }), btn: true, go: false, off: false };
-}
-
-/** One or two lines of `text` in `room`: the words split where the longer line is the shortest. */
-function lines(a: StarLine, b: StarLine, text: string, room: number): number {
-  a.text = text;
-  b.visible = false;
-  if (a.textWidth <= room) return 1;
-  const words = text.split(" ");
-  let best = { w: Infinity, i: 1 };
-  for (let i = 1; i < words.length; i++) {
-    a.text = words.slice(0, i).join(" ");
-    b.text = words.slice(i).join(" ");
-    const w = Math.max(a.textWidth, b.textWidth);
-    if (w < best.w) best = { w, i };
-  }
-  a.text = words.slice(0, best.i).join(" ");
-  b.text = words.slice(best.i).join(" ") || " ";
-  b.visible = words.length > 1;
-  return b.visible ? 2 : 1;
-}
-
-/** an unseen zone that is pressed as a whole (a row that leads on) */
-function zone(fn: () => void): Container {
-  const c = new Container({ label: "zone" });
-  pressable(c, fn, { scale: 1 });
-  return c;
 }
 
 export interface StarsBlock extends Part {
-  /** the block's height now (the staking's rows come only while staking is on) */
-  readonly h: number;
   setW(w: number): void;
   texts(): void;
   /** the wallet and the staking (null: staking is off); `roll`: the numbers count to the new values */
   show(w: Wallet, s: Totals | null, roll: boolean): void;
 }
-export interface StarsActions { topup(): void; withdraw(): void; staking(): void; claim(): void }
+export interface StarsActions { topup(): void; withdraw(): void; staking(): void }
 
-export function starsBlock(on: StarsActions, v: StarsVariant): StarsBlock {
+export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const root = new Container({ label: "stars" }), anims: Anim[] = [];
-  const two = v === "b", rows = v === "c";
-  let W = 0, extra = 0, last: { w: Wallet; s: Totals | null } | null = null;
-  // ---- the stars to play (b: the playing account alone) and the ones that can be taken out
-  const capMain = label(" ", "text", { align: v === "a" ? "left" : "center" }), capOut = label(" ", "text", { align: two ? "center" : "left" });
-  const main = amount("big", S.star.main, two ? 1 : S.zoom), outN = amount(two ? "big" : "num", two ? S.star.main : S.star.out);
-  const sub = new StarLine(" ", "line", { align: 0.5 });
-  const sa = new StarLine(" ", "line", { align: two ? 0.5 : 0 }), sb = new StarLine(" ", "line", { align: 0.5 });
-  sub.visible = two;
-  sb.visible = false;
-  const outZone = zone(on.withdraw), outArrow = pic("bt_next", S.arrow.size);
-  outZone.visible = outArrow.visible = rows;
-  root.addChild(outZone, capMain, main.c, sub, capOut, outN.c, sa, sb, outArrow);
-  // ---- the staking: staked ›, the dripping income and «ЗАБРАТЬ»
-  const stakeZone = zone(on.staking);
-  const capStake = label(" ", "text"), stakeN = amount("numS", S.star.row), arrow = pic("bt_next", S.arrow.size);
-  const capInc = label(" ", "text"), incStar = pic("rb_star", S.star.row), odo = new Odometer("numS", "numS");
-  const stakeParts = [stakeZone, capStake, stakeN.c, arrow, capInc, incStar, odo];
-  root.addChild(...stakeParts);
-  let topup: SmallButton | null = null, outBtn: SmallButton | null = null, claim: SmallButton | null = null;
-  let topupKey = "", outKey = "", claimKey = "";
-  const star0 = main.star.scale.x;
+  const H = S.hero, C = S.chips;
+  let W = 0, last: { w: Wallet; s: Totals | null } | null = null;
+  // ---- the hero: the star in its light, the number
+  const fan = new Sprite(rays("profileStars", H.rays.tint, H.rays.alpha));
+  fan.anchor.set(0.5);
+  fan.width = fan.height = H.rays.size;
+  fan.blendMode = "add";
+  const halo = new Sprite(glow());
+  halo.anchor.set(0.5);
+  halo.tint = palette[H.glow.tint];
+  halo.alpha = H.glow.alpha;
+  halo.width = H.glow.w;
+  halo.height = H.glow.h;
+  halo.blendMode = "add";
+  const star = pic("rb_star", H.star), star0 = star.scale.x;
+  const hero = new Container({ label: "hero" });
+  hero.y = H.y;
+  hero.addChild(fan, halo, star);
+  for (const [x, y, w, delay] of H.glints) {
+    const g = glint(w, x, y, delay);
+    hero.addChild(g.s);
+    anims.push(g.anim);
+  }
+  const total = new Sticker({ text: "0", role: "win" });
+  total.y = S.num.y;
+  root.addChild(hero, total);
+  // ---- «ПОПОЛНИТЬ»
+  let btn: SmallButton | null = null, btnKey = "";
+  // ---- the ways on
+  // the chest of the wins: a star looks out of the open box (the box's front is drawn over it)
+  const chest = (w: number): Container => {
+    const c = new Container({ label: "chest" }), st = pic("rb_star", w * C.bstar);
+    st.y = -w * C.bstarUp;
+    c.addChild(pic("ch_box", w), st, pic("ch_front", w));
+    return c;
+  };
+  const out = way(chest, on.withdraw), stake = staking ? way((w) => pic("st_heap", w), on.staking) : null;
+  root.addChild(out.root);
+  if (stake) root.addChild(stake.root);
   anims.push((t, now) => {
-    for (const b of [topup, outBtn, claim]) if (b) tickSmall(b, now);
-    main.star.scale.set(star0 * (M.twinkle.from + (M.twinkle.to - M.twinkle.from) * unit(t, M.twinkle.period)));
+    fan.rotation = (t / H.rays.turn) * TAU;
+    star.scale.set(star0 * (M.beat.from + (M.beat.to - M.beat.from) * unit(t, M.beat.period)));
+    if (btn) tickSmall(btn, now);
+    out.tick(t);
+    stake?.tick(t);
   });
 
-  /** a button made again only when its look changes */
-  const make = (b: SmallButton, fn: () => void): SmallButton => {
-    pressable(b, fn);
-    root.addChild(b);
-    return b;
-  };
   const place = (): void => {
     if (!W || !last) return;
-    const { w, s } = last, x0 = S.pad, x1 = W - S.pad, iw = x1 - x0, cx = W / 2;
-    const o = outLook(w.out), A = S.a, B = S.b, C = S.c;
-    // ---- «ПОПОЛНИТЬ»
-    const tw = two ? Math.floor((iw - B.gap) / 2) : rows ? Math.min(C.btnW, iw) : 0, th = two ? B.btnH : rows ? C.btnH : S.btn.topup;
-    // a: beside the number while both fit (with less room around its word on a narrow card), else under it, as wide as the card
-    const room = iw - main.w - S.gap, under = v === "a" && room < S.btn.narrow, tight = v === "a" && !under && room < S.btn.wide;
-    const tk = `${tw}|${th}|${under ? iw : tight}|${tr("profile.topup")}`;
-    if (tk !== topupKey) {
-      topupKey = tk;
-      topup?.destroy({ children: true });
-      topup = make(smallButton(tr("profile.topup"), { kind: "jelly", h: th, tight, ...(under ? { w: iw } : tw ? { w: tw, fit: tw - 2 * S.btn.side } : tight ? {} : { minW: S.btn.minW }) }), on.topup);
+    const { w, s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2;
+    hero.x = total.x = W / 2;
+    total.setFit(W - 2 * S.num.side);
+    const bw = Math.min(S.btn.w, iw), bk = `${bw}|${tr("profile.topup")}`;
+    if (bk !== btnKey) {
+      btnKey = bk;
+      btn?.destroy({ children: true });
+      btn = smallButton(tr("profile.topup"), { kind: "jelly", role: "btnS", h: S.btn.h, w: bw, sheen: true });
+      pressable(btn, on.topup);
+      root.addChild(btn);
     }
-    extra = under ? th + S.gap : 0;
-    // ---- «ВЫВЕСТИ» (a, b): violet while the window is not open, green when the stars can be taken out
-    const ok = rows || !o.btn ? "" : `${tw}|${o.go}|${tr("profile.withdraw")}`;
-    if (ok !== outKey) {
-      outKey = ok;
-      outBtn?.destroy({ children: true });
-      outBtn = ok ? make(smallButton(tr("profile.withdraw"), { kind: o.go ? "jelly" : "cap", h: two ? B.btnH : S.btn.out, sheen: o.go, ...(tw ? { w: tw, fit: tw - 2 * S.btn.side } : { minW: S.btn.minW }) }), on.withdraw) : null;
-    }
-    for (const c of [capOut, outN.c]) c.alpha = o.off ? S.off : 1;
-    const Y0 = v === "a" ? A : two ? B : C, Y = { stake: Y0.stake + extra, income: Y0.income + extra };
-    if (v === "a") {
-      capMain.position.set(x0, A.cap1);
-      main.c.position.set(x0, A.main);
-      if (under) topup!.position.set(x0, A.main + S.star.main / 2 + S.gap);
-      else topup!.position.set(x1 - topup!.w, A.main - topup!.h / 2);
-      capOut.position.set(x0, A.cap2 + extra);
-      outN.c.position.set(x0, A.out + extra);
-      outBtn?.position.set(x1 - outBtn.w, A.out + extra - outBtn.h / 2);
-      sa.text = o.line;
-      sa.position.set(x0, A.status + extra);
-    } else if (two) {
-      const c1 = x0 + tw / 2, c2 = x1 - tw / 2;
-      capMain.position.set(c1, B.cap);
-      main.c.position.set(c1 - main.w / 2, B.num);
-      sub.position.set(c1, B.status);
-      capOut.position.set(c2, B.cap);
-      outN.c.position.set(c2 - outN.w / 2, B.num);
-      const n = lines(sa, sb, o.line, tw);
-      sa.position.set(c2, B.status - (n === 2 ? B.lineH / 2 : 0));
-      sb.position.set(c2, B.status + B.lineH / 2);
-      topup!.position.set(x0, B.btn);
-      outBtn?.position.set(x1 - tw, B.btn);
-    } else {
-      capMain.position.set(cx, C.cap);
-      main.c.position.set(cx - main.w / 2, C.main);
-      topup!.position.set(cx - topup!.w / 2, C.btn);
-      capOut.position.set(x0, C.out);
-      outArrow.position.set(x1 - S.arrow.size / 2, C.out);
-      outN.c.position.set(x1 - S.arrow.size - S.gap - outN.w, C.out);
-      sa.text = o.line;
-      sa.position.set(x0, C.status);
-      outZone.hitArea = new Rectangle(x0, C.out - S.hit, iw, C.status - C.out + 2 * S.hit);
-    }
-    // ---- the staking
-    for (const c of stakeParts) c.visible = !!s;
-    const whole = s ? Math.floor(s.income) : 0, ck = s && whole >= 1 && !rows ? tr("stake.take") : "";
-    if (ck !== claimKey) {
-      claimKey = ck;
-      claim?.destroy({ children: true });
-      claim = ck ? make(smallButton(ck, { kind: "gold", h: S.btn.claim, tight: true }), on.claim) : null;
-    }
-    if (!s) return;
-    const idle = s.staked <= 0 && s.income < 1;
-    capStake.text = idle ? tr("stars.staking") : tr("stars.staked");
-    capInc.text = idle ? tr("stars.stakeNone") : tr("stars.income");
-    stakeN.c.visible = incStar.visible = odo.visible = !idle;
-    stakeN.set(num(s.staked));
-    const p = numParts(s.income, S.digits);
-    odo.show(p.whole, p.frac);
-    capStake.position.set(x0, Y.stake);
-    capInc.position.set(x0, Y.income);
-    arrow.position.set(x1 - S.arrow.size / 2, Y.stake);
-    if (rows) {
-      // the values stand at the end of their rows
-      stakeN.c.position.set(x1 - S.arrow.size - S.gap - stakeN.w, Y.stake);
-      odo.position.set(x1 - odo.span / 2, Y.income);
-      incStar.position.set(x1 - odo.span - S.word / 2 - S.star.row / 2, Y.income);
-    } else {
-      stakeN.c.position.set(x0 + capStake.textWidth + S.word, Y.stake);
-      incStar.position.set(x0 + capInc.textWidth + S.word + S.star.row / 2, Y.income);
-      odo.position.set(incStar.x + S.star.row / 2 + S.word / 2 + odo.span / 2, Y.income);
-    }
-    claim?.position.set(x1 - claim.w, Y.income - claim.h / 2);
-    stakeZone.hitArea = new Rectangle(x0, Y.stake - S.hit, iw, Y.income - Y.stake + 2 * S.hit);
+    btn!.position.set((W - bw) / 2, S.btn.y);
+    // the withdrawal window: counting (the stopwatch), open with enough stars to take (the check)
+    const wd = getWithdraw();
+    out.look(cw, w.out > 0 && wd.state === "run" ? "wait" : w.out > 0 && wd.state === "ready" && w.out >= wd.min ? "ok" : "");
+    out.root.position.set(stake ? S.pad + cw / 2 : W / 2, cy);
+    if (!stake) return;
+    const whole = s ? Math.floor(s.income) : 0;
+    stake.look(cw, whole >= 1 ? `+${num(whole)}` : "");
+    stake.root.position.set(W - S.pad - cw / 2, cy);
   };
-  const set = (a: Amount) => (n: number): void => {
-    a.set(num(n));
-    place();
-  };
-  const cMain = counter(set(main)), cOut = counter(set(outN));
+  const cTotal = counter((v) => (total.text = num(v))), cOut = counter(out.set), cStake = counter((v) => stake?.set(v));
 
   return {
     root, anims,
-    get h() {
-      const Y = v === "a" ? S.a : two ? S.b : S.c;
-      return (last?.s ? Y.h : Y.h0) + extra;
-    },
     setW(w) {
       W = w;
       place();
     },
     texts() {
-      capMain.text = tr(two ? "stars.play" : "stars.forPlay");
-      capOut.text = tr(v === "a" ? "stars.ofOut" : "stars.out");
-      sub.text = tr("stars.playSub");
-      topupKey = outKey = claimKey = "";
+      out.say(tr("stars.out"));
+      stake?.say(tr("stars.staking"));
       place();
     },
     show(w, s, roll) {
       last = { w, s };
-      cMain.to(two ? w.play : w.stars, roll);
+      cTotal.to(w.stars, roll);
       cOut.to(w.out, roll);
+      if (s) cStake.to(s.staked, roll);
       place();
     },
   };

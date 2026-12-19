@@ -1,5 +1,5 @@
 // The parts of the staking screen: the vault (the heap of star coins in its light, income rising from it, the rolling
-// counter, «ЗАБРАТЬ» and «+», the two numbers under it) and the profile's card that leads to the screen. Each builder returns its container and its per-frame motion; the numbers come in by their setters.
+// counter, «ЗАБРАТЬ» and «+», the two numbers under it). Each builder returns its container and its per-frame motion; the numbers come in by their setters.
 import { Container, Sprite } from "pixi.js";
 import { settings } from "../../core/quality";
 import type { ArtName } from "../../design/art";
@@ -239,72 +239,6 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
         pStaked.n.text = a;
         fit(pStaked);
       }
-    },
-  };
-}
-
-// ---- the profile's card ------------------------------------------------------------------------------------------
-export interface StakeCard extends Part { setW(w: number): void; texts(): void; show(staked: number, income: number, perDay: number): void }
-export function stakeCard(onTap: () => void): StakeCard {
-  const C = L.card, root = new Container({ label: "stakeCard" }), anims: Anim[] = [];
-  let W = 0;
-  const heap = pic("st_heap", C.heap.w);
-  const title = new Sticker({ text: " ", role: "head", anchor: 0 });
-  const sub = new StarLine(" ", "text", { align: 0 });
-  const odo = new Odometer("numS", "numS");
-  const star = pic("rb_star", C.inc.star);
-  const arrow = pic("bt_next", C.arrow.size);
-  // whole stars to take: a warm light pulses behind the counter
-  const R = M.ready, light = new Sprite(glow());
-  light.anchor.set(0.5);
-  light.width = R.w;
-  light.height = R.h;
-  light.tint = palette[R.tint];
-  light.blendMode = "add";
-  light.visible = false;
-  root.addChild(light, heap, title, sub, odo, star, arrow);
-  pressable(root, onTap);
-  anims.push((t) => {
-    if (light.visible) light.alpha = R.alpha * lerp(1 / 2, 1, unit(t, R.period));
-    heap.y = C.heap.y - M.heap.dy * unit(t, M.heap.period);
-    const k = unit(t, M.nudge.period);
-    arrow.x = (isRtl() ? C.arrow.right : W - C.arrow.right) + (isRtl() ? -1 : 1) * M.nudge.dx * k;
-  });
-  let staked = 0;
-  const placeOdo = (): void => {
-    const x0 = isRtl() ? W - C.inc.x : C.inc.x, dir = isRtl() ? -1 : 1;
-    odo.position.set(x0 + (dir * odo.span) / 2, C.inc.y);
-    star.position.set(x0 + dir * (odo.span + C.inc.gap + C.inc.star / 2), C.inc.y);
-    light.position.set(x0 + (dir * odo.span) / 2, C.inc.y);
-  };
-  let rate = -1;
-  const subText = (): string => (staked ? speedWord(rate) : tr("stake.cardEmpty"));
-  return {
-    root, anims,
-    setW(w) {
-      W = w;
-      const rtl = isRtl(), sx = (x: number): number => (rtl ? w - x : x);
-      heap.position.set(sx(C.heap.x), C.heap.y);
-      title.position.set(sx(C.title.x), C.title.y);
-      sub.position.set(sx(C.sub.x), C.sub.y);
-      arrow.position.set(rtl ? C.arrow.right : w - C.arrow.right, C.arrow.y);
-      arrow.scale.x = Math.abs(arrow.scale.x) * (rtl ? -1 : 1);
-      placeOdo();
-    },
-    texts() {
-      title.text = tr("stake.title");
-      sub.text = subText();
-    },
-    show(s, income, perDay) {
-      if (s !== staked || speedWord(perDay) !== speedWord(rate)) {
-        staked = s;
-        rate = perDay;
-        sub.text = subText();
-      }
-      light.visible = income >= 1;
-      const p = incomeParts(income, M.digits), was = odo.span;
-      odo.show(p.whole, p.frac);
-      if (odo.span !== was) placeOdo();
     },
   };
 }

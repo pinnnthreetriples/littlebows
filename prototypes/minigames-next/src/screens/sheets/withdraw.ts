@@ -28,14 +28,6 @@ const W = withdrawLook.sheet, B = sheetsLook.layout.border;
 /** whole days left (a part of a day counts as a day) */
 export const daysLeft = (left: number): number => Math.ceil(left / DAY);
 
-/** The line under «ВЫВЕСТИ» in the profile and whether the button glows (the stars can be taken out now). */
-export function withdrawLine(stars: number): { text: string; ready: boolean } {
-  const w = getWithdraw();
-  if (w.state === "run") return { text: tk("wd.in", { n: daysLeft(w.left) }), ready: false };
-  if (w.state !== "ready") return { text: "", ready: false };
-  return stars >= w.min ? { text: tk("wd.avail", { n: num(stars) }), ready: true } : { text: tk("wd.short", { n: num(w.min - stars) }), ready: false };
-}
-
 type Mode = "none" | "run" | "ready" | "short" | "done";
 const modeOf = (): Mode => {
   const w = getWithdraw();

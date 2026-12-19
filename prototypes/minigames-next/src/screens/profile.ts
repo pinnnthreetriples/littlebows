@@ -1,5 +1,5 @@
-// THE PROFILE (old shell/profile.html): back, the «ПРОФИЛЬ» ribbon, the player card, the stars card with «ПОПОЛНИТЬ»,
-// three tiles (попытки / ключи / выиграно) and the history panel whose rows load page by page at the end of the
+// THE PROFILE (old shell/profile.html): back, the «ПРОФИЛЬ» ribbon, the player card, the stars' card (the stars to play with
+// «ПОПОЛНИТЬ», the ways to the withdrawal and the staking), three tiles (попытки / ключи / выиграно) and the history panel whose rows load page by page at the end of the
 // scroll. One tall page that scrolls under a fixed backdrop (drag with inertia, wheel).
 import gsap from "gsap";
 import { Container, Rectangle } from "pixi.js";
@@ -35,8 +35,7 @@ import { openEditor } from "../services/owner";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { go } from "../core/nav";
 import { stakingLook } from "../design/parts/staking";
-import { claim, stakingOn, totals } from "../services/staking";
-import { dev } from "../services/api";
+import { stakingOn, totals } from "../services/staking";
 
 const P = profileLook, L = P.layout, M = P.motion, SK = stakingLook;
 
@@ -101,7 +100,7 @@ class Profile implements Scene {
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private player!: PlayerCard;
-  /** «ЗВЁЗДЫ»: the two accounts and the staking (its strip only while staking is on) */
+  /** «ЗВЁЗДЫ»: the stars to play, the ones that can be taken out and the staking (its chip only while staking is on) */
   private stars!: StarsBlock;
   private starsCard!: Card;
   private tiles: Tile[] = [];
@@ -167,14 +166,8 @@ class Profile implements Scene {
     pc.inner.addChild(this.player.root);
     this.cards.push(pc);
     const tap = (f: () => void) => () => !this.moved && f();
-    this.stars = starsBlock({
-      topup: tap(() => void openTopup()),
-      withdraw: tap(() => void openWithdraw()),
-      staking: tap(() => void go("staking")),
-      claim: tap(() => void claim()),
-      // the demo's three layouts to choose from: &sv=a|b|c
-    }, dev("sv") === "b" ? "b" : dev("sv") === "c" ? "c" : "a");
-    this.starsCard = card(0, L.stars.a.h, L.stars.border);
+    this.stars = starsBlock({ topup: tap(() => void openTopup()), withdraw: tap(() => void openWithdraw()), staking: tap(() => void go("staking")) }, stakingOn());
+    this.starsCard = card(0, L.stars.h, L.stars.border);
     this.starsCard.inner.addChild(this.stars.root);
     this.cards.push(this.starsCard);
     for (const kind of ["tries", "keys", "won"] as const) {
@@ -219,12 +212,13 @@ class Profile implements Scene {
     this.bd.resize(W, H);
     this.root.hitArea = new Rectangle(0, 0, W, H);
     const tw = (cw - 2 * l.gutter) / 3;
-    const [pc, , a, b, c] = this.cards;
+    const pc = this.cards[0];
     pc.wrap.y = L.player.y;
     pc.frame.resize(cw, L.player.h);
     this.player.setW(cw);
+    this.starsCard.frame.resize(cw, L.stars.h);
     this.stars.setW(cw);
-    [a, b, c].forEach((t, i) => {
+    this.tileCards.forEach((t, i) => {
       t.frame.resize(tw, L.mini.h);
       this.tiles[i].setW(tw);
     });
@@ -245,14 +239,11 @@ class Profile implements Scene {
     else this.layoutHistory();
   }
 
-  /** the cards one under another, `gap` apart: the stars' block is as tall as what it shows now */
-  private starsH = 0;
+  /** the cards one under another, `gap` apart: the player, the stars, the three tiles, the history */
   private histY = 0;
   private placeCards(): void {
-    const h = this.stars.h, sy = L.player.y + L.player.h + L.gap, my = sy + h + L.gap;
-    this.starsH = h;
+    const sy = L.player.y + L.player.h + L.gap, my = sy + L.stars.h + L.gap;
     this.starsCard.wrap.y = sy;
-    this.starsCard.frame.resize(this.cw, h);
     this.tileCards.forEach((t, i) => t.wrap.position.set(i * ((this.cw - 2 * this.L.gutter) / 3 + this.L.gutter), my));
     this.histY = my + L.mini.h + L.gap;
   }
@@ -303,10 +294,6 @@ class Profile implements Scene {
     this.tiles[1].num.text = num(w.keys);
     this.tiles[2].num.text = num(w.won);
     this.stars.show(w, stakingOn() ? totals() : null, roll);
-    if (this.stars.h !== this.starsH) {
-      this.placeCards();
-      this.layoutHistory();
-    }
   }
 
   // ------------------------------------------------------------------ history
