@@ -172,7 +172,6 @@ const pt: Messages = {
   "trio.doneAll": "TODOS SEUS",
   "trio.doneKey": "A CHAVE É SUA",
   "trio.takeBoth": "LEVE TODOS",
-  "trio.moreWait": "Mais 2 vídeos esperam por você",
   "trio.restGone": "A oferta já não está disponível",
   "hist.chests": "Baús de novato",
   "samples.title": "PRÉVIAS",

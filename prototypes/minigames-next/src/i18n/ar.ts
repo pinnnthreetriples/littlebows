@@ -172,7 +172,6 @@ const ar: Messages = {
   "trio.doneAll": "كلها لك",
   "trio.doneKey": "المفتاح لك",
   "trio.takeBoth": "خذ الكل",
-  "trio.moreWait": "فيديوهان آخران بانتظارك",
   "trio.restGone": "انتهى هذا العرض",
   "hist.chests": "صناديق المبتدئ",
   "samples.title": "معاينات",
