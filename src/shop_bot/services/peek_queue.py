@@ -26,7 +26,7 @@ from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services import bot_api
 from shop_bot.services.channel_posts import parse_post
-from shop_bot.services.games.peek import take_away
+from shop_bot.services.games.peek import file_of, take_away
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.peek_cut import CutError, cut
 
@@ -104,6 +104,7 @@ async def _make(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> 
     if source.size > limit(bot):
         row.state = "big"
         return
+    old = row.token  # a piece cut again: the old picture goes once the new one is there
     try:
         row.token = await _piece(bot, config, source)
     except TelegramBadRequest as error:
@@ -111,6 +112,8 @@ async def _make(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> 
             raise
         row.state = "big"  # Telegram did not say the size, and it is over the limit
         return
+    if old:
+        file_of(config.peeks_dir, old).unlink(missing_ok=True)
     row.state = "ready"
 
 

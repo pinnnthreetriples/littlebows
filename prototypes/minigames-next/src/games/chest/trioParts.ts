@@ -104,7 +104,7 @@ function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => vo
   return [pocketButton(tk("trio.sell"), lay.sell, true, keyLine(), onSell), pocketButton(tk("trio.all"), lay.all, false, priceLine(cost), onAll)];
 }
 
-/** the blurred preview's offer after one chest (variant «щёлка», games/chest/peek.ts): «ЗАБРАТЬ ОБА» for the price of
+/** the blurred preview's offer after one chest (variant «щёлка», games/chest/peek.ts): «ЗАБРАТЬ ВСЕ» for the price of
  *  «ОТКРЫТЬ ВСЕ» (the three for the same stars as now: the free one is in it) above, «К КОЛЕСУ» below */
 export function offer(lay: TrioLayout, cost: number, onTake: () => void, onWheel: () => void): Buttons {
   const bar = new Container({ label: "trioOffer" });

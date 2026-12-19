@@ -525,7 +525,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
     if (action === "sell") wallet.keys += 1;
     sessionStorage.setItem("lbDemoTrioDone", "1");
     emit();
-    // the demo keeps the two others for «ЗАБРАТЬ ОБА» when it shows the preview (`&peek`)
+    // the demo keeps the two others for «ЗАБРАТЬ ВСЕ» when it shows the preview (`&peek`)
     const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && dev("peek") !== null ? "held" : null;
     const outcome = action === "rest" || action === "skip" ? "one" : action;
     return { outcome, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
