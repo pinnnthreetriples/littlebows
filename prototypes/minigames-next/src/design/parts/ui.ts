@@ -56,7 +56,9 @@ export const uiLook = {
   /** pictures drawn at their on-screen size (ui/pixi/smooth.ts): how much edge contrast is put back after shrinking */
   /** `icon`: a picture up to this many CSS px a side shown at half its art or smaller is drawn once at its size (kit.pic):
    *  shrunk in one GPU step it lost its edges (owner 2026-12-18: the stars next to the amounts «очень плохого качества») */
-  smooth: { sharpen: 0.7, icon: 128 },
+  /** `meet`: a button shorter than its picture is made of the picture's two ends; they pass into each other over a band
+   *  this share of the height to each side of the middle */
+  smooth: { sharpen: 0.7, icon: 128, meet: 0.3 },
   sticker: {
     /** sharpness boost over the device pixel ratio for baked text */
     dprBoost: 1.25,
