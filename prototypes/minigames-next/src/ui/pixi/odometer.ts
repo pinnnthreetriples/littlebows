@@ -63,14 +63,23 @@ export class Odometer extends Container {
       if (ch === c.ch) return;
       c.ch = ch;
       if (!roll) {
-        c.a.text = ch;
+        const fresh = new Sticker({ text: ch, role: c.role });
+        fresh.position.copyFrom(c.a.position);
+        this.addChildAt(fresh, this.getChildIndex(c.a));
+        gsap.killTweensOf(c.a);
+        c.a.destroy();
+        c.a = fresh;
         return;
       }
-      // the new digit comes in on the spare sticker; the old one leaves and becomes the spare
-      const out = c.a, inn = c.b, y = c.role === this.frac ? O.fracDy : 0, dy = typeSet[c.role].size * O.roll;
-      gsap.killTweensOf([out, inn]);
-      inn.text = ch;
-      inn.visible = true;
+      // the new digit comes in on a fresh sticker (a fresh one takes its picture from the shared atlas, drawn once per
+      // digit; a sticker that changed its text twice would draw every new one on a canvas of its own); the old one
+      // leaves and becomes the spare
+      const out = c.a, y = c.role === this.frac ? O.fracDy : 0, dy = typeSet[c.role].size * O.roll;
+      gsap.killTweensOf([out, c.b]);
+      const inn = new Sticker({ text: ch, role: c.role });
+      inn.position.set(out.x, y);
+      this.addChildAt(inn, this.getChildIndex(c.b));
+      c.b.destroy();
       inn.y = y + dy;
       inn.alpha = 0;
       out.y = y;

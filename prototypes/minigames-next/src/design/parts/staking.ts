@@ -6,9 +6,9 @@ import { cta, space, time } from "../tokens";
 export const stakingLook = {
   layout: {
     /** the line «на счёте 1 250 ★» under the ribbon (its middle), the vault card's top, the gap between blocks */
-    balance: { y: 100, gap: 8 },
+    balance: { y: 104, gap: 8 },
     vault: {
-      y: 124, h: 428, border: 16,
+      y: 132, h: 428, border: 16,
       /** the slow fan of light behind the coins: its middle, size, colour and strength; the soft glow under it */
       rays: { y: 124, size: 340, tint: "gold7", alpha: 0.32 },
       glow: { y: 132, w: 300, h: 220, tint: "gold8", alpha: 0.42 },
@@ -29,10 +29,10 @@ export const stakingLook = {
     /** the block titles «ТАРИФЫ», «МОИ ВКЛАДЫ»: `gap` over them, their content `below` under their middle */
     head: { gap: 34, below: 24 },
     plan: {
-      h: 204, border: 14, cols: 2,
+      h: 212, border: 14, cols: 2,
       icon: { y: 42 }, coin: { w: 58 }, lock: { w: 44 },
       title: { y: 88 }, price: { y: 118 }, sub: { y: 142 },
-      btn: { y: 158, h: 34, pad: space[3] },
+      btn: { y: 160, h: 36, pad: space[5] },
       /** «ВЫГОДНО» on the best plan's corner: a gold tag leaning a little, breathing */
       tag: { x: -8, y: 18, h: 26, deg: 8, breathe: 0.05 },
       /** the best plan's own warm light under its frame */
@@ -46,7 +46,7 @@ export const stakingLook = {
         title: { x: 60, y: 24 }, sub: { x: 60, y: 54 },
         bar: { w: 104, scale: 0.7, gap: 8 },
         /** the dripping income on the row's end and its small button under it */
-        inc: { right: 14, y: 24 }, act: { right: 12, y: 42, h: 28 },
+        inc: { right: 14, y: 24 }, act: { right: 12, h: 28 },
       },
       empty: { h: 64, wrap: 280 },
     },
@@ -83,7 +83,7 @@ export const stakingLook = {
      *  went this much further */
     digits: 4, rowDigits: 4, barStep: 0.01,
     /** the flexible plan's coin turns round on its edge */
-    coin: { period: time.loop8 },
+    coin: { period: time.loop8, narrow: 0.72 },
     /** a digit rolls over (the old one up and out, the new one from below) */
     roll: { duration: time.medium3, ease: "outStrong" as const },
     /** income on the screen is read again this often (s): the counter changes only when its digits do */

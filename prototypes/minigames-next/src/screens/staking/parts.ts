@@ -154,7 +154,7 @@ export function vault(onClaim: () => void): Vault {
     capB.position.set(b, V.stats.capY);
     numB.position.set(b, V.stats.numY);
   };
-  let last = { whole: "", frac: "" };
+  let last = { whole: "", frac: "" }, lastIncome = 0;
   const placeOdo = (): void => {
     const w = odo.span + V.odo.gap + V.odo.star;
     odo.position.set(W / 2 - w / 2 + odo.span / 2, V.odo.y);
@@ -167,7 +167,7 @@ export function vault(onClaim: () => void): Vault {
       place();
       placeOdo();
       btnWhole = -1;
-      makeBtn(Math.floor(Math.max(0, Number(last.whole.replace(/\D/g, "")) || 0)));
+      makeBtn(Math.floor(lastIncome));
     },
     texts() {
       cap.text = tr("stake.drip");
@@ -183,6 +183,7 @@ export function vault(onClaim: () => void): Vault {
         if (odo.span !== was) placeOdo();
         last = p;
       }
+      lastIncome = income;
       makeBtn(Math.floor(income));
       numA.text = num(staked);
       numB.text = num(Math.floor(earned));
@@ -203,7 +204,7 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
   } else {
     const c = pic("st_coin", P.coin.w);
     icon.addChild(c);
-    anims.push((t) => (c.scale.x = (P.coin.w / c.texture.width) * Math.cos((t / M.coin.period) * TAU)));
+    anims.push((t) => (c.scale.x = (P.coin.w / c.texture.width) * lerp(M.coin.narrow, 1, unit(t, M.coin.period))));
   }
   const title = new Sticker({ text: " ", role: "head" });
   const price = new Price("+" + num(plan.per100), "num");
@@ -223,11 +224,12 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
   const build = (): void => {
     btn?.destroy({ children: true });
     tag?.destroy({ children: true });
-    btn = smallButton(tr("stake.put"), { kind: plan.best ? "jelly" : "cap", h: P.btn.h, w: W - 2 * P.btn.pad });
+    // only the best plan's button keeps its moving light: every light is a stencil mask, and the page has many buttons
+    btn = smallButton(tr("stake.put"), { kind: plan.best ? "jelly" : "cap", h: P.btn.h, w: W - 2 * P.btn.pad, sheen: !!plan.best });
     btn.position.set(P.btn.pad, P.btn.y);
     root.addChild(btn);
     if (plan.best) {
-      tag = smallButton(tr("stake.best"), { kind: "gold", h: P.tag.h, tight: true });
+      tag = smallButton(tr("stake.best"), { kind: "pink", h: P.tag.h, tight: true, sheen: false });
       tag.pivot.set(tag.w / 2, tag.h / 2);
       tag.rotation = (isRtl() ? -P.tag.deg : P.tag.deg) * D2R;
       tag.position.set(isRtl() ? tag.w / 2 - P.tag.x : W + P.tag.x - tag.w / 2, P.tag.y);
@@ -299,8 +301,8 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
     act?.destroy({ children: true });
     act = null;
     if (!kind) return;
-    act = smallButton(tr(kind === "out" ? "stake.out" : "stake.take"), { kind: kind === "take" ? "jelly" : "cap", h: R.act.h });
-    act.position.set(rtl ? R.act.right : w - R.act.right - act.w, R.act.y);
+    act = smallButton(tr(kind === "out" ? "stake.out" : "stake.take"), { kind: kind === "take" ? "jelly" : "cap", h: R.act.h, sheen: false });
+    act.position.set(rtl ? R.act.right : w - R.act.right - act.w, R.sub.y - R.act.h / 2);
     pressable(act, () => onAct(pos));
     root.addChild(act);
   };

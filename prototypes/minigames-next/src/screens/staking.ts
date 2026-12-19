@@ -382,7 +382,8 @@ class Staking implements Scene {
 
   // ------------------------------------------------------------------ life
   private entrance(): void {
-    this.tl?.kill();
+    // an entrance cut short (a quick way back and in again) ends where it was going: its parts are not left halfway
+    this.tl?.progress(1).kill();
     const tl = (this.tl = gsap.timeline());
     const E = PM.head, C = PM.cards;
     [this.backBtn, this.ribbonWrap, this.balance].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
@@ -413,7 +414,7 @@ class Staking implements Scene {
 
   leave(): void {
     for (const s of this.stops.splice(1)) s();
-    this.tl?.kill();
+    this.tl?.progress(1).kill();
     gsap.killTweensOf(this.count);
     this.flying = false;
     for (const c of this.fly.removeChildren()) {

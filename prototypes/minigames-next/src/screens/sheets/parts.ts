@@ -98,7 +98,7 @@ export function pill(w: number, h: number, kind: "jelly" | "gold" | "pink" | "ca
   c.addChild(rim, glass);
   return c;
 }
-export type SmallOpts = { kind: "jelly" | "gold" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; fit?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean };
+export type SmallOpts = { kind: "jelly" | "gold" | "pink" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; fit?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean };
 /** the parts of a small button laid out in a row, and the width they need, before the pill under them exists */
 interface Prepared { value: string; o: SmallOpts; h: number; word: Sticker; icon: Sprite | null; after: Sprite | null; content: number; need: number }
 function prepare(value: string, o: SmallOpts): Prepared {
