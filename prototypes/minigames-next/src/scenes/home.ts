@@ -3,7 +3,7 @@
 //   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the two game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import gsap from "gsap";
-import { Container, Graphics, RenderLayer, Sprite } from "pixi.js";
+import { Container, Graphics, RenderLayer, Sprite, type Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { activeScene, back, navBusy, pushOverlay, popOverlay, top } from "../core/nav";
 import { app } from "../core/app";
@@ -33,7 +33,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, demoKeys, getOffer, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -101,6 +101,8 @@ function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<
   return t;
 }
 const HOME_K = H.comp.homeK;
+/** the player's photo cut to the avatar's glass, drawn into the atlas once */
+let photoTex: Texture | null = null;
 /** The edge between lo and hi where `ok` changes, by halving: the least value that is ok (`least`; ok at hi), else the
  * most (ok at lo). */
 function search(lo: number, hi: number, ok: (v: number) => boolean, least: boolean): number {
@@ -376,6 +378,19 @@ class Home implements Scene {
     }));
     ph.anchor.set(0.5);
     ph.alpha = H.avatar.figureAlpha;
+    // the player's Telegram photo takes the silhouette's place once it comes (baked the same way, cut to the glass)
+    void playerPhoto().then((img) => {
+      if (!img || ph.destroyed) return;
+      photoTex ??= atlasPiece(H.photo.size, H.photo.size, (c) => {
+        const k = H.photo.size / Math.min(img.width, img.height), w = img.width * k, h = img.height * k;
+        c.beginPath();
+        c.arc(H.photo.mid, H.photo.mid, H.photo.mid, 0, Math.PI * 2);
+        c.clip();
+        c.drawImage(img, (H.photo.size - w) / 2, (H.photo.size - h) / 2, w, h);
+      });
+      ph.texture = photoTex;
+      ph.alpha = H.avatar.photoAlpha;
+    });
     const star = pic("rb_star", H.avatarStar.size);
     star.position.set(H.top.avStar.x, H.top.avStar.y);
     av.addChild(frame, ph, star);

@@ -262,6 +262,8 @@
     "🏷 Скидка на видео −{percent}% до {time}": "🏷 Video indirimi −%{percent}, {time} saatine kadar",
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "Çekim penceresi, gizli odaya ilk kez anahtarla girdiğinde açılır",
     "⏳ До вывода {days} {word}": "⏳ Çekime {days} gün",
+    "📜 Почему столько ждать — {rules}": "📜 Neden beklemek gerekiyor — {rules}",
+    "правила Telegram": "Telegram kuralları",
     "✅ Можно вывести {count} ★": "✅ {count} ★ çekebilirsin",
     "До вывода не хватает {count} ★": "Çekim için {count} ★ eksik",
     "Окно вывода — целое число дней от 1 до {max}.": "Çekim penceresi 1 ile {max} arasında tam sayıda gündür.",

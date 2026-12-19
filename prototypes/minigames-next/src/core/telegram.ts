@@ -29,6 +29,7 @@ interface WebApp {
   HapticFeedback?: { impactOccurred(s: string): void; notificationOccurred(s: string): void; selectionChanged(): void };
   openInvoice?(url: string, cb?: (status: string) => void): void;
   openTelegramLink?(url: string): void;
+  openLink?(url: string): void;
   close?(): void;
   CloudStorage?: {
     getItem(key: string, cb: (error: unknown, value?: string) => void): void;
@@ -183,6 +184,21 @@ export function openLink(url: string): void {
   }
   window.open(url, "_blank", "noopener");
 }
+
+/** Opens a web page (not a t.me link) in Telegram's own browser; a browser tab when Telegram cannot. */
+export function openPage(url: string): void {
+  try {
+    if (tg?.openLink) return tg.openLink(url);
+  } catch {
+    /* the tab below */
+  }
+  window.open(url, "_blank", "noopener");
+}
+
+/** Telegram's own rules on the 21 days before earned Stars can be withdrawn (section 4.1 of its terms for creators) */
+export const STARS_RULES_URL = "https://telegram.org/tos/content-creator-rewards#4-1-balance";
+/** opens those rules (the links «правилам Telegram» in the tutorial and in the withdrawal's terms) */
+export const openStarsRules = (): void => openPage(STARS_RULES_URL);
 
 /** Telegram's CloudStorage (the player's own storage that follows him between devices, from 6.9): null when the client has
  * none, or does not answer. Never throws. */

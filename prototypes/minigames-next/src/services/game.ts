@@ -735,8 +735,29 @@ export function withdrawSeen(): void {
 }
 
 const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
-/** The player's Telegram photo for the profile (the demo has none: its player shows the initial). */
-export const playerPhoto = (): Promise<ImageBitmap | null> => (DEMO ? Promise.resolve(null) : photo());
+let shot: Promise<ImageBitmap | null> | null = null;
+/** A picture in the photo's place for the demo's checks (`&photo=1`): two colours and a disc. */
+async function demoPhoto(): Promise<ImageBitmap | null> {
+  if (dev("photo") === null) return null;
+  const c = new OffscreenCanvas(DEMO_PHOTO, DEMO_PHOTO), g = c.getContext("2d")!;
+  g.fillStyle = "teal";
+  g.fillRect(0, 0, DEMO_PHOTO, DEMO_PHOTO);
+  g.fillStyle = "gold";
+  g.beginPath();
+  g.arc(DEMO_PHOTO / 2, DEMO_PHOTO / 2, DEMO_PHOTO / 4, 0, Math.PI * 2);
+  g.fill();
+  return createImageBitmap(c);
+}
+const DEMO_PHOTO = 160;
+/** The player's Telegram photo for the home's avatar and the profile, asked for once (asked again after it did not
+ *  come); the demo has none: its player shows the silhouette and the initial. */
+export function playerPhoto(): Promise<ImageBitmap | null> {
+  shot ??= (DEMO ? demoPhoto() : photo()).then((img) => {
+    if (!img) shot = null;
+    return img;
+  });
+  return shot;
+}
 
 /** A page of the ledger, newest first: stars (topup, spin, win) and the wheel's wins (won_video, won_tries, won_key,
  * won_discount). `next` is the server's cursor for the page after it, sent back as it came (an opaque string; older
