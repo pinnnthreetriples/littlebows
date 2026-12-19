@@ -46,6 +46,9 @@ export const profileLook = {
         glints: [[-50, -26, 22, 0], [48, -34, 18, -1.3], [56, 22, 14, -2.4]],
       },
       num: { y: 154, side: space[5] },
+      /** «только для игры: 80 ★» under the number while some of the stars cannot be taken out: its middle; the card
+       *  and all under the line are `h` lower then */
+      play: { y: 186, h: 24 },
       /** «ПОПОЛНИТЬ»: its top, height, width (never wider than the card's inside) */
       btn: { y: 186, h: 48, w: 232 },
       /** the chips: their top, height, the gap between them; the picture at a chip's start (`iconS` in a chip narrower

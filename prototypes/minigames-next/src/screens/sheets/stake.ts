@@ -13,7 +13,7 @@ import { dayMonth, num, t as tr } from "../../services/i18n";
 import { label, pressable } from "../../ui/pixi/kit";
 import { plate } from "../../ui/pixi/frames";
 import { askAmount } from "../../ui/dom/amountField";
-import { free, perDayOf, stake, TERM, termIncome, unstake } from "../../services/staking";
+import { free, perDayOf, shownRate, stake, TERM, termIncome, unstake } from "../../services/staking";
 import { screenHit } from "../../ui/pixi/hit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Price, StarLine } from "../../ui/pixi/starLine";
@@ -22,7 +22,7 @@ import { note, smallButton, type SmallButton } from "./parts";
 import { Slider } from "./slider";
 
 const K = sheetsLook, S = stakingLook.layout.sheet, B = K.layout.border;
-const DAY = 86_400_000, TENTHS = 10; // not-look: a day in ms; the income a day told in tenths of a star
+const DAY = 86_400_000; // not-look: a day in ms
 
 /** «in»: stars from the balance into the stake; «out»: back from the stake to the balance */
 export type StakeWay = "in" | "out";
@@ -159,7 +159,7 @@ export async function openStake(way: StakeWay): Promise<void> {
     big.text = num(v);
     big.scale.set(Math.min(1, (F.w - 2 * F.pad) / Math.max(1, big.textWidth)));
     // putting in: what these stars bring a day, or over the term; taking out: the income a day after it
-    const day = Math.floor(perDayOf(put ? v : staked - v) * TENTHS) / TENTHS;
+    const day = shownRate(perDayOf(put ? v : staked - v));
     line.text = !enough
       ? tr("stake.empty")
       : days

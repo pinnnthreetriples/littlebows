@@ -19,7 +19,8 @@ const S = stakingLook.layout.intro;
 /** Resolves true when the player chose to put stars in. */
 export async function openStakeIntro(): Promise<boolean> {
   const bal = getWallet().out, t = totals();
-  const state = bal >= 1 ? "idle" : t.staked > 0 ? "busy" : "none";
+  // «idle»: the stars to take out would bring at least a star in the example's days
+  const would = Math.floor(perDayOf(bal) * EXAMPLE_DAYS), state = would >= 1 ? "idle" : t.staked > 0 ? "busy" : "none";
   const title = tr(state === "idle" ? "stake.idleTitle" : state === "busy" ? "stake.busyTitle" : "stake.promoTitle");
   const s = await Sheet.open({ title, tone: "legend" });
   const cx = s.bw / 2, cw = s.inner, rows: Container[] = [];
@@ -30,7 +31,7 @@ export async function openStakeIntro(): Promise<boolean> {
   rows.push(nt);
   y += nt.height + S.gap;
   if (state === "idle") {
-    const gain = new Price("+" + num(Math.floor(perDayOf(bal) * EXAMPLE_DAYS)), "big");
+    const gain = new Price("+" + num(would), "big");
     gain.position.set(cx, y + S.gain / 2);
     rows.push(gain);
     y += S.gain + S.gap;

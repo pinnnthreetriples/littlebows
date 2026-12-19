@@ -1,6 +1,7 @@
 // «ЗВЁЗДЫ» in the profile (owner 2026-12-19, the casino's rule): one card with one hero, one button and two ways on.
-// The hero: the big star in its turning light and the number of stars that can be played; under it «ПОПОЛНИТЬ», the
-// card's only button. Then two gold chips of the wallet's look, each with its number, its word under it and, on its top
+// The hero: the big star in its turning light and the number of stars that can be played; under it, while some of
+// them are only to play with (bought: never taken out), a quiet line with their number; then «ПОПОЛНИТЬ», the card's
+// only button. Then two gold chips of the wallet's look, each with its number, its word under it and, on its top
 // edge, a tag of what waits there. The chest of the wins: the stars that can be taken out; the days left while the
 // withdrawal window counts, the clock on its last day, a green «ВЫВЕСТИ» once they can go. The heap: the stars staked;
 // its income dripping, «+0,412», green once there is a whole star to take. A tap on a chip opens its window, where the
@@ -115,6 +116,8 @@ function way(icon: (w: number) => Container, tap: () => void): Way {
 }
 
 export interface StarsBlock extends Part {
+  /** the card's height now (taller while the line of the stars to play with stands) */
+  readonly h: number;
   setW(w: number): void;
   texts(): void;
   /** the wallet and the staking (null: staking is off); `roll`: the numbers count to the new values */
@@ -125,7 +128,7 @@ export interface StarsActions { topup(): void; withdraw(): void; staking(): void
 export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const root = new Container({ label: "stars" }), anims: Anim[] = [];
   const H = S.hero, C = S.chips;
-  let W = 0, last: { w: Wallet; s: Totals | null } | null = null;
+  let W = 0, last: { w: Wallet; s: Totals | null } | null = null, down = 0;
   // ---- the hero: the star in its light, the number
   const fan = new Sprite(rays("profileStars", H.rays.tint, H.rays.alpha));
   fan.anchor.set(0.5);
@@ -149,7 +152,11 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   }
   const total = new Sticker({ text: "0", role: "win" });
   total.y = S.num.y;
-  root.addChild(hero, total);
+  // the stars that are only to play with
+  const play = new StarLine(" ", "line", { align: 0.5 });
+  play.y = S.play.y;
+  play.visible = false;
+  root.addChild(hero, total, play);
   // ---- «ПОПОЛНИТЬ»
   let btn: SmallButton | null = null, btnKey = "";
   // ---- the ways on
@@ -173,8 +180,8 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
 
   const place = (): void => {
     if (!W || !last) return;
-    const { w, s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2;
-    hero.x = total.x = W / 2;
+    const { w, s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2 + down;
+    hero.x = total.x = play.x = W / 2;
     total.setFit(W - 2 * S.num.side);
     const bw = Math.min(S.btn.w, iw), bk = `${bw}|${tr("profile.topup")}`;
     if (bk !== btnKey) {
@@ -184,7 +191,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
       pressable(btn, on.topup);
       root.addChild(btn);
     }
-    btn!.position.set((W - bw) / 2, S.btn.y);
+    btn!.position.set((W - bw) / 2, S.btn.y + down);
     // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take («ВЫВЕСТИ»)
     const wd = getWithdraw();
     out.look(cw, wd.state === "run" ? { text: wd.left < DAY ? time(wd.left) : tr("wd.days", { n: Math.ceil(wd.left / DAY) }), go: false }
@@ -198,19 +205,32 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   };
   const cTotal = counter((v) => (total.text = num(v))), cOut = counter(out.set), cStake = counter((v) => stake?.set(v));
 
+  /** the line of the stars to play with: there while there are some */
+  const sayPlay = (): void => {
+    const n = last?.w.play ?? 0;
+    play.visible = n > 0;
+    down = n > 0 ? S.play.h : 0;
+    if (n > 0) play.text = tr("stars.playOnly", { n: num(n) });
+  };
+
   return {
     root, anims,
+    get h() {
+      return S.h + down;
+    },
     setW(w) {
       W = w;
       place();
     },
     texts() {
+      sayPlay();
       out.say(tr("stars.out"));
       stake?.say(tr("stars.staking"));
       place();
     },
     show(w, s, roll) {
       last = { w, s };
+      sayPlay();
       cTotal.to(w.stars, roll);
       cOut.to(w.out, roll);
       if (s) cStake.to(s.staked, roll);

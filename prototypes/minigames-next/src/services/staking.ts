@@ -6,7 +6,13 @@
 //
 // For now a LOCAL SIMULATION for the look (owner 2026-12-19: «сначала сделай визуал»): no server, the stake lives in
 // memory and is lost on reload, and the screen is shown only in the demo and on the test bot (`stakingOn`). The functions below are the
-// shape the server's answers will take; the rate is a placeholder until the economy is decided.
+// shape the server's answers will take.
+//
+// The rate (2026-12-20, counted from the bot's own odds: a paid play gives back 10–24 % of its price in stars). Only
+// won stars are staked and their income is taken out, so the income is a payout on top of the wins: a star held the
+// 21 days of the withdrawal's window brings 4 % more, a year on the longest term over and over about 3.2 times the
+// stake, which keeps the whole return under 80 % even then. If the room's wheel is made to give back more than about
+// 30 %, count the rate again.
 import { DEMO, dev } from "./api";
 import { getWallet, moveOut } from "./game";
 
@@ -22,13 +28,14 @@ export interface Totals {
 }
 
 const DAY = 86_400_000;
-/** without a term: stars a day for every 100 staked */
-export const PER100 = 1;
+/** without a term: stars a day for every 100 staked (2 a day for every 1 000) */
+export const PER100 = 0.2;
+/** a term: stars a day for every 100, from the shortest term to the longest (up to 4 a day for every 1 000) */
+const TERM_PER100 = { min: 0.25, max: 0.4 } as const;
 /** a term: from `min` to `max` days, picked in `step`s; the slider starts on `suggest` */
 export const TERM = { min: 30, max: 120, step: 5, suggest: 60 } as const;
-/** a term's stars for every 100 over its whole term: 2 a day at the shortest rising to 3 a day at the longest
- *  (a placeholder until the economy is decided) */
-export const lockPer100 = (days: number): number => Math.round(days * (2 + (days - TERM.min) / (TERM.max - TERM.min)));
+/** a term's stars for every 100 over its whole term: the more days, the more a day */
+export const lockPer100 = (days: number): number => days * (TERM_PER100.min + ((TERM_PER100.max - TERM_PER100.min) * (days - TERM.min)) / (TERM.max - TERM.min));
 export interface Locked {
   amount: number;
   days: number;
@@ -58,6 +65,11 @@ const emit = (): void => listeners.forEach((f) => f());
 /** called when stars go in or out or income is taken (the ticking itself is read each frame with `totals`) */
 export const onStaking = (f: Listener): (() => void) => (listeners.add(f), () => listeners.delete(f));
 
+/** a speed as it is told: whole stars from ten a day on, tenths from one, hundredths under it (never rounded up) */
+export const shownRate = (perDay: number): number => {
+  const k = perDay >= 10 ? 1 : perDay >= 1 ? 10 : 100;
+  return Math.floor(perDay * k + 1e-9) / k;
+};
 /** stars a day `amount` staked without a term brings */
 export const perDayOf = (amount: number): number => (amount * PER100) / 100;
 /** stars a stake of `amount` on a term of `days` brings over its whole term */

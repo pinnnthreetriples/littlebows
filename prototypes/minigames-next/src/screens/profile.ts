@@ -167,7 +167,7 @@ class Profile implements Scene {
     this.cards.push(pc);
     const tap = (f: () => void) => () => !this.moved && f();
     this.stars = starsBlock({ topup: tap(() => void openTopup()), withdraw: tap(() => void openWithdraw()), staking: tap(() => void go("staking")) }, stakingOn());
-    this.starsCard = card(0, L.stars.h, L.stars.border);
+    this.starsCard = card(0, this.stars.h, L.stars.border);
     this.starsCard.inner.addChild(this.stars.root);
     this.cards.push(this.starsCard);
     for (const kind of ["tries", "keys", "won"] as const) {
@@ -216,7 +216,7 @@ class Profile implements Scene {
     pc.wrap.y = L.player.y;
     pc.frame.resize(cw, L.player.h);
     this.player.setW(cw);
-    this.starsCard.frame.resize(cw, L.stars.h);
+    this.starsCard.frame.resize(cw, (this.starsH = this.stars.h));
     this.stars.setW(cw);
     this.tileCards.forEach((t, i) => {
       t.frame.resize(tw, L.mini.h);
@@ -241,8 +241,10 @@ class Profile implements Scene {
 
   /** the cards one under another, `gap` apart: the player, the stars, the three tiles, the history */
   private histY = 0;
+  /** the stars card's height as it is laid (it grows by the line of the stars to play with) */
+  private starsH = 0;
   private placeCards(): void {
-    const sy = L.player.y + L.player.h + L.gap, my = sy + L.stars.h + L.gap;
+    const sy = L.player.y + L.player.h + L.gap, my = sy + this.stars.h + L.gap;
     this.starsCard.wrap.y = sy;
     this.tileCards.forEach((t, i) => t.wrap.position.set(i * ((this.cw - 2 * this.L.gutter) / 3 + this.L.gutter), my));
     this.histY = my + L.mini.h + L.gap;
@@ -294,6 +296,10 @@ class Profile implements Scene {
     this.tiles[1].num.text = num(w.keys);
     this.tiles[2].num.text = num(w.won);
     this.stars.show(w, stakingOn() ? totals() : null, roll);
+    if (!this.cw || this.stars.h === this.starsH) return;
+    this.starsCard.frame.resize(this.cw, (this.starsH = this.stars.h));
+    this.placeCards();
+    this.layoutHistory();
   }
 
   // ------------------------------------------------------------------ history

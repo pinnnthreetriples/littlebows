@@ -8,6 +8,7 @@ import { palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow, rays } from "../../fx/textures";
 import { isRtl, num, numParts, t as tr } from "../../services/i18n";
+import { shownRate } from "../../services/staking";
 import { plate } from "../../ui/pixi/frames";
 import { label, pic, pressable } from "../../ui/pixi/kit";
 import { Odometer } from "../../ui/pixi/odometer";
@@ -17,7 +18,7 @@ import { smallButton, tickSmall, type SmallButton } from "../sheets/parts";
 
 const L = stakingLook.layout, M = stakingLook.motion;
 /** a day in hours, an hour in minutes; the speed is told in tenths of a star below ten a day */
-const HOURS = 24, MINUTES = 60, SPEED_WHOLE = 10, SPEED_TENTHS = 10; // not-look: units of time and of the speed's rounding
+const HOURS = 24, MINUTES = 60, LONG = 48; // not-look: units of time; from `LONG` hours on the wait is told in days
 const TAU = Math.PI * 2;
 
 export type Anim = (t: number, now: number) => void;
@@ -26,9 +27,8 @@ export interface Part { root: Container; anims: Anim[] }
 const unit = (t: number, period: number, delay = 0): number => 0.5 + 0.5 * Math.sin(((t + delay) / period) * TAU);
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
-/** the speed «+14 ★ в сутки»: a tenth of a star while it is small, whole stars from ten a day */
-/** «+21 ★ в сутки»: whole stars from ten a day on, tenths under it */
-export const speedWord = (perDay: number): string => tr("stake.speed", { n: num(perDay >= SPEED_WHOLE ? Math.floor(perDay) : Math.floor(perDay * SPEED_TENTHS) / SPEED_TENTHS) });
+/** «+21 ★ в сутки» (the number as `shownRate` tells it) */
+export const speedWord = (perDay: number): string => tr("stake.speed", { n: num(shownRate(perDay)) });
 
 /** the income as its two parts: whole stars and `digits` of a star */
 export const incomeParts = (v: number, digits: number): { whole: string; frac: string } => {
@@ -195,7 +195,8 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
   const waitWord = (income: number, perDay: number): string => {
     if (perDay <= 0) return "";
     const h = ((Math.ceil(income) - income || 1) / perDay) * HOURS;
-    return tr("stake.nextStar", { t: h >= 1 ? tr("stake.inH", { n: Math.ceil(h) }) : tr("stake.inM", { n: Math.max(1, Math.ceil(h * MINUTES)) }) });
+    const t = h >= LONG ? tr("wd.days", { n: Math.ceil(h / HOURS) }) : h >= 1 ? tr("stake.inH", { n: Math.ceil(h) }) : tr("stake.inM", { n: Math.max(1, Math.ceil(h * MINUTES)) });
+    return tr("stake.nextStar", { t });
   };
   const placeOdo = (): void => {
     const w = odo.span + V.odo.gap + V.odo.star;

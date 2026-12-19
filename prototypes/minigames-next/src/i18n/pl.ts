@@ -243,10 +243,10 @@ const pl: Messages = {
   "stake.incDay": "dochód +{n}\u00A0★ dziennie",
   "stars.out": "К\u00A0выводу",
   "stars.staking": "Стейкинг",
-  "stars.play": "Игровой",
+  "stars.playOnly": "только для\u00A0игры: {n}\u00A0★",
   "stake.toOut": "доход идёт на\u00A0вывод",
   "stake.back": "ВЕРНУТЬ",
-  "topup.play": "Пополненные звёзды\u00A0— для\u00A0игры. Вывести можно выигрыши.",
+  "topup.play": "Пополненные звёзды\u00A0— для\u00A0игры. Всё, что\u00A0выиграешь, можно вывести.",
   "page.back": "Wstecz",
 };
 export default pl;
