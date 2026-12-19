@@ -270,7 +270,7 @@ class Sapper implements Scene {
   private dim = (tl: gsap.core.Timeline, at: number, to: number, time: number): void => {
     const R = L.room;
     tl.to(this.shade, { power: to, duration: time, ease: ease.out, overwrite: "auto" }, at);
-    tl.to(this.bd, { light: to > R.shade.pair ? R.lights.hush : to > 0 ? R.lights.pair : R.lights.rest, duration: time, ease: ease.out, overwrite: "auto" }, at);
+    tl.to(this.bd, { light: to > 0 ? R.lights.hush : R.lights.rest, duration: time, ease: ease.out, overwrite: "auto" }, at);
   };
 
   // ---- the turns' words: only the lesson listens (the first hat has opened and more are to come) ----
@@ -408,6 +408,7 @@ class Sapper implements Scene {
   private report(): Record<string, unknown> {
     return {
       s: this.s, coach: this.coach?.report() ?? null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
+      shade: this.shade.power, light: this.bd.light,
       hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
     };
   }

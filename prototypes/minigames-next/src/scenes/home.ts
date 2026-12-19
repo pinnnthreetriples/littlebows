@@ -1149,7 +1149,7 @@ class Home implements Scene {
     gsap.to(this.wheel.root, { alpha: H.timing.dimAlpha, duration: H.timing.fade });
     this.gameUI.alpha = 0;
     await this.openDeck(p).catch((e) => this.deckFailed(e));
-    gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade });
+    gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade, overwrite: true });
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
   }
 
@@ -1502,7 +1502,8 @@ class Home implements Scene {
     const drop = () => void (dropped || ((dropped = true), win.dispose()));
     if (act === "open" && p.kind === "video") await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
     drop();
-    gsap.to(this.wheel.root, { alpha: 1, duration: P.back });
+    // overwrite: a window closed at once must not let its dim (it starts late) come after this
+    gsap.to(this.wheel.root, { alpha: 1, duration: P.back, overwrite: true });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
