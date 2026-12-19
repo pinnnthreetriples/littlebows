@@ -18,8 +18,8 @@ import { profileLook } from "../design/parts/profile";
 import { stakingLook } from "../design/parts/staking";
 import { ease } from "../design/tokens";
 import { getWallet, onWallet, type Wallet } from "../services/game";
-import { num, onLang, t as tr } from "../services/i18n";
-import { claim, onStaking, PER100, totals } from "../services/staking";
+import { dayMonth, num, onLang, t as tr } from "../services/i18n";
+import { claim, free, lockedList, lockPer100, onStaking, PER100, TERM, totals } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
@@ -65,8 +65,13 @@ class Staking implements Scene {
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private vaultCard!: Card;
   private vault!: Vault;
-  /** under the vault: how it works in one line, «ВЫВЕСТИ ИЗ ВКЛАДА» while something is staked */
-  private about = new StarLine(" ", "line", { align: 0.5 });
+  /** under the vault: the stakes on a term (each on its plate: how many, the day they come back), the rates in one
+   *  line, «ВЫВЕСТИ ИЗ ВКЛАДА» while something is staked without a term */
+  private foot = new Container({ label: "foot" });
+  private lockedBox = new Container({ label: "locked" });
+  private lockedKey = "";
+  private about = new StarLine(" ", "row", { align: 0.5 });
+  private aboutBg: Container | null = null;
   private outBtn: SmallButton | null = null;
   private fly = new Container({ label: "fly" });
   private built = false;
@@ -108,7 +113,8 @@ class Staking implements Scene {
     this.vaultCard = card(L.vault.h, L.vault.border);
     this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.put("in"));
     this.vaultCard.inner.addChild(this.vault.root);
-    this.col.addChild(this.head, this.vaultCard.wrap, this.about);
+    this.foot.addChild(this.lockedBox, this.about);
+    this.col.addChild(this.head, this.vaultCard.wrap, this.foot);
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page, this.fly);
     this.root.eventMode = "static";
@@ -138,25 +144,56 @@ class Staking implements Scene {
     V.wrap.y = L.vault.y;
     V.frame.resize(cw, L.vault.h);
     this.vault.setW(cw);
-    // under it: the line of how it works, the button that takes stars out
-    const F = L.foot;
-    let y = L.vault.y + L.vault.h + F.gap;
-    this.about.position.set(cw / 2, y + F.line / 2);
-    this.about.scale.set(Math.min(1, cw / Math.max(1, this.about.textWidth)));
-    y += F.line + F.gap;
+    this.foot.y = L.vault.y + L.vault.h + L.foot.gap;
     if (was !== cw) this.makeOut();
-    this.outBtn?.position.set((cw - F.btn.w) / 2, y);
-    this.contentH = y + F.btn.h + PL.bottomPad + l.safe.bottom + l.safe.top;
+    this.layFoot(true);
   }
 
-  /** «ВЫВЕСТИ ИЗ ВКЛАДА» (made again for a new language), shown while something is staked */
+  /** «ВЫВЕСТИ ИЗ ВКЛАДА» (made again for a new language) */
   private makeOut(): void {
     this.outBtn?.destroy({ children: true });
     const b = (this.outBtn = smallButton(tr("stake.outBtn"), { kind: "cap", w: L.foot.btn.w, h: L.foot.btn.h, sheen: false }));
     pressable(b, () => !this.moved && this.put("out"));
-    b.visible = totals().staked > 0;
-    this.col.addChild(b);
-    if (this.L) b.position.set((this.cw - L.foot.btn.w) / 2, L.vault.y + L.vault.h + 2 * L.foot.gap + L.foot.line);
+    this.foot.addChild(b);
+  }
+
+  /** the part under the vault laid out again: the stakes on a term (drawn again only when they changed or `force`), the
+   *  rates, the button while there are stars without a term */
+  private layFoot(force = false): void {
+    const F = L.foot, R = F.row, cw = this.cw, list = lockedList();
+    const key = list.map((x) => `${x.amount}/${x.end}`).join(",");
+    if (force || key !== this.lockedKey) {
+      this.lockedKey = key;
+      for (const c of this.lockedBox.removeChildren()) c.destroy({ children: true });
+      list.forEach((x, i) => {
+        const row = new Container({ label: "lockedRow" });
+        const bg = plate(cw, R.h, { r: R.r, fill: R.fill, alpha: R.alpha, rim: R.rim, rimAlpha: R.rimAlpha, rimW: R.rimW });
+        const line = new StarLine(tr("stake.lockedRow", { n: num(x.amount), date: dayMonth(new Date(x.end)) }), "row", { align: 0.5 });
+        line.position.set(cw / 2, R.h / 2);
+        line.scale.set(Math.min(1, (cw - 2 * R.pad) / Math.max(1, line.textWidth)));
+        row.addChild(bg, line);
+        row.y = i * (R.h + R.gap);
+        this.lockedBox.addChild(row);
+      });
+    }
+    let y = list.length ? list.length * (R.h + R.gap) - R.gap + F.gap : 0;
+    if (force || !this.aboutBg) {
+      this.aboutBg?.destroy();
+      this.aboutBg = plate(cw, F.line, { r: R.r, fill: R.fill, alpha: R.alpha, rim: R.rim, rimAlpha: R.rimAlpha, rimW: R.rimW });
+      this.foot.addChildAt(this.aboutBg, this.foot.getChildIndex(this.about));
+    }
+    this.aboutBg.y = y;
+    this.about.position.set(cw / 2, y + F.line / 2);
+    this.about.scale.set(Math.min(1, (cw - 2 * R.pad) / Math.max(1, this.about.textWidth)));
+    y += F.line;
+    const out = this.outBtn;
+    if (out) {
+      out.visible = free() > 0;
+      out.position.set((cw - F.btn.w) / 2, y + F.gap);
+      if (out.visible) y += F.gap + F.btn.h;
+    }
+    const l = this.L;
+    if (l) this.contentH = this.foot.y + y + PL.bottomPad + l.safe.bottom + l.safe.top;
   }
 
   private get maxScroll(): number {
@@ -166,7 +203,7 @@ class Staking implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     this.ribbon.setText(tr("stake.title"));
-    this.about.text = tr("stake.about", { n: num(PER100) });
+    this.about.text = tr("stake.rate", { n: num(PER100), m: num(lockPer100(TERM.max) / TERM.max) });
     this.makeOut();
     if (this.L) this.place(this.L);
     this.vault.texts();
@@ -201,7 +238,8 @@ class Staking implements Scene {
   private readNow(roll: boolean): void {
     const now = Date.now(), s = totals(now);
     this.vault.show(s.income, s.staked, s.perDay, roll);
-    if (this.outBtn) this.outBtn.visible = s.staked > 0;
+    // a term that ended (its stars back on the balance) or a stake put or taken: the part under the vault follows
+    if (this.L && this.cw) this.layFoot();
   }
 
   /** a short line rising from a point of the screen and fading («+3 ★» at the balance, «Пока тебя не было…» at the counter) */
@@ -328,7 +366,7 @@ class Staking implements Scene {
     const tl = (this.tl = gsap.timeline());
     const E = PM.head, C = PM.cards;
     [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
-    const parts = [this.vaultCard.inner, this.about, ...(this.outBtn ? [this.outBtn] : [])];
+    const parts = [this.vaultCard.inner, this.foot];
     parts.forEach((c, i) => tl.from(c, { y: c.y + C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
   }
 

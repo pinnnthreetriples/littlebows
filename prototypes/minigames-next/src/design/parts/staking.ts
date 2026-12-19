@@ -27,8 +27,12 @@ export const stakingLook = {
        *  staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
-    /** under the vault: `gap` over the line of how it works (`line` tall) and over «ВЫВЕСТИ ИЗ ВКЛАДА» */
-    foot: { gap: space[4], line: 20, btn: { w: 236, h: 44 } },
+    /** under the vault, `gap` apart: the stakes on a term (a `row` each, on its plate as the vault's pockets), the rates
+     *  (on a plate `line` tall), «ВЫВЕСТИ ИЗ ВКЛАДА» */
+    foot: {
+      gap: space[4], line: 44, btn: { w: 236, h: 44 },
+      row: { h: 44, gap: space[2], pad: space[4], r: 14, fill: "violet16", alpha: 0.94, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
+    },
     /** the window on the way in (sheets/stakeIntro): its line, what the idle balance would bring (`gain` tall), the gold
      *  reminder for the games, `gap` between them, the button */
     intro: { gap: space[4], gain: 44, cta: { ...cta.main, top: 2, bottom: -8 } },
@@ -39,12 +43,20 @@ export const stakingLook = {
       title: { x: 114, y: 34 }, sub: { x: 114, y: 60 }, inc: { x: 114, y: 84, star: 18, gap: 4 },
       arrow: { right: 40, y: 56, size: 32 },
     },
-    /** the sheet that puts stars in or takes them out: the note, the chosen amount, the amounts to pick, the income line, the button */
+    /** the sheet that puts stars in or takes them out: the note, the term (putting in), the chosen amount, the amounts to pick, the income line, the button */
     sheet: {
       note: { top: 1, gap: 14 },
       amount: { h: 52 },
       /** the amount's field (a tap types the player's own amount): its box, the number's room inside, the hint under it */
       field: { w: 200, r: 14, fill: "violet16", alpha: 0.85, rim: "gold5", rimAlpha: 0.7, rimW: 1.5, pad: space[3], hint: 22 },
+      /** putting in: «БЕЗ СРОКА» | «НА СРОК» (`h` tall, `gap` between), the line of the term and its date under them (`date`
+       *  tall, `top` over it); the slider under it, faded to `off` without a term */
+      term: { h: 40, gap: 8, top: space[3], date: 24, off: 0.35 },
+      slider: {
+        top: space[3], h: 44, padX: space[3], thumb: 40, glow: 64, glowAlpha: 0.45, glowTint: "gold7",
+        /** the terms named under the track; their line `marks` under the track's middle */
+        marks: [30, 60, 90, 120], markY: 30, markHit: 14, bottom: space[5],
+      },
       chips: { gap: 6, h: 40, padX: 4, top: 14 },
       line: { top: 18, h: 22 },
       /** the stars that stay for the games: its line under the income */
