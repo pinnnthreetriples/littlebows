@@ -68,6 +68,17 @@ test("Back closes it and sets the flag; a second visit has no tutorial", async (
   expect(await has(page, /^ДОБРО ПОЖАЛОВАТЬ$/)).toBe(false);
 });
 
+test("«правилам Telegram» in the welcome's last point opens Telegram's rules on the 21 days, the tutorial stays", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __opened: string[] }).__opened = [];
+    window.open = (u?: string | URL) => ((window as unknown as { __opened: string[] }).__opened.push(String(u)), null);
+  });
+  await open(page, "lang=ru&intro=1");
+  await tap(page, /^правилам$/);
+  expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(["https://telegram.org/tos/content-creator-rewards#4-1-balance"]);
+  expect((await hook(page))?.step).toBe(1);
+});
+
 test("the demo shows nothing without the flag, and &intro=0 shows nothing", async ({ page }) => {
   for (const q of ["lang=ru", "lang=ru&intro=0"]) {
     await open(page, q);
