@@ -39,6 +39,7 @@ export class Emitter extends Container {
     return s;
   }
   add(o: Partial<P> & { art: ArtName; x: number; y: number; size: number }): void {
+    if (this.live.length >= F.max) return;
     const s = this.take(tex(o.art));
     this.live.push({
       s, x: o.x, y: o.y, vx: o.vx ?? 0, vy: o.vy ?? 0, g: o.g ?? F.base.g, drag: o.drag ?? 0, rot: o.rot ?? Math.random() * F.base.turn, vr: o.vr ?? rnd(F.base.spinMin, F.base.spinMax),
@@ -98,6 +99,8 @@ let boost = 1;
 /** The effects lab's "how many coins" knob: multiplies every recipe's count (1 in the game). */
 export const setParticleBoost = (k: number): void => void (boost = k);
 const many = (n: number) => Math.max(1, Math.round(n * settings().particles * boost));
+/** A number of particles for this phone: fewer on the weak ones (as every shot here). */
+export const scaled = many;
 
 /** A handful of small lights by a recipe of the scene's own look: which pictures, how fast, how long, where (the whole circle
  *  without `aMin`, `aMax`). `exact`: this many whatever the quality level (a trail of four must not become one). */

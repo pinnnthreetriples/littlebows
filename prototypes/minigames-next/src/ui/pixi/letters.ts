@@ -28,10 +28,13 @@ export function stamp(s: Sticker, { each = L.stamp.each, from = L.stamp.from, at
 }
 
 /** The whole row slams down from big, letters wobble outward from the centre. */
-export function slam(s: Sticker): gsap.core.Timeline {
+export function slam(s: Sticker, maxW?: number): gsap.core.Timeline {
   const K = L.slam;
   const tl = gsap.timeline();
-  tl.fromTo(s.scale, { x: K.rowFrom, y: K.rowFrom }, { ...L.rest, ...K.row }, 0);
+  // `maxW`: the row never comes wider than this (it was cut by the screen's sides)
+  gsap.killTweensOf(s.scale);
+  const from = maxW ? Math.max(1, Math.min(K.rowFrom, (maxW * s.scale.x) / Math.max(1, s.width))) : K.rowFrom;
+  tl.fromTo(s.scale, { x: from, y: from }, { ...L.rest, ...K.row }, 0);
   const n = s.parts.length, mid = (n - 1) / 2;
   s.parts.forEach((p, i) => {
     const d = Math.abs(i - mid) * K.letterStep;
