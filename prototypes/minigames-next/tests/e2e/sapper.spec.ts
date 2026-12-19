@@ -5,7 +5,7 @@ import { clashes, open, probe, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
-interface State { coach: { step: number; card: string; waits: boolean } | null; busy: boolean; playing: boolean; still: boolean; quiet: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
+interface State { coach: { step: number; card: string; waits: boolean } | null; shade: number; light: number; busy: boolean; playing: boolean; still: boolean; quiet: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
 type Win = { __probe: { hook(n: string): State | undefined; stage(): Node }; __tele: { snapshot(): { textureMiB: number; drawCalls: number } } };
 interface Node { label?: string; visible: boolean; children: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 
@@ -74,6 +74,28 @@ for (const [w, h] of SIZES)
     expect(errors).toEqual([]);
   });
 
+/** the room is as lit as at the start: no shade over the field, the backdrop's lights at rest */
+async function lit(page: Page, where: string): Promise<void> {
+  await expect.poll(async () => ((s) => ({ shade: s.shade, light: s.light }))((await state(page))!), { timeout: 10_000, message: where }).toEqual({ shade: 0, light: sapperLook.room.lights.rest });
+}
+
+// two of a kind used to dim the room under words over it; the words went, the dim stayed till the end of the game (2026-12-19)
+for (const rm of [false, true])
+  test(`two of a kind and a different third leave the room lit${rm ? " (less motion)" : ""}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: rm ? "reduce" : "no-preference" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const errors = await open(page, "q=low&sapper=win"); // a, b, a, c, a
+    await enter(page);
+    await lit(page, "start");
+    for (const [i, where] of [[4, "first"], [0, "second"], [8, "the pair"], [2, "a different third"]] as const) {
+      await tap(page, i);
+      await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.quiet, null, { timeout: 30_000 });
+      await page.waitForTimeout(2500); // longer than the old dim took to settle
+      await lit(page, where);
+    }
+    expect(errors).toEqual([]);
+  });
+
 for (const rm of [false, true])
   test(`the bomb ends the game, the next one starts at once${rm ? " (less motion)" : ""}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: rm ? "reduce" : "no-preference" });
@@ -87,6 +109,7 @@ for (const rm of [false, true])
     await press(page, "ЕЩЁ ЗА 25");
     await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
     await readable(page, "after the window");
+    await lit(page, "after the bomb");
     await tap(page, 3);
     expect((await state(page))!.playing).toBe(true);
     expect(errors).toEqual([]);
