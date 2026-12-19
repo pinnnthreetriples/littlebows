@@ -53,29 +53,28 @@ export const slideLook = {
   lamps: { tint: "cyan2" },
   /** the main button swap: the ticket hops out below this share of p (spin, shrink, fade), the plaque pops in above it */
   swap: { at: 0.5, spin: 160, outAt: 0, popEase: "back.out(2.6)" },
-  /** no key: the wheel stays as bright as ever (it is the lure; owner 2026-12-19: the darkened wheel «плохо выглядит») and
-   *  wears a golden LOCK on its hub: the door's lock pictures baked once at `bake` px (crisp), as wide as `ring` wheel units
-   *  (the star inside), on a soft dark shadow (its width in rings, strength, drop) and a warm light that breathes behind it
-   *  (`glow`); it sways `sway` deg every `period` s, its star the other way */
+  /** no key: the wheel stays as bright as ever (it is the lure) and says so itself (owner 2026-12-19: «полностью переделай»,
+   *  no plaque, no lock on the hub): a big KEY (the room's, `w` rims wide, tilted `tilt` deg) floats over the hub (`y` rims
+   *  from the heart, bobbing `bob` rims every `period` s, swaying `sway` deg) in its own warm light on a soft shadow, and
+   *  the game's RIBBON (`tone`, its band `w` rims wide, `y` rims under the heart) says «НУЖЕН КЛЮЧ» across the wheel */
   sleep: {
-    lock: {
-      bake: 150, ring: 300, star: 190, shadow: { w: 1.5, alpha: 0.55, dy: 18, color: "night5" }, sway: 4, period: 3,
-      glow: { w: 2.3, tint: "gold5", alpha: 0.55, amp: 0.3, period: 2.4 },
+    key: {
+      w: 0.86, tilt: -32, y: -0.16, bob: 0.03, period: 3.2, sway: 3, phase: 1.3,
+      shadow: { w: 1.25, alpha: 0.5, color: "night5" },
+      glow: { w: 1.7, tint: "gold5", alpha: 0.6, amp: 0.35, period: 2.4 },
     },
+    ribbon: { tone: "legend", w: 1.5, y: 0.5 },
   },
   /** a key arrives: the padlock bursts open (grows, fades), the lamps run a wave for `wave` s */
   wake: { lock: { to: 2.3, duration: 0.55, ease: ease.out }, wave: 1.6, sparks: 16, power: 1.3, ring: { to: 1.5, duration: 0.7 } },
   /** the key is gone (spent in the room): the padlock falls back onto the hub */
   sleepAgain: { from: 2.2, duration: 0.55, ease: ease.pop },
-  /** the plaque (the ticket's place, as big as the ticket): the capsule, the word on it, the tag with the key and its number
-   *  hanging on its lower edge. Without a key there is no plaque, only ONE small pill in the plaque's place (owner
-   *  2026-12-19: «минималистично, аккуратно»): the key, dimmed to `keyAlpha`, and «НУЖЕН КЛЮЧ» in the tag's own letters,
-   *  the pill `scale` times the tag's size; it stays `edge` px inside the screen's side */
+  /** the plaque (the ticket's place, as big as the ticket; only with a key): the capsule, the word on it, the tag with the
+   *  key and its number hanging on its lower edge; it stays `edge` px inside the screen's side */
   plaque: {
     w: 150, h: 54, wordFit: 112, wordY: -2, edge: 8,
-    need: { scale: 1.25, keyAlpha: 0.6, gap: 5 },
     tag: { y: 36, minW: 58, keyPic: 22, gap: 3 },
-    glow: { w: 190, alpha: 0.5, tint: "cyan2", period: 2.2, amp: 0.3 },
+    glow: { w: 190, alpha: 0.5, tint: "cyan2", period: 2.4, amp: 0.3 },
     pop: { from: 0.55, to: 1, duration: 0.45 },
   },
   /** the way in: the wheel steps back (`back` of its size, dimmed to `dim`), the door pops out of its heart (as tall as `size` of the rim's

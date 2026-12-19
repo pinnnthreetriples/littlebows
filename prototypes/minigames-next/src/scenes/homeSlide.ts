@@ -3,11 +3,11 @@
 // as they move, the sky dissolves in with depth (scenes/homeSky.ts), the ticket hops out and the plaque pops in.
 // An EDGE TAB (a capsule half behind the screen's edge at the wheel's middle, a chevron pointing out) is the way to the other
 // slide. With a key the night wheel is alive and a tap on it (or the plaque) pops the DOOR out of its heart
-// and takes the way in (fx/portal.ts); without one it is as bright, with a golden lock on its hub, and a tap shakes the lock.
+// and takes the way in (fx/portal.ts); without one it is as bright, a big key floats over its hub and a ribbon across it says «НУЖЕН КЛЮЧ»; a tap shakes them.
 // Every look value: design/parts/slide.ts.
 import gsap from "gsap";
 import { Color, Container, Rectangle, Sprite } from "pixi.js";
-import { isLoaded, tex } from "../core/assets";
+import { isLoaded } from "../core/assets";
 import { haptic } from "../core/telegram";
 import { ease, palette, touch } from "../design/tokens";
 import { slideLook } from "../design/parts/slide";
@@ -21,9 +21,10 @@ import { glow as glowTex, haloNight, rays as raysTex, ring as ringTex } from "..
 import type { DoorSpot } from "../fx/portal";
 import { WheelView } from "../games/wheel/view";
 import { RO } from "../games/wheel/geometry";
-import { pressable } from "../ui/pixi/kit";
-import { atlasPiece } from "../ui/pixi/atlas";
-import { blit } from "../ui/pixi/painter";
+import { pic, pressable } from "../ui/pixi/kit";
+import { Ribbon } from "../ui/pixi/ribbon";
+import { uiLook } from "../design/parts/ui";
+import { t as tr } from "../services/i18n";
 import { HomeDoor } from "./homeDoor";
 import { EdgeTab, NightCta } from "./homeNightCta";
 import { Sky } from "./homeSky";
@@ -95,9 +96,10 @@ export class NightSlide {
   private rays: Sprite[] = [];
   private lockGlow = new Sprite(glowTex());
   private lockShadow = new Sprite(glowTex());
-  private lock = new Container({ label: "padlock" });
-  private lockRing: Sprite;
-  private lockStar: Sprite;
+  /** no key: the sign over the wheel (the floating key, the ribbon) */
+  private lock = new Container({ label: "needKey" });
+  private keyBox = new Container({ label: "bigKey" });
+  private ribbon: Ribbon;
   private cta = new NightCta();
   /** the tabs: to the night (on the day slide) and to the day (on the night slide); at the screen's right and left edges, mirrored for right-to-left */
   private tabs: { night: EdgeTab; day: EdgeTab } | null = null;
@@ -144,24 +146,26 @@ export class NightSlide {
       this.rays.push(r);
       this.back.addChild(r);
     }
-    // the lock: the door's lock pictures baked once at a size that is crisp, on a soft dark shadow, a warm light behind it
-    const L = S.sleep.lock;
+    // no key: a big key floats over the hub in its own light, and the game's ribbon across the wheel says «НУЖЕН КЛЮЧ»
+    const L = S.sleep, ro = this.wheel.ro;
     this.lockShadow.anchor.set(0.5);
-    this.lockShadow.tint = palette[L.shadow.color];
-    this.lockShadow.width = this.lockShadow.height = L.ring * L.shadow.w;
-    this.lockShadow.alpha = L.shadow.alpha;
-    this.lockShadow.y = L.shadow.dy;
+    this.lockShadow.tint = palette[L.key.shadow.color];
+    this.lockShadow.width = this.lockShadow.height = ro * L.key.shadow.w;
+    this.lockShadow.alpha = L.key.shadow.alpha;
     this.lockGlow.anchor.set(0.5);
     this.lockGlow.blendMode = "add";
-    this.lockGlow.tint = palette[L.glow.tint];
-    this.lockGlow.width = this.lockGlow.height = L.ring * L.glow.w;
-    this.lockRing = new Sprite(bakeLock("dr2_lock_ring"));
-    this.lockStar = new Sprite(bakeLock("dr2_lock_star"));
-    this.lockRing.anchor.set(0.5);
-    this.lockStar.anchor.set(0.5);
-    this.lockRing.width = this.lockRing.height = L.ring;
-    this.lockStar.width = this.lockStar.height = L.star;
-    this.lock.addChild(this.lockShadow, this.lockGlow, this.lockRing, this.lockStar);
+    this.lockGlow.tint = palette[L.key.glow.tint];
+    this.lockGlow.width = this.lockGlow.height = ro * L.key.glow.w;
+    const key = pic("nt_key_xl", ro * L.key.w);
+    key.rotation = L.key.tilt * D2R;
+    this.keyBox.addChild(this.lockShadow, this.lockGlow, key);
+    this.keyBox.y = ro * L.key.y;
+    const RB = uiLook.ribbon, bandH = (RB.band.w * RB.band.texH) / RB.band.texW;
+    this.ribbon = new Ribbon(tr("room.needKey"), L.ribbon.tone);
+    this.ribbon.pivot.set(RB.face.cx, RB.band.pad + bandH / 2);
+    this.ribbon.scale.set((ro * L.ribbon.w) / RB.band.w);
+    this.ribbon.y = ro * L.ribbon.y;
+    this.lock.addChild(this.keyBox, this.ribbon);
     this.holder.addChild(this.wheel.root, this.lock);
     this.ring.anchor.set(0.5);
     this.ring.blendMode = "add";
@@ -256,11 +260,15 @@ export class NightSlide {
     this.rays.forEach((r, i) => (r.alpha = (i ? H.life2.ray2Alpha : H.life2.ray1Alpha) * pc));
     this.lock.visible = this.lk.a > eps;
     this.lock.alpha = this.lk.a;
-    const L = S.sleep.lock;
+    const L = S.sleep;
     this.lock.scale.set(this.lk.s);
-    this.lock.rotation = L.sway * D2R * Math.sin((t / L.period) * TAU);
-    this.lockStar.rotation = -this.lock.rotation * 2;
-    this.lockGlow.alpha = L.glow.alpha * (1 - L.glow.amp * (0.5 + 0.5 * Math.cos((t / L.glow.period) * TAU)));
+    if (this.lock.visible && nightOn) {
+      this.ribbon.update(t);
+      const bob = Math.sin((t / L.key.period) * TAU);
+      this.keyBox.y = (L.key.y + L.key.bob * bob) * W.ro;
+      this.keyBox.rotation = L.key.sway * D2R * Math.sin((t / L.key.period) * TAU + L.key.phase);
+      this.lockGlow.alpha = L.key.glow.alpha * (1 - L.key.glow.amp * (0.5 + 0.5 * Math.cos((t / L.key.glow.period) * TAU)));
+    }
     // ---- the sky and its sweep, the day backdrop that goes under it
     this.sky.set(p, this.host.fx, this.warming ? S.swipe.warm : 0);
     this.dayBackdrop = pc < 1 - eps;
@@ -289,7 +297,7 @@ export class NightSlide {
     this.above.visible = ui > eps;
     const still = !this.moving && !this.entering && q <= 0 && this.host.can();
     this.zones.night.eventMode = still && this.rest === 1 ? "static" : "none";
-    this.zones.plaque.eventMode = this.zones.night.eventMode;
+    this.zones.plaque.eventMode = this.awake ? this.zones.night.eventMode : "none";
     tabs.night.eventMode = still && this.tabOn && this.rest === 0 ? "static" : "none";
     tabs.day.eventMode = still && this.tabOn && this.rest === 1 ? "static" : "none";
     // ---- the door
@@ -670,10 +678,4 @@ export class NightSlide {
     gsap.killTweensOf([this.lk, this.step, this.ring, this.flare, this.lock]);
     this.wheel.dispose();
   }
-}
-
-/** A lock picture of the way in's pictures (their bundle is decoded, not on the GPU) drawn once at a crisp size into the atlas */
-function bakeLock(name: "dr2_lock_ring" | "dr2_lock_star"): ReturnType<typeof atlasPiece> {
-  const w = S.sleep.lock.bake, t = tex(name), h = (w * t.height) / t.width;
-  return atlasPiece(w, h, (c) => blit(c, name, 0, 0, w, h));
 }
