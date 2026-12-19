@@ -215,6 +215,8 @@ const ar: Messages = {
   "stake.title": "التخزين",
   "stake.balance": "الرصيد",
   "stake.drip": "الدخل يتدفق الآن",
+  "stake.dripOff": "أودِع النجوم ليبدأ الدخل بالتدفق",
+  "stake.choose": "اختر خطة",
   "stake.claim": "استلم {n}",
   "stake.staked": "مخزّن",
   "stake.earned": "المكسب",

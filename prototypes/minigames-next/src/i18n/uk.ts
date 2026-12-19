@@ -215,6 +215,8 @@ const uk: Messages = {
   "stake.title": "СТЕЙКІНГ",
   "stake.balance": "на рахунку",
   "stake.drip": "дохід капає просто зараз",
+  "stake.dripOff": "вклади зірки — дохід почне капати",
+  "stake.choose": "ОБРАТИ ТАРИФ",
   "stake.claim": "ЗАБРАТИ {n}",
   "stake.staked": "у стейкінгу",
   "stake.earned": "зароблено",

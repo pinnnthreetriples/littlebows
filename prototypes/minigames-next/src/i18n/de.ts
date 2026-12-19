@@ -215,6 +215,8 @@ const de: Messages = {
   "stake.title": "STAKING",
   "stake.balance": "Guthaben",
   "stake.drip": "Ertrag tropft genau jetzt",
+  "stake.dripOff": "lege Sterne an, der Ertrag beginnt zu tropfen",
+  "stake.choose": "TARIF WÄHLEN",
   "stake.claim": "HOLEN {n}",
   "stake.staked": "gestakt",
   "stake.earned": "verdient",

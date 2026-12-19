@@ -215,6 +215,8 @@ const it: Messages = {
   "stake.title": "STAKING",
   "stake.balance": "saldo",
   "stake.drip": "il guadagno gocciola adesso",
+  "stake.dripOff": "deposita stelle e il guadagno inizia",
+  "stake.choose": "SCEGLI PIANO",
   "stake.claim": "RITIRA {n}",
   "stake.staked": "in staking",
   "stake.earned": "guadagnato",

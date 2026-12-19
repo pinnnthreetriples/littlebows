@@ -111,7 +111,7 @@ class Staking implements Scene {
     this.head.addChild(this.backBtn, this.ribbonWrap, this.balance);
     // the vault
     this.vaultCard = card(L.vault.h, L.vault.border);
-    this.vault = vault(() => !this.moved && this.claim());
+    this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.toPlans());
     this.vaultCard.inner.addChild(this.vault.root);
     // the plans
     for (const plan of PLANS) {
@@ -278,6 +278,13 @@ class Staking implements Scene {
   private put(plan: Plan): void {
     haptic("press");
     void openStake(plan);
+  }
+
+  /** «ВЫБРАТЬ ТАРИФ»: the page glides to the plans */
+  private toPlans(): void {
+    haptic("press");
+    this.target = this.clamp(this.plansHead.y - L.head.gap);
+    this.vel = 0;
   }
 
   /** «ЗАБРАТЬ»: the whole stars of the income go to the balance, flying from the button to its star */

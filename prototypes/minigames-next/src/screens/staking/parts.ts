@@ -55,7 +55,7 @@ export interface Vault extends Part {
   /** the words of the current language */
   texts(): void;
 }
-export function vault(onClaim: () => void): Vault {
+export function vault(onClaim: () => void, onChoose: () => void): Vault {
   const V = L.vault, root = new Container({ label: "vault" }), anims: Anim[] = [];
   let W = 0;
   // the light: the fan of rays turning slowly and the warm glow under the coins
@@ -126,17 +126,21 @@ export function vault(onClaim: () => void): Vault {
   // «ЗАБРАТЬ n ★»: made again when its whole stars change (a grey capsule while less than one dripped)
   let btn: SmallButton | null = null, btnWhole = -1;
   const from = { x: 0, y: V.btn.y + V.btn.h / 2 };
+  /** `whole`: the whole stars to take; CHOOSE: nothing staked and nothing to take, the button leads to the plans */
+  const CHOOSE = -2;
   const makeBtn = (whole: number): void => {
     if (whole === btnWhole && btn) return;
     btnWhole = whole;
     btn?.destroy({ children: true });
-    const on = whole >= 1;
-    btn = smallButton(on ? tr("stake.claim", { n: num(whole) }) : tr("stake.take"), { kind: on ? "jelly" : "cap", h: V.btn.h, w: V.btn.w, after: on ? { art: "rb_star", w: V.btn.star } : undefined, sheen: on });
-    btn.alpha = on ? 1 : V.btn.offAlpha;
+    const on = whole >= 1, choose = whole === CHOOSE;
+    const word = choose ? tr("stake.choose") : on ? tr("stake.claim", { n: num(whole) }) : tr("stake.take");
+    btn = smallButton(word, { kind: on ? "jelly" : choose ? "gold" : "cap", h: V.btn.h, w: V.btn.w, after: on ? { art: "rb_star", w: V.btn.star } : undefined, sheen: on || choose });
+    btn.alpha = on || choose ? 1 : V.btn.offAlpha;
     btn.position.set((W - V.btn.w) / 2, V.btn.y);
-    if (on) pressable(btn, onClaim);
+    if (on || choose) pressable(btn, choose ? onChoose : onClaim);
     root.addChild(btn);
   };
+  let idle = false;
   anims.push((_, now) => btn && tickSmall(btn, now));
   const place = (): void => {
     fan.position.set(W / 2, V.rays.y);
@@ -167,10 +171,10 @@ export function vault(onClaim: () => void): Vault {
       place();
       placeOdo();
       btnWhole = -1;
-      makeBtn(Math.floor(lastIncome));
+      makeBtn(idle ? CHOOSE : Math.floor(lastIncome));
     },
     texts() {
-      cap.text = tr("stake.drip");
+      cap.text = tr(idle ? "stake.dripOff" : "stake.drip");
       capA.text = tr("stake.staked");
       capB.text = tr("stake.earned");
       btnWhole = -1;
@@ -184,7 +188,13 @@ export function vault(onClaim: () => void): Vault {
         last = p;
       }
       lastIncome = income;
-      makeBtn(Math.floor(income));
+      // nothing staked and nothing left to take: the vault invites to a plan instead of showing a dead counter
+      const nowIdle = staked === 0 && income < 1;
+      if (nowIdle !== idle) {
+        idle = nowIdle;
+        cap.text = tr(idle ? "stake.dripOff" : "stake.drip");
+      }
+      makeBtn(idle ? CHOOSE : Math.floor(income));
       numA.text = num(staked);
       numB.text = num(Math.floor(earned));
     },

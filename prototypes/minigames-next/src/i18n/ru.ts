@@ -215,6 +215,8 @@ export const ru = {
   "stake.title": "СТЕЙКИНГ",
   "stake.balance": "на счёте",
   "stake.drip": "доход капает прямо сейчас",
+  "stake.dripOff": "вложи звёзды — доход начнёт капать",
+  "stake.choose": "ВЫБРАТЬ ТАРИФ",
   "stake.claim": "ЗАБРАТЬ {n}",
   "stake.staked": "в стейкинге",
   "stake.earned": "заработано",

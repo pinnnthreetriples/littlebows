@@ -215,6 +215,8 @@ const nl: Messages = {
   "stake.title": "STAKING",
   "stake.balance": "saldo",
   "stake.drip": "opbrengst druppelt nu binnen",
+  "stake.dripOff": "leg sterren in en de opbrengst begint",
+  "stake.choose": "KIES PLAN",
   "stake.claim": "OPHALEN {n}",
   "stake.staked": "gestaket",
   "stake.earned": "verdiend",

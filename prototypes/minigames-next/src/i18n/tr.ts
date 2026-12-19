@@ -215,6 +215,8 @@ const tr: Messages = {
   "stake.title": "STAKING",
   "stake.balance": "bakiye",
   "stake.drip": "gelir şu an damlıyor",
+  "stake.dripOff": "yıldız yatır, gelir damlamaya başlasın",
+  "stake.choose": "PLAN SEÇ",
   "stake.claim": "AL {n}",
   "stake.staked": "stakingde",
   "stake.earned": "kazanılan",

@@ -215,6 +215,8 @@ const pt: Messages = {
   "stake.title": "STAKING",
   "stake.balance": "saldo",
   "stake.drip": "a renda está pingando agora",
+  "stake.dripOff": "deposite estrelas e a renda começa",
+  "stake.choose": "ESCOLHER PLANO",
   "stake.claim": "RESGATAR {n}",
   "stake.staked": "em staking",
   "stake.earned": "ganho",
