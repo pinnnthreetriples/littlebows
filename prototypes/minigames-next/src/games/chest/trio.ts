@@ -55,7 +55,9 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     const { scenery, rays } = stage(lay, cx);
     const title = new Ribbon(tk("trio.title"), L.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
-    title.position.set(cx - (L.ribbon.w * lay.rk) / 2, lay.ribbonY);
+    // held by the title's middle: its entrance and the pop when it names the outcome grow it in place, not to the right
+    title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
+    title.position.set(cx - (L.ribbon.w * lay.rk) / 2 + Ribbon.mid.x * lay.rk, lay.ribbonY + Ribbon.mid.y * lay.rk);
     const hint = new Tip(tk("trio.hint"), W - 2 * L.side);
     hint.position.set(cx, lay.hintY);
     const row = makeChests(lay, (i) => void act("one", i), (c, fn, hit) => pressable(c, fn, { hit }));
@@ -117,7 +119,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         return { x: p.x - w / 2, y: p.y - c.size * L.chest.topK * k, w, h: c.size * (L.chest.topK + L.chest.baseK) * k };
       };
       const at = (c: Container) => c.getGlobalPosition();
-      return { chests: row.map((c) => c.slot.getGlobalPosition()), buttons: { sell: { ...at(btn.sell), w: btn.sell.w, h: btn.sell.h }, all: { ...at(btn.all), w: btn.all.w, h: btn.all.h } }, boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text };
+      return { chests: row.map((c) => c.slot.getGlobalPosition()), buttons: { sell: { ...at(btn.sell), w: btn.sell.w, h: btn.sell.h }, all: { ...at(btn.all), w: btn.all.w, h: btn.all.h } }, boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text, ribbon: box(title), word: box(title.title) };
     });
 
     async function act(action: Action, chest: number | null): Promise<void> {
