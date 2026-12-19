@@ -22,8 +22,8 @@ import { Wand } from "./wand";
 
 const L = sapperLook, I = L.idle;
 
-/** What the scene does for the field: its shade over everything (0 … 1), the words of the blast; `still`: less motion. */
-export interface BoardHost { shown(): number; shade(tl: gsap.core.Timeline, at: number, to: number, time: number): void; boom(): void; still: boolean }
+/** What the scene does for the field: its shade over everything (0 … 1); `still`: less motion. */
+export interface BoardHost { shown(): number; shade(tl: gsap.core.Timeline, at: number, to: number, time: number): void; still: boolean }
 
 export class Board {
   /** the frame with the hats, and over the room's shade: the nests, the wand, the lights */
@@ -73,7 +73,7 @@ export class Board {
     this.top.eventMode = "none";
     this.room = {
       jolt: (tl, at, hat, heavy) => this.jolt(tl, at, hat, heavy), near: (hat) => this.near(hat), body: this.field,
-      shade: host.shade, boom: host.boom, lamps: (tl, at, to, time) => void tl.to(this.frame, { power: to, duration: time, ease: ease.out }, at),
+      shade: host.shade, lamps: (tl, at, to, time) => void tl.to(this.frame, { power: to, duration: time, ease: ease.out }, at),
     };
   }
 

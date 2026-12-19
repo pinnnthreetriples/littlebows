@@ -4,6 +4,8 @@
 // tutorial shown once more.
 export const KEY = "lbIntro.done";
 export const CLOUD = "lbIntro";
+/** the names of a flag in the two storages (the home's tutorial has the ones above, «Сапёр»'s its own) */
+export interface FlagKeys { local: string; cloud: string }
 /** how long the start waits for Telegram's CloudStorage before it goes on without it (ms) */
 export const CLOUD_WAIT = 1500;
 
@@ -13,10 +15,10 @@ export interface Backing {
 }
 
 /** The flag over a pair of storages (the page's own; tests give fakes). */
-export function introFlag(b: Backing, wait = CLOUD_WAIT) {
+export function introFlag(b: Backing, wait = CLOUD_WAIT, keys: FlagKeys = { local: KEY, cloud: CLOUD }) {
   const local = (): boolean => {
     try {
-      return b.local?.get(KEY) === "1";
+      return b.local?.get(keys.local) === "1";
     } catch {
       return false;
     }
@@ -28,11 +30,11 @@ export function introFlag(b: Backing, wait = CLOUD_WAIT) {
       if (!b.cloud) return false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const none = new Promise<null>((r) => (timer = setTimeout(() => r(null), wait)));
-      const v = await Promise.race([b.cloud.get(CLOUD).catch(() => null), none]);
+      const v = await Promise.race([b.cloud.get(keys.cloud).catch(() => null), none]);
       clearTimeout(timer);
       if (v !== "1") return false;
       try {
-        b.local?.set(KEY, "1");
+        b.local?.set(keys.local, "1");
       } catch {
         /* storage off */
       }
@@ -40,12 +42,12 @@ export function introFlag(b: Backing, wait = CLOUD_WAIT) {
     },
     mark(): void {
       try {
-        b.local?.set(KEY, "1");
+        b.local?.set(keys.local, "1");
       } catch {
         /* storage off */
       }
       try {
-        b.cloud?.set(CLOUD, "1");
+        b.cloud?.set(keys.cloud, "1");
       } catch {
         /* no cloud */
       }
