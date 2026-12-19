@@ -47,9 +47,6 @@ export const slideLook = {
   /** the light behind the night wheel: the room's glow and two ray fans (as the room's `burst`), at `halo` and `rays` times the
    *  hero's width, as bright as the room's at home's ray alphas */
   light: { halo: 1.3, rays: 2.9, ray: "blue2", haloAlpha: 0.9 },
-  /** the clouds at the hero's foot (the room's three): their widths (hero units), where (share of the hero's width from the
-   *  middle, px up from the rim's foot), how far they rise from below, the stagger, the drift */
-  clouds: { widths: [250, 290, 330], alpha: 0.85, at: [[0.0, 6], [-0.34, -6], [0.36, -10]], rise: 130, stagger: 0.12, from: 0.22, swing: 12, period: 6, anchorY: 0.3 },
   /** the stand under the wheel: it fades and sinks as less of the hero's foot is left for it (`over` px past the foot and it is gone) */
   stand: { over: 40 },
   /** the lamps of the ticker band and the hero halo go from gold to this */
@@ -71,11 +68,12 @@ export const slideLook = {
   /** the key is gone (spent in the room): the padlock falls back onto the hub */
   sleepAgain: { from: 2.2, duration: 0.55, ease: ease.pop },
   /** the plaque (the ticket's place, as big as the ticket): the capsule, the word on it, the tag with the key and its number
-   *  hanging on its lower edge. Without a key it is the same plaque, wider for its two words on one line (`need`), and
-   *  the tag says 0 with its key dimmed; it stays `edge` px inside the screen's side */
+   *  hanging on its lower edge. Without a key there is no plaque, only ONE small pill in the plaque's place (owner
+   *  2026-12-19: «минималистично, аккуратно»): the key, dimmed to `keyAlpha`, and «НУЖЕН КЛЮЧ» in the tag's own letters,
+   *  the pill `scale` times the tag's size; it stays `edge` px inside the screen's side */
   plaque: {
     w: 150, h: 54, wordFit: 112, wordY: -2, edge: 8,
-    need: { w: 184, fit: 152, keyAlpha: 0.45 },
+    need: { scale: 1.25, keyAlpha: 0.6, gap: 5 },
     tag: { y: 36, minW: 58, keyPic: 22, gap: 3 },
     glow: { w: 190, alpha: 0.5, tint: "cyan2", period: 2.2, amp: 0.3 },
     pop: { from: 0.55, to: 1, duration: 0.45 },

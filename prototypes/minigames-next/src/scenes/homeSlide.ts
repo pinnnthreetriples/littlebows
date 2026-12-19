@@ -1,6 +1,6 @@
 // THE HOME'S SECOND SLIDE: the secret room's night wheel under its own sky, a swipe away from the day wheel (owner 2026-12-19).
 // Both wheels ride a turntable driven by ONE progress value `p` (0 day … 1 night) that a finger and the snap both set: they roll
-// as they move, the sky dissolves in with depth (scenes/homeSky.ts), clouds rise at the foot, the ticket hops out and the plaque pops in.
+// as they move, the sky dissolves in with depth (scenes/homeSky.ts), the ticket hops out and the plaque pops in.
 // An EDGE TAB (a capsule half behind the screen's edge at the wheel's middle, a chevron pointing out) is the way to the other
 // slide. With a key the night wheel is alive and a tap on it (or the plaque) pops the DOOR out of its heart
 // and takes the way in (fx/portal.ts); without one it is as bright, with a golden lock on its hub, and a tap shakes the lock.
@@ -21,7 +21,7 @@ import { glow as glowTex, haloNight, rays as raysTex, ring as ringTex } from "..
 import type { DoorSpot } from "../fx/portal";
 import { WheelView } from "../games/wheel/view";
 import { RO } from "../games/wheel/geometry";
-import { pic, pressable } from "../ui/pixi/kit";
+import { pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { blit } from "../ui/pixi/painter";
 import { HomeDoor } from "./homeDoor";
@@ -98,8 +98,6 @@ export class NightSlide {
   private lock = new Container({ label: "padlock" });
   private lockRing: Sprite;
   private lockStar: Sprite;
-  private clouds: Sprite[] = [];
-  private cloudFront = new Container({ label: "nightClouds" });
   private cta = new NightCta();
   /** the tabs: to the night (on the day slide) and to the day (on the night slide); at the screen's right and left edges, mirrored for right-to-left */
   private tabs: { night: EdgeTab; day: EdgeTab } | null = null;
@@ -165,20 +163,13 @@ export class NightSlide {
     this.lockStar.width = this.lockStar.height = L.star;
     this.lock.addChild(this.lockShadow, this.lockGlow, this.lockRing, this.lockStar);
     this.holder.addChild(this.wheel.root, this.lock);
-    // clouds: the room's picture, three of them (the first behind the wheel)
-    for (const w of S.clouds.widths) {
-      const c = pic("nb_cloud", w, 0.5, S.clouds.anchorY);
-      c.alpha = 0;
-      this.clouds.push(c);
-    }
-    this.cloudFront.addChild(this.clouds[1], this.clouds[2]);
     this.ring.anchor.set(0.5);
     this.ring.blendMode = "add";
     this.ring.alpha = 0;
     this.flare.anchor.set(0.5);
     this.flare.blendMode = "add";
     this.flare.alpha = 0;
-    this.below.addChild(this.back, this.clouds[0], this.holder, this.cloudFront, this.ring, this.flare);
+    this.below.addChild(this.back, this.holder, this.ring, this.flare);
     this.tabs = { night: new EdgeTab(1, 1, () => void this.goTo(1)), day: new EdgeTab(0, -1, () => void this.goTo(0)) };
     // the tap zones (page coordinates; their areas are set by the layout)
     pressable(this.zones.night, () => this.tapNight(), { scale: 1 });
@@ -205,8 +196,6 @@ export class NightSlide {
     // the light behind the wheel
     this.halo.width = this.halo.height = S.light.halo * f.hw;
     for (const r of this.rays) r.width = r.height = S.light.rays * f.hw;
-    // clouds at the hero's foot
-    this.clouds.forEach((c, i) => c.scale.set((S.clouds.widths[i] / c.texture.width) * f.k));
     // the tabs: their edges
     if (this.tabs) {
       const right = f.rtl ? this.tabs.day : this.tabs.night, left = f.rtl ? this.tabs.night : this.tabs.day;
@@ -216,7 +205,7 @@ export class NightSlide {
     }
     this.zones.night.hitArea = { contains: (x: number, y: number) => Math.hypot(x - f.cx, y - f.wy) <= this.rim };
     // the plaque stands where the ticket does, its widest face inside the screen
-    const half = (S.plaque.need.w / 2) * f.cta.s, ctaX = Math.max(half + S.plaque.edge, Math.min(f.W - half - S.plaque.edge, f.cta.x));
+    const half = (S.plaque.w / 2) * f.cta.s, ctaX = Math.max(half + S.plaque.edge, Math.min(f.W - half - S.plaque.edge, f.cta.x));
     const pw = Math.max(touch.min, half * 2), ph = Math.max(touch.min, (S.plaque.h + S.plaque.tag.y) * f.cta.s);
     this.zones.plaque.hitArea = new Rectangle(ctaX - pw / 2, f.cta.y - ph / 2, pw, ph);
     this.cta.position.set(ctaX, f.cta.y);
@@ -276,15 +265,6 @@ export class NightSlide {
     this.sky.set(p, this.host.fx, this.warming ? S.swipe.warm : 0);
     this.dayBackdrop = pc < 1 - eps;
     this.dayShare = 1 - smooth(S.sky.fade[0], S.sky.fade[1], pc);
-    // ---- clouds rise at the foot, sink away
-    this.clouds.forEach((c, i) => {
-      const u = smooth(S.clouds.from + i * S.clouds.stagger, S.clouds.from + i * S.clouds.stagger + 0.5, pc);
-      const [fx, up] = S.clouds.at[i];
-      c.visible = u > eps;
-      c.alpha = S.clouds.alpha * u;
-      c.position.set(f.cx + fx * f.hw, f.bot - up * f.k + (1 - u) * S.clouds.rise * f.k);
-      c.pivot.x = S.clouds.swing * Math.sin((t / (S.clouds.period - i)) * Math.PI);
-    });
     // ---- the ticker's lamps, the main button's swap
     const lampTint = mixTint(palette.white, palette[S.lamps.tint], pc);
     for (const l of this.host.day.lamps) l.tint = lampTint;
