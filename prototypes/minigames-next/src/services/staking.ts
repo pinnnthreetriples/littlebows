@@ -34,6 +34,8 @@ export interface Totals {
   income: number;
   /** income earned in all (taken and not) */
   earned: number;
+  /** stars a day the open positions bring now (a term that is over brings nothing) */
+  perDay: number;
 }
 
 const DAY = 86_400_000;
@@ -50,6 +52,8 @@ export const FLEX_PER100 = 1;
 /** a locked stake: stars for every 100 over its whole term, 2 a day at the shortest term rising to 3 a day at the longest
  *  (a placeholder until the economy is decided) */
 export const lockPer100 = (days: number): number => Math.round(days * (2 + (days - TERM.min) / (TERM.max - TERM.min)));
+/** the term the screen offers as its example and the slider's first stand (the middle of the range, owner 2026-12-19) */
+export const SUGGEST_DAYS = 60;
 /** stars bought or won can be taken out of the game only after this many days (services/game's withdrawal) */
 export const withdrawDays = (): number => getWithdraw().days;
 
@@ -86,13 +90,15 @@ export const daysLeft = (p: Position, now = Date.now()): number => (p.end === nu
 export const list = (): readonly Position[] => positions;
 
 export function totals(now = Date.now()): Totals {
-  let staked = 0, open = 0;
+  let staked = 0, open = 0, perDay = 0;
   for (const p of positions) {
     staked += p.amount;
     open += incomeOf(p, now);
+    if (p.end === null) perDay += (p.amount * FLEX_PER100) / 100;
+    else if (now < p.end) perDay += (p.amount * lockPer100(p.days)) / 100 / p.days;
   }
   const earned = closedIncome + open;
-  return { staked, income: Math.max(0, earned - taken), earned };
+  return { staked, income: Math.max(0, earned - taken), earned, perDay };
 }
 
 /** Puts `amount` stars into a plan (the locked one for `days`) (taken from the balance). False when the balance or the plan's minimum does not allow it. */

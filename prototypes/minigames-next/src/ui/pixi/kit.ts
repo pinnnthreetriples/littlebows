@@ -104,11 +104,18 @@ type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: n
 // line. Arabic needs joined letters: it stays canvas text.
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 const fontNames = new Set<string>();
+/** Pixi's letter layout breaks lines at every `\s`, the no-break space too («60 | дней»): a letter label shows it as this
+ *  sign instead, which each letter page holds as a copy of its space (as wide, drawn as nothing) and never breaks at. */
+const GLUE = "\uE000", NBSP_RE = /\u00A0/g;
 function letterFont(family: string[], weight: string, size: number): string {
   const name = `lb ${family[0]} ${weight} ${size} @${textRes}`;
   if (!fontNames.has(name)) {
     fontNames.add(name);
-    BitmapFontManager.install({ name, style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding });
+    const font = BitmapFontManager.install({ name, style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding });
+    const dyn = font as unknown as { ensureCharacters?: (c: string) => void; _currentChars?: string[] };
+    dyn.ensureCharacters?.(" ");
+    font.chars[GLUE] = font.chars[" "];
+    dyn._currentChars?.push(GLUE);
   }
   return name;
 }
@@ -170,8 +177,9 @@ export class Label extends Container {
     this.value = v;
     const rtl = RTL_RE.test(v);
     if (!this.main || rtl !== this.main instanceof Text) this.make(rtl);
-    this.main.text = v;
-    if (this.under) this.under.text = v;
+    const shown = rtl ? v : v.replace(NBSP_RE, GLUE);
+    this.main.text = shown;
+    if (this.under) this.under.text = shown;
     if (this.opts.wrap && this.opts.align === "center") this.balance(this.opts.wrap);
     this.corner = null;
   }

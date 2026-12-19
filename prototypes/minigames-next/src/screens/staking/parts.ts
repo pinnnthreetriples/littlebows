@@ -18,6 +18,8 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { Bar, smallButton, tickSmall, type SmallButton } from "../sheets/parts";
 
 const L = stakingLook.layout, M = stakingLook.motion;
+/** a day in hours, an hour in minutes; the speed is told in tenths of a star below ten a day */
+const HOURS = 24, MINUTES = 60, SPEED_WHOLE = 10, SPEED_TENTHS = 10; // not-look: units of time and of the speed's rounding
 const TAU = Math.PI * 2;
 
 export type Anim = (t: number, now: number) => void;
@@ -54,8 +56,8 @@ export interface Vault extends Part {
   readonly bal: Price;
   /** the balance's number changed its width: its pocket fits it again */
   fitBal(): void;
-  /** the dripping income (rolls the counter), the stars staked and earned in all */
-  show(income: number, staked: number, earned: number, roll: boolean): void;
+  /** the dripping income (rolls the counter), the stars staked and the stars a day they bring */
+  show(income: number, staked: number, perDay: number, roll: boolean): void;
   /** the words of the current language */
   texts(): void;
 }
@@ -118,19 +120,19 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
       d.s.alpha = a < M.drip.fadeIn ? a / M.drip.fadeIn : a > 1 - M.drip.fadeOut ? (1 - a) / M.drip.fadeOut : 1;
     }
   });
-  // the words and numbers
-  const cap = label(" ", "text", { align: "center" });
+  // the numbers: the counter, the speed under it
+  const speed = new StarLine(" ", "hot", { align: 0.5 });
   const odo = new Odometer("big", "num");
   const star = pic("rb_star", V.odo.star);
   anims.push((t) => star.scale.set((V.odo.star / star.texture.width) * lerp(M.crown.from, M.crown.to, unit(t, M.crown.period, M.crown.period / 2))));
-  // the three pockets: on the balance, at work, earned
+  // the two pockets: on the balance, staked
   const S = V.stats;
-  const pockets = Array.from({ length: 3 }, () => {
+  const pockets = Array.from({ length: 2 }, () => {
     const c = new Container({ label: "pocket" }), cp = label(" ", "cap", { align: "center" }), n = new Price("0", "numS");
     c.addChild(cp, n);
     return { c, cap: cp, n, bg: null as Sprite | null };
   });
-  const [pBal, pStaked, pEarned] = pockets;
+  const [pBal, pStaked] = pockets;
   let pw = 0;
   /** a pocket's caption and number shrink to its inside when they are wider (a narrow screen, a long word) */
   const fit = (p: (typeof pockets)[number]): void => {
@@ -138,18 +140,20 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
     p.cap.scale.set(Math.min(1, room / Math.max(1, p.cap.textWidth)));
     p.n.scale.set(Math.min(1, room / Math.max(1, p.n.textWidth)));
   };
-  root.addChild(fan, halo, heap, rise, cap, odo, star, ...pockets.map((p) => p.c));
-  // «ЗАБРАТЬ n ★»: made again when its whole stars change (a grey capsule while less than one dripped)
-  let btn: SmallButton | null = null, btnWhole = -1;
+  root.addChild(fan, halo, heap, rise, speed, odo, star, ...pockets.map((p) => p.c));
+  // «ЗАБРАТЬ n ★»: made again when its words change (a grey capsule «звезда через 4 ч» while less than one dripped)
+  let btn: SmallButton | null = null, btnKey = "";
   const from = { x: 0, y: V.btn.y + V.btn.h / 2 };
-  /** `whole`: the whole stars to take; CHOOSE: nothing staked and nothing to take, the button leads to the plans */
+  /** `whole`: the whole stars to take; CHOOSE: nothing staked and nothing to take, the button leads to the plans;
+   *  `wait`: the words of the grey capsule (when the next whole star drips) */
   const CHOOSE = -2;
-  const makeBtn = (whole: number): void => {
-    if (whole === btnWhole && btn) return;
-    btnWhole = whole;
+  const makeBtn = (whole: number, wait = ""): void => {
+    const key = `${whole}|${wait}`;
+    if (key === btnKey && btn) return;
+    btnKey = key;
     btn?.destroy({ children: true });
     const on = whole >= 1, choose = whole === CHOOSE;
-    const word = choose ? tr("stake.choose") : on ? tr("stake.claim", { n: num(whole) }) : tr("stake.take");
+    const word = choose ? tr("stake.choose") : on ? tr("stake.claim", { n: num(whole) }) : wait || tr("stake.take");
     btn = smallButton(word, { kind: on ? "jelly" : choose ? "gold" : "cap", h: V.btn.h, w: V.btn.w, after: on ? { art: "rb_star", w: V.btn.star } : undefined, sheen: on || choose });
     btn.alpha = on || choose ? 1 : V.btn.offAlpha;
     btn.position.set((W - V.btn.w) / 2, V.btn.y);
@@ -163,7 +167,7 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
     halo.position.set(W / 2, V.glow.y);
     heap.x = rise.x = W / 2;
     rise.y = V.heap.y;
-    cap.position.set(W / 2, V.cap.y);
+    speed.position.set(W / 2, V.speed.y);
     from.x = W / 2;
     if (btn) btn.x = (W - V.btn.w) / 2;
     const n = pockets.length, w = Math.floor((W - 2 * V.pad - (n - 1) * S.gap) / n);
@@ -180,7 +184,15 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
     }
     pockets.forEach((p, i) => p.c.position.set(V.pad + (isRtl() ? n - 1 - i : i) * (w + S.gap), S.y));
   };
-  let last = { whole: "", frac: "" }, lastIncome = 0, shownStats = "";
+  let last = { whole: "", frac: "" }, lastIncome = 0, lastRate = 0, shownStats = "";
+  /** the grey capsule's words: when the next whole star drips at this speed */
+  const waitWord = (income: number, perDay: number): string => {
+    if (perDay <= 0) return "";
+    const h = ((Math.ceil(income) - income || 1) / perDay) * HOURS;
+    return tr("stake.nextStar", { t: h >= 1 ? tr("stake.inH", { n: Math.ceil(h) }) : tr("stake.inM", { n: Math.max(1, Math.ceil(h * MINUTES)) }) });
+  };
+  /** the speed: a tenth of a star while it is small, whole stars from ten a day */
+  const speedWord = (perDay: number): string => tr("stake.speed", { n: num(perDay >= SPEED_WHOLE ? Math.floor(perDay) : Math.floor(perDay * SPEED_TENTHS) / SPEED_TENTHS) });
   const placeOdo = (): void => {
     const w = odo.span + V.odo.gap + V.odo.star;
     odo.position.set(W / 2 - w / 2 + odo.span / 2, V.odo.y);
@@ -193,18 +205,17 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
       W = w;
       place();
       placeOdo();
-      btnWhole = -1;
-      makeBtn(idle ? CHOOSE : Math.floor(lastIncome));
+      btnKey = "";
+      makeBtn(idle ? CHOOSE : Math.floor(lastIncome), waitWord(lastIncome, lastRate));
     },
     texts() {
-      cap.text = tr(idle ? "stake.dripOff" : "stake.drip");
+      speed.text = idle ? tr("stake.dripOff") : speedWord(lastRate);
       pBal.cap.text = tr("stake.balance");
       pStaked.cap.text = tr("stake.staked");
-      pEarned.cap.text = tr("stake.earned");
       pockets.forEach(fit);
-      btnWhole = -1;
+      btnKey = "";
     },
-    show(income, staked, earned, roll) {
+    show(income, staked, perDay, roll) {
       const p = incomeParts(income, M.digits);
       if (p.whole !== last.whole || p.frac !== last.frac) {
         const was = odo.span;
@@ -215,18 +226,17 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
       lastIncome = income;
       // nothing staked and nothing left to take: the vault invites to a plan instead of showing a dead counter
       const nowIdle = staked === 0 && income < 1;
-      if (nowIdle !== idle) {
+      if (nowIdle !== idle || perDay !== lastRate) {
         idle = nowIdle;
-        cap.text = tr(idle ? "stake.dripOff" : "stake.drip");
+        lastRate = perDay;
+        speed.text = idle ? tr("stake.dripOff") : speedWord(perDay);
       }
-      makeBtn(idle ? CHOOSE : Math.floor(income));
-      const a = num(staked), b = num(Math.floor(earned));
-      if (a + "|" + b !== shownStats) {
-        shownStats = a + "|" + b;
+      makeBtn(idle ? CHOOSE : Math.floor(income), waitWord(income, perDay));
+      const a = num(staked);
+      if (a !== shownStats) {
+        shownStats = a;
         pStaked.n.text = a;
-        pEarned.n.text = b;
         fit(pStaked);
-        fit(pEarned);
       }
     },
   };

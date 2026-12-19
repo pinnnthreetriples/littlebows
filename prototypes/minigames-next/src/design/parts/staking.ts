@@ -7,7 +7,7 @@ export const stakingLook = {
   layout: {
     vault: {
       /** its top on the profile's first card's line; every part below on the 16 px grid of its inside (`pad`) */
-      y: 108, h: 428, border: 16, pad: space[4],
+      y: 108, h: 420, border: 16, pad: space[4],
       /** the slow fan of light behind the coins: its middle, size, colour and strength; the soft glow under it */
       rays: { y: 112, size: 340, tint: "gold7", alpha: 0.32 },
       glow: { y: 120, w: 300, h: 220, tint: "gold8", alpha: 0.42 },
@@ -16,20 +16,21 @@ export const stakingLook = {
       crown: { y: 38, w: 50 },
       /** income rising from the heap: stars and coins that float up and fade (× the quality's `particles`) */
       drip: { n: 12, y: -34, spread: 70, rise: 92, size: [14, 26], drift: 14, arts: ["fx_star", "fx_coin", "fx_star"] },
-      /** «доход капает» over the counter; the rolling counter (its whole stars big, the fraction smaller) and its star */
-      cap: { y: 220 },
-      odo: { y: 256, star: 30, gap: 6 },
-      /** «ЗАБРАТЬ 3 ★»: the green jelly (grey capsule while less than a star dripped) */
-      btn: { y: 292, h: 50, w: 236, star: 22, offAlpha: 0.7 },
-      /** three dark pockets at the bottom, side by side `gap` apart: on the balance (the claimed stars fly to its star),
-       *  at work, earned in all; each its caption and its number on its middle */
-      stats: { y: 358, h: 54, gap: space[2], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
+      /** the rolling counter (its whole stars big, the fraction smaller) and its star; under it the speed «+15 ★ в сутки» */
+      odo: { y: 226, star: 30, gap: 6 },
+      speed: { y: 258 },
+      /** «ЗАБРАТЬ 3 ★»: the green jelly; a grey capsule «звезда через 4 ч» while less than a star dripped */
+      btn: { y: 284, h: 50, w: 236, star: 22, offAlpha: 0.7 },
+      /** two dark pockets at the bottom, side by side `gap` apart: on the balance (the claimed stars fly to its star) and
+       *  staked; each its caption and its number on its middle */
+      stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
     /** the block titles: `gap` over them, their content `below` under their middle */
     head: { gap: 36, below: 26 },
-    /** the word under «ПУСТЬ ЗВЁЗДЫ РАБОТАЮТ» (stars can be taken out only after the withdrawal's days): a dark pocket with
-     *  the line and, under it, the gold reminder to keep a part for the games; `pad` inside, `gap` between the two */
-    promo: { pad: space[4], gap: space[2], r: 16, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, below: space[4] },
+    /** the word under the vault (stars can be taken out only after the withdrawal's days): a dark pocket with its line,
+     *  what the idle balance would bring (`gain` tall) and the gold reminder to keep a part for the games; `pad` inside,
+     *  `gap` between them */
+    promo: { pad: space[4], gap: space[3], gain: 32, r: 16, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, below: space[4] },
     plan: {
       h: 232, border: 14, cols: 2,
       icon: { y: 42 }, coin: { w: 58 }, lock: { w: 44 },
@@ -54,6 +55,8 @@ export const stakingLook = {
         room: 10,
       },
       empty: { h: 64, wrap: 280 },
+      /** «всего заработано 341 ★» under the title (`dy` under its middle); the stakes' card `below` that line */
+      total: { dy: 26, below: 22 },
     },
     /** the profile's card «СТЕЙКИНГ» between the tiles and the history */
     card: {

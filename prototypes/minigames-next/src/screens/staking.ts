@@ -19,12 +19,13 @@ import { stakingLook } from "../design/parts/staking";
 import { ease } from "../design/tokens";
 import { getWallet, onWallet, type Wallet } from "../services/game";
 import { num, onLang, t as tr } from "../services/i18n";
-import { claim, list, onStaking, PLANS, totals, unstake, withdrawDays, type Plan, type Position } from "../services/staking";
+import { claim, list, lockPer100, onStaking, planOf, PLANS, SUGGEST_DAYS, totals, unstake, withdrawDays, type Plan, type Position } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
 import { label, pic } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
+import { Price, StarLine } from "../ui/pixi/starLine";
 import { Sticker } from "../ui/pixi/sticker";
 import { openStake } from "./sheets/stake";
 import { planCard, stakeRow, vault, type Anim, type PlanCard, type StakeRow, type Vault } from "./staking/parts";
@@ -64,6 +65,9 @@ class Staking implements Scene {
   private promoH = 0;
   private plans: { c: Card; p: PlanCard }[] = [];
   private mineHead = new Sticker({ text: " ", role: "head" });
+  /** «всего заработано 341 ★» under «МОИ ВКЛАДЫ» */
+  private total = new StarLine(" ", "line", { align: 0.5 });
+  private totalShown = -1;
   private mineCard!: Card;
   private rows: StakeRow[] = [];
   private rowBox = new Container({ label: "rows" });
@@ -120,7 +124,7 @@ class Staking implements Scene {
     // the stakes
     this.mineCard = card(0, L.mine.border);
     this.mineCard.inner.addChild(this.rowBox, this.empty);
-    this.col.addChild(this.head, this.vaultCard.wrap, this.plansHead, this.promo, ...this.plans.map((x) => x.c.wrap), this.mineHead, this.mineCard.wrap);
+    this.col.addChild(this.head, this.vaultCard.wrap, this.plansHead, this.promo, ...this.plans.map((x) => x.c.wrap), this.mineHead, this.total, this.mineCard.wrap);
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page, this.fly);
     this.anims.push(...this.vault.anims);
@@ -170,24 +174,50 @@ class Staking implements Scene {
     y += rowsN * L.plan.h + (rowsN - 1) * l.gutter + L.head.gap;
     this.mineHead.position.set(cw / 2, y);
     this.mineHead.setFit(cw);
-    this.mineY = y + L.head.below;
+    this.total.position.set(cw / 2, y + L.mine.total.dy);
+    this.mineY = y + L.mine.total.dy + L.mine.total.below;
     this.mineCard.wrap.y = this.mineY;
     if (was !== cw) this.renderRows(false);
     else this.layoutRows();
   }
 
-  /** the word's pocket: its two lines wrapped to the column, as tall as they are (made again for a new width or language) */
+  /** The word under the vault, the player's own (owner 2026-12-19: stars wait for their withdrawal anyway, let them work,
+   *  but keep a part for the games). Three cases: stars lying idle on the balance (what they would bring on the example
+   *  term, big), all of them at work already, none at all. Its title, the pocket with its lines; made again when its
+   *  words, numbers or the width change. */
   private placePromo(): void {
-    const P = L.promo, cw = this.cw, inner = cw - 2 * P.pad;
-    const a = tr("stake.promoText", { n: withdrawDays() }), b = tr("stake.promoGames"), key = [cw, a, b].join("|");
+    const P = L.promo, cw = this.cw, inner = cw - 2 * P.pad, bal = getWallet().stars, staked = totals().staked;
+    const days = withdrawDays(), state = bal >= planOf("lock").min ? "idle" : staked > 0 ? "busy" : "none";
+    const gain = Math.floor((bal * lockPer100(SUGGEST_DAYS)) / 100);
+    const title = tr(state === "idle" ? "stake.idleTitle" : state === "busy" ? "stake.busyTitle" : "stake.promoTitle");
+    const words = state === "idle" ? tr("stake.idleText", { n: days, d: SUGGEST_DAYS }) : tr(state === "busy" ? "stake.busyText" : "stake.noneText", { n: days });
+    const games = state === "none" ? "" : tr("stake.promoGames"), key = [cw, title, words, gain, games].join("|");
     if (key === this.promoKey) return;
     this.promoKey = key;
-    for (const c of this.promo.removeChildren()) c.destroy();
-    const text = label(a, "text", { align: "center", wrap: inner }), games = label(b, "hot", { align: "center", wrap: inner });
-    const ha = text.height, hb = games.height, h = (this.promoH = Math.ceil(P.pad + ha + P.gap + hb + P.pad));
-    text.position.set(cw / 2, P.pad + ha / 2);
-    games.position.set(cw / 2, P.pad + ha + P.gap + hb / 2);
-    this.promo.addChild(plate(cw, h, { r: P.r, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW }), text, games);
+    this.plansHead.text = title;
+    for (const c of this.promo.removeChildren()) c.destroy({ children: true });
+    const text = label(words, "text", { align: "center", wrap: inner }), hot = label(games, "hot", { align: "center", wrap: inner });
+    let y = P.pad + text.height / 2;
+    text.position.set(cw / 2, y);
+    y += text.height / 2 + P.gap;
+    const parts: Container[] = [text];
+    if (state === "idle") {
+      const big = new Price("+" + num(gain), "num");
+      big.position.set(cw / 2, y + P.gain / 2);
+      parts.push(big);
+      y += P.gain + P.gap;
+    }
+    // nothing to keep for the games when there is nothing at all: the reminder goes
+    if (games) {
+      hot.position.set(cw / 2, y + hot.height / 2);
+      parts.push(hot);
+      y += hot.height;
+    } else {
+      hot.destroy();
+      y -= P.gap;
+    }
+    const h = (this.promoH = Math.ceil(y + P.pad));
+    this.promo.addChild(plate(cw, h, { r: P.r, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW }), ...parts);
   }
 
   private layoutRows(): void {
@@ -227,7 +257,8 @@ class Staking implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     this.ribbon.setText(tr("stake.title"));
-    this.plansHead.text = tr("stake.promoTitle");
+    this.promoKey = "";
+    this.totalShown = -1;
     if (this.L) this.place(this.L);
     this.mineHead.text = tr("stake.mine");
     this.empty.text = tr("stake.empty");
@@ -264,7 +295,12 @@ class Staking implements Scene {
 
   private readNow(roll: boolean): void {
     const now = Date.now(), s = totals(now);
-    this.vault.show(s.income, s.staked, s.earned, roll);
+    this.vault.show(s.income, s.staked, s.perDay, roll);
+    const earned = Math.floor(s.earned);
+    if (earned !== this.totalShown) {
+      this.totalShown = earned;
+      this.total.text = tr("stake.total", { n: num(earned) });
+    }
     for (const r of this.rows) r.update(now);
   }
 
@@ -398,15 +434,20 @@ class Staking implements Scene {
     const tl = (this.tl = gsap.timeline());
     const E = PM.head, C = PM.cards;
     [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
-    const parts = [this.vaultCard.inner, this.plansHead, this.promo, ...this.plans.map((x) => x.c.inner), this.mineHead, this.mineCard.inner];
+    const parts = [this.vaultCard.inner, this.plansHead, this.promo, ...this.plans.map((x) => x.c.inner), this.mineHead, this.total, this.mineCard.inner];
     parts.forEach((c, i) => tl.from(c, { y: c.y + C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
   }
 
   enter(): void {
     this.texts();
     this.stops.push(
-      onWallet((w) => !this.flying && this.showStars(w, false)),
+      onWallet((w) => {
+        if (!this.flying) this.showStars(w, false);
+        // the word under the vault tells what the balance could bring: its height may change
+        this.place(this.L);
+      }),
       onStaking(() => {
+        this.place(this.L);
         const fresh = list()[0]?.id;
         this.renderRows(true, fresh);
         this.readNow(false);
