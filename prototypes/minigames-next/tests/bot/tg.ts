@@ -197,6 +197,8 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/state", (r) => json(r, state));
   await page.route("**/api/plays/last", (r) => json(r, null));
   await page.route("**/api/wallet/history**", (r) => json(r, { items: [], next: null }));
+  // the player has no Telegram photo: the server's answer then (webapp/photo.py); the home asks for it at the start
+  await page.route("**/api/photo", (r) => r.fulfill({ status: 204 }));
   await page.route("**/api/play", (r) => json(r, playBody()));
   await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
