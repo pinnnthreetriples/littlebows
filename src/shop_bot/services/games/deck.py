@@ -42,9 +42,12 @@ CARD_NAME = mark("Видео №{n}")
 
 async def cards_json(uow: Uow, play: GamePlay) -> list[dict[str, Any]]:
     """The deck as the page shows it: a card per video, its id is the video's issue, `peek` the
-    address of the video's blurred piece (peek.py; null: none)."""
+    address of the video's blurred piece (peek.py; null: none). Only a deck of one video has it:
+    two and more are shown without (owner 2026-12-19: the player sells them for keys rather than
+    keeps them for what he saw), so their addresses never reach the page."""
     cards = await uow.deck.cards(play.order_id) if play.order_id else []
-    peeks = await addresses(uow, [link for _, link in cards])
+    peeks = await addresses(uow, [link for _, link in cards]) if len(cards) == 1 else []
+    peeks += [""] * (len(cards) - len(peeks))
     return [
         {"id": issue.id, "name": t(CARD_NAME, n=n), "peek": peek or None}
         for n, ((issue, _), peek) in enumerate(zip(cards, peeks, strict=True), 1)

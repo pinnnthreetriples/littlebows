@@ -220,6 +220,30 @@ class VideoStarterRepo:
         plan.next_position += consumed
         await self.session.flush()
 
+    async def give_back(self, user_id: int, link_ids: set[int]) -> None:
+        """The plan's videos the user gave back (a chest not chosen, a card sold: repos/deck.py)
+        come next in his plan again, so the offer loses none (owner 2026-12-19)."""
+        plan = await self.session.get(VideoStarterPlan, user_id, populate_existing=True)
+        if plan is None or not link_ids:
+            return
+        mine = VideoStarterItem.user_id == user_id
+        stmt = select(VideoStarterItem.position, VideoStarterItem.link_id).where(mine)
+        rows = (await self.session.execute(stmt.order_by(VideoStarterItem.position))).all()
+        done = [p for p, link in rows if p < plan.next_position and link not in link_ids]
+        back = [p for p, link in rows if p < plan.next_position and link in link_ids]
+        if not back:
+            return
+        later = [p for p, _ in rows if p >= plan.next_position]
+        # two steps, as (user, position) is the key: the moved ones park on negative places first
+        for new, old in enumerate([*done, *back, *later]):
+            if new != old:
+                park = update(VideoStarterItem).where(mine, VideoStarterItem.position == old)
+                await self.session.execute(park.values(position=-1 - new))
+        settle = update(VideoStarterItem).where(mine, VideoStarterItem.position < 0)
+        await self.session.execute(settle.values(position=-1 - VideoStarterItem.position))
+        plan.next_position = len(done)
+        await self.session.flush()
+
     def _snapshot(self, user_id: int, links: list[VideoLink]) -> None:
         self.session.add_all(
             VideoStarterItem(user_id=user_id, position=n, link_id=link.id)

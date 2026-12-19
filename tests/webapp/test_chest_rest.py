@@ -17,7 +17,7 @@ from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import chest_rest, peek
+from shop_bot.services.games import chest_rest, chests, peek
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import TEST_TOKEN
@@ -179,13 +179,30 @@ async def test_rest_without_an_offer_is_refused(
 
 
 @pytest.mark.usefixtures("peek_on")
-async def test_a_deck_card_carries_its_piece(
+async def test_a_deck_of_several_videos_never_carries_pieces(
     web: TestClient, sessionmaker: async_sessionmaker, config: Settings
 ) -> None:
+    """Two and more videos are shown without pieces (owner 2026-12-19), so the page never gets
+    their addresses."""
     game_id, tier_id = await open_game(sessionmaker, prizes=((3, 1),))
-    body = await (await play(web, game_id, tier_id, deck=True)).json()
-    lines, _, _ = await owned(sessionmaker, body["order_id"])
-    made = await pieces(sessionmaker, config.peeks_dir, skip=lines[2])
-    assert [card["peek"] for card in body["cards"]] == [None, None, None]  # cut after the play
+    assert (await play(web, game_id, tier_id, deck=True)).status == 200
+    await pieces(sessionmaker, config.peeks_dir)
     last = await (await web.get("/api/plays/last", headers=auth())).json()
-    assert [card["peek"] for card in last["cards"]] == [made[lines[0]], made[lines[1]], None]
+    assert [card["peek"] for card in last["cards"]] == [None, None, None]
+
+
+@pytest.mark.usefixtures("peek_on")
+async def test_a_one_video_deck_carries_its_piece(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    config: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(settings.DEFAULTS, chests.SWITCH, "0")  # one video as a card, not chests
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),))
+    body = await (await play(web, game_id, tier_id, deck=True)).json()
+    assert [card["peek"] for card in body["cards"]] == [None]  # cut after the play
+    lines, _, _ = await owned(sessionmaker, body["order_id"])
+    made = await pieces(sessionmaker, config.peeks_dir)
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert [card["peek"] for card in last["cards"]] == [made[lines[0]]]

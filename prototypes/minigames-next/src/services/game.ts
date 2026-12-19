@@ -266,6 +266,14 @@ function practiceRestore(owner: boolean): void {
   practice = owner && stored;
   if (practice) void practiceLoad();
 }
+function practiceShuffle(): void {
+  const p = [...practiceInfo.peeks];
+  for (let i = p.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [p[i], p[j]] = [p[j], p[i]];
+  }
+  practiceInfo = { ...practiceInfo, peeks: p };
+}
 /** The practice's pieces for `n` videos, in turn ("" when there are none). */
 const practicePeeks = (n: number): string[] => Array.from({ length: n }, (_, i) => practiceInfo.peeks[i % Math.max(1, practiceInfo.peeks.length)] ?? "");
 /** The made-up cards of a practice deck of `n` videos, with real pieces; null outside the practice. */
@@ -394,6 +402,10 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     const mode = nextSpin();
     if (practice) {
       lastPlay = null;
+      // every practice play shows other pieces: the ones at hand shuffled now, a new random set asked for the next plays
+      // (owner 2026-12-19: the chests showed the same three pieces every time until the page was reloaded)
+      practiceShuffle();
+      void practiceLoad();
       return { play: null, prize: null, paid: false };
     }
     if (DEMO) {

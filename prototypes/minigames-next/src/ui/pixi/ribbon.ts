@@ -24,6 +24,9 @@ export function onArc(along: number[], r: number): { x: number; y: number; r: nu
 }
 
 export class Ribbon extends Container {
+  /** the title's middle on the band (box units): the point a ribbon or its title grows and shrinks around when it pops
+   *  (the box's top-left corner made both slide sideways: owner 2026-12-19, «ТВОЁ ВИДЕО» jerked to the right) */
+  static readonly mid = { x: FACE.cx, y: RPAD + BH * RB.titleY };
   private band: MeshPlane;
   private bandY: Float32Array;
   private tails: Sprite[] = [];
@@ -80,7 +83,9 @@ export class Ribbon extends Container {
     const parts = this.title.parts;
     const along = parts.length <= 1 ? [0] : parts.map((p) => p.x);
     this.slots = onArc(along, RB.arcR * BW).map((a) => ({ x: FACE.cx + a.x, y: RPAD + BH * RB.titleY + a.y, r: a.r }));
-    this.title.position.set(0, 0);
+    // at scale 1 it stands where it did; a pop of the title's scale grows it from its own middle
+    this.title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
+    this.title.position.set(Ribbon.mid.x, Ribbon.mid.y);
   }
 
   /** wave(px): the cloth's vertical offset at x (amplitude grows toward the ends). */
