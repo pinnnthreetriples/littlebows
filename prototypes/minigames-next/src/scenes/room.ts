@@ -435,7 +435,8 @@ class Room implements Scene {
       win.dispose();
       this.win = null;
       giveBack(this.wheel);
-      gsap.to(this.wheel.root, Sp.wheelBack);
+      // overwrite: a window closed at once must not let its dim (it starts late) come after this
+      gsap.to(this.wheel.root, { ...Sp.wheelBack, overwrite: true });
       await settleBack(S, this.wheel.g.n);
       again = act === "again";
     } catch (e) {
