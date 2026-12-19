@@ -1,14 +1,19 @@
-// The hint card of a tutorial step: the gold-framed panel with the words (some in gold), a lamp button under them and a tail
-// pointing at the lit window. It sits in the free room beside the window (below it, above it, or at its side) and shrinks to
-// fit when the room is small, never under the card's own minimum scale (so its letters stay readable).
+// The hint card of a tutorial step: the gold-framed panel with the words (some in gold), a lamp button under them (none when the
+// step's own action is a tap on the lit object) and a tail pointing at the lit window. It sits in the free room beside the
+// window (below it, above it, or at its side) and shrinks to fit when the room is small, never under the card's own minimum
+// scale (so its letters stay readable). With no room at all it stands over the screen's dimmed part or the lit window's edge,
+// never over the boxes it is told to keep clear (`over`).
 import { Container, Graphics } from "pixi.js";
 import { introLook } from "../../design/parts/intro";
 import { palette } from "../../design/tokens";
 import { panel, type Frame } from "../pixi/frames";
+import { around, type Spot } from "./lit";
 import { LampButton } from "../pixi/lampButton";
 import { Words } from "./words";
 
 const C = introLook.card;
+
+const overlap = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 type Side = "below" | "above" | "right" | "left";
 type Rect = { x: number; y: number; w: number; h: number };
@@ -17,7 +22,7 @@ export class Card extends Container {
   /** everything of the card (the entrance moves this, while the card itself is placed and scaled) */
   readonly body = new Container({ label: "introCardBody" });
   private words: Words;
-  private button: LampButton;
+  private button: LampButton | null;
   private frame: Frame | null = null;
   private tail = new Graphics();
   private cw = 0;
@@ -27,11 +32,11 @@ export class Card extends Container {
   /** the card's natural height at its width */
   private ch = 0;
 
-  constructor(text: string, button: string, onTap: () => void) {
+  constructor(text: string, button?: string, onTap?: () => void) {
     super({ label: "introCard" });
     this.words = new Words(text);
-    this.button = new LampButton(button, C.button.w, { onTap });
-    this.body.addChild(this.words, this.button, this.tail);
+    this.button = button ? new LampButton(button, C.button.w, { onTap }) : null;
+    this.body.addChild(this.words, ...(this.button ? [this.button] : []), this.tail);
     this.addChild(this.body);
   }
 
@@ -42,12 +47,13 @@ export class Card extends Container {
     this.laid = this.tight;
     const P = this.tight ? C.tight : C;
     const text = this.words.layout(w - P.padX * 2);
-    this.ch = P.padTop + text.h + P.gap + this.button.h + P.padBottom;
+    const b = this.button;
+    this.ch = P.padTop + text.h + (b ? P.gap + b.h : 0) + (b ? P.padBottom : P.padTop);
     this.frame?.destroy({ children: true });
     this.frame = panel(w, this.ch, C.border);
     this.body.addChildAt(this.frame, 0);
     this.words.position.set(w / 2, P.padTop);
-    this.button.position.set(w / 2, P.padTop + text.h + P.gap + this.button.h / 2);
+    b?.position.set(w / 2, P.padTop + text.h + P.gap + b.h / 2);
   }
 
   /** the panel's box on the screen (without the tail, which points into the window on purpose) */
@@ -56,8 +62,10 @@ export class Card extends Container {
     return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
   }
 
-  /** Puts the card beside `spot` on a `W` × `H` screen between `top` and `bottom`, with `m` of margin at the sides. */
-  place(spot: Rect, W: number, top: number, bottom: number, m: number): void {
+  /** Puts the card beside `spot` (the box around the lit `shapes`) on a screen `W` wide between `top` and `bottom`, with `m` of
+   *  margin at the sides. With no room beside the spot it goes over the screen where it covers the lit shapes least, and not
+   *  at all the boxes among them (the ticket, the door). */
+  place(spot: Rect, shapes: Spot, W: number, top: number, bottom: number, m: number): void {
     // a card shrunk under its size above or below the window grows as wide as the screen lets it, so its words take fewer lines
     let side: Side = "below", s = 1;
     for (const tight of [false, true]) {
@@ -81,6 +89,8 @@ export class Card extends Container {
       }
       if (fits >= C.minScale) break;
     }
+    const roomless = this.tight && s <= C.minScale && !this.fits(spot, W, top, bottom, m);
+    if (roomless) return this.placeOver(spot, shapes, W, top, bottom, m);
     const { cw, ch } = this;
     const w = cw * s, h = ch * s;
     const cx = spot.x + spot.w / 2, cy = spot.y + spot.h / 2;
@@ -90,6 +100,43 @@ export class Card extends Container {
     this.scale.set(s);
     this.position.set(Math.round(x), Math.round(y));
     this.drawTail(side, (cx - x) / s, (cy - y) / s);
+  }
+
+  /** the card at its current layout and the smallest scale has a free side of the spot */
+  private fits(spot: Rect, W: number, top: number, bottom: number, m: number): boolean {
+    const { cw, ch } = this, w = cw * C.minScale, h = ch * C.minScale;
+    return (
+      bottom - (spot.y + spot.h) - C.away >= h || spot.y - C.away - top >= h ||
+      (bottom - top >= h && (W - m - (spot.x + spot.w) - C.away >= w || spot.x - C.away - m >= w))
+    );
+  }
+
+  /** no free side: the widest tight card over the screen, at the height where it covers the lit shapes least (top first) */
+  private placeOver(spot: Rect, shapes: Spot, W: number, top: number, bottom: number, m: number): void {
+    this.tight = true;
+    this.build(Math.min(C.maxW, W - m * 2));
+    const { cw, ch } = this;
+    const s = Math.max(C.minScale, Math.min(1, (W - m * 2) / cw, (bottom - top) / ch));
+    const w = cw * s, h = ch * s;
+    const x = Math.max(m, Math.min(W - m - w, spot.x + spot.w / 2 - w / 2));
+    const cover = (y: number): number => {
+      const r = { x, y, w, h };
+      let c = 0;
+      for (const k of shapes) {
+        const b = around([k]), a = overlap(r, b);
+        c += k.kind === "box" ? a * C.over.keep : a;
+      }
+      return c;
+    };
+    let y = top, best = Infinity;
+    for (let v = top; v <= Math.max(top, bottom - h); v += C.over.step) {
+      const c = cover(v);
+      if (c < best) (best = c), (y = v);
+    }
+    const cy = spot.y + spot.h / 2;
+    this.scale.set(s);
+    this.position.set(Math.round(x), Math.round(y));
+    this.drawTail(y + h / 2 < cy ? "above" : "below", (spot.x + spot.w / 2 - x) / s, (cy - y) / s);
   }
 
   /** the tail on the card's edge that faces the window, aimed at the window's middle (card px) */
@@ -105,6 +152,6 @@ export class Card extends Container {
   }
 
   update(t: number): void {
-    this.button.update(t);
+    this.button?.update(t);
   }
 }

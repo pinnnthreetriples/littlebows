@@ -82,12 +82,13 @@ export const spinLook = {
     /** the stop inside the sector, in sectors: back, over, plain (offset + random * span) */
     back: 0.52,
     over: -0.53,
-    plain: { offset: -0.2, span: 0.5 },
+    plain: { offset: -0.1, span: 0.2 },
     landDelay: 0.55,
     nearHold: 0.45,
     tremble: { back: 0.08, over: 0.02 },
-    /** where the near miss ends, in sectors */
-    end: { back: 0.36, over: -0.3 },
+    /** where the near miss ends, in sectors (owner 2026-12-19: near the middle — the pointer stood on the divider and
+     *  the room's prize at the screen's edge) */
+    end: { back: 0.1, over: -0.1 },
     endMove: { back: { duration: 0.55, ease: ease.out }, over: { duration: 0.6, ease: ease.pop } },
     landAfterNear: 0.4,
   },

@@ -44,6 +44,22 @@ export const spotPool = () => make("spotPool", spotlightLook.pool.size, spotligh
 export const halo = () => make("halo", T.halo.size, T.halo.size, (c) => radial(c, T.halo.size, T.halo.stops));
 /** Night halo. */
 export const haloNight = () => make("haloNight", T.haloNight.size, T.haloNight.size, (c) => radial(c, T.haloNight.size, T.haloNight.stops));
+/** A star of light with four long arms and four short ones (the win's charge). */
+export const flare = () => make("flare", T.flare.size, T.flare.size, (c) => {
+  const F = T.flare, s = F.size, h = s / 2;
+  c.globalCompositeOperation = "lighter";
+  const arm = (turn: number, len: number, thin: number) => {
+    c.save();
+    c.translate(h, h);
+    c.rotate(turn);
+    c.scale(len, thin);
+    c.translate(-h, -h);
+    radial(c, s, F.stops);
+    c.restore();
+  };
+  for (let k = 0; k < 4; k++) arm((k * Math.PI) / 4, k % 2 ? F.short : 1, k % 2 ? F.shortThin : F.thin);
+  arm(0, F.heart, F.heart);
+});
 /** Shock / tap ring. */
 export const ring = () => make("ring", T.ring.size, T.ring.size, (c) => radial(c, T.ring.size, T.ring.stops));
 /** Soft white spot for sector sheens. */

@@ -687,7 +687,7 @@ class Home implements Scene {
       this.tickX = Math.round(x0);
       this.tickRun.y = H.layout.ticker.midY;
       const F = H.tickerBar.fade;
-      this.tickMask.texture = edgeFade(Math.round(colW), H.tickerBar.h, F.inset, F.len);
+      this.tickMask.texture = edgeFade(Math.max(1, Math.round(colW)), H.tickerBar.h, F.inset, F.len);
       this.tickMask.position.set(0, 0);
       const [, , lo, lon, ro, ron] = this.tick.children as Sprite[];
       lo.position.set(H.layout.ticker.lampX, H.layout.ticker.midY);
@@ -753,6 +753,7 @@ class Home implements Scene {
     const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
     this.badge.position.set(bp.x, bp.y);
     this.badge.scale.set(this.badgeK(k));
+    this.badgeTag.scale.set(this.tagK(k));
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
@@ -783,17 +784,26 @@ class Home implements Scene {
     this.winLayer.scale.set(s);
   }
 
-  /** The ticket's scale at hero scale k: its smallest words are the tag's, at their narrowest in the ticket's hop. */
+  /** The ticket's scale at hero scale k: its share of the hero (`badge.k`), and not so small that the word «КРУТИТЬ» shows under
+   * `badge.wordMin` px. */
   private badgeK(k: number): number {
-    return legibleScale(k, this.badgeTagText.style.size * H.hop.stX);
+    return Math.max(k * H.badge.k, H.badge.wordMin / (this.badgeText.style.size * H.hop.stX));
+  }
+
+  /** The tag's own scale on the ticket (1 or more): its words stay legible at their narrowest in the hop. */
+  private tagK(k: number): number {
+    const s = this.badgeK(k);
+    return legibleScale(s, this.badgeTagText.style.size * H.hop.stX) / s;
   }
 
   /** The first screen under the ticker (portrait): the hero (wheel, the ticket and the door at its foot), the
-   * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least a grid step under the hero's foot
+   * discount plate, the game cards. As drawn for 390 × 844 while that leaves at least `comp.gap` under the hero's foot
    * (and no plate: the cards come up to its place). Else the gaps give way first (the room over the wheel, the gap
    * between the plate and the cards, the peek of the section below the cards), then the wheel gets smaller, down to
-   * comp.minK of the size the window's width gives it, and under that only as far as the cards would leave the window.
-   * Nothing overlaps: the plate always starts a grid step under the hero's foot. */
+   * comp.minK of the size the window's width gives it and on down to comp.floorK of it; at the floor the plate and the
+   * cards stay under the hero with the usual gaps, partly or wholly below the fold (the page scrolls). The floor gives way
+   * only as far as the hero itself would leave the window. Nothing overlaps: the plate (the cards, with no plate) always
+   * starts `comp.gap` under the hero's foot. */
   private stack(top: number, bottom: number, gh: number, kw: number, plate: boolean): { k: number; compTop: number; oy: number; gy: number } {
     const C = H.comp, T = C.tight;
     // the cards bob up this much
@@ -808,7 +818,7 @@ class Home implements Scene {
     // the stack under a hero of scale k at compTop, with the gaps t of the way to their least (0: as drawn)
     const place = (k: number, ct: number, t: number) => {
       // pushed down, the plate stands on whole pixels (it is drawn rounded anyway); as drawn, everything stays put
-      const foot = ct + this.foot(k), free = foot + grid.step;
+      const foot = ct + this.foot(k), free = foot + C.gap;
       // as drawn with a plate and room to spare: the gaps hero → plate and plate → cards are the same
       const even = Math.round(foot + (gy0 - foot - H.offerBar.h) / 2);
       if (plate && t === 0 && even >= free && gy0 - even - H.offerBar.h >= C.cardGap) {
@@ -818,24 +828,32 @@ class Home implements Scene {
       const gy = plate ? gy0 + (oy - oy0) + lerp(C.cardGap, Math.max(T.cardGap, grid.step), t) - C.cardGap : Math.max(oy0, free + bob);
       return { k, compTop: ct, oy, gy, fits: gy + gh <= bottom + t * C.bottomExtra };
     };
+    // the hero in the window: the wheel's width size, smaller only while its foot would stand under the window's bottom
+    const hero = (k: number) => top + this.foot(k) <= bottom + C.bottomExtra;
+    const kHero = hero(kw) ? kw : search(0, kw, hero, false);
+    // the floor: not under floorK of the width's size, unless the hero itself would not fit
+    const kFloor = Math.min(C.floorK * kw, kHero);
+    // the window's room made the wheel smaller than the floor: the hero is whole, the rest follows under it
+    if (k0 < kFloor) return place(kFloor, top, 0);
     const first = place(k0, ct0, 0);
     if (first.fits) return first;
     // the gaps give way, as little as needed
     const gaps = (t: number) => place(k0, lerp(ct0, top, t), t);
     if (gaps(1).fits) return gaps(search(0, 1, (t) => gaps(t).fits, true));
-    // then the wheel: down to minK of its width's size, under that only to keep the cards on the screen
+    // then the wheel: down to minK of its width's size, then on down to the floor
     const wheel = (k: number) => place(k, top, 1);
-    const kMin = Math.min(k0, C.minK * kw);
+    const kMin = Math.max(kFloor, Math.min(k0, C.minK * kw));
     if (wheel(kMin).fits) return wheel(search(kMin, k0, (k) => wheel(k).fits, false));
-    const low = search(0, kMin, (k) => wheel(k).fits, false);
-    return wheel(wheel(low).fits ? low : kMin);
+    if (wheel(kFloor).fits) return wheel(search(kFloor, kMin, (k) => wheel(k).fits, false));
+    // at the floor: the rest stays below the fold
+    return place(kFloor, ct0, 0);
   }
 
   /** How far under the hero's top its lowest part reaches at hero scale k: the ticket (its notched corners and its tag, at
    * the hop's most tilted rest), the door with its key plate (shown or not yet), the wheel's rim. */
   private foot(k: number): number {
     const C = H.comp;
-    const ticket = (C.badgeY + C.badgeDy) * k + this.badgeK(k) * this.badgeLow();
+    const ticket = (C.badgeY + C.badgeDy) * k + this.badgeK(k) * this.badgeLow(this.tagK(k));
     const door = C.doorY * k + legibleScale(k, C.doorSize) * doorFoot();
     const rim = C.wheelY * k + RO * HOME_K * k;
     return Math.max(ticket, door, rim);
@@ -852,9 +870,9 @@ class Home implements Scene {
 
   /** The ticket's lowest point in the badge's units over its whole hop (the hop turns, squashes and lifts it about its
    * pivot; the tag's capsule ends are half circles). */
-  private badgeLow(): number {
+  private badgeLow(tk: number): number {
     const B = H.badge;
-    const { ends, r } = this.tagEnds();
+    const { ends, r } = this.tagEnds(tk);
     const px = B.bodyW * (B.pivotX - 0.5), py = B.bodyH * (B.pivotY - 0.5);
     let low = -Infinity;
     for (let i = 0; i < 60; i++) {
@@ -869,9 +887,9 @@ class Home implements Scene {
 
   /** The tag's capsule in the ticket's units: the middles of its round ends and their radius (drawn `inset` inside its
    * frame). */
-  private tagEnds(): { ends: { x: number; y: number }[]; r: number } {
+  private tagEnds(tk: number): { ends: { x: number; y: number }[]; r: number } {
     const TG = H.badge.tag;
-    const r = uiLook.tag.h / 2 - TG.inset, e = Math.max(0, this.tagW / 2 - uiLook.tag.h / 2), tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
+    const r = (uiLook.tag.h / 2 - TG.inset) * tk, e = Math.max(0, this.tagW / 2 - uiLook.tag.h / 2) * tk, tc = Math.cos(TG.turn * D2R), ts = Math.sin(TG.turn * D2R);
     return { ends: [-1, 1].map((sx) => ({ x: TG.x + sx * e * tc, y: TG.y + sx * e * ts })), r };
   }
 
@@ -1022,6 +1040,12 @@ class Home implements Scene {
     this.stops.push(() => this.askCall?.kill());
     const show = dev("show");
     if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
+    // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
+    // (?auto=room: through the door into the secret room, which spins by itself the same way)
+    const auto = dev("auto");
+    const toRoom = (): void => void (this.busy || !this.door ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openDoor());
+    if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeDoor().then(toRoom));
+    else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
     const held = takeHeld();
     if (held) {
@@ -1068,7 +1092,7 @@ class Home implements Scene {
     const r = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
     const d = this.door?.visible ? this.door.bodies() : null;
     const rim = RO * this.wheel.root.scale.x;
-    const tag = this.tagEnds(), wt = this.badgeInner.worldTransform;
+    const tag = this.tagEnds(this.badgeTag.scale.x), wt = this.badgeInner.worldTransform;
     // the round ends: circles under the ticket's turn and squash (half extents r·|(a, c)| and r·|(b, d)|)
     const ends = tag.ends.map((p) => this.badgeInner.toGlobal(p));
     const rx = tag.r * Math.hypot(wt.a, wt.c), ry = tag.r * Math.hypot(wt.b, wt.d);
@@ -1125,18 +1149,18 @@ class Home implements Scene {
     gsap.to(this.wheel.root, { alpha: H.timing.dimAlpha, duration: H.timing.fade });
     this.gameUI.alpha = 0;
     await this.openDeck(p).catch((e) => this.deckFailed(e));
-    gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade });
+    gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade, overwrite: true });
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
   }
 
   private lastDeck: Prize | null = null;
   /** The chest with the won videos (games/chest/open.ts) over the home. */
-  private async openDeck(p: Prize): Promise<void> {
+  private async openDeck(p: Prize, covered?: () => void): Promise<void> {
     this.chestOpen = true;
     this.lastDeck = p;
     let entered = false;
     try {
-      entered = await openDeck(this.root, this.L, p);
+      entered = await openDeck(this.root, this.L, p, covered);
       this.deckRetried = false;
     } finally {
       this.chestOpen = false;
@@ -1446,11 +1470,11 @@ class Home implements Scene {
     const prize = r?.prize ?? this.wheel["prizes" as never as keyof WheelView] as never;
     const p = r?.prize ?? getSectors()[index].prize;
     void prize;
-    const pp = this.prizeScreen(index);
-    const s = this.stageFit;
-    const from = { x: (pp.x - s.x) / s.s, y: (pp.y - s.y) / s.s, s: (this.wheel.root.scale.x * this.wheel.g.iconK) / s.s };
+    // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
+    const s = this.stageFit, at = this.wheel.prizeAt(index), wr = this.wheel.root;
+    const from = { x: (wr.x + at.x * wr.scale.x - s.x) / s.s, y: (wr.y + this.page.y + at.y * wr.scale.y - s.y) / s.s, s: (at.k * wr.scale.x) / s.s, rot: at.rot, rig: true };
     await acquire("win", "wheelGame");
-    take(this.wheel, p);
+    take(this.wheel);
     // the window opens: the «УДАЧИ!» lamp goes; the numbers the win adds are counted first, so the window says the
     // tries after the credit and offers the next spin by what the player has now (a newbie read «+3 ПОПЫТКИ» over
     // «Всего попыток: 0»)
@@ -1469,18 +1493,22 @@ class Home implements Scene {
     gsap.to(this.under, { v: 0, duration: P.underOut.duration, delay: P.underOut.delay, overwrite: true });
     const act = await win.result;
     popOverlay("win");
-    win.dispose();
     this.win = null;
     setTeleScene("wheel");
     giveBack(this.wheel);
-    // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
-    if (act === "open" && p.kind === "video") await this.openDeck(p).catch((e) => this.deckFailed(e));
-    gsap.to(this.wheel.root, { alpha: 1, duration: P.back });
+    // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys); the window
+    // (its dark still on) goes once the chest's shade covers it
+    let dropped = false;
+    const drop = () => void (dropped || ((dropped = true), win.dispose()));
+    if (act === "open" && p.kind === "video") await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
+    drop();
+    // overwrite: a window closed at once must not let its dim (it starts late) come after this
+    gsap.to(this.wheel.root, { alpha: 1, duration: P.back, overwrite: true });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
-    if (act === "again") {
+    if (act === "again" || (dev("auto") !== null && dev("auto") !== "room")) {
       if (this.busy) this.againNext = true;
       else void this.spin();
     }

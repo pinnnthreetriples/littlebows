@@ -12,7 +12,7 @@ STATES = ("ready", "big", "none", "failed", "off")
 
 
 class VideoPeek(Base):
-    """The strongly blurred piece of one video of the archive that the game shows before the video
+    """The blurred piece of one video of the archive that the game shows before the video
     is opened (services/peek). Cut only from that very video; its source is deleted at once."""
 
     __tablename__ = "video_peeks"

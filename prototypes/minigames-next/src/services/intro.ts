@@ -4,10 +4,12 @@ import { DEMO, dev } from "./api";
 import { isNewcomer } from "./game";
 import { introFlag } from "./introFlag";
 
-const page = introFlag({
-  local: typeof localStorage === "undefined" ? null : { get: (k) => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v) },
+const backing = {
+  local: typeof localStorage === "undefined" ? null : { get: (k: string) => localStorage.getItem(k), set: (k: string, v: string) => localStorage.setItem(k, v) },
   cloud: { get: cloudGet, set: cloudSet },
-});
+};
+const page = introFlag(backing);
+const sapper = introFlag(backing, undefined, { local: "lbSapperIntro.done", cloud: "lbSapperIntro" });
 
 export const markIntroDone = (): void => page.mark();
 
@@ -22,4 +24,15 @@ export async function introWanted(): Promise<boolean> {
   const owner = !DEMO && new URLSearchParams(location.search).get("intro") === "1";
   if (!owner && !isNewcomer(d === "auto")) return false;
   return !(await page.done());
+}
+
+/** «Сапёр»'s first-game lesson is over (shown to the end, or the first game was played without it) */
+export const markSapperIntroDone = (): void => sapper.mark();
+/** «Сапёр»'s first-game lesson opens for this visit: once for every player (device and Telegram account); the demo only with
+ *  `&sapIntro=1` (and `&sapIntro=auto` as the bot would). */
+export async function sapperIntroWanted(): Promise<boolean> {
+  const d = dev("sapIntro");
+  if (d === "1") return true;
+  if (DEMO && d !== "auto") return false;
+  return !(await sapper.done());
 }

@@ -22,8 +22,8 @@ import { Wand } from "./wand";
 
 const L = sapperLook, I = L.idle;
 
-/** What the scene does for the field: its shade over everything (0 … 1), the words of the blast; `still`: less motion. */
-export interface BoardHost { shown(): number; shade(tl: gsap.core.Timeline, at: number, to: number, time: number): void; boom(): void; still: boolean }
+/** What the scene does for the field: its shade over everything (0 … 1); `still`: less motion. */
+export interface BoardHost { shown(): number; shade(tl: gsap.core.Timeline, at: number, to: number, time: number): void; still: boolean }
 
 export class Board {
   /** the frame with the hats, and over the room's shade: the nests, the wand, the lights */
@@ -73,7 +73,7 @@ export class Board {
     this.top.eventMode = "none";
     this.room = {
       jolt: (tl, at, hat, heavy) => this.jolt(tl, at, hat, heavy), near: (hat) => this.near(hat), body: this.field,
-      shade: host.shade, boom: host.boom, lamps: (tl, at, to, time) => void tl.to(this.frame, { power: to, duration: time, ease: ease.out }, at),
+      shade: host.shade, lamps: (tl, at, to, time) => void tl.to(this.frame, { power: to, duration: time, ease: ease.out }, at),
     };
   }
 
@@ -145,12 +145,10 @@ export class Board {
     if (o.same.length === 2) this.pair(up, there, o.same);
     await new Promise<void>((r) => void up.call(r, [], there));
   }
-  /** Two of a kind: the nests call, the room goes dim for a while, some hats hop: which one? */
+  /** Two of a kind: the nests call, some hats hop: which one? The room stays lit. */
   private pair(tl: gsap.core.Timeline, at: number, same: readonly number[]): void {
-    const P = L.pair, S = L.room.shade;
+    const P = L.pair;
     this.nests.call(tl, at, same);
-    this.host.shade(tl, at, S.pair, L.room.shadeIn);
-    this.host.shade(tl, at + P.shadeBack, S.rest, L.room.shadeOut);
     if (this.f.still) return;
     const closed = this.hats.filter((h) => h.state === "closed").sort(() => Math.random() - 0.5).slice(0, P.hats);
     // a hat the player has already picked does not hop under his finger

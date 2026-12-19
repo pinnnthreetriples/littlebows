@@ -67,6 +67,9 @@ export const getRoom = (): Prize[] => roomSectors;
 export const last = (): Play | null => lastPlay;
 export const packs = () => state?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => state?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
+/** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
+export const topupMin = () => state?.topup.min ?? 10;
+export const topupMax = () => state?.topup.max ?? 10_000;
 export const methods = () => state?.tries.methods ?? ["stars"];
 
 // ---- the player's own discount ----
@@ -300,6 +303,14 @@ function practiceRestore(owner: boolean): void {
   practice = owner && stored;
   if (practice) void practiceLoad();
 }
+function practiceShuffle(): void {
+  const p = [...practiceInfo.peeks];
+  for (let i = p.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [p[i], p[j]] = [p[j], p[i]];
+  }
+  practiceInfo = { ...practiceInfo, peeks: p };
+}
 /** The practice's pieces for `n` videos, in turn ("" when there are none). */
 const practicePeeks = (n: number): string[] => Array.from({ length: n }, (_, i) => practiceInfo.peeks[i % Math.max(1, practiceInfo.peeks.length)] ?? "");
 /** The made-up cards of a practice deck of `n` videos, with real pieces; null outside the practice. */
@@ -428,6 +439,10 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     const mode = nextSpin();
     if (practice) {
       lastPlay = null;
+      // every practice play shows other pieces: the ones at hand shuffled now, a new random set asked for the next plays
+      // (owner 2026-12-19: the chests showed the same three pieces every time until the page was reloaded)
+      practiceShuffle();
+      void practiceLoad();
       return { play: null, prize: null, paid: false };
     }
     if (DEMO) {
@@ -559,7 +574,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
     if (action === "sell") wallet.keys += 1;
     sessionStorage.setItem("lbDemoTrioDone", "1");
     emit();
-    // the demo keeps the two others for «ЗАБРАТЬ ОБА» when it shows the preview (`&peek`)
+    // the demo keeps the two others for «ЗАБРАТЬ ВСЕ» when it shows the preview (`&peek`)
     const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && dev("peek") !== null ? "held" : null;
     const outcome = action === "rest" || action === "skip" ? "one" : action;
     return { outcome, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };

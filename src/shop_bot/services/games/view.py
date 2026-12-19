@@ -50,7 +50,7 @@ from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.streak import days_of
 from shop_bot.services.games.tries import terms_of
-from shop_bot.services.games.wallet import PACKS_KEY, packs_of
+from shop_bot.services.games.wallet import CUSTOM_MAX, CUSTOM_MIN, PACKS_KEY, packs_of
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.services.games.withdraw import withdraw_json
 from shop_bot.services.i18n import mark, t
@@ -158,7 +158,7 @@ async def _new_game_json(
         "won_total": await uow.wallet.won_total(user_id),
         "room": await room_json(uow),
         "spin_price": spin_price,
-        "topup": {"packs": packs_of(packs)},
+        "topup": {"packs": packs_of(packs), "min": CUSTOM_MIN, "max": CUSTOM_MAX},
         "wins_feed": await wins_feed(uow),
         "withdraw": await withdraw_json(uow, user, utc_now()),
     }

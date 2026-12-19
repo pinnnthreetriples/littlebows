@@ -88,10 +88,10 @@ export function iconOf(p: Prize): ArtName {
 
 /** Win show grades (old ds/shows.js GRADE) by rarity. */
 export const grade = [
-  { charge: 0, rays: 0.5, raysS: 0.6, flash: 0, rings: 1, coins: 8, confetti: 0, rain: 0, count: 0.45, shake: 0, salvo: 0, hold: 0 },
-  { charge: 0, rays: 0.8, raysS: 0.86, flash: 0.2, rings: 1, coins: 22, confetti: 14, rain: 0, count: 0.9, shake: 3, salvo: 0, hold: 0.15 },
-  { charge: 0.6, rays: 1, raysS: 1, flash: 0.34, rings: 2, coins: 38, confetti: 32, rain: 14, count: 1.5, shake: 5, salvo: 1, hold: 0.6 },
-  { charge: 1.9, rays: 1, raysS: 1.2, flash: 0.75, rings: 4, coins: 80, confetti: 70, rain: 50, count: 2.6, shake: 12, salvo: 5, hold: 2 },
+  { charge: 0, rays: 0.5, raysS: 0.6, flash: 0.12, coins: 14, confetti: 0, rain: 0, count: 0.45, shake: 0, salvo: 0, hold: 0 },
+  { charge: 0, rays: 0.8, raysS: 0.86, flash: 0.2, coins: 22, confetti: 14, rain: 0, count: 0.9, shake: 3, salvo: 0, hold: 0.15 },
+  { charge: 0.6, rays: 1, raysS: 1, flash: 0.34, coins: 38, confetti: 32, rain: 14, count: 1.5, shake: 5, salvo: 1, hold: 0.6 },
+  { charge: 1.2, rays: 1, raysS: 1.2, flash: 0.75, coins: 80, confetti: 70, rain: 50, count: 2.6, shake: 12, salvo: 5, hold: 2 },
 ] as const;
 export const raysArt: Record<RibbonTone, ArtName> = {
   legend: "winrays", common: "winrays", rare: "rays_rare", epic: "rays_epic", empty: "rays_common",

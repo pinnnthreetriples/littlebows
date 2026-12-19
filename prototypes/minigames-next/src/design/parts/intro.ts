@@ -31,6 +31,10 @@ export const introLook = {
     gap: 8,
     /** a card that does not fit its room even at the smallest scale (a short window) is laid out tighter: the same, with less air */
     tight: { padX: 12, padTop: 16, padBottom: 10, gap: 4 },
+    /** no room beside the window even tight and at the smallest scale (the wheel fills the first screen): the card stands over the
+     *  dimmed part and, if it must, over the lit window where it hides least, never over the `keep` boxes (the ticket, the door).
+     *  `step` the px between the heights it tries (top first); `keep` how much worse a px² over a kept box is than over the rest */
+    over: { step: 4, keep: 1000 },
     /** its button (the lamp button's «main» size, the same everywhere) */
     button: { w: 200 },
     /** the tail pointing at the window: width, height, colour, how far it starts inside the card's rim */

@@ -18,6 +18,15 @@ describe("intro flag", () => {
     expect(c.m.get(CLOUD)).toBe("1");
     expect(await f.done()).toBe(true);
   });
+  it("«Сапёр»'s flag has its own names: the home's tutorial does not count for it", async () => {
+    const l = mem(), c = mem(), cloud = { get: async (k: string) => c.store.get(k), set: c.store.set };
+    introFlag({ local: l.store, cloud }).mark();
+    const sapper = introFlag({ local: l.store, cloud }, undefined, { local: "lbSapperIntro.done", cloud: "lbSapperIntro" });
+    expect(await sapper.done()).toBe(false);
+    sapper.mark();
+    expect([l.m.get("lbSapperIntro.done"), c.m.get("lbSapperIntro")]).toEqual(["1", "1"]);
+    expect(await sapper.done()).toBe(true);
+  });
 
   it("a new device takes the flag from the cloud and keeps it locally", async () => {
     const l = mem();

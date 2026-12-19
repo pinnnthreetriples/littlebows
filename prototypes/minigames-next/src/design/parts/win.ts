@@ -17,7 +17,8 @@ export const winLook = {
     darkFrom: -2000,
     darkSize: 4000,
     darkAlpha: 0.88,
-    flashSize: 1500,
+    /** the burst's light round the prize (1500 whited out the whole screen) */
+    flashSize: 1000,
     /** `clear`: the ribbon's origin stands at least this many screen px from the screen's top, so on a narrow phone (stage under 1,
      *  no room above the stage) its tails do not lie under the back arrow and the close cross */
     ribbon: { x: 14, y: 6, rise: 90, clear: 30 },
@@ -32,6 +33,8 @@ export const winLook = {
     miss: { ornY: 480, lineY: 507, leftY: 540, gap: 6, buttonY: 648 },
     afterLines: 12,
     valueFit: 320,
+    /** the value's row is never wider than this when it slams in */
+    slamMax: 366,
     missWrap: 330,
     /** y: every window's main button stands at the same height (old .wb: the column grows down to it), lower only when
      *  the lines run longer */
@@ -58,6 +61,9 @@ export const winLook = {
   motion: {
     dark: { alpha: 1, duration: time.medium4, ease: ease.out },
     miss: {
+      /** out of its cell first: up over the middle in `duration` s, `rise` above its place, growing and tipping; then it
+       *  drops as below */
+      lift: { duration: 0.34, rise: 120, ease: "power2.out", x: "sine.inOut" },
       drop: { duration: time.xlong3, ease: "bounce.out", at: 0.15 },
       tilt: { from: 0.5, duration: 1.2, ease: ease.spring, at: 0.15 },
       squash: { sx: 1.2, sy: 0.82, duration: time.xlong1, ease: "elastic.out(1.3,0.35)", at: 0.42 },
@@ -65,25 +71,61 @@ export const winLook = {
       float: { value: 0.6, duration: time.xlong3, at: 1.2 },
       rays: { duration: 0.65, ease: ease.pop, at: 0.3 },
     },
+    /** the rarer prizes charge in the middle before they burst (owner 2026-12-19: «яркая, динамичная»): the prize rises
+     *  `lift` px and grows by `grow` (jackpot × `jackpotK`), faster and faster; energy streams into it (`suck`: sparks
+     *  per second, from this far, living this long, this big; more and more of them), rings of light close in on it
+     *  (`implode`), the rays show faintly; then it ducks (`wind`) and bursts */
     charge: {
-      /** hero grows to base + step * (tier 3 ? 4 : 1) */
-      grow: { base: 1.14, step: 0.09, jackpotK: 4 },
-      shake: { rot: 0.11, duration: 0.05, period: 0.09 },
+      lift: 18, grow: 0.2, jackpotK: 1.6, ease: "power2.in", rays: 0.32,
+      suck: { perSecond: 55, jackpotK: 1.4, from: [150, 430], life: [0.28, 0.55], size: [10, 30], bunch: 0.6, startAt: 0.05, endBefore: 0.12 },
+      /** stars twinkle all over the screen while it charges: per second, where (round the prize: half width, up, down),
+       *  size, life, how much they swell */
+      twinkle: { perSecond: 26, w: 190, up: 250, down: 330, size: [14, 34], life: [0.3, 0.55], grow: 0.8 },
+      /** the camera pushes in while it charges (the burst's punch starts from there) */
+      push: 0.06,
+      /** the pulse (owner 2026-12-19: «более динамичной, пульсирующей»): rings close in on the prize one after another,
+       *  about one every `every` s, each `ratio` of the one before (faster and faster), the last one arriving at the burst;
+       *  as a ring arrives the prize kicks (`amp`, up to `amp + ampGrow` bigger, `up` s out and `down` s back), the
+       *  light behind it flares (`core`: its size, `glow`: its alpha) and sparks fly */
+      pulse: { every: 0.2, ratio: 0.82, startAt: 0.08, ease: "power2.in", amp: 0.08, ampGrow: 0.1, up: 0.06, upEase: "power2.out", down: 0.18, downEase: "power2.out", downMin: 0.04, core: 0.5, glow: 0.35, sparks: 16, power: 1.5, tilt: 0.07 },
+      /** the stars (owner 2026-12-19: no rings, and no spiral flight): with every pulse `per` stars pop up round the
+       *  prize (within `rx` × `ry` of it, growing from nothing over the first `pop` of their time with a little
+       *  overshoot), hang there backing away a touch (`recoil`) until `hold`, then dash straight into the prize, faster and
+       *  faster (`dash`: the power of the curve), shrinking to `shrink`, glitter behind them (`perSecond` each, by the clock, fewer on weak phones); they hit as it kicks
+       *  (`clock`: their time runs evenly, the curves are theirs) */
+      comet: { per: 5, duration: 0.62, clock: "none", rx: [110, 185], ry: [130, 320], pop: 0.22, over: 1.7, hold: 0.5, recoil: 0.09, dash: 3, size: [26, 54], shrink: 0.35, spin: 2.5, dashSpin: 14, trail: { perSecond: 36, size: [8, 20], life: 0.4, drift: 12 } },
+      /** the star of light behind the prize: grows with the charge to `size`, turns, jumps by `kick` on every pulse;
+       *  after a jackpot's burst it stays at the charge left */
+      flare: { size: 560, speed: 0.9, kick: 0.6, alpha: 1, early: 3 },
+      wind: { k: 0.86, sx: 1.12, sy: 0.86, duration: 0.14, ease: "power2.in" },
     },
-    /** after charging (d0): seconds until the hero lands (L = d0 + land) */
+    /** the prize leaves its cell and lands in the middle after this long; L (the burst) = charge + land */
     land: 0.56,
     hit: {
-      squeeze: { s: 0.84, duration: time.short3, ease: ease.in },
-      toX: { duration: time.long3, ease: ease.inOut, at: 0.13 },
-      toY: { duration: time.long3, ease: ease.pop, at: 0.13 },
-      grow: { base: 1.16, perTier: 0.07, duration: time.long1, ease: ease.out, at: 0.13 },
-      tilt: { from: -0.4, duration: 1, ease: ease.spring, at: 0.13 },
-      settle: { duration: time.xlong3, ease: ease.spring, at: 0.52 },
-      squash: { sx: 1.16, sy: 0.86, duration: time.xlong2, ease: "elastic.out(1.3,0.35)" },
+      /** the wind-up in the cell: it ducks (squash, a little smaller and lower) before the toss */
+      windup: { duration: 0.13, sx: 1.14, sy: 0.84, k: 0.94, dy: 6, ease: "power2.out" },
+      /** the toss: up by `rise` over the first `upShare`, then down into the middle; stretched along the way, leaning
+       *  back (`lean`) and swinging through; it comes a little big (`over`) */
+      toss: { rise: 54, upShare: 0.42, upEase: "power2.out", downEase: "power2.in", x: "sine.inOut", sEase: "power1.out", over: 1.1, sx: 0.9, sy: 1.14, lean: -0.3, swing: 0.16 },
+      /** the glitter it leaves behind while it flies: one every `every` frames */
+      trail: { perSecond: 30, size: [10, 22], life: 0.5, drift: 26, g: 60 },
+      /** it lands: squashed for `in` s, back with one overshoot; sparks from under it. Before a charge it only settles
+       *  (`settle` s): the charge's own moves start from a prize at rest */
+      impact: { sx: 1.22, sy: 0.8, in: 0.07, out: 0.4, settle: 0.2, settleEase: "power2.out", outEase: "back.out(2.8)", sparks: 10, power: 1, dy: 34 },
+      /** the burst: up to `peak` (+ `perTier`), under its size once (`back`), then rest; a kick of the tilt with it */
+      burst: {
+        peak: 1.28, perTier: 0.05, up: 0.13, upEase: "power3.out", back: 0.95, backT: 0.24, backEase: "power2.inOut", rest: 0.32, restEase: "sine.out",
+        rot: [-0.17, 0.07], rotT: [0.12, 0.22, 0.34], yEase: "back.out(2)", yT: 0.4,
+      },
+      /** the screen's punch at the burst: the whole window zooms by base + grade.shake × k and comes back */
+      punch: { base: 0.012, k: 0.004, up: 0.08, upEase: "power2.out", down: 0.5, downEase: "power2.out" },
+      /** the prize breathes while the window stands */
+      /** stars thrown out of the burst over the whole screen: this many (× tier), this hard */
+      stars: { base: 10, n: 16, power: [1.5, 2.6] },
+      pulse: { k: 1.035, duration: 1.1, ease: "sine.inOut", after: 1.5 },
       rays: { at: 0.46, jackpotS: 1.75, jackpotDuration: time.long1, jackpotEase: ease.outStrong, duration: 0.65, ease: ease.pop },
       charge: { jackpot: 0.42, duration: time.medium4 },
       flash: { base: 0.45, perTier: 0.1, ease: ease.out },
-      rings: { duration: 0.7, step: 0.14, ease: ease.out },
       /** coins fountain power: with a tier, without */
       coinsK: { tier: 1, plain: 0.75 },
       confettiAt: 0.14,
@@ -97,10 +139,10 @@ export const winLook = {
         flashOut: { duration: time.long1 },
       },
       float: { value: 1, duration: time.xlong3, at: 1.3 },
-      shake: { duration: time.long2, ease: "elastic.out(1.3,0.35)" },
     },
     ribbon: {
-      at: { miss: 0.35, hit: 0.62 },
+      /** a win's ribbon comes once the prize is back from its burst (it came under the swollen prize) */
+      at: { miss: 0.35, hit: 0.82 },
       fade: { duration: time.long2, ease: ease.outStrong },
       scaleFrom: { x: 0.3, y: 0.7 },
       drop: { duration: time.xlong1, ease: ease.pop },
@@ -112,7 +154,7 @@ export const winLook = {
       fade: { duration: time.medium1, at: 0.3 },
       slamAt: 0.3,
       pop: { from: 0.3, duration: time.long1, ease: ease.pop, at: 0.3 },
-      count: { at: 0.36, single: 0.22, ease: ease.out },
+      count: { at: 0.36, single: 0.22, ease: "power1.out" },
       step: { from: 1.2, duration: time.short4 },
       done: { flash: 0.1, flashOut: time.long1 },
       /** the lines wait for the count: at + count + tail - drop */
@@ -139,6 +181,17 @@ export const winLook = {
       ease: ease.popStrong,
       /** the cross flips: half a second, every this many seconds */
       flip: { duration: time.medium2, repeatDelay: 4.75, ease: ease.inOut },
+    },
+    /** THE JACKPOT'S OWN SHOW (owner 2026-12-19: the top level must be richer than the rest), from its burst on:
+     *  `cannons`: paper cannons in the bottom corners fire up across the screen (`inset` beyond the screen's sides, `y` on
+     *  the stage, the left one's angle; volleys at these seconds with this many pieces each and this power);
+     *  `popper`: a fan of paper and stars from under the prize; `salvos`: coloured fireworks, one every `step` s from
+     *  `at`, in these colours, somewhere in the box; `rain`: paper falls from above for `time` s, `n` pieces in all */
+    jackpot: {
+      cannons: { inset: 14, y: 640, angle: -1.12, volleys: [[0, 34, 1], [0.55, 22, 0.9], [1.25, 26, 1], [2.1, 18, 0.85]] },
+      popper: { dy: 70, w: 220, n: 44 },
+      salvos: { at: 0.25, step: 0.32, n: 7, pieces: 18, colors: ["crimson1", "teal1", "lilac1", "gold4", "cyan2"], x: 40, xSpan: 310, y: 60, ySpan: 260 },
+      rain: { at: 0.5, time: 3.2, n: 36, y: -40, vy: [70, 190], vx: 40, g: 140, drag: 0.6, size: [22, 32], life: 4.2, flip: [7, 13], sway: [25, 65] },
     },
     /** jackpot fireworks: the first one after d0 + this, then every gap + random * span */
     fireworks: { first: 2.4, gap: 1.2, span: 1.1, x: 50, xSpan: 290, y: 70, ySpan: 120 },
@@ -203,11 +256,10 @@ export const winLook = {
     rayBK: 1.2,
     raySize: 540,
     raySway: { amp: 0.03, speed: 2.2 },
-    ringBase: 120,
-    ringGrow: 620,
-    ringAlpha: 0.9,
-    core: { base: 130, gain: 210, alpha: 0.85, pulse: 0.15, speed: 34 },
-    flashK: 1.7,
+    /** the light gathering behind the prize while it charges: it swells with each heartbeat; a slow breath, no flicker */
+    core: { base: 130, gain: 210, alpha: 0.8, pulse: 0.06, speed: 6 },
+    /** the burst's white: soft enough that the prize stays seen (owner 2026-12-19; 1.7 washed the screen white) */
+    flashK: 1.15,
     /** the prize's float: height (px), speed, tilt */
     float: { y: 6, speed: 1.7, tilt: 0.025 },
     /** per rig: scale, y offset */

@@ -35,6 +35,9 @@ export const sheetsLook = {
   motion: {
     /** the panel starts this far below its place (share of its height) */
     hideK: 1.05,
+    /** the panel rises over the phone's keyboard: what the keyboard covers of the line it keeps in view, plus `room`; `back`:
+     *  after the field is left it waits this long for the keyboard to go before it comes down (a tap must not slide away) */
+    lift: { room: 12, duration: time.medium3, back: 0.45 },
     ribbon: { from: 0.3, dy: 30, at: 0.16 },
     cross: { at: 0.3, turn: -90 },
     /** every line of a funnel sheet rises in: from, delay of the first, step */
@@ -175,6 +178,10 @@ export const sheetsLook = {
     /** the picked amount: it pops from this size back to its own; the soft light under it */
     on: { pop: 1.07, glow: "green5", glowAlpha: 0.55, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 8, y: 4, duration: time.medium3 },
+    /** one's own amount (owner 2026-12-19, the first of three drawn): a fifth pill across the row, «СВОЯ СУММА» with a star
+     *  at rest, the typed number on the green one; the bounds' line `hintGap` under it (its room kept, so nothing moves when it
+     *  shows); the caret blinks right after the number; `digits`: the longest number one can type */
+    own: { star: 20, hintGap: 6, hintH: 16, digits: 5, caret: { w: 2.5, h: 22, r: 1.2, gap: 1, color: "white", period: 1.1 } },
     cta: { ...cta.main, top: -4, bottom: -8 },
   },
   /** the window «чем платишь» inside the pay sheet: two equal rows (the coin or the star, the word), `gap` between them,

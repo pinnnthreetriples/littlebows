@@ -115,8 +115,12 @@ export class HomeDoor extends Container implements DoorSpot {
     this.count.position.set(L.plate.countX, L.plate.countY);
     this.plate.addChild(cp, this.plateKey, this.count);
     this.plate.position.set(L.plate.x, L.plate.y);
-    this.addChild(this.glow, this.box, this.plate);
-    pressable(this, onTap, { scale: L.press.scale, hit: { ...L.press.hit } });
+    // the press is on a layer of its own: `pressable` shrinks and releases to the scale its container had when it was made, and
+    // the home sets this door's own scale (the wheel's size) after that: released, the door would grow to its unscaled size
+    const press = new Container({ label: "doorPress" });
+    press.addChild(this.glow, this.box, this.plate);
+    this.addChild(press);
+    pressable(press, onTap, { scale: L.press.scale, hit: { ...L.press.hit } });
   }
   /** the checks (home's `homeRects`): the door's frame and its key plate on the screen, without the glow around them */
   bodies(): { door: Rectangle; keys: Rectangle } {

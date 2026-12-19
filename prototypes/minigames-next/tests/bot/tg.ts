@@ -40,6 +40,9 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     // once per tab: a test that reloads keeps what the page itself stored
     sessionStorage.setItem("lbTestSeen", "1");
     localStorage.setItem("lbIntro.done", "1");
+    // «Сапёр»'s first-game lesson too: its second step waits for «ПОНЯТНО» and takes the taps on the other hats, so a test
+    // that is not about it raced it (it lost on the slower CI machine)
+    localStorage.setItem("lbSapperIntro.done", "1");
   }
   const calls: unknown[][] = [];
   w.__tgCalls = calls;
@@ -117,6 +120,7 @@ export async function installBrowser(page: Page): Promise<void> {
   await page.addInitScript(() => {
     Object.assign(globalThis, { __lbProbe: true, __tgCalls: [], __toasts: [] });
     localStorage.setItem("lbIntro.done", "1");
+    localStorage.setItem("lbSapperIntro.done", "1");
   });
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }

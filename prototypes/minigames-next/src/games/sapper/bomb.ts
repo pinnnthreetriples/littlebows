@@ -30,8 +30,6 @@ export interface Room {
   lamps(tl: gsap.core.Timeline, at: number, to: number, time: number): void;
   /** the field with everything on it, to shake */
   body: Body;
-  /** the blast itself: the scene says what it was */
-  boom(): void;
   /** the closed hats next to this one */
   near(hat: Hat): Hat[];
 }
@@ -153,7 +151,6 @@ export class Bomb {
     tl.call(() => {
       this.reset();
       haptic("big");
-      room.boom();
     }, [], at);
     opened.burn(tl, at);
     room.shade(tl, at + X.lightBack, 0, L.room.shadeOut);

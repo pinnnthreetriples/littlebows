@@ -55,7 +55,9 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     const { scenery, rays } = stage(lay, cx);
     const title = new Ribbon(tk("trio.title"), L.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
-    title.position.set(cx - (L.ribbon.w * lay.rk) / 2, lay.ribbonY);
+    // held by the title's middle: its entrance and the pop when it names the outcome grow it in place, not to the right
+    title.pivot.set(Ribbon.mid.x, Ribbon.mid.y);
+    title.position.set(cx - (L.ribbon.w * lay.rk) / 2 + Ribbon.mid.x * lay.rk, lay.ribbonY + Ribbon.mid.y * lay.rk);
     const hint = new Tip(tk("trio.hint"), W - 2 * L.side);
     hint.position.set(cx, lay.hintY);
     const row = makeChests(lay, (i) => void act("one", i), (c, fn, hit) => pressable(c, fn, { hit }));
@@ -117,7 +119,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         return { x: p.x - w / 2, y: p.y - c.size * L.chest.topK * k, w, h: c.size * (L.chest.topK + L.chest.baseK) * k };
       };
       const at = (c: Container) => c.getGlobalPosition();
-      return { chests: row.map((c) => c.slot.getGlobalPosition()), buttons: { sell: { ...at(btn.sell), w: btn.sell.w, h: btn.sell.h }, all: { ...at(btn.all), w: btn.all.w, h: btn.all.h } }, boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text };
+      return { chests: row.map((c) => c.slot.getGlobalPosition()), buttons: { sell: { ...at(btn.sell), w: btn.sell.w, h: btn.sell.h }, all: { ...at(btn.all), w: btn.all.w, h: btn.all.h } }, boxes: row.map(drawn), hint: box(hint), outcome: last?.outcome ?? null, title: title.title.text, ribbon: box(title), word: box(title.title) };
     });
 
     async function act(action: Action, chest: number | null): Promise<void> {
@@ -238,14 +240,15 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       if (!crack) tl.add(() => run(() => exits(sold)), all ? M.exitAllAt : M.exitAt);
     }
 
-    // ---- «ЗАБРАТЬ ОБА»: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» (chest_rest.py) ----
+    // ---- «ЗАБРАТЬ ВСЕ»: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» (chest_rest.py) ----
     let result: Sticker | null = null, offered: ReturnType<typeof makeOffer> | null = null, rest: number[] = [];
     // the offer's answer: "held" while it stands, "taken" once bought, "gone" once declined
     let restState: string | null = null;
     function offerRest(chosen: number): void {
       rest = [0, 1, 2].filter((i) => i !== chosen);
       restState = "held";
-      if (result) result.text = tk("trio.moreWait");
+      // no line under the chests while the offer stands (owner 2026-12-19: «Ещё 2 видео ждут» removed)
+      if (result) gsap.to(result, { alpha: 0, duration: time.medium1, overwrite: true });
       offered = makeOffer(lay, info.price, () => void takeRest(), () => {
         skipRest();
         finish(false);
@@ -284,7 +287,10 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         open(i, n * O.each, tl, Math.min(O.grow, fits(row[i], row[i].slot.x)));
         peek?.ownShow(tl, i, n * O.each + O.tense + O.lock + PK.ownAt, PK.own / 2);
       });
-      if (result) tl.add(() => void (result!.text = tk("trio.toChatAll")), M.resultAt);
+      if (result) {
+        tl.add(() => void (result!.text = tk("trio.toChatAll")), M.resultAt);
+        tl.to(result, { alpha: 1, duration: time.long1, ease: ease.pop }, M.resultAt);
+      }
       tl.add(() => run(() => exits(false)), M.exitAllAt);
     }
 

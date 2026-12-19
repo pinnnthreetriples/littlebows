@@ -24,7 +24,7 @@ const NO_DEMO = import.meta.env.MODE === "bot";
 export const DEMO = !NO_DEMO && (params.has("demo") || (!initData() && !session() && (LOCAL || sessionStorage.getItem("lbDemo") === "1")));
 /** Developer switches, only in demo (?to=3 lands on sector 3, ?show=2 opens its window, ?n=12 sectors…). */
 export const dev = (name: string): string | null => (DEMO ? params.get(name) : null);
-/** A look to choose from in the demo (`?sapText=1|2|3`, `?sapBg=1|2|3`): the number asked for, `fallback` when it is none of
+/** A look to choose from in the demo (`?sapBg=1|2|3`): the number asked for, `fallback` when it is none of
  *  `0 … most` and outside the demo. */
 export function variant(name: string, fallback: number, most: number): number {
   const v = dev(name);
@@ -124,7 +124,7 @@ export interface ServerState {
   wallet?: { play: number; out: number };
   room: { prizes: { id: number; stars: number }[] };
   spin_price?: number;
-  topup: { packs: number[] };
+  topup: { packs: number[]; min?: number; max?: number };
   /** the editor's switch: the player is the owner */
   admin?: boolean;
   /** the player's language in the bot */
@@ -170,7 +170,7 @@ export interface Play {
  * none while the owner's switch «Предпоказ видео» is off (games/chest/peek.ts) */
 export interface Chests { count: number; price: number; left: number; peeks?: string[] }
 /** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
-/** `rest`: «ЗАБРАТЬ ОБА» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once bought,
+/** `rest`: «ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once bought,
  * "gone" once declined or over; null: not offered */
 export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null; rest?: "held" | "taken" | "gone" | null }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
