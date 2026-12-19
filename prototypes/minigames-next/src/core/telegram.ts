@@ -29,6 +29,7 @@ interface WebApp {
   HapticFeedback?: { impactOccurred(s: string): void; notificationOccurred(s: string): void; selectionChanged(): void };
   openInvoice?(url: string, cb?: (status: string) => void): void;
   openTelegramLink?(url: string): void;
+  openLink?(url: string): void;
   close?(): void;
   CloudStorage?: {
     getItem(key: string, cb: (error: unknown, value?: string) => void): void;
@@ -178,6 +179,16 @@ export function openInvoice(url: string): Promise<string> {
 export function openLink(url: string): void {
   try {
     if (tg?.openTelegramLink) return tg.openTelegramLink(url);
+  } catch {
+    /* the tab below */
+  }
+  window.open(url, "_blank", "noopener");
+}
+
+/** Opens a web page (not a t.me link) in Telegram's own browser; a browser tab when Telegram cannot. */
+export function openPage(url: string): void {
+  try {
+    if (tg?.openLink) return tg.openLink(url);
   } catch {
     /* the tab below */
   }

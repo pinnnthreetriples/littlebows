@@ -2,6 +2,7 @@
 // the gold panel, the big line, the words and the button. On a wide, low window it goes in two columns.
 // It lays itself out for the screen it is given and shrinks to fit (never under its own minimum scale).
 import { Container } from "pixi.js";
+import { openPage } from "../../core/telegram";
 import { introLook } from "../../design/parts/intro";
 import { uiLook } from "../../design/parts/ui";
 import { panel, type Frame } from "../pixi/frames";
@@ -21,6 +22,9 @@ const RIBBON_W = RB.band.x * 2 + RB.band.w;
 
 export interface WelcomeText { title: string; big: string; body: string; go: string }
 
+/** Telegram's own rules on the 21 days before earned Stars can be withdrawn (the link in the list's last point) */
+export const STARS_RULES_URL = "https://telegram.org/tos/content-creator-rewards#4-1-balance";
+
 export class Welcome extends Container {
   readonly stars = new Stars();
   private ribbon: Ribbon;
@@ -36,7 +40,7 @@ export class Welcome extends Container {
   constructor(private text: WelcomeText, onGo: () => void) {
     super({ label: "welcome" });
     this.ribbon = new Ribbon(text.title, "legend");
-    this.body = new Words(text.body);
+    this.body = new Words(text.body, () => openPage(STARS_RULES_URL));
     this.button = new LampButton(text.go, V.button.w, { onTap: onGo });
     this.addChild(this.comp);
   }
