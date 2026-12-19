@@ -22,13 +22,19 @@ test("practice: the owner picks a sector, the wheel stops on it, and no play, sp
   // into the game; a tap on the glass picks the sector under the pointer
   await page.mouse.click(195, 376);
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "КОСТИ"), { timeout: 15_000 }).toBe(false);
-  await settle(page);
+  // a tap during the game's entrance is not a pick yet (the wheel is busy coming in): tap again until it takes, as spinOnce
   let s = (await show(page))!;
-  await page.mouse.click(s.pickAt.x, s.pickAt.y);
-  await expect.poll(async () => (await show(page))?.pick, { message: "the tapped sector is picked" }).toBe(s.under);
-  const picked = s.under;
+  for (let i = 0; i < 8 && s.pick < 0; i++) {
+    await settle(page);
+    s = (await show(page))!;
+    await page.mouse.click(s.pickAt.x, s.pickAt.y);
+    await expect.poll(async () => (await show(page))?.pick, { timeout: 2_000 }).toBeGreaterThanOrEqual(0).catch(() => undefined);
+    s = (await show(page))!;
+  }
+  expect(s.pick, "the tapped sector is picked").toBeGreaterThanOrEqual(0);
+  expect(s.pick, "the picked sector is the one under the finger").toBe(s.under);
+  const picked = s.pick;
   // the ruby spins it, with no try and no stars on the account
-  s = (await show(page))!;
   await page.mouse.click(s.wheel.x, s.wheel.y);
   await expect.poll(async () => (await texts(page)).some((t) => WIN.test(t.text)), { timeout: 30_000, message: "the win window" }).toBe(true);
   expect((await show(page))?.under, "the wheel stopped on the picked sector").toBe(picked);
