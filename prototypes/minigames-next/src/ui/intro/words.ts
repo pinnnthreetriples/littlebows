@@ -1,13 +1,15 @@
 // Words with some of them in gold. A text marks its gold words with asterisks («получи *ключ* в комнату»); a new line
 // starts a paragraph, and a paragraph that starts with a number («1. …») is a list item: its number hangs before its lines.
-// A no-break space glues two words so a line never breaks between them («видео ×1»). This lays the words out in lines of at
+// A no-break space glues two words so a line never breaks between them («видео ×1»). Words between underscores are a link
+// («по _правилам Telegram_»): gold, underlined, a tap on them calls the block's `onLink`. This lays the words out in lines of at
 // most a width, every line from the block's reading edge (left, right for Arabic), with the same space between all words;
 // the block sits in the middle, so the room at its two sides is the same.
 // One label per run of a word, so every language's own letters and the screen's pixel density work as everywhere else.
-import { Container } from "pixi.js";
+import { Container, Graphics } from "pixi.js";
 import { introLook } from "../../design/parts/intro";
+import { palette, touch } from "../../design/tokens";
 import { lineOf, typeSet } from "../../design/type-set";
-import { label, type Label } from "../pixi/kit";
+import { label, pressable, type Label } from "../pixi/kit";
 import { isRtlText } from "../pixi/sticker";
 
 const L = introLook.words;
@@ -15,17 +17,17 @@ const SIZE = typeSet.text.size, LINE = lineOf(SIZE), GAP = SIZE * L.space;
 const NUM = /^(\d+[.)])\s+/;
 const GLUE = "\u00a0";
 
-interface Piece { text: string; gold: boolean }
+interface Piece { text: string; gold: boolean; link: boolean }
 interface Word { pieces: Piece[]; glued: boolean }
 /** a text split into words, each word into runs of one colour: "a *b*c d" → [[a], [b gold, c], [d]]; a word after a
- *  no-break space is glued to the one before it */
+ *  no-break space is glued to the one before it; "_x_" marks a link */
 export function wordsOf(src: string): Word[] {
   const words: Word[] = [];
-  let gold = false, glue = false;
+  let gold = false, link = false, glue = false;
   let cur: Piece[] = [];
   let buf = "";
   const flush = (): void => {
-    if (buf) cur.push({ text: buf, gold });
+    if (buf) cur.push({ text: buf, gold, link });
     buf = "";
   };
   const end = (next: boolean): void => {
@@ -38,6 +40,9 @@ export function wordsOf(src: string): Word[] {
     if (ch === "*") {
       flush();
       gold = !gold;
+    } else if (ch === "_") {
+      flush();
+      link = !link;
     } else if (ch === GLUE) end(true);
     else if (/\s/.test(ch)) end(false);
     else buf += ch;
@@ -46,15 +51,19 @@ export function wordsOf(src: string): Word[] {
   return words;
 }
 
-type Run = { pieces: Label[]; w: number; glued: boolean };
+/** `links`: which of the pieces are a link's */
+type Run = { pieces: Label[]; links: boolean[]; w: number; glued: boolean };
 type Para = { num: Label | null; words: Run[] };
 type Line = { words: Run[]; w: number };
 
 export class Words extends Container {
   private paras: Para[] = [];
   private rtl: boolean;
-  constructor(text: string) {
+  /** the lines under the links' words */
+  private under = new Graphics();
+  constructor(text: string, onLink?: () => void) {
     super({ label: "words" });
+    this.addChild(this.under);
     this.rtl = isRtlText(text);
     for (const src of text.split("\n")) {
       const m = NUM.exec(src);
@@ -62,8 +71,16 @@ export class Words extends Container {
       if (num) this.addChild(num);
       const words: Run[] = [];
       for (const w of wordsOf(m ? src.slice(m[0].length) : src)) {
-        const pieces = w.pieces.map((p) => label(p.text, p.gold ? "hot" : "text"));
-        words.push({ pieces, w: pieces.reduce((s, l) => s + l.textWidth, 0), glued: w.glued });
+        const pieces = w.pieces.map((p) => {
+          const l = label(p.text, p.gold || p.link ? "hot" : "text");
+          if (p.link && onLink) {
+            pressable(l, onLink, { scale: 1 });
+            // the word's width is read at the tap: its letters may still be on their way when it is made
+            l.hitArea = { contains: (x, y) => x >= 0 && x <= l.textWidth && Math.abs(y) <= Math.max(LINE, touch.min) / 2 };
+          }
+          return l;
+        });
+        words.push({ pieces, links: w.pieces.map((p) => p.link), w: pieces.reduce((s, l) => s + l.textWidth, 0), glued: w.glued });
         this.addChild(...pieces);
       }
       if (words.length) this.paras.push({ num, words });
@@ -96,15 +113,20 @@ export class Words extends Container {
 
   /** puts a line's words from `x` (its reading start) on the line whose middle is `y` */
   private put(ln: Line, x: number, y: number): void {
-    for (const w of ln.words) {
+    // a link's line runs under its pieces, and on through the space to a next word that goes on with the link
+    const uy = y + SIZE * L.link.below;
+    ln.words.forEach((w, i) => {
       let px = x;
-      for (const p of w.pieces) {
+      w.pieces.forEach((p, j) => {
+        const on = w.links[j], last = j === w.pieces.length - 1;
+        const reach = on && last && ln.words[i + 1]?.links[0] ? GAP : 0;
         if (this.rtl) px -= p.textWidth;
         p.position.set(px, y);
+        if (on) this.under.rect(this.rtl ? px - reach : px, uy, p.textWidth + reach, L.link.thick);
         if (!this.rtl) px += p.textWidth;
-      }
+      });
       x = this.rtl ? x - w.w - GAP : x + w.w + GAP;
-    }
+    });
   }
 
   /** Lays the words in lines of at most `maxW`, every line from the block's reading edge; the block is as wide as its widest
@@ -121,6 +143,7 @@ export class Words extends Container {
     });
     const widest = Math.max(0, ...laid.flatMap(({ ind, lines }) => lines.map((l) => ind + l.w)));
     const start = (-dir * widest) / 2;
+    this.under.clear();
     let y = 0;
     laid.forEach(({ p, ind, lines }, i) => {
       if (i) y += LINE * L.para;
@@ -130,6 +153,7 @@ export class Words extends Container {
         y += LINE;
       }
     });
+    this.under.fill(palette[L.link.color]);
     return { w: widest, h: y };
   }
 }

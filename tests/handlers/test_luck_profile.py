@@ -61,6 +61,11 @@ async def test_a_discount_ends_at_the_players_own_time(
     assert client.rich() == f"{TOP}<br>🏷 Скидка на видео −<b>50</b>% до {time}</p>{NOT_OPEN}"
 
 
+RULES_URL = "https://telegram.org/tos/content-creator-rewards#4-1-balance"
+# while the window runs, Telegram's rules on the 21 days are a link under the days
+RULES = f'📜 Почему столько ждать — <a href="{RULES_URL}">правила Telegram</a>'
+
+
 @pytest.mark.parametrize(
     ("found", "shown"),
     [
@@ -68,8 +73,8 @@ async def test_a_discount_ends_at_the_players_own_time(
             Withdrawal(opened=False),
             "Окно вывода откроется при первом входе в секретную комнату с ключом",
         ),
-        (Withdrawal(opened=True, days_left=14), "⏳ До вывода <b>14</b> дней"),
-        (Withdrawal(opened=True, days_left=1), "⏳ До вывода <b>1</b> день"),
+        (Withdrawal(opened=True, days_left=14), f"⏳ До вывода <b>14</b> дней<br>{RULES}"),
+        (Withdrawal(opened=True, days_left=1), f"⏳ До вывода <b>1</b> день<br>{RULES}"),
         (Withdrawal(opened=True, stars=600), "✅ Можно вывести <b>600</b> ★"),
         (Withdrawal(opened=True, short=40), "До вывода не хватает <b>40</b> ★"),
     ],

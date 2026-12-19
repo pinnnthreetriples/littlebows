@@ -10,6 +10,8 @@ export const introLook = {
     space: 0.3,
     /** the extra space between two paragraphs (a share of the line); a list's number and the gap after it (share of the size) */
     para: 0.35, numGap: 0.35,
+    /** a link's line: how far under the line's middle (share of the size), how thick (px), its colour */
+    link: { below: 0.62, thick: 1.5, color: "gold5" },
   },
   /** the dim over the home: its colour, how dark, how long it takes to come */
   dim: { color: "ink6", alpha: 0.82, fade: time.medium3 },
