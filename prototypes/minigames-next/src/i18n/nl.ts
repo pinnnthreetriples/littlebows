@@ -115,6 +115,8 @@ const nl: Messages = {
   "hist.pct": "−{n}%",
   "topup.title": "OPWAARDEREN",
   "topup.pay": "BETAAL",
+  "topup.own": "EIGEN BEDRAG",
+  "topup.bounds": "van {min} tot {max}",
   "topup.paid": "Betaald! Sterren toegevoegd",
   "topup.cryptoLater": "De sterren komen na betaling",
   "net.down": "Geen verbinding",

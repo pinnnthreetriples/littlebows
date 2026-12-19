@@ -32,6 +32,9 @@ export const getRoom = (): Prize[] => roomSectors;
 export const last = (): Play | null => lastPlay;
 export const packs = () => state?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => state?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
+/** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
+export const topupMin = () => state?.topup.min ?? 10;
+export const topupMax = () => state?.topup.max ?? 10_000;
 export const methods = () => state?.tries.methods ?? ["stars"];
 
 // ---- the player's own discount ----

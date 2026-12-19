@@ -115,6 +115,8 @@ const pl: Messages = {
   "hist.pct": "−{n}%",
   "topup.title": "DOŁADUJ",
   "topup.pay": "ZAPŁAĆ",
+  "topup.own": "WŁASNA KWOTA",
+  "topup.bounds": "od {min} do {max}",
   "topup.paid": "Zapłacono! Gwiazdki dodane",
   "topup.cryptoLater": "Gwiazdki pojawią się po płatności",
   "net.down": "Brak połączenia",

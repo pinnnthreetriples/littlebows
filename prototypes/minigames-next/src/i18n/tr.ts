@@ -115,6 +115,8 @@ const tr: Messages = {
   "hist.pct": "−%{n}",
   "topup.title": "YÜKLE",
   "topup.pay": "ÖDE",
+  "topup.own": "ÖZEL MİKTAR",
+  "topup.bounds": "{min} ile {max} arası",
   "topup.paid": "Ödendi! Yıldızlar eklendi",
   "topup.cryptoLater": "Yıldızlar ödemeden sonra gelir",
   "net.down": "Bağlantı yok",

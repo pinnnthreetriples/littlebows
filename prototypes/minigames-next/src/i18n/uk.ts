@@ -115,6 +115,8 @@ const uk: Messages = {
   "hist.pct": "−{n}%",
   "topup.title": "ПОПОВНИТИ",
   "topup.pay": "ОПЛАТИТИ",
+  "topup.own": "СВОЯ СУМА",
+  "topup.bounds": "від {min} до {max}",
   "topup.paid": "Оплачено! Зірки нараховано",
   "topup.cryptoLater": "Зірки прийдуть після\u00A0оплати",
   "net.down": "Немає зв'язку",

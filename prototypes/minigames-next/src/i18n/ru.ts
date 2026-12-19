@@ -115,6 +115,8 @@ export const ru = {
   "hist.pct": "−{n}%",
   "topup.title": "ПОПОЛНИТЬ",
   "topup.pay": "ОПЛАТИТЬ",
+  "topup.own": "СВОЯ СУММА",
+  "topup.bounds": "от {min} до {max}",
   "topup.paid": "Оплачено! Звёзды начислены",
   "topup.cryptoLater": "Звёзды придут после\u00A0оплаты",
   "net.down": "Нет связи",

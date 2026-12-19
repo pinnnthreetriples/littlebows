@@ -1,0 +1,57 @@
+// «СВОЯ СУММА» in «ПОПОЛНИТЬ» (owner 2026-12-19): the number typed with the keyboard is the amount the bot is asked for;
+// it stays in the bounds; left empty, the pack picked before is paid. No real payment: the invoice link is a fake one.
+import { test, expect, type Page } from "@playwright/test";
+import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, tapText, texts, watch } from "./tg";
+
+const PAY = /^ОПЛАТИТЬ$/;
+
+async function openTopup(page: Page): Promise<ReturnType<typeof watch>> {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL }));
+  await openGame(page);
+  await home(page);
+  await page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
+  await tapText(page, /^ПОПОЛНИТЬ$/);
+  return w;
+}
+const shown = async (page: Page, re: RegExp) => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
+const typed = async (page: Page, keys: string) => {
+  await tapText(page, /^СВОЯ СУММА$/);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("INPUT");
+  await page.keyboard.type(keys);
+  await page.keyboard.press("Enter");
+};
+const asked = async (page: Page, w: ReturnType<typeof watch>) => {
+  await tapText(page, PAY);
+  await expect.poll(() => w.count("/api/wallet/topup"), { timeout: 10_000 }).toBe(1);
+  return w.of("/api/wallet/topup")[0].body?.stars;
+};
+
+test("the typed number is the amount asked for, the bounds are said under it", async ({ page }) => {
+  const w = await openTopup(page);
+  await typed(page, "120");
+  await expect.poll(() => shown(page, /^от 10 до 10 000$/)).toBe(true);
+  await expect.poll(() => shown(page, /^120$/)).toBe(true);
+  expect(await asked(page, w)).toBe(120);
+});
+
+test("a number over the top stops at it, one under the bottom comes up to it", async ({ page }) => {
+  const w = await openTopup(page);
+  await typed(page, "99999");
+  await expect.poll(() => shown(page, /^10 000$/)).toBe(true);
+  await tapText(page, /^10 000$/);
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  expect(await asked(page, w)).toBe(10);
+});
+
+test("left empty, the pack picked before is paid", async ({ page }) => {
+  const w = await openTopup(page);
+  await tapText(page, /^250$/);
+  await typed(page, "");
+  expect(await asked(page, w)).toBe(250);
+});

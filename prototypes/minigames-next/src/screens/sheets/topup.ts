@@ -1,7 +1,8 @@
 // «ПОПОЛНИТЬ» (old shell/profile.js sheet({title:"ПОПОЛНИТЬ", tn:"epic"}) + profile/wallet.js + wallet.css): the note, the
 // amounts as glass pills with a star (violet at rest, the chosen one green with a tick, as the discount's quantity
 // chips are; owner 2026-12-16: gold words on gold glass could not be read, the pills «моргают и лагают») and the green
-// «ОПЛАТИТЬ» lamp button with the amount on a tag. The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
+// «ОПЛАТИТЬ» lamp button with the amount on a tag. Under the packs, «СВОЯ СУММА» (owner 2026-12-19): any number of stars
+// in the bot's bounds, typed with the phone's keyboard (topupOwn.ts). The pay flow is the first sheets' one: POST /api/wallet/topup, a Telegram invoice.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
@@ -9,15 +10,17 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
-import { methods, topupPacks } from "../../services/game";
+import { methods, topupMax, topupMin, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
 import { screenHit } from "../../ui/pixi/hit";
+import { label } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
 import { runTopup, tk } from "./flows";
 import { payTap } from "./payChoice";
 import { check, note, smallButton, type SmallButton } from "./parts";
+import { ownField, type Cell } from "./topupOwn";
 
 const K = sheetsLook, U = K.topup, B = K.layout.border;
 
@@ -36,48 +39,83 @@ export async function openTopup(): Promise<void> {
   rSub.addChild(nt);
   y += nt.height + Math.max(s.gap, U.note.gap);
 
-  // the packs: two columns of small jelly buttons
-  const P = U.packs;
-  const colW = (cw - P.padX * 2 - P.gapX * (P.cols - 1)) / P.cols;
-  const cells: { node: Container; rest: SmallButton; on: SmallButton; tick: Sprite; halo: Sprite }[] = [];
-  list.forEach((n, i) => {
-    const node = new Container({ label: `pack-${n}` });
+  // the packs: two columns of small jelly buttons, and one's own amount across the row under them
+  const P = U.packs, O = U.own;
+  const colW = (cw - P.padX * 2 - P.gapX * (P.cols - 1)) / P.cols, rowW = cw - P.padX * 2;
+  const cells: Cell[] = [];
+  const cell = (name: string, w: number, rest: SmallButton, on: SmallButton, x: number, top: number, tap: () => void): Cell => {
+    const node = new Container({ label: name });
     const halo = new Sprite(glow());
     halo.anchor.set(0.5);
     halo.blendMode = "add";
     halo.tint = palette[U.on.glow];
-    halo.width = colW * U.on.glowK;
+    halo.width = w * U.on.glowK;
     halo.height = P.h * U.on.glowK;
-    halo.position.set(colW / 2, P.h / 2);
+    halo.position.set(w / 2, P.h / 2);
     halo.alpha = 0;
-    // two pills in one place, the green one shown over the violet when picked. No sheen on them: four bands crossing at
-    // their own moments read as blinking, and each needs a mask
-    const pillOf = (kind: "cap" | "jelly"): SmallButton => smallButton(num(n), { kind, role: "num", w: colW, h: P.h, after: { art: "rb_star", w: P.star }, sheen: false });
-    const rest = pillOf("cap"), on = pillOf("jelly");
     on.alpha = 0;
     const tick = check(U.tick.size);
-    tick.position.set(colW - U.tick.right, U.tick.y);
+    tick.position.set(w - U.tick.right, U.tick.y);
     tick.scale.set(0);
     node.addChild(halo, rest, on, tick);
-    node.pivot.set(colW / 2, P.h / 2);
-    node.position.set(B + P.padX + (i % P.cols) * (colW + P.gapX) + colW / 2, y + Math.floor(i / P.cols) * (P.h + P.gapY) + P.h / 2);
+    node.pivot.set(w / 2, P.h / 2);
+    node.position.set(x + w / 2, top + P.h / 2);
     // 48 high on the screen; the rows are P.gapY apart, so each may take half of it
-    screenHit(node, { x: 0, y: 0, w: colW, h: P.h }, { y: P.gapY / 2 });
+    screenHit(node, { x: 0, y: 0, w, h: P.h }, { y: P.gapY / 2 });
     node.eventMode = "static";
     node.cursor = "pointer";
     node.on("pointertap", () => {
       haptic("press");
-      choose(i, true);
+      tap();
     });
     rPacks.addChild(node);
-    cells.push({ node, rest, on, tick, halo });
+    const c = { node, rest, on, tick, halo };
+    cells.push(c);
+    return c;
+  };
+  list.forEach((n, i) => {
+    // two pills in one place, the green one shown over the violet when picked. No sheen on them: four bands crossing at
+    // their own moments read as blinking, and each needs a mask
+    const pillOf = (kind: "cap" | "jelly"): SmallButton => smallButton(num(n), { kind, role: "num", w: colW, h: P.h, after: { art: "rb_star", w: P.star }, sheen: false });
+    cell(`pack-${n}`, colW, pillOf("cap"), pillOf("jelly"), B + P.padX + (i % P.cols) * (colW + P.gapX), y + Math.floor(i / P.cols) * (P.h + P.gapY), () => {
+      field.stop();
+      choose(i, true);
+    });
   });
   const prow = Math.ceil(list.length / P.cols);
-  y += prow * P.h + (prow - 1) * P.gapY + P.padBottom + s.gap;
+  y += prow * (P.h + P.gapY);
+  const OWN = list.length;
+  const ownPill = (v: number): SmallButton => smallButton(v ? num(v) : "", { kind: "jelly", role: "num", w: rowW, h: P.h, after: { art: "rb_star", w: P.star }, sheen: false });
+  const ownRest = smallButton(tk("topup.own"), { kind: "cap", role: "btnS", w: rowW, h: P.h, after: { art: "rb_star", w: O.star }, sheen: false });
+  const own = cell("pack-own", rowW, ownRest, ownPill(0), B + P.padX, y, () => field.start());
+  const hint = label(tk("topup.bounds", { min: num(topupMin()), max: num(topupMax()) }), "line", { align: "center" });
+  const hintBottom = y + P.h + O.hintGap + O.hintH;
+  hint.position.set(cx, hintBottom - O.hintH / 2);
+  hint.alpha = 0;
+  rPacks.addChild(hint);
+  y = hintBottom + P.padBottom + s.gap;
+  const field = ownField(s, own, rowW, hintBottom, {
+    picked: () => pick === OWN,
+    pick: () => choose(OWN, true),
+    show: (v) => {
+      const was = own.on, next = ownPill(v);
+      next.alpha = was.alpha;
+      own.node.addChildAt(next, own.node.getChildIndex(was));
+      gsap.killTweensOf(was);
+      was.destroy({ children: true });
+      own.on = next;
+      return next;
+    },
+    // left empty: the pack picked before comes back
+    empty: () => choose(before, true),
+  });
+  let before = pick;
 
   function choose(i: number, animate: boolean): void {
+    if (i !== OWN) before = i;
     pick = i;
     if (animate) s.showError(null); // old choose(): a new pick takes the last refusal away
+    gsap.to(hint, { alpha: i === OWN ? 1 : 0, duration: animate ? U.on.duration : 0 });
     cells.forEach((c, j) => {
       const on = j === i, d = animate ? U.on.duration : 0;
       // the violet pill leaves once the green one covers it: left under it, its amount showed as a second number
@@ -92,6 +130,7 @@ export async function openTopup(): Promise<void> {
       gsap.to(c.tick.scale, { ...(on ? K.rest : { x: 0, y: 0 }), duration: animate ? U.tick.duration : 0, ease: ease.pop });
     });
   }
+  const amount = (): number => (pick === OWN ? field.value() : list[pick]);
 
   // «ОПЛАТИТЬ»: one button (no price tag under it, owner 2026-12-16: the chosen amount is the marked button above); with both
   // ways on (the bot's methods) it opens the pay window (payChoice.ts), with one it goes to it
@@ -101,7 +140,7 @@ export async function openTopup(): Promise<void> {
   let cta: LampButton | null = null;
   choose(pick, false);
   if (wantStars || wantCrypto) {
-    cta = new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(list[pick], s, m)) });
+    cta = new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m)) });
     const top = y + U.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
@@ -114,7 +153,10 @@ export async function openTopup(): Promise<void> {
     y += none.height;
   }
   s.errorSlot(slot, cta ? [cta] : []);
-  s.tick((t) => cta?.update(t));
+  s.tick((t) => {
+    cta?.update(t);
+    field.tick(t);
+  });
   s.present(y + B, [rSub, rPacks]);
   return s.done;
 }
