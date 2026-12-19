@@ -33,7 +33,14 @@ async function waitFor(page: Page, text: string): Promise<TextReport> {
   return (await find())!;
 }
 async function tap(page: Page, text: string): Promise<void> {
-  const t = await waitFor(page, text);
+  let t = await waitFor(page, text);
+  // on a low screen the way to the withdrawal stands under the screen's lower edge (the stars' card is tall): up to it
+  const view = page.viewportSize()!;
+  if (t.y + t.h > view.height) {
+    await page.mouse.move(view.width / 2, view.height / 2);
+    await page.mouse.wheel(0, t.y + t.h - view.height + 40);
+    t = await waitFor(page, text);
+  }
   await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
 }
 async function toProfile(page: Page, query: string, lang: Lang): Promise<string[]> {

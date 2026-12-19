@@ -47,9 +47,16 @@ for (const [w, h, dpr] of WINDOWS)
     const col = Math.min(w, grid.tabletColumn) - 2 * grid.margin;
     const width = async (label: string) => Math.round((await part(page, label))?.w ?? 0);
     await tapPart(page, "avatar");
-    // a row stands inside the history panel: narrower than the column by the panel's padding
+    // a row stands inside the history panel: narrower than the column by the panel's padding. On a low window the history
+    // starts under the screen's lower edge (the stars' card is tall), and a row far under it is not drawn: up to it and back
+    await expect.poll(() => width("gear"), { timeout: 30_000, message: "the profile" }).toBeGreaterThan(0);
+    await settle(page);
+    await page.mouse.move(w / 2, h / 2);
+    await page.mouse.wheel(0, h / 2);
     await expect.poll(() => width("row"), { timeout: 30_000, message: "a row of the profile's history" }).toBeGreaterThan(col / 2);
     expect(await width("row"), "a row inside the column").toBeLessThan(col);
+    await page.mouse.wheel(0, -h);
+    await settle(page);
     await tapPart(page, "gear");
     await expect.poll(() => width("tab"), { timeout: 30_000, message: "the editor's cards" }).toBe(col);
     await settle(page);

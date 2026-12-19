@@ -15,7 +15,8 @@ async function profile(page: Page, withdraw: Record<string, unknown>, stars = 60
   await openGame(page);
   await home(page);
   await go(page, "profile");
-  await tapText(page, /^ВЫВЕСТИ$/);
+  // the way to the withdrawal: the chip «К ВЫВОДУ» (its tag says «ВЫВЕСТИ» only when the stars can be taken out)
+  await tapText(page, /^к выводу$/i);
   return w;
 }
 

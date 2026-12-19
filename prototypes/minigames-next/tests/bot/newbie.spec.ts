@@ -204,6 +204,9 @@ test("profile: the wheel's wins in the history, a cursor sent back as it came, �
   await openGame(page);
   await home(page);
   await go(page, "profile");
+  // the history starts by the screen's lower edge (the stars' card is tall), and a row far under it is not drawn: up to it
+  await seen(page, /^Выигрыш: видео$/);
+  await page.mouse.wheel(0, 300);
   for (const re of [/^Выигрыш: видео$/, /^Выигрыш: попытки$/, /^Получен ключ$/, /^Выигрыш: скидка$/, /^−20%$/, /^\+3$/, /^ВЫИГРАНО$/]) await seen(page, re);
   await settle(page);
   await shot(page, "profile");
