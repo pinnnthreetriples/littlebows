@@ -171,7 +171,7 @@ const nl: Messages = {
   "trio.doneOne": "JOUW VIDEO",
   "trio.doneAll": "ALLEMAAL JOUW",
   "trio.doneKey": "DE SLEUTEL IS VAN JOU",
-  "trio.takeBoth": "NEEM ZE ALLEBEI",
+  "trio.takeBoth": "NEEM ZE ALLEMAAL",
   "trio.moreWait": "Nog 2 video's wachten",
   "trio.restGone": "Het aanbod is verlopen",
   "hist.chests": "Kisten voor nieuwkomers",

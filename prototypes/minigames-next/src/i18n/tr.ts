@@ -171,7 +171,7 @@ const tr: Messages = {
   "trio.doneOne": "VİDEON SENİN",
   "trio.doneAll": "HEPSİ SENİN",
   "trio.doneKey": "ANAHTAR SENİN",
-  "trio.takeBoth": "İKİSİNİ DE AL",
+  "trio.takeBoth": "HEPSİNİ AL",
   "trio.moreWait": "2 video daha seni bekliyor",
   "trio.restGone": "Teklifin süresi doldu",
   "hist.chests": "Yeni oyuncu sandıkları",

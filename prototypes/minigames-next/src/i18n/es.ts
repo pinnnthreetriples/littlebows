@@ -171,7 +171,7 @@ const es: Messages = {
   "trio.doneOne": "TU VÍDEO",
   "trio.doneAll": "TODOS TUYOS",
   "trio.doneKey": "LA LLAVE ES TUYA",
-  "trio.takeBoth": "LLÉVATE LOS DOS",
+  "trio.takeBoth": "LLÉVATELOS TODOS",
   "trio.moreWait": "Te esperan 2 vídeos más",
   "trio.restGone": "La oferta ya no está disponible",
   "hist.chests": "Cofres de novato",

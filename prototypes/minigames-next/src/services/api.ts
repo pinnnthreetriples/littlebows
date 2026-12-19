@@ -166,7 +166,7 @@ export interface Play {
  * none while the owner's switch «Предпоказ видео» is off (games/chest/peek.ts) */
 export interface Chests { count: number; price: number; left: number; peeks?: string[] }
 /** the newbie's choice: «one» (a chest for free), «all» (the three for stars), «sell» (a key), «late» (time ran out) */
-/** `rest`: «ЗАБРАТЬ ОБА» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once bought,
+/** `rest`: «ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once bought,
  * "gone" once declined or over; null: not offered */
 export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null; rest?: "held" | "taken" | "gone" | null }
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }

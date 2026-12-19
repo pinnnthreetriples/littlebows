@@ -238,7 +238,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       if (!crack) tl.add(() => run(() => exits(sold)), all ? M.exitAllAt : M.exitAt);
     }
 
-    // ---- «ЗАБРАТЬ ОБА»: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» (chest_rest.py) ----
+    // ---- «ЗАБРАТЬ ВСЕ»: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» (chest_rest.py) ----
     let result: Sticker | null = null, offered: ReturnType<typeof makeOffer> | null = null, rest: number[] = [];
     // the offer's answer: "held" while it stands, "taken" once bought, "gone" once declined
     let restState: string | null = null;

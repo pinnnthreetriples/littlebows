@@ -171,7 +171,7 @@ export const ru = {
   "trio.doneOne": "ТВОЁ ВИДЕО",
   "trio.doneAll": "ВСЕ ТВОИ",
   "trio.doneKey": "КЛЮЧ ТВОЙ",
-  "trio.takeBoth": "ЗАБРАТЬ ОБА",
+  "trio.takeBoth": "ЗАБРАТЬ ВСЕ",
   "trio.moreWait": "Ещё 2 видео ждут",
   "trio.restGone": "Предложение больше не действует",
   "hist.chests": "Сундуки новичка",

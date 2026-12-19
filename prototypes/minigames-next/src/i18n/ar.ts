@@ -171,7 +171,7 @@ const ar: Messages = {
   "trio.doneOne": "فيديوك",
   "trio.doneAll": "كلها لك",
   "trio.doneKey": "المفتاح لك",
-  "trio.takeBoth": "خذ الاثنين",
+  "trio.takeBoth": "خذ الكل",
   "trio.moreWait": "فيديوهان آخران بانتظارك",
   "trio.restGone": "انتهى هذا العرض",
   "hist.chests": "صناديق المبتدئ",
