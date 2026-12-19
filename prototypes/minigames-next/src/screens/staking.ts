@@ -23,7 +23,7 @@ import { claim, onStaking, PER100, totals } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
-import { label, pic, pressable } from "../ui/pixi/kit";
+import { pic, pressable } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { StarLine } from "../ui/pixi/starLine";
 import { openStake, type StakeWay } from "./sheets/stake";
@@ -66,7 +66,7 @@ class Staking implements Scene {
   private vaultCard!: Card;
   private vault!: Vault;
   /** under the vault: how it works in one line, «ВЫВЕСТИ ИЗ ВКЛАДА» while something is staked */
-  private about = label(" ", "line", { align: "center" });
+  private about = new StarLine(" ", "line", { align: 0.5 });
   private outBtn: SmallButton | null = null;
   private fly = new Container({ label: "fly" });
   private built = false;

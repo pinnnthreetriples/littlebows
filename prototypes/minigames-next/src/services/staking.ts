@@ -22,8 +22,6 @@ export interface Totals {
 const DAY = 86_400_000;
 /** stars a day for every 100 staked */
 export const PER100 = 1;
-/** the smallest amount put in at once */
-export const MIN = 10;
 /** stars bought or won can be taken out of the game only after this many days (services/game's withdrawal) */
 export const withdrawDays = (): number => getWithdraw().days;
 /** the days the window on the way in counts what the idle balance would bring */
@@ -61,9 +59,9 @@ function change(delta: number): void {
   emit();
 }
 
-/** Puts `amount` stars in (taken from the balance). False when the balance or the smallest amount does not allow it. */
+/** Puts `amount` stars in (taken from the balance): any whole number up to the balance (owner 2026-12-19: no limits). */
 export function stake(amount: number): boolean {
-  if (amount < MIN || amount > getWallet().stars) return false;
+  if (amount < 1 || amount > getWallet().stars) return false;
   change(amount);
   return true;
 }

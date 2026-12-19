@@ -1,7 +1,7 @@
 // «ВЛОЖИТЬ ЗВЁЗДЫ» and «ВЫВЕСТИ ИЗ ВКЛАДА» (staking, owner 2026-12-19: one flexible stake): a line of how it works, the
 // amount big in its field (a tap types the player's own amount), the amounts to pick as the top-up's pills (the last one:
-// all of it), the income a day it makes, the stars that stay for the games (putting in), and the green button. With less
-// on the balance than the smallest stake the button tops the balance up instead.
+// all of it), the income a day it makes, the stars that stay for the games (putting in), and the green button. No limits
+// but what there is (a typed amount over it stands as all of it); with no stars on the balance the button tops it up.
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { haptic } from "../../core/telegram";
@@ -13,7 +13,7 @@ import { num, t as tr } from "../../services/i18n";
 import { label, pressable } from "../../ui/pixi/kit";
 import { plate } from "../../ui/pixi/frames";
 import { askAmount } from "../../ui/dom/amountField";
-import { MIN, PER100, perDayOf, stake, totals, unstake } from "../../services/staking";
+import { PER100, perDayOf, stake, totals, unstake } from "../../services/staking";
 import { screenHit } from "../../ui/pixi/hit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Price, StarLine } from "../../ui/pixi/starLine";
@@ -29,7 +29,7 @@ export type StakeWay = "in" | "out";
 
 export async function openStake(way: StakeWay): Promise<void> {
   const put = way === "in", bal = getWallet().stars, staked = totals().staked;
-  const from = put ? bal : staked, min = put ? MIN : 1, enough = from >= min;
+  const from = put ? bal : staked, enough = from >= 1;
   const s = await Sheet.open({ title: tr(put ? "stake.inTitle" : "stake.outTitle"), tone: "legend" });
   const cx = s.bw / 2, cw = s.inner, rows: Container[] = [];
   let y = B + K.layout.padTop + S.note.top;
@@ -40,12 +40,12 @@ export async function openStake(way: StakeWay): Promise<void> {
   y += nt.height + S.note.gap;
 
   // the amounts: the steps under what there is from the smallest, and all of it last
-  const steps = S.steps.filter((v) => v >= min && v < from).slice(-(S.chipsN - 1));
+  const steps = S.steps.filter((v) => v < from).slice(-(S.chipsN - 1));
   const amounts = enough ? [...steps, from] : [];
   let pick = amounts.length ? Math.max(0, amounts.length - 2) : -1;
 
   // the chosen amount, big, in its field: a tap types an amount of the player's own with the phone's keys
-  let amount = amounts[pick] ?? min;
+  let amount = amounts[pick] ?? 0;
   const field = new Container({ label: "amount" }), F = S.field;
   const box = plate(F.w, S.amount.h, { r: F.r, fill: F.fill, alpha: F.alpha, rim: F.rim, rimAlpha: F.rimAlpha, rimW: F.rimW });
   box.position.set(-F.w / 2, -S.amount.h / 2);
@@ -65,9 +65,8 @@ export async function openStake(way: StakeWay): Promise<void> {
       const b = box.getBounds();
       void askAmount(b, amount).then((v) => {
         if (v === null) return;
-        if (v < min || v > from) return s.showError(tr("stake.ownRange", { min: num(min), max: num(from) }));
-        s.showError(null);
-        own(v);
+        // no limits but what there is: more than that stands as all of it, nothing typed keeps the amount
+        if (v >= 1) own(Math.min(v, from));
       });
     });
   }
@@ -108,7 +107,7 @@ export async function openStake(way: StakeWay): Promise<void> {
   rows.push(line);
   y += S.line.h;
   // what stays on the balance for the games: a quiet line while something does, the gold warning when nothing
-  const keep = label(" ", "line", { align: "center" }), keepNone = label(tr("stake.keepNone"), "hot", { align: "center" });
+  const keep = new StarLine(" ", "line", { align: 0.5 }), keepNone = label(tr("stake.keepNone"), "hot", { align: "center" });
   keep.position.set(cx, y + S.keep.h / 2);
   keepNone.position.copyFrom(keep.position);
   if (enough && put) {
@@ -126,7 +125,7 @@ export async function openStake(way: StakeWay): Promise<void> {
   }
   function choose(i: number, animate: boolean): void {
     pick = i;
-    show(amounts[i] ?? min, animate);
+    show(amounts[i] ?? 0, animate);
     cells.forEach((c, j) => {
       const on = j === i, d = animate ? K.topup.on.duration : 0;
       gsap.killTweensOf(c.on);
@@ -143,7 +142,7 @@ export async function openStake(way: StakeWay): Promise<void> {
     big.scale.set(Math.min(1, (F.w - 2 * F.pad) / Math.max(1, big.textWidth)));
     // putting in: what these stars bring a day; taking out: the stake's income a day after
     const day = Math.floor(perDayOf(put ? v : staked - v) * TENTHS) / TENTHS;
-    line.text = !enough ? tr("stake.low", { n: num(MIN) }) : tr(put ? "stake.incDay" : "stake.incAfter", { n: num(day) });
+    line.text = !enough ? tr("stake.empty") : tr(put ? "stake.incDay" : "stake.incAfter", { n: num(day) });
     keep.visible = bal - v > 0;
     keepNone.visible = put && !keep.visible;
     if (keep.visible) keep.text = tr("stake.keep", { n: num(bal - v) });
@@ -160,7 +159,7 @@ export async function openStake(way: StakeWay): Promise<void> {
         void openTopup();
         return;
       }
-      if (!(put ? stake(amount) : unstake(amount))) return s.showError(tr("stake.ownRange", { min: num(min), max: num(from) }));
+      if (!(put ? stake(amount) : unstake(amount))) return;
       haptic("win");
       s.close();
     },
@@ -169,7 +168,6 @@ export async function openStake(way: StakeWay): Promise<void> {
   const ctop = y + S.cta.top;
   cta.position.set(cx, ctop + cta.h / 2);
   s.content.addChild(cta);
-  s.errorSlot(y, [cta]);
   y = ctop + cta.h + S.cta.bottom;
   s.tick((t) => cta.update(t));
   s.present(y + B, rows);
