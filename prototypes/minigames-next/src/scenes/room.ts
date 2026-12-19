@@ -31,7 +31,7 @@ import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWa
 import { WindowOpened } from "./roomWindow";
 import { withdrawLook } from "../design/parts/withdraw";
 import { glow } from "../fx/textures";
-import { ApiError, wording } from "../services/api";
+import { ApiError, dev, wording } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
@@ -269,6 +269,12 @@ class Room implements Scene {
       this.opening = null;
     });
     this.frame(0, performance.now());
+    // demo ?auto=room: the room's wheel spins by itself once the portal has let the room in (and again after each window)
+    const auto = (): void => void (this.ui.alpha < 1 || this.busy ? gsap.delayedCall(HL.timing.showDelay, auto) : this.spin());
+    if (dev("auto") === "room") {
+      gsap.delayedCall(HL.timing.showDelay, auto);
+      this.stops.push(() => gsap.killTweensOf(auto));
+    }
   }
 
   /** the way home: back through the portal (once its pictures are in), else the shared transition */
@@ -413,9 +419,12 @@ class Room implements Scene {
       const sx = root.x + p.x * root.scale.x, sy = root.y + p.y * root.scale.y;
       await land(this.wheel, r.index, r.prize, this.fx, { x: sx, y: sy });
       const st = this.st;
-      take(this.wheel, r.prize);
+      take(this.wheel);
       this.turbo.show(false);
-      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, room: true }, this.L.width, this.L.height, { x: (sx - st.x) / st.s, y: (sy - st.y) / st.s, s: (root.scale.x * this.wheel.g.iconK) / st.s }, st.s);
+      // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
+      const at = this.wheel.prizeAt(r.index);
+      const from = { x: (root.x + at.x * root.scale.x - st.x) / st.s, y: (root.y + at.y * root.scale.y - st.y) / st.s, s: (at.k * root.scale.x) / st.s, rot: at.rot, rig: true };
+      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, room: true }, this.L.width, this.L.height, from, st.s);
       this.win = win;
       // Back closes the window (as its cross does), it does not leave the room
       pushOverlay("modal", "roomWin", () => win.close("close"));
@@ -447,7 +456,7 @@ class Room implements Scene {
       this.busy = false;
     }
     // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended
-    if (again) void this.spin();
+    if (again || dev("auto") === "room") void this.spin();
   }
 
   leave(): void {

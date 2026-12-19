@@ -6,6 +6,9 @@ export const fxLook = {
     /** Low/Lite draw the pictures at fewer pixels with the same size on screen */
     quality: { lite: 0.5, low: 0.75 },
     /** soft round glow (hot core of a win, halos) */
+    /** a star of light: long thin arms (each a squashed round glow: its `thin` share of the length) and shorter ones
+     *  between them (`short` of the length), over a small hot heart */
+    flare: { size: 256, thin: 0.07, short: 0.5, shortThin: 0.05, heart: 0.3, stops: [[0, "white", 1], [0.2, "gold1", 0.9], [0.55, "gold4", 0.35], [1, "gold6", 0]] },
     glow: { size: 256, stops: [[0, "gold1", 1], [0.25, "gold4", 0.75], [0.6, "gold7", 0.22], [1, "orange3", 0]] },
     /** home halo behind the wheel */
     halo: { size: 256, stops: [[0, "gold3", 0.75], [0.3, "gold6", 0.38], [0.62, "red2", 0], [1, "red2", 0]] },
@@ -48,6 +51,8 @@ export const fxLook = {
     streak: { w: 130, h: 4, midAt: 0.3, midAlpha: 0.7 },
   },
   particles: {
+    /** no more than this many alive in one emitter: the newest are dropped */
+    max: 700,
     /** defaults of one particle */
     base: { g: 900, fade: 4, turn: 6.28, spinMin: -6, spinMax: 6, swayHz: 3 },
     sparks: { vMin: 120, vMax: 340, lift: -120, sizeMin: 12, sizeMax: 30, lifeMin: 0.45, lifeMax: 0.75, fade: 3, g: 600 },

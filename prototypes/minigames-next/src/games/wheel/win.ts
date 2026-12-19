@@ -4,12 +4,13 @@
 import gsap from "gsap";
 import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
-import { grade, raysArt, rigOf, toneOf, type Prize } from "../../design/catalog";
-import { ease, grid, palette, rgba } from "../../design/tokens";
+import { grade, raysArt, rigOf, toneOf, type Prize, type Rig } from "../../design/catalog";
+import { grid, palette, rgba } from "../../design/tokens";
 import { homeLook } from "../../design/parts/home";
 import { haptic } from "../../core/telegram";
-import { glow, ring as ringTex } from "../../fx/textures";
-import { confetti, Emitter, firework, fountain, puff } from "../../fx/particles";
+import { flare as flareTex, glow } from "../../fx/textures";
+import { tex } from "../../core/assets";
+import { cannon, confetti, Emitter, firework, fountain, popper, puff, salvo, scaled, sparks } from "../../fx/particles";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { StarLine } from "../../ui/pixi/starLine";
@@ -32,13 +33,22 @@ const CX: number = W.layout.cx;
 /** `room`: the secret room's window, whose spins are paid with keys, not tries (its miss counts no tries) */
 /** `words`: another game's own words for playing again (the wheel's say «spin») */
 export interface WinInfo { prize: Prize; total?: number; againPrice?: number; room?: boolean; words?: { again: string } }
+/** Where the hero starts on the stage: its centre and scale; with `rig`, the rig's own origin, its scale (rig units →
+ *  stage) and its turn, as a wheel's cell drew it (`WheelView.prizeAt`) */
+export interface HeroFrom { x: number; y: number; s: number; rot?: number; rig?: boolean }
+/** The hero's size over the rig's own and its drop (rig units), per rig */
+function heroFit(rig: Rig): { hk: number; yo: number } {
+  const F = W.fx;
+  const hk = rig === "chest" ? F.chest.k : rig === "stack" ? F.stack.k : F.plain.k;
+  const yo = rig === "chest" ? F.chest.yo : rig === "stack" ? F.stack.yo : rig === "clapper" ? F.clapper.yo : F.plain.yo;
+  return { hk, yo: yo * F.yoK };
+}
 
 export class WinWindow {
   readonly dark = new Graphics();
   readonly root = new Container({ label: "win" });
   private raysA = new Sprite();
   private raysB = new Sprite();
-  private rings: { s: Sprite; p: number }[] = [];
   private core = new Sprite();
   private flashS = new Sprite();
   /** the jackpot: a soft dark pool under the words, so the gold letters read on the gold light */
@@ -57,7 +67,19 @@ export class WinWindow {
   private tl = gsap.timeline();
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
-  private A = { rays: 0, raysS: LK.WinWindow.k1, flash: 0, charge: 0, dark: 0 };
+  private A = { rays: 0, raysS: LK.WinWindow.k1, flash: 0, charge: 0, dark: 0, zoom: 1, pulse: 0 };
+  /** the hero is in its toss: it leaves glitter behind */
+  private trail = false;
+  /** the charge's star of light behind the prize and the stars that spiral into it (`u`: 0 far … 1 there) */
+  private flare = new Sprite();
+  private comets: { s: Sprite; u: number; dx: number; dy: number; dir: number; size: number }[] = [];
+  private frames = 0;
+  /** the hero starts in its cell on the wheel */
+  private fromCell = false;
+  /** glitter owed to the trails (they are fed by the clock, not by the frame) */
+  private trailN = 0;
+  private cometN = 0;
+  private comets$ = new Container({ label: "comets" });
   /** the prize's centre: short windows (tries, stars, a miss) stand lower, towards the middle */
   private hy: number = W.layout.hy;
   private H = { x: CX, y: W.layout.hy as number, s: 1, sx: 1, sy: 1, rot: 0, float: 0, a: 1 };
@@ -73,7 +95,7 @@ export class WinWindow {
 
   /** `stage`: the scale the 390 × 700 stage is drawn at (under 1 on a small window: the small lines grow back to
    *  legible.px on the screen) */
-  constructor(private info: WinInfo, private screenW: number, private screenH: number, from: { x: number; y: number; s: number }, private stage = 1) {
+  constructor(private info: WinInfo, private screenW: number, private screenH: number, from: HeroFrom, private stage = 1) {
     this.result = new Promise((r) => (this.resolve = r));
     const p = info.prize;
     this.miss = p.kind === "empty";
@@ -83,7 +105,6 @@ export class WinWindow {
     // a miss's box (and its butterfly) goes down with the lowered ribbon
     this.hy += this.miss ? DR.miss + this.ribbonY - W.layout.ribbon.y : p.kind === "ticket" ? DR.ticket : p.kind === "stars" ? DR.stars : 0;
     this.tier = this.miss ? 0 : p.rarity;
-    const G = grade[this.tier];
     const tone = toneOf(p);
     // dark room
     this.dark.rect(W.layout.darkFrom, W.layout.darkFrom, W.layout.darkSize, W.layout.darkSize).fill({ color: palette.ink6, alpha: W.layout.darkAlpha });
@@ -99,14 +120,10 @@ export class WinWindow {
       s.alpha = 0;
       s.label = String(a);
     }
-    for (let k = 0; k < G.rings; k++) {
-      const s = new Sprite(ringTex());
-      s.anchor.set(0.5);
-      s.blendMode = "add";
-      s.position.set(CX, this.hy);
-      s.visible = false;
-      this.rings.push({ s, p: 0 });
-    }
+    this.flare.texture = flareTex();
+    this.flare.anchor.set(0.5);
+    this.flare.blendMode = "add";
+    this.flare.visible = false;
     this.core.texture = glow();
     this.core.anchor.set(0.5);
     this.core.blendMode = "add";
@@ -136,11 +153,22 @@ export class WinWindow {
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
     this.buildBody();
-    this.root.addChild(this.raysA, this.raysB, ...this.rings.map((r) => r.s), this.core, this.back, ...(this.shade ? [this.shade] : []), this.heroN, this.heroG, this.ribbon, this.body, this.front, this.flashS);
-    // hero starts where the prize was on the wheel
-    this.H.x = from.x;
-    this.H.y = from.y;
-    this.H.s = from.s;
+    this.root.addChild(this.raysA, this.raysB, this.core, this.flare, this.back, ...(this.shade ? [this.shade] : []), this.heroN, this.heroG, this.comets$, this.front, this.ribbon, this.body, this.flashS);
+    // hero starts where the prize was on the wheel; given the rig's own origin and scale there (a wheel's cell), exactly
+    // as it was drawn, so the hand-over from the cell to the window does not jump
+    if (from.rig) {
+      this.fromCell = true;
+      const { hk, yo } = heroFit(rigOf(p));
+      this.H.s = from.s / hk;
+      const a = from.rot ?? 0;
+      this.H.x = from.x + Math.sin(a) * yo * from.s;
+      this.H.y = from.y - Math.cos(a) * yo * from.s;
+      this.H.rot = a;
+    } else {
+      this.H.x = from.x;
+      this.H.y = from.y;
+      this.H.s = from.s;
+    }
     this.entrance();
   }
 
@@ -156,7 +184,7 @@ export class WinWindow {
     };
     // value
     if (!this.miss) {
-      const text = this.valueText(p.kind === "discount" ? p.n : 0);
+      const text = this.valueText(p.kind === "discount" ? p.n : stepOf(p.n, 0));
       const vo = { role: "win", fit: W.layout.valueFit, letters: true, hot: true } as const;
       this.value = add(new Sticker({ text, ...vo }), W.layout.valueH);
       this.value.alpha = 0;
@@ -303,44 +331,133 @@ export class WinWindow {
     tl.to(this.dark, { ...M.dark }, 0);
     if (this.miss) {
       const K = M.miss;
-      H.x = CX;
-      H.y = Lay.missStart.y;
-      H.s = Lay.missStart.s;
-      tl.to(H, { y: this.hy, duration: K.drop.duration, ease: K.drop.ease }, K.drop.at);
-      tl.fromTo(H, { rot: K.tilt.from }, { rot: 0, duration: K.tilt.duration, ease: K.tilt.ease }, K.tilt.at);
-      tl.fromTo(H, { sx: K.squash.sx, sy: K.squash.sy }, { sx: 1, sy: 1, duration: K.squash.duration, ease: K.squash.ease }, K.squash.at);
+      // out of its cell (as a win's prize) up over the middle, then the drop; with no cell it falls from above
+      const lift = this.fromCell ? K.lift.duration : 0, late = lift ? lift - K.drop.at : 0;
+      if (lift) {
+        tl.to(H, { x: CX, duration: lift, ease: K.lift.x }, 0);
+        tl.to(H, { y: this.hy - K.lift.rise, s: Lay.missStart.s, rot: K.tilt.from, duration: lift, ease: K.lift.ease }, 0);
+      } else {
+        H.x = CX;
+        H.y = Lay.missStart.y;
+        H.s = Lay.missStart.s;
+        H.rot = K.tilt.from;
+      }
+      tl.to(H, { y: this.hy, duration: K.drop.duration, ease: K.drop.ease }, K.drop.at + late);
+      tl.to(H, { rot: 0, duration: K.tilt.duration, ease: K.tilt.ease }, K.tilt.at + late);
+      tl.fromTo(H, { sx: K.squash.sx, sy: K.squash.sy }, { sx: 1, sy: 1, duration: K.squash.duration, ease: K.squash.ease, immediateRender: false }, K.squash.at + late);
       tl.call(() => {
         puff(this.front, CX, this.hy + Lay.puffDy);
         haptic("error");
-      }, [], K.puffAt);
+      }, [], K.puffAt + late);
       tl.to(H, { float: K.float.value, duration: K.float.duration }, K.float.at);
       // no light behind the empty box (old reveal.js drop(): the rays stay at 0 for a miss)
     } else {
-      const K = M.hit, C = M.charge;
+      const K = M.hit, C = M.charge, Wu = K.windup, T = K.toss, I = K.impact, Bu = K.burst;
+      const L = d0 + M.land, fly = M.land - Wu.duration, up = fly * T.upShare;
+      const s0 = H.s, y0 = H.y, r0 = H.rot;
+      const rnd = (r: readonly number[]) => r[0] + Math.random() * (r[1] - r[0]);
+      // 1. the wind-up in the cell: it ducks
+      tl.to(H, { sx: Wu.sx, sy: Wu.sy, s: s0 * Wu.k, y: y0 + Wu.dy * s0, duration: Wu.duration, ease: Wu.ease }, 0);
+      // 2. the toss: up and over into the middle, stretched, leaning back and swinging through, glitter behind it
+      tl.to(H, { sx: T.sx, sy: T.sy, duration: up, ease: T.upEase }, Wu.duration);
+      tl.to(H, { sx: 1, sy: 1, duration: fly - up, ease: T.downEase }, Wu.duration + up);
+      tl.to(H, { x: CX, duration: fly, ease: T.x }, Wu.duration);
+      tl.to(H, { y: Math.min(y0, this.hy) - T.rise, duration: up, ease: T.upEase }, Wu.duration);
+      tl.to(H, { y: this.hy, duration: fly - up, ease: T.downEase }, Wu.duration + up);
+      tl.to(H, { s: T.over, duration: fly, ease: T.sEase }, Wu.duration);
+      tl.to(H, { rot: r0 * 0.5 + T.lean, duration: up, ease: T.upEase }, Wu.duration);
+      tl.to(H, { rot: T.swing, duration: fly - up, ease: T.downEase }, Wu.duration + up);
+      tl.call(() => void (this.trail = true), [], Wu.duration);
+      // 3. it lands: squash, sparks, back with one overshoot
+      tl.call(() => {
+        this.trail = false;
+        sparks(this.back, CX, this.hy + I.dy, I.sparks, I.power);
+        if (d0 > 0) haptic("tap");
+      }, [], M.land);
+      tl.to(H, { sx: I.sx, sy: I.sy, duration: I.in }, M.land);
+      // one tween per property at a time: two on the same one fight frame by frame, and the prize twitches
       if (d0 > 0) {
-        tl.to(H, { s: H.s * (C.grow.base + C.grow.step * (tier === 3 ? C.grow.jackpotK : 1)), duration: d0, ease: ease.in }, 0);
-        tl.to(A, { charge: 1, duration: d0, ease: ease.in }, 0);
-        tl.to(H, { rot: C.shake.rot, duration: C.shake.duration, yoyo: true, repeat: 2 * Math.round(d0 / C.shake.period) - 1, ease: ease.wave }, 0);
-      }
-      const L = d0 + M.land;
-      tl.to(H, { s: H.s * K.squeeze.s, duration: K.squeeze.duration, ease: K.squeeze.ease }, d0);
-      tl.to(H, { x: CX, duration: K.toX.duration, ease: K.toX.ease }, d0 + K.toX.at);
-      tl.to(H, { y: this.hy, duration: K.toY.duration, ease: K.toY.ease }, d0 + K.toY.at);
-      tl.to(H, { s: K.grow.base + K.grow.perTier * tier, duration: K.grow.duration, ease: K.grow.ease }, d0 + K.grow.at);
-      tl.fromTo(H, { rot: K.tilt.from }, { rot: 0, duration: K.tilt.duration, ease: K.tilt.ease }, d0 + K.tilt.at);
-      tl.to(H, { s: 1, duration: K.settle.duration, ease: K.settle.ease }, d0 + K.settle.at);
-      tl.fromTo(H, { sx: K.squash.sx, sy: K.squash.sy }, { sx: 1, sy: 1, duration: K.squash.duration, ease: K.squash.ease }, L);
-      tl.to(A, { rays: G.rays, raysS: tier === 3 ? K.rays.jackpotS : G.raysS, duration: tier === 3 ? K.rays.jackpotDuration : K.rays.duration, ease: tier === 3 ? K.rays.jackpotEase : K.rays.ease }, d0 + K.rays.at);
+        const rest = M.land + I.in + I.settle;
+        tl.to(H, { sx: 1, sy: 1, duration: I.settle, ease: I.settleEase }, M.land + I.in);
+        tl.to(H, { s: 1, rot: 0, duration: I.in + I.settle, ease: I.settleEase }, M.land);
+        // 4. the charge: it rises and grows faster and faster; energy streams in, rings close in on it, the light gathers
+        const jk = tier === 3 ? C.jackpotK : 1, big = 1 + C.grow * jk, W0 = C.wind;
+        tl.to(H, { s: big, y: this.hy - C.lift, duration: L - W0.duration - rest, ease: C.ease }, rest);
+        tl.to(A, { charge: 1, duration: d0, ease: C.ease }, M.land);
+        tl.to(A, { rays: C.rays, duration: d0, ease: C.ease }, M.land);
+        const Sk = C.suck, n = scaled(d0 * Sk.perSecond * (tier === 3 ? Sk.jackpotK : 1)), span = d0 - Sk.startAt - Sk.endBefore;
+        for (let k = 0; k < n; k++)
+          tl.call(() => {
+            const a = Math.random() * Math.PI * 2, r = rnd(Sk.from), life = rnd(Sk.life);
+            this.back.add({ art: k % 2 ? "fx_star" : "fx_glint", x: H.x + Math.cos(a) * r, y: H.y + Math.sin(a) * r, vx: (-Math.cos(a) * r) / life, vy: (-Math.sin(a) * r) / life, g: 0, size: rnd(Sk.size), life });
+          }, [], M.land + Sk.startAt + span * (k / n) ** Sk.bunch);
+        // the pulse: rings close in faster and faster; each arrival kicks the prize, flares the light, throws sparks
+        const Co = C.comet, Tw = C.twinkle, tn = scaled(d0 * Tw.perSecond), per = Math.max(2, scaled(Co.per));
+        for (let k = 0; k < tn; k++)
+          tl.call(() => this.back.add({ art: k % 3 ? "fx_star" : "fx_glint", x: CX + (Math.random() * 2 - 1) * Tw.w, y: this.hy - Tw.up + Math.random() * (Tw.up + Tw.down), vx: 0, vy: 0, g: 0, size: rnd(Tw.size), life: rnd(Tw.life), grow: Tw.grow }), [], M.land + (d0 * k) / tn);
+        tl.to(A, { zoom: 1 + C.push, duration: d0, ease: C.ease }, M.land);
+        const Pu = C.pulse, pn = Math.max(2, Math.round(d0 / Pu.every)), pspan = d0 - Pu.startAt;
+        const psum = (1 - Pu.ratio ** pn) / (1 - Pu.ratio);
+        let pt = M.land + Pu.startAt;
+        for (let k = 0; k < pn; k++) {
+          const dur = (pspan * Pu.ratio ** k) / psum, hit = pt + dur;
+          pt = hit;
+          // stars spiral in from opposite sides and reach the prize at the pulse
+          const a0 = Math.random() * Math.PI * 2, dir = k % 2 ? 1 : -1;
+          for (let j = 0; j < per; j++) {
+            const s = new Sprite(tex("fx_star"));
+            s.anchor.set(0.5);
+            s.visible = false;
+            this.comets$.addChild(s);
+            const a = a0 + ((j + Math.random() * 0.5) * Math.PI * 2) / per;
+            const c = { s, u: 0, dx: Math.cos(a) * rnd(Co.rx), dy: Math.sin(a) * rnd(Co.ry), dir: j % 2 ? 1 : -1, size: rnd(Co.size) };
+            this.comets.push(c);
+            // not before the prize has landed
+            const c0 = Math.max(M.land, hit - Co.duration);
+            tl.fromTo(c, { u: 0 }, { u: 1, duration: hit - c0, ease: Co.clock, immediateRender: false }, c0);
+          }
+          // the last wave arrives with the burst itself
+          if (k === pn - 1) continue;
+          // every wave flares the light and throws sparks; the faster they come, the shorter the flare
+          const next = (pspan * Pu.ratio ** (k + 1)) / psum;
+          tl.fromTo(A, { pulse: 1 }, { pulse: 0, duration: Math.min(Pu.up + Pu.down, next), ease: Pu.downEase, immediateRender: false }, hit);
+          tl.call(() => {
+            sparks(this.back, H.x, H.y, Pu.sparks, Pu.power);
+            haptic("tick");
+          }, [], hit);
+          // the prize kicks with it, if the kick fits: it ends before the next one and before the prize ducks, and
+          // starts once the prize has settled from its landing
+          const down = Math.min(Pu.down, next - Pu.up, L - W0.duration - hit - Pu.up);
+          if (down < Pu.downMin || hit < rest) continue;
+          const amp = 1 + Pu.amp + (Pu.ampGrow * k) / (pn - 1);
+          tl.to(H, { sx: amp, sy: amp, rot: dir * Pu.tilt, duration: Pu.up, ease: Pu.upEase }, hit);
+          tl.to(H, { sx: 1, sy: 1, rot: 0, duration: down, ease: Pu.downEase }, hit + Pu.up);
+        }
+        // 5. it ducks before the burst
+        tl.to(H, { s: big * W0.k, sx: W0.sx, sy: W0.sy, duration: W0.duration, ease: W0.ease }, L - W0.duration);
+        tl.to(H, { sx: 1, sy: 1, duration: I.out, ease: I.outEase }, L);
+        tl.to(H, { y: this.hy, duration: Bu.yT, ease: Bu.yEase }, L);
+      } else tl.to(H, { sx: 1, sy: 1, duration: I.out, ease: I.outEase }, M.land + I.in);
+      // 6. the burst: past its size, once under it, rest; the tilt kicks; the whole window punches in
+      const b0 = L + (d0 > 0 ? 0 : I.in);
+      tl.to(H, { s: Bu.peak + Bu.perTier * tier, duration: Bu.up, ease: Bu.upEase }, b0);
+      tl.to(H, { s: Bu.back, duration: Bu.backT, ease: Bu.backEase }, b0 + Bu.up);
+      tl.to(H, { s: 1, duration: Bu.rest, ease: Bu.restEase }, b0 + Bu.up + Bu.backT);
+      tl.to(H, { rot: Bu.rot[0], duration: Bu.rotT[0], ease: Bu.upEase }, L);
+      tl.to(H, { rot: Bu.rot[1], duration: Bu.rotT[1], ease: Bu.backEase }, L + Bu.rotT[0]);
+      tl.to(H, { rot: 0, duration: Bu.rotT[2], ease: Bu.restEase }, L + Bu.rotT[0] + Bu.rotT[1]);
+      const Pn = K.punch;
+      tl.to(A, { zoom: 1 + (d0 > 0 ? C.push : 0) + Pn.base + G.shake * Pn.k, duration: Pn.up, ease: Pn.upEase }, L);
+      tl.to(A, { zoom: 1, duration: Pn.down, ease: Pn.downEase }, L + Pn.up);
+      tl.call(() => void this.loops.push(gsap.to(H, { sx: K.pulse.k, sy: K.pulse.k, duration: K.pulse.duration, ease: K.pulse.ease, yoyo: true, repeat: -1 })), [], L + K.pulse.after);
+      tl.to(A, { rays: G.rays, raysS: tier === 3 ? K.rays.jackpotS : G.raysS, duration: tier === 3 ? K.rays.jackpotDuration : K.rays.duration, ease: tier === 3 ? K.rays.jackpotEase : K.rays.ease }, d0 > 0 ? L : d0 + K.rays.at);
       tl.to(A, { charge: tier === 3 ? K.charge.jackpot : 0, duration: K.charge.duration }, L);
-      tl.fromTo(A, { flash: G.flash }, { flash: 0, duration: K.flash.base + tier * K.flash.perTier, ease: K.flash.ease }, L);
+      tl.fromTo(A, { flash: G.flash }, { flash: 0, duration: K.flash.base + tier * K.flash.perTier, ease: K.flash.ease, immediateRender: false }, L);
       tl.call(() => {
         haptic("win");
         this.callT = this.t0;
-        this.rings.forEach((r, k) => {
-          r.s.visible = true;
-          gsap.fromTo(r, { p: 0 }, { p: 1, duration: K.rings.duration + k * K.rings.step, delay: k * K.rings.step, ease: K.rings.ease, onComplete: () => void (r.s.visible = false) });
-        });
         fountain(this.back, CX, this.hy + Lay.fountainDy, G.coins, tier ? K.coinsK.tier : K.coinsK.plain);
+        sparks(this.front, CX, this.hy, K.stars.base + K.stars.n * tier, K.stars.power[tier ? 1 : 0]);
       }, [], L);
       if (G.confetti) tl.call(() => confetti(this.front, Lay.stageW, Lay.confettiY, G.confetti), [], L + K.confettiAt);
       const S = K.salvo;
@@ -353,7 +470,6 @@ export class WinWindow {
           gsap.to(A, { flash: 0, ...S.flashOut });
         }, [], L + S.at + k * (tier === 3 ? S.step.jackpot : S.step.plain));
       tl.to(H, { float: K.float.value, duration: K.float.duration }, K.float.at + d0);
-      if (G.shake) tl.fromTo(this.root, { x: -G.shake }, { x: 0, ...K.shake }, L);
     }
     // words
     const RB = M.ribbon;
@@ -371,7 +487,7 @@ export class WinWindow {
       const v = this.value;
       const V = M.value;
       tl.to(v, { alpha: 1, duration: V.fade.duration }, t0 + V.fade.at);
-      if (p.kind === "discount") tl.add(slam(v), t0 + V.slamAt);
+      if (p.kind === "discount") tl.add(slam(v, Lay.slamMax), t0 + V.slamAt);
       else {
         tl.fromTo(v.scale, { x: V.pop.from, y: V.pop.from }, { ...W.rest, duration: V.pop.duration, ease: V.pop.ease }, t0 + V.pop.at);
         const c = { n: 0 };
@@ -389,7 +505,7 @@ export class WinWindow {
           },
           onComplete: () => {
             v.text = this.valueText(n);
-            slam(v);
+            slam(v, Lay.slamMax);
             haptic("press");
             A.flash = Math.max(A.flash, V.done.flash);
             gsap.to(A, { flash: 0, duration: V.done.flashOut });
@@ -430,6 +546,24 @@ export class WinWindow {
         this.loops.push(gsap.delayedCall(F.gap + Math.random() * F.span, fire));
       };
       this.loops.push(gsap.delayedCall(d0 + F.first, fire));
+      // the jackpot's own show: paper cannons from the corners, a popper under the prize, coloured fireworks, paper rain
+      const J = M.jackpot, L = d0 + M.land, CN = J.cannons, SV = J.salvos, RN = J.rain;
+      const rnd = (r: readonly number[]) => r[0] + Math.random() * (r[1] - r[0]);
+      // half of the screen's width on the stage: a wide screen shows more than the stage
+      const half = Math.max(Lay.stageW, this.screenW / this.stage) / 2;
+      for (const [at, n, power] of CN.volleys)
+        tl.call(() => {
+          // behind the prize and the words: they stay readable through the paper
+          cannon(this.back, CX - half - CN.inset, CN.y, CN.angle, n, power);
+          cannon(this.back, CX + half + CN.inset, CN.y, -Math.PI - CN.angle, n, power);
+        }, [], L + at);
+      tl.call(() => popper(this.back, CX, this.hy + J.popper.dy, J.popper.w, J.popper.n), [], L);
+      for (let k = 0; k < SV.n; k++)
+        tl.call(() => salvo(this.back, SV.x + Math.random() * SV.xSpan, SV.y + Math.random() * SV.ySpan, SV.pieces, palette[SV.colors[k % SV.colors.length]]), [], L + SV.at + k * SV.step);
+      const papers = ["c0", "c1", "c2", "c3", "c4", "c5"] as ArtName[];
+      const rn = scaled(RN.n);
+      for (let k = 0; k < rn; k++)
+        tl.call(() => this.front.add({ art: papers[k % papers.length], x: CX + (Math.random() * 2 - 1) * half, y: RN.y, vx: (Math.random() * 2 - 1) * RN.vx, vy: rnd(RN.vy), g: RN.g, drag: RN.drag, size: rnd(RN.size), life: RN.life, vf: rnd(RN.flip), flipY: true, sway: rnd(RN.sway) }), [], L + RN.at + (RN.time * k) / rn);
     }
   }
 
@@ -450,14 +584,10 @@ export class WinWindow {
     this.raysB.width = this.raysB.height = size * F.rayBK;
     this.raysA.alpha = F.rayAlphaA * A.rays;
     this.raysB.alpha = F.rayAlphaB * A.rays;
-    for (const r of this.rings) {
-      const sz = F.ringBase + r.p * F.ringGrow;
-      r.s.width = r.s.height = sz;
-      r.s.alpha = (1 - r.p) * F.ringAlpha;
-    }
     this.core.visible = A.charge > LK.update.k1;
-    this.core.width = this.core.height = F.core.base + F.core.gain * A.charge;
-    this.core.alpha = A.charge * (F.core.alpha + F.core.pulse * Math.sin(tt * F.core.speed));
+    const PU = W.motion.charge.pulse;
+    this.core.width = this.core.height = (F.core.base + F.core.gain * A.charge) * (1 + PU.core * A.pulse);
+    this.core.alpha = Math.min(1, A.charge * (F.core.alpha + F.core.pulse * Math.sin(tt * F.core.speed)) + PU.glow * A.pulse);
     this.flashS.alpha = Math.min(1, A.flash * F.flashK);
     this.flashS.visible = this.flashS.alpha > LK.update.k2;
     // the prize, alive: called again every 3.4 s
@@ -468,15 +598,46 @@ export class WinWindow {
     P.translate(H.x, H.y + H.float * Math.sin(tt * F.float.speed) * F.float.y);
     P.rotate(H.rot + H.float * Math.sin(tt * F.float.speed) * F.float.tilt);
     const rig = rigOf(this.info.prize);
-    const hk = rig === "chest" ? F.chest.k : rig === "stack" ? F.stack.k : F.plain.k;
-    const yo = rig === "chest" ? F.chest.yo : rig === "stack" ? F.stack.yo : rig === "clapper" ? F.clapper.yo : F.plain.yo;
+    const { hk, yo } = heroFit(rig);
     P.scale(H.s * H.sx * hk, H.s * H.sy * hk);
-    P.translate(0, yo * F.yoK);
-    const period = this.miss ? F.period.miss : F.period.hit;
-    const tau = this.callT ? (tt - this.callT) % period : this.miss ? (tt % period) : LK.update.k3;
+    P.translate(0, yo);
+    const period = F.period.miss;
+    // a win's prize plays its own show once, at the burst (it played again every 3.4 s: owner 2026-12-19, «дёргается»)
+    const tau = this.miss ? tt % period : this.callT ? tt - this.callT : LK.update.k3;
     drawRig(P, rig, tau, 1, tt);
     P.restore();
     P.end();
+    const TR = W.motion.hit.trail;
+    this.trailN = this.trail ? this.trailN + dt * scaled(TR.perSecond) : 0;
+    for (; this.trailN >= 1; this.trailN--)
+      this.back.add({ art: this.frames % 4 ? "fx_glint" : "fx_star", x: H.x, y: H.y, vx: (Math.random() - 0.5) * TR.drift, vy: (Math.random() - 0.5) * TR.drift, g: TR.g, size: TR.size[0] + Math.random() * (TR.size[1] - TR.size[0]), life: TR.life });
+    // the charge: the star of light behind the prize, the stars spiralling in
+    const CH = W.motion.charge, FL = CH.flare, CO = CH.comet;
+    this.flare.visible = A.charge > LK.update.k1;
+    this.flare.position.set(H.x, H.y);
+    this.flare.rotation = tt * FL.speed;
+    this.flare.width = this.flare.height = FL.size * A.charge * (1 + FL.kick * A.pulse);
+    this.flare.alpha = Math.min(1, A.charge * FL.early) * FL.alpha;
+    this.cometN += dt * scaled(CO.trail.perSecond);
+    const cometN = Math.floor(this.cometN);
+    this.cometN -= cometN;
+    for (const c of this.comets) {
+      const on = c.u > 0 && c.u < 1;
+      c.s.visible = on;
+      if (!on) continue;
+      // pops up, hangs backing away a touch, then dashes straight into the prize
+      const pop = Math.min(1, c.u / CO.pop), back = 1 + (CO.over + 1) * (pop - 1) ** 3 + CO.over * (pop - 1) ** 2;
+      const v = Math.max(0, (c.u - CO.hold) / (1 - CO.hold)), e = v ** CO.dash;
+      const far = (1 + CO.recoil * Math.min(1, c.u / CO.hold)) * (1 - e);
+      c.s.position.set(H.x + c.dx * far, H.y + c.dy * far);
+      c.s.width = c.s.height = c.size * back * (1 - (1 - CO.shrink) * e);
+      c.s.rotation = c.dir * (tt * CO.spin + e * CO.dashSpin);
+      for (let k = v > 0 ? cometN : 0; k > 0; k--)
+        this.back.add({ art: "fx_glint", x: c.s.x, y: c.s.y, vx: (Math.random() - 0.5) * CO.trail.drift, vy: (Math.random() - 0.5) * CO.trail.drift, g: 0, size: CO.trail.size[0] + Math.random() * (CO.trail.size[1] - CO.trail.size[0]), life: CO.trail.life });
+    }
+    this.frames++;
+    this.root.scale.set(A.zoom);
+    this.root.position.set(CX * (1 - A.zoom), this.hy * (1 - A.zoom));
     this.back.step(dt);
     this.front.step(dt);
     this.ribbon.update(tt);
@@ -537,7 +698,8 @@ export function winAhead(info: WinInfo, stage: number): (() => void)[] {
 /** The numbers a count-up to n shows: every one up to 12, then 12 even steps (so a big prize counts as fast). */
 const countSteps = (n: number): number[] => (n <= LK.countSteps.k3 ? Array.from({ length: n + 1 }, (_, i) => i) : Array.from({ length: LK.countSteps.k2 }, (_, i) => Math.round((n * i) / LK.countSteps.k1)));
 const stepOf = (n: number, x: number): number => {
-  const st = countSteps(n);
+  // never «+0 ЗВЁЗД»: the count starts at its first number above nothing
+  const st = countSteps(n).filter((v) => v > 0);
   let k = st[0];
   for (const v of st) if (v <= x + 0.5) k = v;
   return k;
