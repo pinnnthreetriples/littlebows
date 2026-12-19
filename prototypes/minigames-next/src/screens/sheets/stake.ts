@@ -1,4 +1,4 @@
-// «ВЛОЖИТЬ ЗВЁЗДЫ» and «ВЫВЕСТИ ИЗ ВКЛАДА» (staking, owner 2026-12-19): a line of how it works; putting in, «БЕЗ СРОКА» or
+// «ВЛОЖИТЬ ЗВЁЗДЫ» and «ВЕРНУТЬ НА ИГРОВОЙ» (staking, owner 2026-12-19): a line of how it works; putting in, «БЕЗ СРОКА» or
 // «НА СРОК» with the term on a slider (30–120 days) and the day the stars come back; the amount big in its field (a tap types the player's own amount), the amounts to pick as the top-up's pills (the last one:
 // all of it), the income a day it makes, the stars that stay for the games (putting in), and the green button. No limits
 // but what there is (a typed amount over it stands as all of it); with no stars on the balance the button tops it up.
@@ -177,7 +177,7 @@ export async function openStake(way: StakeWay): Promise<void> {
     if (animate) gsap.fromTo(field.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: K.topup.on.duration, ease: ease.pop });
   }
 
-  // «ВЛОЖИТЬ 500» / «ВЫВЕСТИ 500», or «ПОПОЛНИТЬ» while the balance is short of the smallest stake
+  // «ВЛОЖИТЬ 500» / «ВЕРНУТЬ 500», or «ПОПОЛНИТЬ» while the balance is short of the smallest stake
   const cta = new LampButton(enough ? tr("stake.put") : tr("profile.topup"), s.ctaW(S.cta.w), {
     onTap: () => {
       if (!enough) {

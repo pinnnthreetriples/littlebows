@@ -27,11 +27,14 @@ export const stakingLook = {
        *  to its star) and staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
-    /** under the vault, `gap` apart: the stakes on a term (a `row` each, on its plate as the vault's pockets), the rates
-     *  (on a plate `line` tall), «ВЫВЕСТИ ИЗ ВКЛАДА» */
+    /** under the vault, `gap` apart, two parts, each one plate with its gold caption on the top band (`head` tall, the
+     *  caption `headY` under its middle) and `padB` under its last line: the stakes on a term (a `row` each: the stars
+     *  in gold at its start, the day they come back at its end) and the rates (side by side: the caption and the
+     *  stars a day, their middles from the band); then «ВЕРНУТЬ НА ИГРОВОЙ» */
     foot: {
-      gap: space[4], line: 44, btn: { w: 236, h: 44 },
-      row: { h: 44, gap: space[2], pad: space[4], r: 14, fill: "violet16", alpha: 0.94, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
+      gap: space[4], head: 30, headY: 3, padB: space[2], btn: { w: 236, h: 44 },
+      row: { h: 34, pad: space[4], r: 14, fill: "violet16", alpha: 0.94, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
+      rate: { h: 44, capY: 12, numY: 32, fit: space[2] },
     },
     /** the window on the way in (sheets/stakeIntro): its line, what the idle balance would bring (`gain` tall), the gold
      *  reminder for the games, `gap` between them, the button */
@@ -76,9 +79,9 @@ export const stakingLook = {
     read: time.medium1,
     /** «ЗАБРАТЬ»: stars fly from the button to the balance, one after another, along an arc */
     /** «+3 ★» rising from the pocket of the stars to take out once the claimed stars land (the first time in a run of
-     *  the game «+3 ★ · доход идёт на вывод», held, over the pockets); «Пока тебя не было: +N ★» over the counter on the way
+     *  the game with «доход идёт на вывод» after it, `gap` apart, held, over the counter); «Пока тебя не было: +N ★» over the counter on the way
      *  in (`hold` s before it rises away); the sparks over a stake whose term just ended */
-    pop: { dy: 44, duration: time.xlong2, hold: 2.4, at: 70, sparks: 18, h: 32, padX: 14, fill: "violet16", alpha: 0.9, rim: "gold5", rimAlpha: 0.6, rimW: 1.5 },
+    pop: { dy: 44, duration: time.xlong2, hold: 2.4, at: 70, sparks: 18, h: 32, padX: 14, gap: space[2], fill: "violet16", alpha: 0.9, rim: "gold5", rimAlpha: 0.6, rimW: 1.5 },
     claim: { n: 10, size: 22, duration: time.xlong2, stagger: 0.045, arc: 110, spread: 40, shrink: 0.35, bump: 1.16, bumpDuration: time.long3 },
   },
 } as const;

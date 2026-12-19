@@ -1,6 +1,6 @@
 // THE STAKING SCREEN (owner 2026-12-19: «максимально просто»): back, the «СТЕЙКИНГ» ribbon, the vault (income dripping
 // on a rolling counter, the speed a day, «ЗАБРАТЬ» and the green «+» that puts more stars in; in its pockets the two
-// accounts, to play with and to take out (the income goes there), and the stake) and under it one line of how it works and «ВЫВЕСТИ ИЗ ВКЛАДА». One flexible stake, no plans, no list.
+// accounts, to play with and to take out (the income goes there), and the stake) and under it one line of how it works and «ВЕРНУТЬ НА ИГРОВОЙ». One flexible stake, no plans, no list.
 // Scrolled as the profile is where the screen is short (drag with inertia, wheel). The data is services/staking.ts (a
 // local simulation until the server has staking).
 import gsap from "gsap";
@@ -23,9 +23,9 @@ import { claim, free, lockedList, lockPer100, onStaking, PER100, TERM, totals } 
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
-import { pic, pressable } from "../ui/pixi/kit";
+import { label, pic, pressable } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
-import { StarLine } from "../ui/pixi/starLine";
+import { Price, StarLine } from "../ui/pixi/starLine";
 import { openStake, type StakeWay } from "./sheets/stake";
 import { openStakeIntro } from "./sheets/stakeIntro";
 import { smallButton, tickSmall, type SmallButton } from "./sheets/parts";
@@ -68,12 +68,11 @@ class Staking implements Scene {
   private vaultCard!: Card;
   private vault!: Vault;
   /** under the vault: the stakes on a term (each on its plate: how many, the day they come back), the rates in one
-   *  line, «ВЫВЕСТИ ИЗ ВКЛАДА» while something is staked without a term */
+   *  line, «ВЕРНУТЬ НА ИГРОВОЙ» while something is staked without a term */
   private foot = new Container({ label: "foot" });
   private lockedBox = new Container({ label: "locked" });
   private lockedKey = "";
-  private about = new StarLine(" ", "row", { align: 0.5 });
-  private aboutBg: Container | null = null;
+  private rates = new Container({ label: "rates" });
   private outBtn: SmallButton | null = null;
   private fly = new Container({ label: "fly" });
   private built = false;
@@ -115,7 +114,7 @@ class Staking implements Scene {
     this.vaultCard = card(L.vault.h, L.vault.border);
     this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.put("in"));
     this.vaultCard.inner.addChild(this.vault.root);
-    this.foot.addChild(this.lockedBox, this.about);
+    this.foot.addChild(this.lockedBox, this.rates);
     this.col.addChild(this.head, this.vaultCard.wrap, this.foot);
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page, this.fly);
@@ -151,7 +150,7 @@ class Staking implements Scene {
     this.layFoot(true);
   }
 
-  /** «ВЫВЕСТИ ИЗ ВКЛАДА» (made again for a new language) */
+  /** «ВЕРНУТЬ НА ИГРОВОЙ» (made again for a new language) */
   private makeOut(): void {
     this.outBtn?.destroy({ children: true });
     const b = (this.outBtn = smallButton(tr("stake.outBtn"), { kind: "cap", w: L.foot.btn.w, h: L.foot.btn.h, sheen: false }));
@@ -160,34 +159,52 @@ class Staking implements Scene {
   }
 
   /** the part under the vault laid out again: the stakes on a term (drawn again only when they changed or `force`), the
-   *  rates, the button while there are stars without a term */
+   *  rates (drawn again on `force`), the button while there are stars without a term */
   private layFoot(force = false): void {
-    const F = L.foot, R = F.row, cw = this.cw, list = lockedList();
+    const F = L.foot, R = F.row, T = F.rate, cw = this.cw, list = lockedList(), rtl = !!this.L?.rtl;
+    const look = { r: R.r, fill: R.fill, alpha: R.alpha, rim: R.rim, rimAlpha: R.rimAlpha, rimW: R.rimW };
+    /** a part's plate with its caption on the top band */
+    const part = (box: Container, h: number, head: string): void => {
+      const cap = new StarLine(head, "hot", { align: 0.5 });
+      cap.position.set(cw / 2, F.head / 2 + F.headY);
+      cap.scale.set(Math.min(1, (cw - 2 * R.pad) / Math.max(1, cap.textWidth)));
+      box.addChild(plate(cw, h, look), cap);
+    };
     const key = list.map((x) => `${x.amount}/${x.end}`).join(",");
+    const lockedH = F.head + list.length * R.h + F.padB;
     if (force || key !== this.lockedKey) {
       this.lockedKey = key;
       for (const c of this.lockedBox.removeChildren()) c.destroy({ children: true });
+      if (list.length) part(this.lockedBox, lockedH, tr("stake.onTermHead"));
       list.forEach((x, i) => {
-        const row = new Container({ label: "lockedRow" });
-        const bg = plate(cw, R.h, { r: R.r, fill: R.fill, alpha: R.alpha, rim: R.rim, rimAlpha: R.rimAlpha, rimW: R.rimW });
-        const line = new StarLine(tr("stake.lockedRow", { n: num(x.amount), date: dayMonth(new Date(x.end)) }), "row", { align: 0.5 });
-        line.position.set(cw / 2, R.h / 2);
-        line.scale.set(Math.min(1, (cw - 2 * R.pad) / Math.max(1, line.textWidth)));
-        row.addChild(bg, line);
-        row.y = i * (R.h + R.gap);
-        this.lockedBox.addChild(row);
+        // the stars in gold at the row's start, the day they come back at its end
+        const n = new Price(num(x.amount), "numS"), y = F.head + i * R.h + R.h / 2;
+        const when = label(tr("stake.backOn", { date: dayMonth(new Date(x.end)) }), "row", { align: rtl ? "left" : "right" });
+        n.position.set(rtl ? cw - R.pad - n.textWidth / 2 : R.pad + n.textWidth / 2, y);
+        when.position.set(rtl ? R.pad : cw - R.pad, y);
+        when.scale.set(Math.min(1, (cw - 3 * R.pad - n.textWidth) / Math.max(1, when.textWidth)));
+        this.lockedBox.addChild(n, when);
       });
     }
-    let y = list.length ? list.length * (R.h + R.gap) - R.gap + F.gap : 0;
-    if (force || !this.aboutBg) {
-      this.aboutBg?.destroy();
-      this.aboutBg = plate(cw, F.line, { r: R.r, fill: R.fill, alpha: R.alpha, rim: R.rim, rimAlpha: R.rimAlpha, rimW: R.rimW });
-      this.foot.addChildAt(this.aboutBg, this.foot.getChildIndex(this.about));
+    let y = list.length ? lockedH + F.gap : 0;
+    // the rates: without a term and on the longest one, side by side (the caption, the stars a day)
+    const ratesH = F.head + T.h + F.padB;
+    if (force || !this.rates.children.length) {
+      for (const c of this.rates.removeChildren()) c.destroy({ children: true });
+      part(this.rates, ratesH, tr("stake.per100"));
+      const w = (cw - 2 * R.pad) / 2, room = w - 2 * T.fit;
+      const cells = [[tr("stake.noTerm"), `+${num(PER100)}`], [tr("stake.onTerm"), tr("stake.upTo", { n: num(lockPer100(TERM.max) / TERM.max) })]];
+      cells.forEach(([word, value], i) => {
+        const cp = label(word, "cap", { align: "center" }), n = new Price(value, "numS"), x = R.pad + ((rtl ? cells.length - 1 - i : i) + 1 / 2) * w;
+        cp.position.set(x, F.head + T.capY);
+        cp.scale.set(Math.min(1, room / Math.max(1, cp.textWidth)));
+        n.position.set(x, F.head + T.numY);
+        n.scale.set(Math.min(1, room / Math.max(1, n.textWidth)));
+        this.rates.addChild(cp, n);
+      });
     }
-    this.aboutBg.y = y;
-    this.about.position.set(cw / 2, y + F.line / 2);
-    this.about.scale.set(Math.min(1, (cw - 2 * R.pad) / Math.max(1, this.about.textWidth)));
-    y += F.line;
+    this.rates.y = y;
+    y += ratesH;
     const out = this.outBtn;
     if (out) {
       out.visible = free() > 0;
@@ -205,7 +222,6 @@ class Staking implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     this.ribbon.setText(tr("stake.title"));
-    this.about.text = tr("stake.rate", { n: num(PER100), m: num(lockPer100(TERM.max) / TERM.max) });
     this.makeOut();
     if (this.L) this.place(this.L);
     this.vault.texts();
@@ -248,13 +264,22 @@ class Staking implements Scene {
     if (this.L && this.cw) this.layFoot();
   }
 
-  /** a short line rising from a point of the screen and fading («+3 ★» at the balance, «Пока тебя не было…» at the counter) */
-  private pop(text: string, at: { x: number; y: number }, hold = 0): void {
-    const P = M.pop, s = new Container({ label: "pop" }), line = new StarLine(text, "good", { align: 0.5 });
+  /** a short line rising from a point of the screen and fading («+3 ★» at the pocket, «Пока тебя не было…» at the
+   *  counter); `stars`: a number in gold with its star before the words, both on the pill's middle line */
+  private pop(text: string, at: { x: number; y: number }, hold = 0, stars = ""): void {
+    const P = M.pop, s = new Container({ label: "pop" });
+    const lead = stars ? new Price(stars, "numS") : null, line = lead ? label(text, "good", { align: "center" }) : new StarLine(text, "good", { align: 0.5 });
+    const lw = lead ? lead.textWidth + P.gap : 0, tw = lw + line.textWidth;
     // on its dark pill: the line stays legible over the gold coins
-    const w = Math.ceil(line.textWidth + 2 * P.padX), bg = plate(w, P.h, { r: P.h / 2, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW });
+    const w = Math.ceil(tw + 2 * P.padX), bg = plate(w, P.h, { r: P.h / 2, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW });
     bg.position.set(-w / 2, -P.h / 2);
+    const rtl = !!this.L?.rtl;
+    line.x = ((rtl ? -1 : 1) * lw) / 2;
     s.addChild(bg, line);
+    if (lead) {
+      lead.x = (rtl ? 1 : -1) * (tw / 2 - lead.textWidth / 2);
+      s.addChild(lead);
+    }
     s.position.copyFrom(this.fly.toLocal(at));
     this.fly.addChild(s);
     gsap.fromTo(s, { alpha: 0 }, { alpha: 1, duration: P.duration / 4, ease: ease.out });
@@ -262,7 +287,7 @@ class Staking implements Scene {
   }
 
   // ------------------------------------------------------------------ actions
-  /** «+» and «ВЛОЖИТЬ ЗВЁЗДЫ» put stars in, «ВЫВЕСТИ ИЗ ВКЛАДА» takes them out */
+  /** «+» and «ВЛОЖИТЬ ЗВЁЗДЫ» put stars in, «ВЕРНУТЬ НА ИГРОВОЙ» takes them out */
   private put(way: StakeWay): void {
     haptic("press");
     void openStake(way);
@@ -294,9 +319,10 @@ class Staking implements Scene {
           if (i !== count - 1) return;
           this.flying = false;
           this.showStars(getWallet(), true);
-          // (the first, longer line stands over the pockets, on the screen's middle: it stays a while and must not hide the numbers)
+          // (the first, longer line stands over the counter, where «Пока тебя не было…» does: it stays a while and must
+          // hide neither the pockets nor the button)
           if (toldOut) this.pop(`+${num(n)} ★`, this.vault.bal.getGlobalPosition());
-          else this.pop(tr("stake.toOut", { n: num(n) }), this.vault.root.toGlobal({ x: this.cw / 2, y: L.vault.stats.y - M.pop.h }), M.pop.hold);
+          else this.pop(tr("stake.toOut"), this.vault.root.toGlobal({ x: this.cw / 2, y: L.vault.odo.y - M.pop.at }), M.pop.hold, `+${num(n)}`);
           toldOut = true;
         },
       });

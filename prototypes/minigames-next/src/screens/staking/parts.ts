@@ -125,10 +125,11 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
   });
   const [pPlay, pBal, pStaked] = pockets;
   let pw = 0;
-  /** a pocket's caption and number shrink to its inside when they are wider (a narrow screen, a long word) */
+  /** a pocket's number shrinks to its inside when it is wider (a narrow screen); the captions shrink together, by the
+   *  longest one, so the three stay of one size */
   const fit = (p: (typeof pockets)[number]): void => {
-    const room = pw - 2 * S.fit;
-    p.cap.scale.set(Math.min(1, room / Math.max(1, p.cap.textWidth)));
+    const room = pw - 2 * S.fit, k = Math.min(1, ...pockets.map((q) => room / Math.max(1, q.cap.textWidth)));
+    for (const q of pockets) q.cap.scale.set(k);
     p.n.scale.set(Math.min(1, room / Math.max(1, p.n.textWidth)));
   };
   root.addChild(fan, halo, heap, rise, speed, odo, star, ...pockets.map((p) => p.c));
