@@ -97,9 +97,9 @@ export async function land(wheel: WheelView, index: number, prize: Prize, fx: Em
   await new Promise((res) => gsap.delayedCall(miss ? P.waitMiss : P.waitWin, res));
 }
 
-/** The window opens: a prize flies out of its cell; a miss's window drops its own box, so its cell keeps the one it has. */
-export function take(wheel: WheelView, prize: Prize): void {
-  wheel.S.taken = prize.kind !== "empty";
+/** The window opens: the prize (an empty box too) flies out of its cell. */
+export function take(wheel: WheelView): void {
+  wheel.S.taken = true;
 }
 
 /** The window closed: the prize is back in its cell at once (popped up, it settles with the wheel), never an empty cell

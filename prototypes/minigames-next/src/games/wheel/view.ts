@@ -153,6 +153,11 @@ export class WheelView {
   private rigN = new Container({ label: "rigs" });
   private rigG = new Container({ label: "rigsGlow" });
   private rigP: Painter;
+  /** the won prize while it pops out of its cell: over the rim and the pointer (owner 2026-12-19: under them the stars
+   *  of «100» hid behind the sapphire) */
+  private wonN = new Container({ label: "won rig" });
+  private wonG = new Container({ label: "won rig glow" });
+  private wonP: Painter;
   private halo = new Sprite();
   private partsN = new Container({ label: "hub+pointer" });
   private partsG = new Container({ label: "hub+pointer glow" });
@@ -195,6 +200,7 @@ export class WheelView {
     this.opts = opts;
     this.g = geometry(prizes.length);
     this.rigP = new Painter(this.rigN, this.rigG);
+    this.wonP = new Painter(this.wonN, this.wonG);
     this.parts = new Painter(this.partsN, this.partsG);
     this.stand = opts.pedestal === undefined ? null : new Pedestal(opts.pedestal, !!opts.night);
     this.u = opts.night ? N.unit : 1;
@@ -402,7 +408,7 @@ export class WheelView {
     const addC = new Container({ label: "add C" });
     addC.addChild(...this.bulbs, ...this.halos, this.partsG, ...this.glints, this.tbeam);
     if (this.stand) this.root.addChild(this.stand.root);
-    this.root.addChild(turn, addA, this.rigN, addB, norm, addC);
+    this.root.addChild(turn, addA, this.rigN, addB, norm, addC, this.wonN, this.wonG);
     this.discLayers = [turn, addA, this.rigN, addB, this.dimG];
   }
 
@@ -527,7 +533,7 @@ export class WheelView {
       st.alpha = ST.alpha[0] + (ST.alpha[1] - ST.alpha[0]) * w;
       if (dust) st.scale.set(((ST.w * this.u) / st.texture.width) * (1 + ST.dust.amp * (w * 2 - 1)));
     });
-    this.rigN.rotation = this.rigG.rotation = S.theta;
+    this.rigN.rotation = this.rigG.rotation = this.wonN.rotation = this.wonG.rotation = S.theta;
 
     // ---- per-sector light: idle light calls, winner glow, tension under the pointer
     // the two idle lights hop cell to cell (half the wheel apart): glide for `slide` of a step, then rest on the cell
@@ -567,7 +573,8 @@ export class WheelView {
         sh.width = wheelLook.view.shineW * r * g.wide;
         sh.height = wheelLook.view.shineH;
       } else sh.visible = false;
-      this.callTau[i] = idle ? tau : S.win === i ? t - S.winT : LK.update.k44;
+      // the won prize does not play its call (hops, spins) on landing: it only lifts, smoothly (owner 2026-12-19: «дёргается»)
+      this.callTau[i] = idle ? tau : LK.update.k44;
     }
     // dimming of the losers after a landing; in the owner's practice, of all but the sector he picked while the wheel waits
     const landed = S.dim > LK.update.k45, hole = landed ? S.win : this.pick >= 0 && !S.spinning ? this.pick : null;
@@ -579,15 +586,17 @@ export class WheelView {
     } else this.dimG.visible = false;
 
     // ---- prizes and numbers (painter over the turning containers)
-    const P = this.rigP;
-    P.begin();
+    const P0 = this.rigP, PW = this.wonP;
+    P0.begin();
+    PW.begin();
     for (let i = 0; i < g.n; i++) {
       if (S.taken && S.win === i) continue;
       const tau = this.callTau[i];
+      const won = S.win === i ? S.pop : 0;
+      const P = won > 0 ? PW : P0;
       P.save();
       P.rotate(-i * g.step);
       const num = this.nums[i];
-      const won = S.win === i ? S.pop : 0;
       if (num) {
         const tn = tau - LK.update.k46;
         const nn = tn < 0 ? 0 : tn < LK.update.k50 ? outBack(tn / LK.update.k49) : Math.exp(-LK.update.k48 * (tn - LK.update.k47));
@@ -603,7 +612,8 @@ export class WheelView {
       P.restore();
       P.restore();
     }
-    P.end();
+    P0.end();
+    PW.end();
 
     // ---- hub, studs, pointer
     const night = !!this.opts.night, u = this.u;
@@ -771,6 +781,17 @@ export class WheelView {
   }
 
   /** The prize centre of sector i in wheel units (for effects that fly from it). */
+  /** How cell `i` draws its prize now, in the wheel's own units: the rig's origin, its scale (rig units → wheel units, the
+   *  landing's pop included) and its turn. The win window starts its hero exactly there. */
+  prizeAt(i: number): { x: number; y: number; k: number; rot: number } {
+    const a = this.S.theta - i * this.g.step, f = this.fit[i];
+    const k = f.s * (1 + (this.S.win === i ? this.S.pop : 0));
+    const px = -f.cx * k, py = -f.c - f.cy * k;
+    // the turn within half a turn either way: the wheel's angle counts every turn it made, the hero must not unwind them
+    const rot = a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+    return { x: px * Math.cos(a) - py * Math.sin(a), y: px * Math.sin(a) + py * Math.cos(a), k, rot };
+  }
+
   prizePoint(i: number): { x: number; y: number } {
     const a = this.S.theta - i * this.g.step;
     const r = this.fit[i]?.c ?? this.g.iconR;
