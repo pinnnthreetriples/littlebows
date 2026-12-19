@@ -12,6 +12,7 @@ from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb, SysCb
 from shop_bot.services.game_discount_offer import discount_screen
+from shop_bot.services.games.new_game import games_url
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.samples import page_url
@@ -45,11 +46,20 @@ async def _no_samples(ctx: Ctx) -> frozenset[str]:
     return frozenset({SAMPLES})
 
 
-def _open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
-    """The button opens the Mini App right on the samples' page."""
+async def _samples_url(ctx: Ctx) -> str:
+    """A player goes into the game, where «ВИДЕО БЕСПЛАТНО» calls them to the wheel (`?open=video`);
+    while the game is closed to players, and for an admin (the samples' editor is there), the
+    button opens the samples' page."""
+    base = ctx.config.webapp_url
+    game = "" if ctx.is_admin else await games_url(ctx.uow, base)
+    return f"{game}?open=video" if game else page_url(base)
+
+
+async def _open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
+    """The button opens the Mini App: the game with its window, or the samples' page."""
     if ctx.config.webapp_url:
         pressed = SysCb(name=SAMPLES.partition(":")[2]).pack()
-        url = page_url(ctx.config.webapp_url)
+        url = await _samples_url(ctx)
         rendered.rows = rebind(rendered.rows, pressed, callback=None, web_app=url)
     return rendered
 
@@ -62,7 +72,9 @@ async def videos_view(ctx: Ctx) -> Rendered:
     if not await _chooser(ctx):
         return await regular_view(ctx)
     hide = await _no_samples(ctx)
-    return _open_samples(ctx, await compose(ctx.uow, "videos", admin=ctx.edit_mode, hide=hide))
+    return await _open_samples(
+        ctx, await compose(ctx.uow, "videos", admin=ctx.edit_mode, hide=hide)
+    )
 
 
 @view("samples")
@@ -99,7 +111,7 @@ async def _regular(ctx: Ctx) -> Rendered:
         hide=await _no_samples(ctx),
         admin_rows=await _admin_rows(ctx) if ctx.edit_mode else None,
     )
-    return _open_samples(ctx, rendered)
+    return await _open_samples(ctx, rendered)
 
 
 async def _admin_rows(ctx: Ctx) -> Rows:

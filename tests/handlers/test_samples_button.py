@@ -1,5 +1,7 @@
 """«🎞 Пробники» on the screens of «🎬 Купить видео»: a player sees it once a sample is shown and
-the Mini App is there; an admin always; it opens the Mini App on the samples' page."""
+the Mini App is there; an admin always. While the game is closed to players, and for an admin, it
+opens the samples' page; a player with the game open goes into the game, where «ВИДЕО БЕСПЛАТНО»
+calls them to the wheel."""
 
 from pathlib import Path
 
@@ -9,12 +11,14 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, Chatter
+from tests.handlers.test_games_screen import _only_wheel
 from tests.handlers.test_video_chooser_skip import _sales
 from tests.handlers.test_video_menu import _menu, _stock
 from tests.webapp.samples_helpers import add_sample
 
 URL = "https://games.test"
 PAGE = f"{URL}/next/?p=samples"
+GAME_WINDOW = f"{URL}/next/?open=video"
 LABEL = "🎞 Пробники"
 
 
@@ -94,3 +98,23 @@ async def test_an_old_plain_button_lands_on_the_catalog(
     await _catalog(client, sessionmaker)
     await client.press_data("s:samples:0")
     assert "Выбери количество" in client.text()
+
+
+async def test_with_the_game_open_a_player_goes_to_the_game_window(
+    client: Chatter, sessionmaker: async_sessionmaker, config: Settings
+) -> None:
+    await _only_wheel(sessionmaker)
+    await add_sample(sessionmaker, config.samples_dir, "clip")
+    await _catalog(client, sessionmaker)
+    assert _page(client) == GAME_WINDOW
+
+
+async def test_with_the_game_open_an_admin_keeps_the_page(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _only_wheel(sessionmaker)
+    async with sessionmaker() as session:
+        await Uow(session).settings.set(f"edit_mode:{ADMIN_ID}", "0")
+        await session.commit()
+    await _catalog(admin, sessionmaker)
+    assert _page(admin) == PAGE
