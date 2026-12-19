@@ -43,7 +43,7 @@ export async function openTopup(): Promise<void> {
   const P = U.packs, O = U.own;
   const colW = (cw - P.padX * 2 - P.gapX * (P.cols - 1)) / P.cols, rowW = cw - P.padX * 2;
   const cells: Cell[] = [];
-  const cell = (name: string, w: number, rest: SmallButton, on: SmallButton, x: number, top: number, tap: () => void): Cell => {
+  const cell = (name: string, w: number, rest: SmallButton, on: Container, x: number, top: number, tap: () => void): Cell => {
     const node = new Container({ label: name });
     const halo = new Sprite(glow());
     halo.anchor.set(0.5);
@@ -87,23 +87,24 @@ export async function openTopup(): Promise<void> {
   const OWN = list.length;
   const ownPill = (v: number): SmallButton => smallButton(v ? num(v) : "", { kind: "jelly", role: "num", w: rowW, h: P.h, after: { art: "rb_star", w: P.star }, sheen: false });
   const ownRest = smallButton(tk("topup.own"), { kind: "cap", role: "btnS", w: rowW, h: P.h, after: { art: "rb_star", w: O.star }, sheen: false });
-  const own = cell("pack-own", rowW, ownRest, ownPill(0), B + P.padX, y, () => field.start());
+  // the green pill sits in a holder: a new number puts a new pill in it while the holder's fade goes on (a pill swapped
+  // mid-fade stayed half seen, with «СВОЯ СУММА» under the number)
+  const ownOn = new Container({ label: "ownOn" }), first = ownPill(0);
+  ownOn.addChild(first);
+  const own = cell("pack-own", rowW, ownRest, ownOn, B + P.padX, y, () => field.start());
   const hint = label(tk("topup.bounds", { min: num(topupMin()), max: num(topupMax()) }), "line", { align: "center" });
   const hintBottom = y + P.h + O.hintGap + O.hintH;
   hint.position.set(cx, hintBottom - O.hintH / 2);
   hint.alpha = 0;
   rPacks.addChild(hint);
   y = hintBottom + P.padBottom + s.gap;
-  const field = ownField(s, own, rowW, hintBottom, {
+  const field = ownField(s, own, first, rowW, hintBottom, {
     picked: () => pick === OWN,
     pick: () => choose(OWN, true),
     show: (v) => {
-      const was = own.on, next = ownPill(v);
-      next.alpha = was.alpha;
-      own.node.addChildAt(next, own.node.getChildIndex(was));
-      gsap.killTweensOf(was);
-      was.destroy({ children: true });
-      own.on = next;
+      const next = ownPill(v);
+      for (const old of ownOn.removeChildren()) old.destroy({ children: true });
+      ownOn.addChild(next);
       return next;
     },
     // left empty: the pack picked before comes back

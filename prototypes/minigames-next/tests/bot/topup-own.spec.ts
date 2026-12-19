@@ -34,6 +34,8 @@ test("the typed number is the amount asked for, the bounds are said under it", a
   await typed(page, "120");
   await expect.poll(() => shown(page, /^от 10 до 10 000$/)).toBe(true);
   await expect.poll(() => shown(page, /^120$/)).toBe(true);
+  // the violet pill's word is gone under the green one (a pill swapped mid-fade once left it showing)
+  await expect.poll(() => shown(page, /^СВОЯ СУММА$/)).toBe(false);
   expect(await asked(page, w)).toBe(120);
 });
 

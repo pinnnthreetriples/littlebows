@@ -13,7 +13,7 @@ import type { SmallButton } from "./parts";
 const U = sheetsLook.topup, O = U.own, C = O.caret, LIFT = sheetsLook.motion.lift;
 
 /** one amount on the sheet: its violet pill at rest, the green one when picked, the tick and the light under it */
-export interface Cell { node: Container; rest: SmallButton; on: SmallButton; tick: Sprite; halo: Sprite }
+export interface Cell { node: Container; rest: SmallButton; on: Container; tick: Sprite; halo: Sprite }
 
 export interface OwnField {
   /** the pill was tapped: it is picked and the keyboard comes */
@@ -32,8 +32,9 @@ interface Hooks {
   empty(): void;
 }
 
-/** `cell`: the own amount's pill, `w` wide; `keep`: the panel's line (its own px) that must stay over the keyboard. */
-export function ownField(s: Sheet, cell: Cell, w: number, keep: number, h: Hooks): OwnField {
+/** `cell`: the own amount's pill, `w` wide (`first`: the green one it shows now); `keep`: the panel's line (its own px) that
+ *  must stay over the keyboard. */
+export function ownField(s: Sheet, cell: Cell, first: SmallButton, w: number, keep: number, h: Hooks): OwnField {
   const min = topupMin(), max = topupMax();
   let v = 0, input: HTMLInputElement | null = null, backTimer = 0;
   const caret = new Graphics().roundRect(0, 0, C.w, C.h, C.r).fill({ color: palette[C.color] });
@@ -44,7 +45,7 @@ export function ownField(s: Sheet, cell: Cell, w: number, keep: number, h: Hooks
     const x = v ? pill.word.x + pill.word.textWidth / 2 + C.gap : w / 2 - U.packs.star / 2 - C.gap - C.w;
     caret.position.set(x, (U.packs.h - C.h) / 2);
   };
-  place(cell.on);
+  place(first);
   const set = (next: number): void => {
     v = next;
     place(h.show(v));
