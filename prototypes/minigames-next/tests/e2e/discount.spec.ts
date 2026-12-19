@@ -2,7 +2,7 @@
 // должна быть та, которую он реально выиграл»; later «снова поехала и стала кривой»).
 //   - Room: on every window size, with each word on the ticket (free / ×N / buy) and with no discount at all, the plate
 //     (without it: the game cards that take its place) keeps at least `comp.gap` (12 px) from the wheel's rim, the ticket, its
-//     tag, the door and its key plate, all through the ticket's hop (the home's `homeRects` probe: rectangles round what
+//     tag, all through the ticket's hop (the home's `homeRects` probe: rectangles round what
 //     is drawn). The game cards wear their «СКОРО» tag inside their frame.
 //   - Look: on every window size the tag, the clock's pill and the arrow stand on one horizontal axis (±1 px), the title and
 //     its ONE plain line share a left edge (±1 px), the line is at least 12 px and never squeezed, the pill is as wide at
@@ -18,7 +18,7 @@ import { homeLook } from "../../src/design/parts/home";
 
 
 interface Box { x: number; y: number; w: number; h: number }
-type Rects = Record<"wheel" | "ticket" | "tag" | "cards", Box> & Record<"plate" | "door" | "keys", Box | null> & { k: number; plateParts: (Record<"tag" | "title" | "pill" | "chev", Box | null> & { origin: unknown }) | null };
+type Rects = Record<"wheel" | "ticket" | "tag" | "cards", Box> & Record<"plate", Box | null> & { k: number; plateParts: (Record<"tag" | "title" | "pill" | "chev", Box | null> & { origin: unknown }) | null };
 /** the room between two boxes (negative: they overlap) */
 const gap = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
 const rects = (page: Page) => probe<Rects>(page, "hook", "homeRects");
@@ -36,9 +36,8 @@ for (const [w, h] of SIZES)
         await page.waitForTimeout(400);
         const r = await rects(page);
         expect(!!r.plate, "the plate is there with a discount, not without").toBe(q.includes("disc="));
-        expect(r.door, "the door with its keys is on the home").not.toBeNull();
         const under = r.plate ?? r.cards;
-        for (const part of ["wheel", "ticket", "tag", "door", "keys"] as const) {
+        for (const part of ["wheel", "ticket", "tag"] as const) {
           const g = gap(under, r[part]!);
           if (g < homeLook.comp.gap) bad.push(`${r.plate ? "plate" : "cards"} – ${part}: ${g.toFixed(1)} px @${i}`);
         }

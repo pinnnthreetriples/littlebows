@@ -4,7 +4,7 @@
 // LENGTHS_OUT=<folder> also writes every text's numbers and a picture of each screen there (for a review).
 import { appendFileSync, mkdirSync } from "node:fs";
 import { test, expect, type Page } from "./fast";
-import { clashes, open, probe, settle, texts, type TextReport } from "./helpers";
+import { clashes, nightSpot, open, probe, settle, texts, type TextReport } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { MESSAGES, type Lang } from "./langs";
 
@@ -116,17 +116,17 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
   },
   async room(page, _lang, look, q) {
     await open(page, `${q}&keys=2&secret`);
-    await tapPart(page, "door");
+    { const s = await nightSpot(page); await page.mouse.click(s.x, s.y); }
     await page.waitForTimeout(8000);
     await settle(page);
     await look("room");
     await open(page, `${q}&keys=0&secret`);
-    await tapPart(page, "door");
+    { const s = await nightSpot(page); await page.mouse.click(s.x, s.y); }
     await page.waitForTimeout(2500);
     await look("lure");
     await open(page, `${q}&keys=0`);
     await page.evaluate(() => localStorage.removeItem("lbRoom.found"));
-    await tapPart(page, "door");
+    { const s = await nightSpot(page); await page.mouse.click(s.x, s.y); }
     await page.waitForTimeout(2500);
     await look("no key");
   },

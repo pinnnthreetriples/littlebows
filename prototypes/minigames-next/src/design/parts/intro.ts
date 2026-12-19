@@ -17,7 +17,7 @@ export const introLook = {
   dim: { color: "ink6", alpha: 0.82, fade: time.medium3 },
   /** the lit window cut out of the dim: its room around the object (px on the screen), the corner, the rim */
   window: {
-    pad: 12, padWheel: 10, padDoor: 10, radius: 26,
+    pad: 12, padWheel: 10, padNight: 10, radius: 26,
     /** the rim: a soft wide stroke under a crisp one, the pulse of the soft one */
     rim: { color: "gold5", w: 3, glowColor: "gold3", glowW: 12, glowAlpha: 0.38, pulse: 0.22, pulsePeriod: time.loop3 },
     /** the window opens from this share of its size (the iris) */
@@ -34,7 +34,7 @@ export const introLook = {
     /** a card that does not fit its room even at the smallest scale (a short window) is laid out tighter: the same, with less air */
     tight: { padX: 12, padTop: 16, padBottom: 10, gap: 4 },
     /** no room beside the window even tight and at the smallest scale (the wheel fills the first screen): the card stands over the
-     *  dimmed part and, if it must, over the lit window where it hides least, never over the `keep` boxes (the ticket, the door).
+     *  dimmed part and, if it must, over the lit window where it hides least, never over the `keep` boxes (the ticket, the night's peek).
      *  `step` the px between the heights it tries (top first); `keep` how much worse a px² over a kept box is than over the rest */
     over: { step: 4, keep: 1000 },
     /** its button (the lamp button's «main» size, the same everywhere) */

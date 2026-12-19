@@ -51,6 +51,19 @@ export function clashes(t: TextReport[]): string[] {
   return out;
 }
 
+/** Goes to the home's night slide (the secret room's door, a swipe from the day wheel) and gives the door's lock on the
+ * screen: tapping the door with a key takes the way in. */
+export async function nightSpot(page: Page): Promise<{ x: number; y: number }> {
+  await probe(page, "hook", "homeSlideTo", 1);
+  await page.waitForFunction(() => {
+    const s = (window as unknown as { __probe: { hook(n: string): { p: number; slide: number } | undefined } }).__probe.hook("homeSlide");
+    return !!s && s.slide === 1 && s.p === 1;
+  }, null, { timeout: 20_000 });
+  await page.waitForTimeout(400);
+  const r = await probe<{ doorLock: { x: number; y: number } }>(page, "hook", "homeRects");
+  return r.doorLock;
+}
+
 /** Past the chest of five and more videos: it waits for a tap (owner 2026-12-19: only a tap opens it, never the wait),
  * so the hint is tapped while it shows; resolves once the deck's counter («1 / 5») is up. */
 export async function throughChest(page: Page, timeout = 40_000): Promise<void> {

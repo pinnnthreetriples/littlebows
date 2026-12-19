@@ -5,9 +5,9 @@
 import { ease } from "../tokens";
 
 /** the door picture (dr2_frame) and where its parts sit on it, in its own pixels */
-const frame = { w: 1122, h: 1394 };
+const frame = { w: 1122, h: 1500 };
 /** the arched opening: straight sides from x0 to x1, a half-circle top of radius r around (cx, top + r) */
-const opening = { x0: 224, x1: 876, cx: 550, top: 216, bottom: 1248, r: 326 };
+const opening = { x0: 160, x1: 948, cx: 554, top: 227, bottom: 1351, r: 394 };
 
 /** natural size (a scale of one) */
 const whole = { x: 1, y: 1 };
@@ -20,19 +20,30 @@ export const portalLook = {
     /** the leaves reach this far under the frame on every side */
     leafOver: 14,
     /** the lock on the seam: the dial ring behind, the star in front, the key's bow in the keyhole */
-    lock: { x: 550, y: 760, ring: 370, star: 235, bow: 170, keyhole: { y: 8, glow: 280 } },
-    /** the latch bolts across the seam (top and bottom), how far they slide back when the key turns */
-    bolts: [{ y: 470, w: 170 }, { y: 1080, w: 170 }],
-    boltSlide: 0.75,
+    lock: { x: 554, y: 790, ring: 400, star: 290, bow: 170, /** `back`: the dark behind the keyhole (px across), so the tunnel's light behind the door never shines through it */
+      keyhole: { y: 8, shade: 150, back: 120, backColor: "night5" },
+      /** the light behind the lock as it charges: a fan of rays (px wide at rest and at its peak), turning this many degrees */
+      aura: { from: 420, to: 760, alpha: 0.85, turnDeg: 70, color: "gold3", rays: 0.9 } },
     /** the side of a leaf seen as it turns: its thickness at 90° */
     side: { w: 34 },
     /** the rubies on the frame, bottom-left round the arch to bottom-right (lit one by one) */
     rubies: [
-      [97, 1068], [96, 862], [96, 657], [109, 464], [165, 350], [250, 243], [360, 169],
-      [559, 93],
-      [760, 169], [870, 243], [946, 349], [1004, 467], [1015, 656], [1015, 858], [1016, 1068],
+      [77, 1074], [77, 835], [76, 595], [131, 400], [226, 268], [334, 192],
+      [557, 116],
+      [781, 192], [888, 268], [982, 397], [1040, 593], [1040, 835], [1041, 1074],
     ],
-    rubyGlow: 120,
+    /** A LIT RUBY: the stone lit from inside is a picture laid over it (the round ones `rubyOn` px wide; the crown's,
+     *  the middle of the list, is faceted: its own picture and size), a soft red light round it (`rubyGlow` px), and a
+     *  glint that flashes as it lights. Lit, the light round it breathes (it swells ×`k` and back, every `beat` s, each
+     *  stone a little out of step) */
+    rubyOn: 70, crownOn: { w: 142, h: 158 },
+    rubyGlow: 250, rubyTint: "red6", rubyAlpha: 0.8, rubyPulse: { k: 1.28, beat: 0.55, lag: 0.07, ease: "sine.inOut" },
+    /** the four rubies on the lock's ring, from its centre, in shares of the ring's width (they turn with it): the lit
+     *  stone's width in the door's px, and their light `lockRuby` of the frame rubies' */
+    lockRubies: [[0, -0.39], [0.388, 0.001], [0, 0.383], [-0.393, 0.001]], lockRuby: 0.72, lockRubyOn: 48,
+    /** AT REST on the home (a door with a key): every ruby glows softly and breathes, a slow wave round the arch: the
+     *  light round it (`lo`…`hi`) and the fire inside it (`on`: the lit picture's alpha) */
+    rubyRest: { size: 150, tint: "red6", lo: 0.15, hi: 0.5, period: 2.6, step: 0.09, on: [0.1, 0.8] }, rubyGlint: { size: [26, 40], life: 0.55 },
     /** the seam of light between the leaves */
     seam: { w: 26, glowW: 120 },
     /** the leaf turning on its hinge: the free edge goes back (shorter) as it opens */
@@ -76,16 +87,16 @@ export const portalLook = {
     /** the ceremony door fits the screen whole: its frame no wider than `maxW`, inside the grid margin and the safe
      *  zones (`layout()`), its centre at this share of the free band; it keeps coming closer (×push.k, already counted
      *  in the fit) until the dive; `slack` px of room for the tap's rebound and the shake of the release */
-    stage: { y: 0.5, maxW: 460, slack: 4, push: { at: 1, k: 1.04, duration: 1.3, ease: "sine.inOut" } },
+    stage: { y: 0.5, maxW: 460, slack: 4, push: { at: 1.2, k: 1.04, duration: 2.2, ease: "sine.inOut" } },
     /** the home under the door goes dark plum */
     dim: { color: "ink6", alpha: 0.74, duration: 0.45, ease: ease.out },
-    /** tap: squash and rebound (x, y scale), then a lift */
-    tap: { squash: [1.025, 0.955], rebound: [0.99, 1.035], down: 0.07, up: 0.13, settle: 0.1, downEase: "power2.out", upEase: "back.out(1.2)" },
+    /** tap: the whole door gives a touch and springs back, evenly (never squeezed: it is no button) */
+    tap: { squash: [0.975, 0.975], rebound: [1.012, 1.012], down: 0.07, up: 0.13, settle: 0.1, downEase: "power2.out", upEase: "back.out(1.2)" },
     /** to the centre */
-    travel: { at: 0.03, duration: 0.55, ease: "power3.inOut" },
+    travel: { at: 0.03, duration: 0.7, ease: "power3.inOut" },
     /** the key leaves its counter and flies an arc to the keyhole, turning lightly; the counter's own key goes to an outline */
     key: {
-      at: 0.1, duration: 0.55, ease: "power2.inOut", bend: { x: -110, y: -110 }, turnFrom: -70, turnTo: 0,
+      at: 0.25, duration: 0.9, ease: "power2.inOut", bend: { x: -140, y: -150 }, turnFrom: -110, turnTo: 0,
       /** the key picture (nt_key_xl): its bow's middle (share of the picture) and the bow's share of its width */
       bow: { x: 0.263, y: 0.5, share: 0.53 },
       /** its light: this many bows wide */
@@ -93,49 +104,69 @@ export const portalLook = {
       /** a glint every this many frames (every `litePerFrames` on the weak levels), size, life */
       trail: { perFrames: 2, litePerFrames: 4, size: [8, 16], life: 0.5 },
       /** it goes in: the shaft shortens into the keyhole (to this share), its shadow darkens the hole, the bow takes its place */
-      insert: { at: 0.65, duration: 0.18, ease: "power3.in", shrink: 0.12, shade: 0.55 },
+      insert: { at: 1.2, duration: 0.22, ease: "power3.in", shrink: 0.12, shade: 0.55 },
       /** the counter's key while its twin is away: this clear */
       counterAlpha: 0.3,
     },
     /** a speck of dust is pulled into the keyhole before the key arrives */
-    suck: { at: 0.42, n: 10, from: 110, duration: 0.25, ease: "power2.in", size: [6, 12] },
+    suck: { at: 0.9, n: 10, from: 110, duration: 0.3, ease: "power2.in", size: [6, 12] },
     /** the pause before the turn: the bow is pressed in a touch */
-    press: { at: 0.83, duration: 0.09, to: 0.93, ease: "power2.out" },
+    press: { at: 1.5, duration: 0.12, to: 0.93, ease: "power2.out" },
     /** the key turns a quarter with a spring, the dial turns the other way and the star opens */
     turn: {
-      at: 0.93, duration: 0.3, ease: "back.out(2.4)", bowDeg: 90, ringDeg: -60, starDeg: 30, ringEase: "power3.out",
+      at: 1.66, duration: 0.34, ease: "back.out(2.4)", bowDeg: 90, ringDeg: -60, starDeg: 0, ringEase: "power3.out",
       /** the bow springs back to its size */
       springBack: { duration: 0.22, ease: "back.out(2)" },
-      bolts: { duration: 0.2, ease: "power3.in" },
-      rubies: { each: 0.03, duration: 0.1, ease: "power2.out" },
-      runner: { duration: 0.3, ease: "power1.inOut", size: 90 },
+      rubies: { each: 0.12, duration: 0.2, ease: "power2.out" },
+      runner: { duration: 0.9, ease: "power1.inOut", size: 90 },
       seam: { to: 1, duration: 0.2, ease: ease.in },
+      /** the combination: after the click the dial swings back the other way, the star against it (degrees they come to) */
+      dial: { at: 2.15, ringTo: 40, starTo: 0, duration: 0.55, ease: "back.inOut(1.6)" },
+      /** the last ruby, the crown's, lights with sparks */
+      crown: { sparks: 8, power: 0.7 },
     },
+    /** THE CHARGE: the lock winds up faster and faster, its light and the seam's swell, the door trembles more and more */
+    charge: { at: 2.8, duration: 0.65, ease: "power2.in", ringTo: -380, starTo: 360, seam: 2.6, shake: 1.8, shakes: 18 },
     /** THE CLICK (seconds from the tap): a flash in the lock, a ring, sparks, a tick in the hand; then the dial, the
      *  bolts and the rubies go */
     click: {
-      at: 1.07,
-      flash: { to: 1.7, up: 0.05, down: 0.22, ease: "power2.out" },
+      at: 1.82,
       ring: { size: 330, from: 0.3, duration: 0.4, ease: "power2.out", alpha: 0.9 },
       sparks: { n: 10, power: 0.8 },
     },
     /** THE MOMENT: the lock bursts into light, the leaves swing open, sparks, the screen shakes */
     release: {
-      at: 1.32, hold: 0.04,
+      at: 3.5, hold: 0.04,
       burst: { size: 300, up: 0.065, peak: 1.24, down: 0.22, ease: "expo.out", downEase: "power2.in" },
       lock: { to: 1.24, duration: 0.08, gone: 0.15, ease: "expo.out" },
-      /** slow at first, then faster and faster */
-      leaves: { duration: 1, ease: "sine.in", lag: 0.05 },
+      /** a crack first: the leaves part a little and hold, the light pours through; then they swing wide, faster and faster */
+      leaves: { crack: { to: 0.22, duration: 0.22, ease: "back.out(2.2)", hold: 0.45 }, duration: 0.7, ease: "power2.in", lag: 0.05 },
       flare: { w: 420, h: 34, duration: 0.45, ease: ease.out },
       shafts: { n: 3, deg: [-18, 0, 18], len: 520, w: 120, alpha: 0.32, duration: 0.5, ease: "power2.out" },
       sparks: { gold: 24, cyan: 14, power: 1.1 },
       shake: [[0, 0], [-1.2, 1.6], [1, -1], [-0.6, 0.6], [0.3, -0.2], [0, 0]],
       shakeStep: 0.035,
     },
+    /** THE CAMERA through the door (scale ×, of the staged door; it stays upright): as the leaves crack it recoils; as they
+     *  swing wide the doorway sucks it in: one pull, slow at first, then faster and faster to the end of the dive. Stars
+     *  and glints from all round are sucked into the doorway in waves (`from` px away, each living `life` s) */
+    lunge: {
+      recoil: { k: 0.82, duration: 0.42, ease: "power2.out" },
+      /** the pull, straight from the recoil: `duration` s to this many times the staged door. The zoom is geometric
+       *  (each moment the door grows by a share of itself), so we are seen drawn to the doorway all the way, faster and
+       *  faster, and whip THROUGH it (the frame passes the screen's edges `cross` of the way in, by time). The tunnel's
+       *  own dive is at its fastest at that crossing: the rush is seen through the doorway BEFORE we fly in. The
+       *  door stays upright all the way. BEFORE the doorway (`burst` of the way in, by time, the whole door still on
+       *  the screen) the screen jolts and stars burst out of the doorway past us */
+      pull: { scale: 12, duration: 1.4, ease: "power2.in", cross: 0.66, burst: 0.38 },
+      cross: { shake: [[0, 0], [-5, 3], [4, -4], [-3, 2], [2, -1], [0, 0]], step: 0.03, stars: 26, from: 30, fan: 0.2, speed: [700, 1500], size: [14, 34], life: 0.32 },
+      /** the waves begin with the crack; each next one comes from farther and is bigger (×grow by the last) */
+      suck: { waves: 20, every: 0.085, n: 14, from: [220, 520], life: 0.32, size: [12, 26], turn: 0.7, grow: 1.9 },
+    },
     /** THE BLUE (shared with the way in without a door): the tunnel dives (rush, swirl, black heart), covers the screen,
      *  flies down to the wheel's heart and opens around the room. Seconds from its own start; through the door it starts
-     *  `gap` after the release */
-    dive: { gap: 0.7, duration: 0.8, ease: "power2.in", scale: 7, gone: 0.82, swirl: 1.3, spinDeg: 14, hole: { at: 0.35, duration: 0.6 } },
+     *  with the camera's pull (`lunge`) and ends with it */
+    dive: { duration: 0.8, ease: "power2.in", swirl: 1.3, hole: { at: 0.35, duration: 0.6 } },
     /** the flight down the tunnel (from the end of the dive): one smooth glide, straight to the wheel's heart; the
      *  rush eases from the dive's speed to a cruise, then slows to land; everything wheels slowly round the heart */
     fly: { cruise: 1.7, slow: { duration: 0.8, ease: "power2.out" }, swirl: 0.8, path: "sine.inOut" },

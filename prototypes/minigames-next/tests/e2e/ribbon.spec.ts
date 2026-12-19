@@ -1,7 +1,7 @@
 // A ribbon's title stays on its ribbon however often its screen opens (owner 2026-12-14: «ПРОФИЛЬ» slid along the band
 // and flew off it after a few visits, because every visit laid out the same words again from their arc places).
 import { test, expect } from "./fast";
-import { open, probe, SIZES, texts } from "./helpers";
+import { nightSpot, open, probe, SIZES, texts } from "./helpers";
 import { grid } from "../../src/design/tokens";
 
 interface TextReport { text: string; x: number; y: number; w: number; off: boolean }
@@ -58,8 +58,8 @@ for (const [w, h] of [[390, 844], [402, 874]] as const)
   test(`the secret room has no title ribbon ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     const errors = await open(page, "q=low&keys=3&secret");
-    const d = (await probe<{ door: Box }>(page, "hook", "homeRects")).door;
-    await page.mouse.click(d.x + d.w / 2, d.y + d.h / 2);
+    const d = await nightSpot(page);
+    await page.mouse.click(d.x, d.y);
     await expect.poll(() => probe<number>(page, "depth"), { timeout: 20_000 }).toBe(2);
     await expect.poll(async () => !!(await probe(page, "hook", "roomHub")), { timeout: 20_000 }).toBe(true);
     await page.waitForTimeout(3000);

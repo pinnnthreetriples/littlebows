@@ -390,7 +390,7 @@ async function main(): Promise<void> {
     portal.open[0] = portal.open[1] = 0.5 - 0.5 * Math.cos(t);
     portal.shape();
   });
-  const pParts = (["dr2_lock_ring", "dr2_lock_star", "dr2_key_bow", "dr2_bolt", "dr2_ruby_lit", "pt_burst", "pt_flare", "pt_nebula", "pt_streak", "pt_mist", "pt_shaft"] as const).map((n) => pic(n, 56));
+  const pParts = (["dr2_lock_ring", "dr2_lock_star", "dr2_key_bow", "dr2_ruby_on", "dr2_crown_on", "pt_burst", "pt_flare", "pt_nebula", "pt_streak", "pt_mist", "pt_shaft"] as const).map((n) => pic(n, 56));
   y = row(board, y, "Дверь в комнату · её части", [pBox, ...pParts], 12, 260);
   // the tunnel of the trip (fx/tunnel.ts): cold on the way in, warm on the way back, as fast as in the flight; built
   // for a phone's screen and shown smaller
