@@ -15,11 +15,13 @@ import { haptic } from "../core/telegram";
 import type { Layout } from "../core/layout";
 import { layout, onLayout } from "../core/viewport";
 import { profileLook } from "../design/parts/profile";
+import type { ArtName } from "../design/art";
+import { sheetsLook } from "../design/parts/sheets";
 import { stakingLook } from "../design/parts/staking";
 import { ease } from "../design/tokens";
 import { getWallet, onWallet, type Wallet } from "../services/game";
-import { dayMonth, num, onLang, t as tr } from "../services/i18n";
-import { claim, free, lockedList, lockPer100, onStaking, PER100, TERM, totals } from "../services/staking";
+import { num, onLang, t as tr } from "../services/i18n";
+import { claim, free, lockedList, onStaking, perDayOf, termIncome, totals } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
@@ -28,8 +30,8 @@ import { Ribbon } from "../ui/pixi/ribbon";
 import { Price, StarLine } from "../ui/pixi/starLine";
 import { openStake, type StakeWay } from "./sheets/stake";
 import { openStakeIntro } from "./sheets/stakeIntro";
-import { smallButton, tickSmall, type SmallButton } from "./sheets/parts";
-import { vault, type Vault } from "./staking/parts";
+import { Bar, smallButton, tickSmall, type SmallButton } from "./sheets/parts";
+import { speedWord, vault, type Vault } from "./staking/parts";
 
 /** the income at the moment the player left the screen (in this run of the game): on the way back the vault tells what
  *  dripped meanwhile; null before the first visit, when everything waiting to be taken counts */
@@ -40,6 +42,7 @@ let introShown = false;
 let toldOut = false;
 
 const PL = profileLook.layout, PM = profileLook.motion, L = stakingLook.layout, M = stakingLook.motion;
+const DAY = 86_400_000; // not-look: a day in ms
 
 export function stakingScene(): Scene {
   return new Staking();
@@ -67,12 +70,10 @@ class Staking implements Scene {
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private vaultCard!: Card;
   private vault!: Vault;
-  /** under the vault: the stakes on a term (each on its plate: how many, the day they come back), the rates in one
-   *  line, «ВЕРНУТЬ НА ИГРОВОЙ» while something is staked without a term */
+  /** under the vault: the player's stakes, a row each (`layFoot`) */
   private foot = new Container({ label: "foot" });
-  private lockedBox = new Container({ label: "locked" });
-  private lockedKey = "";
-  private rates = new Container({ label: "rates" });
+  private footKey = "";
+  private footTicks: ((t: number) => void)[] = [];
   private outBtn: SmallButton | null = null;
   private fly = new Container({ label: "fly" });
   private built = false;
@@ -114,7 +115,6 @@ class Staking implements Scene {
     this.vaultCard = card(L.vault.h, L.vault.border);
     this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.put("in"));
     this.vaultCard.inner.addChild(this.vault.root);
-    this.foot.addChild(this.lockedBox, this.rates);
     this.col.addChild(this.head, this.vaultCard.wrap, this.foot);
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page, this.fly);
@@ -130,7 +130,7 @@ class Staking implements Scene {
   // ------------------------------------------------------------------ layout
   private place(l: Layout): void {
     this.L = l;
-    const W = l.width, H = l.height, was = this.cw, cw = (this.cw = l.column.w);
+    const W = l.width, H = l.height, cw = (this.cw = l.column.w);
     this.col.position.set(l.column.x, l.safe.top);
     this.bd.resize(W, H);
     this.root.hitArea = new Rectangle(0, 0, W, H);
@@ -146,71 +146,57 @@ class Staking implements Scene {
     V.frame.resize(cw, L.vault.h);
     this.vault.setW(cw);
     this.foot.y = L.vault.y + L.vault.h + L.foot.gap;
-    if (was !== cw) this.makeOut();
     this.layFoot(true);
   }
 
-  /** «ВЕРНУТЬ НА ИГРОВОЙ» (made again for a new language) */
-  private makeOut(): void {
-    this.outBtn?.destroy({ children: true });
-    const b = (this.outBtn = smallButton(tr("stake.outBtn"), { kind: "cap", w: L.foot.btn.w, h: L.foot.btn.h, sheen: false }));
-    pressable(b, () => !this.moved && this.put("out"));
-    this.foot.addChild(b);
-  }
-
-  /** the part under the vault laid out again: the stakes on a term (drawn again only when they changed or `force`), the
-   *  rates (drawn again on `force`), the button while there are stars without a term */
+  /** The part under the vault laid out again: the player's stakes, a row each on its plate (drawn again only when they
+   *  changed or `force`). Each row: its picture, the stars in gold, what they bring a day; under them, the stake without
+   *  a term says so and has «ВЕРНУТЬ» (back to the stars to play with), a stake on a term has the bar of its days and
+   *  the days left. */
   private layFoot(force = false): void {
-    const F = L.foot, R = F.row, T = F.rate, cw = this.cw, list = lockedList(), rtl = !!this.L?.rtl;
-    const look = { r: R.r, fill: R.fill, alpha: R.alpha, rim: R.rim, rimAlpha: R.rimAlpha, rimW: R.rimW };
-    /** a part's plate with its caption on the top band */
-    const part = (box: Container, h: number, head: string): void => {
-      const cap = new StarLine(head, "hot", { align: 0.5 });
-      cap.position.set(cw / 2, F.head / 2 + F.headY);
-      cap.scale.set(Math.min(1, (cw - 2 * R.pad) / Math.max(1, cap.textWidth)));
-      box.addChild(plate(cw, h, look), cap);
-    };
-    const key = list.map((x) => `${x.amount}/${x.end}`).join(",");
-    const lockedH = F.head + list.length * R.h + F.padB;
-    if (force || key !== this.lockedKey) {
-      this.lockedKey = key;
-      for (const c of this.lockedBox.removeChildren()) c.destroy({ children: true });
-      if (list.length) part(this.lockedBox, lockedH, tr("stake.onTermHead"));
-      list.forEach((x, i) => {
-        // the stars in gold at the row's start, the day they come back at its end
-        const n = new Price(num(x.amount), "numS"), y = F.head + i * R.h + R.h / 2;
-        const when = label(tr("stake.backOn", { date: dayMonth(new Date(x.end)) }), "row", { align: rtl ? "left" : "right" });
-        n.position.set(rtl ? cw - R.pad - n.textWidth / 2 : R.pad + n.textWidth / 2, y);
-        when.position.set(rtl ? R.pad : cw - R.pad, y);
-        when.scale.set(Math.min(1, (cw - 3 * R.pad - n.textWidth) / Math.max(1, when.textWidth)));
-        this.lockedBox.addChild(n, when);
-      });
+    const F = L.foot, cw = this.cw, list = lockedList(), loose = free(), now = Date.now(), rtl = !!this.L?.rtl;
+    const left = (end: number): number => Math.max(1, Math.ceil((end - now) / DAY));
+    const key = `${loose}|` + list.map((x) => `${x.amount}/${x.end}/${left(x.end)}`).join(",");
+    const n = (loose > 0 ? 1 : 0) + list.length;
+    if (force || key !== this.footKey) {
+      this.footKey = key;
+      for (const c of this.foot.removeChildren()) c.destroy({ children: true });
+      this.footTicks = [];
+      this.outBtn = null;
+      // a row's sides: its start (the picture, the lines after it) and its end, mirrored for a right-to-left language
+      const x0 = F.pad + F.icon + F.iconGap, side = (x: number): number => (rtl ? cw - x : x);
+      const row = (i: number, art: ArtName, amount: number, perDay: number): Container => {
+        const c = new Container({ label: "stake" }), sum = new Price(num(amount), "numS"), day = new StarLine(speedWord(perDay), "good", { align: rtl ? 0 : 1 });
+        const im = pic(art, F.icon);
+        im.position.set(side(F.pad + F.icon / 2), F.h / 2);
+        sum.position.set(side(x0 + sum.textWidth / 2), F.y1);
+        day.position.set(side(cw - F.pad), F.y1);
+        day.scale.set(Math.min(1, (cw - x0 - F.pad - sum.textWidth - F.iconGap) / Math.max(1, day.textWidth)));
+        c.addChild(plate(cw, F.h, { r: F.r, fill: F.fill, alpha: F.alpha, rim: F.rim, rimAlpha: F.rimAlpha, rimW: F.rimW }), im, sum, day);
+        c.y = i * (F.h + F.gap);
+        this.foot.addChild(c);
+        return c;
+      };
+      let i = 0;
+      if (loose > 0) {
+        const c = row(i++, "st_coin", loose, perDayOf(loose)), word = label(tr("stake.noTerm"), "cap", { align: rtl ? "right" : "left" });
+        const b = (this.outBtn = smallButton(tr("stake.back"), { kind: "cap", role: "btnS", h: F.btn.h, minW: F.btn.minW, sheen: false }));
+        word.position.set(side(x0), F.y2);
+        b.position.set(rtl ? F.pad : cw - F.pad - b.w, F.y2 - F.btn.h / 2);
+        pressable(b, () => !this.moved && this.put("out"));
+        c.addChild(word, b);
+      }
+      for (const x of list) {
+        const c = row(i++, "st_heap2", x.amount, termIncome(x.amount, x.days) / x.days), days = label(tr("wd.days", { n: left(x.end) }), "cap", { align: rtl ? "left" : "right" });
+        const bw = cw - x0 - F.pad - F.bar.gap - Math.ceil(days.textWidth), bar = new Bar(bw);
+        days.position.set(side(cw - F.pad), F.y2);
+        bar.position.set(rtl ? cw - x0 - bw : x0, F.y2 - sheetsLook.bar.h / 2);
+        bar.jump(Math.min(1, Math.max(0, (now - x.start) / (x.end - x.start))));
+        this.footTicks.push((t) => bar.tick(t));
+        c.addChild(bar, days);
+      }
     }
-    let y = list.length ? lockedH + F.gap : 0;
-    // the rates: without a term and on the longest one, side by side (the caption, the stars a day)
-    const ratesH = F.head + T.h + F.padB;
-    if (force || !this.rates.children.length) {
-      for (const c of this.rates.removeChildren()) c.destroy({ children: true });
-      part(this.rates, ratesH, tr("stake.per100"));
-      const w = (cw - 2 * R.pad) / 2, room = w - 2 * T.fit;
-      const cells = [[tr("stake.noTerm"), `+${num(PER100)}`], [tr("stake.onTerm"), tr("stake.upTo", { n: num(lockPer100(TERM.max) / TERM.max) })]];
-      cells.forEach(([word, value], i) => {
-        const cp = label(word, "cap", { align: "center" }), n = new Price(value, "numS"), x = R.pad + ((rtl ? cells.length - 1 - i : i) + 1 / 2) * w;
-        cp.position.set(x, F.head + T.capY);
-        cp.scale.set(Math.min(1, room / Math.max(1, cp.textWidth)));
-        n.position.set(x, F.head + T.numY);
-        n.scale.set(Math.min(1, room / Math.max(1, n.textWidth)));
-        this.rates.addChild(cp, n);
-      });
-    }
-    this.rates.y = y;
-    y += ratesH;
-    const out = this.outBtn;
-    if (out) {
-      out.visible = free() > 0;
-      out.position.set((cw - F.btn.w) / 2, y + F.gap);
-      if (out.visible) y += F.gap + F.btn.h;
-    }
+    const y = n ? n * (F.h + F.gap) - F.gap : 0;
     const l = this.L;
     if (l) this.contentH = this.foot.y + y + PL.bottomPad + l.safe.bottom + l.safe.top;
   }
@@ -222,7 +208,6 @@ class Staking implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     this.ribbon.setText(tr("stake.title"));
-    this.makeOut();
     if (this.L) this.place(this.L);
     this.vault.texts();
     this.showStars(getWallet(), false);
@@ -392,7 +377,8 @@ class Staking implements Scene {
     // the vault scrolled off the screen is not animated
     const top_ = this.col.y + this.page.y;
     if (top_ + L.vault.y + L.vault.h > 0) for (const a of this.vault.anims) a(t, now);
-    if (this.outBtn?.visible) tickSmall(this.outBtn, now);
+    if (this.outBtn) tickSmall(this.outBtn, now);
+    for (const f of this.footTicks) f(t);
   };
 
   // ------------------------------------------------------------------ life

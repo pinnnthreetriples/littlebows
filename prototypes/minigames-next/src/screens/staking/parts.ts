@@ -27,7 +27,8 @@ const unit = (t: number, period: number, delay = 0): number => 0.5 + 0.5 * Math.
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /** the speed «+14 ★ в сутки»: a tenth of a star while it is small, whole stars from ten a day */
-const speedWord = (perDay: number): string => tr("stake.speed", { n: num(perDay >= SPEED_WHOLE ? Math.floor(perDay) : Math.floor(perDay * SPEED_TENTHS) / SPEED_TENTHS) });
+/** «+21 ★ в сутки»: whole stars from ten a day on, tenths under it */
+export const speedWord = (perDay: number): string => tr("stake.speed", { n: num(perDay >= SPEED_WHOLE ? Math.floor(perDay) : Math.floor(perDay * SPEED_TENTHS) / SPEED_TENTHS) });
 
 /** the income as its two parts: whole stars and `digits` of a star */
 export const incomeParts = (v: number, digits: number): { whole: string; frac: string } => {

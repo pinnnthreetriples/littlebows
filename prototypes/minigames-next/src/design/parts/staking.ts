@@ -27,14 +27,14 @@ export const stakingLook = {
        *  to its star) and staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
-    /** under the vault, `gap` apart, two parts, each one plate with its gold caption on the top band (`head` tall, the
-     *  caption `headY` under its middle) and `padB` under its last line: the stakes on a term (a `row` each: the stars
-     *  in gold at its start, the day they come back at its end) and the rates (side by side: the caption and the
-     *  stars a day, their middles from the band); then «ВЕРНУТЬ НА ИГРОВОЙ» */
+    /** under the vault: the player's stakes, a row each on its dark plate, `gap` apart. A row: its picture `pad` from its
+     *  start, the lines `iconGap` after it; the first line (`y1`: the stars in gold, what they bring a day at the row's
+     *  end), the second (`y2`: «БЕЗ СРОКА» and the small «ВЕРНУТЬ», or the bar of the term's days and, `bar.gap` after
+     *  it, the days left) */
     foot: {
-      gap: space[4], head: 30, headY: 3, padB: space[2], btn: { w: 236, h: 44 },
-      row: { h: 34, pad: space[4], r: 14, fill: "violet16", alpha: 0.94, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
-      rate: { h: 44, capY: 12, numY: 32, fit: space[2] },
+      gap: space[2], h: 72, pad: space[4], icon: 40, iconGap: space[3], y1: 22, y2: 49,
+      r: 14, fill: "violet16", alpha: 0.94, rim: "gold5", rimAlpha: 0.5, rimW: 1.5,
+      btn: { h: 30, minW: 96 }, bar: { gap: space[3] },
     },
     /** the window on the way in (sheets/stakeIntro): its line, what the idle balance would bring (`gain` tall), the gold
      *  reminder for the games, `gap` between them, the button */
