@@ -69,7 +69,7 @@ export const sapperLook = {
    */
   coach: { first: 0.7, dim: 0.85, hat: { index: 4, top: 28, bottom: 4, pad: 4 }, nests: { pad: 4 } },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
-  room: { focusY: 0.47, lights: { rest: 0.55, pair: 0.2, hush: 0.14 }, shade: { pair: 0.5, rest: 0.28, hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
+  room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 
   // ---- the field ----
   frame,
@@ -191,10 +191,10 @@ export const sapperLook = {
   },
   /** the prize's copy flies to its nest: up by `lift`, then down into it */
   toNest: { time: 0.55, up: 0.2, down: 0.35, lift: 48, k: 0.62, deg: 22, trail: 4, pop: [[0, 0, { k: 0.1, deg: -18, alpha: 1 }], [0, 0.34, { k: 1, deg: 0 }, "back.out(2.6)"]] as Track, ring: [[0, 0, { alpha: 1 }], [0, 0.45, { alpha: 0 }, out]] as Track, nest: [[0, 0.1, { k: 1.18 }, out], [0.1, 0.3, { k: 1 }, "back.out(3)"]] as Track, sparks: 5 },
-  /** two of a kind: their nests call to each other, some closed hats hop */
+  /** two of a kind: their nests call to each other, some closed hats hop; the room stays lit (its dim went with the words over it) */
   pair: {
     beats: [[0, 0], [0.15, 1], [0.5, 0], [0.65, 1]], nest: [[0, 0.12, { k: 1.16 }, out], [0.12, 0.2, { k: 1 }, wave]] as Track, ring: [[0, 0, { alpha: 0.9 }], [0, 0.34, { alpha: 0 }, out]] as Track,
-    hats: 3, hatAt: 0.35, hatStep: 0.3, hat: [[0, 0.12, { dy: -6, sx: 0.98, sy: 1.04 }, out], [0.12, 0.3, { dy: 0, sx: 1, sy: 1 }, ease.bounce]] as Track, shadeBack: 1.4,
+    hats: 3, hatAt: 0.35, hatStep: 0.3, hat: [[0, 0.12, { dy: -6, sx: 0.98, sy: 1.04 }, out], [0.12, 0.3, { dy: 0, sx: 1, sy: 1 }, ease.bounce]] as Track,
   },
 
   // ---- three of a kind ----
