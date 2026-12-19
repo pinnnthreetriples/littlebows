@@ -5,7 +5,7 @@ import { clashes, open, probe, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
-interface State { callout: { shown: boolean; text: string; dim: number } | null; text: string; line: string; busy: boolean; playing: boolean; still: boolean; quiet: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
+interface State { coach: { step: number; card: string; waits: boolean } | null; busy: boolean; playing: boolean; still: boolean; quiet: boolean; win: boolean; deck: boolean; hats: { x: number; y: number; state: string }[] }
 type Win = { __probe: { hook(n: string): State | undefined; stage(): Node }; __tele: { snapshot(): { textureMiB: number; drawCalls: number } } };
 interface Node { label?: string; visible: boolean; children: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 
@@ -64,7 +64,6 @@ for (const [w, h] of SIZES)
       await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.quiet, null, { timeout: 30_000 });
       await readable(page, `hat ${i}`);
     }
-    expect((await state(page))!.line).toBe("pair");
     expect((await tap(page, 6)).win).toBe(true);
     await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ"); // a small window has the short word
     await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.deck, null, { timeout: 30_000 });
@@ -83,12 +82,11 @@ for (const rm of [false, true])
     await enter(page);
     await tap(page, 1);
     const s = await tap(page, 5);
-    expect([s.win, s.line]).toEqual([true, "bomb"]);
-    // the stars pay for the next game: the window says its price, then the field does
+    expect(s.win).toBe(true);
+    // the stars pay for the next game: the window says its price
     await press(page, "ЕЩЁ ЗА 25");
     await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
-    expect((await state(page))!.text).toContain("25");
-    await readable(page, "price");
+    await readable(page, "after the window");
     await tap(page, 3);
     expect((await state(page))!.playing).toBe(true);
     expect(errors).toEqual([]);
@@ -165,32 +163,40 @@ test("a still field is not drawn again and again", async ({ page }) => {
   expect(share).toBeLessThan(0.75);
 });
 
-// ---- the words in the middle of the screen, over a dimmed room (games/sapper/callout.ts) ----
-for (const v of [1, 2, 3])
-  test(`the words stand in the middle over a dimmed room, look ${v}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const errors = await open(page, `q=low&sapper=win&sapText=${v}`);
+// ---- the first-game lesson (games/sapper/coach.ts) ----
+const step = (page: Page, n: number) => page.waitForFunction((k) => (window as unknown as Win).__probe.hook("sapper")!.coach?.step === k, n, { timeout: 30_000 });
+for (const [w, h] of [[320, 480], [390, 844], [844, 390]] as const)
+  test(`the lesson: the hat, then the nests, then nothing more, ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const errors = await open(page, "q=low&sapper=win&sapIntro=1");
     await enter(page);
-    await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.callout?.shown, null, { timeout: 15_000 });
-    await page.waitForTimeout(700); // the room has gone dark
-    const w = (await texts(page)).find((t) => t.text === "СОБЕРИ ТРИ ОДИНАКОВЫХ")!;
-    expect(w, "the words are on the screen").toBeTruthy();
-    expect(Math.abs(w.y + w.h / 2 - 844 / 2), "in the middle").toBeLessThan(844 * 0.1);
-    expect((await state(page))!.callout!.dim, "the room is dimmed").toBeGreaterThan(0.3);
-    // the hat under the words is tapped as if they were not there, and the words go with the touch
-    const s = await tap(page, 4);
-    expect(s.hats[4].state).toBe("open");
-    expect(s.callout?.shown ?? false).toBe(false);
+    await step(page, 1);
+    await page.waitForTimeout(900); // the card has come
+    await readable(page, "the hat's step");
+    // any hat takes the first tap; the lesson waits for it to open, then lights the nests
+    await page.mouse.click((await state(page))!.hats[4].x, (await state(page))!.hats[4].y);
+    await step(page, 2);
+    await page.waitForTimeout(900);
+    await readable(page, "the nests' step");
+    // the field takes no tap until «ПОНЯТНО»
+    const h0 = (await state(page))!.hats[0];
+    await page.mouse.click(h0.x, h0.y);
+    await page.waitForTimeout(600);
+    expect((await state(page))!.hats[0].state).toBe("closed");
+    await press(page, "ПОНЯТНО");
+    await step(page, 0);
+    expect(await page.evaluate(() => localStorage.getItem("lbSapperIntro.done"))).toBe("1");
+    expect((await tap(page, 0)).hats[0].state).toBe("open");
+    expect((await state(page))!.coach!.step).toBe(0);
     expect(errors).toEqual([]);
   });
 
-test("a look of the old top plate is still there: ?sapText=0", async ({ page }) => {
+test("no lesson for a player who had it (the demo shows it only when asked)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, "q=low&sapper=win&sapText=0");
+  await open(page, "q=low&sapper=win");
   await enter(page);
-  expect((await state(page))!.callout).toBeNull();
-  const w = (await texts(page)).find((t) => t.text === "СОБЕРИ ТРИ ОДИНАКОВЫХ")!;
-  expect(w.y).toBeLessThan(844 * 0.25);
+  await page.waitForTimeout(1500);
+  expect((await state(page))!.coach).toBeNull();
 });
 
 // ---- «не хватает звёзд» ----

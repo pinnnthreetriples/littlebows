@@ -57,31 +57,17 @@ const wide: FrameLook = {
 
 export const sapperLook = {
   stage: { w: 390, h: 844 },
-  /** what of the stage is kept on every screen (from the hint's top to the nests' foot) and the room round it on the screen: under the wallet, over the bottom */
+  /** what of the stage is kept on every screen (from the top of the stage over the field to the nests' foot) and the room round it on the screen: under the wallet, over the bottom */
   keep: { top: 56, bottom: 814, under: 54, over: 6, most: 1.35 },
-  /** the looks the owner chose (2026-12-18): the room's (`bgs`, 2: the open stage) and the words' in the middle (`callout.v`, 3: the wide plate) */
-  chosen: { bg: 2, text: 3 },
-  /** the words over the field: the plate's middle, its small jump when they change */
-  hint: { y: 80, change: [[0, 0.08, { k: 0.94 }, out], [0.08, 0.3, { k: 1 }, "back.out(2.4)"]] as Track },
+  /** the room's look the owner chose (2026-12-18): `bgs`, 2: the open stage */
+  chosen: { bg: 2 },
   /**
-   * The words in the middle of the screen over a dimmed room (games/sapper/callout.ts). Three looks to choose from, `?sapText=1|2|3` in the demo
-   * (0: the old plate at the top). `y`: the middle, a share of the screen's height; `hold`: seconds a line stays (the first one, the others, the
-   * end of a game); a finger on the screen takes it away at once, and it never takes a touch itself. `v`: dim, the plate, how it comes and goes.
+   * The first-game lesson (games/sapper/coach.ts; the window and the card are the home tutorial's, design/parts/intro.ts).
+   * `first`: seconds after the field's entrance (the hats have landed); `dim`: its darkness, a share of the home tutorial's;
+   * `hat`: the hat lit first (its index), its window as its cell less the empty air over the hat (`top`) and more under the
+   * podium (`bottom`), stage px, then `pad` screen px round it; `nests`: the pad round the nests' row.
    */
-  callout: {
-    y: 0.5, side: 24, first: 0.9, away: 0.16, tint: "ink6",
-    /** the words count as standing still this long after their slide ends (the scene begins no work ahead before) */
-    calm: 0.04,
-    hold: { start: 2.6, line: 1.5, end: 1.9 },
-    v: [
-      // 1: the game's capsule plate as it was, now in the middle: pops in, rises and fades out; a light dim
-      { kind: "plate", dim: 0.4, k: 1, in: { time: 0.26, from: { alpha: 0, k: 0.8, dy: 14 }, ease: ease.popStrong }, out: { time: 0.24, to: { alpha: 0, k: 0.94, dy: -12 }, ease: ease.in }, dimIn: 0.2, dimOut: 0.3 },
-      // 2: a ribbon across the middle, the title on its band (the sheets' ribbon): the ribbon swings in with its tails and stars; a middle dim
-      { kind: "ribbon", dim: 0.55, k: 0.92, tone: "legend", pivot: { x: 181, y: 42 }, in: { time: 0.42, from: { alpha: 0, k: 0.5, dy: 0 }, ease: ease.popStrong }, out: { time: 0.26, to: { alpha: 0, k: 0.8, dy: 0 }, ease: ease.in }, dimIn: 0.25, dimOut: 0.3, tails: { in: 0.5, at: 0.1 } },
-      // 3: a wide plate that slides across the screen from the side, a deep dim (the strongest, the shortest stay)
-      { kind: "plate", dim: 0.68, k: 1.22, in: { time: 0.32, from: { alpha: 0, k: 1, dy: 0, dx: -150 }, ease: ease.out }, out: { time: 0.28, to: { alpha: 0, k: 1, dy: 0, dx: 150 }, ease: ease.in }, dimIn: 0.2, dimOut: 0.3 },
-    ],
-  },
+  coach: { first: 0.7, dim: 0.85, hat: { index: 4, top: 28, bottom: 4, pad: 4 }, nests: { pad: 4 } },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, pair: 0.2, hush: 0.14 }, shade: { pair: 0.5, rest: 0.28, hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 
