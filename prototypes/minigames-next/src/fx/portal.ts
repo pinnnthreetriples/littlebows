@@ -346,12 +346,13 @@ class DoorTrip extends Trip {
     const availH = L.height - L.safe.top - L.safe.bottom - 2 * m - S.slack;
     const w = Math.min(S.maxW, availW, (availH * D.frame.w) / D.frame.h) / S.push.k;
     const k = w / D.frame.w;
-    const cy = L.safe.top + m + availH * S.y;
+    // the slack is shared by both sides (all of it below, the frame's top crossed the margin in a low window)
+    const cy = L.safe.top + m + S.slack / 2 + availH * S.y;
     return { x: L.safe.left + (L.width - L.safe.left - L.safe.right) / 2 + (D.lock.x - D.frame.w / 2) * k, y: cy + (D.lock.y - D.frame.h / 2) * k, k };
   }
   override dispose(): void {
     probeHook("portalFrame", null);
-    gsap.killTweensOf([this.hold, this.hold.scale, this.door, this.door.scale, this.key, this.key.scale, this.keyHalo]);
+    gsap.killTweensOf([this.hold, this.hold.scale, this.door, this.door.scale, this.key, this.key.scale, this.keyHalo, ...[...this.door.rubies, ...this.door.lockRubies].map((r) => r.scale)]);
     super.dispose();
   }
 }
@@ -566,11 +567,16 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   tl.to(dr.star, { rotation: U.starDeg * D2R, duration: U.duration, ease: U.ringEase }, C.at);
   // the lock's own four light with the crown, the last of the arch, and breathe too
   const crownAt = C.at + ((dr.rubies.length - 1) >> 1) * U.rubies.each;
+  // the breath never ends, so it runs beside the timeline (inside it the trip would never be over); the trip's end stops it
+  const breathe = (r: Sprite, k: number, at: number): void => {
+    const Pu = D.rubyPulse;
+    tl.call(() => void gsap.to(r.scale, { x: k * Pu.k, y: k * Pu.k, duration: Pu.beat, ease: Pu.ease, yoyo: true, repeat: -1 }), [], at);
+  };
   dr.lockRubies.forEach((r, i) => {
     tl.to(r, { alpha: D.rubyAlpha, duration: U.rubies.duration, ease: U.rubies.ease }, crownAt);
     tl.to(dr.lockOns[i], { alpha: 1, duration: U.rubies.duration, ease: U.rubies.ease }, crownAt);
     const k = r.scale.x, Pu = D.rubyPulse;
-    tl.to(r.scale, { x: k * Pu.k, y: k * Pu.k, duration: Pu.beat, ease: Pu.ease, yoyo: true, repeat: -1 }, crownAt + U.rubies.duration + i * Pu.lag);
+    breathe(r, k, crownAt + U.rubies.duration + i * Pu.lag);
   });
   dr.rubies.forEach((r, i) => {
     // both sides at once, from the bottom up to the crown
@@ -579,7 +585,7 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
     tl.to(dr.rubyOns[i], { alpha: 1, duration: U.rubies.duration, ease: U.rubies.ease }, C.at + step * U.rubies.each);
     // lit, it breathes
     const k = r.scale.x, Pu = D.rubyPulse;
-    tl.to(r.scale, { x: k * Pu.k, y: k * Pu.k, duration: Pu.beat, ease: Pu.ease, yoyo: true, repeat: -1 }, C.at + step * U.rubies.each + U.rubies.duration + i * Pu.lag);
+    breathe(r, k, C.at + step * U.rubies.each + U.rubies.duration + i * Pu.lag);
     // a glint flashes on the stone as it lights
     tl.call(() => {
       const p = dr.toGlobal({ x: D.rubies[i][0], y: D.rubies[i][1] }), Gl = D.rubyGlint;

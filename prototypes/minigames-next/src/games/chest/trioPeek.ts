@@ -1,6 +1,6 @@
 // The blurred preview on the newbie's three chests (games/chest/peek.ts, look: design/parts/peek.ts `trio`), «щёлка» (the
 // owner's choice, 18.12): after the free chest its own piece plays over it; then the two others crack open, each shows its
-// piece above it, and «ЗАБРАТЬ ОБА» takes them for the price of «ОТКРЫТЬ ВСЕ» (server: services/games/chest_rest.py).
+// piece above it, and «ЗАБРАТЬ ВСЕ» takes them for the price of «ОТКРЫТЬ ВСЕ» (server: services/games/chest_rest.py).
 // A chest whose video has no piece shows nothing new. The server sends the pieces in the chests' order: `Chests.peeks`.
 import { Container, Sprite } from "pixi.js";
 import { peekLook } from "../../design/parts/peek";

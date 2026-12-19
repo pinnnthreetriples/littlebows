@@ -101,7 +101,6 @@ export class NightSlide {
   private rim = 0;
   private sN = 1;
   private D = 0;
-  private tabOn = false;
   /** the door's lock on the page (the ring and the sparks leave it) */
   private lockAt = { x: 0, y: 0 };
   /** the day wheel's last roll (the rim turns by the change) */
@@ -152,8 +151,6 @@ export class NightSlide {
     this.rim = RO * f.s;
     this.sN = (f.s * RO) / (wheelLook.night.rim.outer * wheelLook.night.unit);
     const sr = S.turn.rest;
-    // the tab stands at the screen's edge: only where the hero has the whole width
-    this.tabOn = !f.land && Math.abs(f.W - f.hw) <= S.tab.maxGap;
     // from the middle to where the neighbour waits, out of the screen (in a wide window: just out of the hero)
     this.D = (f.land ? f.hw / 2 : Math.max(f.hw / 2, f.W - f.cx)) + this.rim * sr;
     this.sky.layout({ W: f.W, H: f.H, wy: f.wy, wheelK: this.sN, rtl: f.rtl });
@@ -238,13 +235,13 @@ export class NightSlide {
     this.tag.alpha = clamp01(into * 2);
     this.tag.live(t);
     // ---- the edge tab: the way to the door slides in as the day slide leaves
-    this.tab.live((this.tabOn ? 1 - smooth(0, S.tab.outAt, pc) : 0) * ui, t, this.host.lit());
+    this.tab.live((1 - smooth(0, S.tab.outAt, pc)) * ui, t, this.host.lit());
     // ---- the taps
     this.above.alpha = ui;
     this.above.visible = ui > eps;
     const still = !this.moving && !this.entering && q <= 0 && this.host.can();
     this.zone.eventMode = still && this.rest === 1 ? "static" : "none";
-    this.tab.eventMode = still && this.tabOn && this.rest === 0 ? "static" : "none";
+    this.tab.eventMode = still && this.rest === 0 ? "static" : "none";
   }
 
   /** what the home's frame reads for the day wheel (it applies them after it has placed it) */
@@ -497,11 +494,6 @@ export class NightSlide {
   spots(): { x: number; y: number; w: number; h: number }[] {
     const t = this.tab, f = this.f;
     if (!f) return [];
-    // no edge next to the hero (a wide window): the hero's own side edge at the wheel's middle stands for the way
-    if (!this.tabOn) {
-      const zw = Math.max(touch.min, S.tab.visible), tall = this.rim * S.tab.zoneRims, y = this.host.pageY();
-      return [{ x: f.rtl ? f.cx - f.hw / 2 : f.cx + f.hw / 2 - zw, y: f.wy - tall / 2 + y, w: zw, h: tall }];
-    }
     const b = t.body(), edge = t.edge;
     // only the part of the capsule in sight
     const x = Math.max(0, Math.min(b.x, edge)), r = Math.min(f.W, Math.max(b.right, edge));

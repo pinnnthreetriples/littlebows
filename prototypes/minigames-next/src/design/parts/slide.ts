@@ -18,9 +18,9 @@ export const slideLook = {
    *  back is the swipe): a capsule sticking out of the screen's edge at the wheel's
    *  middle, `visible` px of it in sight (the rest behind the edge), `w` × `h` in all; it gives a `nudge` px hop outward for
    *  `len` of every `period` s; its light breathes. It slides out by p = `outAt`.
-   *  Shown only where the hero has the screen's whole width (`maxGap`). The key over the chevron. */
+   *  Stands at the screen's edge at any width (owner 2026-12-19: it vanished on wide screens). The key over the chevron. */
   tab: {
-    w: 94, h: 56, visible: 52, maxGap: 40, nudge: 3, period: 4, len: 0.16, outAt: 0.2,
+    w: 94, h: 56, visible: 52, nudge: 3, period: 4, len: 0.16, outAt: 0.2,
     glow: { w: 116, h: 128, alpha: 0.85, period: 3.2, breath: 0.35, tint: "cyan2", lit: 0.25 },
     /** the contents stand on one axis at the capsule's middle, measured inward from the screen's edge: the picture nearest the
      *  wheel (`x` its middle), the arrow (`x`) between it and the edge, all inside the glass with room to spare */
@@ -28,8 +28,6 @@ export const slideLook = {
     pointer: { w: 14, h: 20, line: 3, outline: 1.5, pts: [4, 4, 10, 10, 4, 16], fill: "white", edge: "violet12", x: 9 },
     /** the zone's height in px (at least `touch.min` anyway) */
     zone: 64,
-    /** with no edge to stand at, the tutorial lights the hero's side edge this many rims tall */
-    zoneRims: 1.4,
   },
   /** the wheel and the door on the turntable: at rest the neighbour is `rest` of its size and as bright as `dim`; the wheel
    *  rolls as it moves (its rim turns by the way it has travelled over the rim's radius) */

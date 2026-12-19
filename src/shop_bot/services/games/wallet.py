@@ -19,6 +19,9 @@ from shop_bot.services.screens import compose
 
 KEY = "game_stars"
 PACKS_KEY = "game_star_packs"  # the owner's packs: "50,100,250,500" (room_editor.py)
+# One's own amount (the owner, 2026-12-19): besides the packs, any whole number of stars in these
+# bounds; the page offers it as «СВОЯ СУММА» and says the bounds (view.py).
+CUSTOM_MIN, CUSTOM_MAX = 10, 10_000
 BAD_PACK = mark("Выбери пакет звёзд из списка.")
 NO_WALLET = mark("Игровой счёт не найден.")
 
@@ -36,8 +39,12 @@ async def packs(uow: Uow) -> list[int]:
     return packs_of(await uow.settings.get(PACKS_KEY))
 
 
+def own_amount(count: int) -> bool:
+    return CUSTOM_MIN <= count <= CUSTOM_MAX
+
+
 async def quote(uow: Uow, count: int) -> Payable:
-    if count not in await packs(uow):
+    if count not in await packs(uow) and not own_amount(count):
         raise Notice(t(BAD_PACK))
     cents, stars = await price(uow)
     # The dollar price (CryptoBot's): a game star costs what a star of the try's price does, so

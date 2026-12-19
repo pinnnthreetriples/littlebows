@@ -61,7 +61,7 @@ async def test_the_state_tells_the_keys_the_stars_and_the_wheel(
         ]
     }
     assert body["spin_price"] == body["tries"]["price_stars"] == 25
-    assert body["topup"] == {"packs": [50, 100, 250, 500]}
+    assert body["topup"] == {"packs": [50, 100, 250, 500], "min": 10, "max": 10_000}
 
 
 async def test_a_spin_without_a_key_is_a_no_keys_answer(

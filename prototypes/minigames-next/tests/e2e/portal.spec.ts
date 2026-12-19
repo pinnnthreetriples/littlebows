@@ -149,7 +149,8 @@ for (const [w, h] of [...SIZES, [402, 780]] as [number, number][])
     const m = w < grid.narrowBelow ? grid.marginNarrow : grid.margin;
     // on its way from the home's small place (the tap's rebound may touch the edge there) it is on the screen; once it has come to its size it is inside the margin
     const widest = Math.max(...frames.map((r) => r.w));
-    expect(widest).toBeGreaterThan(w / 3);
+    // a third of a phone's width; in a landscape window the door is as tall as the window lets it be, so half its height
+    expect(widest).toBeGreaterThan(Math.min(w / 3, h / 2));
     for (const r of frames) {
       expect(r.x).toBeGreaterThanOrEqual(-2);
       expect(r.x + r.w).toBeLessThanOrEqual(w + 2);
@@ -172,10 +173,12 @@ test("the key counter does not drop when the door opens: the key is spent in the
   // the number on the door's key tag (`keyTag` is the tag's rectangle)
   const counter = () =>
     page.evaluate(() => {
-      const w = window as unknown as { __probe: { hook(n: string): { keyTag: { x: number; y: number; w: number; h: number } } | undefined; texts(): { text: string; x: number; y: number }[] } };
+      const w = window as unknown as { __probe: { hook(n: string): { keyTag: { x: number; y: number; w: number; h: number } } | undefined; texts(): { text: string; x: number; y: number; w: number; h: number }[] } };
       const r = w.__probe.hook("homeRects")?.keyTag;
       if (!r) return null;
-      return w.__probe.texts().filter((t) => /^\d+$/.test(t.text) && t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h * 2).map((t) => t.text);
+      // the number's middle is inside the tag (its line box is taller than the capsule)
+      const mid = (t: { x: number; y: number; w: number; h: number }) => ({ x: t.x + t.w / 2, y: t.y + t.h / 2 });
+      return w.__probe.texts().filter((t) => /^\d+$/.test(t.text) && mid(t).x >= r.x && mid(t).x <= r.x + r.w && mid(t).y >= r.y && mid(t).y <= r.y + r.h).map((t) => t.text);
     });
   await nightSpot(page);
   expect(await counter()).toEqual(["3"]);

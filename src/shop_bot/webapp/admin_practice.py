@@ -12,7 +12,9 @@ from aiohttp import web
 from shop_bot.services.games import chests, peek
 from shop_bot.webapp.keys import UOW
 
-PIECES = 10  # the most a practice deck shows at once
+# the three chests' pieces: a deck of two and more videos shows none (owner 2026-12-19), so the
+# practice never needs more than the chests do
+PIECES = 3
 
 
 async def get_practice(request: web.Request) -> web.Response:

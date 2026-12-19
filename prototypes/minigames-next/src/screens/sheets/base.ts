@@ -73,6 +73,7 @@ export class Sheet {
   private pageId = "";
   private tone: RibbonTone;
   private restY = 0;
+  private lifted = 0;
   private closed = false;
   private dimA: number;
   /** a screen narrower than the grid's narrow mark: the sheet keeps the grid's narrow margin, its buttons stay inside it */
@@ -227,7 +228,19 @@ export class Sheet {
     this.box.hitArea = new Rectangle(0, 0, this.bw, h);
     gsap.killTweensOf(this.box);
     this.layoutAll();
-    this.box.y = this.restY;
+    this.box.y = this.restY - this.lifted;
+  }
+
+  /** The panel stands `dy` over its place (the phone's keyboard covers its bottom); 0 brings it back. */
+  lift(dy: number): void {
+    if (this.closed || dy === this.lifted) return;
+    this.lifted = dy;
+    gsap.to(this.box, { y: this.restY - dy, duration: M.lift.duration, ease: ease.out, overwrite: true });
+  }
+
+  /** Lifts the panel just so its line at `y` (the panel's own px) stays over `bottom` (a screen y: the keyboard's top). */
+  keepOver(y: number, bottom: number): void {
+    this.lift(Math.max(0, Math.round(this.restY + y + M.lift.room - bottom)));
   }
 
   /** The panel is `h` tall: puts everything in place and plays the entrance. `rows` rise in one after another. */
@@ -365,7 +378,7 @@ export class Sheet {
     this.dim.clear().rect(0, 0, l.width, l.height).fill(palette.ink6);
     this.box.x = (l.width - this.bw) / 2;
     this.restY = l.height - l.safe.bottom - LY.bottom - this.h;
-    if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY;
+    if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
   }
 
   /** A DOM screen (the profile) covers the canvas and the canvas rests: for the sheet's time the canvas lies over it,

@@ -218,3 +218,18 @@ async def test_the_ones_too_big_go_back_into_the_queue_once_and_only_they(
     assert (await peek_of(sessionmaker, ready)).state == "ready"
     async with sessionmaker() as session:
         assert await Uow(session).peeks.retry_big(now) == 0
+
+
+async def test_a_piece_cut_again_replaces_its_old_picture(sessionmaker, tmp_path: Path) -> None:
+    link_id = await add(sessionmaker, POST.format(30), file_id="stored")
+    bot = FakeBot(clip(tmp_path / "v.mp4", 1))
+    await step(bot, sessionmaker, config(tmp_path))
+    old = (await peek_of(sessionmaker, link_id)).token
+    async with sessionmaker() as session:  # put back into the queue (alembic z8peekrecut)
+        row = await session.get(VideoPeek, link_id)
+        row.state, row.attempts, row.next_at = "failed", 0, datetime(2000, 1, 1)
+        await session.commit()
+    await step(bot, sessionmaker, config(tmp_path))
+    row = await peek_of(sessionmaker, link_id)
+    assert row.state == "ready" and row.token != old
+    assert [p.name for p in (tmp_path / "peeks").iterdir()] == [f"{row.token}.webp"]

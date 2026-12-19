@@ -63,3 +63,19 @@ export async function nightSpot(page: Page): Promise<{ x: number; y: number }> {
   const r = await probe<{ doorLock: { x: number; y: number } }>(page, "hook", "homeRects");
   return r.doorLock;
 }
+
+/** Past the chest of five and more videos: it waits for a tap (owner 2026-12-19: only a tap opens it, never the wait),
+ * so the hint is tapped while it shows; resolves once the deck's counter («1 / 5») is up. */
+export async function throughChest(page: Page, timeout = 40_000): Promise<void> {
+  const { MESSAGES } = await import("./langs");
+  const hints = new Set(Object.values(MESSAGES).map((m) => m["chest.tapToOpen"].replace(/\s+/g, " ").toLowerCase()));
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const ts = await texts(page);
+    if (ts.some((t) => /^\p{Nd}+\s*\/\s*\p{Nd}+$/u.test(t.text.replace(/\s+/g, " ")))) return;
+    const hint = ts.find((t) => hints.has(t.text.replace(/\s+/g, " ").toLowerCase()) && !t.off);
+    if (hint) await page.mouse.click(hint.x + hint.w / 2, hint.y + hint.h / 2);
+    await page.waitForTimeout(250);
+  }
+  throw new Error("the deck did not come after the chest");
+}

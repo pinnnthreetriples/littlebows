@@ -1,7 +1,8 @@
-// The hint card of a tutorial step: the gold-framed panel with the words (some in gold), a lamp button under them and a tail
-// pointing at the lit window. It sits in the free room beside the window (below it, above it, or at its side) and shrinks to
-// fit when the room is small, never under the card's own minimum scale (so its letters stay readable). With no room at all it
-// stands over the screen's dimmed part or the lit window's edge, never over the boxes it is told to keep clear (`over`).
+// The hint card of a tutorial step: the gold-framed panel with the words (some in gold), a lamp button under them (none when the
+// step's own action is a tap on the lit object) and a tail pointing at the lit window. It sits in the free room beside the
+// window (below it, above it, or at its side) and shrinks to fit when the room is small, never under the card's own minimum
+// scale (so its letters stay readable). With no room at all it stands over the screen's dimmed part or the lit window's edge,
+// never over the boxes it is told to keep clear (`over`).
 import { Container, Graphics } from "pixi.js";
 import { introLook } from "../../design/parts/intro";
 import { palette } from "../../design/tokens";
@@ -21,7 +22,7 @@ export class Card extends Container {
   /** everything of the card (the entrance moves this, while the card itself is placed and scaled) */
   readonly body = new Container({ label: "introCardBody" });
   private words: Words;
-  private button: LampButton;
+  private button: LampButton | null;
   private frame: Frame | null = null;
   private tail = new Graphics();
   private cw = 0;
@@ -31,11 +32,11 @@ export class Card extends Container {
   /** the card's natural height at its width */
   private ch = 0;
 
-  constructor(text: string, button: string, onTap: () => void) {
+  constructor(text: string, button?: string, onTap?: () => void) {
     super({ label: "introCard" });
     this.words = new Words(text);
-    this.button = new LampButton(button, C.button.w, { onTap });
-    this.body.addChild(this.words, this.button, this.tail);
+    this.button = button ? new LampButton(button, C.button.w, { onTap }) : null;
+    this.body.addChild(this.words, ...(this.button ? [this.button] : []), this.tail);
     this.addChild(this.body);
   }
 
@@ -46,12 +47,13 @@ export class Card extends Container {
     this.laid = this.tight;
     const P = this.tight ? C.tight : C;
     const text = this.words.layout(w - P.padX * 2);
-    this.ch = P.padTop + text.h + P.gap + this.button.h + P.padBottom;
+    const b = this.button;
+    this.ch = P.padTop + text.h + (b ? P.gap + b.h : 0) + (b ? P.padBottom : P.padTop);
     this.frame?.destroy({ children: true });
     this.frame = panel(w, this.ch, C.border);
     this.body.addChildAt(this.frame, 0);
     this.words.position.set(w / 2, P.padTop);
-    this.button.position.set(w / 2, P.padTop + text.h + P.gap + this.button.h / 2);
+    b?.position.set(w / 2, P.padTop + text.h + P.gap + b.h / 2);
   }
 
   /** the panel's box on the screen (without the tail, which points into the window on purpose) */
@@ -150,6 +152,6 @@ export class Card extends Container {
   }
 
   update(t: number): void {
-    this.button.update(t);
+    this.button?.update(t);
   }
 }

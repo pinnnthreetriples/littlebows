@@ -685,7 +685,7 @@ class Home implements Scene {
       this.tickX = Math.round(x0);
       this.tickRun.y = H.layout.ticker.midY;
       const F = H.tickerBar.fade;
-      this.tickMask.texture = edgeFade(Math.round(colW), H.tickerBar.h, F.inset, F.len);
+      this.tickMask.texture = edgeFade(Math.max(1, Math.round(colW)), H.tickerBar.h, F.inset, F.len);
       this.tickMask.position.set(0, 0);
       const [, , lo, lon, ro, ron] = this.tick.children as Sprite[];
       lo.position.set(H.layout.ticker.lampX, H.layout.ticker.midY);
@@ -1044,6 +1044,12 @@ class Home implements Scene {
     this.stops.push(() => this.askCall?.kill());
     const show = dev("show");
     if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
+    // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
+    // (?auto=room: through the door into the secret room, which spins by itself the same way)
+    const auto = dev("auto");
+    const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
+    if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
+    else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
     const held = takeHeld();
     if (held) {
@@ -1167,18 +1173,18 @@ class Home implements Scene {
     gsap.to(this.wheel.root, { alpha: H.timing.dimAlpha, duration: H.timing.fade });
     this.gameUI.alpha = 0;
     await this.openDeck(p).catch((e) => this.deckFailed(e));
-    gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade });
+    gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade, overwrite: true });
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
   }
 
   private lastDeck: Prize | null = null;
   /** The chest with the won videos (games/chest/open.ts) over the home. */
-  private async openDeck(p: Prize): Promise<void> {
+  private async openDeck(p: Prize, covered?: () => void): Promise<void> {
     this.chestOpen = true;
     this.lastDeck = p;
     let entered = false;
     try {
-      entered = await openDeck(this.root, this.L, p);
+      entered = await openDeck(this.root, this.L, p, covered);
       this.deckRetried = false;
     } finally {
       this.chestOpen = false;
@@ -1496,11 +1502,11 @@ class Home implements Scene {
     const prize = r?.prize ?? this.wheel["prizes" as never as keyof WheelView] as never;
     const p = r?.prize ?? getSectors()[index].prize;
     void prize;
-    const pp = this.prizeScreen(index);
-    const s = this.stageFit;
-    const from = { x: (pp.x - s.x) / s.s, y: (pp.y - s.y) / s.s, s: (this.wheel.root.scale.x * this.wheel.g.iconK) / s.s };
+    // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
+    const s = this.stageFit, at = this.wheel.prizeAt(index), wr = this.wheel.root;
+    const from = { x: (wr.x + at.x * wr.scale.x - s.x) / s.s, y: (wr.y + this.page.y + at.y * wr.scale.y - s.y) / s.s, s: (at.k * wr.scale.x) / s.s, rot: at.rot, rig: true };
     await acquire("win", "wheelGame");
-    take(this.wheel, p);
+    take(this.wheel);
     // the window opens: the «УДАЧИ!» lamp goes; the numbers the win adds are counted first, so the window says the
     // tries after the credit and offers the next spin by what the player has now (a newbie read «+3 ПОПЫТКИ» over
     // «Всего попыток: 0»)
@@ -1519,18 +1525,22 @@ class Home implements Scene {
     gsap.to(this.under, { v: 0, duration: P.underOut.duration, delay: P.underOut.delay, overwrite: true });
     const act = await win.result;
     popOverlay("win");
-    win.dispose();
     this.win = null;
     setTeleScene("wheel");
     giveBack(this.wheel);
-    // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
-    if (act === "open" && p.kind === "video") await this.openDeck(p).catch((e) => this.deckFailed(e));
-    gsap.to(this.wheel.root, { alpha: 1, duration: P.back });
+    // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys); the window
+    // (its dark still on) goes once the chest's shade covers it
+    let dropped = false;
+    const drop = () => void (dropped || ((dropped = true), win.dispose()));
+    if (act === "open" && p.kind === "video") await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
+    drop();
+    // overwrite: a window closed at once must not let its dim (it starts late) come after this
+    gsap.to(this.wheel.root, { alpha: 1, duration: P.back, overwrite: true });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
-    if (act === "again") {
+    if (act === "again" || (dev("auto") !== null && dev("auto") !== "room")) {
       if (this.busy) this.againNext = true;
       else void this.spin();
     }

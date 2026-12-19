@@ -1,6 +1,6 @@
 """Cuts the blurred piece of a video: three short moments of it, eight frames each, as one picture
 (a sheet of 6 × 4 cells of 160 px, row by row) that the game plays at 10 frames a second. The blur
-is strong and grain is added: the piece hints at the video and never shows it.
+and the grain added over it make the piece hint at the video, never show it.
 
 ffmpeg comes with the Python package imageio-ffmpeg (a static build in the wheel), so the server
 gets it from `uv sync` like any other dependency; it runs at the lowest priority, one thread.
@@ -20,7 +20,9 @@ COLS, ROWS = 6, 4
 PER = 8  # frames of one moment
 FPS = 10
 AT = (0.25, 0.5, 0.75)  # where the three moments start, as parts of the video's length
-BLUR = 6.0  # the «strong» blur the owner chose on the mockup of 17.12
+# The «medium» blur of the mockup of 17.12: the owner chose the strong one (6) then and asked for less
+# on 19.12. The pieces cut before were cut again (alembic z8peekrecut).
+BLUR = 3.0
 GRAIN = 4.5
 QUALITY = 72
 SECONDS = 120  # one ffmpeg run may take this long
