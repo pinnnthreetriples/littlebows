@@ -51,8 +51,8 @@ export function clashes(t: TextReport[]): string[] {
   return out;
 }
 
-/** Goes to the home's night slide (the secret room's wheel, a swipe from the day's) and gives the middle of its wheel on the
- * screen: tapping it with a key pops the door out and takes the way in. */
+/** Goes to the home's night slide (the secret room's door, a swipe from the day wheel) and gives the door's lock on the
+ * screen: tapping the door with a key takes the way in. */
 export async function nightSpot(page: Page): Promise<{ x: number; y: number }> {
   await probe(page, "hook", "homeSlideTo", 1);
   await page.waitForFunction(() => {
@@ -60,6 +60,6 @@ export async function nightSpot(page: Page): Promise<{ x: number; y: number }> {
     return !!s && s.slide === 1 && s.p === 1;
   }, null, { timeout: 20_000 });
   await page.waitForTimeout(400);
-  const r = await probe<{ nightHeart: { x: number; y: number } }>(page, "hook", "homeRects");
-  return r.nightHeart;
+  const r = await probe<{ doorLock: { x: number; y: number } }>(page, "hook", "homeRects");
+  return r.doorLock;
 }

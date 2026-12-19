@@ -72,7 +72,6 @@ const es: Messages = {
   "deck.sumBoth": "Los vídeos llegarán al chat, las llaves abren la sala secreta",
   "room.title": "SALA SECRETA",
   "room.needKey": "FALTA LLAVE",
-  "home.enter": "ENTRAR",
   "room.keyOpens": "Una llave abre la sala secreta.",
   "room.ok": "A LA RUEDA",
   "lure.win": "GANA ESTRELLAS",

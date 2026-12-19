@@ -1,9 +1,9 @@
-// THE HOME'S SECOND SLIDE: the secret room's night wheel under its own sky, a swipe away from the day wheel (owner 2026-12-19).
-// Both wheels ride a turntable driven by ONE progress value `p` (0 day … 1 night) that a finger and the snap both set: they roll
-// as they move, the sky dissolves in with depth (scenes/homeSky.ts), the ticket hops out and the plaque pops in.
-// An EDGE TAB (a capsule half behind the screen's edge at the wheel's middle, a chevron pointing out) is the way to the other
-// slide. With a key the night wheel is alive and a tap on it (or the plaque) pops the DOOR out of its heart
-// and takes the way in (fx/portal.ts); without one it is as bright, a big key floats over its hub and a ribbon across it says «НУЖЕН КЛЮЧ»; a tap shakes them.
+// THE HOME'S SECOND SLIDE: the secret room's DOOR under the room's own sky, a swipe away from the day wheel (owner 2026-12-19).
+// The wheel and the door ride a turntable driven by ONE progress value `p` (0 day … 1 night) that a finger and the snap both
+// set: the wheel rolls away, the sky dissolves in with depth (scenes/homeSky.ts), the ticket hops out and the door's key tag
+// pops in. An EDGE TAB on the day slide (a capsule half behind the screen's edge at the wheel's middle) is the way to the
+// door; the way back is the swipe. The door is as tall as the wheel with its crown and stand. With a key it is alive and a
+// tap takes the way in (fx/portal.ts); without one it stands dark and locked, a tap knocks and opens how a key is got.
 // Every look value: design/parts/slide.ts.
 import gsap from "gsap";
 import { Color, Container, Rectangle, Sprite } from "pixi.js";
@@ -13,23 +13,20 @@ import { ease, palette, touch } from "../design/tokens";
 import { slideLook } from "../design/parts/slide";
 import { homeLook as H } from "../design/parts/home";
 import { roomLook } from "../design/parts/room";
+import { portalLook } from "../design/parts/portal";
 import { pedestalLook } from "../design/parts/pedestal";
 import { wheelLook } from "../design/parts/wheel";
 import { clamp01, D2R, lerp, outBack, smooth, TAU } from "../fx/curves";
 import { sparks, type Emitter } from "../fx/particles";
-import { glow as glowTex, haloNight, rays as raysTex, ring as ringTex } from "../fx/textures";
+import { haloNight, rays as raysTex, ring as ringTex } from "../fx/textures";
 import type { DoorSpot } from "../fx/portal";
-import { WheelView } from "../games/wheel/view";
+import type { WheelView } from "../games/wheel/view";
 import { RO } from "../games/wheel/geometry";
-import { pic, pressable } from "../ui/pixi/kit";
-import { Ribbon } from "../ui/pixi/ribbon";
-import { uiLook } from "../design/parts/ui";
-import { t as tr } from "../services/i18n";
+import { pressable } from "../ui/pixi/kit";
 import { HomeDoor } from "./homeDoor";
-import { EdgeTab, NightCta } from "./homeNightCta";
+import { EdgeTab, KeyTag } from "./homeNightCta";
 import { Sky } from "./homeSky";
-import { getRoom, getWallet, keysShown } from "../services/game";
-import { tickFast } from "../games/wheel/round";
+import { getWallet, keysShown } from "../services/game";
 
 const S = slideLook;
 const grey = (k: number): number => new Color([k, k, k]).toNumber();
@@ -72,9 +69,9 @@ export interface SlideHost {
 export class NightSlide {
   /** the sky and its sweep: the screen's, under the page */
   readonly sky = new Sky();
-  /** the night wheel with its light, clouds and the door: in the page, under the ticket */
+  /** the door with its light: in the page, under the ticket */
   readonly below = new Container({ label: "nightBelow" });
-  /** the plaque, the tap zones and the edge tabs: in the page, over the ticket */
+  /** the key tag, the tap zone and the edge tab: in the page, over the ticket */
   readonly above = new Container({ label: "nightAbove" });
   /** 0 day … 1 night (a spring may take it a hair past the ends) */
   p = 0;
@@ -89,24 +86,15 @@ export class NightSlide {
   /** a swipe started on the hero and is horizontal: the page's scroll leaves the touch alone */
   claimed = false;
 
-  private wheel: WheelView;
-  private holder = new Container({ label: "nightWheel" });
   private back = new Container({ label: "nightLight" });
   private halo = new Sprite(haloNight());
   private rays: Sprite[] = [];
-  private lockGlow = new Sprite(glowTex());
-  private lockShadow = new Sprite(glowTex());
-  /** no key: the sign over the wheel (the floating key, the ribbon) */
-  private lock = new Container({ label: "needKey" });
-  private keyBox = new Container({ label: "bigKey" });
-  private ribbon: Ribbon;
-  private cta = new NightCta();
-  /** the tabs: to the night (on the day slide) and to the day (on the night slide); at the screen's right and left edges, mirrored for right-to-left */
-  private tabs: { night: EdgeTab; day: EdgeTab } | null = null;
-  private zones = { night: new Container({ label: "nightTap" }), plaque: new Container({ label: "plaqueTap" }) };
-  private door: HomeDoor | null = null;
+  private door: HomeDoor;
+  private tag = new KeyTag();
+  /** the way to the door, at the screen's edge on the day slide (the left edge for right-to-left) */
+  private tab = new EdgeTab(1, () => void this.goTo(1));
+  private zone = new Container({ label: "doorTap" });
   private ring = new Sprite(ringTex());
-  private flare = new Sprite(haloNight());
   private f: SlideFrame | null = null;
   private t = 0;
   /** layout results */
@@ -114,7 +102,9 @@ export class NightSlide {
   private sN = 1;
   private D = 0;
   private tabOn = false;
-  /** the wheels' last rolls (the rim turns by the change) */
+  /** the door's lock on the page (the ring and the sparks leave it) */
+  private lockAt = { x: 0, y: 0 };
+  /** the day wheel's last roll (the rim turns by the change) */
   private rollD = 0;
   /** the touch on the hero, before it is told horizontal or vertical */
   private down: { id: number; x: number; y: number; p0: number; samples: { x: number; t: number }[]; decided: boolean } | null = null;
@@ -125,16 +115,12 @@ export class NightSlide {
   /** the snap's spring: where to, its speed (p/s), who waits for it */
   private spring: { to: 0 | 1; v: number; done: (() => void)[] } | null = null;
   private settledAt = 0;
-  /** the lock's scale and alpha; the entry's step back */
-  private lk = { s: 1, a: 1 };
-  private step = { v: 0 };
   private awake = false;
   private inited = false;
   private entering = false;
 
   constructor(private host: SlideHost) {
-    this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
-    // the night wheel: its light, the wheel, the veil of sleep, the padlock
+    // the light behind the door
     this.halo.anchor.set(0.5);
     this.halo.blendMode = "add";
     this.back.addChild(this.halo);
@@ -146,40 +132,17 @@ export class NightSlide {
       this.rays.push(r);
       this.back.addChild(r);
     }
-    // no key: a big key floats over the hub in its own light, and the game's ribbon across the wheel says «НУЖЕН КЛЮЧ»
-    const L = S.sleep, ro = this.wheel.ro;
-    this.lockShadow.anchor.set(0.5);
-    this.lockShadow.tint = palette[L.key.shadow.color];
-    this.lockShadow.width = this.lockShadow.height = ro * L.key.shadow.w;
-    this.lockShadow.alpha = L.key.shadow.alpha;
-    this.lockGlow.anchor.set(0.5);
-    this.lockGlow.blendMode = "add";
-    this.lockGlow.tint = palette[L.key.glow.tint];
-    this.lockGlow.width = this.lockGlow.height = ro * L.key.glow.w;
-    const key = pic("nt_key_xl", ro * L.key.w);
-    key.rotation = L.key.tilt * D2R;
-    this.keyBox.addChild(this.lockShadow, this.lockGlow, key);
-    this.keyBox.y = ro * L.key.y;
-    const RB = uiLook.ribbon, bandH = (RB.band.w * RB.band.texH) / RB.band.texW;
-    this.ribbon = new Ribbon(tr("room.needKey"), L.ribbon.tone);
-    this.ribbon.pivot.set(RB.face.cx, RB.band.pad + bandH / 2);
-    this.ribbon.scale.set((ro * L.ribbon.w) / RB.band.w);
-    this.ribbon.y = ro * L.ribbon.y;
-    this.lock.addChild(this.keyBox, this.ribbon);
-    this.holder.addChild(this.wheel.root, this.lock);
+    // the big pictures when the way in's are already decoded (they are put on the GPU only for as long as they show)
+    this.door = new HomeDoor(isLoaded("portal"));
+    this.door.visible = false;
     this.ring.anchor.set(0.5);
     this.ring.blendMode = "add";
     this.ring.alpha = 0;
-    this.flare.anchor.set(0.5);
-    this.flare.blendMode = "add";
-    this.flare.alpha = 0;
-    this.below.addChild(this.back, this.holder, this.ring, this.flare);
-    this.tabs = { night: new EdgeTab(1, 1, () => void this.goTo(1)), day: new EdgeTab(0, -1, () => void this.goTo(0)) };
-    // the tap zones (page coordinates; their areas are set by the layout)
-    pressable(this.zones.night, () => this.tapNight(), { scale: 1 });
-    pressable(this.zones.plaque, () => this.tapNight(), { scale: 1 });
-    for (const z of Object.values(this.zones)) z.eventMode = "none";
-    this.above.addChild(this.zones.night, this.zones.plaque, this.cta, this.tabs.night, this.tabs.day);
+    this.below.addChild(this.back, this.door, this.ring);
+    // the tap zone (page coordinates; its area is the door's, set by the layout)
+    pressable(this.zone, () => this.tapDoor(), { scale: 1 });
+    this.zone.eventMode = "none";
+    this.above.addChild(this.zone, this.tag, this.tab);
     this.syncKeys();
   }
 
@@ -187,39 +150,31 @@ export class NightSlide {
   layout(f: SlideFrame): void {
     this.f = f;
     this.rim = RO * f.s;
-    this.sN = (f.s * RO) / this.wheel.ro;
+    this.sN = (f.s * RO) / (wheelLook.night.rim.outer * wheelLook.night.unit);
     const sr = S.turn.rest;
-    // the tabs stand at the screen's edges: only where the hero has the whole width
+    // the tab stands at the screen's edge: only where the hero has the whole width
     this.tabOn = !f.land && Math.abs(f.W - f.hw) <= S.tab.maxGap;
     // from the middle to where the neighbour waits, out of the screen (in a wide window: just out of the hero)
     this.D = (f.land ? f.hw / 2 : Math.max(f.hw / 2, f.W - f.cx)) + this.rim * sr;
     this.sky.layout({ W: f.W, H: f.H, wy: f.wy, wheelK: this.sN, rtl: f.rtl });
-    // the stand: the room's, as much of it as the hero's foot leaves room for
-    const foot = f.wy + this.footUnits() * this.sN;
-    this.wheel.stand!.ped.v = clamp01(1 - Math.max(0, foot - f.bot) / S.stand.over);
-    // the light behind the wheel
+    // the light behind the door
     this.halo.width = this.halo.height = S.light.halo * f.hw;
     for (const r of this.rays) r.width = r.height = S.light.rays * f.hw;
-    // the tabs: their edges
-    if (this.tabs) {
-      const right = f.rtl ? this.tabs.day : this.tabs.night, left = f.rtl ? this.tabs.night : this.tabs.day;
-      right.edge = f.W;
-      left.edge = 0;
-      right.y = left.y = f.wy;
-    }
-    this.zones.night.hitArea = { contains: (x: number, y: number) => Math.hypot(x - f.cx, y - f.wy) <= this.rim };
-    // the plaque stands where the ticket does, its widest face inside the screen
-    const half = (S.plaque.w / 2) * f.cta.s, ctaX = Math.max(half + S.plaque.edge, Math.min(f.W - half - S.plaque.edge, f.cta.x));
-    const pw = Math.max(touch.min, half * 2), ph = Math.max(touch.min, (S.plaque.h + S.plaque.tag.y) * f.cta.s);
-    this.zones.plaque.hitArea = new Rectangle(ctaX - pw / 2, f.cta.y - ph / 2, pw, ph);
-    this.cta.position.set(ctaX, f.cta.y);
-    this.door?.position.set(f.cx, f.wy);
+    this.tab.side = f.rtl ? -1 : 1;
+    this.tab.edge = f.rtl ? 0 : f.W;
+    this.tab.y = f.wy;
+    // a tap anywhere on the door
+    const B = this.doorBox(f), L = portalLook.door.frame, w = Math.max(touch.min, (B.tall * L.w) / L.h);
+    this.zone.hitArea = new Rectangle(f.cx - w / 2, f.wy - B.up, w, B.tall);
     this.update(0, this.t, this.q);
   }
 
-  /** how far under its heart the night wheel's stand goes, in the wheel's units */
-  private footUnits(): number {
-    return pedestalLook.layout.night.foot * wheelLook.night.unit;
+  /** The door stands from over the wheel's rim down to where the room's wheel's stand would end (the hero's foot at most):
+   *  as tall as the day wheel with its crown and stand. `up` and `down` from the wheel's heart, px. */
+  private doorBox(f: SlideFrame): { up: number; down: number; tall: number } {
+    const foot = pedestalLook.layout.night.foot * wheelLook.night.unit * this.sN;
+    const up = S.door.top * this.rim, down = Math.min(f.wy + foot, f.bot) - f.wy;
+    return { up, down, tall: up + down };
   }
 
   // ---------------------------------------------------------------- the frame
@@ -232,48 +187,27 @@ export class NightSlide {
     this.stepSpring(dt / 1000);
     const eps = S.snap.eps, p = this.p, pc = clamp01(p), dir = f.rtl ? -1 : 1;
     const ui = 1 - smooth(0, S.game.fade, q);
-    // ---- the turntable: the wheels' places, sizes, brightness, and the roll of their rims
+    // ---- the turntable: the wheel's and the door's places, sizes, brightness, and the roll of the wheel's rim
     const dayK = lerp(1, S.turn.rest, p), nightK = lerp(S.turn.rest, 1, p);
     const dayX = f.cx - dir * p * this.D, nightX = f.cx + dir * (1 - p) * this.D;
     const e = smooth(S.turn.dimEase[0], S.turn.dimEase[1], pc);
-    // the rims roll by the way travelled over their radius; the roll is 0 where a wheel rests (the day's at p = 0, the night's
-    // at p = 1), so each lands on its own rest angle: the night's stands as in the room (theta 0), the day's as it always did
-    const dayRoll = (dayX - f.cx) / (this.rim * dayK), nightRoll = (nightX - f.cx) / (this.rim * nightK);
-    const W = this.wheel;
+    // the rim rolls by the way travelled over its radius; the roll is 0 where the wheel rests (p = 0), so it lands as it stood
+    const dayRoll = (dayX - f.cx) / (this.rim * dayK);
     this.dayState = { x: dayX, k: dayK, grey: lerp(1, S.turn.dim, e), roll: dayRoll - this.rollD, on: pc < 1 - eps };
     this.rollD = dayRoll;
-    W.S.theta = nightRoll;
     const nightOn = pc > eps || this.warming;
-    this.holder.visible = this.back.visible = nightOn;
-    this.holder.alpha = pc > eps ? Math.max(S.swipe.warm, smooth(0, S.turn.fade, pc)) : S.swipe.warm;
-    this.holder.position.set(nightX, f.wy);
-    const stepBack = lerp(1, S.entry.back.scale, this.step.v);
-    this.holder.scale.set(this.sN * nightK * stepBack);
-    // coming in it is a touch dim, at the door a touch more
-    W.root.tint = grey(lerp(S.turn.dim, 1, e) * lerp(1, S.entry.back.dim, this.step.v));
-    if (nightOn) W.update(dt, t);
-    // ---- the light behind the wheel, the lock on the hub
+    // ---- the light behind the door
+    this.back.visible = nightOn;
     this.back.position.set(nightX, f.wy);
     this.halo.alpha = S.light.haloAlpha * pc;
     this.rays[0].rotation = (t / H.life2.rays1S) * TAU;
     this.rays[1].rotation = H.life.ray2Phase - (t / H.life2.rays2S) * TAU;
     this.rays.forEach((r, i) => (r.alpha = (i ? H.life2.ray2Alpha : H.life2.ray1Alpha) * pc));
-    this.lock.visible = this.lk.a > eps;
-    this.lock.alpha = this.lk.a;
-    const L = S.sleep;
-    this.lock.scale.set(this.lk.s);
-    if (this.lock.visible && nightOn) {
-      this.ribbon.update(t);
-      const bob = Math.sin((t / L.key.period) * TAU);
-      this.keyBox.y = (L.key.y + L.key.bob * bob) * W.ro;
-      this.keyBox.rotation = L.key.sway * D2R * Math.sin((t / L.key.period) * TAU + L.key.phase);
-      this.lockGlow.alpha = L.key.glow.alpha * (1 - L.key.glow.amp * (0.5 + 0.5 * Math.cos((t / L.key.glow.period) * TAU)));
-    }
-    // ---- the sky and its sweep, the day backdrop that goes under it
+    // ---- the sky, the day backdrop that goes under it
     this.sky.set(p, this.host.fx, this.warming ? S.swipe.warm : 0);
     this.dayBackdrop = pc < 1 - eps;
     this.dayShare = 1 - smooth(S.sky.fade[0], S.sky.fade[1], pc);
-    // ---- the ticker's lamps, the main button's swap
+    // ---- the ticker's lamps, the ticket's hop out
     const lampTint = mixTint(palette.white, palette[S.lamps.tint], pc);
     for (const l of this.host.day.lamps) l.tint = lampTint;
     const out = 1 - smooth(0, S.swap.at, pc), into = smooth(S.swap.at, 1, pc);
@@ -281,27 +215,36 @@ export class NightSlide {
     this.host.day.ticket.scale.set(out);
     this.host.day.ticket.rotation = (1 - out) * S.swap.spin * D2R * dir;
     this.host.day.ticket.alpha = out;
-    this.cta.visible = into > eps && ui > eps;
-    this.cta.scale.set(f.cta.s * outBack(into));
-    this.cta.rotation = (1 - into) * -S.swap.spin * D2R * dir;
-    this.cta.alpha = clamp01(into * 2);
-    this.cta.live(t);
-    // ---- the edge tabs: the way to the other slide slides out as the slide comes to rest and in as the other leaves
-    const tabs = this.tabs!;
-    const outK = this.tabOn ? 1 - smooth(0, S.tab.outAt, pc) : 0, inK = this.tabOn ? smooth(S.tab.inAt, 1, pc) : 0;
-    const lit = this.host.lit();
-    tabs.night.live(outK * ui, t, lit);
-    tabs.day.live(inK * ui, t, lit);
-    // ---- the tap zones
+    // ---- the door (while the way in has it, it is the way's: fx/portal.ts)
+    const B = this.doorBox(f), L = portalLook.door, R = roomLook.door.layout;
+    const doorY = f.wy + (B.down - B.up) / 2, px = (B.tall * nightK) / L.frame.h;
+    this.lockAt = { x: nightX, y: doorY + (L.lock.y - L.frame.h / 2) * px };
+    const door = this.door;
+    if (!this.entering) {
+      door.visible = nightOn;
+      // warmed (its pictures go to the GPU) at a whisper, then in over the first of the move
+      door.alpha = pc > eps ? Math.max(S.swipe.warm, smooth(0, S.turn.fade, pc)) : S.swipe.warm;
+      door.setLocked(!this.awake);
+      door.position.set(nightX, doorY);
+      door.baseY = doorY;
+      door.scale.set((B.tall / (R.frame.h * R.restScale)) * nightK);
+    }
+    if (door.visible) door.update(t);
+    // ---- the key tag under the lock: it pops in where the ticket hopped out
+    this.tag.visible = into > eps && ui > eps;
+    this.tag.position.set(nightX, this.lockAt.y + (L.lock.ring / 2) * px + S.keyTag.under * f.cta.s);
+    this.tag.scale.set(f.cta.s * outBack(into));
+    this.tag.rotation = (1 - into) * -S.swap.spin * D2R * dir;
+    this.tag.alpha = clamp01(into * 2);
+    this.tag.live(t);
+    // ---- the edge tab: the way to the door slides in as the day slide leaves
+    this.tab.live((this.tabOn ? 1 - smooth(0, S.tab.outAt, pc) : 0) * ui, t, this.host.lit());
+    // ---- the taps
     this.above.alpha = ui;
     this.above.visible = ui > eps;
     const still = !this.moving && !this.entering && q <= 0 && this.host.can();
-    this.zones.night.eventMode = still && this.rest === 1 ? "static" : "none";
-    this.zones.plaque.eventMode = this.awake ? this.zones.night.eventMode : "none";
-    tabs.night.eventMode = still && this.tabOn && this.rest === 0 ? "static" : "none";
-    tabs.day.eventMode = still && this.tabOn && this.rest === 1 ? "static" : "none";
-    // ---- the door
-    if (this.door?.visible) this.door.update(t);
+    this.zone.eventMode = still && this.rest === 1 ? "static" : "none";
+    this.tab.eventMode = still && this.tabOn && this.rest === 0 ? "static" : "none";
   }
 
   /** what the home's frame reads for the day wheel (it applies them after it has placed it) */
@@ -469,7 +412,7 @@ export class NightSlide {
     this.p = p;
   }
 
-  /** the slide has come: its wheel's stars, a tick, the jewel's spring */
+  /** the slide has come: a ring of stars, a tick */
   private arrived(slide: 0 | 1): void {
     if (slide === this.settledAt) return;
     this.settledAt = slide;
@@ -481,179 +424,79 @@ export class NightSlide {
   }
 
   // ---------------------------------------------------------------- keys
-  /** The wallet's keys changed (or the owner's practice): the wheel wakes or falls asleep, the plaque swaps. */
+  /** The wallet's keys changed (or the owner's practice): the tag's number; a first key wakes the door. */
   syncKeys(): void {
     const n = keysShown(getWallet().keys);
-    this.cta.setKeys(n);
+    this.tag.setKeys(n);
     const awake = n > 0;
     if (this.inited && awake === this.awake) return;
     const seen = this.inited && this.rest === 1 && this.p >= 1 - S.snap.eps && this.q <= 0;
     this.inited = true;
     this.awake = awake;
-    this.cta.show(awake, !seen);
-    gsap.killTweensOf(this.lk);
-    if (!seen) {
-      this.lk.s = 1;
-      this.lk.a = awake ? 0 : 1;
-      return;
-    }
-    const f = this.f;
-    if (awake) {
-      // a key: the lock bursts open, the lamps run a wave
-      const K = S.wake;
-      gsap.to(this.lk, { s: K.lock.to, a: 0, duration: K.lock.duration, ease: K.lock.ease });
-      if (f) sparks(this.host.fx, f.cx, f.wy + this.host.pageY(), K.sparks, K.power);
-      this.ringBurst(K.ring.to, K.ring.duration);
-      this.wave();
-      haptic("tick");
-    } else {
-      const K = S.sleepAgain;
-      gsap.fromTo(this.lk, { s: K.from, a: 0 }, { s: 1, a: 1, duration: K.duration, ease: K.ease });
-    }
+    if (seen && awake) this.greet();
   }
 
-  /** the lamps light in a running wave */
-  private wave(): void {
-    const s = this.wheel.S;
-    s.lamps = "win";
-    s.winT = this.t;
-    s.flashAll = 1;
-    gsap.delayedCall(S.wake.wave, () => (s.lamps = "idle"));
-  }
-
-  private ringBurst(to: number, duration: number): void {
-    const f = this.f;
-    if (!f) return;
-    const r = this.ring;
-    r.position.set(f.cx, f.wy);
+  /** sparks and a ring leave the lock: the first key has come, or the player is back from the room */
+  private greet(): void {
+    const K = S.wake, at = this.lockAt, r = this.ring;
+    sparks(this.host.fx, at.x, at.y + this.host.pageY(), K.sparks, K.power);
+    r.position.set(at.x, at.y);
     r.width = r.height = 0;
     gsap.killTweensOf(r);
-    r.alpha = S.entry.ring.alpha;
-    const size = this.rim * 2 * to;
-    gsap.to(r, { width: size, height: size, duration, ease: ease.out });
-    gsap.to(r, { alpha: 0, duration, ease: ease.in });
+    r.alpha = K.ring.alpha;
+    const size = this.rim * 2 * K.ring.to;
+    gsap.to(r, { width: size, height: size, duration: K.ring.duration, ease: ease.out });
+    gsap.to(r, { alpha: 0, duration: K.ring.duration, ease: ease.in });
+    haptic("tick");
   }
 
   // ---------------------------------------------------------------- the way in
-  /** A tap on the night wheel or the plaque. */
-  private tapNight(): void {
+  /** A tap on the door: with a key the way in; without one it knocks, its tag shakes, then the sheet says how a key is got. */
+  private tapDoor(): void {
     if (this.entering || !this.can()) return;
-    if (this.awake) this.host.enter();
-    else {
-      this.shake();
-      haptic("error");
-      this.host.noKey();
-    }
+    if (this.awake) return this.host.enter();
+    gsap.fromTo(this.tag.pivot, { x: S.knock.x }, { x: 0, duration: S.knock.duration, ease: S.knock.ease });
+    this.door.knock();
+    haptic("error");
+    gsap.delayedCall(roomLook.door.locked.knock.sheet, () => this.host.noKey());
   }
 
-  /** no key: the padlock shakes (the door's old knock) */
-  shake(): void {
-    gsap.fromTo(this.lock, { x: S.knock.x * this.wheel.ro }, { x: 0, duration: S.knock.duration, ease: S.knock.ease });
-  }
-
-  /**
-   * The door pops out of the wheel's heart: the wheel steps back and dims, the door grows on a back-out spring with a flare
-   * and a ring of sparks. Resolves with the spot the way in (fx/portal.ts) flies from, once the door stands.
-   */
-  async popDoor(): Promise<DoorSpot> {
-    const f = this.f!, E = S.entry;
+  /** The way in starts: the spot the way (fx/portal.ts) takes the door from; from here the door is the way's. */
+  openDoor(): DoorSpot {
     this.entering = true;
-    const door = (this.door ??= this.buildDoor());
-    const k = (E.size * this.rim * 2) / (roomLook.door.layout.frame.h * roomLook.door.layout.restScale);
-    door.visible = true;
-    door.position.set(f.cx, f.wy);
-    door.baseY = f.wy;
-    door.scale.set(0);
-    const place = (): void => void door.position.set(this.holder.x, f.wy);
-    place();
-    const tl = gsap.timeline();
-    tl.to(this.step, { v: 1, duration: E.back.duration, ease: E.back.ease }, 0);
-    tl.to(door.scale, { x: k, y: k, duration: E.pop.duration, ease: E.pop.ease }, E.pop.at);
-    tl.call(() => {
-      haptic("big");
-      sparks(this.host.fx, f.cx, f.wy + this.host.pageY(), E.sparks.count, E.sparks.power);
-      this.ringBurst(E.ring.to, E.ring.duration);
-      this.flareUp();
-    }, [], E.pop.at);
-    tl.set({}, {}, E.pop.at + E.pop.duration + E.hold);
-    await tl;
-    const me = this;
-    const away = { value: false };
+    const me = this, door = this.door, away = { value: false };
     return {
       frameAt: () => door.frameAt(),
-      keyAt: () => me.cta.keyAt(),
-      dimKey: (a: number) => me.cta.dimKey(a),
+      keyAt: () => me.tag.keyAt(),
+      dimKey: (a: number) => me.tag.dimKey(a),
       get away() {
         return away.value;
       },
       set away(v: boolean) {
         away.value = v;
-        // the trip is away with the door; if it is called back (the room did not build) the door goes into the wheel again
+        // the trip is away with the door; if it is called back (the room did not build) the door stands again
         if (v) door.visible = false;
-        else me.popBack();
+        else me.closeDoor();
       },
     };
   }
 
-  /** a flare out of the hub as the door pops */
-  private flareUp(): void {
-    const f = this.f, r = this.flare;
-    if (!f) return;
-    r.position.set(f.cx, f.wy);
-    r.width = r.height = this.rim * 2 * S.entry.flare.size;
-    gsap.killTweensOf(r);
-    gsap.fromTo(r, { alpha: S.entry.flare.alpha }, { alpha: 0, duration: S.entry.flare.duration, ease: S.entry.flare.ease });
-  }
-
-  private buildDoor(): HomeDoor {
-    // the big pictures when the way in's are already decoded (they are put on the GPU only for as long as they show)
-    const d = new HomeDoor(() => undefined, isLoaded("portal"));
-    d.bare();
-    d.visible = false;
-    this.below.addChild(d);
-    return d;
-  }
-
-  /** the entry did not happen: the door goes back into the wheel, the wheel steps forward */
-  undoEntry(): void {
-    this.popBack();
-  }
-
-  private popBack(): void {
-    const door = this.door, E = S.entry;
-    if (!door) {
-      this.entering = false;
-      return;
-    }
-    door.visible = true;
-    this.cta.dimKey(1);
-    const tl = gsap.timeline({ onComplete: () => {
-      door.visible = false;
-      this.entering = false;
-    } });
-    tl.to(door.scale, { x: 0, y: 0, duration: E.undo.duration, ease: E.undo.ease }, 0);
-    tl.to(this.step, { v: 0, duration: E.back.duration, ease: E.back.ease }, 0);
-  }
-
-  /** back from the room: the wheel stands as before, the door is in the wheel; the lamps and the plaque greet the player */
-  afterRoom(): void {
+  /** the entry did not happen, or the player is back from the room: the door stands on its slide again */
+  closeDoor(): void {
     this.entering = false;
-    gsap.killTweensOf([this.step, this.door?.scale].filter(Boolean) as object[]);
-    this.step.v = 0;
-    if (this.door) this.door.visible = false;
-    this.cta.dimKey(1);
-    const f = this.f;
-    if (!f || this.rest !== 1) return;
-    sparks(this.host.fx, f.cx, f.wy + this.host.pageY(), S.entry.greet.sparks, S.entry.greet.power);
-    this.wave();
-    this.ringBurst(S.wake.ring.to, S.wake.ring.duration);
+    this.tag.dimKey(1);
+  }
+
+  /** back from the room: the door greets the player */
+  afterRoom(): void {
+    this.closeDoor();
+    if (this.f && this.rest === 1) this.greet();
   }
 
   /** the way to the night (the edge tab) on the screen: the tutorial's last step lights it */
   spots(): { x: number; y: number; w: number; h: number }[] {
-    const t = this.tabs?.night;
-    const f = this.f;
-    if (!t || !f) return [];
+    const t = this.tab, f = this.f;
+    if (!f) return [];
     // no edge next to the hero (a wide window): the hero's own side edge at the wheel's middle stands for the way
     if (!this.tabOn) {
       const zw = Math.max(touch.min, S.tab.visible), tall = this.rim * S.tab.zoneRims, y = this.host.pageY();
@@ -665,17 +508,15 @@ export class NightSlide {
     return [{ x, y: b.y, w: Math.max(0, r - x), h: b.height }];
   }
 
-  /** the checks: the plaque and the edge tabs on the screen (null while a tab is out of sight) */
-  rects(): { cta: Rectangle; tab: Rectangle | null; heart: { x: number; y: number } } {
-    const t = this.rest === 1 ? this.tabs?.day : this.tabs?.night;
-    const f = this.f!;
-    return { cta: this.cta.bodies(), tab: t?.visible ? t.body() : null, heart: { x: f.cx, y: f.wy + this.host.pageY() } };
+  /** the checks: the key tag and the edge tab on the screen (null while the tab is out of sight), the door's lock */
+  rects(): { keyTag: Rectangle; tab: Rectangle | null; lock: { x: number; y: number } } {
+    const t = this.tab, at = this.lockAt;
+    return { keyTag: this.tag.body(), tab: t.visible ? t.body() : null, lock: { x: at.x, y: at.y + this.host.pageY() } };
   }
 
   dispose(): void {
     this.stopSpring();
     this.warmCall?.kill();
-    gsap.killTweensOf([this.lk, this.step, this.ring, this.flare, this.lock]);
-    this.wheel.dispose();
+    gsap.killTweensOf([this.ring, this.tag.pivot]);
   }
 }

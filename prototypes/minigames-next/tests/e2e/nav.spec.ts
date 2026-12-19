@@ -72,7 +72,7 @@ test("the game with no tries and almost enough stars (18 of 20) → «ПОЧТИ
     await tap(p, 195, 393, 2500);
     expect((await texts(p)).map((t) => t.text).join(" ")).toMatch(/ПОЧТИ ХВАТАЕТ/);
   }, 3));
-test("the night wheel (door) → the room and back", ({ page }) => path(page, "keys=2&found=1", async (p) => { const s = await nightSpot(p); await tap(p, s.x, s.y, 7000); }));
+test("the door → the room and back", ({ page }) => path(page, "keys=2&found=1", async (p) => { const s = await nightSpot(p); await tap(p, s.x, s.y, 7000); }));
 test("a win window → back to the home", ({ page }) => path(page, "keys=0&show=1", (p) => p.waitForTimeout(4000)));
 test("the deck (chest opened from a win) → back to the home", ({ page }) =>
   path(page, "keys=0&show=4", async (p) => {

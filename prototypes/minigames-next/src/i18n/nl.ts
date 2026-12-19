@@ -72,7 +72,6 @@ const nl: Messages = {
   "deck.sumBoth": "De video's komen in de chat, de sleutels openen de geheime kamer",
   "room.title": "GEHEIME KAMER",
   "room.needKey": "SLEUTEL NODIG",
-  "home.enter": "BINNEN",
   "room.keyOpens": "Een sleutel opent de geheime kamer.",
   "room.ok": "NAAR HET RAD",
   "lure.win": "WIN STERREN",

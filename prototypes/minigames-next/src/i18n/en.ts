@@ -72,7 +72,6 @@ const en: Messages = {
   "deck.sumBoth": "Videos will arrive in the chat, keys open the secret room",
   "room.title": "SECRET ROOM",
   "room.needKey": "KEY NEEDED",
-  "home.enter": "ENTER",
   "room.keyOpens": "A key opens the secret room.",
   "room.ok": "TO THE WHEEL",
   "lure.win": "WIN STARS",

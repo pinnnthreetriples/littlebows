@@ -1083,7 +1083,7 @@ class Home implements Scene {
     // back on the home from the profile or the room; the first time the numbers have only just come with the start
     if (this.visited) {
       back();
-      // back from the room: the wheel stands as before and greets the player
+      // back from the room: the door stands on its slide and greets the player
       this.night?.afterRoom();
     }
     this.visited = true;
@@ -1117,9 +1117,9 @@ class Home implements Scene {
       plate: this.offer.visible ? { x: this.offer.x, y: this.offer.y + this.page.y, w: this.offer.w, h: H.offerBar.h } : null,
       ticket: box(this.bodyOutline().map((p) => this.badgeInner.toGlobal(p))),
       tag: box(ends.flatMap((p) => [{ x: p.x - rx, y: p.y - ry }, { x: p.x + rx, y: p.y + ry }])),
-      cta: n && r(n.cta),
+      keyTag: n && r(n.keyTag),
       tab: n?.tab ? r(n.tab) : null,
-      nightHeart: n ? n.heart : null,
+      doorLock: n ? n.lock : null,
       wheel: { x: this.wheel.root.x - rim, y: this.wheel.root.y + this.page.y - rim, w: rim * 2, h: rim * 2 },
       cards: box(this.games.children.flatMap((c) => {
         const b = (c as Container & { p: { fr: Container } }).p.fr.getBounds();
@@ -1537,7 +1537,7 @@ class Home implements Scene {
   }
 
   // ------------------------------------------------------------------ the secret room: the second slide
-  /** The night slide (the secret room's wheel, a swipe from the day's; owner 2026-12-19) is there from the start, asleep for
+  /** The night slide (the secret room's door, a swipe from the day wheel; owner 2026-12-19) is there from the start, locked for
    *  a newbie (owner 2026-12-15: two newbies took a room that came only with the first key for a fault). The «room found» mark
    *  is written as before: once there is a key. Its promise is the slide's arrival (the tutorial's last step lights it). */
   private maybeNight(): Promise<void> {
@@ -1621,7 +1621,7 @@ class Home implements Scene {
     return [ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
   }
 
-  /** The way into the room, the tap on the night wheel (or its plaque) with a key: the door pops out of the wheel's heart, the
+  /** The way into the room, the tap on the door with a key: the
    *  key flies to its lock, the lock opens, the leaves open, the blue tunnel carries the player in (fx/portal.ts). */
   private async openRoom(): Promise<void> {
     const n = this.night;
@@ -1630,23 +1630,23 @@ class Home implements Scene {
     let way: Way | null = null;
     try {
       void ready("room", { portal: true });
-      const spot = await n.popDoor();
+      const spot = n.openDoor();
       try {
         way = await enterRoom(spot, this.L);
       } catch (e) {
-        // the way's pictures did not come: the door goes back into the wheel
-        n.undoEntry();
+        // the way's pictures did not come: the door stands again
+        n.closeDoor();
         throw e;
       }
       await go("room", { portal: true }, way);
     } finally {
-      // the room failed to build, or the navigation refused: the door goes back into the wheel, nothing is left hanging
+      // the room failed to build, or the navigation refused: the door stands again, nothing is left hanging
       way?.cancel();
       this.busy = false;
     }
   }
 
-  /** The tap on the sleeping night wheel (its padlock has shaken): «НУЖЕН КЛЮЧ» says how a key is got (a video sold in the chest);
+  /** The tap on the locked door (it has knocked): «НУЖЕН КЛЮЧ» says how a key is got (a video sold in the chest);
    *  once the room is known, it shows what it gives, and the way there leads through the game's wheel. */
   private async noKey(): Promise<void> {
     if (this.busy || this.mode !== "home") return;

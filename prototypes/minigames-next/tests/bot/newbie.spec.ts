@@ -16,7 +16,7 @@ const seen = (page: Page, re: RegExp, timeout = 20_000) =>
   expect.poll(async () => (await words(page)).some((t) => re.test(t)), { timeout, message: `a text ${re} on the stage` }).toBe(true);
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
 interface Box { x: number; y: number; w: number; h: number }
-const rects = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("homeRects")) as Promise<{ cta: Box | null; wheel: Box; cards: Box }>;
+const rects = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("homeRects")) as Promise<{ keyTag: Box | null; wheel: Box; cards: Box }>;
 const tap = (page: Page, b: Box) => page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
 
 const roomHub = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("roomHub")) as Promise<{ x: number; y: number; r: number } | undefined>;
@@ -55,13 +55,13 @@ test("room: without a key the stone opens «НУЖЕН КЛЮЧ», nothing is as
   expect(w.count("/api/room/spin")).toBe(0);
 });
 
-test("door: a newbie's night wheel sleeps under its padlock; a tap says how to get a key; the found mark waits for one", async ({ page }) => {
+test("door: a newbie's door stands locked; a tap says how to get a key; the found mark waits for one", async ({ page }) => {
   await installTelegram(page);
   // with a discount on its plate: «НА ОДНУ ПОКУПКУ ОБЫЧНЫХ ВИДЕО» in the report's picture of the home
   await mockServer(page, stateBody({ keys: 0, offer: { percent: 25, left: 3600, scope: "video" } }));
   await openGame(page);
   await home(page);
-  await expect.poll(async () => !!(await rects(page)).cta, { timeout: 15_000, message: "the night slide on a newbie's home" }).toBe(true);
+  await expect.poll(async () => !!(await rects(page)).keyTag, { timeout: 15_000, message: "the night slide on a newbie's home" }).toBe(true);
   await settle(page);
   await shot(page, "home");
   expect(await page.evaluate(() => localStorage.getItem("lbRoom.found")), "no mark without a key").toBeNull();

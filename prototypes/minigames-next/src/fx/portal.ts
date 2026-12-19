@@ -1,6 +1,6 @@
 // The way into the secret room and back (design/parts/portal.ts holds every number).
 // IN: the key leaves the door's counter, flies into the lock, presses in and turns it with a spring; at the click the
-// dial turns, the bolts slide back, the rubies light; the lock bursts into light, the leaves swing open onto a star
+// dial turns, the rubies light; the lock bursts into light, the leaves swing open onto a star
 // tunnel, the camera dives through the arch and flies down the tunnel; the tunnel opens around the room's wheel.
 // IN WITHOUT A DOOR (`enterBlue`, from the deck's summary and the first key): the same blue, born at a point.
 // BACK (no door): the wheel's heart flares and opens into a round warm tunnel over the screen; a moment down it,
@@ -19,7 +19,7 @@ import type { Show } from "../core/nav";
 import { palette } from "../design/tokens";
 import { portalLook } from "../design/parts/portal";
 import { Emitter, sparks } from "./particles";
-import { glow, ring as ringTex } from "./textures";
+import { glow, rays as raysTex, ring as ringTex } from "./textures";
 import { Tunnel } from "./tunnel";
 import { D2R } from "./curves";
 
@@ -89,18 +89,23 @@ export class PortalDoor extends Container {
   private leaves: PerspectiveMesh[] = [];
   private sides: Sprite[] = [];
   seam = new Sprite(glow());
-  bolts: Sprite[] = [];
   lock = new Container({ label: "lock" });
-  ring: Sprite;
+  /** the ring with its four rubies' lights (they turn with it) */
+  ring = new Container({ label: "lockRing" });
+  lockRubies: Sprite[] = [];
+  lockOns: Sprite[] = [];
   star: Sprite;
   bow: Sprite;
-  keyGlow = new Sprite(glow());
+  /** the fan of rays behind the lock as it charges */
+  aura = new Sprite(raysTex("lockAura", D.lock.aura.color, D.lock.aura.rays));
   /** the shadow the key casts into the keyhole as it goes in */
   shade = new Sprite(glow());
   /** the ring that leaves the lock at the click */
   clickRing = new Sprite(ringTex());
   frame: Sprite;
   rubies: Sprite[] = [];
+  /** each stone lit from inside (the picture over it) */
+  rubyOns: Sprite[] = [];
   runner = new Sprite(glow());
   burst: Sprite;
   flare: Sprite;
@@ -129,26 +134,35 @@ export class PortalDoor extends Container {
     this.seam.tint = palette.gold3;
     this.seam.position.set(O.cx, (O.top + O.bottom) / 2);
     this.seam.alpha = 0;
-    for (const b of D.bolts) {
-      const s = new Sprite(tex("dr2_bolt"));
-      s.anchor.set(0.5);
-      s.scale.set(b.w / s.texture.width);
-      s.position.set(O.cx, b.y);
-      this.bolts.push(s);
+    const ringPic = new Sprite(tex("dr2_lock_ring"));
+    this.ring.addChild(ringPic);
+    for (const [fx0, fy0] of D.lockRubies) {
+      const g = new Sprite(glow()), on = new Sprite(tex("dr2_ruby_on"));
+      g.blendMode = "add";
+      g.tint = palette[D.rubyTint];
+      g.scale.set((D.rubyGlow * D.lockRuby) / g.texture.width);
+      on.scale.set(D.lockRubyOn / on.texture.width);
+      for (const s of [g, on]) {
+        s.anchor.set(0.5);
+        s.position.set(fx0 * L.ring, fy0 * L.ring);
+        s.alpha = 0;
+      }
+      this.lockRubies.push(g);
+      this.lockOns.push(on);
+      this.ring.addChild(on, g);
     }
-    this.ring = new Sprite(tex("dr2_lock_ring"));
     this.star = new Sprite(tex("dr2_lock_star"));
     this.bow = new Sprite(tex("dr2_key_bow"));
-    for (const [s, w] of [[this.ring, L.ring], [this.star, L.star], [this.bow, L.bow], [this.keyGlow, L.keyhole.glow]] as const) {
+    for (const [s, w] of [[ringPic, L.ring], [this.star, L.star], [this.bow, L.bow]] as const) {
       s.anchor.set(0.5);
       s.scale.set(w / s.texture.width);
     }
-    this.keyGlow.blendMode = "add";
-    this.keyGlow.tint = palette.gold3;
-    this.keyGlow.alpha = 0;
-    this.keyGlow.y = L.keyhole.y;
+    this.aura.anchor.set(0.5);
+    this.aura.blendMode = "add";
+    this.aura.alpha = 0;
+    this.aura.width = this.aura.height = L.aura.from;
     this.shade.anchor.set(0.5);
-    this.shade.scale.set(L.keyhole.glow / this.shade.texture.width);
+    this.shade.scale.set(L.keyhole.shade / this.shade.texture.width);
     this.shade.tint = palette.ink6;
     this.shade.alpha = 0;
     this.shade.y = L.keyhole.y;
@@ -159,17 +173,29 @@ export class PortalDoor extends Container {
     this.clickRing.scale.set(E.click.ring.size / this.clickRing.texture.width);
     this.bow.alpha = 0;
     this.lock.position.set(L.x, L.y);
-    this.lock.addChild(this.ring, this.star, this.shade, this.keyGlow, this.clickRing, this.bow);
+    const back = new Graphics().circle(0, L.keyhole.y, L.keyhole.back / 2).fill(palette[L.keyhole.backColor]);
+    this.lock.addChild(this.aura, back, this.ring, this.star, this.shade, this.clickRing, this.bow);
     this.frame = new Sprite(tex("dr2_frame"));
     this.frame.scale.set(D.frame.w / this.frame.texture.width);
     for (const [x, y] of D.rubies) {
-      const r = new Sprite(tex("dr2_ruby_lit"));
+      const r = new Sprite(glow());
       r.anchor.set(0.5);
       r.scale.set(D.rubyGlow / r.texture.width);
       r.blendMode = "add";
+      r.tint = palette[D.rubyTint];
       r.position.set(x, y);
       r.alpha = 0;
       this.rubies.push(r);
+      const crown = this.rubyOns.length === (D.rubies.length - 1) >> 1;
+      const c = new Sprite(tex(crown ? "dr2_crown_on" : "dr2_ruby_on"));
+      c.anchor.set(0.5);
+      if (crown) {
+        c.width = D.crownOn.w;
+        c.height = D.crownOn.h;
+      } else c.scale.set(D.rubyOn / c.texture.width);
+      c.position.set(x, y);
+      c.alpha = 0;
+      this.rubyOns.push(c);
     }
     this.runner.anchor.set(0.5);
     this.runner.blendMode = "add";
@@ -194,7 +220,7 @@ export class PortalDoor extends Container {
       s.alpha = 0;
       this.shafts.push(s);
     }
-    this.addChild(this.arch, ...this.leaves, ...this.sides, this.seam, ...this.bolts, this.lock, this.frame, ...this.shafts, ...this.rubies, this.runner, this.burst, this.flare);
+    this.addChild(this.arch, ...this.leaves, ...this.sides, this.seam, this.lock, this.frame, ...this.shafts, ...this.rubyOns, ...this.rubies, this.runner, this.burst, this.flare);
     this.shape();
   }
 
@@ -456,7 +482,7 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   };
   const run = new Run(trip, owner, home);
   const { tl } = run;
-  // tap: the door squashes and rebounds, the home goes dark
+  // tap: the door gives a touch and springs back, the home goes dark
   const T = E.tap;
   tl.to(trip.dim, { alpha: E.dim.alpha, duration: E.dim.duration, ease: E.dim.ease }, 0);
   tl.to(dr.scale, { x: T.squash[0], y: T.squash[1], duration: T.down, ease: T.downEase }, 0);
@@ -507,7 +533,6 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
       fx.add({ art: i % 2 ? "fx_star" : "fx_glint", x, y, vx: -Math.cos(a) * (S.from / S.duration), vy: -Math.sin(a) * (S.from / S.duration), g: 0, size: S.size[0] + Math.random() * (S.size[1] - S.size[0]), life: S.duration });
     }
   }, [], S.at);
-  tl.to(dr.keyGlow, { alpha: 1, duration: S.duration, ease: S.ease }, S.at);
   // in: the shaft shortens into the keyhole (it goes away from us), the hole darkens under it, the bow takes its place
   const I = K.insert;
   tl.to(key.scale, { x: (keyEnd * I.shrink) / kw, duration: I.duration, ease: I.ease }, I.at);
@@ -525,28 +550,64 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   const U = E.turn;
   tl.to(dr.bow, { rotation: U.bowDeg * D2R, duration: U.duration, ease: U.ease }, U.at);
   tl.to(dr.bow.scale, { x: bow0, y: bow0, duration: U.springBack.duration, ease: U.springBack.ease }, U.at);
-  // THE CLICK: a flash in the lock, a ring, sparks, a tick; the dial turns, the star opens, the bolts slide back, the
+  // THE CLICK: a flash in the lock, a ring, sparks, a tick; the dial turns, the
   // rubies light, a light runs round the arch
   const C = E.click;
-  const g0 = dr.keyGlow.scale.x;
   tl.call(() => {
     haptic("tap");
     const p = dr.toGlobal({ x: D.lock.x, y: D.lock.y });
     sparks(fx, p.x, p.y, C.sparks.n, C.sparks.power);
   }, [], C.at);
-  tl.to(dr.keyGlow.scale, { x: g0 * C.flash.to, y: g0 * C.flash.to, duration: C.flash.up, ease: C.flash.ease }, C.at);
-  tl.to(dr.keyGlow.scale, { x: g0, y: g0, duration: C.flash.down, ease: C.flash.ease }, C.at + C.flash.up);
-  tl.fromTo(dr.clickRing, { alpha: C.ring.alpha }, { alpha: 0, duration: C.ring.duration, ease: C.ring.ease }, C.at);
+  // (not drawn ahead of its time: a `fromTo` in a timeline shows its start at once unless told not to)
+  tl.fromTo(dr.clickRing, { alpha: C.ring.alpha }, { alpha: 0, duration: C.ring.duration, ease: C.ring.ease, immediateRender: false }, C.at);
   const r0 = dr.clickRing.scale.x;
   tl.fromTo(dr.clickRing.scale, { x: r0 * C.ring.from, y: r0 * C.ring.from }, { x: r0, y: r0, duration: C.ring.duration, ease: C.ring.ease }, C.at);
   tl.to(dr.ring, { rotation: U.ringDeg * D2R, duration: U.duration, ease: U.ringEase }, C.at);
   tl.to(dr.star, { rotation: U.starDeg * D2R, duration: U.duration, ease: U.ringEase }, C.at);
-  dr.bolts.forEach((b, i) => tl.to(b, { x: O.cx - D.bolts[i].w * D.boltSlide, duration: U.bolts.duration, ease: U.bolts.ease }, C.at));
+  // the lock's own four light with the crown, the last of the arch, and breathe too
+  const crownAt = C.at + ((dr.rubies.length - 1) >> 1) * U.rubies.each;
+  dr.lockRubies.forEach((r, i) => {
+    tl.to(r, { alpha: D.rubyAlpha, duration: U.rubies.duration, ease: U.rubies.ease }, crownAt);
+    tl.to(dr.lockOns[i], { alpha: 1, duration: U.rubies.duration, ease: U.rubies.ease }, crownAt);
+    const k = r.scale.x, Pu = D.rubyPulse;
+    tl.to(r.scale, { x: k * Pu.k, y: k * Pu.k, duration: Pu.beat, ease: Pu.ease, yoyo: true, repeat: -1 }, crownAt + U.rubies.duration + i * Pu.lag);
+  });
   dr.rubies.forEach((r, i) => {
     // both sides at once, from the bottom up to the crown
     const n = dr.rubies.length - 1, step = Math.min(i, n - i);
-    tl.to(r, { alpha: 1, duration: U.rubies.duration, ease: U.rubies.ease }, C.at + step * U.rubies.each);
+    tl.to(r, { alpha: D.rubyAlpha, duration: U.rubies.duration, ease: U.rubies.ease }, C.at + step * U.rubies.each);
+    tl.to(dr.rubyOns[i], { alpha: 1, duration: U.rubies.duration, ease: U.rubies.ease }, C.at + step * U.rubies.each);
+    // lit, it breathes
+    const k = r.scale.x, Pu = D.rubyPulse;
+    tl.to(r.scale, { x: k * Pu.k, y: k * Pu.k, duration: Pu.beat, ease: Pu.ease, yoyo: true, repeat: -1 }, C.at + step * U.rubies.each + U.rubies.duration + i * Pu.lag);
+    // a glint flashes on the stone as it lights
+    tl.call(() => {
+      const p = dr.toGlobal({ x: D.rubies[i][0], y: D.rubies[i][1] }), Gl = D.rubyGlint;
+      fx.add({ art: "fx_glint", x: p.x, y: p.y, size: Gl.size[0] + Math.random() * (Gl.size[1] - Gl.size[0]), life: Gl.life, g: 0, vx: 0, vy: 0 });
+    }, [], C.at + step * U.rubies.each);
+    // a tick in the hand as each pair lights; the crown's, the last, with sparks
+    if (i <= n - i) tl.call(() => {
+      haptic("tap");
+      if (i !== n - i) return;
+      const p = dr.toGlobal({ x: D.rubies[i][0], y: D.rubies[i][1] });
+      sparks(fx, p.x, p.y, U.crown.sparks, U.crown.power);
+    }, [], C.at + step * U.rubies.each);
   });
+  // the combination: the dial swings back the other way
+  tl.to(dr.ring, { rotation: U.dial.ringTo * D2R, duration: U.dial.duration, ease: U.dial.ease }, U.dial.at);
+  tl.to(dr.star, { rotation: U.dial.starTo * D2R, duration: U.dial.duration, ease: U.dial.ease }, U.dial.at);
+  // THE CHARGE: the lock winds up, its light and the seam's swell, the door trembles more and more
+  const G = E.charge;
+  tl.to(dr.ring, { rotation: G.ringTo * D2R, duration: G.duration, ease: G.ease }, G.at);
+  tl.to(dr.star, { rotation: G.starTo * D2R, duration: G.duration, ease: G.ease }, G.at);
+  // the light comes from behind the lock: a fan of rays grows and turns, the lock stays crisp before it
+  const Au = D.lock.aura;
+  tl.to(dr.aura, { alpha: Au.alpha, width: Au.to, height: Au.to, rotation: Au.turnDeg * D2R, duration: G.duration, ease: G.ease }, G.at);
+  tl.to(dr.seam.scale, { x: `*=${G.seam}`, duration: G.duration, ease: G.ease }, G.at);
+  trip.shake(tl, G.at, Array.from({ length: G.shakes + 1 }, (_, j) => {
+    const a = j === G.shakes ? 0 : (G.shake * (j + 1)) / G.shakes;
+    return [j % 2 ? a : -a, j % 3 ? -a / 2 : a / 2];
+  }), G.duration / G.shakes);
   const run1 = { u: 0 };
   tl.to(dr.runner, { alpha: 1, duration: U.rubies.duration }, C.at);
   tl.to(run1, {
@@ -579,31 +640,63 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   tl.to(dr.burst.scale, { x: 0, y: 0, duration: R.burst.down, ease: R.burst.downEase }, at + R.burst.up);
   tl.to(dr.lock.scale, { x: R.lock.to, y: R.lock.to, duration: R.lock.duration, ease: R.lock.ease }, at);
   tl.to(dr.lock, { alpha: 0, duration: R.lock.gone }, at);
-  for (const b of dr.bolts) tl.to(b, { alpha: 0, duration: R.lock.gone }, at);
-  tl.to(dr.seam, { alpha: 0, duration: R.lock.gone }, at);
   const op = { a: 0, b: 0 };
-  tl.to(op, { a: 1, duration: R.leaves.duration, ease: R.leaves.ease, onUpdate: () => { dr.open[0] = op.a; dr.shape(); } }, at);
-  tl.to(op, { b: 1, duration: R.leaves.duration, ease: R.leaves.ease, onUpdate: () => { dr.open[1] = op.b; dr.shape(); } }, at + R.leaves.lag);
-  tl.fromTo(dr.flare, { alpha: 1 }, { alpha: 0, duration: R.flare.duration, ease: R.flare.ease }, at);
+  // a crack first, held: the light pours through; then they swing wide
+  const Ck = R.leaves.crack, wide = at + Ck.duration + Ck.hold;
+  tl.to(op, { a: Ck.to, b: Ck.to, duration: Ck.duration, ease: Ck.ease, onUpdate: () => { dr.open[0] = op.a; dr.open[1] = op.b; dr.shape(); } }, at);
+  // the seam's light stays in the crack until the leaves go wide
+  tl.to(dr.seam, { alpha: 0, duration: R.lock.gone }, wide);
+  tl.to(op, { a: 1, duration: R.leaves.duration, ease: R.leaves.ease, onUpdate: () => { dr.open[0] = op.a; dr.shape(); } }, wide);
+  tl.to(op, { b: 1, duration: R.leaves.duration, ease: R.leaves.ease, onUpdate: () => { dr.open[1] = op.b; dr.shape(); } }, wide + R.leaves.lag);
+  tl.fromTo(dr.flare, { alpha: 1 }, { alpha: 0, duration: R.flare.duration, ease: R.flare.ease, immediateRender: false }, at);
   tl.fromTo(dr.flare.scale, { x: R.flare.w / dr.flare.texture.width / 2, y: R.flare.h / dr.flare.texture.height }, { x: (R.flare.w / dr.flare.texture.width) * 2, duration: R.flare.duration, ease: R.flare.ease }, at);
   for (const s of dr.shafts) {
     tl.to(s, { alpha: R.shafts.alpha, duration: R.lock.duration }, at);
-    tl.to(s, { alpha: 0, duration: R.shafts.duration, ease: R.shafts.ease }, at + R.lock.duration);
+    tl.to(s, { alpha: 0, duration: R.shafts.duration, ease: R.shafts.ease }, wide);
   }
   trip.shake(tl, at, R.shake, R.shakeStep);
   // the dive: into the arch, the door passes the screen's edges; then the tunnel is everything
   const V2 = E.dive;
-  const diveAt = at + V2.gap;
-  tl.call(() => (trip.diving = true), [], diveAt);
-  tl.to(hold.scale, { x: st.k * V2.scale, y: st.k * V2.scale, duration: V2.duration, ease: V2.ease }, diveAt);
-  tl.to(hold, { rotation: V2.spinDeg * D2R, duration: V2.duration, ease: V2.ease }, diveAt);
+  const Lg = E.lunge, pullAt = at + Lg.recoil.duration, pullEnd = pullAt + Lg.pull.duration;
+  const crossAt = pullAt + Lg.pull.duration * Lg.pull.cross;
+  // the tunnel's dive is at its fastest as we cross the doorway
+  const diveAt = crossAt - V2.duration;
+  // the dive begins with the spring forward: from there the door may pass the screen's edges
+  tl.call(() => (trip.diving = true), [], wide);
+  // the camera: it recoils as the leaves crack, springs forward as they swing wide, then lunges through
+  const front = st.k * E.stage.push.k;
+  tl.to(hold.scale, { x: front * Lg.recoil.k, y: front * Lg.recoil.k, duration: Lg.recoil.duration, ease: Lg.recoil.ease }, at);
+  // sucked in: one pull straight from the recoil, drawn in faster and faster, and whipped through the doorway
+  const back = front * Lg.recoil.k, grow = (st.k * Lg.pull.scale) / back, zoom = { p: 0 };
+  tl.to(zoom, { p: 1, duration: Lg.pull.duration, ease: Lg.pull.ease, onUpdate: () => hold.scale.set(back * Math.pow(grow, zoom.p)) }, pullAt);
+  // THE BURST, before the doorway: a jolt, and stars fly out of it past us
+  const Cr = Lg.cross, burstAt = pullAt + Lg.pull.duration * Lg.pull.burst;
+  trip.shake(tl, burstAt, Cr.shake, Cr.step);
+  tl.call(() => {
+    haptic("big");
+    const c = dr.toGlobal({ x: D.lock.x, y: D.lock.y });
+    for (let i = 0; i < Cr.stars; i++) {
+      const a = (i / Cr.stars) * Math.PI * 2 + Math.random() * Cr.fan, v = Cr.speed[0] + Math.random() * (Cr.speed[1] - Cr.speed[0]);
+      fx.add({ art: i % 2 ? "fx_star" : "fx_glint", x: c.x + Math.cos(a) * Cr.from, y: c.y + Math.sin(a) * Cr.from, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0, size: Cr.size[0] + Math.random() * (Cr.size[1] - Cr.size[0]), life: Cr.life });
+    }
+  }, [], burstAt);
+  // and everything round is sucked into the doorway: waves of stars spiral to its heart
+  const Sk = Lg.suck;
+  for (let wv = 0; wv < Sk.waves; wv++) tl.call(() => {
+    const c = dr.toGlobal({ x: D.lock.x, y: D.lock.y });
+    for (let i = 0; i < Sk.n; i++) {
+      const more = 1 + ((Sk.grow - 1) * wv) / (Sk.waves - 1);
+      const a = ((i + wv * Sk.turn) / Sk.n) * Math.PI * 2, d = (Sk.from[0] + Math.random() * (Sk.from[1] - Sk.from[0])) * more;
+      fx.add({ art: i % 2 ? "fx_star" : "fx_glint", x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, vx: (-Math.cos(a) * d) / Sk.life, vy: (-Math.sin(a) * d) / Sk.life, g: 0, size: (Sk.size[0] + Math.random() * (Sk.size[1] - Sk.size[0])) * more, life: Sk.life });
+    }
+  }, [], at + wv * Sk.every);
   tl.call(() => {
     dr.visible = false;
     tunnel.mask = null;
     dr.arch.visible = false;
     trip.dim.visible = false;
     trip.follow = false;
-  }, [], diveAt + V2.duration * V2.gone);
+  }, [], pullEnd);
   blue(run, trip, diveAt);
   return run.show(home);
 }

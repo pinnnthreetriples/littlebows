@@ -1,8 +1,8 @@
-// The home's two slides (owner 2026-12-19: «дверь не вписывается в интерфейс совсем»): the day wheel and, a swipe away, the
-// secret room's night wheel under its own sky. Everything that changes between them rides on ONE progress value p
-// (0 day … 1 night) that a finger and the snap both drive: the wheels on a turntable, the sky's sweep, the clouds, the lamps,
-// the main button. Every value of the look lives here (design system); the scene (scenes/homeSlide.ts) only runs them.
-import { ease, time } from "../tokens";
+// The home's two slides (owner 2026-12-19): the day wheel and, a swipe away, the secret room's DOOR under the room's own sky,
+// as tall as the wheel with its crown and stand. Everything that changes between them rides on ONE progress value p
+// (0 day … 1 night) that a finger and the snap both drive: the wheel and the door on a turntable, the sky, the lamps, the
+// ticket and the door's key tag. Every value of the look lives here (design system); the scene (scenes/homeSlide.ts) only runs them.
+import { time } from "../tokens";
 
 export const slideLook = {
   /** the swipe on the hero: the first `decide` px of a touch say horizontal (|dx| over `ratio` × |dy|) or vertical (the page
@@ -14,24 +14,25 @@ export const slideLook = {
    *  slightest give) that starts from the finger's own speed, so a flick and a slow drag both end in one move; `eps` of p
    *  and `still` p/s are «at rest»; a frame longer than `step` s is cut in steps, and counts as `longest` s at most */
   snap: { stiffness: 210, damping: 25, eps: 0.002, still: 0.03, step: 0.008, longest: 0.064, vMax: 9 },
-  /** the EDGE TAB (owner 2026-12-19, the way to the other slide): a capsule sticking out of the screen's edge at the wheel's
+  /** the EDGE TAB (owner 2026-12-19, the way to the door, on the day slide only: the door fills its slide's width, the way
+   *  back is the swipe): a capsule sticking out of the screen's edge at the wheel's
    *  middle, `visible` px of it in sight (the rest behind the edge), `w` × `h` in all; it gives a `nudge` px hop outward for
-   *  `len` of every `period` s; its light breathes. It slides out by p = `outAt` and the other one slides in from `inAt`.
-   *  Shown only where the hero has the screen's whole width (`maxGap`). The key (night) or the ruby (day) over the chevron. */
+   *  `len` of every `period` s; its light breathes. It slides out by p = `outAt`.
+   *  Shown only where the hero has the screen's whole width (`maxGap`). The key over the chevron. */
   tab: {
-    w: 94, h: 56, visible: 52, maxGap: 40, nudge: 3, period: 4, len: 0.16, outAt: 0.2, inAt: 0.8,
-    glow: { w: 116, h: 128, alpha: 0.85, period: 3.2, breath: 0.35, day: "gold5", night: "cyan2", lit: 0.25 },
+    w: 94, h: 56, visible: 52, maxGap: 40, nudge: 3, period: 4, len: 0.16, outAt: 0.2,
+    glow: { w: 116, h: 128, alpha: 0.85, period: 3.2, breath: 0.35, tint: "cyan2", lit: 0.25 },
     /** the contents stand on one axis at the capsule's middle, measured inward from the screen's edge: the picture nearest the
      *  wheel (`x` its middle), the arrow (`x`) between it and the edge, all inside the glass with room to spare */
-    icon: { night: "nt_key", day: "hb_ruby", pic: 22, x: 29 },
+    icon: { art: "nt_key", pic: 22, x: 29 },
     pointer: { w: 14, h: 20, line: 3, outline: 1.5, pts: [4, 4, 10, 10, 4, 16], fill: "white", edge: "violet12", x: 9 },
     /** the zone's height in px (at least `touch.min` anyway) */
     zone: 64,
     /** with no edge to stand at, the tutorial lights the hero's side edge this many rims tall */
     zoneRims: 1.4,
   },
-  /** the wheels on the turntable: at rest the neighbour is `rest` of its size and as bright as `dim`; the moving pair rolls
-   *  (the rim turns by the way it has travelled over the rim's radius) */
+  /** the wheel and the door on the turntable: at rest the neighbour is `rest` of its size and as bright as `dim`; the wheel
+   *  rolls as it moves (its rim turns by the way it has travelled over the rim's radius) */
   turn: { rest: 0.9, dim: 0.78, dimEase: [0, 1], fade: 0.06 },
   /** the night's sky (the room's own picture, nb_bg), laid as the room lays it: `row` is the share of the picture's height
    *  that stands at the wheel's heart, `perWheel` its scale for the wheel's (measured on the room), `cover` the overscan.
@@ -44,59 +45,26 @@ export const slideLook = {
     bloom: { size: 2.1, alpha: 0.34, travel: 0.5, from: "gold5", to: "cyan2" },
     stars: { per: 16, slow: 0.4, art: ["fx_glint", "fx_star"], size: [7, 16], life: [0.5, 1], drift: 70, down: 1.5, tint: ["white", "cyan1", "gold3"] },
   },
-  /** the light behind the night wheel: the room's glow and two ray fans (as the room's `burst`), at `halo` and `rays` times the
+  /** the light behind the door: the room's glow and two ray fans (as the room's `burst`), at `halo` and `rays` times the
    *  hero's width, as bright as the room's at home's ray alphas */
   light: { halo: 1.3, rays: 2.9, ray: "blue2", haloAlpha: 0.9 },
-  /** the stand under the wheel: it fades and sinks as less of the hero's foot is left for it (`over` px past the foot and it is gone) */
-  stand: { over: 40 },
   /** the lamps of the ticker band and the hero halo go from gold to this */
   lamps: { tint: "cyan2" },
-  /** the main button swap: the ticket hops out below this share of p (spin, shrink, fade), the plaque pops in above it */
-  swap: { at: 0.5, spin: 160, outAt: 0, popEase: "back.out(2.6)" },
-  /** no key: the wheel stays as bright as ever (it is the lure) and says so itself (owner 2026-12-19: «полностью переделай»,
-   *  no plaque, no lock on the hub): a big KEY (the room's, `w` rims wide, tilted `tilt` deg) floats over the hub (`y` rims
-   *  from the heart, bobbing `bob` rims every `period` s, swaying `sway` deg) in its own warm light on a soft shadow, and
-   *  the game's RIBBON (`tone`, its band `w` rims wide, `y` rims under the heart) says «НУЖЕН КЛЮЧ» across the wheel */
-  sleep: {
-    key: {
-      w: 0.86, tilt: -32, y: -0.16, bob: 0.03, period: 3.2, sway: 3, phase: 1.3,
-      shadow: { w: 1.25, alpha: 0.5, color: "night5" },
-      glow: { w: 1.7, tint: "gold5", alpha: 0.6, amp: 0.35, period: 2.4 },
-    },
-    ribbon: { tone: "legend", w: 1.5, y: 0.5 },
-  },
-  /** a key arrives: the padlock bursts open (grows, fades), the lamps run a wave for `wave` s */
-  wake: { lock: { to: 2.3, duration: 0.55, ease: ease.out }, wave: 1.6, sparks: 16, power: 1.3, ring: { to: 1.5, duration: 0.7 } },
-  /** the key is gone (spent in the room): the padlock falls back onto the hub */
-  sleepAgain: { from: 2.2, duration: 0.55, ease: ease.pop },
-  /** the plaque (the ticket's place, as big as the ticket; only with a key): the capsule, the word on it, the tag with the
-   *  key and its number hanging on its lower edge; it stays `edge` px inside the screen's side */
-  plaque: {
-    w: 150, h: 54, wordFit: 112, wordY: -2, edge: 8,
-    tag: { y: 36, minW: 58, keyPic: 22, gap: 3 },
-    glow: { w: 190, alpha: 0.5, tint: "cyan2", period: 2.4, amp: 0.3 },
-    pop: { from: 0.55, to: 1, duration: 0.45 },
-  },
-  /** the way in: the wheel steps back (`back` of its size, dimmed to `dim`), the door pops out of its heart (as tall as `size` of the rim's
-   *  width) on a back-out spring, a flare and a ring of sparks leave the hub */
-  entry: {
-    back: { scale: 0.9, dim: 0.72, duration: 0.35, ease: ease.out },
-    size: 0.52,
-    pop: { at: 0.08, duration: 0.6, ease: "back.out(2.4)" },
-    flare: { size: 1.25, alpha: 0.6, duration: 0.55, ease: ease.out },
-    sparks: { count: 12, reach: 0.5, step: 0.5236, power: 1 },
-    ring: { to: 1.6, duration: 0.6, alpha: 0.7 },
-    /** the door stands this long popped before the key flies (s) */
-    hold: 0.18,
-    /** back from the room: the plaque and the lamps greet the player */
-    greet: { sparks: 12, power: 1 },
-    /** the entry is refused (the room did not build): the door goes back into the wheel */
-    undo: { duration: 0.4, ease: ease.windup },
-  },
-  /** in the game's camera the tab and the plaque fade out over this much of its move */
+  /** the swap: the ticket hops out below this share of p (spin, shrink, fade), the door's key tag pops in above it */
+  swap: { at: 0.5, spin: 160 },
+  /** the first key arrives while the door is shown: the door wakes (design/parts/room.ts `locked`), a ring and sparks
+   *  leave its lock; back from the room it greets the player the same way */
+  wake: { sparks: 16, power: 1.3, ring: { to: 1.5, duration: 0.7, alpha: 0.7 } },
+  /** THE DOOR on its slide: it stands from `top` rims over the wheel's heart down to the wheel's stand's foot (as tall as
+   *  the day wheel with its crown and stand, so the two slides are one height) */
+  door: { top: 1.14 },
+  /** the KEY TAG on the door, `under` px under the lock's ring: a key and the keys' number, drawn at its own size; it
+   *  breathes by `breath` every `period` s and stays in the game's own tag look */
+  keyTag: { minW: 84, keyPic: 34, gap: 4, h: 38, pad: 14, under: 14, rest: 1, breath: 0.025, period: 2.4 },
+  /** in the game's camera the tab and the key tag fade out over this much of its move */
   game: { fade: 0.35 },
   /** the slide's settle: a ring of stars behind the arriving wheel */
-  arrive: { sparks: 14, power: 1.2, reach: 0.9 },
-  /** the lock shakes when a keyless player taps it: `knock` of the door (roomLook.door.knock) scaled to the wheel */
-  knock: { x: -0.045, duration: time.long4, ease: "elastic.out(1,.3)" },
+  arrive: { sparks: 14, power: 1.2 },
+  /** the key tag shakes `x` px when a keyless player taps the door (the door itself knocks: design/parts/room.ts) */
+  knock: { x: 9, duration: time.long4, ease: "elastic.out(1,.3)" },
 } as const;

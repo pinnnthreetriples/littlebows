@@ -1,4 +1,4 @@
-// THE DOOR OF THE SECRET ROOM: it pops out of the night wheel's heart on the home's second slide (scenes/homeSlide.ts)
+// THE DOOR OF THE SECRET ROOM: it stands on the home's second slide (scenes/homeSlide.ts), which takes its taps,
 // and is the one the way in opens (fx/portal.ts); the first key's scene shows a big one (games/chest/firstKey.ts) and its
 // flight through it (old shell/door.js). Built once the room bundle is in. The room itself is scenes/room.ts.
 import gsap from "gsap";
@@ -10,14 +10,13 @@ import { ease, palette } from "../design/tokens";
 import { roomLook } from "../design/parts/room";
 import { haloNight, glow as glowTex } from "../fx/textures";
 import { portalLook } from "../design/parts/portal";
-import { pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 
 /** The door of the secret room and the flight through it (old shell/door.js). Built once the room bundle is in. */
 export class HomeDoor extends Container {
   private glow = new Sprite(haloNight());
   private box = new Container({ label: "doorBox" });
-  /** the door picture in its own pixels (design/parts/portal.ts), scaled into the box's 300 × 374 */
+  /** the door picture in its own pixels (design/parts/portal.ts), scaled into the box's 300 × 401 */
   private art = new Container({ label: "doorArt" });
   private leaves: Sprite[] = [];
   /** a leaf's own width scale (shut) */
@@ -25,8 +24,17 @@ export class HomeDoor extends Container {
   private hole = new Container({ label: "hole" });
   private holeHalo = new Sprite(haloNight());
   private seam = new Sprite(glowTex());
+  private twinkles: Sprite[] = [];
+  private rubyGlows: Sprite[] = [];
+  /** the fire inside each stone (the lit picture over it) */
+  private rubyOns: Sprite[] = [];
+  private sky!: Sprite;
+  private frame!: Sprite;
+  private lockParts: Sprite[] = [];
+  private lockFlash = new Sprite(glowTex());
+  private isLocked = false;
   /** big: the pictures for a door shown large (the first-key scene); the home's own door is small */
-  constructor(onTap: () => void, big = false) {
+  constructor(big = false) {
     super({ label: "door" });
     const D = roomLook.door;
     const L = D.layout;
@@ -53,6 +61,7 @@ export class HomeDoor extends Container {
     sky.position.set(O.x0, O.top);
     sky.scale.set(k ** -1);
     this.art.addChild(sky);
+    this.sky = sky;
     const ov = P.leafOver;
     for (const side of [0, 1]) {
       const lf = new Sprite(name("dr2_leaf"));
@@ -83,31 +92,95 @@ export class HomeDoor extends Container {
       s.anchor.set(0.5);
       s.width = s.height = w;
     }
-    this.hole.addChild(this.holeHalo, ring, star);
+    this.lockParts = [ring, star];
+    this.frame = frame;
+    this.lockFlash.anchor.set(0.5);
+    this.lockFlash.blendMode = "add";
+    this.lockFlash.tint = palette[D.locked.knock.flash];
+    this.lockFlash.width = this.lockFlash.height = D.locked.knock.flashSize;
+    this.lockFlash.alpha = 0;
+    this.hole.addChild(this.holeHalo, ring, star, this.lockFlash);
+    // the lock's own four rubies glow like the frame's
+    for (const [fx0, fy0] of P.lockRubies) {
+      const g = new Sprite(glowTex());
+      g.anchor.set(0.5);
+      g.blendMode = "add";
+      g.tint = palette[P.rubyRest.tint];
+      g.width = g.height = P.rubyRest.size * P.lockRuby;
+      g.position.set(fx0 * P.lock.ring, fy0 * P.lock.ring);
+      const on = new Sprite(tex(big ? "dr2_ruby_on" : "dr2_ruby_on_s"));
+      on.anchor.set(0.5);
+      on.width = on.height = P.lockRubyOn;
+      on.position.copyFrom(g.position);
+      this.rubyGlows.push(g);
+      this.rubyOns.push(on);
+      this.hole.addChild(on, g);
+    }
     this.hole.position.set(P.lock.x, P.lock.y);
     this.art.addChild(this.seam, this.hole, frame);
+    // every ruby glows from inside
+    for (const [x, y] of P.rubies) {
+      const g = new Sprite(glowTex());
+      g.anchor.set(0.5);
+      g.blendMode = "add";
+      g.tint = palette[P.rubyRest.tint];
+      g.width = g.height = P.rubyRest.size;
+      g.position.set(x, y);
+      const crown = this.rubyGlows.length - P.lockRubies.length === (P.rubies.length - 1) >> 1;
+      const on = new Sprite(tex(crown ? (big ? "dr2_crown_on" : "dr2_crown_on_s") : big ? "dr2_ruby_on" : "dr2_ruby_on_s"));
+      on.anchor.set(0.5);
+      on.width = crown ? P.crownOn.w : P.rubyOn;
+      on.height = crown ? P.crownOn.h : P.rubyOn;
+      on.position.set(x, y);
+      this.rubyGlows.push(g);
+      this.rubyOns.push(on);
+      this.art.addChild(on, g);
+    }
+    // glints on the frame's rubies
+    for (let j = 0; j < D.idle.twinkle.n; j++) {
+      const g = new Sprite(tex("fx_glint"));
+      g.anchor.set(0.5);
+      g.blendMode = "add";
+      g.alpha = 0;
+      this.twinkles.push(g);
+      this.art.addChild(g);
+    }
     this.box.addChild(this.art);
     this.box.pivot.set(L.pivot.x, L.pivot.y);
     this.box.scale.set(L.restScale);
     this.glow.anchor.set(0.5);
     this.glow.width = this.glow.height = L.glowSize;
     this.glow.blendMode = "add";
-    // the press is on a layer of its own: `pressable` shrinks and releases to the scale its container had when it was made, and
-    // the home sets this door's own scale (the wheel's size) after that: released, the door would grow to its unscaled size
-    const press = new Container({ label: "doorPress" });
-    press.addChild(this.glow, this.box);
-    this.addChild(press);
-    pressable(press, onTap, { scale: L.press.scale, hit: { ...L.press.hit } });
+    this.addChild(this.glow, this.box);
+    // it takes no taps of its own
+    this.eventMode = "none";
+  }
+  /** no key: the door stands cold and dim, nothing glows; with a key it is its warm gold self */
+  setLocked(on: boolean): void {
+    if (on === this.isLocked) return;
+    this.isLocked = on;
+    const K = roomLook.door.locked, gold = on ? palette[K.tint] : palette.white;
+    for (const s of [this.frame, ...this.leaves, ...this.lockParts]) s.tint = gold;
+    this.sky.tint = on ? palette[K.sky] : palette.white;
+    this.glow.visible = !on;
+    this.seam.visible = !on;
+    this.holeHalo.visible = !on;
+    for (const g of [...this.twinkles, ...this.rubyGlows, ...this.rubyOns]) g.visible = !on;
+  }
+  /** a tap on the locked door: it jerks, the lock tries to turn and falls back, a red light blinks in it */
+  knock(): void {
+    const K = roomLook.door.locked.knock;
+    gsap.fromTo(this.box, { x: K.x }, { x: 0, duration: K.duration, ease: K.ease });
+    gsap.timeline()
+      .to(this.lockParts[0], { rotation: (K.turn * Math.PI) / 180, duration: K.turnIn, ease: ease.out })
+      .to(this.lockParts[0], { rotation: 0, duration: K.turnBack, ease: K.turnEase });
+    gsap.fromTo(this.lockFlash, { alpha: K.flashAlpha }, { alpha: 0, duration: K.flashOut, ease: ease.out });
   }
   /** the frame's centre on the screen and its scale (frame picture px → screen px) */
   frameAt(): { x: number; y: number; k: number } {
     const F = portalLook.door.frame;
     const p = this.art.toGlobal({ x: F.w / 2, y: F.h / 2 });
     return { x: p.x, y: p.y, k: this.art.worldTransform.a };
-  }
-  /** the door alone: it takes no taps (the home's tap is the night wheel's; the first key's scene has none) */
-  bare(): void {
-    this.eventMode = "none";
   }
   holeAt(): { x: number; y: number } {
     return this.hole.getGlobalPosition();
@@ -125,6 +198,21 @@ export class HomeDoor extends Container {
     this.seam.scale.x = (roomLook.door.layout.seam.w / this.art.scale.x / this.seam.texture.width) * (I.seamWidthBase + I.seamWidthAmp * (0.5 + 0.5 * Math.sin(t * I.seamSpeed)));
     this.hole.rotation = I.holeTurn * Math.sin(t * I.holeTurnSpeed);
     this.holeHalo.alpha = I.haloAlphaBase + I.haloAlphaAmp * Math.sin(t * I.haloSpeed);
+    const Rr = portalLook.door.rubyRest;
+    this.rubyGlows.forEach((g, j) => {
+      const w = 0.5 + 0.5 * Math.sin((t / Rr.period - j * Rr.step) * Math.PI * 2);
+      g.alpha = Rr.lo + (Rr.hi - Rr.lo) * w;
+      this.rubyOns[j].alpha = Rr.on[0] + (Rr.on[1] - Rr.on[0]) * w;
+    });
+    const W = I.twinkle, R = portalLook.door.rubies;
+    this.twinkles.forEach((g, j) => {
+      const ph = t / W.period + j / W.n, turn = Math.floor(ph), u = ph - turn, a = Math.sin(Math.PI * u);
+      const [x, y] = R[(turn * W.skip + j * W.skip + j) % R.length];
+      g.position.set(x, y);
+      g.alpha = a;
+      g.scale.set((W.size / g.texture.width) * a);
+      g.rotation = u * W.turn * Math.PI * 2;
+    });
   }
   baseY = 0;
   /**

@@ -33,17 +33,23 @@ export const roomLook = {
   },
   door: {
     layout: {
-      /** the door is drawn in a 300 × 374 box (its parts' places: design/parts/portal.ts, in the picture's own pixels);
+      /** the door is drawn in a 300 × 401 box (its parts' places: design/parts/portal.ts, in the picture's own pixels);
        *  the night through the doorway is the sky picture, this far down */
       skyShiftY: 0.3,
       seam: { w: 16 },
-      frame: { w: 300, h: 373 },
+      frame: { w: 300, h: 401 },
       hole: { halo: 134 },
-      pivot: { x: 150, y: 187 },
+      pivot: { x: 150, y: 200 },
       /** the door's resting scale on the home screen */
       restScale: 0.29,
       glowSize: 150,
-      press: { scale: 0.95, hit: { x: -52, y: -62, w: 104, h: 124 } },
+    },
+    /** LOCKED (no key): the gold and the night behind it go cold and dim (`tint`), nothing glows or glints. A tap
+     *  knocks: the door jerks `x` px side to side, the lock tries to turn `turn` degrees and falls back, a red light
+     *  blinks in it; the sheet opens `sheet` s later */
+    locked: {
+      tint: "violet3", sky: "violet6",
+      knock: { x: 9, duration: 0.5, ease: "elastic.out(1,.3)", turn: 16, turnIn: 0.1, turnBack: 0.32, turnEase: "back.out(3)", flash: "red6", flashAlpha: 0.9, flashSize: 520, flashOut: 0.45, sheet: 0.42 },
     },
     idle: {
       bobAmp: 3, bobPeriod: 3.6,
@@ -51,10 +57,12 @@ export const roomLook = {
       seamAlphaBase: 0.35, seamAlphaAmp: 0.6, seamSpeed: 2.6,
       seamWidthBase: 0.5, seamWidthAmp: 0.5,
       holeTurn: 0.08, holeTurnSpeed: 1.1,
-      haloAlphaBase: 0.6, haloAlphaAmp: 0.4, haloSpeed: 2.2,
+      // the keyhole stays dark at rest (owner 2026-12-19: no light in it); its halo only flares as a key turns
+      haloAlphaBase: 0, haloAlphaAmp: 0, haloSpeed: 2.2,
+      /** glints wander over the frame's rubies: this many at once, each one's life (s), its size in the picture's px,
+       *  how many rubies it skips to the next, its quarter turn while it lives */
+      twinkle: { n: 2, period: 2.4, size: 110, skip: 5, turn: 0.12 },
     },
-    /** no key: the door shakes (from this x back to 0) */
-    knock: { fromX: -6, duration: 0.5, ease: "elastic.out(1,.3)" },
     flight: {
       /** the camera distance of the arrival: min(maxK, W / refW, H / refH) * margin */
       maxK: 1.25, refW: 390, refH: 700, margin: 1.08,

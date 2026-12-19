@@ -1,4 +1,4 @@
-// The way into the secret room and back (fx/portal.ts), as the player takes it: swipe to the night wheel and tap it: the door pops out, the key opens it,
+// The way into the secret room and back (fx/portal.ts), as the player takes it: swipe to the door and tap it: the key opens it,
 // the tunnel carries the player to the room; back, the tunnel carries them home. Five round trips: no errors, each
 // scene arrives, and the memory comes back to where it was (the portal's pictures leave the GPU after every trip).
 import { test, expect, type Page } from "./fast";
@@ -169,11 +169,11 @@ test("the key counter does not drop when the door opens: the key is spent in the
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=3&secret");
   await page.waitForTimeout(3000);
-  // the number on the plaque's key tag (the tag hangs under the plaque's body: `cta` is the body's rectangle)
+  // the number on the door's key tag (`keyTag` is the tag's rectangle)
   const counter = () =>
     page.evaluate(() => {
-      const w = window as unknown as { __probe: { hook(n: string): { cta: { x: number; y: number; w: number; h: number } } | undefined; texts(): { text: string; x: number; y: number }[] } };
-      const r = w.__probe.hook("homeRects")?.cta;
+      const w = window as unknown as { __probe: { hook(n: string): { keyTag: { x: number; y: number; w: number; h: number } } | undefined; texts(): { text: string; x: number; y: number }[] } };
+      const r = w.__probe.hook("homeRects")?.keyTag;
       if (!r) return null;
       return w.__probe.texts().filter((t) => /^\d+$/.test(t.text) && t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h * 2).map((t) => t.text);
     });
