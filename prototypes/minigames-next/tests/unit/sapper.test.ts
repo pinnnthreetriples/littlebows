@@ -8,7 +8,7 @@ import { ordered } from "../../src/services/sapperOrder";
 import type { SapperPlay } from "../../src/services/sapper";
 
 const video = prizeOf({ videos: 1 }), tries = prizeOf({ tries: 3 }), off = prizeOf({ discount: 20 }), none = prizeOf({});
-const game = (reveal: Prize[]): SapperPlay => ({ ...ordered(reveal, reveal[reveal.length - 1]), result: { index: 0, prize: reveal[reveal.length - 1], play: null, paid: false, wallet: { tries: 1, stars: 0, keys: 0, won: 0, free: false, price: 25 } } });
+const game = (reveal: Prize[]): SapperPlay => ({ ...ordered(reveal, reveal[reveal.length - 1]), result: { index: 0, prize: reveal[reveal.length - 1], play: null, paid: false, wallet: { tries: 1, stars: 0, play: 0, out: 0, keys: 0, won: 0, free: false, price: 25 } } });
 
 describe("the server's order", () => {
   it("is shown as it came when it adds up", () => {

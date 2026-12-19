@@ -37,7 +37,12 @@ export async function openTopup(): Promise<void> {
   const nt = note(tk("topup.note"), cw);
   nt.position.set(cx, y + nt.height / 2);
   rSub.addChild(nt);
-  y += nt.height + Math.max(s.gap, U.note.gap);
+  y += nt.height + U.note.between;
+  // the honest line: bought stars are to play with, what is won can be taken out
+  const fair = note(tk("topup.play"), cw);
+  fair.position.set(cx, y + fair.height / 2);
+  rSub.addChild(fair);
+  y += fair.height + Math.max(s.gap, U.note.gap);
 
   // the packs: two columns of small jelly buttons, and one's own amount across the row under them
   const P = U.packs, O = U.own;

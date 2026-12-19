@@ -13,9 +13,9 @@ import { app, createApp, onGpuGone } from "./core/app";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { installProbe } from "./core/probe";
 import { acquire, initAssets, onBundleLost } from "./core/assets";
-import { register, root } from "./core/nav";
+import { go, register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
-import { DEMO, setFatalHandler } from "./services/api";
+import { DEMO, dev, setFatalHandler } from "./services/api";
 import { initDataStale } from "./services/retry";
 import { isOwner, load, serverLang } from "./services/game";
 import { openEditor } from "./services/owner";
@@ -26,6 +26,8 @@ import { bootDone, bootNap, bootStep, fatal, lostPiece, setEditorDoor, untilUp }
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { profileScene } from "./screens/profile";
+import { stakingScene } from "./screens/staking";
+import { stakingOn } from "./services/staking";
 import { roomScene } from "./scenes/room";
 
 const BOT = import.meta.env.MODE === "bot";
@@ -96,8 +98,12 @@ async function main(): Promise<void> {
   } else {
     register(homeScene());
     register(profileScene());
+    register(stakingScene());
     register(roomScene());
     await root("home");
+    // the demo opens the staking screen at once with ?open=staking, the profile with ?open=profile
+    if (stakingOn() && dev("open") === "staking") void go("staking");
+    if (dev("open") === "profile") void go("profile");
   }
   startAdaptive(q);
   // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)

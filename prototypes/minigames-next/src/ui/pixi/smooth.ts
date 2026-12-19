@@ -58,13 +58,33 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
   oc.imageSmoothingQuality = "high";
   // an end keeps the picture's proportions at this height
   const c0 = Math.round(cv.width * end), capD = Math.min(Math.floor(W / 2), Math.round((c0 * H) / cv.height));
-  // a piece shorter than the picture at this height: its left and right parts at their own scale, met in the middle,
-  // the rest of the middle cut out (the pictures are mirror-like, so the halves meet without a seam); squeezed, the
-  // middle's highlights blurred into a vertical band on a short button (owner 2026-12-17)
+  // a piece shorter than the picture at this height: its left and right parts at their own scale, the rest of the middle
+  // cut out; squeezed, the middle's highlights blurred into a vertical band on a short button (owner 2026-12-17). The
+  // parts pass into each other over a band round the middle: the green glass is darker at its left end than at its
+  // right, and met edge to edge the two halves of the round «+» showed a line down the button (owner 2026-12-19)
   const half = Math.round((W / 2) * (cv.height / H));
   if (c0 > 0 && half * 2 < cv.width) {
-    oc.drawImage(cv, 0, 0, half, cv.height, 0, 0, Math.ceil(W / 2), H);
-    oc.drawImage(cv, cv.width - half, 0, half, cv.height, Math.floor(W / 2), 0, W - Math.floor(W / 2), H);
+    const band = Math.min(Math.floor(W / 2), Math.round(H * uiLook.smooth.meet)), n = Math.ceil(W / 2) + band, sn = Math.round(n * (cv.height / H));
+    const part = (right: boolean): HTMLCanvasElement => {
+      const p = document.createElement("canvas");
+      p.width = W;
+      p.height = H;
+      const pc = p.getContext("2d", READ)!;
+      pc.imageSmoothingQuality = "high";
+      pc.drawImage(cv, right ? cv.width - sn : 0, 0, sn, cv.height, right ? W - n : 0, 0, n, H);
+      // the part fades out over the band (the other fades in: together they are whole everywhere)
+      const g = pc.createLinearGradient(W / 2 - band, 0, W / 2 + band, 0);
+      g.addColorStop(0, rgba("black", right ? 0 : 1));
+      g.addColorStop(1, rgba("black", right ? 1 : 0));
+      pc.globalCompositeOperation = "destination-in";
+      pc.fillStyle = g;
+      pc.fillRect(0, 0, W, H);
+      return p;
+    };
+    oc.globalCompositeOperation = "lighter";
+    oc.drawImage(part(false), 0, 0);
+    oc.drawImage(part(true), 0, 0);
+    oc.globalCompositeOperation = "source-over";
   } else if (c0 > 0 && W > capD * 2) {
     // the middle first, a pixel under each end, then the ends on whole pixels: no seam where they meet
     oc.drawImage(cv, c0, 0, cv.width - 2 * c0, cv.height, capD - 1, 0, W - 2 * capD + 2, H);

@@ -98,7 +98,7 @@ export function pill(w: number, h: number, kind: "jelly" | "gold" | "pink" | "ca
   c.addChild(rim, glass);
   return c;
 }
-export type SmallOpts = { kind: "jelly" | "gold" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; fit?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean };
+export type SmallOpts = { kind: "jelly" | "gold" | "pink" | "cap"; role?: "btnS" | "num" | "numS"; shown?: number; h?: number; w?: number; minW?: number; fit?: number; icon?: { art: ArtName; w: number }; after?: { art: ArtName; w: number }; sheen?: boolean; tight?: boolean };
 /** the parts of a small button laid out in a row, and the width they need, before the pill under them exists */
 interface Prepared { value: string; o: SmallOpts; h: number; word: Sticker; icon: Sprite | null; after: Sprite | null; content: number; need: number }
 function prepare(value: string, o: SmallOpts): Prepared {
@@ -220,6 +220,19 @@ export class Bar extends Container {
   }
   tick(t: number): void {
     this.flow.tick(t);
+  }
+  /** stands at p (0..1) at once (a slider's track follows the finger) */
+  jump(p: number): void {
+    gsap.killTweensOf(this.v);
+    this.v.p = p;
+    this.set(p);
+  }
+  /** filled up to the point `x` of the bar, at once (a slider's track ends under its thumb) */
+  fillTo(x: number): void {
+    const B = K.bar, w = Math.min(this.w - 2 * B.fillInset, Math.max(B.fillGrow, x - B.fillInset));
+    gsap.killTweensOf(this.v);
+    this.fill.resize(w, B.fillH);
+    this.flow.fit(B.fillInset, B.fillInset, w, B.fillH);
   }
   /** grows to p (0..1) after the old half-second */
   grow(p: number): gsap.core.Tween {

@@ -11,9 +11,6 @@ import { D2R } from "../../fx/curves";
 import { label, pic, pressable } from "../../ui/pixi/kit";
 import { StarLine } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
-import { smallButton, type SmallButton } from "../sheets/parts";
-import { glow } from "../../fx/textures";
-import { isRtl } from "../../services/i18n";
 
 const L = profileLook.layout, M = profileLook.motion;
 const TAU = Math.PI * 2;
@@ -34,7 +31,7 @@ function beat(s: Sprite, delay = 0): Anim {
   };
 }
 /** a light glint that pulses (old `sparkle`) */
-function glint(w: number, x: number, y: number, delay: number): { s: Sprite; anim: Anim } {
+export function glint(w: number, x: number, y: number, delay: number): { s: Sprite; anim: Anim } {
   const s = pic("fx_glint", w);
   s.blendMode = "add";
   s.position.set(x, y);
@@ -60,25 +57,20 @@ const bob = (c: Container, base: number, period: number, dy: number, delay = 0):
   c.y = base - dy * unit(t, period, delay);
 };
 
-// ---- the wallet ------------------------------------------------------------------------------------------------
-// One card (owner 2026-12-14): on top the player (the avatar in the frame of the game's round buttons, as on the home;
-// the photo or the initial on its glass; the name and the @username), a thin gold line, under it the balance (caption,
-// the number and the star) on the start side and the quiet «ПОПОЛНИТЬ» capsule on the other.
-export interface WalletCard extends Part {
-  name: Sticker; num: Sticker; numHolder: Container; caption: Sticker;
-  setName(n: string, handle?: string): void; setNum(text: string): void; setButtons(topup: string, withdraw: string): void;
-  /** the line under «ВЫВЕСТИ» (empty: none) and whether the stars can be taken out now (the capsule turns green and glows) */
-  setWithdraw(sub: string, ready: boolean): void;
+// ---- the player ------------------------------------------------------------------------------------------------
+// The avatar in the frame of the game's round buttons (as on the home; the photo or the initial on its glass), the name and
+// the @username under it. The stars stand in their own block under it (profile/stars.ts).
+export interface PlayerCard extends Part {
+  name: Sticker;
+  setName(n: string, handle?: string): void;
   /** the player's Telegram photo on the avatar's glass (none: the initial stays) */
   setPhoto(img: ImageBitmap | null): void;
   /** the card's width: the column of the screen's grid */
   setW(w: number): void;
 }
-export function walletCard(onTopup: () => void, onWithdraw: () => void): WalletCard {
-  const C = L.wallet, A = C.av, N = C.name, B = C.bal, pad = C.pad;
-  let W = 0;
-  const root = new Container({ label: "wallet" }), anims: Anim[] = [];
-  // the player: the avatar, the name and the @username under it
+export function playerCard(): PlayerCard {
+  const C = L.player, A = C.av, N = C.name, pad = C.pad;
+  const root = new Container({ label: "player" }), anims: Anim[] = [];
   const av = new Container({ label: "avatar" });
   const frame = pic("cx_base", A.size);
   const letter = new Sticker({ text: "?", role: "big" });
@@ -86,64 +78,9 @@ export function walletCard(onTopup: () => void, onWithdraw: () => void): WalletC
   av.addChild(frame, letter, photo);
   const name = new Sticker({ text: " ", role: "name" });
   const handle = label(" ", "line", { align: "center" });
-  // the balance: the star and the number as one group on the middle, the caption under it
-  const balance = new Container({ label: "balance" });
-  const star = pic("rb_star", B.star);
-  anims.push(sparkle(star));
-  const numHolder = new Container({ label: "number" });
-  const num = new Sticker({ text: "0", role: "big", fit: C.num.fit, anchor: 0 });
-  numHolder.addChild(num);
-  balance.addChild(star, numHolder);
-  const caption = new Sticker({ text: " ", role: "line" });
-  root.addChild(av, name, handle, balance, caption);
-  const setNum = (text: string): void => {
-    num.text = text;
-    const w = B.star + B.gap + num.textWidth;
-    star.position.set(-w / 2 + B.star / 2, 0);
-    numHolder.position.set(-w / 2 + B.star + B.gap, 0);
-  };
-  // «ПОПОЛНИТЬ» and «ВЫВЕСТИ»: capsules of «ПОКАЗАТЬ ЕЩЁ», half the card's inside each (made again for a language, a width
-  // or a state); «ВЫВЕСТИ» is the green one in its own light when the stars can be taken out, its line stands under it
-  const R = C.ready;
-  const light = new Sprite(glow());
-  light.anchor.set(0.5);
-  light.blendMode = "add";
-  light.tint = palette[R.tint];
-  light.visible = false;
-  const sub = new StarLine(" ", "line", { align: 0.5 });
-  root.addChild(light, sub);
-  let btns: SmallButton[] = [], texts = ["", ""], subText = "", ready = false;
-  const makeBtn = (): void => {
-    for (const b of btns) b.destroy({ children: true });
-    btns = [];
-    if (!texts[0] || !W) return;
-    const bw = (W - 2 * pad - C.btn.gap) / 2, y = C.btn.y + (subText ? 0 : C.btn.lone);
-    const fit = bw - 2 * C.btn.pad;
-    const top = smallButton(texts[0], { kind: "cap", h: C.btn.h, w: bw, fit });
-    const out = smallButton(texts[1], { kind: ready ? "jelly" : "cap", h: C.btn.h, w: bw, fit });
-    pressable(top, onTopup);
-    pressable(out, onWithdraw);
-    // right to left the pair turns round: «ПОПОЛНИТЬ» stays on the start side
-    const [a, b] = isRtl() ? [out, top] : [top, out];
-    a.position.set(pad, y);
-    b.position.set(pad + bw + C.btn.gap, y);
-    btns = [top, out];
-    root.addChild(top, out);
-    const mid = out.x + bw / 2;
-    light.position.set(mid, y + C.btn.h / 2);
-    light.width = bw * R.w;
-    light.height = C.btn.h * R.h;
-    light.visible = ready;
-    sub.position.set(mid, y + C.btn.h + C.btn.sub);
-    sub.text = subText || " ";
-    sub.visible = !!subText;
-  };
-  anims.push((t) => {
-    if (light.visible) light.alpha = R.lo + (R.hi - R.lo) * unit(t, R.period);
-  });
+  root.addChild(av, name, handle);
   return {
-    // the count-up's bump swells the star and the number together, about their middle
-    root, anims, name, num, numHolder: balance, caption, setNum,
+    root, anims, name,
     setName(n, h) {
       name.text = n;
       letter.text = (n || "?").trim().charAt(0).toUpperCase() || "?";
@@ -165,25 +102,10 @@ export function walletCard(onTopup: () => void, onWithdraw: () => void): WalletC
       photo.addChild(sp, m);
       sp.mask = m;
     },
-    setButtons(topup, withdraw) {
-      texts = [topup, withdraw];
-      makeBtn();
-    },
-    setWithdraw(line, on) {
-      if (line === subText && on === ready) return;
-      subText = line;
-      ready = on;
-      makeBtn();
-    },
     setW(w) {
-      W = w;
-      av.position.set(W / 2, A.y);
-      name.x = handle.x = balance.x = caption.x = W / 2;
-      name.setFit(W - 2 * pad);
-      caption.setFit(W - 2 * pad);
-      balance.y = B.y;
-      caption.y = C.cap.y;
-      makeBtn();
+      av.position.set(w / 2, A.y);
+      name.x = handle.x = w / 2;
+      name.setFit(w - 2 * pad);
     },
   };
 }

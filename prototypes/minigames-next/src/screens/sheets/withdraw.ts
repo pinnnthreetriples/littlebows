@@ -28,18 +28,10 @@ const W = withdrawLook.sheet, B = sheetsLook.layout.border;
 /** whole days left (a part of a day counts as a day) */
 export const daysLeft = (left: number): number => Math.ceil(left / DAY);
 
-/** The line under «ВЫВЕСТИ» in the profile and whether the button glows (the stars can be taken out now). */
-export function withdrawLine(stars: number): { text: string; ready: boolean } {
-  const w = getWithdraw();
-  if (w.state === "run") return { text: tk("wd.in", { n: daysLeft(w.left) }), ready: false };
-  if (w.state !== "ready") return { text: "", ready: false };
-  return stars >= w.min ? { text: tk("wd.avail", { n: num(stars) }), ready: true } : { text: tk("wd.short", { n: num(w.min - stars) }), ready: false };
-}
-
 type Mode = "none" | "run" | "ready" | "short" | "done";
 const modeOf = (): Mode => {
   const w = getWithdraw();
-  return w.state === "ready" ? (getWallet().stars >= w.min ? "ready" : "short") : w.state;
+  return w.state === "ready" ? (getWallet().out >= w.min ? "ready" : "short") : w.state;
 };
 
 /** Opens the sheet in the state the window is in. `festive`: the window of the last day (its own title and a line under
@@ -56,7 +48,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
    *  `fold`: a low screen — the terms wait on the sheet's second page behind a small «УСЛОВИЯ ВЫВОДА» */
   const build = (fold: boolean): { rows: Container[]; h: number } => {
     const mode: Mode = done ? "done" : modeOf();
-    const w = getWithdraw(), stars = getWallet().stars;
+    const w = getWithdraw(), stars = getWallet().out;
     ticks = [];
     const rows: Container[] = [];
     let y = s.top;
@@ -247,7 +239,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
   };
 
   // only a change the sheet shows lays it out again (the wallet is told of every refresh)
-  const shows = (): string => `${modeOf()} ${getWallet().stars} ${daysLeft(getWithdraw().left)}`;
+  const shows = (): string => `${modeOf()} ${getWallet().out} ${daysLeft(getWithdraw().left)}`;
   let was = shows();
   const stop = onWallet(() => {
     if (busy || done || shows() === was) return;
