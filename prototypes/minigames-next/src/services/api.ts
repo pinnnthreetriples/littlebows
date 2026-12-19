@@ -120,7 +120,7 @@ export interface ServerState {
   keys: number; stars: number; won_total: number;
   room: { prizes: { id: number; stars: number }[] };
   spin_price?: number;
-  topup: { packs: number[] };
+  topup: { packs: number[]; min?: number; max?: number };
   /** the editor's switch: the player is the owner */
   admin?: boolean;
   /** the player's language in the bot */

@@ -115,6 +115,8 @@ const it: Messages = {
   "hist.pct": "−{n}%",
   "topup.title": "RICARICA",
   "topup.pay": "PAGA",
+  "topup.own": "ALTRO IMPORTO",
+  "topup.bounds": "da {min} a {max}",
   "topup.paid": "Pagato! Stelle aggiunte",
   "topup.cryptoLater": "Le stelle arrivano dopo il pagamento",
   "net.down": "Nessuna connessione",

@@ -65,8 +65,14 @@ async def test_a_pack_costs_one_telegram_star_per_game_star(uow: Uow, count: int
     assert payable.cents >= 1
 
 
-@pytest.mark.parametrize("count", [0, 1, 75, 1000, -50])
-async def test_only_the_packs_can_be_quoted(uow: Uow, count: int) -> None:
+@pytest.mark.parametrize("count", [10, 75, 1000, 10_000])
+async def test_ones_own_amount_in_the_bounds_is_quoted_as_a_pack_is(uow: Uow, count: int) -> None:
+    payable = await quote(uow, count)
+    assert (payable.kind, payable.item, payable.stars) == ("game_stars", count, count)
+
+
+@pytest.mark.parametrize("count", [0, 1, 9, 10_001, -50])
+async def test_neither_a_pack_nor_in_the_bounds_is_refused(uow: Uow, count: int) -> None:
     with pytest.raises(Notice, match="Выбери пакет"):
         await quote(uow, count)
 
