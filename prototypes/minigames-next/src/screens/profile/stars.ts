@@ -7,7 +7,7 @@
 // its income dripping, «+0,412», green once there is a whole star to take. A tap on a chip opens its window, where the
 // rest is said. Numbers count up or down to a new value.
 import gsap from "gsap";
-import { Container, Rectangle, Sprite } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { profileLook } from "../../design/parts/profile";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, palette } from "../../design/tokens";
@@ -142,9 +142,14 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   halo.height = H.glow.h;
   halo.blendMode = "add";
   const star = pic("rb_star", H.star), star0 = star.scale.x;
+  // the light is wider than the room over the star: it is cut to the card's glass, never over the card above
+  const light = new Container({ label: "light" }), cut = new Graphics();
+  light.addChild(fan, halo);
+  light.mask = cut;
+  let cutKey = "";
   const hero = new Container({ label: "hero" });
   hero.y = H.y;
-  hero.addChild(fan, halo, star);
+  hero.addChild(light, star);
   for (const [x, y, w, delay] of H.glints) {
     const g = glint(w, x, y, delay);
     hero.addChild(g.s);
@@ -156,7 +161,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const play = new StarLine(" ", "line", { align: 0.5 });
   play.y = S.play.y;
   play.visible = false;
-  root.addChild(hero, total, play);
+  root.addChild(cut, hero, total, play);
   // ---- «ПОПОЛНИТЬ»
   let btn: SmallButton | null = null, btnKey = "";
   // ---- the ways on
@@ -182,6 +187,11 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
     if (!W || !last) return;
     const { w, s } = last, iw = W - 2 * S.pad, cw = Math.floor((iw - C.gap) / 2), cy = C.y + C.h / 2 + down;
     hero.x = total.x = play.x = W / 2;
+    const ck = `${W}|${down}`;
+    if (ck !== cutKey) {
+      cutKey = ck;
+      cut.clear().roundRect(S.clip.inset, S.clip.inset, W - 2 * S.clip.inset, S.h + down - 2 * S.clip.inset, S.clip.r).fill(palette.white);
+    }
     total.setFit(W - 2 * S.num.side);
     const bw = Math.min(S.btn.w, iw), bk = `${bw}|${tr("profile.topup")}`;
     if (bk !== btnKey) {
