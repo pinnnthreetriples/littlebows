@@ -658,7 +658,9 @@ export class WinWindow {
     out.to(this.H, { s: this.H.s * O.hero.k, a: 0, duration: O.hero.duration, ease: O.hero.ease }, O.hero.at);
     out.to(this.A, { rays: 0, raysS: O.rays.s, duration: O.rays.duration, ease: O.rays.ease }, O.rays.at);
     out.to(this.root, { alpha: 0, duration: O.root.duration }, O.root.at);
-    out.to(this.dark, { alpha: 0, duration: O.dark.duration, ease: O.dark.ease }, O.dark.at);
+    // «ОТКРЫТЬ СУНДУК»: the dark stays, the chest's shade comes over it and only then is the window taken down
+    // (owner 2026-12-19: the wheel flashed between the window and the chest)
+    if (a !== "open") out.to(this.dark, { alpha: 0, duration: O.dark.duration, ease: O.dark.ease }, O.dark.at);
   }
 
   dispose(): void {

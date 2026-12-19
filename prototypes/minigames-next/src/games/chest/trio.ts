@@ -238,14 +238,15 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       if (!crack) tl.add(() => run(() => exits(sold)), all ? M.exitAllAt : M.exitAt);
     }
 
-    // ---- «ЗАБРАТЬ ОБА»: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» (chest_rest.py) ----
+    // ---- «ЗАБРАТЬ ВСЕ»: the two others, after the free one, for the price of «ОТКРЫТЬ ВСЕ» (chest_rest.py) ----
     let result: Sticker | null = null, offered: ReturnType<typeof makeOffer> | null = null, rest: number[] = [];
     // the offer's answer: "held" while it stands, "taken" once bought, "gone" once declined
     let restState: string | null = null;
     function offerRest(chosen: number): void {
       rest = [0, 1, 2].filter((i) => i !== chosen);
       restState = "held";
-      if (result) result.text = tk("trio.moreWait");
+      // no line under the chests while the offer stands (owner 2026-12-19: «Ещё 2 видео ждут» removed)
+      if (result) gsap.to(result, { alpha: 0, duration: time.medium1, overwrite: true });
       offered = makeOffer(lay, info.price, () => void takeRest(), () => {
         skipRest();
         finish(false);
@@ -284,7 +285,10 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         open(i, n * O.each, tl, Math.min(O.grow, fits(row[i], row[i].slot.x)));
         peek?.ownShow(tl, i, n * O.each + O.tense + O.lock + PK.ownAt, PK.own / 2);
       });
-      if (result) tl.add(() => void (result!.text = tk("trio.toChatAll")), M.resultAt);
+      if (result) {
+        tl.add(() => void (result!.text = tk("trio.toChatAll")), M.resultAt);
+        tl.to(result, { alpha: 1, duration: time.long1, ease: ease.pop }, M.resultAt);
+      }
       tl.add(() => run(() => exits(false)), M.exitAllAt);
     }
 
