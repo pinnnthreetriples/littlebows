@@ -3,8 +3,8 @@
 // How the videos come out depends on how many (owner 2026-12-14):
 //   one video     — a golden clapper drops in, claps and shrinks into the card (~1.3 s), no chest;
 //   two to four   — a flash of light, the cards fan out of it and gather, no chest;
-//   five and more — the chest falls and waits for a tap (it opens by itself if nobody taps), then opens in one smooth
-//                   motion; ten and more come out in two waves.
+//   five and more — the chest falls and waits for a tap (only a tap opens it: owner 2026-12-19), then opens in one
+//                   smooth motion; ten and more come out in two waves.
 // The camera is a scale + shake of `world`.
 import gsap from "gsap";
 import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
@@ -87,8 +87,9 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const playId = play?.cards?.length ? play.play_id : undefined;
   const deck = new Deck(env, items, (id, kind) => saveDeckChoice(playId, id, kind), deckChoices(playId));
   const tier = N === 1 ? "clapper" : N < deckLook.motion.fan.max ? "fan" : "chest";
-  // the blurred preview: each video's piece, as it comes (none: the cards as they always were)
-  void piecesOf(items.map((i) => i.peek)).then((ps) => {
+  // the blurred preview: the video's piece, as it comes (none: the card as it always was). Only for one video: two and
+  // more are shown without it (owner 2026-12-19)
+  void piecesOf(N === 1 ? items.map((i) => i.peek) : []).then((ps) => {
     deck.peek = ps.some(Boolean);
     ps.forEach((p, i) => deck.cards[i]?.setPiece(p));
   });
@@ -230,14 +231,12 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     tl.fromTo(tap, { alpha: 0, y: tap.y + WT.tapRise }, { alpha: 1, y: tap.y, duration: time.long1, ease: ease.pop, immediateRender: false }, A.tapIn);
     const pulse = run(() => gsap.to(tap.scale, { x: WT.pulse, y: WT.pulse, duration: WT.pulseT, ease: ease.wave, yoyo: true, repeat: -1, delay: A.tapIn }));
 
-    // once it has landed a tap opens it (or the wait running out, or Back)
+    // once it has landed only a tap opens it (or Back closes the chest); it never opens by itself (owner 2026-12-19)
     let tapped!: () => void;
     const tapP = new Promise<void>((r) => (tapped = r));
     call(A.tapIn, () => void dark.on("pointertap", () => tapped()));
-    const timer = run(() => gsap.delayedCall(A.tapIn + WT.max, () => tapped()));
     await Promise.race([tapP, leave]);
     dark.removeAllListeners();
-    timer.kill();
     run(() => gsap.to(tap, { alpha: 0, duration: time.medium1, onComplete: () => void pulse.kill() }));
 
     const op = run(() => gsap.timeline());

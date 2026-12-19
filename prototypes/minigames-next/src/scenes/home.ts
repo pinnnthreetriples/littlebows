@@ -1131,12 +1131,12 @@ class Home implements Scene {
 
   private lastDeck: Prize | null = null;
   /** The chest with the won videos (games/chest/open.ts) over the home. */
-  private async openDeck(p: Prize): Promise<void> {
+  private async openDeck(p: Prize, covered?: () => void): Promise<void> {
     this.chestOpen = true;
     this.lastDeck = p;
     let entered = false;
     try {
-      entered = await openDeck(this.root, this.L, p);
+      entered = await openDeck(this.root, this.L, p, covered);
       this.deckRetried = false;
     } finally {
       this.chestOpen = false;
@@ -1469,12 +1469,15 @@ class Home implements Scene {
     gsap.to(this.under, { v: 0, duration: P.underOut.duration, delay: P.underOut.delay, overwrite: true });
     const act = await win.result;
     popOverlay("win");
-    win.dispose();
     this.win = null;
     setTeleScene("wheel");
     giveBack(this.wheel);
-    // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys)
-    if (act === "open" && p.kind === "video") await this.openDeck(p).catch((e) => this.deckFailed(e));
+    // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys); the window
+    // (its dark still on) goes once the chest's shade covers it
+    let dropped = false;
+    const drop = () => void (dropped || ((dropped = true), win.dispose()));
+    if (act === "open" && p.kind === "video") await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
+    drop();
     gsap.to(this.wheel.root, { alpha: 1, duration: P.back });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);

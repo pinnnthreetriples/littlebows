@@ -1,7 +1,7 @@
 // The swipe deck: one card at a time, left = sell, right = keep. Drags with the mouse (pointer events) and one with a
 // real touch (CDP touch events), a spring-back, a fast flick, a tap on a side label, and the frame budget during a drag.
 import { test, expect, K, type Page } from "./fast";
-import { open, SIZES, texts, type TextReport } from "./helpers";
+import { open, SIZES, texts, throughChest, type TextReport } from "./helpers";
 import { MESSAGES, type Lang } from "./langs";
 
 const CARD = { x: 195, y: 425 };
@@ -13,7 +13,8 @@ async function toDeck(page: Page, q = "high"): Promise<void> {
   await page.waitForTimeout(1500);
   const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
-  // the chest falls, opens by itself when nobody taps, and deals; the deck takes the finger once the buttons are up
+  // the chest falls and waits for a tap, opens and deals; the deck takes the finger once the buttons are up
+  await throughChest(page);
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
   await buttonsUp(page);
   await cardUp(page);
@@ -125,6 +126,8 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
   await page.goto("index.html?demo");
   await page.evaluate(() => localStorage.clear());
   await open(page, "q=high&keys=0&held=5");
+  // the undecided deck comes back in its chest, which waits for a tap
+  await throughChest(page);
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*5$/.test(t.text)), null, { timeout: 40_000 });
   await buttonsUp(page);
   await page.waitForTimeout(1500);
@@ -138,6 +141,8 @@ test("a reload in the middle of the deck keeps the decided cards counted", async
   const saved = await page.evaluate(() => localStorage.getItem("lbDeck:1"));
   expect(JSON.parse(saved ?? "{}")).toEqual({ "1": "s", "2": "g" });
   await page.reload();
+  await page.waitForFunction(() => !!(window as unknown as { __probe?: unknown }).__probe, null, { timeout: 40_000 });
+  await throughChest(page);
   await page.waitForFunction(() => (window as unknown as { __probe?: { texts(): { text: string }[] } }).__probe?.texts().some((t) => /^3\s*\/\s*5$/.test(t.text)), null, { timeout: 40_000 });
   await buttonsUp(page);
   expect([await pile(page, "s"), await pile(page, "g")]).toEqual([1, 1]);
@@ -210,7 +215,7 @@ const has = (page: Page, re: RegExp) => texts(page).then((all) => all.some((x) =
 /** `left` cards are left and the top one takes a tap (the sold one has flown off, the next has come forward) */
 const nextCard = (page: Page, left: number) =>
   expect.poll(async () => { const d = await hook<DeckHook>(page, "deck"); return d && [d.left, d.busy]; }, { timeout: 15_000 }).toEqual([left, false]);
-/** the deck of `n` cards (room found, three or four cards come as a fan: no chest to wait for) at a window size */
+/** the deck of `n` cards (room found; three or four come as a fan, five and more in the chest, which is tapped) at a window size */
 async function deckAt(page: Page, w: number, h: number, n: number, extra = "secret", lang: Lang = "ru"): Promise<void> {
   // the win window's button says the short word where the full one does not fit (320 × 480)
   const openWords = [MESSAGES[lang]["win.open"], MESSAGES[lang]["win.open.short"]];
@@ -219,6 +224,8 @@ async function deckAt(page: Page, w: number, h: number, n: number, extra = "secr
   await page.waitForFunction((o) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => o.includes(t.text)), openWords, { timeout: 30_000 });
   await page.waitForTimeout(1500);
   await tap(page, new RegExp(`^(${openWords.join("|")})$`));
+  // five and more come in the chest, which waits for a tap
+  if (n >= 5) await throughChest(page);
   await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^\p{Nd}+\s*\/\s*\p{Nd}+$/u.test(t.text)), null, { timeout: 30_000 });
   // the buttons and the nest come in after the last card has landed (on a slow machine later than a fixed wait)
   await buttonsUp(page);

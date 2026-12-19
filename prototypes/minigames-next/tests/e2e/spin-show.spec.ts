@@ -3,7 +3,7 @@
 // finger (day and night); no hint hand shows over the chest or the win window. Reads `__probe.hook("spinShow")` of the
 // home and of the room.
 import { test, expect, type Page } from "./fast";
-import { open, texts } from "./helpers";
+import { open, texts, throughChest } from "./helpers";
 
 interface Show { camSettled: boolean; z: number; meterVisible: boolean; meterAlive: boolean; asked: number; hands: boolean; wheel: { x: number; y: number } }
 /** the home's hook, or the room's (`roomSpinShow`): they are two scenes, each with its own */
@@ -75,7 +75,7 @@ test("no hint hand over the win window or the chest", async ({ page }) => {
   }
   const b = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
-  await page.waitForFunction(() => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => /^1\s*\/\s*\d+$/.test(t.text)), null, { timeout: 30_000 });
+  await throughChest(page);
   for (let i = 0; i < 6; i++) {
     await page.waitForTimeout(1200);
     expect((await show(page)).hands, "no hand over the chest").toBe(false);

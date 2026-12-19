@@ -11,8 +11,8 @@ export const chestLook = {
       raysIn: 0.5, // the light behind the chest
       tapIn: 0.9, // «Нажми, чтобы открыть» comes
     },
-    /** the chest waits for a tap; it opens by itself after `max` s (never stuck); the label pulses */
-    wait: { max: 3.5, pulse: 1.08, pulseT: 0.6, tapRise: 12 },
+    /** the chest waits for a tap (only a tap opens it: owner 2026-12-19); the label pulses */
+    wait: { pulse: 1.08, pulseT: 0.6, tapRise: 12 },
     /** positions (s) from the tap of the one smooth opening (owner 2026-12-14: no hops, no jerks) */
     open: {
       charge: 0, // the chest tenses, glints fly in, the camera leans in, it rises
