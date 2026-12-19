@@ -23,8 +23,8 @@ export const stakingLook = {
       btn: { y: 284, h: 50, w: 236, star: 22, offAlpha: 0.7 },
       /** «+» beside it (put more stars in): its width, the gap between them; `word` the main button's word keeps from its ends */
       plus: { w: 56, gap: space[3], word: space[3], dy: -2 },
-      /** two dark pockets at the bottom, side by side `gap` apart: on the balance (the claimed stars fly to its star) and
-       *  staked; each its caption and its number on its middle */
+      /** three dark pockets at the bottom, side by side `gap` apart: to play with, to take out (the claimed income flies
+       *  to its star) and staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
     /** under the vault, `gap` apart: the stakes on a term (a `row` each, on its plate as the vault's pockets), the rates
@@ -75,7 +75,8 @@ export const stakingLook = {
     /** income on the screen is read again this often (s): the counter changes only when its digits do */
     read: time.medium1,
     /** «ЗАБРАТЬ»: stars fly from the button to the balance, one after another, along an arc */
-    /** «+3 ★» rising from the balance once the claimed stars land; «Пока тебя не было: +N ★» over the counter on the way
+    /** «+3 ★» rising from the pocket of the stars to take out once the claimed stars land (the first time in a run of
+     *  the game «+3 ★ · доход идёт на вывод», held, over the pockets); «Пока тебя не было: +N ★» over the counter on the way
      *  in (`hold` s before it rises away); the sparks over a stake whose term just ended */
     pop: { dy: 44, duration: time.xlong2, hold: 2.4, at: 70, sparks: 18, h: 32, padX: 14, fill: "violet16", alpha: 0.9, rim: "gold5", rimAlpha: 0.6, rimW: 1.5 },
     claim: { n: 10, size: 22, duration: time.xlong2, stagger: 0.045, arc: 110, spread: 40, shrink: 0.35, bump: 1.16, bumpDuration: time.long3 },

@@ -8,6 +8,7 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { profileLook } from "../../design/parts/profile";
+import { sheetsLook } from "../../design/parts/sheets";
 import { ease, palette } from "../../design/tokens";
 import { glow, rays } from "../../fx/textures";
 import { DAY, getWithdraw, type Wallet } from "../../services/game";
@@ -102,7 +103,7 @@ function way(icon: (w: number) => Container, tap: () => void): Way {
         tag.addChildAt(bg, 0);
         tag.position.set(width / 2 - T.end - tw / 2, -C.h / 2 - T.up);
       }
-      if (!go) tag.scale.set(1);
+      if (!go) tag.scale.copyFrom(sheetsLook.rest);
     },
     say(text) {
       cap.text = text;

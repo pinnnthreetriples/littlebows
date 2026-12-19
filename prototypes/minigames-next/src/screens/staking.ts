@@ -1,6 +1,6 @@
 // THE STAKING SCREEN (owner 2026-12-19: «максимально просто»): back, the «СТЕЙКИНГ» ribbon, the vault (income dripping
-// on a rolling counter, the speed a day, «ЗАБРАТЬ» and the green «+» that puts more stars in, the balance and the stake
-// in its pockets) and under it one line of how it works and «ВЫВЕСТИ ИЗ ВКЛАДА». One flexible stake, no plans, no list.
+// on a rolling counter, the speed a day, «ЗАБРАТЬ» and the green «+» that puts more stars in; in its pockets the two
+// accounts, to play with and to take out (the income goes there), and the stake) and under it one line of how it works and «ВЫВЕСТИ ИЗ ВКЛАДА». One flexible stake, no plans, no list.
 // Scrolled as the profile is where the screen is short (drag with inertia, wheel). The data is services/staking.ts (a
 // local simulation until the server has staking).
 import gsap from "gsap";
@@ -36,6 +36,8 @@ import { vault, type Vault } from "./staking/parts";
 let leftEarned: number | null = null;
 /** the window that tells why stake was shown in this run of the game (it opens once, on the first visit) */
 let introShown = false;
+/** the first «ЗАБРАТЬ» of this run of the game said where the income goes (to the account that can be taken out) */
+let toldOut = false;
 
 const PL = profileLook.layout, PM = profileLook.motion, L = stakingLook.layout, M = stakingLook.motion;
 
@@ -212,15 +214,17 @@ class Staking implements Scene {
   };
 
   private showStars(w: Wallet, bump: boolean): void {
+    // the stars to play with follow at once (a stake put or taken); the ones to take out count up to the claimed income
+    this.vault.play.text = num(w.play);
     if (this.shownStars < 0 || !bump) {
-      this.count.v = w.stars;
-      this.vault.bal.text = num(w.stars);
+      this.count.v = w.out;
+      this.vault.bal.text = num(w.out);
       this.vault.fitBal();
-    } else if (w.stars !== this.shownStars) {
+    } else if (w.out !== this.shownStars) {
       gsap.killTweensOf(this.count);
       let last = -1;
       gsap.to(this.count, {
-        v: w.stars, duration: PM.count.duration, ease: ease.out,
+        v: w.out, duration: PM.count.duration, ease: ease.out,
         onUpdate: () => {
           const v = Math.round(this.count.v);
           if (v === last) return;
@@ -232,7 +236,9 @@ class Staking implements Scene {
       const k = this.vault.bal.scale.x;
       gsap.fromTo(this.vault.bal.scale, { x: k * M.claim.bump, y: k * M.claim.bump }, { x: k, y: k, duration: M.claim.bumpDuration, ease: ease.popStrong, overwrite: true });
     }
-    this.shownStars = w.stars;
+    this.shownStars = w.out;
+    if (!bump) return;
+    this.vault.fitBal();
   }
 
   private readNow(roll: boolean): void {
@@ -262,7 +268,8 @@ class Staking implements Scene {
     void openStake(way);
   }
 
-  /** «ЗАБРАТЬ»: the whole stars of the income go to the balance, flying from the button to its star */
+  /** «ЗАБРАТЬ»: the whole stars of the income go to the account that can be taken out, flying from the button to its
+   *  pocket's star; the first time in a run of the game the line over it says so */
   private claim(): void {
     this.flying = true;
     const n = claim();
@@ -287,7 +294,10 @@ class Staking implements Scene {
           if (i !== count - 1) return;
           this.flying = false;
           this.showStars(getWallet(), true);
-          this.pop(`+${num(n)} ★`, this.vault.bal.getGlobalPosition());
+          // (the first, longer line stands over the pockets, on the screen's middle: it stays a while and must not hide the numbers)
+          if (toldOut) this.pop(`+${num(n)} ★`, this.vault.bal.getGlobalPosition());
+          else this.pop(tr("stake.toOut", { n: num(n) }), this.vault.root.toGlobal({ x: this.cw / 2, y: L.vault.stats.y - M.pop.h }), M.pop.hold);
+          toldOut = true;
         },
       });
     }

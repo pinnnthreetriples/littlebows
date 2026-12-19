@@ -29,7 +29,7 @@ const DAY = 86_400_000, TENTHS = 10; // not-look: a day in ms; the income a day 
 export type StakeWay = "in" | "out";
 
 export async function openStake(way: StakeWay): Promise<void> {
-  const put = way === "in", bal = getWallet().stars, staked = free();
+  const put = way === "in", wallet = getWallet(), bal = wallet.stars, staked = free();
   const from = put ? bal : staked, enough = from >= 1;
   const s = await Sheet.open({ title: tr(put ? "stake.inTitle" : "stake.outTitle"), tone: "legend" });
   const cx = s.bw / 2, cw = s.inner, rows: Container[] = [];
@@ -133,7 +133,9 @@ export async function openStake(way: StakeWay): Promise<void> {
   s.content.addChild(line);
   rows.push(line);
   y += S.line.h;
-  // what stays on the balance for the games: a quiet line while something does, the gold warning when nothing
+  // what stays on the balance for the games: a quiet line while something does, the gold warning when nothing; an
+  // amount past the stars to play with says what it takes from the ones that can be taken out (a stake comes back to
+  // play with, never to take out)
   const keep = new StarLine(" ", "line", { align: 0.5 }), keepNone = label(tr("stake.keepNone"), "hot", { align: "center" });
   keep.position.set(cx, y + S.keep.h / 2);
   keepNone.position.copyFrom(keep.position);
@@ -167,10 +169,10 @@ export async function openStake(way: StakeWay): Promise<void> {
       : days
         ? tr("stake.incSum", { n: num(Math.floor(termIncome(v, days))), d: days })
         : tr(put ? "stake.incDay" : "stake.incAfter", { n: num(day) });
-    keep.visible = bal - v > 0;
+    const fromOut = put ? Math.max(0, v - wallet.play) : 0;
+    keep.visible = put && (fromOut > 0 || bal - v > 0);
     keepNone.visible = put && !keep.visible;
-    if (keep.visible) keep.text = tr("stake.keep", { n: num(bal - v) });
-    keep.visible &&= put;
+    if (keep.visible) keep.text = fromOut > 0 ? tr("stake.fromOut", { n: num(fromOut) }) : tr("stake.keep", { n: num(bal - v) });
     if (enough) cta.word.text = tr(put ? "stake.putN" : "stake.outN", { n: num(v) });
     if (animate) gsap.fromTo(field.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: K.topup.on.duration, ease: ease.pop });
   }

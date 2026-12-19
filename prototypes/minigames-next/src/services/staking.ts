@@ -1,12 +1,13 @@
 // Star staking (owner 2026-12-19): the player puts stars in without a term (taken out at any moment) or for a term of
 // 30–120 days picked on a slider (more income a day, the stars come back to the balance by themselves when it ends).
-// Income drips every second, «ЗАБРАТЬ» takes its whole stars to the balance. The yield is told in stars, never in percent.
+// Income drips every second, «ЗАБРАТЬ» takes its whole stars to the account that can be taken out of the game (a
+// stake itself is spent from the stars to play with first and always comes back to them). The yield is told in stars, never in percent.
 //
 // For now a LOCAL SIMULATION for the look (owner 2026-12-19: «сначала сделай визуал»): no server, the stake lives in
 // memory and is lost on reload, and the screen is shown only in the demo and on the test bot (`stakingOn`). The functions below are the
 // shape the server's answers will take; the rate is a placeholder until the economy is decided.
 import { DEMO, dev } from "./api";
-import { getWallet, getWithdraw, moveStars } from "./game";
+import { getWallet, moveStars } from "./game";
 
 export interface Totals {
   /** stars in the stake */
@@ -34,8 +35,6 @@ export interface Locked {
   start: number;
   end: number;
 }
-/** stars bought or won can be taken out of the game only after this many days (services/game's withdrawal) */
-export const withdrawDays = (): number => getWithdraw().days;
 /** the days the window on the way in counts what the idle balance would bring */
 export const EXAMPLE_DAYS = 30;
 

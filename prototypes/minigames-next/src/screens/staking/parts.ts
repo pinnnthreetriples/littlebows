@@ -40,9 +40,12 @@ export interface Vault extends Part {
   /** where the balance's stars fly from (the button's middle, in the vault's space) */
   readonly from: { x: number; y: number };
   setW(w: number): void;
-  /** the balance's number in its pocket (the claimed stars fly to its star; the screen counts it up) */
+  /** the number of the stars to play with, in its pocket */
+  readonly play: Price;
+  /** the number of the stars that can be taken out, in its pocket (the claimed income flies to its star; the screen
+   *  counts it up) */
   readonly bal: Price;
-  /** the balance's number changed its width: its pocket fits it again */
+  /** those numbers changed their widths: their pockets fit them again */
   fitBal(): void;
   /** the dripping income (rolls the counter), the stars staked and the stars a day they bring */
   show(income: number, staked: number, perDay: number, roll: boolean): void;
@@ -113,14 +116,14 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
   const odo = new Odometer("big", "num");
   const star = pic("rb_star", V.odo.star);
   anims.push((t) => star.scale.set((V.odo.star / star.texture.width) * lerp(M.crown.from, M.crown.to, unit(t, M.crown.period, M.crown.period / 2))));
-  // the two pockets: on the balance, staked
+  // the three pockets: to play with, to take out (the income comes here), staked
   const S = V.stats;
-  const pockets = Array.from({ length: 2 }, () => {
+  const pockets = Array.from({ length: 3 }, () => {
     const c = new Container({ label: "pocket" }), cp = label(" ", "cap", { align: "center" }), n = new Price("0", "numS");
     c.addChild(cp, n);
     return { c, cap: cp, n, bg: null as Sprite | null };
   });
-  const [pBal, pStaked] = pockets;
+  const [pPlay, pBal, pStaked] = pockets;
   let pw = 0;
   /** a pocket's caption and number shrink to its inside when they are wider (a narrow screen, a long word) */
   const fit = (p: (typeof pockets)[number]): void => {
@@ -200,8 +203,8 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
     star.position.set(W / 2 + w / 2 - V.odo.star / 2, V.odo.y);
   };
   return {
-    root, anims, from, bal: pBal.n,
-    fitBal: () => fit(pBal),
+    root, anims, from, play: pPlay.n, bal: pBal.n,
+    fitBal: () => (fit(pPlay), fit(pBal)),
     setW(w) {
       W = w;
       place();
@@ -211,7 +214,8 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
     },
     texts() {
       speed.text = idle ? tr("stake.dripOff") : speedWord(lastRate);
-      pBal.cap.text = tr("stake.balance");
+      pPlay.cap.text = tr("stars.play");
+      pBal.cap.text = tr("stars.out");
       pStaked.cap.text = tr("stake.staked");
       pockets.forEach(fit);
       btnKey = "";
