@@ -56,12 +56,18 @@ export const profileLook = {
         icon: 46, iconS: 38, narrow: 140, bstar: 0.46, bstarUp: 0.17,
       },
       /** the sign on a chip's top end corner (its middle `in` from the chip's end and `down` from its top; a wide one
-       *  hangs `out` past the end at most): the stopwatch (the withdrawal window counts), the check (the stars can be
-       *  taken out now); the check breathes between these scales */
-      sign: { size: 26, in: 12, out: 4, down: 4, from: 0.94, to: 1.08 },
+       *  hangs `out` past the end at most): the check (the stars can be taken out now) or a pill; the check and the
+       *  green pill breathe between these scales */
+      sign: { size: 26, in: 12, out: 6, down: 0, from: 0.95, to: 1.06 },
+      /** the pill: the days until the withdrawal (the stopwatch stands over its start end, `watchX` from it, and takes
+       *  `watch` of its width; on the last day the clock) and the staking's dripping income with `digits` of a star,
+       *  calm; green once there is a whole star to take */
+      pill: {
+        h: 22, pad: space[2], rimW: 1.5, watch: 12, watchX: 3, digits: 3,
+        calm: { fill: "violet16", alpha: 0.96, rim: "gold5" },
+        take: { fill: "green8", alpha: 1, rim: "green3" },
+      },
       watch: { size: 24, btn: 9.6, btnY: -13.6, hand: 3.2, handY: 1.6, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 },
-      /** the staking's income that can be taken («+3»): a green pill in the sign's place */
-      pill: { h: 22, pad: space[2], fill: "green8", fillA: 1, rim: "green3", rimW: 1.5 },
     },
     mini: {
       h: 133, border: 14,

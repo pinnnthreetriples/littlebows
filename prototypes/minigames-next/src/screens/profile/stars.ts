@@ -1,16 +1,17 @@
 // «ЗВЁЗДЫ» in the profile (owner 2026-12-19, the casino's rule): one card with one hero, one button and two ways on.
 // The hero: the big star in its turning light and the number of stars that can be played; under it «ПОПОЛНИТЬ», the
 // card's only button. Then two gold chips of the wallet's look, each with its word under it and a sign on its corner:
-// the chest of the wins (the stars that can be taken out; the stopwatch while the withdrawal window counts, the check
-// once they can go) and the heap (the stars staked; a green «+3» when its income can be taken). A tap on a chip opens
-// its window, where the rest is said. Numbers count up or down to a new value.
+// the chest of the wins (the stars that can be taken out; the stopwatch with the days left while the withdrawal window
+// counts, the clock on its last day, the check once they can go) and the heap (the stars staked; its income dripping,
+// «+0,412», green once there is a whole star to take). A tap on a chip opens its window, where the rest is said.
+// Numbers count up or down to a new value.
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { profileLook } from "../../design/parts/profile";
 import { ease, palette } from "../../design/tokens";
 import { glow, rays } from "../../fx/textures";
-import { getWithdraw, type Wallet } from "../../services/game";
-import { num, t as tr } from "../../services/i18n";
+import { DAY, getWithdraw, type Wallet } from "../../services/game";
+import { num, numParts, t as tr, time } from "../../services/i18n";
 import type { Totals } from "../../services/staking";
 import { ValueChip } from "../../ui/pixi/chip";
 import { plate } from "../../ui/pixi/frames";
@@ -50,17 +51,24 @@ function counter(set: (v: number) => void): { to(v: number, roll: boolean): void
   };
 }
 
-/** the sign on a chip's corner: none, the stopwatch, the check, or a green pill with the income to take (its text) */
-type Sign = "" | "wait" | "ok" | string;
-/** A way on: the gold chip (its picture and the number), the sign on its top end corner and its word under it. Origin:
- *  the chip's middle. `icon(w)`: the picture, `w` wide. */
+/** the sign on a chip's top end corner: nothing; the stopwatch with the days (or, on the last day, the clock) until the
+ *  stars can be taken out; the check (they can go now); the staking's income, pale while under a whole star and green
+ *  once there is one to take */
+type Sign = { kind: "none" | "ok" } | { kind: "wait" | "drip" | "take"; text: string; room?: string };
+/** A way on: the gold chip (its picture and the number), the sign on its corner and its word under it. Origin: the chip's
+ *  middle. `icon(w)`: the picture, `w` wide. */
 interface Way { root: Container; set(n: number): void; look(w: number, sign: Sign): void; say(text: string): void; tick(t: number): void }
 function way(icon: (w: number) => Container, tap: () => void): Way {
-  const C = S.chips, root = new Container({ label: "way" }), cap = new StarLine(" ", "cap", { align: 0.5 }), mark = new Container({ label: "sign" });
+  const C = S.chips, P = S.pill, root = new Container({ label: "way" }), cap = new StarLine(" ", "cap", { align: 0.5 }), mark = new Container({ label: "sign" });
   cap.y = C.capY - C.y - C.h / 2;
   root.addChild(cap, mark);
   pressable(root, tap, { scale: C.press });
-  let chip: ValueChip | null = null, width = 0, shown: Sign | null = null, value = "0", watch: Stopwatch | null = null, check: Sprite | null = null;
+  let chip: ValueChip | null = null, width = 0, shown = "", value = "0", watch: Stopwatch | null = null, breathes = false;
+  const pillW = (text: string, lead: number): number => {
+    const l = label(text, "cap"), w = Math.ceil(l.textWidth) + 2 * P.pad + lead;
+    l.destroy();
+    return w;
+  };
   return {
     root,
     set(n) {
@@ -70,6 +78,7 @@ function way(icon: (w: number) => Container, tap: () => void): Way {
     look(w, sign) {
       if (w !== width) {
         width = w;
+        shown = "";
         chip?.destroy({ children: true });
         // a narrow chip: a smaller picture, so the number keeps its room
         const iw = w < C.narrow ? C.iconS : C.icon;
@@ -79,29 +88,37 @@ function way(icon: (w: number) => Container, tap: () => void): Way {
         root.addChildAt(chip, 0);
         root.hitArea = new Rectangle(-w / 2, -C.h / 2, w, cap.y + C.h);
       }
-      if (sign !== shown) {
-        shown = sign;
-        mark.removeChildren().forEach((c) => c.destroy({ children: true }));
-        watch = check = null;
-        let tw: number = S.sign.size;
-        if (sign === "wait") mark.addChild((watch = new Stopwatch(S.watch)));
-        else if (sign === "ok") mark.addChild((check = pic("ui_check", S.sign.size)));
-        else if (sign) {
-          const P = S.pill, l = label(sign, "cap", { align: "center" });
-          tw = Math.ceil(l.textWidth) + 2 * P.pad;
-          const bg = plate(tw, P.h, { fill: P.fill, alpha: P.fillA, rim: P.rim, rimW: P.rimW });
-          bg.position.set(-tw / 2, -P.h / 2);
-          mark.addChild(bg, l);
+      const key = sign.kind + ("text" in sign ? sign.text : "");
+      if (key === shown) return;
+      shown = key;
+      mark.removeChildren().forEach((c) => c.destroy({ children: true }));
+      watch = null;
+      breathes = sign.kind === "ok" || sign.kind === "take";
+      mark.scale.set(1);
+      let tw: number = S.sign.size;
+      if (sign.kind === "ok") mark.addChild(pic("ui_check", S.sign.size));
+      else if ("text" in sign) {
+        // a pill: the stopwatch stands over its start end; its width is the widest text's (`room`), so a ticking clock does not shift
+        const lead = sign.kind === "wait" ? P.watch : 0, look = sign.kind === "take" ? P.take : P.calm;
+        tw = pillW(sign.room ?? sign.text, lead);
+        const bg = plate(tw, P.h, { fill: look.fill, alpha: look.alpha, rim: look.rim, rimW: P.rimW }), l = label(sign.text, "cap", { align: "center" });
+        bg.position.set(-tw / 2, -P.h / 2);
+        l.x = lead / 2;
+        mark.addChild(bg, l);
+        if (sign.kind === "wait") {
+          watch = new Stopwatch(S.watch);
+          watch.x = -tw / 2 + P.watchX;
+          mark.addChild(watch);
         }
-        mark.position.set(width / 2 - Math.max(S.sign.in, tw / 2 - S.sign.out), -C.h / 2 + S.sign.down);
       }
+      mark.position.set(width / 2 - Math.max(S.sign.in, tw / 2 - S.sign.out), -C.h / 2 + S.sign.down);
     },
     say(text) {
       cap.text = text;
     },
     tick(t) {
       watch?.tick(t);
-      check?.scale.set((S.sign.size / check.texture.width) * (S.sign.from + (S.sign.to - S.sign.from) * unit(t, M.twinkle.period)));
+      if (breathes) mark.scale.set(S.sign.from + (S.sign.to - S.sign.from) * unit(t, M.twinkle.period));
     },
   };
 }
@@ -116,7 +133,7 @@ export interface StarsActions { topup(): void; withdraw(): void; staking(): void
 
 export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const root = new Container({ label: "stars" }), anims: Anim[] = [];
-  const H = S.hero, C = S.chips;
+  const H = S.hero, C = S.chips, P = S.pill;
   let W = 0, last: { w: Wallet; s: Totals | null } | null = null;
   // ---- the hero: the star in its light, the number
   const fan = new Sprite(rays("profileStars", H.rays.tint, H.rays.alpha));
@@ -177,13 +194,15 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
       root.addChild(btn);
     }
     btn!.position.set((W - bw) / 2, S.btn.y);
-    // the withdrawal window: counting (the stopwatch), open with enough stars to take (the check)
+    // the withdrawal window: counting (the days left; on the last day the clock), open with enough stars to take (the check)
     const wd = getWithdraw();
-    out.look(cw, w.out > 0 && wd.state === "run" ? "wait" : w.out > 0 && wd.state === "ready" && w.out >= wd.min ? "ok" : "");
+    out.look(cw, wd.state === "run" ? (wd.left < DAY ? { kind: "wait", text: time(wd.left), room: time(0) } : { kind: "wait", text: tr("wd.days", { n: Math.ceil(wd.left / DAY) }) })
+      : wd.state === "ready" && w.out >= wd.min ? { kind: "ok" } : { kind: "none" });
     out.root.position.set(stake ? S.pad + cw / 2 : W / 2, cy);
     if (!stake) return;
-    const whole = s ? Math.floor(s.income) : 0;
-    stake.look(cw, whole >= 1 ? `+${num(whole)}` : "");
+    // the income drips on the chip: pale under a whole star, green once there is one to take
+    const p = s && (s.staked > 0 || s.income > 0) ? numParts(s.income, P.digits) : null;
+    stake.look(cw, p ? { kind: s!.income >= 1 ? "take" : "drip", text: `+${p.whole}${p.frac}` } : { kind: "none" });
     stake.root.position.set(W - S.pad - cw / 2, cy);
   };
   const cTotal = counter((v) => (total.text = num(v))), cOut = counter(out.set), cStake = counter((v) => stake?.set(v));
