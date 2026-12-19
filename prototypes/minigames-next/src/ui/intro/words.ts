@@ -51,7 +51,8 @@ export function wordsOf(src: string): Word[] {
   return words;
 }
 
-type Run = { pieces: Label[]; w: number; glued: boolean; link: boolean };
+/** `links`: which of the pieces are a link's */
+type Run = { pieces: Label[]; links: boolean[]; w: number; glued: boolean };
 type Para = { num: Label | null; words: Run[] };
 type Line = { words: Run[]; w: number };
 
@@ -79,8 +80,7 @@ export class Words extends Container {
           }
           return l;
         });
-        const link = w.pieces.some((p) => p.link);
-        words.push({ pieces, w: pieces.reduce((s, l) => s + l.textWidth, 0), glued: w.glued, link });
+        words.push({ pieces, links: w.pieces.map((p) => p.link), w: pieces.reduce((s, l) => s + l.textWidth, 0), glued: w.glued });
         this.addChild(...pieces);
       }
       if (words.length) this.paras.push({ num, words });
@@ -113,24 +113,20 @@ export class Words extends Container {
 
   /** puts a line's words from `x` (its reading start) on the line whose middle is `y` */
   private put(ln: Line, x: number, y: number): void {
-    // a link's line runs under its words and the spaces between them
+    // a link's line runs under its pieces, and on through the space to a next word that goes on with the link
     const uy = y + SIZE * L.link.below;
     ln.words.forEach((w, i) => {
-      if (!w.link) return;
-      const next = ln.words[i + 1]?.link ? GAP : 0;
-      let ux = x;
-      for (const v of ln.words.slice(0, i)) ux += this.rtl ? -(v.w + GAP) : v.w + GAP;
-      this.under.rect(this.rtl ? ux - w.w - next : ux, uy, w.w + next, L.link.thick);
-    });
-    for (const w of ln.words) {
       let px = x;
-      for (const p of w.pieces) {
+      w.pieces.forEach((p, j) => {
+        const on = w.links[j], last = j === w.pieces.length - 1;
+        const reach = on && last && ln.words[i + 1]?.links[0] ? GAP : 0;
         if (this.rtl) px -= p.textWidth;
         p.position.set(px, y);
+        if (on) this.under.rect(this.rtl ? px - reach : px, uy, p.textWidth + reach, L.link.thick);
         if (!this.rtl) px += p.textWidth;
-      }
+      });
       x = this.rtl ? x - w.w - GAP : x + w.w + GAP;
-    }
+    });
   }
 
   /** Lays the words in lines of at most `maxW`, every line from the block's reading edge; the block is as wide as its widest

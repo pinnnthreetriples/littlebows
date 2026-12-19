@@ -137,6 +137,21 @@ test.describe("the flows", () => {
     expect(t.some((x) => flat(x.text) === flat(MESSAGES.ru["wd.play"])), "«ИГРАТЬ ДАЛЬШЕ»").toBe(true);
   });
 
+  test("«правилах Telegram» in the terms opens Telegram's rules on the 21 days", async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __opened: string[] }).__opened = [];
+      window.open = (u?: string | URL) => ((window as unknown as { __opened: string[] }).__opened.push(String(u)), null);
+    });
+    const errors = await toProfile(page, "wd=run&wdleft=14&bal=600", "ru");
+    await tap(page, MESSAGES.ru["profile.withdraw"]);
+    await waitFor(page, MESSAGES.ru["wd.left"]);
+    // a low screen keeps the terms on their own page
+    if ((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.terms"]))) await tap(page, MESSAGES.ru["wd.terms"]);
+    await tap(page, "правилах");
+    expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(["https://telegram.org/tos/content-creator-rewards#4-1-balance"]);
+    expect(errors).toEqual([]);
+  });
+
   test("the last day's sheet opens by itself on the home, once", async ({ page }) => {
     const errors = await open(page, "q=high&intro=0&wd=ready&bal=600&wdask=1");
     await waitFor(page, msg("ru", "wd.festive", { n: 21 }));

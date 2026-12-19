@@ -6,7 +6,7 @@
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { back, top } from "../../core/nav";
-import { haptic } from "../../core/telegram";
+import { haptic, openStarsRules } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
 import { withdrawLook } from "../../design/parts/withdraw";
 import { palette, touch } from "../../design/tokens";
@@ -20,6 +20,7 @@ import { label, pic, pressable } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Price, StarLine } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
+import { Words } from "../../ui/intro/words";
 import { Sheet } from "./base";
 import { refuse, tk } from "./flows";
 import { Bar, glintMark, note, smallButton, tickSmall } from "./parts";
@@ -286,7 +287,8 @@ function dayBar(w: number, days: number, gone: number): { node: Container; tick:
   return { node, tick: (t) => (bar.tick(t), glint.tick(t)) };
 }
 
-/** The terms: a dark plate with numbered lines (the window's days and the least withdrawal from the settings). */
+/** The terms: a dark plate with numbered lines (the window's days and the least withdrawal from the settings). A line
+ *  with a link («_правилах Telegram_») is laid by Words: its link opens Telegram's rules on the 21 days. */
 function terms(w: number, days: number, min: number): { node: Container; h: number } {
   const T = W.terms, node = new Container({ label: "terms" }), rtl = isRtl();
   const texts = [tk("wd.term1", { d: days }), tk("wd.term2", { d: days }), tk("wd.term3", { min: num(min) }), tk("wd.term4")];
@@ -296,6 +298,15 @@ function terms(w: number, days: number, min: number): { node: Container; h: numb
   texts.forEach((text, i) => {
     const n = label(`${i + 1}.`, "hot", { align: rtl ? "right" : "left" });
     // a line with a star is drawn with the game's star (a price), when it stands on one line
+    if (text.includes("_")) {
+      const words = new Words(text, openStarsRules), b = words.layout(wrap);
+      n.position.set(rtl ? w - T.pad : T.pad, y + n.height / 2);
+      // Words centres its block on x = 0, its first line's middle at line / 2: the block's top is the line's top
+      words.position.set(rtl ? w - T.pad - T.num - b.w / 2 : T.pad + T.num + b.w / 2, y);
+      lines.push(n, words);
+      y += b.h + T.gap;
+      return;
+    }
     const starred = text.includes("★") ? new StarLine(text, "text", { align: rtl ? 1 : 0 }) : null;
     const l = starred && starred.textWidth <= wrap ? starred : label(text, "text", { align: rtl ? "right" : "left", wrap });
     if (l !== starred) starred?.destroy({ children: true });
