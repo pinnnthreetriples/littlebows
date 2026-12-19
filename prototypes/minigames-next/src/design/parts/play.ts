@@ -84,8 +84,8 @@ export const playLook = {
     tick: 0.15,
     fx: { secondLift: 480, secondCount: 8, stageInset: 20, stageCount: 8, stageSpeed: 1.2 },
     prize: {
-      glow: { to: 0.55, duration: 0.5 }, dim: { to: 0.45, duration: 0.6 }, pop: { to: 0.14, duration: 0.2, ease: "back.out(3)" },
-      sparks: { count: 14, speed: 1.5 }, waitMiss: 0.7, waitWin: 0.75,
+      glow: { to: 0.55, duration: 0.5 }, dim: { to: 0.45, duration: 0.6 }, pop: { to: 0.18, duration: 0.34, ease: "back.out(2.4)" },
+      sparks: { count: 14, speed: 1.5 }, waitMiss: 0.7, waitWin: 0.6,
     },
   },
   /** where the back arrow (ui/pixi/back.ts) stands on the game screens: from the side and the top */
