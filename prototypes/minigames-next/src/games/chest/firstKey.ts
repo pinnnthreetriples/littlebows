@@ -115,8 +115,7 @@ export function firstKey(W: number, H: number, from: P): Promise<Way> {
     r.alpha = 0;
     return r;
   });
-  const door = new HomeDoor(() => {});
-  door.bare();
+  const door = new HomeDoor();
   const doorK = KD / roomLook.door.layout.restScale;
   const doorY = dy + roomLook.door.layout.pivot.y * KD;
   // the door bobs around its `baseY` (HomeDoor.update), so the rise moves that

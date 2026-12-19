@@ -117,7 +117,9 @@ test("chest and deck", async ({ page }) => {
 test("door, room", async ({ page }) => {
   await run(page, "room", "q=high&keys=2&to=1", async (snap) => {
     await page.waitForTimeout(3000);
-    await tap(page, 63, 502);
+    await page.evaluate(() => (window as unknown as { __probe: { hook(n: string, a: number): void } }).__probe.hook("homeSlideTo", 1));
+    await page.waitForTimeout(1500);
+    await tap(page, 195, 352);
     await page.waitForTimeout(9000);
     await snap("room");
     await tap(page, 195, 640);

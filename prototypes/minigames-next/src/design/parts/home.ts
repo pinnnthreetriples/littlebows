@@ -58,9 +58,6 @@ export const homeLook = {
     showDelay: 1.5, resumeDelay: 1.2,
     fade: 0.4, fadeShort: 0.3, dimAlpha: 0.3,
     deckShade: 0.3,
-    doorPop: { duration: 0.5, delay: 0.4, ease: "back.out(2.4)" },
-    /** the way into the room is fetched this long after the door appears (decoded, not yet on the GPU) */
-    portalAhead: 2,
   },
   /** the first appearance of the home */
   enter: {
@@ -137,7 +134,7 @@ export const homeLook = {
     /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
      *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
     chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMinLand: 160, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
-    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, doorX: 34, doorY: 421, doorSize: 15, badgeX: 244, badgeDx: 68, badgeY: 409,
+    refMidX: 195, wheelX: 195, wheelY: 243, topShare: 0.45, heroGap: 0, haloX: 195, haloY: 0.377, badgeX: 244, badgeDx: 68, badgeY: 409,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, burstY: 278, vigY: 0.4, vigW: 1.6, vigH: 1.4,
     meterY: 620, burstDrop: 52, turboBurstY: 588,
     /** a window too low for the composition as drawn (owner 2026-12-15: the discount plate ran into the ticket, the door,
@@ -169,7 +166,7 @@ export const homeLook = {
   },
   /** idle life: rays, the halo breath, the vignette */
   life2: {
-    ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6, doorVisible: 0.99,
+    ray1Alpha: 0.55, ray2Alpha: 0.3, haloDip: 0.28, haloPeriod: 3.6,
     minAlpha: 0.01, rays1S: 40, rays2S: 64, vigTense: 0.85,
   },
   /** the avatar photo place baked once: a silhouette (head and body) */

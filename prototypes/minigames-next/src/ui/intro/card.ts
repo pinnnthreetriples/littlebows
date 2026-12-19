@@ -64,7 +64,7 @@ export class Card extends Container {
 
   /** Puts the card beside `spot` (the box around the lit `shapes`) on a screen `W` wide between `top` and `bottom`, with `m` of
    *  margin at the sides. With no room beside the spot it goes over the screen where it covers the lit shapes least, and not
-   *  at all the boxes among them (the ticket, the door). */
+   *  at all the boxes among them (the ticket, the night's peek). */
   place(spot: Rect, shapes: Spot, W: number, top: number, bottom: number, m: number): void {
     // a card shrunk under its size above or below the window grows as wide as the screen lets it, so its words take fewer lines
     let side: Side = "below", s = 1;

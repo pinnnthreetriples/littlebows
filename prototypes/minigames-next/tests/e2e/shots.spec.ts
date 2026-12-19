@@ -1,7 +1,7 @@
 // Pictures for the report (docs/shots/*.png) along the main paths, at 390×844. Also a smoke test of those paths:
 // it fails on page errors. Taps go to fixed points of the 390×844 layout.
 import { test, expect, type Page } from "./fast";
-import { open } from "./helpers";
+import { nightSpot, open } from "./helpers";
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `docs/shots/${name}.png` });
 const tap = (page: Page, x: number, y: number) => page.mouse.click(x, y);
@@ -41,7 +41,7 @@ test("chest and deck", async ({ page }) => {
 
 test("door, room, profile, shop", async ({ page }) => {
   const errors = await open(page, "q=high&keys=2");
-  await tap(page, 63, 502);
+  { const s = await nightSpot(page); await tap(page, s.x, s.y); }
   await page.waitForTimeout(800);
   await shot(page, "door");
   await page.waitForTimeout(6000);

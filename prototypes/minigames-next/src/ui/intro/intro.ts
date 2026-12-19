@@ -1,8 +1,8 @@
 // The first-visit tutorial (owner 2026-12-15): three steps over the home, each one tap. 1 — the welcome window; 2 — the
-// wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the secret room's door lit, with what the room plays for and where a key comes from; its «ПОНЯТНО» only closes the tutorial (the player stays on the home). The dim
+// wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the way into the secret room (the night slide's peek and pager jewel) lit, with what the room plays for and where a key comes from; its «ПОНЯТНО» only closes the tutorial (the player stays on the home). The dim
 // over the home eats every tap (only the tutorial's own buttons answer); Telegram's Back and finishing the last
 // step set the device's «done» flag. What is lit comes from the home's live objects every frame, so the window follows a
-// resize and the door's bob. All of its look is design/parts/intro.ts.
+// resize and the wheels' moves. All of its look is design/parts/intro.ts.
 import gsap from "gsap";
 import { Container, Rectangle } from "pixi.js";
 import { app } from "../../core/app";
@@ -26,9 +26,10 @@ export interface IntroHooks {
   parent: Container;
   /** the wheel with its «КРУТИТЬ» ticket, live on the screen */
   wheel(): Spot;
-  /** makes sure the door stands on the home; false when it cannot */
-  door(): Promise<boolean>;
-  doorSpot(): Spot | null;
+  /** makes sure the night slide (the secret room's wheel, a swipe from the day's) is there; false when it cannot */
+  night(): Promise<boolean>;
+  /** its peek at the screen's edge and its pager jewel, live on the screen */
+  nightSpot(): Spot | null;
   /** the tutorial is over: the home is free again */
   closed(): void;
 }
@@ -124,7 +125,7 @@ export class Intro {
     haptic("press");
     try {
       if (this.step === 1) await this.toWheel();
-      else if (this.step === 2) await this.toDoor();
+      else if (this.step === 2) await this.toNight();
     } finally {
       this.moving = false;
     }
@@ -160,21 +161,21 @@ export class Intro {
   }
 
   private async toWheel(): Promise<void> {
-    // the door is got ready while the wheel is read
-    void this.hooks.door().catch(() => false);
+    // the night slide is got ready while the wheel is read
+    void this.hooks.night().catch(() => false);
     await this.out();
     this.step = 2;
     await this.into(tr("intro.wheel"), tr("intro.next"), () => void this.next(), () => this.hooks.wheel());
   }
 
-  private async toDoor(): Promise<void> {
+  private async toNight(): Promise<void> {
     const top = roomTop();
-    const ok = top > 0 && (await this.hooks.door().catch(() => false));
-    // no room's numbers or no door to show: the tutorial ends here, not on a step that has nothing to say
+    const ok = top > 0 && (await this.hooks.night().catch(() => false));
+    // no room's numbers or no night slide to show: the tutorial ends here, not on a step that has nothing to say
     if (!ok) return void this.end();
     await this.out();
     this.step = 3;
-    await this.into(tr("intro.room"), tr("intro.ok"), () => void this.end(), () => this.hooks.doorSpot());
+    await this.into(tr("intro.room"), tr("intro.ok"), () => void this.end(), () => this.hooks.nightSpot());
   }
 
   /** closes the tutorial (any step): the flag is set, the dim goes, the home is free again */
