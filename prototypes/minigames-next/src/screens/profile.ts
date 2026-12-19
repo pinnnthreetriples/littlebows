@@ -36,7 +36,7 @@ import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { go } from "../core/nav";
 import { stakingLook } from "../design/parts/staking";
 import { claim, stakingOn, totals } from "../services/staking";
-import { openStake } from "./sheets/stake";
+import { dev } from "../services/api";
 
 const P = profileLook, L = P.layout, M = P.motion, SK = stakingLook;
 
@@ -172,9 +172,9 @@ class Profile implements Scene {
       withdraw: tap(() => void openWithdraw()),
       staking: tap(() => void go("staking")),
       claim: tap(() => void claim()),
-      put: tap(() => void openStake("in")),
-    });
-    this.starsCard = card(0, L.stars.h, L.stars.border);
+      // the demo's three layouts to choose from: &sv=a|b|c
+    }, dev("sv") === "b" ? "b" : dev("sv") === "c" ? "c" : "a");
+    this.starsCard = card(0, L.stars.a.h, L.stars.border);
     this.starsCard.inner.addChild(this.stars.root);
     this.cards.push(this.starsCard);
     for (const kind of ["tries", "keys", "won"] as const) {

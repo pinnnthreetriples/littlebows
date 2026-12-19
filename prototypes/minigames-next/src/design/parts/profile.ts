@@ -30,39 +30,31 @@ export const profileLook = {
       av: { size: 88, y: 64, glass: 0.72 },
       name: { y: 132, pair: 11 },
     },
-    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking in one block). Top down, on its 16 px
-     *  inside (`pad`): the total (play + out) big with its star `gap` before it and its caption; two pockets side by side
-     *  `gap` apart (the staking vault's pockets: «ИГРОВОЙ» with the green «+», «К ВЫВОДУ» with the line of the withdrawal's
-     *  window, its bar of days and «ВЫВЕСТИ»); the staking's strip, or the big «ПОПОЛНИТЬ» while everything is zero. */
+    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking in one block). One card, nothing boxed
+     *  inside it: the groups stand apart by air alone. Three layouts to choose from (`&sv=a|b|c` in the demo), each its rows'
+     *  middles from the card's top and its height (`h0`: without the staking's rows):
+     *  a — the stars to play big with «ПОПОЛНИТЬ», «из них к выводу» with «ВЫВЕСТИ» and the window's line, the staking's two rows;
+     *  b — the two accounts side by side, each over its button, the staking's two rows;
+     *  c — the stars to play on the middle over one wide «ПОПОЛНИТЬ», then rows that lead on: к выводу ›, в стейкинге ›. */
     stars: {
-      h: 290, border: 16, pad: space[4],
-      total: { y: 40, star: 30, gap: space[2], fit: 220 },
-      cap: { y: 68 },
-      pocket: {
-        y: 86, h: 122, gap: space[2], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5,
-        capY: 16, numY: 38, fit: space[2],
-        /** its line (one or two, `lineH` apart) and the bar stand on the middle of `zone` (from its top to its bottom) */
-        zone: [47, 81], lineH: 13,
-        /** the days of the window: a thin track and its gold fill `gap` under the line */
-        bar: { gap: 6, h: 5, track: "violet13", trackA: 0.9, fill: "gold5", steps: 200 },
-        /** the pocket's button: its top, height and the room it keeps from the pocket's sides; «+» its sign's nudge */
-        btn: { y: 84, h: 30, side: space[2], star: 14, sign: -2 },
-        /** an empty «К ВЫВОДУ»: its words and number this pale */
-        off: 0.5,
-      },
-      /** the staking's strip: one line on the pockets' plate; the heap, the staked stars · the speed over the dripping
-       *  income, «ЗАБРАТЬ n ★» (or «›») at the end */
-      strip: {
-        y: 220, h: 54, r: 14,
-        /** narrower than `narrow` the heap goes and the words start at `x0` */
-        heap: { x: 28, w: 38 }, text: { x: 54, x0: space[3], top: 18, inc: 38, star: 14, gap: 3 }, narrow: 300,
-        btn: { h: 34, right: 10, star: 16, off: 0.7 },
-        arrow: { right: 22, size: 24 },
-      },
-      /** while everything is zero: «ПОПОЛНИТЬ» big in the strip's place */
-      topup: { h: 48 },
-      /** the whole star the income must reach before «ЗАБРАТЬ» turns green */
-      ready: { tint: "green5", w: 1.3, h: 1.9, lo: 0.3, hi: 0.65, period: time.loop2 },
+      border: 16, pad: space[5],
+      /** the main number is the role's letters this much bigger; the stars before the numbers; the room between a word and its number */
+      zoom: 1.25, star: { main: 32, out: 22, row: 16 }, gap: space[2], word: space[2],
+      /** «ПОПОЛНИТЬ», «ВЫВЕСТИ», «ЗАБРАТЬ»: their heights; the least width of the first two; a word keeps `side` from the ends of
+       *  a button of a set width. Layout a: «ПОПОЛНИТЬ» stands beside the number with `wide` of room, with less room around its
+       *  word down to `narrow`, and under the number below that */
+      btn: { topup: 42, out: 36, claim: 34, minW: 118, side: space[3], wide: 164, narrow: 142 },
+      /** «›» at the end of a row that leads on */
+      arrow: { size: 22 },
+      /** digits of a star the dripping income shows here */
+      digits: 3,
+      /** the rows that lead on are pressed this far around their words */
+      hit: 14,
+      /** an empty «к выводу»: its words and number this pale */
+      off: 0.5,
+      a: { cap1: 28, main: 58, cap2: 102, out: 128, status: 152, stake: 194, income: 224, h: 258, h0: 178 },
+      b: { cap: 28, num: 58, status: 84, lineH: 13, btn: 106, btnH: 40, gap: space[3], stake: 186, income: 216, h: 250, h0: 168 },
+      c: { cap: 28, main: 62, btn: 90, btnH: 44, btnW: 230, out: 168, status: 190, stake: 230, income: 256, h: 292, h0: 216 },
     },
     mini: {
       h: 133, border: 14,
