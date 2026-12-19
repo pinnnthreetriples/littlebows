@@ -1,14 +1,14 @@
 // The parts of the staking screen: the vault (the heap of star coins in its light, income rising from it, the rolling
 // counter and «ЗАБРАТЬ», the two numbers under it), a plan's card, a stake's row, and the profile's card that leads to the
 // screen. Each builder returns its container and its per-frame motion; the numbers come in by their setters.
-import { Container, Graphics, Sprite } from "pixi.js";
+import { Container, Sprite } from "pixi.js";
 import { settings } from "../../core/quality";
 import type { ArtName } from "../../design/art";
 import { stakingLook } from "../../design/parts/staking";
 import { palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow, rays } from "../../fx/textures";
-import { daysLeft, doneOf, incomeOf, planOf, progressOf, type Plan, type Position } from "../../services/staking";
+import { daysLeft, doneOf, FLEX_PER100, incomeOf, lockPer100, progressOf, TERM, type Plan, type Position } from "../../services/staking";
 import { isRtl, num, numParts, t as tr } from "../../services/i18n";
 import { plate } from "../../ui/pixi/frames";
 import { label, pic, pressable } from "../../ui/pixi/kit";
@@ -50,6 +50,10 @@ export interface Vault extends Part {
   /** where the balance's stars fly from (the button's middle, in the vault's space) */
   readonly from: { x: number; y: number };
   setW(w: number): void;
+  /** the balance's number in its pocket (the claimed stars fly to its star; the screen counts it up) */
+  readonly bal: Price;
+  /** the balance's number changed its width: its pocket fits it again */
+  fitBal(): void;
   /** the dripping income (rolls the counter), the stars staked and earned in all */
   show(income: number, staked: number, earned: number, roll: boolean): void;
   /** the words of the current language */
@@ -119,10 +123,22 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
   const odo = new Odometer("big", "num");
   const star = pic("rb_star", V.odo.star);
   anims.push((t) => star.scale.set((V.odo.star / star.texture.width) * lerp(M.crown.from, M.crown.to, unit(t, M.crown.period, M.crown.period / 2))));
-  const rule = new Graphics();
-  const capA = label(" ", "cap", { align: "center" }), capB = label(" ", "cap", { align: "center" });
-  const numA = new Price("0", "numS"), numB = new Price("0", "numS");
-  root.addChild(fan, halo, heap, rise, cap, odo, star, rule, capA, capB, numA, numB);
+  // the three pockets: on the balance, at work, earned
+  const S = V.stats;
+  const pockets = Array.from({ length: 3 }, () => {
+    const c = new Container({ label: "pocket" }), cp = label(" ", "cap", { align: "center" }), n = new Price("0", "numS");
+    c.addChild(cp, n);
+    return { c, cap: cp, n, bg: null as Sprite | null };
+  });
+  const [pBal, pStaked, pEarned] = pockets;
+  let pw = 0;
+  /** a pocket's caption and number shrink to its inside when they are wider (a narrow screen, a long word) */
+  const fit = (p: (typeof pockets)[number]): void => {
+    const room = pw - 2 * S.fit;
+    p.cap.scale.set(Math.min(1, room / Math.max(1, p.cap.textWidth)));
+    p.n.scale.set(Math.min(1, room / Math.max(1, p.n.textWidth)));
+  };
+  root.addChild(fan, halo, heap, rise, cap, odo, star, ...pockets.map((p) => p.c));
   // «ЗАБРАТЬ n ★»: made again when its whole stars change (a grey capsule while less than one dripped)
   let btn: SmallButton | null = null, btnWhole = -1;
   const from = { x: 0, y: V.btn.y + V.btn.h / 2 };
@@ -150,22 +166,29 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
     cap.position.set(W / 2, V.cap.y);
     from.x = W / 2;
     if (btn) btn.x = (W - V.btn.w) / 2;
-    rule.clear().moveTo(V.rule.pad, V.rule.y).lineTo(W - V.rule.pad, V.rule.y).stroke({ color: palette[V.rule.tint], alpha: V.rule.alpha, width: V.rule.w });
-    rule.moveTo(W / 2, V.rule.y).lineTo(W / 2, V.rule.end).stroke({ color: palette[V.rule.tint], alpha: V.rule.alpha, width: V.rule.w });
-    const [a, b] = isRtl() ? [W * (3 / 4), W / 4] : [W / 4, W * (3 / 4)];
-    capA.position.set(a, V.stats.capY);
-    numA.position.set(a, V.stats.numY);
-    capB.position.set(b, V.stats.capY);
-    numB.position.set(b, V.stats.numY);
+    const n = pockets.length, w = Math.floor((W - 2 * V.pad - (n - 1) * S.gap) / n);
+    if (w !== pw) {
+      pw = w;
+      for (const p of pockets) {
+        p.bg?.destroy();
+        p.bg = plate(w, S.h, { r: S.r, fill: S.fill, alpha: S.alpha, rim: S.rim, rimAlpha: S.rimAlpha, rimW: S.rimW });
+        p.c.addChildAt(p.bg, 0);
+        p.cap.position.set(w / 2, S.capY);
+        p.n.position.set(w / 2, S.numY);
+        fit(p);
+      }
+    }
+    pockets.forEach((p, i) => p.c.position.set(V.pad + (isRtl() ? n - 1 - i : i) * (w + S.gap), S.y));
   };
-  let last = { whole: "", frac: "" }, lastIncome = 0;
+  let last = { whole: "", frac: "" }, lastIncome = 0, shownStats = "";
   const placeOdo = (): void => {
     const w = odo.span + V.odo.gap + V.odo.star;
     odo.position.set(W / 2 - w / 2 + odo.span / 2, V.odo.y);
     star.position.set(W / 2 + w / 2 - V.odo.star / 2, V.odo.y);
   };
   return {
-    root, anims, from,
+    root, anims, from, bal: pBal.n,
+    fitBal: () => fit(pBal),
     setW(w) {
       W = w;
       place();
@@ -175,8 +198,10 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
     },
     texts() {
       cap.text = tr(idle ? "stake.dripOff" : "stake.drip");
-      capA.text = tr("stake.staked");
-      capB.text = tr("stake.earned");
+      pBal.cap.text = tr("stake.balance");
+      pStaked.cap.text = tr("stake.staked");
+      pEarned.cap.text = tr("stake.earned");
+      pockets.forEach(fit);
       btnWhole = -1;
     },
     show(income, staked, earned, roll) {
@@ -195,8 +220,14 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
         cap.text = tr(idle ? "stake.dripOff" : "stake.drip");
       }
       makeBtn(idle ? CHOOSE : Math.floor(income));
-      numA.text = num(staked);
-      numB.text = num(Math.floor(earned));
+      const a = num(staked), b = num(Math.floor(earned));
+      if (a + "|" + b !== shownStats) {
+        shownStats = a + "|" + b;
+        pStaked.n.text = a;
+        pEarned.n.text = b;
+        fit(pStaked);
+        fit(pEarned);
+      }
     },
   };
 }
@@ -207,7 +238,8 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
   const P = L.plan, root = new Container({ label: `plan-${plan.id}` }), anims: Anim[] = [];
   let W = 0;
   const icon = new Container({ label: "icon" });
-  if (plan.days) {
+  const locked = plan.id === "lock";
+  if (locked) {
     const lk = padlock(P.lock.w);
     icon.addChild(lk.root);
     anims.push(...lk.anims);
@@ -217,9 +249,10 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
     anims.push((t) => (c.scale.x = (P.coin.w / c.texture.width) * lerp(M.coin.narrow, 1, unit(t, M.coin.period))));
   }
   const title = new Sticker({ text: " ", role: "head" });
-  const price = new Price("+" + num(plan.per100), "num");
+  const price = new Price(" ", "num");
   const sub = new StarLine(" ", "line", { align: 0.5 });
-  root.addChild(icon, title, price, sub);
+  const term = label(" ", "line", { align: "center" });
+  root.addChild(icon, title, price, sub, term);
   let btn: SmallButton | null = null;
   let tag: SmallButton | null = null;
   pressable(root, onTap);
@@ -255,11 +288,15 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
       title.setFit(w - 2 * P.btn.pad);
       price.position.set(w / 2, P.price.y);
       sub.position.set(w / 2, P.sub.y);
+      term.position.set(w / 2, P.term.y);
       build();
     },
     texts() {
-      title.text = plan.days ? tr("stake.days", { n: plan.days }) : tr("stake.flex");
-      sub.text = tr(plan.days ? "stake.per100Term" : "stake.per100Day");
+      // the locked plan: its best income (the longest term) and the range of terms; the flexible: its income a day
+      title.text = tr(locked ? "stake.lock" : "stake.flex");
+      price.text = locked ? tr("stake.upTo", { n: num(lockPer100(TERM.max)) }) : "+" + num(FLEX_PER100);
+      sub.text = tr(locked ? "stake.per100Max" : "stake.per100Day", { n: TERM.max });
+      term.text = locked ? tr("stake.range", { from: TERM.min, to: TERM.max }) : tr("stake.outAny");
       if (W) build();
     },
   };
@@ -273,10 +310,10 @@ export interface StakeRow extends Part {
 }
 export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void): StakeRow {
   const R = L.mine.row, root = new Container({ label: "stake" }), anims: Anim[] = [];
-  const plan = planOf(pos.plan), mid = R.h / 2;
+  const locked = pos.days > 0, mid = R.h / 2;
   root.addChild(plate(w, R.h, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: R.strokeA, rimW: R.strokeW }));
   const rtl = isRtl(), sx = (x: number): number => (rtl ? w - x : x);
-  if (plan.days) {
+  if (locked) {
     const lk = padlock(R.icon.lock);
     lk.root.position.set(sx(R.icon.x), mid);
     root.addChild(lk.root);
@@ -287,7 +324,7 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
     root.addChild(c);
   }
   // the title names the term too where there is room for it; a narrow row keeps the amount alone
-  const long = `${num(pos.amount)} ★  ·  ${plan.days ? tr("stake.rowDays", { n: plan.days }) : tr("stake.flex").toLocaleLowerCase()}`;
+  const long = `${num(pos.amount)} ★  ·  ${locked ? tr("stake.rowDays", { n: pos.days }) : tr("stake.flex").toLocaleLowerCase()}`;
   const title = new StarLine(long, "row", { align: rtl ? 1 : 0 });
   const fullW = title.textWidth;
   let titleLong: boolean | null = null;
@@ -298,7 +335,7 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
   // under the title: the term's bar and the days left, or the flexible plan's line
   let bar: Bar | null = null;
   const sub = label(" ", "line", { align: rtl ? "right" : "left" });
-  if (plan.days) {
+  if (locked) {
     bar = new Bar(R.bar.w);
     bar.scale.set(R.bar.scale);
     bar.position.set(rtl ? w - R.sub.x - R.bar.w * R.bar.scale : R.sub.x, R.sub.y - (bar.height * R.bar.scale) / 2);

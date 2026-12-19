@@ -221,6 +221,12 @@ export class Bar extends Container {
   tick(t: number): void {
     this.flow.tick(t);
   }
+  /** stands at p (0..1) at once (a slider's track follows the finger) */
+  jump(p: number): void {
+    gsap.killTweensOf(this.v);
+    this.v.p = p;
+    this.set(p);
+  }
   /** grows to p (0..1) after the old half-second */
   grow(p: number): gsap.core.Tween {
     return gsap.to(this.v, { p, duration: K.bar.duration, delay: K.bar.at, ease: ease.outStrong, onUpdate: () => this.set(this.v.p) });

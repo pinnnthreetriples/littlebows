@@ -5,38 +5,37 @@ import { cta, space, time } from "../tokens";
 
 export const stakingLook = {
   layout: {
-    /** the line «на счёте 1 250 ★» under the ribbon (its middle), the vault card's top, the gap between blocks */
-    balance: {
-      y: 110, gap: 8,
-      /** the dark capsule under it (the backdrop behind it is busy): its height, the room at its ends, the width's step */
-      plate: { h: 28, pad: 14, step: 8, fill: "violet16", alpha: 0.82, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
-    },
     vault: {
-      y: 132, h: 428, border: 16,
+      /** its top on the profile's first card's line; every part below on the 16 px grid of its inside (`pad`) */
+      y: 108, h: 428, border: 16, pad: space[4],
       /** the slow fan of light behind the coins: its middle, size, colour and strength; the soft glow under it */
-      rays: { y: 124, size: 340, tint: "gold7", alpha: 0.32 },
-      glow: { y: 132, w: 300, h: 220, tint: "gold8", alpha: 0.42 },
+      rays: { y: 112, size: 340, tint: "gold7", alpha: 0.32 },
+      glow: { y: 120, w: 300, h: 220, tint: "gold8", alpha: 0.42 },
       /** the heap of star coins (st_heap) and the star that crowns it */
-      heap: { y: 136, w: 190 },
+      heap: { y: 124, w: 190 },
       crown: { y: 38, w: 50 },
       /** income rising from the heap: stars and coins that float up and fade (× the quality's `particles`) */
       drip: { n: 12, y: -34, spread: 70, rise: 92, size: [14, 26], drift: 14, arts: ["fx_star", "fx_coin", "fx_star"] },
       /** «доход капает» over the counter; the rolling counter (its whole stars big, the fraction smaller) and its star */
-      cap: { y: 230 },
-      odo: { y: 266, star: 30, gap: 6 },
+      cap: { y: 220 },
+      odo: { y: 256, star: 30, gap: 6 },
       /** «ЗАБРАТЬ 3 ★»: the green jelly (grey capsule while less than a star dripped) */
-      btn: { y: 298, h: 50, w: 236, star: 22, offAlpha: 0.7 },
-      /** a thin gold line over the two numbers at the bottom (in the staking, earned in all), each in its half */
-      rule: { y: 368, end: 416, pad: 24, alpha: 0.35, tint: "gold5", w: 1 },
-      stats: { capY: 384, numY: 408 },
+      btn: { y: 292, h: 50, w: 236, star: 22, offAlpha: 0.7 },
+      /** three dark pockets at the bottom, side by side `gap` apart: on the balance (the claimed stars fly to its star),
+       *  at work, earned in all; each its caption and its number on its middle */
+      stats: { y: 358, h: 54, gap: space[2], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
-    /** the block titles «ТАРИФЫ», «МОИ ВКЛАДЫ»: `gap` over them, their content `below` under their middle */
-    head: { gap: 34, below: 24 },
+    /** the block titles: `gap` over them, their content `below` under their middle */
+    head: { gap: 36, below: 26 },
+    /** the word under «ПУСТЬ ЗВЁЗДЫ РАБОТАЮТ» (stars can be taken out only after the withdrawal's days): a dark pocket with
+     *  the line and, under it, the gold reminder to keep a part for the games; `pad` inside, `gap` between the two */
+    promo: { pad: space[4], gap: space[2], r: 16, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, below: space[4] },
     plan: {
-      h: 212, border: 14, cols: 2,
+      h: 232, border: 14, cols: 2,
       icon: { y: 42 }, coin: { w: 58 }, lock: { w: 44 },
-      title: { y: 88 }, price: { y: 118 }, sub: { y: 142 },
-      btn: { y: 160, h: 36, pad: space[5], word: space[3] },
+      /** the plan's name, its income, the line under it and the quiet line of its term */
+      title: { y: 88 }, price: { y: 118 }, sub: { y: 142 }, term: { y: 160 },
+      btn: { y: 180, h: 36, pad: space[5], word: space[3] },
       /** «ВЫГОДНО» on the best plan's corner: a gold tag leaning a little, breathing */
       tag: { x: -8, y: 18, h: 26, deg: 8, breathe: 0.05 },
       /** the best plan's own warm light under its frame */
@@ -67,11 +66,20 @@ export const stakingLook = {
     sheet: {
       note: { top: 1, gap: 14 },
       amount: { h: 44 },
+      /** the locked plan: the term picked big, the date the stars come back under it, the slider under them */
+      days: { h: 32, date: 20, gap: space[2] },
+      slider: {
+        top: space[3], h: 44, padX: space[3], thumb: 40, glow: 64, glowAlpha: 0.45, glowTint: "gold7",
+        /** the terms named under the track; their line `marks` under the track's middle */
+        marks: [30, 60, 90, 120], markY: 30, bottom: space[5],
+      },
       chips: { gap: 6, h: 40, padX: 4, top: 14 },
       line: { top: 18, h: 22 },
+      /** the stars that stay for the games: its line under the income */
+      keep: { h: 20 },
       on: { pop: 1.07 },
       cta: { ...cta.main, top: 10, bottom: -8 },
-      /** the steps offered as amounts; the last chip is the whole balance */
+      /** the steps offered as amounts; the last chip is the whole balance (the line under it then says nothing stays for the games) */
       steps: [50, 100, 250, 500, 1000], chipsN: 4,
     },
     /** the padlock built of its three pictures (as on the home's «скоро» card): shares of the body's width */

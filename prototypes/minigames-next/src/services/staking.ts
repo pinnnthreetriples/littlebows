@@ -1,20 +1,16 @@
 // Star staking: the player puts stars in, income drips every second, «ЗАБРАТЬ» takes the whole stars of it to the balance.
-// Two kinds of plan: the flexible one (taken out at any moment, income per day) and fixed terms (the stars are locked
-// until the end, more income for a longer term). The yield is told in stars, never in percent (owner 2026-12-19).
+// Two plans: the flexible one (taken out at any moment, income per day) and the locked one for 30–120 days the player
+// picks (the stars are locked until the end, more income a day for a longer term). The yield is told in stars, never in percent (owner 2026-12-19).
 //
 // For now a LOCAL SIMULATION for the look (owner 2026-12-19: «сначала сделай визуал»): no server, the positions live in
 // memory and are lost on reload, and the screen is shown only in the demo (`stakingOn`). The functions below are the
 // shape the server's answers will take; the rates are placeholders until the economy is decided.
 import { DEMO, dev } from "./api";
-import { getWallet, moveStars } from "./game";
+import { getWallet, getWithdraw, moveStars } from "./game";
 
-export type PlanId = "flex" | "d7" | "d14" | "d30";
+export type PlanId = "flex" | "lock";
 export interface Plan {
   id: PlanId;
-  /** the term in days; 0: flexible (taken out at any moment) */
-  days: number;
-  /** income in stars for every 100 staked: per day for the flexible plan, for the whole term for the others */
-  per100: number;
   /** the smallest stake */
   min: number;
   /** the plan the screen marks as the best deal */
@@ -24,6 +20,8 @@ export interface Position {
   id: number;
   plan: PlanId;
   amount: number;
+  /** the term in days; 0: flexible */
+  days: number;
   /** epoch ms */
   start: number;
   /** epoch ms; null for the flexible plan */
@@ -39,13 +37,21 @@ export interface Totals {
 }
 
 const DAY = 86_400_000;
+/** two plans (owner 2026-12-19): the flexible one, taken out at any moment, and a locked one for a term the player picks */
 export const PLANS: readonly Plan[] = [
-  { id: "flex", days: 0, per100: 1, min: 10 },
-  { id: "d7", days: 7, per100: 10, min: 50 },
-  { id: "d14", days: 14, per100: 24, min: 50 },
-  { id: "d30", days: 30, per100: 60, min: 100, best: true },
+  { id: "flex", min: 10 },
+  { id: "lock", min: 50, best: true },
 ];
 export const planOf = (id: PlanId): Plan => PLANS.find((p) => p.id === id)!;
+/** the locked plan's term: from `min` to `max` days, picked in `step`s */
+export const TERM = { min: 30, max: 120, step: 5 } as const;
+/** the flexible plan: stars a day for every 100 staked */
+export const FLEX_PER100 = 1;
+/** a locked stake: stars for every 100 over its whole term, 2 a day at the shortest term rising to 3 a day at the longest
+ *  (a placeholder until the economy is decided) */
+export const lockPer100 = (days: number): number => Math.round(days * (2 + (days - TERM.min) / (TERM.max - TERM.min)));
+/** stars bought or won can be taken out of the game only after this many days (services/game's withdrawal) */
+export const withdrawDays = (): number => getWithdraw().days;
 
 /** the staking screen and the profile's card: only in the demo until the server has staking */
 export const stakingOn = (): boolean => DEMO && dev("stk") !== "off";
@@ -63,14 +69,14 @@ export const onStaking = (f: Listener): (() => void) => (listeners.add(f), () =>
 
 /** income of one position by `now`: it grows evenly and stops at the end of its term */
 export function incomeOf(p: Position, now = Date.now()): number {
-  const plan = planOf(p.plan);
   const until = p.end === null ? now : Math.min(now, p.end);
   const ms = Math.max(0, until - p.start);
-  if (p.end === null) return ((p.amount * plan.per100) / 100) * (ms / DAY);
-  return ((p.amount * plan.per100) / 100) * (ms / (p.end - p.start));
+  if (p.end === null) return ((p.amount * FLEX_PER100) / 100) * (ms / DAY);
+  return ((p.amount * lockPer100(p.days)) / 100) * (ms / (p.end - p.start));
 }
-/** what a stake of `amount` brings: per day (flexible) or over the term */
-export const yieldOf = (plan: Plan, amount: number): number => Math.floor((amount * plan.per100) / 100);
+/** what a stake of `amount` brings: per day (flexible) or over its `days` */
+export const yieldOf = (plan: Plan, amount: number, days = 0): number =>
+  Math.floor((amount * (plan.id === "flex" ? FLEX_PER100 : lockPer100(days))) / 100);
 /** how far the term has gone, 0..1 (the flexible plan: 0) */
 export const progressOf = (p: Position, now = Date.now()): number => (p.end === null ? 0 : Math.min(1, (now - p.start) / (p.end - p.start)));
 export const doneOf = (p: Position, now = Date.now()): boolean => p.end !== null && now >= p.end;
@@ -89,12 +95,12 @@ export function totals(now = Date.now()): Totals {
   return { staked, income: Math.max(0, earned - taken), earned };
 }
 
-/** Puts `amount` stars into a plan (taken from the balance). False when the balance or the plan's minimum does not allow it. */
-export function stake(plan: PlanId, amount: number): Position | null {
-  const P = planOf(plan);
+/** Puts `amount` stars into a plan (the locked one for `days`) (taken from the balance). False when the balance or the plan's minimum does not allow it. */
+export function stake(plan: PlanId, amount: number, days = 0): Position | null {
+  const P = planOf(plan), term = plan === "lock" ? Math.min(TERM.max, Math.max(TERM.min, days)) : 0;
   if (amount < P.min || amount > getWallet().stars) return null;
   const now = Date.now();
-  const p: Position = { id: ++seq, plan, amount, start: now, end: P.days ? now + P.days * DAY : null };
+  const p: Position = { id: ++seq, plan, amount, days: term, start: now, end: term ? now + term * DAY : null };
   positions = [p, ...positions];
   moveStars(-amount);
   emit();
@@ -123,13 +129,13 @@ export function unstake(id: number): number {
   return p.amount;
 }
 
-// the demo opens with three positions (`&stk=0`: none): a flexible one, a month half gone and a week that is over
+// the demo opens with three positions (`&stk=0`: none): two months a third gone, a flexible one and a month that is over
 if (DEMO && dev("stk") !== "0") {
   const now = Date.now();
-  const seed = (plan: PlanId, stars: number, ago: number): Position => {
-    const start = now - ago * DAY, days = planOf(plan).days;
-    return { id: ++seq, plan, amount: stars, start, end: days ? start + days * DAY : null };
+  const seed = (days: number, stars: number, ago: number): Position => {
+    const start = now - ago * DAY;
+    return { id: ++seq, plan: days ? "lock" : "flex", amount: stars, days, start, end: days ? start + days * DAY : null };
   };
-  positions = [seed("d30", 500, 18.4), seed("flex", 300, 2.3), seed("d7", 200, 7.6)];
+  positions = [seed(60, 500, 18.4), seed(0, 300, 2.3), seed(30, 200, 30.6)];
   taken = Math.floor(totals(now).earned) - 3;
 }

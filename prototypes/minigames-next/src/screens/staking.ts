@@ -1,9 +1,10 @@
-// THE STAKING SCREEN (owner 2026-12-19): back, the «СТЕЙКИНГ» ribbon, the balance, the vault (income dripping on a rolling
-// counter, «ЗАБРАТЬ»), the plans (flexible and three terms, the yield in stars) and the player's stakes with their own
-// income and days left. One tall page under the profile's backdrop, scrolled as the profile is (drag with inertia,
+// THE STAKING SCREEN (owner 2026-12-19): back, the «СТЕЙКИНГ» ribbon, the vault (income dripping on a rolling counter,
+// «ЗАБРАТЬ», the balance, the stars at work and earned in its pockets), the word «ПУСТЬ ЗВЁЗДЫ РАБОТАЮТ» (stars can be
+// taken out only after the withdrawal's days: let them earn meanwhile, but keep a part for the games), the two plans
+// (flexible; locked for 30–120 days, the yield in stars) and the player's stakes with their own income and days left. One tall page under the profile's backdrop, scrolled as the profile is (drag with inertia,
 // wheel). The data is services/staking.ts (a local simulation until the server has staking).
 import gsap from "gsap";
-import { Container, Rectangle, type FederatedPointerEvent, type Sprite } from "pixi.js";
+import { Container, Rectangle, type FederatedPointerEvent } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, top } from "../core/nav";
 import { acquire, release } from "../core/assets";
@@ -18,13 +19,12 @@ import { stakingLook } from "../design/parts/staking";
 import { ease } from "../design/tokens";
 import { getWallet, onWallet, type Wallet } from "../services/game";
 import { num, onLang, t as tr } from "../services/i18n";
-import { claim, list, onStaking, PLANS, totals, unstake, type Plan, type Position } from "../services/staking";
+import { claim, list, onStaking, PLANS, totals, unstake, withdrawDays, type Plan, type Position } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
 import { label, pic } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
-import { Price } from "../ui/pixi/starLine";
 import { Sticker } from "../ui/pixi/sticker";
 import { openStake } from "./sheets/stake";
 import { planCard, stakeRow, vault, type Anim, type PlanCard, type StakeRow, type Vault } from "./staking/parts";
@@ -55,15 +55,13 @@ class Staking implements Scene {
   private backBtn!: BackArrow;
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
-  // the balance under the ribbon: the caption and the number with its star (the claimed stars fly to that star)
-  private balance = new Container({ label: "balance" });
-  private balCap = label(" ", "text");
-  private balNum = new Price("0", "numS");
-  private balPlate: Sprite | null = null;
-  private balPlateW = 0;
   private vaultCard!: Card;
   private vault!: Vault;
   private plansHead = new Sticker({ text: " ", role: "head" });
+  // the word under it: why stake (the stars wait for their withdrawal anyway) and the reminder to keep some for the games
+  private promo = new Container({ label: "promo" });
+  private promoKey = "";
+  private promoH = 0;
   private plans: { c: Card; p: PlanCard }[] = [];
   private mineHead = new Sticker({ text: " ", role: "head" });
   private mineCard!: Card;
@@ -107,8 +105,7 @@ class Staking implements Scene {
     this.backBtn = backArrow(() => !this.moved && back());
     this.ribbon = new Ribbon(tr("stake.title"), "legend", PL.ribbon.scale);
     this.ribbonWrap.addChild(this.ribbon);
-    this.balance.addChild(this.balCap, this.balNum);
-    this.head.addChild(this.backBtn, this.ribbonWrap, this.balance);
+    this.head.addChild(this.backBtn, this.ribbonWrap);
     // the vault
     this.vaultCard = card(L.vault.h, L.vault.border);
     this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.toPlans());
@@ -123,7 +120,7 @@ class Staking implements Scene {
     // the stakes
     this.mineCard = card(0, L.mine.border);
     this.mineCard.inner.addChild(this.rowBox, this.empty);
-    this.col.addChild(this.head, this.vaultCard.wrap, this.plansHead, ...this.plans.map((x) => x.c.wrap), this.mineHead, this.mineCard.wrap);
+    this.col.addChild(this.head, this.vaultCard.wrap, this.plansHead, this.promo, ...this.plans.map((x) => x.c.wrap), this.mineHead, this.mineCard.wrap);
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page, this.fly);
     this.anims.push(...this.vault.anims);
@@ -149,7 +146,6 @@ class Staking implements Scene {
     const rk = Math.min(PL.ribbon.scale, (cw - 2 * PL.ribbon.free) / PL.ribbon.w);
     this.ribbon.scale.set(rk);
     this.ribbonWrap.position.set(cw / 2 - (PL.ribbon.w * rk) / 2, PL.ribbon.top - PL.topPad);
-    this.placeBalance();
     // the vault
     const V = this.vaultCard;
     V.wrap.y = L.vault.y;
@@ -160,6 +156,9 @@ class Staking implements Scene {
     this.plansHead.position.set(cw / 2, y);
     this.plansHead.setFit(cw);
     y += L.head.below;
+    this.promo.y = y;
+    this.placePromo();
+    y += this.promoH + L.promo.below;
     const cols = L.plan.cols, pw = (cw - (cols - 1) * l.gutter) / cols;
     this.plans.forEach(({ c, p }, i) => {
       const col = l.rtl ? cols - 1 - (i % cols) : i % cols;
@@ -177,25 +176,18 @@ class Staking implements Scene {
     else this.layoutRows();
   }
 
-  private placeBalance(): void {
-    const g = L.balance.gap, cw = this.balCap.textWidth, nw = this.balNum.textWidth, w = cw + g + nw;
-    // the caption on the start side, the number after it (right to left: the number first)
-    if (this.L?.rtl) {
-      this.balNum.x = -w / 2 + nw / 2;
-      this.balCap.x = -w / 2 + nw + g;
-    } else {
-      this.balCap.x = -w / 2;
-      this.balNum.x = -w / 2 + cw + g + nw / 2;
-    }
-    this.balance.position.set(this.cw / 2, L.balance.y);
-    // the capsule is drawn again only when it needs another step of width (the count-up moves the number every frame)
-    const P = L.balance.plate, pw = Math.ceil((w + 2 * P.pad) / P.step) * P.step;
-    if (pw === this.balPlateW) return;
-    this.balPlateW = pw;
-    this.balPlate?.destroy();
-    this.balPlate = plate(pw, P.h, { r: P.h / 2, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW });
-    this.balPlate.position.set(-pw / 2, -P.h / 2);
-    this.balance.addChildAt(this.balPlate, 0);
+  /** the word's pocket: its two lines wrapped to the column, as tall as they are (made again for a new width or language) */
+  private placePromo(): void {
+    const P = L.promo, cw = this.cw, inner = cw - 2 * P.pad;
+    const a = tr("stake.promoText", { n: withdrawDays() }), b = tr("stake.promoGames"), key = [cw, a, b].join("|");
+    if (key === this.promoKey) return;
+    this.promoKey = key;
+    for (const c of this.promo.removeChildren()) c.destroy();
+    const text = label(a, "text", { align: "center", wrap: inner }), games = label(b, "hot", { align: "center", wrap: inner });
+    const ha = text.height, hb = games.height, h = (this.promoH = Math.ceil(P.pad + ha + P.gap + hb + P.pad));
+    text.position.set(cw / 2, P.pad + ha / 2);
+    games.position.set(cw / 2, P.pad + ha + P.gap + hb / 2);
+    this.promo.addChild(plate(cw, h, { r: P.r, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW }), text, games);
   }
 
   private layoutRows(): void {
@@ -235,8 +227,8 @@ class Staking implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     this.ribbon.setText(tr("stake.title"));
-    this.balCap.text = tr("stake.balance");
-    this.plansHead.text = tr("stake.plans");
+    this.plansHead.text = tr("stake.promoTitle");
+    if (this.L) this.place(this.L);
     this.mineHead.text = tr("stake.mine");
     this.empty.text = tr("stake.empty");
     this.vault.texts();
@@ -249,8 +241,8 @@ class Staking implements Scene {
   private showStars(w: Wallet, bump: boolean): void {
     if (this.shownStars < 0 || !bump) {
       this.count.v = w.stars;
-      this.balNum.text = num(w.stars);
-      this.placeBalance();
+      this.vault.bal.text = num(w.stars);
+      this.vault.fitBal();
     } else if (w.stars !== this.shownStars) {
       gsap.killTweensOf(this.count);
       let last = -1;
@@ -259,11 +251,13 @@ class Staking implements Scene {
         onUpdate: () => {
           const v = Math.round(this.count.v);
           if (v === last) return;
-          this.balNum.text = num((last = v));
-          this.placeBalance();
+          this.vault.bal.text = num((last = v));
         },
+        // fitted to its pocket once it stops (fitting on the way would cut the bump short)
+        onComplete: () => this.vault.fitBal(),
       });
-      gsap.fromTo(this.balNum.scale, { x: M.claim.bump, y: M.claim.bump }, { ...PM.unit, duration: M.claim.bumpDuration, ease: ease.popStrong, overwrite: true });
+      const k = this.vault.bal.scale.x;
+      gsap.fromTo(this.vault.bal.scale, { x: k * M.claim.bump, y: k * M.claim.bump }, { x: k, y: k, duration: M.claim.bumpDuration, ease: ease.popStrong, overwrite: true });
     }
     this.shownStars = w.stars;
   }
@@ -293,7 +287,7 @@ class Staking implements Scene {
     const n = claim();
     if (!n) return void (this.flying = false);
     haptic("win");
-    const C = M.claim, from = this.fly.toLocal(this.vault.root.toGlobal(this.vault.from)), to = this.fly.toLocal(this.balNum.star.getGlobalPosition());
+    const C = M.claim, from = this.fly.toLocal(this.vault.root.toGlobal(this.vault.from)), to = this.fly.toLocal(this.vault.bal.star.getGlobalPosition());
     const count = Math.min(C.n, n);
     for (let i = 0; i < count; i++) {
       const s = pic("rb_star", C.size);
@@ -403,8 +397,8 @@ class Staking implements Scene {
     this.tl?.progress(1).kill();
     const tl = (this.tl = gsap.timeline());
     const E = PM.head, C = PM.cards;
-    [this.backBtn, this.ribbonWrap, this.balance].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
-    const parts = [this.vaultCard.inner, this.plansHead, ...this.plans.map((x) => x.c.inner), this.mineHead, this.mineCard.inner];
+    [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
+    const parts = [this.vaultCard.inner, this.plansHead, this.promo, ...this.plans.map((x) => x.c.inner), this.mineHead, this.mineCard.inner];
     parts.forEach((c, i) => tl.from(c, { y: c.y + C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
   }
 
