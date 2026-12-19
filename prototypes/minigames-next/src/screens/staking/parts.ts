@@ -1,5 +1,5 @@
 // The parts of the staking screen: the vault (the heap of star coins in its light, income rising from it, the rolling
-// counter, «ЗАБРАТЬ» and «+», the two numbers under it). Each builder returns its container and its per-frame motion; the numbers come in by their setters.
+// counter, «ЗАБРАТЬ» and «+», the three pockets under it: to play with, to take out, staked). Each builder returns its container and its per-frame motion; the numbers come in by their setters.
 import { Container, Sprite } from "pixi.js";
 import { settings } from "../../core/quality";
 import type { ArtName } from "../../design/art";
@@ -37,7 +37,7 @@ export const incomeParts = (v: number, digits: number): { whole: string; frac: s
 
 // ---- the vault ---------------------------------------------------------------------------------------------------
 export interface Vault extends Part {
-  /** where the balance's stars fly from (the button's middle, in the vault's space) */
+  /** where the claimed stars fly from (the button's middle, in the vault's space) */
   readonly from: { x: number; y: number };
   setW(w: number): void;
   /** the number of the stars to play with, in its pocket */
