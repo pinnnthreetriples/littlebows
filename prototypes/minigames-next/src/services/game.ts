@@ -60,6 +60,12 @@ export function moveStars(delta: number, to: Account = "play"): void {
   else gain(delta, to);
   emit();
 }
+/** The demo's checks set the keys (the home's slide wakes or falls asleep); nothing outside the demo. */
+export function demoKeys(n: number): void {
+  if (!DEMO) return;
+  wallet.keys = n;
+  emit();
+}
 export const getSectors = (): Sector[] => sectors;
 /** A game of the state by its kind; null while it is closed for this player. */
 export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;
