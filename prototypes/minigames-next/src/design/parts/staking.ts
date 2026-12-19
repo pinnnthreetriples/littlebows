@@ -1,0 +1,98 @@
+// Star staking (owner 2026-12-19): the profile's card «СТЕЙКИНГ» and its own screen (the vault with the income dripping
+// on a rolling counter, the plans, the player's stakes) and the sheet that puts stars in. Every value of its look lives
+// here; the page itself stands like the profile (its back arrow, ribbon and scrolling: profileLook).
+import { cta, space, time } from "../tokens";
+
+export const stakingLook = {
+  layout: {
+    /** the line «на счёте 1 250 ★» under the ribbon (its middle), the vault card's top, the gap between blocks */
+    balance: { y: 100, gap: 8 },
+    vault: {
+      y: 124, h: 428, border: 16,
+      /** the slow fan of light behind the coins: its middle, size, colour and strength; the soft glow under it */
+      rays: { y: 124, size: 340, tint: "gold7", alpha: 0.32 },
+      glow: { y: 132, w: 300, h: 220, tint: "gold8", alpha: 0.42 },
+      /** the heap of star coins (st_heap) and the star that crowns it */
+      heap: { y: 136, w: 190 },
+      crown: { y: 38, w: 50 },
+      /** income rising from the heap: stars and coins that float up and fade (× the quality's `particles`) */
+      drip: { n: 12, y: -34, spread: 70, rise: 92, size: [14, 26], drift: 14, arts: ["fx_star", "fx_coin", "fx_star"] },
+      /** «доход капает» over the counter; the rolling counter (its whole stars big, the fraction smaller) and its star */
+      cap: { y: 230 },
+      odo: { y: 266, star: 30, gap: 6 },
+      /** «ЗАБРАТЬ 3 ★»: the green jelly (grey capsule while less than a star dripped) */
+      btn: { y: 298, h: 50, w: 236, star: 22, offAlpha: 0.7 },
+      /** a thin gold line over the two numbers at the bottom (in the staking, earned in all), each in its half */
+      rule: { y: 368, end: 416, pad: 24, alpha: 0.35, tint: "gold5", w: 1 },
+      stats: { capY: 384, numY: 408 },
+    },
+    /** the block titles «ТАРИФЫ», «МОИ ВКЛАДЫ»: `gap` over them, their content `below` under their middle */
+    head: { gap: 34, below: 24 },
+    plan: {
+      h: 204, border: 14, cols: 2,
+      icon: { y: 42 }, coin: { w: 58 }, lock: { w: 44 },
+      title: { y: 88 }, price: { y: 118 }, sub: { y: 142 },
+      btn: { y: 158, h: 34, pad: space[3] },
+      /** «ВЫГОДНО» on the best plan's corner: a gold tag leaning a little, breathing */
+      tag: { x: -8, y: 18, h: 26, deg: 8, breathe: 0.05 },
+      /** the best plan's own warm light under its frame */
+      halo: { tint: "gold7", alpha: 0.28, k: 1.12 },
+    },
+    mine: {
+      border: 16, padX: 14, padTop: 14, padB: 14,
+      row: {
+        h: 78, gap: 8, r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
+        icon: { x: 30, coin: 40, lock: 30 },
+        title: { x: 60, y: 24 }, sub: { x: 60, y: 54 },
+        bar: { w: 104, scale: 0.7, gap: 8 },
+        /** the dripping income on the row's end and its small button under it */
+        inc: { right: 14, y: 24 }, act: { right: 12, y: 42, h: 28 },
+      },
+      empty: { h: 64, wrap: 280 },
+    },
+    /** the profile's card «СТЕЙКИНГ» between the tiles and the history */
+    card: {
+      h: 112, border: 14,
+      heap: { x: 56, y: 58, w: 84 },
+      title: { x: 108, y: 34 }, sub: { x: 108, y: 60 }, inc: { x: 108, y: 84, star: 18, gap: 4 },
+      arrow: { right: 30, y: 56, size: 34 },
+    },
+    /** the sheet that puts stars in: the note, the chosen amount, the amounts to pick, the income line, the button */
+    sheet: {
+      note: { top: 1, gap: 14 },
+      amount: { h: 44 },
+      chips: { gap: 6, h: 40, padX: 4, top: 14 },
+      line: { top: 18, h: 22 },
+      on: { pop: 1.07 },
+      cta: { ...cta.main, top: 10, bottom: -8 },
+      /** the steps offered as amounts; the last chip is the whole balance */
+      steps: [50, 100, 250, 500, 1000], chipsN: 4,
+    },
+    /** the padlock built of its three pictures (as on the home's «скоро» card): shares of the body's width */
+    lockShape: { shackle: 0.65, shackleTop: -0.44, hole: 0.41, holeTop: 0.29, rock: 5 },
+    /** the rolling counter: a digit's cell is the mean width of the wide digits; the fraction stands on the same baseline */
+    odometer: { roll: 0.55, fracDy: 3 },
+  },
+  motion: {
+    /** the vault: the rays turn (seconds per turn), the heap bobs, the crown star beats */
+    rays: { turn: time.turn1 },
+    heap: { period: time.loop7, dy: 4 },
+    crown: { period: time.loop5, from: 0.92, to: 1.1, deg: 8 },
+    drip: { life: [time.loop2, time.loop5], fadeIn: 0.15, fadeOut: 0.45 },
+    /** digits of a star shown: the vault's and the card's counters, a row's income; a row's bar moves when its term
+     *  went this much further */
+    digits: 4, rowDigits: 4, barStep: 0.01,
+    /** the flexible plan's coin turns round on its edge */
+    coin: { period: time.loop8 },
+    /** a digit rolls over (the old one up and out, the new one from below) */
+    roll: { duration: time.medium3, ease: "outStrong" as const },
+    /** income on the screen is read again this often (s): the counter changes only when its digits do */
+    read: time.medium1,
+    /** «ЗАБРАТЬ»: stars fly from the button to the balance, one after another, along an arc */
+    claim: { n: 10, size: 22, duration: time.xlong2, stagger: 0.045, arc: 110, spread: 40, shrink: 0.35, bump: 1.16, bumpDuration: time.long3 },
+    /** the profile card's income dripping glint and its arrow nudging */
+    nudge: { period: time.loop4, dx: 4 },
+    /** a new stake slides in at the top of «МОИ ВКЛАДЫ» */
+    rowIn: { dy: 18, duration: time.long1 },
+  },
+} as const;

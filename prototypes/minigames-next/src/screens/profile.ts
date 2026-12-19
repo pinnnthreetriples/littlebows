@@ -32,8 +32,12 @@ import { scrolls } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { openEditor } from "../services/owner";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
+import { go } from "../core/nav";
+import { stakingLook } from "../design/parts/staking";
+import { stakingOn, totals } from "../services/staking";
+import { stakeCard, type StakeCard } from "./staking/parts";
 
-const P = profileLook, L = P.layout, M = P.motion;
+const P = profileLook, L = P.layout, M = P.motion, SK = stakingLook;
 
 export function profileScene(): Scene {
   return new Profile();
@@ -99,6 +103,9 @@ class Profile implements Scene {
   private tiles: Tile[] = [];
   private cards: Card[] = [];
   private histCard!: Card;
+  /** the card «СТЕЙКИНГ» under the tiles (only while staking is on): it leads to its screen */
+  private stake: { c: Card; p: StakeCard } | null = null;
+  private stakeAt = 0;
   private histTitle!: Sticker;
   private list = new Container({ label: "list" });
   private rowParts: { part: Part; y: number; wrap: Container }[] = [];
@@ -164,6 +171,12 @@ class Profile implements Scene {
       this.tiles.push(t);
       this.cards.push(c);
     }
+    if (stakingOn()) {
+      const c = card(0, SK.layout.card.h, SK.layout.card.border), p = stakeCard(() => !this.moved && void go("staking"));
+      c.inner.addChild(p.root);
+      this.cards.push(c);
+      this.stake = { c, p };
+    }
     this.histCard = card(0, L.mini.h, L.hist.border);
     this.histTitle = new Sticker({ text: " ", role: "head" });
     this.histTitle.y = L.hist.title.y;
@@ -208,6 +221,11 @@ class Profile implements Scene {
       t.wrap.position.set(i * (tw + l.gutter), this.miniY);
       this.tiles[i].setW(tw);
     });
+    if (this.stake) {
+      this.stake.c.wrap.y = this.stakeY;
+      this.stake.c.frame.resize(cw, SK.layout.card.h);
+      this.stake.p.setW(cw);
+    }
     this.histTitle.setFit(cw);
     this.histTitle.x = cw / 2;
     this.head.y = L.topPad;
@@ -226,7 +244,8 @@ class Profile implements Scene {
 
   /** the cards one under another, `gap` apart */
   private readonly miniY = L.wallet.y + L.wallet.h + L.gap;
-  private readonly histY = this.miniY + L.mini.h + L.gap;
+  private readonly stakeY = this.miniY + L.mini.h + L.gap;
+  private readonly histY = this.stakeY + (stakingOn() ? SK.layout.card.h + L.gap : 0);
 
   private layoutHistory(): void {
     const H = L.hist;
@@ -265,6 +284,11 @@ class Profile implements Scene {
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));
     this.histTitle.text = tr("profile.history");
+    if (this.stake) {
+      this.stake.p.texts();
+      const s = totals();
+      this.stake.p.show(s.staked, s.income);
+    }
     this.ribbon.setText(tr("profile.title"));
     this.show(getWallet(), false);
     this.renderRows(false);
@@ -422,6 +446,15 @@ class Profile implements Scene {
     this.page.y = -Math.round(this.scroll);
     this.ribbon.update(t);
     for (const a of this.anims) a(t, now);
+    // the staking card's income, read a few times a second (its counter changes only when its digits do)
+    if (this.stake) {
+      for (const a of this.stake.p.anims) a(t, now);
+      if (t - this.stakeAt >= SK.motion.read) {
+        this.stakeAt = t;
+        const s = totals();
+        this.stake.p.show(s.staked, s.income);
+      }
+    }
     // rows far off the screen are not drawn nor animated
     const H = this.L.height;
     const base = this.col.y + this.histCard.wrap.y + L.hist.list.y;

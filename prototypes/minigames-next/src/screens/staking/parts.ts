@@ -1,0 +1,384 @@
+// The parts of the staking screen: the vault (the heap of star coins in its light, income rising from it, the rolling
+// counter and «ЗАБРАТЬ», the two numbers under it), a plan's card, a stake's row, and the profile's card that leads to the
+// screen. Each builder returns its container and its per-frame motion; the numbers come in by their setters.
+import { Container, Graphics, Sprite } from "pixi.js";
+import { settings } from "../../core/quality";
+import type { ArtName } from "../../design/art";
+import { stakingLook } from "../../design/parts/staking";
+import { palette } from "../../design/tokens";
+import { D2R } from "../../fx/curves";
+import { glow, rays } from "../../fx/textures";
+import { daysLeft, doneOf, incomeOf, planOf, progressOf, type Plan, type Position } from "../../services/staking";
+import { isRtl, num, numParts, t as tr } from "../../services/i18n";
+import { plate } from "../../ui/pixi/frames";
+import { label, pic, pressable } from "../../ui/pixi/kit";
+import { Odometer } from "../../ui/pixi/odometer";
+import { Price, StarLine } from "../../ui/pixi/starLine";
+import { Sticker } from "../../ui/pixi/sticker";
+import { Bar, smallButton, tickSmall, type SmallButton } from "../sheets/parts";
+
+const L = stakingLook.layout, M = stakingLook.motion;
+const TAU = Math.PI * 2;
+
+export type Anim = (t: number, now: number) => void;
+export interface Part { root: Container; anims: Anim[] }
+
+const unit = (t: number, period: number, delay = 0): number => 0.5 + 0.5 * Math.sin(((t + delay) / period) * TAU);
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+
+/** the padlock of a fixed term: shackle, body and keyhole (shares of the body's width), its middle on the origin; it rocks a little */
+export function padlock(w: number): Part {
+  const S = L.lockShape, root = new Container({ label: "lock" }), inner = new Container();
+  const shackle = pic("lk_shackle", w * S.shackle, 0.5, 0), body = pic("lk_body", w, 0.5, 0), hole = pic("lk_hole", w * S.hole, 0.5, 0);
+  shackle.y = w * S.shackleTop;
+  hole.y = w * S.holeTop;
+  inner.addChild(shackle, body, hole);
+  const b = inner.getLocalBounds();
+  inner.y = -(b.minY + b.maxY) / 2;
+  root.addChild(inner);
+  return { root, anims: [(t) => (root.rotation = S.rock * D2R * Math.sin((t / M.heap.period) * TAU))] };
+}
+
+/** the income as its two parts: whole stars and `digits` of a star */
+export const incomeParts = (v: number, digits: number): { whole: string; frac: string } => {
+  const p = numParts(v, digits);
+  return { whole: "+" + p.whole, frac: p.frac };
+};
+
+// ---- the vault ---------------------------------------------------------------------------------------------------
+export interface Vault extends Part {
+  /** where the balance's stars fly from (the button's middle, in the vault's space) */
+  readonly from: { x: number; y: number };
+  setW(w: number): void;
+  /** the dripping income (rolls the counter), the stars staked and earned in all */
+  show(income: number, staked: number, earned: number, roll: boolean): void;
+  /** the words of the current language */
+  texts(): void;
+}
+export function vault(onClaim: () => void): Vault {
+  const V = L.vault, root = new Container({ label: "vault" }), anims: Anim[] = [];
+  let W = 0;
+  // the light: the fan of rays turning slowly and the warm glow under the coins
+  const fan = new Sprite(rays("stake", V.rays.tint, V.rays.alpha));
+  fan.anchor.set(0.5);
+  fan.width = fan.height = V.rays.size;
+  fan.blendMode = "add";
+  const halo = new Sprite(glow());
+  halo.anchor.set(0.5);
+  halo.tint = palette[V.glow.tint];
+  halo.alpha = V.glow.alpha;
+  halo.width = V.glow.w;
+  halo.height = V.glow.h;
+  halo.blendMode = "add";
+  // the heap and its crown star; the income rising from it
+  const heap = new Container({ label: "heap" });
+  const coins = pic("st_heap", V.heap.w);
+  const crown = pic("rb_star", V.crown.w);
+  crown.y = -V.crown.y;
+  heap.addChild(coins, crown);
+  const rise = new Container({ label: "drip" });
+  const D = V.drip, n = Math.max(1, Math.round(D.n * settings().particles));
+  const drops = Array.from({ length: n }, (_, i) => {
+    const s = pic(D.arts[i % D.arts.length] as ArtName, D.size[1]);
+    s.alpha = 0;
+    rise.addChild(s);
+    // each drop starts at its own moment of its own life, so they never rise together
+    return { s, born: NaN, life: 1, x: 0, k: 1, sway: 0 };
+  });
+  const respawn = (d: (typeof drops)[number], t: number): void => {
+    d.born = t;
+    d.life = lerp(M.drip.life[0], M.drip.life[1], Math.random());
+    d.x = (Math.random() * 2 - 1) * D.spread;
+    d.k = lerp(D.size[0], D.size[1], Math.random()) / D.size[1];
+    d.sway = Math.random() * TAU;
+  };
+  anims.push((t) => {
+    fan.rotation = (t / M.rays.turn) * TAU;
+    heap.y = V.heap.y - M.heap.dy * unit(t, M.heap.period);
+    const C = M.crown, u = unit(t, C.period);
+    crown.scale.set((V.crown.w / crown.texture.width) * lerp(C.from, C.to, u));
+    crown.rotation = C.deg * D2R * Math.sin((t / C.period) * TAU);
+    for (const d of drops) {
+      // the first frame scatters them over their lives, so they never rise together
+      if (Number.isNaN(d.born)) {
+        respawn(d, t);
+        d.born = t - Math.random() * d.life;
+      }
+      let a = (t - d.born) / d.life;
+      if (a >= 1) {
+        respawn(d, t);
+        a = 0;
+      }
+      d.s.position.set(d.x + D.drift * Math.sin(d.sway + a * TAU), D.y - D.rise * a);
+      d.s.scale.set((D.size[1] / d.s.texture.width) * d.k * (1 - a * M.drip.fadeIn));
+      d.s.alpha = a < M.drip.fadeIn ? a / M.drip.fadeIn : a > 1 - M.drip.fadeOut ? (1 - a) / M.drip.fadeOut : 1;
+    }
+  });
+  // the words and numbers
+  const cap = label(" ", "text", { align: "center" });
+  const odo = new Odometer("big", "num");
+  const star = pic("rb_star", V.odo.star);
+  anims.push((t) => star.scale.set((V.odo.star / star.texture.width) * lerp(M.crown.from, M.crown.to, unit(t, M.crown.period, M.crown.period / 2))));
+  const rule = new Graphics();
+  const capA = label(" ", "cap", { align: "center" }), capB = label(" ", "cap", { align: "center" });
+  const numA = new Price("0", "numS"), numB = new Price("0", "numS");
+  root.addChild(fan, halo, heap, rise, cap, odo, star, rule, capA, capB, numA, numB);
+  // «ЗАБРАТЬ n ★»: made again when its whole stars change (a grey capsule while less than one dripped)
+  let btn: SmallButton | null = null, btnWhole = -1;
+  const from = { x: 0, y: V.btn.y + V.btn.h / 2 };
+  const makeBtn = (whole: number): void => {
+    if (whole === btnWhole && btn) return;
+    btnWhole = whole;
+    btn?.destroy({ children: true });
+    const on = whole >= 1;
+    btn = smallButton(on ? tr("stake.claim", { n: num(whole) }) : tr("stake.take"), { kind: on ? "jelly" : "cap", h: V.btn.h, w: V.btn.w, after: on ? { art: "rb_star", w: V.btn.star } : undefined, sheen: on });
+    btn.alpha = on ? 1 : V.btn.offAlpha;
+    btn.position.set((W - V.btn.w) / 2, V.btn.y);
+    if (on) pressable(btn, onClaim);
+    root.addChild(btn);
+  };
+  anims.push((_, now) => btn && tickSmall(btn, now));
+  const place = (): void => {
+    fan.position.set(W / 2, V.rays.y);
+    halo.position.set(W / 2, V.glow.y);
+    heap.x = rise.x = W / 2;
+    rise.y = V.heap.y;
+    cap.position.set(W / 2, V.cap.y);
+    from.x = W / 2;
+    if (btn) btn.x = (W - V.btn.w) / 2;
+    rule.clear().moveTo(V.rule.pad, V.rule.y).lineTo(W - V.rule.pad, V.rule.y).stroke({ color: palette[V.rule.tint], alpha: V.rule.alpha, width: V.rule.w });
+    rule.moveTo(W / 2, V.rule.y).lineTo(W / 2, V.rule.end).stroke({ color: palette[V.rule.tint], alpha: V.rule.alpha, width: V.rule.w });
+    const [a, b] = isRtl() ? [W * (3 / 4), W / 4] : [W / 4, W * (3 / 4)];
+    capA.position.set(a, V.stats.capY);
+    numA.position.set(a, V.stats.numY);
+    capB.position.set(b, V.stats.capY);
+    numB.position.set(b, V.stats.numY);
+  };
+  let last = { whole: "", frac: "" };
+  const placeOdo = (): void => {
+    const w = odo.span + V.odo.gap + V.odo.star;
+    odo.position.set(W / 2 - w / 2 + odo.span / 2, V.odo.y);
+    star.position.set(W / 2 + w / 2 - V.odo.star / 2, V.odo.y);
+  };
+  return {
+    root, anims, from,
+    setW(w) {
+      W = w;
+      place();
+      placeOdo();
+      btnWhole = -1;
+      makeBtn(Math.floor(Math.max(0, Number(last.whole.replace(/\D/g, "")) || 0)));
+    },
+    texts() {
+      cap.text = tr("stake.drip");
+      capA.text = tr("stake.staked");
+      capB.text = tr("stake.earned");
+      btnWhole = -1;
+    },
+    show(income, staked, earned, roll) {
+      const p = incomeParts(income, M.digits);
+      if (p.whole !== last.whole || p.frac !== last.frac) {
+        const was = odo.span;
+        odo.show(p.whole, p.frac, roll);
+        if (odo.span !== was) placeOdo();
+        last = p;
+      }
+      makeBtn(Math.floor(income));
+      numA.text = num(staked);
+      numB.text = num(Math.floor(earned));
+    },
+  };
+}
+
+// ---- a plan's card -----------------------------------------------------------------------------------------------
+export interface PlanCard extends Part { setW(w: number): void; texts(): void }
+export function planCard(plan: Plan, onTap: () => void): PlanCard {
+  const P = L.plan, root = new Container({ label: `plan-${plan.id}` }), anims: Anim[] = [];
+  let W = 0;
+  const icon = new Container({ label: "icon" });
+  if (plan.days) {
+    const lk = padlock(P.lock.w);
+    icon.addChild(lk.root);
+    anims.push(...lk.anims);
+  } else {
+    const c = pic("st_coin", P.coin.w);
+    icon.addChild(c);
+    anims.push((t) => (c.scale.x = (P.coin.w / c.texture.width) * Math.cos((t / M.coin.period) * TAU)));
+  }
+  const title = new Sticker({ text: " ", role: "head" });
+  const price = new Price("+" + num(plan.per100), "num");
+  const sub = new StarLine(" ", "line", { align: 0.5 });
+  root.addChild(icon, title, price, sub);
+  let btn: SmallButton | null = null;
+  let tag: SmallButton | null = null;
+  pressable(root, onTap);
+  anims.push((t, now) => {
+    if (btn) tickSmall(btn, now);
+    if (tag) {
+      tickSmall(tag, now);
+      const k = 1 + P.tag.breathe * unit(t, M.crown.period);
+      tag.scale.set(k);
+    }
+  });
+  const build = (): void => {
+    btn?.destroy({ children: true });
+    tag?.destroy({ children: true });
+    btn = smallButton(tr("stake.put"), { kind: plan.best ? "jelly" : "cap", h: P.btn.h, w: W - 2 * P.btn.pad });
+    btn.position.set(P.btn.pad, P.btn.y);
+    root.addChild(btn);
+    if (plan.best) {
+      tag = smallButton(tr("stake.best"), { kind: "gold", h: P.tag.h, tight: true });
+      tag.pivot.set(tag.w / 2, tag.h / 2);
+      tag.rotation = (isRtl() ? -P.tag.deg : P.tag.deg) * D2R;
+      tag.position.set(isRtl() ? tag.w / 2 - P.tag.x : W + P.tag.x - tag.w / 2, P.tag.y);
+      root.addChild(tag);
+    }
+  };
+  return {
+    root, anims,
+    setW(w) {
+      W = w;
+      icon.position.set(w / 2, P.icon.y);
+      title.position.set(w / 2, P.title.y);
+      title.setFit(w - 2 * P.btn.pad);
+      price.position.set(w / 2, P.price.y);
+      sub.position.set(w / 2, P.sub.y);
+      build();
+    },
+    texts() {
+      title.text = plan.days ? tr("stake.days", { n: plan.days }) : tr("stake.flex");
+      sub.text = tr(plan.days ? "stake.per100Term" : "stake.per100Day");
+      if (W) build();
+    },
+  };
+}
+
+// ---- a stake's row -----------------------------------------------------------------------------------------------
+export interface StakeRow extends Part {
+  readonly pos: Position;
+  /** the dripping income and the days left, read again (the words change only when their digits do) */
+  update(now: number): void;
+}
+export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void): StakeRow {
+  const R = L.mine.row, root = new Container({ label: "stake" }), anims: Anim[] = [];
+  const plan = planOf(pos.plan), mid = R.h / 2;
+  root.addChild(plate(w, R.h, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: R.strokeA, rimW: R.strokeW }));
+  const rtl = isRtl(), sx = (x: number): number => (rtl ? w - x : x);
+  if (plan.days) {
+    const lk = padlock(R.icon.lock);
+    lk.root.position.set(sx(R.icon.x), mid);
+    root.addChild(lk.root);
+    anims.push(...lk.anims);
+  } else {
+    const c = pic("st_coin", R.icon.coin);
+    c.position.set(sx(R.icon.x), mid);
+    root.addChild(c);
+  }
+  const title = new StarLine(`${num(pos.amount)} ★  ·  ${plan.days ? tr("stake.rowDays", { n: plan.days }) : tr("stake.flex").toLocaleLowerCase()}`, "row", { align: rtl ? 1 : 0 });
+  title.position.set(sx(R.title.x), R.title.y);
+  const inc = new StarLine(" ", "good", { align: rtl ? 0 : 1 });
+  inc.position.set(rtl ? R.inc.right : w - R.inc.right, R.inc.y);
+  root.addChild(title, inc);
+  // under the title: the term's bar and the days left, or the flexible plan's line
+  let bar: Bar | null = null;
+  const sub = label(" ", "line", { align: rtl ? "right" : "left" });
+  if (plan.days) {
+    bar = new Bar(R.bar.w);
+    bar.scale.set(R.bar.scale);
+    bar.position.set(rtl ? w - R.sub.x - R.bar.w * R.bar.scale : R.sub.x, R.sub.y - (bar.height * R.bar.scale) / 2);
+    root.addChild(bar);
+    anims.push((t) => bar?.tick(t));
+    sub.position.set(sx(R.sub.x + R.bar.w * R.bar.scale + R.bar.gap), R.sub.y);
+  } else sub.position.set(sx(R.sub.x), R.sub.y);
+  root.addChild(sub);
+  // the row's own button: «ВЫВЕСТИ» on the flexible one, «ЗАБРАТЬ» once a term is over
+  let act: SmallButton | null = null, state = "";
+  const setAct = (kind: "" | "out" | "take"): void => {
+    if (kind === state) return;
+    state = kind;
+    act?.destroy({ children: true });
+    act = null;
+    if (!kind) return;
+    act = smallButton(tr(kind === "out" ? "stake.out" : "stake.take"), { kind: kind === "take" ? "jelly" : "cap", h: R.act.h });
+    act.position.set(rtl ? R.act.right : w - R.act.right - act.w, R.act.y);
+    pressable(act, () => onAct(pos));
+    root.addChild(act);
+  };
+  anims.push((_, now) => act && tickSmall(act, now));
+  let grown = -1;
+  return {
+    root, anims, pos,
+    update(now) {
+      const p = incomeParts(incomeOf(pos, now), M.rowDigits);
+      inc.text = `${p.whole}${p.frac} ★`;
+      const done = doneOf(pos, now);
+      if (bar) {
+        const g = progressOf(pos, now);
+        if (grown < 0 || Math.abs(g - grown) > M.barStep) {
+          bar.grow(g);
+          grown = g;
+        }
+        // a term that is over: no bar, the line «срок вышел» on its place and «ЗАБРАТЬ» on the row's end
+        bar.visible = !done;
+        sub.x = sx(done ? R.sub.x : R.sub.x + R.bar.w * R.bar.scale + R.bar.gap);
+        sub.text = done ? tr("stake.done") : tr("stake.left", { n: daysLeft(pos, now) });
+        setAct(done ? "take" : "");
+      } else {
+        sub.text = tr("stake.anytime");
+        setAct("out");
+      }
+    },
+  };
+}
+
+// ---- the profile's card ------------------------------------------------------------------------------------------
+export interface StakeCard extends Part { setW(w: number): void; texts(): void; show(staked: number, income: number): void }
+export function stakeCard(onTap: () => void): StakeCard {
+  const C = L.card, root = new Container({ label: "stakeCard" }), anims: Anim[] = [];
+  let W = 0;
+  const heap = pic("st_heap", C.heap.w);
+  const title = new Sticker({ text: " ", role: "head", anchor: 0 });
+  const sub = new StarLine(" ", "text", { align: 0 });
+  const odo = new Odometer("numS", "numS");
+  const star = pic("rb_star", C.inc.star);
+  const arrow = pic("bt_next", C.arrow.size);
+  root.addChild(heap, title, sub, odo, star, arrow);
+  pressable(root, onTap);
+  anims.push((t) => {
+    heap.y = C.heap.y - M.heap.dy * unit(t, M.heap.period);
+    const k = unit(t, M.nudge.period);
+    arrow.x = (isRtl() ? C.arrow.right : W - C.arrow.right) + (isRtl() ? -1 : 1) * M.nudge.dx * k;
+  });
+  let staked = 0;
+  const placeOdo = (): void => {
+    const x0 = isRtl() ? W - C.inc.x : C.inc.x, dir = isRtl() ? -1 : 1;
+    odo.position.set(x0 + (dir * odo.span) / 2, C.inc.y);
+    star.position.set(x0 + dir * (odo.span + C.inc.gap + C.inc.star / 2), C.inc.y);
+  };
+  return {
+    root, anims,
+    setW(w) {
+      W = w;
+      const rtl = isRtl(), sx = (x: number): number => (rtl ? w - x : x);
+      heap.position.set(sx(C.heap.x), C.heap.y);
+      title.position.set(sx(C.title.x), C.title.y);
+      sub.position.set(sx(C.sub.x), C.sub.y);
+      arrow.position.set(rtl ? C.arrow.right : w - C.arrow.right, C.arrow.y);
+      arrow.scale.x = Math.abs(arrow.scale.x) * (rtl ? -1 : 1);
+      placeOdo();
+    },
+    texts() {
+      title.text = tr("stake.title");
+      sub.text = staked ? tr("stake.cardSub", { n: num(staked) }) : tr("stake.cardEmpty");
+    },
+    show(s, income) {
+      if (s !== staked) {
+        staked = s;
+        sub.text = staked ? tr("stake.cardSub", { n: num(staked) }) : tr("stake.cardEmpty");
+      }
+      const p = incomeParts(income, M.digits), was = odo.span;
+      odo.show(p.whole, p.frac);
+      if (odo.span !== was) placeOdo();
+    },
+  };
+}

@@ -70,6 +70,18 @@ export function t(key: Key, values?: Record<string, string | number>): string {
 export function num(n: number): string {
   return new Intl.NumberFormat(lang === "ar" ? "ar-u-nu-latn" : lang).format(n);
 }
+const fixedFormats = new Map<string, Intl.NumberFormat>();
+/** A number with `digits` after the separator, cut (never rounded up: income shown is never more than there is), in
+ *  two parts: the whole one («1 234») and the fraction with its separator («,5678»). */
+export function numParts(n: number, digits: number): { whole: string; frac: string } {
+  const k = 10 ** digits, cut = Math.floor(n * k) / k, id = lang + digits;
+  let f = fixedFormats.get(id);
+  if (!f) fixedFormats.set(id, (f = new Intl.NumberFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { minimumFractionDigits: digits, maximumFractionDigits: digits })));
+  const parts = f.formatToParts(cut);
+  let whole = "", frac = "";
+  for (const p of parts) (p.type === "decimal" || p.type === "fraction" ? (frac += p.value) : (whole += p.value));
+  return { whole, frac };
+}
 export function time(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   const p = (x: number) => String(x).padStart(2, "0");

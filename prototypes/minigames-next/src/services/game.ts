@@ -25,6 +25,11 @@ const past = { historyEmpty: false, played: false };
 const emit = () => listeners.forEach((f) => f({ ...wallet }));
 export const onWallet = (f: Listener): (() => void) => (listeners.add(f), () => listeners.delete(f));
 export const getWallet = (): Wallet => ({ ...wallet });
+/** stars in or out of the balance by the client's own simulation (staking, services/staking.ts: demo only for now) */
+export function moveStars(delta: number): void {
+  wallet.stars = Math.max(0, wallet.stars + delta);
+  emit();
+}
 export const getSectors = (): Sector[] => sectors;
 /** A game of the state by its kind; null while it is closed for this player. */
 export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;
