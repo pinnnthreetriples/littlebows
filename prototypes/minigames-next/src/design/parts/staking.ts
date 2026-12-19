@@ -6,7 +6,11 @@ import { cta, space, time } from "../tokens";
 export const stakingLook = {
   layout: {
     /** the line «на счёте 1 250 ★» under the ribbon (its middle), the vault card's top, the gap between blocks */
-    balance: { y: 104, gap: 8 },
+    balance: {
+      y: 110, gap: 8,
+      /** the dark capsule under it (the backdrop behind it is busy): its height, the room at its ends, the width's step */
+      plate: { h: 28, pad: 14, step: 8, fill: "violet16", alpha: 0.82, rim: "gold5", rimAlpha: 0.5, rimW: 1.5 },
+    },
     vault: {
       y: 132, h: 428, border: 16,
       /** the slow fan of light behind the coins: its middle, size, colour and strength; the soft glow under it */
@@ -32,7 +36,7 @@ export const stakingLook = {
       h: 212, border: 14, cols: 2,
       icon: { y: 42 }, coin: { w: 58 }, lock: { w: 44 },
       title: { y: 88 }, price: { y: 118 }, sub: { y: 142 },
-      btn: { y: 160, h: 36, pad: space[5] },
+      btn: { y: 160, h: 36, pad: space[5], word: space[3] },
       /** «ВЫГОДНО» on the best plan's corner: a gold tag leaning a little, breathing */
       tag: { x: -8, y: 18, h: 26, deg: 8, breathe: 0.05 },
       /** the best plan's own warm light under its frame */
@@ -47,15 +51,17 @@ export const stakingLook = {
         bar: { w: 104, scale: 0.7, gap: 8 },
         /** the dripping income on the row's end and its small button under it */
         inc: { right: 14, y: 24 }, act: { right: 12, h: 28 },
+        /** the least room between a line and what stands after it (the income, the button): a line with less takes its short wording */
+        room: 10,
       },
       empty: { h: 64, wrap: 280 },
     },
     /** the profile's card «СТЕЙКИНГ» between the tiles and the history */
     card: {
       h: 112, border: 14,
-      heap: { x: 56, y: 58, w: 84 },
-      title: { x: 108, y: 34 }, sub: { x: 108, y: 60 }, inc: { x: 108, y: 84, star: 18, gap: 4 },
-      arrow: { right: 30, y: 56, size: 34 },
+      heap: { x: 62, y: 58, w: 78 },
+      title: { x: 114, y: 34 }, sub: { x: 114, y: 60 }, inc: { x: 114, y: 84, star: 18, gap: 4 },
+      arrow: { right: 40, y: 56, size: 32 },
     },
     /** the sheet that puts stars in: the note, the chosen amount, the amounts to pick, the income line, the button */
     sheet: {

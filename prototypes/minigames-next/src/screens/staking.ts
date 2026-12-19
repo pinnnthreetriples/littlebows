@@ -3,7 +3,7 @@
 // income and days left. One tall page under the profile's backdrop, scrolled as the profile is (drag with inertia,
 // wheel). The data is services/staking.ts (a local simulation until the server has staking).
 import gsap from "gsap";
-import { Container, Rectangle, type FederatedPointerEvent } from "pixi.js";
+import { Container, Rectangle, type FederatedPointerEvent, type Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, top } from "../core/nav";
 import { acquire, release } from "../core/assets";
@@ -21,7 +21,7 @@ import { num, onLang, t as tr } from "../services/i18n";
 import { claim, list, onStaking, PLANS, totals, unstake, type Plan, type Position } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
-import { panel, type Frame } from "../ui/pixi/frames";
+import { panel, plate, type Frame } from "../ui/pixi/frames";
 import { label, pic } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Price } from "../ui/pixi/starLine";
@@ -59,6 +59,8 @@ class Staking implements Scene {
   private balance = new Container({ label: "balance" });
   private balCap = label(" ", "text");
   private balNum = new Price("0", "numS");
+  private balPlate: Sprite | null = null;
+  private balPlateW = 0;
   private vaultCard!: Card;
   private vault!: Vault;
   private plansHead = new Sticker({ text: " ", role: "head" });
@@ -186,6 +188,14 @@ class Staking implements Scene {
       this.balNum.x = -w / 2 + cw + g + nw / 2;
     }
     this.balance.position.set(this.cw / 2, L.balance.y);
+    // the capsule is drawn again only when it needs another step of width (the count-up moves the number every frame)
+    const P = L.balance.plate, pw = Math.ceil((w + 2 * P.pad) / P.step) * P.step;
+    if (pw === this.balPlateW) return;
+    this.balPlateW = pw;
+    this.balPlate?.destroy();
+    this.balPlate = plate(pw, P.h, { r: P.h / 2, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW });
+    this.balPlate.position.set(-pw / 2, -P.h / 2);
+    this.balance.addChildAt(this.balPlate, 0);
   }
 
   private layoutRows(): void {

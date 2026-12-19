@@ -225,7 +225,7 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
     btn?.destroy({ children: true });
     tag?.destroy({ children: true });
     // only the best plan's button keeps its moving light: every light is a stencil mask, and the page has many buttons
-    btn = smallButton(tr("stake.put"), { kind: plan.best ? "jelly" : "cap", h: P.btn.h, w: W - 2 * P.btn.pad, sheen: !!plan.best });
+    btn = smallButton(tr("stake.put"), { kind: plan.best ? "jelly" : "cap", h: P.btn.h, w: W - 2 * P.btn.pad, fit: W - 2 * (P.btn.pad + P.btn.word), sheen: !!plan.best });
     btn.position.set(P.btn.pad, P.btn.y);
     root.addChild(btn);
     if (plan.best) {
@@ -276,7 +276,11 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
     c.position.set(sx(R.icon.x), mid);
     root.addChild(c);
   }
-  const title = new StarLine(`${num(pos.amount)} ★  ·  ${plan.days ? tr("stake.rowDays", { n: plan.days }) : tr("stake.flex").toLocaleLowerCase()}`, "row", { align: rtl ? 1 : 0 });
+  // the title names the term too where there is room for it; a narrow row keeps the amount alone
+  const long = `${num(pos.amount)} ★  ·  ${plan.days ? tr("stake.rowDays", { n: plan.days }) : tr("stake.flex").toLocaleLowerCase()}`;
+  const title = new StarLine(long, "row", { align: rtl ? 1 : 0 });
+  const fullW = title.textWidth;
+  let titleLong: boolean | null = null;
   title.position.set(sx(R.title.x), R.title.y);
   const inc = new StarLine(" ", "good", { align: rtl ? 0 : 1 });
   inc.position.set(rtl ? R.inc.right : w - R.inc.right, R.inc.y);
@@ -307,12 +311,27 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
     root.addChild(act);
   };
   anims.push((_, now) => act && tickSmall(act, now));
-  let grown = -1;
+  let grown = -1, subText = "";
+  /** the room a line has from its start to what stands after it on its line */
+  const room = (from: number, until: number): number => until - from - R.room;
+  /** the sub line: its wording, or none where it would run under the button */
+  const say = (text: string): void => {
+    if (text === subText) return;
+    subText = text;
+    sub.text = text;
+    const start = rtl ? w - sub.x : sub.x, end = act ? (rtl ? w - act.x - act.w : act.x) : w - R.inc.right;
+    sub.visible = sub.textWidth <= room(start, end);
+  };
   return {
     root, anims, pos,
     update(now) {
       const p = incomeParts(incomeOf(pos, now), M.rowDigits);
       inc.text = `${p.whole}${p.frac} ★`;
+      const fits = fullW <= room(R.title.x, w - R.inc.right - inc.textWidth);
+      if (fits !== titleLong) {
+        titleLong = fits;
+        title.text = fits ? long : `${num(pos.amount)} ★`;
+      }
       const done = doneOf(pos, now);
       if (bar) {
         const g = progressOf(pos, now);
@@ -323,11 +342,11 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
         // a term that is over: no bar, the line «срок вышел» on its place and «ЗАБРАТЬ» on the row's end
         bar.visible = !done;
         sub.x = sx(done ? R.sub.x : R.sub.x + R.bar.w * R.bar.scale + R.bar.gap);
-        sub.text = done ? tr("stake.done") : tr("stake.left", { n: daysLeft(pos, now) });
         setAct(done ? "take" : "");
+        say(done ? tr("stake.done") : tr("stake.left", { n: daysLeft(pos, now) }));
       } else {
-        sub.text = tr("stake.anytime");
         setAct("out");
+        say(tr("stake.anytime"));
       }
     },
   };
