@@ -57,8 +57,9 @@ async def _samples_url(ctx: Ctx) -> str:
 
 async def _open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
     """The button opens the Mini App: the game with its window, or the samples' page."""
-    if ctx.config.webapp_url:
-        pressed = SysCb(name=SAMPLES.partition(":")[2]).pack()
+    pressed = SysCb(name=SAMPLES.partition(":")[2]).pack()
+    shown = any(b.callback == pressed for row in rendered.rows for b in row)
+    if ctx.config.webapp_url and shown:  # a hidden button costs no reading of the game's switch
         url = await _samples_url(ctx)
         rendered.rows = rebind(rendered.rows, pressed, callback=None, web_app=url)
     return rendered
