@@ -113,7 +113,7 @@ export class Intro {
       if (key !== this.placed) {
         this.placed = key;
         const l = layout();
-        card.place(b, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
+        card.place(b, spot, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
       }
     }
   };
