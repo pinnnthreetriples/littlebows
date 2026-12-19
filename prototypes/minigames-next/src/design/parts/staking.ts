@@ -38,7 +38,7 @@ export const stakingLook = {
       title: { y: 88 }, price: { y: 118 }, sub: { y: 142 }, term: { y: 160 },
       btn: { y: 180, h: 36, pad: space[5], word: space[3] },
       /** «ВЫГОДНО» on the best plan's corner: a gold tag leaning a little, breathing */
-      tag: { x: -8, y: 18, h: 26, deg: 8, breathe: 0.05 },
+      tag: { x: -8, y: 18, h: 26, deg: 8 },
       /** the best plan's own warm light under its frame */
       halo: { tint: "gold7", alpha: 0.28, k: 1.12 },
     },
@@ -53,8 +53,11 @@ export const stakingLook = {
         inc: { right: 14, y: 24 }, act: { right: 12, h: 28 },
         /** the least room between a line and what stands after it (the income, the button): a line with less takes its short wording */
         room: 10,
+        /** a term that is over: the row stands first with a bright gold rim */
+        done: { rimA: 1, rimW: 2.5 },
       },
-      empty: { h: 64, wrap: 280 },
+      /** no stakes: the example under its title, the whole card opens the locked plan */
+      empty: { h: 84, wrap: 280 },
       /** «всего заработано 341 ★» under the title (`dy` under its middle); the stakes' card `below` that line */
       total: { dy: 26, below: 22 },
     },
@@ -74,7 +77,7 @@ export const stakingLook = {
       slider: {
         top: space[3], h: 44, padX: space[3], thumb: 40, glow: 64, glowAlpha: 0.45, glowTint: "gold7",
         /** the terms named under the track; their line `marks` under the track's middle */
-        marks: [30, 60, 90, 120], markY: 30, bottom: space[5],
+        marks: [30, 60, 90, 120], markY: 30, markHit: 14, bottom: space[5],
       },
       chips: { gap: 6, h: 40, padX: 4, top: 14 },
       line: { top: 18, h: 22 },
@@ -86,7 +89,7 @@ export const stakingLook = {
       steps: [50, 100, 250, 500, 1000], chipsN: 4,
     },
     /** the padlock built of its three pictures (as on the home's «скоро» card): shares of the body's width */
-    lockShape: { shackle: 0.65, shackleTop: -0.44, hole: 0.41, holeTop: 0.29, rock: 5 },
+    lockShape: { shackle: 0.65, shackleTop: -0.44, hole: 0.41, holeTop: 0.29 },
     /** the rolling counter: a digit's cell is the mean width of the wide digits; the fraction stands on the same baseline */
     odometer: { roll: 0.55, fracDy: 3 },
   },
@@ -99,16 +102,19 @@ export const stakingLook = {
     /** digits of a star shown: the vault's and the card's counters, a row's income; a row's bar moves when its term
      *  went this much further */
     digits: 4, rowDigits: 4, barStep: 0.01,
-    /** the flexible plan's coin turns round on its edge */
-    coin: { period: time.loop8, narrow: 0.72 },
     /** a digit rolls over (the old one up and out, the new one from below) */
     roll: { duration: time.medium3, ease: "outStrong" as const },
     /** income on the screen is read again this often (s): the counter changes only when its digits do */
     read: time.medium1,
     /** «ЗАБРАТЬ»: stars fly from the button to the balance, one after another, along an arc */
+    /** «+3 ★» rising from the balance once the claimed stars land; «Пока тебя не было: +N ★» over the counter on the way
+     *  in (`hold` s before it rises away); the sparks over a stake whose term just ended */
+    pop: { dy: 44, duration: time.xlong2, hold: 2.4, at: 70, sparks: 18, h: 32, padX: 14, fill: "violet16", alpha: 0.9, rim: "gold5", rimAlpha: 0.6, rimW: 1.5 },
     claim: { n: 10, size: 22, duration: time.xlong2, stagger: 0.045, arc: 110, spread: 40, shrink: 0.35, bump: 1.16, bumpDuration: time.long3 },
     /** the profile card's income dripping glint and its arrow nudging */
     nudge: { period: time.loop4, dx: 4 },
+    /** the profile card's light behind its counter while there are whole stars to take */
+    ready: { w: 220, h: 80, alpha: 1, tint: "gold7", period: time.loop2 },
     /** a new stake slides in at the top of «МОИ ВКЛАДЫ» */
     rowIn: { dy: 18, duration: time.long1 },
   },

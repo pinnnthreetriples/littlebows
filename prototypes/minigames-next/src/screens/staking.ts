@@ -17,18 +17,25 @@ import { layout, onLayout } from "../core/viewport";
 import { profileLook } from "../design/parts/profile";
 import { stakingLook } from "../design/parts/staking";
 import { ease } from "../design/tokens";
+import { Emitter, sparks } from "../fx/particles";
 import { getWallet, onWallet, type Wallet } from "../services/game";
 import { num, onLang, t as tr } from "../services/i18n";
-import { claim, list, lockPer100, onStaking, planOf, PLANS, SUGGEST_DAYS, totals, unstake, withdrawDays, type Plan, type Position } from "../services/staking";
+import { claim, doneOf, list, lockPer100, onStaking, planOf, PLANS, SUGGEST_DAYS, totals, unstake, withdrawDays, type Plan, type Position } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
-import { label, pic } from "../ui/pixi/kit";
+import { label, pic, pressable } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Price, StarLine } from "../ui/pixi/starLine";
 import { Sticker } from "../ui/pixi/sticker";
 import { openStake } from "./sheets/stake";
 import { planCard, stakeRow, vault, type Anim, type PlanCard, type StakeRow, type Vault } from "./staking/parts";
+
+/** the stars of the empty card's example («500 ★ на 60 дней») */
+const EXAMPLE = 500; // not-look: an amount of stars
+/** the income at the moment the player left the screen (in this run of the game): on the way back the vault tells what
+ *  dripped meanwhile; null before the first visit, when everything waiting to be taken counts */
+let leftEarned: number | null = null;
 
 const PL = profileLook.layout, PM = profileLook.motion, L = stakingLook.layout, M = stakingLook.motion;
 
@@ -73,6 +80,10 @@ class Staking implements Scene {
   private rowBox = new Container({ label: "rows" });
   private empty = label(" ", "text", { align: "center", wrap: L.mine.empty.wrap });
   private fly = new Container({ label: "fly" });
+  /** sparks over a stake whose term just ended */
+  private fx = new Emitter(true);
+  /** terms that are over, as last counted: one more ends while the screen is open → it is celebrated */
+  private doneN = -1;
   private anims: Anim[] = [];
   private built = false;
   private L!: Layout;
@@ -124,9 +135,11 @@ class Staking implements Scene {
     // the stakes
     this.mineCard = card(0, L.mine.border);
     this.mineCard.inner.addChild(this.rowBox, this.empty);
+    // no stakes yet: the card's example opens the locked plan on the suggested term
+    pressable(this.empty, () => !this.moved && this.put(planOf("lock"), EXAMPLE));
     this.col.addChild(this.head, this.vaultCard.wrap, this.plansHead, this.promo, ...this.plans.map((x) => x.c.wrap), this.mineHead, this.total, this.mineCard.wrap);
     this.page.addChild(this.col);
-    this.root.addChild(this.bd, this.page, this.fly);
+    this.root.addChild(this.bd, this.page, this.fly, this.fx);
     this.anims.push(...this.vault.anims);
     this.root.eventMode = "static";
     this.root.on("pointerdown", this.down);
@@ -240,7 +253,9 @@ class Staking implements Scene {
     for (const r of this.rows) r.root.destroy({ children: true });
     this.rows = [];
     const w = this.cw - 2 * L.mine.padX, now = Date.now();
-    for (const p of list()) {
+    const all = list(), over = all.filter((p) => doneOf(p, now));
+    this.doneN = over.length;
+    for (const p of [...over, ...all.filter((p) => !over.includes(p))]) {
       const r = stakeRow(p, w, (x) => !this.moved && this.out(x));
       r.update(now);
       this.rowBox.addChild(r.root);
@@ -261,7 +276,7 @@ class Staking implements Scene {
     this.totalShown = -1;
     if (this.L) this.place(this.L);
     this.mineHead.text = tr("stake.mine");
-    this.empty.text = tr("stake.empty");
+    this.empty.text = tr("stake.emptyEx", { n: num(Math.floor((EXAMPLE * lockPer100(SUGGEST_DAYS)) / 100)) });
     this.vault.texts();
     for (const { p } of this.plans) p.texts();
     this.showStars(getWallet(), false);
@@ -300,14 +315,43 @@ class Staking implements Scene {
     if (earned !== this.totalShown) {
       this.totalShown = earned;
       this.total.text = tr("stake.total", { n: num(earned) });
+      // nothing earned yet: no line «всего заработано 0 ★»
+      this.total.visible = earned > 0;
     }
     for (const r of this.rows) r.update(now);
+    // a term ended while the screen is open: its row moves to the top, glowing, with sparks over it
+    if (this.doneN >= 0 && list().filter((p) => doneOf(p, now)).length > this.doneN) {
+      this.renderRows(false);
+      this.celebrate();
+    }
+  }
+
+  private celebrate(): void {
+    const r = this.rows[0];
+    if (!r) return;
+    haptic("win");
+    const p = this.fx.toLocal(r.root.toGlobal({ x: (this.cw - 2 * L.mine.padX) / 2, y: L.mine.row.h / 2 }));
+    sparks(this.fx, p.x, p.y, M.pop.sparks);
+    gsap.fromTo(r.root, { alpha: 0 }, { alpha: 1, duration: M.rowIn.duration, ease: ease.out });
+  }
+
+  /** a short line rising from a point of the screen and fading («+3 ★» at the balance, «Пока тебя не было…» at the counter) */
+  private pop(text: string, at: { x: number; y: number }, hold = 0): void {
+    const P = M.pop, s = new Container({ label: "pop" }), line = new StarLine(text, "good", { align: 0.5 });
+    // on its dark pill: the line stays legible over the gold coins
+    const w = Math.ceil(line.textWidth + 2 * P.padX), bg = plate(w, P.h, { r: P.h / 2, fill: P.fill, alpha: P.alpha, rim: P.rim, rimAlpha: P.rimAlpha, rimW: P.rimW });
+    bg.position.set(-w / 2, -P.h / 2);
+    s.addChild(bg, line);
+    s.position.copyFrom(this.fly.toLocal(at));
+    this.fly.addChild(s);
+    gsap.fromTo(s, { alpha: 0 }, { alpha: 1, duration: P.duration / 4, ease: ease.out });
+    gsap.to(s, { y: s.y - P.dy, alpha: 0, delay: hold, duration: P.duration, ease: ease.out, onComplete: () => s.destroy() });
   }
 
   // ------------------------------------------------------------------ actions
-  private put(plan: Plan): void {
+  private put(plan: Plan, want?: number): void {
     haptic("press");
-    void openStake(plan);
+    void openStake(plan, want);
   }
 
   /** «ВЫБРАТЬ ТАРИФ»: the page glides to the plans */
@@ -342,6 +386,7 @@ class Staking implements Scene {
           if (i !== count - 1) return;
           this.flying = false;
           this.showStars(getWallet(), true);
+          this.pop(`+${num(n)} ★`, this.vault.bal.getGlobalPosition());
         },
       });
     }
@@ -394,6 +439,7 @@ class Staking implements Scene {
   private frame = (dtMs: number, now: number): void => {
     const dt = dtMs / 1000, t = now / 1000, S = PM.scroll;
     this.bd.update(t);
+    this.fx.step(dtMs);
     if (this.target !== null && !this.dragging) {
       this.scroll += (this.target - this.scroll) * (1 - Math.exp(-dt * S.follow));
       if (Math.abs(this.target - this.scroll) < 1) {
@@ -462,9 +508,16 @@ class Staking implements Scene {
     this.vel = 0;
     this.readAt = 0;
     this.entrance();
+    // what dripped while the player was away, told over the counter once the page has come in
+    const s = totals(), away = Math.floor(leftEarned === null ? s.income : s.earned - leftEarned);
+    if (away >= 1) {
+      const C = PM.cards, call = gsap.delayedCall(C.delay + C.duration, () => this.pop(tr("stake.away", { n: num(away) }), this.vault.root.toGlobal({ x: this.cw / 2, y: L.vault.odo.y - M.pop.at }), M.pop.hold));
+      this.stops.push(() => call.kill());
+    }
   }
 
   leave(): void {
+    leftEarned = totals().earned;
     for (const s of this.stops.splice(1)) s();
     this.tl?.progress(1).kill();
     gsap.killTweensOf(this.count);

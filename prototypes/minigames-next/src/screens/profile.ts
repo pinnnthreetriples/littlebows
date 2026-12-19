@@ -287,7 +287,7 @@ class Profile implements Scene {
     if (this.stake) {
       this.stake.p.texts();
       const s = totals();
-      this.stake.p.show(s.staked, s.income);
+      this.stake.p.show(s.staked, s.income, s.perDay);
     }
     this.ribbon.setText(tr("profile.title"));
     this.show(getWallet(), false);
@@ -452,7 +452,7 @@ class Profile implements Scene {
       if (t - this.stakeAt >= SK.motion.read) {
         this.stakeAt = t;
         const s = totals();
-        this.stake.p.show(s.staked, s.income);
+        this.stake.p.show(s.staked, s.income, s.perDay);
       }
     }
     // rows far off the screen are not drawn nor animated

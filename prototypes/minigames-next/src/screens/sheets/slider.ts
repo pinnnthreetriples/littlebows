@@ -45,7 +45,8 @@ export class Slider extends Container {
       this.addChild(t);
     }
     this.addChild(this.knob);
-    this.hitArea = new Rectangle(0, -S.h / 2, w, S.h);
+    // the marks' row takes taps too: a tap there lands on the nearest mark
+    this.hitArea = new Rectangle(0, -S.h / 2, w, S.h / 2 + S.markY + S.markHit);
     this.eventMode = "static";
     this.cursor = "pointer";
     this.on("pointerdown", this.down);
@@ -77,8 +78,9 @@ export class Slider extends Container {
 
   private pick(e: FederatedPointerEvent): void {
     const { min, max, step } = this.range, x = this.toLocal(e.global).x;
-    const k = Math.min(1, Math.max(0, (x - this.x0) / (this.x1 - this.x0)));
-    const v = Math.round((min + k * (max - min)) / step) * step;
+    const k = Math.min(1, Math.max(0, (x - this.x0) / (this.x1 - this.x0))), at = min + k * (max - min);
+    const onMarks = !this.dragging && this.toLocal(e.global).y > S.h / 2;
+    const v = onMarks ? S.marks.reduce((a, m) => (Math.abs(m - at) < Math.abs(a - at) ? m : a)) : Math.round(at / step) * step;
     if (v === this.value) return;
     this.value = v;
     this.show();
@@ -87,8 +89,8 @@ export class Slider extends Container {
   }
 
   private down = (e: FederatedPointerEvent): void => {
-    this.dragging = true;
     this.pick(e);
+    this.dragging = true;
   };
   private move = (e: FederatedPointerEvent): void => {
     if (this.dragging) this.pick(e);

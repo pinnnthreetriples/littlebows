@@ -9,7 +9,7 @@ import { palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow, rays } from "../../fx/textures";
 import { daysLeft, doneOf, FLEX_PER100, incomeOf, lockPer100, progressOf, TERM, type Plan, type Position } from "../../services/staking";
-import { isRtl, num, numParts, t as tr } from "../../services/i18n";
+import { dayMonth, isRtl, num, numParts, t as tr } from "../../services/i18n";
 import { plate } from "../../ui/pixi/frames";
 import { label, pic, pressable } from "../../ui/pixi/kit";
 import { Odometer } from "../../ui/pixi/odometer";
@@ -28,8 +28,8 @@ export interface Part { root: Container; anims: Anim[] }
 const unit = (t: number, period: number, delay = 0): number => 0.5 + 0.5 * Math.sin(((t + delay) / period) * TAU);
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
-/** the padlock of a fixed term: shackle, body and keyhole (shares of the body's width), its middle on the origin; it rocks a little */
-export function padlock(w: number): Part {
+/** the padlock of a fixed term: shackle, body and keyhole (shares of the body's width), its middle on the origin */
+export function padlock(w: number): Container {
   const S = L.lockShape, root = new Container({ label: "lock" }), inner = new Container();
   const shackle = pic("lk_shackle", w * S.shackle, 0.5, 0), body = pic("lk_body", w, 0.5, 0), hole = pic("lk_hole", w * S.hole, 0.5, 0);
   shackle.y = w * S.shackleTop;
@@ -38,8 +38,11 @@ export function padlock(w: number): Part {
   const b = inner.getLocalBounds();
   inner.y = -(b.minY + b.maxY) / 2;
   root.addChild(inner);
-  return { root, anims: [(t) => (root.rotation = S.rock * D2R * Math.sin((t / M.heap.period) * TAU))] };
+  return root;
 }
+
+/** the speed «+14 ★ в сутки»: a tenth of a star while it is small, whole stars from ten a day */
+const speedWord = (perDay: number): string => tr("stake.speed", { n: num(perDay >= SPEED_WHOLE ? Math.floor(perDay) : Math.floor(perDay * SPEED_TENTHS) / SPEED_TENTHS) });
 
 /** the income as its two parts: whole stars and `digits` of a star */
 export const incomeParts = (v: number, digits: number): { whole: string; frac: string } => {
@@ -191,8 +194,6 @@ export function vault(onClaim: () => void, onChoose: () => void): Vault {
     const h = ((Math.ceil(income) - income || 1) / perDay) * HOURS;
     return tr("stake.nextStar", { t: h >= 1 ? tr("stake.inH", { n: Math.ceil(h) }) : tr("stake.inM", { n: Math.max(1, Math.ceil(h * MINUTES)) }) });
   };
-  /** the speed: a tenth of a star while it is small, whole stars from ten a day */
-  const speedWord = (perDay: number): string => tr("stake.speed", { n: num(perDay >= SPEED_WHOLE ? Math.floor(perDay) : Math.floor(perDay * SPEED_TENTHS) / SPEED_TENTHS) });
   const placeOdo = (): void => {
     const w = odo.span + V.odo.gap + V.odo.star;
     odo.position.set(W / 2 - w / 2 + odo.span / 2, V.odo.y);
@@ -249,15 +250,8 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
   let W = 0;
   const icon = new Container({ label: "icon" });
   const locked = plan.id === "lock";
-  if (locked) {
-    const lk = padlock(P.lock.w);
-    icon.addChild(lk.root);
-    anims.push(...lk.anims);
-  } else {
-    const c = pic("st_coin", P.coin.w);
-    icon.addChild(c);
-    anims.push((t) => (c.scale.x = (P.coin.w / c.texture.width) * lerp(M.coin.narrow, 1, unit(t, M.coin.period))));
-  }
+  // still pictures: below the vault nothing moves on its own (owner 2026-12-19), so the eye stays on the dripping income
+  icon.addChild(locked ? padlock(P.lock.w) : pic("st_coin", P.coin.w));
   const title = new Sticker({ text: " ", role: "head" });
   const price = new Price(" ", "num");
   const sub = new StarLine(" ", "line", { align: 0.5 });
@@ -266,15 +260,17 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
   let btn: SmallButton | null = null;
   let tag: SmallButton | null = null;
   pressable(root, onTap);
-  anims.push((t, now) => {
+  anims.push((_, now) => {
     if (btn) tickSmall(btn, now);
-    if (tag) {
-      tickSmall(tag, now);
-      const k = 1 + P.tag.breathe * unit(t, M.crown.period);
-      tag.scale.set(k);
-    }
+    if (tag) tickSmall(tag, now);
   });
+  /** the price and the lines shrink to the card's inside when wider (a narrow screen, the locked plan's range) */
+  const fit = (): void => {
+    const room = W - 2 * P.btn.pad;
+    for (const x of [price, sub, term]) x.scale.set(Math.min(1, room / Math.max(1, x.textWidth)));
+  };
   const build = (): void => {
+    fit();
     btn?.destroy({ children: true });
     tag?.destroy({ children: true });
     // only the best plan's button keeps its moving light: every light is a stencil mask, and the page has many buttons
@@ -302,11 +298,12 @@ export function planCard(plan: Plan, onTap: () => void): PlanCard {
       build();
     },
     texts() {
-      // the locked plan: its best income (the longest term) and the range of terms; the flexible: its income a day
+      // both plans in one unit, the income from 100 stars over a term: the flexible over the shortest term, the locked
+      // from its shortest to its longest one; under it, when the stars can be taken
       title.text = tr(locked ? "stake.lock" : "stake.flex");
-      price.text = locked ? tr("stake.upTo", { n: num(lockPer100(TERM.max)) }) : "+" + num(FLEX_PER100);
-      sub.text = tr(locked ? "stake.per100Max" : "stake.per100Day", { n: TERM.max });
-      term.text = locked ? tr("stake.range", { from: TERM.min, to: TERM.max }) : tr("stake.outAny");
+      price.text = locked ? tr("stake.span", { a: num(lockPer100(TERM.min)), b: num(lockPer100(TERM.max)) }) : "+" + num(FLEX_PER100 * TERM.min);
+      sub.text = locked ? tr("stake.per100Range", { from: TERM.min, to: TERM.max }) : tr("stake.per100", { n: TERM.min });
+      term.text = tr(locked ? "stake.lockOnly" : "stake.outAnyTime");
       if (W) build();
     },
   };
@@ -320,14 +317,14 @@ export interface StakeRow extends Part {
 }
 export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void): StakeRow {
   const R = L.mine.row, root = new Container({ label: "stake" }), anims: Anim[] = [];
-  const locked = pos.days > 0, mid = R.h / 2;
-  root.addChild(plate(w, R.h, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: R.strokeA, rimW: R.strokeW }));
+  const locked = pos.days > 0, mid = R.h / 2, over = doneOf(pos);
+  // a term that is over glows gold (the screen puts it first and draws it again the moment its term ends)
+  root.addChild(plate(w, R.h, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: over ? R.done.rimA : R.strokeA, rimW: over ? R.done.rimW : R.strokeW }));
   const rtl = isRtl(), sx = (x: number): number => (rtl ? w - x : x);
   if (locked) {
     const lk = padlock(R.icon.lock);
-    lk.root.position.set(sx(R.icon.x), mid);
-    root.addChild(lk.root);
-    anims.push(...lk.anims);
+    lk.position.set(sx(R.icon.x), mid);
+    root.addChild(lk);
   } else {
     const c = pic("st_coin", R.icon.coin);
     c.position.set(sx(R.icon.x), mid);
@@ -371,13 +368,16 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
   let grown = -1, subText = "";
   /** the room a line has from its start to what stands after it on its line */
   const room = (from: number, until: number): number => until - from - R.room;
-  /** the sub line: its wording, or none where it would run under the button */
-  const say = (text: string): void => {
-    if (text === subText) return;
-    subText = text;
-    sub.text = text;
+  /** the sub line: the first of its wordings (the longest first) that fits before the button, or none */
+  const say = (...texts: string[]): void => {
+    const key = texts.join("|");
+    if (key === subText) return;
+    subText = key;
     const start = rtl ? w - sub.x : sub.x, end = act ? (rtl ? w - act.x - act.w : act.x) : w - R.inc.right;
-    sub.visible = sub.textWidth <= room(start, end);
+    for (const t of texts) {
+      sub.text = t;
+      if ((sub.visible = sub.textWidth <= room(start, end))) return;
+    }
   };
   return {
     root, anims, pos,
@@ -400,7 +400,9 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
         bar.visible = !done;
         sub.x = sx(done ? R.sub.x : R.sub.x + R.bar.w * R.bar.scale + R.bar.gap);
         setAct(done ? "take" : "");
-        say(done ? tr("stake.done") : tr("stake.left", { n: daysLeft(pos, now) }));
+        const n = daysLeft(pos, now);
+        if (done) say(tr("stake.doneTake"), tr("stake.ready"));
+        else say(tr("stake.leftTill", { n, date: dayMonth(new Date(pos.end ?? now)) }), tr("stake.left", { n }));
       } else {
         setAct("out");
         say(tr("stake.anytime"));
@@ -410,7 +412,7 @@ export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void)
 }
 
 // ---- the profile's card ------------------------------------------------------------------------------------------
-export interface StakeCard extends Part { setW(w: number): void; texts(): void; show(staked: number, income: number): void }
+export interface StakeCard extends Part { setW(w: number): void; texts(): void; show(staked: number, income: number, perDay: number): void }
 export function stakeCard(onTap: () => void): StakeCard {
   const C = L.card, root = new Container({ label: "stakeCard" }), anims: Anim[] = [];
   let W = 0;
@@ -420,9 +422,18 @@ export function stakeCard(onTap: () => void): StakeCard {
   const odo = new Odometer("numS", "numS");
   const star = pic("rb_star", C.inc.star);
   const arrow = pic("bt_next", C.arrow.size);
-  root.addChild(heap, title, sub, odo, star, arrow);
+  // whole stars to take: a warm light pulses behind the counter
+  const R = M.ready, light = new Sprite(glow());
+  light.anchor.set(0.5);
+  light.width = R.w;
+  light.height = R.h;
+  light.tint = palette[R.tint];
+  light.blendMode = "add";
+  light.visible = false;
+  root.addChild(light, heap, title, sub, odo, star, arrow);
   pressable(root, onTap);
   anims.push((t) => {
+    if (light.visible) light.alpha = R.alpha * lerp(1 / 2, 1, unit(t, R.period));
     heap.y = C.heap.y - M.heap.dy * unit(t, M.heap.period);
     const k = unit(t, M.nudge.period);
     arrow.x = (isRtl() ? C.arrow.right : W - C.arrow.right) + (isRtl() ? -1 : 1) * M.nudge.dx * k;
@@ -432,7 +443,10 @@ export function stakeCard(onTap: () => void): StakeCard {
     const x0 = isRtl() ? W - C.inc.x : C.inc.x, dir = isRtl() ? -1 : 1;
     odo.position.set(x0 + (dir * odo.span) / 2, C.inc.y);
     star.position.set(x0 + dir * (odo.span + C.inc.gap + C.inc.star / 2), C.inc.y);
+    light.position.set(x0 + (dir * odo.span) / 2, C.inc.y);
   };
+  let rate = -1;
+  const subText = (): string => (staked ? speedWord(rate) : tr("stake.cardEmpty"));
   return {
     root, anims,
     setW(w) {
@@ -447,13 +461,15 @@ export function stakeCard(onTap: () => void): StakeCard {
     },
     texts() {
       title.text = tr("stake.title");
-      sub.text = staked ? tr("stake.cardSub", { n: num(staked) }) : tr("stake.cardEmpty");
+      sub.text = subText();
     },
-    show(s, income) {
-      if (s !== staked) {
+    show(s, income, perDay) {
+      if (s !== staked || speedWord(perDay) !== speedWord(rate)) {
         staked = s;
-        sub.text = staked ? tr("stake.cardSub", { n: num(staked) }) : tr("stake.cardEmpty");
+        rate = perDay;
+        sub.text = subText();
       }
+      light.visible = income >= 1;
       const p = incomeParts(income, M.digits), was = odo.span;
       odo.show(p.whole, p.frac);
       if (odo.span !== was) placeOdo();
