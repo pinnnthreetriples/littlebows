@@ -37,7 +37,7 @@ export const profileLook = {
      *  wallet's look side by side, each with its word under it: the chest of the wins (the stars that can be taken out)
      *  and the heap (the stars staked; only while staking is on, else the chest's chip stands alone on the middle). */
     stars: {
-      border: 16, pad: space[4], h: 350,
+      border: 16, pad: space[4], h: 364,
       hero: {
         y: 80, star: 94,
         rays: { size: 236, tint: "gold7", alpha: 0.3, turn: 40 },
@@ -50,24 +50,14 @@ export const profileLook = {
       btn: { y: 186, h: 48, w: 232 },
       /** the chips: their top, height, the gap between them; the picture at a chip's start (`iconS` in a chip narrower
        *  than `narrow`; the chest's star looks out of the open box: its share of the box's width and how far up);
-       *  the words under them; a pressed chip */
+       *  `digits` of a star the dripping income shows; the words under the chips; a pressed chip */
       chips: {
-        y: 258, h: 48, gap: space[3], capY: 322, press: 0.96,
-        icon: 46, iconS: 38, narrow: 140, bstar: 0.46, bstarUp: 0.17,
+        y: 272, h: 48, gap: space[3], capY: 336, press: 0.96,
+        icon: 46, iconS: 38, narrow: 140, bstar: 0.46, bstarUp: 0.17, digits: 3,
       },
-      /** the sign on a chip's top end corner (its middle `in` from the chip's end and `down` from its top; a wide one
-       *  hangs `out` past the end at most): the check (the stars can be taken out now) or a pill; the check and the
-       *  green pill breathe between these scales */
-      sign: { size: 26, in: 12, out: 6, down: 0, from: 0.95, to: 1.06 },
-      /** the pill: the days until the withdrawal (the stopwatch stands over its start end, `watchX` from it, and takes
-       *  `watch` of its width; on the last day the clock) and the staking's dripping income with `digits` of a star,
-       *  calm; green once there is a whole star to take */
-      pill: {
-        h: 22, pad: space[2], rimW: 1.5, watch: 12, watchX: 3, digits: 3,
-        calm: { fill: "violet16", alpha: 0.96, rim: "gold5" },
-        take: { fill: "green8", alpha: 1, rim: "green3" },
-      },
-      watch: { size: 24, btn: 9.6, btnY: -13.6, hand: 3.2, handY: 1.6, handAnchor: 0.86, steps: 8, hop: 1.5, hopFrac: 0.12 },
+      /** the tag on a chip's top edge (the plate of the home's «СКОРО»; green when there is something to take: it
+       *  breathes between these scales): its middle `up` over the edge, its end `end` before the chip's */
+      tag: { up: 7, end: 12, minW: 56, from: 0.96, to: 1.05 },
     },
     mini: {
       h: 133, border: 14,
