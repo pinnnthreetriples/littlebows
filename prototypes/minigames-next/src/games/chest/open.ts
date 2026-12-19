@@ -28,8 +28,9 @@ export function roomKnown(): boolean {
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
- * shade fills the strips outside that band. Resolves when it is over: true when the player went on into the room. */
-export async function openDeck(root: Container, L: Layout, p: Prize): Promise<boolean> {
+ * shade fills the strips outside that band. Resolves when it is over: true when the player went on into the room.
+ * `covered`: called once the shade covers the screen (the win window under it is taken down then, never before). */
+export async function openDeck(root: Container, L: Layout, p: Prize, covered: () => void = () => undefined): Promise<boolean> {
   const known = roomKnown();
   let entered = false;
   let end: ChestEnd | null = null;
@@ -42,7 +43,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize): Promise<bo
   const host = new Container({ label: "chestHost" });
   host.y = L.safe.top;
   root.addChild(shade, host);
-  gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade });
+  gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade, onComplete: covered });
   try {
     // the chest draws with the win pictures too (after a reload they are not loaded yet)
     await Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);

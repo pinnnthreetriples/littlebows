@@ -324,8 +324,9 @@ class Sapper implements Scene {
     // the game ended at its first hat: the lesson has nothing more to show
     if (this.coach?.waiting) this.coach.opened(true);
     const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish(p.result.prize);
-    const act = await this.showWin(p, at);
-    if (act === "open") await this.showDeck(p.result.prize);
+    const { act, drop } = await this.showWin(p, at);
+    if (act === "open") await this.showDeck(p.result.prize, drop);
+    drop();
     if (this.left) return;
     this.turns.play = null;
     gsap.to(this.hud, { alpha: 1, ...playLook.hud });
@@ -340,7 +341,8 @@ class Sapper implements Scene {
       words: { again: tr("sapper.again") },
     };
   }
-  private async showWin(p: SapperPlay, at: { x: number; y: number }): Promise<WinAction> {
+  /** `drop` takes the window down: «ОТКРЫТЬ СУНДУК» leaves its dark on until the chest's shade covers it */
+  private async showWin(p: SapperPlay, at: { x: number; y: number }): Promise<{ act: WinAction; drop: () => void }> {
     await acquire("win", ID, undefined, true);
     applyWin(p.result);
     this.settled = true;
@@ -356,17 +358,17 @@ class Sapper implements Scene {
     gsap.to(this.hud, { alpha: 0, ...playLook.hud });
     const act = await win.result;
     popOverlay("win");
-    win.dispose();
     this.win = null;
     setTeleScene(ID);
-    return act;
+    let dropped = false;
+    return { act, drop: () => void (dropped || ((dropped = true), win.dispose())) };
   }
-  private async showDeck(p: Prize): Promise<void> {
+  private async showDeck(p: Prize, covered?: () => void): Promise<void> {
     if (p.kind !== "video") return;
     this.deck = true;
     let gone = false;
     try {
-      gone = await openDeck(this.root, this.L, p);
+      gone = await openDeck(this.root, this.L, p, covered);
     } catch (e) {
       // the deck still waits on the server: the home, or the next look at it, opens it again
       console.error(e);
