@@ -7,6 +7,13 @@ import { HASH, QUERY, go, home, installTelegram, json, mockServer, openGame, set
 
 const READY = withdrawBody({ state: "ready", available: 600 });
 const shows = async (page: Page, re: RegExp) => (await texts(page)).some((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
+/** a tap on a text once it stands still: a sheet's button is tapped after the sheet came in (tapped on its way in, the
+ *  tap went by it now and then) */
+async function press(page: Page, re: RegExp): Promise<void> {
+  await expect.poll(() => shows(page, re), { timeout: 20_000, message: `a text ${re} on the stage` }).toBe(true);
+  await settle(page);
+  await tapText(page, re);
+}
 
 async function profile(page: Page, withdraw: Record<string, unknown>, stars = 600): Promise<ReturnType<typeof watch>> {
   const w = watch(page);
@@ -16,14 +23,14 @@ async function profile(page: Page, withdraw: Record<string, unknown>, stars = 60
   await home(page);
   await go(page, "profile");
   // the way to the withdrawal: the chip «К ВЫВОДУ» (its tag says «ВЫВЕСТИ» only when the stars can be taken out)
-  await tapText(page, /^к выводу$/i);
+  await press(page, /^к выводу$/i);
   return w;
 }
 
 test("«ВЫВЕСТИ 600 ★»: one request with a request_id, the result from the server's answer", async ({ page }) => {
   const w = await profile(page, READY);
   await page.route("**/api/withdraw", (r) => json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() }));
-  await tapText(page, /^ВЫВЕСТИ 600/);
+  await press(page, /^ВЫВЕСТИ 600/);
   await expect.poll(() => shows(page, /^ВЫВЕДЕНО$/), { timeout: 15_000 }).toBe(true);
   const hits = w.of("/api/withdraw");
   expect(hits.length).toBe(1);
@@ -35,7 +42,7 @@ test("a lost answer: resent with the same request_id, the stars are taken out on
   const w = await profile(page, READY);
   let n = 0;
   await page.route("**/api/withdraw", (r) => (++n === 1 ? r.abort("internetdisconnected") : json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() })));
-  await tapText(page, /^ВЫВЕСТИ 600/);
+  await press(page, /^ВЫВЕСТИ 600/);
   await expect.poll(() => shows(page, /^ВЫВЕДЕНО$/), { timeout: 20_000 }).toBe(true);
   const ids = w.of("/api/withdraw").map((h) => h.body?.request_id);
   expect(ids.length).toBe(2);
@@ -45,7 +52,7 @@ test("a lost answer: resent with the same request_id, the stars are taken out on
 test("a refusal: the server's words in the sheet, nothing taken out", async ({ page }) => {
   await profile(page, READY);
   await page.route("**/api/withdraw", (r) => json(r, { error: "below_min", message: "До вывода не хватает 40 ★" }, 400));
-  await tapText(page, /^ВЫВЕСТИ 600/);
+  await press(page, /^ВЫВЕСТИ 600/);
   await expect.poll(async () => (await shows(page, /не хватает 40/)) || (await toasts(page)).some((t) => /не хватает 40/.test(t)), { timeout: 15_000 }).toBe(true);
   expect(await shows(page, /^ВЫВЕДЕНО$/)).toBe(false);
   expect((await toasts(page)).filter((t) => /Error/i.test(t))).toEqual([]);
