@@ -163,15 +163,19 @@ class Staking implements Scene {
       for (const c of this.foot.removeChildren()) c.destroy({ children: true });
       this.footTicks = [];
       this.outBtn = null;
-      // a row's sides: its start (the picture, the lines after it) and its end, mirrored for a right-to-left language
-      const x0 = F.pad + F.icon + F.iconGap, side = (x: number): number => (rtl ? cw - x : x);
+      // a row is a grid: the picture, then two lines from one edge (the stars, what they bring a day), and a column of
+      // one width at the row's end, in the middle of its height («ВЕРНУТЬ», or the days left over their bar); mirrored
+      // for a right-to-left language
+      const x0 = F.pad + F.icon + F.iconGap, lw = cw - x0 - F.pad - F.col - F.iconGap, side = (x: number): number => (rtl ? cw - x : x);
+      const colX = rtl ? F.pad : cw - F.pad - F.col;
       const row = (i: number, art: ArtName, amount: number, perDay: number): Container => {
-        const c = new Container({ label: "stake" }), sum = new Price(num(amount), "numS"), day = new StarLine(speedWord(perDay), "good", { align: rtl ? 0 : 1 });
-        const im = pic(art, F.icon);
+        const c = new Container({ label: "stake" }), sum = new Price(num(amount), "numS"), day = new StarLine(speedWord(perDay), "good", { align: rtl ? 1 : 0 });
+        const im = pic(art, F.icon), k = Math.min(1, lw / Math.max(1, sum.textWidth));
         im.position.set(side(F.pad + F.icon / 2), F.h / 2);
-        sum.position.set(side(x0 + sum.textWidth / 2), F.y1);
-        day.position.set(side(cw - F.pad), F.y1);
-        day.scale.set(Math.min(1, (cw - x0 - F.pad - sum.textWidth - F.iconGap) / Math.max(1, day.textWidth)));
+        sum.scale.set(k);
+        sum.position.set(side(x0 + (sum.textWidth * k) / 2), F.y1);
+        day.position.set(side(x0), F.y2);
+        day.scale.set(Math.min(1, lw / Math.max(1, day.textWidth)));
         c.addChild(plate(cw, F.h, { r: F.r, fill: F.fill, alpha: F.alpha, rim: F.rim, rimAlpha: F.rimAlpha, rimW: F.rimW }), im, sum, day);
         c.y = i * (F.h + F.gap);
         this.foot.addChild(c);
@@ -179,18 +183,17 @@ class Staking implements Scene {
       };
       let i = 0;
       if (loose > 0) {
-        const c = row(i++, "st_coin", loose, perDayOf(loose)), word = label(tr("stake.noTerm"), "cap", { align: rtl ? "right" : "left" });
-        const b = (this.outBtn = smallButton(tr("stake.back"), { kind: "cap", role: "btnS", h: F.btn.h, minW: F.btn.minW, sheen: false }));
-        word.position.set(side(x0), F.y2);
-        b.position.set(rtl ? F.pad : cw - F.pad - b.w, F.y2 - F.btn.h / 2);
+        const c = row(i++, "st_coin", loose, perDayOf(loose));
+        const b = (this.outBtn = smallButton(tr("stake.back"), { kind: "cap", role: "btnS", h: F.btn.h, w: F.col, sheen: false }));
+        b.position.set(colX, (F.h - F.btn.h) / 2);
         pressable(b, () => !this.moved && this.put("out"));
-        c.addChild(word, b);
+        c.addChild(b);
       }
       for (const x of list) {
-        const c = row(i++, "st_heap2", x.amount, termIncome(x.amount, x.days) / x.days), days = label(tr("wd.days", { n: left(x.end) }), "cap", { align: rtl ? "left" : "right" });
-        const bw = cw - x0 - F.pad - F.bar.gap - Math.ceil(days.textWidth), bar = new Bar(bw);
-        days.position.set(side(cw - F.pad), F.y2);
-        bar.position.set(rtl ? cw - x0 - bw : x0, F.y2 - sheetsLook.bar.h / 2);
+        const c = row(i++, "st_heap2", x.amount, termIncome(x.amount, x.days) / x.days), days = label(tr("wd.days", { n: left(x.end) }), "cap", { align: "center" });
+        const bar = new Bar(F.col);
+        days.position.set(colX + F.col / 2, F.y1);
+        bar.position.set(colX, F.y2 - sheetsLook.bar.h / 2);
         bar.jump(Math.min(1, Math.max(0, (now - x.start) / (x.end - x.start))));
         this.footTicks.push((t) => bar.tick(t));
         c.addChild(bar, days);

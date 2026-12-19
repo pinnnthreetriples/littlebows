@@ -27,14 +27,14 @@ export const stakingLook = {
        *  to its star) and staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
-    /** under the vault: the player's stakes, a row each on its dark plate, `gap` apart. A row: its picture `pad` from its
-     *  start, the lines `iconGap` after it; the first line (`y1`: the stars in gold, what they bring a day at the row's
-     *  end), the second (`y2`: «БЕЗ СРОКА» and the small «ВЕРНУТЬ», or the bar of the term's days and, `bar.gap` after
-     *  it, the days left) */
+    /** under the vault: the player's stakes, a row each on its dark plate, `gap` apart. A row is a grid: its picture
+     *  `pad` from its start, two lines `iconGap` after it from one edge (`y1`: the stars in gold, `y2`: what they bring
+     *  a day), and at its end a column `col` wide: «ВЕРНУТЬ» in the middle of the row's height, or the days left (`y1`)
+     *  over the bar of the term (`y2`) */
     foot: {
-      gap: space[2], h: 72, pad: space[4], icon: 40, iconGap: space[3], y1: 22, y2: 49,
+      gap: space[2], h: 72, pad: space[4], icon: 40, iconGap: space[3], y1: 25, y2: 48, col: 100,
       r: 14, fill: "violet16", alpha: 0.94, rim: "gold5", rimAlpha: 0.5, rimW: 1.5,
-      btn: { h: 30, minW: 96 }, bar: { gap: space[3] },
+      btn: { h: 34 },
     },
     /** the window on the way in (sheets/stakeIntro): its line, what the idle balance would bring (`gain` tall), the gold
      *  reminder for the games, `gap` between them, the button */
