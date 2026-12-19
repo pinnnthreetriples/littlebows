@@ -227,6 +227,13 @@ export class Bar extends Container {
     this.v.p = p;
     this.set(p);
   }
+  /** filled up to the point `x` of the bar, at once (a slider's track ends under its thumb) */
+  fillTo(x: number): void {
+    const B = K.bar, w = Math.min(this.w - 2 * B.fillInset, Math.max(B.fillGrow, x - B.fillInset));
+    gsap.killTweensOf(this.v);
+    this.fill.resize(w, B.fillH);
+    this.flow.fit(B.fillInset, B.fillInset, w, B.fillH);
+  }
   /** grows to p (0..1) after the old half-second */
   grow(p: number): gsap.core.Tween {
     return gsap.to(this.v, { p, duration: K.bar.duration, delay: K.bar.at, ease: ease.outStrong, onUpdate: () => this.set(this.v.p) });

@@ -19,7 +19,8 @@ export class Slider extends Container {
   private knob = new Container({ label: "knob" });
   private dragging = false;
   private value: number;
-  /** the track's ends (the star's middle runs between them) */
+  /** the star's middle runs between the middles of the track's round ends: the first and the last value stand on the
+   *  ends, and the gold fill always ends under the star */
   private x0: number;
   private x1: number;
   /** called with each new value the finger picks */
@@ -27,8 +28,8 @@ export class Slider extends Container {
 
   constructor(w: number, private range: Range, value: number) {
     super({ label: "slider" });
-    this.x0 = S.thumb / 2;
-    this.x1 = w - S.thumb / 2;
+    this.x0 = BH / 2;
+    this.x1 = w - BH / 2;
     this.bar = new Bar(w);
     this.bar.y = -BH / 2;
     const light = new Sprite(glow());
@@ -71,9 +72,8 @@ export class Slider extends Container {
   }
 
   private show(): void {
-    const { min, max } = this.range, k = (this.value - min) / (max - min);
     this.knob.x = this.xOf(this.value);
-    this.bar.jump(k);
+    this.bar.fillTo(this.knob.x);
   }
 
   private pick(e: FederatedPointerEvent): void {
