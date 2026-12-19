@@ -26,6 +26,10 @@ NOT_OPEN = mark("Окно вывода откроется при первом в
 WAIT = mark("⏳ До вывода {days} {word}")
 READY = mark("✅ Можно вывести {count} ★")
 SHORT = mark("До вывода не хватает {count} ★")
+RULES = mark("📜 Почему столько ждать — {rules}")
+RULES_LINK = mark("правила Telegram")
+# Telegram's own rules on the 21 days before earned stars can be withdrawn (section 4.1)
+RULES_URL = "https://telegram.org/tos/content-creator-rewards#4-1-balance"
 
 DAY = 86400
 Piece = tuple[str, list[MessageEntity]]
@@ -106,7 +110,9 @@ def withdrawal_line(found: Withdrawal) -> Piece:
     if not found.opened:
         return line(NOT_OPEN)
     if found.days_left > 0:
-        return line(WAIT, days=found.days_left, word=days_word(found.days_left))
+        wait = line(WAIT, days=found.days_left, word=days_word(found.days_left))
+        link = MessageEntity(type="text_link", offset=0, length=0, url=RULES_URL)
+        return joined([wait, line(RULES, {"rules": link}, rules=t(RULES_LINK))], "\n")
     if found.short > 0:
         return line(SHORT, count=found.short)
     return line(READY, count=found.stars)

@@ -262,6 +262,8 @@
     "🏷 Скидка на видео −{percent}% до {time}": "🏷 Desconto em vídeos −{percent}% até {time}",
     "Окно вывода откроется при первом входе в секретную комнату с ключом": "A janela de saque abre na primeira vez que você entra na sala secreta com uma chave",
     "⏳ До вывода {days} {word}": "⏳ Saque em {days} d.",
+    "📜 Почему столько ждать — {rules}": "📜 Por que esperar — {rules}",
+    "правила Telegram": "regras do Telegram",
     "✅ Можно вывести {count} ★": "✅ Você pode sacar {count} ★",
     "До вывода не хватает {count} ★": "Faltam {count} ★ para sacar",
     "Окно вывода — целое число дней от 1 до {max}.": "A janela de saque é um número inteiro de dias de 1 a {max}.",
