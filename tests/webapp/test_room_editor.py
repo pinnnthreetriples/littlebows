@@ -89,7 +89,7 @@ async def test_a_save_answers_the_wheel_and_the_players_see_it(
     state = await (await web.get("/api/state", headers=auth())).json()
     assert state["room"]["prizes"] == [{"id": n, "stars": s} for n, (s, _) in enumerate(EDITED, 1)]
     assert state["spin_price"] == state["tries"]["price_stars"] == 40
-    assert state["topup"] == {"packs": [10, 60, 2500]}
+    assert state["topup"] == {"packs": [10, 60, 2500], "min": 10, "max": 10_000}
 
 
 async def test_a_save_without_a_price_leaves_the_live_price_alone(
@@ -184,15 +184,15 @@ async def test_a_refusal_speaks_the_owners_language(web: TestClient) -> None:
     )
 
 
-async def test_only_the_edited_packs_can_be_bought(
+async def test_the_edited_packs_can_be_bought_and_below_the_own_amount_only_they(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    assert (await _put(web, _body(packs=[75, 300]))).status == 200
+    assert (await _put(web, _body(packs=[5, 300]))).status == 200
     async with sessionmaker() as session:
         uow = Uow(session)
-        assert (await wallet.quote(uow, 75)).stars == 75
+        assert (await wallet.quote(uow, 5)).stars == 5  # a pack under the own amount's bounds
         with pytest.raises(Notice):
-            await wallet.quote(uow, 50)
+            await wallet.quote(uow, 7)  # neither a pack nor in the bounds
 
 
 def test_a_broken_packs_setting_reads_as_the_shipped_packs() -> None:

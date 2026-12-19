@@ -122,10 +122,22 @@ async def test_topping_up_opens_a_stars_invoice_for_that_many_stars(
     assert isinstance(invoice, Invoice)
 
 
+async def test_an_own_amount_opens_an_invoice_for_exactly_that_many_stars(
+    paying: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    resp = await paying.post("/api/wallet/topup", headers=auth(), json={"stars": 120})
+    assert resp.status == 200
+    async with sessionmaker() as session:
+        [invoice] = list(await Uow(session).invoices.open_for(PLAYER))
+    assert (invoice.kind, invoice.item, invoice.stars) == ("game_stars", 120, 120)
+
+
 @pytest.mark.parametrize(
     "body",
     [
-        {"stars": 75},
+        {"stars": 9},
+        {"stars": 10_001},
         {"stars": 0},
         {"stars": "50"},
         {},
@@ -133,7 +145,7 @@ async def test_topping_up_opens_a_stars_invoice_for_that_many_stars(
         {"stars": 100, "method": 1},
     ],
 )
-async def test_only_the_packs_can_be_topped_up_and_only_by_a_method_of_the_page(
+async def test_only_a_pack_or_an_own_amount_in_the_bounds_by_a_method_of_the_page(
     paying: TestClient, sessionmaker: async_sessionmaker, body: dict
 ) -> None:
     await open_game(sessionmaker)

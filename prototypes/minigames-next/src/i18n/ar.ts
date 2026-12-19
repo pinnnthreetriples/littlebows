@@ -115,6 +115,8 @@ const ar: Messages = {
   "hist.pct": "−{n}٪",
   "topup.title": "اشحن",
   "topup.pay": "ادفع",
+  "topup.own": "مبلغ آخر",
+  "topup.bounds": "من {min} إلى {max}",
   "topup.paid": "تم الدفع! أُضيفت النجوم",
   "topup.cryptoLater": "ستصل النجوم بعد الدفع",
   "net.down": "لا يوجد اتصال",

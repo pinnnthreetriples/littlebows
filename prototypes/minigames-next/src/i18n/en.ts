@@ -115,6 +115,8 @@ const en: Messages = {
   "hist.pct": "−{n}%",
   "topup.title": "TOP UP",
   "topup.pay": "PAY",
+  "topup.own": "CUSTOM AMOUNT",
+  "topup.bounds": "from {min} to {max}",
   "topup.paid": "Paid! Stars added",
   "topup.cryptoLater": "Stars arrive after the payment",
   "net.down": "No connection",

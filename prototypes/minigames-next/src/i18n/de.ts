@@ -115,6 +115,8 @@ const de: Messages = {
   "hist.pct": "−{n} %",
   "topup.title": "AUFLADEN",
   "topup.pay": "ZAHLEN",
+  "topup.own": "EIGENER BETRAG",
+  "topup.bounds": "von {min} bis {max}",
   "topup.paid": "Bezahlt! Sterne gutgeschrieben",
   "topup.cryptoLater": "Sterne kommen nach der Zahlung",
   "net.down": "Keine Verbindung",
