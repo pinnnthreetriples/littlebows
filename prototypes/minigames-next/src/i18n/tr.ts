@@ -72,6 +72,7 @@ const tr: Messages = {
   "deck.sumBoth": "Videolar sohbete gelecek, anahtarlar gizli odayı açar",
   "room.title": "GİZLİ ODA",
   "room.needKey": "ANAHTAR GEREK",
+  "home.enter": "GİR",
   "room.keyOpens": "Anahtar gizli odayı açar.",
   "room.ok": "ÇARKA",
   "lure.win": "YILDIZ KAZAN",

@@ -111,8 +111,8 @@ function words(): { text: string; ideal: { x: number; y: number }; drawn: { x: n
 }
 
 /** What a part of the game reports to the checks (e.g. the deck: cards left, sold, kept), by name. */
-const hooks = new Map<string, () => unknown>();
-export const probeHook = (name: string, fn: (() => unknown) | null): void => void (fn ? hooks.set(name, fn) : hooks.delete(name));
+const hooks = new Map<string, (...a: never[]) => unknown>();
+export const probeHook = (name: string, fn: ((...a: never[]) => unknown) | null): void => void (fn ? hooks.set(name, fn) : hooks.delete(name));
 
 export function installProbe(): void {
   const heap = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
@@ -122,7 +122,7 @@ export function installProbe(): void {
     words,
     go: (id: string) => go(id),
     back: () => back(),
-    hook: (name: string) => hooks.get(name)?.(),
+    hook: (name: string, ...a: unknown[]) => (hooks.get(name) as ((...x: unknown[]) => unknown) | undefined)?.(...a),
     depth,
     busy: navBusy,
     freeze: (ms: number | null) => freezeAt(ms),

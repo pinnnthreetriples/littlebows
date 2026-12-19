@@ -43,7 +43,6 @@ export const roomLook = {
       /** the door's resting scale on the home screen */
       restScale: 0.29,
       glowSize: 150,
-      plate: { w: 70, h: 26, keyPic: 34, keyX: 20, keyY: 13, countX: 50, countY: 13, x: -8, y: 36 },
       press: { scale: 0.95, hit: { x: -52, y: -62, w: 104, h: 124 } },
     },
     idle: {

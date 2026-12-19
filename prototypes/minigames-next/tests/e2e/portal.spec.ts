@@ -1,8 +1,8 @@
-// The way into the secret room and back (fx/portal.ts), as the player takes it: tap the home's door, the key opens it,
+// The way into the secret room and back (fx/portal.ts), as the player takes it: swipe to the night wheel and tap it: the door pops out, the key opens it,
 // the tunnel carries the player to the room; back, the tunnel carries them home. Five round trips: no errors, each
 // scene arrives, and the memory comes back to where it was (the portal's pictures leave the GPU after every trip).
 import { test, expect, type Page } from "./fast";
-import { open, probe, SIZES, texts } from "./helpers";
+import { nightSpot, open, probe, SIZES, texts } from "./helpers";
 import { grid } from "../../src/design/tokens";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }
@@ -58,7 +58,7 @@ test("door → room → back, five times", async ({ page }) => {
     }
   };
   const trip = async () => {
-    const door = await find(page, "door");
+    const door = await nightSpot(page);
     expect(door).not.toBeNull();
     await page.mouse.click(door!.x, door!.y);
     await arrived(page, "room");
@@ -94,7 +94,7 @@ test("a tap on the door while the way back still plays is ignored", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=99");
   await page.waitForTimeout(3000);
-  const door = await find(page, "door");
+  const door = await nightSpot(page);
   expect(door).not.toBeNull();
   await page.mouse.click(door!.x, door!.y);
   await arrived(page, "room");
@@ -112,7 +112,7 @@ test("a tap on the door while the way back still plays is ignored", async ({ pag
   await page.waitForTimeout(4000);
   expect(await find(page, "portal")).toBeNull();
   expect(await scene(page)).toBe("home");
-  const again = await find(page, "door");
+  const again = await nightSpot(page);
   await page.mouse.click(again!.x, again!.y);
   await arrived(page, "room");
   expect(errors).toEqual([]);
@@ -140,7 +140,7 @@ for (const [w, h] of [...SIZES, [402, 780]] as [number, number][])
       };
       requestAnimationFrame(tick);
     });
-    const door = await find(page, "door");
+    const door = await nightSpot(page);
     expect(door).not.toBeNull();
     await page.mouse.click(door!.x, door!.y);
     await arrived(page, "room");
@@ -169,19 +169,17 @@ test("the key counter does not drop when the door opens: the key is spent in the
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=low&keys=3&secret");
   await page.waitForTimeout(3000);
-  // the number on the door's key counter, found by where it is (inside the door's box)
+  // the number on the plaque's key tag (the tag hangs under the plaque's body: `cta` is the body's rectangle)
   const counter = () =>
     page.evaluate(() => {
-      type C = { label?: string; visible: boolean; children?: C[]; getBounds(): { x: number; y: number; width: number; height: number } };
-      const f = (c: C): C | undefined => (c.label === "door" && c.visible ? c : (c.children ?? []).map(f).find(Boolean));
-      const w = window as unknown as { __probe: { stage(): C; texts(): { text: string; x: number; y: number }[] } };
-      const d = f(w.__probe.stage());
-      if (!d) return null;
-      const r = d.getBounds();
-      return w.__probe.texts().filter((t) => t.x >= r.x && t.x <= r.x + r.width && t.y >= r.y && t.y <= r.y + r.height).map((t) => t.text);
+      const w = window as unknown as { __probe: { hook(n: string): { cta: { x: number; y: number; w: number; h: number } } | undefined; texts(): { text: string; x: number; y: number }[] } };
+      const r = w.__probe.hook("homeRects")?.cta;
+      if (!r) return null;
+      return w.__probe.texts().filter((t) => /^\d+$/.test(t.text) && t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h * 2).map((t) => t.text);
     });
+  await nightSpot(page);
   expect(await counter()).toEqual(["3"]);
-  const door = await find(page, "door");
+  const door = await nightSpot(page);
   await page.mouse.click(door!.x, door!.y);
   await arrived(page, "room");
   // the room's own counter says the same three

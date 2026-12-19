@@ -72,6 +72,7 @@ const pl: Messages = {
   "deck.sumBoth": "Filmy trafią na czat, klucze otworzą tajny pokój",
   "room.title": "TAJNY POKÓJ",
   "room.needKey": "POTRZEBNY KLUCZ",
+  "home.enter": "WEJDŹ",
   "room.keyOpens": "Klucz otwiera tajny pokój.",
   "room.ok": "DO KOŁA",
   "lure.win": "WYGRYWAJ GWIAZDKI",

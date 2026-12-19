@@ -1,7 +1,8 @@
-// THE DOOR ON THE HOME: the small door to the secret room and the flight through it (old shell/door.js). Built once
-// the room bundle is in. The room itself is scenes/room.ts.
+// THE DOOR OF THE SECRET ROOM: it pops out of the night wheel's heart on the home's second slide (scenes/homeSlide.ts)
+// and is the one the way in opens (fx/portal.ts); the first key's scene shows a big one (games/chest/firstKey.ts) and its
+// flight through it (old shell/door.js). Built once the room bundle is in. The room itself is scenes/room.ts.
 import gsap from "gsap";
-import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Sprite, Texture } from "pixi.js";
 import { layers } from "../core/app";
 import { haptic } from "../core/telegram";
 import { tex } from "../core/assets";
@@ -9,24 +10,12 @@ import { ease, palette } from "../design/tokens";
 import { roomLook } from "../design/parts/room";
 import { haloNight, glow as glowTex } from "../fx/textures";
 import { portalLook } from "../design/parts/portal";
-import type { DoorSpot } from "../fx/portal";
-import { capsule } from "../ui/pixi/frames";
-import { pic, pressable } from "../ui/pixi/kit";
+import { pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
-import { Sticker } from "../ui/pixi/sticker";
-import { num } from "../services/i18n";
 
-/** How far under its place the home's door reaches, in its own units: its frame or its key plate, whichever is lower
- * (the glow around them is light, not a part; its bob only lifts it). */
-export function doorFoot(): number {
-  const L = roomLook.door.layout;
-  return Math.max(L.plate.y + L.plate.h, (L.frame.h - L.pivot.y) * L.restScale);
-}
-
-/** The small door on the home and the flight through it (old shell/door.js). Built once the room bundle is in. */
-export class HomeDoor extends Container implements DoorSpot {
+/** The door of the secret room and the flight through it (old shell/door.js). Built once the room bundle is in. */
+export class HomeDoor extends Container {
   private glow = new Sprite(haloNight());
-  private frame!: Sprite;
   private box = new Container({ label: "doorBox" });
   /** the door picture in its own pixels (design/parts/portal.ts), scaled into the box's 300 × 374 */
   private art = new Container({ label: "doorArt" });
@@ -36,9 +25,6 @@ export class HomeDoor extends Container implements DoorSpot {
   private hole = new Container({ label: "hole" });
   private holeHalo = new Sprite(haloNight());
   private seam = new Sprite(glowTex());
-  private plate = new Container({ label: "keyPlate" });
-  private plateKey: Sprite;
-  private count: Sticker;
   /** big: the pictures for a door shown large (the first-key scene); the home's own door is small */
   constructor(onTap: () => void, big = false) {
     super({ label: "door" });
@@ -86,7 +72,6 @@ export class HomeDoor extends Container implements DoorSpot {
     this.seam.width = L.seam.w / k;
     this.seam.height = O.bottom - O.top;
     const frame = new Sprite(name("dr2_frame"));
-    this.frame = frame;
     frame.width = P.frame.w;
     frame.height = P.frame.h;
     this.holeHalo.anchor.set(0.5);
@@ -107,24 +92,12 @@ export class HomeDoor extends Container implements DoorSpot {
     this.glow.anchor.set(0.5);
     this.glow.width = this.glow.height = L.glowSize;
     this.glow.blendMode = "add";
-    // key count plate
-    const cp = capsule(L.plate.w, L.plate.h);
-    this.plateKey = pic("nt_key", L.plate.keyPic);
-    this.plateKey.position.set(L.plate.keyX, L.plate.keyY);
-    this.count = new Sticker({ text: "0", role: "numS" });
-    this.count.position.set(L.plate.countX, L.plate.countY);
-    this.plate.addChild(cp, this.plateKey, this.count);
-    this.plate.position.set(L.plate.x, L.plate.y);
     // the press is on a layer of its own: `pressable` shrinks and releases to the scale its container had when it was made, and
     // the home sets this door's own scale (the wheel's size) after that: released, the door would grow to its unscaled size
     const press = new Container({ label: "doorPress" });
-    press.addChild(this.glow, this.box, this.plate);
+    press.addChild(this.glow, this.box);
     this.addChild(press);
     pressable(press, onTap, { scale: L.press.scale, hit: { ...L.press.hit } });
-  }
-  /** the checks (home's `homeRects`): the door's frame and its key plate on the screen, without the glow around them */
-  bodies(): { door: Rectangle; keys: Rectangle } {
-    return { door: this.frame.getBounds().rectangle, keys: (this.plate.children[0] as Container).getBounds().rectangle };
   }
   /** the frame's centre on the screen and its scale (frame picture px → screen px) */
   frameAt(): { x: number; y: number; k: number } {
@@ -132,27 +105,8 @@ export class HomeDoor extends Container implements DoorSpot {
     const p = this.art.toGlobal({ x: F.w / 2, y: F.h / 2 });
     return { x: p.x, y: p.y, k: this.art.worldTransform.a };
   }
-  /** the door with its key plate on the screen (the tutorial lights this) */
-  spot(): { x: number; y: number; w: number; h: number } {
-    const a = this.box.getBounds(), b = this.plate.getBounds();
-    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-    return { x, y, w: Math.max(a.x + a.width, b.x + b.width) - x, h: Math.max(a.y + a.height, b.y + b.height) - y };
-  }
-  keyAt(): { x: number; y: number; w: number } {
-    const p = this.plateKey.getGlobalPosition();
-    return { x: p.x, y: p.y, w: this.plateKey.width * this.plate.worldTransform.a };
-  }
-  /** the counter's key goes to an outline while its twin flies to the lock (the number stays: the key is spent in the room) */
-  dimKey(alpha: number): void {
-    this.plateKey.alpha = alpha;
-  }
-  away = false;
-  set keys(n: number) {
-    this.count.text = num(n);
-  }
-  /** the first-key scene: the door without its key plate, and where its keyhole is on the screen */
+  /** the door alone: it takes no taps (the home's tap is the night wheel's; the first key's scene has none) */
   bare(): void {
-    this.plate.visible = false;
     this.eventMode = "none";
   }
   holeAt(): { x: number; y: number } {
@@ -173,11 +127,6 @@ export class HomeDoor extends Container implements DoorSpot {
     this.holeHalo.alpha = I.haloAlphaBase + I.haloAlphaAmp * Math.sin(t * I.haloSpeed);
   }
   baseY = 0;
-  /** no key: the door shakes */
-  knock(): void {
-    const K = roomLook.door.knock;
-    gsap.fromTo(this.box, { x: K.fromX }, { x: 0, duration: K.duration, ease: K.ease });
-  }
   /**
    * The flight: a full-size copy of this door comes to the screen centre on the flight layer, the keyhole flares,
    * the leaves swing open, the door rushes past the camera into the light (the first key's scene); resolves when the light covers

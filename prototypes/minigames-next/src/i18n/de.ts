@@ -72,6 +72,7 @@ const de: Messages = {
   "deck.sumBoth": "Die Videos kommen in den Chat, die Schlüssel öffnen das geheime Zimmer",
   "room.title": "GEHEIMRAUM",
   "room.needKey": "SCHLÜSSEL NÖTIG",
+  "home.enter": "BETRETEN",
   "room.keyOpens": "Ein Schlüssel öffnet den Geheimraum.",
   "room.ok": "ZUM RAD",
   "lure.win": "GEWINNE STERNE",

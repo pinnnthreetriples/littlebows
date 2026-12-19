@@ -1,7 +1,7 @@
 // One app, one history: every screen, sheet and entry point opens inside the page (the address never changes, no frame
 // is ever made), and Back — Telegram's (the app's own back()) and the browser's — walks back to the home.
 import { test, expect, type Page } from "./fast";
-import { open, settle, texts } from "./helpers";
+import { nightSpot, open, settle, texts } from "./helpers";
 
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
 const tgBack = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
@@ -72,7 +72,7 @@ test("the game with no tries and almost enough stars (18 of 20) → «ПОЧТИ
     await tap(p, 195, 393, 2500);
     expect((await texts(p)).map((t) => t.text).join(" ")).toMatch(/ПОЧТИ ХВАТАЕТ/);
   }, 3));
-test("the door → the room and back", ({ page }) => path(page, "keys=2&found=1", (p) => tap(p, 63, 502, 7000)));
+test("the night wheel (door) → the room and back", ({ page }) => path(page, "keys=2&found=1", async (p) => { const s = await nightSpot(p); await tap(p, s.x, s.y, 7000); }));
 test("a win window → back to the home", ({ page }) => path(page, "keys=0&show=1", (p) => p.waitForTimeout(4000)));
 test("the deck (chest opened from a win) → back to the home", ({ page }) =>
   path(page, "keys=0&show=4", async (p) => {
