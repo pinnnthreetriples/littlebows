@@ -168,8 +168,9 @@ export const sheetsLook = {
   // ---- top-up ----
   topup: {
     /** gap: from the note to the amounts: the picked one's tick stands over its corner (as the shop's) */
-    /** the note and, `between` under it, the line of what bought stars are for */
-    note: { top: 1, gap: 16, between: 6 },
+    /** the note (`top`: clear of the ribbon's ends, which hang over a wide first line) and, `between` under it, the line
+     *  of what bought stars are for */
+    note: { top: 12, gap: 16, between: 6 },
     packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, star: 22 },
     /** the picked amount: it pops from this size back to its own; the soft light under it */
     on: { pop: 1.07, glow: "green5", glowAlpha: 0.55, glowK: 1.3, duration: time.medium2 },
