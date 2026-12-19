@@ -1,13 +1,14 @@
 // Star staking (owner 2026-12-19): the player puts stars in without a term (taken out at any moment) or for a term of
 // 30–120 days picked on a slider (more income a day, the stars come back to the balance by themselves when it ends).
-// Income drips every second, «ЗАБРАТЬ» takes its whole stars to the account that can be taken out of the game (a
-// stake itself is spent from the stars to play with first and always comes back to them). The yield is told in stars, never in percent.
+// Income drips every second, «ЗАБРАТЬ» takes its whole stars to the account that can be taken out of the game. Only
+// the stars of that account are staked (what was won, and the staking's own income: never a top-up), and a stake comes
+// back to it (owner 2026-12-19). The yield is told in stars, never in percent.
 //
 // For now a LOCAL SIMULATION for the look (owner 2026-12-19: «сначала сделай визуал»): no server, the stake lives in
 // memory and is lost on reload, and the screen is shown only in the demo and on the test bot (`stakingOn`). The functions below are the
 // shape the server's answers will take; the rate is a placeholder until the economy is decided.
 import { DEMO, dev } from "./api";
-import { getWallet, moveStars } from "./game";
+import { getWallet, moveOut } from "./game";
 
 export interface Totals {
   /** stars in the stake */
@@ -73,7 +74,7 @@ function settle(now = Date.now()): void {
   locked = locked.filter((l) => now < l.end);
   for (const l of over) {
     before += termIncome(l.amount, l.days);
-    moveStars(l.amount);
+    moveOut(l.amount);
   }
   emit();
 }
@@ -98,18 +99,18 @@ function change(delta: number): void {
   before += perDayOf(staked) * (Math.max(0, now - since) / DAY);
   since = now;
   staked += delta;
-  moveStars(-delta);
+  moveOut(-delta);
   emit();
 }
 
-/** Puts `amount` stars in (taken from the balance): any whole number up to the balance (owner 2026-12-19: no limits);
+/** Puts `amount` stars in (taken from the stars that can be taken out): any whole number up to them (owner 2026-12-19: no limits);
  *  `days` 0 without a term, else for that many days. */
 export function stake(amount: number, days = 0): boolean {
-  if (amount < 1 || amount > getWallet().stars) return false;
+  if (amount < 1 || amount > getWallet().out) return false;
   if (!days) return change(amount), true;
   const now = Date.now();
   locked = [...locked, { amount, days, start: now, end: now + days * DAY }].sort((a, b) => a.end - b.end);
-  moveStars(-amount);
+  moveOut(-amount);
   emit();
   return true;
 }
@@ -126,8 +127,7 @@ export function claim(): number {
   const whole = Math.floor(totals().income);
   if (whole < 1) return 0;
   taken += whole;
-  // income goes to the account that can be taken out; a stake's body always comes back to `play`
-  moveStars(whole, "out");
+  moveOut(whole);
   emit();
   return whole;
 }

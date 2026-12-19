@@ -219,7 +219,6 @@ class Staking implements Scene {
 
   private showStars(w: Wallet, bump: boolean): void {
     // the stars to play with follow at once (a stake put or taken); the ones to take out count up to the claimed income
-    this.vault.play.text = num(w.play);
     if (this.shownStars < 0 || !bump) {
       this.count.v = w.out;
       this.vault.bal.text = num(w.out);

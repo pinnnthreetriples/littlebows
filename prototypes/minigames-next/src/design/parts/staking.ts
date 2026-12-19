@@ -23,7 +23,7 @@ export const stakingLook = {
       btn: { y: 284, h: 50, w: 236, star: 22, offAlpha: 0.7 },
       /** «+» beside it (put more stars in): its width, the gap between them; `word` the main button's word keeps from its ends */
       plus: { w: 56, gap: space[3], word: space[3], dy: -2 },
-      /** three dark pockets at the bottom, side by side `gap` apart: to play with, to take out (the claimed income flies
+      /** two dark pockets at the bottom, side by side `gap` apart: to take out (the claimed income flies
        *  to its star) and staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },

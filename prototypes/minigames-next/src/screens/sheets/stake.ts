@@ -20,7 +20,6 @@ import { Price, StarLine } from "../../ui/pixi/starLine";
 import { Sheet } from "./base";
 import { note, smallButton, type SmallButton } from "./parts";
 import { Slider } from "./slider";
-import { openTopup } from "./topup";
 
 const K = sheetsLook, S = stakingLook.layout.sheet, B = K.layout.border;
 const DAY = 86_400_000, TENTHS = 10; // not-look: a day in ms; the income a day told in tenths of a star
@@ -29,7 +28,7 @@ const DAY = 86_400_000, TENTHS = 10; // not-look: a day in ms; the income a day 
 export type StakeWay = "in" | "out";
 
 export async function openStake(way: StakeWay): Promise<void> {
-  const put = way === "in", wallet = getWallet(), bal = wallet.stars, staked = free();
+  const put = way === "in", bal = getWallet().out, staked = free();
   const from = put ? bal : staked, enough = from >= 1;
   const s = await Sheet.open({ title: tr(put ? "stake.inTitle" : "stake.outTitle"), tone: "legend" });
   const cx = s.bw / 2, cw = s.inner, rows: Container[] = [];
@@ -133,15 +132,12 @@ export async function openStake(way: StakeWay): Promise<void> {
   s.content.addChild(line);
   rows.push(line);
   y += S.line.h;
-  // what stays on the balance for the games: a quiet line while something does, the gold warning when nothing; an
-  // amount past the stars to play with says what it takes from the ones that can be taken out (a stake comes back to
-  // play with, never to take out)
-  const keep = new StarLine(" ", "line", { align: 0.5 }), keepNone = label(tr("stake.keepNone"), "hot", { align: "center" });
+  // what stays to be taken out: the stake is taken from those stars alone
+  const keep = new StarLine(" ", "line", { align: 0.5 });
   keep.position.set(cx, y + S.keep.h / 2);
-  keepNone.position.copyFrom(keep.position);
   if (enough && put) {
-    s.content.addChild(keep, keepNone);
-    rows.push(keep, keepNone);
+    s.content.addChild(keep);
+    rows.push(keep);
     y += S.keep.h;
   }
 
@@ -169,22 +165,15 @@ export async function openStake(way: StakeWay): Promise<void> {
       : days
         ? tr("stake.incSum", { n: num(Math.floor(termIncome(v, days))), d: days })
         : tr(put ? "stake.incDay" : "stake.incAfter", { n: num(day) });
-    const fromOut = put ? Math.max(0, v - wallet.play) : 0;
-    keep.visible = put && (fromOut > 0 || bal - v > 0);
-    keepNone.visible = put && !keep.visible;
-    if (keep.visible) keep.text = fromOut > 0 ? tr("stake.fromOut", { n: num(fromOut) }) : tr("stake.keep", { n: num(bal - v) });
+    if (put) keep.text = tr("stake.keep", { n: num(bal - v) });
     if (enough) cta.word.text = tr(put ? "stake.putN" : "stake.outN", { n: num(v) });
     if (animate) gsap.fromTo(field.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: K.topup.on.duration, ease: ease.pop });
   }
 
-  // «ВЛОЖИТЬ 500» / «ВЕРНУТЬ 500», or «ПОПОЛНИТЬ» while the balance is short of the smallest stake
-  const cta = new LampButton(enough ? tr("stake.put") : tr("profile.topup"), s.ctaW(S.cta.w), {
+  // «ВЛОЖИТЬ 500» / «ВЕРНУТЬ 500», or «ПОНЯТНО» while there is nothing to stake (a top-up is not staked: nothing to offer)
+  const cta = new LampButton(enough ? tr("stake.put") : tr("stake.introOk"), s.ctaW(S.cta.w), {
     onTap: () => {
-      if (!enough) {
-        s.close();
-        void openTopup();
-        return;
-      }
+      if (!enough) return s.close();
       if (!(put ? stake(amount, days) : unstake(amount))) return;
       haptic("win");
       s.close();

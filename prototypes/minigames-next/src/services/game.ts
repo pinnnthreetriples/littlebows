@@ -54,10 +54,11 @@ function accountsOf(s: ServerState): void {
   wallet.out = s.wallet?.out ?? s.stars ?? 0;
   wallet.stars = wallet.play + wallet.out;
 }
-/** stars in (to `to`) or out (by the rule) by the client's own simulation (staking, services/staking.ts: demo only for now) */
-export function moveStars(delta: number, to: Account = "play"): void {
-  if (delta < 0) spend(-delta);
-  else gain(delta, to);
+/** stars to or from the account that can be taken out, and no other, by the client's own simulation (staking,
+ *  services/staking.ts: only won stars are staked, and they come back where they were; demo only for now) */
+export function moveOut(delta: number): void {
+  wallet.out = Math.max(0, wallet.out + delta);
+  wallet.stars = wallet.play + wallet.out;
   emit();
 }
 /** The demo's checks set the keys (the home's slide wakes or falls asleep); nothing outside the demo. */

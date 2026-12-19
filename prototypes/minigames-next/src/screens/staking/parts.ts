@@ -1,5 +1,5 @@
 // The parts of the staking screen: the vault (the heap of star coins in its light, income rising from it, the rolling
-// counter, «ЗАБРАТЬ» and «+», the three pockets under it: to play with, to take out, staked). Each builder returns its container and its per-frame motion; the numbers come in by their setters.
+// counter, «ЗАБРАТЬ» and «+», the two pockets under it: to take out, staked). Each builder returns its container and its per-frame motion; the numbers come in by their setters.
 import { Container, Sprite } from "pixi.js";
 import { settings } from "../../core/quality";
 import type { ArtName } from "../../design/art";
@@ -41,8 +41,6 @@ export interface Vault extends Part {
   /** where the claimed stars fly from (the button's middle, in the vault's space) */
   readonly from: { x: number; y: number };
   setW(w: number): void;
-  /** the number of the stars to play with, in its pocket */
-  readonly play: Price;
   /** the number of the stars that can be taken out, in its pocket (the claimed income flies to its star; the screen
    *  counts it up) */
   readonly bal: Price;
@@ -117,14 +115,14 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
   const odo = new Odometer("big", "num");
   const star = pic("rb_star", V.odo.star);
   anims.push((t) => star.scale.set((V.odo.star / star.texture.width) * lerp(M.crown.from, M.crown.to, unit(t, M.crown.period, M.crown.period / 2))));
-  // the three pockets: to play with, to take out (the income comes here), staked
+  // the two pockets: to take out (the income comes here, and the stakes are taken from here), staked
   const S = V.stats;
-  const pockets = Array.from({ length: 3 }, () => {
+  const pockets = Array.from({ length: 2 }, () => {
     const c = new Container({ label: "pocket" }), cp = label(" ", "cap", { align: "center" }), n = new Price("0", "numS");
     c.addChild(cp, n);
     return { c, cap: cp, n, bg: null as Sprite | null };
   });
-  const [pPlay, pBal, pStaked] = pockets;
+  const [pBal, pStaked] = pockets;
   let pw = 0;
   /** a pocket's number shrinks to its inside when it is wider (a narrow screen); the captions shrink together, by the
    *  longest one, so the three stay of one size */
@@ -205,8 +203,8 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
     star.position.set(W / 2 + w / 2 - V.odo.star / 2, V.odo.y);
   };
   return {
-    root, anims, from, play: pPlay.n, bal: pBal.n,
-    fitBal: () => (fit(pPlay), fit(pBal)),
+    root, anims, from, bal: pBal.n,
+    fitBal: () => fit(pBal),
     setW(w) {
       W = w;
       place();
@@ -216,7 +214,6 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
     },
     texts() {
       speed.text = idle ? tr("stake.dripOff") : speedWord(lastRate);
-      pPlay.cap.text = tr("stars.play");
       pBal.cap.text = tr("stars.out");
       pStaked.cap.text = tr("stake.staked");
       pockets.forEach(fit);

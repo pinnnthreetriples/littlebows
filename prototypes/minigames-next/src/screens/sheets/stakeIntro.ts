@@ -13,13 +13,12 @@ import { LampButton } from "../../ui/pixi/lampButton";
 import { Price } from "../../ui/pixi/starLine";
 import { Sheet } from "./base";
 import { note } from "./parts";
-import { openTopup } from "./topup";
 
 const S = stakingLook.layout.intro;
 
 /** Resolves true when the player chose to put stars in. */
 export async function openStakeIntro(): Promise<boolean> {
-  const bal = getWallet().stars, t = totals();
+  const bal = getWallet().out, t = totals();
   const state = bal >= 1 ? "idle" : t.staked > 0 ? "busy" : "none";
   const title = tr(state === "idle" ? "stake.idleTitle" : state === "busy" ? "stake.busyTitle" : "stake.promoTitle");
   const s = await Sheet.open({ title, tone: "legend" });
@@ -42,12 +41,11 @@ export async function openStakeIntro(): Promise<boolean> {
     rows.push(games);
     y += games.height + S.gap;
   }
-  const word = state === "idle" ? tr("stake.putStars") : state === "none" ? tr("profile.topup") : tr("stake.introOk");
+  const word = state === "idle" ? tr("stake.putStars") : tr("stake.introOk");
   const cta = new LampButton(word, s.ctaW(S.cta.w), {
     onTap: () => {
       go = state === "idle";
       s.close();
-      if (state === "none") void openTopup();
     },
   });
   const ctop = y + S.cta.top;
