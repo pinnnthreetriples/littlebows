@@ -22,9 +22,10 @@ import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, type Frame } from "../ui/pixi/frames";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
-import { type WalletCard, gearButton, emptyState, historyRow, walletCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
+import { type PlayerCard, gearButton, emptyState, historyRow, playerCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
+import { starsBlock, type StarsBlock } from "./profile/stars";
 import { openTopup } from "./sheets";
-import { openWithdraw, withdrawLine } from "./sheets/withdraw";
+import { openWithdraw } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { screenHit } from "../ui/pixi/hit";
 import { pressable } from "../ui/pixi/kit";
@@ -34,8 +35,8 @@ import { openEditor } from "../services/owner";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { go } from "../core/nav";
 import { stakingLook } from "../design/parts/staking";
-import { stakingOn, totals } from "../services/staking";
-import { stakeCard, type StakeCard } from "./staking/parts";
+import { claim, stakingOn, totals } from "../services/staking";
+import { openStake } from "./sheets/stake";
 
 const P = profileLook, L = P.layout, M = P.motion, SK = stakingLook;
 
@@ -99,12 +100,14 @@ class Profile implements Scene {
   }
   private ribbon!: Ribbon;
   private ribbonWrap = new Container({ label: "ribbonWrap" });
-  private wallet!: WalletCard;
+  private player!: PlayerCard;
+  /** «ЗВЁЗДЫ»: the two accounts and the staking (its strip only while staking is on) */
+  private stars!: StarsBlock;
+  private starsCard!: Card;
   private tiles: Tile[] = [];
+  private tileCards: Card[] = [];
   private cards: Card[] = [];
   private histCard!: Card;
-  /** the card «СТЕЙКИНГ» under the tiles (only while staking is on): it leads to its screen */
-  private stake: { c: Card; p: StakeCard } | null = null;
   private stakeAt = 0;
   private histTitle!: Sticker;
   private list = new Container({ label: "list" });
@@ -137,8 +140,6 @@ class Profile implements Scene {
   /** the server's cursor of the next page, sent back as it came (a string; a number from older servers) */
   private next: string | number | null = null;
   private loading = false;
-  private shown = -1;
-  private count = { v: 0 };
   private stops: (() => void)[] = [];
   private tl: gsap.core.Timeline | null = null;
 
@@ -159,23 +160,29 @@ class Profile implements Scene {
     if (wasOwner()) this.showGear(false);
     void isOwner().then((yes) => (yes ? this.showGear(true) : this.gear?.destroy()));
     // cards
-    const wc = card(0, L.wallet.h, L.wallet.border);
-    this.wallet = walletCard(() => !this.moved && void openTopup(), () => !this.moved && void openWithdraw());
+    const pc = card(0, L.player.h, L.player.border);
+    this.player = playerCard();
     // the player's Telegram photo comes from the bot's server once (the initial stands until then, or for good)
-    void playerPhoto().then((img) => this.wallet.setPhoto(img));
-    wc.inner.addChild(this.wallet.root);
-    this.cards.push(wc);
+    void playerPhoto().then((img) => this.player.setPhoto(img));
+    pc.inner.addChild(this.player.root);
+    this.cards.push(pc);
+    const tap = (f: () => void) => () => !this.moved && f();
+    this.stars = starsBlock({
+      topup: tap(() => void openTopup()),
+      withdraw: tap(() => void openWithdraw()),
+      staking: tap(() => void go("staking")),
+      claim: tap(() => void claim()),
+      put: tap(() => void openStake("in")),
+    });
+    this.starsCard = card(0, L.stars.h, L.stars.border);
+    this.starsCard.inner.addChild(this.stars.root);
+    this.cards.push(this.starsCard);
     for (const kind of ["tries", "keys", "won"] as const) {
       const t = tile(kind), c = card(0, L.mini.h, L.mini.border);
       c.inner.addChild(t.root);
       this.tiles.push(t);
+      this.tileCards.push(c);
       this.cards.push(c);
-    }
-    if (stakingOn()) {
-      const c = card(0, SK.layout.card.h, SK.layout.card.border), p = stakeCard(() => !this.moved && void go("staking"));
-      c.inner.addChild(p.root);
-      this.cards.push(c);
-      this.stake = { c, p };
     }
     this.histCard = card(0, L.mini.h, L.hist.border);
     this.histTitle = new Sticker({ text: " ", role: "head" });
@@ -191,7 +198,7 @@ class Profile implements Scene {
     this.col.addChild(this.head, ...this.cards.map((c) => c.wrap));
     this.page.addChild(this.col);
     this.root.addChild(this.bd, this.page);
-    this.anims.push(...this.wallet.anims, ...this.tiles.flatMap((t) => t.anims));
+    this.anims.push(...this.player.anims, ...this.stars.anims, ...this.tiles.flatMap((t) => t.anims));
     // touch scroll: a drag anywhere moves the page (a tap on a control still taps)
     this.root.eventMode = "static";
     this.root.on("pointerdown", this.down);
@@ -212,20 +219,16 @@ class Profile implements Scene {
     this.bd.resize(W, H);
     this.root.hitArea = new Rectangle(0, 0, W, H);
     const tw = (cw - 2 * l.gutter) / 3;
-    const [wc, a, b, c] = this.cards;
-    wc.wrap.y = L.wallet.y;
-    wc.frame.resize(cw, L.wallet.h);
-    this.wallet.setW(cw);
+    const [pc, , a, b, c] = this.cards;
+    pc.wrap.y = L.player.y;
+    pc.frame.resize(cw, L.player.h);
+    this.player.setW(cw);
+    this.stars.setW(cw);
     [a, b, c].forEach((t, i) => {
       t.frame.resize(tw, L.mini.h);
-      t.wrap.position.set(i * (tw + l.gutter), this.miniY);
       this.tiles[i].setW(tw);
     });
-    if (this.stake) {
-      this.stake.c.wrap.y = this.stakeY;
-      this.stake.c.frame.resize(cw, SK.layout.card.h);
-      this.stake.p.setW(cw);
-    }
+    this.placeCards();
     this.histTitle.setFit(cw);
     this.histTitle.x = cw / 2;
     this.head.y = L.topPad;
@@ -242,10 +245,17 @@ class Profile implements Scene {
     else this.layoutHistory();
   }
 
-  /** the cards one under another, `gap` apart */
-  private readonly miniY = L.wallet.y + L.wallet.h + L.gap;
-  private readonly stakeY = this.miniY + L.mini.h + L.gap;
-  private readonly histY = this.stakeY + (stakingOn() ? SK.layout.card.h + L.gap : 0);
+  /** the cards one under another, `gap` apart: the stars' block is as tall as what it shows now */
+  private starsH = 0;
+  private histY = 0;
+  private placeCards(): void {
+    const h = this.stars.h, sy = L.player.y + L.player.h + L.gap, my = sy + h + L.gap;
+    this.starsH = h;
+    this.starsCard.wrap.y = sy;
+    this.starsCard.frame.resize(this.cw, h);
+    this.tileCards.forEach((t, i) => t.wrap.position.set(i * ((this.cw - 2 * this.L.gutter) / 3 + this.L.gutter), my));
+    this.histY = my + L.mini.h + L.gap;
+  }
 
   private layoutHistory(): void {
     const H = L.hist;
@@ -278,45 +288,25 @@ class Profile implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     // Telegram's first name, else the bot's (the server's), else «Игрок»
-    this.wallet.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
-    this.wallet.caption.text = tr("profile.stars");
-    this.wallet.setButtons(tr("profile.topup"), tr("profile.withdraw"));
+    this.player.setName(user()?.first_name || playerName() || tr("profile.player"), user()?.username);
+    this.stars.texts();
     const labels = [tr("profile.tries"), tr("profile.keys"), tr("profile.won")];
     this.tiles.forEach((t, i) => t.say(labels[i], i === 2 ? tr("profile.won.short") : labels[i]));
     this.histTitle.text = tr("profile.history");
-    if (this.stake) {
-      this.stake.p.texts();
-      const s = totals();
-      this.stake.p.show(s.staked, s.income, s.perDay);
-    }
     this.ribbon.setText(tr("profile.title"));
     this.show(getWallet(), false);
     this.renderRows(false);
   };
 
-  private show(w: Wallet, bump: boolean): void {
-    const M2 = this.wallet;
+  private show(w: Wallet, roll: boolean): void {
     this.tiles[0].num.text = num(w.tries);
     this.tiles[1].num.text = num(w.keys);
     this.tiles[2].num.text = num(w.won);
-    const out = withdrawLine(w.stars);
-    this.wallet.setWithdraw(out.text, out.ready);
-    if (this.shown < 0 || !bump) {
-      this.count.v = w.stars;
-      M2.setNum(num(w.stars));
-    } else if (w.stars !== this.shown) {
-      gsap.killTweensOf(this.count);
-      let last = -1;
-      gsap.to(this.count, {
-        v: w.stars, duration: M.count.duration, ease: ease.out,
-        onUpdate: () => {
-          const v = Math.round(this.count.v);
-          if (v !== last) M2.setNum(num((last = v)));
-        },
-      });
-      gsap.fromTo(M2.numHolder.scale, { x: M.count.bump, y: M.count.bump }, { ...M.unit, duration: M.count.bumpDuration, ease: ease.popStrong, overwrite: true });
+    this.stars.show(w, stakingOn() ? totals() : null, roll);
+    if (this.stars.h !== this.starsH) {
+      this.placeCards();
+      this.layoutHistory();
     }
-    this.shown = w.stars;
   }
 
   // ------------------------------------------------------------------ history
@@ -446,14 +436,10 @@ class Profile implements Scene {
     this.page.y = -Math.round(this.scroll);
     this.ribbon.update(t);
     for (const a of this.anims) a(t, now);
-    // the staking card's income, read a few times a second (its counter changes only when its digits do)
-    if (this.stake) {
-      for (const a of this.stake.p.anims) a(t, now);
-      if (t - this.stakeAt >= SK.motion.read) {
-        this.stakeAt = t;
-        const s = totals();
-        this.stake.p.show(s.staked, s.income, s.perDay);
-      }
+    // the staking's income and the window's clock, read a few times a second (a counter changes only when its digits do)
+    if (t - this.stakeAt >= SK.motion.read) {
+      this.stakeAt = t;
+      this.show(getWallet(), false);
     }
     // rows far off the screen are not drawn nor animated
     const H = this.L.height;

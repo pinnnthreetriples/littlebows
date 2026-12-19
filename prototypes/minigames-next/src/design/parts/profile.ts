@@ -22,24 +22,47 @@ export const profileLook = {
     ribbon: { w: 362, scale: 0.8, top: -6, free: 34 },
     /** the cards one under another, `gap` apart (the spacing scale), from the wallet's top */
     gap: space[3],
-    /** the wallet: the player's card (owner 2026-12-14: one card, a quiet «ПОПОЛНИТЬ», no price of a spin; 2026-12-17:
-     *  rebuilt on one axis, with the player's own Telegram photo). Everything stands on the card's middle, top down
-     *  (middles, px from the card's top): the avatar (the round buttons' frame, the photo or the initial on its glass),
-     *  the name with the @username `pair` around `name.y`, the balance (the star `gap` before the number), its caption,
-     *  and «ПОПОЛНИТЬ» as wide as the card's inside, its top at `btn.y`. */
-    wallet: {
-      y: 108, h: 316, border: 16, pad: space[5],
+    /** the player's card (owner 2026-12-14: rebuilt on one axis, with the player's own Telegram photo): on its middle,
+     *  top down (middles, px from the card's top), the avatar (the round buttons' frame, the photo or the initial on its
+     *  glass) and the name with the @username `pair` around `name.y` */
+    player: {
+      y: 108, h: 160, pad: space[5], border: 16,
       av: { size: 88, y: 64, glass: 0.72 },
       name: { y: 132, pair: 11 },
-      bal: { y: 186, star: 34, gap: space[2] },
-      cap: { y: 214 },
-      /** «ПОПОЛНИТЬ» and «ВЫВЕСТИ» side by side, half the inside each, `gap` apart; under «ВЫВЕСТИ» its line (the days
-       *  left, the stars available or missing) `sub` under the buttons' bottom; with no line the pair stands `lone` lower; a word
-       *  keeps `pad` from the capsule's ends (a narrow screen: the half is small) */
-      btn: { y: 232, h: 44, gap: space[2], sub: 14, lone: 10, pad: space[2] },
-      /** «ВЫВЕСТИ» when the stars can be taken out: the green capsule and its soft green light breathing under it */
+    },
+    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking in one block). Top down, on its 16 px
+     *  inside (`pad`): the total (play + out) big with its star `gap` before it and its caption; two pockets side by side
+     *  `gap` apart (the staking vault's pockets: «ИГРОВОЙ» with the green «+», «К ВЫВОДУ» with the line of the withdrawal's
+     *  window, its bar of days and «ВЫВЕСТИ»); the staking's strip, or the big «ПОПОЛНИТЬ» while everything is zero. */
+    stars: {
+      h: 290, border: 16, pad: space[4],
+      total: { y: 40, star: 30, gap: space[2], fit: 220 },
+      cap: { y: 68 },
+      pocket: {
+        y: 86, h: 122, gap: space[2], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5,
+        capY: 16, numY: 38, fit: space[2],
+        /** its line (one or two, `lineH` apart) and the bar stand on the middle of `zone` (from its top to its bottom) */
+        zone: [47, 81], lineH: 13,
+        /** the days of the window: a thin track and its gold fill `gap` under the line */
+        bar: { gap: 6, h: 5, track: "violet13", trackA: 0.9, fill: "gold5", steps: 200 },
+        /** the pocket's button: its top, height and the room it keeps from the pocket's sides; «+» its sign's nudge */
+        btn: { y: 84, h: 30, side: space[2], star: 14, sign: -2 },
+        /** an empty «К ВЫВОДУ»: its words and number this pale */
+        off: 0.5,
+      },
+      /** the staking's strip: one line on the pockets' plate; the heap, the staked stars · the speed over the dripping
+       *  income, «ЗАБРАТЬ n ★» (or «›») at the end */
+      strip: {
+        y: 220, h: 54, r: 14,
+        /** narrower than `narrow` the heap goes and the words start at `x0` */
+        heap: { x: 28, w: 38 }, text: { x: 54, x0: space[3], top: 18, inc: 38, star: 14, gap: 3 }, narrow: 300,
+        btn: { h: 34, right: 10, star: 16, off: 0.7 },
+        arrow: { right: 22, size: 24 },
+      },
+      /** while everything is zero: «ПОПОЛНИТЬ» big in the strip's place */
+      topup: { h: 48 },
+      /** the whole star the income must reach before «ЗАБРАТЬ» turns green */
       ready: { tint: "green5", w: 1.3, h: 1.9, lo: 0.3, hi: 0.65, period: time.loop2 },
-      num: { fit: 220 },
     },
     mini: {
       h: 133, border: 14,

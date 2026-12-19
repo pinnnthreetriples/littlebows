@@ -101,8 +101,9 @@ async function main(): Promise<void> {
     register(stakingScene());
     register(roomScene());
     await root("home");
-    // the demo opens the staking screen at once with ?open=staking
+    // the demo opens the staking screen at once with ?open=staking, the profile with ?open=profile
     if (stakingOn() && dev("open") === "staking") void go("staking");
+    if (dev("open") === "profile") void go("profile");
   }
   startAdaptive(q);
   // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)

@@ -127,7 +127,8 @@ export function claim(): number {
   const whole = Math.floor(totals().income);
   if (whole < 1) return 0;
   taken += whole;
-  moveStars(whole);
+  // income goes to the account that can be taken out; a stake's body always comes back to `play`
+  moveStars(whole, "out");
   emit();
   return whole;
 }
