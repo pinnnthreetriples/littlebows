@@ -33,25 +33,24 @@ function cut(sheet: Texture): Piece {
   return { frames };
 }
 
-// one sheet at a time: a deck of ten does not ask for ten pictures at once on a slow network
-let queue: Promise<unknown> = Promise.resolve();
-/** The piece of a sheet at `url` (loaded once; a failed load is no piece) */
+/** The piece of a sheet at `url` (loaded once; a failed load is no piece). The sheets load side by side: at most the three
+ *  chests' (~50 KB each) — a deck of two and more videos asks for none — and one after another they came too late for a
+ *  quick tap (owner 2026-12-20). */
 export function loadPiece(url: string | null | undefined): Promise<Piece | null> {
   if (!url) return Promise.resolve(null);
   let p = pieces.get(url);
   if (!p) {
-    p = queue.then(() => Assets.load<Texture>(url)).then(cut, () => null);
-    queue = p;
+    p = Assets.load<Texture>(url).then(cut, () => null);
     pieces.set(url, p);
   }
   return p;
 }
 
 /** The pieces of these addresses, in order (the server's `peek` / `peeks`; "" or null: none), in the demo its stand-ins */
-export async function piecesOf(urls: readonly (string | null | undefined)[]): Promise<(Piece | null)[]> {
+export async function piecesOf(urls: readonly (string | null | undefined)[], each?: (i: number, p: Piece | null) => void): Promise<(Piece | null)[]> {
   // the mode is spelt out here so that the bot's build drops the stand-ins' module altogether
   const shown = import.meta.env.MODE !== "bot" && demoPeek() ? (await import("../../lab/peekDemo")).demoPeeks(urls.length) : urls;
-  return Promise.all(shown.map(loadPiece));
+  return Promise.all(shown.map((u, i) => loadPiece(u).then((p) => (each?.(i, p), p))));
 }
 
 /** The screen that showed them is gone: their sheets leave the memory (a deck of ten is ten sheets) */

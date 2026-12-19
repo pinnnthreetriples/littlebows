@@ -1,4 +1,4 @@
-"""The newbie's chests for the owner: the switch and the price in «🍀 Зона удачи», and how the
+"""The newbie's chests for the owner: the price in «🍀 Зона удачи» (no switch: always on), and how the
 chests ended in «📊 Статистика → 🎬 Сценарии»."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -11,25 +11,23 @@ from shop_bot.services.games import chests
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import ago, assert_short
 
-OFF, PRICE = "🧰 Сундуки за 1 видео: выкл", "🧰 Открыть все сундуки: ⭐ 120"
+PRICE = "🧰 Открыть все сундуки: ⭐ 120"
 
 
-async def test_the_owner_switches_the_chests_and_picks_their_price(
+async def test_the_owner_picks_the_chests_price_and_has_no_switch_for_them(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await admin.say("/admin")
     await admin.press("🍀 Зона удачи")
-    assert OFF in admin.buttons() and PRICE in admin.buttons()
-    assert "🧰 Сундуки (в новой игре)" in admin.text()
-    await admin.press(OFF)
-    assert "🧰 Сундуки за 1 видео: вкл" in admin.buttons()
+    assert PRICE in admin.buttons()
+    assert not any(b.startswith("🧰 Сундуки за 1 видео") for b in admin.buttons())
+    assert "🧰 Сундуки (в новой игре): выигрыш 1 видео всегда" in admin.text()
     await admin.press(PRICE)
     assert "✅ ⭐ 120" in admin.buttons() and "⭐ 300" in admin.buttons()
     await admin.press("⭐ 150")
     assert "🧰 Открыть все сундуки: ⭐ 150" in admin.buttons()
     async with sessionmaker() as session:
         uow = Uow(session)
-        assert await uow.settings.get_bool(chests.SWITCH)
         assert await chests.price(uow) == 150
 
 

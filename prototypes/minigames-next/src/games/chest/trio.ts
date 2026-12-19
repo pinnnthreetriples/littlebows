@@ -127,7 +127,9 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       busy = true;
       haptic("press");
       try {
-        const r = await chooseChests(action, chest);
+        // the pieces are waited for while the server answers (at most a moment more): without them the chest would open
+        // with no preview and no «ЗАБРАТЬ ВСЕ»
+        const [r] = await Promise.all([chooseChests(action, chest), peek?.settled()]);
         last = r;
         decided = true;
         run(() => reveal(r));

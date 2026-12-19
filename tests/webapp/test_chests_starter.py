@@ -10,7 +10,7 @@ from tests.unit.starter_fakes import STARTER
 from tests.webapp.chest_helpers import owned, pick, to_the_video
 from tests.webapp.conftest import PLAYER
 
-pytestmark = pytest.mark.usefixtures("new_game_on", "chests_on")
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 async def _plan_left(maker: async_sessionmaker) -> list[str]:

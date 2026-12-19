@@ -24,7 +24,15 @@ export class TrioPeek {
   readonly ready: Promise<void>;
 
   constructor(private row: Chest[], private lay: TrioLayout, info: Chests) {
-    this.ready = piecesOf(row.map((_, i) => info.peeks?.[i] || null)).then((ps) => void (this.pieces = ps));
+    // each piece counts as soon as it has come (a slow one does not hold the others back)
+    this.ready = piecesOf(row.map((_, i) => info.peeks?.[i] || null), (i, p) => void (this.pieces[i] = p)).then(() => undefined);
+  }
+
+  /** the pieces have all come, or `P.wait` s have passed (a tapped chest waits for them before it opens) */
+  settled(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((r) => (timer = setTimeout(r, P.wait * 1000)));
+    return Promise.race([this.ready, late]).finally(() => clearTimeout(timer));
   }
 
   has(i: number): boolean {
