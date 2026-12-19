@@ -54,7 +54,7 @@ async def withdrawal(uow: Uow, user_id: int) -> Withdrawal | None:
     if found["state"] == "none":
         return Withdrawal(opened=False)
     days_left = -(-found["left"] // DAY)  # whole days, rounded up
-    stars = user.game_stars if user else 0
+    stars = user.game_stars_out if user else 0
     short = max(0, found["min"] - stars) if found["state"] == "ready" else 0
     return Withdrawal(opened=True, days_left=days_left, stars=found["available"], short=short)
 

@@ -12,8 +12,8 @@ const C = uiLook.chip;
  *  end (`trail`, `trailW` wide). The chip places them itself, by one rule (owner 2026-12-18: «одинаковыми по правилам
  *  дизайн системы, по отступам»): the icons the chip's inset from its ends (inside the glass), the number `gap` from each
  *  icon, or `gap` from the inset at a bare right end. `minW`: the chip's width for a short number; `role`: its number,
- *  `num` on the home's tall chips, `numS` on the low ones. */
-export interface ChipOpts { h: number; minW: number; role: "num" | "numS"; lead: Container; leadW: number; trail?: Container; trailW?: number }
+ *  `num` on the home's tall chips, `numS` on the low ones; `maxW`: its widest (the common one unless given). */
+export interface ChipOpts { h: number; minW: number; role: "num" | "numS"; lead: Container; leadW: number; trail?: Container; trailW?: number; maxW?: number }
 
 export class ValueChip extends Container {
   readonly cap: Frame;
@@ -47,8 +47,9 @@ export class ValueChip extends Container {
     const o = this.o, tw = o.trail ? (o.trailW ?? 0) : 0;
     const numL = this.inset + o.leadW + C.gap, numR = this.inset + tw + C.gap;
     // the number's own width: measured unsqueezed (a fit from before would hide how much room it wants)
-    this.num.setFit(C.maxW);
-    const w = Math.max(o.minW, Math.min(C.maxW, Math.ceil(numL + this.num.textWidth + numR)));
+    const maxW = o.maxW ?? C.maxW;
+    this.num.setFit(maxW);
+    const w = Math.max(o.minW, Math.min(maxW, Math.ceil(numL + this.num.textWidth + numR)));
     this.num.setFit(w - numL - numR);
     this.num.x = numL + (w - numL - numR) / 2;
     o.trail?.position.set(w - this.inset - tw / 2, o.h / 2);

@@ -5,7 +5,13 @@ import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type Ch
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
-export interface Wallet { tries: number; stars: number; keys: number; won: number; free: boolean; price: number }
+/** The player's stars on two accounts (owner 2026-12-19, the casino's rule): `play` — topped up and free; it plays but is
+ * never staked or taken out; `out` — won in the games, the staking's income and a stake come back; it plays, stakes and
+ * is taken out by the withdrawal's window. `stars` is their sum. A bet takes from `play` first, then from `out`; a stake
+ * from `out` alone. */
+export interface Wallet { tries: number; stars: number; play: number; out: number; keys: number; won: number; free: boolean; price: number }
+/** the account stars go to: `play` (top-ups, free stars) or `out` (wins, the staking's income, a stake's body) */
+export type Account = "play" | "out";
 export interface SpinResult { index: number; prize: Prize; play: Play | null; paid: boolean; wallet: Wallet }
 type Listener = (w: Wallet) => void;
 
@@ -15,7 +21,7 @@ let sectors: Sector[] = [];
 let roomSectors: Prize[] = [];
 let gameId = 1;
 let tierId = 1;
-const wallet: Wallet = { tries: 0, stars: 0, keys: 0, won: 0, free: false, price: 25 };
+const wallet: Wallet = { tries: 0, stars: 0, play: 0, out: 0, keys: 0, won: 0, free: false, price: 25 };
 const listeners = new Set<Listener>();
 let lastPlay: Play | null = null;
 /** What the client can tell of a player's past: the wallet history came back empty, a play was ever seen (the last one, a
@@ -25,6 +31,37 @@ const past = { historyEmpty: false, played: false };
 const emit = () => listeners.forEach((f) => f({ ...wallet }));
 export const onWallet = (f: Listener): (() => void) => (listeners.add(f), () => listeners.delete(f));
 export const getWallet = (): Wallet => ({ ...wallet });
+/** `n` stars spent: from `play` first, then from `out` */
+function spend(n: number): void {
+  const a = Math.min(wallet.play, n);
+  wallet.play -= a;
+  wallet.out = Math.max(0, wallet.out - (n - a));
+  wallet.stars = wallet.play + wallet.out;
+}
+function gain(n: number, to: Account): void {
+  wallet[to] += n;
+  wallet.stars = wallet.play + wallet.out;
+}
+/** A server's answer that tells the sum alone (`stars_balance`): the change is spent by the rule, or added to `to`. */
+function setTotal(total: number, to: Account): void {
+  const d = total - wallet.stars;
+  if (d < 0) spend(-d);
+  else gain(d, to);
+}
+/** The two accounts as the server will send them; until it does (`/api/state` without `wallet`), the whole balance is `out`:
+ * today's server lets the whole balance be taken out. */
+function accountsOf(s: ServerState): void {
+  wallet.play = s.wallet?.play ?? 0;
+  wallet.out = s.wallet?.out ?? s.stars ?? 0;
+  wallet.stars = wallet.play + wallet.out;
+}
+/** stars to or from the account that can be taken out, and no other, by the client's own simulation (staking,
+ *  services/staking.ts: only won stars are staked, and they come back where they were; demo only for now) */
+export function moveOut(delta: number): void {
+  wallet.out = Math.max(0, wallet.out + delta);
+  wallet.stars = wallet.play + wallet.out;
+  emit();
+}
 /** The demo's checks set the keys (the home's slide wakes or falls asleep); nothing outside the demo. */
 export function demoKeys(n: number): void {
   if (!DEMO) return;
@@ -121,8 +158,10 @@ export async function load(): Promise<void> {
   if (DEMO) {
     sectors = demoSectors();
     roomSectors = DEMO_ROOM.map((s) => prizeOf({ stars: s }));
+    // &play= and &out= the two accounts; &bal= alone is all `play`
+    const play = Number(dev("play") ?? dev("bal") ?? 15), out = Number(dev("out") ?? 0);
     Object.assign(wallet, {
-      tries: Number(dev("tr") ?? 2), stars: Number(dev("bal") ?? 15), keys: Number(dev("keys") ?? 0), won: 340,
+      tries: Number(dev("tr") ?? 2), stars: play + out, play, out, keys: Number(dev("keys") ?? 0), won: 340,
       free: dev("free") !== "0", price: 25,
     });
     // no free try (?free=0): the next one comes in ?freeIn seconds (3 h 12 min 45 s by default; ?freeIn=tomorrow: the server gave no time)
@@ -321,7 +360,7 @@ function fromState(s: ServerState, free: boolean): void {
   freeEnd = !free && resets && resets > 0 ? clock() + resets : null;
   wallet.free = !!free;
   wallet.tries = s.tries.balance + (wallet.free ? 1 : 0);
-  wallet.stars = s.stars ?? 0;
+  accountsOf(s);
   wallet.keys = s.keys ?? 0;
   wallet.won = s.won_total ?? 0;
   wallet.price = s.tries.price_stars ?? s.spin_price ?? 25;
@@ -419,7 +458,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
       if (mode === "try") {
         wallet.tries -= 1;
         wallet.free = false;
-      } else wallet.stars -= wallet.price;
+      } else spend(wallet.price);
       lastPlay = null;
       emit();
       return { play: null, prize: null, paid: mode === "stars" };
@@ -429,7 +468,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     if (res.free) wallet.free = false;
     // the try is spent now; won tries arrive with the win window (applyWin)
     wallet.tries = res.tries - res.won_tries + (wallet.free ? 1 : 0);
-    wallet.stars = res.stars_balance;
+    setTotal(res.stars_balance, "out");
     emit();
     return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
   } finally {
@@ -481,13 +520,13 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
   if (DEMO) {
     const index = dev("to") !== null ? Number(dev("to")) : Math.floor(Math.random() * roomSectors.length);
     wallet.keys -= 1;
-    wallet.stars += roomSectors[index].n;
+    gain(roomSectors[index].n, "out");
     emit();
     return { index, prize: roomSectors[index], res: null };
   }
   const res = await paid<RoomSpin>("/api/room/spin", () => ({ request_id: requestId() }));
   wallet.keys = res.keys;
-  wallet.stars = res.stars_balance;
+  setTotal(res.stars_balance, "out");
   emit();
   return { index: res.index, prize: roomSectors[res.index] ?? prizeOf({ stars: res.stars }), res };
 }
@@ -539,7 +578,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
   if (DEMO || !lastPlay) {
     const pay = action === "all" || action === "rest";
     if (pay && wallet.stars < DEMO_CHESTS.price) throw new ApiError(t("trio.needStars", { n: DEMO_CHESTS.price - wallet.stars }), "no_stars", 400);
-    if (pay) wallet.stars -= DEMO_CHESTS.price;
+    if (pay) spend(DEMO_CHESTS.price);
     if (action === "sell") wallet.keys += 1;
     sessionStorage.setItem("lbDemoTrioDone", "1");
     emit();
@@ -550,7 +589,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
   }
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
   wallet.keys = r.keys;
-  wallet.stars = r.stars_balance;
+  setTotal(r.stars_balance, "out");
   // the scenario's offer comes with the choice: the lobby's badge is there on the way back
   if (r.offer) offer = offerOf(r.offer);
   emit();
@@ -609,7 +648,7 @@ export async function buyTries(count: number, method: string): Promise<{ url?: s
 export async function topup(stars: number, method: string): Promise<{ url?: string }> {
   if (DEMO) {
     demoRefuse();
-    wallet.stars += stars;
+    gain(stars, "play");
     emit();
     return {};
   }
@@ -647,16 +686,19 @@ export async function withdraw(): Promise<number> {
     const w = getWithdraw();
     demoRefuse();
     if (w.state !== "ready") throw new ApiError(t("wd.notReady"), "not_ready", 400);
-    if (wallet.stars < w.min) throw new ApiError(t("wd.short", { n: w.min - wallet.stars }), "below_min", 400);
-    const n = wallet.stars;
-    wallet.stars = 0;
+    if (wallet.out < w.min) throw new ApiError(t("wd.short", { n: w.min - wallet.out }), "below_min", 400);
+    const n = wallet.out;
+    wallet.out = 0;
+    wallet.stars = wallet.play;
     wd = { ...wd, state: "none", ask: false };
     demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
     emit();
     return n;
   }
   const r = await paid<{ amount: number; stars_balance: number; withdraw: ServerWithdraw }>("/api/withdraw", () => ({ request_id: requestId() }));
-  wallet.stars = r.stars_balance;
+  // only `out` is taken out
+  wallet.out = Math.max(0, r.stars_balance - wallet.play);
+  wallet.stars = wallet.play + wallet.out;
   wd = wdOf(r.withdraw);
   emit();
   return r.amount;

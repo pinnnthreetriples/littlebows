@@ -22,24 +22,45 @@ export const profileLook = {
     ribbon: { w: 362, scale: 0.8, top: -6, free: 34 },
     /** the cards one under another, `gap` apart (the spacing scale), from the wallet's top */
     gap: space[3],
-    /** the wallet: the player's card (owner 2026-12-14: one card, a quiet «ПОПОЛНИТЬ», no price of a spin; 2026-12-17:
-     *  rebuilt on one axis, with the player's own Telegram photo). Everything stands on the card's middle, top down
-     *  (middles, px from the card's top): the avatar (the round buttons' frame, the photo or the initial on its glass),
-     *  the name with the @username `pair` around `name.y`, the balance (the star `gap` before the number), its caption,
-     *  and «ПОПОЛНИТЬ» as wide as the card's inside, its top at `btn.y`. */
-    wallet: {
-      y: 108, h: 316, border: 16, pad: space[5],
+    /** the player's card (owner 2026-12-14: rebuilt on one axis, with the player's own Telegram photo): on its middle,
+     *  top down (middles, px from the card's top), the avatar (the round buttons' frame, the photo or the initial on its
+     *  glass) and the name with the @username `pair` around `name.y` */
+    player: {
+      y: 108, h: 160, pad: space[5], border: 16,
       av: { size: 88, y: 64, glass: 0.72 },
       name: { y: 132, pair: 11 },
-      bal: { y: 186, star: 34, gap: space[2] },
-      cap: { y: 214 },
-      /** «ПОПОЛНИТЬ» and «ВЫВЕСТИ» side by side, half the inside each, `gap` apart; under «ВЫВЕСТИ» its line (the days
-       *  left, the stars available or missing) `sub` under the buttons' bottom; with no line the pair stands `lone` lower; a word
-       *  keeps `pad` from the capsule's ends (a narrow screen: the half is small) */
-      btn: { y: 232, h: 44, gap: space[2], sub: 14, lone: 10, pad: space[2] },
-      /** «ВЫВЕСТИ» when the stars can be taken out: the green capsule and its soft green light breathing under it */
-      ready: { tint: "green5", w: 1.3, h: 1.9, lo: 0.3, hi: 0.65, period: time.loop2 },
-      num: { fit: 220 },
+    },
+    /** «ЗВЁЗДЫ» (owner 2026-12-19, the casino's rule: two accounts and the staking). One card with one hero, one button and
+     *  two ways on (after the references the owner asked for: a tap game's hero number over its one action, a casual
+     *  game's vault panel, a savings jar that shows its state by itself). Top down, middles from the card's top unless said:
+     *  the big star in its turning light, the number of stars that can be played, «ПОПОЛНИТЬ», then two gold chips of the
+     *  wallet's look side by side, each with its word under it: the chest of the wins (the stars that can be taken out)
+     *  and the heap (the stars staked; only while staking is on, else the chest's chip stands alone on the middle). */
+    stars: {
+      border: 16, pad: space[4], h: 364,
+      hero: {
+        y: 80, star: 94,
+        rays: { size: 236, tint: "gold7", alpha: 0.3, turn: 40 },
+        glow: { w: 230, h: 170, tint: "gold8", alpha: 0.5 },
+        /** glints around the star: [x, y, width, delay] */
+        glints: [[-50, -26, 22, 0], [48, -34, 18, -1.3], [56, 22, 14, -2.4]],
+      },
+      num: { y: 154, side: space[5] },
+      /** «только для игры: 80 ★» under the number while some of the stars cannot be taken out: its middle; the card
+       *  and all under the line are `h` lower then */
+      play: { y: 186, h: 24 },
+      /** «ПОПОЛНИТЬ»: its top, height, width (never wider than the card's inside) */
+      btn: { y: 186, h: 48, w: 232 },
+      /** the chips: their top, height, the gap between them; the picture at a chip's start (`iconS` in a chip narrower
+       *  than `narrow`; the chest's star looks out of the open box: its share of the box's width and how far up);
+       *  `digits` of a star the dripping income shows; the words under the chips; a pressed chip */
+      chips: {
+        y: 272, h: 48, gap: space[3], capY: 336, press: 0.96,
+        icon: 46, iconS: 38, narrow: 140, bstar: 0.46, bstarUp: 0.17, digits: 3,
+      },
+      /** the tag on a chip's top edge (the plate of the home's «СКОРО»; green when there is something to take: it
+       *  breathes between these scales): its middle `up` over the edge, its end `end` before the chip's */
+      tag: { up: 7, end: 12, minW: 56, from: 0.96, to: 1.05 },
     },
     mini: {
       h: 133, border: 14,

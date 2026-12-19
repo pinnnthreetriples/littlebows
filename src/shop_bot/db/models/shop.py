@@ -41,6 +41,11 @@ class User(Base):
     # `star_moves` (db/models/room.py).
     game_keys: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     game_stars: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Two accounts in that wallet (the owner, 2026-12-19: «то, что пополнил человек, нельзя вывести,
+    # можно только то, что выиграл»): `game_stars_out` of the `game_stars` were won and can be
+    # taken out, the rest (bought) is only to play with. Never above `game_stars`; a bet spends the
+    # stars to play with first (repos/wallet.py).
+    game_stars_out: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The stars withdrawal's window (services/games/withdraw.py): when the first entry into the
     # secret room with a key started it (None: no window), the day-21 window was shown in the
     # game, the day-21 message was sent by the bot. A withdrawal clears all three.

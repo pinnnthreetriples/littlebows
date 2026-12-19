@@ -19,6 +19,7 @@ The body of `state` (the contract of GET /api/state):
     recent_wins[]: who, product_name
     The new game's fields, only while it is open to the player (new_game.is_open):
     keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
+    wallet: play, out (the two accounts of `stars`: bought, only to play with; won, can be taken out)
     wins_feed[]: who, kind, n (the latest real wins of everybody for the running line on top: who is
                  the first letter of the name and «***», "" when it has none; kind is videos / tries /
                  discount (percent) / stars (the room) / keys (a sold deck); wins_feed.py; [] when
@@ -151,10 +152,12 @@ async def _new_game_json(
     uow: Uow, user: User | None, user_id: int, spin_price: int, packs: str
 ) -> dict[str, Any]:
     """The state's fields of the new game (the room, the star wallet)."""
+    stars, out = (user.game_stars, user.game_stars_out) if user else (0, 0)
     return {
         "name": shown_name(user.first_name) if user else "",
         "keys": user.game_keys if user else 0,
-        "stars": user.game_stars if user else 0,
+        "stars": stars,
+        "wallet": {"play": stars - out, "out": out},
         "won_total": await uow.wallet.won_total(user_id),
         "room": await room_json(uow),
         "spin_price": spin_price,
