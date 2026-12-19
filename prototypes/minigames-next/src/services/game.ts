@@ -5,11 +5,12 @@ import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type Ch
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
-/** The player's stars on two accounts (owner 2026-12-19, the casino's rule): `play` — topped up, free, a stake's body come
- * back; it plays and stakes but is never taken out; `out` — won in the games and the staking's income; it plays, stakes and
- * is taken out by the withdrawal's window. `stars` is their sum. A bet or a stake takes from `play` first, then from `out`. */
+/** The player's stars on two accounts (owner 2026-12-19, the casino's rule): `play` — topped up and free; it plays but is
+ * never staked or taken out; `out` — won in the games, the staking's income and a stake come back; it plays, stakes and
+ * is taken out by the withdrawal's window. `stars` is their sum. A bet takes from `play` first, then from `out`; a stake
+ * from `out` alone. */
 export interface Wallet { tries: number; stars: number; play: number; out: number; keys: number; won: number; free: boolean; price: number }
-/** the account stars go to: `play` (top-ups, free stars, a stake's body) or `out` (wins, the staking's income) */
+/** the account stars go to: `play` (top-ups, free stars) or `out` (wins, the staking's income, a stake's body) */
 export type Account = "play" | "out";
 export interface SpinResult { index: number; prize: Prize; play: Play | null; paid: boolean; wallet: Wallet }
 type Listener = (w: Wallet) => void;

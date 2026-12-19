@@ -118,9 +118,10 @@ export interface ServerState {
   games: { id: number; kind: string; free_available: boolean; free_resets_in?: number; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
   tries: { balance: number; price_stars?: number; packs: { count: number; cents: number; stars: number }[]; methods: string[] };
   keys: number; stars: number; won_total: number;
-  /** The two accounts (owner 2026-12-19; the server does not send them yet): `play` — topped up, free stars, a stake's body
-   *  come back (plays and stakes, never taken out); `out` — won in the games and the staking's income (taken out by the
-   *  withdrawal's window). `stars` stays their sum. Every answer that tells `stars_balance` will tell both too. */
+  /** The two accounts (owner 2026-12-19; an older server does not send them): `play` — topped up and free stars (they
+   *  play, never staked or taken out); `out` — won in the games, the staking's income and a stake come back (taken out
+   *  by the withdrawal's window). `stars` stays their sum. An answer that tells `stars_balance` alone is split by the
+   *  same rule the server keeps (services/game.ts `setTotal`). */
   wallet?: { play: number; out: number };
   room: { prizes: { id: number; stars: number }[] };
   spin_price?: number;

@@ -1,7 +1,7 @@
 // The window on the way into staking (owner 2026-12-19): why stake, in a few lines. Staked stars bring income, and the
-// income can be taken out of the game (the stars themselves come back to play with); what the player's own balance
+// income can be taken out of the game (only won stars are staked, and they come back to take out); what the player's stars to take out
 // would bring in the example's days, big; the gold reminder to keep a part for the wheel and the chests; «ВЛОЖИТЬ ЗВЁЗДЫ». Stars staked and few left on the
-// balance: what the stake brings a day. No stars at all: the top-up.
+// balance: what the stake brings a day. No stars to stake: only won stars can be staked.
 import { Container } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { stakingLook } from "../../design/parts/staking";
