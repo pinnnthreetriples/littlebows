@@ -1,6 +1,5 @@
 // The parts of the staking screen: the vault (the heap of star coins in its light, income rising from it, the rolling
-// counter and «ЗАБРАТЬ», the two numbers under it), a plan's card, a stake's row, and the profile's card that leads to the
-// screen. Each builder returns its container and its per-frame motion; the numbers come in by their setters.
+// counter, «ЗАБРАТЬ» and «+», the two numbers under it) and the profile's card that leads to the screen. Each builder returns its container and its per-frame motion; the numbers come in by their setters.
 import { Container, Sprite } from "pixi.js";
 import { settings } from "../../core/quality";
 import type { ArtName } from "../../design/art";
@@ -8,14 +7,13 @@ import { stakingLook } from "../../design/parts/staking";
 import { palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow, rays } from "../../fx/textures";
-import { daysLeft, doneOf, incomeOf, progressOf, type Plan, type Position } from "../../services/staking";
-import { dayMonth, isRtl, num, numParts, t as tr } from "../../services/i18n";
+import { isRtl, num, numParts, t as tr } from "../../services/i18n";
 import { plate } from "../../ui/pixi/frames";
 import { label, pic, pressable } from "../../ui/pixi/kit";
 import { Odometer } from "../../ui/pixi/odometer";
 import { Price, StarLine } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
-import { Bar, smallButton, tickSmall, type SmallButton } from "../sheets/parts";
+import { smallButton, tickSmall, type SmallButton } from "../sheets/parts";
 
 const L = stakingLook.layout, M = stakingLook.motion;
 /** a day in hours, an hour in minutes; the speed is told in tenths of a star below ten a day */
@@ -27,19 +25,6 @@ export interface Part { root: Container; anims: Anim[] }
 
 const unit = (t: number, period: number, delay = 0): number => 0.5 + 0.5 * Math.sin(((t + delay) / period) * TAU);
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
-
-/** the padlock of a fixed term: shackle, body and keyhole (shares of the body's width), its middle on the origin */
-export function padlock(w: number): Container {
-  const S = L.lockShape, root = new Container({ label: "lock" }), inner = new Container();
-  const shackle = pic("lk_shackle", w * S.shackle, 0.5, 0), body = pic("lk_body", w, 0.5, 0), hole = pic("lk_hole", w * S.hole, 0.5, 0);
-  shackle.y = w * S.shackleTop;
-  hole.y = w * S.holeTop;
-  inner.addChild(shackle, body, hole);
-  const b = inner.getLocalBounds();
-  inner.y = -(b.minY + b.maxY) / 2;
-  root.addChild(inner);
-  return root;
-}
 
 /** the speed «+14 ★ в сутки»: a tenth of a star while it is small, whole stars from ten a day */
 const speedWord = (perDay: number): string => tr("stake.speed", { n: num(perDay >= SPEED_WHOLE ? Math.floor(perDay) : Math.floor(perDay * SPEED_TENTHS) / SPEED_TENTHS) });
@@ -64,7 +49,7 @@ export interface Vault extends Part {
   /** the words of the current language */
   texts(): void;
 }
-export function vault(onClaim: () => void, onChoose: () => void, onAdd: () => void): Vault {
+export function vault(onClaim: () => void, onAdd: () => void): Vault {
   const V = L.vault, root = new Container({ label: "vault" }), anims: Anim[] = [];
   let W = 0;
   // the light: the fan of rays turning slowly and the warm glow under the coins
@@ -147,29 +132,29 @@ export function vault(onClaim: () => void, onChoose: () => void, onAdd: () => vo
   // «ЗАБРАТЬ n ★»: made again when its words change (a grey capsule «звезда через 4 ч» while less than one dripped)
   let btn: SmallButton | null = null, btnKey = "";
   const from = { x: 0, y: V.btn.y + V.btn.h / 2 };
-  /** `whole`: the whole stars to take; CHOOSE: nothing staked and nothing to take, the button leads to the plans;
+  /** `whole`: the whole stars to take; PUT: nothing staked and nothing to take, the button puts stars in;
    *  `wait`: the words of the grey capsule (when the next whole star drips) */
-  const CHOOSE = -2;
+  const PUT = -2;
   const makeBtn = (whole: number, wait = ""): void => {
     const key = `${whole}|${wait}`;
     if (key === btnKey && btn) return;
     btnKey = key;
     btn?.destroy({ children: true });
-    const on = whole >= 1, choose = whole === CHOOSE;
-    const word = choose ? tr("stake.choose") : on ? tr("stake.claim", { n: num(whole) }) : wait || tr("stake.take");
+    const on = whole >= 1, choose = whole === PUT;
+    const word = choose ? tr("stake.putStars") : on ? tr("stake.claim", { n: num(whole) }) : wait || tr("stake.take");
     // with something staked, «+» beside it puts more stars in; the pair stands on the middle
     plus.visible = !choose;
     const bw = choose ? V.btn.w : Math.min(V.btn.w, W - 2 * V.pad - V.plus.gap - V.plus.w);
-    btn = smallButton(word, { kind: on ? "jelly" : choose ? "gold" : "cap", h: V.btn.h, w: bw, fit: bw - 2 * V.plus.word, after: on ? { art: "rb_star", w: V.btn.star } : undefined, sheen: on || choose });
+    btn = smallButton(word, { kind: on || choose ? "jelly" : "cap", h: V.btn.h, w: bw, fit: bw - 2 * V.plus.word, after: on ? { art: "rb_star", w: V.btn.star } : undefined, sheen: on || choose });
     btn.alpha = on || choose ? 1 : V.btn.offAlpha;
     const x0 = (W - bw - (choose ? 0 : V.plus.gap + V.plus.w)) / 2;
     btn.position.set(isRtl() && !choose ? x0 + V.plus.w + V.plus.gap : x0, V.btn.y);
     plus.position.set(isRtl() ? x0 : x0 + bw + V.plus.gap, V.btn.y);
     from.x = btn.x + bw / 2;
-    if (on || choose) pressable(btn, choose ? onChoose : onClaim);
+    if (on || choose) pressable(btn, choose ? onAdd : onClaim);
     root.addChild(btn);
   };
-  const plus = smallButton(" ", { kind: "gold", w: V.plus.w, h: V.btn.h, sheen: false });
+  const plus = smallButton(" ", { kind: "jelly", w: V.plus.w, h: V.btn.h, sheen: false });
   // the sign big on its middle (a button's own word is too small for one sign)
   const sign = new Sticker({ text: "+", role: "big" });
   sign.position.set(V.plus.w / 2, V.btn.h / 2 + V.plus.dy);
@@ -222,7 +207,7 @@ export function vault(onClaim: () => void, onChoose: () => void, onAdd: () => vo
       place();
       placeOdo();
       btnKey = "";
-      makeBtn(idle ? CHOOSE : Math.floor(lastIncome), waitWord(lastIncome, lastRate));
+      makeBtn(idle ? PUT : Math.floor(lastIncome), waitWord(lastIncome, lastRate));
     },
     texts() {
       speed.text = idle ? tr("stake.dripOff") : speedWord(lastRate);
@@ -247,134 +232,13 @@ export function vault(onClaim: () => void, onChoose: () => void, onAdd: () => vo
         lastRate = perDay;
         speed.text = idle ? tr("stake.dripOff") : speedWord(perDay);
       }
-      makeBtn(idle ? CHOOSE : Math.floor(income), waitWord(income, perDay));
+      makeBtn(idle ? PUT : Math.floor(income), waitWord(income, perDay));
       const a = num(staked);
       if (a !== shownStats) {
         shownStats = a;
         pStaked.n.text = a;
         fit(pStaked);
       }
-    },
-  };
-}
-
-// ---- a plan's card -----------------------------------------------------------------------------------------------
-export interface PlanCard extends Part { setW(w: number): void; texts(): void }
-/** A plan in short (owner 2026-12-19): its picture, name and one line of when the stars can be taken; the numbers are in
- *  its sheet. Nothing on it moves: below the vault the eye stays on the dripping income. */
-export function planCard(plan: Plan, onTap: () => void): PlanCard {
-  const P = L.plan, root = new Container({ label: `plan-${plan.id}` }), anims: Anim[] = [];
-  let W = 0;
-  const locked = plan.id === "lock";
-  const icon = locked ? padlock(P.lock.w) : pic("st_coin", P.coin.w);
-  const title = new Sticker({ text: " ", role: "head" });
-  const term = label(" ", "line", { align: "center" });
-  root.addChild(icon, title, term);
-  let btn: SmallButton | null = null;
-  let tag: SmallButton | null = null;
-  pressable(root, onTap);
-  /** the button and the tag, made again only for a new width or language (made again on every layout they blinked) */
-  const build = (): void => {
-    term.scale.set(Math.min(1, (W - 2 * P.btn.pad) / Math.max(1, term.textWidth)));
-    btn?.destroy({ children: true });
-    tag?.destroy({ children: true });
-    btn = smallButton(tr("stake.put"), { kind: plan.best ? "jelly" : "cap", h: P.btn.h, w: W - 2 * P.btn.pad, fit: W - 2 * (P.btn.pad + P.btn.word), sheen: false });
-    btn.position.set(P.btn.pad, P.btn.y);
-    root.addChild(btn);
-    tag = null;
-    if (plan.best) {
-      tag = smallButton(tr("stake.best"), { kind: "pink", h: P.tag.h, tight: true, sheen: false });
-      tag.pivot.set(tag.w / 2, tag.h / 2);
-      tag.rotation = (isRtl() ? -P.tag.deg : P.tag.deg) * D2R;
-      tag.position.set(isRtl() ? tag.w / 2 - P.tag.x : W + P.tag.x - tag.w / 2, P.tag.y);
-      root.addChild(tag);
-    }
-  };
-  return {
-    root, anims,
-    setW(w) {
-      if (w === W && btn) return;
-      W = w;
-      icon.position.set(w / 2, P.icon.y);
-      title.position.set(w / 2, P.title.y);
-      title.setFit(w - 2 * P.btn.pad);
-      term.position.set(w / 2, P.term.y);
-      build();
-    },
-    texts() {
-      title.text = tr(locked ? "stake.lock" : "stake.flex");
-      term.text = tr(locked ? "stake.lockOnly" : "stake.outAnyTime");
-      if (W) build();
-    },
-  };
-}
-
-// ---- a stake's row -----------------------------------------------------------------------------------------------
-export interface StakeRow extends Part {
-  readonly pos: Position;
-  /** the dripping income and the days left, read again (the words change only when their digits do) */
-  update(now: number): void;
-}
-/** One stake on a plain grid (owner 2026-12-19: «нормально, по правилам UI/UX»). Two columns over two lines on top: the
- *  picture, the amount (the row's main number) and under it the term; on the end the dripping income and under it
- *  «доход». Under them, across the whole row, what the stake is doing: the term's bar with the days left and the day the
- *  stars come back; the flexible one's «ВЫВЕСТИ НА СЧЁТ»; a term that is over its green «ЗАБРАТЬ». */
-export function stakeRow(pos: Position, w: number, onAct: (p: Position) => void): StakeRow {
-  const R = L.mine.row, root = new Container({ label: "stake" }), anims: Anim[] = [];
-  const locked = pos.days > 0, over = doneOf(pos), rtl = isRtl();
-  const sx = (x: number): number => (rtl ? w - x : x), inner = w - 2 * R.pad;
-  // a term that is over glows gold (the screen puts it first and draws it again the moment its term ends)
-  root.addChild(plate(w, R.h, { r: R.r, fill: R.fill, alpha: R.fillA, rim: R.stroke, rimAlpha: over ? R.done.rimA : R.strokeA, rimW: over ? R.done.rimW : R.strokeW }));
-  const icon = locked ? padlock(R.icon.lock) : pic("st_coin", R.icon.coin);
-  icon.position.set(sx(R.pad + R.icon.box / 2), R.top);
-  // the left column: the amount, the term under it
-  const tx = R.pad + R.icon.box + R.icon.gap;
-  const amount = new StarLine(`${num(pos.amount)} ★`, "row", { align: rtl ? 1 : 0 });
-  amount.position.set(sx(tx), R.line1);
-  const kind = label(locked ? tr("stake.forDays", { n: pos.days }) : tr("stake.flexRow"), "line", { align: rtl ? "right" : "left" });
-  kind.position.set(sx(tx), R.line2);
-  // the right column: the income, «доход» under it
-  const inc = new StarLine(" ", "good", { align: rtl ? 0 : 1 });
-  inc.position.set(sx(w - R.pad), R.line1);
-  const incCap = label(tr("stake.income"), "line", { align: rtl ? "left" : "right" });
-  incCap.position.set(sx(w - R.pad), R.line2);
-  root.addChild(icon, amount, kind, inc, incCap);
-  // the lower line across the row
-  let bar: Bar | null = null, left: ReturnType<typeof label> | null = null;
-  if (over || !locked) {
-    const take = over;
-    const b = smallButton(take ? tr("stake.takeAll", { n: num(pos.amount) }) : tr("stake.outAll"), { kind: take ? "jelly" : "cap", w: inner, h: R.act.h, after: take ? { art: "rb_star", w: R.act.star } : undefined, sheen: false });
-    b.position.set(R.pad, R.low);
-    pressable(b, () => onAct(pos));
-    root.addChild(b);
-    anims.push((_, now) => tickSmall(b, now));
-  } else {
-    bar = new Bar(inner / R.bar.scale);
-    bar.scale.set(R.bar.scale);
-    bar.position.set(R.pad, R.low);
-    if (rtl) {
-      bar.scale.x = -R.bar.scale;
-      bar.x = w - R.pad;
-    }
-    left = label(" ", "line", { align: rtl ? "right" : "left" });
-    left.position.set(sx(R.pad), R.low + R.bar.text);
-    const back = label(tr("stake.backOn", { date: dayMonth(new Date(pos.end ?? Date.now())) }), "line", { align: rtl ? "left" : "right" });
-    back.position.set(sx(w - R.pad), R.low + R.bar.text);
-    root.addChild(bar, left, back);
-  }
-  let grown = -1, days = -1;
-  return {
-    root, anims, pos,
-    update(now) {
-      const p = incomeParts(incomeOf(pos, now), M.rowDigits);
-      inc.text = `${p.whole}${p.frac} ★`;
-      if (!bar || !left) return;
-      const g = progressOf(pos, now);
-      if (grown < 0) bar.jump(g);
-      else if (Math.abs(g - grown) > M.barStep) bar.grow(g);
-      if (grown < 0 || Math.abs(g - grown) > M.barStep) grown = g;
-      const n = daysLeft(pos, now);
-      if (n !== days) left.text = tr("stake.leftN", { n: (days = n) });
     },
   };
 }

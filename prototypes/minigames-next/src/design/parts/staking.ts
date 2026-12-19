@@ -1,5 +1,5 @@
 // Star staking (owner 2026-12-19): the profile's card «СТЕЙКИНГ» and its own screen (the vault with the income dripping
-// on a rolling counter, the plans, the player's stakes) and the sheet that puts stars in. Every value of its look lives
+// on a rolling counter, «+» and the stars out) and the sheet that puts them in or takes them out. Every value of its look lives
 // here; the page itself stands like the profile (its back arrow, ribbon and scrolling: profileLook).
 import { cta, space, time } from "../tokens";
 
@@ -27,40 +27,11 @@ export const stakingLook = {
        *  staked; each its caption and its number on its middle */
       stats: { y: 350, h: 54, gap: space[3], r: 14, fill: "violet16", alpha: 0.72, rim: "gold5", rimAlpha: 0.35, rimW: 1.5, capY: 17, numY: 37, fit: space[2] },
     },
-    /** the block titles: `gap` over them, their content `below` under their middle */
-    head: { gap: 36, below: 26 },
+    /** under the vault: `gap` over the line of how it works (`line` tall) and over «ВЫВЕСТИ ИЗ ВКЛАДА» */
+    foot: { gap: space[4], line: 20, btn: { w: 236, h: 44 } },
     /** the window on the way in (sheets/stakeIntro): its line, what the idle balance would bring (`gain` tall), the gold
      *  reminder for the games, `gap` between them, the button */
     intro: { gap: space[4], gain: 44, cta: { ...cta.main, top: 2, bottom: -8 } },
-    plan: {
-      h: 184, border: 14, cols: 2,
-      icon: { y: 40 }, coin: { w: 56 }, lock: { w: 42 },
-      /** the plan's name and the one line of when its stars can be taken (the numbers are in its sheet) */
-      title: { y: 86 }, term: { y: 112 },
-      btn: { y: 132, h: 36, pad: space[4], word: space[3] },
-      /** «ВЫГОДНО» on the best plan's corner: a gold tag leaning a little, breathing */
-      tag: { x: -8, y: 18, h: 26, deg: 8 },
-      /** the best plan's own warm light under its frame */
-      halo: { tint: "gold7", alpha: 0.28, k: 1.12 },
-    },
-    mine: {
-      border: 16, padX: 14, padTop: 14, padB: 14,
-      /** a stake on its 16 px grid: `pad` inside; the top two lines (`line1`, `line2` their middles) next to the picture
-       *  (its middle `top`, its column `box` wide and `gap` before the text); the lower line from `low` across the row:
-       *  the term's bar (`scale` of the sheets' bar, its words `text` under the bar's top) or the row's button */
-      row: {
-        h: 112, gap: space[3], r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
-        pad: space[4], top: 36, line1: 26, line2: 47,
-        icon: { box: 40, gap: space[3], coin: 40, lock: 30 },
-        low: 66, bar: { scale: 0.7, text: 32 }, act: { h: 32, star: 18 },
-        /** a term that is over: the row stands first with a bright gold rim */
-        done: { rimA: 1, rimW: 2.5 },
-      },
-      /** no stakes: the example under its title, the whole card opens the locked plan */
-      empty: { h: 84, wrap: 280 },
-      /** «всего заработано 341 ★» under the title (`dy` under its middle); the stakes' card `below` that line */
-      total: { dy: 26, below: 22 },
-    },
     /** the profile's card «СТЕЙКИНГ» between the tiles and the history */
     card: {
       h: 112, border: 14,
@@ -68,30 +39,21 @@ export const stakingLook = {
       title: { x: 114, y: 34 }, sub: { x: 114, y: 60 }, inc: { x: 114, y: 84, star: 18, gap: 4 },
       arrow: { right: 40, y: 56, size: 32 },
     },
-    /** the sheet that puts stars in: the note, the chosen amount, the amounts to pick, the income line, the button */
+    /** the sheet that puts stars in or takes them out: the note, the chosen amount, the amounts to pick, the income line, the button */
     sheet: {
       note: { top: 1, gap: 14 },
       amount: { h: 52 },
       /** the amount's field (a tap types the player's own amount): its box, the number's room inside, the hint under it */
       field: { w: 200, r: 14, fill: "violet16", alpha: 0.85, rim: "gold5", rimAlpha: 0.7, rimW: 1.5, pad: space[3], hint: 22 },
-      /** the locked plan: the term picked big, the date the stars come back under it, the slider under them */
-      days: { h: 32, date: 20, gap: space[2] },
-      slider: {
-        top: space[3], h: 44, padX: space[3], thumb: 40, glow: 64, glowAlpha: 0.45, glowTint: "gold7",
-        /** the terms named under the track; their line `marks` under the track's middle */
-        marks: [30, 60, 90, 120], markY: 30, markHit: 14, bottom: space[5],
-      },
       chips: { gap: 6, h: 40, padX: 4, top: 14 },
       line: { top: 18, h: 22 },
       /** the stars that stay for the games: its line under the income */
       keep: { h: 20 },
       on: { pop: 1.07 },
       cta: { ...cta.main, top: 10, bottom: -8 },
-      /** the steps offered as amounts; the last chip is the whole balance (the line under it then says nothing stays for the games) */
+      /** the steps offered as amounts; the last chip is all of it (putting in: the line under it then says nothing stays for the games) */
       steps: [50, 100, 250, 500, 1000], chipsN: 4,
     },
-    /** the padlock built of its three pictures (as on the home's «скоро» card): shares of the body's width */
-    lockShape: { shackle: 0.65, shackleTop: -0.44, hole: 0.41, holeTop: 0.29 },
     /** the rolling counter: a digit's cell is the mean width of the wide digits; the fraction stands on the same baseline */
     odometer: { roll: 0.55, fracDy: 3 },
   },
@@ -101,9 +63,8 @@ export const stakingLook = {
     heap: { period: time.loop7, dy: 4 },
     crown: { period: time.loop5, from: 0.92, to: 1.1, deg: 8 },
     drip: { life: [time.loop2, time.loop5], fadeIn: 0.15, fadeOut: 0.45 },
-    /** digits of a star shown: the vault's and the card's counters, a row's income; a row's bar moves when its term
-     *  went this much further */
-    digits: 4, rowDigits: 4, barStep: 0.01,
+    /** digits of a star shown on the vault's and the card's counters */
+    digits: 4,
     /** a digit rolls over (the old one up and out, the new one from below) */
     roll: { duration: time.medium3, ease: "outStrong" as const },
     /** income on the screen is read again this often (s): the counter changes only when its digits do */
@@ -117,7 +78,5 @@ export const stakingLook = {
     nudge: { period: time.loop4, dx: 4 },
     /** the profile card's light behind its counter while there are whole stars to take */
     ready: { w: 220, h: 80, alpha: 1, tint: "gold7", period: time.loop2 },
-    /** a new stake slides in at the top of «МОИ ВКЛАДЫ» */
-    rowIn: { dy: 18, duration: time.long1 },
   },
 } as const;

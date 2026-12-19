@@ -1,8 +1,8 @@
-// THE STAKING SCREEN (owner 2026-12-19): back, the «СТЕЙКИНГ» ribbon, the vault (income dripping on a rolling counter,
-// «ЗАБРАТЬ», the balance, the stars at work and earned in its pockets), the word «ПУСТЬ ЗВЁЗДЫ РАБОТАЮТ» (stars can be
-// taken out only after the withdrawal's days: let them earn meanwhile, but keep a part for the games), the two plans
-// (flexible; locked for 30–120 days, the yield in stars) and the player's stakes with their own income and days left. One tall page under the profile's backdrop, scrolled as the profile is (drag with inertia,
-// wheel). The data is services/staking.ts (a local simulation until the server has staking).
+// THE STAKING SCREEN (owner 2026-12-19: «максимально просто»): back, the «СТЕЙКИНГ» ribbon, the vault (income dripping
+// on a rolling counter, the speed a day, «ЗАБРАТЬ» and the green «+» that puts more stars in, the balance and the stake
+// in its pockets) and under it one line of how it works and «ВЫВЕСТИ ИЗ ВКЛАДА». One flexible stake, no plans, no list.
+// Scrolled as the profile is where the screen is short (drag with inertia, wheel). The data is services/staking.ts (a
+// local simulation until the server has staking).
 import gsap from "gsap";
 import { Container, Rectangle, type FederatedPointerEvent } from "pixi.js";
 import type { Scene } from "../core/nav";
@@ -17,23 +17,20 @@ import { layout, onLayout } from "../core/viewport";
 import { profileLook } from "../design/parts/profile";
 import { stakingLook } from "../design/parts/staking";
 import { ease } from "../design/tokens";
-import { Emitter, sparks } from "../fx/particles";
 import { getWallet, onWallet, type Wallet } from "../services/game";
 import { num, onLang, t as tr } from "../services/i18n";
-import { claim, doneOf, list, lockPer100, onStaking, planOf, PLANS, SUGGEST_DAYS, totals, unstake, type Plan, type Position } from "../services/staking";
+import { claim, onStaking, PER100, totals } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, plate, type Frame } from "../ui/pixi/frames";
 import { label, pic, pressable } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { StarLine } from "../ui/pixi/starLine";
-import { Sticker } from "../ui/pixi/sticker";
-import { openStake } from "./sheets/stake";
+import { openStake, type StakeWay } from "./sheets/stake";
 import { openStakeIntro } from "./sheets/stakeIntro";
-import { planCard, stakeRow, vault, type Anim, type PlanCard, type StakeRow, type Vault } from "./staking/parts";
+import { smallButton, tickSmall, type SmallButton } from "./sheets/parts";
+import { vault, type Vault } from "./staking/parts";
 
-/** the stars of the empty card's example («500 ★ на 60 дней») */
-const EXAMPLE = 500; // not-look: an amount of stars
 /** the income at the moment the player left the screen (in this run of the game): on the way back the vault tells what
  *  dripped meanwhile; null before the first visit, when everything waiting to be taken counts */
 let leftEarned: number | null = null;
@@ -68,27 +65,14 @@ class Staking implements Scene {
   private ribbonWrap = new Container({ label: "ribbonWrap" });
   private vaultCard!: Card;
   private vault!: Vault;
-  private plansHead = new Sticker({ text: " ", role: "head" });
-  private plans: { c: Card; p: PlanCard }[] = [];
-  private mineHead = new Sticker({ text: " ", role: "head" });
-  /** «всего заработано 341 ★» under «МОИ ВКЛАДЫ» */
-  private total = new StarLine(" ", "line", { align: 0.5 });
-  private totalShown = -1;
-  private mineCard!: Card;
-  private rows: StakeRow[] = [];
-  private rowBox = new Container({ label: "rows" });
-  private empty = label(" ", "text", { align: "center", wrap: L.mine.empty.wrap });
+  /** under the vault: how it works in one line, «ВЫВЕСТИ ИЗ ВКЛАДА» while something is staked */
+  private about = label(" ", "line", { align: "center" });
+  private outBtn: SmallButton | null = null;
   private fly = new Container({ label: "fly" });
-  /** sparks over a stake whose term just ended */
-  private fx = new Emitter(true);
-  /** terms that are over, as last counted: one more ends while the screen is open → it is celebrated */
-  private doneN = -1;
-  private anims: Anim[] = [];
   private built = false;
   private L!: Layout;
   private cw = 0;
   private contentH = 0;
-  private mineY = 0;
   private stops: (() => void)[] = [];
   private tl: gsap.core.Timeline | null = null;
   private readAt = 0;
@@ -122,24 +106,11 @@ class Staking implements Scene {
     this.head.addChild(this.backBtn, this.ribbonWrap);
     // the vault
     this.vaultCard = card(L.vault.h, L.vault.border);
-    this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.toPlans(), () => !this.moved && this.put(PLANS.find((p) => p.best) ?? PLANS[0]));
+    this.vault = vault(() => !this.moved && this.claim(), () => !this.moved && this.put("in"));
     this.vaultCard.inner.addChild(this.vault.root);
-    // the plans
-    for (const plan of PLANS) {
-      const c = card(L.plan.h, L.plan.border), p = planCard(plan, () => !this.moved && this.put(plan));
-      c.inner.addChild(p.root);
-      this.plans.push({ c, p });
-      this.anims.push(...p.anims);
-    }
-    // the stakes
-    this.mineCard = card(0, L.mine.border);
-    this.mineCard.inner.addChild(this.rowBox, this.empty);
-    // no stakes yet: the card's example opens the locked plan on the suggested term
-    pressable(this.empty, () => !this.moved && this.put(planOf("lock"), EXAMPLE));
-    this.col.addChild(this.head, this.vaultCard.wrap, this.plansHead, ...this.plans.map((x) => x.c.wrap), this.mineHead, this.total, this.mineCard.wrap);
+    this.col.addChild(this.head, this.vaultCard.wrap, this.about);
     this.page.addChild(this.col);
-    this.root.addChild(this.bd, this.page, this.fly, this.fx);
-    this.anims.push(...this.vault.anims);
+    this.root.addChild(this.bd, this.page, this.fly);
     this.root.eventMode = "static";
     this.root.on("pointerdown", this.down);
     this.root.on("globalpointermove", this.move);
@@ -167,59 +138,25 @@ class Staking implements Scene {
     V.wrap.y = L.vault.y;
     V.frame.resize(cw, L.vault.h);
     this.vault.setW(cw);
-    // the plans: two columns, the gutter between them
-    let y = L.vault.y + L.vault.h + L.head.gap;
-    this.plansHead.position.set(cw / 2, y);
-    this.plansHead.setFit(cw);
-    y += L.head.below;
-    const cols = L.plan.cols, pw = (cw - (cols - 1) * l.gutter) / cols;
-    this.plans.forEach(({ c, p }, i) => {
-      const col = l.rtl ? cols - 1 - (i % cols) : i % cols;
-      c.frame.resize(pw, L.plan.h);
-      c.wrap.position.set(col * (pw + l.gutter), y + Math.floor(i / cols) * (L.plan.h + l.gutter));
-      p.setW(pw);
-    });
-    const rowsN = Math.ceil(this.plans.length / cols);
-    y += rowsN * L.plan.h + (rowsN - 1) * l.gutter + L.head.gap;
-    this.mineHead.position.set(cw / 2, y);
-    this.mineHead.setFit(cw);
-    this.total.position.set(cw / 2, y + L.mine.total.dy);
-    this.mineY = y + L.mine.total.dy + L.mine.total.below;
-    this.mineCard.wrap.y = this.mineY;
-    if (was !== cw) this.renderRows(false);
-    else this.layoutRows();
+    // under it: the line of how it works, the button that takes stars out
+    const F = L.foot;
+    let y = L.vault.y + L.vault.h + F.gap;
+    this.about.position.set(cw / 2, y + F.line / 2);
+    this.about.scale.set(Math.min(1, cw / Math.max(1, this.about.textWidth)));
+    y += F.line + F.gap;
+    if (was !== cw) this.makeOut();
+    this.outBtn?.position.set((cw - F.btn.w) / 2, y);
+    this.contentH = y + F.btn.h + PL.bottomPad + l.safe.bottom + l.safe.top;
   }
 
-  private layoutRows(): void {
-    const Mi = L.mine, R = Mi.row;
-    let y = 0;
-    for (const r of this.rows) {
-      r.root.y = y;
-      y += R.h + R.gap;
-    }
-    const body = this.rows.length ? y - R.gap : Mi.empty.h;
-    this.rowBox.position.set(Mi.padX, Mi.padTop);
-    this.empty.visible = !this.rows.length;
-    this.empty.position.set(this.cw / 2, Mi.padTop + Mi.empty.h / 2);
-    this.mineCard.frame.resize(this.cw, Mi.padTop + body + Mi.padB);
-    this.contentH = this.mineY + Mi.padTop + body + Mi.padB + PL.bottomPad + (this.L?.safe.bottom ?? 0) + (this.L?.safe.top ?? 0);
-  }
-
-  /** the stakes drawn again (a new width, a stake put or taken out); `fresh`: that one slides in */
-  private renderRows(animate: boolean, fresh?: number): void {
-    for (const r of this.rows) r.root.destroy({ children: true });
-    this.rows = [];
-    const w = this.cw - 2 * L.mine.padX, now = Date.now();
-    const all = list(), over = all.filter((p) => doneOf(p, now));
-    this.doneN = over.length;
-    for (const p of [...over, ...all.filter((p) => !over.includes(p))]) {
-      const r = stakeRow(p, w, (x) => !this.moved && this.out(x));
-      r.update(now);
-      this.rowBox.addChild(r.root);
-      this.rows.push(r);
-      if (animate && p.id === fresh) gsap.from(r.root, { alpha: 0, y: r.root.y + M.rowIn.dy, duration: M.rowIn.duration, ease: ease.pop });
-    }
-    this.layoutRows();
+  /** «ВЫВЕСТИ ИЗ ВКЛАДА» (made again for a new language), shown while something is staked */
+  private makeOut(): void {
+    this.outBtn?.destroy({ children: true });
+    const b = (this.outBtn = smallButton(tr("stake.outBtn"), { kind: "cap", w: L.foot.btn.w, h: L.foot.btn.h, sheen: false }));
+    pressable(b, () => !this.moved && this.put("out"));
+    b.visible = totals().staked > 0;
+    this.col.addChild(b);
+    if (this.L) b.position.set((this.cw - L.foot.btn.w) / 2, L.vault.y + L.vault.h + 2 * L.foot.gap + L.foot.line);
   }
 
   private get maxScroll(): number {
@@ -229,16 +166,12 @@ class Staking implements Scene {
   // ------------------------------------------------------------------ texts and numbers
   private texts = (): void => {
     this.ribbon.setText(tr("stake.title"));
-    this.plansHead.text = tr("stake.plans");
-    this.totalShown = -1;
+    this.about.text = tr("stake.about", { n: num(PER100) });
+    this.makeOut();
     if (this.L) this.place(this.L);
-    this.mineHead.text = tr("stake.mine");
-    this.empty.text = tr("stake.emptyEx", { n: num(Math.floor((EXAMPLE * lockPer100(SUGGEST_DAYS)) / 100)) });
     this.vault.texts();
-    for (const { p } of this.plans) p.texts();
     this.showStars(getWallet(), false);
     this.readNow(false);
-    this.renderRows(false);
   };
 
   private showStars(w: Wallet, bump: boolean): void {
@@ -268,28 +201,7 @@ class Staking implements Scene {
   private readNow(roll: boolean): void {
     const now = Date.now(), s = totals(now);
     this.vault.show(s.income, s.staked, s.perDay, roll);
-    const earned = Math.floor(s.earned);
-    if (earned !== this.totalShown) {
-      this.totalShown = earned;
-      this.total.text = tr("stake.total", { n: num(earned) });
-      // nothing earned yet: no line «всего заработано 0 ★»
-      this.total.visible = earned > 0;
-    }
-    for (const r of this.rows) r.update(now);
-    // a term ended while the screen is open: its row moves to the top, glowing, with sparks over it
-    if (this.doneN >= 0 && list().filter((p) => doneOf(p, now)).length > this.doneN) {
-      this.renderRows(false);
-      this.celebrate();
-    }
-  }
-
-  private celebrate(): void {
-    const r = this.rows[0];
-    if (!r) return;
-    haptic("win");
-    const p = this.fx.toLocal(r.root.toGlobal({ x: (this.cw - 2 * L.mine.padX) / 2, y: L.mine.row.h / 2 }));
-    sparks(this.fx, p.x, p.y, M.pop.sparks);
-    gsap.fromTo(r.root, { alpha: 0 }, { alpha: 1, duration: M.rowIn.duration, ease: ease.out });
+    if (this.outBtn) this.outBtn.visible = s.staked > 0;
   }
 
   /** a short line rising from a point of the screen and fading («+3 ★» at the balance, «Пока тебя не было…» at the counter) */
@@ -306,16 +218,10 @@ class Staking implements Scene {
   }
 
   // ------------------------------------------------------------------ actions
-  private put(plan: Plan, want?: number): void {
+  /** «+» and «ВЛОЖИТЬ ЗВЁЗДЫ» put stars in, «ВЫВЕСТИ ИЗ ВКЛАДА» takes them out */
+  private put(way: StakeWay): void {
     haptic("press");
-    void openStake(plan, want);
-  }
-
-  /** «ВЫБРАТЬ ТАРИФ»: the page glides to the plans */
-  private toPlans(): void {
-    haptic("press");
-    this.target = this.clamp(this.plansHead.y - L.head.gap);
-    this.vel = 0;
+    void openStake(way);
   }
 
   /** «ЗАБРАТЬ»: the whole stars of the income go to the balance, flying from the button to its star */
@@ -347,12 +253,6 @@ class Staking implements Scene {
         },
       });
     }
-  }
-
-  /** a stake's own button: the flexible one taken out, a term that is over taken back */
-  private out(p: Position): void {
-    if (!unstake(p.id)) return;
-    haptic("win");
   }
 
   // ------------------------------------------------------------------ scrolling
@@ -396,7 +296,6 @@ class Staking implements Scene {
   private frame = (dtMs: number, now: number): void => {
     const dt = dtMs / 1000, t = now / 1000, S = PM.scroll;
     this.bd.update(t);
-    this.fx.step(dtMs);
     if (this.target !== null && !this.dragging) {
       this.scroll += (this.target - this.scroll) * (1 - Math.exp(-dt * S.follow));
       if (Math.abs(this.target - this.scroll) < 1) {
@@ -416,18 +315,10 @@ class Staking implements Scene {
       this.readAt = t;
       this.readNow(true);
     }
-    // what is off the screen is not animated (the vault high up, the rows far down)
-    const H = this.L.height, top_ = this.col.y + this.page.y;
-    const vis = (y: number, h: number): boolean => top_ + y + h > 0 && top_ + y < H;
-    if (vis(L.vault.y, L.vault.h)) for (const a of this.vault.anims) a(t, now);
-    this.plans.forEach(({ c, p }) => {
-      if (vis(c.wrap.y, L.plan.h)) for (const a of p.anims) a(t, now);
-    });
-    for (const r of this.rows) {
-      const shown = vis(this.mineY + L.mine.padTop + r.root.y, L.mine.row.h);
-      r.root.visible = shown;
-      if (shown) for (const a of r.anims) a(t, now);
-    }
+    // the vault scrolled off the screen is not animated
+    const top_ = this.col.y + this.page.y;
+    if (top_ + L.vault.y + L.vault.h > 0) for (const a of this.vault.anims) a(t, now);
+    if (this.outBtn?.visible) tickSmall(this.outBtn, now);
   };
 
   // ------------------------------------------------------------------ life
@@ -437,7 +328,7 @@ class Staking implements Scene {
     const tl = (this.tl = gsap.timeline());
     const E = PM.head, C = PM.cards;
     [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
-    const parts = [this.vaultCard.inner, this.plansHead, ...this.plans.map((x) => x.c.inner), this.mineHead, this.total, this.mineCard.inner];
+    const parts = [this.vaultCard.inner, this.about, ...(this.outBtn ? [this.outBtn] : [])];
     parts.forEach((c, i) => tl.from(c, { y: c.y + C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
   }
 
@@ -445,11 +336,7 @@ class Staking implements Scene {
     this.texts();
     this.stops.push(
       onWallet((w) => !this.flying && this.showStars(w, false)),
-      onStaking(() => {
-        const fresh = list()[0]?.id;
-        this.renderRows(true, fresh);
-        this.readNow(false);
-      }),
+      onStaking(() => this.readNow(false)),
       onLang(this.texts),
       onFrame(this.frame),
     );
@@ -465,7 +352,7 @@ class Staking implements Scene {
     const s = totals(), away = Math.floor(leftEarned === null ? s.income : s.earned - leftEarned), first = !introShown;
     introShown = true;
     const C = PM.cards, call = gsap.delayedCall(C.delay + C.duration, () => {
-      if (first) void openStakeIntro().then((plans) => plans && top()?.id === this.id && this.toPlans());
+      if (first) void openStakeIntro().then((go) => go && top()?.id === this.id && this.put("in"));
       else if (away >= 1) this.pop(tr("stake.away", { n: num(away) }), this.vault.root.toGlobal({ x: this.cw / 2, y: L.vault.odo.y - M.pop.at }), M.pop.hold);
     });
     this.stops.push(() => call.kill());
