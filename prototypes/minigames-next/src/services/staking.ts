@@ -3,7 +3,7 @@
 // yield is told in stars, never in percent.
 //
 // For now a LOCAL SIMULATION for the look (owner 2026-12-19: «сначала сделай визуал»): no server, the stake lives in
-// memory and is lost on reload, and the screen is shown only in the demo (`stakingOn`). The functions below are the
+// memory and is lost on reload, and the screen is shown only in the demo and on the test bot (`stakingOn`). The functions below are the
 // shape the server's answers will take; the rate is a placeholder until the economy is decided.
 import { DEMO, dev } from "./api";
 import { getWallet, getWithdraw, moveStars } from "./game";
@@ -27,8 +27,11 @@ export const withdrawDays = (): number => getWithdraw().days;
 /** the days the window on the way in counts what the idle balance would bring */
 export const EXAMPLE_DAYS = 30;
 
-/** the staking screen and the profile's card: only in the demo until the server has staking */
-export const stakingOn = (): boolean => DEMO && dev("stk") !== "off";
+/** the test bot's address (games-test.…): the owner looks at staking there on the phone before the server has it */
+const STAND = location.hostname.startsWith("games-test.");
+/** the staking screen and the profile's card: in the demo and on the test bot until the server has staking (never on the
+ *  production bot) */
+export const stakingOn = (): boolean => (DEMO && dev("stk") !== "off") || STAND;
 
 /** the stake, since when it stands as it is, the income earned before that, the income taken to the balance */
 let staked = 0;
