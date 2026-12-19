@@ -174,7 +174,7 @@ export const homeLook = {
     size: 36, mid: 18, headY: 15, headR: 7, bodyY: 30.5, bodyRx: 12, bodyRy: 8,
   },
   /** the avatar: the round button's frame (cx_base) as tall as the wallet chips, the silhouette's strength on its glass */
-  avatar: { size: 50, figureAlpha: 0.92 },
+  avatar: { size: 50, figureAlpha: 0.92, photoAlpha: 1 },
   /** the little star badge on the avatar */
   avatarStar: {
     size: 20, swingS: 3.6, swingDeg: 9, scaleBase: 1.02, scaleAmp: 0.06,

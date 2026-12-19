@@ -38,6 +38,8 @@ export const profileLook = {
      *  and the heap (the stars staked; only while staking is on, else the chest's chip stands alone on the middle). */
     stars: {
       border: 16, pad: space[4], h: 364,
+      /** the star's light is cut to the card's glass: this far inside the card's edge, with these corners */
+      clip: { inset: 5, r: 15 },
       hero: {
         y: 80, star: 94,
         rays: { size: 236, tint: "gold7", alpha: 0.3, turn: 40 },
