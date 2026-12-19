@@ -4,11 +4,12 @@
 A window starts at the player's first entry into the secret room with a key (`users.withdraw_started_at`)
 and runs `withdraw_days` days; the server alone counts the time. States: «none» (no window: never
 entered with a key, or the stars were already taken out), «run» (the days go by), «ready» (they are over).
-The whole balance is taken out at once, if it is at least `withdraw_min`; that clears the window, and a new
+The stars that can be taken out (`users.game_stars_out`: what was won; bought stars are only to play
+with) are all taken out at once, if they are at least `withdraw_min`; that clears the window, and a new
 one starts at the next entry with a key. The stars are then sent by `pay_out` (pay_out.py).
 
 The body `withdraw`: state, left (seconds until «ready», 0 unless «run»), days, min, available (the
-balance when «ready» and at least min, else 0), ask (ready, and the window of the last day was not
+stars to take out when «ready» and at least min, else 0), ask (ready, and the window of the last day was not
 shown in the game yet). A refusal is a Notice: NotReady («not_ready») or BelowMin («below_min»)."""
 
 from datetime import datetime, timedelta
@@ -37,7 +38,7 @@ class NotReady(Notice):
 
 
 class BelowMin(Notice):
-    """The balance is under the minimum (the page gets error "below_min")."""
+    """The stars to take out are under the minimum (the page gets error "below_min")."""
 
 
 async def limits(uow: Uow) -> tuple[int, int]:
@@ -63,7 +64,7 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str,
     days, least = await limits(uow)
     left = None if user is None else _left(user, days, now)
     state = "none" if left is None else "run" if left > 0 else "ready"
-    stars = user.game_stars if user else 0
+    stars = user.game_stars_out if user else 0
     return {
         "state": state,
         "left": left or 0,
@@ -114,7 +115,7 @@ async def _answer(uow: Uow, user_id: int, amount: int, now: datetime) -> dict[st
 async def withdraw(
     uow: Uow, bot: Bot, config: Settings, user_id: int, request_id: str, now: datetime
 ) -> dict[str, Any]:
-    """Takes the whole balance out; a repeated `request_id` returns what it did and takes nothing
+    """Takes all the stars that can be taken out; a repeated `request_id` returns what it did and takes nothing
     more. Commits."""
     try:
         user = await _locked(uow, user_id)
@@ -126,7 +127,7 @@ async def withdraw(
         state = await withdraw_json(uow, user, now)
         if state["state"] != "ready" or user is None:
             raise NotReady(t(NOT_READY))
-        stars = user.game_stars
+        stars = user.game_stars_out
         if stars < state["min"]:
             raise BelowMin(t(BELOW_MIN, count=state["min"]))
         if await uow.wallet.change(user_id, -stars, "withdraw") is None:

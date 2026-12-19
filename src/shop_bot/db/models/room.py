@@ -40,8 +40,10 @@ class StarMove(Base):
     in the same transaction. `kind`: «topup» (bought with Telegram Stars; ref = the invoice),
     «spin» (paid for a play, negative; ref = the play), «win» (won on the room's wheel; ref = the
     room spin), «chests» (the newbie's «open all», negative; ref = the play, games/chests.py),
-    «withdraw» (the whole balance taken out, negative; no ref: the payout is found by its
-    player and time, services/games/withdraw.py)."""
+    «withdraw» (all the stars that can be taken out, negative; no ref: the payout is found by its
+    player and time, services/games/withdraw.py). «win» and «withdraw» are moves of the stars
+    that can be taken out (`users.game_stars_out`) alone; «topup» adds stars to play with; a
+    spend takes those first (repos/wallet.py)."""
 
     __tablename__ = "star_moves"
     __table_args__ = (Index("ix_star_moves_user_id_id", "user_id", "id"),)

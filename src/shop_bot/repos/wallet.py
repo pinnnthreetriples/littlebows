@@ -1,10 +1,14 @@
 from datetime import datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
+
+# Moves of the stars that can be taken out, alone: a win adds to them, a withdrawal takes from
+# them and never from the stars to play with.
+OUT_KINDS = frozenset({"win", "withdraw"})
 
 
 class WalletRepo:
@@ -24,12 +28,23 @@ class WalletRepo:
     ) -> StarMove | None:
         """Adds `amount` stars (negative: takes them) and writes the ledger row, which is
         returned. A conditional statement, so parallel spends never go below zero: None, and
-        nothing is written, when the balance is too small."""
+        nothing is written, when the balance is too small.
+
+        The account follows the kind: OUT_KINDS move the stars that can be taken out; any other
+        kind adds stars to play with, or spends those first and the ones to take out after them."""
+        total = User.game_stars + amount
         stmt = update(User).where(User.id == user_id)
+        if kind in OUT_KINDS:
+            out = User.game_stars_out + amount
+            if amount < 0:
+                stmt = stmt.where(User.game_stars_out >= -amount)
+        else:
+            # what is left covers the stars to take out, or they shrink to it
+            out = case((total < User.game_stars_out, total), else_=User.game_stars_out)
         if amount < 0:
             stmt = stmt.where(User.game_stars >= -amount)
         result = await self.session.execute(
-            stmt.values(game_stars=User.game_stars + amount).execution_options(
+            stmt.values(game_stars=total, game_stars_out=out).execution_options(
                 synchronize_session=False
             )
         )
@@ -149,13 +164,13 @@ class WalletRepo:
         self, started_before: datetime, least: int, limit: int
     ) -> list[tuple[int, str | None]]:
         """Players whose window began before `started_before` (so its days are over), who have at
-        least `least` stars (they can take them out) and were not told yet: (user id, language), not
+        least `least` stars to take out and were not told yet: (user id, language), not
         blocked, not banned, Telegram only."""
         stmt = (
             select(User.id, User.lang)
             .where(
                 User.withdraw_started_at <= started_before,
-                User.game_stars >= least,
+                User.game_stars_out >= least,
                 User.withdraw_notified.is_(False),
                 User.platform == "tg",
                 User.blocked.is_(False),
