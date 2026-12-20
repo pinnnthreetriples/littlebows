@@ -114,6 +114,19 @@ function words(): { text: string; ideal: { x: number; y: number }; drawn: { x: n
 const hooks = new Map<string, (...a: never[]) => unknown>();
 export const probeHook = (name: string, fn: ((...a: never[]) => unknown) | null): void => void (fn ? hooks.set(name, fn) : hooks.delete(name));
 
+/** The live tweens whose target is a destroyed Pixi object (or something hanging off one, as its scale or position), as
+ *  «label: property» lines. */
+function deadTweens(): string[] {
+  const out: string[] = [];
+  for (const t of gsap.globalTimeline.getChildren(true, true, false)) {
+    for (const target of (t as gsap.core.Tween).targets() as { destroyed?: boolean; label?: string; _observer?: { destroyed?: boolean; label?: string } }[]) {
+      const owner = target?.destroyed !== undefined ? target : target?._observer;
+      if (owner?.destroyed) out.push(`${owner.label || "?"}: ${Object.keys((t as gsap.core.Tween).vars).filter((k) => !/^(on|duration|ease|delay|overwrite|repeat|yoyo)/.test(k)).join(",")}`);
+    }
+  }
+  return out;
+}
+
 export function installProbe(): void {
   const heap = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
   (window as unknown as { __probe: unknown }).__probe = {
@@ -135,6 +148,8 @@ export function installProbe(): void {
     // device pixels per CSS px the stage is drawn at
     res: () => app.renderer.resolution,
     mem: () => ({ heapMiB: +(heap() / 1048576).toFixed(1), atlas: atlasStats(), sprites: count(app.stage) }),
+    // GSAP tweens still alive on objects already destroyed (a leak: they run on, and a scene's leftovers pile up)
+    deadTweens: () => deadTweens(),
   };
 }
 
