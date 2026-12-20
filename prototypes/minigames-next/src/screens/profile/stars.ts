@@ -7,10 +7,11 @@
 // its income dripping, «+0,412», green once there is a whole star to take. A tap on a chip opens its window, where the
 // rest is said. Numbers count up or down to a new value.
 import gsap from "gsap";
-import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
+import { Container, Rectangle } from "pixi.js";
 import { profileLook } from "../../design/parts/profile";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, palette } from "../../design/tokens";
+import { BoxedLight } from "../../fx/boxedLight";
 import { glow, rays } from "../../fx/textures";
 import { DAY, getWithdraw, type Wallet } from "../../services/game";
 import { num, numParts, t as tr, time } from "../../services/i18n";
@@ -130,22 +131,17 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const H = S.hero, C = S.chips;
   let W = 0, last: { w: Wallet; s: Totals | null } | null = null, down = 0;
   // ---- the hero: the star in its light, the number
-  const fan = new Sprite(rays("profileStars", H.rays.tint, H.rays.alpha));
-  fan.anchor.set(0.5);
-  fan.width = fan.height = H.rays.size;
+  const fan = new BoxedLight(rays("profileStars", H.rays.tint, H.rays.alpha), H.rays.size, H.rays.size);
   fan.blendMode = "add";
-  const halo = new Sprite(glow());
-  halo.anchor.set(0.5);
+  const halo = new BoxedLight(glow(), H.glow.w, H.glow.h);
   halo.tint = palette[H.glow.tint];
   halo.alpha = H.glow.alpha;
-  halo.width = H.glow.w;
-  halo.height = H.glow.h;
   halo.blendMode = "add";
   const star = pic("rb_star", H.star), star0 = star.scale.x;
-  // the light is wider than the room over the star: it is cut to the card's glass, never over the card above
-  const light = new Container({ label: "light" }), cut = new Graphics();
+  // the light is wider than the room over the star: it is cut to the card's glass, never over the card above (by its own
+  // box, not a mask: fx/boxedLight.ts)
+  const light = new Container({ label: "light" });
   light.addChild(fan, halo);
-  light.mask = cut;
   let cutKey = "";
   const hero = new Container({ label: "hero" });
   hero.y = H.y;
@@ -161,7 +157,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const play = new StarLine(" ", "line", { align: 0.5 });
   play.y = S.play.y;
   play.visible = false;
-  root.addChild(cut, hero, total, play);
+  root.addChild(hero, total, play);
   // ---- «ПОПОЛНИТЬ»
   let btn: SmallButton | null = null, btnKey = "";
   // ---- the ways on
@@ -176,7 +172,7 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   root.addChild(out.root);
   if (stake) root.addChild(stake.root);
   anims.push((t, now) => {
-    fan.rotation = (t / H.rays.turn) * TAU;
+    fan.turn = (t / H.rays.turn) * TAU;
     star.scale.set(star0 * (M.beat.from + (M.beat.to - M.beat.from) * unit(t, M.beat.period)));
     if (btn) tickSmall(btn, now);
     out.tick(t);
@@ -190,7 +186,10 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
     const ck = `${W}|${down}`;
     if (ck !== cutKey) {
       cutKey = ck;
-      cut.clear().roundRect(S.clip.inset, S.clip.inset, W - 2 * S.clip.inset, S.h + down - 2 * S.clip.inset, S.clip.r).fill(palette.white);
+      // the card's glass in the hero's coordinates (its round corners are far from the light, which is faint there)
+      const x0 = S.clip.inset - W / 2, y0 = S.clip.inset - H.y, x1 = W / 2 - S.clip.inset, y1 = S.h + down - S.clip.inset - H.y;
+      fan.fit(x0, y0, x1, y1);
+      halo.fit(x0, y0, x1, y1);
     }
     total.setFit(W - 2 * S.num.side);
     const bw = Math.min(S.btn.w, iw), bk = `${bw}|${tr("profile.topup")}`;
