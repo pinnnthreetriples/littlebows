@@ -98,7 +98,7 @@ async def test_shrinking_removes_the_rows_past_the_new_end_and_growing_adds_them
 async def test_a_spin_draws_among_all_the_rows_and_old_spins_keep_what_they_paid(
     web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await open_game(sessionmaker)
+    await open_game(sessionmaker, prizes=((0, 3), (1, 1)))
     await give(sessionmaker, keys=3)
     old = await (
         await web.post("/api/room/spin", headers=auth(), json={"request_id": "spin-req-0001"})

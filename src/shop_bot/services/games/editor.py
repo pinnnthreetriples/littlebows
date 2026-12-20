@@ -22,6 +22,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import sapper, scenarios
+from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.pool import WHEEL_SECTORS, Kind, kind_of, sectors_over
 from shop_bot.services.games.prize import prize_name
 
@@ -168,9 +169,14 @@ async def add_prize(
 ) -> GamePrize:
     """A new prize of every game; without `paid_weight` a bought try draws it with `weight`."""
     _one_kind((videos, tries, discount))
-    _shown_weight_rule(weight, weight if paid_weight is None else paid_weight)
+    pw = weight if paid_weight is None else paid_weight
+    _shown_weight_rule(weight, pw)
     await _fits_wheel(uow, None, (videos, tries, discount))
     tier = await uow.games.main_tier()
+    cand = GamePrize(
+        videos_count=videos, tries_count=tries, discount_pct=discount, weight=weight, paid_weight=pw
+    )
+    await check_live_rtp(uow, prizes=[*await uow.games.prizes(tier.id), cand], only_when_open=True)
     return await uow.games.add_prize(tier.id, videos, weight, title, tries, paid_weight, discount)
 
 
@@ -202,18 +208,19 @@ async def edit_prize(
     setting one of them alone turns the prize into that kind, the others go to 0."""
     kind = _kind_after(prize, videos, tries, discount)
     _one_kind(kind)
-    _shown_weight_rule(
-        prize.weight if weight is None else weight,
-        prize.paid_weight if paid_weight is None else paid_weight,
-    )
+    w = prize.weight if weight is None else weight
+    pw = prize.paid_weight if paid_weight is None else paid_weight
+    _shown_weight_rule(w, pw)
     await _keep_scenario_tries(uow, prize, kind)
     await _fits_wheel(uow, prize, kind)
     await _check_after(uow, prize, kind)  # refused before anything is written
+    cand = GamePrize(
+        videos_count=kind[0], tries_count=kind[1], discount_pct=kind[2], weight=w, paid_weight=pw
+    )
+    pool = [cand if p.id == prize.id else p for p in await uow.games.prizes(prize.tier_id)]
+    await check_live_rtp(uow, prizes=pool, only_when_open=True)
     prize.videos_count, prize.tries_count, prize.discount_pct = kind
-    if weight is not None:
-        prize.weight = weight
-    if paid_weight is not None:
-        prize.paid_weight = paid_weight
+    prize.weight, prize.paid_weight = w, pw
     await uow.flush()
 
 
@@ -223,6 +230,8 @@ async def delete_prize(uow: Uow, prize: GamePrize) -> None:
         raise Notice(f"Нельзя: в играх должно остаться не меньше {least} призов.")
     await _keep_scenario_tries(uow, prize, None)
     await _check_after(uow, prize, None)
+    pool = [p for p in await uow.games.prizes(prize.tier_id) if p.id != prize.id]
+    await check_live_rtp(uow, prizes=pool, only_when_open=True)
     await uow.games.delete_prize(prize.id)
 
 
@@ -267,6 +276,7 @@ async def sapper_on(uow: Uow) -> bool:
 
 async def set_try_price(uow: Uow, stars: int | None = None, cents: int | None = None) -> None:
     if stars is not None:
+        await check_live_rtp(uow, spin_price=stars, only_when_open=True)
         await uow.settings.set("game_try_price_stars", str(stars))
     if cents is not None:
         await uow.settings.set("game_try_price_cents", str(cents))

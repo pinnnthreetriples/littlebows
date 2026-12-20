@@ -131,6 +131,10 @@ async def test_the_editor_takes_twelve_kinds_refuses_a_thirteenth_and_takes_a_du
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker, prizes=EIGHT_KINDS)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("game_try_price_stars", "1000")  # isolate 12-sector check from RTP
+        await uow.commit()
     editor = await (await web.get("/api/admin/editor", headers=auth(ADMIN))).json()
     pool = editor["pool"]
     assert len((await _wheel(web))["sectors"]) == 8

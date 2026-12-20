@@ -13,7 +13,16 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from shop_bot.db.models.games import GamePrize
+from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
+from shop_bot.services.games import new_game
 from shop_bot.services.games.policy import paid_weight
+
+MAX_RTP = 0.85  # max expected star payout per paid spin star (keeps house edge >= 15%)
+ENDLESS_ERROR = (
+    "Нельзя: при таких весах попытки дают ≥ 1 новой попытки в среднем (бесконечный цикл)."
+)
+HIGH_RTP_ERROR = "Нельзя: отдача платного прокрута {rtp:.1f}% превышает лимит {limit:.0f}%."
 
 
 @dataclass(frozen=True)
@@ -36,3 +45,60 @@ def economics(prizes: Iterable[GamePrize], *, paid: bool = False) -> Economics:
     q = sum(w * p.videos_count for w, p in weighted) / total
     m = sum(w * p.tries_count for w, p in weighted) / total
     return Economics(q, m, q / (1 - m) if m < 1 else None)
+
+
+def room_average(sectors: Iterable[tuple[int, int]]) -> float:
+    """Average stars paid per key across room wheel `(stars, weight)` sectors."""
+    weighted = [(max(weight, 0), max(stars, 0)) for stars, weight in sectors]
+    total = sum(w for w, _ in weighted)
+    return sum(w * s for w, s in weighted) / total if total else 0.0
+
+
+def paid_rtp(
+    prizes: Iterable[GamePrize], sectors: Iterable[tuple[int, int]], spin_price: int
+) -> float | None:
+    """Expected stars returned per star spent on a paid spin; None when chain is endless."""
+    eco = economics(prizes, paid=True)
+    if eco.endless:
+        return None
+    keys_per_spin = eco.videos_per_free_try or 0.0
+    if keys_per_spin <= 0:
+        return 0.0
+    if spin_price <= 0:
+        return None
+    return keys_per_spin * room_average(sectors) / spin_price
+
+
+def check_rtp(
+    prizes: Iterable[GamePrize], sectors: Iterable[tuple[int, int]], spin_price: int
+) -> None:
+    """Raises Notice when paid spin weights loop forever or exceed MAX_RTP."""
+    room_list = list(sectors)
+    if not room_list:
+        return
+    rtp = paid_rtp(prizes, room_list, spin_price)
+    if rtp is None:
+        raise Notice(ENDLESS_ERROR)
+    if rtp > MAX_RTP:
+        raise Notice(HIGH_RTP_ERROR.format(rtp=rtp * 100, limit=MAX_RTP * 100))
+
+
+async def check_live_rtp(
+    uow: Uow,
+    *,
+    prizes: Iterable[GamePrize] | None = None,
+    sectors: list[tuple[int, int]] | None = None,
+    spin_price: int | None = None,
+    only_when_open: bool = False,
+) -> None:
+    """Checks RTP against the live pool, room wheel and spin price from the database."""
+    if only_when_open and not await uow.settings.get_bool(new_game.SWITCH):
+        return
+    if prizes is None:
+        tiers = await uow.games.tiers()
+        prizes = await uow.games.prizes(tiers[0].id) if tiers else []
+    if sectors is None:
+        sectors = [(s.stars, s.weight) for s in await uow.wallet.sectors()]
+    if spin_price is None:
+        spin_price = await uow.settings.get_int("game_try_price_stars")
+    check_rtp(prizes, sectors, spin_price)
