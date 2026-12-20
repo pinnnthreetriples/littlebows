@@ -4,6 +4,9 @@
 // (buy, invoice, top-up) is in sheets/flows.ts.
 // Each sheet is a piece of its own, fetched the first time it opens, or ahead by `fetchSheets` (main.ts, once the home
 // rests): the start does not download what no one has tapped yet.
+import { shortOpened } from "../services/events";
+import { getWallet } from "../services/game";
+
 export type { TgReason } from "./sheets/telegramOnly";
 
 const almost = () => import("./sheets/almost");
@@ -16,8 +19,15 @@ const freeVideo = () => import("./sheets/freeVideo");
 const telegramOnly = () => import("./sheets/telegramOnly");
 
 type M<T extends () => Promise<unknown>> = Awaited<ReturnType<T>>;
-export const openAlmost = async (...a: Parameters<M<typeof almost>["openAlmost"]>) => (await almost()).openAlmost(...a);
-export const openNoKey = async (...a: Parameters<M<typeof key>["openNoKey"]>) => (await key()).openNoKey(...a);
+// «не хватает» (the analytics' short_open): what is missing and how many of it
+export const openAlmost = async (...a: Parameters<M<typeof almost>["openAlmost"]>) => {
+  shortOpened("stars", Math.max(0, a[0] - getWallet().stars));
+  return (await almost()).openAlmost(...a);
+};
+export const openNoKey = async (...a: Parameters<M<typeof key>["openNoKey"]>) => {
+  shortOpened("keys", 1);
+  return (await key()).openNoKey(...a);
+};
 export const openOffer = async (...a: Parameters<M<typeof offer>["openOffer"]>) => (await offer()).openOffer(...a);
 export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => (await shop()).openShop(...a);
 export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) => (await topup()).openTopup(...a);

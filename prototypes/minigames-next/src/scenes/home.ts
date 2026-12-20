@@ -50,6 +50,7 @@ import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openFreeVideo, openNoKey, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import type { WinWindow } from "../games/wheel/win";
@@ -303,6 +304,8 @@ class Home implements Scene {
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
+    // the pad covers the screen; a tap off the wheel and its hub does nothing (the analytics' dead_tap)
+    inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
     this.gameUI.addChildAt(this.grabPad, 0);
     this.gameUI.addChild(this.tapHint);
     this.backLayer.addChild(this.gameBack);
@@ -1332,6 +1335,7 @@ class Home implements Scene {
     this.mode = "game";
     this.scroll.v = 0;
     setTeleScene("wheel");
+    sceneViewed("wheel");
     pushOverlay("modal", "wheelGame", () => this.backFromGame());
     const tl = gsap.timeline();
     const S = this.wheel.S;
@@ -1391,6 +1395,7 @@ class Home implements Scene {
     this.busy = true;
     this.mode = "home";
     setTeleScene("home");
+    sceneViewed("home");
     popOverlay("wheelGame");
     this.ui.visible = true;
     const tl = gsap.timeline();
@@ -1459,6 +1464,7 @@ class Home implements Scene {
       // the result first (server or demo); nothing moves before it is decided
       this.asked++;
       const r = await askSpin();
+      if (r.play) gameStarted("wheel", r.paid);
       // whoever has spun does not need the tutorial
       markIntroDone();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
@@ -1484,6 +1490,7 @@ class Home implements Scene {
       this.root.hitArea = null;
       await this.landed(r.index, r);
     } catch (e) {
+      gameLeft("wheel"); // a play the server took that did not reach its prize
       if (this.grab.release()) this.grab.settle();
       this.turbo.show(false);
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
@@ -1531,6 +1538,7 @@ class Home implements Scene {
 
   private async landed(index: number, r: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
     await land(this.wheel, index, r.prize, this.fx, this.prizeScreen(index));
+    gameEnded("wheel", r.prize.kind);
     await this.showWin(index, r);
   }
 

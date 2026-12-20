@@ -25,6 +25,7 @@ import type { Hat } from "../games/sapper/hat";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
+import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant, wording } from "../services/api";
 import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
@@ -140,7 +141,11 @@ class Sapper implements Scene {
       can: () => !this.win && !this.deck && !this.coach?.holds && !navBusy() && top()?.id === ID,
       afford: () => nextSpin() !== "none", ask: this.ask, say: (l) => this.said(l),
       broke: () => void openAlmost(getWallet().price), failed: (e) => this.failed(e),
-      over: (p) => this.finish(p), late: (p) => this.settle(p),
+      over: (p) => this.finish(p), late: (p) => {
+        // the answer came after the player left: the play was begun and left
+        gameLeft("sapper");
+        this.settle(p);
+      },
     });
     this.wallet = new WalletRow();
     this.arrow = backArrow(() => back());
@@ -201,7 +206,10 @@ class Sapper implements Scene {
   /** On the way out: a game begun and not finished is over, its prize is the player's; a deck it won opens at the home. */
   outro(): Show | null {
     const p = this.turns.play;
-    if (p && !this.settled) this.settle(p);
+    if (p && !this.settled) {
+      gameLeft("sapper");
+      this.settle(p);
+    }
     return null;
   }
   leave(): void {
@@ -285,6 +293,7 @@ class Sapper implements Scene {
   private ask = async (): Promise<SapperPlay> => {
     this.settled = false;
     const p = await sapperPlay();
+    if (p.result.play) gameStarted("sapper", p.result.paid);
     markIntroDone(); // whoever has played does not need the tutorial
     void acquire("win", ID, undefined, true).then(() => {
       if (!this.left) this.ahead = winAhead(this.winInfo(p), this.winFit().s);
@@ -349,6 +358,7 @@ class Sapper implements Scene {
     await acquire("win", ID, undefined, true);
     applyWin(p.result);
     this.settled = true;
+    gameEnded("sapper", p.bomb ? "bomb" : p.result.prize.kind);
     this.ahead = [];
     const f = this.winFit();
     const from = { x: (this.over.x + at.x * this.s - f.x) / f.s, y: (this.over.y + at.y * this.s - f.y) / f.s, s: (L.win.heroK * this.s) / f.s };

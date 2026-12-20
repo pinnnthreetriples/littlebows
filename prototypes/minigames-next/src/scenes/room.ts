@@ -42,6 +42,7 @@ import { TurboFx } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
 import { openNoKey, openTelegramOnly } from "../screens/sheets";
+import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { openWithdraw } from "../screens/sheets/withdraw";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
@@ -412,6 +413,7 @@ class Room implements Scene {
     try {
       this.asked++;
       const r = await roomSpin();
+      if (r.res) gameStarted("room", false);
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       // the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
@@ -436,6 +438,7 @@ class Room implements Scene {
       // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
       const at = this.wheel.prizeAt(r.index);
       const from = { x: (root.x + at.x * root.scale.x - st.x) / st.s, y: (root.y + at.y * root.scale.y - st.y) / st.s, s: (at.k * root.scale.x) / st.s, rot: at.rot, rig: true };
+      gameEnded("room", r.prize.kind);
       const win = new WinWindow({ prize: r.prize, total: getWallet().stars, room: true }, this.L.width, this.L.height, from, st.s);
       this.win = win;
       // Back closes the window (as its cross does), it does not leave the room
@@ -452,6 +455,7 @@ class Room implements Scene {
       await settleBack(S, this.wheel.g.n);
       again = act === "again";
     } catch (e) {
+      gameLeft("room"); // a spin the server took that did not reach its prize
       if (this.grab.release()) this.grab.settle();
       this.turbo.show(false);
       if (e instanceof ApiError && e.code === "no_keys") void openNoKey();
