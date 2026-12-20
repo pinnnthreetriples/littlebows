@@ -6,12 +6,13 @@ import type { Plugin } from "vite";
 import { bootCss, bootHtml } from "../src/design/boot-css";
 import { bootLook as B } from "../src/design/parts/boot";
 import { backdropLook } from "../src/design/parts/backdrop";
+import { quality } from "../src/design/tokens";
 
 export function bootPage(): Plugin {
   const script = (): string => {
     const St = backdropLook.stage;
     const data = {
-      art: "./assets/home/", w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
+      art: "./assets/home/", soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
       steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000,
     };
     // the comments and the indents stay here: the page carries only the code

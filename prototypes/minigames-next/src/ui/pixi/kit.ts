@@ -32,6 +32,8 @@ interface Snap {
   still: number;
 }
 const snaps = new Set<Snap>();
+/** stepSnaps is on the loop (once: re-added each time the set emptied and filled again, it ran twice and more a frame) */
+let snapsHooked = false;
 const SN = uiLook.snap;
 
 function stepSnaps(dt: number): void {
@@ -39,7 +41,8 @@ function stepSnaps(dt: number): void {
   // frozen clock (a keyframe): no time passes, the offset jumps
   const slide = dt > 0 ? (SN.glide * dt) / 1000 : Infinity;
   for (const e of snaps) {
-    if (!e.owner.visible) continue;
+    // a word in a hidden branch (a covered scene, a closed sheet) is not drawn: no transform to read for it
+    if (!e.owner.visible || !e.owner.parent?.visible) continue;
     const m = e.owner.worldTransform;
     const moved = Math.abs(m.tx - e.tx) > SN.eps || Math.abs(m.ty - e.ty) > SN.eps || Math.abs(m.a - e.a) > SN.eps || Math.abs(m.d - e.d) > SN.eps;
     e.tx = m.tx; e.ty = m.ty; e.a = m.a; e.d = m.d;
@@ -59,7 +62,10 @@ function stepSnaps(dt: number): void {
 
 /** Starts keeping the words of `owner` (their container `face`) sharp when standing, smooth when moving. Returns the stop. */
 export function keepSharp(owner: Container, face: Container, ref: () => { x: number; y: number }): () => void {
-  if (!snaps.size) onFrame(stepSnaps);
+  if (!snapsHooked) {
+    snapsHooked = true;
+    onFrame(stepSnaps);
+  }
   const e: Snap = { owner, face, ref, a: 0, d: 0, tx: 0, ty: 0, still: 0 };
   snaps.add(e);
   return () => void snaps.delete(e);

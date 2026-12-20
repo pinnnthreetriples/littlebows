@@ -8,7 +8,7 @@ import { Container, Rectangle, type FederatedPointerEvent } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, top } from "../core/nav";
 import { acquire, release } from "../core/assets";
-import { onFrame } from "../core/loop";
+import { onFrame, setIdle } from "../core/loop";
 import { onCancel } from "../core/pointer";
 import { scrolls } from "../core/probe";
 import { haptic } from "../core/telegram";
@@ -400,9 +400,13 @@ class Staking implements Scene {
     parts.forEach((c, i) => tl.from(c, { y: c.y + C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
   }
 
+  /** the page stands and no stars fly: its ambient loops at 30 frames a second (core/loop.ts) */
+  private quiet = (): boolean => !this.flying && !this.dragging && this.target === null && Math.abs(this.vel) <= PM.scroll.minVel;
+
   enter(): void {
     this.texts();
     this.stops.push(
+      setIdle(this.quiet),
       onWallet((w) => !this.flying && this.showStars(w, false)),
       onStaking(() => this.readNow(false)),
       onLang(this.texts),

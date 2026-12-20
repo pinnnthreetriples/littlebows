@@ -64,6 +64,8 @@ export class Backdrop extends Container {
   /** `still`: the foyer stands still behind a game of its own (no sway, no motes, no wheel's shadow and glow) */
   constructor(o: { still?: boolean } = {}) {
     super({ label: "backdrop" });
+    // pictures only: a finger's move is never tested against them
+    this.eventMode = "none";
     this.far.texture = tex("bg_far");
     this.far.anchor.set(0.5, BD.far.anchorY);
     this.frame.texture = tex("bg_frame");

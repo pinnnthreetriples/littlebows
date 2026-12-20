@@ -81,9 +81,14 @@ function stripTex(w: number, h: number, pitch: number): Texture[] {
   return t;
 }
 
-/** the window's gold rim (a gradient over it, a fine dark line inside), painted once per size */
+/** the window's gold rim (a gradient over it, a fine dark line inside), painted once per size (kept: a new piece of the
+ *  shared atlas for every window opened filled its pages, which are never given back) */
+const rims = new Map<string, Texture>();
 function rimTex(s: number, rim: number): Texture {
-  return atlasPiece(s, s, (c) => {
+  const key = `${s.toFixed(2)}:${rim.toFixed(2)}`;
+  const had = rims.get(key);
+  if (had) return had;
+  const t = atlasPiece(s, s, (c) => {
     const r = s * F.rK, e = rim / 2, g = c.createLinearGradient(0, 0, s, s);
     for (const [at, col] of F.rim) g.addColorStop(at, rgba(col, 1));
     c.beginPath();
@@ -98,6 +103,8 @@ function rimTex(s: number, rim: number): Texture {
     c.strokeStyle = rgba(F.rimIn, 1);
     c.stroke();
   });
+  rims.set(key, t);
+  return t;
 }
 
 /** The film window: `size` px square around its origin. Alive by `update(t)` (seconds, the page's clock). Its piece plays

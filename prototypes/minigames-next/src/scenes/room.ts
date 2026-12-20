@@ -9,8 +9,8 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import type { Scene, Show } from "../core/nav";
-import { back, popOverlay, pushOverlay } from "../core/nav";
-import { onFrame } from "../core/loop";
+import { back, navBusy, popOverlay, pushOverlay } from "../core/nav";
+import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
@@ -244,8 +244,16 @@ class Room implements Scene {
   /** the wheel's arrival through the portal: its scale on top of the camera's */
   private arrive = { k: 1 };
 
+  /** nothing decisive moves (core/loop.ts setIdle: the room's ambient loops then run at 30 frames a second) */
+  private quiet = (): boolean => {
+    const S = this.wheel.S;
+    return !this.busy && !S.spinning && S.omega === 0 && !this.win && !this.opening && !this.openNow && !this.grab.held && !navBusy()
+      && this.fx.count === 0 && this.front.count === 0 && this.arrive.k >= 1;
+  };
+
   enter(params?: unknown): void {
     this.stops.push(onFrame(this.frame));
+    this.stops.push(setIdle(this.quiet));
     // the checks: where the sapphire is (its tap radius)
     probeHook("roomHub", () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: Math.max(R.hub.tap * this.st.s, R.hub.tapMin) }));
     probeHook("roomSpinShow", () => ({
