@@ -21,7 +21,27 @@ export let textRes = 1;
 let onContextGone: (() => void) | null = null;
 export const onGpuGone = (fn: () => void): void => void (onContextGone = fn);
 
+/** WebGL as the browser gives it now: a throwaway context, let go at once. */
+function glNow(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    const gl = (c.getContext("webgl2") ?? c.getContext("webgl")) as WebGLRenderingContext | null;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
+}
+const GL_TRIES = 6; // not-look: asks for WebGL before the start gives up
+const GL_WAIT_MS = 250; // not-look: between them
+/** A browser that refuses WebGL at the very first moment (its GPU process still starting) is asked again a few times:
+ *  Pixi asks once and keeps the answer, and without WebGL the start fails. */
+async function untilGl(): Promise<void> {
+  for (let i = 1; i < GL_TRIES && !glNow(); i++) await new Promise((r) => setTimeout(r, GL_WAIT_MS));
+}
+
 export async function createApp(host: HTMLElement): Promise<Application> {
+  await untilGl();
   app = new Application();
   textRes = resolutionFor();
   const l = layout();
