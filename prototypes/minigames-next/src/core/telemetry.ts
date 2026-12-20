@@ -120,6 +120,34 @@ function measureTextures(r: Renderer): void {
   texBytes = b;
 }
 
+/** A short look at the frames for the analytics (services/events.ts, a sampled session's first spin): only the gaps
+ *  between frames, into the same buffer; its stop gives their 95th percentile (ms) and count. Null while the full
+ *  measuring runs (the panel, the checks): it owns the frames then. */
+export function watchFrames(): (() => { p95: number; frames: number }) | null {
+  if (measuring) return null;
+  reset();
+  let last = 0;
+  setProbe({
+    frameStart(now) {
+      if (last) {
+        frameGap[head] = now - last;
+        head = (head + 1) % N;
+        if (filled < N) filled++;
+      }
+      last = now;
+    },
+    frameEnd() {},
+  });
+  return () => {
+    if (measuring) return { p95: 0, frames: 0 };
+    setProbe(null);
+    const out = { p95: pct(frameGap, filled, 95), frames: filled };
+    reset();
+    return out;
+  };
+}
+
+let measuring = false;
 let panel: HTMLDivElement | null = null;
 let startMeasuring: (() => void) | null = null;
 function showPanel(): void {
@@ -151,7 +179,6 @@ function paintPanel(): void {
 
 const BOT = import.meta.env.MODE === "bot";
 export function installTelemetry(app: Application): void {
-  let measuring = false;
   startMeasuring = () => {
     if (measuring) return;
     measuring = true;

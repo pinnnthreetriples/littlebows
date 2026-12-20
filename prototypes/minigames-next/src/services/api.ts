@@ -144,6 +144,8 @@ export interface ServerState {
   withdraw?: ServerWithdraw;
   /** the server takes the game's error reports (SENTRY_GAME_DSN set; services/errors.ts) */
   reports?: boolean;
+  /** the server takes the game's analytics events (POSTHOG_KEY set; services/events.ts) */
+  events?: boolean;
 }
 export type WithdrawState = "none" | "run" | "ready";
 /** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be
