@@ -41,6 +41,38 @@ let busy = false;
 export function register(s: Scene): void {
   scenes.set(s.id, s);
 }
+
+/** A scene whose code is a piece of its own, fetched the first time it is prepared (or ahead, by `fetch`): the start does not
+ *  download or run what the first screen does not show. A piece that cannot come fails its prepare like any other
+ *  (vite:preloadError: main.ts starts the page over). */
+export function lazy(id: string, budget: BudgetKind, load: () => Promise<Scene>): Scene & { fetch(): Promise<Scene> } {
+  let s: Scene | null = null;
+  let coming: Promise<Scene> | null = null;
+  const fetch = (): Promise<Scene> => (coming ??= load().then((x) => (s = x), (e: unknown) => {
+    coming = null;
+    throw e;
+  }));
+  return {
+    id,
+    get budget() {
+      return s?.budget ?? budget;
+    },
+    get root() {
+      return s?.root ?? null;
+    },
+    get dom() {
+      return s?.dom ?? null;
+    },
+    fetch,
+    async prepare(params) {
+      await (await fetch()).prepare?.(params);
+    },
+    enter: (params) => s?.enter(params),
+    leave: () => s?.leave(),
+    outro: (to) => s?.outro?.(to) ?? null,
+    dispose: () => s?.dispose?.(),
+  };
+}
 export const activeScene = (): Scene | null => active;
 export const depth = (): number => stack.length;
 /** a scene change is under way (its transition still plays): a new one would be refused */

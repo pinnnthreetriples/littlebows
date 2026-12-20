@@ -73,7 +73,8 @@ const ap = new AssetPack({
   logLevel: "warn",
   pipes: pixiPipes({
     resolutions: { high: 2, default: 1 },
-    compression: { webp: { quality: 90, alphaQuality: 95 }, png: false, jpg: false, avif: false },
+    // effort 6: the encoder tries harder (slower build), the same quality in fewer bytes
+    compression: { webp: { quality: 90, alphaQuality: 95, effort: 6 }, png: false, jpg: false, avif: false },
     texturePacker: {
       texturePacker: { nameStyle: "short", removeFileExtension: true, padding: 2, allowRotation: false, allowTrim: false },
       resolutionOptions: { maximumTextureSize: 2048 },
