@@ -17,7 +17,7 @@ from shop_bot.db.models.video_peek import VideoPeek
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import chest_rest, chests, peek
+from shop_bot.services.games import chest_rest, peek
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import TEST_TOKEN
@@ -25,7 +25,7 @@ from tests.webapp.chest_helpers import chest_row, owned, pick, to_the_video
 from tests.webapp.conftest import ADMIN, auth, open_game
 from tests.webapp.deck_helpers import give, moves, play
 
-pytestmark = pytest.mark.usefixtures("new_game_on", "chests_on")
+pytestmark = pytest.mark.usefixtures("new_game_on")
 TOKEN = "A" * 21 + "{}"
 
 
@@ -198,8 +198,8 @@ async def test_a_one_video_deck_carries_its_piece(
     config: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setitem(settings.DEFAULTS, chests.SWITCH, "0")  # one video as a card, not chests
-    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),))
+    # one video as a card: only an archive of fewer than three gives it (chests.py)
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),), links=2)
     body = await (await play(web, game_id, tier_id, deck=True)).json()
     assert [card["peek"] for card in body["cards"]] == [None]  # cut after the play
     lines, _, _ = await owned(sessionmaker, body["order_id"])

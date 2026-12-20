@@ -1,5 +1,5 @@
-"""The three chests of a one-video win in «🍀 Зона удачи» (services/games/chests.py): the switch and the
-price of «open all», picked from a short list; and the switch of the video preview
+"""The three chests of a one-video win in «🍀 Зона удачи» (services/games/chests.py; always on since
+2026-12-20): the price of «open all», picked from a short list; and the switch of the video preview
 (services/games/peek.py) with how many pieces are made."""
 
 from shop_bot.handlers.admin.common import panel
@@ -10,9 +10,9 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.games import chests, peek
 from shop_bot.services.render import Rendered, Rows
 
-ACTIONS = ("chests", "chests_price", "chests_set", "peek")
+ACTIONS = ("chests_price", "chests_set", "peek")
 ABOUT = (
-    "🧰 Сундуки (в новой игре): выигрыш 1 видео приходит как 3 закрытых сундука. Один "
+    "🧰 Сундуки (в новой игре): выигрыш 1 видео всегда приходит как 3 закрытых сундука. Один "
     "открывается бесплатно, все три — за звёзды с игрового счёта, или игрок продаёт их за 1 🔑."
 )
 PEEK_ABOUT = (
@@ -33,11 +33,9 @@ async def peek_line(ctx: Ctx) -> str:
 
 
 async def chests_block(ctx: Ctx) -> tuple[str, Rows]:
-    on = await ctx.uow.settings.get_bool(chests.SWITCH)
     price = await chests.price(ctx.uow)
     peeks = await peek.on(ctx.uow)
     rows: Rows = [
-        [cb(f"🧰 Сундуки за 1 видео: {'вкл' if on else 'выкл'}", game_cb("chests"))],
         [cb(f"🧰 Открыть все сундуки: ⭐ {price}", game_cb("chests_price"))],
         [cb(f"🎞 Предпоказ видео: {'вкл' if peeks else 'выкл'}", game_cb("peek"))],
     ]
@@ -47,9 +45,8 @@ async def chests_block(ctx: Ctx) -> tuple[str, Rows]:
 async def chests_action(ctx: Ctx, data: AdmCb) -> Rendered | None:
     """The price's list, or None once the switch or the price is changed: back to the list."""
     settings = ctx.uow.settings
-    if data.action in ("chests", "peek"):
-        key = chests.SWITCH if data.action == "chests" else peek.SWITCH
-        await settings.set(key, "0" if await settings.get_bool(key) else "1")
+    if data.action == "peek":
+        await settings.set(peek.SWITCH, "0" if await settings.get_bool(peek.SWITCH) else "1")
     elif data.action == "chests_set" and data.value.isdigit() and int(data.value) in chests.PRICES:
         await settings.set(chests.PRICE_KEY, data.value)
     elif data.action == "chests_price":
