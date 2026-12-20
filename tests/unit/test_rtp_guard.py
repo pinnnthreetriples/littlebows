@@ -48,6 +48,8 @@ def test_check_rtp_refuses_endless_chain_and_high_rtp() -> None:
 
 async def test_save_room_wheel_refuses_lossy_config_and_writes_nothing(uow: Uow) -> None:
     tier = await uow.games.main_tier()
+    for p in await uow.games.prizes(tier.id):
+        await uow.games.delete_prize(p.id)
     await uow.games.add_prize(tier.id, videos_count=1, weight=50, paid_weight=50)
     await uow.games.add_prize(tier.id, videos_count=0, weight=50, paid_weight=50)
     await uow.wallet.set_sectors([(10, 1), (0, 3), (5, 2), (2, 4)])

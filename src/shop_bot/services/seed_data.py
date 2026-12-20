@@ -1,7 +1,9 @@
 from shop_bot.services.seed_buttons import b, back
 from shop_bot.services.seed_games_pool import GAMES as GAMES
+from shop_bot.services.seed_games_pool import PAID_WEIGHTS as PAID_WEIGHTS
 from shop_bot.services.seed_games_pool import PRIZES as PRIZES
 from shop_bot.services.seed_games_pool import TIER_TITLE as TIER_TITLE
+from shop_bot.services.seed_games_pool import TRY_PAID_WEIGHTS as TRY_PAID_WEIGHTS
 from shop_bot.services.seed_games_pool import TRY_PRIZES as TRY_PRIZES
 from shop_bot.services.seed_premium import PREMIUM_SCREENS
 from shop_bot.services.seed_video_note import NOTE_SCREENS

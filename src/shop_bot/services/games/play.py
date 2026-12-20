@@ -33,7 +33,7 @@ from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.games.limits import Moment, play_odds
-from shop_bot.services.games.policy import Odds
+from shop_bot.services.games.policy import BOUGHT, Odds
 from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
 from shop_bot.services.games.roll import animation, pick_prize
@@ -264,7 +264,7 @@ async def _settle(
     )
     streak = await award(uow, user.id, spent.free_day) if spent.free_day else 0
     if draw.prize.tries_count > 0:
-        await uow.users.add_tries(user.id, draw.prize.tries_count, bonus=True)
+        await uow.users.add_tries(user.id, draw.prize.tries_count, bonus=spent.source != BOUGHT)
     row = GamePlay(
         user_id=user.id,
         game_id=draw.game.id,

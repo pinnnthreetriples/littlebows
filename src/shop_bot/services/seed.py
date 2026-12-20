@@ -69,12 +69,12 @@ async def _seed_pool(session: AsyncSession, game: Game) -> None:
     session.add(tier)
     await session.flush()
     session.add_all(
-        GamePrize(tier_id=tier.id, videos_count=videos, weight=weight, paid_weight=weight)
-        for videos, weight in data.PRIZES
+        GamePrize(tier_id=tier.id, videos_count=videos, weight=weight, paid_weight=paid_w)
+        for (videos, weight), paid_w in zip(data.PRIZES, data.PAID_WEIGHTS, strict=True)
     )
     session.add_all(
-        GamePrize(tier_id=tier.id, videos_count=0, tries_count=tries, weight=w, paid_weight=w)
-        for tries, w in data.TRY_PRIZES
+        GamePrize(tier_id=tier.id, videos_count=0, tries_count=tries, weight=w, paid_weight=paid_w)
+        for (tries, w), paid_w in zip(data.TRY_PRIZES, data.TRY_PAID_WEIGHTS, strict=True)
     )
 
 

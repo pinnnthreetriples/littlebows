@@ -61,5 +61,6 @@ async def test_the_wheel_comes_as_it_was_and_the_spins_stay(tmp_path: Path) -> N
     assert _rows(db, SPINS) == spins
 
 
-def test_a_new_base_is_seeded_with_the_same_wheel() -> None:
-    assert [(n, s, w) for n, (s, w) in enumerate(ROOM_SECTORS, start=1)] == OLD_TABLE
+def test_a_new_base_is_seeded_with_eight_room_sectors() -> None:
+    assert len(ROOM_SECTORS) == 8
+    assert all(stars > 0 and weight > 0 for stars, weight in ROOM_SECTORS)

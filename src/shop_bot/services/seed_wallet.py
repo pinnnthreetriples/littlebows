@@ -39,15 +39,17 @@ WALLET_SCREENS: dict[str, dict] = {
     },
 }
 
-# The secret room's star wheel as it shipped (services/games/room.py): (stars, weight) of the
-# sectors 1..8 in order (the owner may then have 4..12); 0 stars is «пусто». The migration x7roomwheel writes the same rows.
+# The secret room's star wheel (services/games/room.py): (stars, weight) of the sectors 1..8 in
+# order (the owner may then have 4..12). No empty sector: every key pays 100..10 000 stars
+# (average 129.60 stars/key; interleaved big/small for near-miss excitement). Paired with
+# `PAID_WEIGHTS` (seed_games_pool.py) at 25 stars/spin this keeps paid RTP around 45.7%.
 ROOM_SECTORS: tuple[tuple[int, int], ...] = (
-    (100, 1),
-    (0, 30),
-    (5, 25),
-    (20, 10),
-    (2, 30),
-    (30, 6),
-    (10, 15),
-    (50, 3),
+    (10000, 2),
+    (100, 6800),
+    (200, 450),
+    (125, 1600),
+    (750, 60),
+    (150, 900),
+    (2500, 28),
+    (350, 160),
 )

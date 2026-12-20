@@ -16,7 +16,16 @@ from tests.webapp.deck_helpers import give, moves
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
 PATH = "/api/admin/room"
-SHIPPED = [(100, 1), (0, 30), (5, 25), (20, 10), (2, 30), (30, 6), (10, 15), (50, 3)]
+SHIPPED = [
+    (10000, 2),
+    (100, 6800),
+    (200, 450),
+    (125, 1600),
+    (750, 60),
+    (150, 900),
+    (2500, 28),
+    (350, 160),
+]
 EDITED = [(1, 0), (2, 0), (3, 1), (4, 0), (5, 0), (6, 3), (7, 0), (8, 0)]
 
 
@@ -50,7 +59,7 @@ async def test_the_owner_reads_the_shipped_wheel_with_chances(web: TestClient) -
     assert [(s["id"], s["stars"], s["weight"]) for s in body["sectors"]] == [
         (n, s, w) for n, (s, w) in enumerate(SHIPPED, start=1)
     ]
-    assert body["sectors"][0]["chance"] == 0.83 and body["sectors"][1]["chance"] == 25.0
+    assert body["sectors"][0]["chance"] == 0.02 and body["sectors"][1]["chance"] == 68.0
     assert round(sum(s["chance"] for s in body["sectors"])) == 100
     assert (body["spin_price"], body["packs"]) == (25, [50, 100, 250, 500])
     assert body["limits"] == {
@@ -112,7 +121,7 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
     monkeypatch.setattr(room, "_RNG", Fixed(7))
     spin = {"request_id": "spin-req-0001"}
     before = await (await web.post("/api/room/spin", headers=auth(), json=spin)).json()
-    assert (before["index"], before["stars"]) == (7, 50)
+    assert (before["index"], before["stars"]) == (7, 350)
     assert (await _put(web, _body())).status == 200
     wheel = Fixed(5)
     monkeypatch.setattr(room, "_RNG", wheel)
@@ -124,10 +133,10 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
     assert await (await web.post("/api/room/spin", headers=auth(), json=spin)).json() == {
         **before,
         "keys": 0,
-        "stars_balance": 56,
+        "stars_balance": 356,
     }  # the replay of the old spin: its sector and stars as recorded
     assert await moves(sessionmaker) == [
-        ("win", 50, before["spin_id"]),
+        ("win", 350, before["spin_id"]),
         ("win", 6, after["spin_id"]),
     ]
 

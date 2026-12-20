@@ -35,7 +35,7 @@ DEFAULTS: dict[str, str] = {
     "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars
     "withdraw_days": "21",  # the stars withdrawal's window, in days (services/games/withdraw.py)
-    "withdraw_min": "100",  # the least balance that can be withdrawn, in game stars
+    "withdraw_min": "500",  # the least balance that can be withdrawn, in game stars
     "luck_reminder_enabled": "1",
     # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
     "newbie_ping_no_luck": "1",

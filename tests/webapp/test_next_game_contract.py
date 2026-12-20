@@ -245,7 +245,7 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=300)
+    await give(sessionmaker, keys=1, stars=600)
     opened = await web.post("/api/room/enter", headers=auth(), json={})
     assert (await opened.json())["opened_now"] is True
     check((await opened.json())["withdraw"], "ServerWithdraw")
@@ -258,7 +258,7 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
         await session.commit()
     taken = await web.post("/api/withdraw", headers=auth(), json={"request_id": "next-wd-000001"})
     body = await taken.json()
-    assert taken.status == 200 and body["amount"] == 300
+    assert taken.status == 200 and body["amount"] == 600
     check(body["withdraw"], "ServerWithdraw")
 
 
