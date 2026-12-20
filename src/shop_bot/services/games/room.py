@@ -9,6 +9,7 @@ import random
 import secrets
 from typing import Any
 
+from shop_bot import analytics
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -72,6 +73,7 @@ async def spin(
         )
         if stars > 0:
             await uow.wallet.change(user_id, stars, "win", made.id)
+        analytics.on_commit(uow, user_id, "room_spin", {"stars": stars})  # one key spent
         await uow.commit()
         return await _body(uow, made)
     except BaseException:  # Includes validation and cancellation: never leave a writer lock open.

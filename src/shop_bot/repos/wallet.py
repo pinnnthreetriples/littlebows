@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime
 
 from sqlalchemy import case, func, select, update
@@ -15,8 +16,11 @@ class WalletRepo:
     """The player's keys and stars of the secret room. Every change of the star balance goes
     through `change`, which writes its ledger row in the same transaction."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self, session: AsyncSession, on_move: Callable[[StarMove], None] | None = None
+    ) -> None:
         self.session = session
+        self.on_move = on_move  # told of every ledger row written (the unit of work's analytics)
 
     async def _reload(self, user_id: int) -> None:
         user = await self.session.get(User, user_id)
@@ -54,6 +58,8 @@ class WalletRepo:
         self.session.add(move)
         await self.session.flush()
         await self._reload(user_id)
+        if self.on_move is not None:
+            self.on_move(move)
         return move
 
     async def clawback(self, user_id: int, amount: int, ref: int) -> tuple[int, int]:
