@@ -76,8 +76,26 @@
     anims.forEach(function (a) { a.play(); });
   }
   setTimeout(go, D.artWaitMs);
+  // Where an animation really is. The compositor runs the bulbs on its own clock while the game's script holds the page; the
+  // page's clock (document.timeline, and so a.currentTime) stands still at the last frame until the script lets go, seconds on a
+  // phone. Read that late, a time is behind what the screen shows: a speed or a start set from it took the lit bulbs back
+  // (owner 2026-12-21, «огоньки сначала появляются потом откатываются и снова зажигаются»). performance.now() is the same
+  // clock as the timeline's, and current.
+  function at(a) {
+    var t = a.currentTime || 0;
+    return a.playState === "running" && a.startTime !== null ? Math.max(t, (performance.now() - a.startTime) * a.playbackRate) : t;
+  }
+  // The chase's speed, set only when it changes: each running animation keeps the moment it has reached on the screen
+  var speed = 1;
   function rate(r) {
-    anims.forEach(function (a) { if (a.updatePlaybackRate) a.updatePlaybackRate(r); else a.playbackRate = r; });
+    if (r === speed) return;
+    speed = r;
+    anims.forEach(function (a) {
+      if (a.playState === "finished") return;
+      var run = a.playState === "running" && a.startTime !== null, t = at(a);
+      a.playbackRate = r;
+      if (run) a.startTime = performance.now() - t / r;
+    });
   }
   function light(x) {
     if (x <= p) return;
@@ -85,7 +103,7 @@
     root.style.setProperty("--d", (1 - p).toFixed(3));
     if (ended) return;
     // where the chase should be for this much loading: a chase behind it runs on faster, one far ahead slows down
-    var want = (Math.min(p, D.cap) / D.cap) * T, now = room.currentTime || 0;
+    var want = (Math.min(p, D.cap) / D.cap) * T, now = at(room);
     rate(want > now + D.catchMs ? D.fast : now > want + T * D.aheadShare ? D.slowRate : 1);
   }
   function creep() {
@@ -100,13 +118,14 @@
     // the bulbs the chase has not reached yet come on now, one pair every bulbMs, after those it has; the room comes to full light
     // over that time, then the halos go back to the home's size
     var started = [], k = null, n = 0;
-    chase.forEach(function (c) { if ((c[1].currentTime || 0) >= c[2]) started.push(c[0]); else c[1].cancel(); });
+    chase.forEach(function (c) { if (at(c[1]) >= c[2]) started.push(c[0]); else c[1].cancel(); });
     bulbs.forEach(function (el) {
       if (started.indexOf(el) >= 0) return;
       if (el.dataset.k !== k) { n++; k = el.dataset.k; }
       popAt(el, n * D.bulbMs);
     });
-    var run = n * D.bulbMs + D.popMs, op = +getComputedStyle(dark).opacity;
+    // the room's light where the screen has it (its animation is linear), not the style of the page's last frame
+    var run = n * D.bulbMs + D.popMs, op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
     room.cancel();
     dark.style.opacity = "0";
     dark.animate([{ opacity: op }, { opacity: 0 }], { duration: run, easing: "ease-in-out" });
