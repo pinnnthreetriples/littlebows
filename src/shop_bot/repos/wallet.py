@@ -159,22 +159,38 @@ class WalletRepo:
     async def payout(self, payout_id: int) -> Payout | None:
         return await self.session.get(Payout, payout_id)
 
-    async def payouts(self, status: str, limit: int) -> list[tuple[Payout, str, str]]:
+    async def claim_payout(self, payout_id: int, sent_at: datetime) -> bool:
+        """Atomically marks a 'new' payout as 'sent'; False if already sent or missing."""
+        result = await self.session.execute(
+            update(Payout)
+            .where(Payout.id == payout_id, Payout.status == "new")
+            .values(status="sent", sent_at=sent_at)
+            .execution_options(synchronize_session=False)
+        )
+        return getattr(result, "rowcount", 0) == 1
+
+    async def payouts(
+        self, status: str, limit: int, offset: int = 0
+    ) -> list[tuple[Payout, str, str]]:
         """The payouts in `status`, newest first, with the player's first name and username."""
         stmt = (
             select(Payout, User.first_name, func.coalesce(User.username, ""))
             .join(User, User.id == Payout.user_id)
             .where(Payout.status == status)
             .order_by(Payout.id.desc())
+            .offset(offset)
             .limit(limit)
         )
         return [
             (p, str(name), str(nick)) for p, name, nick in (await self.session.execute(stmt)).all()
         ]
 
-    async def payouts_waiting(self) -> int:
-        stmt = select(func.count()).select_from(Payout).where(Payout.status == "new")
+    async def payouts_count(self, status: str) -> int:
+        stmt = select(func.count()).select_from(Payout).where(Payout.status == status)
         return int(await self.session.scalar(stmt) or 0)
+
+    async def payouts_waiting(self) -> int:
+        return await self.payouts_count("new")
 
     async def withdraw_ready(
         self, started_before: datetime, least: int, limit: int

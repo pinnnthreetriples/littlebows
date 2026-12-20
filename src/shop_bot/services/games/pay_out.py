@@ -5,6 +5,8 @@ and tells the owner, whose button «Отправил» (handlers/admin/payouts.p
 owner has sent the stars by hand. An automatic sending replaces this function's body; the game,
 the texts and the window's rules (withdraw.py) do not depend on it."""
 
+import logging
+
 from aiogram import Bot
 
 from shop_bot.config import Settings
@@ -14,6 +16,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.notify import to_admins, who
 
+logger = logging.getLogger(__name__)
 SECTION = "payouts"
 
 
@@ -29,7 +32,10 @@ async def pay_out(
     payout = await uow.wallet.add_payout(user_id, amount, request_id)
     await uow.commit()
     text = f"💸 Вывод звёзд\n{await who(uow, user_id)}\nСумма: ⭐ {amount}"
-    await to_admins(
-        uow, bot, config, text, [[cb("✅ Отправил", sent_button(payout.id), "success")]]
-    )
+    try:
+        await to_admins(
+            uow, bot, config, text, [[cb("✅ Отправил", sent_button(payout.id), "success")]]
+        )
+    except Exception as error:
+        logger.exception("Failed to notify admins about payout %s: %s", payout.id, error)
     return payout
