@@ -16,7 +16,7 @@ The body of `state` (the contract of GET /api/state):
              `sector` is an index in this list)
     tries: balance (tries left: won and bought together), price_cents, price_stars, packs[]: count, cents, stars
     reminder: on (the player wants it), enabled (the owner has it on)
-    recent_wins[]: who, product_name
+    recent_wins[]: who, product_name (only while the new game is closed: its page has wins_feed)
     The new game's fields, only while it is open to the player (new_game.is_open):
     keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
     wallet: play, out (the two accounts of `stars`: bought, only to play with; won, can be taken out)
@@ -184,7 +184,6 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     tiers_of = await uow.games.tiers_of([g.id for g in listed], only_enabled=True)
     prizes_of = await uow.games.prizes_of([t.id for ts in tiers_of.values() for t in ts])
     games = [_game_json(g, tiers_of, prizes_of, day) for g in listed]
-    wins = await uow.games.recent_wins(RECENT_WINS)
     user = await uow.users.get(user_id)
     prices = (
         int_of("game_try_price_cents", cfg["game_try_price_cents"]),
@@ -197,10 +196,12 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
             "on": bool(user and user.luck_reminder),
             "enabled": cfg["luck_reminder_enabled"] == "1",
         },
-        "recent_wins": [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins],
     }
     if new_game:
         body |= await _new_game_json(uow, user, user_id, prices[1], cfg[PACKS_KEY])
+    else:
+        wins = await uow.games.recent_wins(RECENT_WINS)
+        body["recent_wins"] = [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins]
     return body
 
 

@@ -12,7 +12,7 @@ from tests.webapp.conftest import ADMIN, PLAYER, auth
 
 # what only the owner's code may name: the hidden limits, the weights of bought tries, the scenarios
 SECRETS = ("week_video_cap", "day_bonus_cap", "week_video_budget", "paid_weight", "scenarios")
-HOME = f"/next/v/{next_game.VERSION}/"
+HOME = next_game.PAGE
 IMPORTS = re.compile(r"""\bfrom\s*["']([^"']+)["']""")
 
 
@@ -60,7 +60,7 @@ async def test_an_admin_imports_the_editor_with_the_signed_key(web: TestClient) 
     assert shared and all(name.startswith("../assets/") for name in shared), shared
     for name in shared:
         assert (await web.get(HOME + name.removeprefix("../"))).status == 200, name
-    # a page of an earlier deploy asks under its own version; a file it does not have is a 404
+    # a page of an earlier build asks under its own version; a file it does not have is a 404
     old = "/next/v/000000000000/owner/"
     assert (await web.get(old + _name(), params={"k": key})).status == 200
     for missing in (f"{old}owner-gone.js", f"{HOME}owner/..%2Findex.html"):
