@@ -81,7 +81,7 @@ function panel(): void {
     placeNow();
     play();
   };
-  const levels: [string, PrizeKind | null, 0 | 1 | 2 | 3][] = [["мимо", "empty", 0], ["обычный", null, 0], ["редкий", null, 1], ["эпик", null, 2], ["легенда", null, 3]];
+  const levels: [string, PrizeKind | null, 0 | 1 | 2 | 3][] = [["мимо", "empty", 0], ["редкий", null, 1], ["эпик", null, 2], ["легенда", null, 3]];
   const r1 = line();
   for (const [name, k, r] of levels) btn(r1, name, k === "empty" ? P.kind === "empty" : P.kind !== "empty" && P.rarity === r, () => set(k ? { kind: k } : { rarity: r, kind: P.kind === "empty" ? "video" : P.kind }));
   const r2 = line();

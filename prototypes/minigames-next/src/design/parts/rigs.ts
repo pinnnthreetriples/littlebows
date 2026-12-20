@@ -5,6 +5,10 @@ export const rigsLook = {
   /** the time since a prize was called that means "at rest" (as the wheel's idle prizes) */
   rest: 99,
   /** every layer: [picture, size in px] */
+  /** a prize shown bigger than on the wheel takes parts baked at its size: the next step of `grain` up (`slack` of a
+   *  step over is let go), at most `max` times the wheel's. The parts' lists are checked by playing every rig's show of
+   *  `show` s in ticks of `tick` s, its running clock `clock` times faster (every twinkle comes up) */
+  fine: { grain: 0.05, slack: 0.1, max: 1.6, show: 6, tick: 0.04, clock: 7.3 },
   parts: {
     body: ["pc_body", 124], stick: ["pc_stick", 124], play: ["pc_play", 34], spark: ["pc_spark", 44],
     tag: ["pt_tag", 84], ringp: ["pt_ring", 46], pct: ["pt_pct", 46], coin: ["pt_coin", 26],

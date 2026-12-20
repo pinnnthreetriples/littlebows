@@ -4,7 +4,7 @@
 import gsap from "gsap";
 import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
-import { grade, raysArt, rigOf, toneOf, type Prize, type Rig } from "../../design/catalog";
+import { grade, raysArt, rigOf, rigScale, toneOf, type Prize, type Rig } from "../../design/catalog";
 import { grid, palette, rgba } from "../../design/tokens";
 import { homeLook } from "../../design/parts/home";
 import { haptic } from "../../core/telegram";
@@ -22,7 +22,7 @@ import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
 import { getWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
-import { drawRig } from "./rigs";
+import { drawRig, fineStep, fineSteps } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
 import { winLook as W } from "../../design/parts/win";
 const LK = W.draw;
@@ -39,7 +39,7 @@ export interface HeroFrom { x: number; y: number; s: number; rot?: number; rig?:
 /** The hero's size over the rig's own and its drop (rig units), per rig */
 function heroFit(rig: Rig): { hk: number; yo: number } {
   const F = W.fx;
-  const hk = rig === "chest" ? F.chest.k : rig === "stack" ? F.stack.k : F.plain.k;
+  const hk = rig === "chest" ? F.chest.k : rig === "stack" ? F.stack.k : rig === "tag" || rig === "tagBig" ? F.tag.k : F.plain.k;
   const yo = rig === "chest" ? F.chest.yo : rig === "stack" ? F.stack.yo : rig === "clapper" ? F.clapper.yo : F.plain.yo;
   return { hk, yo: yo * F.yoK };
 }
@@ -92,6 +92,8 @@ export class WinWindow {
   /** the ribbon's resting y on the stage (lower on a small screen: clear of the back arrow and the cross) */
   private ribbonY: number = W.layout.ribbon.y;
   private miss: boolean;
+  /** the prize's parts are baked this many times finer than the wheel's: at the size the window shows them */
+  private fine = 1;
 
   /** `stage`: the scale the 390 × 700 stage is drawn at (under 1 on a small window: the small lines grow back to
    *  legible.px on the screen) */
@@ -103,8 +105,11 @@ export class WinWindow {
     const top = Math.max(0, this.screenH - homeLook.comp.stageH * this.stage) / 2;
     this.ribbonY = Math.max(W.layout.ribbon.y, (W.layout.ribbon.clear - top) / this.stage);
     // a miss's box (and its butterfly) goes down with the lowered ribbon
-    this.hy += this.miss ? DR.miss + this.ribbonY - W.layout.ribbon.y : p.kind === "ticket" ? DR.ticket : p.kind === "stars" ? DR.stars : 0;
-    this.tier = this.miss ? 0 : p.rarity;
+    this.hy += DR[p.kind] + (this.miss ? this.ribbonY - W.layout.ribbon.y : 0);
+    this.tier = this.miss ? 0 : Math.max(LK.WinWindow.minTier, p.rarity);
+    this.fine = heroFine(p, this.stage);
+    // whatever a game that knew its end did not make ahead (winAhead) is made now, before the show starts
+    for (const bake of fineSteps(rigOf(p), this.fine)) bake();
     const tone = toneOf(p);
     // dark room
     this.dark.rect(W.layout.darkFrom, W.layout.darkFrom, W.layout.darkSize, W.layout.darkSize).fill({ color: palette.ink6, alpha: W.layout.darkAlpha });
@@ -604,7 +609,7 @@ export class WinWindow {
     const period = F.period.miss;
     // a win's prize plays its own show once, at the burst (it played again every 3.4 s: owner 2026-12-19, «дёргается»)
     const tau = this.miss ? tt % period : this.callT ? tt - this.callT : LK.update.k3;
-    drawRig(P, rig, tau, 1, tt);
+    drawRig(P, rig, tau, 1, tt, this.fine);
     P.restore();
     P.end();
     const TR = W.motion.hit.trail;
@@ -676,6 +681,8 @@ export class WinWindow {
   }
 }
 
+/** how much finer than the wheel's the window's prize is baked: as big as it stands there on a stage drawn at `stage` */
+const heroFine = (p: Prize, stage: number): number => fineStep(rigScale[rigOf(p)] * heroFit(rigOf(p)).hk * stage);
 /** the ribbon's word */
 const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
 /** the lit button under the prize; on a small window it grows with its word (one share of the word to the glass at every size) */
@@ -690,6 +697,7 @@ export function winAhead(info: WinInfo, stage: number): (() => void)[] {
   const p = info.prize, gone = (c: Container) => c.destroy({ children: true, context: true });
   return [
     () => void roundRays(raysArt[toneOf(p)]), () => void roundRays("winrays"),
+    ...fineSteps(rigOf(p), heroFine(p, stage)),
     () => gone(new Ribbon(titleOf(p), toneOf(p))),
     ...(p.kind === "video" ? [() => gone(label(tr("win.videosWait"), "good", { shown: stage }))] : []),
     ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),
