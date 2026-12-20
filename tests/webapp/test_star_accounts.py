@@ -70,14 +70,18 @@ async def test_a_withdrawal_takes_the_won_stars_alone(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=MIN + 300, out=MIN + 50)
-    await deposit(sessionmaker)
+    await deposit(sessionmaker, stars=50, wager=MIN + 50)
     await window(sessionmaker, DAYS + 1)
     assert (await state(web))["available"] == MIN + 50
     resp = await take(web)
     body = await resp.json()
     assert resp.status == 200 and (body["amount"], body["stars_balance"]) == (MIN + 50, 250)
     assert await _accounts(sessionmaker) == (250, 0)
-    assert await moves(sessionmaker) == [("topup", 50, 1), ("withdraw", -(MIN + 50), None)]
+    assert await moves(sessionmaker) == [
+        ("topup", 50, 1),
+        ("spin", -(MIN + 50), 1),
+        ("withdraw", -(MIN + 50), None),
+    ]
 
 
 async def test_bought_stars_do_not_reach_the_minimum(

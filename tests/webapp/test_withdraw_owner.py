@@ -77,7 +77,7 @@ async def test_the_day_21_message_goes_once_per_window(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=300)
-    await deposit(sessionmaker)
+    await deposit(sessionmaker, stars=50, wager=300)
     await window(sessionmaker, DAYS - 1)
     assert await _notify(sessionmaker, bot, config) == 0  # the days are not over
     await window(sessionmaker, DAYS + 1)

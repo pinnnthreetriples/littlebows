@@ -1,9 +1,8 @@
 """Sending the withdrawn stars to the player.
 
-`pay_out` is the one place that knows how they get there: today it writes the payout (status «new»)
-and tells the owner, whose button «Отправил» (handlers/admin/payouts.py) marks it «sent» once the
-owner has sent the stars by hand. An automatic sending replaces this function's body; the game,
-the texts and the window's rules (withdraw.py) do not depend on it."""
+`pay_out` writes the payout (status «new»), commits, and then notifies admins with an antifraud
+dossier (best-effort, so a dossier failure never blocks the withdrawal). Admins can mark it
+«sent», reject & refund back to `game_stars_out`, or reject & ban in one click."""
 
 import logging
 
@@ -15,10 +14,14 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.antifraud import build_dossier, format_dossier
+from shop_bot.services.i18n import BASE, mark, t, using
+from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.notify import to_admins, who
+from shop_bot.services.render import Rendered
 
 logger = logging.getLogger(__name__)
 SECTION = "payouts"
+REFUNDED_NOTICE = mark("Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.")
 
 
 def sent_button(payout_id: int) -> str:
@@ -29,20 +32,39 @@ def reject_button(payout_id: int) -> str:
     return AdmCb(section=SECTION, action="reject", item_id=payout_id).pack()
 
 
+def ban_button(payout_id: int) -> str:
+    return AdmCb(section=SECTION, action="ban", item_id=payout_id).pack()
+
+
+async def notify_refunded(uow: Uow, bot: Bot, user_id: int, amount: int) -> None:
+    """Informs the player that a rejected withdrawal was returned to their balance."""
+    user = await uow.users.get(user_id)
+    lang = user.lang if user is not None and user.lang else BASE
+    try:
+        with using(lang):
+            await send_screen(bot, user_id, Rendered(text=t(REFUNDED_NOTICE, amount=amount)))
+    except (MessengerError, OSError) as error:
+        logger.warning("Failed to notify %s about refunded payout: %s", user_id, error)
+
+
 async def pay_out(
     uow: Uow, bot: Bot, config: Settings, user_id: int, amount: int, request_id: str
 ) -> Payout:
-    """Writes the payout of `amount` stars (the caller's changes of the same transaction go with
-    it: it commits) and tells the owner with an antifraud dossier."""
+    """Writes the payout of `amount` stars, commits first, then notifies admins with a dossier."""
     payout = await uow.wallet.add_payout(user_id, amount, request_id)
-    dossier = await build_dossier(uow, user_id, amount)
     await uow.commit()
-    text = f"💸 Вывод звёзд\n{await who(uow, user_id)}\nСумма: ⭐ {amount}\n\n{format_dossier(dossier)}"
+    dossier_block = ""
+    try:
+        dossier_block = f"\n\n{format_dossier(await build_dossier(uow, user_id, amount))}"
+    except Exception as error:
+        logger.exception("Failed to build antifraud dossier for payout %s: %s", payout.id, error)
+    text = f"💸 Вывод звёзд\n{await who(uow, user_id)}\nСумма: ⭐ {amount}{dossier_block}"
     buttons = [
+        [cb("✅ Отправил", sent_button(payout.id), "success")],
         [
-            cb("✅ Отправил", sent_button(payout.id), "success"),
-            cb("🚫 Отклонить", reject_button(payout.id), "danger"),
-        ]
+            cb("↩️ Вернуть ⭐", reject_button(payout.id)),
+            cb("⛔ Отклонить и бан", ban_button(payout.id), "danger"),
+        ],
     ]
     try:
         await to_admins(uow, bot, config, text, buttons)

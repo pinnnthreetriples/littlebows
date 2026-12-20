@@ -9,7 +9,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import profile
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, user_row
-from tests.webapp.withdraw_helpers import DAYS, MIN, enter, ready, state, take, window
+from tests.webapp.withdraw_helpers import DAYS, MIN, deposit, enter, ready, state, take, window
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 DAY = 86400
@@ -26,6 +26,8 @@ async def test_without_a_window_the_state_is_none(
         "min": MIN,
         "available": 0,
         "ask": False,
+        "need_deposit": True,
+        "wager_left": MIN,
     }
 
 
@@ -61,6 +63,7 @@ async def test_the_three_states_and_the_seconds_left(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=MIN + 50)
+    await deposit(sessionmaker, stars=50, wager=MIN + 50)
     await window(sessionmaker, 20)
     run = await state(web)
     assert run["state"] == "run" and DAY - 5 <= run["left"] <= DAY and run["available"] == 0
@@ -77,7 +80,7 @@ async def test_the_minimum_is_the_edge(web: TestClient, sessionmaker: async_sess
     resp = await take(web)
     assert resp.status == 400 and (await resp.json())["error"] == "below_min"
     assert (await user_row(sessionmaker)).game_stars == MIN - 1
-    assert await moves(sessionmaker) == [("topup", 50, 1)]
+    assert await moves(sessionmaker) == [("topup", 50, 1), ("spin", -MIN, 1)]
     await give(sessionmaker, keys=1, stars=MIN)
     resp = await take(web, "wd-req-00002")
     body = await resp.json()
@@ -107,7 +110,11 @@ async def test_a_repeated_request_takes_nothing_more(
     await give(sessionmaker, keys=1, stars=40)  # the same id must not take these
     assert (await take(web)).status == 200
     assert (await user_row(sessionmaker)).game_stars == 40
-    assert await moves(sessionmaker) == [("topup", 50, 1), ("withdraw", -250, None)]
+    assert await moves(sessionmaker) == [
+        ("topup", 50, 1),
+        ("spin", -250, 1),
+        ("withdraw", -250, None),
+    ]
 
 
 async def test_another_players_request_id_is_refused(
@@ -118,7 +125,11 @@ async def test_another_players_request_id_is_refused(
     assert (await take(web)).status == 200
     resp = await web.post("/api/withdraw", headers=auth(ADMIN), json={"request_id": "wd-req-00001"})
     assert resp.status == 400
-    assert await moves(sessionmaker) == [("topup", 50, 1), ("withdraw", -250, None)]
+    assert await moves(sessionmaker) == [
+        ("topup", 50, 1),
+        ("spin", -250, 1),
+        ("withdraw", -250, None),
+    ]
 
 
 async def test_after_a_withdrawal_a_new_window_starts_at_the_next_entry(
@@ -157,7 +168,11 @@ async def test_the_history_shows_the_withdrawal(
     await ready(sessionmaker, stars=130)
     await take(web)
     page = await (await web.get("/api/wallet/history", headers=auth())).json()
-    assert [(i["kind"], i["amount"]) for i in page["items"]] == [("withdraw", -130), ("topup", 50)]
+    assert [(i["kind"], i["amount"]) for i in page["items"]] == [
+        ("withdraw", -130),
+        ("spin", -130),
+        ("topup", 50),
+    ]
 
 
 async def test_a_bad_request_id_is_refused(
@@ -171,6 +186,7 @@ async def test_a_bad_request_id_is_refused(
 async def test_the_profile_line_follows_the_window(sessionmaker: async_sessionmaker) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=70)
+    await deposit(sessionmaker, stars=50, wager=MIN)
 
     async def found() -> profile.Withdrawal | None:
         async with sessionmaker() as session:

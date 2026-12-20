@@ -1,5 +1,5 @@
-"""Withdrawal antifraud: deposit/wager gate, hashed IP/device signal matching, payout dossier,
-reject button, and zb2antifraud migration."""
+"""Withdrawal antifraud: deposit/wager gate, state flags, HMAC IP+device pair matching,
+best-effort hourly signal logging, payout dossier resilience, and zb2antifraud migration."""
 
 import asyncio
 import sqlite3
@@ -17,14 +17,21 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.db.models.room import Payout, StarMove
-from shop_bot.repos.uow import Uow
-from shop_bot.services.games.pay_out import reject_button, sent_button
+from shop_bot.services.games import pay_out as pay_out_mod
+from shop_bot.services.games.antifraud import signal_hash
+from shop_bot.services.games.pay_out import ban_button, reject_button, sent_button
+from shop_bot.webapp import middleware as mw
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, user_row
-from tests.webapp.withdraw_helpers import DAYS, MIN, deposit, take, window
+from tests.webapp.withdraw_helpers import DAYS, MIN, deposit, state, take, window
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
+
+
+@pytest.fixture(autouse=True)
+def clear_signal_cache() -> None:
+    mw._SIGNAL_SEEN.clear()
 
 
 def _sent(bot: Bot, chat_id: int) -> list:
@@ -34,72 +41,108 @@ def _sent(bot: Bot, chat_id: int) -> list:
     ]
 
 
-async def test_zero_deposit_player_is_refused_withdrawal(
+async def _payouts(maker: async_sessionmaker) -> list[Payout]:
+    async with maker() as session:
+        return list(await session.scalars(select(Payout).order_by(Payout.id)))
+
+
+def test_signal_hash_uses_hmac_secret() -> None:
+    assert signal_hash("203.0.113.1", "sec-a") != signal_hash("203.0.113.1", "sec-b")
+    assert signal_hash("  203.0.113.1 ", "sec-a") == signal_hash("203.0.113.1", "sec-a")
+    assert signal_hash("", "sec-a") == ""
+
+
+async def test_zero_deposit_player_is_refused_and_state_exposes_gate(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=MIN + 50)
     await window(sessionmaker, DAYS + 1)
+    wd = await state(web)
+    assert wd["need_deposit"] is True and wd["wager_left"] == MIN + 50 and wd["available"] == 0
     resp = await take(web)
     body = await resp.json()
     assert resp.status == 400 and body["error"] == "deposit_required"
     assert (await user_row(sessionmaker)).game_stars == MIN + 50
 
 
-async def test_wager_gate_blocks_until_required_play_volume_is_reached(
+async def test_default_1x_wager_gate_blocks_until_required_play_volume_is_reached(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=200)
     await deposit(sessionmaker, stars=50)
     await window(sessionmaker, DAYS + 1)
-    async with sessionmaker() as session:
-        await Uow(session).settings.set("withdraw_wager_x", "2")
-        await session.commit()
+    wd = await state(web)
+    assert wd["need_deposit"] is False and wd["wager_left"] == 200 and wd["available"] == 0
     resp = await take(web, "wager-req-001")
     body = await resp.json()
-    assert resp.status == 400 and body["error"] == "wager_required" and "400" in body["message"]
+    assert resp.status == 400 and body["error"] == "wager_required" and "200" in body["message"]
     async with sessionmaker() as session:
-        session.add(StarMove(user_id=PLAYER, amount=-400, kind="spin", ref=1))
+        session.add(StarMove(user_id=PLAYER, amount=-200, kind="spin", ref=1))
         await session.commit()
     ok = await take(web, "wager-req-002")
     assert ok.status == 200 and (await ok.json())["amount"] == 200
 
 
-async def test_client_signals_link_shared_ip_and_appear_in_payout_dossier(
+async def test_pair_matching_avoids_single_ua_false_positive_and_flags_pair_and_linked_payout(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
     await open_game(sessionmaker)
-    shared = {
+    same_ua_diff_ip = {
+        "CF-Connecting-IP": "198.51.100.99",
+        "User-Agent": "TelegramAndroid/11.0",
+        "Accept-Language": "ru-RU",
+    }
+    shared_pair = {
         "CF-Connecting-IP": "203.0.113.42",
         "User-Agent": "TelegramAndroid/11.0",
         "Accept-Language": "ru-RU",
     }
-    assert (await web.get("/api/state", headers={**auth(PLAYER), **shared})).status == 200
-    assert (await web.get("/api/state", headers={**auth(PLAYER + 1), **shared})).status == 200
+    # User PLAYER+1 shares only UA (different IP) -> should NOT flag
+    assert (
+        await web.get("/api/state", headers={**auth(PLAYER + 1), **same_ua_diff_ip})
+    ).status == 200
+    # User PLAYER+2 shares BOTH IP and UA and already has a payout -> SHOULD flag
+    assert (await web.get("/api/state", headers={**auth(PLAYER + 2), **shared_pair})).status == 200
+    assert (await web.get("/api/state", headers={**auth(PLAYER), **shared_pair})).status == 200
+    async with sessionmaker() as session:
+        session.add(Payout(user_id=PLAYER + 2, amount=150, status="sent", request_id="prev-wd-1"))
+        await session.commit()
     await give(sessionmaker, keys=1, stars=300)
-    await deposit(sessionmaker, stars=50)
+    await deposit(sessionmaker, stars=50, wager=300)
     await window(sessionmaker, DAYS + 1)
     resp = await web.post(
-        "/api/withdraw", headers={**auth(PLAYER), **shared}, json={"request_id": "af-req-0001"}
+        "/api/withdraw", headers={**auth(PLAYER), **shared_pair}, json={"request_id": "af-req-0001"}
     )
     assert resp.status == 200
     [msg] = _sent(bot, ADMIN)
     text = msg.text or ""
-    assert "💳 Пополнил: ⭐ 50" in text
-    assert "📱 Связи: IP 1 · устр. 1" in text
-    assert "🔴 Риск:" in text and "общий IP (1 акк.)" in text and "вывод > депозита ×5" in text
+    assert "💳 Пополнил: ⭐ 50 · Отыграл: ⭐ 300" in text
+    assert "📱 Связи (IP+устр.): 1 · из них выводили: 1" in text
+    assert "совпадение IP+устр. (1 акк.)" in text and "связанные уже выводили (1 акк.)" in text
     markup = msg.reply_markup
     assert isinstance(markup, InlineKeyboardMarkup)
-    [payout] = await _payouts(sessionmaker)
-    row = markup.inline_keyboard[0]
-    assert row[0].callback_data == sent_button(payout.id)
-    assert row[1].text == "🚫 Отклонить" and row[1].callback_data == reject_button(payout.id)
+    [payout] = [p for p in await _payouts(sessionmaker) if p.user_id == PLAYER]
+    assert markup.inline_keyboard[0][0].callback_data == sent_button(payout.id)
+    assert markup.inline_keyboard[1][0].callback_data == reject_button(payout.id)
+    assert markup.inline_keyboard[1][1].callback_data == ban_button(payout.id)
 
 
-async def _payouts(maker: async_sessionmaker) -> list[Payout]:
-    async with maker() as session:
-        return list(await session.scalars(select(Payout).order_by(Payout.id)))
+async def test_dossier_failure_does_not_block_withdrawal(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def boom(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("dossier db hiccup")
+
+    monkeypatch.setattr(pay_out_mod, "build_dossier", boom)
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=200)
+    await deposit(sessionmaker, stars=50, wager=200)
+    await window(sessionmaker, DAYS + 1)
+    resp = await take(web, "resilient-wd-1")
+    assert resp.status == 200 and (await resp.json())["amount"] == 200
+    assert len(await _payouts(sessionmaker)) == 1
 
 
 async def test_antifraud_migration_creates_and_drops_user_signals(tmp_path: Path) -> None:

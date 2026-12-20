@@ -249,6 +249,7 @@
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. zijn voorbij.\n\n",
     "Играть можно только в Telegram.": "Spelen kan alleen in Telegram.",
     "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Je hebt minstens één opwaardering of aankoop van pogingen nodig om op te nemen.",
-    "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Speel nog voor {need} ⭐ om te kunnen opnemen."
+    "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Speel nog voor {need} ⭐ om te kunnen opnemen.",
+    "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Je opnameverzoek van {amount} ⭐ is afgewezen — de sterren zijn teruggestort op je saldo."
   }
 }

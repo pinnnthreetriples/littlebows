@@ -17,10 +17,14 @@ DAYS = 21
 MIN = 100
 
 
-async def deposit(maker: async_sessionmaker, stars: int = 50, user_id: int = PLAYER) -> None:
-    """Records a lifetime top-up move so withdrawal deposit gates pass in happy-path tests."""
+async def deposit(
+    maker: async_sessionmaker, stars: int = 50, wager: int = 0, user_id: int = PLAYER
+) -> None:
+    """Records a lifetime top-up (and optional spin wager) so withdrawal gates pass in tests."""
     async with maker() as session:
         session.add(StarMove(user_id=user_id, amount=stars, kind="topup", ref=1))
+        if wager > 0:
+            session.add(StarMove(user_id=user_id, amount=-wager, kind="spin", ref=1))
         await session.commit()
 
 
@@ -50,9 +54,9 @@ async def window(maker: async_sessionmaker, days_ago: float | None) -> None:
 
 
 async def ready(maker: async_sessionmaker, stars: int = 250) -> None:
-    """A player with `stars` whose window is over and who has made a deposit."""
+    """A player with `stars` whose window is over and who met deposit and 1x wager gates."""
     await give(maker, keys=1, stars=stars)
-    await deposit(maker)
+    await deposit(maker, stars=50, wager=max(stars, MIN))
     await window(maker, DAYS + 1)
 
 

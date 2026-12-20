@@ -249,6 +249,7 @@
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} T. sind vergangen.\n\n",
     "Играть можно только в Telegram.": "Spielen ist nur in Telegram möglich.",
     "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Für eine Auszahlung brauchst du mindestens eine Aufladung oder einen Kauf von Versuchen.",
-    "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Spiele noch für {need} ⭐, um auszuzahlen."
+    "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Spiele noch für {need} ⭐, um auszuzahlen.",
+    "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Dein Auszahlungsantrag über {amount} ⭐ wurde abgelehnt — die Sterne wurden deinem Konto gutgeschrieben."
   }
 }

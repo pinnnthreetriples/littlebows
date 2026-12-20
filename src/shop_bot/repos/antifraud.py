@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.antifraud import UserSignal
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.room import Payout, StarMove
 
 
 @dataclass(frozen=True)
@@ -27,8 +27,18 @@ class PlayerActivity:
         return self.topup_stars + self.bought_tries_stars
 
     def wagered_stars(self, spin_price: int) -> int:
+        # Cap try-based wagering by actually bought tries so re-won bought tries never inflate it.
         try_spins = max(self.paid_spins - self.star_spin_count, 0)
-        return self.star_spend_stars + try_spins * max(spin_price, 0)
+        try_spend = min(self.bought_tries_stars, try_spins * max(spin_price, 0))
+        return self.star_spend_stars + try_spend
+
+
+@dataclass(frozen=True)
+class LinkedSignals:
+    """Other accounts matching this player's exact (IP + device) fingerprint pair."""
+
+    same_pair_users: int
+    linked_payout_users: int
 
 
 class AntifraudRepo:
@@ -50,36 +60,36 @@ class AntifraudRepo:
         )
         await self.session.execute(stmt)
 
-    async def linked_counts(self, user_id: int) -> tuple[int, int]:
-        """Returns (other_users_sharing_ip, other_users_sharing_device) for `user_id`."""
-        mine = (
-            await self.session.execute(
-                select(UserSignal.ip_hash, UserSignal.ua_hash).where(UserSignal.user_id == user_id)
-            )
-        ).all()
-        ips = {ip for ip, _ in mine if ip}
-        uas = {ua for _, ua in mine if ua}
-        same_ip = 0
-        if ips:
-            same_ip = int(
-                await self.session.scalar(
-                    select(func.count(func.distinct(UserSignal.user_id))).where(
-                        UserSignal.ip_hash.in_(ips), UserSignal.user_id != user_id
+    async def linked_signals(self, user_id: int) -> LinkedSignals:
+        """Counts other users matching BOTH ip_hash and ua_hash (reduces mobile CGNAT/UA noise),
+        and how many of those linked users have already requested a payout."""
+        mine = [
+            (ip, ua)
+            for ip, ua in (
+                await self.session.execute(
+                    select(UserSignal.ip_hash, UserSignal.ua_hash).where(
+                        UserSignal.user_id == user_id
                     )
                 )
-                or 0
-            )
-        same_ua = 0
-        if uas:
-            same_ua = int(
-                await self.session.scalar(
-                    select(func.count(func.distinct(UserSignal.user_id))).where(
-                        UserSignal.ua_hash.in_(uas), UserSignal.user_id != user_id
-                    )
+            ).all()
+            if ip and ua
+        ]
+        if not mine:
+            return LinkedSignals(0, 0)
+        others = list(
+            await self.session.scalars(
+                select(func.distinct(UserSignal.user_id)).where(
+                    tuple_(UserSignal.ip_hash, UserSignal.ua_hash).in_(mine),
+                    UserSignal.user_id != user_id,
                 )
-                or 0
             )
-        return same_ip, same_ua
+        )
+        if not others:
+            return LinkedSignals(0, 0)
+        with_payouts = await self._scalar_int(
+            select(func.count(func.distinct(Payout.user_id))).where(Payout.user_id.in_(others))
+        )
+        return LinkedSignals(len(others), with_payouts)
 
     async def _scalar_int(self, stmt) -> int:
         return int(await self.session.scalar(stmt) or 0)

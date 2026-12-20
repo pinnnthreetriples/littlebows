@@ -1,6 +1,6 @@
 """«💸 Выплаты звёзд» in «🍀 Зона удачи»: the stars players withdrew (services/games/withdraw.py): who waits
-for them to be sent and who got them. The owner's message about a withdrawal and the button «Отправил»
-here both mark a payout «sent»."""
+for them to be sent, who got them, and which were rejected. The owner's message about a withdrawal
+offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban)."""
 
 from datetime import UTC, datetime
 
@@ -9,7 +9,8 @@ from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services.games.pay_out import SECTION
+from shop_bot.services import admins
+from shop_bot.services.games.pay_out import SECTION, notify_refunded
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
 
@@ -60,20 +61,34 @@ async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
     return panel(f"💸 Выплаты звёзд\n{heading}\n\n{body}", rows)
 
 
+async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
+    payout = await ctx.uow.wallet.reject_payout(payout_id, utc_now(), refund=not ban)
+    if payout is None:
+        return "Эта выплата уже обработана другим админом."
+    if ban and not await admins.is_admin(ctx.uow, ctx.config, payout.user_id):
+        await ctx.uow.users.set_banned(payout.user_id, True)
+    await ctx.uow.commit()
+    if not ban:
+        await notify_refunded(ctx.uow, ctx.bot, payout.user_id, payout.amount)
+        return "Выплата отклонена, звёзды возвращены"
+    return "Выплата отклонена, аккаунт заблокирован"
+
+
 @section(SECTION)
 async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action in ("sent", "reject"):
-        now = utc_now()
-        done = (
-            await ctx.uow.wallet.claim_payout(data.item_id, now)
-            if data.action == "sent"
-            else await ctx.uow.wallet.reject_payout(data.item_id, now)
-        )
+    if data.action == "sent":
+        done = await ctx.uow.wallet.claim_payout(data.item_id, utc_now())
         if done:
             await ctx.uow.commit()
         screen = await payouts_panel(ctx, "new")
-        ok_msg = "Отмечено: отправлено" if data.action == "sent" else "Выплата отклонена"
-        screen.toast = ok_msg if done else "Эта выплата уже обработана другим админом."
+        screen.toast = (
+            "Отмечено: отправлено" if done else "Эта выплата уже обработана другим админом."
+        )
+        return screen
+    if data.action in ("reject", "ban"):
+        toast = await _handle_reject(ctx, data.item_id, ban=data.action == "ban")
+        screen = await payouts_panel(ctx, "new")
+        screen.toast = toast
         return screen
     page = max(data.page - 1, 0)
     status = data.value if data.value in TITLES else "new"

@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 
-# Moves of the stars that can be taken out, alone: a win adds to them, a withdrawal takes from
-# them and never from the stars to play with.
-OUT_KINDS = frozenset({"win", "withdraw"})
+# Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
+# a withdrawal takes from them and never from the stars to play with.
+OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
 
 
 class WalletRepo:
@@ -169,15 +169,26 @@ class WalletRepo:
         )
         return getattr(result, "rowcount", 0) == 1
 
-    async def reject_payout(self, payout_id: int, rejected_at: datetime) -> bool:
-        """Atomically marks a 'new' payout as 'rejected'; False if already handled or missing."""
+    async def reject_payout(
+        self, payout_id: int, rejected_at: datetime, *, refund: bool
+    ) -> Payout | None:
+        """Atomically marks a 'new' payout as 'rejected'; returns the payout or None if handled.
+        When `refund` is True, credits `payout.amount` back to `game_stars_out` in the same tx."""
+        payout = await self.payout(payout_id)
+        if payout is None or payout.status != "new":
+            return None
         result = await self.session.execute(
             update(Payout)
             .where(Payout.id == payout_id, Payout.status == "new")
             .values(status="rejected", sent_at=rejected_at)
             .execution_options(synchronize_session=False)
         )
-        return getattr(result, "rowcount", 0) == 1
+        if getattr(result, "rowcount", 0) != 1:
+            return None
+        if refund and payout.amount > 0:
+            await self.change(payout.user_id, payout.amount, "wd_back", payout.id)
+        await self.session.refresh(payout)
+        return payout
 
     async def payouts(
         self, status: str, limit: int, offset: int = 0
