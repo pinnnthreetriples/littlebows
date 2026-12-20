@@ -211,17 +211,20 @@ async def test_state_fits_server_state(web: TestClient, sessionmaker: async_sess
     assert len(wheel["tiers"][0]["sectors"]) == len(PRIZES)  # the case the client's mocks copy
 
 
+@pytest.mark.parametrize(("prizes", "shown"), [(((2, 1),), "cards"), (((1, 1),), "chests")])
 async def test_a_wheel_play_and_the_last_play_fit_play(
-    web: TestClient, sessionmaker: async_sessionmaker
+    web: TestClient, sessionmaker: async_sessionmaker, prizes: tuple, shown: str
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker, prizes=PRIZES, tries=2)
+    """A deck of cards, and one video as three chests (always since 2026-12-20): each prize is
+    fixed, a wheel of all eight gave the chests by chance."""
+    game_id, tier_id = await open_game(sessionmaker, prizes=prizes, tries=2)
     last = await web.get("/api/plays/last", headers=auth())
     assert last.status == 200 and await last.json() is None  # the client's `Play | null`
     resp = await play(web, game_id, tier_id, request_id="next-contract-01", deck=True)
     assert resp.status == 200
     body = await resp.json()
     check(body, "Play")
-    assert body["held"] is True and body["cards"]  # the deck: the client's optional fields too
+    assert body["held"] is True and body[shown]  # the client's optional fields too
     last = await web.get("/api/plays/last", headers=auth())
     check(await last.json(), "Play")
 
