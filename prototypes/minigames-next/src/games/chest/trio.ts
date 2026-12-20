@@ -30,6 +30,14 @@ import { bigKey, buttons, chests as makeChests, exits as makeExits, offer as mak
 import { demoPeek, dropPieces } from "./peek";
 import { TrioPeek } from "./trioPeek";
 import { peekLook } from "../../design/parts/peek";
+import { shortOpened } from "../../services/events";
+
+/** «не хватает звёзд» for the chests: the toast, and the analytics' short_open */
+function shortOfStars(price: number): void {
+  const n = Math.max(1, price - getWallet().stars);
+  shortOpened("stars", n);
+  toast(tk("trio.needStars", { n }), "top");
+}
 
 const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst, PK = peekLook.trio;
 type Action = "one" | "all" | "sell";
@@ -137,7 +145,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         if (e instanceof ApiError && e.code === "no_stars") {
           wantAll = true;
           // at the top: the top-up sheet rises from the bottom right after it
-          toast(tk("trio.needStars", { n: Math.max(1, info.price - getWallet().stars) }), "top");
+          shortOfStars(info.price);
           busy = false;
           await openTopup();
           if (getWallet().stars >= info.price && !decided) void act("all", null);
@@ -272,7 +280,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       } catch (e) {
         taking = false;
         if (e instanceof ApiError && e.code === "no_stars") {
-          toast(tk("trio.needStars", { n: Math.max(1, info.price - getWallet().stars) }), "top");
+          shortOfStars(info.price);
           await openTopup();
           if (getWallet().stars >= info.price) void takeRest();
           return;

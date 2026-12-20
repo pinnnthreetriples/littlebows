@@ -153,7 +153,7 @@ const game = (id: number, kind: string, title: string) => ({ id, kind, title, fr
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean } = {}) {
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean } = {}) {
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
   const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
   games[0].free_available = over.free ?? true;
@@ -179,6 +179,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     lang: "ru",
     ...(over.name === undefined ? {} : { name: over.name }),
     ...(over.reports === undefined ? {} : { reports: over.reports }),
+    ...(over.events === undefined ? {} : { events: over.events }),
   };
 }
 
