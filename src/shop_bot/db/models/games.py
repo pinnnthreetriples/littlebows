@@ -96,6 +96,7 @@ class GamePlay(Base):
     __tablename__ = "game_plays"
     __table_args__ = (
         Index("uq_game_plays_free_day", "user_id", "game_id", "day", unique=True),
+        Index("ix_game_plays_user_day", "user_id", "day"),
         Index("ix_game_plays_user_created", "user_id", "created_at"),
         Index("ix_game_plays_created", "created_at"),
         # The decks still waiting for the choice, as the background tick looks for expired ones.
