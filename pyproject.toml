@@ -53,3 +53,8 @@ exclude = ["tests", "alembic", "prototypes"]
 known_first_party = ["shop_bot", "tests"]
 # prototypes/: see [tool.ty.src]; its tools' imports are not the bot's dependencies.
 extend_exclude = ["prototypes"]
+
+[tool.coverage.run]
+# sys.monitoring: about a fifth faster than the default tracer on Python 3.13, and it also sees
+# the lines SQLAlchemy runs inside greenlets. Line coverage only: 3.13 has no branches with it.
+core = "sysmon"
