@@ -40,6 +40,25 @@ test("an atlas does not load: «no connection» screen, its button reloads via /
   await brokenPiece(page, "core/core*.webp");
 });
 
+test("no WebGL at all: the start-failure screen, not a game that throws on every frame", async ({ page }) => {
+  const thrown: string[] = [];
+  page.on("pageerror", (e) => thrown.push(String(e)));
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return /webgl/.test(kind) ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof get;
+    Object.defineProperty(navigator, "gpu", { value: undefined });
+  });
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await expect(downShown(page)).toBeVisible({ timeout: 30_000 });
+  await expect(downShown(page)).toContainText("Игра не загрузилась");
+  await page.waitForTimeout(1500);
+  expect(thrown.filter((t) => /validateRenderable|renderPipe/.test(t))).toEqual([]);
+});
+
 test("WebGL context lost and never restored: the page reloads via /next/ after the game's 3 s wait", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);

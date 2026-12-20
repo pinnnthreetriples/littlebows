@@ -4,7 +4,9 @@ import { test, expect } from "./fast";
 import { open } from "./helpers";
 
 // "about 80" on the iPhone: the measure includes the win pictures loaded ahead (≈6 MiB)
-const LIMIT: Record<string, number> = { ultra: 86, high: 86, low: 36, lite: 32 };
+// Low draws High's sharp art since 2026-12-20 (design/tokens.ts quality.low: a 4 GB phone, its soft pictures at 1x): its
+// budget is High's. Lite, the 2 GB phones' level, keeps the strict one.
+const LIMIT: Record<string, number> = { ultra: 86, high: 86, low: 86, lite: 32 };
 for (const q of ["ultra", "high", "low", "lite"]) {
   test(`textures ${q}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -7,7 +7,7 @@ import type { FederatedPointerEvent } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, top } from "../core/nav";
 import { acquire, release } from "../core/assets";
-import { onFrame } from "../core/loop";
+import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { user } from "../core/telegram";
@@ -471,9 +471,13 @@ class Profile implements Scene {
     gsap.from(c.inner, { y: C.dy, alpha: 0, duration: C.duration, ease: ease.pop });
   }
 
+  /** the page stands (no finger, no fling, no glide to a target): its ambient loops at 30 frames a second (core/loop.ts) */
+  private quiet = (): boolean => !this.dragging && this.target === null && Math.abs(this.vel) <= M.scroll.minVel;
+
   enter(): void {
     this.texts();
     this.stops.push(onWallet((w) => this.show(w, true)), onLang(this.texts), onFrame(this.frame));
+    this.stops.push(setIdle(this.quiet));
     window.addEventListener("wheel", this.wheel, { passive: true });
     this.stops.push(() => window.removeEventListener("wheel", this.wheel));
     this.scroll = 0;

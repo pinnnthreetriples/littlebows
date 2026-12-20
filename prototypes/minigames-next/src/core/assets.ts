@@ -36,6 +36,14 @@ export const onBundleLost = (fn: (e: unknown) => void): void => void (onLost = f
 export async function initAssets(): Promise<void> {
   const base = new URL("assets/", document.baseURI).href;
   manifest = await fetchManifest(base + "manifest.json");
+  // the level's soft pictures: only their 1x file is offered, so the resolver cannot pick the 2x one
+  const soft = new Set(Q[currentQuality()].soft);
+  if (soft.size)
+    for (const b of manifest.bundles)
+      for (const a of b.assets) {
+        const name = Array.isArray(a.alias) ? a.alias[0] : a.alias;
+        if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
+      }
   await Assets.init({
     basePath: base,
     manifest,

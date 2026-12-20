@@ -2,7 +2,7 @@
 // with hysteresis. Never switches while a decisive animation runs (lock()), never touches readability, sizes,
 // mechanic timings or results: only resolution, particle counts, ray layers and art resolution.
 import { quality as Q, type Quality } from "../design/tokens";
-import { onFrame } from "./loop";
+import { fullPace, onFrame } from "./loop";
 
 const ORDER: Quality[] = ["lite", "low", "high", "ultra"];
 type Listener = (q: Quality) => void;
@@ -33,8 +33,11 @@ function pickInitial(): Quality {
       return false;
     }
   })();
-  if (!gl2 || cls === "LOW" || (mem !== undefined && mem <= 2)) return "lite";
-  if (cls === "AVERAGE" || (mem !== undefined && mem <= 4)) return "low";
+  // Lite draws the stage at 1 px per CSS px: only for a phone that cannot do better (no WebGL2, 2 GB or less). Telegram's
+  // LOW class alone is not that: a 4 GB phone with a 720p screen (Realme C51) has room for a sharp stage, and at Lite
+  // every picture on its 2x screen was smeared (owner's tester, 2026-12-20)
+  if (!gl2 || (mem !== undefined && mem <= 2)) return "lite";
+  if (cls === "LOW" || cls === "AVERAGE" || (mem !== undefined && mem <= 4)) return "low";
   if (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH") return "high";
   return /Android/.test(ua) ? "low" : "high";
 }
@@ -76,29 +79,50 @@ export function jankShare(dts: ArrayLike<number>): number {
   return slow / n;
 }
 
-/** Adaptive step: 3 s windows; two bad windows in a row step down, ten good ones step up (not above the start). */
+/** The window's usual frame (ms): the median of its intervals. */
+export function medianMs(dts: ArrayLike<number>): number {
+  if (!dts.length) return 0;
+  const sorted = Array.from(dts).sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+/** A phone that has throttled itself (heat) draws every frame slowly and evenly: no jank by the median rule, but its
+ *  usual frame is slower than this (ms; under 42 fps while the game asks for 60). */
+const HOT_MS = 24;
+
+/** Adaptive step: 3 s windows of full-pace frames (the idle and resting paces are the game's choice, not the phone's
+ *  trouble); two bad windows in a row step down, ten good ones step up (not above the start). A window is bad when 10 %
+ *  of its frames are janky, or when its usual frame is slow (a hot phone): that one steps down only to Low, which keeps
+ *  the stage sharp and spends less on effects. */
 export function startAdaptive(start: Quality): void {
   level = start;
   if (fixed) return;
   const ceiling = ORDER.indexOf(start);
-  let acc = 0, bad = 0, good = 0;
+  let acc = 0, bad = 0, good = 0, was = false;
   const win: number[] = [];
   onFrame((dt) => {
+    // a frame after an idle one carries the idle interval: counted from the next one on
+    const full = fullPace();
+    if (!full || !was) {
+      was = full;
+      return;
+    }
     acc += dt;
     win.push(dt);
     if (acc < 3000) return;
     const share = jankShare(win);
+    const slow = medianMs(win) > HOT_MS;
+    const hot = slow && ORDER.indexOf(level) > ORDER.indexOf("low");
     acc = 0;
     win.length = 0;
     if (locks > 0 || document.hidden) return;
-    if (share > 0.1) {
+    if (share > 0.1 || hot) {
       good = 0;
       if (++bad >= 2) {
         bad = 0;
         const i = ORDER.indexOf(level);
         if (i > 0) setQuality(ORDER[i - 1]);
       }
-    } else if (share < 0.01) {
+    } else if (share < 0.01 && !slow) {
       bad = 0;
       if (++good >= 10) {
         good = 0;

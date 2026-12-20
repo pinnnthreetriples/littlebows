@@ -26,7 +26,9 @@ export async function createApp(host: HTMLElement): Promise<Application> {
   textRes = resolutionFor();
   const l = layout();
   await app.init({
-    preference: "webgl",
+    // never the canvas renderer Pixi 8.23 falls back to: it has no meshes (ribbons, the portal) and threw on every frame
+    // where WebGL was refused; without WebGL the start fails and says so, with its «Повторить»
+    preference: ["webgl", "webgpu"],
     autoStart: false,
     sharedTicker: false,
     antialias: false,
