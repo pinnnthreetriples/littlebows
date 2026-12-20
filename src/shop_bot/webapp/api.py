@@ -179,9 +179,10 @@ async def _is_replay(uow: Uow, user_id: int, request_id: str) -> bool:
 
 
 async def _prize_event(uow: Uow, user_id: int, game_id: int, result: PlayResult) -> None:
-    """What a play gave, for the economy (the play is committed already): the game, the kind of
-    prize as the page names it (`game_finish`), how much, and whether it was the day's free try.
-    What the play cost in game stars is its own event (`stars_move`, kind «spin»)."""
+    """What the draw gave, for the economy (the play is committed already): the game, the kind of
+    prize, how much, whether it was the day's free try, and whether its videos wait for the
+    player's choice (`deck_choice`, `chests_choice`). An admin's play counts too, as his stars do
+    (`stars_move`): the economy's sums must agree. Its star cost is `stars_move` «spin»."""
     game = await uow.games.game(game_id)
     kind = "video" if result.videos else "discount" if result.discount else "empty"
     kind = "ticket" if kind == "empty" and result.tries else kind
@@ -191,16 +192,16 @@ async def _prize_event(uow: Uow, user_id: int, game_id: int, result: PlayResult)
 
 
 async def _after_play(request: web.Request, game_id: int, result: PlayResult) -> None:
-    """What a new play (not a replay) starts once it is committed."""
+    """What a new play (not a replay) starts once it is committed; its analytics event last, so
+    nothing it reads can keep the prize from the chat."""
     uow, user_id = request[UOW], request[USER_ID]
-    if not request[IS_ADMIN]:
-        await _prize_event(uow, user_id, game_id, result)
     if request[ON_SITE]:
         await uow.site.mark_played(result.play_id)
     if result.order_id is not None and not result.held:
         _deliver_later(request, user_id, result.order_id, result.offer)
     if result.discount:
         _announce_later(request, user_id, result.play_id)
+    await _prize_event(uow, user_id, game_id, result)
 
 
 async def post_play(request: web.Request) -> web.Response:

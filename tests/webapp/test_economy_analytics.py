@@ -10,7 +10,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import room
 from tests.analytics_capture import SALT, Recorder
 from tests.unit.promo_fakes import add_user
-from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.chest_helpers import pick, to_the_video
+from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import choose, give, play
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
@@ -96,3 +97,21 @@ async def test_a_star_move_is_sent_only_once_committed(
         assert analytics_events.events == []
         await uow.commit()
     assert _of(analytics_events, "stars_move") == [{"kind": "spin", "amount": -10}]
+
+
+async def test_the_chests_say_what_the_newbie_chose(
+    web: TestClient, sessionmaker: async_sessionmaker, analytics_events: Recorder
+) -> None:
+    body = await to_the_video(web, sessionmaker)
+    for _ in range(2):  # a repeat changes nothing
+        assert (await pick(web, body["play_id"], "sell")).status == 200
+    assert _of(analytics_events, "chests_choice") == [{"outcome": "sell", "kept": 0, "sold": 1}]
+    assert _of(analytics_events, "deck_choice") == []
+
+
+async def test_an_admin_play_counts_as_his_stars_do(
+    web: TestClient, sessionmaker: async_sessionmaker, analytics_events: Recorder
+) -> None:
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),))
+    assert (await play(web, game_id, tier_id, user_id=ADMIN)).status == 200
+    assert [e["prize"] for e in _of(analytics_events, "prize_won")] == ["video"]
