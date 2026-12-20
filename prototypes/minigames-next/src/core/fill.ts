@@ -119,7 +119,7 @@ export function fill(): FillReport {
       screens: area / screen,
       alpha: c.getGlobalAlpha(false),
       blend: String(c.groupBlendMode ?? c.blendMode ?? "normal"),
-      tex: f ? (tex?.label || (tex as { resource?: { src?: string } } | undefined)?.resource?.src || "") : undefined,
+      tex: f && tex ? `${tex.label || (tex as { resource?: { src?: string } }).resource?.src || "canvas"}#${tex.uid}` : undefined,
       frame: f && tex ? { x: Math.round(f.x * tex.resolution), y: Math.round(f.y * tex.resolution), w: Math.round(f.width * tex.resolution), h: Math.round(f.height * tex.resolution) } : undefined,
     });
   };
@@ -139,7 +139,7 @@ export function fill(): FillReport {
 /** The share of fully transparent pixels in a part of a texture (a sprite's frame): pixels the GPU fills and blends,
  *  though they show nothing. Reads the picture back through a 2D canvas: probe only, slow. null when the picture cannot
  *  be read (a canvas of letters is read the same way; a compressed texture not at all). */
-export function emptyShare(src: { resource?: unknown }, frame: { x: number; y: number; w: number; h: number }): number | null {
+export function emptyShare(src: { resource?: unknown }, frame: { x: number; y: number; w: number; h: number }): { empty: number; box: number } | null {
   const img = src.resource as CanvasImageSource | undefined;
   if (!img || frame.w <= 0 || frame.h <= 0) return null;
   const cv = document.createElement("canvas");
@@ -150,34 +150,46 @@ export function emptyShare(src: { resource?: unknown }, frame: { x: number; y: n
   try {
     g.drawImage(img, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
     const px = g.getImageData(0, 0, frame.w, frame.h).data;
-    let empty = 0;
-    for (let i = 3; i < px.length; i += 4) if (px[i] < 2) empty++;
-    return empty / (frame.w * frame.h);
+    let empty = 0, x0 = frame.w, y0 = frame.h, x1 = -1, y1 = -1;
+    for (let y = 0; y < frame.h; y++)
+      for (let x = 0; x < frame.w; x++) {
+        if (px[(y * frame.w + x) * 4 + 3] < 2) {
+          empty++;
+          continue;
+        }
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    // `box`: the share of the frame inside the box round its pixels that show (a texture trimmed to it fills only that)
+    return { empty: empty / (frame.w * frame.h), box: x1 < 0 ? 0 : ((x1 - x0 + 1) * (y1 - y0 + 1)) / (frame.w * frame.h) };
   } catch {
     return null;
   }
 }
 
-/** The fill report with the empty share of the `top` sprites that fill the most, read from their textures. */
 const TOP = 30; // not-look: how many leaves get their empty share read
-export function fillDetailed(top = TOP): FillReport & { items: (FillItem & { empty?: number | null })[] } {
+export function fillDetailed(top = TOP): FillReport & { items: (FillItem & { empty?: number | null; box?: number | null })[] } {
   const rep = fill();
   const srcs = new Map<string, { resource?: unknown }>();
   const find = (c: Container) => {
     const s = c as Sprite;
     if ((c as { renderPipeId?: string }).renderPipeId === "sprite" && s.texture?.source) {
       const t = s.texture.source;
-      srcs.set(t.label || (t as { resource?: { src?: string } }).resource?.src || "", t as { resource?: unknown });
+      srcs.set(`${t.label || (t as { resource?: { src?: string } }).resource?.src || "canvas"}#${t.uid}`, t as { resource?: unknown });
     }
     for (const k of c.children) find(k as Container);
   };
   find(app.stage);
-  const items = rep.items as (FillItem & { empty?: number | null })[];
+  const items = rep.items as (FillItem & { empty?: number | null; box?: number | null })[];
+  const r = (x: number) => Math.round(x * 1000) / 1000;
   for (const it of items.slice(0, top)) {
     if (!it.tex || !it.frame) continue;
     const src = srcs.get(it.tex);
-    it.empty = src ? emptyShare(src, it.frame) : null;
-    if (typeof it.empty === "number") it.empty = Math.round(it.empty * 1000) / 1000;
+    const e = src ? emptyShare(src, it.frame) : null;
+    it.empty = e ? r(e.empty) : null;
+    it.box = e ? r(e.box) : null;
   }
   return rep;
 }

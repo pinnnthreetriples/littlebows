@@ -29,7 +29,7 @@ async function framesPerSecond(page: Page, ms: number): Promise<number> {
   return Math.round(((await count()) - a) / ((Date.now() - t) / 1000));
 }
 
-interface Fill { screens: number; hidden: number; add: number; leaves: number; offscreen: number; items: { path: string; kind: string; screens: number; alpha: number; blend: string; tex?: string; empty?: number | null }[] }
+interface Fill { screens: number; hidden: number; add: number; leaves: number; offscreen: number; items: { path: string; kind: string; screens: number; alpha: number; blend: string; tex?: string; empty?: number | null; box?: number | null }[] }
 const report: Record<string, unknown>[] = [];
 
 async function sample(page: Page, q: string, scene: string, opts: { gpuFrames?: number; fps?: boolean; shot?: boolean } = {}): Promise<void> {
@@ -61,6 +61,8 @@ async function open(page: Page, q: string): Promise<void> {
   // PC Chrome sometimes gives the first page of a fresh browser no WebGL, and Pixi then draws with WebGPU: the draw calls
   // and the GPU timer (both WebGL) see nothing. Such a page is opened again (at most twice) instead of being measured.
   for (let i = 0; ; i++) {
+    // a real load each time: the same address with a # would only move to the mark (and keep the scene that was there)
+    await page.goto("about:blank");
     await page.goto(`next/${QUERY}&q=${q}${HASH}`);
     await page.waitForFunction(() => document.documentElement.classList.contains("ready") || !!document.body.dataset.error, null, { timeout: 120_000 });
     const gl = await page.evaluate(() => (window as unknown as { __tele?: { renderer(): string } }).__tele?.renderer() === "webgl");
