@@ -1,20 +1,17 @@
 // HUNT (temporary, removed before merge): a CPU profile of the home going idle, to see what holds the thread for seconds.
 import { test } from "@playwright/test";
-import { home, installTelegram, mockServer, openGame } from "./tg";
+import { expect, type Page } from "@playwright/test";
+import { home, installTelegram, json, mockServer, openGame, playBody, spinOnce, watch } from "./tg";
 
 type Frame = { functionName: string; url: string; lineNumber: number; columnNumber: number };
 type Node = { id: number; callFrame: Frame; children?: number[]; hitCount?: number };
 
-test("profile: the idle home's long task", async ({ page }) => {
-  await installTelegram(page);
-  await mockServer(page);
+async function profiled(page: Page, run: () => Promise<void>): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
-  await openGame(page);
   await cdp.send("Profiler.start");
-  await home(page);
-  await page.waitForTimeout(12_000);
+  await run();
   const { profile } = (await cdp.send("Profiler.stop")) as unknown as { profile: { nodes: Node[]; samples: number[]; timeDeltas: number[]; startTime: number } };
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
   const parent = new Map<number, number>();
@@ -50,4 +47,20 @@ test("profile: the idle home's long task", async ({ page }) => {
     }
   }
   console.log(`HUNT longest busy run ${Math.round(best.ms)} ms from sample ${best.from}`);
+}
+
+test("profile: the win window", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, product_name: "Скидка 30%" })));
+  await openGame(page);
+  await home(page);
+  await page.waitForTimeout(8_000);
+  await profiled(page, async () => {
+    await spinOnce(page, () => w.count("/api/play") > 0);
+    const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+    await expect.poll(depth, { timeout: 60_000 }).toBe(3);
+    await page.waitForTimeout(4_000);
+  });
 });
