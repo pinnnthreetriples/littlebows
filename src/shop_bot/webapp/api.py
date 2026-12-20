@@ -39,6 +39,7 @@ from shop_bot.webapp.keys import (
     UOW,
     USER_ID,
 )
+from shop_bot.webapp.site_gate import telegram_only
 
 logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
@@ -76,7 +77,11 @@ async def get_state(request: web.Request) -> web.Response:
     ]
     body["offer"] = await _offer(request)
     admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
-    return web.json_response({**body, "admin": admin, "lang": current()})
+    payload: dict[str, Any] = {**body, "admin": admin, "lang": current()}
+    tg_only = await telegram_only(request)
+    if tg_only is not None:
+        payload["telegram_only"] = tg_only
+    return web.json_response(payload)
 
 
 async def _offer(

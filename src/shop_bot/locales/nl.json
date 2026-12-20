@@ -47,7 +47,8 @@
     "game_prize": "🎁 De video is van jou: een prijs van het Rad van fortuin. Kijk maar:",
     "luck_profile": "🍀 Gelukszone",
     "stars_topup": "⭐ Hoeveel sterren opwaarderen?",
-    "withdraw_ready": "✅ Sterren kunnen worden opgenomen"
+    "withdraw_ready": "✅ Sterren kunnen worden opgenomen",
+    "web_play": "🎡 Je spel staat klaar!\n\nTik op de knop hieronder om het gelukswiel direct in Telegram te openen."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Terug",
@@ -85,7 +86,8 @@
     "🔑 Код для входа": "🔑 Inlogcode",
     "⭐ Пополнить": "⭐ Opwaarderen",
     "💸 Вывести": "💸 Opnemen",
-    "▶️ Играть": "▶️ Spelen"
+    "▶️ Играть": "▶️ Spelen",
+    "🎡 Играть": "🎡 Spelen"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "U heeft deze promocode al gebruikt.",
@@ -270,6 +272,7 @@
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "Het opnameminimum is een geheel aantal sterren van 1 tot {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Opnemen kan nog niet: het venster is nog niet voorbij.",
     "Для вывода нужно не меньше {count} звёзд.": "Om op te nemen heb je minstens {count} sterren nodig.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. zijn voorbij.\n\n"
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. zijn voorbij.\n\n",
+    "Играть можно только в Telegram.": "Spelen kan alleen in Telegram."
   }
 }

@@ -47,7 +47,8 @@
     "game_prize": "🎁 Wideo jest twoje – nagroda z Koła fortuny. Zobacz:",
     "luck_profile": "🍀 Strefa szczęścia",
     "stars_topup": "⭐ Ile gwiazdek doładować?",
-    "withdraw_ready": "✅ Gwiazdki można wypłacić"
+    "withdraw_ready": "✅ Gwiazdki można wypłacić",
+    "web_play": "🎡 Twoja gra jest gotowa!\n\nKliknij przycisk poniżej, aby otworzyć koło fortuny bezpośrednio w Telegramie."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Wstecz",
@@ -85,7 +86,8 @@
     "🔑 Код для входа": "🔑 Kod logowania",
     "⭐ Пополнить": "⭐ Doładuj",
     "💸 Вывести": "💸 Wypłać",
-    "▶️ Играть": "▶️ Graj"
+    "▶️ Играть": "▶️ Graj",
+    "🎡 Играть": "🎡 Graj"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Ten kod promocyjny został już przez Ciebie użyty.",
@@ -270,6 +272,7 @@
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "Minimum wypłaty to liczba całkowita gwiazdek od 1 do {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Wypłata jest jeszcze niedostępna: okno się nie skończyło.",
     "Для вывода нужно не меньше {count} звёзд.": "Do wypłaty potrzeba co najmniej {count} gwiazdek.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ Minęło {days} dn.\n\n"
+    "⏳ Прошло {days} {word}.\n\n": "⏳ Minęło {days} dn.\n\n",
+    "Играть можно только в Telegram.": "Grać można tylko w Telegramie."
   }
 }

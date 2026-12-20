@@ -47,7 +47,8 @@
     "game_prize": "🎁 The video is yours — a Wheel of Luck prize. Take a look:",
     "luck_profile": "🍀 Luck Zone",
     "stars_topup": "⭐ How many stars to add?",
-    "withdraw_ready": "✅ Stars can be withdrawn"
+    "withdraw_ready": "✅ Stars can be withdrawn",
+    "web_play": "🎡 Your game is ready!\n\nTap the button below to open the lucky wheel right in Telegram."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Back",
@@ -85,7 +86,8 @@
     "🔑 Код для входа": "🔑 Sign-in code",
     "⭐ Пополнить": "⭐ Top up",
     "💸 Вывести": "💸 Withdraw",
-    "▶️ Играть": "▶️ Play"
+    "▶️ Играть": "▶️ Play",
+    "🎡 Играть": "🎡 Play"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "You have already used this promo code.",
@@ -270,6 +272,7 @@
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "The withdrawal minimum is a whole number of stars from 1 to {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Withdrawal is not available yet: the window has not ended.",
     "Для вывода нужно не меньше {count} звёзд.": "You need at least {count} stars to withdraw.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. have passed.\n\n"
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. have passed.\n\n",
+    "Играть можно только в Telegram.": "Playing is only available in Telegram."
   }
 }

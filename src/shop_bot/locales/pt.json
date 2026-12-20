@@ -47,7 +47,8 @@
     "game_prize": "🎁 O vídeo é seu: um prêmio da Roleta da sorte. Veja:",
     "luck_profile": "🍀 Zona da sorte",
     "stars_topup": "⭐ Quantas estrelas recarregar?",
-    "withdraw_ready": "✅ Já pode sacar as estrelas"
+    "withdraw_ready": "✅ Já pode sacar as estrelas",
+    "web_play": "🎡 O teu jogo está pronto!\n\nToca no botão abaixo para abrir a roda da sorte diretamente no Telegram."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Voltar",
@@ -85,7 +86,8 @@
     "🔑 Код для входа": "🔑 Código de acesso",
     "⭐ Пополнить": "⭐ Recarregar",
     "💸 Вывести": "💸 Sacar",
-    "▶️ Играть": "▶️ Jogar"
+    "▶️ Играть": "▶️ Jogar",
+    "🎡 Играть": "🎡 Jogar"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Você já usou este código promocional.",
@@ -270,6 +272,7 @@
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "O mínimo de saque é um número inteiro de estrelas de 1 a {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "O saque ainda não está disponível: a janela não terminou.",
     "Для вывода нужно не меньше {count} звёзд.": "Para sacar são necessárias pelo menos {count} estrelas.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ Passaram-se {days} d.\n\n"
+    "⏳ Прошло {days} {word}.\n\n": "⏳ Passaram-se {days} d.\n\n",
+    "Играть можно только в Telegram.": "Só é possível jogar no Telegram."
   }
 }

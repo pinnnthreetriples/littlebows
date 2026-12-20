@@ -47,7 +47,8 @@
     "game_prize": "🎁 Video senin: Şans Çarkı ödülü. İzle:",
     "luck_profile": "🍀 Şans bölgesi",
     "stars_topup": "⭐ Kaç yıldız yüklensin?",
-    "withdraw_ready": "✅ Yıldızlar çekilebilir"
+    "withdraw_ready": "✅ Yıldızlar çekilebilir",
+    "web_play": "🎡 Oyunun hazır!\n\nŞans çarkını doğrudan Telegram'da açmak için aşağıdaki düğmeye dokun."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Geri",
@@ -85,7 +86,8 @@
     "🔑 Код для входа": "🔑 Giriş kodu",
     "⭐ Пополнить": "⭐ Yükle",
     "💸 Вывести": "💸 Çek",
-    "▶️ Играть": "▶️ Oyna"
+    "▶️ Играть": "▶️ Oyna",
+    "🎡 Играть": "🎡 Oyna"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Bu promosyon kodunu zaten kullandınız.",
@@ -270,6 +272,7 @@
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "Çekim alt sınırı 1 ile {max} arasında tam sayıda yıldızdır.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Çekim henüz kullanılamıyor: pencere bitmedi.",
     "Для вывода нужно не меньше {count} звёзд.": "Çekmek için en az {count} yıldız gerekir.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} gün geçti.\n\n"
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} gün geçti.\n\n",
+    "Играть можно только в Telegram.": "Oyun yalnızca Telegram'da oynanabilir."
   }
 }

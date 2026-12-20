@@ -10,3 +10,4 @@ import { openTopup } from "./sheets/topup";
 export { openAlmost, openNoKey, openOffer, openShop, openTopup };
 export { openRoomLure } from "./sheets/lure";
 export { openFreeVideo } from "./sheets/freeVideo";
+export { openTelegramOnly, type TgReason } from "./sheets/telegramOnly";

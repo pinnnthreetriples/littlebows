@@ -18,6 +18,7 @@ SCHEME = "tma "
 ADMIN_PATH = "/api/admin/"
 UNAUTHORIZED = mark("Открой игры из бота.")
 FORBIDDEN = mark("Это доступно только администраторам.")
+PLAY_IN_TELEGRAM = mark("Играть можно только в Telegram.")
 FAILED = mark("Что-то пошло не так, попробуй ещё раз")
 
 
@@ -82,6 +83,10 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
                 return web.json_response({"error": "blocked", "message": message}, status=403)
             request[UOW], request[USER_ID], request[IS_ADMIN] = uow, web_user.id, is_admin
             request[ON_SITE] = version is not None
+            if request[ON_SITE] and request.method != "GET":
+                return web.json_response(
+                    {"error": "telegram_only", "message": t(PLAY_IN_TELEGRAM)}, status=403
+                )
             return await _answer(request, handler, uow)
 
 

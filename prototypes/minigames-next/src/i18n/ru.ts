@@ -253,6 +253,14 @@ export const ru = {
   "stake.back": "ВЕРНУТЬ",
   "topup.play": "Пополненные звёзды\u00A0— для\u00A0игры. Всё, что\u00A0выиграешь, можно вывести.",
   "page.back": "Назад",
+  "tgOnly.title": "В TELEGRAM",
+  "tgOnly.spin": "Твоя бесплатная попытка ждёт в Telegram",
+  "tgOnly.room": "Секретная комната открывается в Telegram",
+  "tgOnly.wallet": "Баланс и вывод работают в Telegram",
+  "tgOnly.hint": "Откроется Telegram → нажми Start → сразу появится кнопка игры",
+  "tgOnly.cta": "ОТКРЫТЬ В TELEGRAM",
+  "tgOnly.cta.short": "В TELEGRAM",
+  "tgOnly.help": "Не открывается Telegram?",
 } as const;
 
 export type Messages = { [K in keyof typeof ru]: string };

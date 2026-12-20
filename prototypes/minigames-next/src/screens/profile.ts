@@ -16,7 +16,7 @@ import { D2R } from "../fx/curves";
 import { profileLook } from "../design/parts/profile";
 import type { HistoryItem } from "../services/api";
 import type { ArtName } from "../design/art";
-import { getWallet, history, isOwner, onWallet, playerName, playerPhoto, refresh, wasOwner, type Wallet } from "../services/game";
+import { getWallet, history, isOwner, onWallet, playerName, playerPhoto, refresh, telegramOnly, wasOwner, type Wallet } from "../services/game";
 import { date, num, onLang, t as tr, type Key } from "../services/i18n";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { panel, type Frame } from "../ui/pixi/frames";
@@ -24,7 +24,7 @@ import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { type PlayerCard, gearButton, emptyState, historyRow, playerCard, tile, type Anim, type Part, type Tile } from "./profile/cards";
 import { starsBlock, type StarsBlock } from "./profile/stars";
-import { openTopup } from "./sheets";
+import { openTelegramOnly, openTopup } from "./sheets";
 import { openWithdraw } from "./sheets/withdraw";
 import { smallButton, type SmallButton } from "./sheets/parts";
 import { screenHit } from "../ui/pixi/hit";
@@ -166,7 +166,11 @@ class Profile implements Scene {
     pc.inner.addChild(this.player.root);
     this.cards.push(pc);
     const tap = (f: () => void) => () => !this.moved && f();
-    this.stars = starsBlock({ topup: tap(() => void openTopup()), withdraw: tap(() => void openWithdraw()), staking: tap(() => void go("staking")) }, stakingOn());
+    this.stars = starsBlock({
+      topup: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openTopup())),
+      withdraw: tap(() => void (telegramOnly() ? openTelegramOnly("wallet") : openWithdraw())),
+      staking: tap(() => void go("staking")),
+    }, stakingOn());
     this.starsCard = card(0, this.stars.h, L.stars.border);
     this.starsCard.inner.addChild(this.stars.root);
     this.cards.push(this.starsCard);

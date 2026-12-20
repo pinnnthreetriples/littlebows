@@ -24,10 +24,10 @@ import { Coach } from "../games/sapper/coach";
 import type { Hat } from "../games/sapper/hat";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
-import { openAlmost, openShop } from "../screens/sheets";
+import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant, wording } from "../services/api";
-import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld } from "../services/game";
+import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { markIntroDone, sapperIntroWanted } from "../services/intro";
 import { sapperPlay, type SapperPlay } from "../services/sapper";
@@ -130,6 +130,10 @@ class Sapper implements Scene {
     const bg = variant("sapBg", L.chosen.bg, L.bgs.length), bgLook = bg ? L.bgs[bg - 1] : undefined;
     this.board = new Board({ shown: () => Math.min(1, this.s), shade: this.dim, still: matchMedia("(prefers-reduced-motion: reduce)").matches }, (h) => {
       this.stir();
+      if (telegramOnly()) {
+        void openTelegramOnly("spin");
+        return;
+      }
       this.coach?.picked();
       void this.turns.tap(h);
     }, bgLook);

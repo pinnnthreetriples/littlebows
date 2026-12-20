@@ -33,7 +33,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -49,7 +49,7 @@ import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openFreeVideo, openNoKey, openRoomLure, openShop, openTopup } from "../screens/sheets";
+import { openAlmost, openFreeVideo, openNoKey, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
@@ -408,7 +408,7 @@ class Home implements Scene {
     // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the star balance tops the stars up
     // (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
     // of tries, as the tickets did, and nothing led to the stars)
-    const wallet = new WalletRow({ stars: () => void openTopup(), tries: () => this.openShop() });
+    const wallet = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
     this.wallet = wallet;
     this.homeAnims.push({ el: wallet, fn: (t) => wallet.live(t) });
     this.uiGlow.attach(wallet.stars.sheen, wallet.tries.sheen);
@@ -645,7 +645,7 @@ class Home implements Scene {
   // ------------------------------------------------------------------ game mode parts
   private buildGame(): void {
     // wallet capsules (top right)
-    const row = new WalletRow({ stars: () => void openTopup(), tries: () => this.openShop() });
+    const row = new WalletRow({ stars: () => this.openTopup(), tries: () => this.openShop() });
     this.gameWallet = row;
     this.hud.addChild(row);
     this.gameAnims.push((t) => row.live(t));
@@ -1397,8 +1397,14 @@ class Home implements Scene {
     this.busy = false;
   }
 
+  private openTopup(): void {
+    if (telegramOnly()) void openTelegramOnly("wallet");
+    else void openTopup();
+  }
+
   private openShop(): void {
-    void openShop();
+    if (telegramOnly()) void openTelegramOnly("spin");
+    else void openShop();
   }
 
   // ------------------------------------------------------------------ spin
@@ -1427,6 +1433,11 @@ class Home implements Scene {
 
   async spin(flick = 0): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win) return;
+    if (telegramOnly()) {
+      if (this.grab.release()) this.grab.settle();
+      void openTelegramOnly("spin");
+      return;
+    }
     this.busy = true;
     try {
       // the result first (server or demo); nothing moves before it is decided

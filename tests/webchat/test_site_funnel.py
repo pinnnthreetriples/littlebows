@@ -90,16 +90,18 @@ async def test_signing_in_on_the_site_counts_as_now_on_it(
     assert site_visits.ONLINE.count() == 1
 
 
-async def test_a_play_from_the_site_is_marked_and_one_from_telegram_is_not(
+async def test_a_play_from_the_site_is_refused_and_one_from_telegram_plays(
     site: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     game_id, _ = await open_game(sessionmaker)
     session = (await _signed_in(site, sessionmaker))["Authorization"].removeprefix("wcs ")
     games = _dcs(await _games(site, session))
     body = {"game_id": game_id, "tier_id": None, "request_id": "site-play-1"}
-    assert (await site.post("/api/play", headers=games, json=body)).status == 200
+    refused = await site.post("/api/play", headers=games, json=body)
+    assert refused.status == 403
+    assert (await refused.json())["error"] == "telegram_only"
     body = {**body, "request_id": "tg-play-1"}
     assert (await site.post("/api/play", headers=auth(PLAYER), json=body)).status == 200
     async with sessionmaker() as db:
         plays = dict((await db.execute(select(GamePlay.request_id, GamePlay.site))).all())
-    assert plays == {"site-play-1": True, "tg-play-1": False}
+    assert plays == {"tg-play-1": False}

@@ -30,6 +30,8 @@ from shop_bot.services.identity import GUEST_MAX, GUEST_MIN, is_web_guest
 from shop_bot.services.web_access import sign
 
 PREFIX = "web_"
+PLAY_PREFIX = "play_web_"
+PLAY_START = "play"
 SOURCE = "web"  # how the admin tells a guest in the lists: no name, this source
 SIGNATURE = 24  # hex characters of the link's signature: a /start parameter holds 64 in all
 LINK_SECONDS = 24 * 3600  # how long the link moves the guest; the site gives a fresh one each time
@@ -78,11 +80,18 @@ def _signature(bot_token: str, guest_id: int, issued: int) -> str:
     return sign(bot_token, f"adopt.{guest_id}.{issued}")[:SIGNATURE]
 
 
-def adopt_link(bot_username: str, bot_token: str, guest_id: int, now: float | None = None) -> str:
+def adopt_link(
+    bot_username: str,
+    bot_token: str,
+    guest_id: int,
+    now: float | None = None,
+    *,
+    prefix: str = PREFIX,
+) -> str:
     """The bot in Telegram, opened so that it takes this guest's account."""
     issued = int(time.time() if now is None else now)
     signature = _signature(bot_token, guest_id, issued)
-    start = f"{PREFIX}{_base36(guest_id)}_{_base36(issued)}_{signature}"
+    start = f"{prefix}{_base36(guest_id)}_{_base36(issued)}_{signature}"
     return f"https://t.me/{bot_username}?start={start}"
 
 
@@ -93,8 +102,11 @@ def _number(part: str, digits: int) -> int | None:
 def guest_of(bot_token: str, start: str, now: float | None = None) -> int | None:
     """The guest a `/start` parameter of `adopt_link` names, while the link is fresh; None for
     any other."""
-    parts = start.removeprefix(PREFIX).split("_")
-    if not start.startswith(PREFIX) or len(parts) != 3:
+    normalized = (
+        PREFIX + start.removeprefix(PLAY_PREFIX) if start.startswith(PLAY_PREFIX) else start
+    )
+    parts = normalized.removeprefix(PREFIX).split("_")
+    if not normalized.startswith(PREFIX) or len(parts) != 3:
         return None
     guest_id, issued = _number(parts[0], 12), _number(parts[1], 8)
     if guest_id is None or issued is None or not GUEST_MIN <= guest_id < GUEST_MAX:
@@ -225,6 +237,8 @@ async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     _settle_wallet(guest, user)
     user.lang = user.lang or guest.lang
     user.welcomed = user.welcomed or guest.welcomed
+    if not user.source and guest.source:
+        user.source = guest.source
     await uow.flush()
     uow.session.expunge(guest)
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))

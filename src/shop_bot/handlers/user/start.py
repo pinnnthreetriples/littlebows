@@ -10,9 +10,10 @@ from shop_bot.handlers.user.web import NOT_MOVED, send_sign_in
 from shop_bot.services.commands import START_WORDS
 from shop_bot.services.i18n import t
 from shop_bot.services.newbie_offer import START as OFFER_START
+from shop_bot.services.seed_web import PLAY_KEY as WEB_PLAY
 from shop_bot.services.videos import CONFIRM
+from shop_bot.services.web_guests import PLAY_PREFIX, PLAY_START, Merged, adopted, guest_of, merge
 from shop_bot.services.web_guests import PREFIX as GUEST_LINK
-from shop_bot.services.web_guests import Merged, adopted, guest_of, merge
 
 ADMIN_BUTTON = "⚙️ Админка"
 
@@ -82,8 +83,30 @@ async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
         await send_sign_in(ctx)
 
 
+async def _open_web_play(message: Message, data: dict[str, object], args: str) -> None:
+    """/start play or /start play_web_...: lands on the rich `web_play` screen last."""
+    ctx = make_ctx(message, data)
+    record = await _register(ctx, message, "")
+    await ctx.state.clear()
+    if args.startswith(PLAY_PREFIX) and message.chat.type == "private":
+        token = ctx.config.bot_token.get_secret_value()
+        guest_id = guest_of(token, args)
+        merged = Merged.NOTHING if guest_id is None else await merge(ctx.uow, guest_id, ctx.user_id)
+        await ctx.uow.commit()
+        if merged is Merged.MOVED and guest_id is not None:
+            await adopted(ctx.bot, guest_id, ctx.user_id)
+    if not record.lang:
+        await ctx.state.update_data(after_lang=WEB_PLAY)
+        await run(message, ctx, "language", fresh=True)
+        return
+    await run(message, ctx, WEB_PLAY, fresh=True)
+
+
 async def on_start(message: Message, command: CommandObject, **data: object) -> None:
     args = command.args or ""
+    if args == PLAY_START or args.startswith(PLAY_PREFIX):
+        await _open_web_play(message, data, args)
+        return
     if args.startswith(GUEST_LINK):
         await _adopt(message, data, args)
         return

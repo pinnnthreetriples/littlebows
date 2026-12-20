@@ -25,7 +25,13 @@ async def on_lang(query: CallbackQuery, callback_data: LangCb, **data: object) -
         return
     ctx = make_ctx(query, data)
     user = await ctx.uow.users.get(ctx.user_id)
+    after = (await ctx.state.get_data()).get("after_lang")
     key = "main"
+    if after == "web_play":
+        await ctx.state.update_data(after_lang=None)
+        if user is not None:
+            user.welcomed = True
+        key = "web_play"
     if user is not None:
         user.lang = callback_data.code
         if not user.welcomed:  # a new account: the welcome comes once, in place of the menu

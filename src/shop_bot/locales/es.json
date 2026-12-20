@@ -47,7 +47,8 @@
     "game_prize": "🎁 El vídeo es tuyo: premio de la Rueda de la suerte. Míralo:",
     "luck_profile": "🍀 Zona de suerte",
     "stars_topup": "⭐ ¿Cuántas estrellas recargar?",
-    "withdraw_ready": "✅ Ya puedes retirar tus estrellas"
+    "withdraw_ready": "✅ Ya puedes retirar tus estrellas",
+    "web_play": "🎡 ¡Tu juego está listo!\n\nPulsa el botón de abajo para abrir la ruleta de la suerte directamente en Telegram."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Atrás",
@@ -85,7 +86,8 @@
     "🔑 Код для входа": "🔑 Código de acceso",
     "⭐ Пополнить": "⭐ Recargar",
     "💸 Вывести": "💸 Retirar",
-    "▶️ Играть": "▶️ Jugar"
+    "▶️ Играть": "▶️ Jugar",
+    "🎡 Играть": "🎡 Jugar"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Ya has usado este código promocional.",
@@ -270,6 +272,7 @@
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "El mínimo de retiro es un número entero de estrellas de 1 a {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "El retiro aún no está disponible: la ventana no ha terminado.",
     "Для вывода нужно не меньше {count} звёзд.": "Para retirar hacen falta al menos {count} estrellas.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ Han pasado {days} d.\n\n"
+    "⏳ Прошло {days} {word}.\n\n": "⏳ Han pasado {days} d.\n\n",
+    "Играть можно только в Telegram.": "Solo se puede jugar en Telegram."
   }
 }
