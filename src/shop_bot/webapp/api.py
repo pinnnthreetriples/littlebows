@@ -10,6 +10,7 @@ from typing import Any
 from aiogram.exceptions import TelegramAPIError
 from aiohttp import web
 
+from shop_bot import analytics
 from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import method_is_on, open_invoice
 from shop_bot.services.errors import Notice
@@ -78,6 +79,8 @@ async def get_state(request: web.Request) -> web.Response:
     payload: dict[str, Any] = {**body, "admin": admin, "lang": current()}
     # the game's error reports are taken (webapp/tunnel.py): the page then starts Sentry once its home rests
     payload["reports"] = bool(config.sentry_game_dsn.strip())
+    # the game sends its analytics events (webapp/events.py) only when the server takes them
+    payload["events"] = analytics.on()
     tg_only = await telegram_only(request)
     if tg_only is not None:
         payload["telegram_only"] = tg_only
