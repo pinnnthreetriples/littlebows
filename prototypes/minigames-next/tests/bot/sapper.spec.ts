@@ -1,7 +1,7 @@
 // «Сапёр» against the server (services/games/sapper.py): the tile opens only when the state has the game, the hats show what
 // the play said in its order, a lost answer is asked again with the same request_id, a deck left half-way opens at the home.
 import { test, expect, type Page } from "@playwright/test";
-import { TOO_OFTEN, errors, home, installTelegram, json, mockServer, openGame, playBody, stateBody, tapText, texts, toasts, watch } from "./tg";
+import { TOO_OFTEN, errors, home, installTelegram, json, mockServer, openGame, playBody, stateBody, stillness, tapText, texts, toasts, watch } from "./tg";
 
 interface State { busy: boolean; playing: boolean; win: boolean; hats: { x: number; y: number; state: string }[] }
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): State | undefined } }).__probe.hook("sapper"));
@@ -20,13 +20,8 @@ async function enter(page: Page): Promise<void> {
   // frames, and a runner whose drawing lags (CI's software GL right after the start) holds it for seconds
   await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 20_000 }).toBe(false);
   // and the hats stand in their places (a tap goes to where the hat is reported)
-  let was = "";
-  await expect.poll(async () => {
-    const now = JSON.stringify((await state(page))!.hats.map((h) => [Math.round(h.x), Math.round(h.y)]));
-    const still = now === was;
-    was = now;
-    return still;
-  }, { timeout: 20_000, intervals: [150], message: "the hats holding still" }).toBe(true);
+  const still = stillness(page, async () => JSON.stringify((await state(page))!.hats.map((h) => [Math.round(h.x), Math.round(h.y)])), (a, b) => a === b);
+  await expect.poll(still, { timeout: 20_000, intervals: [150], message: "the hats holding still" }).toBe(true);
 }
 async function tap(page: Page, i: number): Promise<void> {
   const h = (await state(page))!.hats[i];

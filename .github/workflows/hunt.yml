@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
+        n: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: prototypes/minigames-next
@@ -30,7 +30,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
       - run: npx playwright install chromium
-      - run: npx playwright test -c playwright.bot.config.ts tests/bot/sapper.spec.ts tests/bot/newbie.spec.ts:250 tests/bot/trio.spec.ts:62 --repeat-each 4
+      - run: npx playwright test -c playwright.bot.config.ts tests/bot/entries.spec.ts:139 tests/bot/withdraw.spec.ts:67 tests/bot/newbie.spec.ts:58 tests/bot/reports.spec.ts:41 tests/bot/sapper.spec.ts tests/bot/newbie.spec.ts:250 tests/bot/trio.spec.ts:62 tests/bot/offer.spec.ts:39 --repeat-each 3
         env:
           PW_SOFT: "1"
           PW_WORKERS: "1"
