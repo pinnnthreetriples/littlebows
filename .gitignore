@@ -10,5 +10,6 @@ __pycache__/
 .claude/worktrees/
 .aislop/history.jsonl
 .coverage
+.coverage.*
 *.session
 *.session-journal
