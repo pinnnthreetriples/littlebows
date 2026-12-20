@@ -76,8 +76,8 @@ def capture(
             disable_geoip=True,
             options=OPTIONS,
         )
-    except Exception:  # analytics never breaks what the player does
-        logger.exception("Analytics: an event was not queued")
+    except Exception as e:  # analytics never breaks what the player does
+        logger.exception("Analytics: %s was not queued: %s", event, e)
 
 
 def invoice_event(event: str, invoice: Invoice) -> None:
