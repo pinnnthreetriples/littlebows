@@ -17,7 +17,17 @@ from shop_bot.services.games import pay_out
 from shop_bot.services.games.withdraw_notice import send_notices
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
-from tests.webapp.withdraw_helpers import DAYS, MIN, enter, give, ready, state, take, window
+from tests.webapp.withdraw_helpers import (
+    DAYS,
+    MIN,
+    deposit,
+    enter,
+    give,
+    ready,
+    state,
+    take,
+    window,
+)
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -67,6 +77,7 @@ async def test_the_day_21_message_goes_once_per_window(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=1, stars=300)
+    await deposit(sessionmaker)
     await window(sessionmaker, DAYS - 1)
     assert await _notify(sessionmaker, bot, config) == 0  # the days are not over
     await window(sessionmaker, DAYS + 1)

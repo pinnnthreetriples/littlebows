@@ -247,6 +247,8 @@
     "Вывод пока недоступен: окно ещё не закончилось.": "Withdrawal is not available yet: the window has not ended.",
     "Для вывода нужно не меньше {count} звёзд.": "You need at least {count} stars to withdraw.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. have passed.\n\n",
-    "Играть можно только в Telegram.": "Playing is only available in Telegram."
+    "Играть можно только в Telegram.": "Playing is only available in Telegram.",
+    "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "You need at least one top-up or tries purchase to withdraw.",
+    "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Play games for {need} ⭐ more to withdraw."
   }
 }

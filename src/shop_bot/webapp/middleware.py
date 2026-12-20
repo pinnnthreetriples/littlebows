@@ -8,7 +8,9 @@ from shop_bot import sentry
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
+from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import web_session
 from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
@@ -17,6 +19,9 @@ logger = logging.getLogger(__name__)
 
 SCHEME = "tma "
 ADMIN_PATH = "/api/admin/"
+SIGNAL_PATHS = frozenset(
+    {"/api/state", "/api/play", "/api/room/enter", "/api/room/spin", "/api/withdraw"}
+)
 UNAUTHORIZED = mark("Открой игры из бота.")
 FORBIDDEN = mark("Это доступно только администраторам.")
 PLAY_IN_TELEGRAM = mark("Играть можно только в Telegram.")
@@ -89,9 +94,29 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
             return await _answer(request, handler, uow)
 
 
+def _client_signal(request: web.Request) -> tuple[str, str]:
+    """Hashed (ip, device) signal for antifraud tracking; empty strings when absent."""
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    ip = request.headers.get("CF-Connecting-IP", "").strip() or forwarded or (request.remote or "")
+    ua = f"{request.headers.get('User-Agent', '')}|{request.headers.get('Accept-Language', '')}"
+    return signal_hash(ip), signal_hash(ua)
+
+
+async def _record_signal(request: web.Request, uow: Uow, user_id: int) -> None:
+    if request.path not in SIGNAL_PATHS:
+        return
+    ip_hash, ua_hash = _client_signal(request)
+    if ip_hash or ua_hash:
+        await uow.antifraud.record_signal(user_id, ip_hash, ua_hash, utc_now())
+
+
 async def _answer(request: web.Request, handler, uow: Uow) -> web.StreamResponse:
     try:
+        if request.path == "/api/withdraw":
+            await _record_signal(request, uow, request[USER_ID])
         response = await handler(request)
+        if request.path != "/api/withdraw":
+            await _record_signal(request, uow, request[USER_ID])
         await uow.commit()
         return response
     except Notice as notice:

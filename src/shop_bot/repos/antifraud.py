@@ -1,0 +1,128 @@
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from shop_bot.db.models.antifraud import UserSignal
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.room import StarMove
+
+
+@dataclass(frozen=True)
+class PlayerActivity:
+    """Financial and gameplay summary for withdrawal eligibility and admin risk dossiers."""
+
+    topup_stars: int
+    bought_tries_stars: int
+    star_spend_stars: int
+    star_spin_count: int
+    paid_spins: int
+    free_spins: int
+
+    @property
+    def deposited_stars(self) -> int:
+        return self.topup_stars + self.bought_tries_stars
+
+    def wagered_stars(self, spin_price: int) -> int:
+        try_spins = max(self.paid_spins - self.star_spin_count, 0)
+        return self.star_spend_stars + try_spins * max(spin_price, 0)
+
+
+class AntifraudRepo:
+    """Stores hashed client signals and aggregates activity for withdrawal fraud checks."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def record_signal(
+        self, user_id: int, ip_hash: str, ua_hash: str, seen_at: datetime
+    ) -> None:
+        """Upserts one (user, ip_hash, ua_hash) pair, refreshing `seen_at`."""
+        stmt = sqlite_insert(UserSignal).values(
+            user_id=user_id, ip_hash=ip_hash, ua_hash=ua_hash, seen_at=seen_at
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["user_id", "ip_hash", "ua_hash"],
+            set_={"seen_at": seen_at},
+        )
+        await self.session.execute(stmt)
+
+    async def linked_counts(self, user_id: int) -> tuple[int, int]:
+        """Returns (other_users_sharing_ip, other_users_sharing_device) for `user_id`."""
+        mine = (
+            await self.session.execute(
+                select(UserSignal.ip_hash, UserSignal.ua_hash).where(UserSignal.user_id == user_id)
+            )
+        ).all()
+        ips = {ip for ip, _ in mine if ip}
+        uas = {ua for _, ua in mine if ua}
+        same_ip = 0
+        if ips:
+            same_ip = int(
+                await self.session.scalar(
+                    select(func.count(func.distinct(UserSignal.user_id))).where(
+                        UserSignal.ip_hash.in_(ips), UserSignal.user_id != user_id
+                    )
+                )
+                or 0
+            )
+        same_ua = 0
+        if uas:
+            same_ua = int(
+                await self.session.scalar(
+                    select(func.count(func.distinct(UserSignal.user_id))).where(
+                        UserSignal.ua_hash.in_(uas), UserSignal.user_id != user_id
+                    )
+                )
+                or 0
+            )
+        return same_ip, same_ua
+
+    async def _scalar_int(self, stmt) -> int:
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def activity(self, user_id: int) -> PlayerActivity:
+        """Aggregates deposits, spends and spins for `user_id`."""
+        topup = await self._scalar_int(
+            select(func.coalesce(func.sum(StarMove.amount), 0)).where(
+                StarMove.user_id == user_id, StarMove.kind == "topup"
+            )
+        )
+        bought_tries = await self._scalar_int(
+            select(func.coalesce(func.sum(Invoice.stars), 0)).where(
+                Invoice.user_id == user_id,
+                Invoice.kind == "game_tries",
+                Invoice.status == "delivered",
+            )
+        )
+        spend = await self._scalar_int(
+            select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
+                StarMove.user_id == user_id, StarMove.kind.in_(("spin", "chests"))
+            )
+        )
+        star_spins = await self._scalar_int(
+            select(func.count(StarMove.id)).where(
+                StarMove.user_id == user_id, StarMove.kind == "spin"
+            )
+        )
+        paid_spins = await self._scalar_int(
+            select(func.count(GamePlay.id)).where(
+                GamePlay.user_id == user_id, GamePlay.source == "bought"
+            )
+        )
+        free_spins = await self._scalar_int(
+            select(func.count(GamePlay.id)).where(
+                GamePlay.user_id == user_id, GamePlay.source.in_(("free", "bonus"))
+            )
+        )
+        return PlayerActivity(
+            topup_stars=topup,
+            bought_tries_stars=bought_tries,
+            star_spend_stars=spend,
+            star_spin_count=star_spins,
+            paid_spins=paid_spins,
+            free_spins=free_spins,
+        )

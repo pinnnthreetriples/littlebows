@@ -3,6 +3,7 @@ from collections.abc import Callable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.repos.admins import AdminRepo
+from shop_bot.repos.antifraud import AntifraudRepo
 from shop_bot.repos.chests import ChestRepo
 from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discounts import DiscountRepo
@@ -46,6 +47,7 @@ class Uow:
         self.session = session
         self.screens = ScreenRepo(session)
         self.admins = AdminRepo(session)
+        self.antifraud = AntifraudRepo(session)
         self.users = UserRepo(session)
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)

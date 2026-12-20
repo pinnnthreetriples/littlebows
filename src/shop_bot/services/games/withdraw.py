@@ -22,6 +22,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.antifraud import check_eligible
 from shop_bot.services.games.pay_out import pay_out
 from shop_bot.services.i18n import mark, t
 
@@ -130,6 +131,7 @@ async def withdraw(
         stars = user.game_stars_out
         if stars < state["min"]:
             raise BelowMin(t(BELOW_MIN, count=state["min"]))
+        await check_eligible(uow, user_id, stars)
         if await uow.wallet.change(user_id, -stars, "withdraw") is None:
             raise BelowMin(t(BELOW_MIN, count=state["min"]))
         user.withdraw_started_at, user.withdraw_seen, user.withdraw_notified = None, False, False

@@ -169,6 +169,16 @@ class WalletRepo:
         )
         return getattr(result, "rowcount", 0) == 1
 
+    async def reject_payout(self, payout_id: int, rejected_at: datetime) -> bool:
+        """Atomically marks a 'new' payout as 'rejected'; False if already handled or missing."""
+        result = await self.session.execute(
+            update(Payout)
+            .where(Payout.id == payout_id, Payout.status == "new")
+            .values(status="rejected", sent_at=rejected_at)
+            .execution_options(synchronize_session=False)
+        )
+        return getattr(result, "rowcount", 0) == 1
+
     async def payouts(
         self, status: str, limit: int, offset: int = 0
     ) -> list[tuple[Payout, str, str]]:

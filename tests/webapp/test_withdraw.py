@@ -77,7 +77,7 @@ async def test_the_minimum_is_the_edge(web: TestClient, sessionmaker: async_sess
     resp = await take(web)
     assert resp.status == 400 and (await resp.json())["error"] == "below_min"
     assert (await user_row(sessionmaker)).game_stars == MIN - 1
-    assert await moves(sessionmaker) == []
+    assert await moves(sessionmaker) == [("topup", 50, 1)]
     await give(sessionmaker, keys=1, stars=MIN)
     resp = await take(web, "wd-req-00002")
     body = await resp.json()
@@ -107,7 +107,7 @@ async def test_a_repeated_request_takes_nothing_more(
     await give(sessionmaker, keys=1, stars=40)  # the same id must not take these
     assert (await take(web)).status == 200
     assert (await user_row(sessionmaker)).game_stars == 40
-    assert await moves(sessionmaker) == [("withdraw", -250, None)]
+    assert await moves(sessionmaker) == [("topup", 50, 1), ("withdraw", -250, None)]
 
 
 async def test_another_players_request_id_is_refused(
@@ -118,7 +118,7 @@ async def test_another_players_request_id_is_refused(
     assert (await take(web)).status == 200
     resp = await web.post("/api/withdraw", headers=auth(ADMIN), json={"request_id": "wd-req-00001"})
     assert resp.status == 400
-    assert await moves(sessionmaker) == [("withdraw", -250, None)]
+    assert await moves(sessionmaker) == [("topup", 50, 1), ("withdraw", -250, None)]
 
 
 async def test_after_a_withdrawal_a_new_window_starts_at_the_next_entry(
@@ -157,7 +157,7 @@ async def test_the_history_shows_the_withdrawal(
     await ready(sessionmaker, stars=130)
     await take(web)
     page = await (await web.get("/api/wallet/history", headers=auth())).json()
-    assert [(i["kind"], i["amount"]) for i in page["items"]] == [("withdraw", -130)]
+    assert [(i["kind"], i["amount"]) for i in page["items"]] == [("withdraw", -130), ("topup", 50)]
 
 
 async def test_a_bad_request_id_is_refused(

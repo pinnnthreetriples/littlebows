@@ -14,7 +14,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
 
 LIMIT = 20  # the latest payouts of one list
-TITLES = {"new": "⏳ Ждут отправки", "sent": "✅ Отправлены"}
+TITLES = {"new": "⏳ Ждут отправки", "sent": "✅ Отправлены", "rejected": "🚫 Отклонены"}
 
 
 def _person(first_name: str, username: str, user_id: int) -> str:
@@ -47,8 +47,12 @@ async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
         if page + 1 < pages:
             nav.append(cb("➡️", adm(SECTION, "list", page=page + 2, value=status)))
         rows.append(nav)
-    other = "sent" if status == "new" else "new"
-    rows.append([cb(TITLES[other], adm(SECTION, "list", page=1, value=other))])
+    tabs = [
+        cb(label, adm(SECTION, "list", page=1, value=st))
+        for st, label in TITLES.items()
+        if st != status
+    ]
+    rows.append(tabs)
     rows.append([cb("⬅️ К зоне удачи", adm("games"))])
     heading = f"{TITLES[status]} · {total}"
     if pages > 1:
@@ -58,12 +62,19 @@ async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
 
 @section(SECTION)
 async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    if data.action != "sent":
-        page = max(data.page - 1, 0)
-        return await payouts_panel(ctx, "sent" if data.value == "sent" else "new", page=page)
-    claimed = await ctx.uow.wallet.claim_payout(data.item_id, utc_now())
-    if claimed:
-        await ctx.uow.commit()
-    screen = await payouts_panel(ctx, "new")
-    screen.toast = "Отмечено: отправлено" if claimed else "Эта выплата уже отмечена другим админом."
-    return screen
+    if data.action in ("sent", "reject"):
+        now = utc_now()
+        done = (
+            await ctx.uow.wallet.claim_payout(data.item_id, now)
+            if data.action == "sent"
+            else await ctx.uow.wallet.reject_payout(data.item_id, now)
+        )
+        if done:
+            await ctx.uow.commit()
+        screen = await payouts_panel(ctx, "new")
+        ok_msg = "Отмечено: отправлено" if data.action == "sent" else "Выплата отклонена"
+        screen.toast = ok_msg if done else "Эта выплата уже обработана другим админом."
+        return screen
+    page = max(data.page - 1, 0)
+    status = data.value if data.value in TITLES else "new"
+    return await payouts_panel(ctx, status, page=page)
