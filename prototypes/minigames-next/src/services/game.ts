@@ -664,18 +664,18 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
 /** The window of the withdrawal: «none» — not opened yet (or the stars were taken out), «run» — open, its days go by,
  *  «ready» — the days are over, the whole balance can be taken out. `end` is on this page's clock; `days` and `min` are
  *  the owner's settings; `ask`: the window of the last day is still to be shown. Time is the server's: it says seconds left. */
-export interface Withdraw { state: WithdrawState; end: number; days: number; min: number; ask: boolean }
+export interface Withdraw { state: WithdrawState; end: number; days: number; min: number; ask: boolean; needDeposit: boolean; wagerLeft: number }
 /** seconds in a day */
 export const DAY = 86400;
-let wd: Withdraw = { state: "none", end: 0, days: 21, min: 100, ask: false };
-const wdOf = (w: ServerWithdraw): Withdraw => ({ state: w.state, end: clock() + Math.max(0, w.left), days: w.days, min: w.min, ask: !!w.ask });
+let wd: Withdraw = { state: "none", end: 0, days: 21, min: 500, ask: false, needDeposit: false, wagerLeft: 0 };
+const wdOf = (w: ServerWithdraw): Withdraw => ({ state: w.state, end: clock() + Math.max(0, w.left), days: w.days, min: w.min, ask: !!w.ask, needDeposit: !!w.need_deposit, wagerLeft: Math.max(0, w.wager_left ?? 0) });
 /** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home) */
-const DEMO_WD = { days: 21, min: 100, left: 14 };
+const DEMO_WD = { days: 21, min: 500, left: 14 };
 function demoWithdraw(): Withdraw {
   const st = dev("wd");
   const state: WithdrawState = st === "run" || st === "ready" ? st : "none";
   const left = state === "run" ? Number(dev("wdleft") ?? DEMO_WD.left) * DAY : 0;
-  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1" };
+  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1", needDeposit: dev("wddep") === "1", wagerLeft: Math.max(0, Number(dev("wdwag") ?? 0)) };
 }
 /** The window now: «run» whose time is over reads as «ready» until the server says it. */
 export function getWithdraw(): Withdraw & { left: number } {

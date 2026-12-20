@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
 
-MOVE_KINDS = ("topup", "spin", "win", "chests", "withdraw", "refund")
+MOVE_KINDS = ("topup", "spin", "win", "chests", "withdraw", "wd_back", "refund")
 
 
 class RoomSpin(Base):

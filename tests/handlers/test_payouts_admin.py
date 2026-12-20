@@ -12,7 +12,7 @@ from shop_bot.db.models.room import Payout
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import pay_out as pay_out_mod
-from shop_bot.services.games.pay_out import pay_out, sent_button
+from shop_bot.services.games.pay_out import ban_button, pay_out, reject_button, sent_button
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import USER_ID, Chatter
 
@@ -92,7 +92,7 @@ async def test_parallel_claim_succeeds_once_and_repeat_shows_toast(
 
     await admin.say("/admin")
     await admin.press_data(sent_button(payout_id))
-    assert admin.alerts()[-1] == "Эта выплата уже отмечена другим админом."
+    assert admin.alerts()[-1] == "Эта выплата уже обработана другим админом."
     async with sessionmaker() as session:
         again = await session.scalar(select(Payout))
     assert again is not None and again.sent_at == row.sent_at
@@ -137,3 +137,33 @@ async def test_pay_out_survives_admin_notify_error(
     async with sessionmaker() as session:
         saved = await session.scalar(select(Payout).where(Payout.request_id == "pay-req-boom"))
     assert saved is not None and saved.id == payout.id
+
+
+async def test_admin_can_reject_and_refund_payout_notifying_player(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    payout_id = await _payout(sessionmaker, 250, "new", "rej-req-0001")
+    await admin.say("/admin")
+    await admin.press_data(reject_button(payout_id))
+    assert admin.alerts()[-1] == "Выплата отклонена, звёзды возвращены"
+    async with sessionmaker() as session:
+        row = await session.get(Payout, payout_id)
+        user = await session.get(User, USER_ID)
+    assert row is not None and row.status == "rejected" and row.sent_at is not None
+    assert user is not None and (user.game_stars, user.game_stars_out) == (250, 250)
+    await admin.press("🚫 Отклонены")
+    assert "@anna · ⭐ 250" in admin.text()
+
+
+async def test_admin_can_reject_and_ban_without_refund(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    payout_id = await _payout(sessionmaker, 300, "new", "ban-req-0001")
+    await admin.say("/admin")
+    await admin.press_data(ban_button(payout_id))
+    assert admin.alerts()[-1] == "Выплата отклонена, аккаунт заблокирован"
+    async with sessionmaker() as session:
+        row = await session.get(Payout, payout_id)
+        user = await session.get(User, USER_ID)
+    assert row is not None and row.status == "rejected"
+    assert user is not None and user.banned is True and user.game_stars == 0

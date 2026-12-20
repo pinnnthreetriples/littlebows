@@ -36,6 +36,8 @@ DEFAULTS: dict[str, str] = {
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars
     "withdraw_days": "21",  # the stars withdrawal's window, in days (services/games/withdraw.py)
     "withdraw_min": "100",  # the least balance that can be withdrawn, in game stars
+    "withdraw_require_deposit": "1",  # require at least one deposit/try purchase before withdrawal
+    "withdraw_wager_x": "1",  # wagering multiplier (0: off, N: wager >= N * withdrawal)
     "luck_reminder_enabled": "1",
     # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
     "newbie_ping_no_luck": "1",

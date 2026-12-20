@@ -24,15 +24,18 @@ import { Words } from "../../ui/intro/words";
 import { Sheet } from "./base";
 import { refuse, tk } from "./flows";
 import { Bar, glintMark, note, smallButton, tickSmall } from "./parts";
+import { openTopup } from "./topup";
 
 const W = withdrawLook.sheet, B = sheetsLook.layout.border;
 /** whole days left (a part of a day counts as a day) */
 export const daysLeft = (left: number): number => Math.ceil(left / DAY);
 
-type Mode = "none" | "run" | "ready" | "short" | "done";
+type Mode = "none" | "run" | "ready" | "short" | "blocked" | "done";
 const modeOf = (): Mode => {
   const w = getWithdraw();
-  return w.state === "ready" ? (getWallet().out >= w.min ? "ready" : "short") : w.state;
+  if (w.state !== "ready") return w.state;
+  if (getWallet().out < w.min) return "short";
+  return w.needDeposit || w.wagerLeft > 0 ? "blocked" : "ready";
 };
 
 /** Opens the sheet in the state the window is in. `festive`: the window of the last day (its own title and a line under
@@ -86,6 +89,17 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       const n = note(tk("wd.none"), cw);
       n.position.set(cx, n.height / 2);
       add(n, n.height);
+    } else if (mode === "blocked") {
+      const head = new Sticker({ text: tk("wd.blocked"), role: "head", fit: cw });
+      head.position.set(cx, W.head.h / 2);
+      const block = new Container({ label: "state" });
+      block.addChild(head);
+      if (!fold) y += W.head.top;
+      const msg = w.needDeposit ? tk("wd.needDeposit") : tk("wd.wagerLeft", { n: num(w.wagerLeft) });
+      const n = note(msg, cw);
+      n.position.set(cx, W.head.h + W.big.gap + n.height / 2);
+      block.addChild(n);
+      add(block, W.head.h + W.big.gap + n.height);
     } else {
       // a gold heading over one big line
       const head = new Sticker({ text: tk(mode === "run" ? "wd.left" : mode === "short" ? "wd.need" : mode === "done" ? "wd.done" : "wd.can"), role: "head", fit: cw });
@@ -171,6 +185,16 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
     if (mode === "ready") {
       button(tk("wd.go", { n: num(stars) }), tk("wd.go.short"), false, () => void take());
       button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
+    } else if (mode === "blocked") {
+      if (w.needDeposit) {
+        button(tk("wd.topup"), tk("wd.topup"), false, () => {
+          s.close();
+          void openTopup();
+        });
+        button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
+      } else {
+        button(tk("wd.play"), tk("wd.play.short"), false, () => s.close());
+      }
     } else if (mode === "short") button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
     else if (mode === "done") button(tk("deck.toWheel"), tk("deck.toWheel.short"), false, () => {
       if (performance.now() - doneAt < W.done.lock * 1000) return;
@@ -240,7 +264,10 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
   };
 
   // only a change the sheet shows lays it out again (the wallet is told of every refresh)
-  const shows = (): string => `${modeOf()} ${getWallet().out} ${daysLeft(getWithdraw().left)}`;
+  const shows = (): string => {
+    const w = getWithdraw();
+    return `${modeOf()} ${getWallet().out} ${daysLeft(w.left)} ${w.needDeposit} ${w.wagerLeft}`;
+  };
   let was = shows();
   const stop = onWallet(() => {
     if (busy || done || shows() === was) return;
@@ -283,7 +310,7 @@ function dayBar(w: number, days: number, gone: number): { node: Container; tick:
  *  with a link («_правилах Telegram_») is laid by Words: its link opens Telegram's rules on the 21 days. */
 function terms(w: number, days: number, min: number): { node: Container; h: number } {
   const T = W.terms, node = new Container({ label: "terms" }), rtl = isRtl();
-  const texts = [tk("wd.term1", { d: days }), tk("wd.term2", { d: days }), tk("wd.term3", { min: num(min) }), tk("wd.term4")];
+  const texts = [tk("wd.term1", { d: days }), tk("wd.term2", { d: days }), tk("wd.term3", { min: num(min) }), tk("wd.term4"), tk("wd.term5")];
   const wrap = w - 2 * T.pad - T.num;
   let y = T.pad;
   const lines: Container[] = [];

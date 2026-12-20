@@ -22,6 +22,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.antifraud import check_eligible, eligibility
 from shop_bot.services.games.pay_out import pay_out
 from shop_bot.services.i18n import mark, t
 
@@ -65,13 +66,21 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str,
     left = None if user is None else _left(user, days, now)
     state = "none" if left is None else "run" if left > 0 else "ready"
     stars = user.game_stars_out if user else 0
+    need_deposit, wager_left = (
+        await eligibility(uow, user.id, max(stars, least))
+        if user is not None and state != "none"
+        else (False, 0)
+    )
+    can_take = state == "ready" and stars >= least and not need_deposit and wager_left == 0
     return {
         "state": state,
         "left": left or 0,
         "days": days,
         "min": least,
-        "available": stars if state == "ready" and stars >= least else 0,
+        "available": stars if can_take else 0,
         "ask": state == "ready" and user is not None and not user.withdraw_seen,
+        "need_deposit": need_deposit,
+        "wager_left": wager_left,
     }
 
 
@@ -130,6 +139,7 @@ async def withdraw(
         stars = user.game_stars_out
         if stars < state["min"]:
             raise BelowMin(t(BELOW_MIN, count=state["min"]))
+        await check_eligible(uow, user_id, stars)
         if await uow.wallet.change(user_id, -stars, "withdraw") is None:
             raise BelowMin(t(BELOW_MIN, count=state["min"]))
         user.withdraw_started_at, user.withdraw_seen, user.withdraw_notified = None, False, False

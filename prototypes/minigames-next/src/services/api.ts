@@ -150,7 +150,7 @@ export interface ServerState {
 export type WithdrawState = "none" | "run" | "ready";
 /** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be
  *  taken out now (`available`, the whole balance when ready), `ask`: the last day's window is still to be shown. */
-export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean }
+export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean; need_deposit?: boolean; wager_left?: number }
 /** One line of the winners feed: `who` is masked by the server ("А***", or empty), `n` is the amount of `kind`. */
 export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" | "stars" | "keys"; n: number }
 /** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's

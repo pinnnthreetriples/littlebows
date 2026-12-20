@@ -1,6 +1,7 @@
 from shop_bot.db.base import Base
 from shop_bot.db.models import (
     admins,
+    antifraud,
     content,
     discounts,
     games,
@@ -26,6 +27,7 @@ from shop_bot.db.models import (
 
 MODEL_MODULES = (
     admins,
+    antifraud,
     content,
     discounts,
     games,

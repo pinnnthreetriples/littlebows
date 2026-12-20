@@ -7,6 +7,7 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, auth
@@ -14,6 +15,17 @@ from tests.webapp.deck_helpers import give, user_row
 
 DAYS = 21
 MIN = 100
+
+
+async def deposit(
+    maker: async_sessionmaker, stars: int = 50, wager: int = 0, user_id: int = PLAYER
+) -> None:
+    """Records a lifetime top-up (and optional spin wager) so withdrawal gates pass in tests."""
+    async with maker() as session:
+        session.add(StarMove(user_id=user_id, amount=stars, kind="topup", ref=1))
+        if wager > 0:
+            session.add(StarMove(user_id=user_id, amount=-wager, kind="spin", ref=1))
+        await session.commit()
 
 
 async def state(web: TestClient, user_id: int = PLAYER) -> dict:
@@ -42,9 +54,21 @@ async def window(maker: async_sessionmaker, days_ago: float | None) -> None:
 
 
 async def ready(maker: async_sessionmaker, stars: int = 250) -> None:
-    """A player with `stars` whose window is over."""
+    """A player with `stars` whose window is over and who met deposit and 1x wager gates."""
     await give(maker, keys=1, stars=stars)
+    await deposit(maker, stars=50, wager=max(stars, MIN))
     await window(maker, DAYS + 1)
 
 
-__all__ = ["DAYS", "MIN", "enter", "give", "ready", "state", "take", "user_row", "window"]
+__all__ = [
+    "DAYS",
+    "MIN",
+    "deposit",
+    "enter",
+    "give",
+    "ready",
+    "state",
+    "take",
+    "user_row",
+    "window",
+]
