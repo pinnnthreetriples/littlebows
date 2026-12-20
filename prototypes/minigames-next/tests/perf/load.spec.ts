@@ -14,7 +14,6 @@ const NET = {
   uploadThroughput: (1500 * 1024) / 8,
 };
 type Tele = { counts(): { rafs: number; renders: number }; snapshot(): { textureMiB: number; resolution: number } };
-const tele = <T>(page: Page, f: (t: Tele) => T): Promise<T> => page.evaluate(f as never) as Promise<T>;
 
 async function perSecond(page: Page, ms: number): Promise<{ raf: number; render: number }> {
   const count = () => page.evaluate(() => (window as unknown as { __tele: Tele }).__tele.counts());
@@ -63,7 +62,7 @@ for (const q of LEVELS) {
     await page.waitForTimeout(9000);
     const after9 = await sent();
     const restHome = await perSecond(page, 4000);
-    const { textureMiB, resolution } = await tele(page, (t) => t.snapshot());
+    const { textureMiB, resolution } = await page.evaluate(() => (window as unknown as { __tele: Tele }).__tele.snapshot());
     await page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
     await page.waitForTimeout(4000);
     const restProfile = await perSecond(page, 3000);
