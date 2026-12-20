@@ -68,6 +68,7 @@ import { box, ring, type Spot } from "../ui/intro/lit";
 import { introLook } from "../design/parts/intro";
 import { withdrawLook } from "../design/parts/withdraw";
 import { introWanted, markIntroDone } from "../services/intro";
+import { skipWhenClear } from "../ui/pixi/clear";
 
 type Mode = "home" | "game";
 
@@ -281,6 +282,7 @@ class Home implements Scene {
     this.vig.texture = vignette();
     this.vig.anchor.set(0.5);
     this.vig.alpha = 0;
+    skipWhenClear(this.vig);
     this.buildTop();
     this.buildTicker();
     this.buildHero();
@@ -523,6 +525,7 @@ class Home implements Scene {
     this.heroHalo.texture = haloTex();
     this.heroHalo.anchor.set(0.5);
     this.heroHalo.blendMode = "add";
+    skipWhenClear(this.heroHalo);
     this.hero.addChild(this.heroHalo);
     // the free-try ticket stuck on the rim
     const body = pic("tk_body", H.badge.bodyW);

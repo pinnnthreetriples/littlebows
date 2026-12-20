@@ -27,6 +27,32 @@ let resolution = 1;
 let fullscreen = { layers: 0, filters: 0 };
 let texBytes = 0;
 
+// GPU time per drawn frame (EXT_disjoint_timer_query_webgl2), only while a check asks for it (`__tele.gpu(n)`): one
+// TIME_ELAPSED query around each frame's render; results come back a few frames later. Not on a phone's normal frames.
+interface GpuTimer { gl: WebGL2RenderingContext; ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; left: number; open: WebGLQuery | null;
+  pending: { q: WebGLQuery; draws: number }[]; ms: number[]; draws: number[]; done: (r: GpuTimes | null) => void }
+export interface GpuTimes { frames: number; p50: number; p95: number; mean: number; drawsP50: number }
+let timer: GpuTimer | null = null;
+function gpuPoll(t: GpuTimer): void {
+  const { gl, ext } = t;
+  while (t.pending.length) {
+    const { q, draws } = t.pending[0];
+    if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break;
+    t.pending.shift();
+    const ns = gl.getQueryParameter(q, gl.QUERY_RESULT) as number;
+    gl.deleteQuery(q);
+    if (gl.getParameter(ext.GPU_DISJOINT_EXT) || draws === 0) continue;
+    t.ms.push(ns / 1e6);
+    t.draws.push(draws);
+  }
+  if (t.left <= 0 && !t.pending.length && !t.open) {
+    timer = null;
+    const ms = t.ms.slice().sort((a, b) => a - b), d = t.draws.slice().sort((a, b) => a - b), n = ms.length;
+    const r = (x: number) => Math.round(x * 1000) / 1000;
+    t.done(n ? { frames: n, p50: r(ms[n >> 1]), p95: r(ms[Math.min(n - 1, Math.floor(n * 0.95))]), mean: r(ms.reduce((a, b) => a + b, 0) / n), drawsP50: d[n >> 1] } : null);
+  }
+}
+
 export interface TeleSnapshot {
   scene: string; quality: string; resolution: number; sessionS: number; frames: number;
   rafPerS: number; rendersPerS: number; p50: number; p95: number; p99: number;
@@ -199,8 +225,18 @@ export function installTelemetry(app: Application): void {
     }
   }, { capture: true, passive: true });
   if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) {
-    (window as unknown as { __tele: unknown }).__tele = { snapshot, reset, setScene, counts: () => ({ rafs, renders }) };
+    (window as unknown as { __tele: unknown }).__tele = { snapshot, reset, setScene, counts: () => ({ rafs, renders }), gpu: (n: number) => gpuTimes(app, n), measure: () => startMeasuring?.(), renderer: () => app.renderer.name };
   }
+}
+
+/** GPU milliseconds of the next `n` drawn frames (null: the browser has no timer queries, or no frame was drawn). */
+function gpuTimes(app: Application, n: number): Promise<GpuTimes | null> {
+  const gl = (app.renderer as WebGLRenderer).gl as WebGL2RenderingContext | undefined;
+  const ext = gl?.getExtension("EXT_disjoint_timer_query_webgl2") as GpuTimer["ext"] | null | undefined;
+  if (!gl || !ext || timer) return Promise.resolve(null);
+  return new Promise((done) => {
+    timer = { gl, ext, left: n, open: null, pending: [], ms: [], draws: [], done };
+  });
 }
 
 /** The measuring itself: draw calls counted, every frame timed, textures and full-screen layers scanned. */
@@ -216,11 +252,24 @@ function measure(app: Application): void {
       } else frameStartAt = now;
       lastFrameAt = now;
       drawCalls = 0;
+      if (timer) {
+        gpuPoll(timer);
+        if (timer && timer.left > 0) {
+          timer.open = timer.gl.createQuery();
+          if (timer.open) timer.gl.beginQuery(timer.ext.TIME_ELAPSED_EXT, timer.open);
+        }
+      }
     },
     frameEnd(now) {
       renders++;
       jsTime[head] = now - frameStartAt;
       lastDrawCalls = drawCalls;
+      if (timer?.open) {
+        timer.gl.endQuery(timer.ext.TIME_ELAPSED_EXT);
+        timer.pending.push({ q: timer.open, draws: drawCalls });
+        timer.open = null;
+        if (drawCalls > 0) timer.left--;
+      }
       if (drawCalls > maxDrawCalls) maxDrawCalls = drawCalls;
       head = (head + 1) % N;
       if (filled < N) filled++;

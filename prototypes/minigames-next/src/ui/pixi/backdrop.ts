@@ -12,6 +12,7 @@ import { current } from "../../core/quality";
 import { clamp01, smooth } from "../../fx/curves";
 import { palette } from "../../design/tokens";
 import { backdropLook as BD } from "../../design/parts/backdrop";
+import { skipWhenClear } from "./clear";
 
 const TAU = Math.PI * 2;
 
@@ -73,6 +74,7 @@ export class Backdrop extends Container {
     this.shadow.texture = tex("bg_glow");
     this.shadow.anchor.set(0.5);
     this.shadow.tint = palette[BD.shadow.color];
+    skipWhenClear(this.shadow);
     const c = tex("bg_curtain"), half = c.frame.width / 2;
     this.curtainL.texture = new Texture({ source: c.source, frame: new Rectangle(c.frame.x, c.frame.y, half, c.frame.height) });
     this.curtainR.texture = new Texture({ source: c.source, frame: new Rectangle(c.frame.x + half, c.frame.y, half, c.frame.height) });
