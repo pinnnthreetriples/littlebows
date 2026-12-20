@@ -33,7 +33,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -49,7 +49,7 @@ import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openNoKey, openRoomLure, openShop, openTopup } from "../screens/sheets";
+import { openAlmost, openFreeVideo, openNoKey, openRoomLure, openShop, openTopup } from "../screens/sheets";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import { WinWindow } from "../games/wheel/win";
@@ -1609,8 +1609,16 @@ class Home implements Scene {
     this.askCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
       // the last day's sheet (once a window), or the sheet the bot's «Вывести» asked for
       const w = getWithdraw(), ask = w.ask && w.state === "ready";
-      if (activeScene() !== this || (!ask && !wantsWithdraw())) return;
+      if (activeScene() !== this || (!ask && !wantsWithdraw() && !wantsFreeVideo())) return;
       if (top()?.id !== this.id || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return this.askWithdraw();
+      // the bot's «🎞 Пробники»: «ВИДЕО БЕСПЛАТНО», whose «КРУТИТЬ» goes to the wheel
+      if (!ask && !wantsWithdraw()) {
+        freeVideoOpened();
+        void openFreeVideo().then(async (spin) => {
+          if (spin) await this.enterGame();
+        });
+        return;
+      }
       withdrawOpened();
       if (ask) withdrawSeen();
       void openWithdraw({ festive: ask });

@@ -168,6 +168,20 @@ export const sheetsLook = {
     cta: { ...cta.compact, top: -4, bottom: -8 },
   },
 
+  // ---- a free video on the wheel: the bot's «🎞 Пробники» opens the game with it (?open=video) ----
+  freeVideo: {
+    /** the hero block: `h` tall; the rays turn behind the video, the halo breathes */
+    h: 176,
+    rays: { size: 300, alpha: 0.55, spin: time.turn2 },
+    halo: { size: 280, period: time.loop7, lo: 0.9, hi: 1.06 },
+    /** the video: its size, its middle `y` in the block, it floats `rise` up and leans between `turn0` and `turn1` degrees */
+    video: { w: 128, y: 96, rise: 7, turn0: -7, turn1: 5, period: time.loop5 },
+    /** «ВЫИГРАЙ ВИДЕО» over the video (its middle `y` in the block); `fit`: its share of the inner width */
+    words: { y: 18, fit: 0.92 },
+    glints: [{ size: 30, x: 0.14, y: 0.42, lag: 0 }, { size: 24, x: 0.86, y: 0.3, lag: -1.1 }, { size: 22, x: 0.78, y: 0.86, lag: -1.9 }],
+    cta: { ...cta.main, top: 0, bottom: -8 },
+  },
+
   // ---- top-up ----
   topup: {
     /** gap: from the note to the amounts: the picked one's tick stands over its corner (as the shop's) */

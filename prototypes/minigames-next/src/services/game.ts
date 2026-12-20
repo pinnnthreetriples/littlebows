@@ -728,6 +728,12 @@ export const wantsWithdraw = (): boolean => withdrawLink;
 export function withdrawOpened(): void {
   withdrawLink = false;
 }
+/** The bot's «🎞 Пробники» opens the game with «ВИДЕО БЕСПЛАТНО»: `?open=video` asks the home for the sheet, once a page. */
+let videoLink = typeof location !== "undefined" && new URLSearchParams(location.search).get("open") === "video";
+export const wantsFreeVideo = (): boolean => videoLink;
+export function freeVideoOpened(): void {
+  videoLink = false;
+}
 /** The last day's window was shown: once a window (the server remembers it). */
 export function withdrawSeen(): void {
   wd = { ...wd, ask: false };
