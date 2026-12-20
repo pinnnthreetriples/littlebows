@@ -33,15 +33,17 @@ interface Fill { screens: number; hidden: number; add: number; leaves: number; o
 const report: Record<string, unknown>[] = [];
 
 async function sample(page: Page, q: string, scene: string, opts: { gpuFrames?: number; fps?: boolean; shot?: boolean } = {}): Promise<void> {
+  // a standing scene is measured at its own resting pace (how long it took to get there is reported)
+  const toIdle = opts.fps === false ? null : await untilIdle(page);
   const gpuP = page.evaluate((n) => (window as unknown as W).__tele.gpu(n), opts.gpuFrames ?? 60);
   const fill = await probe<Fill>(page, "fill", 40);
   const gpu = await Promise.race([gpuP, new Promise((r) => setTimeout(() => r("timeout"), 20_000))]);
   const fps = opts.fps === false ? null : await framesPerSecond(page, 3000);
   const draws = await page.evaluate(() => (window as unknown as W).__tele.snapshot().drawCalls);
   const top = fill.items.slice(0, 40).map((i) => ({ ...i, path: i.path.replace(/^Container\//, "") }));
-  const row = { q, scene, fps, draws, gpu, fill: { screens: fill.screens, hidden: fill.hidden, add: fill.add, leaves: fill.leaves, offscreen: fill.offscreen }, top };
+  const row = { q, scene, toIdle, fps, draws, gpu, fill: { screens: fill.screens, hidden: fill.hidden, add: fill.add, leaves: fill.leaves, offscreen: fill.offscreen }, top };
   report.push(row);
-  console.log("GPU " + JSON.stringify({ q, scene, fps, draws, gpu, ...row.fill }));
+  console.log("GPU " + JSON.stringify({ q, scene, toIdle, fps, draws, gpu, ...row.fill }));
   if (opts.shot && SHOTS) {
     mkdirSync(SHOTS, { recursive: true });
     await probe(page, "freeze", FROZEN_AT);
@@ -56,11 +58,26 @@ async function settle(page: Page, ms = 2500): Promise<void> {
 }
 
 async function open(page: Page, q: string): Promise<void> {
-  await page.goto(`next/${QUERY}&q=${q}${HASH}`);
-  await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 120_000 });
+  // PC Chrome sometimes gives the first page of a fresh browser no WebGL, and Pixi then draws with WebGPU: the draw calls
+  // and the GPU timer (both WebGL) see nothing. Such a page is opened again (at most twice) instead of being measured.
+  for (let i = 0; ; i++) {
+    await page.goto(`next/${QUERY}&q=${q}${HASH}`);
+    await page.waitForFunction(() => document.documentElement.classList.contains("ready") || !!document.body.dataset.error, null, { timeout: 120_000 });
+    const gl = await page.evaluate(() => { const c = document.querySelector("canvas"); return !!c && !!(c.getContext("webgl2") ?? c.getContext("webgl")); });
+    if (gl) break;
+    if (i >= 2) throw new Error("no WebGL on this browser");
+    console.log("GPU no WebGL on this page, opened again");
+  }
   // the bot build measures only once asked (no panel: it would be in the screenshots)
   await page.evaluate(() => (window as unknown as { __tele: { measure(): void } }).__tele.measure());
   await settle(page, 4000);
+}
+
+/** Seconds until the scene is drawn at the idle pace (30 frames a second or less, 1 s windows), at most `max` s. */
+async function untilIdle(page: Page, max = 15): Promise<number> {
+  const t = Date.now();
+  while ((Date.now() - t) / 1000 < max) if ((await framesPerSecond(page, 1000)) <= 33) break;
+  return Math.round((Date.now() - t) / 100) / 10;
 }
 
 for (const q of LEVELS) {
