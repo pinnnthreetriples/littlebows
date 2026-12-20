@@ -245,7 +245,7 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=300)
+    await give(sessionmaker, keys=1, stars=600)
     opened = await web.post("/api/room/enter", headers=auth(), json={})
     assert (await opened.json())["opened_now"] is True
     check((await opened.json())["withdraw"], "ServerWithdraw")
@@ -255,14 +255,14 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
         from shop_bot.db.models.room import StarMove
 
         session.add(StarMove(user_id=PLAYER, amount=50, kind="topup", ref=1))
-        session.add(StarMove(user_id=PLAYER, amount=-300, kind="spin", ref=1))
+        session.add(StarMove(user_id=PLAYER, amount=-600, kind="spin", ref=1))
         await session.execute(
             update(User).values(withdraw_started_at=utc_now() - timedelta(days=30))
         )
         await session.commit()
     taken = await web.post("/api/withdraw", headers=auth(), json={"request_id": "next-wd-000001"})
     body = await taken.json()
-    assert taken.status == 200 and body["amount"] == 300
+    assert taken.status == 200 and body["amount"] == 600
     check(body["withdraw"], "ServerWithdraw")
 
 

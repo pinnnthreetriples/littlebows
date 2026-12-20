@@ -45,20 +45,19 @@ async def test_a_sector_has_a_weight_for_bought_tries(
 ) -> None:
     await _fill_archive(sessionmaker)
     game = await _pool(web)
-    assert all(p["paid_weight"] == p["weight"] for p in game["prizes"])
-    assert game["paid_average"] == game["average"]
+    assert game["paid_average"] < game["average"]
     path = "/api/admin/prizes"
     added = (await _send(web, "POST", path, {"videos": 4, "weight": 10}))["pool"]["prizes"][-1]
     assert added["paid_weight"] == 10  # without one: the same as the weight
     own = (await _send(web, "POST", path, {"videos": 0, "weight": 5, "paid_weight": 0}))["pool"]
     assert own["prizes"][-1]["paid_weight"] == 0
-    edited = (await _send(web, "PATCH", f"/api/admin/prizes/{added['id']}", {"paid_weight": 60}))[
+    edited = (await _send(web, "PATCH", f"/api/admin/prizes/{added['id']}", {"paid_weight": 500}))[
         "pool"
     ]
     prize = next(p for p in edited["prizes"] if p["id"] == added["id"])
-    assert (prize["weight"], prize["paid_weight"]) == (10, 60)
-    assert edited["paid_average"] > edited["average"]
-    message = await _error(web, "PATCH", f"/api/admin/prizes/{added['id']}", {"paid_weight": 101})
+    assert (prize["weight"], prize["paid_weight"]) == (10, 500)
+    assert edited["paid_average"] > game["paid_average"]
+    message = await _error(web, "PATCH", f"/api/admin/prizes/{added['id']}", {"paid_weight": 1001})
     assert "купленных" in message
 
 

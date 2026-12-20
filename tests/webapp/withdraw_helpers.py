@@ -14,7 +14,7 @@ from tests.webapp.conftest import PLAYER, auth
 from tests.webapp.deck_helpers import give, user_row
 
 DAYS = 21
-MIN = 100
+MIN = 500
 
 
 async def deposit(
@@ -53,7 +53,7 @@ async def window(maker: async_sessionmaker, days_ago: float | None) -> None:
         await session.commit()
 
 
-async def ready(maker: async_sessionmaker, stars: int = 250) -> None:
+async def ready(maker: async_sessionmaker, stars: int = 650) -> None:
     """A player with `stars` whose window is over and who met deposit and 1x wager gates."""
     await give(maker, keys=1, stars=stars)
     await deposit(maker, stars=50, wager=max(stars, MIN))

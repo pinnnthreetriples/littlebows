@@ -62,7 +62,7 @@ async def test_the_owners_wheel_gets_three_sectors_out_of_the_empty_one(tmp_path
     db = await _base(tmp_path, OWNERS)
     others, settings = _rows(db, OTHERS), _rows(db, "SELECT * FROM settings ORDER BY 1")
     await _upgrade(db)
-    await asyncio.to_thread(_migrate, _url(db), "head")  # a second run adds nothing more
+    await _upgrade(db)  # a second run adds nothing more
     assert _rows(db, SECTORS) == [(0, 0, 0, 28, 28), *OWNERS[1:], *NEW]
     for column in (3, 4):  # the weights still sum to 100: the other chances did not move
         assert sum(row[column] for row in _rows(db, SECTORS)) == 100

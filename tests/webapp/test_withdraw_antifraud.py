@@ -70,46 +70,46 @@ async def test_default_1x_wager_gate_blocks_until_required_play_volume_is_reache
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=200)
+    await give(sessionmaker, keys=1, stars=600)
     await deposit(sessionmaker, stars=50)
     await window(sessionmaker, DAYS + 1)
     wd = await state(web)
-    assert wd["need_deposit"] is False and wd["wager_left"] == 200 and wd["available"] == 0
+    assert wd["need_deposit"] is False and wd["wager_left"] == 600 and wd["available"] == 0
     resp = await take(web, "wager-req-001")
     body = await resp.json()
-    assert resp.status == 400 and body["error"] == "wager_required" and "200" in body["message"]
+    assert resp.status == 400 and body["error"] == "wager_required" and "600" in body["message"]
     async with sessionmaker() as session:
-        session.add(StarMove(user_id=PLAYER, amount=-200, kind="spin", ref=1))
+        session.add(StarMove(user_id=PLAYER, amount=-600, kind="spin", ref=1))
         await session.commit()
     ok = await take(web, "wager-req-002")
-    assert ok.status == 200 and (await ok.json())["amount"] == 200
+    assert ok.status == 200 and (await ok.json())["amount"] == 600
 
 
 async def test_second_withdrawal_window_requires_additional_wager(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    """Two windows in a row: first 200-star payout uses up 200 stars of wager; second 150-star
+    """Two windows in a row: first 600-star payout uses up 600 stars of wager; second 550-star
     payout without new play is refused with wager_required (rejected payouts do not count)."""
     await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=200)
-    await deposit(sessionmaker, stars=50, wager=200)
+    await give(sessionmaker, keys=1, stars=600)
+    await deposit(sessionmaker, stars=50, wager=600)
     await window(sessionmaker, DAYS + 1)
     assert (await take(web, "two-wd-0001")).status == 200
-    # Start a second window with 150 won stars and no new spins -> blocked by cumulative wager
-    await give(sessionmaker, keys=1, stars=150)
+    # Start a second window with 550 won stars and no new spins -> blocked by cumulative wager
+    await give(sessionmaker, keys=1, stars=550)
     await window(sessionmaker, DAYS + 1)
     wd = await state(web)
-    assert wd["need_deposit"] is False and wd["wager_left"] == 150 and wd["available"] == 0
+    assert wd["need_deposit"] is False and wd["wager_left"] == 550 and wd["available"] == 0
     resp = await take(web, "two-wd-0002")
     body = await resp.json()
-    assert resp.status == 400 and body["error"] == "wager_required" and "150" in body["message"]
+    assert resp.status == 400 and body["error"] == "wager_required" and "550" in body["message"]
     # Rejected previous payout must not inflate required wager
     async with sessionmaker() as session:
         session.add(Payout(user_id=PLAYER, amount=999, status="rejected", request_id="two-wd-rej"))
-        session.add(StarMove(user_id=PLAYER, amount=-150, kind="spin", ref=2))
+        session.add(StarMove(user_id=PLAYER, amount=-550, kind="spin", ref=2))
         await session.commit()
     ok = await take(web, "two-wd-0003")
-    assert ok.status == 200 and (await ok.json())["amount"] == 150
+    assert ok.status == 200 and (await ok.json())["amount"] == 550
 
 
 async def test_pair_matching_avoids_single_ua_false_positive_and_flags_pair_and_linked_payout(
@@ -136,8 +136,8 @@ async def test_pair_matching_avoids_single_ua_false_positive_and_flags_pair_and_
     async with sessionmaker() as session:
         session.add(Payout(user_id=PLAYER + 2, amount=150, status="sent", request_id="prev-wd-1"))
         await session.commit()
-    await give(sessionmaker, keys=1, stars=300)
-    await deposit(sessionmaker, stars=50, wager=300)
+    await give(sessionmaker, keys=1, stars=700)
+    await deposit(sessionmaker, stars=50, wager=700)
     await window(sessionmaker, DAYS + 1)
     resp = await web.post(
         "/api/withdraw", headers={**auth(PLAYER), **shared_pair}, json={"request_id": "af-req-0001"}
@@ -145,7 +145,7 @@ async def test_pair_matching_avoids_single_ua_false_positive_and_flags_pair_and_
     assert resp.status == 200
     [msg] = _sent(bot, ADMIN)
     text = msg.text or ""
-    assert "💳 Пополнил: ⭐ 50 · Отыграл: ⭐ 300" in text
+    assert "💳 Пополнил: ⭐ 50 · Отыграл: ⭐ 700" in text
     assert "📱 Связи (IP+устр.): 1 · из них выводили: 1" in text
     assert "совпадение IP+устр. (1 акк.)" in text and "связанные уже выводили (1 акк.)" in text
     markup = msg.reply_markup
@@ -164,11 +164,11 @@ async def test_dossier_failure_does_not_block_withdrawal(
 
     monkeypatch.setattr(pay_out_mod, "build_dossier", boom)
     await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=200)
-    await deposit(sessionmaker, stars=50, wager=200)
+    await give(sessionmaker, keys=1, stars=600)
+    await deposit(sessionmaker, stars=50, wager=600)
     await window(sessionmaker, DAYS + 1)
     resp = await take(web, "resilient-wd-1")
-    assert resp.status == 200 and (await resp.json())["amount"] == 200
+    assert resp.status == 200 and (await resp.json())["amount"] == 600
     assert len(await _payouts(sessionmaker)) == 1
 
 

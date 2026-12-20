@@ -103,17 +103,17 @@ async def test_a_repeated_request_takes_nothing_more(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    await ready(sessionmaker, stars=250)
+    await ready(sessionmaker, stars=650)
     first = await (await take(web)).json()
     again = await (await take(web)).json()
-    assert first == again and first["amount"] == 250 and first["withdraw"]["state"] == "none"
+    assert first == again and first["amount"] == 650 and first["withdraw"]["state"] == "none"
     await give(sessionmaker, keys=1, stars=40)  # the same id must not take these
     assert (await take(web)).status == 200
     assert (await user_row(sessionmaker)).game_stars == 40
     assert await moves(sessionmaker) == [
         ("topup", 50, 1),
-        ("spin", -250, 1),
-        ("withdraw", -250, None),
+        ("spin", -650, 1),
+        ("withdraw", -650, None),
     ]
 
 
@@ -121,14 +121,14 @@ async def test_another_players_request_id_is_refused(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    await ready(sessionmaker, stars=250)
+    await ready(sessionmaker, stars=650)
     assert (await take(web)).status == 200
     resp = await web.post("/api/withdraw", headers=auth(ADMIN), json={"request_id": "wd-req-00001"})
     assert resp.status == 400
     assert await moves(sessionmaker) == [
         ("topup", 50, 1),
-        ("spin", -250, 1),
-        ("withdraw", -250, None),
+        ("spin", -650, 1),
+        ("withdraw", -650, None),
     ]
 
 
@@ -165,12 +165,12 @@ async def test_the_history_shows_the_withdrawal(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    await ready(sessionmaker, stars=130)
+    await ready(sessionmaker, stars=530)
     await take(web)
     page = await (await web.get("/api/wallet/history", headers=auth())).json()
     assert [(i["kind"], i["amount"]) for i in page["items"]] == [
-        ("withdraw", -130),
-        ("spin", -130),
+        ("withdraw", -530),
+        ("spin", -530),
         ("topup", 50),
     ]
 

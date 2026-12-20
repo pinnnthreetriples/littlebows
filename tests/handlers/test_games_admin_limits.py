@@ -99,12 +99,15 @@ async def test_a_limit_is_set_and_0_turns_it_off(
 
 async def test_a_prize_gets_its_own_weight_for_bought_tries(admin: Chatter) -> None:
     await _open_wheel(admin)
-    assert "За купленную попытку (по весам для купленных): 0.81 видео ($0.81)." in admin.text()
-    await admin.press("10 видео · вес 1 · 1.0%")
-    assert "Вес для купленных попыток: 1" in admin.text()
+    assert "За купленную попытку (по весам для купленных): 0.07 видео ($0.07)." in admin.text()
+    await admin.press("1 видео · вес 22 · 21.6%")
+    assert "Вес для купленных попыток: 10" in admin.text()
     await admin.press("✏️ Вес для купленных")
-    await admin.say("101")
-    assert "от 0 до 100" in admin.text()
+    await admin.say("1001")
+    assert "от 0 до 1000" in admin.text()
+    await admin.say("500")
+    assert "Вес для купленных попыток: 500" in admin.text()
+    await admin.press("✏️ Вес для купленных")
     await admin.say("0")
     assert "Вес для купленных попыток: 0 (с купленной попыткой не выпадает)" in admin.text()
 
