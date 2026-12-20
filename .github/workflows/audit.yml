@@ -1,0 +1,67 @@
+name: Dependency audit
+
+# Known vulnerabilities in the dependencies, once a week (and by hand: Actions → Dependency audit → Run workflow).
+# Never on pull requests and never blocking one: a new advisory is news about code already merged. A finding turns
+# the run red (GitHub mails the owner) and sends one Telegram message (scripts/alert.sh).
+#  - Python: pip-audit (PyPA, stable) over the locked set (uv.lock) with the dev tools. `uv audit` does the same
+#    but uv still calls it experimental; switch to it when it is not.
+#  - The game: what reaches the players (npm dependencies) must be clean; the build tools (devDependencies, run
+#    only on the developer's machine and in CI) are listed in the run's summary without turning it red.
+on:
+  schedule:
+    - cron: "23 6 * * 1" # Mondays 06:23 UTC, 09:23 in Moscow
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv export --frozen --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+      # --no-deps: the export is the complete locked set already, nothing to resolve
+      - run: uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --disable-pip --no-deps --progress-spinner off
+
+  npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: prototypes/minigames-next/.nvmrc
+      # npm audit reads package-lock.json; nothing needs installing
+      - name: What the players get (pixi.js, gsap, fonts)
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: The build tools (listed, not failing)
+        run: |
+          {
+            echo "### npm audit: build tools (devDependencies)"
+            echo '```'
+            npm audit --audit-level=high 2>&1 | tail -n 40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  notify:
+    needs: [python, npm]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - env:
+          ALERT_BOT_TOKEN: ${{ secrets.ALERT_BOT_TOKEN }}
+          ALERT_CHAT_ID: ${{ secrets.ALERT_CHAT_ID }}
+        run: |
+          bash scripts/alert.sh "🟠 LittleBows: в зависимостях найдена уязвимость"$'\n'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

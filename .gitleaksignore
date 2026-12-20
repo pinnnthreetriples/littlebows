@@ -1,0 +1,7 @@
+# Findings of gitleaks (.github/workflows/ci.yml, job `secrets`) checked by hand and known to be fake:
+# token-shaped strings that tests feed to the log filter and to the payment client. One fingerprint per
+# line: <commit>:<file>:<rule>:<line>. Add a line only for a value you have checked is not a real secret.
+09ce6877049b392b3d703b30673a3628d2bf212d:tests/unit/test_secrets.py:generic-api-key:137
+dd3be74f3f11c27a05fad30190546f5b7f967017:tests/unit/test_secrets.py:generic-api-key:137
+d4422f45e3cddfa1201ec75ed351498f389f749b:tests/unit/test_secrets.py:generic-api-key:137
+ddc346116babd84e57a500b78e9ef94dd20135b2:tests/unit/test_payments.py:generic-api-key:100

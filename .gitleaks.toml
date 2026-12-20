@@ -1,0 +1,20 @@
+# gitleaks (.github/workflows/ci.yml, job `secrets`): its own rules plus the secrets this project has that they miss.
+[extend]
+useDefault = true
+
+# The default rule for Telegram wants the word "telegram" next to the token; ours is BOT_TOKEN=… or a bare token.
+# A bot token: the bot's id (8–10 digits), a colon, then 35 characters starting with "AA".
+[[rules]]
+id = "telegram-bot-token-bare"
+description = "Telegram bot token (without the word telegram nearby)"
+regex = '''(?:^|[^0-9])([0-9]{8,10}:AA[A-Za-z0-9_\-]{33})(?:$|[^A-Za-z0-9_\-])'''
+secretGroup = 1
+keywords = [":aa"]
+
+# PostHog's personal API key reads and changes the whole account (the project key phc_… is public by design).
+[[rules]]
+id = "posthog-personal-api-key"
+description = "PostHog personal API key"
+regex = '''\b(phx_[A-Za-z0-9]{40,})\b'''
+secretGroup = 1
+keywords = ["phx_"]
