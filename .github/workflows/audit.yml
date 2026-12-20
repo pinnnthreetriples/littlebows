@@ -1,6 +1,7 @@
 name: Dependency audit
 
-# Known vulnerabilities in the dependencies, once a week (and by hand: Actions → Dependency audit → Run workflow).
+# Known vulnerabilities in the dependencies, once a week (and by hand: Actions → Dependency audit → Run workflow),
+# and the versions pinned outside the manifests (the job `pins`).
 # Never on pull requests and never blocking one: a new advisory is news about code already merged. A finding turns
 # the run red (GitHub mails the owner) and sends one Telegram message (scripts/alert.sh).
 #  - Python: pip-audit (PyPA, stable) over the locked set (uv.lock) with the dev tools. `uv audit` does the same
@@ -50,6 +51,18 @@ jobs:
             npm audit --audit-level=high 2>&1 | tail -n 40 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Versions pinned outside the manifests (aislop, Node, Python, the Bot API server): Dependabot never sees them.
+  # Listed in the run's summary and read by the weekly update routine (docs/UPDATES.md); a stale one never fails.
+  pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv run --frozen python scripts/pins.py --markdown >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     needs: [python, npm]
