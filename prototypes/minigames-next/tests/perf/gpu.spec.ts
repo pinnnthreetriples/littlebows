@@ -76,7 +76,10 @@ async function open(page: Page, q: string): Promise<void> {
 /** Seconds until the scene is drawn at the idle pace (30 frames a second or less, 1 s windows), at most `max` s. */
 async function untilIdle(page: Page, max = 15): Promise<number> {
   const t = Date.now();
-  while ((Date.now() - t) / 1000 < max) if ((await framesPerSecond(page, 1000)) <= 33) break;
+  while ((Date.now() - t) / 1000 < max) {
+    if ((await framesPerSecond(page, 1000)) <= 33) break;
+    if (process.env.PERF_WHY) console.log("GPU why " + JSON.stringify(await probe(page, "pace")));
+  }
   return Math.round((Date.now() - t) / 100) / 10;
 }
 
