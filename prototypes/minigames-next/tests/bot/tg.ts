@@ -102,13 +102,26 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
   w.__csp = csp;
   addEventListener("securitypolicyviolation", (e) => csp.push(`${e.violatedDirective} ${e.blockedURI}`));
   new MutationObserver(() => {
-    const t = document.querySelector("[role=status]")?.textContent ?? "";
+    const t = document.querySelector("#ui > [role=status]")?.textContent ?? "";
     if (t && toasts[toasts.length - 1] !== t) toasts.push(t);
   }).observe(document, { subtree: true, childList: true, characterData: true });
 }
 
+/** The browser's frames, counted in the page. On CI's software GL the drawing can stall for seconds while the page's
+ *  script still answers at once; nothing moves then, so two looks a moment apart that see no frame between them prove
+ *  nothing about «holding still» (a tap made then lands where a sliding row or a hat will be, not where it is). */
+function countFrames(): void {
+  let n = 0;
+  const tick = (): void => void (n++, requestAnimationFrame(tick));
+  requestAnimationFrame(tick);
+  (window as unknown as { __frames: () => number }).__frames = () => n;
+}
+/** Frames drawn between two looks for them to count as «still» (one may be the frame already under way). */
+const FRAMES_APART = 2;
+
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
+  await page.addInitScript(countFrames);
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
   await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
@@ -117,6 +130,7 @@ export async function installTelegram(page: Page, opts: TgOptions = {}): Promise
 
 /** A plain browser: no Telegram around the page (the web version, the login link). */
 export async function installBrowser(page: Page): Promise<void> {
+  await page.addInitScript(countFrames);
   await page.addInitScript(() => {
     Object.assign(globalThis, { __lbProbe: true, __tgCalls: [], __toasts: [] });
     localStorage.setItem("lbIntro.done", "1");
@@ -253,6 +267,19 @@ export function entries(page: Page): string[] {
 export const go = (page: Page, id: string) => page.evaluate((id) => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go(id), id);
 export const tgCalls = (page: Page) => page.evaluate(() => (window as unknown as { __tgCalls: unknown[][] }).__tgCalls);
 export const toasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
+/** The game's toast (src/ui/dom/toast.ts), not the loading screen, which is a [role=status] too while it fades out. */
+export const toastBox = (page: Page) => page.locator("#ui > [role=status]");
+
+/** Back to the home, one back at a time: each is taken only once no scene change runs (a back during one is dropped,
+ *  core/nav.ts) and takes its entry at once; done when the home stands and its own entrance is over. No fixed waits: a
+ *  slow machine only takes longer. */
+export async function backHome(page: Page, timeout = 30_000): Promise<void> {
+  await expect.poll(() => page.evaluate(() => {
+    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void } }).__probe;
+    if (p.depth() > 1 && !p.busy()) p.back();
+    return p.depth() === 1 && !p.busy();
+  }), { timeout, intervals: [250], message: "back to the home, one back at a time" }).toBe(true);
+}
 
 /** Waits for the home: html.ready, then the texts stop moving. */
 export async function home(page: Page): Promise<void> {
@@ -262,16 +289,26 @@ export async function home(page: Page): Promise<void> {
 
 /** The game's texts on the canvas (the probe: the bot build has it only with __lbProbe set before the load). */
 export const texts = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { texts(): TextReport[] } }).__probe.texts());
+/** The browser's frame count now (countFrames). */
+export const frame = (page: Page) => page.evaluate(() => (window as unknown as { __frames?: () => number }).__frames?.() ?? 0);
+/** `look` is the same as at the last call, and frames were drawn since: the page really holds still. */
+export function stillness<T>(page: Page, look: () => Promise<T>, same: (a: T, b: T) => boolean): () => Promise<boolean> {
+  let was: { v: T; f: number } | null = null;
+  return async () => {
+    const f = await frame(page), v = await look();
+    const still = !!was && same(was.v, v) && f - was.f >= FRAMES_APART;
+    if (!was || !same(was.v, v) || f - was.f >= FRAMES_APART) was = { v, f };
+    return still;
+  };
+}
 
 export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
-  const look = async () => JSON.stringify((await texts(page)).map((t) => [t.text, Math.round(t.x), Math.round(t.y)]));
+  const still = stillness(page, async () => JSON.stringify((await texts(page)).map((t) => [t.text, Math.round(t.x), Math.round(t.y)])), (a, b) => a === b);
   const end = Date.now() + max;
-  let last = await look();
+  await still();
   while (Date.now() < end) {
     await page.waitForTimeout(gap);
-    const now = await look();
-    if (now === last) return;
-    last = now;
+    if (await still()) return;
   }
 }
 
@@ -280,13 +317,10 @@ export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
  *  that only breathes or bobs a little (a pulsing button) moves less than `STILL_PX` and counts as still. */
 const STILL_PX = 2;
 export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise<void> {
-  let hit: TextReport | undefined, was: TextReport | undefined;
-  await expect.poll(async () => {
-    hit = (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
-    const still = !!hit && !!was && [hit.x - was.x, hit.y - was.y, hit.w - was.w, hit.h - was.h].every((d) => Math.abs(d) <= STILL_PX);
-    was = hit;
-    return still;
-  }, { timeout, intervals: [150], message: `a text ${re} on the stage, holding still` }).toBe(true);
+  let hit: TextReport | undefined;
+  const still = stillness(page, async () => (hit = (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off)),
+    (a, b) => !!a && !!b && [a.x - b.x, a.y - b.y, a.w - b.w, a.h - b.h].every((d) => Math.abs(d) <= STILL_PX));
+  await expect.poll(still, { timeout, intervals: [150], message: `a text ${re} on the stage, holding still` }).toBe(true);
   await page.mouse.click(hit!.x + hit!.w / 2, hit!.y + hit!.h / 2);
 }
 

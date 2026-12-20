@@ -40,7 +40,9 @@ export function violetGlassSteps(): (() => void)[] {
   const cv = document.createElement("canvas");
   cv.width = w;
   cv.height = h;
-  const c = cv.getContext("2d")!;
+  // read back at once: in the main memory, not on the graphics card, where the read waited for the card (the win window's
+  // chips bake it in one go when it was not drawn ahead: 7 s in getImageData on CI's software GL, the page frozen)
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
   let img: ImageData | null = null;
   const a = (L.violet.deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), s = L.violet.saturate, b = L.violet.brightness;
   const V = L.violet;
