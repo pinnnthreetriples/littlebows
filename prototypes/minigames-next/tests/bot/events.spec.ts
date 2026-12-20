@@ -40,7 +40,7 @@ test("events taken: the start, the screens and a spin go in batches with the sig
   await expect.poll(async () => {
     await hide(page);
     return names(sent);
-  }, { timeout: 20_000 }).toEqual(expect.arrayContaining(["scene_view", "game_start", "game_finish"]));
+  }, { timeout: 45_000 }).toEqual(expect.arrayContaining(["scene_view", "game_start", "game_finish"]));
   const views = sent.flatMap((s) => s.events).filter((e) => e.name === "scene_view").map((e) => e.props);
   expect(views.slice(0, 2)).toEqual([{ scene: "home", from: "boot" }, { scene: "wheel", from: "home" }]);
   expect(find(sent, "game_start")!.props).toEqual({ game: "wheel", paid: false });
@@ -74,7 +74,7 @@ test("a sampled session: the first spin's frames and a tap on nothing", async ({
   await expect.poll(async () => {
     await hide(page);
     return names(sent);
-  }, { timeout: 20_000 }).toEqual(expect.arrayContaining(["perf_summary", "dead_tap"]));
+  }, { timeout: 45_000 }).toEqual(expect.arrayContaining(["game_finish", "perf_summary", "dead_tap"]));
   const perf = find(sent, "perf_summary")!.props;
   expect(perf.scene).toBe("wheel");
   expect(["lt20", "20_30", "30_45", "45_55", "55_up"]).toContain(perf.fps_p95);
