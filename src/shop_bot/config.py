@@ -68,6 +68,16 @@ class Settings(BaseSettings):
     mymemory_email: str | None = None
     mymemory_api_base: str = MYMEMORY_PUBLIC
 
+    # Error reports (Sentry, shop_bot/sentry.py). SENTRY_DSN: the bot's project; empty means nothing is sent.
+    # SENTRY_GAME_DSN: the game's project, the only one the page's reports are forwarded to (webapp/tunnel.py);
+    # empty means the tunnel refuses everything. The environment names where the reports come from.
+    sentry_dsn: str = ""
+    sentry_game_dsn: str = ""
+    sentry_environment: str = "production"
+    # The secret that turns a Telegram ID into an anonymous one for Sentry and analytics (shop_bot/anon.py):
+    # HMAC-SHA256, so nobody without it can tell who it was. Empty: no user is attached to any report.
+    analytics_salt: SecretStr | None = None
+
     @field_validator("admin_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:
@@ -86,6 +96,7 @@ class Settings(BaseSettings):
         "cryptobot_token",
         "stars_bot_token",
         "turnstile_secret",
+        "analytics_salt",
         mode="before",
     )
     @classmethod
