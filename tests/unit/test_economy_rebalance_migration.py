@@ -93,6 +93,66 @@ async def test_migration_updates_room_paid_weights_and_withdraw_min(tmp_path: Pa
     assert _rows(db, "SELECT id, stars FROM room_sectors ORDER BY id")[1] == (2, 0)
 
 
+async def test_migration_fits_prod_pool_at_20_stars_keeping_five_videos_winnable(
+    tmp_path: Path,
+) -> None:
+    """Matches the live production pool (spin_price=20, discounts 25%/50%, 5 videos=1) and
+    verifies target ~47% RTP, 5 videos remaining > 0, and downgrade leaving non-wheel tiers alone."""
+    db = tmp_path / "prod_real.db"
+    config = _config(db)
+    await asyncio.to_thread(command.upgrade, config, BEFORE)
+    prod_pool = (
+        (0, 0, 0, 28),
+        (1, 0, 0, 5),
+        (0, 1, 0, 50),
+        (0, 3, 0, 5),
+        (0, 0, 25, 8),
+        (0, 0, 50, 3),
+        (5, 0, 0, 1),
+    )
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('game_try_price_stars', '20') "
+            "ON CONFLICT(key) DO UPDATE SET value = '20'"
+        )
+        tier_id = conn.execute(
+            "SELECT t.id FROM game_tiers t JOIN games g ON g.id = t.game_id "
+            "WHERE g.kind = 'wheel' ORDER BY t.level, t.id LIMIT 1"
+        ).fetchone()[0]
+        conn.execute("DELETE FROM game_prizes WHERE tier_id = ?", (tier_id,))
+        for v, tr, d, w in prod_pool:
+            conn.execute(
+                "INSERT INTO game_prizes (tier_id, videos_count, tries_count, discount_pct, "
+                "weight, paid_weight, titles) VALUES (?, ?, ?, ?, ?, ?, '{}')",
+                (tier_id, v, tr, d, w, w),
+            )
+        other_before = conn.execute(
+            "SELECT id, paid_weight FROM game_prizes WHERE tier_id != ? ORDER BY id", (tier_id,)
+        ).fetchall()
+    await asyncio.to_thread(command.upgrade, config, THIS)
+    got = _rows(
+        db,
+        "SELECT videos_count, tries_count, discount_pct, weight, paid_weight "
+        "FROM game_prizes WHERE tier_id = ? ORDER BY id",
+        (tier_id,),
+    )
+    prizes = [
+        GamePrize(videos_count=v, tries_count=tr, discount_pct=d, weight=w, paid_weight=pw)
+        for v, tr, d, w, pw in got
+    ]
+    five = next(p for p in prizes if p.videos_count == 5)
+    assert five.paid_weight == 1
+    rtp = paid_rtp(prizes, ROOM_SECTORS, spin_price=20)
+    assert rtp is not None and 0.44 <= rtp <= 0.50
+    await asyncio.to_thread(command.downgrade, config, BEFORE)
+    assert (
+        _rows(
+            db, "SELECT id, paid_weight FROM game_prizes WHERE tier_id != ? ORDER BY id", (tier_id,)
+        )
+        == other_before
+    )
+
+
 async def test_bought_spin_won_tries_stay_in_bought_balance(
     uow: Uow, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -19,9 +19,9 @@ PRIZES: tuple[tuple[int, int], ...] = (
     (10, 1),
 )
 # Bought-try weights matching `PRIZES` (0..100, editable in admin/Mini App).
-PAID_WEIGHTS: tuple[int, ...] = (100, 5, 2, 1, 0, 0, 0, 0)
+PAID_WEIGHTS: tuple[int, ...] = (100, 3, 1, 1, 0, 1, 0, 0)
 # The prizes of tries the newbies' scenarios play (services/games/scenarios.py): (tries, weight),
 # the smallest weight, so other players win them rarely.
 TRY_PRIZES: tuple[tuple[int, int], ...] = ((1, 1), (3, 1))
 # Bought-try weights matching `TRY_PRIZES`: frequent small respin hits keep paid spins exciting.
-TRY_PAID_WEIGHTS: tuple[int, ...] = (12, 3)
+TRY_PAID_WEIGHTS: tuple[int, ...] = (14, 3)

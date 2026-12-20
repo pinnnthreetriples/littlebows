@@ -101,7 +101,7 @@ async def test_a_prize_gets_its_own_weight_for_bought_tries(admin: Chatter) -> N
     await _open_wheel(admin)
     assert "За купленную попытку (по весам для купленных): 0.07 видео ($0.07)." in admin.text()
     await admin.press("1 видео · вес 22 · 21.6%")
-    assert "Вес для купленных попыток: 5" in admin.text()
+    assert "Вес для купленных попыток: 3" in admin.text()
     await admin.press("✏️ Вес для купленных")
     await admin.say("101")
     assert "от 0 до 100" in admin.text()
