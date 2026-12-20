@@ -1,9 +1,10 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from aiogram.fsm.storage.memory import MemoryStorage
+from alembic import command
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
@@ -17,8 +18,19 @@ from shop_bot.services.games import wins_feed
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner as repeat_runner
 from shop_bot.services.seed import seed
+from tests import db_template, migration_cache
 
 SLOW_MACHINE = 60  # seconds a file database waits for a write lock
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrations_once(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Each migration runs once per test process: an empty file starts from a migrated copy."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            command, "upgrade", migration_cache.cached(tmp_path_factory.mktemp("alembic"))
+        )
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -71,24 +83,33 @@ def no_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(throttle, "COOLDOWN_SECONDS", 0.0)
 
 
+@pytest.fixture(scope="session")
+def db_templates(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    return db_template.build(tmp_path_factory.mktemp("db"))
+
+
 @pytest.fixture
-async def engine() -> AsyncIterator[AsyncEngine]:
+async def engine(
+    request: pytest.FixtureRequest, db_templates: tuple[Path, Path]
+) -> AsyncIterator[AsyncEngine]:
+    """The schema, or the seeded catalog when the test also takes `sessionmaker`: a copy."""
+    seeded = "sessionmaker" in request.fixturenames
+    factory = db_template.copy_of(db_templates[seeded])
     engine = create_async_engine(
-        "sqlite+aiosqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+        "sqlite+aiosqlite://",
+        poolclass=StaticPool,
+        connect_args={"check_same_thread": False, "factory": factory},
     )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    if seeded:
+        await db_template.now_in_settings(engine)
     yield engine
     await translate.drain()  # background jobs still use the engine: end them before closing it
     await engine.dispose()
 
 
 @pytest.fixture
-async def sessionmaker(engine: AsyncEngine) -> AsyncIterator[async_sessionmaker]:
-    maker = make_sessionmaker(engine)
-    async with maker() as session:
-        await seed(session)
-    yield maker
+def sessionmaker(engine: AsyncEngine) -> async_sessionmaker:
+    return make_sessionmaker(engine)  # `engine` is a copy of the seeded catalog
 
 
 @pytest.fixture
@@ -99,6 +120,8 @@ async def uow(sessionmaker: async_sessionmaker) -> AsyncIterator[Uow]:
 
 def _patient(dbapi_conn: Any, _record: Any) -> None:
     dbapi_conn.execute(f"PRAGMA busy_timeout={SLOW_MACHINE * 1000}")
+    # A test's file never outlives a power cut: no syncs to the disk, the locks stay as they are.
+    dbapi_conn.execute("PRAGMA synchronous=OFF")
 
 
 @pytest.fixture

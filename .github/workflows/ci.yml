@@ -164,6 +164,8 @@ jobs:
         with:
           # the exact Node the committed build was made with: the comparison below is byte for byte
           node-version-file: prototypes/minigames-next/.nvmrc
+          cache: npm
+          cache-dependency-path: prototypes/minigames-next/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: node tools/build-assets.mjs
       - run: npm run build:bot
@@ -196,9 +198,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: prototypes/minigames-next/.nvmrc
+          cache: npm
+          cache-dependency-path: prototypes/minigames-next/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: node tools/build-assets.mjs
-      - run: npm run build:bot
+      # The build the bot serves, not built again on nine machines: the job `game` turns red when
+      # it is not this source's build byte for byte.
+      - run: cp -r ../../src/shop_bot/webapp/next dist-bot
       # No --with-deps: the runner has the libraries already, and once apt took 8 minutes to bring fonts the
       # game does not use (it has its own). The browser itself is kept between the runs.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
