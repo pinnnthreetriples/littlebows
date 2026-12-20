@@ -107,15 +107,27 @@ going = true;
 anims.forEach(function (a) { a.play(); });
 }
 setTimeout(go, D.artWaitMs);
+function at(a) {
+var t = a.currentTime || 0;
+return a.playState === "running" && a.startTime !== null ? Math.max(t, (performance.now() - a.startTime) * a.playbackRate) : t;
+}
+var speed = 1;
 function rate(r) {
-anims.forEach(function (a) { if (a.updatePlaybackRate) a.updatePlaybackRate(r); else a.playbackRate = r; });
+if (r === speed) return;
+speed = r;
+anims.forEach(function (a) {
+if (a.playState === "finished") return;
+var run = a.playState === "running" && a.startTime !== null, t = at(a);
+a.playbackRate = r;
+if (run) a.startTime = performance.now() - t / r;
+});
 }
 function light(x) {
 if (x <= p) return;
 p = Math.min(x, 1);
 root.style.setProperty("--d", (1 - p).toFixed(3));
 if (ended) return;
-var want = (Math.min(p, D.cap) / D.cap) * T, now = room.currentTime || 0;
+var want = (Math.min(p, D.cap) / D.cap) * T, now = at(room);
 rate(want > now + D.catchMs ? D.fast : now > want + T * D.aheadShare ? D.slowRate : 1);
 }
 function creep() {
@@ -127,13 +139,13 @@ creep();
 function finish() {
 go();
 var started = [], k = null, n = 0;
-chase.forEach(function (c) { if ((c[1].currentTime || 0) >= c[2]) started.push(c[0]); else c[1].cancel(); });
+chase.forEach(function (c) { if (at(c[1]) >= c[2]) started.push(c[0]); else c[1].cancel(); });
 bulbs.forEach(function (el) {
 if (started.indexOf(el) >= 0) return;
 if (el.dataset.k !== k) { n++; k = el.dataset.k; }
 popAt(el, n * D.bulbMs);
 });
-var run = n * D.bulbMs + D.popMs, op = +getComputedStyle(dark).opacity;
+var run = n * D.bulbMs + D.popMs, op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
 room.cancel();
 dark.style.opacity = "0";
 dark.animate([{ opacity: op }, { opacity: 0 }], { duration: run, easing: "ease-in-out" });
