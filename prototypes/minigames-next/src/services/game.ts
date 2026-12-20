@@ -131,7 +131,7 @@ function demoSectors(): Sector[] {
   }
   return out;
 }
-// the room the test stand serves (old room on the stand: 100, 20, 5 and an empty one)
+// the demo's room: 100, 20, 5 and an empty one
 const DEMO_ROOM = [100, 0, 5, 20];
 
 /** The wheel of `s`: its game, tier and sectors. Throws ApiError "empty" when there is nothing to win now (the server
