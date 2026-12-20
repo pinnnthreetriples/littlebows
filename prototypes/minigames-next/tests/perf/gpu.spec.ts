@@ -58,6 +58,8 @@ async function settle(page: Page, ms = 2500): Promise<void> {
 async function open(page: Page, q: string): Promise<void> {
   await page.goto(`next/${QUERY}&q=${q}${HASH}`);
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 120_000 });
+  // the bot build measures only once asked (no panel: it would be in the screenshots)
+  await page.evaluate(() => (window as unknown as { __tele: { measure(): void } }).__tele.measure());
   await settle(page, 4000);
 }
 

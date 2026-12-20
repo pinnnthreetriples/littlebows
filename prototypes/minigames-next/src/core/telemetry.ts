@@ -198,7 +198,7 @@ export function installTelemetry(app: Application): void {
     }
   }, { capture: true, passive: true });
   if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) {
-    (window as unknown as { __tele: unknown }).__tele = { snapshot, reset, setScene, counts: () => ({ rafs, renders }), gpu: (n: number) => gpuTimes(app, n) };
+    (window as unknown as { __tele: unknown }).__tele = { snapshot, reset, setScene, counts: () => ({ rafs, renders }), gpu: (n: number) => gpuTimes(app, n), measure: () => startMeasuring?.() };
   }
 }
 
