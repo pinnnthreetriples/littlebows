@@ -63,7 +63,7 @@ async function open(page: Page, q: string): Promise<void> {
   for (let i = 0; ; i++) {
     await page.goto(`next/${QUERY}&q=${q}${HASH}`);
     await page.waitForFunction(() => document.documentElement.classList.contains("ready") || !!document.body.dataset.error, null, { timeout: 120_000 });
-    const gl = await page.evaluate(() => { const c = document.querySelector("canvas"); return !!c && !!(c.getContext("webgl2") ?? c.getContext("webgl")); });
+    const gl = await page.evaluate(() => (window as unknown as { __tele?: { renderer(): string } }).__tele?.renderer() === "webgl");
     if (gl) break;
     if (i >= 2) throw new Error("no WebGL on this browser");
     console.log("GPU no WebGL on this page, opened again");
