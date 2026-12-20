@@ -25,6 +25,15 @@ class DeckRepo:
         )
         return [(issue, link) for issue, link in (await self.session.execute(stmt)).all()]
 
+    async def started(self, order_id: int) -> bool:
+        """A video of the order has left the queue (the dispatcher took it once the hold was over):
+        it may be in the chat already, so it can no longer be sold."""
+        stmt = select(VideoDelivery.id).where(
+            VideoDelivery.order_id == order_id,
+            (VideoDelivery.status != "pending") | VideoDelivery.started_at.is_not(None),
+        )
+        return await self.session.scalar(stmt.limit(1)) is not None
+
     async def take_out(self, order: Order, sold: list[tuple[VideoIssue, VideoLink]]) -> list[str]:
         """The sold videos leave the order: their issues are deleted (so the player does not own
         them and the next pick may give them again, as for any unsent video) and so are their
