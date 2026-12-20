@@ -56,7 +56,7 @@ export function onFrame(fn: FrameFn): () => void {
   };
 }
 
-export function setProbe(p: Probe): void {
+export function setProbe(p: Probe | null): void {
   probe = p;
 }
 

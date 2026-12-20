@@ -4,6 +4,7 @@ import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 import { setReportsTaken } from "./errors";
+import { setEventsTaken } from "./events";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
 /** The player's stars on two accounts (owner 2026-12-19, the casino's rule): `play` — topped up and free; it plays but is
@@ -193,6 +194,7 @@ export async function load(): Promise<void> {
   roomSectors = s.room.prizes.map((p) => prizeOf({ stars: p.stars }));
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   setReportsTaken(s.reports === true);
+  setEventsTaken(s.events === true);
   remember(s.admin === true);
   practiceRestore(s.admin === true);
   lastWake = Date.now();
