@@ -4,8 +4,8 @@ DROPS DATA: the tables `discord_users` and `video_discord_sources`; the users of
 (`users.platform = 'dc'`) with their rows in every table that names them by `user_id` or by a
 foreign key to `users`; the column `users.platform`; the buttons `sys:pay_heleket`, `sys:wheel`
 and `screen:wheel_spin` (a row they leave empty closes up); the screen `wheel_spin` with its
-buttons and versions; the settings `heleket_enabled`, `discord_archive_guild_id`,
-`discord_archive_channel_id`. The downgrade puts back the empty tables and the column (every
+buttons and versions. Nothing else: the old settings rows (`heleket_enabled`) stay, unread.
+The downgrade puts back the empty tables and the column (every
 user «tg»); the data does not come back.
 """
 
@@ -19,7 +19,6 @@ depends_on = None
 
 ACTIONS = ("sys:pay_heleket", "sys:wheel", "screen:wheel_spin")
 SCREEN = "wheel_spin"
-SETTINGS = ("heleket_enabled", "discord_archive_guild_id", "discord_archive_channel_id")
 
 
 def _user_columns(bind) -> list[tuple[str, str]]:
@@ -84,8 +83,6 @@ def upgrade() -> None:
     op.drop_table("discord_users")
     _drop_buttons(bind)
     _drop_screen(bind)
-    keys = ", ".join(f"'{key}'" for key in SETTINGS)
-    bind.execute(sa.text(f'DELETE FROM settings WHERE "key" IN ({keys})'))
 
 
 def downgrade() -> None:

@@ -78,7 +78,7 @@ async def test_the_discord_data_goes_and_the_rest_stays(tmp_path: Path) -> None:
     assert _buttons(db, "games") == [(0, "slot:play"), (1, "sys:tries"), (2, "screen:main")]
     assert _rows(db, "SELECT key FROM screens ORDER BY id") == [("pay",), ("games",)]
     keys = {key for (key,) in _rows(db, "SELECT key FROM settings")}
-    assert "stars_enabled" in keys and not keys & {"heleket_enabled", "discord_archive_channel_id"}
+    assert {"stars_enabled", "heleket_enabled", "discord_archive_channel_id"} <= keys  # not asked
 
 
 async def test_the_downgrade_puts_the_empty_tables_back(tmp_path: Path) -> None:
