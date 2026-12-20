@@ -1,9 +1,10 @@
 // The bot's routes for the game, without the bot (tests/bot): the production build `dist-bot/` served the way
 // src/shop_bot/webapp/next_game.py serves it, and nothing else. No npm dependency: node:http only.
-//   /, /index.html (the old Mini App's address), /next, /next/ → 302 to /next/v/test/index.html, keeping the query (the browser keeps the hash)
-//   /next/v/test/<file>        → dist-bot/<file> (index.html with the bot's CSP)
-//   /next/v/<other>/assets/<f> → dist-bot/assets/<f> (a page of an older version asks the current files)
-//   /next/v/test/owner/<f>?k=test-key → dist-bot/owner/<f>, 404 without the key (the owner's file, webapp/owner_js.py)
+//   /next/                     → dist-bot/index.html with the bot's CSP
+//   /, /index.html (the old Mini App's address), /next, /next/v/<any>/index.html → 302 to /next/, keeping the query (the browser keeps the hash)
+//   /next/assets/<f>           → dist-bot/assets/<f>
+//   /next/v/<any>/assets/<f>   → 302 to /next/assets/<f> (a page of an earlier build asks the current files)
+//   /next/owner/<f>?k=test-key (and /next/v/<any>/owner/…) → dist-bot/owner/<f>, 404 without the key (the owner's file, webapp/owner_js.py)
 //   /api/*                     → 599: a test answers what it needs with page.route
 // Port: BOT_PORT, default 5185.
 import { createServer } from "node:http";
@@ -69,14 +70,19 @@ function send(res, status, type, body, headers = {}) {
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   const p = decodeURIComponent(url.pathname);
-  if (["/", "/index.html", "/next", "/next/"].includes(p)) {
-    res.writeHead(302, { Location: `/next/v/test/index.html${url.search}`, "Cache-Control": "no-cache" });
+  if (["/", "/index.html", "/next"].includes(p) || /^\/next\/v\/[^/]+\/index\.html$/.test(p)) {
+    res.writeHead(302, { Location: `/next/${url.search}`, "Cache-Control": "no-cache" });
     return res.end();
   }
-  if (/^\/next\/v\/[^/]+\/owner\//.test(p) && url.searchParams.get("k") !== "test-key") return send(res, 404, "text/plain", "not found");
-  if (p.startsWith("/next/v/test/")) return void file(res, p.slice("/next/v/test/".length) || "index.html");
+  if (p === "/next/") return void file(res, "index.html");
+  const owner = /^\/next\/(?:v\/[^/]+\/)?owner\/(.+)$/.exec(p);
+  if (owner) return url.searchParams.get("k") === "test-key" ? void file(res, `owner/${owner[1]}`) : send(res, 404, "text/plain", "not found");
+  if (p.startsWith("/next/assets/")) return void file(res, p.slice("/next/".length));
   const older = /^\/next\/v\/[^/]+\/assets\/(.+)$/.exec(p);
-  if (older) return void file(res, `assets/${older[1]}`);
+  if (older) {
+    res.writeHead(302, { Location: `/next/assets/${older[1]}`, "Cache-Control": "no-store" });
+    return res.end();
+  }
   if (p.startsWith("/api/")) return send(res, 599, "application/json", JSON.stringify({ error: "not_mocked", message: `not mocked: ${p}` }));
   return send(res, 404, "text/plain", "not found");
 }).listen(PORT, "127.0.0.1", () => console.log(`bot routes on http://127.0.0.1:${PORT}/ from ${ROOT}`));

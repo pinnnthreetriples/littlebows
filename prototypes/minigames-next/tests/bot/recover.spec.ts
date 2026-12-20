@@ -10,7 +10,8 @@ const isEntry = (url: string) => new URL(url).pathname === "/next/";
 /** Returns how many times the first load asked for the broken piece. */
 async function brokenPiece(page: Page, pattern: string): Promise<number> {
   const asked: string[] = [];
-  page.on("request", (r) => r.url().includes(pattern.replaceAll("*", "")) && asked.push(r.url()));
+  const like = new RegExp("/assets/" + pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*") + "$");
+  page.on("request", (r) => like.test(new URL(r.url()).pathname) && asked.push(r.url()));
   await installTelegram(page);
   await mockServer(page);
   await page.route(`**/assets/${pattern}`, (r) => r.abort("failed"));
@@ -26,14 +27,24 @@ async function brokenPiece(page: Page, pattern: string): Promise<number> {
   await downShown(page).locator("button").first().click();
   const req = await reload;
   expect(new URL(req.url()).search).toBe(QUERY);
-  await page.waitForURL((u) => u.pathname.endsWith("/index.html"), { timeout: 10_000 });
+  await page.waitForURL((u) => u.pathname === "/next/", { timeout: 10_000 });
   expect(new URL(page.url()).hash, "the hash (Telegram's data) survives the reload").toBe(HASH);
   return firstLoad;
 }
 
-test("manifest.json does not load: «no connection» screen (after one retry), its button reloads via /next/", async ({ page }) => {
-  // the first page load asked twice (one retry) before giving up
-  expect(await brokenPiece(page, "manifest.json")).toBeGreaterThanOrEqual(2);
+test("the list of pictures comes in the script: no manifest.json is asked", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("manifest") && asked.push(r.url()));
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  expect(asked).toEqual([]);
+});
+
+test("an atlas's sheet does not load: «no connection» screen, its button reloads via /next/", async ({ page }) => {
+  // asked again on the way (Pixi's retries) before the start gives up
+  expect(await brokenPiece(page, "core/core*.json")).toBeGreaterThanOrEqual(2);
 });
 
 test("an atlas does not load: «no connection» screen, its button reloads via /next/", async ({ page }) => {
@@ -89,8 +100,8 @@ test("WebGL context lost and never restored: the page reloads via /next/ after t
  * 30 s it shows the «no connection» screen instead of reloading again. */
 async function failsTwice(page: Page, open: () => Promise<void>): Promise<void> {
   const reloads = entries(page);
-  // the page is on …/index.html already: wait for the NEW load of it, not for the URL (it matches before the reload)
-  const back = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).pathname.endsWith("/index.html"), { timeout: 20_000 });
+  // the page is on /next/ already: wait for the NEW load of it, not for the URL (it matches before the reload)
+  const back = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).pathname === "/next/", { timeout: 20_000 });
   await open();
   await expect.poll(() => reloads.length, { timeout: 10_000, message: "a reload via /next/" }).toBe(1);
   expect(new URL(reloads[0]).search).toBe(QUERY);

@@ -19,7 +19,7 @@
     im.onload = function () { if (--left) return; root.classList.add("art"); go(); };
     im.setAttribute("fetchpriority", "high");
     // Low keeps its art sharp but for its soft pictures (design/tokens.ts quality.low.soft); Lite takes every picture at 1x
-    im.src = D.art + im.dataset.p + (sharp || (!lite && D.soft.indexOf(im.dataset.p) < 0) ? "@2x" : "") + ".webp";
+    im.src = D.art + D.pics[im.dataset.p][sharp || (!lite && D.soft.indexOf(im.dataset.p) < 0) ? 1 : 0];
   });
 
   // the place of ui/pixi/backdrop.ts (Backdrop.place, the foyer)

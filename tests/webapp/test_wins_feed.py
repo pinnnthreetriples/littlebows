@@ -168,6 +168,7 @@ async def test_the_state_carries_the_feed_without_ids_names_or_times(
     await _play(sessionmaker, game_id, 4, NOW - timedelta(minutes=1), "ivanova", videos_count=1)
     state = await (await web.get("/api/state", headers=auth(PLAYER))).json()
     assert len(state["wins_feed"]) == 6
+    assert "recent_wins" not in state  # the page shows the feed: the old list is not even read
     assert state["wins_feed"][0] == {"who": "М***", "kind": "videos", "n": 1}
     assert all(set(entry) == {"who", "kind", "n"} for entry in state["wins_feed"])
     text = json.dumps(state["wins_feed"], ensure_ascii=False)

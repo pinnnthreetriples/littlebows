@@ -56,6 +56,9 @@ export const homeLook = {
   bump: { from: 1.25, to: 1 },
   timing: {
     showDelay: 1.5, resumeDelay: 1.2,
+    // the night slide (the secret room's door: the room's, the night wheel's and the portal's pictures, ~1.9 MB) is fetched
+    // this long after the home first shows, not while the home's own pictures are still coming (s)
+    nightAfter: 2.5,
     fade: 0.4, fadeShort: 0.3, dimAlpha: 0.3,
     deckShade: 0.3,
   },

@@ -241,6 +241,13 @@ class Home implements Scene {
   private nightStop: (() => void) | null = null;
   private nightLoading = false;
   private nightLoad: Promise<void> | null = null;
+  /** the home has stood long enough: the night slide may be fetched (maybeNight) */
+  private nightDue = false;
+  private dueNight(): void {
+    if (this.nightDue) return;
+    this.nightDue = true;
+    void this.maybeNight();
+  }
   private layoutStop: (() => void) | null = null;
   private stopPractice: (() => void) | null = null;
   /** the first-visit tutorial while it is open (the page does not scroll, and nothing else answers a tap) */
@@ -355,9 +362,12 @@ class Home implements Scene {
       this.syncOffer();
       this.syncNumbers(true);
       this.more.setStars(getWallet().stars);
-      this.maybeNight();
+      if (this.nightDue) this.maybeNight();
     });
-    this.maybeNight();
+    // the night slide comes a moment after the home shows: its pictures must not hold up the home's own (the demo's
+    // ?slide=night and ?auto=room, and the checks, ask for it at once)
+    if (dev("slide") === "night") this.dueNight();
+    else gsap.delayedCall(H.timing.nightAfter, () => this.dueNight());
     this.syncNumbers(false);
   }
 
@@ -1588,6 +1598,7 @@ class Home implements Scene {
    *  a newbie (owner 2026-12-15: two newbies took a room that came only with the first key for a fault). The «room found» mark
    *  is written as before: once there is a key. Its promise is the slide's arrival (the tutorial's last step lights it). */
   private maybeNight(): Promise<void> {
+    this.nightDue = true;
     if (this.night) {
       this.night.syncKeys();
       markFound();

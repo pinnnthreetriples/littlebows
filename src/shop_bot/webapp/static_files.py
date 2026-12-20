@@ -10,11 +10,12 @@ from aiohttp import web
 
 NO_STORE = ("/api/", "/auth/", "/w/api/")
 # The owner's editor of the game (owner_js.py): signed for one admin, kept by nobody.
-OWNER = re.compile(r"/next/v/[^/]+/owner/")
-# "/next/v/<version>/" is the games Mini App (next_game.py), named by its files.
-LONG_CACHE = ("/w/v/", "/next/v/")
+OWNER = re.compile(r"/next/(v/[^/]+/)?owner/")
+# The web chat's files under its version; the games Mini App's (next_game.py), each named by its
+# content; an old build's addresses of them (only redirects and 404s now, so never kept).
+LONG_CACHE = ("/w/v/", "/next/assets/", "/next/v/")
 # Files with .br/.gz copies beside them (prototypes/minigames-next/tools/compress.mjs).
-PACKED = "/next/v/"
+PACKED = "/next/assets/"
 # An emoji's picture (custom or animated) never changes and is the same for everyone.
 LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.

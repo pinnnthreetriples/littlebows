@@ -3,13 +3,13 @@
 It describes the settings players must not see (the hidden limits, the newbies' scenarios), so the
 build keeps it apart from the public files (next/owner/, prototypes/minigames-next/tools/owner-chunk.ts).
 A module import cannot carry an Authorization header, so an admin first asks /api/admin/module
-(api_guard checks the admin) for a short-lived signed key and imports
-/next/v/<version>/owner/<file>?k=<key>. The key names its admin, who is checked again when the file
-is fetched; an expired, forged or no longer admin key answers 404.
+(api_guard checks the admin) for a short-lived signed key and imports /next/owner/<file>?k=<key>.
+The key names its admin, who is checked again when the file is fetched; an expired, forged or no
+longer admin key answers 404.
 
-The file sits under the page's own version, so its relative imports (../assets/…) are the very
-modules the page runs. A page of an earlier deploy asks under its own version: the file is named by
-its content, so it is the same one or, when it changed, a 404, and the page reloads itself."""
+The file sits beside the page's assets/, so its relative imports (../assets/…) are the very modules
+the page runs. A page of a build before /next/ was the page asks /next/v/<version>/owner/<file>: the
+same file (it is named by its content) or, when it changed, a 404, and the page reloads itself."""
 
 import re
 
@@ -52,4 +52,5 @@ async def owner_file(request: web.Request) -> web.StreamResponse:
 
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/admin/module", module_key)
+    app.router.add_get("/next/owner/{name}", owner_file)
     app.router.add_get("/next/v/{version:[0-9a-f]+}/owner/{name}", owner_file)

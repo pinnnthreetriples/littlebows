@@ -1,5 +1,5 @@
-// Starting the page over. The bot serves the game at /next/, which moves on to the current build (/next/v/<hash>/), so a
-// reload through /next/ also picks up a deploy that took the old build's files away. Search and hash are kept: the
+// Starting the page over. The bot serves the game's page at /next/ (asked every time, its files named by their content),
+// so a reload through /next/ also picks up a deploy that took the old build's files away. Search and hash are kept: the
 // hash carries Telegram's sign-in data.
 
 const BOT = import.meta.env.MODE === "bot";
@@ -11,7 +11,10 @@ export const RELOAD_GAP_MS = 30_000;
 export const reloadUrl = (): string => (BOT ? "/next/" + location.search + location.hash : location.href);
 
 export function reloadNow(): void {
-  location.replace(reloadUrl());
+  const url = new URL(reloadUrl(), location.href).href;
+  // the page is /next/ itself: going to its own address with a #… would only move to the mark, not load the page again
+  if (url === location.href) location.reload();
+  else location.replace(url);
 }
 
 /** True when an automatic reload is allowed now (none in the last RELOAD_GAP_MS), by the time stored in this tab. */

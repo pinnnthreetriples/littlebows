@@ -1,9 +1,13 @@
-// node tools/build-assets.mjs : pictures of src/design/art.ts → public/assets (atlases + manifest.json) with AssetPack.
+// node tools/build-assets.mjs : pictures of src/design/art.ts → public/assets (atlases) and asset-list.json (their list,
+// which the build puts into the script: tools/asset-list.ts) with AssetPack.
 // 1. each source picture (art/: the PNG master where one exists, else the WebP/JPG) is scaled to 2× its `max` CSS size
 //    (never up) into raw-assets/<bundle>{m}/… (atlas parts under <bundle>{tps}/);
-// 2. AssetPack packs atlases (2048 max), makes the @2x and @1x resolutions, WebP, cache-busted names and the manifest.
+// 2. AssetPack packs atlases (2048 max), makes the @2x and @1x resolutions, WebP and the manifest;
+// 3. every file a phone loads gets its content's hash in its name (the server keeps /next/assets/ for a year: a picture
+//    that changes changes its name, one that stays keeps it across deploys, so a new script never fetches it again).
 // The source pictures are only read. The result is the same file for file on Windows and Linux (CI compares the bot's
 // copy byte for byte): AssetPack's file lists are sorted (tools/glob-hook.mjs).
+import crypto from "node:crypto";
 import fs from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
@@ -104,6 +108,40 @@ while (queue.length) {
     for (const r of j.meta?.related_multi_packs ?? []) queue.push(path.posix.join(dir, r));
   }
 }
+// the hashes: pictures by their bytes; a sheet by its text once its picture's name is in it (its sister sheets' names are
+// left out of that: they name each other, so their hashes could never be settled)
+const hashOf = (text) => crypto.createHash("sha256").update(text).digest("base64url").replace(/[-_]/g, "x").slice(0, 10);
+const hashed = (rel, h) => {
+  const dir = path.posix.dirname(rel), m = /^([^@.]+)(.*)$/.exec(path.posix.basename(rel));
+  return path.posix.join(dir, `${m[1]}-${h}${m[2]}`);
+};
+const renames = new Map();
+for (const rel of [...keep].filter((r) => r !== "manifest.json" && !r.endsWith(".json")).sort())
+  renames.set(rel, hashed(rel, hashOf(fs.readFileSync(path.join(out, rel)))));
+const sheets = [...keep].filter((r) => r !== "manifest.json" && r.endsWith(".json")).sort();
+const texts = new Map();
+for (const rel of sheets) {
+  const j = JSON.parse(fs.readFileSync(path.join(out, rel), "utf8")), dir = path.posix.dirname(rel);
+  if (j.meta?.image) j.meta.image = path.posix.basename(renames.get(path.posix.join(dir, j.meta.image)));
+  const sisters = j.meta?.related_multi_packs;
+  if (j.meta && sisters) j.meta.related_multi_packs = [];
+  renames.set(rel, hashed(rel, hashOf(JSON.stringify(j))));
+  texts.set(rel, { j, sisters, dir });
+}
+for (const [rel, { j, sisters, dir }] of texts) {
+  if (sisters) j.meta.related_multi_packs = sisters.map((r) => path.posix.basename(renames.get(path.posix.join(dir, r))));
+  fs.writeFileSync(path.join(out, rel), JSON.stringify(j));
+}
+for (const b of manifest.bundles) for (const asset of b.assets) asset.src = asset.src.map((s) => renames.get(s) ?? s);
+// the list leaves the served folder: nothing asks for it, the script carries it
+fs.writeFileSync(path.join(root, "asset-list.json"), JSON.stringify(manifest));
+keep.delete("manifest.json");
+for (const [from, to] of renames) fs.renameSync(path.join(out, from), path.join(out, to));
+for (const [from, to] of renames) {
+  keep.delete(from);
+  keep.add(to);
+}
+
 let kept = 0, bytes = 0, moved = 0;
 const walk = (d, rel) => {
   for (const f of fs.readdirSync(d, { withFileTypes: true })) {

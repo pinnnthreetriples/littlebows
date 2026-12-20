@@ -18,7 +18,7 @@ for (const path of ["", "index.html"]) {
     await page.goto(`${path}${QUERY}${HASH}`);
     await home(page);
     const u = new URL(page.url());
-    expect([u.pathname, u.search, u.hash]).toEqual(["/next/v/test/index.html", QUERY, HASH]);
+    expect([u.pathname, u.search, u.hash]).toEqual(["/next/", QUERY, HASH]);
   });
 }
 
