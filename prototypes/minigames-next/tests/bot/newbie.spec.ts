@@ -265,13 +265,7 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
   await tapText(page, /^КОСТИ$/);
   await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
   // measured once it stands in its place (it rises from shellLook.toast.enterY below), with the tiles at that moment
-  console.log(`[${new Date().toISOString().slice(14, 23)}] HUNT toast seen; status count ${await toastBox(page).count()}`);
-  await expect.poll(async () => {
-    const t = Date.now();
-    const v = await toastBox(page).evaluate((e) => getComputedStyle(e).transform);
-    console.log(`[${new Date().toISOString().slice(14, 23)}] HUNT transform ${v} in ${Date.now() - t} ms`);
-    return v;
-  }, { timeout: 3_000 }).toBe("none");
+  await expect.poll(() => toastBox(page).evaluate((e) => getComputedStyle(e).transform), { timeout: 3_000 }).toBe("none");
   const box = (await toastBox(page).boundingBox())!;
   const tile = (await rects(page)).cards;
   const apart = box.y + box.height <= tile.y || box.y >= tile.y + tile.h;
