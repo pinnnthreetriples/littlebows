@@ -2,7 +2,7 @@
 
 The page has no PostHog script: the game posts its events to /api/events (webapp/events.py), which checks
 them against its list and calls `capture`; the server adds its own: an invoice opened or paid, the bot's /start
-(with the tag of the link that brought the player) and every screen of the bot a button opens. Every
+(`came_from`: the tag of the link that brought the player) and every screen of the bot a button opens. Every
 event carries the player's anonymous ID (shop_bot/anon.py), never his Telegram ID, name or address, and
 creates no person profile in PostHog (anonymous events: trends, funnels, retention and paths work on them).
 GeoIP is off. The client queues the events and sends them from its own thread: `capture` never waits for the
@@ -30,6 +30,7 @@ OPTIONS = {"process_person_profile": False}
 SHUTDOWN_TIMEOUT_S = 5
 # the tag of a /start link as a source (t.me/<bot>?start=<tag>): an ad, a channel, a post
 TAG = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+ID_LIKE = re.compile(r"\d{5}")  # a run of 5 digits could be part of someone's Telegram ID
 
 
 class Commits(Protocol):
@@ -99,12 +100,12 @@ def on_commit(uow: Commits, user_id: int, event: str, properties: Mapping[str, V
 
 def source_of(start: str | None) -> str:
     """What brought the player, from the tag his first /start carried (users.source): «none» without
-    one, the tag itself (lower case: a letter, then up to 31 letters, digits, «_» or «-»), «other» for
-    anything else, so free text or a number (which could be someone's ID) never leaves the server."""
+    one, the tag itself (lower case: a letter, then up to 31 letters, digits, «_» or «-», no 5 digits in a
+    row), «other» for anything else, so free text or an ID (`ref_123456789`) never leaves the server."""
     tag = (start or "").strip().lower()
     if not tag:
         return "none"
-    return tag if TAG.fullmatch(tag) else "other"
+    return tag if TAG.fullmatch(tag) and not ID_LIKE.search(tag) else "other"
 
 
 def invoice_event(event: str, invoice: Invoice) -> None:

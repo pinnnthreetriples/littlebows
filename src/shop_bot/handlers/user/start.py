@@ -19,7 +19,9 @@ from shop_bot.services.web_guests import PREFIX as GUEST_LINK
 ADMIN_BUTTON = "⚙️ Админка"
 
 
-async def _register(ctx: Ctx, message: Message, args: str) -> User:
+async def _register(ctx: Ctx, message: Message, args: str, via: str = "") -> User:
+    """The player's row, made at his first /start with the link's tag as his source. `via`: the kind of a
+    link the bot handles itself (its tag is not stored), the analytics source of a player who has none."""
     user = message.from_user
     record, new = await ctx.uow.users.touch(
         ctx.user_id,
@@ -27,8 +29,10 @@ async def _register(ctx: Ctx, message: Message, args: str) -> User:
         (user.first_name if user else "")[:128],
         args or None,
     )
-    if not ctx.is_admin:  # the source is the first /start's tag: a later link changes nothing
-        props = {"source": analytics.source_of(record.source), "new": new}
+    if (
+        not ctx.is_admin and message.chat.type == "private"
+    ):  # the first /start's tag stays the source
+        props = {"came_from": analytics.source_of(record.source or via), "new": new}
         analytics.on_commit(ctx.uow, ctx.user_id, "bot_start", props)
     return record
 
@@ -60,7 +64,7 @@ async def _open_videos(message: Message, data: dict[str, object], count: int = 0
     the discount applies (services/newbie_offer.py). With a `count` — a button of a discount won
     in a game (services/game_discount_offer.py) — the payment screen of that many videos."""
     ctx = make_ctx(message, data, count)
-    record = await _register(ctx, message, "")
+    record = await _register(ctx, message, "", via="videos")
     await ctx.state.clear()
     opened = CONFIRM if count else "videos_regular"
     await run(message, ctx, opened if record.lang else "language", fresh=True)
@@ -72,7 +76,7 @@ async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
     site gets nothing of this account: its owner signs in there with the one-time link below.
     An account that took web_guests.MAX_GUESTS guests already takes no more: the bot says so."""
     ctx = make_ctx(message, data)
-    record = await _register(ctx, message, "")
+    record = await _register(ctx, message, "", via="web")
     token = ctx.config.bot_token.get_secret_value()
     guest_id = guest_of(token, args) if message.chat.type == "private" else None
     merged = Merged.NOTHING if guest_id is None else await merge(ctx.uow, guest_id, ctx.user_id)
@@ -90,7 +94,7 @@ async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
 async def _open_web_play(message: Message, data: dict[str, object], args: str) -> None:
     """/start play or /start play_web_...: lands on the rich `web_play` screen last."""
     ctx = make_ctx(message, data)
-    record = await _register(ctx, message, "")
+    record = await _register(ctx, message, "", via="play")
     await ctx.state.clear()
     if args.startswith(PLAY_PREFIX) and message.chat.type == "private":
         token = ctx.config.bot_token.get_secret_value()
