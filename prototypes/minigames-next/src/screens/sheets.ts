@@ -2,12 +2,31 @@
 // stars top-up, «almost enough», «a key is needed» and the discount offer. Each opener returns a Promise that resolves when
 // its sheet is closed. The base is sheets/base.ts; what each sheet draws is in its own file; what it does with the server
 // (buy, invoice, top-up) is in sheets/flows.ts.
-import { openAlmost } from "./sheets/almost";
-import { openNoKey } from "./sheets/key";
-import { openOffer } from "./sheets/offer";
-import { openShop } from "./sheets/shop";
-import { openTopup } from "./sheets/topup";
-export { openAlmost, openNoKey, openOffer, openShop, openTopup };
-export { openRoomLure } from "./sheets/lure";
-export { openFreeVideo } from "./sheets/freeVideo";
-export { openTelegramOnly, type TgReason } from "./sheets/telegramOnly";
+// Each sheet is a piece of its own, fetched the first time it opens, or ahead by `fetchSheets` (main.ts, once the home is
+// up): the start does not download what no one has tapped yet.
+export type { TgReason } from "./sheets/telegramOnly";
+
+const almost = () => import("./sheets/almost");
+const key = () => import("./sheets/key");
+const offer = () => import("./sheets/offer");
+const shop = () => import("./sheets/shop");
+const topup = () => import("./sheets/topup");
+const lure = () => import("./sheets/lure");
+const freeVideo = () => import("./sheets/freeVideo");
+const telegramOnly = () => import("./sheets/telegramOnly");
+
+type M<T extends () => Promise<unknown>> = Awaited<ReturnType<T>>;
+export const openAlmost = async (...a: Parameters<M<typeof almost>["openAlmost"]>) => (await almost()).openAlmost(...a);
+export const openNoKey = async (...a: Parameters<M<typeof key>["openNoKey"]>) => (await key()).openNoKey(...a);
+export const openOffer = async (...a: Parameters<M<typeof offer>["openOffer"]>) => (await offer()).openOffer(...a);
+export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => (await shop()).openShop(...a);
+export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) => (await topup()).openTopup(...a);
+export const openRoomLure = async (...a: Parameters<M<typeof lure>["openRoomLure"]>) => (await lure()).openRoomLure(...a);
+export const openFreeVideo = async (...a: Parameters<M<typeof freeVideo>["openFreeVideo"]>) => (await freeVideo()).openFreeVideo(...a);
+export const openTelegramOnly = async (...a: Parameters<M<typeof telegramOnly>["openTelegramOnly"]>) =>
+  (await telegramOnly()).openTelegramOnly(...a);
+
+/** Fetches every sheet's piece now (a failure waits for the tap that needs it). */
+export function fetchSheets(): void {
+  for (const f of [almost, key, offer, shop, topup, lure, freeVideo, telegramOnly]) void f().catch(() => undefined);
+}
