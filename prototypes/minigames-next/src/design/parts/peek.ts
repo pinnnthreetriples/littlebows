@@ -45,6 +45,9 @@ export const peekLook = {
     /** a window above a chest: `k` × the chest's drawn width, its middle `lift` × the chest's size above the chest's
      *  middle */
     k: 0.8, lift: 0.74,
+    /** a chest tapped before the pieces have come waits for them at most `wait` s (they load as the chests come in; a
+     *  tap that did not wait had no preview and no «ЗАБРАТЬ ВСЕ»: owner 2026-12-20); a piece still missing then is none */
+    wait: 2.5,
     /** the player's own video over the open chest: `own` × the row's width (at most `ownMax`), `ownLift` × the chest's
      *  size above it; it comes `ownAt` s after the burst, shows `show` s and sinks into the chest */
     own: 0.4, ownMax: 150, ownLift: 0.3, ownAt: 0.35, show: 2.4,

@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
-from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import chests
@@ -24,7 +23,6 @@ from tests.webapp.conftest import PLAYER
 @pytest.fixture(autouse=True)
 def chests_on(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_locks(monkeypatch)
-    monkeypatch.setitem(settings.DEFAULTS, chests.SWITCH, "1")
 
 
 async def _chests(maker: async_sessionmaker, stars: int) -> int:

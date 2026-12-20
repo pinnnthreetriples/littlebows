@@ -15,7 +15,6 @@ from shop_bot.config import Settings
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import chests
 from shop_bot.services.games.deck import settle_expired
 from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.services.lifetime import utc_now
@@ -25,7 +24,7 @@ from tests.webapp.chest_helpers import chest_row, owned, pick, to_the_video
 from tests.webapp.conftest import auth, open_game
 from tests.webapp.deck_helpers import age_play, choose, give, moves, play, sent, user_row
 
-pytestmark = pytest.mark.usefixtures("new_game_on", "chests_on")
+pytestmark = pytest.mark.usefixtures("new_game_on")
 OFFER = "🎉 Анна, видео твоё!"
 
 
@@ -173,12 +172,20 @@ async def test_a_bigger_win_is_a_deck_not_chests(
     assert "chests" not in body and len(body["cards"]) == 2
 
 
-async def test_the_switch_off_gives_the_video_as_before(
-    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+async def test_a_player_who_had_every_video_still_gets_chests(
+    web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    monkeypatch.setitem(settings.DEFAULTS, chests.SWITCH, "0")
-    body = await to_the_video(web, sessionmaker)
-    assert "chests" not in body and len(body["cards"]) == 1
+    """No one card (owner 2026-12-20): all three his, the next win is chests again."""
+    game_id, tier_id = await open_game(sessionmaker, prizes=((1, 1),), links=3, tries=1)
+    await _no_scenarios(sessionmaker)
+    await give(sessionmaker, stars=500)
+    first = await (await play(web, game_id, tier_id, request_id="had-all-1", deck=True)).json()
+    assert first["chests"]["count"] == 3
+    assert (await pick(web, first["play_id"], "all", None)).status == 200
+    again = await (await play(web, game_id, tier_id, request_id="had-all-2", deck=True)).json()
+    assert again["chests"]["count"] == 3, again
+    lines, _, _ = await owned(sessionmaker, again["order_id"])
+    assert len(set(lines)) == 3
 
 
 async def test_the_choice_is_404_while_the_new_game_is_off(

@@ -34,7 +34,6 @@ DEFAULTS: dict[str, str] = {
     "game_star_packs": "50,100,250,500",  # the game stars a player can buy (games/wallet.py)
     "new_games_enabled": "0",  # the games Mini App for the players (games/new_game.py)
     "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
-    "newbie_chests_enabled": "0",  # the newbie's three chests (games/chests.py)
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars
     "withdraw_days": "21",  # the stars withdrawal's window, in days (services/games/withdraw.py)
     "withdraw_min": "100",  # the least balance that can be withdrawn, in game stars
