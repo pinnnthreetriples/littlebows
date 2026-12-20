@@ -41,6 +41,8 @@ const afterReady = (page: Page) => page.evaluate(() => {
 test("reports taken: Sentry comes after the home, sends the early error and a later one, with the sign-in", async ({ page }) => {
   const { sent, chunk } = await open(page, true);
   await expect.poll(chunk, { timeout: 30_000 }).not.toBeNull();
+  // the page records the piece only once it has finished loading, which on a slow runner is a while after the request
+  await expect.poll(() => afterReady(page), { timeout: 30_000 }).not.toBeNull();
   // nothing of Sentry before the home was ready
   expect(await afterReady(page)).toBeGreaterThan(0);
   await expect.poll(() => sent.some((s) => s.body.includes("early boom")), { timeout: 20_000 }).toBe(true);
