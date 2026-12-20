@@ -21,7 +21,10 @@ class Invoice(Base):
     the stars back before the goods were given), "failed" (the provider refused to make a link)."""
 
     __tablename__ = "invoices"
-    __table_args__ = (Index("ix_invoices_user_id_status", "user_id", "status"),)
+    __table_args__ = (
+        Index("ix_invoices_user_id_status", "user_id", "status"),
+        Index("ix_invoices_status_method", "status", "method"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))

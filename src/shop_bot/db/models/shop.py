@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -18,6 +19,7 @@ from shop_bot.db.base import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("ix_users_withdraw_started_at", "withdraw_started_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     username: Mapped[str | None] = mapped_column(String(64))
@@ -93,6 +95,7 @@ class StarsPayment(Base):
     it), "refunded" (Telegram took it back)."""
 
     __tablename__ = "stars_payments"
+    __table_args__ = (Index("ix_stars_payments_status", "status"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     charge_id: Mapped[str] = mapped_column(String(255), unique=True)

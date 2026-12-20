@@ -62,6 +62,7 @@ class Payout(Base):
     `request_id` makes a retried request return the same payout."""
 
     __tablename__ = "payouts"
+    __table_args__ = (Index("ix_payouts_status_id", "status", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
