@@ -13,6 +13,7 @@ The SDK sends from a thread of its own: an event never waits on the network insi
 
 import logging
 import re
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -22,15 +23,21 @@ import sentry_sdk
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject, User
 from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.utils import BadDsn
 
-from shop_bot.anon import anon_id
+from shop_bot.anon import MIN_SALT, anon_id
 from shop_bot.config import Settings
 from shop_bot.redact import mask
 
+logger = logging.getLogger(__name__)
 REVISION = Path(__file__).with_name("REVISION")
-NUMBER = re.compile(r"(?<![\w.])\d{5,}(?![\w.])")
+# any run of 5 or more digits, wherever it stands (before a full stop, after "id_", URL-encoded as "%3A123456789")
+NUMBER = re.compile(r"(?<!\d)\d{5,}(?!\d)")
 HANDLE = re.compile(r"(?<![\w/])@[A-Za-z]\w{3,}")
-SCRUBBED = ("<number>", "@<user>")
+# the values a library prints with its error: SQLAlchemy's "[parameters: (…, 'Ivan', 'ivan_x')]", pydantic's
+# "input_value='…'": names and texts no mask of numbers can catch
+VALUES = re.compile(r"\[parameters: [^\n]*\]|input_value=(?:'[^'\n]*'|\"[^\"\n]*\"|[^,\]\n]*)")
+SCRUBBED = ("<number>", "@<user>", "<values hidden>")
 # ids and times the SDK writes itself: hex or ISO, never a user's, and Sentry needs them exact
 EXACT = frozenset(
     {"event_id", "trace_id", "span_id", "parent_span_id", "timestamp", "start_timestamp"}
@@ -45,19 +52,37 @@ Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
 
 
 class Throttle:
+    """At most SAME_ERROR_PER_HOUR events an hour per error. An error is its log template (or, for the game, its
+    message), the type of its exception and the function it was raised in. Events come from several threads."""
+
+    MAX_KEYS = 1000  # distinct errors in one hour; a new one past that is dropped (a flood of preformatted texts)
+
     def __init__(self) -> None:
         self.hour = -1
         self.counts: dict[str, int] = {}
+        self.lock = threading.Lock()
 
-    def admit(self, event: dict[str, Any], now: float) -> bool:
-        hour = int(now // HOUR_S)
-        if hour != self.hour:
-            self.hour, self.counts = hour, {}
+    @staticmethod
+    def key(event: dict[str, Any]) -> str:
         logentry = event.get("logentry") or {}
         values = (event.get("exception") or {}).get("values") or [{}]
-        key = f"{logentry.get('message', '')}|{values[-1].get('type', '')}"
-        self.counts[key] = self.counts.get(key, 0) + 1
-        return self.counts[key] <= SAME_ERROR_PER_HOUR
+        error = values[-1] if isinstance(values[-1], dict) else {}
+        frames = (error.get("stacktrace") or {}).get("frames") or [{}]
+        top = frames[-1] if isinstance(frames[-1], dict) else {}
+        message = logentry.get("message") or str(error.get("value", ""))[:120]
+        where = f"{top.get('module') or top.get('filename', '')}:{top.get('function', '')}"
+        return f"{message}|{error.get('type', '')}|{where}"
+
+    def admit(self, event: dict[str, Any], now: float) -> bool:
+        key = self.key(event)
+        hour = int(now // HOUR_S)
+        with self.lock:
+            if hour != self.hour:
+                self.hour, self.counts = hour, {}
+            if key not in self.counts and len(self.counts) >= self.MAX_KEYS:
+                return False
+            self.counts[key] = self.counts.get(key, 0) + 1
+            return self.counts[key] <= SAME_ERROR_PER_HOUR
 
 
 THROTTLE = Throttle()
@@ -73,7 +98,8 @@ def release() -> str | None:
 
 
 def scrub_text(text: str) -> str:
-    return HANDLE.sub(SCRUBBED[1], NUMBER.sub(SCRUBBED[0], mask(text)))
+    text = VALUES.sub(SCRUBBED[2], mask(text))
+    return HANDLE.sub(SCRUBBED[1], NUMBER.sub(SCRUBBED[0], text))
 
 
 def _scrub(value: Any) -> Any:
@@ -113,7 +139,7 @@ def scrub(event: dict[str, Any]) -> dict[str, Any]:
 
 def options(config: Settings) -> dict[str, Any]:
     return {
-        "dsn": config.sentry_dsn,
+        "dsn": config.sentry_dsn.strip(),
         "release": release(),
         "environment": config.sentry_environment,
         "server_name": "littlebows",
@@ -139,10 +165,20 @@ def options(config: Settings) -> dict[str, Any]:
 
 
 def setup(config: Settings) -> bool:
-    """Starts the reports when SENTRY_DSN is set; True when on."""
-    if not config.sentry_dsn:
+    """Starts the reports when SENTRY_DSN is set; True when on. A malformed DSN is logged and leaves them off:
+    a typo in .env never stops the bot."""
+    if not config.sentry_dsn.strip():
         return False
-    sentry_sdk.init(**options(config))
+    salt = config.analytics_salt
+    if salt is not None and len(salt.get_secret_value()) < MIN_SALT:
+        logger.warning(
+            "ANALYTICS_SALT is shorter than %d characters: reports carry no user", MIN_SALT
+        )
+    try:
+        sentry_sdk.init(**options(config))
+    except BadDsn as error:
+        logger.error("SENTRY_DSN is malformed, error reports stay off: %s", error)
+        return False
     return True
 
 

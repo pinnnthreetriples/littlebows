@@ -1,7 +1,9 @@
 """POST /report (webapp/tunnel.py): the game's error reports reach the game's Sentry project and nothing else."""
 
 import json
+import socket
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -18,7 +20,7 @@ from shop_bot.webapp.server import build_app
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import PLAYER, auth
 
-SALT = SecretStr("salt")
+SALT = SecretStr("salt-of-the-tunnel-tests")
 PAGE = "https://games.test/next/?lang=ru#tgWebAppData=user%3D%7B%22id%22%3A7001%2C%22username%22%3A%22anna%22%7D"
 
 
@@ -37,6 +39,10 @@ def envelope(dsn: str = tunnel.PLACEHOLDER, item_type: str = "event", **event: A
     )
     item = json.dumps({"type": item_type, "length": len(payload)})
     return f"{header}\n{item}\n".encode() + payload + b"\n"
+
+
+def bug(n: int) -> dict[str, Any]:
+    return {"values": [{"type": "TypeError", "value": f"bug number {n}"}]}
 
 
 class FakeSentry:
@@ -120,6 +126,7 @@ async def test_without_a_sign_in_the_report_has_no_user(
         (b'{"dsn": "https://game@report.invalid/1"}\n', 400),
         (envelope() + b'{"type":"event","length":99999}\n{}', 400),
         (b"x" * (tunnel.MAX_BYTES + 1), 413),
+        (b"[" * 5000 + b"\n", 400),
     ],
     ids=[
         "other-dsn",
@@ -130,6 +137,7 @@ async def test_without_a_sign_in_the_report_has_no_user(
         "no-items",
         "bad-length",
         "too-big",
+        "deep-json",
     ],
 )
 async def test_anything_else_is_refused_and_never_sent(
@@ -164,7 +172,8 @@ async def test_one_address_sends_at_most_its_share_a_minute(
     async with await client(sessionmaker, bot, dsn) as web_:
         one = {"CF-Connecting-IP": "203.0.113.5"}
         codes = [
-            (await web_.post("/report", data=envelope(), headers=one)).status for _ in range(21)
+            (await web_.post("/report", data=envelope(exception=bug(n)), headers=one)).status
+            for n in range(21)
         ]
         other = await web_.post(
             "/report", data=envelope(), headers={"CF-Connecting-IP": "203.0.113.6"}
@@ -177,7 +186,10 @@ async def test_one_address_sends_at_most_its_share_a_minute(
 async def test_sentry_unreachable_is_a_bad_gateway(
     sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
-    async with await client(sessionmaker, bot, "http://k@127.0.0.1:9/1") as web_:
+    with socket.socket() as free:  # a port nothing listens on: bound, then let go
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    async with await client(sessionmaker, bot, f"http://k@127.0.0.1:{port}/1") as web_:
         assert (await web_.post("/report", data=envelope())).status == 502
 
 
@@ -197,3 +209,72 @@ def test_items_without_a_length_end_at_the_newline() -> None:
         ({"type": "event", "length": 2}, b"{}"),
     ]
     assert tunnel.parse(tunnel.serialize(header, items))[1][1][1] == b"{}"
+
+
+async def test_a_page_of_another_site_is_refused(
+    sessionmaker: async_sessionmaker, bot: Bot, sentry_server: tuple[FakeSentry, str]
+) -> None:
+    fake, dsn = sentry_server
+    async with await client(sessionmaker, bot, dsn) as web_:
+        other = await web_.post(
+            "/report", data=envelope(), headers={"Origin": "https://evil.example"}
+        )
+        own = await web_.post("/report", data=envelope(), headers={"Origin": "https://games.test"})
+    assert (other.status, own.status) == (403, 200)
+    assert len(fake.received) == 1
+
+
+async def test_the_release_is_always_the_servers(
+    sessionmaker: async_sessionmaker,
+    bot: Bot,
+    sentry_server: tuple[FakeSentry, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake, dsn = sentry_server
+    monkeypatch.setattr(tunnel.sentry, "release", lambda: "f" * 40)
+    async with await client(sessionmaker, bot, dsn) as web_:
+        await web_.post("/report", data=envelope(release="attacker <script>"))
+    event = json.loads(tunnel.parse(fake.received[0][1])[1][0][1])
+    assert event["release"] == "f" * 40
+
+
+async def test_the_same_game_error_goes_out_ten_times_an_hour(
+    sessionmaker: async_sessionmaker, bot: Bot, sentry_server: tuple[FakeSentry, str]
+) -> None:
+    fake, dsn = sentry_server
+    async with await client(sessionmaker, bot, dsn) as web_:
+        codes = [
+            (
+                await web_.post(
+                    "/report", data=envelope(), headers={"CF-Connecting-IP": f"198.51.100.{n}"}
+                )
+            ).status
+            for n in range(12)
+        ]
+    assert codes == [200] * 12  # the page hears «taken» either way
+    assert len(fake.received) == 10
+
+
+def test_all_game_events_are_capped_per_hour() -> None:
+    limits = tunnel.Limits()
+    events = [{"exception": {"values": [{"type": "E", "value": f"bug {n}"}]}} for n in range(250)]
+    admitted = sum(limits.admit_event(event, 100.0) for event in events)
+    assert admitted == tunnel.GAME_EVENTS_PER_HOUR
+
+
+def test_cloudflares_address_header_counts_only_behind_the_tunnel() -> None:
+    header = {"CF-Connecting-IP": "203.0.113.9"}
+    behind = SimpleNamespace(remote="127.0.0.1", headers=header)
+    direct = SimpleNamespace(remote="198.51.100.4", headers=header)
+    assert tunnel._address(behind) == "203.0.113.9"  # type: ignore[arg-type]
+    assert tunnel._address(direct) == "198.51.100.4"  # type: ignore[arg-type]
+
+
+async def test_an_envelope_left_without_events_is_taken_and_not_sent(
+    sessionmaker: async_sessionmaker, bot: Bot, sentry_server: tuple[FakeSentry, str]
+) -> None:
+    fake, dsn = sentry_server
+    async with await client(sessionmaker, bot, dsn) as web_:
+        answer = await web_.post("/report", data=envelope(item_type="client_report"))
+    assert answer.status == 200
+    assert fake.received == []

@@ -202,9 +202,12 @@ async def run() -> None:
             task.cancel()
         stop_delivery.set()
         await _stop_tasks(deliveries, [menus, jobs, timers, peeks], bot)
-        await stars.close()
-        await engine.dispose()
-        await asyncio.to_thread(sentry.flush)
+        try:
+            await stars.close()
+            await engine.dispose()
+        finally:
+            # whatever failed above, the queued reports (often of why it stops) still go out
+            await asyncio.to_thread(sentry.flush)
 
 
 async def _stop_tasks(deliveries, tasks: list[asyncio.Task], bot: Bot) -> None:

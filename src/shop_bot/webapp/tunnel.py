@@ -8,8 +8,11 @@ are sent on to the game's project, SENTRY_GAME_DSN, and nowhere else:
 - only error events and the SDK's client reports pass (no sessions, replays, attachments, spans);
 - every event is cleaned like the bot's own (shop_bot/sentry.py): no page address with Telegram's data in its
   #fragment, no headers but the browser's name, no breadcrumbs, numbers and @usernames masked; the user only as
-  the anonymous ID, when the page sends its Telegram sign-in (`Authorization: tma …`); the release is the server's;
-- at most 64 KiB an envelope, 20 a minute from one address, 300 a minute in all, 8 on their way at once;
+  the anonymous ID, when the page sends its Telegram sign-in (`Authorization: tma …`); the release is always the
+  server's (the page's own is never trusted);
+- at most 64 KiB an envelope, 20 a minute from one address, 300 a minute in all, 8 on their way at once; of the
+  events, the same error 10 times an hour and 200 an hour in all (the rest is dropped here: the page is public and
+  Sentry's free plan has 5 000 a month); a page of another site (its Origin) is refused;
 - the request waits for Sentry asynchronously (10 s at most): the event loop never blocks on it.
 Off (404) while SENTRY_GAME_DSN is empty."""
 
@@ -25,6 +28,7 @@ from aiohttp import web
 from shop_bot import sentry
 from shop_bot.anon import anon_id
 from shop_bot.webapp.auth import InitDataError, validate_init_data
+from shop_bot.webapp.envelope import BadEnvelope, Dsn, Item, json_object, parse, serialize
 from shop_bot.webapp.keys import CONFIG
 
 PATH = "/report"
@@ -36,106 +40,24 @@ IN_ALL = 300
 WINDOW_S = 60
 AT_ONCE = 8
 ADDRESSES_KEPT = 10_000
+GAME_EVENTS_PER_HOUR = 200
+LOOPBACK = frozenset({"127.0.0.1", "::1"})
 ITEM_TYPES = frozenset({"event", "client_report"})
 PASSED_HEADERS = ("Retry-After", "X-Sentry-Rate-Limits")
 TIMEOUT = aiohttp.ClientTimeout(total=10)
 
 
-@dataclass(frozen=True)
-class Dsn:
-    scheme: str
-    host: str
-    key: str
-    project: str
-
-    @classmethod
-    def parse(cls, raw: str) -> "Dsn | None":
-        try:
-            url = urlsplit(raw.strip())
-            port = url.port
-        except ValueError:
-            return None
-        project = url.path.rstrip("/").rsplit("/", 1)[-1]
-        if url.scheme not in ("http", "https") or not url.hostname or not url.username:
-            return None
-        if not project.isdigit():
-            return None
-        host = url.hostname + (f":{port}" if port else "")
-        return cls(url.scheme, host, url.username, project)
-
-    @property
-    def text(self) -> str:
-        return f"{self.scheme}://{self.key}@{self.host}/{self.project}"
-
-    @property
-    def envelope_url(self) -> str:
-        return f"{self.scheme}://{self.host}/api/{self.project}/envelope/"
-
-
 PLACEHOLDER_DSN = Dsn.parse(PLACEHOLDER)
-
-
-class BadEnvelope(ValueError):
-    pass
 
 
 class ForeignDsn(Exception):
     pass
 
 
-Item = tuple[dict[str, Any], bytes]
-
-
-def _json_object(raw: bytes) -> dict[str, Any]:
-    try:
-        value = json.loads(raw)
-    except (ValueError, UnicodeDecodeError) as error:
-        raise BadEnvelope("not JSON") from error
-    if not isinstance(value, dict):
-        raise BadEnvelope("not a JSON object")
-    return value
-
-
-def _payload(body: bytes, at: int, length: object) -> tuple[bytes, int]:
-    """An item's payload from `at` and where the next item starts: `length` bytes, or up to the newline."""
-    if length is None:
-        end = body.find(b"\n", at)
-        end = len(body) if end < 0 else end
-        return body[at:end], end + 1
-    if not isinstance(length, int) or isinstance(length, bool) or not 0 <= length <= len(body) - at:
-        raise BadEnvelope("a wrong item length")
-    end = at + length
-    return body[at:end], end + 1 if body[end : end + 1] == b"\n" else end
-
-
-def parse(body: bytes) -> tuple[dict[str, Any], list[Item]]:
-    """The envelope's header and its items (header, payload), as the spec lays them out."""
-    end = body.find(b"\n")
-    header = _json_object(body if end < 0 else body[:end])
-    items: list[Item] = []
-    at = len(body) if end < 0 else end + 1
-    while at < len(body):
-        end = body.find(b"\n", at)
-        if end < 0:
-            raise BadEnvelope("an item header without its payload")
-        item = _json_object(body[at:end])
-        payload, at = _payload(body, end + 1, item.get("length"))
-        items.append((item, payload))
-    return header, items
-
-
-def serialize(header: dict[str, Any], items: list[Item]) -> bytes:
-    parts = [json.dumps(header, separators=(",", ":")).encode()]
-    for item, payload in items:
-        parts.append(json.dumps({**item, "length": len(payload)}, separators=(",", ":")).encode())
-        parts.append(payload)
-    return b"\n".join(parts) + b"\n"
-
-
 def clean_event(event: dict[str, Any], user: str | None, release: str | None) -> dict[str, Any]:
     """What the page's event may say: the error, the browser, the page's path; nothing about the player."""
     request = event.pop("request", None)
-    for key in ("breadcrumbs", "user", "extra"):
+    for key in ("breadcrumbs", "user", "extra", "release"):
         event.pop(key, None)
     if isinstance(request, dict):
         url = urlsplit(str(request.get("url", "")))
@@ -148,7 +70,7 @@ def clean_event(event: dict[str, Any], user: str | None, release: str | None) ->
     event = sentry.scrub(event)
     if user:
         event["user"] = {"id": user}
-    if release and not event.get("release"):
+    if release:
         event["release"] = release
     return event
 
@@ -161,6 +83,19 @@ class Limits:
     total: int = 0
     by_address: dict[str, int] = field(default_factory=dict)
     sending: int = 0
+    hour: int = -1
+    events_this_hour: int = 0
+    same_error: sentry.Throttle = field(default_factory=sentry.Throttle)
+
+    def admit_event(self, event: dict[str, Any], now: float) -> bool:
+        """The same error at most 10 times an hour, all the game's events at most 200 an hour."""
+        if not self.same_error.admit(event, now):
+            return False
+        hour = int(now // sentry.HOUR_S)
+        if hour != self.hour:
+            self.hour, self.events_this_hour = hour, 0
+        self.events_this_hour += 1
+        return self.events_this_hour <= GAME_EVENTS_PER_HOUR
 
     def admit(self, address: str, now: float) -> bool:
         window = int(now // WINDOW_S)
@@ -191,8 +126,20 @@ TUNNEL = web.AppKey("tunnel", Tunnel)
 
 
 def _address(request: web.Request) -> str:
-    # behind Cloudflare's tunnel every request comes from 127.0.0.1; Cloudflare names the real address
-    return request.headers.get("CF-Connecting-IP") or request.remote or "?"
+    """Behind Cloudflare's tunnel every request comes from this machine, and Cloudflare names the real address;
+    from anywhere else that header is the client's own word, so the connection's address counts."""
+    if request.remote in LOOPBACK:
+        return request.headers.get("CF-Connecting-IP") or request.remote
+    return request.remote or "?"
+
+
+def _foreign(request: web.Request) -> bool:
+    """A page of another site posting here (a browser always names its Origin on a POST)."""
+    origin = request.headers.get("Origin")
+    if origin is None:
+        return False
+    own = urlsplit(request.app[CONFIG].webapp_url)
+    return origin.rstrip("/") != f"{own.scheme}://{own.netloc}"
 
 
 def _user(request: web.Request) -> str | None:
@@ -220,8 +167,9 @@ async def _read(request: web.Request) -> bytes | None:
     return None if len(body) > MAX_BYTES else body
 
 
-def rewrite(body: bytes, game: Dsn, user: str | None) -> bytes:
-    """The envelope as it goes to Sentry: for the game's project, cleaned. Raises ForeignDsn, BadEnvelope."""
+def rewrite(body: bytes, game: Dsn, user: str | None, limits: Limits | None = None) -> bytes | None:
+    """The envelope as it goes to Sentry: for the game's project, cleaned; None when nothing in it is left to send
+    (its events over their hourly limits). Raises ForeignDsn, BadEnvelope."""
     header, items = parse(body)
     if Dsn.parse(str(header.get("dsn", ""))) not in (game, PLACEHOLDER_DSN):
         raise ForeignDsn
@@ -229,11 +177,16 @@ def rewrite(body: bytes, game: Dsn, user: str | None) -> bytes:
         raise BadEnvelope("only events and client reports")
     release = sentry.release()
     cleaned: list[Item] = []
-    for item, payload in items:
+    for item, raw in items:
+        payload = json.dumps(json_object(raw), separators=(",", ":")).encode()
         if item["type"] == "event":
-            event = clean_event(_json_object(payload), user, release)
+            event = clean_event(json_object(raw), user, release)
+            if limits is not None and not limits.admit_event(event, time.monotonic()):
+                continue
             payload = json.dumps(event, separators=(",", ":")).encode()
         cleaned.append((item, payload))
+    if not any(item["type"] == "event" for item, _ in cleaned):
+        return None
     kept = {key: value for key, value in header.items() if key in ("event_id", "sent_at", "sdk")}
     return serialize({**kept, "dsn": game.text}, cleaned)
 
@@ -245,6 +198,7 @@ async def _forward(tunnel: Tunnel, game: Dsn, envelope: bytes) -> web.Response:
             game.envelope_url,
             data=envelope,
             headers={"Content-Type": "application/x-sentry-envelope"},
+            allow_redirects=False,
         ) as answer:
             text = await answer.text()
             passed = {
@@ -261,6 +215,8 @@ async def report(request: web.Request) -> web.StreamResponse:
     game = Dsn.parse(request.app[CONFIG].sentry_game_dsn)
     if game is None:
         raise web.HTTPNotFound
+    if _foreign(request):
+        return web.Response(status=403)
     tunnel = request.app[TUNNEL]
     if not tunnel.limits.admit(_address(request), time.monotonic()):
         return web.Response(status=429, headers={"Retry-After": str(WINDOW_S)})
@@ -268,11 +224,13 @@ async def report(request: web.Request) -> web.StreamResponse:
     if body is None:
         return web.Response(status=413)
     try:
-        envelope = rewrite(body, game, _user(request))
+        envelope = rewrite(body, game, _user(request), tunnel.limits)
     except ForeignDsn:
         return web.Response(status=403)
     except BadEnvelope:
         return web.Response(status=400)
+    if envelope is None:  # dropped here: the page's SDK hears «taken», as it would from Sentry
+        return web.json_response({})
     if tunnel.limits.sending >= AT_ONCE:
         return web.Response(status=429, headers={"Retry-After": "5"})
     return await _forward(tunnel, game, envelope)

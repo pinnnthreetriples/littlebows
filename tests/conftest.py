@@ -19,6 +19,7 @@ from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner as repeat_runner
 from shop_bot.services.seed import seed
 from tests import db_template, migration_cache
+from tests.sentry_capture import Capture, capturing
 
 SLOW_MACHINE = 60  # seconds a file database waits for a write lock
 
@@ -139,3 +140,9 @@ async def filedb(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
     yield maker
     await translate.drain()  # as in `engine`: jobs end before the connections are closed
     await engine.dispose()
+
+
+@pytest.fixture
+def sentry_events(monkeypatch: pytest.MonkeyPatch) -> Iterator[Capture]:
+    """Sentry on, its events kept here instead of sent (tests/sentry_capture.py); off again after the test."""
+    yield from capturing(monkeypatch)
