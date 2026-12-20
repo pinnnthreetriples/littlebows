@@ -184,12 +184,12 @@ test("the wheel tab: a prize opens on a tap; a number saves once, a number past 
   await typeNumber(page, "26");
   await expect.poll(() => w.of("/api/admin/prizes/2").map((h) => h.body)).toEqual([{ weight: 26 }]);
   await tapControl(page, /^Вес за купленную$/);
-  await typeNumber(page, "100");
-  await expect.poll(() => w.of("/api/admin/prizes/2").map((h) => h.body)).toEqual([{ weight: 26 }, { paid_weight: 100 }]);
+  await typeNumber(page, "500");
+  await expect.poll(() => w.of("/api/admin/prizes/2").map((h) => h.body)).toEqual([{ weight: 26 }, { paid_weight: 500 }]);
   await tapControl(page, /^Вес за купленную$/);
-  await typeNumber(page, "0101"); // the fourth digit does not fit: 101 is past the range
-  expect((await texts(page)).filter((t) => /^От 0 до 100$/.test(t.text)), "the range under the value, and the refusal").toHaveLength(2);
-  expect(w.of("/api/admin/prizes/2"), "101 is past the most: nothing sent").toHaveLength(2);
+  await typeNumber(page, "1001"); // 1001 is past the range
+  expect((await texts(page)).filter((t) => /^От 0 до 1000$/.test(t.text)), "the range under the value, and the refusal").toHaveLength(2);
+  expect(w.of("/api/admin/prizes/2"), "1001 is past the most: nothing sent").toHaveLength(2);
   expect(errs).toEqual([]);
 });
 

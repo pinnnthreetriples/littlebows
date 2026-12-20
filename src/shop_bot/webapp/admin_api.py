@@ -27,7 +27,7 @@ VIDEOS = (0, 100)
 TRIES = (0, 100)  # tries a prize gives: 0 is none
 DISCOUNT = (0, editor.DISCOUNT_MAX)  # the percent off a prize gives: 0 is none
 WEIGHT = (editor.WEIGHT_MIN, editor.WEIGHT_MAX)
-PAID_WEIGHT = (editor.PAID_WEIGHT_MIN, editor.WEIGHT_MAX)  # 0: never with a bought try
+PAID_WEIGHT = (editor.PAID_WEIGHT_MIN, editor.PAID_WEIGHT_MAX)  # 0: never with a bought try
 CAP = (0, editor.CAP_MAX)  # a hidden limit; 0 is no limit
 # The hidden limits as the API names them -> limits.KEYS.
 LIMITS = {

@@ -40,7 +40,7 @@ export const PRIZE_KINDS: Record<PrizeKind, { def: number; max: number }> = {
   empty: { def: 0, max: 0 },
 };
 export const WEIGHT = { min: 1, max: 100 };
-export const PAID_WEIGHT = { min: 0, max: 100 };
+export const PAID_WEIGHT = { min: 0, max: 1000 };
 export const PRIZE_TITLE_MAX = 40;
 /** What «+ ПРИЗ» creates. */
 export const NEW_PRIZE = { videos: 1, weight: 10 };
