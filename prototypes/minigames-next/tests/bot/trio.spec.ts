@@ -76,9 +76,16 @@ for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], [
     const back = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toUpperCase() === "К КОЛЕСУ")!;
     await page.mouse.click(back.x + back.w / 2, back.y + back.h / 2);
     // from the wheel back to the home
-    const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+    const depth = async () => {
+      const t = Date.now();
+      const d = await page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+      console.log(`[${new Date().toISOString().slice(14, 23)}] HUNT depth ${d} in ${Date.now() - t} ms`);
+      return d;
+    };
     for (let i = 0; i < 4 && (await depth()) > 1; i++) {
+      const t = Date.now();
       await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+      console.log(`[${new Date().toISOString().slice(14, 23)}] HUNT back() in ${Date.now() - t} ms`);
       await page.waitForTimeout(2000);
     }
     await expect.poll(depth).toBe(1);

@@ -44,6 +44,20 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     // that is not about it raced it (it lost on the slower CI machine)
     localStorage.setItem("lbSapperIntro.done", "1");
   }
+  // HUNT (temporary): every frame or task that held the page's thread for long, and every gap of a 100 ms beat
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as unknown as { startTime: number; duration: number; blockingDuration: number; renderStart: number; styleAndLayoutStart: number; scripts: { invokerType: string; invoker: string; sourceFunctionName: string; sourceURL: string; sourceCharPosition: number; duration: number; forcedStyleAndLayoutDuration: number }[] }[])
+        if (e.duration >= 300)
+          console.log("HUNT loaf " + JSON.stringify({ t: Math.round(e.startTime), d: Math.round(e.duration), render: e.renderStart ? Math.round(e.startTime + e.duration - e.renderStart) : 0, style: e.styleAndLayoutStart ? Math.round(e.startTime + e.duration - e.styleAndLayoutStart) : 0, s: e.scripts.map((x) => [x.invokerType, x.invoker.slice(0, 60), x.sourceFunctionName, (x.sourceURL || "").split("/").pop(), x.sourceCharPosition, Math.round(x.duration), Math.round(x.forcedStyleAndLayoutDuration)]) }));
+    }).observe({ type: "long-animation-frame", buffered: true });
+  } catch {}
+  let beat = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    if (now - beat > 700) console.log(`HUNT gap ${Math.round(beat)} → ${Math.round(now)} (${Math.round(now - beat)} ms) hidden=${document.hidden}`);
+    beat = now;
+  }, 100);
   const calls: unknown[][] = [];
   w.__tgCalls = calls;
   (globalThis as Record<string, unknown>).__lbProbe = true;
@@ -110,6 +124,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
+  if (process.env.LB_HUNT) page.on("console", (m) => m.text().startsWith("HUNT") && console.log(`[${new Date().toISOString().slice(14, 23)}] ${m.text()}`));
   await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
