@@ -19,6 +19,7 @@ from shop_bot.webapp import (
     api,
     api_room,
     api_withdraw,
+    health,
     next_game,
     owner_js,
     peek_files,
@@ -72,6 +73,7 @@ def build_app(
     owner_js.add_routes(app)
     photo.add_routes(app)
     peek_files.add_routes(app)
+    health.add_routes(app, dp)
     if dp is not None:
         web_chat.install(app, config, dp, bot)
     next_game.add_routes(app)

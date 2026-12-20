@@ -1,0 +1,61 @@
+name: Uptime
+
+# LittleBows seen from outside, every 10 minutes (scripts/uptime.sh): the games page and the bot (/healthz).
+# The owner gets one Telegram message when it goes down and one when it is back (scripts/alert.sh), not one
+# every 10 minutes. GitHub may start a scheduled run a few minutes late; the odd minutes avoid the busy hour.
+# Off until the owner turns it on (repository variable UPTIME_ON=1), after the deploy that brings /healthz.
+on:
+  schedule:
+    - cron: "7,17,27,37,47,57 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: vars.UPTIME_ON == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - id: probe
+        env:
+          GAMES_URL: ${{ vars.GAMES_URL }}
+        run: |
+          set +e
+          out=$(bash scripts/uptime.sh)
+          code=$?
+          echo "$out"
+          { echo "down=$([ $code -eq 0 ] && echo false || echo true)"; echo "why<<EOF"; echo "$out"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+      # the last finished run of this workflow says whether it was down before (red) or up (green)
+      - id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow uptime.yml --status completed --limit 1 \
+            --json conclusion --jq '.[0].conclusion // "success"')
+          echo "was_down=$([ "$last" = "failure" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.probe.outputs.down == 'true' && steps.before.outputs.was_down != 'true'
+        env:
+          ALERT_BOT_TOKEN: ${{ secrets.ALERT_BOT_TOKEN }}
+          ALERT_CHAT_ID: ${{ secrets.ALERT_CHAT_ID }}
+          WHY: ${{ steps.probe.outputs.why }}
+        run: |
+          bash scripts/alert.sh "🔴 LittleBows не отвечает"$'\n'"$WHY"$'\n'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - if: steps.probe.outputs.down != 'true' && steps.before.outputs.was_down == 'true'
+        env:
+          ALERT_BOT_TOKEN: ${{ secrets.ALERT_BOT_TOKEN }}
+          ALERT_CHAT_ID: ${{ secrets.ALERT_CHAT_ID }}
+        run: |
+          bash scripts/alert.sh "🟢 LittleBows снова работает"
+      # red while it is down: the run list keeps the history, and the next run knows it was down
+      - if: steps.probe.outputs.down == 'true'
+        run: exit 1
