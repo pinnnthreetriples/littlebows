@@ -46,11 +46,8 @@ export interface Locked {
 /** the days the window on the way in counts what the idle balance would bring */
 export const EXAMPLE_DAYS = 30;
 
-/** the test bot's address (games-test.…): the owner looks at staking there on the phone before the server has it */
-const STAND = location.hostname.startsWith("games-test.");
-/** the staking screen and the profile's card: in the demo and on the test bot until the server has staking (never on the
- *  production bot) */
-export const stakingOn = (): boolean => (DEMO && dev("stk") !== "off") || STAND;
+/** the staking screen and the profile's card: in the demo only, until the server has staking (never in the bot) */
+export const stakingOn = (): boolean => DEMO && dev("stk") !== "off";
 
 /** the stake without a term, since when it stands as it is, the income earned before that, the income taken to the balance;
  *  the stakes on a term (a finished one leaves the list, its stars and income counted in `back` and `before`) */
