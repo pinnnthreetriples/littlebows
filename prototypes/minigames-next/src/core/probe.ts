@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { app } from "./app";
 import { back, go, depth, navBusy } from "./nav";
 import { freezeAt } from "./loop";
+import { fillDetailed } from "./fill";
 import { atlasStats } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Label, sharpness } from "../ui/pixi/kit";
@@ -150,6 +151,8 @@ export function installProbe(): void {
     // device pixels per CSS px the stage is drawn at
     res: () => app.renderer.resolution,
     mem: () => ({ heapMiB: +(heap() / 1048576).toFixed(1), atlas: atlasStats(), sprites: count(app.stage) }),
+    // screens of pixels the GPU fills for one frame as the stage stands, and what fills them (tests/perf/gpu.spec.ts)
+    fill: (top?: number) => fillDetailed(top),
     // GSAP tweens still alive on objects already destroyed (a leak: they run on, and a scene's leftovers pile up)
     deadTweens: () => deadTweens(),
   };
