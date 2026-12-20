@@ -21,7 +21,7 @@
     "@fontsource-variable/unbounded": "5.3.1",
     "@sentry/browser": "11.28.0",
     "gsap": "3.15.1",
-    "pixi.js": "8.23.0"
+    "pixi.js": "8.24.0"
   },
   "devDependencies": {
     "@assetpack/core": "1.7.0",
