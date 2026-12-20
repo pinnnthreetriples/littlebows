@@ -1,7 +1,67 @@
 version: 2
+
+# Weekly version updates for every package manager of the project, Mondays at 06:00 Moscow time, before the
+# dependency audit (audit.yml, 09:23). What arrives and who handles it: docs/UPDATES.md.
+#  - cooldown: a release is proposed only once it is 7 days old. A poisoned or broken release is usually pulled
+#    within days; security updates are not delayed by it (GitHub applies them at once).
+#  - groups: the minor and patch updates of one package manager come as one pull request; each major update
+#    comes alone, so it is read and tested by itself. Security updates are never grouped (no `applies-to`).
+#  - The game's npm updates need its committed build redone (the `game` job compares it with a fresh one): the
+#    weekly routine does that on the pull request before it merges (docs/UPDATES.md).
 updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Moscow
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      python:
+        patterns: ["*"]
+        # 0.x checkers: their «minor» can add new findings and turn the whole group red; they come alone
+        exclude-patterns: [ruff, ty]
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: npm
+    directory: /prototypes/minigames-next
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Moscow
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    # pixi.js is updated by hand (feature/pixi-8-24, PR #286): remove this once that is merged
+    ignore:
+      - dependency-name: pixi.js
+    groups:
+      game:
+        patterns: ["*"]
+        # sharp is 0.x: its «minor» may break the picture build; it comes alone
+        exclude-patterns: [sharp]
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps(game)
+
   # The workflows pin each action by its commit: Dependabot proposes the new ones.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Moscow
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps(ci)
