@@ -4,7 +4,6 @@ from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.games import new_game, wallet
-from shop_bot.services.games.buttons import WHEEL_BUTTON
 from shop_bot.services.games.pool import any_playable
 from shop_bot.services.games.profile import profile_tail, withdrawal
 from shop_bot.services.i18n import mark, t
@@ -61,7 +60,7 @@ async def games(ctx: Ctx) -> Rendered:
             ctx.uow,
             "games",
             tail=t(SOON),
-            hide=frozenset({TRIES_BUTTON, WHEEL_BUTTON}),
+            hide=frozenset({TRIES_BUTTON}),
             admin=ctx.edit_mode,
         )
     game = await new_game.games_url(ctx.uow, url, ctx.is_admin)

@@ -49,10 +49,8 @@ async def test_the_people_who_opened_an_invoice_and_who_did_not_pay(
     await admin.press("❌ Не сделали")
     text = admin.text()
     assert "❌ Не сделали 3 человека" in text and line_count(admin) == 3
-    assert (
-        f"👤 @free 🕐 {joined(config)} 🎮 🚫" in text
-    )  # blocked, and the other platform's account is not here
-    assert "@promo" in text and "@idle" in text and "@dc" not in text
+    assert f"👤 @free 🕐 {joined(config)} 🎮 🚫" in text  # blocked
+    assert "@promo" in text and "@idle" in text
     assert_short(admin)
     await admin.press("7 дней")  # the step and the filter stay
     assert admin.text().startswith("🧾 Открыли счёт 📅 7 дней\n❌ Не сделали 5 человек")
