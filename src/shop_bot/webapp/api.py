@@ -18,7 +18,7 @@ from shop_bot.services.game_discount_offer import offer_json, send_discount
 from shop_bot.services.games import new_game
 from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
-from shop_bot.services.games.play import NoStars, NoTries, play
+from shop_bot.services.games.play import NoStars, NoTries, PlayResult, play
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
@@ -178,6 +178,31 @@ async def _is_replay(uow: Uow, user_id: int, request_id: str) -> bool:
     return known is not None and known.user_id == user_id
 
 
+async def _prize_event(uow: Uow, user_id: int, game_id: int, result: PlayResult) -> None:
+    """What a play gave, for the economy (the play is committed already): the game, the kind of
+    prize as the page names it (`game_finish`), how much, and whether it was the day's free try.
+    What the play cost in game stars is its own event (`stars_move`, kind «spin»)."""
+    game = await uow.games.game(game_id)
+    kind = "video" if result.videos else "discount" if result.discount else "empty"
+    kind = "ticket" if kind == "empty" and result.tries else kind
+    props: dict[str, analytics.Value] = {"game": game.kind if game else "unknown", "prize": kind}
+    props |= {"videos": result.videos, "tries": result.tries, "discount": result.discount}
+    analytics.capture(user_id, "prize_won", props | {"free": result.free, "held": result.held})
+
+
+async def _after_play(request: web.Request, game_id: int, result: PlayResult) -> None:
+    """What a new play (not a replay) starts once it is committed."""
+    uow, user_id = request[UOW], request[USER_ID]
+    if not request[IS_ADMIN]:
+        await _prize_event(uow, user_id, game_id, result)
+    if request[ON_SITE]:
+        await uow.site.mark_played(result.play_id)
+    if result.order_id is not None and not result.held:
+        _deliver_later(request, user_id, result.order_id, result.offer)
+    if result.discount:
+        _announce_later(request, user_id, result.play_id)
+
+
 async def post_play(request: web.Request) -> web.Response:
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     game_id, tier_id = _int(body.get("game_id")), _int(body.get("tier_id"), nullable=True)
@@ -210,12 +235,8 @@ async def post_play(request: web.Request) -> web.Response:
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     except NoStars as notice:  # the page offers to top up the stars
         return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
-    if not result.replayed and request[ON_SITE]:
-        await uow.site.mark_played(result.play_id)
-    if not result.replayed and result.order_id is not None and not result.held:
-        _deliver_later(request, user_id, result.order_id, result.offer)
-    if not result.replayed and result.discount:
-        _announce_later(request, user_id, result.play_id)
+    if not result.replayed:
+        await _after_play(request, game_id, result)
     body = await play_json(uow, result, new_game=new)
     won = result.videos or result.discount
     body["offer"] = await _offer(request, result.play_id, result.discount) if won else None
