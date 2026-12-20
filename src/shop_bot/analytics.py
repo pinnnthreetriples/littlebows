@@ -1,15 +1,19 @@
 """Product analytics: events to PostHog (EU), sent from the server only.
 
 The page has no PostHog script: the game posts its events to /api/events (webapp/events.py), which checks
-them against its list and calls `capture`; the server adds its own (an invoice opened, an invoice paid). Every
+them against its list and calls `capture`; the server adds its own: an invoice opened or paid, the bot's /start
+(with the tag of the link that brought the player) and every screen of the bot a button opens. Every
 event carries the player's anonymous ID (shop_bot/anon.py), never his Telegram ID, name or address, and
 creates no person profile in PostHog (anonymous events: trends, funnels, retention and paths work on them).
 GeoIP is off. The client queues the events and sends them from its own thread: `capture` never waits for the
 network. Off (every call does nothing) until both POSTHOG_KEY and ANALYTICS_SALT are set."""
 
 import logging
-from collections.abc import Mapping
+import re
+from collections.abc import Callable, Mapping
 from datetime import datetime
+from functools import partial
+from typing import Protocol
 
 from posthog import Posthog
 from pydantic import SecretStr
@@ -24,6 +28,14 @@ Value = str | int | bool
 # what PostHog keeps of an event: no person profile (only lifecycle insights need one)
 OPTIONS = {"process_person_profile": False}
 SHUTDOWN_TIMEOUT_S = 5
+# the tag of a /start link as a source (t.me/<bot>?start=<tag>): an ad, a channel, a post
+TAG = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+
+
+class Commits(Protocol):
+    """A unit of work (repos/uow.py): what it runs once its writes are committed."""
+
+    def after_commit(self, action: Callable[[], None]) -> None: ...
 
 
 class _State:
@@ -78,6 +90,21 @@ def capture(
         )
     except Exception as e:  # analytics never breaks what the player does
         logger.exception("Analytics: %s was not queued: %s", event, e)
+
+
+def on_commit(uow: Commits, user_id: int, event: str, properties: Mapping[str, Value]) -> None:
+    """`capture` once `uow` commits: an event of a write that is rolled back is never sent."""
+    uow.after_commit(partial(capture, user_id, event, dict(properties)))
+
+
+def source_of(start: str | None) -> str:
+    """What brought the player, from the tag his first /start carried (users.source): «none» without
+    one, the tag itself (lower case: a letter, then up to 31 letters, digits, «_» or «-»), «other» for
+    anything else, so free text or a number (which could be someone's ID) never leaves the server."""
+    tag = (start or "").strip().lower()
+    if not tag:
+        return "none"
+    return tag if TAG.fullmatch(tag) else "other"
 
 
 def invoice_event(event: str, invoice: Invoice) -> None:

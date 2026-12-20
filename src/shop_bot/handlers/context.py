@@ -7,6 +7,7 @@ from aiogram import Bot
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
+from shop_bot import analytics
 from shop_bot.config import Settings
 from shop_bot.handlers.ui import refuse, reply_hint, show
 from shop_bot.repos.uow import Uow
@@ -101,6 +102,8 @@ async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool
             await ctx.uow.commit()  # before Telegram is asked, as in `show`
             await reply_hint(event, str(notice))
         return
+    if not ctx.is_admin:  # a screen of the bot a button or a command opened: the bot's own funnel
+        analytics.on_commit(ctx.uow, ctx.user_id, "screen_view", {"screen": key})
     screen = await apply_looks(ctx.uow, screen)
     screen.fresh = screen.fresh or fresh
     await show(event, screen, ctx)

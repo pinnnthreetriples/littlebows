@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import CommandObject, CommandStart, StateFilter
 from aiogram.types import Message
 
+from shop_bot import analytics
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.context import Ctx, make_ctx, run
 from shop_bot.handlers.ui import reply_hint
@@ -20,12 +21,15 @@ ADMIN_BUTTON = "⚙️ Админка"
 
 async def _register(ctx: Ctx, message: Message, args: str) -> User:
     user = message.from_user
-    record, _ = await ctx.uow.users.touch(
+    record, new = await ctx.uow.users.touch(
         ctx.user_id,
         user.username if user else None,
         (user.first_name if user else "")[:128],
         args or None,
     )
+    if not ctx.is_admin:  # the source is the first /start's tag: a later link changes nothing
+        props = {"source": analytics.source_of(record.source), "new": new}
+        analytics.on_commit(ctx.uow, ctx.user_id, "bot_start", props)
     return record
 
 
