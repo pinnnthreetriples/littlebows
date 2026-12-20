@@ -2,6 +2,7 @@
 // in and spins, so entering the game is a camera move, never a page or a scene load (old shell/game.js openWheel).
 //   home: top bar, winners ticker, the hero (halo, wheel, ticket), the discount bar, the two game cards.
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
+import { untilBootGone } from "../ui/dom/down";
 import gsap from "gsap";
 import { Container, Graphics, RenderLayer, Sprite, type Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
@@ -1244,11 +1245,27 @@ class Home implements Scene {
     tl.from(stars, { x: stars.x + E.stars.slide, alpha: 0, duration: time.long2, ease: ease.pop }, E.stars.at);
     tl.from(tries, { x: tries.x + E.tries.slide, alpha: 0, duration: time.long2, ease: ease.pop }, E.tries.at);
     tl.from(this.tick, { alpha: 0, duration: time.long2, ease: ease.pop }, E.ticker.at);
-    tl.from(this.wheelHolder, { alpha: 0, duration: time.xlong2, ease: ease.pop }, E.wheel.at);
+    // the wheel pops out of its middle, like the avatar and the ticket. Not a fade: a holder of many layers at half alpha
+    // shows each of them through the others, a ghost of a wheel over the stage (owner's recording 2026-12-20)
+    const pop = { k: E.wheel.from }, hold = this.wheelHolder;
+    const grow = (): void => {
+      const p = this.homePlace;
+      hold.scale.set(pop.k);
+      hold.position.set(p.x * (1 - pop.k), p.y * (1 - pop.k));
+    };
+    grow();
+    tl.to(pop, { k: 1, duration: time.xlong2, ease: ease.pop, onUpdate: grow }, E.wheel.at);
     tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.badge.at);
     tl.from(this.offer, { y: this.offer.y + E.offer.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.offer.at);
     this.games.children.forEach((c, i) => tl.from(c, { y: c.y + E.cards.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.cards.at + i * E.cards.step));
     this.more.cards.forEach((c, i) => tl.from(c, { y: c.y + H.more.enter.rise, alpha: 0, duration: time.long2, ease: ease.pop }, H.more.enter.at + i * H.more.enter.step));
+    // it plays where it is seen: once the loading screen is off the page (until then the parts wait at their start)
+    tl.pause();
+    void untilBootGone().then(() => {
+      if (this.enterTl !== tl) return;
+      performance.mark("lb-entrance");
+      tl.resume();
+    });
   }
 
   // ------------------------------------------------------------------ the page's scroll (touch drag, wheel, glide)

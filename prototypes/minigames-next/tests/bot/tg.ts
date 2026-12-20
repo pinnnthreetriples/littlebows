@@ -257,6 +257,8 @@ export const toasts = (page: Page) => page.evaluate(() => (window as unknown as 
 /** Waits for the home: html.ready, then the texts stop moving. */
 export async function home(page: Page): Promise<void> {
   await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
+  // the home's parts come in once the loading screen is off the page
+  await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
   await settle(page);
 }
 

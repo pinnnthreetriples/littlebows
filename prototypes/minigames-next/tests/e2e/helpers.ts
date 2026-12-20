@@ -18,6 +18,8 @@ export async function open(page: Page, query: string): Promise<string[]> {
   await page.waitForFunction(() => document.documentElement.classList.contains("ready") || !!document.body.dataset.error, null, { timeout: 60_000 });
   const err = await page.evaluate(() => document.body.dataset.error ?? "");
   if (err) errors.push(err);
+  // the home's parts come in once the loading screen is off the page (until then they wait at their start, unseen)
+  if (!err) await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
   // the entrance plays ~2.5 s: wait until the texts stop moving (two equal looks 300 ms apart), at most 3.5 s
   await settle(page);
   return errors;

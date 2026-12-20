@@ -65,7 +65,7 @@ export const homeLook = {
   /** the first appearance of the home */
   enter: {
     avatar: { at: 0.1 }, stars: { at: 0.1, slide: 30 }, tries: { at: 0.1, slide: 30 }, ticker: { at: 0.1 },
-    wheel: { at: 0.15 }, badge: { at: 0.7 },
+    wheel: { at: 0.15, /** its size at the start of its pop */ from: 0 }, badge: { at: 0.7 },
     offer: { at: 0.5, rise: 30 },
     cards: { at: 0.6, step: 0.08, rise: 40 },
   },

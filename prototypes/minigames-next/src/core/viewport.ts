@@ -17,13 +17,18 @@ function cssSafe(): Insets {
   return { top: n(s.paddingTop), right: n(s.paddingRight), bottom: n(s.paddingBottom), left: n(s.paddingLeft) };
 }
 
+/** Telegram shows the game in a sheet that slides up (Android, iOS), not in a window of its own (desktop, web). */
+const sheet = (): boolean => !!tg && shellLook.viewport.sheets.includes(tg.platform);
+
 function measure(): Layout | null {
   const vv = window.visualViewport;
   const width = Math.round(vv?.width ?? innerWidth);
   // Telegram's stable height ignores the moment of an expanding sheet; the keyboard shrinks only the visual viewport
   const stable = tg?.viewportStableHeight;
   let height = Math.round(innerHeight);
-  if (stable && stable > 100 && Math.abs(stable - height) < shellLook.viewport.stableDrift) height = Math.round(stable);
+  // only where Telegram opens the game as a sheet (the phones). In a desktop window the stable height lags behind a drag of
+  // the window's edge: the layout then jumped between the old height and the new one (owner's recording 2026-12-20)
+  if (sheet() && stable && stable > 100 && Math.abs(stable - height) < shellLook.viewport.stableDrift) height = Math.round(stable);
   keyboard = !!vv && vv.height < height * shellLook.viewport.keyboardRatio;
   if (width < shellLook.viewport.minSize || height < shellLook.viewport.minSize) return null;
   const css = cssSafe();

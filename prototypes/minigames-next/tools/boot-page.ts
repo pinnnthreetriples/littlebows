@@ -7,7 +7,7 @@ import { assetList, picFiles } from "./asset-list";
 import { bootCss, bootHtml } from "../src/design/boot-css";
 import { bootLook as B } from "../src/design/parts/boot";
 import { backdropLook } from "../src/design/parts/backdrop";
-import { quality } from "../src/design/tokens";
+import { hex, quality, role } from "../src/design/tokens";
 
 // the comments and the indents stay here: the page carries only the code
 const code = (file: string): string => readFileSync(new URL(`../src/boot/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n")
@@ -21,7 +21,7 @@ export function bootPage(): Plugin {
     const pics = Object.fromEntries([...bootHtml().matchAll(/data-p="([^"]+)"/g)].map((m) => [m[1], picFiles(list, m[1])]));
     const data = {
       art: "./assets/", pics, soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
-      steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000,
+      steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, key: B.keep.key, near: B.keep.near, fadeMs: B.end.fadeS * 1000,
     };
     return code("loader.js").replace("__BOOT__", () => JSON.stringify(data));
   };
@@ -34,6 +34,8 @@ export function bootPage(): Plugin {
         return html
           // the first script: it keeps the errors from the first moment until the reports start (src/boot/early.js)
           .replace("<!--early-->", () => `<script>${code("early.js")}</script>`)
+          // the page's and Telegram's bars' colour, before any script of the game (design/tokens.ts role.pageBg)
+          .replace(/__PAGE_BG__/g, () => hex(role.pageBg))
           .replace("<!--boot-css-->", () => `<style>${bootCss()}</style>`)
           .replace("<!--boot-->", () => `${bootHtml()}<script>${script()}</script>`);
       },
