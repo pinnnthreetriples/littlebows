@@ -51,6 +51,10 @@ HOUR_S = 3600
 Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
 
 
+def _dict(value: object) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
 class Throttle:
     """At most SAME_ERROR_PER_HOUR events an hour per error. An error is its log template (or, for the game, its
     message), the type of its exception and the function it was raised in. Events come from several threads."""
@@ -64,12 +68,13 @@ class Throttle:
 
     @staticmethod
     def key(event: dict[str, Any]) -> str:
-        logentry = event.get("logentry") or {}
-        values = (event.get("exception") or {}).get("values") or [{}]
-        error = values[-1] if isinstance(values[-1], dict) else {}
-        frames = (error.get("stacktrace") or {}).get("frames") or [{}]
-        top = frames[-1] if isinstance(frames[-1], dict) else {}
-        message = logentry.get("message") or str(error.get("value", ""))[:120]
+        """Any shape: the game's events are the page's own JSON (webapp/tunnel.py)."""
+        logentry = _dict(event.get("logentry"))
+        values = _dict(event.get("exception")).get("values")
+        error = _dict(values[-1]) if isinstance(values, list) and values else {}
+        frames = _dict(error.get("stacktrace")).get("frames")
+        top = _dict(frames[-1]) if isinstance(frames, list) and frames else {}
+        message = str(logentry.get("message") or "") or str(error.get("value", ""))[:120]
         where = f"{top.get('module') or top.get('filename', '')}:{top.get('function', '')}"
         return f"{message}|{error.get('type', '')}|{where}"
 

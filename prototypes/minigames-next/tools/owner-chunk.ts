@@ -21,7 +21,8 @@ export function ownerChunk(): Plugin {
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
-        const files = Object.keys(bundle).filter((f) => isOwnerFile(f));
+        // its source map (the bot build makes hidden ones for Sentry: tools/maps.mjs) is not a second file
+        const files = Object.keys(bundle).filter((f) => isOwnerFile(f) && !f.endsWith(".map"));
         if (files.length !== 1) this.error(`one owner's file is expected, got ${files.length}: ${files.join(", ")}`);
         let signed = 0;
         for (const c of Object.values(bundle)) {

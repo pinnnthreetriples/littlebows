@@ -8,8 +8,10 @@ are sent on to the game's project, SENTRY_GAME_DSN, and nowhere else:
 - only error events and the SDK's client reports pass (no sessions, replays, attachments, spans);
 - every event is cleaned like the bot's own (shop_bot/sentry.py): no page address with Telegram's data in its
   #fragment, no headers but the browser's name, no breadcrumbs, numbers and @usernames masked; the user only as
-  the anonymous ID, when the page sends its Telegram sign-in (`Authorization: tma …`); the release is always the
-  server's (the page's own is never trusted);
+  the anonymous ID, when the page sends its Telegram sign-in (`Authorization: tma …`); the stack's file addresses
+  without their query and #fragment (our own scripts' names are kept whole: Sentry finds their source maps by them);
+  the release is always the server's, game@<hash of the served main script> (the page's own is never trusted): CI
+  uploads the source maps under that name (.github/workflows/sentry-maps.yml);
 - at most 64 KiB an envelope, 20 a minute from one address, 300 a minute in all, 8 on their way at once; of the
   events, the same error 10 times an hour and 200 an hour in all (the rest is dropped here: the page is public and
   Sentry's free plan has 5 000 a month); a page of another site (its Origin) is refused;
@@ -29,6 +31,7 @@ from shop_bot import sentry
 from shop_bot.anon import anon_id
 from shop_bot.webapp.auth import InitDataError, validate_init_data
 from shop_bot.webapp.envelope import BadEnvelope, Dsn, Item, json_object, parse, serialize
+from shop_bot.webapp.game_report import clean_event, game_release
 from shop_bot.webapp.keys import CONFIG
 
 PATH = "/report"
@@ -52,27 +55,6 @@ PLACEHOLDER_DSN = Dsn.parse(PLACEHOLDER)
 
 class ForeignDsn(Exception):
     pass
-
-
-def clean_event(event: dict[str, Any], user: str | None, release: str | None) -> dict[str, Any]:
-    """What the page's event may say: the error, the browser, the page's path; nothing about the player."""
-    request = event.pop("request", None)
-    for key in ("breadcrumbs", "user", "extra", "release"):
-        event.pop(key, None)
-    if isinstance(request, dict):
-        url = urlsplit(str(request.get("url", "")))
-        headers = request.get("headers")
-        agent = headers.get("User-Agent") if isinstance(headers, dict) else None
-        cleaned: dict[str, Any] = {"url": f"{url.scheme}://{url.netloc}{url.path}"}
-        if isinstance(agent, str):
-            cleaned["headers"] = {"User-Agent": agent}
-        event["request"] = cleaned
-    event = sentry.scrub(event)
-    if user:
-        event["user"] = {"id": user}
-    if release:
-        event["release"] = release
-    return event
 
 
 @dataclass
@@ -175,12 +157,15 @@ def rewrite(body: bytes, game: Dsn, user: str | None, limits: Limits | None = No
         raise ForeignDsn
     if not items or any(item.get("type") not in ITEM_TYPES for item, _ in items):
         raise BadEnvelope("only events and client reports")
-    release = sentry.release()
+    release = game_release()
     cleaned: list[Item] = []
     for item, raw in items:
         payload = json.dumps(json_object(raw), separators=(",", ":")).encode()
         if item["type"] == "event":
-            event = clean_event(json_object(raw), user, release)
+            event = json_object(raw)
+            if event.get("type", "error") != "error":
+                continue  # a transaction or anything else sent as an event: errors only
+            event = clean_event(event, user, release)
             if limits is not None and not limits.admit_event(event, time.monotonic()):
                 continue
             payload = json.dumps(event, separators=(",", ":")).encode()

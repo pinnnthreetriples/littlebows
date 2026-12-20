@@ -2,77 +2,18 @@
 
 import json
 import socket
-from collections.abc import AsyncIterator
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 from aiogram import Bot
-from aiohttp import web
-from aiohttp.test_utils import TestClient, TestServer
-from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.anon import anon_id
-from shop_bot.config import Settings
 from shop_bot.webapp import tunnel
-from shop_bot.webapp.server import build_app
-from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import PLAYER, auth
+from tests.webapp.tunnel_kit import SALT, FakeSentry, bug, client, envelope, sentry_server
 
-SALT = SecretStr("salt-of-the-tunnel-tests")
-PAGE = "https://games.test/next/?lang=ru#tgWebAppData=user%3D%7B%22id%22%3A7001%2C%22username%22%3A%22anna%22%7D"
-
-
-def envelope(dsn: str = tunnel.PLACEHOLDER, item_type: str = "event", **event: Any) -> bytes:
-    body = {
-        "event_id": "a" * 32,
-        "exception": {"values": [{"type": "TypeError", "value": "x is undefined"}]},
-        "request": {"url": PAGE, "headers": {"User-Agent": "Telegram-Android/11", "Referer": PAGE}},
-        "breadcrumbs": [{"message": f"navigation to {PAGE}"}],
-        "user": {"ip_address": "{{auto}}"},
-        **event,
-    }
-    payload = json.dumps(body).encode()
-    header = json.dumps(
-        {"event_id": "a" * 32, "dsn": dsn, "sdk": {"name": "sentry.javascript.browser"}}
-    )
-    item = json.dumps({"type": item_type, "length": len(payload)})
-    return f"{header}\n{item}\n".encode() + payload + b"\n"
-
-
-def bug(n: int) -> dict[str, Any]:
-    return {"values": [{"type": "TypeError", "value": f"bug number {n}"}]}
-
-
-class FakeSentry:
-    def __init__(self) -> None:
-        self.received: list[tuple[str, bytes]] = []
-        self.status = 200
-        self.headers: dict[str, str] = {}
-
-    async def handle(self, request: web.Request) -> web.Response:
-        self.received.append((request.path, await request.read()))
-        return web.json_response({"id": "a" * 32}, status=self.status, headers=self.headers)
-
-
-@pytest.fixture
-async def sentry_server() -> AsyncIterator[tuple[FakeSentry, str]]:
-    fake = FakeSentry()
-    app = web.Application()
-    app.router.add_post("/api/{project}/envelope/", fake.handle)
-    async with TestServer(app) as server:
-        yield fake, f"http://gamekey@127.0.0.1:{server.port}/77"
-
-
-async def client(maker: async_sessionmaker, bot: Bot, dsn: str) -> TestClient:
-    config = Settings(
-        bot_token=TEST_TOKEN,
-        webapp_url="https://games.test",
-        sentry_game_dsn=dsn,
-        analytics_salt=SALT,
-    )
-    return TestClient(TestServer(build_app(config, maker, bot)))
+__all__ = ["sentry_server"]  # the fixture, used by name
 
 
 async def test_off_without_the_games_dsn(sessionmaker: async_sessionmaker, bot: Bot) -> None:
@@ -222,20 +163,6 @@ async def test_a_page_of_another_site_is_refused(
         own = await web_.post("/report", data=envelope(), headers={"Origin": "https://games.test"})
     assert (other.status, own.status) == (403, 200)
     assert len(fake.received) == 1
-
-
-async def test_the_release_is_always_the_servers(
-    sessionmaker: async_sessionmaker,
-    bot: Bot,
-    sentry_server: tuple[FakeSentry, str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fake, dsn = sentry_server
-    monkeypatch.setattr(tunnel.sentry, "release", lambda: "f" * 40)
-    async with await client(sessionmaker, bot, dsn) as web_:
-        await web_.post("/report", data=envelope(release="attacker <script>"))
-    event = json.loads(tunnel.parse(fake.received[0][1])[1][0][1])
-    assert event["release"] == "f" * 40
 
 
 async def test_the_same_game_error_goes_out_ten_times_an_hour(

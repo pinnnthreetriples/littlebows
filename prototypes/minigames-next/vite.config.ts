@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [preloadRenderer(), assetListPlugin(), bootPage(), ...(mode === "bot" ? [ownerChunk()] : [])],
   build: {
     target: ["chrome79", "safari14"],
+    // the bot build: maps for Sentry, named by no script (no sourceMappingURL); tools/maps.mjs takes them out of dist-bot
+    sourcemap: mode === "bot" ? "hidden" : false,
     outDir: "dist",
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1200,
