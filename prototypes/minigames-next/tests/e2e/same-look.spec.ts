@@ -84,6 +84,8 @@ async function run(page: Page, name: string, query: string, steps: (snap: (m: st
   await page.addInitScript(recorder);
   await page.goto(`index.html?demo&${query}`);
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
+  // the home's parts come in once the loading screen is off the page
+  await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
   const frames: Record<string, string[]> = {};
   await steps(async (m) => { frames[m] = await tree(page); });
   result[name] = { tweens: await page.evaluate(() => (window as unknown as { __tweens: string[] }).__tweens), frames };

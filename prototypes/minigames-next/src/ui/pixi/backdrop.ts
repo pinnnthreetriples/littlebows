@@ -13,6 +13,7 @@ import { clamp01, smooth } from "../../fx/curves";
 import { palette } from "../../design/tokens";
 import { backdropLook as BD } from "../../design/parts/backdrop";
 import { skipWhenClear } from "./clear";
+import { probeHook } from "../../core/probe";
 
 const TAU = Math.PI * 2;
 
@@ -27,6 +28,7 @@ const glow = (color: keyof typeof palette): Sprite => {
 /** Where the foyer's portal is on the screen now (the loading screen shows the same scene and slides onto it). */
 let foyer: { x: number; y: number; w: number } | undefined;
 export const foyerAt = (): typeof foyer => foyer;
+probeHook("foyer", foyerAt);
 
 export class Backdrop extends Container {
   readonly far = new Sprite();

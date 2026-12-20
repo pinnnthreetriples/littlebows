@@ -22,11 +22,24 @@
     im.src = D.art + D.pics[im.dataset.p][sharp || (!lite && D.soft.indexOf(im.dataset.p) < 0) ? 1 : 0];
   });
 
-  // the place of ui/pixi/backdrop.ts (Backdrop.place, the foyer)
+  // The place of ui/pixi/backdrop.ts (Backdrop.place, the foyer). The home hangs the scene on its wheel, whose place comes out
+  // of the whole layout (the window, Telegram's insets, the words' widths): this script cannot know it. So it keeps where the
+  // home had the scene the last time in a window of this size, and hangs it there: the two are then one picture and nothing
+  // moves at the end. A window the game has not been opened in gets the usual place of such a window, and slides once.
+  // One record, of this build's look (D.v: another build may lay the home out differently). What is kept is trusted only as far
+  // as it can be right: whole numbers of this window, the picture's own width, no farther than D.far from the usual place.
+  function kept(w, h, usual) {
+    try {
+      var k = JSON.parse(localStorage.getItem(D.key));
+      if (!k || k.v !== D.v || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
+      return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
+    } catch (e) { return null; }
+  }
   function lay() {
     var w = innerWidth, h = innerHeight, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
-    var cy = h * (w > h ? D.focusY.landscape : D.focusY.portrait), y = Math.max(h - bot, Math.min(top, cy));
-    box = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s };
+    var F = D.focusY, cy = h * (w > h ? F.landscape : h < w * F.squatBelow ? F.squat : F.portrait), y = Math.max(h - bot, Math.min(top, cy));
+    var usual = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s }, k = kept(w, h, usual);
+    box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
     pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
   lay();
@@ -112,20 +125,29 @@
       light(from);
       if (name === "home") { ended = Date.now(); clearInterval(timer); root.classList.add("fin"); finish(); }
     },
-    done: function (at) {
+    // `gone` is called once the screen is off the page (the home's parts come in then, on a stage that is seen)
+    done: function (at, gone) {
       clearInterval(timer);
-      if (!root.parentNode) return;
+      if (!root.parentNode) return gone && gone();
       leaving = true;
       // the game is ready under it: taps go through to the home while the screen fades
       root.style.pointerEvents = "none";
       removeEventListener("resize", lay);
-      if (at && box) pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
-      // the last bulbs and the full light first, then the screen fades onto the home
+      if (at && box) {
+        // already there (the place kept from the last time): nothing moves; else it slides there, once for this window
+        if (Math.abs(at.x - box.x) > D.near || Math.abs(at.y - box.y) > D.near || Math.abs(at.w - box.w) > D.near) {
+          pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
+        }
+        try { localStorage.setItem(D.key, JSON.stringify({ v: D.v, w: innerWidth, h: innerHeight, x: at.x, y: at.y, bw: at.w })); } catch (e) { /* no storage: the usual place next time */ }
+      }
+      // the last bulbs and the full light first, then the screen gives way to the home's own backdrop
       setTimeout(function () {
         root.classList.add("out");
-        setTimeout(function () { root.remove(); }, D.fadeMs);
+        setTimeout(function () { root.remove(); if (gone) gone(); }, D.fadeMs);
       }, at ? Math.max(0, Math.max(D.holdMs, endMs) - (Date.now() - ended)) : 0);
     },
+    // where the scene hangs now (the tests compare it with the home's)
+    box: function () { return box; },
     // once done() is called, the scene is on its way out (it fades and is removed): a «no connection» screen put in it would go with
     // it, so then the screen stands on its own
     lost: function () {

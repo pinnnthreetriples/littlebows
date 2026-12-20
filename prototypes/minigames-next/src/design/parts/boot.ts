@@ -7,9 +7,16 @@
 export const bootLook = {
   /** the two pictures' size (art/bg_curtain.jpg, art/bg_portal.png) */
   pic: { w: 922, h: 1652 },
-  /** the wheel's middle on the home, as a share of the height (portrait / landscape): where the scene is hung until the game
-   *  says it exactly */
-  focusY: { portrait: 0.4, landscape: 0.5 },
+  /** the wheel's middle on the home, as a share of the height: where the scene is hung in a window the game has not been
+   *  opened in yet (after that the loading screen hangs it where the home had it: `keep`). A tall window (a phone), one
+   *  lower than `squatBelow` heights per width (a desktop pane, a tablet: the home's wheel stands higher there), one lying
+   *  on its side. Measured on the home 2026-12-20: 0.397 / 0.32–0.33 / 0.46; tests/e2e/boot-handoff.spec.ts keeps them
+   *  honest when the home's layout changes (a first opening may slide only a little) */
+  focusY: { portrait: 0.4, squat: 0.33, squatBelow: 1.7, landscape: 0.46 },
+  /** where the home had the scene the last time, kept by the loading screen under this name for the same window size;
+   *  the two places closer than `near` px are one place (no slide at the end); a kept place farther than `far` px from
+   *  the usual one of the window is not believed */
+  keep: { key: "lb.foyer", near: 0.5, far: 120 },
   /** the light's way, as shares of the loading: where each step of the start stands (0 is the full dark, 1 the full light) */
   /*  (the language and the engine come in the first second: they give only a little light, so the start stays dark; most of
    *  the way is the pictures) */
@@ -37,7 +44,9 @@ export const bootLook = {
   /** the lost connection (the «no connection» screen over the loading scene): the light goes out under this veil (alpha, s) */
   lost: { veil: 0.82, fadeS: 0.6, z: 10 },
   /** the end: at least this long between the last signal and the fade (the light reaches its full, ms), the fade of the screen (s), the slide to the home's place (s) */
-  end: { holdMs: 700, fadeS: 0.4, slideS: 0.3 },
+  /*  (the fade is a blink: the screen is the home's own backdrop by then, and the home's parts come in after it has gone.
+   *  A slow fade showed the whole finished home through it, like a ghost: owner's recording 2026-12-20) */
+  end: { holdMs: 700, fadeS: 0.12, slideS: 0.3 },
   /** the two pictures together, 48 px wide: what the first moment shows, blurred (px), until both have come */
   previewBlur: 7,
   preview: "data:image/webp;base64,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",

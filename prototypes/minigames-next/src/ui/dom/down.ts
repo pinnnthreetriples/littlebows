@@ -34,7 +34,7 @@ const CODE = `margin:0;font:${DP.code.size}px/${DP.code.line} ui-monospace,monos
 
 // ---- the start's step: a failed start shows it under «Игра не загрузилась»; the loading screen (in the page itself:
 // src/boot/loader.js) turns it into light and shows no code (a newbie took it for a fault) ----
-interface Boot { step(name: string, part?: number): void; done(at?: { x: number; y: number; w: number }): void; lost(): HTMLElement | null; found(): void }
+interface Boot { step(name: string, part?: number): void; done(at?: { x: number; y: number; w: number }, gone?: () => void): void; lost(): HTMLElement | null; found(): void }
 const bootScreen = (): Boot | undefined => (window as unknown as { lbBoot?: Boot }).lbBoot;
 let step = "tg";
 /** The step the start is in now (also a performance mark `lb-<step>`); `part`: how much of it is done (0..1). */
@@ -56,7 +56,20 @@ function failCode(e: unknown): string {
   return `#${step} ${what.replace(/[?#]\S*/g, "").slice(0, 60)}`;
 }
 /** The game is up: the loading screen moves onto the home's own foyer (`at`: its place on the screen) and fades. */
-export const bootDone = (at?: { x: number; y: number; w: number }): void => bootScreen()?.done(at);
+export function bootDone(at?: { x: number; y: number; w: number }): void {
+  const gone = (): void => {
+    performance.mark("lb-cover-gone");
+    coverGone();
+  };
+  const b = bootScreen();
+  if (b) b.done(at, gone);
+  else gone();
+}
+let coverGone: () => void;
+const cover = new Promise<void>((r) => (coverGone = r));
+/** Settles once the loading screen is off the page (at once on a page without one, when the start says it is done): the
+ * home's parts come in then, where they are seen, not under the screen. */
+export const untilBootGone = (): Promise<void> => cover;
 /** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
 let fatalKind: DownKind | null = null;
 

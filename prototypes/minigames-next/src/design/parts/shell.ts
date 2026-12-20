@@ -15,6 +15,8 @@ export const shellLook = {
     forceWidth: -1,
     /** smaller than this = not measurable; the stable height counts only within stableDrift of the real one */
     minSize: 200, stableDrift: 200,
+    /** Telegram's platforms that open the game as a sheet over the chat: only there its stable height is taken */
+    sheets: ["android", "android_x", "ios"] as readonly string[],
     /** the keyboard is up when the visual viewport is below this share of the height */
     keyboardRatio: 0.75,
   },
