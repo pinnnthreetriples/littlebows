@@ -28,6 +28,7 @@ import { bootDone, bootNap, bootStep, fatal, lostPiece, setEditorDoor, untilUp }
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { stakingOn } from "./services/staking";
+import { startReports } from "./services/errors";
 
 const BOT = import.meta.env.MODE === "bot";
 /** Letters every language's first screen uses; Arabic's own face (Cairo) is fetched only when Arabic is shown. */
@@ -117,6 +118,7 @@ async function main(): Promise<void> {
       void import("./screens/sheets/withdraw").catch(() => undefined);
       void import("./fx/portal").catch(() => undefined);
       fetchSheets();
+      startReports();
     });
     // the demo opens the staking screen at once with ?open=staking, the profile with ?open=profile
     if (stakingOn() && dev("open") === "staking") void go("staking");

@@ -1,0 +1,82 @@
+# The game's source maps go to Sentry, so its error reports show our code instead of the minified one.
+# The bot serves the build without them (prototypes/minigames-next/tools/maps.mjs takes them out); they are made
+# again here from the same source, on every merge to main that changes the served build (and by hand: Run workflow).
+# The scripts are uploaded as they are served (--no-rewrite: no debug IDs, the served files stay byte for byte the
+# committed ones) under the release webapp/tunnel.py gives the game's reports: game@<hash of the main script's name>.
+# Off until the owner adds the secret SENTRY_AUTH_TOKEN and the variables SENTRY_ORG and SENTRY_PROJECT
+# (docs/OBSERVABILITY.md).
+name: sentry-maps
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/shop_bot/webapp/next/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentry-maps
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      - name: Keys
+        id: keys
+        working-directory: .
+        # the token only in the steps that need it: not in npm ci (the packages' install scripts) nor the build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$SENTRY_ORG" ] || [ -z "$SENTRY_PROJECT" ]; then
+            echo "::warning::Sentry's source maps are off: no SENTRY_AUTH_TOKEN, SENTRY_ORG or SENTRY_PROJECT"
+            echo "on=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=1" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.keys.outputs.on == '1'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.keys.outputs.on == '1'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: prototypes/minigames-next/.nvmrc
+          cache: npm
+          cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - if: steps.keys.outputs.on == '1'
+        run: npm ci --no-audit --no-fund
+      - if: steps.keys.outputs.on == '1'
+        run: node tools/build-assets.mjs
+      - if: steps.keys.outputs.on == '1'
+        run: npm run build:bot
+      # maps of another build would point at the wrong lines: the served one must be this build byte for byte
+      - name: The maps belong to the served build
+        if: steps.keys.outputs.on == '1'
+        run: diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
+      - name: Upload
+        if: steps.keys.outputs.on == '1'
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          hash=$(grep -oE 'assets/main-[A-Za-z0-9_-]+\.js' dist-bot/index.html | head -1 | sed -E 's#assets/main-(.*)\.js#\1#')
+          test -n "$hash"
+          release="game@$hash"
+          for part in assets owner; do
+            # the uploaded copies name their maps (the served files do not): Sentry pairs them by it
+            for js in dist-bot/$part/*.js; do
+              name=$(basename "$js")
+              { cat "$js"; printf '\n//# sourceMappingURL=%s.map\n' "$name"; } > "dist-maps/$part/$name"
+            done
+            npx sentry sourcemap upload "$SENTRY_ORG/$SENTRY_PROJECT" "dist-maps/$part" \
+              --release "$release" --url-prefix "~/next/$part/" --no-rewrite
+          done
+          echo "Source maps of $release uploaded" >> "$GITHUB_STEP_SUMMARY"
