@@ -25,6 +25,8 @@ export class BoxedLight extends Mesh {
     b.y0 = Math.max(y0, -this.ph / 2);
     b.x1 = Math.max(b.x0, Math.min(x1, this.pw / 2));
     b.y1 = Math.max(b.y0, Math.min(y1, this.ph / 2));
+    // an empty box is not drawn at all: Metal (iPhone) draws degenerate triangles as long thin lines
+    this.renderable = b.x1 > b.x0 && b.y1 > b.y0;
     const p = this.geometry.positions;
     p.set([b.x0, b.y0, b.x1, b.y0, b.x1, b.y1, b.x0, b.y1]);
     this.geometry.getBuffer("aPosition").update();
