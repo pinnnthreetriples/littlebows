@@ -6,15 +6,15 @@
 import "pixi.js/unsafe-eval";
 import { installCss, loadFonts } from "./design/css";
 import { hex, role } from "./design/tokens";
-import { boot as tgBoot, initData, ready as tgReady, userLanguage } from "./core/telegram";
+import { boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./core/telegram";
 import { initViewport, setRtl } from "./core/viewport";
-import { initialQuality, settings, startAdaptive } from "./core/quality";
+import { current, initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp, onGpuGone } from "./core/app";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { installProbe } from "./core/probe";
 import { acquire, initAssets, onBundleLost } from "./core/assets";
-import { go, lazy, register, root } from "./core/nav";
+import { go, lazy, onSceneShown, register, root } from "./core/nav";
 import { fetchSheets } from "./screens/sheets";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
@@ -29,6 +29,7 @@ import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { stakingOn } from "./services/staking";
 import { startReports } from "./services/errors";
+import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
 
 const BOT = import.meta.env.MODE === "bot";
 /** Letters every language's first screen uses; Arabic's own face (Cairo) is fetched only when Arabic is shown. */
@@ -49,6 +50,7 @@ async function main(): Promise<void> {
   // The pictures are asked first, before the language, the fonts and the renderer: none of these needs another, and the
   // pictures are most of what the phone downloads. Their share of the loading light waits for the step "pics" (it only grows).
   const q = initialQuality();
+  track("page_open", { platform: platform(), quality: q, tg_version: tg?.version ?? "" });
   // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
   setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   const bundles = samples ? ["core", "home"] : ["core", "wheel", "home"];
@@ -81,12 +83,15 @@ async function main(): Promise<void> {
   initViewport();
   setRtl(isRtl());
   await Promise.all([loadFonts(isRtl() ? undefined : LATIN_CYRILLIC), createApp(document.getElementById("app")!)]);
+  watchTaps(app);
+  onSceneShown(sceneViewed);
   bootStep("pics");
   picsStep = true;
   picsLight();
   await bootNap();
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
   await Promise.all([pictures, loaded]);
+  track("assets_ready", { ms: ms(), quality: q });
   await bootNap();
   bootStep("home");
   // the player's language in the bot wins over Telegram's (an explicit ?lang still wins over both)
@@ -127,7 +132,10 @@ async function main(): Promise<void> {
   startAdaptive(q);
   // from here a missing bundle or a lost drawing context starts the page over (once in 30 s)
   onBundleLost(lostPiece);
-  onGpuGone(() => lostPiece());
+  onGpuGone(() => {
+    gpuGone();
+    lostPiece();
+  });
   // the hooks of the checks: in the bot's build only for its own tests (they set the flag before the page loads)
   if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) installProbe();
   document.documentElement.classList.add("ready");
@@ -135,6 +143,7 @@ async function main(): Promise<void> {
   bootDone(samples ? undefined : foyerAt());
   tgReady();
   performance.mark("lb-ready");
+  if (!samples) track("game_ready", { load_ms: ms(), quality: current(), platform: platform() });
 }
 
 main().catch((e) => {

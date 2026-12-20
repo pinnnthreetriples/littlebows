@@ -13,7 +13,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.utils.token import TokenValidationError, extract_bot_id
 
-from shop_bot import sentry
+from shop_bot import analytics, sentry
 from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.migrate import upgrade
@@ -174,6 +174,8 @@ async def run() -> None:
         raise SystemExit(NO_ADMINS)
     if sentry.setup(config):
         logger.info("Error reports: on (Sentry, release %s)", sentry.release() or "unknown")
+    if analytics.setup(config):
+        logger.info("Analytics: on (PostHog, %s)", config.posthog_host)
     clock = Clock()
     engine, sessionmaker = await open_database(config, clock)
     bot = await make_bot(config, sessionmaker)
@@ -206,8 +208,10 @@ async def run() -> None:
             await stars.close()
             await engine.dispose()
         finally:
-            # whatever failed above, the queued reports (often of why it stops) still go out
-            await asyncio.to_thread(sentry.flush)
+            # whatever failed above, the queued reports (often of why it stops) and events still go out
+            await asyncio.gather(
+                asyncio.to_thread(sentry.flush), asyncio.to_thread(analytics.shutdown)
+            )
 
 
 async def _stop_tasks(deliveries, tasks: list[asyncio.Task], bot: Bot) -> None:

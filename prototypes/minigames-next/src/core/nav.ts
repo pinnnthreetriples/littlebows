@@ -36,6 +36,9 @@ const stack: Entry[] = [];
 const scenes = new Map<string, Scene>();
 let active: Scene | null = null;
 let busy = false;
+let shown: ((id: string) => void) | null = null;
+/** Told the id of every scene that comes on screen (the analytics' scene_view, services/events.ts). */
+export const onSceneShown = (fn: (id: string) => void): void => void (shown = fn);
 
 export function register(s: Scene): void {
   scenes.set(s.id, s);
@@ -155,6 +158,7 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   to.enter(params);
   active = to;
   setScene(to.id);
+  shown?.(to.id);
   const S = shellLook.nav;
   if (show) await show(from?.root ?? null, to.root);
   else {
