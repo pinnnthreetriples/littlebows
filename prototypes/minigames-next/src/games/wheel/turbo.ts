@@ -44,8 +44,10 @@ interface Cannon { c: Container; body: Sprite; flash: Sprite; side: 1 | -1; reco
 export class TurboFx {
   /** the meter, placed by the scene in its 390-wide stage */
   readonly meter = new Container({ label: "meter" });
-  /** hot streaks over the glass: add it inside the wheel's root (wheel units) */
-  readonly streaks = new Graphics();
+  /** hot streaks over the glass: add it inside the wheel's root (wheel units). Each arc is drawn once (its radius, length,
+   *  width and colour never change); a frame only turns it and sets its strength, no geometry is built while it races. */
+  readonly streaks = new Container({ label: "turboStreaks" });
+  private arcs: { g: Graphics; speed: number; phase: number }[] = [];
   /** tap rings, the cannons, the flashes: screen pixels, over the wheel and under the button */
   readonly screen = new Container({ label: "turboScreen" });
   /** the bar has burst in this spin (it is back for the next one) */
@@ -119,7 +121,18 @@ export class TurboFx {
     this.meter.addChild(this.bar);
     this.meter.alpha = 0;
     this.meter.visible = false;
-    this.streaks.blendMode = "add";
+    const K = T.streaks, colors = night ? T.night.streaks.colors : K.colors;
+    for (let k = 0; k < K.count; k++) {
+      const r = K.r0 + ((k * K.rPrime) % K.rSpan);
+      const g = new Graphics()
+        .arc(0, 0, r, 0, K.len + (k % 4) * K.lenStep)
+        .stroke({ color: palette[colors[k % colors.length]], width: K.width + (k % 3) * K.widthStep, cap: "round" });
+      g.blendMode = "add";
+      this.arcs.push({ g, speed: K.speedBase + (k % 3) * K.speedStep, phase: k * K.golden });
+    }
+    this.streaks.addChild(...this.arcs.map((a) => a.g));
+    this.streaks.eventMode = "none";
+    this.streaks.visible = false;
     // the big word on its winged plaque
     const WD = SA.word;
     const plate = new Sprite(night ? repaint(WD.plate.art) : tex(WD.plate.art));
@@ -515,15 +528,12 @@ export class TurboFx {
         r.s.alpha = (1 - r.a) * T.rings.alpha;
       }
       // heat: arcs of hot light racing over the glass (wheel units)
-      const g = this.streaks;
-      g.clear();
-      if (S.heat > LK.update.k1) {
-        const K = T.streaks, colors = this.night ? T.night.streaks.colors : K.colors, alpha = this.night ? T.night.streaks.alpha : K.alpha;
-        for (let k = 0; k < K.count; k++) {
-          const r = K.r0 + ((k * K.rPrime) % K.rSpan);
-          const a0 = S.theta * (K.speedBase + (k % 3) * K.speedStep) + K.drift * t + k * K.golden;
-          const len2 = K.len + (k % 4) * K.lenStep;
-          g.arc(0, 0, r, a0, a0 + len2).stroke({ color: palette[colors[k % colors.length]], width: K.width + (k % 3) * K.widthStep, alpha: alpha * S.heat, cap: "round" });
+      this.streaks.visible = S.heat > LK.update.k1;
+      if (this.streaks.visible) {
+        const drift = T.streaks.drift * t, alpha = (this.night ? T.night.streaks.alpha : T.streaks.alpha) * S.heat;
+        for (const a of this.arcs) {
+          a.g.rotation = S.theta * a.speed + drift + a.phase;
+          a.g.alpha = alpha;
         }
       }
     });
@@ -582,7 +592,7 @@ export class TurboFx {
     this.bar.dispose();
     this.taps.dispose();
     this.meter.destroy({ children: true, context: true });
-    this.streaks.destroy({ context: true });
+    this.streaks.destroy({ children: true, context: true });
     this.screen.destroy({ children: true, context: true });
     this.back.destroy({ children: true, context: true });
     this.taps.edgeView.destroy({ children: true, context: true });
