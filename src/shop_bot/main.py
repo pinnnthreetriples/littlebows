@@ -6,12 +6,14 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+import sentry_sdk
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.utils.token import TokenValidationError, extract_bot_id
 
+from shop_bot import sentry
 from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.migrate import upgrade
@@ -48,6 +50,8 @@ def build_dispatcher(
     storage: BaseStorage | None = None,
 ) -> Dispatcher:
     dp = Dispatcher(storage=storage, config=config, stars=stars or StarsBot())
+    if sentry_sdk.is_initialized():
+        dp.update.outer_middleware(sentry.SentryScope(config))
     SLOTS.bind(dp.storage, extract_bot_id(config.bot_token.get_secret_value()))
     middleware = ContextMiddleware(sessionmaker, config, reachable=True)
     dp.message.outer_middleware(middleware)
@@ -70,6 +74,8 @@ def build_stars_dispatcher(
 ) -> Dispatcher:
     """Its own dispatcher, so stars-bot updates never reach the shop screens."""
     dp = Dispatcher(config=config, shop_bot=shop_bot, stars=stars)
+    if sentry_sdk.is_initialized():
+        dp.update.outer_middleware(sentry.SentryScope(config))
     middleware = ContextMiddleware(sessionmaker, config)
     dp.message.outer_middleware(middleware)
     dp.pre_checkout_query.outer_middleware(middleware)
@@ -166,6 +172,8 @@ async def run() -> None:
     config = Settings()  # type: ignore[call-arg]
     if not config.admin_ids:
         raise SystemExit(NO_ADMINS)
+    if sentry.setup(config):
+        logger.info("Error reports: on (Sentry, release %s)", sentry.release() or "unknown")
     clock = Clock()
     engine, sessionmaker = await open_database(config, clock)
     bot = await make_bot(config, sessionmaker)
@@ -194,8 +202,12 @@ async def run() -> None:
             task.cancel()
         stop_delivery.set()
         await _stop_tasks(deliveries, [menus, jobs, timers, peeks], bot)
-        await stars.close()
-        await engine.dispose()
+        try:
+            await stars.close()
+            await engine.dispose()
+        finally:
+            # whatever failed above, the queued reports (often of why it stops) still go out
+            await asyncio.to_thread(sentry.flush)
 
 
 async def _stop_tasks(deliveries, tasks: list[asyncio.Task], bot: Bot) -> None:

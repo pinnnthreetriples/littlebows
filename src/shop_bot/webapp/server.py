@@ -26,6 +26,7 @@ from shop_bot.webapp import (
     photo,
     samples_api,
     static_files,
+    tunnel,
 )
 from shop_bot.webapp.keys import (
     BOT,
@@ -74,6 +75,7 @@ def build_app(
     photo.add_routes(app)
     peek_files.add_routes(app)
     health.add_routes(app, dp)
+    tunnel.add_routes(app)
     if dp is not None:
         web_chat.install(app, config, dp, bot)
     next_game.add_routes(app)
