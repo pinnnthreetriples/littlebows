@@ -11,7 +11,7 @@ if [ -z "${ALERT_BOT_TOKEN:-}" ] || [ -z "${ALERT_CHAT_ID:-}" ]; then
   exit 0
 fi
 # the token is in the address, so curl prints no command line and GitHub masks the secret in any output
-curl -fsS --max-time 20 --retry 3 --retry-all-errors -o /dev/null \
+curl -fsS --max-time 20 --retry 2 -o /dev/null \
   --data-urlencode "chat_id=${ALERT_CHAT_ID}" \
   --data-urlencode "text=${text}" \
   --data-urlencode "disable_web_page_preview=true" \

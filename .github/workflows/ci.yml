@@ -77,6 +77,10 @@ jobs:
           echo "${SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
           echo "scanning $RANGE: $(git rev-list --count "$RANGE") commits"
+          # the ignore list is read from this checkout, so a change to it is the reviewer's to check line by line
+          if git diff --quiet "${RANGE%%..*}" HEAD -- .gitleaksignore; then :; else
+            echo "::warning file=.gitleaksignore::This change edits .gitleaksignore: check by hand that every new line is a fake value"
+          fi
           "$RUNNER_TEMP/gitleaks" git --log-opts="$RANGE" --redact --no-banner --exit-code 1 .
 
   python-lint:

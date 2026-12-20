@@ -4,6 +4,10 @@ name: Uptime
 # The owner gets one Telegram message when it goes down and one when it is back (scripts/alert.sh), not one
 # every 10 minutes. GitHub may start a scheduled run a few minutes late; the odd minutes avoid the busy hour.
 # Off until the owner turns it on (repository variable UPTIME_ON=1), after the deploy that brings /healthz.
+#
+# The last state the owner was told (up or down) is kept in the Actions cache, one tiny entry a run (the newest is
+# restored). It changes only once its message went out: a message that failed is sent again by the next run, and a
+# run that failed for another reason (GitHub, the checkout) changes nothing.
 on:
   schedule:
     - cron: "7,17,27,37,47,57 * * * *"
@@ -11,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: uptime
@@ -26,6 +29,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .uptime-state
+          key: uptime-${{ github.run_id }}
+          restore-keys: uptime-
       - id: probe
         env:
           GAMES_URL: ${{ vars.GAMES_URL }}
@@ -34,28 +42,36 @@ jobs:
           out=$(bash scripts/uptime.sh)
           code=$?
           echo "$out"
-          { echo "down=$([ $code -eq 0 ] && echo false || echo true)"; echo "why<<EOF"; echo "$out"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-      # the last finished run of this workflow says whether it was down before (red) or up (green)
-      - id: before
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow uptime.yml --status completed --limit 1 \
-            --json conclusion --jq '.[0].conclusion // "success"')
-          echo "was_down=$([ "$last" = "failure" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.probe.outputs.down == 'true' && steps.before.outputs.was_down != 'true'
+          eof="EOF_$(openssl rand -hex 8)"
+          {
+            echo "now=$([ $code -eq 0 ] && echo up || echo down)"
+            echo "told=$(cat .uptime-state 2>/dev/null || echo up)"
+            echo "why<<$eof"; echo "$out"; echo "$eof"
+          } >> "$GITHUB_OUTPUT"
+      - if: steps.probe.outputs.now == 'down' && steps.probe.outputs.told != 'down'
         env:
           ALERT_BOT_TOKEN: ${{ secrets.ALERT_BOT_TOKEN }}
           ALERT_CHAT_ID: ${{ secrets.ALERT_CHAT_ID }}
           WHY: ${{ steps.probe.outputs.why }}
         run: |
           bash scripts/alert.sh "🔴 LittleBows не отвечает"$'\n'"$WHY"$'\n'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-      - if: steps.probe.outputs.down != 'true' && steps.before.outputs.was_down == 'true'
+          echo down > .uptime-state
+      - if: steps.probe.outputs.now == 'up' && steps.probe.outputs.told == 'down'
         env:
           ALERT_BOT_TOKEN: ${{ secrets.ALERT_BOT_TOKEN }}
           ALERT_CHAT_ID: ${{ secrets.ALERT_CHAT_ID }}
         run: |
           bash scripts/alert.sh "🟢 LittleBows снова работает"
-      # red while it is down: the run list keeps the history, and the next run knows it was down
-      - if: steps.probe.outputs.down == 'true'
+          echo up > .uptime-state
+      - if: always() && steps.probe.outcome == 'success'
+        env:
+          TOLD: ${{ steps.probe.outputs.told }}
+        run: test -f .uptime-state || echo "$TOLD" > .uptime-state
+      - if: always() && steps.probe.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .uptime-state
+          key: uptime-${{ github.run_id }}
+      # red while it is down: the run list shows the outage, and GitHub mails the owner too
+      - if: steps.probe.outputs.now == 'down'
         run: exit 1
