@@ -22,3 +22,20 @@ test("scene changes and a spin leave no tween on a destroyed object", async ({ p
   await page.waitForTimeout(9000);
   expect(await dead(page), "after a spin and its win").toEqual([]);
 });
+
+test("the check sees a leak: a looping hint's ring destroyed under its tweens", async ({ page }) => {
+  test.setTimeout(90_000);
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  await page.mouse.click(195, 376);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { hands: boolean } | undefined } }).__probe.hook("spinShow")?.hands), { timeout: 30_000 }).toBe(true);
+  await page.evaluate(() => {
+    type N = { label?: string; children?: N[]; destroy(): void };
+    const find = (c: N): N | undefined => (c.label === "swipeHint" ? c : (c.children ?? []).map(find).find(Boolean));
+    const hint = find((window as unknown as { __probe: { stage(): N } }).__probe.stage())!;
+    hint.children![1].destroy();
+  });
+  await expect.poll(() => dead(page)).not.toEqual([]);
+});
