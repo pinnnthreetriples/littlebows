@@ -169,7 +169,7 @@ async def test_an_oversized_pool_is_counted_kept_and_may_only_shrink(
             await uow.games.add_prize(tier.id, 0, 5, discount_pct=discount)
         await uow.games.add_prize(tier.id, 0, 5, tries_count=2)  # ×1 and ×3 are there already
         for videos in (4, 6):
-            await uow.games.add_prize(tier.id, videos, 5)
+            await uow.games.add_prize(tier.id, videos, 5, paid_weight=0)
         await uow.commit()
     editor = await (await web.get("/api/admin/editor", headers=auth(ADMIN))).json()
     prizes = editor["pool"]["prizes"]

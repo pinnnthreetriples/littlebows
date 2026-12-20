@@ -53,3 +53,7 @@ export function sprung(m: Spring, t: number): number {
 export const sprungPeak = (m: Spring): number => m.backT + Math.PI / (m.freq * Math.sqrt(1 - m.damp * m.damp));
 /** When the spring is as good as still: what is left of its swing is under `eps` of the way (s from its start). */
 export const sprungRest = (m: Spring, eps = LK.springEps): number => m.backT + Math.log((1 + m.back) / eps) / (m.damp * m.freq);
+
+/** How many times finer a picture's part can really be baked: `k` asked, but the art has `artPx` pixels for the
+ *  `bakedPx` the part takes at its own size, and past that a bigger piece only costs memory. Never under 1. */
+export const fineCap = (k: number, artPx: number, bakedPx: number): number => Math.max(1, Math.min(k, artPx / bakedPx));

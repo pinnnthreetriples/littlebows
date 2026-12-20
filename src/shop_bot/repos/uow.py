@@ -2,7 +2,10 @@ from collections.abc import Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot import analytics
+from shop_bot.db.models.room import StarMove
 from shop_bot.repos.admins import AdminRepo
+from shop_bot.repos.antifraud import AntifraudRepo
 from shop_bot.repos.chests import ChestRepo
 from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discounts import DiscountRepo
@@ -46,6 +49,7 @@ class Uow:
         self.session = session
         self.screens = ScreenRepo(session)
         self.admins = AdminRepo(session)
+        self.antifraud = AntifraudRepo(session)
         self.users = UserRepo(session)
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)
@@ -67,7 +71,7 @@ class Uow:
         self.game_limits = GameLimitsRepo(session)
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)
-        self.wallet = WalletRepo(session)
+        self.wallet = WalletRepo(session, on_move=self._star_moved)
         self.game_streak = GameStreakRepo(session)
         self.scenarios = ScenarioRepo(session)
         self.samples = SampleRepo(session)
@@ -86,6 +90,12 @@ class Uow:
     def after_commit(self, action: Callable[[], None]) -> None:
         """Runs `action` once what this unit of work wrote is committed and visible to others."""
         self._after_commit.append(action)
+
+    def _star_moved(self, move: StarMove) -> None:
+        """Every change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
+        committed: what the economy really gives and takes, to compare with its model."""
+        props = {"kind": move.kind, "amount": move.amount}
+        analytics.on_commit(self, move.user_id, "stars_move", props)
 
     def add(self, obj: object) -> None:
         self.session.add(obj)

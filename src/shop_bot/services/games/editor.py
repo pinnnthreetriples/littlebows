@@ -29,6 +29,7 @@ from shop_bot.services.games.prize import prize_name
 MIN_SECTORS = {"wheel": 2}
 WEIGHT_MIN, WEIGHT_MAX = 1, 100  # a weight reads as a percent: all the weights are about 100
 PAID_WEIGHT_MIN = 0  # the weight for bought tries: 0 never comes out with a bought try
+PAID_WEIGHT_MAX = 1000  # finer scale for bought tries (e.g. empty=500, 10 videos=1)
 CAP_MAX = 10_000  # the hidden limits (limits.KEYS); 0 is no limit
 REMINDER = "luck_reminder_enabled"
 REMINDER_HOUR = "luck_reminder_hour"  # shop time, services/games/reminder.py

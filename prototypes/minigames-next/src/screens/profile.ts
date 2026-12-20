@@ -56,6 +56,7 @@ const ROWS = {
   won_key: { title: "hist.wonKey", unit: "nt_key" },
   won_discount: { title: "hist.wonDiscount", unit: null },
   withdraw: { title: "hist.withdraw", unit: "rb_star" },
+  wd_back: { title: "hist.wdBack", unit: "rb_star" },
 } as const satisfies Record<string, { title: Key; unit: ArtName | null }>;
 function rowOf(it: HistoryItem): { kind: keyof typeof ROWS; title: Key; unit: ArtName | null } {
   const kind = it.kind in ROWS ? (it.kind as keyof typeof ROWS) : "win";

@@ -10,7 +10,7 @@ POST /api/withdraw/seen  {} -> {}: the window of the last day was shown in the g
 from aiohttp import web
 
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import withdraw
+from shop_bot.services.games import antifraud, withdraw
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
@@ -41,6 +41,10 @@ async def post_withdraw(request: web.Request) -> web.Response:
         return web.json_response({"error": "not_ready", "message": str(notice)}, status=400)
     except withdraw.BelowMin as notice:
         return web.json_response({"error": "below_min", "message": str(notice)}, status=400)
+    except antifraud.DepositRequired as notice:
+        return web.json_response({"error": "deposit_required", "message": str(notice)}, status=400)
+    except antifraud.WagerRequired as notice:
+        return web.json_response({"error": "wager_required", "message": str(notice)}, status=400)
     return web.json_response(answer)
 
 

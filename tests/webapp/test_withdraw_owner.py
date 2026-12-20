@@ -17,7 +17,17 @@ from shop_bot.services.games import pay_out
 from shop_bot.services.games.withdraw_notice import send_notices
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
-from tests.webapp.withdraw_helpers import DAYS, MIN, enter, give, ready, state, take, window
+from tests.webapp.withdraw_helpers import (
+    DAYS,
+    MIN,
+    deposit,
+    enter,
+    give,
+    ready,
+    state,
+    take,
+    window,
+)
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -43,17 +53,17 @@ async def test_a_withdrawal_writes_a_payout_and_tells_the_owner(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
     await open_game(sessionmaker)
-    await ready(sessionmaker, stars=250)
+    await ready(sessionmaker, stars=650)
     await take(web)
     [payout] = await _payouts(sessionmaker)
     assert (payout.user_id, payout.amount, payout.status, payout.request_id) == (
         PLAYER,
-        250,
+        650,
         "new",
         "wd-req-00001",
     )
     [message] = _sent(bot, ADMIN)
-    assert "⭐ 250" in (message.text or "") and f"id {PLAYER}" in (message.text or "")
+    assert "⭐ 650" in (message.text or "") and f"id {PLAYER}" in (message.text or "")
     markup = message.reply_markup
     assert isinstance(markup, InlineKeyboardMarkup)
     button = markup.inline_keyboard[0][0]
@@ -66,7 +76,8 @@ async def test_the_day_21_message_goes_once_per_window(
     sessionmaker: async_sessionmaker, web: TestClient, bot: Bot, config: Settings
 ) -> None:
     await open_game(sessionmaker)
-    await give(sessionmaker, keys=1, stars=300)
+    await give(sessionmaker, keys=1, stars=600)
+    await deposit(sessionmaker, stars=50, wager=600)
     await window(sessionmaker, DAYS - 1)
     assert await _notify(sessionmaker, bot, config) == 0  # the days are not over
     await window(sessionmaker, DAYS + 1)
@@ -81,7 +92,7 @@ async def test_the_day_21_message_goes_once_per_window(
     assert markup.inline_keyboard[0][0].web_app is not None
     assert markup.inline_keyboard[0][0].web_app.url == "https://games.test/next/?open=withdraw"
     await take(web)  # a new window is a new message
-    await give(sessionmaker, keys=1, stars=300)
+    await give(sessionmaker, keys=1, stars=600)
     await enter(web)
     await window(sessionmaker, DAYS + 1)
     assert await _notify(sessionmaker, bot, config) == 1

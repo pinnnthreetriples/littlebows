@@ -20,6 +20,7 @@ called by deck.py). The scenario ended at the play itself, so its offer follows 
 from datetime import datetime
 from typing import Any
 
+from shop_bot import analytics
 from shop_bot.db.models.games import GamePlay, GamePrize
 from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import Order
@@ -132,8 +133,11 @@ async def _settle(
         await _release(uow, order, now)
     elif order is not None:
         await _keep(uow, order, cards, kept, now)
-    play.deck_sold, play.deck_kept = (KEYS_FOR_SELL if outcome == SELL else 0), len(kept)
+    sold = KEYS_FOR_SELL if outcome == SELL else 0
+    play.deck_sold, play.deck_kept = sold, len(kept)
     chest.outcome, chest.chest, chest.settled_at = outcome, opened, now
+    props = {"outcome": outcome, "kept": len(kept), "sold": sold}
+    analytics.on_commit(uow, play.user_id, "chests_choice", props)  # sent once the caller commits
 
 
 async def choose(

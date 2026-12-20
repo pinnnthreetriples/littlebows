@@ -1,6 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
+import { unitOf } from "./offerUnit";
 import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 import { setReportsTaken } from "./errors";
@@ -87,15 +88,14 @@ export const methods = () => state?.tries.methods ?? ["stars"];
  * percent, its end on this page's clock (performance.now() in seconds) and what it is for (`scope`, "video": the regular
  * videos; null when the server did not say). One source for the home's plate and the «ЛИЧНАЯ СКИДКА» sheet. */
 export interface Offer { pct: number; end: number; scope: string | null; unit: number | null }
-/** The price of one video in stars, as the server states it in the won offer's counts (`was` is "<stars>⭐" for `count`
- * videos); null when it says none (dollars, no counts, no bot name). */
-const unitOf = (o: ServerOffer): number | null => {
-  for (const x of o.options ?? []) {
-    const m = /^(\d+)\s*⭐/u.exec(x.was);
-    if (m && x.count > 0 && Number(m[1]) > 0) return Number(m[1]) / x.count;
-  }
-  return null;
-};
+/** The shop's price of one video in stars for the discount window: the offer's, else the price the wheel's own video
+ * prizes carry (an offer without counts: the bot's name was not known to the server); 0: no star price anywhere. */
+export function videoUnit(): number {
+  const u = getOffer()?.unit;
+  if (u) return u;
+  for (const s of sectors) if (s.prize.kind === "video" && s.prize.n > 0 && s.prize.priceStars) return s.prize.priceStars / s.prize.n;
+  return 0;
+}
 let offer: Offer | null = null;
 const clock = (): number => performance.now() / 1000;
 const offerOf = (o: ServerOffer | null | undefined): Offer | null =>
@@ -664,18 +664,18 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
 /** The window of the withdrawal: «none» — not opened yet (or the stars were taken out), «run» — open, its days go by,
  *  «ready» — the days are over, the whole balance can be taken out. `end` is on this page's clock; `days` and `min` are
  *  the owner's settings; `ask`: the window of the last day is still to be shown. Time is the server's: it says seconds left. */
-export interface Withdraw { state: WithdrawState; end: number; days: number; min: number; ask: boolean }
+export interface Withdraw { state: WithdrawState; end: number; days: number; min: number; ask: boolean; needDeposit: boolean; wagerLeft: number }
 /** seconds in a day */
 export const DAY = 86400;
-let wd: Withdraw = { state: "none", end: 0, days: 21, min: 100, ask: false };
-const wdOf = (w: ServerWithdraw): Withdraw => ({ state: w.state, end: clock() + Math.max(0, w.left), days: w.days, min: w.min, ask: !!w.ask });
+let wd: Withdraw = { state: "none", end: 0, days: 21, min: 500, ask: false, needDeposit: false, wagerLeft: 0 };
+const wdOf = (w: ServerWithdraw): Withdraw => ({ state: w.state, end: clock() + Math.max(0, w.left), days: w.days, min: w.min, ask: !!w.ask, needDeposit: !!w.need_deposit, wagerLeft: Math.max(0, w.wager_left ?? 0) });
 /** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home) */
-const DEMO_WD = { days: 21, min: 100, left: 14 };
+const DEMO_WD = { days: 21, min: 500, left: 14 };
 function demoWithdraw(): Withdraw {
   const st = dev("wd");
   const state: WithdrawState = st === "run" || st === "ready" ? st : "none";
   const left = state === "run" ? Number(dev("wdleft") ?? DEMO_WD.left) * DAY : 0;
-  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1" };
+  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1", needDeposit: dev("wddep") === "1", wagerLeft: Math.max(0, Number(dev("wdwag") ?? 0)) };
 }
 /** The window now: «run» whose time is over reads as «ready» until the server says it. */
 export function getWithdraw(): Withdraw & { left: number } {

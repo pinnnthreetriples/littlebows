@@ -1,6 +1,8 @@
 """Every /api request: who is asking, a unit of work of its own, and the error answers."""
 
+import ipaddress
 import logging
+import time
 
 from aiohttp import web
 
@@ -8,7 +10,9 @@ from shop_bot import sentry
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
+from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import web_session
 from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
@@ -17,6 +21,12 @@ logger = logging.getLogger(__name__)
 
 SCHEME = "tma "
 ADMIN_PATH = "/api/admin/"
+SIGNAL_PATHS = frozenset(
+    {"/api/state", "/api/play", "/api/room/enter", "/api/room/spin", "/api/withdraw"}
+)
+SIGNAL_TTL = 3600.0  # refresh one (user, ip, ua) signal in SQLite at most once an hour
+SIGNAL_CACHE_MAX = 10_000
+_SIGNAL_SEEN: dict[tuple[int, str, str], float] = {}
 UNAUTHORIZED = mark("Открой игры из бота.")
 FORBIDDEN = mark("Это доступно только администраторам.")
 PLAY_IN_TELEGRAM = mark("Играть можно только в Telegram.")
@@ -49,6 +59,52 @@ async def _signed_out(uow: Uow, user_id: int, version: int | None) -> bool:
         return False
     access = await uow.web_chat.access(user_id)
     return access is None or access.version != version
+
+
+def _trusted_proxy(remote: str | None) -> bool:
+    """Only trust proxy headers when the peer is loopback/private (local Cloudflare tunnel)."""
+    if not remote:
+        return False
+    try:
+        addr = ipaddress.ip_address(remote)
+    except ValueError:
+        return False
+    return addr.is_loopback or addr.is_private
+
+
+def _client_signal(request: web.Request, secret: str) -> tuple[str, str]:
+    """HMAC-hashed (ip, device) signal for antifraud tracking; empty strings when absent."""
+    remote = request.remote or ""
+    if _trusted_proxy(remote):
+        forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        ip = request.headers.get("CF-Connecting-IP", "").strip() or forwarded or remote
+    else:
+        ip = remote
+    ua = f"{request.headers.get('User-Agent', '')}|{request.headers.get('Accept-Language', '')}"
+    return signal_hash(ip, secret), signal_hash(ua, secret)
+
+
+async def _record_signal(request: web.Request, uow: Uow, user_id: int, secret: str) -> None:
+    """Best-effort, hourly-throttled signal write; never breaks the player's request."""
+    if request.path not in SIGNAL_PATHS:
+        return
+    ip_hash, ua_hash = _client_signal(request, secret)
+    if not (ip_hash or ua_hash):
+        return
+    key = (user_id, ip_hash, ua_hash)
+    now_mono = time.monotonic()
+    if now_mono - _SIGNAL_SEEN.get(key, -SIGNAL_TTL) < SIGNAL_TTL:
+        return
+    try:
+        await uow.antifraud.record_signal(user_id, ip_hash, ua_hash, utc_now())
+        await uow.commit()
+    except Exception as error:
+        await uow.rollback()
+        logger.warning("Failed to record antifraud signal for %s: %s", user_id, error)
+        return
+    if len(_SIGNAL_SEEN) >= SIGNAL_CACHE_MAX:
+        _SIGNAL_SEEN.clear()
+    _SIGNAL_SEEN[key] = now_mono
 
 
 @web.middleware
@@ -86,14 +142,13 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
                 return web.json_response(
                     {"error": "telegram_only", "message": t(PLAY_IN_TELEGRAM)}, status=403
                 )
-            return await _answer(request, handler, uow)
+            return await _answer(request, handler, uow, token)
 
 
-async def _answer(request: web.Request, handler, uow: Uow) -> web.StreamResponse:
+async def _answer(request: web.Request, handler, uow: Uow, secret: str) -> web.StreamResponse:
     try:
         response = await handler(request)
         await uow.commit()
-        return response
     except Notice as notice:
         return _notice(str(notice))
     except web.HTTPException:
@@ -101,3 +156,5 @@ async def _answer(request: web.Request, handler, uow: Uow) -> web.StreamResponse
     except Exception:
         logger.exception("Mini App request %s %s failed", request.method, request.path)
         return _notice(t(FAILED), 500)
+    await _record_signal(request, uow, request[USER_ID], secret)
+    return response

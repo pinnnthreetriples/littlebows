@@ -150,7 +150,7 @@ export interface ServerState {
 export type WithdrawState = "none" | "run" | "ready";
 /** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be
  *  taken out now (`available`, the whole balance when ready), `ask`: the last day's window is still to be shown. */
-export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean }
+export interface ServerWithdraw { state: WithdrawState; left: number; days: number; min: number; available: number; ask: boolean; need_deposit?: boolean; wager_left?: number }
 /** One line of the winners feed: `who` is masked by the server ("А***", or empty), `n` is the amount of `kind`. */
 export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" | "stars" | "keys"; n: number }
 /** The player's own discount (services/game_discount_offer.py `offer_json`): the one the next purchase gets — the newbie's
@@ -161,6 +161,9 @@ export interface ServerOffer {
   /** a won discount's counts with their prices as strings: "400⭐" for `was` (the price before the discount) in stars, "$3.99" where
    * Stars do not pay; the only place the server states a video's price in stars to the game */
   options?: { count: number; price: string; was: string; hot?: boolean }[];
+  /** the newbie's discount instead (services/newbie_offer.py `offer_json`): its pack of `count` videos and the pack's
+   * price before the discount in stars (0: Stars do not pay) and cents; it has no `options` */
+  pack?: { count: number; stars: number; cents: number };
 }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;

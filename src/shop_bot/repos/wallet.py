@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime
 
 from sqlalchemy import case, func, select, update
@@ -6,17 +7,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 
-# Moves of the stars that can be taken out, alone: a win adds to them, a withdrawal takes from
-# them and never from the stars to play with.
-OUT_KINDS = frozenset({"win", "withdraw"})
+# Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
+# a withdrawal takes from them and never from the stars to play with.
+OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
 
 
 class WalletRepo:
     """The player's keys and stars of the secret room. Every change of the star balance goes
     through `change`, which writes its ledger row in the same transaction."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self, session: AsyncSession, on_move: Callable[[StarMove], None] | None = None
+    ) -> None:
         self.session = session
+        self.on_move = on_move  # told of every ledger row written (the unit of work's analytics)
 
     async def _reload(self, user_id: int) -> None:
         user = await self.session.get(User, user_id)
@@ -54,6 +58,8 @@ class WalletRepo:
         self.session.add(move)
         await self.session.flush()
         await self._reload(user_id)
+        if self.on_move is not None:
+            self.on_move(move)
         return move
 
     async def clawback(self, user_id: int, amount: int, ref: int) -> tuple[int, int]:
@@ -168,6 +174,27 @@ class WalletRepo:
             .execution_options(synchronize_session=False)
         )
         return getattr(result, "rowcount", 0) == 1
+
+    async def reject_payout(
+        self, payout_id: int, rejected_at: datetime, *, refund: bool
+    ) -> Payout | None:
+        """Atomically marks a 'new' payout as 'rejected'; returns the payout or None if handled.
+        When `refund` is True, credits `payout.amount` back to `game_stars_out` in the same tx."""
+        payout = await self.payout(payout_id)
+        if payout is None or payout.status != "new":
+            return None
+        result = await self.session.execute(
+            update(Payout)
+            .where(Payout.id == payout_id, Payout.status == "new")
+            .values(status="rejected", sent_at=rejected_at)
+            .execution_options(synchronize_session=False)
+        )
+        if getattr(result, "rowcount", 0) != 1:
+            return None
+        if refund and payout.amount > 0:
+            await self.change(payout.user_id, payout.amount, "wd_back", payout.id)
+        await self.session.refresh(payout)
+        return payout
 
     async def payouts(
         self, status: str, limit: int, offset: int = 0

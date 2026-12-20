@@ -22,7 +22,7 @@ class Fixed:
         self.index = index
 
     def choices(self, population: tuple, weights: list[int]) -> list[tuple[int, int, int]]:
-        assert weights == [1, 30, 25, 10, 30, 6, 15, 3]
+        assert weights == [2, 6800, 450, 1600, 60, 900, 28, 160]
         return [population[self.index]]
 
 
@@ -31,19 +31,19 @@ async def _spin(web: TestClient, request_id: str = "spin-req-0001", user_id: int
 
 
 async def test_the_wheel_is_the_agreed_table(sessionmaker: async_sessionmaker) -> None:
-    """A new base is seeded with the table the code had (the migration x7roomwheel writes the
-    same for an older one, tests/unit/test_room_wheel_migration.py)."""
+    """A new base is seeded with the 100..10 000 star wheel (the migration zb1economy writes the
+    same for an older one, tests/unit/test_economy_rebalance_migration.py)."""
     async with sessionmaker() as session:
         sectors = await room.wheel(Uow(session))
     assert sectors == [
-        (1, 100, 1),
-        (2, 0, 30),
-        (3, 5, 25),
-        (4, 20, 10),
-        (5, 2, 30),
-        (6, 30, 6),
-        (7, 10, 15),
-        (8, 50, 3),
+        (1, 10000, 2),
+        (2, 100, 6800),
+        (3, 200, 450),
+        (4, 125, 1600),
+        (5, 750, 60),
+        (6, 150, 900),
+        (7, 2500, 28),
+        (8, 350, 160),
     ]
 
 
@@ -57,7 +57,7 @@ async def test_the_state_tells_the_keys_the_stars_and_the_wheel(
     assert body["room"] == {
         "prizes": [
             {"id": i, "stars": s}
-            for i, s in zip(range(1, 9), (100, 0, 5, 20, 2, 30, 10, 50), strict=False)
+            for i, s in zip(range(1, 9), (10000, 100, 200, 125, 750, 150, 2500, 350), strict=False)
         ]
     }
     assert body["spin_price"] == body["tries"]["price_stars"] == 25
@@ -84,19 +84,28 @@ async def test_a_spin_costs_a_key_and_pays_the_stars_into_the_wallet(
     resp = await _spin(web)
     body = await resp.json()
     assert resp.status == 200
-    assert (body["prize_id"], body["index"], body["stars"]) == (8, 7, 50)
-    assert (body["keys"], body["stars_balance"]) == (1, 60)
-    assert await moves(sessionmaker) == [("win", 50, body["spin_id"])]
+    assert (body["prize_id"], body["index"], body["stars"]) == (8, 7, 350)
+    assert (body["keys"], body["stars_balance"]) == (1, 360)
+    assert await moves(sessionmaker) == [("win", 350, body["spin_id"])]
     state = await (await web.get("/api/state", headers=auth())).json()
-    assert (state["keys"], state["stars"], state["won_total"]) == (1, 60, 50)
+    assert (state["keys"], state["stars"], state["won_total"]) == (1, 360, 350)
 
 
 async def test_a_sector_of_no_stars_writes_no_ledger_row(
     web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await open_game(sessionmaker)
+    async with sessionmaker() as session:
+        await Uow(session).wallet.set_sectors([(10, 1), (0, 3), (5, 2), (2, 4)])
+        await session.commit()
     await give(sessionmaker, keys=1)
-    monkeypatch.setattr(room, "_RNG", Fixed(1))
+
+    class Zero:
+        def choices(self, population: tuple, weights: list[int]) -> list[tuple[int, int, int]]:
+            assert weights == [1, 3, 2, 4]
+            return [population[1]]
+
+    monkeypatch.setattr(room, "_RNG", Zero())
     body = await (await _spin(web)).json()
     assert (body["index"], body["stars"], body["keys"], body["stars_balance"]) == (1, 0, 0, 0)
     assert await moves(sessionmaker) == []
@@ -113,7 +122,7 @@ async def test_a_repeated_request_is_the_same_spin_and_costs_nothing(
     again = await (await _spin(web)).json()
     assert again == first
     user = await user_row(sessionmaker)
-    assert (user.game_keys, user.game_stars) == (1, 50)
+    assert (user.game_keys, user.game_stars) == (1, 350)
     assert len(await moves(sessionmaker)) == 1
 
 

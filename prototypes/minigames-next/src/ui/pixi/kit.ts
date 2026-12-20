@@ -101,7 +101,9 @@ export function pic(name: ArtName, w: number, ax = 0.5, ay = 0.5): Sprite {
   return s;
 }
 
-/** `shown`: the scale its part is drawn at on the screen; the letters grow back to legible.px under 1 */
+/** `shown`: the scale its part is drawn at on the screen; the letters grow back to legible.px under 1, and their page is
+ *  drawn at the size they have on the screen (the label's own scale undoes it): a page drawn for a 390 px stage and
+ *  shown on a stage 0.92 or 1.03 times that was stretched, every letter soft (owner 2026-12-20: «текст размытый») */
 type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: number };
 
 // One letter page per family+weight+size for every label in the game (letters drawn white, coloured by tint), so
@@ -127,10 +129,14 @@ function letterFont(family: string[], weight: string, size: number): string {
 }
 
 /** Makes the letter page of a role ahead of its first label (a page's first drawing took 15 ms): a scene that draws ahead calls it. */
-export function warmLetters(role: PlainRole): void {
+export function warmLetters(role: PlainRole, shown?: number): void {
   const r = typeSet[role];
-  letterFont(pixiFamilies(r.face), String(r.weight), Math.max(r.size, legible.px));
+  letterFont(pixiFamilies(r.face), String(r.weight), pagePx(Math.max(r.size, legible.px / (shown ?? 1)), bakeOf(shown)));
 }
+/** how many times bigger than a label's own units its letters' page is drawn: the scale the label is shown at */
+const bakeOf = (shown?: number): number => (shown && shown > 0 ? shown : 1);
+/** the size of the letters on their page (to a hundredth of a px: one page per size) */
+const pagePx = (size: number, k: number): number => Math.round(size * k * 100) / 100; // not-look: rounding to 0.01
 
 /** The narrowest width (not under half of `w`) at which a paragraph still `keeps` its number of lines. */
 export function narrowest(w: number, keeps: (x: number) => boolean): number {
@@ -152,6 +158,8 @@ export class Label extends Container {
   }
   private under: BitmapText | Text | null = null;
   private value = "";
+  /** the letters' page is drawn this many times bigger than the label's own units (`shown`; 1 for canvas text) */
+  private bake = 1;
   /** the letters live here; `keepSharp` slides it onto the pixel grid while the label stands */
   readonly face = new Container({ label: "face" });
   private corner: { x: number; y: number } | null = null;
@@ -166,7 +174,7 @@ export class Label extends Container {
   letterCorner(): { x: number; y: number } {
     if (!this.corner) {
       const b = this.main.getLocalBounds();
-      this.corner = { x: b.minX, y: b.minY };
+      this.corner = { x: b.minX / this.bake, y: b.minY / this.bake };
     }
     return this.corner;
   }
@@ -191,14 +199,15 @@ export class Label extends Container {
   }
   /** Centred lines of about one length: the narrowest column that keeps their number, so no word is left alone under them. */
   private balance(wrap: number): void {
+    const k = this.bake;
     const set = (w: number): number => {
-      this.main.style.wordWrapWidth = w;
+      this.main.style.wordWrapWidth = w * k;
       return this.main.height;
     };
     const h = set(wrap);
-    const w = Math.round(h / this.main.style.lineHeight) < 2 ? wrap : narrowest(wrap, (x) => set(x) <= h + 0.5);
+    const w = Math.round((h * k) / this.main.style.lineHeight) < 2 ? wrap : narrowest(wrap, (x) => set(x) <= h + 0.5);
     set(w);
-    if (this.under) this.under.style.wordWrapWidth = w;
+    if (this.under) this.under.style.wordWrapWidth = w * k;
   }
   /** width of the letters (CSS px) */
   get textWidth(): number {
@@ -209,8 +218,11 @@ export class Label extends Container {
     this.under?.destroy();
     const r: TextLook = typeSet[this.role];
     const o = this.opts;
-    const family = pixiFamilies(r.face), size = this.fontPx, weight = String(r.weight) as "800";
+    const family = pixiFamilies(r.face), weight = String(r.weight) as "800";
+    // canvas text (Arabic) is drawn finer than the screen already
+    const k = (this.bake = rtl ? 1 : bakeOf(o.shown)), size = pagePx(this.fontPx, k);
     const color = palette[r.fill[0]];
+    const undo = 1 / k; // not-look: undoes the page's scale
     const style = {
       fontFamily: rtl ? family : letterFont(family, weight, size),
       fontSize: size,
@@ -218,14 +230,15 @@ export class Label extends Container {
       lineHeight: (size * lineOf(r.size)) / r.size,
       fill: rtl ? color : palette.white,
       align: o.align ?? "left",
-      letterSpacing: r.track,
+      letterSpacing: r.track * k,
       wordWrap: !!o.wrap,
-      wordWrapWidth: o.wrap ?? 0,
+      wordWrapWidth: (o.wrap ?? 0) * k,
     } as const;
     const mk = (fill: number): BitmapText | Text => {
       const t = rtl ? new Text({ text: "", style: { ...style, fill }, resolution: Math.min(2, devicePixelRatio || 1) * uiLook.sticker.dprBoost }) : new BitmapText({ text: "", style });
       if (!rtl) t.tint = fill;
       t.anchor.set(o.align === "center" ? 0.5 : o.align === "right" ? 1 : 0, 0.5);
+      t.scale.set(undo);
       return t;
     };
     this.under = mk(palette[r.shade]);

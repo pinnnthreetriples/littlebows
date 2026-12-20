@@ -134,6 +134,8 @@ async def test_stars_that_cannot_be_taken_out_any_more_are_below_the_minimum(
     uow: Uow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     uow.add(User(id=USER, game_stars_out=5))
+    await uow.settings.set("withdraw_require_deposit", "0")
+    await uow.settings.set("withdraw_wager_x", "0")
     await uow.commit()
 
     async def ready(*_args: Any) -> dict[str, Any]:
