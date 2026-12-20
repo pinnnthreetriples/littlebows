@@ -11,21 +11,11 @@ import type { Prize } from "../../design/catalog";
 import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
 import { enterBlue } from "../../fx/portal";
-import { dev } from "../../services/api";
 import { chestsOf, last } from "../../services/game";
+import { roomKnown } from "./known";
 import { firstKey } from "./firstKey";
 import { openChest, type ChestEnd } from "./scene";
 import { openTrio } from "./trio";
-
-/** the player has found the secret room (he had a key): the first-key scene then does not play again, the door's tap
- *  without a key shows what the room gives */
-export function roomKnown(): boolean {
-  try {
-    return dev("secret") !== null || localStorage.getItem("lbRoom.found") === "1";
-  } catch {
-    return dev("secret") !== null;
-  }
-}
 
 /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
  * shade fills the strips outside that band. Resolves when it is over: true when the player went on into the room.

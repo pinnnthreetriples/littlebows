@@ -13,7 +13,8 @@ import { app, createApp, onGpuGone } from "./core/app";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { installProbe } from "./core/probe";
 import { acquire, initAssets, onBundleLost } from "./core/assets";
-import { go, register, root } from "./core/nav";
+import { go, lazy, register, root } from "./core/nav";
+import { fetchSheets } from "./screens/sheets";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
 import { initDataStale } from "./services/retry";
@@ -25,14 +26,13 @@ import { session } from "./services/session";
 import { bootDone, bootNap, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
-import { profileScene } from "./screens/profile";
-import { stakingScene } from "./screens/staking";
 import { stakingOn } from "./services/staking";
-import { roomScene } from "./scenes/room";
 
 const BOT = import.meta.env.MODE === "bot";
 /** Letters every language's first screen uses; Arabic's own face (Cairo) is fetched only when Arabic is shown. */
 const LATIN_CYRILLIC = "АаЯяAaZz0123456789";
+/** how long after the home is shown the other scenes' pieces are fetched (the home's own first seconds go first) */
+const LATER_MS = 1500; // not-look: a delay of the start, not of anything seen
 
 async function main(): Promise<void> {
   installCss();
@@ -101,10 +101,23 @@ async function main(): Promise<void> {
     await root("samples");
   } else {
     register(homeScene());
-    register(profileScene());
-    register(stakingScene());
-    register(roomScene());
+    // the other scenes are pieces of their own: fetched once the home is up (or when first opened, if sooner)
+    const later = [
+      lazy("profile", "lobby", async () => (await import("./screens/profile")).profileScene()),
+      lazy("staking", "lobby", async () => (await import("./screens/staking")).stakingScene()),
+      lazy("room", "spin", async () => (await import("./scenes/room")).roomScene()),
+    ];
+    later.forEach(register);
     await root("home");
+    setTimeout(() => {
+      for (const s of later) void s.fetch().catch(() => undefined);
+      // and the pieces the home opens: the win window, the chest and its deck, the withdrawal's sheet, the way into the room
+      void import("./games/wheel/win").catch(() => undefined);
+      void import("./games/chest/open").catch(() => undefined);
+      void import("./screens/sheets/withdraw").catch(() => undefined);
+      void import("./fx/portal").catch(() => undefined);
+      fetchSheets();
+    }, LATER_MS);
     // the demo opens the staking screen at once with ?open=staking, the profile with ?open=profile
     if (stakingOn() && dev("open") === "staking") void go("staking");
     if (dev("open") === "profile") void go("profile");

@@ -1,7 +1,7 @@
-// Texts: ICU MessageFormat (FormatJS) + Intl. Components never hold strings: they ask t("key", values).
+// Texts: ICU MessageFormat (its plural part, services/icu.ts) + Intl. Components never hold strings: they ask t("key", values).
 // The language: ?lang= → Telegram's language_code → ru. Arabic is right-to-left (dir on <html>, layout mirrors).
-import { IntlMessageFormat } from "intl-messageformat";
 import { ru, type Messages } from "../i18n/ru";
+import { compile, render, type Compiled } from "./icu";
 
 export const LANGS = ["ru", "en", "uk", "de", "es", "fr", "it", "nl", "pl", "pt", "tr", "ar"] as const;
 export type Lang = (typeof LANGS)[number];
@@ -24,7 +24,7 @@ const loaders: Record<Lang, () => Promise<{ default: Partial<Messages> }>> = {
 
 let lang: Lang = "ru";
 let table: Partial<Messages> = ru;
-const cache = new Map<string, IntlMessageFormat>();
+const cache = new Map<string, { parts: Compiled; locale: string }>();
 const listeners = new Set<() => void>();
 /** Russian texts that came later, with a part of the page not every player gets (the owner's, i18n/owner/ru.ts: the editor is in Russian only) */
 let extra: Record<string, string> = {};
@@ -60,10 +60,10 @@ export function t(key: Key, values?: Record<string, string | number>): string {
   if (!f) {
     const own = table[key];
     // a text the language lacks is the Russian one, read with Russian plurals
-    f = new IntlMessageFormat(own ?? ru[key] ?? extra[key] ?? key, own === undefined ? "ru" : lang);
+    f = { parts: compile(own ?? ru[key] ?? extra[key] ?? key), locale: own === undefined ? "ru" : lang };
     cache.set(id, f);
   }
-  return String(f.format(values));
+  return render(f.parts, f.locale, values);
 }
 
 /** Numbers in the player's language (Arabic keeps Western digits, as Telegram does). */

@@ -14,7 +14,7 @@ import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, preload, tex, upload } from "../core/assets";
-import { enterRoom, type Way } from "../fx/portal";
+import type { Way } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
@@ -52,21 +52,20 @@ import { TurboFx } from "../games/wheel/turbo";
 import { openAlmost, openFreeVideo, openNoKey, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
-import { WinWindow } from "../games/wheel/win";
+import type { WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
-import { openDeck, roomKnown } from "../games/chest/open";
+import { roomKnown } from "../games/chest/known";
 import { hopAt } from "./homeHop";
 import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards } from "./homeMore";
 import { OfferPlate } from "./offerPlate";
 import { toast } from "../ui/dom/toast";
-import { Intro } from "../ui/intro/intro";
+import type { Intro } from "../ui/intro/intro";
 import { box, ring, type Spot } from "../ui/intro/lit";
 import { introLook } from "../design/parts/intro";
 import { withdrawLook } from "../design/parts/withdraw";
-import { openWithdraw } from "../screens/sheets/withdraw";
 import { introWanted, markIntroDone } from "../services/intro";
 
 type Mode = "home" | "game";
@@ -1220,7 +1219,7 @@ class Home implements Scene {
     this.lastDeck = p;
     let entered = false;
     try {
-      entered = await openDeck(this.root, this.L, p, covered);
+      entered = await (await import("../games/chest/open")).openDeck(this.root, this.L, p, covered);
       this.deckRetried = false;
     } finally {
       this.chestOpen = false;
@@ -1552,7 +1551,8 @@ class Home implements Scene {
     // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
     const s = this.stageFit, at = this.wheel.prizeAt(index), wr = this.wheel.root;
     const from = { x: (wr.x + at.x * wr.scale.x - s.x) / s.s, y: (wr.y + this.page.y + at.y * wr.scale.y - s.y) / s.s, s: (at.k * wr.scale.x) / s.s, rot: at.rot, rig: true };
-    await acquire("win", "wheelGame");
+    // the window's code (a piece of its own, fetched once the home is up) and its pictures, together
+    const [{ WinWindow }] = await Promise.all([import("../games/wheel/win"), acquire("win", "wheelGame")]);
     take(this.wheel);
     // the window opens: the «УДАЧИ!» lamp goes; the numbers the win adds are counted first, so the window says the
     // tries after the credit and offers the next spin by what the player has now (a newbie read «+3 ПОПЫТКИ» over
@@ -1654,7 +1654,7 @@ class Home implements Scene {
       }
       withdrawOpened();
       if (ask) withdrawSeen();
-      void openWithdraw({ festive: ask });
+      void import("../screens/sheets/withdraw").then((m) => m.openWithdraw({ festive: ask }));
     });
   }
 
@@ -1664,7 +1664,8 @@ class Home implements Scene {
     if (this.introTried) return;
     this.introTried = true;
     if (!(await introWanted().catch(() => false))) return;
-    await new Promise<void>((r) => gsap.delayedCall(introLook.openDelay, r));
+    // the tutorial's code is a piece of its own: only a newcomer downloads it, while the home's entrance plays
+    const [{ Intro }] = await Promise.all([import("../ui/intro/intro"), new Promise<void>((r) => gsap.delayedCall(introLook.openDelay, r))]);
     // a deck waiting, a game under way or another screen: the tutorial stays out of the way (the flag is not set)
     if (activeScene() !== this || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return;
     const W = introLook.window;
@@ -1698,7 +1699,7 @@ class Home implements Scene {
       void ready("room", { portal: true });
       const spot = n.openDoor();
       try {
-        way = await enterRoom(spot, this.L);
+        way = await (await import("../fx/portal")).enterRoom(spot, this.L);
       } catch (e) {
         // the way's pictures did not come: the door stands again
         n.closeDoor();
