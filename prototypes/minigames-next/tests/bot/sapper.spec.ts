@@ -16,7 +16,17 @@ async function enter(page: Page): Promise<void> {
   await home(page);
   await tapText(page, /^САПЁР$/);
   await expect.poll(async () => !!(await state(page)), { timeout: 20_000 }).toBe(true);
-  await page.waitForTimeout(1000);
+  // a hat takes a tap only once the way in is over (scenes/sapper.ts `can`: no scene change under way); it plays on the
+  // frames, and a runner whose drawing lags (CI's software GL right after the start) holds it for seconds
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 20_000 }).toBe(false);
+  // and the hats stand in their places (a tap goes to where the hat is reported)
+  let was = "";
+  await expect.poll(async () => {
+    const now = JSON.stringify((await state(page))!.hats.map((h) => [Math.round(h.x), Math.round(h.y)]));
+    const still = now === was;
+    was = now;
+    return still;
+  }, { timeout: 20_000, intervals: [150], message: "the hats holding still" }).toBe(true);
 }
 async function tap(page: Page, i: number): Promise<void> {
   const h = (await state(page))!.hats[i];
