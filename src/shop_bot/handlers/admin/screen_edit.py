@@ -16,7 +16,7 @@ from shop_bot.handlers.admin.screen_pending import (
     updating,
 )
 from shop_bot.handlers.context import Ctx, make_ctx
-from shop_bot.handlers.ui import show
+from shop_bot.handlers.ui import refuse, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
 from shop_bot.services.entities import dump_entities, load_entities
@@ -82,6 +82,13 @@ async def on_edit(query: CallbackQuery, callback_data: EditCb, **data: Any) -> N
     ctx = make_ctx(query, data)
     ctx.edit_mode = True
     await finish_input(ctx)
+    try:
+        await _edit(query, ctx, callback_data)
+    except Notice as notice:  # e.g. a button of a screen that was deleted
+        await refuse(query, ctx, notice)
+
+
+async def _edit(query: CallbackQuery, ctx: Ctx, callback_data: EditCb) -> None:
     action = callback_data.action
     screen = await screen_or_fail(ctx, callback_data.screen_id)
     back = EditCb(action="cancel", screen_id=screen.id).pack()

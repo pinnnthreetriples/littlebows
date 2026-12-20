@@ -22,10 +22,10 @@ def parse_money(raw: str) -> int:
 
 
 def parse_amounts(raw: str) -> tuple[int, ...]:
-    values = tuple(int(part) for part in raw.replace(" ", "").split(",") if part)
-    if not values or any(v <= 0 for v in values):
+    parts = [part for part in raw.replace(" ", "").split(",") if part]
+    if not parts or not all(part.isdecimal() and int(part) > 0 for part in parts):
         raise ValueError("Суммы должны быть положительными числами через запятую.")
-    return values
+    return tuple(int(part) for part in parts)
 
 
 def usd(cents: int) -> str:
