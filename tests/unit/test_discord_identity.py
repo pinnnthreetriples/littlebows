@@ -10,12 +10,12 @@ from alembic import command
 from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI, upgrade
-from tests.unit.test_migrations import _migrate
+from tests.unit.test_migrations import _migrate, _up
 
 DC = 1076926540429926470
 
 
-BEFORE = "t5discordusers"
+BEFORE, REVISION = "t5discordusers", "t6discordidentity"
 
 
 def _rows(db: Path, sql: str) -> list[tuple]:
@@ -34,8 +34,8 @@ async def test_migration_backfills_discord_users_and_goes_back(tmp_path: Path) -
             " VALUES (?, 'ann', 'Ann', 'ru', 1)",
             (DC,),
         )
-    await upgrade(url)
-    await upgrade(url)
+    await _up(url, REVISION)  # later migrations drop what it looks at
+    await _up(url, REVISION)
     assert _rows(db, "SELECT id, platform FROM users ORDER BY id") == [(5, "tg"), (DC, "dc")]
     assert _rows(
         db,

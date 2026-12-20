@@ -197,14 +197,13 @@ class WalletRepo:
     ) -> list[tuple[int, str | None]]:
         """Players whose window began before `started_before` (so its days are over), who have at
         least `least` stars to take out and were not told yet: (user id, language), not
-        blocked, not banned, Telegram only."""
+        blocked, not banned."""
         stmt = (
             select(User.id, User.lang)
             .where(
                 User.withdraw_started_at <= started_before,
                 User.game_stars_out >= least,
                 User.withdraw_notified.is_(False),
-                User.platform == "tg",
                 User.blocked.is_(False),
                 User.banned.is_(False),
             )

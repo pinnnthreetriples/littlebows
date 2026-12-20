@@ -106,7 +106,6 @@ class NewbiePingRepo:
         bought = exists().where(Invoice.user_id == User.id, Invoice.status.in_(BOUGHT))
         had = exists().where(NewbiePing.user_id == User.id, NewbiePing.kind == kind)
         stmt = select(User.id).where(
-            User.platform == "tg",
             User.blocked.is_(False),
             User.banned.is_(False),
             User.created_at >= since,

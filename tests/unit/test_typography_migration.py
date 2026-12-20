@@ -123,19 +123,20 @@ def test_the_frozen_texts_are_the_shipped_ones() -> None:
 async def test_untouched_defaults_are_rewritten_and_stale_translations_go(tmp_path: Path) -> None:
     db = await _db(tmp_path)
     await asyncio.to_thread(_migrate, _url(db), THIS)
+    assert _screens(db)["wheel_spin"][0] == "Колесо удачи"
+    assert _buttons(db)["sys:wheel"][0] == "🎡 Колесо удачи"
     await asyncio.to_thread(_migrate, _url(db), "head")  # a second run changes nothing
     screens = _screens(db)
     for key, (_, new, _) in MODULE.TEXTS.items():
-        assert screens[key][1] == LATER.get(key, new), key
+        if key not in GONE:  # zadiscorddrop took it
+            assert screens[key][1] == LATER.get(key, new), key
     assert screens["games"][2] == {"de": MANUAL}  # the shipped old one is gone, the owner's stays
     assert screens["videos"][2] == {"en": SHIPPED}  # only the register changed: it stays
     assert screens["videos"][1] == "Какое видео хочешь?"
     assert screens["game_prize"][1] == "🎁 Видео твоё — приз колеса удачи. Смотри:"
-    assert screens["wheel_spin"][0] == "Колесо удачи"
     buttons = _buttons(db)
     assert buttons["sys:archive"] == ("📂 Мой архив", {"de": "Mein Archiv"})
     assert buttons["sys:language"][0] == "🌐 Язык"
-    assert buttons["sys:wheel"][0] == "🎡 Колесо удачи"
     assert ("wheel", "Колесо удачи") in _games(db)
 
 

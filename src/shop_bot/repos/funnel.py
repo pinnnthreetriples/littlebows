@@ -18,8 +18,8 @@ from shop_bot.services.funnel import Bill, Cohort, Joined, Play, Visit
 
 
 def cohort_ids(span: Span) -> Select:
-    """The Telegram users who pressed /start in the span, banned and blocked ones included."""
-    return select(User.id).where(User.platform == "tg", *span.bounds(User.created_at))
+    """The users who pressed /start in the span, banned and blocked ones included."""
+    return select(User.id).where(*span.bounds(User.created_at))
 
 
 class FunnelRepo:

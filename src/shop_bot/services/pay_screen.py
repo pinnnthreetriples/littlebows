@@ -26,7 +26,6 @@ PAY_GO = "pay_go"
 NO_METHODS = mark("Оплата сейчас недоступна. Загляни позже.")
 STARS_BUTTON, CRYPTO_BUTTON, CHECK_BUTTON = "sys:pay_stars", "sys:pay_crypto", "sys:pay_check"
 FREE_BUTTON, PROMO_BUTTON, CLEAR_BUTTON = "sys:pay_free", "sys:promo_enter", "sys:promo_clear"
-OLD_CRYPTO_BUTTON = "sys:pay_heleket"  # an old button, always hidden
 NOT_YET = mark("Оплата ещё не поступила. Если оплата уже прошла, подожди пару минут.")
 CLOSED = mark("Срок счёта истёк. Выбери способ оплаты ещё раз.")
 SILENT = mark("Платёжная система не отвечает. Проверь чуть позже.")
@@ -57,7 +56,6 @@ async def payment_screen(
     shown = {
         STARS_BUTTON: stars_on and not price.free,
         CRYPTO_BUTTON: crypto_on and not price.free,
-        OLD_CRYPTO_BUTTON: False,
         FREE_BUTTON: price.free,
         PROMO_BUTTON: not applied and kind.key in SCOPES,  # no promo codes on a limited edition
         CLEAR_BUTTON: applied,
