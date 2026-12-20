@@ -16,9 +16,6 @@ from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
 from shop_bot.db.migrate import upgrade
 from shop_bot.db.session import make_engine, make_sessionmaker
-from shop_bot.discord_ui.messenger import install as install_discord_messenger
-from shop_bot.discord_ui.photos import Photos
-from shop_bot.discord_ui.runner import start_discord
 from shop_bot.handlers import build_router
 from shop_bot.handlers.admin import broadcast_send
 from shop_bot.handlers.stars import build_stars_router
@@ -185,17 +182,12 @@ async def run() -> None:
     deliveries = asyncio.create_task(dispatch_videos(bot, sessionmaker, config, stop_delivery))
     timers = asyncio.create_task(run_ticker(bot, sessionmaker))
     peeks = asyncio.create_task(run_peeks(bot, sessionmaker, config))
-    discord_bot = start_discord(config, sessionmaker, bot)
-    if discord_bot is not None:
-        install_discord_messenger(discord_bot.client, sessionmaker, Photos(bot))
     await broadcast_send.resume(bot, sessionmaker, config)
     logger.info("Startup: polling after %.1f s", time.perf_counter() - clock.start)
     try:
         await dp.start_polling(bot, tasks_concurrency_limit=64, close_bot_session=False)
     finally:
         await broadcast_send.stop()
-        if discord_bot is not None:
-            await discord_bot.stop()
         if webapp is not None:
             await webapp.cleanup()
         for task in (menus, jobs, timers, peeks):

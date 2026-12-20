@@ -11,7 +11,6 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem
 from shop_bot.repos.video_aliases import normalize, targets
 from shop_bot.services.channel_posts import is_telegram_url, parse_post
-from shop_bot.services.discord_archive import parse_jump
 
 
 async def rows_for(
@@ -29,9 +28,8 @@ async def rows_for(
     for position, line in enumerate(order.content.splitlines()):
         url = line.strip()
         post = parse_post(url)
-        discord = parse_jump(url) is not None
-        external = bool(ordered is not None and url and not is_telegram_url(url) and not discord)
-        if position in existing or not (post or external or discord):
+        external = bool(ordered is not None and url and not is_telegram_url(url))
+        if position in existing or not (post or external):
             continue
         row: dict[str, Any] = dict(
             order_id=order.id,
@@ -40,7 +38,7 @@ async def rows_for(
             status="pending",
             attempts=0,
             last_error="",
-            media_kind="external" if external else ("discord" if discord else None),
+            media_kind="external" if external else None,
         )
         if not_before is not None:
             row["next_attempt_at"] = not_before
@@ -49,6 +47,6 @@ async def rows_for(
     for row in rows:
         link = sources.get(normalize(row["url"]))
         row.update(link_id=link.id if link else None, file_id=link.file_id if link else None)
-        if row["media_kind"] not in ("external", "discord"):
+        if row["media_kind"] != "external":
             row["media_kind"] = link.media_kind if link else None
     return rows, bool(existing)

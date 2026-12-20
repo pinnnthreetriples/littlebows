@@ -10,7 +10,6 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import video_delivery
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.messenger import Unreachable
 from tests.unit.stars_fakes import OWNER, row
 from tests.unit.video_delivery_fakes import FlakySession, bot_with, deliveries, make_due, queued
 
@@ -81,19 +80,6 @@ async def test_somebody_else_blocking_the_bot_holds_nobody(sessionmaker):
         await db.commit()
     await passes(sessionmaker, FlakySession(), times=1)
     assert (await deliveries(sessionmaker))[0].status == "sent"
-
-
-async def test_closed_discord_dms_park_like_a_blocked_bot(sessionmaker, monkeypatch):
-    await queued(sessionmaker, count=1)
-    calls = []
-
-    async def closed(bot, uow, item, user_id):
-        calls.append(item.id)
-        raise Unreachable("DMs are closed")
-
-    monkeypatch.setattr(video_delivery, "_sender", lambda item: closed)
-    await passes(sessionmaker, FlakySession())
-    assert len(calls) == 1 and await is_blocked(sessionmaker)
 
 
 async def test_refund_cancels_a_parked_order(sessionmaker):

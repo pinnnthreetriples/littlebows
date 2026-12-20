@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.prize import prize_value_stars
-from shop_bot.services.identity import DISCORD_MIN
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import play
 
@@ -47,10 +46,9 @@ async def test_no_stars_price_is_zero_so_the_page_shows_dollars(
     assert (body["price_cents"], body["price_stars"]) == (200, 0)
 
 
-async def test_stars_are_no_price_in_discord(sessionmaker: async_sessionmaker) -> None:
+async def test_the_prize_is_counted_in_stars(sessionmaker: async_sessionmaker) -> None:
     await _price(sessionmaker, "80")
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await prize_value_stars(uow, PLAYER, 3) == 240
-        assert await prize_value_stars(uow, DISCORD_MIN + 1, 3) == 0
         assert await prize_value_stars(uow, PLAYER, 0) == 0

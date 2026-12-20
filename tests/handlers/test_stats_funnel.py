@@ -1,5 +1,6 @@
 """«📊 Статистика → 📈 Воронка»: the Telegram people who came in the period and what they did
-since, against the period before; a Discord user, a promo invoice and a refund do not count."""
+since, against the period before; an account of another platform, a promo invoice and a refund
+do not count."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -13,7 +14,6 @@ from shop_bot.handlers.admin.common import adm
 from shop_bot.handlers.admin.stats import midnight
 from shop_bot.repos.uow import Uow
 from shop_bot.services.funnel import local_day
-from shop_bot.services.identity import DISCORD_MIN
 from shop_bot.services.seed_data import VISITS_SINCE
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import add_invoice, add_play, add_user, assert_short
@@ -52,6 +52,7 @@ def day(config: Settings, back: int, hour: int = 10) -> datetime:
 
 
 # 3 opened the videos, 2 the games, 1 the full access; 105 and 106 went nowhere.
+OTHER = 2**54 + 1  # an account of another platform (users.platform «dc»)
 VISITS_YESTERDAY = (
     (101, "videos"),
     (102, "videos"),
@@ -59,12 +60,12 @@ VISITS_YESTERDAY = (
     (103, "games"),
     (103, "full_access"),
     (104, "videos"),
-    (DISCORD_MIN + 1, "videos"),  # not of the cohort
+    (OTHER, "videos"),  # not of the cohort
 )
 
 
 async def seed_yesterday(s: AsyncSession, at: datetime) -> None:
-    """Six Telegram people came yesterday, and one Discord user who does not count."""
+    """Six Telegram people came yesterday, and one account of another platform that does not count."""
     add_user(s, 101, "free", blocked=True, created_at=at)
     await add_play(s, 101, at)
     add_user(s, 102, "bonus", created_at=at)
@@ -84,8 +85,8 @@ async def seed_yesterday(s: AsyncSession, at: datetime) -> None:
     add_user(s, 106, "idle", created_at=at)
     for uid, section in VISITS_YESTERDAY:
         s.add(SectionVisit(user_id=uid, section=section))
-    add_user(s, DISCORD_MIN + 1, "dc", platform="dc", created_at=at)
-    await add_play(s, DISCORD_MIN + 1, at)
+    add_user(s, OTHER, "dc", platform="dc", created_at=at)
+    await add_play(s, OTHER, at)
 
 
 async def seed(maker: async_sessionmaker, config: Settings) -> None:

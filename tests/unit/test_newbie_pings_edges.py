@@ -1,5 +1,5 @@
 """The newbie's timed messages at their edges: the base from before gets nothing, a check right
-before sending, a restart while waiting, a blocked bot, the owner's switches, Discord."""
+before sending, a restart while waiting, a blocked bot, the owner's switches, another platform."""
 
 from datetime import timedelta
 
@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import messenger, newbie_pings
-from shop_bot.services.identity import DISCORD_MIN
 from shop_bot.services.newbie_pings import KINDS, NOT, Tick, deliver, switch_key
 from shop_bot.services.seed import seed
 from shop_bot.services.seed_data import NEWBIE_PINGS_SINCE
@@ -123,10 +122,10 @@ async def test_no_mini_app_address_no_message_with_its_button(
     assert sent(bot) == []
 
 
-async def test_discord_accounts_and_admins_get_nothing(
+async def test_other_platform_accounts_and_admins_get_nothing(
     uow: Uow, bot: Bot, config: Settings, clock: Clock
 ) -> None:
-    await newbie(uow, user_id=DISCORD_MIN + 5, platform="dc")
+    await newbie(uow, user_id=2**54 + 5, platform="dc")
     config.admin_ids = (NEWBIE,)
     await newbie(uow)
     clock.at(60)

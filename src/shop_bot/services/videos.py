@@ -17,7 +17,6 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import own
 from shop_bot.services.goods import goods_screen
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.locks import buy_lock
 from shop_bot.services.payables import Kind, Payable, take_off
@@ -104,12 +103,11 @@ def _posts(order: Order) -> list[str]:
 
 def in_archive(order: Order) -> bool:
     """Whether the order's videos wait in the archive instead of coming to the chat: a bought
-    order of more than CHAT_MAX channel posts, in Telegram. Won and gifted videos, links that are
-    not channel posts and Discord are delivered as before."""
+    order of more than CHAT_MAX channel posts. Won and gifted videos and links that are not channel
+    posts are delivered as before."""
     posts = _posts(order)
     return (
         order.source == SOURCE
-        and not is_discord(order.user_id)
         and len(posts) > CHAT_MAX
         and all(parse_post(line) is not None for line in posts)
     )
@@ -148,7 +146,7 @@ async def more_rows(uow: Uow, user_id: int) -> Rows:
     that screen will count it. No row when MORE cannot be bought or Stars have no price."""
     current = await terms(uow)
     fits = MORE in current.options or current.minimum <= MORE <= current.maximum
-    if is_discord(user_id) or not fits or current.price_stars <= 0:
+    if not fits or current.price_stars <= 0:
         return []
     mine = await own(uow, user_id, utc_now())
     stars = take_off(current.total_stars(MORE), mine.percent if mine else 0)

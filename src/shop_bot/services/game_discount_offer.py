@@ -33,7 +33,7 @@ from shop_bot.services import newbie_offer
 from shop_bot.services.entities import load_entities, name_marks
 from shop_bot.services.game_discount import own
 from shop_bot.services.i18n import BASE, mark, screen_body, t, using
-from shop_bot.services.identity import is_discord, shown_name
+from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.payables import take_off
@@ -101,10 +101,9 @@ class Deal:
 
 
 async def deal_of(uow: Uow, user_id: int, percent: int) -> Deal:
-    """The deal at `percent` off, in Stars (in dollars where Stars are not paid: Discord, or no
-    Stars price)."""
+    """The deal at `percent` off, in Stars (in dollars when there is no Stars price)."""
     current = await terms(uow)
-    in_stars = current.price_stars > 0 and not is_discord(user_id)
+    in_stars = current.price_stars > 0
 
     def price(count: int, off: int) -> str:
         stars, cents = current.total_stars(count), current.total(count)

@@ -1,8 +1,8 @@
-"""What the shop needs from a crypto payment provider, so CryptoBot (Telegram) and Heleket
-(Discord) are interchangeable behind `services/checkout.provider`.
+"""What the shop needs from a crypto payment provider (CryptoBot), behind
+`services/checkout.provider`.
 
 An `external_id` is the id stored in `invoices.external_id`, WITH the provider's prefix
-("cb:" for CryptoBot, "hk:" for Heleket): the provider strips its own prefix when it talks to
+("cb:" for CryptoBot): the provider strips its own prefix when it talks to
 its API, so callers never look inside it."""
 
 from dataclasses import dataclass

@@ -1,7 +1,6 @@
 SYS_LABELS: dict[str, str] = {
     "pay_stars": "Оплата звёздами (только на экране оплаты)",
     "pay_crypto": "Оплата через CryptoBot (только на экране оплаты)",
-    "pay_heleket": "Оплата криптой, Heleket (Discord; только на экране оплаты)",
     "pay_free": "Получить бесплатно (только на экране оплаты, при скидке 100%)",
     "promo_enter": "Ввести промокод (только на экране оплаты)",
     "promo_clear": "Убрать промокод (только на экране оплаты)",
@@ -12,7 +11,6 @@ SYS_LABELS: dict[str, str] = {
     "language": "Выбор языка",
     "welcome_play": "Приветствие: открыть мини-приложение с играми",
     "games": "Игры (открыть мини-приложение)",
-    "wheel": "Колесо удачи (Discord: одна попытка; в Telegram скрыта)",
     "tries": "Купить попытки в играх",
     "tries_buy": "Купить пакет попыток (только на экране попыток)",
     "stars_topup": "Пополнить игровые звёзды (выбор пакета)",
@@ -36,11 +34,6 @@ SYS_LABELS: dict[str, str] = {
     "web": "Веб-версия бота (Telegram)",
     "web_code": "Веб-версия: новый код для входа (только на экране веб-версии)",
 }
-
-# Actions of the premium videos (Telegram only): the Discord editor does not offer them.
-PREMIUM_ACTIONS = frozenset({"videos_premium", "premium_list", "premium_card", "premium_buy"})
-# Every action the Discord editor does not offer: the premium videos and the web version.
-NOT_IN_DISCORD = PREMIUM_ACTIONS | {"web", "web_code", "web_play"}
 
 SLOT_LABELS: dict[str, str] = {
     "play": "кнопка «Играть» (открывает игры)",

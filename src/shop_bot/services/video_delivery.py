@@ -22,14 +22,11 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME
 from shop_bot.repos.video_delivery_admin import reminders
 from shop_bot.services.delivery_alert import describe
-from shop_bot.services.discord_video import AmbiguousSend
-from shop_bot.services.discord_video import send as send_discord
 from shop_bot.services.errors import Notice
 from shop_bot.services.external_video import send as send_external
 from shop_bot.services.external_video import uses_slot as external_slot
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.messenger import RetryLater, SendFailed, Unreachable
 from shop_bot.services.notify import to_admins
 from shop_bot.services.video_media import send as send_video
 
@@ -47,14 +44,8 @@ class DeliveryPending(Notice):
 async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: str) -> None:
     try:
         message_id = await _sender(row)(bot, uow, row, user_id)
-    except (TelegramRetryAfter, RetryLater) as error:
+    except TelegramRetryAfter as error:
         await _failed(uow, row, token, str(error), max(1, math.ceil(error.retry_after)))
-    except AmbiguousSend as error:  # Discord: the request may have gone through
-        await _lost(uow, row, token, str(error), idempotent=False)
-    except Unreachable as error:  # Discord: the DMs are closed
-        await _park(uow, row, token, user_id, str(error))
-    except SendFailed as error:  # Discord: a passing failure
-        await _failed(uow, row, token, str(error), min(3600, 30 * 2 ** min(row.attempts, 7)))
     except (TelegramNetworkError, TelegramServerError, TimeoutError, OSError) as error:
         await _lost(uow, row, token, str(error), bool(row.file_id or external_slot(row)))
     except TelegramBadRequest as error:
@@ -71,9 +62,7 @@ async def _attempt(uow: Uow, bot: Bot, row: VideoDelivery, user_id: int, token: 
 
 
 def _sender(row: VideoDelivery):
-    if row.media_kind == "external":
-        return send_external
-    return send_discord if row.media_kind == "discord" else send_video
+    return send_external if row.media_kind == "external" else send_video
 
 
 async def _park(uow: Uow, row: VideoDelivery, token: str, user_id: int, error: str) -> None:

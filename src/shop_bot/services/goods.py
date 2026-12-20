@@ -6,7 +6,6 @@ from aiogram.types import BufferedInputFile
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.channel_posts import is_telegram_url, parse_post
-from shop_bot.services.discord_archive import parse_jump
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import Rendered, Rows
@@ -42,13 +41,8 @@ async def goods_screen(
     posts = [parse_post(line) for line in lines]
     if any(is_telegram_url(line) and p is None for line, p in zip(lines, posts, strict=True)):
         raise Notice(t("Видео временно недоступно. Обратись в поддержку."))
-    # A video of the Discord archive channel is sent to the DMs like a Telegram post to the chat:
-    # its private message link is for the shop, not for the buyer.
-    in_dm = [parse_jump(line) is not None for line in lines]
-    has_posts = any(p is not None for p in posts) or any(in_dm)
-    external_links = [
-        line for line, p, dm in zip(lines, posts, in_dm, strict=True) if p is None and not dm
-    ]
+    has_posts = any(p is not None for p in posts)
+    external_links = [line for line, p in zip(lines, posts, strict=True) if p is None]
 
     if not admin:
         await send_order_posts(uow, bot, order)

@@ -9,7 +9,6 @@ from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services import admins
 from shop_bot.services.channel_posts import CHANNEL_KEY, PREMIUM_CHANNEL
 from shop_bot.services.errors import Notice
-from shop_bot.services.identity import is_discord
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.video_counts import values
@@ -28,18 +27,16 @@ async def card_panel(ctx: Ctx) -> Rendered:
     enabled = "включено" if await settings.get_bool(ENABLED) else "выключено"
     channels = (
         f"📺 Каналы: основной {_state(await settings.get(CHANNEL_KEY))}, "
-        f"новичков {_state(await settings.get(CHANNEL))}"
+        f"новичков {_state(await settings.get(CHANNEL))}, "
+        f"премиум {_state(await settings.get(PREMIUM_CHANNEL))}"
     )
-    premium: list[str] = []
     on = await settings.get_bool("premium_sales")
-    if not is_discord(ctx.user_id):  # the Discord panel shows this card without premium
-        channels += f", премиум {_state(await settings.get(PREMIUM_CHANNEL))}"
-        copies, money = await ctx.uow.premium.sold()
-        premium = [
-            f"💎 Премиум-видео: {await ctx.uow.videos.premium_count()} · продано {copies} "
-            f"на {usd(money)}",
-            f"💎 Продажи премиума: {'включены' if on else 'выключены'}",
-        ]
+    copies, money = await ctx.uow.premium.sold()
+    premium = [
+        f"💎 Премиум-видео: {await ctx.uow.videos.premium_count()} · продано {copies} "
+        f"на {usd(money)}",
+        f"💎 Продажи премиума: {'включены' if on else 'выключены'}",
+    ]
     text = "\n".join(
         [
             "🎬 Видео",
@@ -55,10 +52,9 @@ async def card_panel(ctx: Ctx) -> Rendered:
         [cb("🌱 Новичкам", adm("video_starter")), cb("💲 Цены", adm("video_prices"))],
         [cb("🚚 Доставка", adm("video_delivery"))],
     ]
-    if not is_discord(ctx.user_id):
-        rows += await count_rows(ctx)
-        rows.append([cb("💎 Премиум", adm("premium"))])
-    if not is_discord(ctx.user_id) and admins.is_main(ctx.config, ctx.user_id):
+    rows += await count_rows(ctx)
+    rows.append([cb("💎 Премиум", adm("premium"))])
+    if admins.is_main(ctx.config, ctx.user_id):
         label, action = (
             ("⏸ Выключить продажи премиума", "premium_off")
             if on

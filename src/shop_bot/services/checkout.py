@@ -12,7 +12,6 @@ from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.payments.cryptobot.client import CryptoBot
 from shop_bot.payments.cryptobot.provider import CryptoBotProvider
 from shop_bot.payments.errors import PaymentError
-from shop_bot.payments.heleket.client import Heleket
 from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -35,7 +34,6 @@ logger = logging.getLogger(__name__)
 METHODS = {
     "cryptobot": ("cryptobot_enabled", mark("Оплата через CryptoBot временно недоступна.")),
     "stars": ("stars_enabled", mark("Оплата звёздами временно недоступна.")),
-    "heleket": ("heleket_enabled", mark("Оплата криптой пока не настроена.")),
 }
 
 
@@ -45,23 +43,13 @@ def cryptobot(config: Settings) -> CryptoBot | None:
     return CryptoBot(config.cryptobot_api_base, config.cryptobot_token.get_secret_value())
 
 
-def heleket(config: Settings) -> Heleket | None:
-    if config.heleket_merchant_id is None or config.heleket_api_key is None:
-        return None
-    return Heleket(
-        config.heleket_merchant_id,
-        config.heleket_api_key.get_secret_value(),
-        config.heleket_api_base,
-    )
-
-
 def provider(config: Settings, method: str) -> CryptoProvider | None:
     """The provider of a crypto method, None when it is not configured. Stars have none: the
     stars bot reports their payments itself."""
     if method == "cryptobot":
         client = cryptobot(config)
         return CryptoBotProvider(client) if client is not None else None
-    return heleket(config) if method == "heleket" else None
+    return None
 
 
 async def method_is_on(uow: Uow, config: Settings, method: str, stars_bot: Bot | None) -> bool:
@@ -206,7 +194,7 @@ async def open_invoice(
     payable = await quote_for(uow, user_id, kind, item)
     client = await ensure_available(uow, config, method, stars_bot)
     price = await price_of(uow, user_id, payable)
-    if price.cents <= 0 or (price.stars <= 0 and method != "heleket"):  # Stars: Telegram only
+    if price.cents <= 0 or price.stars <= 0:
         raise Notice(t("Для этого товара цена не задана. Напиши менеджеру."))
     twin = await _twin(uow, kind, user_id, item, method, price)
     if price.discount.code is not None:

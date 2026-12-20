@@ -1,6 +1,6 @@
 """The payment screen of a payable, built without a button press: the bot's own «Оплата» screen
-(handlers/user/pay.py), the Discord one (discord_ui/views/pay.py) and the Mini App's «buy tries»
-(webapp/api.py, which sends it to the chat) show the same one; so does the invoice screen."""
+(handlers/user/pay.py) and the Mini App's «buy tries» (webapp/api.py, which sends it to the chat)
+show the same one; so does the invoice screen."""
 
 from aiogram import Bot
 
@@ -8,10 +8,9 @@ from shop_bot.config import Settings
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
-from shop_bot.services.checkout import METHODS, method_is_on
+from shop_bot.services.checkout import method_is_on
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.identity import Platform
 from shop_bot.services.lifetime import minutes_left
 from shop_bot.services.payables import pay_arg, price_of
 from shop_bot.services.price_text import price_head
@@ -27,7 +26,7 @@ PAY_GO = "pay_go"
 NO_METHODS = mark("Оплата сейчас недоступна. Загляни позже.")
 STARS_BUTTON, CRYPTO_BUTTON, CHECK_BUTTON = "sys:pay_stars", "sys:pay_crypto", "sys:pay_check"
 FREE_BUTTON, PROMO_BUTTON, CLEAR_BUTTON = "sys:pay_free", "sys:promo_enter", "sys:promo_clear"
-HELEKET_BUTTON = "sys:pay_heleket"
+OLD_CRYPTO_BUTTON = "sys:pay_heleket"  # an old button, always hidden
 NOT_YET = mark("Оплата ещё не поступила. Если оплата уже прошла, подожди пару минут.")
 CLOSED = mark("Срок счёта истёк. Выбери способ оплаты ещё раз.")
 SILENT = mark("Платёжная система не отвечает. Проверь чуть позже.")
@@ -43,31 +42,27 @@ async def payment_screen(
     kind_key: str,
     item: int,
     admin: bool = False,
-    platform: Platform = "tg",
 ) -> Rendered:
     """What `item` is, its prices (struck out and new ones under a promo code) and the ways to
-    pay; a free item gets «🎁 Получить бесплатно» instead. A Notice when it cannot be bought.
-    Telegram pays with Stars or CryptoBot; Discord with Heleket, and shows dollars only."""
+    pay; a free item gets «🎁 Получить бесплатно» instead. A Notice when it cannot be bought."""
     kind = KINDS[kind_key]
     payable = await quote_for(uow, user_id, kind_key, item)
     price = await price_of(uow, user_id, payable)
-    discord = platform == "dc"
-    stars_on = not discord and await method_is_on(uow, config, "stars", stars_bot)
-    crypto_on = not discord and await method_is_on(uow, config, "cryptobot", stars_bot)
-    heleket_on = discord and await method_is_on(uow, config, "heleket", None)
-    if not (stars_on or crypto_on or heleket_on or price.free):
-        raise Notice(t(METHODS["heleket"][1] if discord else NO_METHODS))
+    stars_on = await method_is_on(uow, config, "stars", stars_bot)
+    crypto_on = await method_is_on(uow, config, "cryptobot", stars_bot)
+    if not (stars_on or crypto_on or price.free):
+        raise Notice(t(NO_METHODS))
     # A typed code can be removed; the personal discount cannot, but a bigger code can be typed.
     applied = price.discount.code is not None and not price.discount.personal
     shown = {
         STARS_BUTTON: stars_on and not price.free,
         CRYPTO_BUTTON: crypto_on and not price.free,
-        HELEKET_BUTTON: heleket_on and not price.free,
+        OLD_CRYPTO_BUTTON: False,
         FREE_BUTTON: price.free,
         PROMO_BUTTON: not applied and kind.key in SCOPES,  # no promo codes on a limited edition
         CLEAR_BUTTON: applied,
     }
-    head, entities = price_head(payable, price, dollars_only=discord)
+    head, entities = price_head(payable, price)
     return await compose(
         uow,
         PAY,

@@ -6,12 +6,9 @@ from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import t
-from shop_bot.services.identity import is_discord
 
 
 async def selection(uow: Uow, user_id: int, count: int) -> tuple[list[VideoLink], int]:
-    if is_discord(user_id):  # the starter videos are Telegram files: Discord has none
-        return [], 0
     links, position = await uow.video_starter.candidate(user_id)
     chosen = links[:count]
     if position < 0 or any(not link.active for link in chosen):
@@ -53,7 +50,7 @@ async def pick_gift(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
     A player still on the beginners' offer gets their plan with the 🎁 video first, so the offer
     goes on after it. Nothing marked, or every marked video theirs already: just `pick`."""
     gifts = await _gifts_left(uow, user_id)
-    if is_discord(user_id) or not gifts:
+    if not gifts:
         return await pick(uow, user_id, count)
     gift = secrets.choice(gifts)
     await _gift_first(uow, user_id, gift, {gift.id})
@@ -65,7 +62,7 @@ async def pick_gifts(uow: Uow, user_id: int, count: int) -> list[VideoLink]:
     """`count` different 🎁 videos the player has not got (the newbie's chests,
     games/chests.py), the first of them taken as `pick_gift` takes its one; none (an empty list,
     nothing reserved) when the beginners' archive has fewer."""
-    gifts = [] if is_discord(user_id) else await _gifts_left(uow, user_id)
+    gifts = await _gifts_left(uow, user_id)
     if len(gifts) < count:
         return []
     chosen = secrets.SystemRandom().sample(gifts, count)
@@ -106,8 +103,6 @@ async def capacity(uow: Uow, user_id: int | None = None) -> int:
             len(offer) if position >= 0 and verified(offer) and all(v.active for v in offer) else 0
         )
         return ordinary + max(configured, await uow.video_starter.pending_capacity())
-    if is_discord(user_id):
-        return await uow.videos.count(user_id)
     links, position = await uow.video_starter.candidate(user_id)
     if position < 0 or not verified(links):
         return 0

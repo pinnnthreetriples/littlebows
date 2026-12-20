@@ -5,7 +5,7 @@
 Telegram can do (pay with Stars, show a protected video) the site leaves to Telegram: its button
 opens the bot with `/start web_<id>_<time>_<signature>` (`adopt_link`, good for a day), and the
 bot moves the guest's account into the Telegram one (`merge`) and sends there what the guest was
-waiting for (`WebSide.adopted`, put in by the web chat as messenger.set_discord does for Discord).
+waiting for (`WebSide.adopted`, which the web chat puts in when it starts).
 
 Whoever opens the link takes the guest's account, so the move gives the site nothing of the
 Telegram account: the guest's page is told the account moved, and the Telegram user signs in to

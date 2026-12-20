@@ -6,7 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from shop_bot.db.base import Base
 
 # The methods paid at a crypto provider (payments/provider.py) and polled for payment.
-CRYPTO_METHODS = ("cryptobot", "heleket")
+CRYPTO_METHODS = ("cryptobot",)
 
 
 class Invoice(Base):
@@ -30,7 +30,7 @@ class Invoice(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(16))
     item: Mapped[int] = mapped_column(Integer, default=0)
-    method: Mapped[str] = mapped_column(String(16))  # "stars", "cryptobot", "heleket" or "promo"
+    method: Mapped[str] = mapped_column(String(16))  # "stars", "cryptobot" or "promo"
     status: Mapped[str] = mapped_column(String(16), default="pending")
     # What this invoice asks, after the discount: dollars (CryptoBot) and Stars (Telegram).
     cents: Mapped[int] = mapped_column(Integer)

@@ -18,7 +18,6 @@ from shop_bot.services.game_discount_offer import (
 )
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.play import play
-from shop_bot.services.identity import DISCORD_MIN
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.personal_discount import SCENARIO
 from shop_bot.services.videos import CONFIRM
@@ -74,9 +73,6 @@ async def test_the_counts_start_with_five_and_show_what_is_saved(uow: Uow) -> No
         (25, "1125⭐", "1500⭐", False),
     ]
     assert deal.tip == {"one": "15⭐", "many": "75⭐", "count": "5"}
-    in_dollars = await deal_of(uow, DISCORD_MIN + 1, 50)  # Discord pays no Stars
-    assert (in_dollars.options[0].price, in_dollars.options[0].was) == ("$2.50", "$5")
-    assert in_dollars.tip == {"one": "$0.50", "many": "$2.50", "count": "5"}
 
 
 async def test_the_chat_screen_names_the_player_sells_five_and_buys_in_a_tap(uow: Uow) -> None:

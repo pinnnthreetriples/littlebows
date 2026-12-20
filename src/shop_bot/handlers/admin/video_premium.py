@@ -19,19 +19,11 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_channel_sources import PromotionRequired
 from shop_bot.services.channel_posts import PREMIUM_CHANNEL
-from shop_bot.services.errors import Notice
-from shop_bot.services.identity import is_discord
 from shop_bot.services.render import Rendered
-
-
-def telegram_only(ctx: Ctx) -> None:
-    if is_discord(ctx.user_id):
-        raise Notice("Премиум-видео настраиваются в Telegram.")
 
 
 async def save(ctx: Ctx, raw: str, *, confirm: bool = False) -> Rendered:
     """Saves the premium channel; a channel that holds ordinary videos asks first."""
-    telegram_only(ctx)
     try:
         await set_channel(ctx, raw, PREMIUM_CHANNEL, confirm=confirm)
     except PromotionRequired as found:
@@ -41,12 +33,10 @@ async def save(ctx: Ctx, raw: str, *, confirm: bool = False) -> Rendered:
 
 
 async def show_premium(ctx: Ctx, _data: AdmCb) -> Rendered:
-    telegram_only(ctx)
     return await premium_screen(ctx)
 
 
 async def ask_channel(ctx: Ctx, _data: AdmCb) -> Rendered:
-    telegram_only(ctx)
     return await ask(ctx, "video_premium", channel_prompt(), route("premium_channel"))
 
 

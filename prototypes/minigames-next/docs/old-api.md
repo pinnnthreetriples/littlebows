@@ -21,7 +21,7 @@ Pages of the old game (each its own document; they sit in each other's iframes a
 - Sent on **every** call as an HTTP header `Authorization: tma <initData>` (literal prefix `tma `, then the raw initData query string).
   No cookie, no body field, no query param (`net/live.js call()`, `admin/api.js api()`).
 - Server (`webapp/middleware.py api_guard`, every `/api/*` path): header must start with `tma `; HMAC check (`webapp/auth.py`, secret `WebAppData` + bot token),
-  `auth_date` max age 24 h (future skew 5 min), no repeated fields. The server also accepts `Authorization: dcs <session>` (Discord/web chat) - the game never sends it.
+  `auth_date` max age 24 h (future skew 5 min), no repeated fields. The server also accepts `Authorization: dcs <session>` (web chat) - the game never sends it.
   Unknown user is auto-created (source "webapp"). Reply language = user's `lang`, else guessed from initData `language_code`.
 - Auth failures: `401 {"error":"unauthorized","message":"Откройте игры из бота."}`; blocked/banned: `403 {"error":"blocked","message":...}`;
   non-admin on `/api/admin/*`: `403 {"error":"forbidden","message":"Это доступно только администраторам."}`. Admin right comes only from initData (`admins.is_admin`).

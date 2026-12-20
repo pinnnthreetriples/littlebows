@@ -99,15 +99,21 @@ async def _db(tmp_path: Path, owner: bool = False) -> Path:
 
 # Texts a later migration changed again: z7langtext left the picker one line.
 LATER = {"language": "🌐 Choose your language"}
+# Shipped no more: the Discord bot's wheel screen and its button went with the Discord bot.
+GONE = {"wheel_spin", "sys:wheel"}
 
 
 def test_the_frozen_texts_are_the_shipped_ones() -> None:
     for key, (_, new, reset) in MODULE.TEXTS.items():
+        if key in GONE:
+            continue
         assert seed_data.SCREENS[key]["text"] == LATER.get(key, new), key
         if reset:
             for lang in ("en", "uk", "ar"):
                 assert catalog(lang)["screens"][key], (key, lang)
     for action, _, new, shipped in MODULE.BUTTONS:
+        if action in GONE:
+            continue
         labels = {b["text"] for s in seed_data.SCREENS.values() for r in s["rows"] for b in r}
         assert new in labels, action
         assert all(catalog(lang)["buttons"][new] for lang in shipped)

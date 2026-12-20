@@ -19,7 +19,6 @@ from shop_bot.webapp import (
     api,
     api_room,
     api_withdraw,
-    login_route,
     next_game,
     owner_js,
     peek_files,
@@ -27,7 +26,6 @@ from shop_bot.webapp import (
     samples_api,
     static_files,
 )
-from shop_bot.webapp.discord_login import UsedLinks
 from shop_bot.webapp.keys import (
     BOT,
     CONFIG,
@@ -36,7 +34,6 @@ from shop_bot.webapp.keys import (
     REVEALS,
     STARS,
     TASKS,
-    USED_LINKS,
 )
 from shop_bot.webapp.middleware import api_guard
 from shop_bot.webchat import setup as web_chat
@@ -61,7 +58,6 @@ def build_app(
     app = web.Application(middlewares=[api_guard])
     app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
     app[REVEALS] = {}
-    app[USED_LINKS] = UsedLinks()
     app[PHOTO_CACHE] = OrderedDict()
     app[STARS] = stars or StarsBot()
     api.add_routes(app)
@@ -73,7 +69,6 @@ def build_app(
     admin_scenarios.add_routes(app)
     samples_api.add_routes(app)
     admin_samples.add_routes(app)
-    login_route.add_routes(app)
     owner_js.add_routes(app)
     photo.add_routes(app)
     peek_files.add_routes(app)

@@ -6,7 +6,6 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.repos.video_starter import CHANNEL
 from shop_bot.services.channel_posts import CHANNEL_KEY, PREMIUM_CHANNEL
-from shop_bot.services.identity import is_discord
 from shop_bot.services.render import Rendered
 from shop_bot.services.video_starter_scan import has_file
 
@@ -53,10 +52,9 @@ async def overview(ctx: Ctx, note: str = "") -> Rendered:
         [cb("✏️ Основной", route("main")), cb("✏️ Новичков", route("starter"))],
         [cb("🔁 Поменять местами", route("swap"))],
     ]
-    if not is_discord(ctx.user_id):
-        premium = await channel_info(ctx, await ctx.uow.settings.get(PREMIUM_CHANNEL))
-        lines += ["", "3️⃣ Премиум · ограниченные выпуски", *channel_lines(premium)]
-        rows.append([cb("💎 Премиум-канал", route("premium_channel"))])
+    premium = await channel_info(ctx, await ctx.uow.settings.get(PREMIUM_CHANNEL))
+    lines += ["", "3️⃣ Премиум · ограниченные выпуски", *channel_lines(premium)]
+    rows.append([cb("💎 Премиум-канал", route("premium_channel"))])
     lines += [
         "",
         "Каналы меняются только здесь. Прежние видео канала новичков остаются у начатых "

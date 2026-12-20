@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
-from shop_bot.services.identity import DISCORD_MIN
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.personal_discount import SCENARIO, grant
 from shop_bot.services.videos import more_rows, order_screen
@@ -86,7 +85,6 @@ async def test_the_price_is_the_one_the_buyer_will_pay(sessionmaker: async_sessi
         await uow.settings.set("video_price_stars", "0")
         assert await more_rows(uow, USER_ID) == []  # no Stars price, nothing to promise
         await uow.settings.set("video_price_stars", "80")
-        assert await more_rows(uow, DISCORD_MIN) == []  # Discord pays no Stars
 
 
 async def test_won_videos_get_no_offer(sessionmaker: async_sessionmaker, bot: Bot) -> None:

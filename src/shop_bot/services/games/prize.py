@@ -11,7 +11,6 @@ from collections.abc import Mapping
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import chain, current, mark, t
-from shop_bot.services.identity import is_discord
 
 EMPTY = mark("Пусто")
 TRY = mark("🎟 Попытка")
@@ -61,7 +60,7 @@ async def prize_value_cents(uow: Uow, videos: int) -> int:
 
 async def prize_value_stars(uow: Uow, user_id: int, videos: int) -> int:
     """The prize in Telegram Stars, by the rule of the bot's own prices (game_discount_offer.py
-    `deal_of`): the price of a video in Stars × videos. 0 where Stars do not pay for videos
-    (Discord, or no Stars price): the Mini App shows the dollars of `prize_value_cents` then."""
+    `deal_of`): the price of a video in Stars × videos. 0 when there is no Stars price: the Mini App
+    shows the dollars of `prize_value_cents` then."""
     stars = await uow.settings.get_int("video_price_stars")
-    return videos * stars if stars > 0 and not is_discord(user_id) else 0
+    return videos * stars if stars > 0 else 0

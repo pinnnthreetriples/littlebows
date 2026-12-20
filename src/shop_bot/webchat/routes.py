@@ -15,7 +15,7 @@ from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
-from shop_bot.webapp import discord_login, next_game
+from shop_bot.webapp import next_game, web_session
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
 from shop_bot.webchat import files, human
 from shop_bot.webchat.auth import WHO, Attempts, address, refusal, signed_in
@@ -200,7 +200,7 @@ async def log_out_all(request: web.Request) -> web.Response:
 
 @signed_in
 async def play(request: web.Request) -> web.Response:
-    """A Mini App button: the games page, signed in as this user (as from Discord). Its session
+    """A Mini App button: the games page, signed in as this user. Its session
     ends with the site's sessions and never has an admin's rights (webapp/middleware.py)."""
     url = str((await _json(request)).get("url") or "")
     base = request.app[CONFIG].webapp_url.rstrip("/")
@@ -210,12 +210,10 @@ async def play(request: web.Request) -> web.Response:
         access = await Uow(session).web_chat.access(request[WHO].id)
     if access is None:
         return refusal(401, "session")
-    seconds = discord_login.SESSION_SECONDS
-    games = discord_login.issue(
-        _token(request), discord_login.WEB, request[WHO].id, seconds, version=access.version
-    )
+    seconds = web_session.SESSION_SECONDS
+    games = web_session.issue(_token(request), request[WHO].id, seconds, access.version)
     page = next_game.page_url(base, url)
-    return web.json_response({"url": f"{page}#{discord_login.SESSION_FRAGMENT}={games}"})
+    return web.json_response({"url": f"{page}#{web_session.SESSION_FRAGMENT}={games}"})
 
 
 async def file(request: web.Request) -> web.StreamResponse:

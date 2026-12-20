@@ -4,7 +4,7 @@ from shop_bot.services.i18n import mark, t
 from shop_bot.services.render import BtnSpec, Rows
 
 PLAY = mark("🎮 Играть")
-WHEEL_BUTTON = "sys:wheel"  # Discord only: Telegram hides it
+WHEEL_BUTTON = "sys:wheel"  # an old button of the games screen: always hidden
 
 
 def play_slot(url: str) -> Rows:

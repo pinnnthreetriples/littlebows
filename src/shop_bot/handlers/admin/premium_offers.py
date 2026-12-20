@@ -15,7 +15,6 @@ from shop_bot.handlers.admin.premium_asks import (
 )
 from shop_bot.handlers.admin.premium_buyers import buyers_panel, mark_handled, owed_panel
 from shop_bot.handlers.admin.premium_offer_card import card_panel, confirm_panel, list_panel
-from shop_bot.handlers.admin.video_premium import telegram_only
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.premium_publish import HIDE, PUBLISH, RESTORE, SOLD_OUT, change
@@ -89,7 +88,6 @@ ACTIONS: dict[str, Action] = {
 
 @section("premium")
 async def premium_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    telegram_only(ctx)
     if data.action == "list":
         return await list_panel(ctx)
     if data.action == "owed":

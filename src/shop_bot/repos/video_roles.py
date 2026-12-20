@@ -14,9 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan, VideoStarterSlot
-from shop_bot.db.models.videos import ROLES, VideoDiscordSource, VideoLink
+from shop_bot.db.models.videos import ROLES, VideoLink
 from shop_bot.repos.video_aliases import from_channel
-from shop_bot.services.identity import Platform
 
 REGULAR, STARTER, PREMIUM = ROLES
 
@@ -45,23 +44,6 @@ def starter() -> ColumnElement[bool]:
 
 def premium() -> ColumnElement[bool]:
     return VideoLink.channel_role == PREMIUM
-
-
-def deliverable(platform: Platform) -> ColumnElement[bool]:
-    """Links a buyer of this messenger can be sold: Discord buyers get the ones with a Discord
-    source, Telegram buyers every other."""
-    has = (
-        select(VideoDiscordSource.link_id)
-        .where(VideoDiscordSource.link_id == VideoLink.id)
-        .exists()
-    )
-    return has if platform == "dc" else ~has
-
-
-def ordinary(platform: Platform) -> ColumnElement[bool]:
-    """The ordinary sale of a messenger. Telegram premium has no Discord source, so a delivery
-    filter alone would let it through: the role check is part of every ordinary read."""
-    return regular() & deliverable(platform)
 
 
 def stronger(first: str, second: str) -> str:

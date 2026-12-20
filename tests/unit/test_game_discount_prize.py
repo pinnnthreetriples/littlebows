@@ -4,7 +4,6 @@ touches it, the other prizes keep their chances and colours, and everyone reads 
 import pytest
 
 from shop_bot.db.models.games import GamePrize
-from shop_bot.discord_ui.views.wheel import _result_lines
 from shop_bot.handlers.admin.admin_lists import prize_icons
 from shop_bot.handlers.admin.game_ask import parse_prize, prize_line, videos_word
 from shop_bot.repos.uow import Uow
@@ -109,13 +108,6 @@ def test_the_admin_types_and_reads_a_discount() -> None:
     assert prize_line(0, 8, 100, None, 0, True, 25) == "Скидка 25% · вес 8 · 8.0%"
     assert prize_line(0, 8, 100, "Супер", 0, True, 25) == "Супер (скидка 25%) · вес 8 · 8.0%"
     assert prize_icons(0, 0, 25) == "🏷 25%" and prize_icons(0, 0) == "❌"
-
-
-def test_discord_tells_about_a_won_discount() -> None:
-    body = {"videos": 0, "won_tries": 0, "discount": 25, "product_name": "Скидка 25%"}
-    text = _result_lines(body | {"streak_bonus": 0, "tries": 2}, ["Пусто", "Скидка 25%"], 1)
-    assert "🎉 Выпало: Скидка 25%" in text and "Пусто. В следующий раз" not in text
-    assert "Действует 24 часа на любое количество обычных видео" in text
 
 
 async def test_the_editor_makes_a_prize_a_discount_and_back(uow: Uow) -> None:
