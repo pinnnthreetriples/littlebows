@@ -26,5 +26,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PW_CHROME || undefined, args: [...GL, "--enable-precise-memory-info", "--js-flags=--expose-gc"] },
     deviceScaleFactor: 1,
     viewport: { width: 390, height: 844 },
+    // a failed test keeps its trace (CI uploads test-results/ when a shard fails)
+    trace: "retain-on-failure",
   },
 });

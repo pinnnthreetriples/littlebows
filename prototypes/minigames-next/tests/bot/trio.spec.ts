@@ -2,7 +2,7 @@
 // no name, no address reaches the page); a tap on a chest sends that chest's number, the page shows what the server
 // answered; «ОТКРЫТЬ ВСЕ» refused for too few stars opens the top-up sheet and asks the server nothing more by itself.
 import { test, expect, type Page } from "@playwright/test";
-import { home, installTelegram, json, mockServer, openGame, playBody, texts, watch } from "./tg";
+import { backHome, home, installTelegram, json, mockServer, openGame, playBody, texts, watch } from "./tg";
 
 const CHESTS = playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840 } });
 const NO_STARS = { error: "no_stars", message: "Не хватает звёзд. Пополните счёт." };
@@ -76,12 +76,7 @@ for (const [action, word] of [["one", null], ["all", "ОТКРЫТЬ ВСЕ"], [
     const back = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ").toUpperCase() === "К КОЛЕСУ")!;
     await page.mouse.click(back.x + back.w / 2, back.y + back.h / 2);
     // from the wheel back to the home
-    const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
-    for (let i = 0; i < 4 && (await depth()) > 1; i++) {
-      await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
-      await page.waitForTimeout(2000);
-    }
-    await expect.poll(depth).toBe(1);
+    await backHome(page);
     await home(page);
     // the home comes back with its camera keys: the plate shows once that return has played (slow on CI)
     await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["СКИДКА −50%"]);
