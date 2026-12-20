@@ -35,7 +35,7 @@ class Pin:
         """True when the newest differs from ours; None when either side is unknown."""
         if "?" in (self.ours, self.newest):
             return None
-        return self.ours != self.newest
+        return self.ours != self.newest  # «a|b» (the files disagree) never equals a version
 
 
 def fetch(url: str) -> str:
@@ -46,15 +46,16 @@ def fetch(url: str) -> str:
     return answer.text
 
 
-def found(pattern: str, path: str) -> str:
-    """The first group of `pattern` in the file, or «?»."""
-    file = ROOT / path
-    m = (
-        re.search(pattern, file.read_text(encoding="utf-8"), re.MULTILINE)
-        if file.exists()
-        else None
-    )
-    return m.group(1) if m else "?"
+def found(pattern: str, *paths: str) -> str:
+    """Every value of `pattern`'s first group in the files (globs allowed): the one value, «?» when there is
+    none, and «a|b» when the files disagree (a half-done bump), which always counts as behind."""
+    values: set[str] = set()
+    for path in paths:
+        for file in sorted(ROOT.glob(path)):
+            values.update(re.findall(pattern, file.read_text(encoding="utf-8"), re.MULTILINE))
+    if not values:
+        return "?"
+    return "|".join(sorted(values))
 
 
 def safely(source: Callable[[], str]) -> str:
@@ -86,8 +87,9 @@ def node_same_line(releases: list[dict], ours: str) -> str:
 
 
 def node_lts_major(releases: list[dict]) -> str:
-    """The newest long-term-support major (what CI's plain `node-version: 22` should follow)."""
-    return next(r["version"].lstrip("v").split(".")[0] for r in releases if r.get("lts"))
+    """The newest long-term-support major (what CI's plain `node-version: 22` should follow). The list is sorted
+    by date, and an older line's security release can be newer than the newest line's last one: take the max."""
+    return str(max(int(r["version"].lstrip("v").split(".")[0]) for r in releases if r.get("lts")))
 
 
 PYTHON_VERSIONS = (
@@ -121,7 +123,7 @@ def pins(get: Fetch = fetch) -> list[Pin]:
         Pin(
             "aislop",
             ".github/workflows/ci.yml, AGENTS.md",
-            found(r"aislop@([\d.]+)", ".github/workflows/ci.yml"),
+            found(r"aislop@([\d.]+)", ".github/workflows/ci.yml", "AGENTS.md"),
             safely(lambda: npm_latest(get, "aislop")),
         ),
         Pin(
@@ -145,11 +147,11 @@ def pins(get: Fetch = fetch) -> list[Pin]:
         Pin(
             "Python (CI)",
             ".github/workflows/*.yml",
-            found(r'python-version:\s*"([\d.]+)"', ".github/workflows/ci.yml"),
+            found(r'python-version:\s*"([\d.]+)"', ".github/workflows/*.yml"),
             safely(lambda: python_latest_minor(get)),
         ),
         Pin(
-            "telegram-bot-api",
+            "telegram-bot-api (version only)",
             "deploy/bot-api/PIN",
             found(r"^VERSION=([\d.]+)", "deploy/bot-api/PIN"),
             safely(lambda: bot_api_version(get)),

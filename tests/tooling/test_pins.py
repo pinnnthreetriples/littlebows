@@ -21,8 +21,9 @@ ANSWERS = {
     "https://nodejs.org/dist/index.json": json.dumps(
         [
             {"version": "v27.1.0", "lts": False},
-            {"version": "v26.3.0", "lts": "Jod"},
+            # an older line's security release, newer by date than the newest line's last one
             {"version": "v24.99.0", "lts": "Krypton"},
+            {"version": "v26.3.0", "lts": "Jod"},
         ]
     ),
     pins.PYTHON_VERSIONS: json.dumps(
@@ -50,7 +51,7 @@ def test_every_pin_is_read_from_our_files() -> None:
         "Node (game)",
         "Node (aislop job)",
         "Python (CI)",
-        "telegram-bot-api",
+        "telegram-bot-api (version only)",
     }
     assert all(p.ours != "?" for p in found.values()), found
 
@@ -61,10 +62,10 @@ def test_newest_versions_are_compared() -> None:
     assert found["pip-audit"].behind is False
     # our major line, not the newest major: 24.x stays 24.x
     assert found["Node (game)"].newest == "24.99.0"
-    # the plain `node-version` of CI follows the newest long-term-support major
+    # the plain `node-version` of CI follows the newest long-term-support major, not the latest by date
     assert found["Node (aislop job)"].newest == "26"
     assert found["Python (CI)"].newest == "3.99"
-    assert found["telegram-bot-api"].newest == "99.1"
+    assert found["telegram-bot-api (version only)"].newest == "99.1"
 
 
 def test_a_source_that_fails_is_unknown_not_an_error() -> None:
@@ -80,3 +81,13 @@ def test_report_lists_every_pin() -> None:
     text = pins.report(pins.pins(fake), markdown=True)
     assert text.count("\n| ") == 7  # the header and six pins
     assert "| aislop |" in text and "behind" in text
+
+
+def test_files_that_disagree_count_as_behind(tmp_path, monkeypatch) -> None:
+    (tmp_path / "ci.yml").write_text("run: npx --yes aislop@0.13.1 ci\n", encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("npx --yes aislop@0.14.0 ci\n", encoding="utf-8")
+    monkeypatch.setattr(pins, "ROOT", tmp_path)
+    ours = pins.found(r"aislop@([\d.]+)", "ci.yml", "AGENTS.md")
+    assert ours == "0.13.1|0.14.0"
+    assert pins.Pin("aislop", "", ours, "0.14.0").behind is True
+    assert pins.found(r"aislop@([\d.]+)", "missing.yml") == "?"
