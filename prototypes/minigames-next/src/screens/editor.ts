@@ -7,7 +7,7 @@ import gsap from "gsap";
 import { Container, Rectangle, type FederatedPointerEvent } from "pixi.js";
 import { acquire, release } from "../core/assets";
 import type { Layout } from "../core/layout";
-import { onFrame } from "../core/loop";
+import { onFrame, setIdle } from "../core/loop";
 import { back, depth, go, popOverlay, pushOverlay, register, top, type Scene } from "../core/nav";
 import { onCancel } from "../core/pointer";
 import { scrolls } from "../core/probe";
@@ -314,9 +314,12 @@ class Editor implements Scene {
   };
 
   // ------------------------------------------------------------------ life
+  /** the page stands: its ambient loops at 30 frames a second (core/loop.ts) */
+  private quiet = (): boolean => !this.dragging && this.target === null && Math.abs(this.vel) <= M.scroll.minVel;
+
   enter(): void {
     this.ribbon.setText(tk("editor.title"));
-    this.stops.push(onFrame(this.frame));
+    this.stops.push(onFrame(this.frame), setIdle(this.quiet));
     window.addEventListener("wheel", this.wheel, { passive: true });
     this.stops.push(() => window.removeEventListener("wheel", this.wheel));
     this.scroll = 0;

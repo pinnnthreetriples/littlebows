@@ -47,11 +47,15 @@ export function bakeParts<K extends string>(list: Record<K, [ArtName, number] | 
 }
 
 /** Immediate-mode drawing of parts with a canvas-like matrix stack. */
+/** how deep save() may nest; a frame's matrices live in one preallocated array (no array per save, no garbage per frame) */
+const DEPTH = 16;
+const CELLS = 6; // not-look: cells of a 2D matrix
 export class Painter {
   private n = 0;
   private g = 0;
-  private stack: number[][] = [];
-  private m = [1, 0, 0, 1, 0, 0];
+  private stack = new Float64Array(DEPTH * CELLS);
+  private sp = 0;
+  private m = new Float64Array([1, 0, 0, 1, 0, 0]);
   private glowAlpha = 0;
   alpha = 1;
   /** when set, every normal part's box (without its shadow margin) is added to it: how big a drawing really is */
@@ -61,8 +65,8 @@ export class Painter {
   begin(): void {
     this.n = 0;
     this.g = 0;
-    this.m = [1, 0, 0, 1, 0, 0];
-    this.stack.length = 0;
+    this.m.set(IDENTITY);
+    this.sp = 0;
     this.glowAlpha = 0;
   }
   end(): void {
@@ -71,10 +75,17 @@ export class Painter {
     for (let i = this.g; i < b.length; i++) b[i].visible = false;
   }
   save(): void {
-    this.stack.push(this.m.slice());
+    if (this.sp >= DEPTH) throw new Error("Painter: save() nested too deep");
+    this.stack.set(this.m, this.sp * CELLS);
+    this.sp++;
   }
   restore(): void {
-    this.m = this.stack.pop() ?? [1, 0, 0, 1, 0, 0];
+    if (this.sp === 0) {
+      this.m.set(IDENTITY);
+      return;
+    }
+    this.sp--;
+    this.m.set(this.stack.subarray(this.sp * CELLS, this.sp * CELLS + CELLS));
   }
   translate(x: number, y: number): void {
     const m = this.m;
@@ -139,6 +150,7 @@ export class Painter {
   }
 }
 const MAT = new Matrix();
+const IDENTITY = [1, 0, 0, 1, 0, 0];
 
 /** the picture alone, cut out of its atlas page, before it is drawn smaller */
 const cut = document.createElement("canvas");

@@ -12,13 +12,14 @@
   // the same files the game will ask for (core/quality.ts): sharp ones for a strong phone
   var mem = navigator.deviceMemory, cls = (/Telegram-Android\/[^(]*\([^)]*;\s*(LOW|AVERAGE|HIGH)\)/i.exec(ua) || [])[1];
   cls = cls && cls.toUpperCase();
-  var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4;
+  var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4, lite = want ? want === "lite" : mem <= 2;
   var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
   var left = 2; // the curtain and the portal show together
   [].forEach.call(root.querySelectorAll(".full"), function (im) {
     im.onload = function () { if (--left) return; root.classList.add("art"); go(); };
     im.setAttribute("fetchpriority", "high");
-    im.src = D.art + im.dataset.p + (sharp ? "@2x" : "") + ".webp";
+    // Low keeps its art sharp but for its soft pictures (design/tokens.ts quality.low.soft); Lite takes every picture at 1x
+    im.src = D.art + im.dataset.p + (sharp || (!lite && D.soft.indexOf(im.dataset.p) < 0) ? "@2x" : "") + ".webp";
   });
 
   // the place of ui/pixi/backdrop.ts (Backdrop.place, the foyer)

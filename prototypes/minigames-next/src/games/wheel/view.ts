@@ -198,6 +198,9 @@ export class WheelView {
   constructor(prizes: Prize[], opts: WheelOpts = {}) {
     this.prizes = prizes;
     this.opts = opts;
+    // nothing in the wheel listens (its grab and its hub's tap are pads of the scenes): a finger's move is not tested
+    // against its hundreds of pictures (eventFeatures.globalMove tests the stage on every move)
+    this.root.eventMode = "none";
     this.g = geometry(prizes.length);
     this.rigP = new Painter(this.rigN, this.rigG);
     this.wonP = new Painter(this.wonN, this.wonG);
@@ -514,7 +517,7 @@ export class WheelView {
 
     // ---- disc and its ghosts
     this.disc.rotation = S.theta;
-    const gf = S.blur / LK.update.k22, n = Math.min(this.ghosts.length, Math.ceil(gf));
+    const gf = S.blur / LK.update.k22, n = Math.min(this.ghosts.length, Q[quality()].ghosts, Math.ceil(gf));
     const gsp = LK.update.k24 * LK.update.k23 * (Math.sign(S.omega) || 1);
     this.ghosts.forEach((s, i) => {
       s.visible = i < n;

@@ -149,19 +149,22 @@ export const budget = {
   lobby: { drawCalls: 25, fullscreenLayers: 3, filters: 0, jsP95: 4 },
   spin: { drawCalls: 40, fullscreenLayers: 4, filters: 1, jsP95: 6 },
   bigWin: { drawCalls: 70, fullscreenLayers: 6, filters: 2, jsP95: 8 },
-  textureMiB: { ultra: 80, high: 80, low: 48, lite: 32 },
+  // Low is a 4 GB phone's level with High's sharp art since 2026-12-20 (quality.low): its budget is High's; Lite keeps 32
+  textureMiB: { ultra: 80, high: 80, low: 80, lite: 32 },
   maxResolution: 2,
 } as const;
 export type BudgetKind = "lobby" | "spin" | "bigWin";
 
-/** Quality levels: what each may spend. Never touches readability, sizes, mechanic timings or results. */
+/** Quality levels: what each may spend. Never touches readability, sizes, mechanic timings or results.
+ *  `ghosts`: the wheel's motion-blur copies at full speed; `soft`: big soft pictures (velvet, sky, rays) loaded at 1x
+ *  while the rest of the art stays at 2x (the gold, the prizes, the buttons, the letters stay sharp). */
 export const quality = {
-  ultra: { resolution: 2, particles: 1, rays: 1, artRes: 2, lampsLit: 1 },
-  high: { resolution: 2, particles: 0.7, rays: 0.75, artRes: 2, lampsLit: 1 },
-  // Low draws the screen at 2× like High (1.5× smeared every letter on 2.75× Android screens, owner 2026-12-14);
-  // it still saves on pictures, particles and rays
-  low: { resolution: 2, particles: 0.45, rays: 0.5, artRes: 1, lampsLit: 1 },
-  lite: { resolution: 1, particles: 0.25, rays: 0.5, artRes: 1, lampsLit: 1 },
+  ultra: { resolution: 2, particles: 1, rays: 1, artRes: 2, lampsLit: 1, ghosts: 3, soft: [] as readonly string[] },
+  high: { resolution: 2, particles: 0.7, rays: 0.75, artRes: 2, lampsLit: 1, ghosts: 3, soft: [] as readonly string[] },
+  // Low is a 4 GB phone's level (Telegram's LOW and AVERAGE classes, a 720p Realme C51): the stage and the art as sharp as
+  // High (1x art on its 2x screen smeared every gold edge, 2026-12-20); it saves on effects and on the big soft pictures
+  low: { resolution: 2, particles: 0.35, rays: 0.5, artRes: 2, lampsLit: 1, ghosts: 1, soft: ["bg_far", "bg_frame", "bg_curtain", "nb_bg", "winrays", "rays_common", "rays_rare", "rays_epic"] as readonly string[] },
+  lite: { resolution: 1, particles: 0.25, rays: 0.5, artRes: 1, lampsLit: 1, ghosts: 1, soft: [] as readonly string[] },
 } as const;
 export type Quality = keyof typeof quality;
 

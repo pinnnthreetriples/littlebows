@@ -25,6 +25,7 @@ export class Emitter extends Container {
   private t = 0;
   constructor(public additive = false) {
     super({ label: "particles" });
+    this.eventMode = "none";
   }
   get count(): number {
     return this.live.length;

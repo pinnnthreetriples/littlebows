@@ -1,6 +1,9 @@
 // THE loop. GSAP's ticker is the only requestAnimationFrame of the page; every frame it runs our frame systems
 // (time-based loops, particles, telemetry) and then renders the one Pixi stage. Pixi's own tickers are stopped and
 // stepped from here, so hover checks and texture GC still run without a second rAF. Nobody else renders.
+// Pace (heat): never above 60 frames a second (a 90/120 Hz screen gets every other frame); a scene that allows it (setIdle)
+// drops to 30 once nothing decisive moves and no finger touched the screen for a while; a resting picture (setRest) or a
+// covered stage runs its clocks slower still. A touch brings the full pace back at once.
 import gsap from "gsap";
 import { Ticker, type Application } from "pixi.js";
 
@@ -17,6 +20,26 @@ let renderPaused = false;
 const REST_MS = 250;
 let resting: (() => boolean) | null = null;
 let drawnAt = 0;
+/** the pace while something decisive moves or a finger is on the screen; idle and resting paces (frames a second) */
+const ACTIVE_FPS = 60;
+const IDLE_FPS = 30;
+const REST_FPS = 20;
+/** no touch for this long (ms) before an idle scene slows down */
+const IDLE_AFTER_MS = 1800;
+/** finite tweens are looked for this often (ms): a walk over GSAP's timeline is not for every frame */
+const TWEEN_CHECK_MS = 120;
+let fps = ACTIVE_FPS;
+/** when the next frame is due (ms on the page's clock) */
+let due = 0;
+/** the screen's own frame interval, smoothed (ms): a frame is drawn when it is due within less than half of it */
+let screenMs = 1000 / ACTIVE_FPS;
+let rafAt = 0;
+let lastAt = 0;
+let stirredAt = -Infinity;
+let holds = 0;
+let idleOk: (() => boolean) | null = null;
+let tweenAt = -Infinity;
+let tweenBusy = false;
 /** tests: a frozen clock (every system sees the same moment, no time passes) for keyframe snapshots */
 let frozen: number | null = null;
 export function freezeAt(ms: number | null): void {
@@ -37,9 +60,92 @@ export function setProbe(p: Probe): void {
   probe = p;
 }
 
-function tick(_time: number, deltaMs: number): void {
+/** A finger touched the screen (or something asked for the full pace): 60 frames a second from this frame on. */
+export function stir(): void {
+  stirredAt = performance.now();
+  if (fps !== ACTIVE_FPS) {
+    fps = ACTIVE_FPS;
+    due = 0;
+  }
+}
+/** Something decisive moves (a spin, a win, a transition): the full pace until the returned release is called. */
+export function hold(): () => void {
+  holds++;
+  stir();
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    holds--;
+    stirredAt = performance.now();
+  };
+}
+/** The scene says whether nothing but its ambient loops moves now: then, after a while without a touch, it is drawn at
+ *  30 frames a second. Returns the remover, which clears only this scene's check (the scene that comes in sets its own
+ *  before the one going out leaves). */
+export function setIdle(quiet: () => boolean): () => void {
+  idleOk = quiet;
+  stir();
+  return () => {
+    if (idleOk === quiet) idleOk = null;
+  };
+}
+/** No touch, no hold and no finite tween for `ms`: what a resting screen's own check starts from. */
+export const quietFor = (ms: number): boolean => holds === 0 && performance.now() - stirredAt > ms && !tweening(performance.now());
+/** The current pace is the full one (the adaptive quality reads frame times only then). */
+export const fullPace = (): boolean => fps === ACTIVE_FPS;
+
+/** A GSAP tween with an end runs now (a tween that repeats forever, or sits in a timeline that does, is ambient). */
+function tweening(now: number): boolean {
+  if (now - tweenAt < TWEEN_CHECK_MS) return tweenBusy;
+  tweenAt = now;
+  tweenBusy = false;
+  const root = gsap.globalTimeline;
+  for (const t of root.getChildren(true, true, false)) {
+    if (!t.isActive() || t.repeat() === -1) continue;
+    let p = t.parent, ambient = false;
+    while (p && p !== root) {
+      if (p.repeat() === -1) {
+        ambient = true;
+        break;
+      }
+      p = p.parent;
+    }
+    if (!ambient) {
+      tweenBusy = true;
+      break;
+    }
+  }
+  return tweenBusy;
+}
+
+function paceFor(now: number): number {
+  if (frozen !== null) return ACTIVE_FPS;
+  if (renderPaused || resting?.()) return REST_FPS;
+  if (holds === 0 && idleOk && now - stirredAt > IDLE_AFTER_MS && idleOk() && !tweening(now)) return IDLE_FPS;
+  return ACTIVE_FPS;
+}
+
+/** The pacing: the next deadline when a screen refresh at `real` is to be a frame, null when it is skipped. A frame comes
+ *  when it is due (a 120 Hz screen: every other one at 60); the deadline moves on by `gap`, so a 90 Hz screen still averages
+ *  60; a pause longer than a frame starts the count over. `screenMs`: the screen's own refresh interval. */
+export function nextDue(real: number, due: number, screenMs: number, gap: number, always = false): number | null {
+  if (!always && due && real < due - screenMs / 2) return null;
+  return !due || real - due > gap ? real + gap : due + gap;
+}
+
+function tick(): void {
   if (!app || lost) return;
-  const now = frozen ?? performance.now();
+  const real = performance.now();
+  if (rafAt) screenMs += (Math.min(Math.max(real - rafAt, 4), 50) - screenMs) * 0.1;
+  rafAt = real;
+  const gap = 1000 / fps;
+  const next = nextDue(real, due, screenMs, gap, frozen !== null);
+  if (next === null) return;
+  due = next;
+  const now = frozen ?? real;
+  const deltaMs = lastAt ? real - lastAt : gap;
+  lastAt = real;
   probe?.frameStart(now, deltaMs);
   // time is never counted in frames: a slow frame moves everything further, never slower
   const dt = frozen !== null ? 0 : Math.min(deltaMs, 100);
@@ -51,6 +157,11 @@ function tick(_time: number, deltaMs: number): void {
     app.render();
   }
   probe?.frameEnd(performance.now());
+  const want = paceFor(now);
+  if (want !== fps) {
+    fps = want;
+    due = real + 1000 / fps;
+  }
 }
 
 export function startLoop(a: Application): void {
@@ -62,6 +173,9 @@ export function startLoop(a: Application): void {
   }
   gsap.ticker.lagSmoothing(250, 33);
   gsap.ticker.add(tick);
+  // any touch, drag, wheel or key: the full pace in the same frame
+  const opts = { passive: true, capture: true };
+  for (const ev of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) addEventListener(ev, stir, opts);
 }
 
 /** The app went to the background or a scene covers everything: no frames at all. */
@@ -81,11 +195,13 @@ export function setContextLost(v: boolean): void {
 /** A DOM screen covers the whole stage: systems keep their clocks, the GPU rests. */
 export function setRenderPaused(v: boolean): void {
   renderPaused = v;
+  if (!v) stir();
 }
 /** While `still` says so, the picture on the screen is the one to draw again: the systems keep their clocks, the GPU rests
  *  (but for a few frames a second, so nothing can stay unseen). null: every frame is drawn. */
 export function setRest(still: (() => boolean) | null): void {
   resting = still;
+  stir();
 }
 export const isSleeping = (): boolean => sleeping;
 

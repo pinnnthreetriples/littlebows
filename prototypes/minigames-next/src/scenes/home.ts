@@ -7,7 +7,7 @@ import { Container, Graphics, RenderLayer, Sprite, type Texture } from "pixi.js"
 import type { Scene } from "../core/nav";
 import { activeScene, back, navBusy, pushOverlay, popOverlay, top } from "../core/nav";
 import { app } from "../core/app";
-import { onFrame } from "../core/loop";
+import { onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
@@ -289,6 +289,8 @@ class Home implements Scene {
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
     this.turboTop.addChild(this.turbo.meter);
     this.turboTop.eventMode = "none";
+    // light and particles only: never hit-tested
+    for (const c of [this.burst, this.vig, this.fx, this.front]) c.eventMode = "none";
     // the turbo's salute: its sun of rays and fireworks behind the wheel; the wheel springs at its hit and when it cools
     this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
     this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
@@ -1031,6 +1033,14 @@ class Home implements Scene {
     }
   };
 
+  /** Nothing decisive moves: only the home's ambient loops (sway, lamps, halos). core/loop.ts then draws it at 30 frames a
+   *  second once no finger touched the screen for a while; a spin, a win, a chest, the camera, a drag or flying sparks keep 60. */
+  private quiet = (): boolean => {
+    const S = this.wheel.S;
+    return !this.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.win && !this.chestOpen && !this.dragging && !this.grab.held
+      && this.scroll.v === 0 && !navBusy() && this.fx.count === 0 && this.front.count === 0 && !(this.night?.moving ?? false);
+  };
+
   /** another scene stands over the home; its numbers wait */
   private covered = false;
   private stale = false;
@@ -1045,6 +1055,7 @@ class Home implements Scene {
     }
     this.bd.sleeping = false;
     this.stops.push(onFrame(this.frame), this.listenScroll());
+    this.stops.push(setIdle(this.quiet));
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
     preload("win", 3, ["rays_common"]);

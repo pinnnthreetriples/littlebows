@@ -6,7 +6,7 @@
 // tap takes the way in (fx/portal.ts); without one it stands dark and locked, a tap knocks and opens how a key is got.
 // Every look value: design/parts/slide.ts.
 import gsap from "gsap";
-import { Color, Container, Rectangle, Sprite } from "pixi.js";
+import { Container, Rectangle, Sprite } from "pixi.js";
 import { isLoaded } from "../core/assets";
 import { haptic } from "../core/telegram";
 import { ease, palette, touch } from "../design/tokens";
@@ -29,10 +29,17 @@ import { Sky } from "./homeSky";
 import { getWallet, keysShown } from "../services/game";
 
 const S = slideLook;
-const grey = (k: number): number => new Color([k, k, k]).toNumber();
+// colours as 0xRRGGBB numbers, mixed by channel in plain arithmetic: these run every frame of the slide (a Color object
+// per call made garbage the collector then stopped the frames for)
+const BYTE = 255;
+const chan = (k: number): number => Math.round(Math.min(1, Math.max(0, k)) * BYTE);
+const grey = (k: number): number => {
+  const v = chan(k);
+  return (v << 16) | (v << 8) | v; // not-look: channel shifts
+};
 const mixTint = (a: number, b: number, u: number): number => {
-  const x = new Color(a).toArray(), y = new Color(b).toArray();
-  return new Color([lerp(x[0], y[0], u), lerp(x[1], y[1], u), lerp(x[2], y[2], u)]).toNumber();
+  const ch = (sh: number): number => Math.round(lerp((a >> sh) & BYTE, (b >> sh) & BYTE, u));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0); // not-look: channel shifts
 };
 
 /** What the home tells the slide about its hero (page coordinates; the sky and the sweep are on the screen). */
