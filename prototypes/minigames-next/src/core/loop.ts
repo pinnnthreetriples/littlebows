@@ -127,6 +127,24 @@ function tweening(now: number): boolean {
   return tweenBusy;
 }
 
+/** Why the scene is not drawn at the idle pace now (the checks: tests/perf/gpu.spec.ts): held, touched lately, the scene's
+ *  own check, the finite tweens that run (their targets' labels). Probe only: walks the whole timeline. */
+export function paceWhy(): { fps: number; holds: number; sinceTouchMs: number; sceneQuiet: boolean | null; tweens: string[] } {
+  const root = gsap.globalTimeline, tweens: string[] = [];
+  for (const t of root.getChildren(true, true, false)) {
+    if (!t.isActive() || t.repeat() === -1) continue;
+    let p = t.parent, ambient = false;
+    while (p && p !== root) {
+      if (p.repeat() === -1) ambient = true;
+      p = p.parent;
+    }
+    if (ambient) continue;
+    const targets = ((t as gsap.core.Tween).targets?.() ?? []) as { label?: string; constructor?: { name?: string } }[];
+    tweens.push(`${t.duration().toFixed(2)}s ${targets.map((x) => x?.label || x?.constructor?.name || typeof x).join(",") || "timeline"} ${Object.keys(t.vars).join(",")}`);
+  }
+  return { fps, holds, sinceTouchMs: Math.round(performance.now() - stirredAt), sceneQuiet: idleOk ? idleOk() : null, tweens };
+}
+
 function paceFor(now: number): number {
   if (frozen !== null) return ACTIVE_FPS;
   if (renderPaused || resting?.()) return REST_FPS;

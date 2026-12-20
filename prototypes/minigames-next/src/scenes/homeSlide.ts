@@ -27,6 +27,7 @@ import { HomeDoor } from "./homeDoor";
 import { EdgeTab, KeyTag } from "./homeNightCta";
 import { Sky } from "./homeSky";
 import { getWallet, keysShown } from "../services/game";
+import { skipWhenClear } from "../ui/pixi/clear";
 
 const S = slideLook;
 // colours as 0xRRGGBB numbers, mixed by channel in plain arithmetic: these run every frame of the slide (a Color object
@@ -144,6 +145,7 @@ export class NightSlide {
     this.ring.anchor.set(0.5);
     this.ring.blendMode = "add";
     this.ring.alpha = 0;
+    skipWhenClear(this.ring);
     this.below.addChild(this.back, this.door, this.ring);
     // the tap zone (page coordinates; its area is the door's, set by the layout)
     pressable(this.zone, () => this.tapDoor(), { scale: 1 });

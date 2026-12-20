@@ -11,6 +11,7 @@ import { roomLook } from "../design/parts/room";
 import { haloNight, glow as glowTex } from "../fx/textures";
 import { portalLook } from "../design/parts/portal";
 import { atlasPiece } from "../ui/pixi/atlas";
+import { skipWhenClear } from "../ui/pixi/clear";
 
 /** The door of the secret room and the flight through it (old shell/door.js). Built once the room bundle is in. */
 export class HomeDoor extends Container {
@@ -86,6 +87,7 @@ export class HomeDoor extends Container {
     this.holeHalo.anchor.set(0.5);
     this.holeHalo.width = this.holeHalo.height = L.hole.halo / k;
     this.holeHalo.blendMode = "add";
+    skipWhenClear(this.holeHalo);
     const ring = new Sprite(name("dr2_lock_ring"));
     const star = new Sprite(name("dr2_lock_star"));
     for (const [s, w] of [[ring, P.lock.ring], [star, P.lock.star]] as const) {
@@ -99,6 +101,7 @@ export class HomeDoor extends Container {
     this.lockFlash.tint = palette[D.locked.knock.flash];
     this.lockFlash.width = this.lockFlash.height = D.locked.knock.flashSize;
     this.lockFlash.alpha = 0;
+    skipWhenClear(this.lockFlash);
     this.hole.addChild(this.holeHalo, ring, star, this.lockFlash);
     // the lock's own four rubies glow like the frame's
     for (const [fx0, fy0] of P.lockRubies) {
