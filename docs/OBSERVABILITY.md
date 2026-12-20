@@ -135,8 +135,9 @@ Telegram ID и IP нет, страна по IP не определяется. П
 2. **Project settings**:
    - **Autocapture**, **Heatmaps**, **Session replay**, **Surveys**: выключить (они для скрипта на сайте,
      которого у нас нет, но так ничего не включится случайно);
-   - **IP data capture** → **Discard client IP data**: включить;
-   - **Person profiles** → **Identified only** (наш сервер профилей и так не создаёт).
+   - **Settings → Project → IP data capture configuration** → **Discard client IP data**: включить
+     (наши события приходят с сервера, так что PostHog видит только адрес VPS, но хранить и его незачем).
+   Профили людей включать не нужно: сервер помечает каждое событие как анонимное (`process_person_profile: false`).
 3. **Project settings → Project token**: скопируйте ключ (начинается с `phc_`).
 4. На сервере в `/opt/littlebows/app/.env` добавьте строку (нужен и `ANALYTICS_SALT` из раздела 5):
    ```
