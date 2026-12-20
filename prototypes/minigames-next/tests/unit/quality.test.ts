@@ -3,6 +3,9 @@
 // adaptive step's rules: a steady 30 fps phone is not janky, a hot one (slow but even frames) is.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// the frame loop (and with it pixi.js and gsap, seconds to load in a unit test) is not what these rules are about
+vi.mock("../../src/core/loop", () => ({ fullPace: () => true, onFrame: () => () => undefined }));
+
 const ANDROID = "Mozilla/5.0 (Linux; Android 13; RMX3830) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
 const tg = (cls: string) => `${ANDROID} Telegram-Android/11.5.3 (Realme RMX3830; Android 13; SDK 33; ${cls})`;
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
