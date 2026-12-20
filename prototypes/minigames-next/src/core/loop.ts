@@ -92,7 +92,9 @@ export function setIdle(quiet: () => boolean): () => void {
 }
 let idleWaiters: (() => void)[] = [];
 /** Resolves once the screen rests (drawn at the idle pace): its entrance is over and nobody touches it. What can wait for
- *  that (main.ts: the pieces of the screens not opened yet) does not compete with the first seconds. */
+ *  that (main.ts: the pieces of the screens not opened yet) does not compete with the first seconds. It waits as long as
+ *  the screen keeps moving (a held finger, a spin) and while time is frozen (the checks): nothing is lost by that, a screen
+ *  opened first loads its own piece on the spot. */
 export function untilIdle(): Promise<void> {
   return fps === IDLE_FPS ? Promise.resolve() : new Promise((r) => idleWaiters.push(r));
 }

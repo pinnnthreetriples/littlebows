@@ -274,14 +274,15 @@ export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
 }
 
 /** Taps the middle of the first canvas text matching `re` (the canvas has no DOM to click), once it holds still: a text
- *  still sliding in, or pushed down by a row just added, is tapped where it stops, not where it was a moment ago. */
+ *  still sliding in, or pushed down by a row just added, is tapped where it stops, not where it was a moment ago. A text
+ *  that only breathes or bobs a little (a pulsing button) moves less than `STILL_PX` and counts as still. */
+const STILL_PX = 2;
 export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise<void> {
-  let hit: TextReport | undefined, was = "";
+  let hit: TextReport | undefined, was: TextReport | undefined;
   await expect.poll(async () => {
     hit = (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off);
-    const at = hit ? `${Math.round(hit.x)},${Math.round(hit.y)},${Math.round(hit.w)}` : "";
-    const still = !!hit && at === was;
-    was = at;
+    const still = !!hit && !!was && [hit.x - was.x, hit.y - was.y, hit.w - was.w, hit.h - was.h].every((d) => Math.abs(d) <= STILL_PX);
+    was = hit;
     return still;
   }, { timeout, intervals: [150], message: `a text ${re} on the stage, holding still` }).toBe(true);
   await page.mouse.click(hit!.x + hit!.w / 2, hit!.y + hit!.h / 2);
