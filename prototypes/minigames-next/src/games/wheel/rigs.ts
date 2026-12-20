@@ -7,15 +7,62 @@ import { Container } from "pixi.js";
 import { bakeParts, Painter, type Part } from "../../ui/pixi/painter";
 import { rigsLook } from "../../design/parts/rigs";
 import { bell, clamp01, D2R, inCubic, outBack, outCubic, ring, TAU } from "../../fx/curves";
+import { probeHook } from "../../core/probe";
 const LK = rigsLook;
 
 const LIST = rigsLook.parts;
 type K = keyof typeof LIST;
+type Src = Record<K, [import("../../design/art").ArtName, number]>;
+/** the parts the rig being drawn takes: the wheel's own (`BASE`), or the set of a prize shown bigger (`fineParts`) */
 let P: Record<K, Part> | null = null;
+let BASE: Record<K, Part> | null = null;
 /** Bakes the parts once (needs the core bundle). */
 export function rigParts(): Record<K, Part> {
-  if (!P) P = bakeParts(LIST as unknown as Record<K, [import("../../design/art").ArtName, number]>);
-  return P;
+  if (!BASE) BASE = bakeParts(LIST as unknown as Src);
+  return BASE;
+}
+
+// A prize shown bigger than on the wheel (the win window's: 1.2–1.45 times) stretched the wheel's parts over more
+// pixels than they have, and every edge of it was soft (owner 2026-12-20: «подарки нечёткие»). Such a prize takes its
+// parts from a set baked at its own size. A set starts as the wheel's own parts and its rig's parts are replaced one
+// by one (`fineSteps`: a step a frame while nothing moves, or all at once as the window is built), so a part is never
+// baked in the middle of the show: one not replaced yet is drawn from the wheel's.
+// The atlas cannot give a piece back, so the sets stay for the session: one per size step, only the parts of the rigs
+// that were won (all of them at one size: about one atlas page).
+/** every part a rig draws at any moment of its show (tests/e2e/rig-parts.spec.ts holds the lists to the code) */
+const RIG_PARTS: Record<Rig, readonly K[]> = {
+  clapper: ["body", "play", "stick", "spark"],
+  stack: ["body", "play", "stick", "spark"],
+  tag: ["ringp", "tag", "pct", "spark"],
+  tagBig: ["ringp", "tag", "pct", "coin", "spark"],
+  ticket: ["ticket", "arrow", "star"],
+  ticketFan: ["ticket", "arrow", "star"],
+  chest: ["box", "lid", "crown", "lks", "lkb", "lkh", "spark"],
+  emptyBox: ["ebox", "elid", "puff", "moth"],
+  starTicket: ["sticket", "bstar", "star", "spark"],
+  star: ["bstar", "spark"],
+  stars3: ["bstar", "spark"],
+  heap: ["sheap", "bstar", "scoin", "spark"],
+  jackpot: ["sheap2", "bstar", "crown", "scoin", "spark"],
+};
+const fine = new Map<number, { parts: Record<K, Part>; done: Set<K> }>();
+function fineSet(k: number): { parts: Record<K, Part>; done: Set<K> } {
+  let set = fine.get(k);
+  if (!set) fine.set(k, (set = { parts: { ...rigParts() }, done: new Set() }));
+  return set;
+}
+/** The size a prize's parts are baked at for a prize drawn `scale` times its wheel size: the next step up from it (a
+ *  few sets, not one for every window size), never under the wheel's own; each part then goes as far as its art has. */
+export const fineStep = (scale: number): number => Math.max(1, Math.min(LK.fine.max, Math.ceil(scale / LK.fine.grain - LK.fine.slack) * LK.fine.grain));
+/** What is left to bake of a rig's parts at size `k`, one part a step. */
+export function fineSteps(rig: Rig, k: number): (() => void)[] {
+  if (k <= 1) return [];
+  const set = fineSet(k), src = LIST as unknown as Src;
+  return RIG_PARTS[rig].filter((key) => !set.done.has(key)).map((key) => () => {
+    if (set.done.has(key)) return;
+    set.done.add(key);
+    set.parts[key] = bakeParts({ [key]: src[key] } as Src, k)[key];
+  });
 }
 
 type Fn = (c: Painter, tau: number, a: number, t: number) => void;
@@ -275,9 +322,10 @@ const RIGS: Record<Rig, Fn> = {
   jackpot: (c, u, a, t) => heap(c, u, a, t, true),
 };
 
-/** Draws one prize rig at the painter's current origin. */
-export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number): void {
-  rigParts();
+/** Draws one prize rig at the painter's current origin. `k`: with parts baked this many times finer (`fineStep`), for a
+ *  prize shown bigger than on the wheel. */
+export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number, k = 1): void {
+  P = k > 1 ? fineSet(k).parts : rigParts();
   c.save();
   if (rig === "chest") c.translate(0, -LK.if.k212);
   if (rig === "emptyBox") c.translate(0, -LK.if.k213);
@@ -285,6 +333,32 @@ export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number)
   RIGS[rig](c, tau, a, t);
   c.restore();
 }
+
+/** The check of RIG_PARTS (tests/e2e/rig-parts.spec.ts): every rig's whole show is played into nothing and the parts it
+ *  took that its list does not name are returned («chest: coin»). Empty: the lists are whole. */
+export function unlistedParts(): string[] {
+  const out = new Set<string>();
+  const n = new Container(), g = new Container();
+  const p = new Painter(n, g), base = rigParts();
+  for (const rig of Object.keys(RIG_PARTS) as Rig[]) {
+    const seen = new Proxy(base, { get: (o, key) => (RIG_PARTS[rig].includes(key as K) || out.add(`${rig}: ${String(key)}`), o[key as K]) });
+    for (let tau = 0; tau <= LK.fine.show; tau += LK.fine.tick) {
+      p.begin();
+      P = seen;
+      c0(p, rig, tau, tau * LK.fine.clock);
+    }
+  }
+  n.destroy({ children: true });
+  g.destroy({ children: true });
+  return [...out];
+}
+probeHook("unlistedRigParts", unlistedParts);
+const c0 = (c: Painter, rig: Rig, tau: number, t: number): void => {
+  c.save();
+  c.scale(rigScale[rig]);
+  RIGS[rig](c, tau, 1, t);
+  c.restore();
+};
 
 /** The box a rig really covers at rest (its parts without their shadows), in the units it is drawn in. Measured once. */
 const boxes = new Map<Rig, { x: number; y: number; w: number; h: number }>();

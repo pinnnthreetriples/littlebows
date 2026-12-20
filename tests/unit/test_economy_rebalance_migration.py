@@ -29,7 +29,7 @@ from shop_bot.services.seed_games_pool import PAID_WEIGHTS, PRIZES, TRY_PAID_WEI
 from shop_bot.services.seed_wallet import ROOM_SECTORS
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
-BEFORE, THIS = "zadiscorddrop", "zb1economy"
+BEFORE, THIS = "zb2antifraud", "zb1economy"
 PROD_POOL: tuple[tuple[int, int, int, int], ...] = (
     (0, 0, 0, 28),
     (1, 0, 0, 5),

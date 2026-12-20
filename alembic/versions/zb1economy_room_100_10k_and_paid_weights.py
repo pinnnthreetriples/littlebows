@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "zb1economy"
-down_revision = "zadiscorddrop"
+down_revision = "zb2antifraud"
 branch_labels = None
 depends_on = None
 

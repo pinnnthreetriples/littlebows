@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.shop import User
 from shop_bot.services.games import room
 from shop_bot.services.lifetime import utc_now
-from tests.webapp.conftest import auth, open_game
+from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, play
 from tests.webapp.test_game_discount_api import _game as discount_game
 from tests.webapp.test_game_discount_api import _play as play_discount
@@ -252,6 +252,10 @@ async def test_the_withdrawal_answers_fit_server_withdraw(
     state = await (await web.get("/api/state", headers=auth())).json()
     check(state["withdraw"], "ServerWithdraw")
     async with sessionmaker() as session:
+        from shop_bot.db.models.room import StarMove
+
+        session.add(StarMove(user_id=PLAYER, amount=50, kind="topup", ref=1))
+        session.add(StarMove(user_id=PLAYER, amount=-600, kind="spin", ref=1))
         await session.execute(
             update(User).values(withdraw_started_at=utc_now() - timedelta(days=30))
         )
