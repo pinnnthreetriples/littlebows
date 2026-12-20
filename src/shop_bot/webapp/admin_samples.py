@@ -14,7 +14,6 @@ from aiohttp import web
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import sample_files, sample_intake
 from shop_bot.services.errors import Notice
-from shop_bot.services.identity import is_discord
 from shop_bot.services.samples import clean_text, clean_title, move, sample_of, set_texts
 from shop_bot.webapp.admin_api import BAD, ID_DIGITS, MOVES, _id, _known
 from shop_bot.webapp.api import body_of
@@ -22,7 +21,6 @@ from shop_bot.webapp.keys import BOT, CONFIG, MAKER, UOW, USER_ID
 from shop_bot.webapp.samples_api import list_json
 
 logger = logging.getLogger(__name__)
-TELEGRAM_ONLY = "Видео для пробника присылают боту в Telegram."
 CANCEL = AdmCb(section="samples", action="cancel").pack()
 
 
@@ -38,8 +36,6 @@ async def wait_file(request: web.Request) -> web.Response:
     kind = body.get("kind")
     if kind not in sample_intake.KINDS or (kind != "new") != ("id" in body):
         raise Notice(BAD)
-    if is_discord(user_id):
-        raise Notice(TELEGRAM_ONLY)
     title = (await sample_of(uow, _int_id(body["id"]))).title if kind != "new" else ""
     sample_id = _int_id(body["id"]) if kind != "new" else 0
     await sample_intake.set_wait(uow, user_id, kind, sample_id, time.time())

@@ -57,7 +57,6 @@ VIDEO_SCREENS: dict[str, dict] = {
         "rows": [
             [b("⭐ Оплатить звёздами", "sys:pay_stars", "success")],
             [b("💲 Оплатить CryptoBot", "sys:pay_crypto", "primary")],
-            [b("💲 Оплатить криптой", "sys:pay_heleket", "primary")],  # Discord only
             [b("🎁 Получить бесплатно", "sys:pay_free", "success")],  # only at a 100% promo code
             [b("🏷 Ввести промокод", "sys:promo_enter")],
             [b("✖️ Убрать промокод", "sys:promo_clear")],  # only while a promo code is applied
@@ -249,7 +248,6 @@ SCREENS: dict[str, dict] = {
         ),
         "rows": [
             [b("Играть", "slot:play")],
-            [b("🎡 Колесо удачи", "sys:wheel", "success")],  # Discord only
             [b("🎟 Купить попытки", "sys:tries")],
             [BACK_MAIN],
         ],
@@ -258,15 +256,6 @@ SCREENS: dict[str, dict] = {
         "title": "Идут технические работы",
         "text": "🛠 Идут технические работы\n\nСкоро вернёмся. Твои попытки сохранятся.",
         "rows": [[BACK_MAIN]],
-    },
-    "wheel_spin": {
-        "title": "Колесо удачи",
-        "text": "🎡 Колесо удачи",
-        "rows": [
-            [b("🔄 Крутить ещё", "sys:wheel", "success")],  # only while a try is left
-            [b("🎟 Купить попытки", "sys:tries")],
-            [BACK_GAMES],
-        ],
     },
     **LUCK_SCREENS,
     **PING_SCREENS,

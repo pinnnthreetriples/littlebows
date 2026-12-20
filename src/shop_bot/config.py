@@ -11,7 +11,6 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 MYMEMORY_PUBLIC = "https://api.mymemory.translated.net/"
 LOOPBACK = re.compile(r"http://(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}")
-OWNER_DISCORD_ID = 1076926540429926470  # the shop owner's Discord account
 
 
 @dataclass
@@ -28,26 +27,15 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     bot_token: SecretStr
-    # The Discord bot's token; empty means the Discord bot is off.
-    discord_bot_token: SecretStr | None = None
     # The owner's Telegram IDs, in the order written: the FIRST one is the main admin, the only
     # one who adds and removes the other admins in the bot (services/admins.py).
     admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=())
-    # The admins' Discord ids (snowflakes): a JSON list or a comma list in DISCORD_ADMIN_IDS. The
-    # first is the main admin in Discord; without the setting it is the owner's own account.
-    discord_admin_ids: Annotated[tuple[int, ...], NoDecode] = Field(default=(OWNER_DISCORD_ID,))
     admin_chat_id: int | None = None
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
     timezone: str = "Europe/Moscow"
 
     cryptobot_token: SecretStr | None = None
     cryptobot_api_base: str = ""
-
-    # Heleket (crypto payments in Discord). Both set: the method is available; either empty: the
-    # Discord payment screen says crypto payment is not configured yet.
-    heleket_merchant_id: str | None = None
-    heleket_api_key: SecretStr | None = None
-    heleket_api_base: str = "https://api.heleket.com"
 
     stars_bot_token: SecretStr | None = None
 
@@ -80,7 +68,7 @@ class Settings(BaseSettings):
     mymemory_email: str | None = None
     mymemory_api_base: str = MYMEMORY_PUBLIC
 
-    @field_validator("admin_ids", "discord_admin_ids", mode="before")
+    @field_validator("admin_ids", mode="before")
     @classmethod
     def _split_ids(cls, value: object) -> object:
         if isinstance(value, str) and value.strip().startswith("["):
@@ -96,8 +84,6 @@ class Settings(BaseSettings):
     @field_validator(
         "admin_chat_id",
         "cryptobot_token",
-        "heleket_merchant_id",
-        "heleket_api_key",
         "stars_bot_token",
         "turnstile_secret",
         mode="before",

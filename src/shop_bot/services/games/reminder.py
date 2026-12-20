@@ -84,8 +84,8 @@ async def _deliver(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | No
 
 
 async def _stock(uow: Uow) -> int:
-    """Videos on sale in either messenger: enough for the reminder to be worth sending to someone."""
-    return max(await capacity(uow), await uow.videos.count(platform="dc"))
+    """Videos on sale: enough for the reminder to be worth sending to someone."""
+    return await capacity(uow)
 
 
 async def send_reminders(uow: Uow, bot: Bot, config: Settings) -> int:

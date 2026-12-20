@@ -31,7 +31,7 @@ async def live_view(ctx: Ctx, screen: Screen) -> Rendered:
 
 
 def pending_media(pending: dict[str, Any]) -> Media | None:
-    """The media of a pending change; one stored without a kind (Discord's) is a photo."""
+    """The media of a pending change; one stored without a kind (an older one) is a photo."""
     if not pending.get("photo"):
         return None
     return Media(

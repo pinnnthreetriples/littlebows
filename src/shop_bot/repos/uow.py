@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.chests import ChestRepo
 from shop_bot.repos.deck import DeckRepo
-from shop_bot.repos.discord_users import DiscordUserRepo
 from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
@@ -48,7 +47,6 @@ class Uow:
         self.screens = ScreenRepo(session)
         self.admins = AdminRepo(session)
         self.users = UserRepo(session)
-        self.discord_users = DiscordUserRepo(session)
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)
         self.discounts = DiscountRepo(session)

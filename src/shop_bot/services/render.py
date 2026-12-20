@@ -57,7 +57,7 @@ class Rendered:
     # The menu under the chat. It rides on the screen's own message when that has no buttons;
     # otherwise a short note carries it (handlers/ui.py).
     reply_keyboard: ReplyKeyboardMarkup | None = None
-    # `photo` is the file id of a photo only (what Discord shows); a GIF or a video lives in
+    # `photo` is the file id of a photo only; a GIF or a video lives in
     # `media` alone. Either one given makes the other agree. A drawn picture (`Media.upload`)
     # has no file id yet, so `photo` stays empty for it.
     media: Media | None = None

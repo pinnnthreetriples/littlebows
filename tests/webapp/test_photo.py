@@ -11,7 +11,6 @@ from aiogram.methods import GetUserProfilePhotos
 from aiogram.types import PhotoSize, UserProfilePhotos
 from aiohttp.test_utils import TestClient
 
-from shop_bot.services.identity import DISCORD_MIN
 from tests.webapp.conftest import PLAYER, auth
 
 JPEG = b"\xff\xd8\xff\xe0 a photo"
@@ -78,14 +77,6 @@ async def test_telegram_failing_is_no_content(web: TestClient, telegram: dict[st
     telegram["photos"] = TelegramNetworkError(GetUserProfilePhotos(user_id=PLAYER), "down")
     r = await web.get("/api/photo", headers=auth())
     assert r.status == 204
-
-
-async def test_a_discord_player_is_not_asked_about(
-    web: TestClient, telegram: dict[str, Any]
-) -> None:
-    r = await web.get("/api/photo", headers=auth(DISCORD_MIN + 5))
-    assert r.status == 204
-    assert "user" not in telegram
 
 
 async def test_no_sign_in_no_photo(web: TestClient, telegram: dict[str, Any]) -> None:

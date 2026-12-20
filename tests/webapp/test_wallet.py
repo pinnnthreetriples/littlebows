@@ -141,7 +141,7 @@ async def test_an_own_amount_opens_an_invoice_for_exactly_that_many_stars(
         {"stars": 0},
         {"stars": "50"},
         {},
-        {"stars": 100, "method": "heleket"},
+        {"stars": 100, "method": "paypal"},
         {"stars": 100, "method": 1},
     ],
 )

@@ -2,7 +2,7 @@
 
 The page may show no pictures from other sites (its CSP), so the server fetches the player's newest
 profile photo through the bot and hands it over. No photo, a player who is not a Telegram one
-(Discord, a site guest) or Telegram failing all answer 204: the page then keeps the initial.
+(a site guest) or Telegram failing all answer 204: the page then keeps the initial.
 """
 
 import time
@@ -11,7 +11,7 @@ from collections import OrderedDict
 from aiogram.exceptions import TelegramAPIError
 from aiohttp import web
 
-from shop_bot.services.identity import is_discord, is_web_guest
+from shop_bot.services.identity import is_web_guest
 from shop_bot.webapp.keys import BOT, PHOTO_CACHE, USER_ID
 
 SIZE = 160  # px: the smallest of Telegram's sizes still sharp on the 60 px avatar of a 2x screen
@@ -45,7 +45,7 @@ def _cache_put(
 
 async def get_photo(request: web.Request) -> web.Response:
     user_id = request[USER_ID]
-    if is_discord(user_id) or is_web_guest(user_id):
+    if is_web_guest(user_id):
         return web.Response(status=NONE)
     cache = request.app[PHOTO_CACHE]
     hit, cached = _cache_get(cache, user_id)

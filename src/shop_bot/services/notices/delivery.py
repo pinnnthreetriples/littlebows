@@ -12,11 +12,10 @@ from shop_bot.db.models.notices import AutoNotice, NoticeSend
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
-from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.messages import edit_by_id, send
-from shop_bot.services.messenger import MessengerError, Unreachable, send_screen
+from shop_bot.services.messenger import MessengerError, Unreachable
 from shop_bot.services.notices.view import render, state, ticking
 from shop_bot.services.promo import SCOPES
 from shop_bot.services.render import Rendered
@@ -103,10 +102,7 @@ async def deliver(
     await uow.commit()
     message_id: int | None = None
     try:
-        if is_discord(user_id):
-            await send_screen(bot, user_id, screen)  # a Discord message is not edited later
-        else:
-            message_id = (await send(bot, user_id, screen)).message_id
+        message_id = (await send(bot, user_id, screen)).message_id
     except (TelegramAPIError, MessengerError) as error:
         await _failed(uow, entry, promo, user_id, error)
         return False

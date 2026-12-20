@@ -8,7 +8,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, guess, mark, t, using
-from shop_bot.webapp import discord_login
+from shop_bot.webapp import web_session
 from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
 
@@ -27,14 +27,11 @@ def _notice(message: str, status: int = 400) -> web.Response:
 
 
 def _web_user(request: web.Request, bot_token: str) -> tuple[WebUser, int | None]:
-    """Who is asking: a Telegram initData (`tma `) or a session (`dcs `) of the Discord login or
-    of the web chat. The second is the web chat session's version (None for the others)."""
+    """Who is asking: a Telegram initData (`tma `) or a session (`dcs `) of the web chat. The
+    second is the web chat session's version (None for initData)."""
     header = request.headers.get("Authorization", "")
-    if header.startswith(discord_login.SCHEME):
-        session = header[len(discord_login.SCHEME) :]
-        web_chat = session.startswith(f"{discord_login.WEB}.")
-        kind = discord_login.WEB if web_chat else discord_login.SESSION
-        claims = discord_login.verify(bot_token, kind, session)
+    if header.startswith(web_session.SCHEME):
+        claims = web_session.verify(bot_token, header[len(web_session.SCHEME) :])
         return WebUser(claims.user_id, "", None, None), claims.version
     init_data = header[len(SCHEME) :] if header.startswith(SCHEME) else ""
     return validate_init_data(init_data, bot_token), None

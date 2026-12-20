@@ -9,7 +9,7 @@ from shop_bot.db.models.premium import PremiumOffer
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue
-from shop_bot.discord_ui.layout import parse_custom_id
+from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.checkout import open_invoice
 from shop_bot.services.errors import Notice
@@ -186,6 +186,6 @@ async def test_the_payment_screen_offers_both_methods_and_no_promo_code(
         screen = await payment_screen(
             Uow(session), BOTH, recording_bot(), BUYER, "premium", offer_id, False
         )
-    shown = [parse_custom_id(b.callback) for r in screen.rows for b in r if b.callback]
-    assert [found[1] for found in shown if found] == ["pay_stars", "pay_crypto", "pay_back"]
+    shown = [SysCb.unpack(b.callback).name for r in screen.rows for b in r if b.callback]
+    assert shown == ["pay_stars", "pay_crypto", "pay_back"]
     assert "160" in screen.text and "Эксклюзив 7" in screen.text

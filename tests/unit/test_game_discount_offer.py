@@ -18,7 +18,6 @@ from shop_bot.services.game_discount_offer import (
 )
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.play import play
-from shop_bot.services.identity import DISCORD_MIN
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.personal_discount import SCENARIO
 from shop_bot.services.videos import CONFIRM
@@ -66,7 +65,7 @@ def _labels(screen) -> list[list[str]]:
 
 async def test_the_counts_start_with_five_and_show_what_is_saved(uow: Uow) -> None:
     await _won(uow)
-    deal = await deal_of(uow, USER, 25)
+    deal = await deal_of(uow, 25)
     assert [(o.count, o.price, o.was, o.hot) for o in deal.options] == [
         (5, "225⭐", "300⭐", True),
         (10, "450⭐", "600⭐", False),
@@ -74,9 +73,6 @@ async def test_the_counts_start_with_five_and_show_what_is_saved(uow: Uow) -> No
         (25, "1125⭐", "1500⭐", False),
     ]
     assert deal.tip == {"one": "15⭐", "many": "75⭐", "count": "5"}
-    in_dollars = await deal_of(uow, DISCORD_MIN + 1, 50)  # Discord pays no Stars
-    assert (in_dollars.options[0].price, in_dollars.options[0].was) == ("$2.50", "$5")
-    assert in_dollars.tip == {"one": "$0.50", "many": "$2.50", "count": "5"}
 
 
 async def test_the_chat_screen_names_the_player_sells_five_and_buys_in_a_tap(uow: Uow) -> None:
@@ -101,7 +97,7 @@ async def test_the_chat_screen_names_the_player_sells_five_and_buys_in_a_tap(uow
 
 async def test_without_five_to_buy_the_line_about_five_is_left_out(uow: Uow) -> None:
     await _won(uow, minimum=10)
-    deal = await deal_of(uow, USER, 25)
+    deal = await deal_of(uow, 25)
     assert [o.count for o in deal.options] == [10, 15, 25] and not any(o.hot for o in deal.options)
     screen = await discount_screen(uow, USER, CONFIG.tz)
     assert "💡" not in screen.text and "{" not in screen.text

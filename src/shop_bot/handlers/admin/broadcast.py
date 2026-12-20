@@ -4,14 +4,7 @@ from typing import Any
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.broadcast_send import (
-    content_of,
-    forget,
-    run,
-    spawn,
-    translated,
-    with_variant,
-)
+from shop_bot.handlers.admin.broadcast_send import forget, run, spawn
 from shop_bot.handlers.admin.common import (
     AdminInput,
     adm,
@@ -49,9 +42,7 @@ async def _draft(ctx: Ctx) -> dict[str, Any]:
     draft = await ctx.get("broadcast")
     if not draft:
         raise Notice("Сначала пришлите сообщение для рассылки.")
-    return {"variants": {}, "variant_content": {}} | dict(
-        draft
-    )  # a draft kept from before languages has none
+    return {"variants": {}} | dict(draft)  # a draft kept from before languages has none
 
 
 async def _ask(ctx: Ctx, kind: str, prompt: str, **extra: str) -> Rendered:
@@ -139,7 +130,6 @@ async def _auto(ctx: Ctx, draft: dict[str, Any], _data: AdmCb) -> Rendered:
         else:
             sent = await ctx.bot.send_message(draft["chat_id"], item["text"], entities=entities)
         variants[code] = sent.message_id
-        with_variant(draft, code, translated(draft, item["text"], item["entities"]))
     draft["variants"] = variants
     await ctx.put(broadcast=draft)
     return await draft_panel(ctx, draft)
@@ -235,8 +225,6 @@ async def on_message(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
         "text": message.text or message.caption or "",
         "entities": dump_entities(message.entities or message.caption_entities),
         "media": message.text is None,
-        "content": content_of(message),
-        "variant_content": {},
     }
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
@@ -249,7 +237,6 @@ async def on_variant(message: Message, ctx: Ctx, payload: dict[str, Any]) -> Non
     lang = str(payload["lang"])
     old = draft["variants"].get(lang)
     draft["variants"] = {**draft["variants"], lang: message.message_id}
-    with_variant(draft, lang, content_of(message))
     await finish_input(ctx)
     await ctx.put(broadcast=draft)
     if old is not None:  # a replaced variant is the admin's message too

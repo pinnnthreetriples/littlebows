@@ -23,7 +23,7 @@ async def support_url(uow: Uow) -> str:
 
 
 async def telegram_only(request: web.Request) -> dict[str, str] | None:
-    """Returns Telegram deep-link info for site sessions, or None for Telegram/Discord clients."""
+    """Returns Telegram deep-link info for site sessions, or None for Telegram clients."""
     if not request[ON_SITE]:
         return None
     username = ""

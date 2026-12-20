@@ -26,7 +26,6 @@ from tests.unit.premium_shop import expire_holds, hold, invoice, known, offer, p
 from tests.unit.stars_fakes import CONFIG, orders, recording_bot, row
 
 A, B = 911, 912
-DISCORD_ID = 2**54 + 5
 
 
 async def _rows(maker: async_sessionmaker, model) -> int:
@@ -118,7 +117,7 @@ async def test_a_restart_keeps_a_live_hold_and_the_job_frees_only_the_ended_ones
     assert await purchases(sessionmaker, offer_id) == [(A, "sold"), (B, "expired")]
 
 
-async def test_a_buyer_who_owns_the_video_or_uses_discord_or_finds_it_gone_is_told_so(
+async def test_a_buyer_who_owns_the_video_or_finds_it_gone_is_told_so(
     sessionmaker: async_sessionmaker,
 ):
     offer_id = await offer(sessionmaker, stock=1)
@@ -133,9 +132,8 @@ async def test_a_buyer_who_owns_the_video_or_uses_discord_or_finds_it_gone_is_to
         await uow.commit()
     async with sessionmaker() as session:
         await check(Uow(session), A, offer_id)  # a stranger may buy
-        for user_id in (B, DISCORD_ID):
-            with pytest.raises(Notice):
-                await check(Uow(session), user_id, offer_id)
+        with pytest.raises(Notice):
+            await check(Uow(session), B, offer_id)
         with pytest.raises(Notice):
             await check(Uow(session), A, offer_id + 99)
 

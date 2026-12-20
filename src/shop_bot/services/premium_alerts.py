@@ -16,7 +16,7 @@ from shop_bot.services.notify import to_admins
 from shop_bot.services.pricing import usd
 
 logger = logging.getLogger(__name__)
-METHOD_NAMES = {"stars": "Stars", "cryptobot": "CryptoBot", "heleket": "Heleket"}
+METHOD_NAMES = {"stars": "Stars", "cryptobot": "CryptoBot"}
 
 
 def buyer(alert: Alert) -> str:

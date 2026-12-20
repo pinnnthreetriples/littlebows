@@ -4,46 +4,32 @@ import pytest
 
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.repos.uow import Uow
-from shop_bot.services.discord_archive import DiscordVideo, jump_url
 from shop_bot.services.errors import Notice
 from shop_bot.services.video_starter import capacity, pick
 from tests.unit.premium_fakes import BUYER, MAIN, PREMIUM, START, post, roles, three_channels, url
 from tests.unit.starter_game_fakes import award, game
 
-DISCORD = jump_url(1, 2, 3)
-
-
-async def with_discord(maker) -> None:
-    await three_channels(maker)
-    async with maker() as session:
-        uow = Uow(session)
-        await uow.videos.capture_discord(DiscordVideo(1, 2, 3, "clip.mp4", 10))
-        await uow.commit()
-
 
 async def test_mirror_and_roles_follow_the_channels(sessionmaker):
-    await with_discord(sessionmaker)
+    await three_channels(sessionmaker)
     assert await roles(sessionmaker) == {
         url(MAIN, 1): ("regular", False),
         url(START, 1): ("starter", True),
         url(PREMIUM, 1): ("premium", True),
-        DISCORD: ("regular", False),
     }
 
 
 async def test_ordinary_reads_return_only_regular_videos(sessionmaker):
-    await with_discord(sessionmaker)
+    await three_channels(sessionmaker)
     async with sessionmaker() as session:
         uow = Uow(session)
         assert await uow.videos.count() == 1
-        assert await uow.videos.count(platform="dc") == 1
         assert await uow.videos.count(BUYER) == 1
         fresh = await uow.videos.pick(BUYER, 99)
         assert [v.url for v in fresh] == [url(MAIN, 1)]
         await uow.videos.issue(BUYER, None, fresh)
         repeat = await uow.videos.pick(BUYER, 99)  # the branch that serves the oldest repeats
         assert [v.url for v in repeat] == [url(MAIN, 1)]
-        assert [v.url for v in await uow.videos.pick(BUYER, 99, "dc")] == [DISCORD]
         assert await uow.videos.premium_count() == 1
 
 

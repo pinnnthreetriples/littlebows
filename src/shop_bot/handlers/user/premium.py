@@ -74,5 +74,5 @@ async def card_view(ctx: Ctx) -> Rendered:
 @view("premium_buy")
 async def buy_view(ctx: Ctx) -> Rendered:
     """The payment screen of the offer; a Notice says why it cannot be bought (sold out, already
-    theirs, Discord)."""
+    theirs)."""
     return await pay_screen(ctx, SOURCE, (await _offer(ctx)).id)

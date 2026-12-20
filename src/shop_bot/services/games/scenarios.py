@@ -24,7 +24,7 @@ from shop_bot.db.models.games import GamePlay, GamePrize
 from shop_bot.db.models.scenarios import NewbieRun, NewbieScenario
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.identity import is_discord, is_web_guest
+from shop_bot.services.identity import is_web_guest
 from shop_bot.services.personal_discount import SCENARIO, grant
 
 TRY1, TRY3, EMPTY, VIDEO = "try1", "try3", "empty", "video"
@@ -76,7 +76,7 @@ async def scripted(
 ) -> Scripted | None:
     """The step this play plays (starting the newbie's run), or None: an ordinary play.
     `prizes` are what the game can pay out now; `now` is UTC."""
-    if source == BOUGHT or is_discord(user_id) or is_web_guest(user_id):
+    if source == BOUGHT or is_web_guest(user_id):
         return None
     run = await uow.scenarios.run_of(user_id)
     if run is None:

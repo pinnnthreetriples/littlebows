@@ -17,8 +17,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.goods import goods_screen
-from shop_bot.services.i18n import mark, t
-from shop_bot.services.identity import is_discord
+from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.payables import Kind, Payable
 from shop_bot.services.premium_hold import GONE, OWNED, SOLD_OUT, lifetime, release, reserve
@@ -28,7 +27,6 @@ from shop_bot.services.screens import compose
 
 logger = logging.getLogger(__name__)
 SOURCE = "premium"
-DISCORD = mark("Премиум-видео продаются только в Telegram.")
 
 
 async def for_sale(uow: Uow, offer: PremiumOffer | None) -> bool:
@@ -61,13 +59,11 @@ async def quote(uow: Uow, offer_id: int) -> Payable:
 
 
 async def check(uow: Uow, user_id: int, offer_id: int) -> None:
-    """A Notice when this buyer cannot buy the offer now: Discord, already theirs, or sold out
+    """A Notice when this buyer cannot buy the offer now: already theirs, or sold out
     (a buyer who holds the last copy themselves may still pay for it)."""
     offer = await uow.premium.get(offer_id)
     if offer is None:
         raise Notice(t(GONE))
-    if is_discord(user_id):
-        raise Notice(t(DISCORD))
     if await uow.premium.owns(offer, user_id):
         raise Notice(t(OWNED))
     held = await uow.premium.copy_of(offer.id, user_id)

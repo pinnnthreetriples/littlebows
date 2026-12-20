@@ -21,7 +21,7 @@ Pages of the old game (each its own document; they sit in each other's iframes a
 - Sent on **every** call as an HTTP header `Authorization: tma <initData>` (literal prefix `tma `, then the raw initData query string).
   No cookie, no body field, no query param (`net/live.js call()`, `admin/api.js api()`).
 - Server (`webapp/middleware.py api_guard`, every `/api/*` path): header must start with `tma `; HMAC check (`webapp/auth.py`, secret `WebAppData` + bot token),
-  `auth_date` max age 24 h (future skew 5 min), no repeated fields. The server also accepts `Authorization: dcs <session>` (Discord/web chat) - the game never sends it.
+  `auth_date` max age 24 h (future skew 5 min), no repeated fields. The server also accepts `Authorization: dcs <session>` (web chat) - the game never sends it.
   Unknown user is auto-created (source "webapp"). Reply language = user's `lang`, else guessed from initData `language_code`.
 - Auth failures: `401 {"error":"unauthorized","message":"Откройте игры из бота."}`; blocked/banned: `403 {"error":"blocked","message":...}`;
   non-admin on `/api/admin/*`: `403 {"error":"forbidden","message":"Это доступно только администраторам."}`. Admin right comes only from initData (`admins.is_admin`).
@@ -200,7 +200,7 @@ The client stops the wheel at `res.index` directly, then `room.set(res.keys)`, `
 - Used when `ROOM_REAL = SET === "star" && 0 < live.ROOM.length <= 12`. After the last key (`room.keys <= 0`) the window button says `ДАЛЬШЕ` instead of `КРУТИТЬ ЕЩЁ`.
 
 ### 2.7 Payments (described only), history
-- `POST /api/tries/buy {count, method}`: `count` one of 1/5/10 (else notice "Выберите пакет: 1, 5 или 10 попыток."), `method` `"stars"`|`"cryptobot"`. Telegram only (Discord gets a notice). Answer `{url, method}`: a Telegram Stars invoice link or a CryptoBot pay link. Tries arrive after the payment settles server-side.
+- `POST /api/tries/buy {count, method}`: `count` one of 1/5/10 (else notice "Выберите пакет: 1, 5 или 10 попыток."), `method` `"stars"`|`"cryptobot"`. Answer `{url, method}`: a Telegram Stars invoice link or a CryptoBot pay link. Tries arrive after the payment settles server-side.
 - `POST /api/wallet/topup {stars}`: `stars` must be one of the owner's packs (else notice "Выберите пакет звёзд из списка."). Answer `{url}` (Stars invoice). Telegram only. 1 Telegram Star = 1 game star.
 - Opening the link: `net/frame.js openPay(url, invoice)`: `app = UP.Telegram?.WebApp ?? window.Telegram?.WebApp`; invoice and `app.openInvoice` -> `app.openInvoice(url, status => resolve(status === "paid"))` (`payBusy()` true meanwhile so the page does not go to rest);
   else `https://t.me/...` -> `app.openTelegramLink(url)`; else `app.openLink(url)`; else `location.href = url`. Non-invoice resolves `false` (paid out of sight).

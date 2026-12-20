@@ -81,7 +81,7 @@ jobs:
           - part: unit-1
             tests: tests/unit --ignore-glob=*unit?test_[m-z]*
           - part: unit-2
-            tests: tests/unit --ignore-glob=*unit?test_[a-l]* --ignore=tests/unit/discord_ui --ignore=tests/unit/test_video_dispatch.py
+            tests: tests/unit --ignore-glob=*unit?test_[a-l]* --ignore=tests/unit/test_video_dispatch.py
           # a thousand customers in one test: 4 minutes alone, so the others do not wait for it
           - part: dispatch
             tests: tests/unit/test_video_dispatch.py

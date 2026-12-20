@@ -33,7 +33,7 @@ from shop_bot.services import newbie_offer
 from shop_bot.services.entities import load_entities, name_marks
 from shop_bot.services.game_discount import own
 from shop_bot.services.i18n import BASE, mark, screen_body, t, using
-from shop_bot.services.identity import is_discord, shown_name
+from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.payables import take_off
@@ -100,11 +100,10 @@ class Deal:
         return {"one": self.one, "many": self.many, "count": count}
 
 
-async def deal_of(uow: Uow, user_id: int, percent: int) -> Deal:
-    """The deal at `percent` off, in Stars (in dollars where Stars are not paid: Discord, or no
-    Stars price)."""
+async def deal_of(uow: Uow, percent: int) -> Deal:
+    """The deal at `percent` off, in Stars (in dollars when there is no Stars price)."""
     current = await terms(uow)
-    in_stars = current.price_stars > 0 and not is_discord(user_id)
+    in_stars = current.price_stars > 0
 
     def price(count: int, off: int) -> str:
         stars, cents = current.total_stars(count), current.total(count)
@@ -154,7 +153,7 @@ async def discount_screen(
     mine = await own(uow, user_id, utc_now())
     won = won or mine
     percent = won.percent if won else SAMPLE
-    deal = await deal_of(uow, user_id, max(percent, mine.percent if mine else 0))
+    deal = await deal_of(uow, max(percent, mine.percent if mine else 0))
     user = await uow.users.get(user_id)
     name = shown_name(user.first_name) if user else ""
     head = t(HELLO, name=name, percent=percent) if name else t(HELLO_ANON, percent=percent)
@@ -214,7 +213,7 @@ async def offer_json(uow: Uow, user_id: int, now: datetime, bot_name: str) -> di
         return None
     if not mine.won:
         return await newbie_offer.offer_json(uow, user_id, now, bot_name)
-    deal = await deal_of(uow, user_id, mine.percent)
+    deal = await deal_of(uow, mine.percent)
     options = [
         {"count": o.count, "price": o.price, "was": o.was, "hot": o.hot}
         | {"url": _link(bot_name, o.count)}

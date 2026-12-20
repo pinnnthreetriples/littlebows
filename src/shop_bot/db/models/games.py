@@ -128,7 +128,7 @@ class GamePlay(Base):
     scenario_run_id: Mapped[int | None] = mapped_column(
         ForeignKey("newbie_runs.id", ondelete="SET NULL"), default=None
     )
-    # Played on the site (the web version's games session), not in Telegram or Discord.
+    # Played on the site (the web version's games session), not in Telegram.
     site: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # A deck play (services/games/deck.py): its videos wait for the player's choice of «Продать» /
     # «Оставить» from `held_at` (UTC) on; `deck_sold` and `deck_kept` are the choice, None while

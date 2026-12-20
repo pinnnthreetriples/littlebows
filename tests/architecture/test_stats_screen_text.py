@@ -113,7 +113,7 @@ def notes() -> list[str]:
 def funnel_texts() -> list[str]:
     """«📈 Воронка» with payers, empty, and with and without the period before."""
     joined = Joined(1, AT, True)
-    bills = (Bill(1, "video", "stars", True, AT), Bill(1, "full_access", "heleket", True, AT))
+    bills = (Bill(1, "video", "stars", True, AT), Bill(1, "full_access", "cryptobot", True, AT))
     full = funnel(Cohort((joined,), (Play(1, AT, "free"),), bills), TZ, AT.date())
     empty = funnel(Cohort(), TZ, AT.date())
     return [

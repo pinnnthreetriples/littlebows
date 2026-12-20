@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 TICK_SECONDS = 30
 PROVIDER_NAMES = {
     "cryptobot": ("CryptoBot", "в @CryptoBot"),
-    "heleket": ("Heleket", "в кабинете Heleket"),
 }
 _unknown_alerted: set[int] = set()  # invoices the admins were told the provider does not know
 

@@ -22,7 +22,6 @@ from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
-from shop_bot.services.identity import is_discord
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import made_by, send_offer
 from shop_bot.services.personal_discount import SCOPE
@@ -45,7 +44,6 @@ logger = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 PAY_METHODS = ("stars", "cryptobot")  # in the order the page offers them
 BAD_REQUEST = mark("Некорректный запрос.")
-BUY_IN_DISCORD = mark("Попытки покупаются в боте в Discord: раздел «🎟 Купить попытки».")
 
 
 async def body_of(request: web.Request) -> dict[str, Any]:
@@ -95,12 +93,11 @@ async def _offer(
     uow, user_id = request[UOW], request[USER_ID]
     if play_id is not None and not discount and not await made_by(uow, play_id, user_id):
         return None
-    name = ""  # the page then offers no link: Discord has no Telegram bot to open
-    if not is_discord(user_id):
-        try:
-            name = (await request.app[BOT].me()).username or ""
-        except (TelegramAPIError, OSError):
-            pass
+    name = ""  # the page then offers no link
+    try:
+        name = (await request.app[BOT].me()).username or ""
+    except (TelegramAPIError, OSError):
+        pass
     offer = await offer_json(uow, user_id, utc_now(), name)
     if offer is not None and await new_game.is_open(uow, request[IS_ADMIN]):
         offer["scope"] = SCOPE
@@ -212,7 +209,7 @@ async def post_play(request: web.Request) -> web.Response:
         await uow.site.mark_played(result.play_id)
     if not result.replayed and result.order_id is not None and not result.held:
         _deliver_later(request, user_id, result.order_id, result.offer)
-    if not result.replayed and result.discount and not is_discord(user_id):
+    if not result.replayed and result.discount:
         _announce_later(request, user_id, result.play_id)
     body = await play_json(uow, result, new_game=new)
     won = result.videos or result.discount
@@ -242,8 +239,6 @@ async def post_buy_tries(request: web.Request) -> web.Response:
     count, method = _int(body.get("count")), body.get("method")
     if count is None or not isinstance(method, str):
         raise Notice(t(BAD_REQUEST))
-    if is_discord(user_id):  # Stars and CryptoBot are Telegram's; Discord pays in the bot
-        raise Notice(t(BUY_IN_DISCORD))
     cooldown("web_buy", user_id)
     app = request.app
     invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, count, method, app[STARS].bot)
