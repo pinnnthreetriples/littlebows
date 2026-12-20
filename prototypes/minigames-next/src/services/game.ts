@@ -1,6 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
+import { unitOf } from "./offerUnit";
 import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 import { setReportsTaken } from "./errors";
@@ -87,15 +88,14 @@ export const methods = () => state?.tries.methods ?? ["stars"];
  * percent, its end on this page's clock (performance.now() in seconds) and what it is for (`scope`, "video": the regular
  * videos; null when the server did not say). One source for the home's plate and the «ЛИЧНАЯ СКИДКА» sheet. */
 export interface Offer { pct: number; end: number; scope: string | null; unit: number | null }
-/** The price of one video in stars, as the server states it in the won offer's counts (`was` is "<stars>⭐" for `count`
- * videos); null when it says none (dollars, no counts, no bot name). */
-const unitOf = (o: ServerOffer): number | null => {
-  for (const x of o.options ?? []) {
-    const m = /^(\d+)\s*⭐/u.exec(x.was);
-    if (m && x.count > 0 && Number(m[1]) > 0) return Number(m[1]) / x.count;
-  }
-  return null;
-};
+/** The shop's price of one video in stars for the discount window: the offer's, else the price the wheel's own video
+ * prizes carry (an offer without counts: the bot's name was not known to the server); 0: no star price anywhere. */
+export function videoUnit(): number {
+  const u = getOffer()?.unit;
+  if (u) return u;
+  for (const s of sectors) if (s.prize.kind === "video" && s.prize.n > 0 && s.prize.priceStars) return s.prize.priceStars / s.prize.n;
+  return 0;
+}
 let offer: Offer | null = null;
 const clock = (): number => performance.now() / 1000;
 const offerOf = (o: ServerOffer | null | undefined): Offer | null =>

@@ -8,40 +8,47 @@ import type { ArtName } from "../../design/art";
 import { rgba } from "../../design/tokens";
 import { tex } from "../../core/assets";
 import { uiLook } from "../../design/parts/ui";
+import { fineCap } from "../../fx/curves";
 
-export interface Part { tex: Texture; w: number; h: number; ax: number; ay: number }
+/** `k`: how many times finer than its size the part is baked (1: as it is drawn on the wheel); the painter draws it
+ *  1 / k as big, so a part shown `k` times bigger than on the wheel still has a pixel of its own for every pixel of the screen */
+export interface Part { tex: Texture; w: number; h: number; ax: number; ay: number; k: number }
 const M = uiLook.painter.margin;
 
 /** Bakes parts (art name, drawn width in CSS px), each with its soft shadow, into the shared atlas. */
 /** a colour change baked into a part: a canvas filter, over the whole picture or only inside `inner` of its radius */
 export interface Recolor { filter: string; inner?: number }
-export function bakeParts<K extends string>(list: Record<K, [ArtName, number] | [ArtName, number, Recolor]>): Record<K, Part> {
+/** `fine`: the parts are baked this many times bigger than they are drawn on the wheel (a prize shown big: the win
+ *  window's), their shadows with them, each as far as its art goes (`fineCap`); they keep their sizes in the rig (Part.k) */
+export function bakeParts<K extends string>(list: Record<K, [ArtName, number] | [ArtName, number, Recolor]>, ask = 1): Record<K, Part> {
   const out = {} as Record<K, Part>;
-  for (const [k, [name, w, re]] of Object.entries(list) as [K, [ArtName, number, Recolor?]][]) {
+  for (const [k, [name, w0, re]] of Object.entries(list) as [K, [ArtName, number, Recolor?]][]) {
     const t = tex(name);
-    const h = (w * t.frame.height) / t.frame.width;
-    const piece = atlasPiece(w + M * 2, h + M * 2, (c) => {
+    const h0 = (w0 * t.frame.height) / t.frame.width;
+    const fine = ask > 1 ? fineCap(ask, t.frame.width * t.source.resolution, w0 * ATLAS_RES) : 1;
+    const w = w0 * fine, h = h0 * fine, m = M * fine;
+    const piece = atlasPiece(w + m * 2, h + m * 2, (c) => {
       // shadows are not scaled by the transform: give them in device pixels
       c.shadowColor = rgba("ink5", 0.5);
-      c.shadowBlur = uiLook.painter.shadowBlur * ATLAS_RES;
-      c.shadowOffsetY = uiLook.painter.shadowDy * ATLAS_RES;
+      c.shadowBlur = uiLook.painter.shadowBlur * ATLAS_RES * fine;
+      c.shadowOffsetY = uiLook.painter.shadowDy * ATLAS_RES * fine;
       if (re && !re.inner) c.filter = re.filter;
-      blit(c, name, M, M, w, h);
+      blit(c, name, m, m, w, h);
       c.filter = "none";
       if (re?.inner) {
         // only the centre changes colour (a gold frame stays gold)
         c.shadowColor = "transparent";
         c.save();
         c.beginPath();
-        c.arc(M + w / 2, M + h / 2, (w / 2) * re.inner, 0, Math.PI * 2);
+        c.arc(m + w / 2, m + h / 2, (w / 2) * re.inner, 0, Math.PI * 2);
         c.clip();
-        c.clearRect(M, M, w, h);
+        c.clearRect(m, m, w, h);
         c.filter = re.filter;
-        blit(c, name, M, M, w, h);
+        blit(c, name, m, m, w, h);
         c.restore();
       }
     });
-    out[k] = { tex: piece, w, h, ax: 0, ay: 0 };
+    out[k] = { tex: piece, w: w0, h: h0, ax: 0, ay: 0, k: fine };
   }
   return out;
 }
@@ -137,7 +144,8 @@ export class Painter {
     const cs = Math.cos(rot), sn = Math.sin(rot);
     const A = (m[0] * cs + m[2] * sn) * sx, B = (m[1] * cs + m[3] * sn) * sx;
     const C = (-m[0] * sn + m[2] * cs) * sy, D = (-m[1] * sn + m[3] * cs) * sy;
-    s.setFromMatrix(MAT.set(A, B, C, D, tx, ty));
+    const f = 1 / p.k;
+    s.setFromMatrix(MAT.set(A * f, B * f, C * f, D * f, tx, ty));
     const bx = this.box;
     if (bx && !glow)
       for (const [u, v] of [[-px, -py], [1 - px, -py], [-px, 1 - py], [1 - px, 1 - py]]) {
@@ -183,7 +191,7 @@ export function bakeDrawn<K extends string>(list: Record<K, { w: number; h: numb
       c.translate(M, M);
       it.draw(c);
     });
-    out[k] = { tex: piece, w: it.w, h: it.h, ax: 0, ay: 0 };
+    out[k] = { tex: piece, w: it.w, h: it.h, ax: 0, ay: 0, k: 1 };
   }
   return out;
 }

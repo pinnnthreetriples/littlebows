@@ -161,6 +161,9 @@ export interface ServerOffer {
   /** a won discount's counts with their prices as strings: "400⭐" for `was` (the price before the discount) in stars, "$3.99" where
    * Stars do not pay; the only place the server states a video's price in stars to the game */
   options?: { count: number; price: string; was: string; hot?: boolean }[];
+  /** the newbie's discount instead (services/newbie_offer.py `offer_json`): its pack of `count` videos and the pack's
+   * price before the discount in stars (0: Stars do not pay) and cents; it has no `options` */
+  pack?: { count: number; stars: number; cents: number };
 }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;

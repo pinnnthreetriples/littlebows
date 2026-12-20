@@ -11,11 +11,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
-from shop_bot.db.models.shop import Order
+from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
 from shop_bot.services.games import deck
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, open_game
@@ -124,3 +125,33 @@ async def test_one_broken_deck_does_not_stop_the_others(
     assert f"play {first['play_id']} was not settled" in caplog.text
     [text] = await sent(web, bot)
     assert len(text.splitlines()) >= 2
+
+
+async def test_a_deck_whose_videos_started_going_out_can_no_longer_be_sold(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The choice was asked a moment before the hold ended, but the dispatcher took a video out of
+    the queue first (it waited for the writer lock): selling it would give a key for a video the
+    player gets anyway."""
+    game_id, tier_id = await open_game(sessionmaker, links=0, prizes=((2, 1),))
+    async with sessionmaker() as session:  # channel posts: they go through the queue
+        await Uow(session).videos.add_links(POSTS)
+        await session.commit()
+    held = await _deck(web, game_id, tier_id)
+    async with sessionmaker() as session:  # the hold is over for the dispatcher
+        uow = Uow(session)
+        row = await session.scalar(select(VideoDelivery).order_by(VideoDelivery.id).limit(1))
+        assert row is not None
+        assert await uow.deliveries.claim(row.id, row.next_attempt_at, "tok")
+        await uow.commit()
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        play_row = await session.get(GamePlay, held["play_id"])
+        assert play_row is not None and play_row.held_at is not None
+        asked = play_row.held_at + timedelta(minutes=14, seconds=59)  # still within the hold
+        cards = [card["id"] for card in held["cards"]]
+        with pytest.raises(Notice):
+            await deck.choose(uow, PLAYER, held["play_id"], cards, asked)
+    async with sessionmaker() as session:
+        user = await session.get(User, PLAYER)
+        assert user is not None and user.game_keys == 0

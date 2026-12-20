@@ -10,9 +10,11 @@ export const winLook = {
     /** the prize's place on the 390 x 700 stage */
     cx: 195,
     hy: 226,
-    /** short windows stand this much lower, towards the middle (owner 2026-12-15: 150–200 px of nothing between the words
-     *  and the button; the miss's box lay on the ribbon): the prize, its light and its rows; the ribbon and the button stay */
-    drop: { ticket: 44, stars: 44, miss: 70 },
+    /** every window's prize stands this much lower, in the middle between the ribbon and the button (owner 2026-12-15:
+     *  150–200 px of nothing between the words and the button; the miss's box lay on the ribbon; owner 2026-12-20: «подарок
+     *  слишком близко к ленте», the clapper's stick went up behind it): the prize, its light and its rows; the ribbon and
+     *  the button stay. The discount's rows fill their window to the button: its tag is drawn smaller instead (fx.tag) */
+    drop: { video: 54, chest: 54, ticket: 64, stars: 64, discount: 0, empty: 130 },
     /** the dark room covers this much (px, from -extent/2... as the old rect) and its alpha */
     darkFrom: -2000,
     darkSize: 4000,
@@ -206,7 +208,7 @@ export const winLook = {
   },
   /** the discount window's rows under «-20%» (old win/discount.js, wheel/win-rows.css); y = row middle on the 390 x 700 stage */
   discount: {
-    y: { value: 356, orn: 397, timer: 434, question: 474, chips: 517, price: 573, button: 648 },
+    y: { value: 352, orn: 387, question: 411, chips: 463, price: 517, timer: 571, button: 648 },
     /** the gold divider: width, gap to the star, star size, line height; line fades outwards */
     orn: { w: 250, gap: 8, star: 18, lineH: 2, from: 0, to: 1, color: "gold6" },
     /** the timer line: the stopwatch box and the gap to the digits */
@@ -267,6 +269,8 @@ export const winLook = {
     stack: { k: 1.04, yo: 22 },
     clapper: { yo: 14 },
     plain: { k: 1.16, yo: 6 },
+    /** the discount's tag: smaller than the rest, so it stands clear of the ribbon above and of «−20%» below */
+    tag: { k: 1 },
     yoK: 0.4,
     /** the prize is drawn again every period seconds */
     period: { miss: 4.2, hit: 3.4 },
@@ -275,6 +279,8 @@ export const winLook = {
     WinWindow: {
       k1: 0.6, // private A = { rays: 0, raysS: 0.6, flash: 0, charge: 0, dark: 0 };
       jackpot: 3, // the tier whose window gets the dark pool under its words
+      /** the plainest show a win gets (owner 2026-12-20: no «обычный» show: every win is at least «редкий»; a miss has its own) */
+      minTier: 1,
     },
     update: {
       k1: 0.01, // this.core.visible = A.charge > 0.01;
