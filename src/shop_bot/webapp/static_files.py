@@ -19,6 +19,7 @@ PACKED = "/next/v/"
 LASTING = "/w/emoji/"
 # Which emoji are animated changes once a day at most: a reload draws them without asking.
 KEYS = "/w/api/anim"
+PHOTO = "/api/photo"
 MEDIA = ("/media/", "/w/file/")  # signed addresses that expire: a sample, a web chat picture
 # A video's blurred piece (peek_files.py): may be taken away by the owner, so kept a day at most.
 PIECES = "/next/peek/"
@@ -59,7 +60,7 @@ async def add_headers(request: web.Request, response: web.StreamResponse) -> Non
     if request.path.startswith(LASTING):
         lasting = response.status == 200
         cache = "public, max-age=31536000, immutable" if lasting else "no-store"
-    elif request.path == KEYS and response.status == 200:
+    elif request.path in (KEYS, PHOTO) and response.status == 200:
         cache = "private, max-age=3600"
     elif request.path.startswith(NO_STORE) or OWNER.match(request.path):
         cache = "no-store"

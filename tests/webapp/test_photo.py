@@ -28,9 +28,13 @@ def _photos(*sizes: PhotoSize) -> UserProfilePhotos:
 @pytest.fixture
 def telegram(monkeypatch: pytest.MonkeyPatch, bot: Bot) -> dict[str, Any]:
     """What Telegram answers: the photos and the bytes of a file; what was asked is kept."""
-    seen: dict[str, Any] = {"photos": _photos(_size("s", 160), _size("m", 320), _size("b", 640))}
+    seen: dict[str, Any] = {
+        "calls": 0,
+        "photos": _photos(_size("s", 160), _size("m", 320), _size("b", 640)),
+    }
 
     async def photos(user_id: int, limit: int | None = None, **_: Any) -> UserProfilePhotos:
+        seen["calls"] += 1
         seen["user"], seen["limit"] = user_id, limit
         if isinstance(seen["photos"], Exception):
             raise seen["photos"]
@@ -88,3 +92,26 @@ async def test_no_sign_in_no_photo(web: TestClient, telegram: dict[str, Any]) ->
     r = await web.get("/api/photo")
     assert r.status == 401
     assert "user" not in telegram
+
+
+async def test_photo_is_cached_with_private_max_age(
+    web: TestClient, telegram: dict[str, Any]
+) -> None:
+    first = await web.get("/api/photo", headers=auth())
+    second = await web.get("/api/photo", headers=auth())
+    assert first.status == second.status == 200
+    assert first.headers["Cache-Control"] == "private, max-age=3600"
+    assert second.headers["Cache-Control"] == "private, max-age=3600"
+    assert await first.read() == await second.read() == JPEG
+    assert telegram["calls"] == 1
+
+
+async def test_telegram_error_is_not_cached(web: TestClient, telegram: dict[str, Any]) -> None:
+    telegram["photos"] = TelegramNetworkError(GetUserProfilePhotos(user_id=PLAYER), "down")
+    first = await web.get("/api/photo", headers=auth())
+    assert first.status == 204
+    assert first.headers["Cache-Control"] == "no-store"
+    telegram["photos"] = _photos(_size("s", 160))
+    second = await web.get("/api/photo", headers=auth())
+    assert second.status == 200 and await second.read() == JPEG
+    assert telegram["calls"] == 2

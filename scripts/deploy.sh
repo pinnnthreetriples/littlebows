@@ -71,6 +71,8 @@ if install "/opt/littlebows/releases/$sha"; then
   echo "$sha" > "$app/DEPLOYED"
   chown littlebows:littlebows "$app/DEPLOYED"
   ls -1dt /opt/littlebows/releases/*/ | tail -n +6 | xargs -r rm -rf
+  (ls -1dt /opt/littlebows/backups/app-*/ 2>/dev/null || true) | tail -n +11 | xargs -r rm -rf
+  (ls -1t /opt/littlebows/backups/app-*.db 2>/dev/null | grep -v '\.failed\.db$' || true) | tail -n +11 | xargs -r rm -f
   echo "Live: $sha. Backup: $backup (+ .db)"
 else
   echo "The bot did not come up on $sha; restoring $backup" >&2

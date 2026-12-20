@@ -26,7 +26,9 @@ async def send_prize(bot: Bot, maker: async_sessionmaker, order_id: int) -> None
     try:
         async with maker() as session:
             await _send(bot, Uow(session), order_id)
-    except (TelegramAPIError, MessengerError, OSError, DeliveryPending) as error:
+    except DeliveryPending as error:
+        logger.info("Prize of order %s is pending delivery: %s", order_id, error)
+    except (TelegramAPIError, MessengerError, OSError) as error:
         logger.warning("Could not send the prize of order %s: %s", order_id, error)
 
 

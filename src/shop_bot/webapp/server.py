@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections import OrderedDict
 
 from aiogram import Bot, Dispatcher
 from aiohttp import web
@@ -27,7 +28,16 @@ from shop_bot.webapp import (
     static_files,
 )
 from shop_bot.webapp.discord_login import UsedLinks
-from shop_bot.webapp.keys import BOT, CONFIG, MAKER, REVEALS, STARS, TASKS, USED_LINKS
+from shop_bot.webapp.keys import (
+    BOT,
+    CONFIG,
+    MAKER,
+    PHOTO_CACHE,
+    REVEALS,
+    STARS,
+    TASKS,
+    USED_LINKS,
+)
 from shop_bot.webapp.middleware import api_guard
 from shop_bot.webchat import setup as web_chat
 
@@ -52,6 +62,7 @@ def build_app(
     app[CONFIG], app[MAKER], app[BOT], app[TASKS] = config, sessionmaker, bot, set()
     app[REVEALS] = {}
     app[USED_LINKS] = UsedLinks()
+    app[PHOTO_CACHE] = OrderedDict()
     app[STARS] = stars or StarsBot()
     api.add_routes(app)
     api_room.add_routes(app)
