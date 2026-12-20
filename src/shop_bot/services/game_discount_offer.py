@@ -100,7 +100,7 @@ class Deal:
         return {"one": self.one, "many": self.many, "count": count}
 
 
-async def deal_of(uow: Uow, user_id: int, percent: int) -> Deal:
+async def deal_of(uow: Uow, percent: int) -> Deal:
     """The deal at `percent` off, in Stars (in dollars when there is no Stars price)."""
     current = await terms(uow)
     in_stars = current.price_stars > 0
@@ -153,7 +153,7 @@ async def discount_screen(
     mine = await own(uow, user_id, utc_now())
     won = won or mine
     percent = won.percent if won else SAMPLE
-    deal = await deal_of(uow, user_id, max(percent, mine.percent if mine else 0))
+    deal = await deal_of(uow, max(percent, mine.percent if mine else 0))
     user = await uow.users.get(user_id)
     name = shown_name(user.first_name) if user else ""
     head = t(HELLO, name=name, percent=percent) if name else t(HELLO_ANON, percent=percent)
@@ -213,7 +213,7 @@ async def offer_json(uow: Uow, user_id: int, now: datetime, bot_name: str) -> di
         return None
     if not mine.won:
         return await newbie_offer.offer_json(uow, user_id, now, bot_name)
-    deal = await deal_of(uow, user_id, mine.percent)
+    deal = await deal_of(uow, mine.percent)
     options = [
         {"count": o.count, "price": o.price, "was": o.was, "hot": o.hot}
         | {"url": _link(bot_name, o.count)}

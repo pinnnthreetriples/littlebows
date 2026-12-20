@@ -58,7 +58,7 @@ async def prize_value_cents(uow: Uow, videos: int) -> int:
     return videos * await uow.settings.get_int("video_price_cents")
 
 
-async def prize_value_stars(uow: Uow, user_id: int, videos: int) -> int:
+async def prize_value_stars(uow: Uow, videos: int) -> int:
     """The prize in Telegram Stars, by the rule of the bot's own prices (game_discount_offer.py
     `deal_of`): the price of a video in Stars × videos. 0 when there is no Stars price: the Mini App
     shows the dollars of `prize_value_cents` then."""

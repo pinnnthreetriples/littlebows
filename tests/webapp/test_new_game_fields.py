@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.prize import prize_value_stars
-from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.conftest import auth, open_game
 from tests.webapp.deck_helpers import play
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
@@ -50,5 +50,5 @@ async def test_the_prize_is_counted_in_stars(sessionmaker: async_sessionmaker) -
     await _price(sessionmaker, "80")
     async with sessionmaker() as session:
         uow = Uow(session)
-        assert await prize_value_stars(uow, PLAYER, 3) == 240
-        assert await prize_value_stars(uow, PLAYER, 0) == 0
+        assert await prize_value_stars(uow, 3) == 240
+        assert await prize_value_stars(uow, 0) == 0
