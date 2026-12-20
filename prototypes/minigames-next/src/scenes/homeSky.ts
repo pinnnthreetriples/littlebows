@@ -9,6 +9,7 @@ import { slideLook } from "../design/parts/slide";
 import { glow as glowTex } from "../fx/textures";
 import { clamp01, lerp, smooth } from "../fx/curves";
 import type { Emitter } from "../fx/particles";
+import { skipWhenClear } from "../ui/pixi/clear";
 
 const S = slideLook.sky;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -33,6 +34,7 @@ export class Sky extends Container {
     this.pic.anchor.set(0.5, S.row);
     this.bloom.anchor.set(0.5);
     this.bloom.blendMode = "add";
+    skipWhenClear(this.bloom);
     this.addChild(this.pic, this.bloom);
     this.visible = false;
   }

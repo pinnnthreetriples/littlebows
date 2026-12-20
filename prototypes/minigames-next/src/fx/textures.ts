@@ -1,6 +1,6 @@
 // Light pictures drawn once by code (glows, rings, ray fans, light bands). Small and stretched on screen:
 // glows are soft, so a low-resolution texture costs little fill and looks the same (SPEC §4).
-import { CanvasSource, Texture } from "pixi.js";
+import { CanvasSource, Rectangle, Texture } from "pixi.js";
 import { rgba, type ColorName } from "../design/tokens";
 import type { ArtName } from "../design/art";
 import { fxLook } from "../design/parts/fx";
@@ -15,7 +15,14 @@ const cache = new Map<string, Texture>();
 type Stop = readonly [number, ColorName, number];
 type Fade = readonly (readonly [number, number])[];
 
-function make(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): Texture {
+/** Empty texels kept round a trimmed picture: bilinear sampling at the trim's edge reads only empty texels, as before. */
+const TRIM_PAD = 2; // not-look: texels of the sampler's reach (bilinear, no mipmaps), doubled
+
+/** `reach`: the share of the half-size, from the middle, outside which the picture is empty (a round glow that fades out
+ *  before its edge). The texture is then trimmed to the box round that circle: a sprite still has the full size (its
+ *  `orig`: width, height, anchor and bounds as before) but the GPU fills only the trimmed quad — the same pixels, without
+ *  the empty margin it used to blend (a halo whose light ends at 56 % of its radius covered 3× the pixels it shows). */
+function make(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, reach = 1): Texture {
   let t = cache.get(key);
   if (t) return t;
   // Low/Lite draw them at fewer pixels with the same size on screen (soft light loses nothing)
@@ -26,9 +33,21 @@ function make(key: string, w: number, h: number, draw: (c: CanvasRenderingContex
   const c = cv.getContext("2d")!;
   c.scale(cv.width / w, cv.height / h);
   draw(c);
-  t = new Texture({ source: new CanvasSource({ resource: cv, resolution: cv.width / w }) });
+  const source = new CanvasSource({ resource: cv, resolution: cv.width / w });
+  // the trimmed box in canvas texels (whole texels, the circle rounded outwards, a pad of empty ones round it)
+  const bx = Math.max(0, Math.floor((cv.width * (1 - reach)) / 2) - TRIM_PAD), by = Math.max(0, Math.floor((cv.height * (1 - reach)) / 2) - TRIM_PAD);
+  if (reach < 1 && bx > 0 && by > 0) {
+    const r = source.resolution, box = new Rectangle(bx / r, by / r, (cv.width - 2 * bx) / r, (cv.height - 2 * by) / r);
+    t = new Texture({ source, frame: box, orig: new Rectangle(0, 0, w, h), trim: box.clone() });
+  } else t = new Texture({ source });
   cache.set(key, t);
   return t;
+}
+/** Where a radial gradient's light ends: the first stop at alpha 0 after the last lit one (1: it reaches the edge). */
+function reachOf(stops: readonly Stop[]): number {
+  let last = -1;
+  stops.forEach(([, , a], i) => a > 0 && (last = i));
+  return stops[last + 1]?.[0] ?? 1;
 }
 function radial(c: CanvasRenderingContext2D, s: number, stops: readonly Stop[]) {
   const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
@@ -42,9 +61,9 @@ export const glow = () => make("glow", T.glow.size, T.glow.size, (c) => radial(c
 /** The pool of light where a spotlight's beam falls (design/parts/spotlight.ts, as on the loading page). */
 export const spotPool = () => make("spotPool", spotlightLook.pool.size, spotlightLook.pool.size, (c) => radial(c, spotlightLook.pool.size, spotlightLook.pool.stops));
 /** Home halo behind the wheel. */
-export const halo = () => make("halo", T.halo.size, T.halo.size, (c) => radial(c, T.halo.size, T.halo.stops));
+export const halo = () => make("halo", T.halo.size, T.halo.size, (c) => radial(c, T.halo.size, T.halo.stops), reachOf(T.halo.stops));
 /** Night halo. */
-export const haloNight = () => make("haloNight", T.haloNight.size, T.haloNight.size, (c) => radial(c, T.haloNight.size, T.haloNight.stops));
+export const haloNight = () => make("haloNight", T.haloNight.size, T.haloNight.size, (c) => radial(c, T.haloNight.size, T.haloNight.stops), reachOf(T.haloNight.stops));
 /** A star of light with four long arms and four short ones (the win's charge). */
 export const flare = () => make("flare", T.flare.size, T.flare.size, (c) => {
   const F = T.flare, s = F.size, h = s / 2;

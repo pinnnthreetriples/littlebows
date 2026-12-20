@@ -46,6 +46,7 @@ import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { openWithdraw } from "../screens/sheets/withdraw";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
+import { skipWhenClear } from "../ui/pixi/clear";
 
 export function roomScene(): Scene {
   return new Room();
@@ -181,6 +182,7 @@ class Room implements Scene {
     this.vig.texture = vignette();
     this.vig.anchor.set(0.5);
     this.vig.alpha = 0;
+    skipWhenClear(this.vig);
     this.root.addChild(this.sky, this.clouds[0], this.burst, this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.vig, this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer);
     wireTurbo(this.turbo, this.wheel);
     this.stops.push(onLayout((l) => this.place(l)));

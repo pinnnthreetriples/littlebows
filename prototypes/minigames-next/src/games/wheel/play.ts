@@ -23,6 +23,7 @@ import { pic } from "../../ui/pixi/kit";
 import { K0, RS } from "./geometry";
 import { TrailLine } from "./trailLine";
 import type { WheelState } from "./view";
+import { skipWhenClear } from "../../ui/pixi/clear";
 
 const P = playLook;
 const D2R = Math.PI / 180;
@@ -172,6 +173,8 @@ export class SwipeHint extends Container {
     this.ring.anchor.set(0.5);
     this.ring.blendMode = "add";
     this.ring.tint = palette[W.ring.tint];
+    skipWhenClear(this.ring);
+    skipWhenClear(this.hand.c);
     this.addChild(this.trail, this.ring, this.hand.c);
     const T = W.tl, p = this.p;
     this.tl = gsap.timeline({ repeat: -1, repeatDelay: T.repeatDelay, paused: true })
