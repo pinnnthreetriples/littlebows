@@ -1,7 +1,7 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type WithdrawState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -217,6 +217,7 @@ export const playerName = (): string | undefined => state?.name || undefined;
 
 /** The player's language in the bot (the server's), if it said one. */
 export const serverLang = (): string | undefined => state?.lang || undefined;
+export const telegramOnly = (): TelegramOnly | null => state?.telegram_only ?? null;
 
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
 let held: Play | null = null;
@@ -707,7 +708,7 @@ export async function withdraw(): Promise<number> {
  *  (the room shows «ОКНО ОТКРЫТО» once a window). Never throws. Demo: &wdnew=1, once a page. */
 let demoOpened = false;
 export async function enterRoom(): Promise<boolean> {
-  if (practice) return false; // the server would start a withdrawal's window for a real key
+  if (practice || telegramOnly()) return false; // never start a withdrawal window in practice or site preview
   if (DEMO) {
     if (dev("wdnew") !== "1" || demoOpened || wd.state !== "none" || wallet.keys <= 0) return false;
     demoOpened = true;
@@ -737,7 +738,7 @@ export function freeVideoOpened(): void {
 /** The last day's window was shown: once a window (the server remembers it). */
 export function withdrawSeen(): void {
   wd = { ...wd, ask: false };
-  if (!DEMO) call("/api/withdraw/seen", {}).catch(() => undefined);
+  if (!DEMO && !telegramOnly()) call("/api/withdraw/seen", {}).catch(() => undefined);
 }
 
 const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];

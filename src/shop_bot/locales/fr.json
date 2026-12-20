@@ -47,7 +47,8 @@
     "game_prize": "🎁 La vidéo est à toi : un prix de la Roue de la chance. Regarde :",
     "luck_profile": "🍀 Zone de chance",
     "stars_topup": "⭐ Combien d'étoiles recharger ?",
-    "withdraw_ready": "✅ Les étoiles peuvent être retirées"
+    "withdraw_ready": "✅ Les étoiles peuvent être retirées",
+    "web_play": "🎡 Ton jeu est prêt !\n\nAppuie sur le bouton ci-dessous pour ouvrir la roue de la chance directement dans Telegram."
   },
   "buttons": {
     "⬅️ Назад": "⬅️ Retour",
@@ -85,7 +86,8 @@
     "🔑 Код для входа": "🔑 Code de connexion",
     "⭐ Пополнить": "⭐ Recharger",
     "💸 Вывести": "💸 Retirer",
-    "▶️ Играть": "▶️ Jouer"
+    "▶️ Играть": "▶️ Jouer",
+    "🎡 Играть": "🎡 Jouer"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "Vous avez déjà utilisé ce code promo.",
@@ -270,6 +272,7 @@
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "Le minimum de retrait est un nombre entier d'étoiles de 1 à {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Le retrait n'est pas encore disponible : la fenêtre n'est pas terminée.",
     "Для вывода нужно не меньше {count} звёзд.": "Il faut au moins {count} étoiles pour retirer.",
-    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} j. se sont écoulés.\n\n"
+    "⏳ Прошло {days} {word}.\n\n": "⏳ {days} j. se sont écoulés.\n\n",
+    "Играть можно только в Telegram.": "Le jeu n'est disponible que dans Telegram."
   }
 }

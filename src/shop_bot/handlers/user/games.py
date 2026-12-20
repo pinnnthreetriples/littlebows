@@ -1,4 +1,5 @@
 from shop_bot.handlers.context import Ctx, view
+from shop_bot.handlers.user.menu import menu_keyboard
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
@@ -17,6 +18,7 @@ TRIES_BUTTON = "sys:tries"
 PROFILE = "luck_profile"
 TOPUP = "stars_topup"
 PLAY_BUTTON, WITHDRAW_BUTTON = "sys:luck_play", "sys:stars_withdraw"
+WEB_PLAY, WEB_PLAY_BUTTON = "web_play", "sys:web_play"
 PACKS_PER_ROW = 2
 
 
@@ -80,6 +82,18 @@ async def topup_view(ctx: Ctx) -> Rendered:
     ]
     rows = [buttons[i : i + PACKS_PER_ROW] for i in range(0, len(buttons), PACKS_PER_ROW)]
     return await compose(ctx.uow, TOPUP, slots={"star_packs": rows}, admin=ctx.edit_mode)
+
+
+@view(WEB_PLAY)
+async def web_play_view(ctx: Ctx) -> Rendered:
+    """Editable screen sent after /start play or /start play_web_... with a rich web_app button."""
+    game = await new_game.games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin)
+    if not game:
+        return await soon_screen(ctx)
+    rendered = await compose(ctx.uow, WEB_PLAY, admin=ctx.edit_mode)
+    rendered.rows = _opens(rendered.rows, WEB_PLAY_BUTTON, game)
+    rendered.reply_keyboard = await menu_keyboard(ctx)
+    return rendered
 
 
 @view("stars_pack")

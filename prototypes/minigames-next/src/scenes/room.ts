@@ -27,7 +27,7 @@ import { probeHook } from "../core/probe";
 import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
-import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWallet, pickSector, refresh, roomSpin } from "../services/game";
+import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWallet, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
 import { WindowOpened } from "./roomWindow";
 import { withdrawLook } from "../design/parts/withdraw";
 import { glow } from "../fx/textures";
@@ -41,7 +41,7 @@ import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
-import { openNoKey } from "../screens/sheets";
+import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { openWithdraw } from "../screens/sheets/withdraw";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
@@ -388,6 +388,11 @@ class Room implements Scene {
   /** a press on the button or a throw of the rim (`flick`: its speed) */
   private async spin(flick = 0): Promise<void> {
     if (this.busy || this.wheel.S.spinning || this.win || this.opening || this.openNow) return;
+    if (telegramOnly()) {
+      if (this.grab.release()) this.grab.settle();
+      void openTelegramOnly("room");
+      return;
+    }
     if (getWallet().keys <= 0 && !inPractice()) {
       if (this.grab.release()) this.grab.settle();
       haptic("error");

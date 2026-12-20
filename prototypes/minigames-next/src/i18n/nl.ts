@@ -253,5 +253,13 @@ const nl: Messages = {
   "stake.back": "ВЕРНУТЬ",
   "topup.play": "Пополненные звёзды\u00A0— для\u00A0игры. Всё, что\u00A0выиграешь, можно вывести.",
   "page.back": "Terug",
+  "tgOnly.title": "IN TELEGRAM",
+  "tgOnly.spin": "Je gratis poging wacht in Telegram",
+  "tgOnly.room": "De geheime kamer opent in Telegram",
+  "tgOnly.wallet": "Saldo en uitbetaling werken in Telegram",
+  "tgOnly.hint": "Telegram opent → tik op Start → de knop Spelen verschijnt meteen",
+  "tgOnly.cta": "OPEN IN TELEGRAM",
+  "tgOnly.cta.short": "TELEGRAM",
+  "tgOnly.help": "Opent Telegram niet?",
 };
 export default nl;

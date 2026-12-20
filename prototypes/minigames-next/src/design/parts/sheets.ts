@@ -182,6 +182,18 @@ export const sheetsLook = {
     cta: { ...cta.main, top: 0, bottom: -8 },
   },
 
+  // ---- opened from the website: continue playing in Telegram ----
+  telegram: {
+    h: 132,
+    halo: { size: 260, period: time.loop7, lo: 0.9, hi: 1.06 },
+    icon: { w: 96, rise: 7, period: time.loop5 },
+    glints: [{ size: 28, x: 0.18, y: 0.2, lag: 0 }, { size: 24, x: 0.82, y: 0.45, lag: -1.1 }, { size: 18, x: 0.72, y: 0.85, lag: -1.9 }],
+    cta: { ...cta.main, top: -2, bottom: -6 },
+    hintGap: space[2],
+    helpGap: space[3],
+    helpAlpha: 0.72,
+  },
+
   // ---- top-up ----
   topup: {
     /** gap: from the note to the amounts: the picked one's tick stands over its corner (as the shop's) */

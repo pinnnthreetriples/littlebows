@@ -253,5 +253,13 @@ const tr: Messages = {
   "stake.back": "ВЕРНУТЬ",
   "topup.play": "Пополненные звёзды\u00A0— для\u00A0игры. Всё, что\u00A0выиграешь, можно вывести.",
   "page.back": "Geri",
+  "tgOnly.title": "TELEGRAM'DA",
+  "tgOnly.spin": "Ücretsiz hakkın Telegram'da seni bekliyor",
+  "tgOnly.room": "Gizli oda Telegram'da açılır",
+  "tgOnly.wallet": "Bakiye ve çekim Telegram'da çalışır",
+  "tgOnly.hint": "Telegram açılır → Start'a dokun → Oyna düğmesi hemen görünür",
+  "tgOnly.cta": "TELEGRAM'DA AÇ",
+  "tgOnly.cta.short": "TELEGRAM",
+  "tgOnly.help": "Telegram açılmıyor mu?",
 };
 export default tr;

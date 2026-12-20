@@ -19,7 +19,7 @@ import type { ArtName } from "../design/art";
 import { sheetsLook } from "../design/parts/sheets";
 import { stakingLook } from "../design/parts/staking";
 import { ease } from "../design/tokens";
-import { getWallet, onWallet, type Wallet } from "../services/game";
+import { getWallet, onWallet, telegramOnly, type Wallet } from "../services/game";
 import { num, onLang, t as tr } from "../services/i18n";
 import { claim, free, lockedList, onStaking, perDayOf, termIncome, totals } from "../services/staking";
 import { backArrow, type BackArrow } from "../ui/pixi/back";
@@ -28,6 +28,7 @@ import { panel, plate, type Frame } from "../ui/pixi/frames";
 import { label, pic, pressable } from "../ui/pixi/kit";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Price, StarLine } from "../ui/pixi/starLine";
+import { openTelegramOnly } from "./sheets";
 import { openStake, type StakeWay } from "./sheets/stake";
 import { openStakeIntro } from "./sheets/stakeIntro";
 import { Bar, smallButton, tickSmall, type SmallButton } from "./sheets/parts";
@@ -277,12 +278,17 @@ class Staking implements Scene {
   /** «+» and «ВЛОЖИТЬ ЗВЁЗДЫ» put stars in, «ВЕРНУТЬ НА ИГРОВОЙ» takes them out */
   private put(way: StakeWay): void {
     haptic("press");
-    void openStake(way);
+    if (telegramOnly()) void openTelegramOnly("wallet");
+    else void openStake(way);
   }
 
   /** «ЗАБРАТЬ»: the whole stars of the income go to the account that can be taken out, flying from the button to its
    *  pocket's star; the first time in a run of the game the line over it says so */
   private claim(): void {
+    if (telegramOnly()) {
+      void openTelegramOnly("wallet");
+      return;
+    }
     this.flying = true;
     const n = claim();
     if (!n) return void (this.flying = false);

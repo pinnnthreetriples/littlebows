@@ -114,10 +114,12 @@ export const requestId = (): string =>
 // ---- shapes ----
 export interface ServerPrize { id: number; videos: number; tries: number; discount: number; name: string; price_cents: number; chance?: number; rarity: number }
 export interface ServerSector extends Omit<ServerPrize, "id"> { index: number; prize_ids: number[] }
+export interface TelegramOnly { url: string; support_url?: string }
 export interface ServerState {
   games: { id: number; kind: string; free_available: boolean; free_resets_in?: number; tiers: { id: number; prizes: ServerPrize[]; sectors: ServerSector[] }[] }[];
   tries: { balance: number; price_stars?: number; packs: { count: number; cents: number; stars: number }[]; methods: string[] };
   keys: number; stars: number; won_total: number;
+  telegram_only?: TelegramOnly;
   /** The two accounts (owner 2026-12-19; an older server does not send them): `play` — topped up and free stars (they
    *  play, never staked or taken out); `out` — won in the games, the staking's income and a stake come back (taken out
    *  by the withdrawal's window). `stars` stays their sum. An answer that tells `stars_balance` alone is split by the

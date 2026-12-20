@@ -19,6 +19,7 @@ SYS_LABELS: dict[str, str] = {
     "stars_pack": "Купить пакет звёзд (только на экране пополнения)",
     "stars_withdraw": "Вывести звёзды (открывает игру; скрыта, пока вывода нет)",
     "luck_play": "Играть: открыть игру (только в профиле «Зоны удачи»)",
+    "web_play": "Играть из веб-перехода: открыть мини-приложение",
     "offer_tries": "Купить 5 попыток (оффер новичку)",
     "luck_remind_off": "Не напоминать о бесплатной попытке (только в напоминании)",
     "luck_remind_on": "Напоминать о бесплатной попытке (только в напоминании)",
@@ -39,7 +40,7 @@ SYS_LABELS: dict[str, str] = {
 # Actions of the premium videos (Telegram only): the Discord editor does not offer them.
 PREMIUM_ACTIONS = frozenset({"videos_premium", "premium_list", "premium_card", "premium_buy"})
 # Every action the Discord editor does not offer: the premium videos and the web version.
-NOT_IN_DISCORD = PREMIUM_ACTIONS | {"web", "web_code"}
+NOT_IN_DISCORD = PREMIUM_ACTIONS | {"web", "web_code", "web_play"}
 
 SLOT_LABELS: dict[str, str] = {
     "play": "кнопка «Играть» (открывает игры)",
