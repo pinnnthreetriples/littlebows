@@ -1,4 +1,4 @@
-// node tools/compress.mjs <dir>          : a .br and a .gz copy next to every script, style and JSON file of the build
+// node tools/compress.mjs <dir>          : a .br and a .gz copy next to every page, script, style and JSON file of the build
 // node tools/compress.mjs --check <dir>  : every such file has both copies and they unpack to it (CI)
 // The bot's aiohttp sends the copy the phone accepts (Accept-Encoding); the files stay the same, only smaller on the
 // wire. The copies are not compared byte for byte in CI (zlib's output may differ between machines), they are unpacked.
@@ -8,7 +8,7 @@ import zlib from "node:zlib";
 
 const check = process.argv[2] === "--check";
 const dir = path.resolve(process.argv[check ? 3 : 2]);
-const PACKED = /\.(js|css|json)$/;
+const PACKED = /\.(js|css|json|html)$/;
 const MIN = 1024;
 
 const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => {

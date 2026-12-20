@@ -3,6 +3,7 @@ dist/
 dist-bot/
 raw-assets/
 public/assets/
+asset-list.json
 .assetpack/
 test-results/
 playwright-report/

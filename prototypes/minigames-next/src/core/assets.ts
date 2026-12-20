@@ -6,6 +6,7 @@ import { app } from "./app";
 import { current as currentQuality } from "./quality";
 import { nextFrame } from "./loop";
 import { quality as Q } from "../design/tokens";
+import list from "virtual:lb-assets";
 
 interface Manifest { bundles: { name: string; assets: UnresolvedAsset[] }[] }
 const owners = new Map<string, Set<string>>();
@@ -15,27 +16,14 @@ const offGpu = new Set<string>();
 const order: string[] = []; // least recently released first
 let manifest: Manifest;
 
-/** The list of bundles; asked twice before the start gives up (a lost packet must not stop the game). */
-async function fetchManifest(url: string): Promise<Manifest> {
-  for (let n = 0; ; n++) {
-    try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`manifest: ${r.status}`);
-      return (await r.json()) as Manifest;
-    } catch (e) {
-      if (n >= 1) throw e;
-      await new Promise((r) => setTimeout(r, 400));
-    }
-  }
-}
-
 /** What happens when a bundle a scene asked for cannot be loaded once the game runs (the start reports its own). */
 let onLost: ((e: unknown) => void) | null = null;
 export const onBundleLost = (fn: (e: unknown) => void): void => void (onLost = fn);
 
 export async function initAssets(): Promise<void> {
   const base = new URL("assets/", document.baseURI).href;
-  manifest = await fetchManifest(base + "manifest.json");
+  // the list is in the script (tools/asset-list.ts); a copy (Chrome 79 has no structuredClone), the soft pictures below change it
+  manifest = JSON.parse(JSON.stringify(list)) as Manifest;
   // the level's soft pictures: only their 1x file is offered, so the resolver cannot pick the 2x one
   const soft = new Set(Q[currentQuality()].soft);
   if (soft.size)

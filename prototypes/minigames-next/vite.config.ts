@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { assetListPlugin } from "./tools/asset-list";
 import { bootPage } from "./tools/boot-page";
 import { chunkName, isOwnerFile, ownerChunk } from "./tools/owner-chunk";
 
@@ -35,7 +36,7 @@ function preloadRenderer(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: "./",
   resolve: { preserveSymlinks: true },
-  plugins: [preloadRenderer(), bootPage(), ...(mode === "bot" ? [ownerChunk()] : [])],
+  plugins: [preloadRenderer(), assetListPlugin(), bootPage(), ...(mode === "bot" ? [ownerChunk()] : [])],
   build: {
     target: ["chrome79", "safari14"],
     outDir: "dist",

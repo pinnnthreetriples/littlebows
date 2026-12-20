@@ -44,13 +44,27 @@ async function main(): Promise<void> {
   bootStep("lang");
   await bootNap();
   const params = new URLSearchParams(location.search);
+  // the previews are a page of their own: it needs neither the game's state nor the game to be open
+  const samples = isSamplesPage() ? import("./screens/samples") : null;
+  // The pictures are asked first, before the language, the fonts and the renderer: none of these needs another, and the
+  // pictures are most of what the phone downloads. Their share of the loading light waits for the step "pics" (it only grows).
+  const q = initialQuality();
+  // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
+  setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
+  const bundles = samples ? ["core", "home"] : ["core", "wheel", "home"];
+  const got: Record<string, number> = Object.fromEntries(bundles.map((b) => [b, 0]));
+  let picsStep = false;
+  const picsLight = () => picsStep && bootStep("pics", Object.values(got).reduce((a, x) => a + x, 0) / bundles.length);
+  const listed = initAssets();
+  const pictures = Promise.all(bundles.map((b) => listed.then(() => acquire(b, b === "home" ? "home" : "app", (p) => {
+    got[b] = p;
+    picsLight();
+  }))));
+  // a failure is reported where the start waits for them (below), not as an unhandled one before
+  pictures.catch(() => undefined);
   await setLang(pickLang(params.get("lang") ?? userLanguage()));
   // Telegram's sign-in older than the server takes (24 h, e.g. a tab kept open): only the bot can give a new one
   if (!DEMO && !session() && initDataStale(initData(), Date.now())) return fatal("auth");
-  // the previews are a page of their own: it needs neither the game's state nor the game to be open
-  const samples = isSamplesPage() ? import("./screens/samples") : null;
-  let picturesCome!: (all: Promise<unknown>) => void;
-  const pictures = new Promise<unknown>((come) => (picturesCome = come));
   // an empty wheel stops the start, but not the owner: the editor opens over it, and the game then starts again
   setEditorDoor({
     may: isOwner,
@@ -66,22 +80,12 @@ async function main(): Promise<void> {
   await bootNap();
   initViewport();
   setRtl(isRtl());
-  const q = initialQuality();
-  // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
-  setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   await Promise.all([loadFonts(isRtl() ? undefined : LATIN_CYRILLIC), createApp(document.getElementById("app")!)]);
   bootStep("pics");
+  picsStep = true;
+  picsLight();
   await bootNap();
   if (import.meta.env.DEV) Object.assign(globalThis, { __PIXI_APP__: app, __atlas: atlasStats });
-  await initAssets();
-  // the loading screen's light follows the pictures as they come
-  const bundles = samples ? ["core", "home"] : ["core", "wheel", "home"];
-  const got: Record<string, number> = Object.fromEntries(bundles.map((b) => [b, 0]));
-  const take = (b: string, owner: string) => acquire(b, owner, (p) => {
-    got[b] = p;
-    bootStep("pics", Object.values(got).reduce((a, x) => a + x, 0) / Object.keys(got).length);
-  });
-  picturesCome(Promise.all(bundles.map((b) => take(b, b === "home" ? "home" : "app"))));
   await Promise.all([pictures, loaded]);
   await bootNap();
   bootStep("home");

@@ -3,6 +3,7 @@
 // thing the phone draws is the scene and not an empty page; the bot allows the script by its hash (webapp/static_files.py).
 import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
+import { assetList, picFiles } from "./asset-list";
 import { bootCss, bootHtml } from "../src/design/boot-css";
 import { bootLook as B } from "../src/design/parts/boot";
 import { backdropLook } from "../src/design/parts/backdrop";
@@ -11,8 +12,11 @@ import { quality } from "../src/design/tokens";
 export function bootPage(): Plugin {
   const script = (): string => {
     const St = backdropLook.stage;
+    // the pictures the loading screen shows, by the names their files carry now (content hashes: tools/build-assets.mjs)
+    const list = assetList();
+    const pics = Object.fromEntries([...bootHtml().matchAll(/data-p="([^"]+)"/g)].map((m) => [m[1], picFiles(list, m[1])]));
     const data = {
-      art: "./assets/home/", soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
+      art: "./assets/", pics, soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
       steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, fadeMs: B.end.fadeS * 1000,
     };
     // the comments and the indents stay here: the page carries only the code
