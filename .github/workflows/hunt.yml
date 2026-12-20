@@ -1,0 +1,42 @@
+# HUNT (temporary, removed before merge): loops sapper.spec.ts on the runners CI uses.
+name: hunt
+on:
+  push:
+    branches: [fix/game-bot-flakes]
+permissions:
+  contents: read
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: prototypes/minigames-next
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: prototypes/minigames-next/.nvmrc
+          cache: npm
+          cache-dependency-path: prototypes/minigames-next/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: cp -r ../../src/shop_bot/webapp/next dist-bot
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
+      - run: npx playwright install chromium
+      - run: npx playwright test -c playwright.bot.config.ts tests/bot/sapper.spec.ts tests/bot/newbie.spec.ts:250 tests/bot/trio.spec.ts:62 --repeat-each 4
+        env:
+          PW_SOFT: "1"
+          PW_WORKERS: "1"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hunt-${{ matrix.n }}
+          path: prototypes/minigames-next/test-results/
+          retention-days: 7
