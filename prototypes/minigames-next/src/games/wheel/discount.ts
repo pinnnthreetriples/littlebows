@@ -1,6 +1,6 @@
-// The discount window's rows (old win/discount.js, wheel/win-rows.css): the gold divider, «Сгорит через» with the
-// stopwatch and the digit timer, «СКОЛЬКО ВИДЕО?», the 1 / 3 / 5 / 10 chips, and the prices: the old one struck out,
-// the new one landing. Rows are placed on the 390 x 700 stage; the window fades them in with the other lines.
+// The discount window's rows (old win/discount.js, wheel/win-rows.css): the gold divider, «СКОЛЬКО ВИДЕО?», the
+// 1 / 3 / 5 / 10 chips, the prices (the old one struck out, the new one landing) and, last, over the button, the
+// stopwatch with the digit timer. Rows are placed on the 390 x 700 stage; the window fades them in with the other lines.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { winLook } from "../../design/parts/win";
@@ -16,7 +16,7 @@ import { clockCells } from "../../ui/pixi/clock";
 import { Price } from "../../ui/pixi/starLine";
 import { strikeBar } from "../../ui/pixi/strike";
 import { letterSize, Sticker } from "../../ui/pixi/sticker";
-import { getOffer } from "../../services/game";
+import { videoUnit } from "../../services/game";
 import { num, t as tr, time as hms } from "../../services/i18n";
 
 const D = winLook.discount;
@@ -68,7 +68,7 @@ export class DiscountRows {
   private oldP = new Price(" ", "num", { live: true });
   private newP = new Price(" ", "big", { live: true });
   /** the shop's price of one video in stars (0: the server stated none: there is no price row, never dollars) */
-  private unit = getOffer()?.unit ?? 0;
+  private unit = videoUnit();
   private strike!: Sprite;
   /** the glint on the new price's star; the star sways once it has popped in */
   private starGlint = pic("fx_glint", D.price.star.glint.size);
@@ -86,10 +86,11 @@ export class DiscountRows {
     const o = ornament(this.orn);
     this.ornLines = o.lines;
     this.ornStar = o.star;
-    this.buildTimer();
+    // top to bottom (owner 2026-12-20): the question, the counts, their price, and the clock last, over the button
     this.buildAsk();
     this.buildChips();
     this.buildPrices();
+    this.buildTimer();
     this.setQty(this.pick, 0);
   }
 
@@ -125,7 +126,7 @@ export class DiscountRows {
       this.put(cell, ch, false);
       x += cw;
     }
-    this.lines.push(row);
+    this.later.push(row);
     const K = D.digit;
     this.loops.push(gsap.to({}, { duration: K.tick.duration, repeat: -1, onRepeat: () => {
       if (!this.alive) return;
