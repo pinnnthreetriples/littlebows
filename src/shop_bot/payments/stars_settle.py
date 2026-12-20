@@ -9,6 +9,7 @@ does not match its invoice exactly is left to the admins ("manual")."""
 import re
 from dataclasses import dataclass
 
+from shop_bot import analytics
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.invoices import PAYABLE
@@ -85,4 +86,5 @@ async def settle(uow: Uow, payment_id: int) -> Settled | None:
         return Settled(payment, None, problem)
     payment.invoice_id = invoice.id
     await uow.commit()
+    analytics.invoice_event("invoice_paid", invoice)
     return Settled(payment, invoice)

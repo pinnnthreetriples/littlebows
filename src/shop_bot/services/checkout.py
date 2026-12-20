@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from aiogram import Bot
 
+from shop_bot import analytics
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.payments.cryptobot.client import CryptoBot
@@ -215,6 +216,7 @@ async def open_invoice(
         await fail(uow, invoice)
         raise Notice(t("Не удалось создать счёт. Попробуй через минуту.")) from error
     await uow.commit()
+    analytics.invoice_event("invoice_created", invoice)
     await _delete_at_provider(uow, config, released)  # best effort: a failure keeps them polled
     return invoice
 
@@ -255,4 +257,5 @@ async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
         why = await refusal(uow, await uow.promos.by_code(code), user_id, kind, now)
         raise Notice(t(why or USED_UP))
     await uow.commit()
+    analytics.invoice_event("invoice_paid", invoice)
     return invoice

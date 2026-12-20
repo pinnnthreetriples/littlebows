@@ -16,6 +16,7 @@ from datetime import timedelta
 from aiogram import Bot
 from sqlalchemy.exc import SQLAlchemyError
 
+from shop_bot import analytics
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.provider import CryptoProvider
@@ -193,6 +194,8 @@ async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> st
         # The invoice is priced in USD, so the provider only marks it paid for the full amount.
         claimed = await mark_paid(uow, invoice_id)
         await uow.commit()
+        if claimed:
+            analytics.invoice_event("invoice_paid", invoice)
         return "paid" if claimed else None
     if status == "unknown":
         # A cancelled invoice is one the buyer left for a newer one: checkout deletes it at the

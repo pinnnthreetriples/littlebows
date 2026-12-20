@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     # The secret that turns a Telegram ID into an anonymous one for Sentry and analytics (shop_bot/anon.py):
     # HMAC-SHA256, so nobody without it can tell who it was. Empty: no user is attached to any report.
     analytics_salt: SecretStr | None = None
+    # Product analytics (PostHog, shop_bot/analytics.py): the project's key (phc_…); empty means nothing is sent.
+    # EU host: the data stays in Germany.
+    posthog_key: str = ""
+    posthog_host: str = "https://eu.i.posthog.com"
 
     @field_validator("admin_ids", mode="before")
     @classmethod
