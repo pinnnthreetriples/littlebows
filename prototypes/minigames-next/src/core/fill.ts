@@ -153,10 +153,9 @@ export function emptyShare(src: { resource?: unknown }, frame: { x: number; y: n
     let empty = 0, x0 = frame.w, y0 = frame.h, x1 = -1, y1 = -1;
     for (let y = 0; y < frame.h; y++)
       for (let x = 0; x < frame.w; x++) {
-        if (px[(y * frame.w + x) * 4 + 3] < 2) {
-          empty++;
-          continue;
-        }
+        const al = px[(y * frame.w + x) * 4 + 3];
+        if (al < 2) empty++;
+        if (al === 0) continue;
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
