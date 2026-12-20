@@ -65,6 +65,19 @@ async def _release(uow: Uow, order: Order, now: datetime) -> None:
     await uow.deliveries.release(order.id, now)
 
 
+async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
+    """The held order the choice is about, while it may still be sold. `now` was read before the
+    writer lock: a video the dispatcher took out of the queue meanwhile closes the choice too."""
+    if not waiting(play, now):
+        raise Notice(t(TOO_LATE))
+    order = await uow.orders.get(play.order_id) if play.order_id else None
+    if order is None:
+        raise Notice(t(NOT_HELD))
+    if await uow.deck.started(order.id):
+        raise Notice(t(TOO_LATE))
+    return order
+
+
 async def choose(
     uow: Uow, user_id: int, play_id: int, sell: list[int], now: datetime
 ) -> tuple[dict[str, int], bool]:
@@ -87,11 +100,7 @@ async def choose(
         await uow.refresh(user)
         if play.deck_sold is not None:
             return _answer(user.game_keys, play), False
-        if not waiting(play, now):
-            raise Notice(t(TOO_LATE))
-        order = await uow.orders.get(play.order_id) if play.order_id else None
-        if order is None:
-            raise Notice(t(NOT_HELD))
+        order = await _open_order(uow, play, now)
         cards = {issue.id: (issue, link) for issue, link in await uow.deck.cards(order.id)}
         if not set(sell) <= cards.keys():
             raise Notice(t(BAD_CARD))
