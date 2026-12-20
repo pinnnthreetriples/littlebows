@@ -205,7 +205,9 @@ export function repaint(name: ArtName, R: Repaint = turboLook.night.repaint): Te
   const cv = document.createElement("canvas");
   cv.width = w;
   cv.height = h;
-  const c = cv.getContext("2d")!;
+  // read back at once: in the main memory, not on the graphics card, where drawing the atlas in and reading it back waited
+  // for the card (1.4 s for the room's eight pictures on CI's software GL, one task that froze the idle home)
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
   c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
   const img = c.getImageData(0, 0, w, h);
   repaintPixels(img.data, R);
