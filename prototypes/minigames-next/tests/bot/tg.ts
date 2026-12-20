@@ -116,7 +116,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
   w.__csp = csp;
   addEventListener("securitypolicyviolation", (e) => csp.push(`${e.violatedDirective} ${e.blockedURI}`));
   new MutationObserver(() => {
-    const t = document.querySelector("[role=status]")?.textContent ?? "";
+    const t = document.querySelector("#ui > [role=status]")?.textContent ?? "";
     if (t && toasts[toasts.length - 1] !== t) toasts.push(t);
   }).observe(document, { subtree: true, childList: true, characterData: true });
 }
@@ -267,6 +267,19 @@ export function entries(page: Page): string[] {
 export const go = (page: Page, id: string) => page.evaluate((id) => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go(id), id);
 export const tgCalls = (page: Page) => page.evaluate(() => (window as unknown as { __tgCalls: unknown[][] }).__tgCalls);
 export const toasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
+/** The game's toast (src/ui/dom/toast.ts), not the loading screen, which is a [role=status] too while it fades out. */
+export const toastBox = (page: Page) => page.locator("#ui > [role=status]");
+
+/** Back to the home, one back at a time: each is taken only once no scene change runs (a back during one is dropped,
+ *  core/nav.ts) and takes its entry at once; done when the home stands and its own entrance is over. No fixed waits: a
+ *  slow machine only takes longer. */
+export async function backHome(page: Page, timeout = 30_000): Promise<void> {
+  await expect.poll(() => page.evaluate(() => {
+    const p = (window as unknown as { __probe: { depth(): number; busy(): boolean; back(): void } }).__probe;
+    if (p.depth() > 1 && !p.busy()) p.back();
+    return p.depth() === 1 && !p.busy();
+  }), { timeout, intervals: [250], message: "back to the home, one back at a time" }).toBe(true);
+}
 
 /** Waits for the home: html.ready, then the texts stop moving. */
 export async function home(page: Page): Promise<void> {

@@ -1,7 +1,7 @@
 // The home's discount plate in the bot build: it shows the player's own discount from /api/state (its percent, its
 // time, the title alone), none without one, and the one a play won once the player is home.
 import { test, expect, type Page } from "@playwright/test";
-import { home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, texts, watch } from "./tg";
+import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, texts, watch } from "./tg";
 
 /** a discount won in a game, as services/game_discount_offer.py sends it to the new game */
 const won = (percent: number, left = 3600) => ({ percent, left, scope: "video", won: true, options: [], tip: null, videos_url: "" });
@@ -57,11 +57,7 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
   await expect.poll(depth, { timeout: 60_000 }).toBe(3);
   await page.waitForTimeout(1500);
-  for (let i = 0; i < 4 && (await depth()) > 1; i++) {
-    await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
-    await page.waitForTimeout(2000);
-  }
-  await expect.poll(depth).toBe(1);
+  await backHome(page);
   await home(page);
   expect(await plate(page)).toEqual(["СКИДКА −30%"]);
 });

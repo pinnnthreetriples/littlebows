@@ -8,6 +8,7 @@ import { spotlightLook } from "../design/parts/spotlight";
 import { turboLook } from "../design/parts/turbo";
 import { tex } from "../core/assets";
 import { current } from "../core/quality";
+import { repaintPixels, type Repaint } from "./repaintPixels";
 
 const T = fxLook.tex;
 const cache = new Map<string, Texture>();
@@ -195,7 +196,7 @@ export const white = () => Texture.WHITE;
 /** A picture with its red lacquer repainted in the night's tone (turboLook.night.repaint): red pixels are turned round
  *  the colour wheel, gold and the rest stay. Baked once per picture and recipe. */
 const repainted = new Map<string, Texture>();
-export function repaint(name: ArtName, R: { from: number; soft: number; turn: number; saturate: number; brightness: number } = turboLook.night.repaint): Texture {
+export function repaint(name: ArtName, R: Repaint = turboLook.night.repaint): Texture {
   const key = `${name}:${R.from}:${R.soft}:${R.turn}:${R.saturate}:${R.brightness}`;
   const had = repainted.get(key);
   if (had) return had;
@@ -206,26 +207,8 @@ export function repaint(name: ArtName, R: { from: number; soft: number; turn: nu
   cv.height = h;
   const c = cv.getContext("2d")!;
   c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
-  const img = c.getImageData(0, 0, w, h), d = img.data;
-  const full = 360, sixth = full / 6, top = 255; // not-look: the colour wheel's degrees and sextants, a channel's top
-  for (let i = 0; i < d.length; i += 4) {
-    const cr = d[i], cg = d[i + 1], cb = d[i + 2];
-    const mx = Math.max(cr, cg, cb), mn = Math.min(cr, cg, cb), span = mx - mn;
-    if (!d[i + 3] || !span) continue;
-    let hue = mx === cr ? ((cg - cb) / span) * sixth : mx === cg ? ((cb - cr) / span + 2) * sixth : ((cr - cg) / span + 4) * sixth;
-    if (hue < 0) hue += full;
-    const off = Math.min(hue, full - hue);
-    const k = off <= R.from ? 1 : off >= R.from + R.soft ? 0 : 1 - (off - R.from) / R.soft; // a hue is never further than `from` 180: all of them
-    if (!k) continue;
-    // the same colour at the turned hue (HSV), less vivid and darker
-    const hh = ((hue + R.turn) % full) / sixth, sat = (span / mx) * R.saturate, val = (mx / top) * R.brightness;
-    const f = hh - Math.floor(hh), p = val * (1 - sat), q = val * (1 - sat * f), u = val * (1 - sat * (1 - f));
-    const out6 = full / sixth;
-    const out = [[val, u, p], [q, val, p], [p, val, u], [p, q, val], [u, p, val], [val, p, q]][Math.floor(hh) % out6];
-    d[i] = cr + (out[0] * top - cr) * k;
-    d[i + 1] = cg + (out[1] * top - cg) * k;
-    d[i + 2] = cb + (out[2] * top - cb) * k;
-  }
+  const img = c.getImageData(0, 0, w, h);
+  repaintPixels(img.data, R);
   c.putImageData(img, 0, 0);
   const made = new Texture({ source: new CanvasSource({ resource: cv, resolution: r }) });
   repainted.set(key, made);
