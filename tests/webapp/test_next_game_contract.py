@@ -214,7 +214,8 @@ async def test_state_fits_server_state(web: TestClient, sessionmaker: async_sess
 async def test_a_wheel_play_and_the_last_play_fit_play(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
-    game_id, tier_id = await open_game(sessionmaker, prizes=PRIZES, tries=2)
+    # no one-video prize: one video is the three chests (services/games/chests.py), not the deck
+    game_id, tier_id = await open_game(sessionmaker, prizes=PRIZES[1:], tries=2)
     last = await web.get("/api/plays/last", headers=auth())
     assert last.status == 200 and await last.json() is None  # the client's `Play | null`
     resp = await play(web, game_id, tier_id, request_id="next-contract-01", deck=True)
