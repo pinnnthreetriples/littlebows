@@ -11,7 +11,6 @@ import logging
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError, TelegramRetryAfter
-from aiogram.types import MessageEntity
 
 from shop_bot.services.messages import send
 from shop_bot.services.render import Rendered
@@ -47,15 +46,3 @@ async def send_screen(bot: Bot, user_id: int, screen: Rendered) -> int:
         raise Unreachable(str(error)) from error
     except TelegramAPIError as error:
         raise SendFailed(str(error)) from error
-
-
-async def send_text(
-    bot: Bot, user_id: int, text: str, entities: list[MessageEntity] | None = None
-) -> bool:
-    """A plain message; False when the user cannot be reached (now or ever)."""
-    try:
-        await send_screen(bot, user_id, Rendered(text=text, entities=entities or []))
-    except MessengerError as error:
-        logger.info("Message to %s not sent: %s", user_id, error)
-        return False
-    return True

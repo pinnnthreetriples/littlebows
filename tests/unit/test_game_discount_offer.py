@@ -65,7 +65,7 @@ def _labels(screen) -> list[list[str]]:
 
 async def test_the_counts_start_with_five_and_show_what_is_saved(uow: Uow) -> None:
     await _won(uow)
-    deal = await deal_of(uow, USER, 25)
+    deal = await deal_of(uow, 25)
     assert [(o.count, o.price, o.was, o.hot) for o in deal.options] == [
         (5, "225⭐", "300⭐", True),
         (10, "450⭐", "600⭐", False),
@@ -97,7 +97,7 @@ async def test_the_chat_screen_names_the_player_sells_five_and_buys_in_a_tap(uow
 
 async def test_without_five_to_buy_the_line_about_five_is_left_out(uow: Uow) -> None:
     await _won(uow, minimum=10)
-    deal = await deal_of(uow, USER, 25)
+    deal = await deal_of(uow, 25)
     assert [o.count for o in deal.options] == [10, 15, 25] and not any(o.hot for o in deal.options)
     screen = await discount_screen(uow, USER, CONFIG.tz)
     assert "💡" not in screen.text and "{" not in screen.text

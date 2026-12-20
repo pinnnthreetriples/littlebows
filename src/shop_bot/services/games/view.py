@@ -270,7 +270,7 @@ async def play_json(
     body["sector"] = await _sector_of(uow, play)  # SECTOR_GAMES; null: the dice
     body["stars_balance"] = user.game_stars if user else 0
     # price_cents in Stars, as the bot sells videos; 0: Stars do not pay, the page shows dollars
-    body["price_stars"] = await prize_value_stars(uow, play.user_id, result.videos)
+    body["price_stars"] = await prize_value_stars(uow, result.videos)
     now = now or utc_now()
     if waiting(play, now):
         chest = await uow.chests.of_play(play.id)

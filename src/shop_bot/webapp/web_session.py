@@ -19,6 +19,8 @@ WEB = "web"
 SESSION_SECONDS = 7 * 24 * 3600
 SESSION_FRAGMENT = "dc"  # the names the games page already reads (services/session.ts)
 SCHEME = "dcs "
+# The key's salt as it has always been: a new one would end the sessions open tabs keep.
+SALT = b"discord-web-login:"
 
 
 @dataclass(frozen=True)
@@ -30,7 +32,7 @@ class Claims:
 
 
 def _sign(bot_token: str, body: str) -> str:
-    key = hashlib.sha256(b"web-session:" + bot_token.encode()).digest()
+    key = hashlib.sha256(SALT + bot_token.encode()).digest()
     return hmac.new(key, body.encode(), hashlib.sha256).hexdigest()
 
 
