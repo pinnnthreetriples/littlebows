@@ -186,11 +186,15 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       button(tk("wd.go", { n: num(stars) }), tk("wd.go.short"), false, () => void take());
       button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
     } else if (mode === "blocked") {
-      button(tk("wd.topup"), tk("wd.topup"), false, () => {
-        s.close();
-        void openTopup();
-      });
-      button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
+      if (w.needDeposit) {
+        button(tk("wd.topup"), tk("wd.topup"), false, () => {
+          s.close();
+          void openTopup();
+        });
+        button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
+      } else {
+        button(tk("wd.play"), tk("wd.play.short"), false, () => s.close());
+      }
     } else if (mode === "short") button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
     else if (mode === "done") button(tk("deck.toWheel"), tk("deck.toWheel.short"), false, () => {
       if (performance.now() - doneAt < W.done.lock * 1000) return;
@@ -306,7 +310,7 @@ function dayBar(w: number, days: number, gone: number): { node: Container; tick:
  *  with a link («_правилах Telegram_») is laid by Words: its link opens Telegram's rules on the 21 days. */
 function terms(w: number, days: number, min: number): { node: Container; h: number } {
   const T = W.terms, node = new Container({ label: "terms" }), rtl = isRtl();
-  const texts = [tk("wd.term1", { d: days }), tk("wd.term2", { d: days }), tk("wd.term3", { min: num(min) }), tk("wd.term4")];
+  const texts = [tk("wd.term1", { d: days }), tk("wd.term2", { d: days }), tk("wd.term3", { min: num(min) }), tk("wd.term4"), tk("wd.term5")];
   const wrap = w - 2 * T.pad - T.num;
   let y = T.pad;
   const lines: Container[] = [];

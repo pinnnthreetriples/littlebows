@@ -68,7 +68,8 @@ async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     wager_left = 0
     if wager_x > 0 and amount > 0:
         spin_price = await uow.settings.get_int("game_try_price_stars")
-        wager_left = max(amount * wager_x - act.wagered_stars(spin_price), 0)
+        required = (act.withdrawn_stars + amount) * wager_x
+        wager_left = max(required - act.wagered_stars(spin_price), 0)
     return need_deposit, wager_left
 
 

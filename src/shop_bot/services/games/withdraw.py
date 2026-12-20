@@ -67,7 +67,9 @@ async def withdraw_json(uow: Uow, user: User | None, now: datetime) -> dict[str,
     state = "none" if left is None else "run" if left > 0 else "ready"
     stars = user.game_stars_out if user else 0
     need_deposit, wager_left = (
-        await eligibility(uow, user.id, max(stars, least)) if user is not None else (False, 0)
+        await eligibility(uow, user.id, max(stars, least))
+        if user is not None and state != "none"
+        else (False, 0)
     )
     can_take = state == "ready" and stars >= least and not need_deposit and wager_left == 0
     return {

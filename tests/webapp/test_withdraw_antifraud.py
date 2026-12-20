@@ -85,6 +85,33 @@ async def test_default_1x_wager_gate_blocks_until_required_play_volume_is_reache
     assert ok.status == 200 and (await ok.json())["amount"] == 200
 
 
+async def test_second_withdrawal_window_requires_additional_wager(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """Two windows in a row: first 200-star payout uses up 200 stars of wager; second 150-star
+    payout without new play is refused with wager_required (rejected payouts do not count)."""
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1, stars=200)
+    await deposit(sessionmaker, stars=50, wager=200)
+    await window(sessionmaker, DAYS + 1)
+    assert (await take(web, "two-wd-0001")).status == 200
+    # Start a second window with 150 won stars and no new spins -> blocked by cumulative wager
+    await give(sessionmaker, keys=1, stars=150)
+    await window(sessionmaker, DAYS + 1)
+    wd = await state(web)
+    assert wd["need_deposit"] is False and wd["wager_left"] == 150 and wd["available"] == 0
+    resp = await take(web, "two-wd-0002")
+    body = await resp.json()
+    assert resp.status == 400 and body["error"] == "wager_required" and "150" in body["message"]
+    # Rejected previous payout must not inflate required wager
+    async with sessionmaker() as session:
+        session.add(Payout(user_id=PLAYER, amount=999, status="rejected", request_id="two-wd-rej"))
+        session.add(StarMove(user_id=PLAYER, amount=-150, kind="spin", ref=2))
+        await session.commit()
+    ok = await take(web, "two-wd-0003")
+    assert ok.status == 200 and (await ok.json())["amount"] == 150
+
+
 async def test_pair_matching_avoids_single_ua_false_positive_and_flags_pair_and_linked_payout(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:

@@ -26,8 +26,8 @@ async def test_without_a_window_the_state_is_none(
         "min": MIN,
         "available": 0,
         "ask": False,
-        "need_deposit": True,
-        "wager_left": MIN,
+        "need_deposit": False,
+        "wager_left": 0,
     }
 
 

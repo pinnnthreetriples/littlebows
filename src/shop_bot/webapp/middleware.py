@@ -6,6 +6,7 @@ import time
 
 from aiohttp import web
 
+from shop_bot import sentry
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
@@ -124,6 +125,7 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
         is_admin = version is None and await admins.is_admin(uow, app[CONFIG], web_user.id)
         if request.path.startswith(ADMIN_PATH) and not is_admin:
             return _refused("forbidden", FORBIDDEN, 403)
+        sentry.set_user(app[CONFIG], web_user.id)
         record = await uow.users.get(web_user.id)
         if record is None:
             record, _ = await uow.users.touch(

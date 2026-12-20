@@ -21,6 +21,7 @@ class PlayerActivity:
     star_spin_count: int
     paid_spins: int
     free_spins: int
+    withdrawn_stars: int = 0
 
     @property
     def deposited_stars(self) -> int:
@@ -128,6 +129,11 @@ class AntifraudRepo:
                 GamePlay.user_id == user_id, GamePlay.source.in_(("free", "bonus"))
             )
         )
+        withdrawn = await self._scalar_int(
+            select(func.coalesce(func.sum(Payout.amount), 0)).where(
+                Payout.user_id == user_id, Payout.status != "rejected"
+            )
+        )
         return PlayerActivity(
             topup_stars=topup,
             bought_tries_stars=bought_tries,
@@ -135,4 +141,5 @@ class AntifraudRepo:
             star_spin_count=star_spins,
             paid_spins=paid_spins,
             free_spins=free_spins,
+            withdrawn_stars=withdrawn,
         )
