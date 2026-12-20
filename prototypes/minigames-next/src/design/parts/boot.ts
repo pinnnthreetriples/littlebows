@@ -10,11 +10,13 @@ export const bootLook = {
   /** the wheel's middle on the home, as a share of the height: where the scene is hung in a window the game has not been
    *  opened in yet (after that the loading screen hangs it where the home had it: `keep`). A tall window (a phone), one
    *  lower than `squatBelow` heights per width (a desktop pane, a tablet: the home's wheel stands higher there), one lying
-   *  on its side. Measured on the home 2026-12-20: 0.397 / 0.32–0.33 / 0.46 */
+   *  on its side. Measured on the home 2026-12-20: 0.397 / 0.32–0.33 / 0.46; tests/e2e/boot-handoff.spec.ts keeps them
+   *  honest when the home's layout changes (a first opening may slide only a little) */
   focusY: { portrait: 0.4, squat: 0.33, squatBelow: 1.7, landscape: 0.46 },
   /** where the home had the scene the last time, kept by the loading screen under this name for the same window size;
-   *  the two places closer than `near` px are one place (no slide at the end) */
-  keep: { key: "lb.foyer", near: 0.5 },
+   *  the two places closer than `near` px are one place (no slide at the end); a kept place farther than `far` px from
+   *  the usual one of the window is not believed */
+  keep: { key: "lb.foyer", near: 0.5, far: 120 },
   /** the light's way, as shares of the loading: where each step of the start stands (0 is the full dark, 1 the full light) */
   /*  (the language and the engine come in the first second: they give only a little light, so the start stays dark; most of
    *  the way is the pictures) */

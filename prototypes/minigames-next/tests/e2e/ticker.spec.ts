@@ -50,6 +50,8 @@ async function openServed(page: Page, feed: Win[] | undefined): Promise<void> {
   await mockServer(page, { ...stateBody(), ...(feed === undefined ? {} : { wins_feed: feed }) } as ReturnType<typeof stateBody>);
   await page.goto(`index.html${QUERY}${HASH}`);
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
+  // the home's parts come in once the loading screen is off the page
+  await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
   await settle(page);
 }
 

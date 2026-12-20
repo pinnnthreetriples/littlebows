@@ -62,6 +62,8 @@ test("Back closes it and sets the flag; a second visit has no tutorial", async (
   expect(await flag(page)).toBe("1");
   await page.reload();
   await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
+  // the home's parts come in once the loading screen is off the page
+  await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
   // measures that nothing opens: past the delay the tutorial would have taken (it is 2.2 s of game time)
   await page.waitForTimeout(1500);
   expect(await hook(page)).toBeUndefined();

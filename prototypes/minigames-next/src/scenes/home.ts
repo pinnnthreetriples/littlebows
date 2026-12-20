@@ -1246,7 +1246,8 @@ class Home implements Scene {
     tl.from(tries, { x: tries.x + E.tries.slide, alpha: 0, duration: time.long2, ease: ease.pop }, E.tries.at);
     tl.from(this.tick, { alpha: 0, duration: time.long2, ease: ease.pop }, E.ticker.at);
     // the wheel pops out of its middle, like the avatar and the ticket. Not a fade: a holder of many layers at half alpha
-    // shows each of them through the others, a ghost of a wheel over the stage (owner's recording 2026-12-20)
+    // shows each of them through the others, a ghost of a wheel over the stage (owner's recording 2026-12-20). The holder
+    // has no place or size of its own (the wheel inside it has): nothing else may set them while this plays
     const pop = { k: E.wheel.from }, hold = this.wheelHolder;
     const grow = (): void => {
       const p = this.homePlace;

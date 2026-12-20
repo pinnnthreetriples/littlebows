@@ -26,17 +26,20 @@
   // of the whole layout (the window, Telegram's insets, the words' widths): this script cannot know it. So it keeps where the
   // home had the scene the last time in a window of this size, and hangs it there: the two are then one picture and nothing
   // moves at the end. A window the game has not been opened in gets the usual place of such a window, and slides once.
-  function kept(w, h) {
+  // One record, of this build's look (D.v: another build may lay the home out differently). What is kept is trusted only as far
+  // as it can be right: whole numbers of this window, the picture's own width, no farther than D.far from the usual place.
+  function kept(w, h, usual) {
     try {
       var k = JSON.parse(localStorage.getItem(D.key));
-      return k && k.w === w && k.h === h && k.bw > 0 ? k : null;
+      if (!k || k.v !== D.v || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
+      return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
     } catch (e) { return null; }
   }
   function lay() {
     var w = innerWidth, h = innerHeight, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
     var F = D.focusY, cy = h * (w > h ? F.landscape : h < w * F.squatBelow ? F.squat : F.portrait), y = Math.max(h - bot, Math.min(top, cy));
-    var k = kept(w, h);
-    box = k ? { x: k.x, y: k.y, w: k.bw, h: (k.bw * D.h) / D.w } : { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s };
+    var usual = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s }, k = kept(w, h, usual);
+    box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
     pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
   lay();
@@ -135,7 +138,7 @@
         if (Math.abs(at.x - box.x) > D.near || Math.abs(at.y - box.y) > D.near || Math.abs(at.w - box.w) > D.near) {
           pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
         }
-        try { localStorage.setItem(D.key, JSON.stringify({ w: innerWidth, h: innerHeight, x: at.x, y: at.y, bw: at.w })); } catch (e) { /* no storage: the usual place next time */ }
+        try { localStorage.setItem(D.key, JSON.stringify({ v: D.v, w: innerWidth, h: innerHeight, x: at.x, y: at.y, bw: at.w })); } catch (e) { /* no storage: the usual place next time */ }
       }
       // the last bulbs and the full light first, then the screen gives way to the home's own backdrop
       setTimeout(function () {
