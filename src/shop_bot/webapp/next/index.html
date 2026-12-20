@@ -2,6 +2,23 @@
 <html lang="ru" dir="ltr">
   <head>
     <meta charset="utf-8" />
+    <script>(function () {
+var q = [];
+function keep(e) {
+if (q.length < 10 && (e.type !== "error" || e instanceof ErrorEvent)) q.push(e);
+}
+addEventListener("error", keep, true);
+addEventListener("unhandledrejection", keep);
+addEventListener("webglcontextlost", keep, true);
+window.__lbErr = {
+q: q,
+stop: function () {
+removeEventListener("error", keep, true);
+removeEventListener("unhandledrejection", keep);
+removeEventListener("webglcontextlost", keep, true);
+},
+};
+})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#54107a" />
     <title>Игры</title>
@@ -22,14 +39,14 @@
 #lb-boot.lost .veil{opacity:1}
 #lb-boot.lost .grp{animation:none;opacity:0;transition:opacity 0.6s}
 @media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}}</style>
-    <script type="module" crossorigin src="./assets/main-CQ50pyO0.js"></script>
+    <script type="module" crossorigin src="./assets/main-DDTWNZKC.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
-    <link rel="modulepreload" crossorigin href="./assets/Filter-n9_-y_N4.js">
-    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-DEhrrnjz.js">
-    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-C-5s-Gux.js">
-    <link rel="modulepreload" crossorigin href="./assets/browserAll-QV_XehIc.js">
-    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeBoxes-DqD3PmU2.js">
-    <link rel="modulepreload" crossorigin href="./assets/init-DkjkL2jM.js">
+    <link rel="modulepreload" crossorigin href="./assets/Filter-DonhPRD4.js">
+    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-Qam775Vl.js">
+    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-5Lwn4zL0.js">
+    <link rel="modulepreload" crossorigin href="./assets/browserAll-BIXOepuc.js">
+    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeBoxes-D6ifki_T.js">
+    <link rel="modulepreload" crossorigin href="./assets/init-PWjpgCFs.js">
   </head>
   <body>
     <div id="app"></div>

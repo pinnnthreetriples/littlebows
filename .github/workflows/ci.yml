@@ -50,6 +50,41 @@ jobs:
             python3 scripts/ci_parts.py --all < /dev/null | tee -a "$GITHUB_OUTPUT"
           fi
 
+  # No secret reaches the public repository: every commit a pull request adds (or a push to main brings) is
+  # scanned by gitleaks: the release binary itself, its checksum pinned here, no third-party action. The history is
+  # fetched without file contents (filter: blob:none); git fetches only the blobs of the scanned commits. Findings
+  # checked by hand and known to be fake are listed in .gitleaksignore; .gitleaks.toml adds the rules the default set
+  # misses here (a bare Telegram bot token: BOT_TOKEN=…). The output is redacted: the log is public.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+      - name: gitleaks over the new commits
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          RANGE: >-
+            ${{ github.event_name == 'pull_request'
+              && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha)
+              || format('{0}..{1}', github.event.before, github.sha) }}
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          echo "scanning $RANGE: $(git rev-list --count "$RANGE") commits"
+          # the rules and the ignore list are read from this checkout: a change to them is the reviewer's to check
+          for f in .gitleaksignore .gitleaks.toml; do
+            git diff --quiet "${RANGE%%..*}" HEAD -- "$f" \
+              || echo "::warning file=$f::This change edits $f: check by hand that no real secret slips through"
+          done
+          "$RUNNER_TEMP/gitleaks" git --log-opts="$RANGE" --redact --no-banner --exit-code 1 .
+
   python-lint:
     needs: changes
     if: needs.changes.outputs.bot != 'false'
@@ -177,6 +212,10 @@ jobs:
         run: |
           diff -r -x '*.br' -x '*.gz' dist-bot ../../src/shop_bot/webapp/next
           node tools/compress.mjs --check ../../src/shop_bot/webapp/next
+      # What a phone downloads before the home is ready (the entry script, the scripts before the home, the start's
+      # pictures), brotli as the bot sends it, against budgets set from measured sizes plus a small margin.
+      - name: The game stays within its size budget (tools/size-budget.mjs)
+        run: node tools/size-budget.mjs dist-bot
 
   # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server mocked
   # per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot). Every test runs,

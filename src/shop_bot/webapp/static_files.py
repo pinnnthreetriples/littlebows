@@ -8,7 +8,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-NO_STORE = ("/api/", "/auth/", "/w/api/")
+NO_STORE = ("/api/", "/auth/", "/w/api/", "/healthz", "/report")
 # The owner's editor of the game (owner_js.py): signed for one admin, kept by nobody.
 OWNER = re.compile(r"/next/(v/[^/]+/)?owner/")
 # The web chat's files under its version; the games Mini App's (next_game.py), each named by its

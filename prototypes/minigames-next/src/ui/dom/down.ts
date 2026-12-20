@@ -7,6 +7,7 @@ import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
 import { ApiError, dev, failKind as downKind, type FailKind } from "../../services/api";
 import { reloadNow, reloadOnce } from "../../services/reload";
+import { report } from "../../services/errors";
 import { type Key } from "../../services/i18n";
 import { button, ui } from "./sheet";
 import { el, tk } from "./parts";
@@ -112,6 +113,8 @@ function show(s: Screen, kind: DownKind, e?: unknown): void {
 export function fatal(kind: DownKind, e?: unknown): void {
   if (fatalKind === "off" || fatalKind === "auth") return;
   fatalKind = kind;
+  // the start broke (not the connection, the switch or the sign-in): Sentry hears of it (services/errors.ts)
+  if (kind === "boot") report(e ?? new Error("boot"));
   const s = build();
   show(s, kind, e);
   s.onRetry = () => reloadNow();

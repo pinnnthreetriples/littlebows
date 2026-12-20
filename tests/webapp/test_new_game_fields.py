@@ -1,4 +1,4 @@
-"""The new game's state knows the player's name, and a won prize carries its price in Stars."""
+"""The new game's state knows the player's name and whether error reports are taken; a won prize carries its price in Stars."""
 
 import pytest
 from aiohttp.test_utils import TestClient
@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.prize import prize_value_stars
+from shop_bot.webapp.keys import CONFIG
 from tests.webapp.conftest import auth, open_game
 from tests.webapp.deck_helpers import play
 
@@ -52,3 +53,14 @@ async def test_the_prize_is_counted_in_stars(sessionmaker: async_sessionmaker) -
         uow = Uow(session)
         assert await prize_value_stars(uow, 3) == 240
         assert await prize_value_stars(uow, 0) == 0
+
+
+async def test_the_state_says_whether_the_games_error_reports_are_taken(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page starts Sentry once its home rests only when the server sends its reports on (webapp/tunnel.py)."""
+    await open_game(sessionmaker)
+    off = await (await web.get("/api/state", headers=auth())).json()
+    monkeypatch.setattr(web.server.app[CONFIG], "sentry_game_dsn", "https://key@sentry.test/1")
+    on = await (await web.get("/api/state", headers=auth())).json()
+    assert (off["reports"], on["reports"]) == (False, True)

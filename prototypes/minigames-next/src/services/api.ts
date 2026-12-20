@@ -35,6 +35,8 @@ export function variant(name: string, fallback: number, most: number): number {
 
 /** Where the API lives: the same site. */
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/";
+/** The address of a path of the server (`/api/…`, `/report`). */
+export const apiUrl = (path: string): string => BASE.replace(/\/$/, "") + path;
 
 /** What ends the game for this session: the owner's switch is off (404) or the sign-in is gone (401). The owner's
  * editor (/api/admin/) answers these for its own reasons and is left out. */
@@ -46,7 +48,7 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 10_000);
   try {
-    const r = await fetch(BASE.replace(/\/$/, "") + path, {
+    const r = await fetch(apiUrl(path), {
       method: method ?? (body === undefined ? "GET" : "POST"),
       headers: { Authorization: authorization(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -75,7 +77,7 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
  *  pictures from other sites); null when there is none or it did not come. Not through `call`: its 404 would end the game. */
 export async function photo(): Promise<ImageBitmap | null> {
   try {
-    const r = await fetch(BASE.replace(/\/$/, "") + "/api/photo", { headers: { Authorization: authorization() } });
+    const r = await fetch(apiUrl("/api/photo"), { headers: { Authorization: authorization() } });
     return r.status === 200 ? await createImageBitmap(await r.blob()) : null;
   } catch {
     return null;
@@ -140,6 +142,8 @@ export interface ServerState {
   wins_feed?: ServerWin[];
   /** the withdrawal of stars: its window (older servers leave it out) */
   withdraw?: ServerWithdraw;
+  /** the server takes the game's error reports (SENTRY_GAME_DSN set; services/errors.ts) */
+  reports?: boolean;
 }
 export type WithdrawState = "none" | "run" | "ready";
 /** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be

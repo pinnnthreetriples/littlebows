@@ -76,6 +76,8 @@ async def get_state(request: web.Request) -> web.Response:
     body["offer"] = await _offer(request)
     admin = request[IS_ADMIN]  # the editor's switch; the endpoints check too
     payload: dict[str, Any] = {**body, "admin": admin, "lang": current()}
+    # the game's error reports are taken (webapp/tunnel.py): the page then starts Sentry once its home rests
+    payload["reports"] = bool(config.sentry_game_dsn.strip())
     tg_only = await telegram_only(request)
     if tg_only is not None:
         payload["telegram_only"] = tg_only

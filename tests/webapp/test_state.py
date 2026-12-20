@@ -37,8 +37,10 @@ async def test_state_shape_and_chances(web: TestClient, sessionmaker: async_sess
         "admin",
         "lang",
         "offer",
+        "reports",
     }
     assert body["admin"] is False and body["lang"] == "ru" and body["offer"] is None
+    assert body["reports"] is False
     assert body["recent_wins"] == []
     assert [g["kind"] for g in body["games"]] == ["wheel", "dice"]  # «Сапёр» has a switch
     game = next(g for g in body["games"] if g["kind"] == "wheel")

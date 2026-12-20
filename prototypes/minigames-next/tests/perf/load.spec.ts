@@ -25,7 +25,8 @@ async function perSecond(page: Page, ms: number): Promise<{ raf: number; render:
 
 for (const q of LEVELS) {
   test(`load and rest, ${q}`, async ({ page, context, request }) => {
-    const state = stateBody();
+    // PERF_REPORTS=1: the server takes error reports, so Sentry's piece comes once the home rests (services/errors.ts)
+    const state = stateBody(process.env.PERF_REPORTS === "1" ? { reports: true } : {});
     await request.put("__mock", {
       data: {
         "/api/state": state, "/api/plays/last": null, "/api/wallet/history": { items: [], next: null }, "/api/play": playBody(),
