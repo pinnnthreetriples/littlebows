@@ -1,11 +1,19 @@
 """«💸 Выплаты звёзд» in «🍀 Зона удачи»: who waits for the stars, who got them, and «Отправил»."""
 
+import asyncio
+
+import pytest
+from aiogram import Bot
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.config import Settings
 from shop_bot.db.models.room import Payout
 from shop_bot.db.models.shop import User
-from shop_bot.services.games.pay_out import sent_button
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games import pay_out as pay_out_mod
+from shop_bot.services.games.pay_out import pay_out, sent_button
+from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import USER_ID, Chatter
 
 
@@ -61,3 +69,71 @@ async def test_a_player_cannot_press_it(client: Chatter, sessionmaker: async_ses
     async with sessionmaker() as session:
         row = await session.scalar(select(Payout))
     assert row is not None and row.status == "new"
+
+
+async def test_parallel_claim_succeeds_once_and_repeat_shows_toast(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    payout_id = await _payout(sessionmaker, 150, "new", "pay-req-claim")
+
+    async def try_claim() -> bool:
+        async with sessionmaker() as session:
+            uow = Uow(session)
+            ok = await uow.wallet.claim_payout(payout_id, utc_now())
+            if ok:
+                await uow.commit()
+            return ok
+
+    results = await asyncio.gather(try_claim(), try_claim())
+    assert sorted(results) == [False, True]
+    async with sessionmaker() as session:
+        row = await session.scalar(select(Payout))
+    assert row is not None and row.status == "sent" and row.sent_at is not None
+
+    await admin.say("/admin")
+    await admin.press_data(sent_button(payout_id))
+    assert admin.alerts()[-1] == "Эта выплата уже отмечена другим админом."
+    async with sessionmaker() as session:
+        again = await session.scalar(select(Payout))
+    assert again is not None and again.sent_at == row.sent_at
+
+
+async def test_payouts_list_paginates_over_twenty(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        session.add(User(id=USER_ID, first_name="Анна", username="anna"))
+        for idx in range(1, 26):
+            session.add(
+                Payout(user_id=USER_ID, amount=idx, status="new", request_id=f"pay-page-{idx:03d}")
+            )
+        await session.commit()
+    await _open(admin, 25)
+    assert "стр. 1/2" in admin.text()
+    assert len([b for b in admin.buttons() if b.startswith("✅ Отправил:")]) == 20
+    assert "➡️" in admin.buttons()
+    await admin.press("➡️")
+    assert "стр. 2/2" in admin.text()
+    assert len([b for b in admin.buttons() if b.startswith("✅ Отправил:")]) == 5
+    assert "⬅️" in admin.buttons()
+
+
+async def test_pay_out_survives_admin_notify_error(
+    sessionmaker: async_sessionmaker,
+    bot: Bot,
+    config: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def boom(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("telegram unavailable")
+
+    monkeypatch.setattr(pay_out_mod, "to_admins", boom)
+    async with sessionmaker() as session:
+        session.add(User(id=USER_ID, first_name="Анна", username="anna"))
+        await session.commit()
+    async with sessionmaker() as session:
+        payout = await pay_out(Uow(session), bot, config, USER_ID, 77, "pay-req-boom")
+    assert payout.status == "new" and payout.amount == 77
+    async with sessionmaker() as session:
+        saved = await session.scalar(select(Payout).where(Payout.request_id == "pay-req-boom"))
+    assert saved is not None and saved.id == payout.id
