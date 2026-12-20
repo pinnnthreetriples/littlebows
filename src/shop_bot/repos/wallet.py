@@ -56,6 +56,22 @@ class WalletRepo:
         await self._reload(user_id)
         return move
 
+    async def clawback(self, user_id: int, amount: int, ref: int) -> tuple[int, int]:
+        """Takes back up to `amount` game stars on a refund: (taken, shortfall).
+
+        Caller holds the player's writer lock (video_starter.lock)."""
+        if amount <= 0:
+            return 0, 0
+        user = await self.session.get(User, user_id, populate_existing=True)
+        if user is None:
+            return 0, amount
+        taken = min(max(user.game_stars, 0), amount)
+        if taken <= 0:
+            return 0, amount
+        if await self.change(user_id, -taken, "refund", ref) is None:
+            return 0, amount
+        return taken, amount - taken
+
     async def add_keys(self, user_id: int, count: int) -> None:
         await self.session.execute(
             update(User)

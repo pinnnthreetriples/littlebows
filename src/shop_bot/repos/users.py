@@ -119,6 +119,29 @@ class UserRepo:
         await self._reload(user_id)
         return None
 
+    async def clawback_tries(self, user_id: int, count: int) -> tuple[int, int]:
+        """Takes back up to `count` bought game tries on a refund: (taken, shortfall).
+
+        Caller holds the player's writer lock (video_starter.lock)."""
+        if count <= 0:
+            return 0, 0
+        user = await self.session.get(User, user_id, populate_existing=True)
+        if user is None:
+            return 0, count
+        taken = min(max(user.game_tries or 0, 0), count)
+        if taken <= 0:
+            return 0, count
+        result = await self.session.execute(
+            update(User)
+            .where(User.id == user_id, User.game_tries >= taken)
+            .values(game_tries=User.game_tries - taken)
+            .execution_options(synchronize_session=False)
+        )
+        await self._reload(user_id)
+        if getattr(result, "rowcount", 0) != 1:
+            return 0, count
+        return taken, count - taken
+
     async def luck_reminder_due(self, day: str, limit: int) -> list[tuple[int, str | None]]:
         """Who gets «🍀 Бесплатная попытка снова доступна» on `day`: players (at least one play)
         who want it, have not blocked the bot, were not reminded today and have not used a free

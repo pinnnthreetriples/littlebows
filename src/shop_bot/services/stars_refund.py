@@ -12,8 +12,10 @@ from aiogram.types import RefundedPayment
 from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.config import Settings
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admins
 from shop_bot.services.notify import to_admins, who
 from shop_bot.services.purchases import KINDS
 
@@ -30,7 +32,7 @@ def _head(refund: RefundedPayment) -> str:
 
 async def stars_refunded(uow: Uow, bot: Bot, config: Settings, refund: RefundedPayment) -> None:
     try:
-        report = await _apply(uow, refund)
+        report = await _apply(uow, config, refund)
     except SQLAlchemyError:
         logger.exception("Stars refund %s not applied", refund.telegram_payment_charge_id)
         await uow.rollback()
@@ -39,7 +41,7 @@ async def stars_refunded(uow: Uow, bot: Bot, config: Settings, refund: RefundedP
         await to_admins(uow, bot, config, report)
 
 
-async def _apply(uow: Uow, refund: RefundedPayment) -> str:
+async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> str:
     """The admin report; empty when this refund was already applied."""
     for _ in range(ATTEMPTS):
         await uow.rollback()
@@ -49,13 +51,41 @@ async def _apply(uow: Uow, refund: RefundedPayment) -> str:
         if payment.status == "refunded":
             return ""
         if await uow.stars_payments.mark_refunded(payment.id, payment.status):
-            report = await _close_invoice(uow, refund, payment)
+            report = await _close_invoice(uow, config, refund, payment)
             await uow.commit()
             return report
     return f"⚠️ {_head(refund)}. Не удалось применить возврат — проверьте вручную."
 
 
-async def _close_invoice(uow: Uow, refund: RefundedPayment, payment: StarsPayment) -> str:
+async def _clawback_delivered(
+    uow: Uow, config: Settings, refund: RefundedPayment, invoice: Invoice, buyer: str
+) -> str:
+    """Takes back credited game stars or bought tries; bans a non-admin if some were spent."""
+    await uow.video_starter.lock(invoice.user_id)
+    if invoice.kind == "game_stars":
+        taken, shortfall = await uow.wallet.clawback(invoice.user_id, invoice.item, invoice.id)
+        unit = "звёзд"
+    else:
+        taken, shortfall = await uow.users.clawback_tries(invoice.user_id, invoice.item)
+        unit = "попыток"
+    if shortfall <= 0:
+        return (
+            f"↩️ {_head(refund)}. Счёт №{invoice.id} ({invoice.kind}), покупатель {buyer}: "
+            f"списано {taken} {unit}."
+        )
+    banned = not await admins.is_admin(uow, config, invoice.user_id)
+    if banned:
+        await uow.users.set_banned(invoice.user_id, True)
+    note = "Аккаунт заблокирован." if banned else "Аккаунт админа не заблокирован."
+    return (
+        f"⚠️ {_head(refund)}. Счёт №{invoice.id} ({invoice.kind}), покупатель {buyer}: "
+        f"списано {taken} {unit}, уже потрачено {shortfall} {unit}. {note}"
+    )
+
+
+async def _close_invoice(
+    uow: Uow, config: Settings, refund: RefundedPayment, payment: StarsPayment
+) -> str:
     invoice = await uow.invoices.get(payment.invoice_id) if payment.invoice_id else None
     if invoice is None:
         return f"{_head(refund)}. Платёж не был привязан к счёту: товар не выдавался."
@@ -74,6 +104,8 @@ async def _close_invoice(uow: Uow, refund: RefundedPayment, payment: StarsPaymen
             f"↩️ {_head(refund)}. Счёт №{invoice.id}, покупатель {buyer}: копия не выдавалась, "
             "возврат закрыт, напоминания остановлены."
         )
+    if invoice.kind in ("game_stars", "game_tries") and invoice.status == "delivered":
+        return await _clawback_delivered(uow, config, refund, invoice, buyer)
     return (
         f"⚠️ {_head(refund)}. Счёт №{invoice.id} уже выдан покупателю {buyer} "
         f"({invoice.status}): товар забрать нельзя."
