@@ -23,7 +23,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.games import GameStats
 from shop_bot.services.games import editor, new_game, streak
 from shop_bot.services.games.daily import day_of, local_now
-from shop_bot.services.games.economics import economics
+from shop_bot.services.games.economics import check_live_rtp, economics
 from shop_bot.services.games.limits import Moment
 from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.tries import price
@@ -244,7 +244,10 @@ async def _settings_action(ctx: Ctx, action: str) -> Rendered | None:
     hidden limits."""
     if action in SWITCHES:
         key = SWITCHES[action]
-        await ctx.uow.settings.set(key, "0" if await ctx.uow.settings.get_bool(key) else "1")
+        turning_on = not await ctx.uow.settings.get_bool(key)
+        if action == "new_game" and turning_on:
+            await check_live_rtp(ctx.uow)
+        await ctx.uow.settings.set(key, "1" if turning_on else "0")
         return await list_panel(ctx)
     questions = await _questions(ctx)
     if action in questions:

@@ -24,6 +24,7 @@ from typing import Any
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.room import wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
 from shop_bot.services.games.withdraw import DAYS_KEY, DAYS_MAX, MIN_KEY, MIN_MAX, limits
@@ -143,6 +144,7 @@ async def save_room_wheel(
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
     ones come), the price when it is given and changed, the packs and, when it is given, the
     withdrawal's (days, min)."""
+    await check_live_rtp(uow, sectors=sectors, spin_price=price)
     await uow.wallet.set_sectors(sectors)
     if price is not None and price != await uow.settings.get_int(PRICE_KEY):
         await uow.settings.set(PRICE_KEY, str(price))
