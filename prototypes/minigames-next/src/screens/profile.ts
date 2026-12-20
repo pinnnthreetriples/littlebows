@@ -80,7 +80,6 @@ function card(w: number, h: number, border: number): Card {
 
 class Profile implements Scene {
   id = "profile";
-  budget = "lobby" as const;
   root = new Container({ label: "profile" });
   private bd!: Backdrop;
   private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));

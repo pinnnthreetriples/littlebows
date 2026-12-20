@@ -90,6 +90,14 @@ export function setIdle(quiet: () => boolean): () => void {
     if (idleOk === quiet) idleOk = null;
   };
 }
+let idleWaiters: (() => void)[] = [];
+/** Resolves once the screen rests (drawn at the idle pace): its entrance is over and nobody touches it. What can wait for
+ *  that (main.ts: the pieces of the screens not opened yet) does not compete with the first seconds. It waits as long as
+ *  the screen keeps moving (a held finger, a spin) and while time is frozen (the checks): nothing is lost by that, a screen
+ *  opened first loads its own piece on the spot. */
+export function untilIdle(): Promise<void> {
+  return fps === IDLE_FPS ? Promise.resolve() : new Promise((r) => idleWaiters.push(r));
+}
 /** No touch, no hold and no finite tween for `ms`: what a resting screen's own check starts from. */
 export const quietFor = (ms: number): boolean => holds === 0 && performance.now() - stirredAt > ms && !tweening(performance.now());
 /** The current pace is the full one (the adaptive quality reads frame times only then). */
@@ -161,6 +169,11 @@ function tick(): void {
   if (want !== fps) {
     fps = want;
     due = real + 1000 / fps;
+    if (fps === IDLE_FPS && idleWaiters.length) {
+      const waiting = idleWaiters;
+      idleWaiters = [];
+      for (const w of waiting) w();
+    }
   }
 }
 

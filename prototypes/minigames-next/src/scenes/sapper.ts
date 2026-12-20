@@ -73,7 +73,6 @@ class Shade extends Container {
 
 class Sapper implements Scene {
   id = ID;
-  budget = "spin" as const;
   root = new Container({ label: ID });
   private bd!: Backdrop;
   private shade!: Shade;

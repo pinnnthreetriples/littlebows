@@ -2,8 +2,8 @@
 // stars top-up, «almost enough», «a key is needed» and the discount offer. Each opener returns a Promise that resolves when
 // its sheet is closed. The base is sheets/base.ts; what each sheet draws is in its own file; what it does with the server
 // (buy, invoice, top-up) is in sheets/flows.ts.
-// Each sheet is a piece of its own, fetched the first time it opens, or ahead by `fetchSheets` (main.ts, once the home is
-// up): the start does not download what no one has tapped yet.
+// Each sheet is a piece of its own, fetched the first time it opens, or ahead by `fetchSheets` (main.ts, once the home
+// rests): the start does not download what no one has tapped yet.
 export type { TgReason } from "./sheets/telegramOnly";
 
 const almost = () => import("./sheets/almost");

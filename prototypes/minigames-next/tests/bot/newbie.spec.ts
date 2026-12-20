@@ -66,7 +66,9 @@ test("door: a newbie's door stands locked; a tap says how to get a key; the foun
   await shot(page, "home");
   expect(await page.evaluate(() => localStorage.getItem("lbRoom.found")), "no mark without a key").toBeNull();
   await page.evaluate(() => (window as unknown as { __probe: { hook(n: string, a: number): void } }).__probe.hook("homeSlideTo", 1));
-  await page.waitForTimeout(1500);
+  // the tap goes once the slide has come all the way to the night (a slow machine is still sliding after a fixed wait)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { p: number } } }).__probe.hook("homeSlide").p), { timeout: 15_000, message: "the home slid to the night" }).toBe(1);
+  await settle(page);
   const wheel = (await rects(page)).wheel;
   await page.mouse.click((page.viewportSize()?.width ?? 0) / 2, wheel.y + wheel.h / 2);
   await seen(page, /^НУЖЕН КЛЮЧ$/);
