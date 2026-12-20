@@ -45,10 +45,38 @@ async function sample(page: Page, q: string, scene: string, opts: { gpuFrames?: 
   report.push(row);
   console.log("GPU " + JSON.stringify({ q, scene, toIdle, fps, draws, gpu, ...row.fill }));
   if (opts.shot && SHOTS) {
+    // the same frozen moment three times in one page: as the build draws it (A), with this branch's savings undone (B:
+    // pictures at alpha 0 drawn again, trimmed halos on their full quads), and as built again (A2: the control that the
+    // frozen frame itself holds still). A = B to the level proves the savings change no pixel.
     mkdirSync(SHOTS, { recursive: true });
     await probe(page, "freeze", FROZEN_AT);
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `${SHOTS}/${q}-${scene}.png` });
+    await page.screenshot({ path: `${SHOTS}/${q}-${scene}-A.png` });
+    const undone = await page.evaluate(() => {
+      type N = { children: N[]; renderable: boolean; alpha: number; texture?: { trim?: unknown; source: { resource?: unknown }; constructor: new (o: object) => unknown } };
+      const back: (() => void)[] = [];
+      const walk = (c: N) => {
+        if (!c.renderable && c.alpha < 1 / 1024) {
+          c.renderable = true;
+          back.push(() => (c.renderable = false));
+        }
+        const t = c.texture;
+        if (t?.trim && t.source.resource instanceof HTMLCanvasElement) {
+          c.texture = new t.constructor({ source: t.source }) as N["texture"];
+          back.push(() => (c.texture = t));
+        }
+        for (const k of c.children) walk(k);
+      };
+      walk((window as unknown as { __probe: { stage(): N } }).__probe.stage());
+      (window as unknown as { __redo: () => void }).__redo = () => back.forEach((f) => f());
+      return back.length;
+    });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/${q}-${scene}-B.png` });
+    await page.evaluate(() => (window as unknown as { __redo: () => void }).__redo());
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/${q}-${scene}-A2.png` });
+    console.log(`GPU shot ${q} ${scene}: ${undone} savings undone for B`);
     await probe(page, "freeze", null);
   }
 }
