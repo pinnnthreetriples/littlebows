@@ -45,7 +45,6 @@ const GUARD = "editor-unsaved";
 
 class Editor implements Scene {
   id = "editor";
-  budget = "lobby" as const;
   root = new Container({ label: "editor" });
   private bd!: Backdrop;
   private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));

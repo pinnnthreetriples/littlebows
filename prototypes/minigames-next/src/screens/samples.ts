@@ -123,7 +123,6 @@ export function samplesScene(): Scene {
 
   return {
     id: "samples",
-    budget: "lobby",
     root: new Container({ label: "samples" }),
     dom,
     async prepare() {

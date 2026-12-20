@@ -2,7 +2,7 @@
 // container (and/or a DOM screen) with enter/leave; changing scenes is one shared transition, never a page load.
 import gsap from "gsap";
 import type { Container } from "pixi.js";
-import { ease, time, type BudgetKind } from "../design/tokens";
+import { ease, time } from "../design/tokens";
 import { shellLook } from "../design/parts/shell";
 import { layers } from "./app";
 import { setScene } from "./telemetry";
@@ -13,7 +13,6 @@ import { layout } from "./viewport";
 
 export interface Scene {
   id: string;
-  budget: BudgetKind;
   /** the Pixi part (null for a DOM-only screen) */
   root: Container | null;
   /** a DOM screen that covers the whole canvas (the canvas then stops drawing) */
@@ -45,7 +44,7 @@ export function register(s: Scene): void {
 /** A scene whose code is a piece of its own, fetched the first time it is prepared (or ahead, by `fetch`): the start does not
  *  download or run what the first screen does not show. A piece that cannot come fails its prepare like any other
  *  (vite:preloadError: main.ts starts the page over). */
-export function lazy(id: string, budget: BudgetKind, load: () => Promise<Scene>): Scene & { fetch(): Promise<Scene> } {
+export function lazy(id: string, load: () => Promise<Scene>): Scene & { fetch(): Promise<Scene> } {
   let s: Scene | null = null;
   let coming: Promise<Scene> | null = null;
   const fetch = (): Promise<Scene> => (coming ??= load().then((x) => (s = x), (e: unknown) => {
@@ -54,9 +53,6 @@ export function lazy(id: string, budget: BudgetKind, load: () => Promise<Scene>)
   }));
   return {
     id,
-    get budget() {
-      return s?.budget ?? budget;
-    },
     get root() {
       return s?.root ?? null;
     },

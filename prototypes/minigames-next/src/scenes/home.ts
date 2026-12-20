@@ -13,14 +13,14 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { acquire, preload, tex, upload } from "../core/assets";
+import { acquire, preload, tex } from "../core/assets";
 import type { Way } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
-import { edgeFade, halo as haloTex, rays as raysTex, glow as glowTex, sheen as sheenTex, vignette } from "../fx/textures";
+import { edgeFade, halo as haloTex, rays as raysTex, sheen as sheenTex, vignette } from "../fx/textures";
 import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
@@ -131,7 +131,6 @@ function markFound(): void {
 
 class Home implements Scene {
   id = "home";
-  budget = "lobby" as const;
   root = new Container({ label: "home" });
   private bd = new Backdrop();
   /** the scrolling part: everything of the home except the backdrop and the game layers (old `.scroll`) */
@@ -1068,7 +1067,6 @@ class Home implements Scene {
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
     preload("win", 3, ["rays_common"]);
-    void upload;
     // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
@@ -1333,7 +1331,6 @@ class Home implements Scene {
     this.busy = true;
     this.mode = "game";
     this.scroll.v = 0;
-    this.budget = "spin" as never;
     setTeleScene("wheel");
     pushOverlay("modal", "wheelGame", () => this.backFromGame());
     const tl = gsap.timeline();
@@ -1394,7 +1391,6 @@ class Home implements Scene {
     this.busy = true;
     this.mode = "home";
     setTeleScene("home");
-    this.budget = "lobby" as never;
     popOverlay("wheelGame");
     this.ui.visible = true;
     const tl = gsap.timeline();
@@ -1545,9 +1541,7 @@ class Home implements Scene {
   }
 
   private async showWin(index: number, r?: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
-    const prize = r?.prize ?? this.wheel["prizes" as never as keyof WheelView] as never;
     const p = r?.prize ?? getSectors()[index].prize;
-    void prize;
     // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
     const s = this.stageFit, at = this.wheel.prizeAt(index), wr = this.wheel.root;
     const from = { x: (wr.x + at.x * wr.scale.x - s.x) / s.s, y: (wr.y + this.page.y + at.y * wr.scale.y - s.y) / s.s, s: (at.k * wr.scale.x) / s.s, rot: at.rot, rig: true };
@@ -1743,5 +1737,3 @@ class Home implements Scene {
     this.root.destroy({ children: true, context: true });
   }
 }
-void app;
-void glowTex;

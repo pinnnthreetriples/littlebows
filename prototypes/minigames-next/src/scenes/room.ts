@@ -54,7 +54,6 @@ const R = roomLook.scene;
 
 class Room implements Scene {
   id = "room";
-  budget = "spin" as const;
   root = new Container({ label: "room" });
   private sky = new Sprite();
   private clouds: Sprite[] = [];

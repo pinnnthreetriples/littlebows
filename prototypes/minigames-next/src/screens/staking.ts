@@ -60,7 +60,6 @@ function card(h: number, border: number): Card {
 
 class Staking implements Scene {
   id = "staking";
-  budget = "lobby" as const;
   root = new Container({ label: "staking" });
   private bd!: Backdrop;
   private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));

@@ -153,7 +153,6 @@ export const budget = {
   textureMiB: { ultra: 80, high: 80, low: 80, lite: 32 },
   maxResolution: 2,
 } as const;
-export type BudgetKind = "lobby" | "spin" | "bigWin";
 
 /** Quality levels: what each may spend. Never touches readability, sizes, mechanic timings or results.
  *  `ghosts`: the wheel's motion-blur copies at full speed; `soft`: big soft pictures (velvet, sky, rays) loaded at 1x
