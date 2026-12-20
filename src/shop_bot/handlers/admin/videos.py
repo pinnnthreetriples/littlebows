@@ -65,10 +65,20 @@ async def card_panel(ctx: Ctx) -> Rendered:
 
 
 async def count_rows(ctx: Ctx) -> Rows:
-    shown = await values(ctx.uow)
+    shown = await values(ctx.uow, tz=ctx.config.tz)
     return [
-        [cb(f"{label}: {shown[name] or 'не задано'}", adm("video_counts", "set", value=name))]
-        for name, label in COUNT_LABELS.items()
+        [
+            cb(
+                f"{COUNT_LABELS['bought']}: {shown['bought'] or 'не задано'}",
+                adm("video_counts", "bought"),
+            )
+        ],
+        [
+            cb(
+                f"{COUNT_LABELS['stock']}: {shown['stock'] or 'не задано'}",
+                adm("video_counts", "set", value="stock"),
+            )
+        ],
     ]
 
 

@@ -106,7 +106,7 @@ async def _regular(ctx: Ctx) -> Rendered:
     rendered = await compose(
         ctx.uow,
         "videos_regular",
-        body=await regular_body(ctx.uow),
+        body=await regular_body(ctx.uow, tz=ctx.config.tz),
         slots={"video_options": rows},
         admin=ctx.edit_mode,
         hide=await _no_samples(ctx),

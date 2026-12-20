@@ -1,10 +1,23 @@
 """services/video_counts.py: the owner's numbers go into the screen text, unset ones take their
 line away, and the formatting of the text stays on its words."""
 
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
 from aiogram.types import MessageEntity
 
 from shop_bot.services.entities import utf16_len
-from shop_bot.services.video_counts import fill, shown
+from shop_bot.services.video_counts import (
+    bought_for,
+    canonical_daily,
+    fill,
+    format_daily,
+    parse_daily,
+    shown,
+)
+
+TZ = ZoneInfo("Europe/Moscow")
 
 TEXT = "Архив 🎬\n\nКупили: {bought}\nЕсть: {stock}\nВыдача: сразу\n\nВыберите:"
 
@@ -62,3 +75,78 @@ def test_formatting_around_a_number_covers_the_number() -> None:
     entities = [_bold(TEXT, "Есть: {stock}")]
     text, kept = fill(TEXT, entities, {"bought": "1", "stock": "12 345"})
     assert _words(text, kept) == ["Есть: 12 345"]
+
+
+def test_canonical_and_parse_daily_accept_single_range_and_dash() -> None:
+    assert canonical_daily("-") == ""
+    assert canonical_daily("8") == "8"
+    assert canonical_daily("0") == "0"
+    assert canonical_daily("6-10") == "6-10"
+    assert canonical_daily(" 6 – 10 ") == "6-10"
+    assert canonical_daily("6—10") == "6-10"
+    assert canonical_daily("7-7") == "7"
+    assert canonical_daily("0-5") == "0-5"
+    assert parse_daily("") is None
+    assert parse_daily("8") == (8, 8)
+    assert parse_daily("6-10") == (6, 10)
+    assert format_daily("") == ""
+    assert format_daily("8") == "8"
+    assert format_daily("6-10") == "6–10"
+    assert format_daily("1000-2500") == "1 000–2 500"
+
+
+@pytest.mark.parametrize("raw", ["", "много", "10-6", "-5", "1-2-3", "1000000000", "6-1000000000"])
+def test_canonical_daily_rejects_invalid_values(raw: str) -> None:
+    with pytest.raises(ValueError):
+        canonical_daily(raw)
+
+
+def test_bought_for_is_static_without_daily_growth() -> None:
+    at = datetime(2026, 12, 21, 15, 30, tzinfo=TZ)
+    assert bought_for(263, None, at) == 263
+    assert bought_for(263, (0, 0), at) == 263
+
+
+def test_bought_for_resets_to_start_on_first_day_midnight() -> None:
+    assert bought_for(20, (6, 10), datetime(2026, 12, 1, 0, 0, 0, tzinfo=TZ)) == 20
+    assert bought_for(0, (6, 10), datetime(2026, 12, 1, 0, 0, 0, tzinfo=TZ)) == 0
+    assert bought_for(20, (6, 10), datetime(2027, 1, 1, 0, 0, 0, tzinfo=TZ)) == 20
+
+
+def test_bought_for_grows_within_daily_bounds_and_is_monotonic() -> None:
+    start_of_month = datetime(2026, 12, 1, 0, 0, 0, tzinfo=TZ)
+    prev = bought_for(20, (6, 10), start_of_month)
+    for hour in range(1, 24 * 5):
+        current = bought_for(20, (6, 10), start_of_month + timedelta(hours=hour))
+        assert current >= prev
+        prev = current
+    # Each completed day adds between 6 and 10 inclusive.
+    for day in range(1, 31):
+        at_start = bought_for(20, (6, 10), datetime(2026, 12, day, 0, 0, 0, tzinfo=TZ))
+        at_next = bought_for(20, (6, 10), datetime(2026, 12, day + 1, 0, 0, 0, tzinfo=TZ))
+        assert 6 <= at_next - at_start <= 10
+
+
+def test_bought_for_handles_midnight_boundary_monotonically() -> None:
+    end_of_day = datetime(2026, 12, 14, 23, 59, 59, tzinfo=TZ)
+    next_midnight = datetime(2026, 12, 15, 0, 0, 0, tzinfo=TZ)
+    assert bought_for(20, (6, 10), next_midnight) >= bought_for(20, (6, 10), end_of_day)
+    assert bought_for(20, (500, 1000), next_midnight) >= bought_for(20, (500, 1000), end_of_day)
+
+
+def test_bought_for_fixed_daily_and_different_months() -> None:
+    at = datetime(2026, 12, 11, 0, 0, 0, tzinfo=TZ)
+    assert bought_for(20, (8, 8), at) == 20 + 10 * 8
+    dec_totals = [
+        bought_for(0, (6, 10), datetime(2026, 12, d, 0, 0, 0, tzinfo=TZ)) for d in range(2, 20)
+    ]
+    jan_totals = [
+        bought_for(0, (6, 10), datetime(2027, 1, d, 0, 0, 0, tzinfo=TZ)) for d in range(2, 20)
+    ]
+    assert dec_totals != jan_totals
+
+
+def test_bought_for_huge_daily_range_is_fast_and_within_bounds() -> None:
+    midday = datetime(2026, 12, 10, 12, 0, 0, tzinfo=TZ)
+    value = bought_for(50, (100_000, 500_000), midday)
+    assert 50 + 9 * 100_000 <= value <= 50 + 10 * 500_000
