@@ -58,7 +58,7 @@ export const playLook = {
    *  shows, hidden below the strength `minStrength`.
    *  Owner 2026-12-16, after a tapering «comet» try: «шире и полупрозрачным и чтобы хвост исчезал, эффект кометы убери» —
    *  so it is one band, wider than before. */
-  trail: { points: 48, width: 30, alpha: 0.42, fade: 0.7, gradSize: 256, minSpan: 0.01, minStrength: 0.002 },
+  trail: { points: 48, capSegments: 10, width: 30, alpha: 0.42, fade: 0.7, gradSize: 256, minSpan: 0.01, minStrength: 0.002 },
   /** the tap hint during the cruise: «ТАПАЙ — РАЗГОНЯЙ!», a hand poking a ring (old .hint at stage 195, 400) */
   tap: {
     x: 195, y: 400,
