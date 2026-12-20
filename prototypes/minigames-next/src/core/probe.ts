@@ -115,7 +115,9 @@ const hooks = new Map<string, (...a: never[]) => unknown>();
 export const probeHook = (name: string, fn: ((...a: never[]) => unknown) | null): void => void (fn ? hooks.set(name, fn) : hooks.delete(name));
 
 /** The live tweens whose target is a destroyed Pixi object (or something hanging off one, as its scale or position), as
- *  «label: property» lines. */
+ *  «label: property» lines. A canary, not a full search: a tween on a plain object that drives Pixi from `onUpdate` is
+ *  not seen. `_observer` is Pixi's own (private) link from a point to its container: if an update renames it, points stop
+ *  being seen, and tests/bot/tweens.spec.ts's leak on purpose (a ring's own tweens) still has to be caught. */
 function deadTweens(): string[] {
   const out: string[] = [];
   for (const t of gsap.globalTimeline.getChildren(true, true, false)) {

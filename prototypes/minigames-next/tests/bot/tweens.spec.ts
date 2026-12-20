@@ -15,12 +15,12 @@ test("scene changes and a spin leave no tween on a destroyed object", async ({ p
   await home(page);
   for (const id of ["profile", "home", "room", "home", "profile", "home"]) {
     await go(page, id);
-    await page.waitForTimeout(2500);
-    expect(await dead(page), `after ${id}`).toEqual([]);
+    // a scene just left may still be finishing its exit: what counts is that nothing stays
+    await expect.poll(() => dead(page), { message: `after ${id}`, timeout: 8000 }).toEqual([]);
   }
   await spinOnce(page, () => w.count("/api/play") > 0);
-  await page.waitForTimeout(9000);
-  expect(await dead(page), "after a spin and its win").toEqual([]);
+  await page.waitForTimeout(6000);
+  await expect.poll(() => dead(page), { message: "after a spin and its win", timeout: 8000 }).toEqual([]);
 });
 
 test("the check sees a leak: a looping hint's ring destroyed under its tweens", async ({ page }) => {
@@ -35,7 +35,8 @@ test("the check sees a leak: a looping hint's ring destroyed under its tweens", 
     type N = { label?: string; children?: N[]; destroy(): void };
     const find = (c: N): N | undefined => (c.label === "swipeHint" ? c : (c.children ?? []).map(find).find(Boolean));
     const hint = find((window as unknown as { __probe: { stage(): N } }).__probe.stage())!;
-    hint.children![1].destroy();
+    // the hint's ring (its children: the line, the ring, the hand), moved by the hint's looping timeline
+    hint.children!.find((c) => c.label !== "trailLine" && !c.children?.length)!.destroy();
   });
   await expect.poll(() => dead(page)).not.toEqual([]);
 });

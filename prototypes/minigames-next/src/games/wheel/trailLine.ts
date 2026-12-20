@@ -1,9 +1,11 @@
 // THE LINE ON THE WHEEL behind the swipe hint's hand (owner 2026-12-16: «нейтральная полоса
 // полупрозрачная белого цвета», «не прямой а дугой», «нужна обычная без всякой», «хвост чтобы исчезал»): one ordinary
-// see-through white line of one width, one stroke. Its tail melts away through a gradient running from the tail to the
-// head (one picture made once; no pieces, so no seams). One mesh made once: a band of `points` pairs along the arc and a
-// round end at the head; a frame only moves its vertices in place (no shapes cut into triangles, nothing allocated). Drawn inside the wheel's root (wheel units), so it follows
-// its scale and shake; its width is in screen px (`playLook.trail`).
+// see-through white line of one width, with a round end at the head. Its tail melts away through a gradient running
+// along the line from the tail to the head (one picture, made once).
+// One mesh, made once: a band of `points` pairs of vertices along the arc and a fan for the round end. A frame only
+// moves its vertices in place: no shape cut into triangles, nothing allocated.
+// Drawn inside the wheel's root (wheel units), so it follows its scale and shake; its width is in screen px
+// (`playLook.trail`).
 // Only the hint draws it: under the player's own finger there is no line (owner 2026-12-16: «я по-прежнему могу
 // рисовать, свайп просто должен подсказывать человеку что можно свайпнуть»).
 import { FillGradient, Mesh, MeshGeometry, type Texture } from "pixi.js";
@@ -79,7 +81,10 @@ export class TrailLine extends Mesh {
 
   override destroy(o?: Parameters<Mesh["destroy"]>[0]): void {
     // the picture is the gradient's own: it goes with the gradient, not with the mesh
+    const geo = this.geometry;
     super.destroy({ ...(typeof o === "object" ? o : { children: !!o }), texture: false, textureSource: false });
+    // a mesh never destroys its geometry (it may be shared); this one is its own
+    geo.destroy();
     this.grad.destroy();
   }
 }
