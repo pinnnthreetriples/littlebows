@@ -1,6 +1,7 @@
 """Typed keys of the Mini App server's shared state."""
 
 import asyncio
+from collections import OrderedDict
 
 from aiogram import Bot
 from aiohttp import web
@@ -19,6 +20,7 @@ TASKS = web.AppKey("tasks", set[asyncio.Task])
 # A prize waits for its page to show it: (user, order) → set when the page says so.
 REVEALS = web.AppKey("reveals", dict[tuple[int, int], asyncio.Event])
 USED_LINKS = web.AppKey("used_links", UsedLinks)
+PHOTO_CACHE = web.AppKey("photo_cache", OrderedDict[int, tuple[float, bytes | None]])
 UOW = web.RequestKey("uow", Uow)
 USER_ID = web.RequestKey("user_id", int)
 IS_ADMIN = web.RequestKey("is_admin", bool)
