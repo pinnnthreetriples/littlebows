@@ -92,6 +92,39 @@ class Throttle:
 
 THROTTLE = Throttle()
 
+# aiogram logs every failed getUpdates at ERROR and retries by itself within seconds (a dropped connection of the
+# Bot API server, ServerDisconnectedError). One such failure is a WARNING; only a run of them is an outage worth
+# a report. A failure more than OUTAGE_GAP_S after the previous one starts a new run.
+OUTAGE_AFTER = 10
+OUTAGE_GAP_S = 300
+POLLING_FAILED = "Failed to fetch updates - %s: %s"
+
+
+class PollingHiccups(logging.Filter):
+    """On aiogram's dispatcher logger: the first OUTAGE_AFTER - 1 failures of a run are logged as WARNING (no
+    report), the rest stay ERROR."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.run = 0
+        self.last = -float("inf")
+        self.lock = threading.Lock()
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.msg != POLLING_FAILED or record.levelno < logging.ERROR:
+            return True
+        now = time.monotonic()
+        with self.lock:
+            self.run = self.run + 1 if now - self.last <= OUTAGE_GAP_S else 1
+            self.last = now
+            run = self.run
+        if run < OUTAGE_AFTER:
+            record.levelno, record.levelname = logging.WARNING, "WARNING"
+        return True
+
+
+HICCUPS = PollingHiccups()
+
 
 def release() -> str | None:
     """The deployed commit; None in a checkout (the file still holds git's placeholder)."""
@@ -184,6 +217,7 @@ def setup(config: Settings) -> bool:
     except BadDsn as error:
         logger.error("SENTRY_DSN is malformed, error reports stay off: %s", error)
         return False
+    logging.getLogger("aiogram.dispatcher").addFilter(HICCUPS)
     return True
 
 
