@@ -246,6 +246,7 @@
     "До вывода не хватает {count} ★": "Nog {count} ★ tekort voor opname",
     "Окно вывода — целое число дней от 1 до {max}.": "Het opnamevenster is een geheel aantal dagen van 1 tot {max}.",
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "Het opnameminimum is een geheel aantal sterren van 1 tot {max}.",
+    "Порог пополнений и потолок без пополнения — целые числа звёзд от 0 до {max}.": "De opwaardeerdrempel en het plafond zonder opwaardering zijn hele aantallen sterren van 0 tot {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "Opnemen kan nog niet: het venster is nog niet voorbij.",
     "Для вывода нужно не меньше {count} звёзд.": "Om op te nemen heb je minstens {count} sterren nodig.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ {days} d. zijn voorbij.\n\n",

@@ -147,6 +147,9 @@ export interface RoomState {
   packs: number[];
   withdraw_days: number;
   withdraw_min: number;
+  /** the stars a player must have bought in all to win the big sectors, and the biggest sector the others win (0: no limit) */
+  top_deposit: number;
+  free_cap: number;
   limits: RoomLimits;
 }
 
