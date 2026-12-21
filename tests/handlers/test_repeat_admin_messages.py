@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 
 import pytest
-from aiogram.methods import SendMessage
+from aiogram.methods import SendMessage, SendRichMessage
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.handlers.admin.repeat import repeat_section
@@ -12,6 +12,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from tests.handlers.direct_messaging import Panel, calls, labels, packed, repeat_made
 from tests.handlers.harness import ADMIN_ID, RecordingSession
+from tests.handlers.harness_calls import as_plain
 
 
 @pytest.fixture
@@ -127,8 +128,11 @@ async def test_the_example_sends_every_message_to_the_admin_and_the_screen_goes_
     screen = await _go(panel, "test", broadcast.id)
     assert screen.toast == "Пример отправлен вам отдельным сообщением (2 шт.)" and screen.fresh
     assert isinstance(panel.bot.session, RecordingSession)
-    sent = [c for c in panel.bot.session.calls if isinstance(c, SendMessage)]
-    assert [(c.chat_id, c.text) for c in sent] == [(ADMIN_ID, "Первое"), (ADMIN_ID, "Второе")]
+    sent = [c for c in panel.bot.session.calls if isinstance(c, SendMessage | SendRichMessage)]
+    assert [(c.chat_id, as_plain(c).text) for c in sent] == [
+        (ADMIN_ID, "Первое"),
+        (ADMIN_ID, "Второе"),
+    ]
 
 
 async def test_link_buttons_are_picked_removed_and_an_own_one_is_added(panel: Panel) -> None:

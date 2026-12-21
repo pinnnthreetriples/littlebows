@@ -10,6 +10,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
+from tests.handlers.harness_calls import as_plain
 from tests.webapp.conftest import PLAYER, auth, open_game
 
 
@@ -27,9 +28,9 @@ async def _texts(web: TestClient, bot: Bot) -> list[str]:
     await asyncio.gather(*web.app[TASKS])
     assert isinstance(bot.session, RecordingSession)
     return [
-        c.text or ""
+        as_plain(c).text
         for c in bot.session.calls
-        if type(c).__name__ == "SendMessage" and c.chat_id == PLAYER
+        if type(c).__name__ in ("SendMessage", "SendRichMessage") and c.chat_id == PLAYER
     ]
 
 

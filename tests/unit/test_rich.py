@@ -3,7 +3,7 @@
 from aiogram.types import MessageEntity
 
 from shop_bot.services.games.profile import days_word, joined, line
-from shop_bot.services.rich import Parts, rich_html
+from shop_bot.services.rich import Parts, rich_body, rich_html
 
 
 def _body(text: str, entities: list[MessageEntity] | None = None) -> Parts:
@@ -79,3 +79,24 @@ def test_days_word_follows_russian_plurals() -> None:
         "дня",
         "дней",
     ]
+
+
+def test_head_title_turns_greeting_into_heading_and_strips_nested_blockquotes() -> None:
+    head = "🎉 Пантелей, тебе выпала скидка 50%!"
+    body = "Действует 24 часа.\n\nПодробности."
+    tail = "⏳ Скидка действует до 20.12 00:24 по Москве"
+    parts = Parts(head=(head, []), body=(body, []), tail=(tail, []), head_title=True)
+    html = rich_html(parts, f"{head}\n\n{body}\n\n{tail}")
+    assert html == (
+        f"<h3>{head}</h3>"
+        "<blockquote>Действует 24 часа.<br><br>Подробности.</blockquote>"
+        f"<p>{tail}</p>"
+    )
+    quoted = (
+        "🎁 ХАЛЯВА В БОТЕ\n\nТеперь ты можешь забрать топовые видео из архива абсолютно бесплатно!"
+    )
+    bq = MessageEntity(type="blockquote", offset=0, length=len(quoted.encode("utf-16-le")) // 2)
+    assert rich_body(quoted, [bq]) == (
+        "<h3>🎁 ХАЛЯВА В БОТЕ</h3>"
+        "<blockquote>Теперь ты можешь забрать топовые видео из архива абсолютно бесплатно!</blockquote>"
+    )

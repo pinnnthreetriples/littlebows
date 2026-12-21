@@ -16,6 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import newbie_pings
 from shop_bot.services.seed_data import NEWBIE_PINGS_SINCE
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
+from tests.handlers.harness_calls import as_plain
 
 T0 = datetime(2026, 12, 1, 12, 0)  # the newbie's first /start, naive UTC
 SINCE = T0 - timedelta(hours=1)  # the feature started an hour before
@@ -73,15 +74,14 @@ async def play(uow: Uow, at: datetime, user_id: int = NEWBIE) -> None:
     await uow.commit()
 
 
-def sent(bot: Bot) -> list[SendMessage]:
+def sent(bot: Bot) -> list[SendMessage | SendRichMessage]:
     assert isinstance(bot.session, RecordingSession)
-    return [c for c in bot.session.calls if isinstance(c, SendMessage)]
+    return [c for c in bot.session.calls if isinstance(c, SendMessage | SendRichMessage)]
 
 
 def shown(bot: Bot) -> list[SendMessage | SendRichMessage]:
     """Every message sent, the rich screens of the navigation included."""
-    assert isinstance(bot.session, RecordingSession)
-    return [c for c in bot.session.calls if isinstance(c, SendMessage | SendRichMessage)]
+    return sent(bot)
 
 
 def first_button(bot: Bot, n: int) -> InlineKeyboardButton:
@@ -91,7 +91,7 @@ def first_button(bot: Bot, n: int) -> InlineKeyboardButton:
 
 
 def texts(bot: Bot) -> list[str]:
-    return [m.text or "" for m in sent(bot)]
+    return [as_plain(m).text for m in sent(bot)]
 
 
 async def tick(uow: Uow, bot: Bot, config: Settings) -> None:

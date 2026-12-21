@@ -130,4 +130,6 @@ async def render(
             own_text, raw = screen_body(screen)
             size = discount_size(notice) if promo is not None else ""
             body = fill_discount(own_text, size, load_entities(raw))
-        return await compose(uow, notice.screen_key, tail=text, tail_entities=entities, body=body)
+        return await compose(
+            uow, notice.screen_key, tail=text, tail_entities=entities, body=body, as_rich=True
+        )

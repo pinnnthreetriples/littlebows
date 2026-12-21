@@ -64,8 +64,8 @@ class Rendered:
     # The parts compose() made the text of (services/rich.py): without media the screen is sent
     # and edited as a rich message while they still make its text; the plain one is the fallback.
     rich: Parts | None = None
-    # Set by the screens a button or a menu key opens (handlers/ui.py): only they go rich. A message
-    # that arrives on its own (a notice with its timer, a delivery, a reminder) stays plain.
+    # True for navigation screens (handlers/ui.py) and rich notifications (`as_rich=True` in
+    # compose()): those go out via sendRichMessage, while deliveries stay plain.
     navigated: bool = False
 
     def __post_init__(self) -> None:

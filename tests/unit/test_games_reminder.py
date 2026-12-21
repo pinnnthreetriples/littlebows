@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
-from aiogram.methods import SendMessage
+from aiogram.methods import SendMessage, SendRichMessage
 
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
@@ -19,6 +19,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor, reminder
 from shop_bot.services.games.reminder import send_reminders
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
+from tests.handlers.harness_calls import as_plain
 
 DAY_ONE = datetime(2026, 11, 6, 11, 5)  # the default hour is 11:00 shop time
 DAY_TWO = datetime(2026, 11, 7, 11, 5)
@@ -74,9 +75,9 @@ async def _links(uow: Uow) -> None:
     await uow.commit()
 
 
-def _sent_to(bot: Bot) -> list[SendMessage]:
+def _sent_to(bot: Bot) -> list[SendMessage | SendRichMessage]:
     assert isinstance(bot.session, RecordingSession)
-    return [c for c in bot.session.calls if isinstance(c, SendMessage)]
+    return [c for c in bot.session.calls if isinstance(c, SendMessage | SendRichMessage)]
 
 
 async def test_a_player_gets_one_reminder_a_day(
@@ -88,7 +89,7 @@ async def test_a_player_gets_one_reminder_a_day(
     assert await send_reminders(uow, bot, config) == 1
     assert await send_reminders(uow, bot, config) == 0  # the same day: nothing more
     (message,) = _sent_to(bot)
-    assert message.chat_id == 1 and message.text == TEXT
+    assert message.chat_id == 1 and as_plain(message).text == TEXT
     buttons = [b for row in message.reply_markup.inline_keyboard for b in row]
     assert [b.text for b in buttons] == ["🎮 Играть"]
     assert buttons[0].web_app.url == "https://games.test/next/"
@@ -194,7 +195,7 @@ async def test_the_reminder_speaks_the_users_language(
     _at(monkeypatch, DAY_ONE)
     await send_reminders(uow, bot, config)
     (message,) = _sent_to(bot)
-    assert message.text == "🍀 Dein kostenloser Versuch ist wieder verfügbar"
+    assert as_plain(message).text == "🍀 Dein kostenloser Versuch ist wieder verfügbar"
 
 
 async def test_nobody_is_due_before_the_hour_of_the_shop_day(
@@ -248,5 +249,5 @@ async def test_the_reminder_shows_the_tries_on_the_balance(
     await _player(uow, 2)  # no tries: the text alone
     _at(monkeypatch, DAY_ONE)
     assert await send_reminders(uow, bot, config) == 2
-    texts = {m.chat_id: m.text for m in _sent_to(bot)}
+    texts = {m.chat_id: as_plain(m).text for m in _sent_to(bot)}
     assert texts == {1: f"{TEXT}\n\nПопыток на счёте: 3", 2: TEXT}

@@ -132,10 +132,24 @@ def fill(
 ) -> Body:
     """The numbers put in, the lines without a number cut out; the formatting moves along.
     `pattern` finds a screen's own placeholders: its first group is the key in `values`."""
+    return _fill_with_marks(text, entities, values, pattern, code_values=False)
+
+
+def _fill_with_marks(
+    text: str,
+    entities: list[MessageEntity],
+    values: dict[str, str],
+    pattern: re.Pattern[str],
+    *,
+    code_values: bool,
+) -> Body:
     edits = _edits(text, values, pattern)
-    out, last, units = "", 0, []
+    out, last, units, added = "", 0, [], []
     for start, end, value in edits:
-        out += text[last:start] + value
+        out += text[last:start]
+        if code_values and value:
+            added.append(MessageEntity(type="code", offset=utf16_len(out), length=utf16_len(value)))
+        out += value
         units.append((utf16_len(text[:start]), utf16_len(text[:end]), utf16_len(value)))
         last = end
     out += text[last:]
@@ -145,7 +159,60 @@ def fill(
         finish = _moved(entity.offset + entity.length, units)
         if finish > begin:
             kept.append(entity.model_copy(update={"offset": begin, "length": finish - begin}))
-    return out, kept
+    return out, kept + added
+
+
+def _slice_entities(entities: list[MessageEntity], start: int, end: int) -> list[MessageEntity]:
+    found = []
+    for entity in entities:
+        begin = max(entity.offset, start)
+        finish = min(entity.offset + entity.length, end)
+        if finish > begin:
+            found.append(
+                entity.model_copy(update={"offset": begin - start, "length": finish - begin})
+            )
+    return found
+
+
+def _bold_labels(text: str, entities: list[MessageEntity]) -> list[MessageEntity]:
+    """Bolds each «Label:» up to its colon in the first paragraph (stats lines)."""
+    block = text.split("\n\n", 1)[0]
+    seen = {(e.type, e.offset, e.length) for e in entities}
+    added: list[MessageEntity] = []
+    pos = 0
+    for line in block.splitlines(keepends=True):
+        colon = line.find(":")
+        if colon > 0:
+            span = (utf16_len(block[:pos]), utf16_len(line[: colon + 1]))
+            if ("bold", *span) not in seen:
+                added.append(MessageEntity(type="bold", offset=span[0], length=span[1]))
+        pos += len(line)
+    return entities + added
+
+
+def split_counts(
+    text: str, entities: list[MessageEntity], values: dict[str, str]
+) -> tuple[Body, Body]:
+    """Splits the stats paragraph out of the screen body into a separate tail so rich messages show
+    it outside the quote, with bold «Label:» prefixes and monospace (`code`) numbers."""
+    found = PLACEHOLDER.search(text)
+    if found is None:
+        return (text, entities), ("", [])
+    split_at = text.rfind("\n\n", 0, found.start())
+    if split_at < 0:
+        head_text, head_entities = "", []
+        rest_text, rest_entities = text, entities
+    else:
+        head_text = text[:split_at]
+        rest_start = split_at + 2
+        head_entities = _slice_entities(entities, 0, utf16_len(head_text))
+        rest_text = text[rest_start:]
+        rest_entities = _slice_entities(entities, utf16_len(text[:rest_start]), utf16_len(text))
+    tail_text, tail_entities = _fill_with_marks(
+        rest_text, rest_entities, values, PLACEHOLDER, code_values=True
+    )
+    tail_entities = _bold_labels(tail_text, tail_entities)
+    return (head_text, head_entities), (tail_text, tail_entities)
 
 
 def _local_now(tz: ZoneInfo, now: datetime | None) -> datetime:
@@ -177,3 +244,14 @@ async def regular_body(
         return None
     text, raw = screen_body(screen)
     return fill(text, load_entities(raw), await values(uow, tz=tz, now=now))
+
+
+async def regular_parts(
+    uow: Uow, tz: ZoneInfo = DEFAULT_TZ, now: datetime | None = None
+) -> tuple[Body, Body] | None:
+    """(body, tail) of the regular videos screen: description in body, bold/code stats in tail."""
+    screen = await uow.screens.get(SCREEN)
+    if screen is None:
+        return None
+    text, raw = screen_body(screen)
+    return split_counts(text, load_entities(raw), await values(uow, tz=tz, now=now))

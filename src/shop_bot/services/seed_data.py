@@ -167,7 +167,7 @@ LUCK_SCREENS: dict[str, dict] = {
         ),
         "rows": [
             [b("Количество со скидкой", "slot:discount_options")],
-            [b("✍️ Своё количество", "sys:video_custom")],
+            [b("✍️ Своё количество", "sys:video_custom", "primary")],
         ],
     },
     "luck_reminder": {

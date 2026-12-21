@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from aiogram import Bot
-from aiogram.methods import DeleteMessage, SendMessage, SendPhoto, SendVideo
+from aiogram.methods import DeleteMessage, SendMessage, SendPhoto, SendRichMessage, SendVideo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -15,6 +15,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.repeat import manage, runner
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
+from tests.handlers.harness_calls import as_plain
 
 CONFIG = Settings(bot_token=TEST_TOKEN, admin_ids=frozenset({ADMIN_ID}))
 
@@ -92,8 +93,17 @@ def calls(bot: Bot, kind: type) -> list[Any]:
 
 def texts_to(bot: Bot, chat_id: int) -> list[str]:
     """What a person was sent, in order (the text, or the caption of a photo or a video)."""
-    sent = [c for c in calls(bot, SendMessage | SendPhoto | SendVideo) if c.chat_id == chat_id]
-    return [getattr(c, "text", None) or getattr(c, "caption", None) or "" for c in sent]
+    sent = [
+        c
+        for c in calls(bot, SendMessage | SendRichMessage | SendPhoto | SendVideo)
+        if c.chat_id == chat_id
+    ]
+    return [
+        as_plain(c).text
+        if isinstance(c, SendMessage | SendRichMessage)
+        else (getattr(c, "caption", None) or "")
+        for c in sent
+    ]
 
 
 def deleted(bot: Bot, chat_id: int) -> list[int]:
@@ -103,5 +113,9 @@ def deleted(bot: Bot, chat_id: int) -> list[int]:
 def sent_ids(bot: Bot, chat_id: int) -> list[int]:
     """The ids Telegram gave the messages sent to a person, in order."""
     assert isinstance(bot.session, RecordingSession)
-    sent = [c for c in calls(bot, SendMessage | SendPhoto | SendVideo) if c.chat_id == chat_id]
+    sent = [
+        c
+        for c in calls(bot, SendMessage | SendRichMessage | SendPhoto | SendVideo)
+        if c.chat_id == chat_id
+    ]
     return [bot.session.sent_ids[id(c)] for c in sent]

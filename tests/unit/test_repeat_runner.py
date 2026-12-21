@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.methods import SendMessage, SendPhoto
+from aiogram.methods import SendMessage, SendPhoto, SendRichMessage
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -51,7 +51,10 @@ def _refuse(bot: Bot, monkeypatch: pytest.MonkeyPatch, errors: dict[int, Excepti
     original, refused = bot.session.make_request, []
 
     async def make_request(bot_: Bot, method, timeout=None):
-        if isinstance(method, SendMessage | SendPhoto) and method.chat_id in errors:
+        if (
+            isinstance(method, SendMessage | SendRichMessage | SendPhoto)
+            and method.chat_id in errors
+        ):
             refused.append(int(method.chat_id))
             raise errors[int(method.chat_id)]
         return await original(bot_, method, timeout)

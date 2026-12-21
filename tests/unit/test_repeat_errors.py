@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
-from aiogram.methods import SendMessage, SendPhoto
+from aiogram.methods import SendMessage, SendPhoto, SendRichMessage
 from sqlalchemy import select
 
 from shop_bot.db.models.shop import User
@@ -52,7 +52,10 @@ def _refuse(bot: Bot, monkeypatch: pytest.MonkeyPatch, errors: dict[int, Excepti
     original, refused = bot.session.make_request, []
 
     async def make_request(bot_: Bot, method, timeout=None):
-        if isinstance(method, SendMessage | SendPhoto) and method.chat_id in errors:
+        if (
+            isinstance(method, SendMessage | SendRichMessage | SendPhoto)
+            and method.chat_id in errors
+        ):
             refused.append(int(method.chat_id))
             raise errors[int(method.chat_id)]
         return await original(bot_, method, timeout)
@@ -94,7 +97,7 @@ async def test_flood_control_is_waited_out(sessionmaker, bot, monkeypatch) -> No
     original, waits = bot.session.make_request, []
 
     async def flood(bot_: Bot, method, timeout=None):
-        if isinstance(method, SendMessage) and not waits:
+        if isinstance(method, SendMessage | SendRichMessage) and not waits:
             waits.append(1)
             raise TelegramRetryAfter(method=method, message="flood", retry_after=0)
         return await original(bot_, method, timeout)
@@ -151,7 +154,7 @@ async def test_each_person_gets_the_message_in_their_language_with_link_buttons(
     await tick(sessionmaker, bot)
     assert texts_to(bot, ONE) == ["Hallo"] and texts_to(bot, TWO) == ["Привет"]
     assert texts_to(bot, THREE) == ["Hello"]  # no French: English
-    markup = calls(bot, SendMessage)[0].reply_markup
+    markup = calls(bot, SendMessage | SendRichMessage)[0].reply_markup
     assert markup is not None and markup.inline_keyboard[0][0].url == "https://example.com/sale"
 
 

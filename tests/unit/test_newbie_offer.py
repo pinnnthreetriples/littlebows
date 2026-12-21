@@ -5,7 +5,7 @@ offer screen."""
 from datetime import timedelta
 
 from aiogram import Bot
-from aiogram.methods import SendMessage
+from aiogram.methods import SendMessage, SendRichMessage
 from sqlalchemy import select
 
 from shop_bot.db.models.shop import PromoCode, User
@@ -18,6 +18,7 @@ from shop_bot.services.notices.delivery import deliver
 from shop_bot.services.notices.rules import create, switch
 from shop_bot.services.personal_discount import SCENARIO, grant
 from tests.handlers.harness import RecordingSession
+from tests.handlers.harness_calls import as_plain
 from tests.unit.stars_fakes import CONFIG
 from tests.unit.test_scenarios_play import USER, setup, spin
 from tests.unit.test_scenarios_play import own_lock as own_lock  # the play's lock, per test
@@ -141,6 +142,6 @@ async def test_the_offer_is_sent_to_the_chat_in_the_players_language(sessionmake
     bot = Bot(CONFIG.bot_token.get_secret_value(), session=RecordingSession())
     await send_offer(bot, sessionmaker, USER, CONFIG.tz)
     assert isinstance(bot.session, RecordingSession)
-    (message,) = [c for c in bot.session.calls if isinstance(c, SendMessage)]
+    (message,) = [c for c in bot.session.calls if isinstance(c, SendMessage | SendRichMessage)]
     assert message.chat_id == USER
-    assert (message.text or "").startswith("🎉 Ann, the video is yours! For 24 hours")
+    assert as_plain(message).text.startswith("🎉 Ann, the video is yours! For 24 hours")

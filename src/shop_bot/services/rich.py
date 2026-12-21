@@ -22,11 +22,15 @@ PROMPT_MAX = 32  # a body of one line this short asks for a choice; it is no des
 SENTENCE_ENDS = (".", "!", "?", ":", "…", ";", ",")
 
 
+BLOCKQUOTE_TYPES = frozenset({"blockquote", "expandable_blockquote"})
+
+
 @dataclass(frozen=True)
 class Parts:
     head: Piece = ("", [])
     body: Piece = ("", [])
     tail: Piece = ("", [])
+    head_title: bool = False
 
 
 @dataclass(frozen=True)
@@ -36,11 +40,13 @@ class Block:
     html: str
 
 
-def _paragraphs(piece: Piece) -> list[tuple[str, str]]:
+def _paragraphs(piece: Piece, *, strip_quotes: bool = False) -> list[tuple[str, str]]:
     """(text, html) of each paragraph; entities never hold a paragraph break of their own."""
     text, entities = piece
     if not text.strip():
         return []
+    if strip_quotes:
+        entities = [e for e in entities if e.type not in BLOCKQUOTE_TYPES]
     texts = text.split("\n\n")
     htmls = html_decoration.unparse(text, entities).split("\n\n")
     return [(t, h) for t, h in zip(texts, htmls, strict=True) if t.strip()]
@@ -61,8 +67,12 @@ def _bots(paragraphs: list[tuple[str, str]]) -> list[Block]:
 
 
 def blocks(parts: Parts) -> list[Block]:
-    found = _bots(_paragraphs(parts.head))
-    body = _paragraphs(parts.body)
+    head = _paragraphs(parts.head)
+    found: list[Block] = []
+    if parts.head_title and head and "\n" not in head[0][0]:
+        found.append(Block("title", *head.pop(0)))
+    found.extend(_bots(head))
+    body = _paragraphs(parts.body, strip_quotes=True)
     if body and is_title(body[0][0]):
         found.append(Block("title", *body.pop(0)))
     if body:
@@ -85,6 +95,11 @@ def rich_html(parts: Parts, text: str) -> str | None:
     if not found or "\n\n".join(b.text for b in found) != text:
         return None
     return "".join(_html(b) for b in found)
+
+
+def rich_body(text: str, entities: list[MessageEntity]) -> str | None:
+    """Rich markup for a standalone text message (e.g. a repeating broadcast)."""
+    return rich_html(Parts(body=(text, entities)), text)
 
 
 def rich_message(html: str) -> InputRichMessage:

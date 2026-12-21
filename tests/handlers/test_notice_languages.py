@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from aiogram import Bot
-from aiogram.methods import SendMessage
+from aiogram.methods import SendMessage, SendRichMessage
 from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -18,6 +18,7 @@ from shop_bot.services.notices import run_notices
 from shop_bot.services.notices.lines import line_text, set_line
 from shop_bot.services.notices.rules import create, switch
 from tests.handlers.harness import USER_ID, RecordingSession
+from tests.handlers.harness_calls import as_plain
 
 OTHER_ID = USER_ID + 1
 
@@ -40,11 +41,13 @@ async def _sent(sessionmaker: async_sessionmaker, bot: Bot, config: Settings) ->
     async with sessionmaker() as session:
         await run_notices(Uow(session), bot, config)
     assert isinstance(bot.session, RecordingSession)
-    calls = [c for c in bot.session.calls if isinstance(c, SendMessage)]
-    return {int(c.chat_id): c.text for c in calls} | {-int(c.chat_id): _labels(c) for c in calls}
+    calls = [c for c in bot.session.calls if isinstance(c, SendMessage | SendRichMessage)]
+    return {int(c.chat_id): as_plain(c).text for c in calls} | {
+        -int(c.chat_id): _labels(c) for c in calls
+    }
 
 
-def _labels(call: SendMessage) -> str:
+def _labels(call: SendMessage | SendRichMessage) -> str:
     markup = call.reply_markup
     assert isinstance(markup, InlineKeyboardMarkup)
     return " | ".join(b.text for row in markup.inline_keyboard for b in row)

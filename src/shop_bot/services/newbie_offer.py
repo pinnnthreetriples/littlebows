@@ -48,7 +48,13 @@ async def offer_screen(uow: Uow, user_id: int, tz: ZoneInfo, admin: bool = False
     if mine is not None:
         tail = t(UNTIL, time=localize(mine.ends_at, tz).strftime("%d.%m %H:%M"))
     return await compose(
-        uow, SCREEN, head=f"{head} ", head_entities=name_marks(head, name), tail=tail, admin=admin
+        uow,
+        SCREEN,
+        head=f"{head} ",
+        head_entities=name_marks(head, name),
+        tail=tail,
+        admin=admin,
+        as_rich=True,
     )
 
 

@@ -209,7 +209,7 @@ async def test_a_notification_with_a_code(
         await session.execute(update(User).values(created_at=hour_ago))
         await session.commit()
         await run_notices(Uow(session), bot, config)
-    crowd.check("SendMessage")
+    crowd.check("SendRichMessage")
 
 
 async def test_a_timer_after_a_closed_one(
@@ -242,7 +242,7 @@ async def test_a_newbie_message_after_another(
         await uow.settings.set("newbie_pings_since", (now - timedelta(hours=1)).isoformat())
         await uow.commit()
         await run_pings(uow, bot, config)
-    crowd.check("DeleteMessage", "SendMessage")
+    crowd.check("DeleteMessage", "SendRichMessage")
 
 
 async def test_the_pool_of_stars_bots_is_empty(
