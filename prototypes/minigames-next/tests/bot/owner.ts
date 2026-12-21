@@ -23,12 +23,11 @@ export async function openSamples(page: Page, query = ""): Promise<void> {
 const prize = (id: number, videos: number, tries: number, discount: number, weight: number, active = true) =>
   ({ id, videos, tries, discount, weight, paid_weight: weight, title: id === 1 ? "Приз дня" : null, name: "", active, chance: active ? weight / 100 : 0, rarity: 1 });
 const POOL = {
-  min_sectors: 4, sectors_max: 8, sectors_over: 0, average: 0.4, tries_per_play: 0.25, per_free_try: 0.53, endless: false, paid_average: 0.89, stock: 37, payout: { rtp: 0.473, hit: 0.246, jackpot: 0, preset: null, presets: { hard: [40, 40], balance: [50, 45], generous: [60, 50] }, ranges: { rtp: [10, 85], hit: [5, 95] }, first: { plays: 0, boost: 180, plays_max: 10, boost_range: [100, 300] }, stoploss: { enabled: false, factor: 1, min_plays: 2500, days: 7, last: [] } }, playable: true,
+  min_sectors: 4, sectors_max: 8, sectors_over: 0, average: 0.4, tries_per_play: 0.25, per_free_try: 0.53, endless: false, paid_average: 0.89, stock: 37, payout: { rtp: 0.473, hit: 0.246, preset: null, presets: { hard: [40, 40], balance: [50, 45], generous: [60, 50] }, ranges: { rtp: [10, 85], hit: [5, 95] }, first: { plays: 0, boost: 180, plays_max: 10, boost_range: [100, 300] }, stoploss: { enabled: false, factor: 1, min_plays: 2500, days: 7, last: [] } }, playable: true,
   prizes: [prize(1, 1, 0, 0, 30), prize(2, 0, 1, 0, 25), prize(3, 0, 0, 10, 20), prize(4, 5, 0, 0, 5, false), prize(5, 0, 0, 0, 20)],
 };
 const SETTINGS = {
   tries: { price_stars: 25, price_cents: 50 }, reminder_enabled: true, reminder_hour: 18, streak_enabled: false, sapper_enabled: false,
-  jackpot: { enabled: false, fee_pct: 5, odds: 5000, seed: 1000, least: 1000, cap: 20000, reserve_pct: 20, pool: 0, reserve: 0, seeded: 0, ranges: { fee_pct: [1, 20], odds: [10, 1000000], seed: [0, 100000], least: [1, 100000], cap: [1, 1000000], reserve_pct: [0, 50] } },
   limits: { week_video_cap: 3, day_bonus_cap: 5, week_video_budget: 200 },
 };
 const SCENARIOS = [

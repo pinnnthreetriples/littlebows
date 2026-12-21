@@ -2,7 +2,7 @@
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { unitOf } from "./offerUnit";
-import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Jackpot, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
@@ -16,8 +16,7 @@ export interface Sector { prize: Prize; ids: number[]; index?: number }
 export interface Wallet { tries: number; stars: number; play: number; out: number; keys: number; won: number; free: boolean; price: number }
 /** the account stars go to: `play` (top-ups, free stars) or `out` (wins, the staking's income, a stake's body) */
 export type Account = "play" | "out";
-/** `jackpot`: the stars of the jackpot the spin won on top of its prize (0: none) */
-export interface SpinResult { index: number; prize: Prize; play: Play | null; paid: boolean; wallet: Wallet; jackpot?: number }
+export interface SpinResult { index: number; prize: Prize; play: Play | null; paid: boolean; wallet: Wallet }
 type Listener = (w: Wallet) => void;
 
 let state: ServerState | null = null;
@@ -219,19 +218,6 @@ const DEMO_FEED: ServerWin[] = [
 ];
 /** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
  * server, the new game off for the player) — the ticker is then not shown. */
-/** The jackpot the players see; null while the owner keeps it off. The demo has one with `?jackpot` (`?jackpot=win`: every
- *  paid spin wins it). */
-let pot: Jackpot | null = dev("jackpot") !== null ? { pool: 2310, min: 1000 } : null;
-/** the jackpot a play won, kept back until its own window shows it (the balance must not tell before the wheel stops) */
-let potWon = 0;
-export const getJackpot = (): Jackpot | null => pot;
-/** The jackpot's window opens: its stars are counted now. */
-export function applyJackpot(): void {
-  if (!potWon) return;
-  gain(potWon, "out");
-  potWon = 0;
-  emit();
-}
 export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
 
 /** The player's first name in the bot (the server's), if it said one. */
@@ -393,7 +379,6 @@ function fromState(s: ServerState, free: boolean): void {
   wallet.free = !!free;
   wallet.tries = s.tries.balance + (wallet.free ? 1 : 0);
   accountsOf(s);
-  pot = s.jackpot ?? null;
   wallet.keys = s.keys ?? 0;
   wallet.won = s.won_total ?? 0;
   wallet.price = s.tries.price_stars ?? s.spin_price ?? 25;
@@ -510,13 +495,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
       if (mode === "try") {
         wallet.tries -= 1;
         wallet.free = false;
-      } else {
-        spend(wallet.price);
-        if (pot) {
-          pot = { ...pot, pool: pot.pool + 1 };
-          if (dev("jackpot") === "win") [potWon, pot] = [pot.pool, { ...pot, pool: 0 }];
-        }
-      }
+      } else spend(wallet.price);
       lastPlay = null;
       emit();
       return { play: null, prize: null, paid: mode === "stars" };
@@ -527,9 +506,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     if (res.free) wallet.free = false;
     // the try is spent now; won tries arrive with the win window (applyWin)
     wallet.tries = res.tries - res.won_tries + (wallet.free ? 1 : 0);
-    potWon = res.jackpot ?? 0;
-    if (res.jackpot_pool) pot = res.jackpot_pool;
-    setTotal(res.stars_balance - potWon, "out");
+    setTotal(res.stars_balance, "out");
     emit();
     return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
   } finally {
@@ -543,7 +520,7 @@ export async function spin(): Promise<SpinResult> {
   if (!res || !prize) {
     const forced = pickOf("wheel") ?? (dev("to") !== null ? Number(dev("to")) : null);
     const index = forced !== null ? Math.max(0, Math.min(sectors.length - 1, forced)) : Math.floor(Math.random() * sectors.length);
-    return { index, prize: sectors[index].prize, play: null, paid, wallet: { ...wallet }, jackpot: potWon };
+    return { index, prize: sectors[index].prize, play: null, paid, wallet: { ...wallet } };
   }
   let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
   if (index < 0) index = res.params?.segment ?? 0;
@@ -555,7 +532,7 @@ export async function spin(): Promise<SpinResult> {
     index = Math.max(0, Math.min(sectors.length - 1, index));
     wheelStale = true;
   }
-  return { index, prize, play: res, paid, wallet: { ...wallet }, jackpot: potWon };
+  return { index, prize, play: res, paid, wallet: { ...wallet } };
 }
 
 /** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the

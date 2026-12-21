@@ -2,7 +2,7 @@
 // the tries (the price of one in cents, the reminder and its hour, the bonus for days in a row) and the hidden limits of the free
 // game. Every setting saves itself; a refusal of the server stands under its group.
 import {
-  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, JACKPOT_FIELD, JACKPOT_NUMBERS, SETTINGS_PATH, wording,
+  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, wording,
   type EditorState, type GameInfo, type Settings,
 } from "../../services/admin";
 import { inPractice, setPractice } from "../../services/game";
@@ -11,16 +11,7 @@ import { dollars } from "./fmt";
 import { infoRow, noteBlock, tk } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
 
-type Group = "games" | "tries" | "limits" | "jackpot";
-/** the jackpot's numbers: [name, the sheet's short name, hint] */
-const JACKPOT_TEXT = {
-  fee_pct: ["editor.jackpotFee", "editor.jackpotFeeShort", "editor.hintJackpotFee"],
-  odds: ["editor.jackpotOdds", "editor.jackpotOddsShort", "editor.hintJackpotOdds"],
-  seed: ["editor.jackpotSeed", "editor.jackpotSeedShort", "editor.hintJackpotSeed"],
-  least: ["editor.jackpotLeast", "editor.jackpotLeastShort", "editor.hintJackpotLeast"],
-  cap: ["editor.jackpotCap", "editor.jackpotCapShort", "editor.hintJackpotCap"],
-  reserve_pct: ["editor.jackpotReserve", "editor.jackpotReserveShort", "editor.hintJackpotReserve"],
-} as const;
+type Group = "games" | "tries" | "limits";
 
 export function buildSettings(state: EditorState, width: number, host: Host): Tab {
   let now: Settings = state;
@@ -87,21 +78,6 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
       limit("day_bonus_cap", tk("editor.limitDay"), tk("editor.hintLimitDay"));
       limit("week_video_budget", tk("editor.limitBudget"), tk("editor.hintLimitBudget"));
     }, { err: said("limits") });
-
-    page.group(col, tk("editor.setJackpot"), (c, rw) => {
-      const J = now.jackpot;
-      page.toggle(c, rw, { id: "jackpot", title: tk("editor.jackpotOn"), hint: tk("editor.hintJackpotOn"), value: J.enabled, set: (on) => patch("jackpot", { jackpot_enabled: on }) });
-      for (const id of JACKPOT_NUMBERS) {
-        const [title, sheet, hint] = JACKPOT_TEXT[id];
-        page.number(c, rw, {
-          id: `jackpot:${id}`, title: tk(title), sheet: tk(sheet), hint: tk(hint), value: J[id],
-          min: J.ranges[id][0], max: J.ranges[id][1], mid: true, set: (n) => patch("jackpot", { [JACKPOT_FIELD[id]]: n }),
-        });
-      }
-      c.put(infoRow(rw, tk("editor.jackpotPool"), String(J.pool)));
-      c.put(infoRow(rw, tk("editor.jackpotReserveNow"), String(J.reserve)));
-      c.put(infoRow(rw, tk("editor.jackpotSeeded"), String(J.seeded)));
-    }, { hint: tk("editor.hintJackpot"), err: said("jackpot") });
   }
 
   page.render();

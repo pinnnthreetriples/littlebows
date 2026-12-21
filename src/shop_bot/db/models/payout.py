@@ -10,7 +10,7 @@ from shop_bot.db.base import Base
 
 class PayoutCorrection(Base):
     """One recount: what the last week's paid plays took (`spent`) and gave back in stars
-    (`paid_out`: won in the room and with the jackpot), the return the wheel is set to (`target`,
+    (`paid_out`: won in the room), the return the wheel is set to (`target`,
     0…1) and the factor the videos' weights for bought tries are multiplied by from then on
     (1: as the owner set them; also when `plays` were too few to judge)."""
 

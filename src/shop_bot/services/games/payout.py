@@ -1,28 +1,25 @@
 """The paid wheel set by two numbers instead of a weight per prize.
 
-R, the return: the stars a paid play gives back per star spent, the jackpot's share included
-(economics.paid_rtp + the share). H, the hit rate: the share of paid plays that win anything.
+R, the return: the stars a paid play gives back per star spent (economics.paid_rtp). H, the hit rate: the share of paid plays that win anything.
 
 `solve` keeps the prizes and how they relate inside two groups, and scales the groups: the cheap
 prizes (worth less than the play: a discount, a try) by one number, the dear ones (worth the play
 or more: videos, several tries) by another, so that
 
     cheap + dear = H                      (the rest, 1 − H, is «Пусто»)
-    cheap × m_cheap + dear × m_dear = X   (X = R − the jackpot's share: what the wheel itself gives)
+    cheap × m_cheap + dear × m_dear = R
 
-where a prize is worth, in plays: videos × the room's average / the play's price; tries × X (a won
-try is one more play of the same wheel, without the jackpot); a discount 0. The weights are whole
+where a prize is worth, in plays: videos × `key` (the room's average stars per key / the play's
+price); tries × R (a won try is one more play of the same wheel); a discount 0. The weights are whole
 numbers out of TOTAL, so the return lands near R, not on it: `state` tells what came out. Only the
 weights for bought tries change; what the players see (`weight`) stays."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Any
 
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import jackpot
 from shop_bot.services.games.economics import MAX_RTP, check_rtp, paid_rtp, room_average
 from shop_bot.services.games.policy import paid_weight
 
@@ -39,15 +36,6 @@ OUT_OF_REACH = (
     "Не получается: при {hit}% выигрышных попыток эти призы дают отдачу от {low:.0f}% до "
     "{high:.0f}%. Измените отдачу, частоту или призы."
 )
-
-
-@dataclass(frozen=True)
-class Terms:
-    """What a prize is worth depends on: the room's average stars per key over the play's price,
-    and the jackpot's share of the price."""
-
-    key: float
-    share: float
 
 
 def _wheel_rtp(prizes: Sequence[GamePrize], weights: Sequence[int], key: float) -> float:
@@ -94,15 +82,15 @@ def _tune(prizes: Sequence[GamePrize], weights: list[int], key: float, target: f
         weights[move[1]] -= 1
 
 
-def solve(prizes: Sequence[GamePrize], terms: Terms, rtp: float, hit: float) -> list[int]:
+def solve(prizes: Sequence[GamePrize], key: float, rtp: float, hit: float) -> list[int]:
     """The paid weight of every prize, in their order, for the return `rtp` and the hit rate `hit`
-    (both 0…1). Raises Notice when these prizes cannot give them."""
-    wheel = rtp - terms.share
+    (both 0…1); `key`: the room's average stars per key over the play's price. Raises Notice when
+    these prizes cannot give them."""
     now = [paid_weight(p) for p in prizes]
     empty = [i for i, p in enumerate(prizes) if p.empty and p.weight > 0]
     if not empty:
         raise Notice(NEEDS_EMPTY)
-    worth = [p.videos_count * terms.key + p.tries_count * wheel for p in prizes]
+    worth = [p.videos_count * key + p.tries_count * rtp for p in prizes]
     wins = [i for i, p in enumerate(prizes) if not p.empty and now[i] > 0]
     cheap, dear = [i for i in wins if worth[i] < 1], [i for i in wins if worth[i] >= 1]
     # without a video nothing is worth a star: tries alone only lead to more tries
@@ -111,9 +99,9 @@ def solve(prizes: Sequence[GamePrize], terms: Terms, rtp: float, hit: float) -> 
     mass = {True: sum(now[i] for i in cheap), False: sum(now[i] for i in dear)}
     m_cheap = sum(now[i] * worth[i] for i in cheap) / mass[True]
     m_dear = sum(now[i] * worth[i] for i in dear) / mass[False]
-    dear_share = (wheel - hit * m_cheap) / (m_dear - m_cheap)
+    dear_share = (rtp - hit * m_cheap) / (m_dear - m_cheap)
     if not 0 < dear_share < hit:
-        low, high = hit * m_cheap + terms.share, hit * m_dear + terms.share
+        low, high = hit * m_cheap, hit * m_dear
         raise Notice(OUT_OF_REACH.format(hit=round(hit * 100), low=low * 100, high=high * 100))
     shares = [0.0] * len(prizes)
     for i in cheap:
@@ -124,23 +112,22 @@ def solve(prizes: Sequence[GamePrize], terms: Terms, rtp: float, hit: float) -> 
     for i in empty:
         shares[i] = (1 - hit) * (now[i] / blank if blank else 1 / len(empty))
     weights = _round(shares)
-    _tune(prizes, weights, terms.key, wheel)
+    _tune(prizes, weights, key, rtp)
     return weights
 
 
-async def _terms(uow: Uow) -> tuple[Terms, list[tuple[int, int]], int]:
+async def _terms(uow: Uow) -> tuple[float, list[tuple[int, int]], int]:
+    """The key's worth in plays, the room's sectors and the play's price."""
     sectors = [(s.stars, s.weight) for s in await uow.wallet.sectors()]
     price = await uow.settings.get_int("game_try_price_stars")
-    rule = await jackpot.rules(uow)
-    share = rule.fee_pct / 100 if rule.enabled else 0.0
-    return Terms(room_average(sectors) / price if price > 0 else 0.0, share), sectors, price
+    return room_average(sectors) / price if price > 0 else 0.0, sectors, price
 
 
 async def apply(uow: Uow, rtp_pct: int, hit_pct: int) -> None:
     """Sets the paid weights of the wheel's prizes for the return and the hit rate asked for."""
     prizes = await uow.games.prizes((await uow.games.main_tier()).id)
-    terms, sectors, price = await _terms(uow)
-    weights = solve(prizes, terms, rtp_pct / 100, hit_pct / 100)
+    key, sectors, price = await _terms(uow)
+    weights = solve(prizes, key, rtp_pct / 100, hit_pct / 100)
     after = [
         GamePrize(
             videos_count=p.videos_count,
@@ -151,18 +138,16 @@ async def apply(uow: Uow, rtp_pct: int, hit_pct: int) -> None:
         )
         for p, w in zip(prizes, weights, strict=True)
     ]
-    check_rtp(after, sectors, price, terms.share)  # refused before anything is written
+    check_rtp(after, sectors, price)  # refused before anything is written
     for prize, weight in zip(prizes, weights, strict=True):
         prize.paid_weight = weight
     await uow.flush()
 
 
 async def state(uow: Uow, prizes: Sequence[GamePrize]) -> dict[str, Any]:
-    """What the paid wheel gives now, for the editor: `rtp` (0…1, the jackpot's share in it; None:
-    the tries never end), `hit` (0…1), the presets (percents) and the one in use, if any."""
-    terms, sectors, price = await _terms(uow)
-    wheel = paid_rtp(prizes, sectors, price)
-    rtp = None if wheel is None else wheel + terms.share
+    """What the paid wheel gives now, for the editor: `rtp` (0…1; None: the tries never end), `hit` (0…1), the presets (percents) and the one in use, if any."""
+    _, sectors, price = await _terms(uow)
+    rtp = paid_rtp(prizes, sectors, price)
     weights = [paid_weight(p) for p in prizes]
     total = sum(weights)
     wins = sum(w for w, p in zip(weights, prizes, strict=True) if not p.empty)
@@ -175,7 +160,6 @@ async def state(uow: Uow, prizes: Sequence[GamePrize]) -> dict[str, Any]:
     return {
         "rtp": rtp,
         "hit": hit,
-        "jackpot": terms.share,
         "preset": used[0] if used else None,
         "presets": {name: list(pair) for name, pair in PRESETS.items()},
         "ranges": {"rtp": list(RTP_RANGE), "hit": list(HIT_RANGE)},

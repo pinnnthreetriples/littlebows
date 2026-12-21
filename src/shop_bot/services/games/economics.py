@@ -15,17 +15,14 @@ from dataclasses import dataclass
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import jackpot, new_game
+from shop_bot.services.games import new_game
 from shop_bot.services.games.policy import paid_weight
 
 MAX_RTP = 0.85  # max expected star payout per paid spin star (keeps house edge >= 15%)
 ENDLESS_ERROR = (
     "Нельзя: при таких весах попытки дают ≥ 1 новой попытки в среднем (бесконечный цикл)."
 )
-HIGH_RTP_ERROR = (
-    "Нельзя: отдача платного прокрута {rtp:.1f}% (вместе с долей джекпота) превышает лимит "
-    "{limit:.0f}%."
-)
+HIGH_RTP_ERROR = "Нельзя: отдача платного прокрута {rtp:.1f}% превышает лимит {limit:.0f}%."
 
 
 @dataclass(frozen=True)
@@ -73,20 +70,15 @@ def paid_rtp(
 
 
 def check_rtp(
-    prizes: Iterable[GamePrize],
-    sectors: Iterable[tuple[int, int]],
-    spin_price: int,
-    jackpot_share: float = 0.0,
+    prizes: Iterable[GamePrize], sectors: Iterable[tuple[int, int]], spin_price: int
 ) -> None:
-    """Raises Notice when paid spin weights loop forever or exceed MAX_RTP. `jackpot_share`: the
-    part of a paid play's price that goes to the jackpot (it is paid out too, to its winner)."""
+    """Raises Notice when paid spin weights loop forever or exceed MAX_RTP."""
     room_list = list(sectors)
     if not room_list:
         return
     rtp = paid_rtp(prizes, room_list, spin_price)
     if rtp is None:
         raise Notice(ENDLESS_ERROR)
-    rtp += jackpot_share
     if rtp > MAX_RTP:
         raise Notice(HIGH_RTP_ERROR.format(rtp=rtp * 100, limit=MAX_RTP * 100))
 
@@ -97,11 +89,9 @@ async def check_live_rtp(
     prizes: Iterable[GamePrize] | None = None,
     sectors: list[tuple[int, int]] | None = None,
     spin_price: int | None = None,
-    jackpot_pct: int | None = None,
     only_when_open: bool = False,
 ) -> None:
-    """Checks RTP against the live pool, room wheel, spin price and the jackpot's share from the
-    database (`jackpot_pct`: the share to check instead, 0 for a jackpot that is off)."""
+    """Checks RTP against the live pool, room wheel and spin price from the database."""
     if only_when_open and not await uow.settings.get_bool(new_game.SWITCH):
         return
     if prizes is None:
@@ -111,7 +101,4 @@ async def check_live_rtp(
         sectors = [(s.stars, s.weight) for s in await uow.wallet.sectors()]
     if spin_price is None:
         spin_price = await uow.settings.get_int("game_try_price_stars")
-    if jackpot_pct is None:
-        rule = await jackpot.rules(uow)
-        jackpot_pct = rule.fee_pct if rule.enabled else 0
-    check_rtp(prizes, sectors, spin_price, jackpot_pct / 100)
+    check_rtp(prizes, sectors, spin_price)

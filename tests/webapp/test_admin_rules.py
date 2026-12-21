@@ -121,7 +121,6 @@ async def test_the_price_of_a_try_and_the_reminder_are_set(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     body = await _send(web, "PATCH", "/api/admin/settings", {"price_stars": 40, "price_cents": 150})
-    body.pop("jackpot")  # its own numbers: tests/webapp/test_jackpot.py
     assert body == {
         "tries": {"price_stars": 40, "price_cents": 150},
         "reminder_enabled": True,
