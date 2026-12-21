@@ -15,6 +15,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { strikeBar } from "../../ui/pixi/strike";
 import { trioLook } from "../../design/parts/trio";
 import { tk } from "./common";
+import { backWords } from "./from";
 import { pocketButton, priceLine, type Chest } from "./trioParts";
 import type { TrioLayout } from "./trioLayout";
 
@@ -86,7 +87,7 @@ export function buyBar(lay: TrioLayout, unit: number, count: number, onAll: () =
 /** after one was bought: «ЗАБРАТЬ ЕЩЁ 2» (green, their price) and «К КОЛЕСУ» (violet: they go back) */
 export function restBar(lay: TrioLayout, unit: number, left: number, onRest: () => void, onWheel: () => void): Bar {
   const take = pocketButton(tk("sale.rest", { n: left }), lay.all, false, priceLine(unit * left), onRest);
-  return bar("saleRest", plain(tk("deck.toWheel"), lay.exits.lower, true, onWheel), take);
+  return bar("saleRest", plain(tk(backWords().full), lay.exits.lower, true, onWheel), take);
 }
 
 /** «Скидка сгорит — точно закрыть?»: «ОСТАТЬСЯ» (green, above) and «ЗАКРЫТЬ» (violet) */

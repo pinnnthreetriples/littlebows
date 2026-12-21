@@ -61,6 +61,8 @@ const pt: Messages = {
   "deck.summary": "PRONTO",
   "deck.toWheel": "PARA A ROLETA",
   "deck.toWheel.short": "À ROLETA",
+  "deck.toSapper": "PARA MINAS",
+  "deck.toSapper.short": "MINAS",
   "deck.toRoom": "PARA A SALA",
   "deck.toRoom.short": "À SALA",
   "deck.tagChat": "NO CHAT",

@@ -22,6 +22,7 @@ import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sticker, sameSize } from "../../ui/pixi/sticker";
 import { spray, tk, type Env } from "./common";
 import type { Deck } from "./deck";
+import { backWords } from "./from";
 
 const M = summaryLook.motion, L = summaryLook.layout, A = M.at, U = M.unit;
 
@@ -184,12 +185,12 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     function exits(refused = false): void {
       haptic(refused ? "error" : "win");
       if (nSold === 0 || refused) {
-        button(tk("deck.toWheel"), L.exit.w, env.h - L.exit.y, () => env.run(() => done()), false);
+        button(tk(backWords().full), L.exit.w, env.h - L.exit.y, () => env.run(() => done()), false);
         return;
       }
       // a video was sold: back to the wheel (violet) or into the room (green), side by side
       const D = L.exit.duo, dw = Math.min(D.w, (env.w - D.side * 2 - D.gap) / 2), ddx = (dw + D.gap) / 2;
-      const a = button(tk("deck.toWheel"), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true, tk("deck.toWheel.short"));
+      const a = button(tk(backWords().full), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true, tk(backWords().short));
       const b = button(tk("deck.toRoom"), dw, env.h - L.exit.y, () => env.run(() => done(true)), false, ddx, true, tk("deck.toRoom.short"));
       // one row, one size of letters (owner 2026-12-14: «К КОЛЕСУ» was bigger than «В КОМНАТУ»)
       sameSize([a.word, b.word]);

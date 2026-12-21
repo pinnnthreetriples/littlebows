@@ -21,6 +21,7 @@ import { tk } from "./common";
 import { ChestRig } from "./rig";
 import { Scenery } from "./scenery";
 import type { Box, TrioLayout } from "./trioLayout";
+import { backWords } from "./from";
 
 const L = trioLook.layout, C = L.chest, Y = sheetsLook.key;
 type Tick = (t: number) => void;
@@ -109,7 +110,7 @@ function lamp(lay: TrioLayout, cost: number, onSell: () => void, onAll: () => vo
 export function offer(lay: TrioLayout, cost: number, onTake: () => void, onWheel: () => void): Buttons {
   const bar = new Container({ label: "trioOffer" });
   const take = pocketButton(tk("trio.takeBoth"), lay.all, false, priceLine(cost), onTake);
-  const wheel = new LampButton(tk("deck.toWheel"), lay.exits.lower.w, { violet: true, onTap: onWheel, h: lay.exits.lower.h });
+  const wheel = new LampButton(tk(backWords().full), lay.exits.lower.w, { violet: true, onTap: onWheel, h: lay.exits.lower.h });
   wheel.position.set(lay.exits.lower.x, lay.exits.lower.y);
   bar.addChild(wheel, take);
   return { bar, lamps: [wheel, take], sell: wheel, all: take };
@@ -132,10 +133,10 @@ export function exits(lay: TrioLayout, sold: boolean, onWheel: () => void, onRoo
     ways.addChild(b);
     lamps.push(b);
   };
-  if (!sold) add(tk("deck.toWheel"), lay.exits.lower, false, onWheel);
+  if (!sold) add(tk(backWords().full), lay.exits.lower, false, onWheel);
   else {
     add(tk("deck.toRoom"), lay.exits.upper, false, onRoom);
-    add(tk("deck.toWheel"), lay.exits.lower, true, onWheel);
+    add(tk(backWords().full), lay.exits.lower, true, onWheel);
   }
   return { ways, lamps };
 }

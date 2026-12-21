@@ -61,6 +61,8 @@ const nl: Messages = {
   "deck.summary": "KLAAR",
   "deck.toWheel": "NAAR HET RAD",
   "deck.toWheel.short": "NAAR RAD",
+  "deck.toSapper": "NAAR MIJNEN",
+  "deck.toSapper.short": "MIJNEN",
   "deck.toRoom": "NAAR DE KAMER",
   "deck.toRoom.short": "KAMER IN",
   "deck.tagChat": "NAAR CHAT",

@@ -12,6 +12,7 @@ import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
 import { enterBlue } from "../../fx/portal";
 import { chestsOf, last, saleOf } from "../../services/game";
+import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
 import { openChest, type ChestEnd } from "./scene";
@@ -20,8 +21,10 @@ import { openTrio } from "./trio";
 
 /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
  * shade fills the strips outside that band. Resolves when it is over: true when the player went on into the room.
- * `covered`: called once the shade covers the screen (the win window under it is taken down then, never before). */
-export async function openDeck(root: Container, L: Layout, p: Prize, covered: () => void = () => undefined): Promise<boolean> {
+ * `covered`: called once the shade covers the screen (the win window under it is taken down then, never before);
+ * `from`: the game it was won in, named by its way-out button. */
+export async function openDeck(root: Container, L: Layout, p: Prize, covered: () => void = () => undefined, from: DeckFrom = "wheel"): Promise<boolean> {
+  setDeckFrom(from);
   const known = roomKnown();
   let entered = false;
   let end: ChestEnd | null = null;
@@ -82,5 +85,6 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     shade.destroy();
     release("chest", "chest");
     release("win", "chest");
+    setDeckFrom("wheel");
   }
 }

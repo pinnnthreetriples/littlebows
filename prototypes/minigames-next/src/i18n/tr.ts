@@ -61,6 +61,8 @@ const tr: Messages = {
   "deck.summary": "TAMAM",
   "deck.toWheel": "ÇARKA",
   "deck.toWheel.short": "ÇARKA",
+  "deck.toSapper": "MAYINA",
+  "deck.toSapper.short": "MAYINA",
   "deck.toRoom": "ODAYA",
   "deck.toRoom.short": "ODAYA",
   "deck.tagChat": "SOHBETE",

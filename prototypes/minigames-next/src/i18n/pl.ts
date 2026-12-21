@@ -61,6 +61,8 @@ const pl: Messages = {
   "deck.summary": "GOTOWE",
   "deck.toWheel": "DO KOŁA",
   "deck.toWheel.short": "DO KOŁA",
+  "deck.toSapper": "DO SAPERA",
+  "deck.toSapper.short": "DO SAPERA",
   "deck.toRoom": "DO POKOJU",
   "deck.toRoom.short": "DO POKOJU",
   "deck.tagChat": "DO CZATU",

@@ -61,6 +61,8 @@ const it: Messages = {
   "deck.summary": "FATTO",
   "deck.toWheel": "ALLA RUOTA",
   "deck.toWheel.short": "RUOTA",
+  "deck.toSapper": "ALLE MINE",
+  "deck.toSapper.short": "MINE",
   "deck.toRoom": "ALLA STANZA",
   "deck.toRoom.short": "STANZA",
   "deck.tagChat": "IN CHAT",
