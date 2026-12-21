@@ -4,6 +4,7 @@ import pytest
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
@@ -19,13 +20,23 @@ async def test_web_opens_the_screen_with_a_link_that_signs_in(
     await admin.say("/web")
     assert admin.text().startswith("🌐 Веб-версия")
     url = admin.markup().inline_keyboard[0][0].url
-    assert url and url.startswith("https://games.noxxshop.com/w/#login=")
+    assert url and url.startswith("https://noxxshop.com/w/#login=")  # the shop's domain
     async with sessionmaker() as session:
         claims = await web_access.current(
             Uow(session), TEST_TOKEN, web_access.LINK, url.split("#login=", 1)[1]
         )
     assert claims.user_id == ADMIN_ID
     assert "🔑 Код для входа" in admin.buttons()
+
+
+async def test_without_the_shops_domain_the_link_leads_to_the_games_address(
+    admin: Chatter, config: Settings
+) -> None:
+    config.site_url = ""
+    await admin.say("/start")
+    await admin.say("/web")
+    url = admin.markup().inline_keyboard[0][0].url
+    assert url and url.startswith("https://games.noxxshop.com/w/#login=")
 
 
 async def test_a_player_has_no_way_back_to_the_site(client: Chatter) -> None:
