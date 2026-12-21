@@ -9,6 +9,7 @@ export type Transport = <T>(method: Method, path: string, body?: unknown) => Pro
 export const ROOM_PATH = "/api/admin/room";
 export const EDITOR_PATH = "/api/admin/editor";
 export const PRIZES_PATH = "/api/admin/prizes";
+export const PAYOUT_PATH = "/api/admin/payout";
 export const GAMES_PATH = "/api/admin/games";
 export const SETTINGS_PATH = "/api/admin/settings";
 export const SCENARIOS_PATH = "/api/admin/scenarios";
@@ -72,6 +73,15 @@ export interface Pool {
   /** videos in the archive, and whether they are enough for the players to see the wheel */
   stock: number;
   playable: boolean;
+  payout: Payout;
+}
+export type PayoutPreset = "hard" | "balance" | "generous";
+/** What the paid wheel gives now (services/games/payout.py): `rtp`, the stars a bought try gives back per star, the jackpot's
+ *  share (`jackpot`) in it (null: the won tries never end); `hit`, the share of bought tries that win anything; both 0…1. The
+ *  presets and the ranges are percents: [the return, the hit rate], [least, most]. */
+export interface Payout {
+  rtp: number | null; hit: number; jackpot: number; preset: PayoutPreset | null;
+  presets: Record<PayoutPreset, [number, number]>; ranges: { rtp: [number, number]; hit: [number, number] };
 }
 export interface GameInfo {
   id: number;
