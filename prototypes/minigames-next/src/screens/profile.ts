@@ -141,6 +141,7 @@ class Profile implements Scene {
   private loading = false;
   private stops: (() => void)[] = [];
   private tl: gsap.core.Timeline | null = null;
+  private visit = 0;
 
   async prepare(): Promise<void> {
     await acquire("home", "profile");
@@ -150,6 +151,7 @@ class Profile implements Scene {
   private build(): void {
     this.built = true;
     this.bd = new Backdrop();
+    this.bd.sleeping = true;
     // header
     this.backBtn = backArrow(() => !this.moved && back());
     this.ribbon = new Ribbon(tr("profile.title"), "legend", L.ribbon.scale);
@@ -341,14 +343,16 @@ class Profile implements Scene {
       this.list.addChild(this.emptyPart.root);
     }
     this.layoutHistory();
-    if (animate && fresh.length) gsap.from(fresh, { y: M.rows.dy, alpha: 0, duration: M.rows.duration, ease: ease.pop, stagger: M.rows.stagger });
+    if (animate && fresh.length) gsap.fromTo(fresh, { y: M.rows.dy, alpha: 0 }, { y: 0, alpha: 1, duration: M.rows.duration, ease: ease.pop, stagger: M.rows.stagger });
   }
 
   private async page_(reset: boolean): Promise<void> {
     if (this.loading) return;
+    const token = this.visit;
     this.loading = true;
     try {
       const r = await history(reset ? undefined : (this.next ?? undefined));
+      if (token !== this.visit) return;
       const from = reset ? 0 : this.items.length;
       if (reset) this.shownN = L.hist.page;
       this.items = reset ? r.items : [...this.items, ...r.items];
@@ -361,7 +365,7 @@ class Profile implements Scene {
     } finally {
       this.loading = false;
       // the history did not come: the card still comes in, empty
-      if (!this.histCard.wrap.visible && this.id === top()?.id) this.histIn();
+      if (token === this.visit && !this.histCard.wrap.visible && this.id === top()?.id) this.histIn();
     }
   }
 
@@ -453,28 +457,55 @@ class Profile implements Scene {
   };
 
   // ------------------------------------------------------------------ life
-  private entrance(): void {
+  private resetMotion(): void {
     this.tl?.kill();
+    this.tl = null;
+    const targets: Container[] = [this.backBtn, this.ribbonWrap, ...this.cards.map((c) => c.inner), ...this.rowParts.map((r) => r.wrap.children[0])];
+    gsap.killTweensOf(targets);
+    this.backBtn.y = L.back.y;
+    this.backBtn.alpha = 1;
+    this.ribbonWrap.y = L.ribbon.top - L.topPad;
+    this.ribbonWrap.alpha = 1;
+    for (const c of this.cards) {
+      c.inner.y = 0;
+      c.inner.alpha = 1;
+    }
+    for (const r of this.rowParts) {
+      const inner = r.wrap.children[0];
+      if (inner) {
+        inner.y = 0;
+        inner.alpha = 1;
+      }
+    }
+  }
+
+  private entrance(): void {
+    this.resetMotion();
     const tl = (this.tl = gsap.timeline());
     const E = M.head, C = M.cards;
-    [this.backBtn, this.ribbonWrap].forEach((c, i) => tl.from(c, { y: c.y + E.dy, alpha: 0, duration: E.duration, ease: ease.pop }, i * E.stagger));
+    // explicit rest positions (fromTo, never relative from): rapid back-and-forth visits never drift cards downward
+    const head: [Container, number][] = [[this.backBtn, L.back.y], [this.ribbonWrap, L.ribbon.top - L.topPad]];
+    head.forEach(([c, restY], i) => tl.fromTo(c, { y: restY + E.dy, alpha: 0 }, { y: restY, alpha: 1, duration: E.duration, ease: ease.pop }, i * E.stagger));
     // the history waits for its rows when there are none yet (an empty card first, then a jump as they came)
     const wait = !this.items.length;
     this.histCard.wrap.visible = !wait;
-    this.cards.forEach((c, i) => (c !== this.histCard || !wait) && tl.from(c.inner, { y: C.dy, alpha: 0, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
+    this.cards.forEach((c, i) => (c !== this.histCard || !wait) && tl.fromTo(c.inner, { y: C.dy, alpha: 0 }, { y: 0, alpha: 1, duration: C.duration, ease: ease.pop }, C.delay + i * C.stagger));
   }
 
   /** the history card comes in with its rows, as the other cards did */
   private histIn(): void {
     const C = M.cards, c = this.histCard;
     c.wrap.visible = true;
-    gsap.from(c.inner, { y: C.dy, alpha: 0, duration: C.duration, ease: ease.pop });
+    gsap.killTweensOf(c.inner);
+    gsap.fromTo(c.inner, { y: C.dy, alpha: 0 }, { y: 0, alpha: 1, duration: C.duration, ease: ease.pop });
   }
 
   /** the page stands (no finger, no fling, no glide to a target): its ambient loops at 30 frames a second (core/loop.ts) */
   private quiet = (): boolean => !this.dragging && this.target === null && Math.abs(this.vel) <= M.scroll.minVel;
 
   enter(): void {
+    this.visit++;
+    this.bd.sleeping = false;
     this.texts();
     this.stops.push(onWallet((w) => this.show(w, true)), onLang(this.texts), onFrame(this.frame));
     this.stops.push(setIdle(this.quiet));
@@ -489,9 +520,11 @@ class Profile implements Scene {
   }
 
   leave(): void {
+    this.visit++;
+    this.bd.sleeping = true;
     // keep what build() subscribed (layout); drop the per-visit stops
     this.visitStops();
-    this.tl?.kill();
+    this.resetMotion();
     release("home", "profile");
   }
 
