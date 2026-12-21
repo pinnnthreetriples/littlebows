@@ -95,7 +95,7 @@ async def _prepare_pool(
 
 
 def test_seeded_economy_is_healthy_and_within_rtp_limit() -> None:
-    assert len(ROOM_SECTORS) == 6
+    assert len(ROOM_SECTORS) == 8
     assert min(s for s, _ in ROOM_SECTORS) == 100
     assert max(s for s, _ in ROOM_SECTORS) == 750
     assert room_average(ROOM_SECTORS) == pytest.approx(120.9)

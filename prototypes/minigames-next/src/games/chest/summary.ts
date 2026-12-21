@@ -173,6 +173,9 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       b.position.set(cx + dx, y);
       root.addChild(b);
       lamps.push(b);
+      // hidden from its first frame: the rise starts after a wait, and until then the button must not stand there lit
+      // (owner 2026-12-21: «моргают, типо прогружаются»)
+      b.alpha = 0;
       gsap.fromTo(b, { y: y + M.buttonRise, alpha: 0 }, { y, alpha: 1, duration: time.long2, ease: ease.pop, immediateRender: false, delay: M.buttonDelay });
       return b;
     }

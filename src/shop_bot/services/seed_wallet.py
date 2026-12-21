@@ -39,16 +39,18 @@ WALLET_SCREENS: dict[str, dict] = {
     },
 }
 
-# The secret room's star wheel (services/games/room.py): (stars, weight) of the sectors 1..6 in
-# order (the owner may then have 4..12). No empty sector: every key pays 100..750 stars (average
-# 120.90 stars/key). The two huge sectors, 2500 and 10 000, are gone (migration zb7roomtop): the
-# big win is the jackpot's now (games/jackpot.py). Paired with `PAID_WEIGHTS`
-# (seed_games_pool.py) at 25 stars/spin this keeps paid RTP around 42.6%.
+# The secret room's star wheel (services/games/room.py): (stars, weight) of the sectors 1..8 in
+# order (the owner may then have 4..12), small and big in turn. No empty sector: every key pays
+# 100..750 stars (average 120.90 stars/key). The huge sectors, 2500 and 10 000, are gone
+# (zb7roomtop): the big win is the jackpot's now (games/jackpot.py); 250 and 500 came (zb8room8).
+# Paired with `PAID_WEIGHTS` (seed_games_pool.py) at 25 stars/spin this keeps paid RTP around 42.6%.
 ROOM_SECTORS: tuple[tuple[int, int], ...] = (
-    (100, 6830),
-    (200, 450),
-    (125, 1600),
+    (100, 7630),
+    (500, 40),
+    (125, 760),
+    (250, 100),
     (750, 60),
     (150, 900),
     (350, 160),
+    (200, 350),
 )
