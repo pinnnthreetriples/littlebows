@@ -467,11 +467,13 @@ class Sapper implements Scene {
     // хватает звёзд» ran under the rising «КАК ИГРАТЬ»). The rules' own steps are small and go first, a few a frame, the hats still
     // landing; the win window's and the sheet's pieces one a frame, once the field stands and nothing else moves (a window going
     // down: a piece of 30 ms under it showed as a jerk of its last frames)
+    // the window rises in a frame of its own: the queue's last steps (pictures sent to the graphics card) are a frame behind it
+    const made = !this.rulesQ.length;
     if (!this.coach?.busy && top()?.id === ID) {
       if (this.rulesQ.length) runAhead(this.rulesQ);
       else if (this.board.quiet && quietFor(0)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
     }
-    if (this.rulesMade && !this.rulesQ.length && !navBusy()) {
+    if (this.rulesMade && made && !navBusy()) {
       this.rulesMade();
       this.rulesMade = null;
     }
