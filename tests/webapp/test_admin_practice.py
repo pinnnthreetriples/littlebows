@@ -13,6 +13,7 @@ from shop_bot.db.models.videos import VideoLink
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import chests, peek
+from shop_bot.services.games.prize import prize_value_stars
 from shop_bot.webapp.admin_practice import PIECES
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.conftest import ADMIN, PLAYER, auth
@@ -63,6 +64,16 @@ async def test_the_owner_gets_ready_pieces_and_the_chests_price(
     assert set(body["peeks"]) <= {peek.address(t) for t in ready}
     async with sessionmaker() as s:
         assert body["chest_price"] == await chests.price(Uow(s))
+        assert body["video_stars"] == await prize_value_stars(Uow(s), 1)
+
+
+async def test_the_shops_video_price_for_the_discount_window(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(settings.DEFAULTS, "video_price_stars", "60")
+    assert (await (await web.get(API, headers=auth(ADMIN))).json())["video_stars"] == 60
+    monkeypatch.setitem(settings.DEFAULTS, "video_price_stars", "0")
+    assert (await (await web.get(API, headers=auth(ADMIN))).json())["video_stars"] == 0
 
 
 async def test_no_pieces_while_the_preview_is_off(
