@@ -252,7 +252,8 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast l
   await mockServer(page);
   await openGame(page);
   await home(page);
-  expect((await words(page)).filter((t) => t === "СКОРО"), "a «СКОРО» on each tile").toHaveLength(2);
+  // the home's parts come in one by one: its first text can be on the stage before the tiles (CI 2026-12-21: none yet, 4 s in)
+  await expect.poll(async () => (await words(page)).filter((t) => t === "СКОРО").length, { timeout: 15_000, message: "a «СКОРО» on each tile" }).toBe(2);
   // its time is taken in the page, from its first fade to the end of its last: polled from here it came out up to a
   // poll's step (1 s) and a slow machine's answer longer than the toast really stood
   await page.evaluate(() => {
