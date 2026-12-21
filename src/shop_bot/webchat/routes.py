@@ -48,7 +48,8 @@ async def _session_for(request: web.Request, user_id: int) -> web.Response:
 
 async def _human(request: web.Request, body: dict[str, Any]) -> bool:
     token, why = str(body.get("check") or ""), str(body.get("why") or "")
-    return await human.passed(request.app[CONFIG], token, address(request), why)
+    host = request.url.host or ""  # the address the page was opened at, as Cloudflare passes it
+    return await human.passed(request.app[CONFIG], token, address(request), host, why)
 
 
 async def _checked(
