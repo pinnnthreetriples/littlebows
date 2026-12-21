@@ -1,0 +1,138 @@
+"""What the games took and gave in a stretch of time, for the owner's «ДЕНЬГИ» tab
+(services/games/economy_report.py). Read from what the games already write: the ledger of the
+game stars (StarMove), the plays, the room's spins, the payouts and the won discounts. Times are
+naive UTC, as the database keeps them."""
+
+from dataclasses import dataclass
+
+from sqlalchemy import case, distinct, func, literal, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from shop_bot.db.models.discounts import WonDiscount
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.room import Payout, RoomSpin, StarMove
+from shop_bot.db.models.shop import PromoCode, User
+from shop_bot.repos.span import Span
+from shop_bot.services.games.policy import BOUGHT
+
+PRIZES = ("video", "tries", "discount", "empty")
+
+
+@dataclass(frozen=True)
+class Plays:
+    """The plays of one kind of try: how many, by how many players, and what they gave."""
+
+    plays: int = 0
+    players: int = 0
+    video: int = 0
+    tries: int = 0
+    discount: int = 0
+    empty: int = 0
+
+
+@dataclass(frozen=True)
+class Payers:
+    """The players who topped up in the span: all of them, those for whom it was the first
+    top-up ever, and those who had topped up at least twice by the span's end."""
+
+    all: int = 0
+    new: int = 0
+    repeat: int = 0
+
+
+class EconomyRepo:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def moves(self, span: Span) -> dict[str, int]:
+        """The sum of the ledger's moves by kind (a spend is negative)."""
+        stmt = (
+            select(StarMove.kind, func.coalesce(func.sum(StarMove.amount), 0))
+            .where(*span.bounds(StarMove.created_at))
+            .group_by(StarMove.kind)
+        )
+        return {str(kind): int(total) for kind, total in (await self.session.execute(stmt)).all()}
+
+    async def plays(self, span: Span, paid: bool) -> Plays:
+        """The plays on bought tries (`paid`) or on free and won ones."""
+        kind = case(
+            (GamePlay.videos_count > 0, "video"),
+            (GamePlay.tries_count > 0, "tries"),
+            (GamePlay.discount_pct > 0, "discount"),
+            else_="empty",
+        )
+        mine = (GamePlay.source == BOUGHT) if paid else (GamePlay.source != BOUGHT)
+        where = (mine, *span.bounds(GamePlay.created_at))
+        rows = (
+            await self.session.execute(select(kind, func.count()).where(*where).group_by(kind))
+        ).all()
+        found = {str(name): int(count) for name, count in rows}
+        players = await self.session.scalar(
+            select(func.count(distinct(GamePlay.user_id))).where(*where)
+        )
+        return Plays(sum(found.values()), int(players or 0), *(found.get(p, 0) for p in PRIZES))
+
+    async def room(self, span: Span) -> tuple[int, int]:
+        """The room's spins and the stars they gave."""
+        stmt = select(func.count(), func.coalesce(func.sum(RoomSpin.stars), 0)).where(
+            *span.bounds(RoomSpin.created_at)
+        )
+        spins, stars = (await self.session.execute(stmt)).one()
+        return int(spins), int(stars)
+
+    async def paid_out(self, span: Span) -> int:
+        """The stars of the payouts the owner sent in the span."""
+        sent = [Payout.status == "sent"]
+        if span.since is not None:
+            sent.append(Payout.sent_at >= span.since)
+        if span.until is not None:
+            sent.append(Payout.sent_at < span.until)
+        stmt = select(func.coalesce(func.sum(Payout.amount), 0)).where(*sent)
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def waiting(self) -> int:
+        """The stars of the payouts that wait for the owner now."""
+        stmt = select(func.coalesce(func.sum(Payout.amount), 0)).where(Payout.status == "new")
+        return int(await self.session.scalar(stmt) or 0)
+
+    async def balances(self) -> tuple[int, int]:
+        """The game stars the players hold now: all of them, and those that can be taken out."""
+        stmt = select(
+            func.coalesce(func.sum(User.game_stars), 0),
+            func.coalesce(func.sum(User.game_stars_out), 0),
+        )
+        held, out = (await self.session.execute(stmt)).one()
+        return int(held), int(out)
+
+    async def discounts(self, span: Span) -> tuple[int, int]:
+        """The discounts won in the span, and how many of them a paid purchase used."""
+        used = func.coalesce(func.sum(func.min(func.coalesce(PromoCode.uses, 0), 1)), 0)
+        stmt = (
+            select(func.count(), used)
+            .select_from(WonDiscount)
+            .outerjoin(PromoCode, PromoCode.id == WonDiscount.promo_id)
+            .where(*span.bounds(WonDiscount.won_at))
+        )
+        won, spent = (await self.session.execute(stmt)).one()
+        return int(won), int(spent)
+
+    async def payers(self, span: Span) -> Payers:
+        topups = [StarMove.kind == "topup"]
+        if span.until is not None:
+            topups.append(StarMove.created_at < span.until)
+        first, last = func.min(StarMove.created_at), func.max(StarMove.created_at)
+        per_user = select(first.label("first"), last.label("last"), func.count().label("n")).where(
+            *topups
+        )
+        rows = per_user.group_by(StarMove.user_id).subquery()
+        in_span = span.bounds(rows.c.last)
+        new = (
+            case((rows.c.first >= span.since, 1), else_=0) if span.since is not None else literal(1)
+        )
+        stmt = select(
+            func.count(),
+            func.coalesce(func.sum(new), 0),
+            func.coalesce(func.sum(case((rows.c.n >= 2, 1), else_=0)), 0),
+        ).where(*in_span)
+        every, fresh, again = (await self.session.execute(stmt)).one()
+        return Payers(int(every), int(fresh), int(again))
