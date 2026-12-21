@@ -39,7 +39,7 @@ from typing import Any
 
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import jackpot, payout, stoploss, tries
+from shop_bot.services.games import first_paid, jackpot, payout, stoploss, tries
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors, sapper_on
 from shop_bot.services.games.limits import WEEK, caps
@@ -97,7 +97,8 @@ async def pool_json(uow: Uow) -> dict[str, Any]:
         "per_free_try": averages.videos_per_free_try,
         "endless": averages.endless,
         "paid_average": economics(prizes, paid=True).videos_per_play,
-        "payout": await payout.state(uow, prizes) | {"stoploss": await stoploss.state(uow)},
+        "payout": await payout.state(uow, prizes)
+        | {"stoploss": await stoploss.state(uow), "first": await first_paid.state(uow)},
         "stock": stock,
         "playable": pool.worth_playing(),
         "prizes": [_prize_json(p, total, pool, p.id in live) for p in prizes],

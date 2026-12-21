@@ -47,6 +47,9 @@ DEFAULTS: dict[str, str] = {
     # the room's big sectors (games/room.py): a player who bought fewer stars than this in all …
     "room_top_deposit": "200",  # 0: everyone may win any sector
     "room_free_cap": "350",  # … wins no sector above this many stars
+    # a player's first bought plays draw «1 видео» and «+1 попытка» more often (games/first_paid.py)
+    "first_paid_plays": "0",  # how many; 0: off until the owner turns it on
+    "first_paid_boost_pct": "180",  # their weights × this / 100
     "new_games_enabled": "0",  # the games Mini App for the players (games/new_game.py)
     "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars
