@@ -7,7 +7,7 @@
 | Что | Где | Как приходит |
 |---|---|---|
 | Пакеты бота (Python) | `pyproject.toml`, `uv.lock` | мелкие обновления одним PR, каждое крупное (major) отдельным; ruff и ty всегда отдельно |
-| Пакеты игры (npm) | `prototypes/minigames-next` | так же; sharp всегда отдельно; pixi.js пока обновляется вручную (PR #286) |
+| Пакеты игры (npm) | `prototypes/minigames-next` | так же; sharp не обновляется сам (только вручную вместе с AssetPack: две версии ломают сборку картинок на Windows); pixi.js пока обновляется вручную (PR #286) |
 | Действия CI (GitHub Actions) | `.github/workflows` | так же |
 | Версии вне списков пакетов: aislop, Node, Python в CI, сервер Bot API, pip-audit | `scripts/pins.py` | таблица в отчёте аудита по понедельникам |
 

@@ -41,6 +41,9 @@ updates:
     # pixi.js is updated by hand (feature/pixi-8-24, PR #286): remove this once that is merged
     ignore:
       - dependency-name: pixi.js
+      # sharp stays the version @assetpack/core brings: two versions in one process break the picture build on
+      # Windows (tests/unit/one-sharp.test.ts). Raise it by hand together with AssetPack.
+      - dependency-name: sharp
     groups:
       game:
         patterns: ["*"]

@@ -14,7 +14,7 @@ test("practice: the owner picks a sector, the wheel stops on it, and no play, sp
   const w = watch(page);
   await practiceOn(page);
   await adminServer(page, stateBody({ admin: true, tries: 0, stars: 0, free: false }));
-  await page.route("**/api/admin/practice", (r) => json(r, { peeks: [], chest_price: 120 }));
+  await page.route("**/api/admin/practice", (r) => json(r, { peeks: [], chest_price: 120, video_stars: 60 }));
   await openGame(page);
   await home(page);
   expect((await texts(page)).some((t) => /РЕЖИМ ВЛАДЕЛЬЦА/.test(t.text)), "the owner's tag over the home").toBe(true);
