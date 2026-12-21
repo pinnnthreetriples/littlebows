@@ -189,7 +189,6 @@ const it: Messages = {
   "sale.title": "SCONTO −{n}%",
   "sale.hint": "Tocca un forziere per vedere il video",
   "sale.all": "PRENDI TUTTI E {n}",
-  "sale.one": "SOLO QUESTO",
   "sale.rest": "PRENDINE ALTRI {n}",
   "sale.close": "CHIUDI",
   "sale.stay": "RESTA",

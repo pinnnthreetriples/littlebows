@@ -3,7 +3,7 @@
 // the rim with its unlit lamps is ONE texture); everything that lives is pooled sprites moved by time:
 // beams and sheens over the glass, each prize rig and its number, the hub, the 30 lamps, the studs, the pointer.
 // Draw order is grouped by blend mode so the whole wheel is about seven batches.
-import { CanvasSource, Container, Sprite, Texture, Graphics } from "pixi.js";
+import { Container, Sprite, Texture, Graphics } from "pixi.js";
 import type { Prize } from "../../design/catalog";
 import { rigOf, sectorColors, sectorArt, sectorLabel } from "../../design/catalog";
 import { palette, quality as Q, rgba, hex, type ColorName } from "../../design/tokens";
@@ -72,6 +72,7 @@ function cellBeam(g: Geo, art: ArtName, cut: boolean): Texture {
   return t;
 }
 import { BSTEP, geometry, HUBK, LAMPS, NUM_POP, POINTER_Y, RB, RO, RS, type Geo } from "./geometry";
+import { canvasSource } from "../../ui/pixi/canvasSource";
 
 export type WheelMode = "idle" | "spin" | "win";
 /** Everything that moves the wheel. Tweens and the spin controller write it; update() reads it. */
@@ -832,7 +833,7 @@ function bakeCanvas(size: number, res: number, paint: (c: CanvasRenderingContext
   c.imageSmoothingQuality = "high";
   c.scale(res, res);
   paint(c);
-  return new Texture({ source: new CanvasSource({ resource: cv, resolution: res, autoGenerateMipmaps: true }) });
+  return new Texture({ source: canvasSource(cv, res, { autoGenerateMipmaps: true }) });
 }
 
 /** How far a sector's number turns back from its sector's own angle, so no number is ever upside down: the number

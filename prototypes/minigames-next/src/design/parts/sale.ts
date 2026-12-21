@@ -1,6 +1,6 @@
 // The chests of a «Скидка» sector (games/chest/sale.ts): three ruby chests (the ribbon says the percent) on the newbie's
 // stage (design/parts/trio.ts gives the stage, the column, the buttons and every move); a tap on a chest shows its
-// blurred piece over it, «ЗАБРАТЬ ВСЕ 3» and «ТОЛЬКО ЭТО» buy at the discounted price, and the cross asks «Скидка сгорит —
+// blurred piece over it, the price under a chest buys that one and «ЗАБРАТЬ ВСЕ 3» the three, and the cross asks «Скидка сгорит —
 // точно закрыть?» before the chests go back. Every value of its look that the trio does not give lives here. Sizes in
 // screen px (the chest scene's band between the notch and the home bar); seconds.
 import { ease, time } from "../tokens";
@@ -13,12 +13,17 @@ export const saleLook = {
     /** the cross at the top right (the win window's): its middle `inset` px in from the right, `top` px down; the base and
      *  the cross pictures' widths, the tap box */
     close: { inset: 12, top: 10, half: 22, base: 44, cross: 20, hit: 52 },
-    /** the chest a tap picked («ТОЛЬКО ЭТО» buys it) grows to `pick` of its size, the others stand at `rest` */
-    pick: 1.08, rest: 0.94,
+    /** the price under each chest (owner 2026-12-21: «своя цена под каждым сундуком»; a tap on it buys that chest): a
+     *  dark capsule with a gold rim, `h` tall with `pad` px at the ends, its middle `drop` × its height below the chest's box;
+     *  chests standing close (a low screen) shrink them to keep `gap` px between two */
+    tag: { h: 30, pad: 12, drop: 0.1, gap: 6, fill: "ink4", alpha: 0.92, rim: "gold5", rimW: 2 },
   },
   motion: {
-    /** a picked chest grows or shrinks back in `pick` s; a bar of buttons swaps in `swap` s (the old one fades, the new one rises) */
-    pick: time.medium2, swap: time.medium3,
+    /** a bar of buttons swaps in `swap` s (the old one fades, the new one rises); the prices under the chests come in
+     *  `tagIn` s, `tagStep` s apart, and go in `tagOut` s when theirs is bought. Their strikes go one by one, left to right,
+     *  `strikeStep` s apart (a line is drawn before the next starts), then the total on the button (owner 2026-12-21: «с лево
+     *  на право по очереди … и в конце зачёркивается на кнопке как итоговая стоимость») */
+    swap: time.medium3, tagIn: time.medium3, tagStep: time.short2, tagOut: time.medium2, strikeStep: time.long2,
     /** the cross pops in `crossAt` s into the entrance (it flips as the win window's: winLook.motion.close) */
     crossAt: 1,
     /** the price in a buying button's pocket (games/chest/salePrice.ts), `after` s once its bar has risen: a line strikes

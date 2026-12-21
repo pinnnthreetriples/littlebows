@@ -5,6 +5,7 @@
 import { CanvasSource, Rectangle, Texture } from "pixi.js";
 import { onFrame } from "../../core/loop";
 import { app } from "../../core/app";
+import { canvasSource } from "./canvasSource";
 
 const SIZE = 1024;
 // a piece larger than a page (a row as wide as the tablet's column on a 2× screen) goes to pages of this size; one
@@ -173,7 +174,7 @@ function solo(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void
   c.imageSmoothingQuality = "high";
   c.scale(r, r);
   paint(c);
-  return new Texture({ source: new CanvasSource({ resource: cv, resolution: r, autoGenerateMipmaps: true }), frame: new Rectangle(0, 0, w, h) });
+  return new Texture({ source: canvasSource(cv, r, { autoGenerateMipmaps: true }), frame: new Rectangle(0, 0, w, h) });
 }
 
 /** Draws a piece w×h (CSS px) into the atlas; `paint` gets a context in CSS px with (0,0) at the piece's corner.

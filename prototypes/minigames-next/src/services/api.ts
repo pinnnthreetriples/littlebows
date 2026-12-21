@@ -204,7 +204,8 @@ export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: 
  * once over; `chest` the one bought, `bought` how many. `peeks` (only with the play): the pieces in the chests' order. */
 export interface Sale {
   percent: number; price: number; unit: number; state: "held" | "rest" | "done"; chest: number | null; bought: number;
-  count?: number; peeks?: string[]; stars_balance?: number;
+  /** the chests bought so far (any one, in any order); `peeks[n]` is chest n's piece ("" once bought) */
+  taken?: number[]; count?: number; peeks?: string[]; stars_balance?: number;
 }
 export type SaleAction = "one" | "all" | "rest" | "skip";
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }

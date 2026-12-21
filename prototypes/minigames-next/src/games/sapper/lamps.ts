@@ -1,12 +1,13 @@
 // The field's frame: the game's gold panel with dark velvet on its glass and lamps all round it. The lamps run in a wave when the
 // game is won and go low before the bomb.
-import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import { panel } from "../../ui/pixi/frames";
 import { glow, sheen } from "../../fx/textures";
 import { clamp01, outQuad } from "../../fx/curves";
 import { ease, palette, rgba } from "../../design/tokens";
 import { sapperLook, type FrameLook } from "../../design/parts/sapper";
 import { light, type Part } from "./parts";
+import { canvasSource } from "../../ui/pixi/canvasSource";
 
 const WAVE = sapperLook.win.lamps;
 
@@ -42,7 +43,7 @@ function velvet(w: number, h: number, V: FrameLook["velvet"]): Texture {
   c.strokeStyle = rgba(V.line.color, V.line.alpha);
   c.lineWidth = V.line.w * 2;
   c.stroke();
-  return new Texture({ source: new CanvasSource({ resource: cv, resolution: V.res }) });
+  return new Texture({ source: canvasSource(cv, V.res) });
 }
 
 export class Frame extends Container {

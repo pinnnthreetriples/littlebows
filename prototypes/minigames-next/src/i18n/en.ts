@@ -189,7 +189,6 @@ const en: Messages = {
   "sale.title": "SALE −{n}%",
   "sale.hint": "Tap a chest to peek at its video",
   "sale.all": "TAKE ALL {n}",
-  "sale.one": "JUST THIS ONE",
   "sale.rest": "TAKE {n} MORE",
   "sale.close": "CLOSE",
   "sale.stay": "STAY",

@@ -7,7 +7,7 @@
 //                   smooth motion; ten and more come out in two waves.
 // The camera is a scale + shake of `world`.
 import gsap from "gsap";
-import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { Prize } from "../../design/catalog";
 import { ease, palette, rgba, time } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
@@ -31,6 +31,7 @@ import { Deck } from "./deck";
 import { ChestRig } from "./rig";
 import { summary, type SummaryResult } from "./summary";
 import { dropPieces, piecesOf } from "./peek";
+import { canvasSource } from "../../ui/pixi/canvasSource";
 
 /** the winrays picture with soft round edges (the light behind the chest) */
 function roundRays(): Texture {
@@ -45,7 +46,7 @@ function roundRays(): Texture {
   g.addColorStop(L.roundRays.stop2, rgba("black", 0));
   c.fillStyle = g;
   c.fillRect(0, 0, S, S);
-  return new Texture({ source: new CanvasSource({ resource: cv }) });
+  return new Texture({ source: canvasSource(cv) });
 }
 
 const L = chestLook.layout, M = chestLook.motion, A = M.at, O = M.open, DM = deckLook.motion;
