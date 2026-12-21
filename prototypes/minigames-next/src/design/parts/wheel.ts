@@ -226,7 +226,6 @@ export const wheelLook = {
       k42: 110, // const r = 110 + u * 262;
       k43: 0.42, // sh.alpha = Math.sin(Math.PI * u) * 0.42;
       k44: 99, // this.callTau[i] = idle ? tau : S.win === i ? t - S.winT : 99;
-      k45: 0.005, // if (S.dim > 0.005) {
       k46: 0.16, // const tn = tau - 0.16;
       k47: 0.22, // const nn = tn < 0 ? 0 : tn < 0.22 ? outBack(tn / 0.22) : Math.exp(-5 * (
       k48: 5, // const nn = tn < 0 ? 0 : tn < 0.22 ? outBack(tn / 0.22) : Math.exp(-5 * (
