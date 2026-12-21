@@ -17,13 +17,11 @@ pytestmark = pytest.mark.usefixtures("new_game_on")
 
 PATH = "/api/admin/room"
 SHIPPED = [
-    (10000, 2),
-    (100, 6800),
+    (100, 6830),
     (200, 450),
     (125, 1600),
     (750, 60),
     (150, 900),
-    (2500, 28),
     (350, 160),
 ]
 EDITED = [(1, 0), (2, 0), (3, 1), (4, 0), (5, 0), (6, 3), (7, 0), (8, 0)]
@@ -59,7 +57,7 @@ async def test_the_owner_reads_the_shipped_wheel_with_chances(web: TestClient) -
     assert [(s["id"], s["stars"], s["weight"]) for s in body["sectors"]] == [
         (n, s, w) for n, (s, w) in enumerate(SHIPPED, start=1)
     ]
-    assert body["sectors"][0]["chance"] == 0.02 and body["sectors"][1]["chance"] == 68.0
+    assert body["sectors"][0]["chance"] == 68.3 and body["sectors"][3]["chance"] == 0.6
     assert round(sum(s["chance"] for s in body["sectors"])) == 100
     assert (body["spin_price"], body["packs"]) == (25, [50, 100, 250, 500])
     assert body["limits"] == {
@@ -118,10 +116,10 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2)
-    monkeypatch.setattr(room, "_RNG", Fixed(7))
+    monkeypatch.setattr(room, "_RNG", Fixed(5))
     spin = {"request_id": "spin-req-0001"}
     before = await (await web.post("/api/room/spin", headers=auth(), json=spin)).json()
-    assert (before["index"], before["stars"]) == (7, 350)
+    assert (before["index"], before["stars"]) == (5, 350)
     assert (await _put(web, _body())).status == 200
     wheel = Fixed(5)
     monkeypatch.setattr(room, "_RNG", wheel)
