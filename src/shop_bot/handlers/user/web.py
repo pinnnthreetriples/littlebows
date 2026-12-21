@@ -35,7 +35,8 @@ async def _screen(
     if not ctx.config.webapp_url:
         raise Notice(t(NOT_SET_UP))
     token = ctx.config.bot_token.get_secret_value()
-    link = await login_link(ctx.uow, token, ctx.config.webapp_url, ctx.user_id)
+    site = ctx.config.site_url or ctx.config.webapp_url
+    link = await login_link(ctx.uow, token, site, ctx.user_id)
     button = BtnSpec(t(OPEN), url=link, style="success")
     return await compose(
         ctx.uow,

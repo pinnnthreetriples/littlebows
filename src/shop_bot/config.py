@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     webapp_url: str = "https://games.noxxshop.com"
     webapp_host: str = "127.0.0.1"
     webapp_port: int = 8081
+    # The web version of the bot (webchat/) as people open it: the shop's own domain, which the
+    # same tunnel forwards to the same server (Cloudflare shows /w/ at its root). Its sign-in
+    # links lead there; empty: to webapp_url's /w/.
+    site_url: str = "https://noxxshop.com"
     # «🎞 Пробники»: where the bot keeps the preview videos it downloaded (services/sample_files.py).
     samples_dir: Path = Path("data/samples")
     # The blurred pieces of the videos the game shows before a video is opened (services/peek).
