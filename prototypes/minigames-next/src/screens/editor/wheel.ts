@@ -232,7 +232,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     col.put(sums());
     page.hintOf(col, "sums", tk(HINT.Sums), w);
     col.space(E.group - E.gap);
-    payoutGroup(page, col, pool, err?.id === PAYOUT ? err.text : null, (rtp, hit) => void send(PAYOUT, () => admin<{ pool: Pool }>("PUT", PAYOUT_PATH, { rtp, hit })));
+    payoutGroup(page, col, pool, err?.id === PAYOUT ? err.text : null, (rtp, hit) => void send(PAYOUT, () => admin<{ pool: Pool }>("PUT", PAYOUT_PATH, { rtp, hit })), (stoploss) => void send(PAYOUT, () => admin<{ pool: Pool }>("PUT", PAYOUT_PATH, { stoploss })));
     col.put(titleBlock(w, tk("editor.prizesTitle")));
     // a prize the archive cannot pay out has no chance; a bought try never draws a prize the players see at 0 % (the server's rule)
     const free = (p: Prize): number => (p.active ? p.weight : 0), paid = (p: Prize): number => (free(p) > 0 ? p.paid_weight : 0);
