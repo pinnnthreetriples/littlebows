@@ -286,6 +286,9 @@ export async function home(page: Page): Promise<void> {
   await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
   // the home's parts come in once the loading screen is off the page
   await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
+  // its first texts are there: a home whose parts have not come in yet has none, and «no texts, nothing moves» would
+  // pass for a home that holds still (CI 2026-12-21: the tiles were looked for on the bare background)
+  await expect.poll(async () => (await texts(page)).length, { timeout: 15_000, message: "the home's texts are on the stage" }).toBeGreaterThan(0);
   await settle(page);
 }
 
