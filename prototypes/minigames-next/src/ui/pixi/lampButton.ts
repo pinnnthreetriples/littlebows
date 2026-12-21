@@ -58,7 +58,7 @@ export function violetGlassSteps(): (() => void)[] {
       brandInto(Math.max(0, Math.min(255, (grey + (o0 - grey) * s) * b)), Math.max(0, Math.min(255, (grey + (o1 - grey) * s) * b)), Math.max(0, Math.min(255, (grey + (o2 - grey) * s) * b)), d, i);
     }
   };
-  const parts = 8 /* not-look: pieces of the picture */, steps: (() => void)[] = [
+  const parts = 24 /* not-look: pieces of the picture (8 took 6 ms each on a slow phone: a frame of the field it ran in came late) */, steps: (() => void)[] = [
     () => {
       c.drawImage(g.source.resource as CanvasImageSource, g.frame.x * r, g.frame.y * r, w, h, 0, 0, w, h);
       img = c.getImageData(0, 0, w, h);
@@ -75,6 +75,12 @@ export function violetGlass(): Texture {
   if (violetTex) return violetTex;
   for (const step of violetGlassSteps()) step();
   return violetTex!;
+}
+/** The baked pictures of a plain green button `w` wide (its glass, its gold frame with the shadow), one a step: made ahead
+ *  (core/ahead.ts), the button finds them. The sizes are the constructor's own. */
+export function lampBakes(w: number): (() => void)[] {
+  const h = (w * L.ratio.h) / L.ratio.w, FR = L.frame, fh = h * FR.h;
+  return [() => void smooth("bt_glass", w - 2 * FR.glassX * fh, fh * FR.glassH), () => void smooth("bt_frame", w, fh, { shadow: L.shadow })];
 }
 export class LampButton extends Container {
   readonly w: number;

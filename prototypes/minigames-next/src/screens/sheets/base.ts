@@ -15,14 +15,16 @@ import { ease, grid, palette, time, z } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
-import { label, pressable, sharpPic } from "../../ui/pixi/kit";
+import { label, pressable, sharpPic, sourcesOf } from "../../ui/pixi/kit";
 import { Ribbon } from "../../ui/pixi/ribbon";
-import { keyframes } from "./parts";
+import { keyframesInto } from "./parts";
 
 const K = sheetsLook, LY = K.layout, M = K.motion;
 let host: Container | null = null;
 let current: Sheet | null = null;
 let seq = 0;
+/** the cross's turn and size at a moment (written every frame, never made anew) */
+const FLIP = [0, 1];
 
 /** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame, and the whole game's clock stops with it) */
 function stopTree(c: Container): void {
@@ -82,11 +84,23 @@ export class Sheet {
   private rk: number;
   private dom: boolean;
   private bundles: string[];
+  private kept: Container[] = [];
+
+  /** the panel's width on the screen as it is now, and whether the screen is a narrow one */
+  static fit(): { bw: number; narrow: boolean } {
+    const l = layout(), narrow = l.width < grid.narrowBelow;
+    return { narrow, bw: Math.min(l.width, LY.maxW) - (narrow ? grid.marginNarrow : LY.side) * 2 };
+  }
+  /** `ctaW` of a sheet opened on the screen as it is now (for a button made ahead of its sheet) */
+  static ctaW(w: number): number {
+    const f = Sheet.fit();
+    return f.narrow ? Math.min(w, f.bw - LY.border * 2) : w;
+  }
 
   private constructor(o: SheetOpts, private id: string) {
-    const l = layout();
-    this.narrow = l.width < grid.narrowBelow;
-    this.bw = Math.min(l.width, LY.maxW) - (this.narrow ? grid.marginNarrow : LY.side) * 2;
+    const l = layout(), f = Sheet.fit();
+    this.narrow = f.narrow;
+    this.bw = f.bw;
     this.rk = Math.min(LY.ribbon.scale, (l.width - LY.ribbon.side * 2) / LY.ribbon.w);
     const tight = l.height < LY.tight.under;
     this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
@@ -114,9 +128,30 @@ export class Sheet {
   /** The sheet's frame pieces drawn ahead of the sheet: the panel's gold border and the cross (pictures drawn once at their size
    *  by smooth(), kept: the sheet finds them made, and its opening draws and sends nothing of them). */
   warmFrame(): void {
-    sharpPic("cx_base", LY.close.size).destroy();
-    sharpPic("cx_x", LY.close.inner).destroy();
-    panel(this.bw, 40, LY.border).destroy({ children: true }); // not-look: any height, the pieces are cut for the border alone
+    for (const step of this.frameSteps()) step();
+  }
+  /** the same, a picture a step (core/ahead.ts) */
+  frameSteps(): (() => void)[] {
+    return [
+      () => sharpPic("cx_base", LY.close.size).destroy(),
+      () => sharpPic("cx_x", LY.close.inner).destroy(),
+      () => panel(this.bw, 40, LY.border).destroy({ children: true }), // not-look: any height, the pieces are cut for the border alone
+    ];
+  }
+  /** The pictures the sheet's own frame draws: its ribbon with the title's letters, the panel, the cross. Whoever makes a sheet ahead
+   *  (a dry one) sends them to the graphics card ahead too, and a scene that parks what it does not draw keeps them
+   *  (core/assets.ts park): else the sheet's first frame sends them there, 10–40 ms on a slow phone. */
+  frameSources(): TextureSource[] {
+    const seen = new Set<TextureSource>();
+    const made = [sharpPic("cx_base", LY.close.size), sharpPic("cx_x", LY.close.inner), panel(this.bw, 40, LY.border)]; // not-look: any height
+    for (const m of [this.ribbon, ...made]) sourcesOf(m, seen);
+    for (const m of made) m.destroy({ children: true });
+    return [...seen];
+  }
+  /** Lines that were made ahead and outlive the sheet (core/ahead.ts): when it closes they are taken out of it, not destroyed, and
+   *  their owner shows them again in the next one. */
+  keep(...nodes: Container[]): void {
+    this.kept.push(...nodes);
   }
   /** The letters of its words, one step for each line of letters: a letter page is drawn with the first frame that shows a new letter
    *  (with its pairs: 20–90 ms), and a dry sheet is never shown. */
@@ -136,12 +171,7 @@ export class Sheet {
    *  at a slow phone, in the very frame the sheet opens). */
   uploadSteps(): (() => void)[] {
     const seen = new Set<TextureSource>();
-    const walk = (c: Container): void => {
-      const src = (c as { texture?: { source?: TextureSource } }).texture?.source;
-      if (src) seen.add(src);
-      for (const k of c.children) walk(k as Container);
-    };
-    walk(this.content);
+    sourcesOf(this.content, seen);
     return [...seen].map((s) => () => warm([s]));
   }
   /** takes a dry sheet apart */
@@ -367,9 +397,9 @@ export class Sheet {
       this.pageRibbon.update(t);
     }
     const u = (t % M.flip.period) / M.flip.period;
-    const [turn, k] = keyframes(u, M.flip.frames);
-    this.flip.rotation = turn * D2R;
-    this.flip.scale.set(k);
+    keyframesInto(FLIP, u, M.flip.frames);
+    this.flip.rotation = FLIP[0] * D2R;
+    this.flip.scale.set(FLIP[1]);
     for (const fn of this.ticks) fn(t);
   }
 
@@ -412,6 +442,11 @@ export class Sheet {
     for (const a of this.loops) a.kill();
     if (this.pageNode) stopTree(this.pageNode);
     gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
+    for (const n of this.kept) {
+      if (n.destroyed) continue;
+      stopTree(n);
+      n.removeFromParent();
+    }
     this.root.destroy({ children: true, context: true });
     if (this.dom) this.overDom(false);
     for (const b of this.bundles) release(b, this.id);
