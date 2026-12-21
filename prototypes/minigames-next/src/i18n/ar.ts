@@ -45,6 +45,7 @@ const ar: Messages = {
   "win.triesLeft": "المحاولات المتبقية: {n}",
   "win.starsTotal": "في حسابك: {n}",
   "win.howMany": "كم فيديو؟",
+  "win.pricesWith": "الأسعار مع خصمك −{n}%",
   "win.open": "افتح الصندوق",
   "win.open.short": "افتح",
   "win.again": "أدِر مجددًا",

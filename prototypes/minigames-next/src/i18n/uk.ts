@@ -45,6 +45,7 @@ const uk: Messages = {
   "win.triesLeft": "Спроб залишилось: {n}",
   "win.starsTotal": "На\u00A0рахунку: {n}",
   "win.howMany": "СКІЛЬКИ ВІДЕО?",
+  "win.pricesWith": "ЦІНИ З ТВОЄЮ −{n}%",
   "win.open": "ВІДКРИЙ СКРИНЮ",
   "win.open.short": "ВІДКРИТИ",
   "win.again": "КРУТИТИ ЩЕ",

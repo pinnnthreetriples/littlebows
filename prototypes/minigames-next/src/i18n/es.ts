@@ -45,6 +45,7 @@ const es: Messages = {
   "win.triesLeft": "Giros restantes: {n}",
   "win.starsTotal": "En tu cuenta: {n}",
   "win.howMany": "¿CUÁNTOS VÍDEOS?",
+  "win.pricesWith": "PRECIOS CON TU −{n}%",
   "win.open": "ABRIR EL COFRE",
   "win.open.short": "ABRIR",
   "win.again": "GIRAR DE NUEVO",

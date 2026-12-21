@@ -16,7 +16,7 @@ import { clockCells } from "../../ui/pixi/clock";
 import { Price } from "../../ui/pixi/starLine";
 import { strikeBar } from "../../ui/pixi/strike";
 import { letterSize, Sticker } from "../../ui/pixi/sticker";
-import { videoUnit } from "../../services/game";
+import { offerLeft, videoUnit, type Offer } from "../../services/game";
 import { num, t as tr, time as hms } from "../../services/i18n";
 
 const D = winLook.discount;
@@ -80,8 +80,20 @@ export class DiscountRows {
   onLand: () => void = () => {};
   private alive = true;
 
-  /** `stage`: the 390 × 700 stage's scale on the screen (the small lines grow back to legible.px under 1) */
-  constructor(private pct: number, private stage = 1) {
+  /** the percent the purchase really gets: the won one, or the bigger one the player already has */
+  private pct: number;
+  /** that bigger percent (0: the won discount is the one the purchase gets) */
+  private own: number;
+
+  /** `won`: the percent this play gave. `held`: the discount the player's next purchase gets now, the won one counted
+   *  (services/game.ts getOffer; null: none known, as in the owner's practice). The server gives a purchase the biggest
+   *  discount the player has (game_discount.py `best`), so with a bigger one in hand the prices and the clock are that
+   *  one's, and the row over the counts says so; the won one stays for the purchase after it.
+   *  `stage`: the 390 × 700 stage's scale on the screen (the small lines grow back to legible.px under 1) */
+  constructor(won: number, private stage = 1, held: Offer | null = null) {
+    this.own = held && held.pct > won ? held.pct : 0;
+    this.pct = this.own || won;
+    if (held) this.left = offerLeft(held);
     this.orn.position.set(CX, D.y.orn);
     const o = ornament(this.orn);
     this.ornLines = o.lines;
@@ -156,7 +168,7 @@ export class DiscountRows {
 
   // ------------------------------------------------------------------ «СКОЛЬКО ВИДЕО?»
   private buildAsk(): void {
-    const q = new Sticker({ text: tr("win.howMany"), role: "head", shown: this.stage, fit: winLook.layout.valueFit });
+    const q = new Sticker({ text: this.own ? tr("win.pricesWith", { n: this.own }) : tr("win.howMany"), role: "head", shown: this.stage, fit: winLook.layout.valueFit });
     q.position.set(CX, D.y.question);
     this.later.push(q);
   }

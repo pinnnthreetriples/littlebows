@@ -171,7 +171,8 @@ for (const pct of [5, 25, 100])
     });
 
 /** into the game, one spin (the demo lands on sector `to`), the win window closed, back home */
-async function spinHome(page: Page): Promise<void> {
+/** `atWin`: called while the win window is open */
+async function spinHome(page: Page, atWin?: () => Promise<void>): Promise<void> {
   const depth = () => probe<number>(page, "depth");
   await page.mouse.click(195, 376);
   await expect.poll(depth, { timeout: 10_000 }).toBe(2);
@@ -179,6 +180,7 @@ async function spinHome(page: Page): Promise<void> {
   await page.mouse.click(195, 393);
   await expect.poll(depth, { timeout: 30_000 }).toBe(3);
   await page.waitForTimeout(1500);
+  await atWin?.();
   await probe(page, "back");
   await expect.poll(depth, { timeout: 10_000 }).toBe(2);
   await page.waitForTimeout(1500);
@@ -191,7 +193,9 @@ for (const [had, won, shown] of [[10, 20, 20], [50, 20, 50], [0, 20, 20]] as con
     await page.setViewportSize({ width: 390, height: 844 });
     // the demo's sector 2 gives 20 % off
     const errors = await open(page, `q=low&tr=5&to=2&disc=${had}`);
-    await spinHome(page);
+    // the win window: with a bigger discount in hand the prices are that one's, and the row over the counts says so
+    const row = shown > won ? `ЦЕНЫ С ТВОЕЙ −${shown}%` : "СКОЛЬКО ВИДЕО?";
+    await spinHome(page, () => expect.poll(async () => !!(await texts(page)).find((x) => x.text === row), { timeout: 10_000 }).toBe(true));
     await expect.poll(async () => find(await texts(page), /^СКИДКА −\d+%$/)?.text, { timeout: 10_000 }).toBe(`СКИДКА −${shown}%`);
     expect(errors).toEqual([]);
   });

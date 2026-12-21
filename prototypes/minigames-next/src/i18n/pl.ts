@@ -45,6 +45,7 @@ const pl: Messages = {
   "win.triesLeft": "Pozostało prób: {n}",
   "win.starsTotal": "Na koncie: {n}",
   "win.howMany": "ILE FILMÓW?",
+  "win.pricesWith": "CENY Z TWOIM −{n}%",
   "win.open": "OTWÓRZ SKRZYNIĘ",
   "win.open.short": "OTWÓRZ",
   "win.again": "KRĘĆ JESZCZE",
