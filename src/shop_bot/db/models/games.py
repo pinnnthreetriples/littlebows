@@ -50,7 +50,9 @@ def _weight_of(context: Any) -> int:
 
 class GamePrize(Base):
     """A prize (a wheel sector): a number of videos, or a number of tries, or a discount on regular
-    videos (`discount_pct`, services/game_discount.py) — never two of them — or none (`empty`).
+    videos (`discount_pct`) — never two of them — or none (`empty`). A discount comes as three
+    chests with the percent off, here and now (services/games/sale.py), or, with `coupon`, as a
+    24-hour coupon on the videos section (services/game_discount.py).
     `weight` draws it for the day's free try and won tries (and is the chance the players see),
     `paid_weight` for a bought try (0: never with a bought try); see services/games/policy.py.
     `title` is the owner's own Russian name (None: «Пусто» / «N видео» / «🎟 Попытка»), `titles`
@@ -63,6 +65,7 @@ class GamePrize(Base):
     videos_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # 0: none
     tries_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # 0: none
     discount_pct: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # 0: none
+    coupon: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     weight: Mapped[int] = mapped_column(Integer, default=1)
     paid_weight: Mapped[int] = mapped_column(Integer, default=_weight_of, server_default="0")
     title: Mapped[str | None] = mapped_column(String(64), default=None)
@@ -90,8 +93,9 @@ class GamePlay(Base):
     took prizes out of its draw (services/games/policy.py), comma-separated; only the owner sees
     it. `streak_tries` are the bonus tries the daily streak gave with this free play
     (services/games/streak.py); they are not a prize, so `tries_count` does not hold them.
-    What was won is kept as it was then: `videos_count`, `tries_count`, `discount_pct` and the prize's own name
-    (`prize_title`, `prize_titles`), so editing or deleting the prize later never renames it."""
+    What was won is kept as it was then: `videos_count`, `tries_count`, `discount_pct` (with
+    `coupon`) and the prize's own name (`prize_title`, `prize_titles`), so editing or deleting the
+    prize later never renames it."""
 
     __tablename__ = "game_plays"
     __table_args__ = (
@@ -111,6 +115,7 @@ class GamePlay(Base):
     videos_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     tries_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     discount_pct: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    coupon: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     streak_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     prize_title: Mapped[str | None] = mapped_column(String(64), default=None)
     prize_titles: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")

@@ -24,6 +24,7 @@ from shop_bot.repos.orders import OrderRepo
 from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.repeat import RepeatRepo
+from shop_bot.repos.sale import SaleRepo
 from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
 from shop_bot.repos.screens import ScreenRepo
@@ -73,6 +74,7 @@ class Uow:
         self.game_limits = GameLimitsRepo(session)
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)
+        self.sale = SaleRepo(session)
         self.wallet = WalletRepo(session, on_move=self._star_moved)
         self.game_streak = GameStreakRepo(session)
         self.scenarios = ScenarioRepo(session)

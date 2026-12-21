@@ -1,6 +1,6 @@
 """The JSON API of the secret room and the star wallet (the games' deck of won videos, the newbie's
-chests, keys, the star wheel, topping up, the history). The contract is in services/games/deck.py,
-chests.py, room.py, wallet.py and history.py."""
+chests, the chests of a «Скидка» sector, keys, the star wheel, topping up, the history). The
+contract is in services/games/deck.py, chests.py, sale.py, room.py, wallet.py and history.py."""
 
 import asyncio
 import logging
@@ -11,7 +11,7 @@ from aiohttp import web
 
 from shop_bot.services.checkout import open_invoice
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import chest_rest, chests, new_game
+from shop_bot.services.games import chest_rest, chests, new_game, sale
 from shop_bot.services.games.deck import choose, deliver
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.history import history_json, parse_cursor
@@ -90,6 +90,25 @@ async def _rest(request: web.Request, play_id: int, action: str) -> web.Response
     return web.json_response(answer)
 
 
+async def post_sale(request: web.Request) -> web.Response:
+    """The chests of a «Скидка» sector (sale.py): `action` «one» (with `chest` 0..2), «all», then
+    «rest» after «one», or «skip» (the player closed them). Too few stars: error "no_stars", the
+    page offers to top up and asks again."""
+    await _open(request)
+    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
+    play_id, action = _int(body.get("play_id")), body.get("action")
+    chest = _int(body.get("chest"), nullable=True)
+    if play_id is None or action not in sale.ACTIONS:
+        raise Notice(t(BAD_REQUEST))
+    try:
+        answer, sent = await sale.choose(uow, user_id, play_id, action, chest, utc_now())
+    except sale.NoStars as notice:
+        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+    if sent is not None:  # the bought videos go to the chat
+        _later(request, send_prize(request.app[BOT], request.app[MAKER], sent))
+    return web.json_response(answer)
+
+
 def _later(request: web.Request, job: Coroutine[Any, Any, None]) -> None:
     app = request.app
     task = asyncio.create_task(job)
@@ -140,6 +159,7 @@ async def get_history(request: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/api/play/choose", post_choose)
     app.router.add_post("/api/play/chest", post_chest)
+    app.router.add_post("/api/play/sale", post_sale)
     app.router.add_post("/api/room/spin", post_spin)
     app.router.add_post("/api/wallet/topup", post_topup)
     app.router.add_get("/api/wallet/history", get_history)

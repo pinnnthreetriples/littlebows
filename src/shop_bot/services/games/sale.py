@@ -1,0 +1,211 @@
+"""«Скидка» on the wheel: three chests with the sector's percent off, here and now (owner
+2026-12-21). The 24-hour coupon on the videos section is a sector of its own (`GamePrize.coupon`,
+services/game_discount.py).
+
+The play picks three videos for the player (video_starter.pick, as a purchase would) and holds
+them in an order of their own that never leaves for the chat by itself (`NEVER`); the page shows
+three closed chests. Opening one costs nothing: the page shows its blurred piece (peek.py) and
+the two others'. Then the player buys:
+«one» — the opened chest's video for `unit` game stars; the two others stay offered («rest»);
+«all» — the three for 3 × `unit`;
+«rest» — after «one», the two others for 2 × `unit` (one by one costs what «all» does);
+«skip» — nothing: what is still offered goes back to the archive.
+The offer burns when the player closes the chests: the page sends «skip» and never shows it again.
+A page that is gone says nothing, so an offer still open SALE_TIMEOUT after the play goes back
+by the background tick (`expire`), and so does any action that comes later.
+
+The bought videos are an ordinary purchase in the chat: they are never in a deck, so they cannot
+be sold for keys. The stars go to the ledger as «chests» (what the newbie's chests take too).
+No Stars price of a video, or fewer than three videos the archive can give the player: the
+sector gives its coupon instead (play.py)."""
+
+from datetime import datetime, timedelta
+from typing import Any
+
+from shop_bot import analytics
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.sale import SaleChest
+from shop_bot.db.models.shop import Order, User
+from shop_bot.repos.sale import DONE
+from shop_bot.repos.uow import Uow
+from shop_bot.services.errors import Notice
+from shop_bot.services.games.award import SOURCE, give_videos
+from shop_bot.services.games.chest_rest import NEVER, NO_STARS, NoStars
+from shop_bot.services.games.peek import addresses
+from shop_bot.services.i18n import mark, t
+from shop_bot.services.payables import take_off
+from shop_bot.services.video_starter import available, pick
+from shop_bot.services.videos import order_name
+
+COUNT = 3
+SALE_TIMEOUT = timedelta(minutes=30)
+ONE, ALL, REST, SKIP = "one", "all", "rest", "skip"
+ACTIONS = (ONE, ALL, REST, SKIP)
+HELD, RESTING = "held", "rest"  # and repos.sale.DONE
+LEDGER = "chests"
+GONE_NOW = mark("Предложение больше не действует.")
+BAD_CHEST = mark("Такого сундука нет.")
+
+
+async def start(uow: Uow, user: User, play: GamePlay, now: datetime) -> bool:
+    """Makes the chests of `play` (a «Скидка» sector won, `now` UTC; the caller commits). False:
+    they cannot be made, and the play gives its coupon instead."""
+    price = await uow.settings.get_int("video_price_stars")
+    unit = take_off(price, play.discount_pct)
+    if price <= 0 or unit <= 0:
+        return False
+    try:
+        await available(uow, user.id, COUNT)  # writes nothing: fewer than three, no chests
+    except Notice:
+        return False
+    links = await pick(uow, user.id, COUNT)
+    if len(links) < COUNT:
+        return False
+    order, _ = await give_videos(uow, user, COUNT, hold_until=NEVER, chosen=links)
+    if order is None:
+        return False
+    order.status = "pending"  # not the player's until bought: no history counts it
+    await uow.sale.add(
+        SaleChest(
+            play_id=play.id,
+            user_id=user.id,
+            percent=play.discount_pct,
+            price=price,
+            unit=unit,
+            order_id=order.id,
+            state=HELD,
+            created_at=now,
+        )
+    )
+    return True
+
+
+async def sale_json(uow: Uow, play: GamePlay, now: datetime) -> dict[str, Any]:
+    """The play's chests while they are offered (`now` UTC): {"sale": …}, else {}. The page
+    knows the pieces of the videos (peek.py, "" for one without a piece), never the videos."""
+    sale = await uow.sale.of_play(play.id)
+    if sale is None or sale.state == DONE or now >= sale.created_at + SALE_TIMEOUT:
+        return {}
+    cards = await uow.deck.cards(sale.order_id) if sale.order_id else []
+    body = answer(sale, None)
+    body |= {"count": COUNT, "peeks": await addresses(uow, [link for _, link in cards])}
+    return {"sale": body}
+
+
+def answer(sale: SaleChest, stars: int | None) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "percent": sale.percent,
+        "price": sale.price,
+        "unit": sale.unit,
+        "state": sale.state,
+        "chest": sale.chest,
+        "bought": sale.bought,
+    }
+    if stars is not None:
+        body["stars_balance"] = stars
+    return body
+
+
+async def _pay(uow: Uow, sale: SaleChest, videos: int) -> None:
+    cost = sale.unit * videos
+    if await uow.wallet.change(sale.user_id, -cost, LEDGER, sale.play_id) is None:
+        raise NoStars(t(NO_STARS))
+    sale.paid += cost
+    sale.bought += videos
+
+
+async def _deliver(uow: Uow, order: Order, now: datetime) -> None:
+    order.status = "delivered"
+    await uow.deliveries.release(order.id, now)
+
+
+async def _buy_one(uow: Uow, sale: SaleChest, held: Order, chest: int, now: datetime) -> int:
+    """The video of `chest` moves to an order of its own, sent now; the others stay held."""
+    cards = await uow.deck.cards(held.id)
+    if not 0 <= chest < len(cards):
+        raise Notice(t(BAD_CHEST))
+    await _pay(uow, sale, 1)
+    bought = await uow.orders.add(
+        Order(
+            user_id=sale.user_id,
+            product_name=order_name(1),
+            price_cents=0,
+            discount_cents=0,
+            total_cents=0,
+            status="pending",
+            content="",
+            source=SOURCE,
+        )
+    )
+    await uow.deck.split_off(held, bought, [cards[chest]], now)
+    held.product_name = order_name(len(cards) - 1)
+    await _deliver(uow, bought, now)
+    sale.state, sale.chest = RESTING, chest
+    return bought.id
+
+
+async def _give_back(uow: Uow, sale: SaleChest, held: Order | None, now: datetime) -> None:
+    if held is not None:
+        held.content = "\n".join(await uow.deck.take_out(held, await uow.deck.cards(held.id)))
+        held.status = "cancelled"  # nothing of it was the player's: no delivered order
+    sale.state, sale.settled_at = DONE, now
+
+
+async def _act(
+    uow: Uow, sale: SaleChest, action: str, chest: int | None, now: datetime
+) -> int | None:
+    """Settles `action` on an open offer; the order to send now, if any."""
+    held = await uow.orders.get(sale.order_id) if sale.order_id else None
+    late = now >= sale.created_at + SALE_TIMEOUT
+    if held is None or late or action == SKIP:
+        await _give_back(uow, sale, held, now)
+        return None
+    if action == ONE and sale.state == HELD:
+        return await _buy_one(uow, sale, held, -1 if chest is None else chest, now)
+    if (action, sale.state) not in ((ALL, HELD), (REST, RESTING)):
+        return None  # a repeat of «one»: answered as it stands
+    await _pay(uow, sale, len(await uow.deck.cards(held.id)))
+    await _deliver(uow, held, now)
+    sale.state, sale.settled_at = DONE, now
+    return held.id
+
+
+async def choose(
+    uow: Uow, user_id: int, play_id: int, action: str, chest: int | None, now: datetime
+) -> tuple[dict[str, Any], int | None]:
+    """Settles the player's `action` (`now` UTC) and commits: the answer and the order whose
+    videos go to the chat now (None: nothing bought by this call). A repeat, or an action on an
+    offer that is over, is answered as the offer stands and changes nothing."""
+    try:
+        await uow.video_starter.lock(user_id)  # the writer lock first: two taps settle once
+        sale = await uow.sale.of_play(play_id)
+        user = await uow.users.get(user_id)
+        if sale is None or user is None or sale.user_id != user_id:
+            raise Notice(t(GONE_NOW))
+        sent = None
+        if sale.state != DONE:
+            before = sale.bought
+            sent = await _act(uow, sale, action, chest, now)
+            if sale.bought != before or sale.state == DONE:  # sent once the commit is done
+                props = {"action": action, "percent": sale.percent, "bought": sale.bought}
+                analytics.on_commit(uow, user_id, "sale_choice", props | {"paid": sale.paid})
+            await uow.commit()
+        await uow.refresh(user)
+        return answer(sale, user.game_stars), sent
+    except BaseException:  # Includes cancellation: never leave a writer lock open.
+        await uow.rollback()
+        raise
+
+
+async def expire(uow: Uow, now: datetime) -> None:
+    """The offers still open SALE_TIMEOUT after their play give their videos back."""
+    for play_id in await uow.sale.open_before(now - SALE_TIMEOUT):
+        sale = await uow.sale.of_play(play_id)
+        if sale is None:
+            continue
+        await uow.video_starter.lock(sale.user_id)  # as `choose`: a tap at this moment waits
+        sale = await uow.sale.of_play(play_id)
+        if sale is not None and sale.state != DONE:
+            held = await uow.orders.get(sale.order_id) if sale.order_id else None
+            await _give_back(uow, sale, held, now)
+        await uow.commit()

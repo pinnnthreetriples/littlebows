@@ -1,0 +1,211 @@
+"""The chests of a «Скидка» sector (services/games/sale.py): three videos at the won discount,
+here and now only, bought one, the other two, all at once or none; the coupon when they cannot be
+offered; the half-hour safety net."""
+
+import asyncio
+from datetime import timedelta
+
+import pytest
+from aiohttp import ClientResponse
+from aiohttp.test_utils import TestClient
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from shop_bot.db.models.sale import SaleChest
+from shop_bot.db.models.shop import Order, User
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games import sale
+from shop_bot.services.lifetime import utc_now
+from shop_bot.webapp.keys import TASKS
+from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.deck_helpers import choose, give, moves, play, user_row
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
+OTHER = PLAYER + 1
+
+
+async def _game(
+    maker: async_sessionmaker, links: int = 10, coupon: bool = False
+) -> tuple[int, int]:
+    """A wheel whose discount of 25% always wins (2 videos at weight 1 beside it)."""
+    game_id, tier_id = await open_game(maker, prizes=((2, 1),), links=links)
+    async with maker() as session:
+        uow = Uow(session)
+        prize = await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=25)
+        prize.coupon = coupon
+        await uow.commit()
+    return game_id, tier_id
+
+
+async def _won(
+    web: TestClient, maker: async_sessionmaker, links: int = 10, coupon: bool = False
+) -> dict:
+    game_id, tier_id = await _game(maker, links, coupon)
+    resp = await play(web, game_id, tier_id, "sale-req-0001", deck=True)
+    assert resp.status == 200, await resp.text()
+    return await resp.json()
+
+
+async def _act(
+    web: TestClient, play_id: int, action: str, chest: int | None = None, user: int = PLAYER
+) -> ClientResponse:
+    body = {"play_id": play_id, "action": action, "chest": chest}
+    return await web.post("/api/play/sale", headers=auth(user), json=body)
+
+
+async def _row(maker: async_sessionmaker, play_id: int) -> SaleChest:
+    async with maker() as session:
+        row = await session.get(SaleChest, play_id)
+        assert row is not None
+        return row
+
+
+async def _orders(maker: async_sessionmaker) -> list[tuple[str, int]]:
+    """The player's orders: (status, videos); a cancelled one is empty, its videos went back."""
+    async with maker() as session:
+        stmt = select(Order).where(Order.user_id == PLAYER).order_by(Order.id)
+        return [(o.status, len(o.content.splitlines())) for o in await session.scalars(stmt)]
+
+
+async def test_the_sector_offers_three_chests_at_the_discounted_price(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    assert (body["discount"], body["coupon"], body["offer"]) == (25, False, None)
+    offer = body["sale"]
+    assert (offer["percent"], offer["price"], offer["unit"]) == (25, 80, 60)
+    assert (offer["state"], offer["bought"], offer["count"], len(offer["peeks"])) == (
+        "held",
+        0,
+        3,
+        3,
+    )
+    assert body["product_name"] == "Скидка 25%"
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert last["sale"]["state"] == "held"
+    assert await _orders(sessionmaker) == [("pending", 3)]  # held, not yet the player's
+
+
+async def test_one_then_the_other_two_at_the_same_price(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    play_id = body["play_id"]
+    await give(sessionmaker, stars=300)
+    one = await (await _act(web, play_id, "one", 1)).json()
+    assert (one["state"], one["bought"], one["chest"], one["stars_balance"]) == ("rest", 1, 1, 240)
+    again = await (await _act(web, play_id, "one", 2)).json()
+    assert (again["bought"], again["chest"], again["stars_balance"]) == (1, 1, 240)  # a repeat
+    rest = await (await _act(web, play_id, "rest")).json()
+    assert (rest["state"], rest["bought"], rest["stars_balance"]) == ("done", 3, 120)
+    assert await moves(sessionmaker) == [("chests", -60, play_id), ("chests", -120, play_id)]
+    await asyncio.gather(*web.app[TASKS])
+    assert sorted(await _orders(sessionmaker)) == [("delivered", 1), ("delivered", 2)]
+    row = await _row(sessionmaker, play_id)
+    assert (row.paid, row.bought, row.settled_at is not None) == (180, 3, True)
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert "sale" not in last
+
+
+async def test_all_three_at_once(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    body = await _won(web, sessionmaker)
+    await give(sessionmaker, stars=200)
+    answer = await (await _act(web, body["play_id"], "all")).json()
+    assert (answer["state"], answer["bought"], answer["stars_balance"]) == ("done", 3, 20)
+    assert await moves(sessionmaker) == [("chests", -180, body["play_id"])]
+    await asyncio.gather(*web.app[TASKS])
+    assert await _orders(sessionmaker) == [("delivered", 3)]
+
+
+async def test_too_few_stars_writes_nothing_and_the_offer_stands(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    await give(sessionmaker, stars=100)
+    resp = await _act(web, body["play_id"], "all")
+    assert resp.status == 400 and (await resp.json())["error"] == "no_stars"
+    assert (await user_row(sessionmaker)).game_stars == 100 and await moves(sessionmaker) == []
+    assert (await _row(sessionmaker, body["play_id"])).state == "held"
+    one = await (await _act(web, body["play_id"], "one", 0)).json()  # one is within reach
+    assert (one["state"], one["stars_balance"]) == ("rest", 40)
+
+
+async def test_closed_the_videos_go_back_and_nothing_is_paid(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    answer = await (await _act(web, body["play_id"], "skip")).json()
+    assert (answer["state"], answer["bought"]) == ("done", 0)
+    assert await moves(sessionmaker) == [] and await _orders(sessionmaker) == [("cancelled", 0)]
+    late = await (await _act(web, body["play_id"], "all")).json()
+    assert (late["state"], late["bought"]) == ("done", 0)  # the discount is gone for good
+
+
+async def test_after_one_closing_gives_the_other_two_back(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    await give(sessionmaker, stars=60)
+    await _act(web, body["play_id"], "one", 2)
+    answer = await (await _act(web, body["play_id"], "skip")).json()
+    assert (answer["state"], answer["bought"]) == ("done", 1)
+    await asyncio.gather(*web.app[TASKS])
+    assert sorted(await _orders(sessionmaker)) == [("cancelled", 0), ("delivered", 1)]
+
+
+async def test_an_offer_left_open_goes_back_after_half_an_hour(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    async with sessionmaker() as session:
+        then = utc_now() - sale.SALE_TIMEOUT - timedelta(minutes=1)
+        await session.execute(
+            update(SaleChest).where(SaleChest.play_id == body["play_id"]).values(created_at=then)
+        )
+        await session.commit()
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert "sale" not in last  # no longer offered to the page
+    async with sessionmaker() as session:
+        await sale.expire(Uow(session), utc_now())
+    assert (await _row(sessionmaker, body["play_id"])).state == "done"
+    assert await _orders(sessionmaker) == [("cancelled", 0)]
+
+
+async def test_another_player_cannot_touch_the_chests(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        uow.add(User(id=OTHER, first_name="Борис"))
+        await uow.commit()
+    resp = await _act(web, body["play_id"], "all", user=OTHER)
+    assert resp.status == 400
+    assert (await _row(sessionmaker, body["play_id"])).state == "held"
+
+
+async def test_the_bought_videos_are_never_a_deck_to_sell_for_keys(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    await give(sessionmaker, stars=200)
+    await _act(web, body["play_id"], "all")
+    resp = await choose(web, body["play_id"], sell=[1, 2, 3])
+    assert resp.status != 200
+    assert (await user_row(sessionmaker)).game_keys == 0
+
+
+@pytest.mark.parametrize("why", ["coupon sector", "no stars price", "too few videos"])
+async def test_the_coupon_when_chests_cannot_be_offered(
+    web: TestClient, sessionmaker: async_sessionmaker, why: str
+) -> None:
+    if why == "no stars price":
+        async with sessionmaker() as session:
+            await Uow(session).settings.set("video_price_stars", "0")
+            await session.commit()
+    body = await _won(
+        web, sessionmaker, coupon=why == "coupon sector", links=2 if why == "too few videos" else 10
+    )
+    assert (body["coupon"], "sale" in body) == (True, False)
+    assert body["product_name"] == "Купон 25%"
+    assert body["offer"]["percent"] == 25 and await _orders(sessionmaker) == []

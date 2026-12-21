@@ -8,7 +8,7 @@ import { Container } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { editorLook } from "../../design/parts/editor";
 import {
-  admin, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PAYOUT_PATH, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
+  admin, amountOf, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PAYOUT_PATH, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
   type Pool, type Prize, type PrizeKind,
 } from "../../services/admin";
 import { toast } from "../../ui/dom/toast";
@@ -22,18 +22,18 @@ import { column, Page, type Column, type Host, type Tab } from "./page";
 import { payoutGroup } from "./payout";
 
 const E = editorLook.px;
-const KINDS: PrizeKind[] = ["videos", "tries", "discount", "empty"];
-const LABEL: Record<PrizeKind, string> = { videos: "editor.kindVideos", tries: "editor.kindTries", discount: "editor.kindDiscount", empty: "editor.kindEmpty" };
-const NOUN: Record<PrizeKind, string> = { videos: "editor.nounVideos", tries: "editor.nounTries", discount: "editor.nounDiscount", empty: "" };
+const KINDS: PrizeKind[] = ["videos", "tries", "discount", "coupon", "empty"];
+const LABEL: Record<PrizeKind, string> = { videos: "editor.kindVideos", tries: "editor.kindTries", discount: "editor.kindDiscount", coupon: "editor.kindCoupon", empty: "editor.kindEmpty" };
+const NOUN: Record<PrizeKind, string> = { videos: "editor.nounVideos", tries: "editor.nounTries", discount: "editor.nounDiscount", coupon: "editor.nounCoupon", empty: "" };
 /** what a prize gives, as its line says it: «1 видео», «3 попытки», «Скидка 20 %», «Пусто» */
-const GIVES: Record<PrizeKind, string> = { videos: "editor.amtVideos", tries: "editor.amtTries", discount: "editor.amtDiscount", empty: "editor.kindEmpty" };
+const GIVES: Record<PrizeKind, string> = { videos: "editor.amtVideos", tries: "editor.amtTries", discount: "editor.amtDiscount", coupon: "editor.amtCoupon", empty: "editor.kindEmpty" };
 /** the hint under each setting of a prize, and under the three numbers */
 const HINT = {
   Sums: "editor.hintSums", Kind: "editor.hintKind", Amount: "editor.hintAmount", Weight: "editor.hintWeight", Paid: "editor.hintPaid", Name: "editor.hintName",
 } as const;
 /** the id the server's refusal of a payout stands under (no prize has it) */
 const PAYOUT = -1;
-const ICON: Record<PrizeKind, ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", empty: "ic_empty" };
+const ICON: Record<PrizeKind, ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", coupon: "ic_discount", empty: "ic_empty" };
 
 /** Builds the tab from the server's pool ({ prizes, sectors_max, min_sectors, averages, stock }), `width` wide. */
 export function buildWheel(first: Pool, width: number, host: Host): Tab {
@@ -63,7 +63,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
       render();
     }
   }
-  const commit = (id: number, patch: Record<string, number | string>): Promise<boolean> => send(id, () => admin<{ pool: Pool }>("PATCH", `${PRIZES_PATH}/${id}`, patch));
+  const commit = (id: number, patch: Record<string, number | string | boolean>): Promise<boolean> => send(id, () => admin<{ pool: Pool }>("PATCH", `${PRIZES_PATH}/${id}`, patch));
   const look = (id: number | null): void => {
     const at = id === null ? null : places.get(id);
     if (at) host.show(at.y, at.h);
@@ -88,7 +88,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     render();
     look(opened);
   }
-  async function number(p: Prize, title: string, value: number, range: { min: number; max: number }, patch: (n: number) => Record<string, number>): Promise<void> {
+  async function number(p: Prize, title: string, value: number, range: { min: number; max: number }, patch: (n: number) => Record<string, number | boolean>): Promise<void> {
     const n = await askNumber({ title, value, ...range });
     if (n !== null && n !== value) void commit(p.id, patch(n));
   }
@@ -122,7 +122,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     const row = (what: string, much: string, warn = false): void => put(infoRow(w - 2 * E.pad, what, much, warn));
     const warn = (text: string): void => put(noteBlock(w - 2 * E.pad, text, true));
     if (!pool.endless && pool.tries_per_play > 0 && pool.per_free_try !== null) row(tk("editor.sumChain"), two(pool.per_free_try));
-    const sectors = new Set(pool.prizes.map((x) => `${x.videos}/${x.tries}/${x.discount}`)).size;
+    const sectors = new Set(pool.prizes.map((x) => `${x.videos}/${x.tries}/${x.discount}/${x.discount > 0 && x.coupon}`)).size;
     row(tk("editor.sumSectors"), tk("editor.sumOf", { n: sectors, max: pool.sectors_max }), sectors > pool.sectors_max);
     if (pool.endless) warn(tk("editor.endless"));
     if (!pool.playable) warn(tk("editor.notPlayable"));
@@ -151,7 +151,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     if (k !== "empty")
       row("Amount", settingRow(rw, {
         title: tk(NOUN[k]), help: help(id("Amount")),
-        control: valueBox(String(p[k]), tap(() => void number(p, tk(NOUN[k]), p[k], { min: 1, max: PRIZE_KINDS[k].max }, (n) => patchFor(k, n)))),
+        control: valueBox(String(amountOf(p, k)), tap(() => void number(p, tk(NOUN[k]), amountOf(p, k), { min: 1, max: PRIZE_KINDS[k].max }, (n) => patchFor(k, n)))),
       }));
     row("Weight", settingRow(rw, {
       title: tk("editor.weightFree"), help: help(id("Weight")), note: pct(share),
@@ -200,7 +200,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     chance.position.set(E.pad + X.boxEnd, P.h / 2);
     const tx = E.pad + P.icon + E.pad, room = E.pad + X.boxEnd - P.pctW - E.gap - tx;
     const sub = p.active ? (p.title ?? "") : tk("editor.inactive");
-    const gives = cut(tk(GIVES[k], { n: k === "empty" ? 0 : p[k] }), "row", room);
+    const gives = cut(tk(GIVES[k], { n: amountOf(p, k) }), "row", room);
     gives.position.set(tx, P.h / 2 - (sub ? P.pairUp : 0));
     head.addChild(plate(w, P.h, on ? E.cardOn : E.card), icon, gives, chance, mark);
     if (sub) {

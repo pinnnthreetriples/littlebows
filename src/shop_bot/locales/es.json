@@ -203,6 +203,7 @@
     "{count} видео — {price}": "{count} vídeos — {price}",
     "🎬 Ещё {count} видео — {price}": "🎬 {count} vídeos más — {price}",
     "Скидка {percent}%": "{percent} % de descuento",
+    "Купон {percent}%": "Cupón {percent}%",
     "🌐 Открыть веб-версию": "🌐 Abrir la versión web",
     "🔑 Код для входа: {code}\n\nСохрани его. Прежний код больше не действует, а этот открывает веб-версию на любом устройстве.": "🔑 Código de acceso: {code}\n\nGuárdalo bien. El código anterior ya no funciona; este abre la versión web en cualquier dispositivo.",
     "🌐 Веб-версия": "🌐 Versión web",

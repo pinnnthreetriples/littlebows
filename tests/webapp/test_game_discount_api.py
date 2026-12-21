@@ -61,7 +61,8 @@ async def test_the_wheel_shows_the_sector_and_the_play_answers_with_the_deal(
         0,
         None,
     )
-    assert (body["product_name"], body["rarity"]) == ("Скидка 25%", 1)
+    # a page that takes no chests (no deck) gets the discount as the 24-hour coupon
+    assert (body["product_name"], body["rarity"], body["coupon"]) == ("Купон 25%", 1, True)
     offer = body["offer"]
     assert (offer["percent"], offer["won"]) == (25, True) and 86000 < offer["left"] <= 86400
     first = offer["options"][0]

@@ -1,10 +1,11 @@
 """What a game prize is called and is worth: a number of videos from the shop's video archive,
-tries (they go to the player's won tries, `users.bonus_tries`) or a discount on regular videos
+tries (they go to the player's won tries, `users.bonus_tries`) or a discount on regular videos:
+three chests with the percent off at once (services/games/sale.py) or, a `coupon`, a 24-hour code
 (services/game_discount.py).
 
 A prize has the owner's own name (`title`, Russian) translated into every language (`titles`,
 by services/auto_translate.py), or none: then it is «Пусто» / «N видео» / «🎟 Попытка» /
-«🎟 Попытки ×N» / «Скидка N%»."""
+«🎟 Попытки ×N» / «Скидка N%» / «Купон N%»."""
 
 from collections.abc import Mapping
 
@@ -16,11 +17,12 @@ EMPTY = mark("Пусто")
 TRY = mark("🎟 Попытка")
 TRIES = mark("🎟 Попытки ×{count}")
 DISCOUNT = mark("Скидка {percent}%")
+COUPON = mark("Купон {percent}%")
 
 
-def prize_name(videos: int, tries: int = 0, discount: int = 0) -> str:
+def prize_name(videos: int, tries: int = 0, discount: int = 0, coupon: bool = False) -> str:
     if discount > 0:
-        return t(DISCOUNT, percent=discount)
+        return t(COUPON if coupon else DISCOUNT, percent=discount)
     if videos > 0:
         return t("{count} видео", count=videos)
     if tries > 1:
@@ -34,11 +36,12 @@ def prize_label(
     titles: Mapping[str, str] | None = None,
     tries: int = 0,
     discount: int = 0,
+    coupon: bool = False,
 ) -> str:
     """The prize's name for the current language: the owner's own name when there is one (in
     this language, else English, else the Russian original), otherwise the default."""
     if not title:
-        return prize_name(videos, tries, discount)
+        return prize_name(videos, tries, discount, coupon)
     for code in chain(current()):
         found = (titles or {}).get(code)
         if found:
@@ -47,8 +50,9 @@ def prize_label(
 
 
 def label_of(prize: GamePrize) -> str:
+    discount = prize.discount_pct or 0
     return prize_label(
-        prize.videos_count, prize.title, prize.titles, prize.tries_count, prize.discount_pct or 0
+        prize.videos_count, prize.title, prize.titles, prize.tries_count, discount, prize.coupon
     )
 
 

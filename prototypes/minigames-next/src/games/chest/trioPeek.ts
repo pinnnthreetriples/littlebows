@@ -7,7 +7,6 @@ import { peekLook } from "../../design/parts/peek";
 import { trioLook } from "../../design/parts/trio";
 import { ease, palette, time } from "../../design/tokens";
 import { beam } from "../../fx/textures";
-import type { Chests } from "../../services/api";
 import { PeekFilm, piecesOf, popIn, type Piece } from "./peek";
 import type { Chest } from "./trioParts";
 import type { TrioLayout } from "./trioLayout";
@@ -23,7 +22,7 @@ export class TrioPeek {
   private leaks: Sprite[] = [];
   readonly ready: Promise<void>;
 
-  constructor(private row: Chest[], private lay: TrioLayout, info: Chests) {
+  constructor(private row: Chest[], private lay: TrioLayout, info: { peeks?: string[] }) {
     // each piece counts as soon as it has come (a slow one does not hold the others back)
     this.ready = piecesOf(row.map((_, i) => info.peeks?.[i] || null), (i, p) => void (this.pieces[i] = p)).then(() => undefined);
   }

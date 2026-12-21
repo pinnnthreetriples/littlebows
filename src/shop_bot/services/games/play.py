@@ -7,7 +7,9 @@ spent (`source`). A free play is told apart by its `day`; a user's plays go one 
 locks of `play`), so a double tap, a second tab or another game cannot take a second one. A prize that is a try is added
 to `users.bonus_tries` in the same transaction: no order, no message in the chat. The day's first
 free play may also give the daily streak's bonus try (streak.py), in the same transaction too.
-A prize that is a discount gives the player its personal code there as well (game_discount.py).
+A prize that is a discount gives, in the new game's page, three chests with its percent off
+(sale.py); a coupon sector, or chests that cannot be made, give the personal 24-hour code instead
+(game_discount.py). Either is made in the same transaction too.
 
 The try a play will spend is known before the draw: the draw depends on it (the hidden limits of
 policy.py hold for the free and won tries, a bought one draws by its own weights). The play then
@@ -28,7 +30,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
-from shop_bot.services.games import chests, first_paid, sapper, stoploss
+from shop_bot.services.games import chests, first_paid, sale, sapper, stoploss
 from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -65,6 +67,7 @@ class PlayResult:
     offer: bool = field(default=False, compare=False)
     # The videos wait for the player's choice to sell or keep them (deck.py).
     held: bool = field(default=False, compare=False)
+    coupon: bool = False  # the discount came as the 24-hour coupon, not as the chests (sale.py)
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,7 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         play.prize_id,
         play.streak_tries,
         play.discount_pct,
+        coupon=play.coupon,
     )
 
 
@@ -228,6 +232,15 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     return await _settle(uow, user, draw, request.request_id, spent, step)
 
 
+async def _discount(uow: Uow, user: User, row: GamePlay, spent: _Spent) -> None:
+    """A discount won: the chests here and now on the new game's page (a deck play), else, or
+    when they cannot be made, the 24-hour coupon; the play records which (`coupon`)."""
+    if not row.coupon and spent.deck and await sale.start(uow, user, row, spent.at):
+        return
+    row.coupon = True
+    await grant(uow, row, row.discount_pct, spent.at)
+
+
 async def _settle(
     uow: Uow, user: User, draw: _Draw, request_id: str, spent: _Spent, step: Scripted | None
 ) -> PlayResult:
@@ -248,6 +261,7 @@ async def _settle(
         videos_count=draw.prize.videos_count,
         tries_count=draw.prize.tries_count,
         discount_pct=draw.prize.discount_pct,
+        coupon=draw.prize.coupon and draw.prize.discount_pct > 0,
         prize_title=draw.prize.title,  # the name as won: a later edit of the prize keeps it
         prize_titles=dict(draw.prize.titles or {}),
         streak_tries=streak,
@@ -268,7 +282,7 @@ async def _settle(
     if trio:
         await chests.hold(uow, row)
     if row.discount_pct > 0:
-        await grant(uow, row, row.discount_pct, spent.at)
+        await _discount(uow, user, row, spent)
     offer = step is not None and await played(uow, step, row, first_video)
     await uow.commit()
     await uow.refresh(user)

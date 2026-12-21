@@ -178,6 +178,7 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
             prize.tries_count,
             prize.id in live,
             prize.discount_pct,
+            prize.coupon,
         )
         rows.append([cb(line, prize_cb("item", prize.id))])
     rows.append([cb("➕ Приз", game_cb("padd", game.id), "success")])

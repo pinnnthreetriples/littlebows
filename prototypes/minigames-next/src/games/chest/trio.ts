@@ -12,7 +12,7 @@ import { probeHook } from "../../core/probe";
 import { haptic } from "../../core/telegram";
 import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
-import { Emitter, fountain, sparks } from "../../fx/particles";
+import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, wording, type ChestAnswer, type Chests } from "../../services/api";
 import { chooseChests, getWallet, onWallet } from "../../services/game";
@@ -24,6 +24,7 @@ import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sticker } from "../../ui/pixi/sticker";
 import { killDeep, spray, tk, type Env } from "./common";
+import { burstOpen, enter, fitsOpen, retitle as retitleRibbon, swayOf } from "./moves";
 import type { SummaryResult } from "./summary";
 import { trioLayout } from "./trioLayout";
 import { bigKey, buttons, chests as makeChests, exits as makeExits, offer as makeOffer, stage, type Chest } from "./trioParts";
@@ -39,7 +40,7 @@ function shortOfStars(price: number): void {
   toast(tk("trio.needStars", { n }), "top");
 }
 
-const L = trioLook.layout, M = trioLook.motion, O = M.open, X = M.burst, PK = peekLook.trio;
+const L = trioLook.layout, M = trioLook.motion, O = M.open, PK = peekLook.trio;
 type Action = "one" | "all" | "sell";
 const TITLE: Record<string, string> = { one: "trio.doneOne", late: "trio.doneOne", all: "trio.doneAll", sell: "trio.doneKey" };
 const RESULT: Record<string, string> = { one: "trio.toChat", late: "trio.toChat", all: "trio.toChatAll", sell: "trio.sold" };
@@ -95,20 +96,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     // ---- the entrance ----
     const sways: gsap.core.Tween[] = [];
     let entrance: gsap.core.Timeline | null = null;
-    run(() => {
-      scenery.show(M.stageIn);
-      const tl = entrance = gsap.timeline();
-      tl.to(rays, { alpha: L.rays.shown, duration: time.long3 }, 0);
-      tl.from(title.scale, { x: lay.rk * M.chestIn.from, y: lay.rk * M.chestIn.from, duration: time.long2, ease: ease.popStrong }, M.at.ribbon);
-      [0, 2, 1].forEach((i, n) => {
-        const c = row[i], at = M.at.chests + n * M.at.stagger;
-        tl.from(c.slot, { y: c.slot.y + M.chestIn.dy, alpha: 0, duration: time.long1, ease: ease.pop }, at);
-        tl.from(c.slot.scale, { x: M.chestIn.from, y: M.chestIn.from, duration: time.long2, ease: ease.spring }, at);
-        tl.add(() => run(() => void sways.push(gsap.to(c.rig, { y: -M.bob.dy, rotation: M.bob.tilt, duration: M.bob.t, ease: ease.wave, yoyo: true, repeat: -1, delay: n * M.bob.lag }))), at);
-      });
-      tl.fromTo(hint, { alpha: 0, y: lay.hintY + M.hintRise }, { alpha: 1, y: lay.hintY, duration: time.long1, ease: ease.pop, immediateRender: false }, M.at.hint);
-      tl.fromTo(btn.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, M.at.buttons);
-    });
+    run(() => void (entrance = enter({ scenery, rays, title, row, hint, bar: btn.bar, rk: lay.rk, hintY: lay.hintY }, run, sways)));
 
     // ---- the choice ----
     let busy = false, decided = false, wantAll = false, last: ChestAnswer | null = null;
@@ -162,47 +150,18 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       }
     }
 
-    /** the largest scale of a chest whose open heap still keeps inside the grid at its place */
-    const fits = (c: Chest, x: number) => ((W / 2 - L.side - Math.abs(x - cx)) * 2) / (c.size * L.chest.wK * O.openW);
-
-    function open(i: number, at: number, tl: gsap.core.Timeline, grow: number): void {
-      const c = row[i];
-      tl.add(() => {
-        sways[[0, 2, 1].indexOf(i)]?.kill();
-        c.rig.s.tense = true;
-        haptic("press");
-      }, at);
-      tl.to(c.rig, { y: 0, rotation: 0, duration: time.medium1 }, at);
-      tl.to(c.slot.scale, { x: grow, y: grow, duration: O.tense, ease: ease.out }, at);
-      tl.to(c.rig.s, { lock: 1, duration: O.lock, ease: ease.out }, at + O.tense);
-      const burst = at + O.tense + O.lock;
-      tl.add(() => {
-        c.rig.s.tense = false;
-        c.rig.s.open = true;
-        c.rig.s.born = 0;
-        haptic("big");
-        sparks(fx, c.slot.x, c.slot.y, X.sparks, X.sparksK);
-        fountain(fx, c.slot.x, c.slot.y, X.fountain, X.fountainK);
-      }, burst);
-      const lk = c.light.scale.x;
-      tl.fromTo(c.light, { alpha: X.flash }, { alpha: L.chest.light.alpha, duration: time.xlong2, ease: ease.out }, burst);
-      tl.fromTo(c.light.scale, { x: lk * X.flashK, y: lk * X.flashK }, { x: lk, y: lk, duration: time.xlong2, ease: ease.out }, burst);
-    }
+    const fits = (c: Chest, x: number) => fitsOpen(c, x, W);
+    const open = (i: number, at: number, tl: gsap.core.Timeline, grow: number): void =>
+      burstOpen(row[i], at, tl, grow, fx, () => swayOf(sways, i)?.kill());
 
     function dim(i: number, tl: gsap.core.Timeline, sink = 0): void {
       const c = row[i];
-      tl.add(() => void sways[[0, 2, 1].indexOf(i)]?.kill(), 0);
+      tl.add(() => void swayOf(sways, i)?.kill(), 0);
       tl.to(c.slot, { alpha: O.dim, y: c.slot.y + sink, duration: O.fade }, 0);
       tl.to(c.slot.scale, { x: O.shrink, y: O.shrink, duration: O.fade, ease: ease.out }, 0);
     }
 
-    function retitle(text: string, tl: gsap.core.Timeline): void {
-      const R = M.retitle, k = lay.rk;
-      tl.to(title.title.scale, { x: 0, y: 0, duration: R.out, ease: ease.in }, R.at);
-      tl.add(() => title.setText(text), R.at + R.out);
-      tl.fromTo(title.title.scale, { x: 0, y: 0 }, { ...M.unit, duration: R.pop, ease: ease.popStrong, immediateRender: false }, R.at + R.out);
-      tl.fromTo(title.scale, { x: k, y: k }, { x: k * O.grow, y: k * O.grow, duration: R.pop / 2, yoyo: true, repeat: 1, immediateRender: false }, R.at + R.out);
-    }
+    const retitle = (text: string, tl: gsap.core.Timeline): void => retitleRibbon(title, text, tl, lay.rk);
 
     function reveal(r: ChestAnswer): void {
       const tl = gsap.timeline(), all = r.outcome === "all", sold = r.outcome === "sell";

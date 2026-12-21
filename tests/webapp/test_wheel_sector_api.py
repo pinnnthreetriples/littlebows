@@ -55,7 +55,7 @@ async def test_the_state_merges_the_same_prizes_into_one_sector(
     # the old list stays as it was: every drawable prize, in order, with its own chance
     assert [(p["videos"], p["chance"]) for p in tier["prizes"]] == [(v, w / total) for v, w in POOL]
     assert set(tier["prizes"][0]) == {
-        "id", "videos", "tries", "discount", "name", "price_cents", "chance", "rarity"
+        "id", "videos", "tries", "discount", "coupon", "name", "price_cents", "chance", "rarity"
     }  # fmt: skip
     sectors = tier["sectors"]
     assert [s["index"] for s in sectors] == [0, 1, 2, 3]

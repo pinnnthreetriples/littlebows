@@ -10,7 +10,9 @@ on its other tabs (economics.py).
 - `paid` and `free`: the plays on bought tries, and on free and won ones: how many, by how
   many players, what they gave, and `hit`: the share that gave anything.
 - `room`: the keys spent and what a key gave on average.
-- `discounts`: won in the period, and used by a paid purchase.
+- `discounts`: the 24-hour coupons won in the period, and used by a paid purchase.
+- `sale`: the chests of a «Скидка» sector (sale.py): offered, those that sold anything, the videos
+  and the game stars (part of `money.chests`).
 
 A bought try is paid with game stars (then the ledger has its «spin») or was bought as a try in
 a pack: `spent` counts the first only, `paid.plays` both."""
@@ -52,6 +54,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
     payers = await eco.payers(span)
     spins, stars = await eco.room(span)
     discounts_won, discounts_used = await eco.discounts(span)
+    sale = await uow.sale.totals(span)
     return {
         "days": days,
         "money": {
@@ -73,4 +76,10 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
         "free": _plays_json(await eco.plays(span, paid=False)),
         "room": {"spins": spins, "stars": stars, "average": _share(stars, spins)},
         "discounts": {"won": discounts_won, "used": discounts_used},
+        "sale": {
+            "given": sale.given,
+            "sold": sale.sold,
+            "videos": sale.videos,
+            "stars": sale.stars,
+        },
     }

@@ -31,7 +31,7 @@ import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant, wording } from "../services/api";
-import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
+import { applyWin, chooseSale, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { markIntroDone, sapperIntroWanted, sapperRulesWanted } from "../services/intro";
 import { sapperPlay, type SapperPlay } from "../services/sapper";
@@ -398,6 +398,7 @@ class Sapper implements Scene {
     const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish(p.result.prize);
     const { act, drop } = await this.showWin(p, at);
     if (act === "open") await this.showDeck(p.result.prize, drop);
+    else if (p.result.prize.kind === "discount" && saleOf(last(), p.result.prize)) void chooseSale("skip", null).catch(() => undefined);
     drop();
     if (this.left) return;
     this.turns.play = null;
@@ -437,7 +438,7 @@ class Sapper implements Scene {
     return { act, drop: () => void (dropped || ((dropped = true), win.dispose())) };
   }
   private async showDeck(p: Prize, covered?: () => void): Promise<void> {
-    if (p.kind !== "video") return;
+    if (p.kind !== "video" && !saleOf(last(), p)) return;
     this.deck = true;
     let gone = false;
     try {
