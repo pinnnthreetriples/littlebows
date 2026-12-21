@@ -3,9 +3,11 @@
 A message is kept as its own content (type, file_id, text, entities), never as a reference to a
 chat message of the admin, so it keeps working for weeks. File ids stay valid for the same bot."""
 
+import logging
 from typing import Any
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup, Message
 
 from shop_bot.config import Settings
@@ -14,7 +16,12 @@ from shop_bot.services.broadcast import message_for
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
+from shop_bot.services.identity import is_web_guest
+from shop_bot.services.rich import rich_body, rich_message
 from shop_bot.services.translate import TranslateError, translate_all
+from shop_bot.services.web_scope import in_web
+
+logger = logging.getLogger(__name__)
 
 Content = dict[str, Any]  # {"kind": "text"|"photo"|"video", "file_id", "text", "entities"}
 MAX_TEXT = 4096
@@ -97,6 +104,14 @@ async def send(
             reply_markup=reply,
             parse_mode=None,
         )
+    html = None if in_web() or is_web_guest(chat_id) else rich_body(text, entities or [])
+    if html:
+        try:
+            return await bot.send_rich_message(
+                chat_id=chat_id, rich_message=rich_message(html), reply_markup=reply
+            )
+        except TelegramBadRequest as error:
+            logger.warning("Telegram rejected rich repeating message, sending plain: %s", error)
     return await bot.send_message(
         chat_id, text, entities=entities, reply_markup=reply, parse_mode=None
     )

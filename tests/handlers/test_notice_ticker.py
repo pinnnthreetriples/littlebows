@@ -15,6 +15,7 @@ from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices import ticker
 from shop_bot.services.notices.delivery import refresh_timers
 from tests.handlers.harness import USER_ID, RecordingSession
+from tests.handlers.harness_calls import as_plain
 from tests.handlers.test_notices import _edits, _joined, _rule, _send_row, _tick
 
 
@@ -41,16 +42,16 @@ async def test_seconds_tick_right_after_arrival(sessionmaker, bot, config) -> No
     assert row.expires_at is not None
     start = row.expires_at - timedelta(hours=24)
     await _second(sessionmaker, bot, start + timedelta(seconds=2))
-    assert "Сгорит через: 23:59:58" in _edits(bot)[-1].text
+    assert "Сгорит через: 23:59:58" in as_plain(_edits(bot)[-1]).text
     await _second(sessionmaker, bot, start + timedelta(seconds=2))
     assert len(_edits(bot)) == 1  # the same second shows nothing new
     await _second(sessionmaker, bot, start + timedelta(seconds=3))
-    assert "Сгорит через: 23:59:57" in _edits(bot)[-1].text
+    assert "Сгорит через: 23:59:57" in as_plain(_edits(bot)[-1]).text
     await _second(sessionmaker, bot, start + timedelta(minutes=30))
     assert len(_edits(bot)) == 2  # past the fast stretch: the minute job's turn
     async with sessionmaker() as session:
         await refresh_timers(Uow(session), bot, start + timedelta(minutes=30))
-    assert "Сгорит через: 23:30:00" in _edits(bot)[-1].text
+    assert "Сгорит через: 23:30:00" in as_plain(_edits(bot)[-1]).text
 
 
 async def test_last_seconds_and_the_burn(sessionmaker, bot, config) -> None:
@@ -63,9 +64,9 @@ async def test_last_seconds_and_the_burn(sessionmaker, bot, config) -> None:
         await refresh_timers(Uow(session), bot, now)
     assert _edits(bot) == []  # the ticker's stretch
     await _second(sessionmaker, bot, now)
-    assert "Сгорит через: 00:00:05" in _edits(bot)[-1].text
+    assert "Сгорит через: 00:00:05" in as_plain(_edits(bot)[-1]).text
     await _second(sessionmaker, bot, now + timedelta(seconds=5))
-    assert "⌛️ Срок промокода истёк." in _edits(bot)[-1].text
+    assert "⌛️ Срок промокода истёк." in as_plain(_edits(bot)[-1]).text
     done = await _send_row(sessionmaker)
     assert done.status == "done" and done.shown == "expired"
     assert row.message_id is not None and not await SLOTS.pinned(USER_ID, row.message_id)

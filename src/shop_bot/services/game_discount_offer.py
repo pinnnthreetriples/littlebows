@@ -129,7 +129,7 @@ def _rows(deal: Deal) -> Rows:
         if o.hot
     ]
     rest = [
-        cb(t(OPTION, count=o.count, price=o.price), _confirm(o.count))
+        cb(t(OPTION, count=o.count, price=o.price), _confirm(o.count), "success")
         for o in deal.options
         if not o.hot
     ]
@@ -172,10 +172,12 @@ async def discount_screen(
         SCREEN,
         head=f"{head}\n\n",
         head_entities=name_marks(head, name),
+        head_title=True,
         body=body,
         tail=tail,
         slots={SLOT: _rows(deal)},
         admin=admin,
+        as_rich=True,
     )
 
 

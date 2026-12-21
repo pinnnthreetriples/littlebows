@@ -8,6 +8,7 @@ import pytest
 from aiogram.types import MessageEntity
 
 from shop_bot.services.entities import utf16_len
+from shop_bot.services.rich import Parts, rich_html
 from shop_bot.services.video_counts import (
     bought_for,
     canonical_daily,
@@ -15,6 +16,7 @@ from shop_bot.services.video_counts import (
     format_daily,
     parse_daily,
     shown,
+    split_counts,
 )
 
 TZ = ZoneInfo("Europe/Moscow")
@@ -150,3 +152,44 @@ def test_bought_for_huge_daily_range_is_fast_and_within_bounds() -> None:
     midday = datetime(2026, 12, 10, 12, 0, 0, tzinfo=TZ)
     value = bought_for(50, (100_000, 500_000), midday)
     assert 50 + 9 * 100_000 <= value <= 50 + 10 * 500_000
+
+
+def test_split_counts_moves_stats_outside_quote_with_bold_labels_and_code_numbers() -> None:
+    source = (
+        "🎬 Купить видео\n\n"
+        "В нашем архиве 5000+ уникальных видео.\n\n"
+        "Купили за месяц: {bought}\n"
+        "В наличии: {stock}\n"
+        "Выдача: сразу после успешной оплаты"
+    )
+    body, tail = split_counts(source, [], {"bought": "263", "stock": "5 876"})
+    assert body == ("🎬 Купить видео\n\nВ нашем архиве 5000+ уникальных видео.", [])
+    full = f"{body[0]}\n\n{tail[0]}"
+    html = rich_html(Parts(body=body, tail=tail), full)
+    assert html == (
+        "<h3>🎬 Купить видео</h3>"
+        "<blockquote>В нашем архиве 5000+ уникальных видео.</blockquote>"
+        "<p><b>Купили за месяц:</b> <code>263</code><br>"
+        "<b>В наличии:</b> <code>5 876</code><br>"
+        "<b>Выдача:</b> сразу после успешной оплаты</p>"
+    )
+
+
+def test_split_counts_keeps_delivery_bold_outside_quote_when_numbers_unset() -> None:
+    source = (
+        "🎬 Купить видео\n\n"
+        "В нашем архиве 5000+ уникальных видео.\n\n"
+        "Купили за месяц: {bought}\n"
+        "В наличии: {stock}\n"
+        "Выдача: сразу после успешной оплаты\n\n"
+        "Выбери количество:"
+    )
+    body, tail = split_counts(source, [], {"bought": "", "stock": ""})
+    full = f"{body[0]}\n\n{tail[0]}"
+    html = rich_html(Parts(body=body, tail=tail), full)
+    assert html == (
+        "<h3>🎬 Купить видео</h3>"
+        "<blockquote>В нашем архиве 5000+ уникальных видео.</blockquote>"
+        "<p><b>Выдача:</b> сразу после успешной оплаты</p>"
+        "<p>Выбери количество:</p>"
+    )

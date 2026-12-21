@@ -17,7 +17,7 @@ from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.samples import page_url
 from shop_bot.services.screens import admin_row, compose, rebind
-from shop_bot.services.video_counts import regular_body
+from shop_bot.services.video_counts import regular_parts
 from shop_bot.services.videos import CONFIRM, SOURCE, terms
 
 CHOOSER = SysCb(name="videos").pack()
@@ -103,10 +103,14 @@ async def _regular(ctx: Ctx) -> Rendered:
         for n in options
     ]
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
+    parts = await regular_parts(ctx.uow, tz=ctx.config.tz)
+    body, tail = parts if parts is not None else (None, ("", []))
     rendered = await compose(
         ctx.uow,
         "videos_regular",
-        body=await regular_body(ctx.uow, tz=ctx.config.tz),
+        body=body,
+        tail=tail[0],
+        tail_entities=tail[1],
         slots={"video_options": rows},
         admin=ctx.edit_mode,
         hide=await _no_samples(ctx),

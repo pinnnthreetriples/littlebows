@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from aiogram import Bot
-from aiogram.methods import CopyMessage, SendMessage
+from aiogram.methods import CopyMessage, SendMessage, SendRichMessage
 from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -18,6 +18,7 @@ from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner
 from tests.handlers.harness import USER_ID, Chatter
+from tests.handlers.harness_calls import as_plain
 from tests.unit.repeat_helpers import CONFIG, calls, make, sent_ids, switch_on, tick, users
 
 WEBAPP = f"{CONFIG.webapp_url}/next/"
@@ -249,7 +250,9 @@ async def test_the_example_for_the_admin_does_not_take_them_out_of_the_screen(
     await admin.press("Готово")
     await admin.press("⬅️ К сообщениям")
     await admin.press("👁 Прислать себе пример")
-    (sent,) = [c for c in calls(admin.bot, SendMessage) if c.text == "Акция"]
+    (sent,) = [
+        c for c in calls(admin.bot, SendMessage | SendRichMessage) if as_plain(c).text == "Акция"
+    ]
     assert isinstance(sent.reply_markup, InlineKeyboardMarkup)
     first, second = (row[0] for row in sent.reply_markup.inline_keyboard)
     assert first.callback_data.startswith("noop") and first.text == "🎬 Купить видео"
@@ -274,7 +277,7 @@ async def test_a_repeating_send_labels_each_person_in_their_language_and_keeps_t
     await tick(sessionmaker, bot)
     labels = {}
     for user_id in (USER_ID, USER_ID + 1, USER_ID + 2):
-        (call,) = [c for c in calls(bot, SendMessage) if c.chat_id == user_id]
+        (call,) = [c for c in calls(bot, SendMessage | SendRichMessage) if c.chat_id == user_id]
         assert isinstance(call.reply_markup, InlineKeyboardMarkup)
         labels[user_id] = [r[0].text for r in call.reply_markup.inline_keyboard]
     assert labels[USER_ID] == ["🎬 Купить видео", "🎮 Играть", "Сайт"] == labels[USER_ID + 2]

@@ -3,7 +3,7 @@ page on the guest's next message, and the next one replaces it; a Telegram user'
 for on the page."""
 
 from aiogram import Bot
-from aiogram.methods import DeleteMessage, SendMessage
+from aiogram.methods import DeleteMessage, SendMessage, SendRichMessage
 from sqlalchemy import select
 
 from shop_bot.config import Settings
@@ -74,7 +74,7 @@ async def test_a_telegram_users_message_is_not_looked_for_on_the_page(
     await newbie(uow, user_id=WEB_USER)
     clock.at(5)
     await tick(uow, _shop_bot(web), config)
-    [sent] = [c for c in web.telegram.calls if isinstance(c, SendMessage)]
+    [sent] = [c for c in web.telegram.calls if isinstance(c, SendMessage | SendRichMessage)]
     assert sent.chat_id == WEB_USER and await _texts(web, WEB_USER) == []
     shown = await web.chat.send(WEB_USER, {"out": True, "text": "экран", "entities": []})
     row = await uow.session.scalar(select(NewbiePing))

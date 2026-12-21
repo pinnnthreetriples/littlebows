@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
-from aiogram.methods import SendMessage
+from aiogram.methods import SendMessage, SendRichMessage
 from aiogram.types import SuccessfulPayment
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -13,6 +13,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order, StarsPayment, User
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
+from tests.handlers.harness_calls import as_plain
 
 CONFIG = Settings(bot_token=TEST_TOKEN, admin_ids=frozenset({ADMIN_ID}))
 OWNER, PAYER = 77, 88
@@ -38,7 +39,11 @@ def recording_bot() -> Bot:
 def sent(bot: Bot, chat_id: int) -> list[str]:
     assert isinstance(bot.session, RecordingSession)
     calls = bot.session.calls
-    return [c.text or "" for c in calls if isinstance(c, SendMessage) and c.chat_id == chat_id]
+    return [
+        as_plain(c).text
+        for c in calls
+        if isinstance(c, SendMessage | SendRichMessage) and c.chat_id == chat_id
+    ]
 
 
 async def archive(maker: async_sessionmaker, links: list[str] | None = None) -> None:

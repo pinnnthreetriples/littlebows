@@ -16,6 +16,7 @@ from shop_bot.db.models.videos import VideoIssue
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
+from tests.handlers.harness_calls import as_plain
 from tests.webapp.conftest import PLAYER, auth
 
 
@@ -44,7 +45,9 @@ async def sent(web: TestClient, bot: Bot) -> list[str]:
     assert isinstance(bot.session, RecordingSession)
     calls = bot.session.calls
     return [
-        c.text or "" for c in calls if type(c).__name__ == "SendMessage" and c.chat_id == PLAYER
+        as_plain(c).text
+        for c in calls
+        if type(c).__name__ in ("SendMessage", "SendRichMessage") and c.chat_id == PLAYER
     ]
 
 

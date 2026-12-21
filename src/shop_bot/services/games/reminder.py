@@ -51,7 +51,9 @@ async def reminder_screen(uow: Uow, url: str, admin: bool = False, balance: int 
     hide = frozenset({OFF_BUTTON, ON_BUTTON})
     slots = {"play": play_slot(url)} if url else {}
     tail = t(BALANCE, count=balance) if balance > 0 else ""
-    return await compose(uow, "luck_reminder", slots=slots, hide=hide, admin=admin, tail=tail)
+    return await compose(
+        uow, "luck_reminder", slots=slots, hide=hide, admin=admin, tail=tail, as_rich=True
+    )
 
 
 @dataclass(frozen=True)

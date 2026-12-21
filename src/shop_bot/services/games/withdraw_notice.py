@@ -35,7 +35,7 @@ PASSED = mark("⏳ Прошло {days} {word}.\n\n")
 
 async def ready_screen(uow: Uow, url: str, days: int, admin: bool = False) -> Rendered:
     head = t(PASSED, days=days, word=days_word(days))
-    screen = await compose(uow, "withdraw_ready", head=head, admin=admin)
+    screen = await compose(uow, "withdraw_ready", head=head, admin=admin, as_rich=True)
     pressed = SysCb(name=WITHDRAW).pack()
     screen.rows = rebind(screen.rows, pressed, callback=None, web_app=f"{url}?open=withdraw")
     return screen
