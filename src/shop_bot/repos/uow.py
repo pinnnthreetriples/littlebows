@@ -9,6 +9,7 @@ from shop_bot.repos.antifraud import AntifraudRepo
 from shop_bot.repos.chests import ChestRepo
 from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discounts import DiscountRepo
+from shop_bot.repos.economy import EconomyRepo
 from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
 from shop_bot.repos.game_streak import GameStreakRepo
@@ -54,6 +55,7 @@ class Uow:
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)
         self.discounts = DiscountRepo(session)
+        self.economy = EconomyRepo(session)
         self.invoices = InvoiceRepo(session)
         self.stars_payments = StarsPaymentRepo(session)
         self.settings = SettingsRepo(session)
