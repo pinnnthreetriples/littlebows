@@ -1,8 +1,8 @@
 // Navigation: ONE history for everything (sheets → modals → scenes) and Telegram's BackButton. A scene is a Pixi
 // container (and/or a DOM screen) with enter/leave; changing scenes is one shared transition, never a page load.
 import gsap from "gsap";
-import type { Container } from "pixi.js";
-import { ease, time } from "../design/tokens";
+import { Sprite, Texture, type Container } from "pixi.js";
+import { ease, palette, role, time } from "../design/tokens";
 import { shellLook } from "../design/parts/shell";
 import { layers } from "./app";
 import { setScene } from "./telemetry";
@@ -87,12 +87,20 @@ function syncBack(): void {
 // its Back lands on the entry under it, and that is turned into one step back here; the extra entry is laid again while
 // more is open. When the app is back at its first scene, the extra entry is taken away.
 let dropping = 0;
-/** Backs asked for while a scene was changing; taken when it is done */
-let pendingBack = 0;
+/** What was asked for while a scene was changing (a Back, a way to another scene): not lost, done in turn once the change
+ *  is over. One that changes nothing (a Back on the first scene, a way to the scene already shown) is passed over at once,
+ *  so none of them waits to undo a later change. */
+interface Asked { run: () => void; /** a way in, replaced by a later one: its caller is let go */ drop?: () => void }
+const pending: Asked[] = [];
+const BACK: Asked = { run: () => back() };
+/** a Back is kept no more times than there are steps back now */
+function holdBack(): void {
+  if (pending.filter((p) => p === BACK).length < stack.length - 1) pending.push(BACK);
+}
 function takePending(): void {
-  if (!pendingBack) return;
-  pendingBack--;
-  queueMicrotask(() => back());
+  queueMicrotask(() => {
+    while (!busy && pending.length) pending.shift()!.run();
+  });
 }
 const guarded = (): boolean => (history.state as { lbGuard?: number } | null)?.lbGuard === 1;
 function syncBrowser(): void {
@@ -111,7 +119,7 @@ addEventListener("popstate", () => {
   // forward onto the extra entry, or nothing open: nothing to do
   if (guarded() || stack.length <= 1) return syncBrowser();
   // a Back during a scene change is kept and taken once the change is done (not lost)
-  if (busy) pendingBack++;
+  if (busy) holdBack();
   else back(true);
   syncBrowser();
 });
@@ -136,6 +144,58 @@ export async function ready(id: string, params?: unknown): Promise<void> {
   if (!s) return;
   await s.prepare?.(params);
   if (s.root) await upload(s.root).catch(() => undefined);
+}
+
+/** The cover a scene change passes through: one sprite of the page's colour over the scenes, on screen only while a scene
+ *  changes. */
+let veil: Sprite | null = null;
+function cover(): Sprite {
+  if (!veil) {
+    veil = new Sprite({ texture: Texture.WHITE, label: "navVeil", eventMode: "none" });
+    veil.tint = palette[role.pageBg];
+  }
+  const l = layout();
+  veil.setSize(l.width, l.height);
+  veil.alpha = 0;
+  veil.visible = true;
+  // over every scene, also one added after it was made
+  layers.scene.addChild(veil);
+  return veil;
+}
+
+/** The entering scene's settle: it starts a little larger and comes to rest about the screen's middle. */
+function settle(r: Container, tl: gsap.core.Timeline, at: number): void {
+  const S = shellLook.nav, l = layout();
+  const centre = (): void => void r.position.set((l.width / 2) * (1 - r.scale.x), (l.height / 2) * (1 - r.scale.y));
+  r.scale.set(S.sceneInScale);
+  centre();
+  tl.to(r.scale, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out, onStart: () => { r.renderable = true; centre(); }, onUpdate: centre }, at);
+}
+
+/** The shared change from one scene to another. The two are never on the screen together and only one thing changes at a
+ *  time: the cover comes over the old scene (which stands still under it), the old one is put away and the new one put in
+ *  whole under the cover, then the cover goes off it while it settles. A cross-fade of the two showed each through the
+ *  other (the wheel through the profile's cards) and dimmed the page below both of them half-way. */
+async function through(from: Scene, to: Scene): Promise<void> {
+  // (a DOM screen alone had stopped the canvas: it draws the cover and the new scene again)
+  if (to.root) setRenderPaused(false);
+  const v = cover();
+  const inTl = gsap.timeline();
+  if (from.root) inTl.to(v, { alpha: 1, duration: time.sceneOut, ease: ease.in }, 0);
+  // a DOM screen is over the canvas: it goes off by itself (the cover under it is what shows)
+  if (from.dom) inTl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
+  if (!from.root) v.alpha = 1;
+  await inTl;
+  if (from.root) from.root.visible = false;
+  const outTl = gsap.timeline();
+  if (to.root) {
+    to.root.alpha = 1;
+    settle(to.root, outTl, 0);
+  }
+  outTl.to(v, { alpha: 0, duration: time.sceneIn, ease: ease.out }, 0);
+  if (to.dom) outTl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, 0);
+  await outTl;
+  v.visible = false;
 }
 
 async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<void> {
@@ -167,38 +227,24 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   active = to;
   setScene(to.id);
   shown?.(to.id);
-  const S = shellLook.nav;
   if (show) {
     if (to.root) to.root.renderable = true;
     await show(from?.root ?? null, to.root);
   } else {
-    const tl = gsap.timeline();
-    if (from?.root) {
-      tl.to(from.root, {
-        alpha: 0,
-        duration: time.sceneOut,
-        ease: ease.in,
-        onComplete: () => {
-          if (from.root && from !== to) from.root.visible = false;
-        },
-      }, 0);
+    if (from && from !== to) await through(from, to);
+    else {
+      // the first scene (nothing under it but the page): it comes up out of the page's own colour
+      const tl = gsap.timeline();
+      if (to.root) {
+        settle(to.root, tl, 0);
+        tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, 0);
+      }
+      if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, 0);
+      await tl;
     }
-    if (from?.dom) tl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
-    if (to.root) {
-      // the scene settles about the screen's middle (about its corner the whole page slid up and left as it came)
-      const r = to.root, l = layout();
-      const centre = (): void => void r.position.set((l.width / 2) * (1 - r.scale.x), (l.height / 2) * (1 - r.scale.y));
-      r.scale.set(S.sceneInScale);
-      centre();
-      const at = from ? time.sceneOut * S.inAtK : 0;
-      tl.to(r.scale, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out, onStart: () => { r.renderable = true; centre(); }, onUpdate: centre }, at);
-      tl.to(r, { alpha: 1, duration: time.sceneIn, ease: ease.out }, at);
-    }
-    if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, from ? time.sceneOut * S.inAtK : 0);
-    await tl;
     if (to.root) {
       to.root.renderable = true;
-      to.root.scale.set(S.sceneRestScale);
+      to.root.scale.set(shellLook.nav.sceneRestScale);
       to.root.position.set(0, 0);
       to.root.alpha = 1;
     }
@@ -215,10 +261,20 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   setRenderPaused(!!to.dom && !to.root);
 }
 
-/** Goes to a scene (pushes it). */
+/** Goes to a scene (pushes it). Asked for while a scene is changing, it goes once that change is done (the latest such
+ *  way in only: a second tap on another door replaces the first). A way in that draws itself (`show`, the portal) is
+ *  already playing when it asks: then it is refused, as its caller expects (it puts its door back). */
 export async function go(id: string, params?: unknown, show?: Show): Promise<void> {
   const s = scenes.get(id);
-  if (!s || busy || s === active) return;
+  if (!s || (busy && show)) return;
+  if (busy) {
+    return new Promise<void>((done) => {
+      const i = pending.findIndex((p) => p !== BACK);
+      if (i >= 0) pending.splice(i, 1)[0].drop?.();
+      pending.push({ run: () => void go(id, params, show).then(done), drop: done });
+    });
+  }
+  if (s === active) return;
   busy = true;
   try {
     const prev = active;
@@ -255,9 +311,11 @@ async function backTo(id: string): Promise<void> {
   }
 }
 
-/** Back: closes the topmost sheet/modal, else leaves the scene. The root scene ignores it. */
+/** Back: closes the topmost sheet/modal, else leaves the scene. The root scene ignores it. A Back while a scene is
+ *  changing (Telegram's button, the arrow, a quick second tap) is not lost: it is taken as soon as the change is done. */
 export function back(fromBrowser = false): void {
-  if (stack.length <= 1 || busy) return;
+  if (stack.length <= 1) return;
+  if (busy) return holdBack();
   const e = stack.pop()!;
   syncBack();
   haptic("press");

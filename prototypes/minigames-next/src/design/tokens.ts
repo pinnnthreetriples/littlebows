@@ -116,8 +116,10 @@ export const time = {
   turn1: 34, turn2: 40, turn3: 50,
   /** press feedback (SPEC §5): down 80 ms, back 140 ms */
   pressDown: 0.08, pressUp: 0.14,
-  /** scene change (one shared transition) */
-  sceneOut: 0.25, sceneIn: 0.35,
+  /** scene change (one shared transition, core/nav.ts): the page's colour comes over the old scene in `sceneOut`, then
+   *  goes off the new one in `sceneIn` (about as long as the cross-fade it replaced: 0.25 s out, the new one in from
+   *  0.1 s for 0.35 s) */
+  sceneOut: 0.16, sceneIn: 0.3,
   sheetIn: 0.35, sheetOut: 0.25,
 } as const;
 export type Time = keyof typeof time;

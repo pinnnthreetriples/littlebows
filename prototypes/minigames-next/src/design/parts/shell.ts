@@ -5,8 +5,6 @@ export const shellLook = {
     /** the entering scene starts this much larger and settles to sceneRestScale */
     sceneInScale: 1.03,
     sceneRestScale: 1,
-    /** the entering scene starts at this share of the leave time */
-    inAtK: 0.4,
   },
   viewport: {
     /** geometry used when nothing can be measured yet */
