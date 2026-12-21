@@ -10,6 +10,7 @@ import { boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./
 import { initViewport, setRtl } from "./core/viewport";
 import { current, initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp, onGpuGone } from "./core/app";
+import { aheadAtRest } from "./core/ahead";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { installProbe } from "./core/probe";
@@ -27,6 +28,7 @@ import { session } from "./services/session";
 import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
+import { sapperOpen } from "./services/sapper";
 import { stakingOn } from "./services/staking";
 import { startReports } from "./services/errors";
 import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
@@ -125,6 +127,8 @@ async function main(): Promise<void> {
       void import("./screens/sheets/withdraw").catch(() => undefined);
       void import("./fx/portal").catch(() => undefined);
       fetchSheets();
+      // «Сапёр» shows «КАК ИГРАТЬ» at every entry: its letters and baked pictures are made while the home rests, a step a frame
+      if (sapperOpen()) void import("./screens/sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined);
       startReports();
     });
     // the demo opens the staking screen at once with ?open=staking, the profile with ?open=profile
