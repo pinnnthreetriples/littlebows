@@ -22,7 +22,7 @@ def _of(events: Recorder, name: str) -> list[dict]:
 
 
 class Fixed:
-    """The room's wheel stopping on the sector at `index` (350 stars at 7, 100 at 1: no empty sector)."""
+    """The room's wheel stopping on the sector at `index` (350 stars at 5, 100 at 0: no empty sector)."""
 
     def __init__(self, index: int) -> None:
         self.index = index
@@ -59,10 +59,10 @@ async def test_a_paid_spin_of_the_room_is_a_key_and_a_win(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2)
-    monkeypatch.setattr(room, "_RNG", Fixed(7))
+    monkeypatch.setattr(room, "_RNG", Fixed(5))
     body = {"request_id": "spin-req-0001"}
     assert (await web.post("/api/room/spin", headers=auth(), json=body)).status == 200
-    monkeypatch.setattr(room, "_RNG", Fixed(1))
+    monkeypatch.setattr(room, "_RNG", Fixed(0))
     body = {"request_id": "spin-req-0002"}
     assert (await web.post("/api/room/spin", headers=auth(), json=body)).status == 200
     assert _of(analytics_events, "room_spin") == [{"stars": 350}, {"stars": 100}]
