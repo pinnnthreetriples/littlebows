@@ -78,6 +78,10 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await tapText(page, /^САПЁР$/);
     await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
     const open = await take(page, SPAN);
+    // the stack grows before the way from the home is over (core/nav.ts `go`): on a slow runner the wipe still drew the home
+    // under it after SPAN (CI 2026-12-21: 60 draw calls), so the screen is counted once the way is over and it stands
+    await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
+    await settle(page);
     const withIt = await draws(page);
     await play(page);
     return { open, over: withIt - (await draws(page)) };
