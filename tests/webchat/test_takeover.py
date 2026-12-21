@@ -107,12 +107,8 @@ async def test_a_guests_link_opened_by_another_gives_the_site_no_session(
     moved = await site.get("/w/api/me", headers=_wcs(guest))
     assert moved.status == 401
     assert await moved.json() == {"error": "moved", "message": ""}
-    # The account's owner signs in to the site with the bot's one-time link, in Telegram.
-    (link,) = _login_links(calls[seen:], ADMIN)
-    resp = await site.post("/w/api/link", json={"token": link.split("#login=", 1)[1]})
-    assert resp.status == 200
-    me = await (await site.get("/w/api/me", headers=_wcs((await resp.json())["session"]))).json()
-    assert me["guest"] is False and me["name"] == "Таня"
+    # Telegram gives no way back to the site: the message calls to a free video in the game.
+    assert _login_links(calls[seen:], ADMIN) == []
 
 
 async def test_a_guests_code_does_not_open_the_account_it_moved_into(
