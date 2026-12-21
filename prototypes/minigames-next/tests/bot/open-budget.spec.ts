@@ -121,7 +121,9 @@ for (const o of OPENINGS) {
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
     expect(open.frames, "frames were drawn while it opened").toBeGreaterThan(5);
     expect.soft(open.canvases, `${line}\ncanvases made while it opens: a picture baked or a text drawn at the tap. Make it ahead (src/core/ahead.ts)`).toBeLessThanOrEqual(o.budget.canvases);
-    expect.soft(open.uploadMp, `${line}\nmegapixels sent to the graphics card while it opens: send them ahead (warm) and keep them through park`).toBeLessThanOrEqual(o.budget.uploadMp);
+    expect.soft(open.uploadPx, `${line}\npixels sent to the graphics card while it opens: send them ahead (warm) and keep them through park`).toBeLessThanOrEqual(Math.round(o.budget.uploadMp * 1e6));
+    if (!o.budget.uploadMp) expect.soft(open.uploads, `${line}\npictures sent to the graphics card while it opens`).toBe(0);
+    if (CPU) expect.soft(open.jsOver16, `${line}\nframes over 16.7 ms while it opens, the processor ×${CPU} slower: ${JSON.stringify(open.worst)}`).toBeLessThanOrEqual(o.budget.slowFrames);
     expect.soft(over, `${line}\ndraw calls it adds to the screen under it`).toBeLessThanOrEqual(o.budget.draws);
   });
 }

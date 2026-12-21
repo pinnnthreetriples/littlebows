@@ -1,6 +1,6 @@
 // The room scene's door on the home screen (and its flight into the room): layout, idle motion and the flight
 // timeline (design system; every value of its look lives here).
-import { ease, time } from "../tokens";
+import { time } from "../tokens";
 
 export const roomLook = {
   /** the room itself (old index.html?set=star&night=1: the game's wheel page in its night set, wheel/night.css) */
@@ -62,30 +62,6 @@ export const roomLook = {
       /** glints wander over the frame's rubies: this many at once, each one's life (s), its size in the picture's px,
        *  how many rubies it skips to the next, its quarter turn while it lives */
       twinkle: { n: 2, period: 2.4, size: 110, skip: 5, turn: 0.12 },
-    },
-    flight: {
-      /** the camera distance of the arrival: min(maxK, W / refW, H / refH) * margin */
-      maxK: 1.25, refW: 390, refH: 700, margin: 1.08,
-      lightY: 0.48, lightSize: 1.3,
-      /** the door lands this far below the middle (px * k) */
-      landY: 0.5, landDrop: 30,
-      restScale: 0.29,
-      bgIn: { duration: 0.35, ease: ease.out, at: 0 },
-      landPos: { duration: 0.5, ease: ease.pop, at: 0 },
-      landScale: { duration: 0.5, ease: ease.pop, at: 0 },
-      haloFlare: { scale: 2.6, duration: 0.3, ease: ease.out, at: 0.3 },
-      openAt: 0.7,
-      holeRestScale: 1,
-      holeShrink: { to: 0.2, duration: 0.25, ease: ease.in, at: 0.45 },
-      holeFade: { duration: 0.25, ease: ease.in, at: 0.45 },
-      seamWiden: { scale: 6, duration: 0.35, ease: ease.in, at: 0.45 },
-      /** a leaf turning on its hinge: its width shrinks to this */
-      leafTurn: { to: 0.02, duration: 0.7, ease: "power2.inOut" },
-      lightIn: { duration: 0.7, ease: ease.out },
-      rush: { scale: 4.4, duration: 0.6, ease: ease.in, gap: 0.4 },
-      hapticGap: 0.4,
-      coverGap: 0.9,
-      lightOut: { duration: 0.5, ease: ease.out, gap: 1.6 },
     },
   },
 } as const;

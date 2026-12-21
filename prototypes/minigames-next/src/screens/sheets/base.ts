@@ -437,13 +437,21 @@ export class Sheet {
     tl.to(this.dim, { alpha: 0, duration: time.sheetOut }, 0);
   }
 
+  /** `n` is somewhere inside this sheet */
+  private holds(n: Container): boolean {
+    for (let p = n.parent; p; p = p.parent) if (p === this.root) return true;
+    return false;
+  }
+
   private dispose(): void {
     for (const s of this.stops) s();
     for (const a of this.loops) a.kill();
     if (this.pageNode) stopTree(this.pageNode);
     gsap.killTweensOf([this.box, this.dim, this.ribbon, this.ribbon.scale, this.cross, this.cross.scale]);
     for (const n of this.kept) {
-      if (n.destroyed) continue;
+      // a kept node may be on the next sheet already (the window opened again while this one was falling): it is that sheet's now,
+      // with its tweens; taken out here, the new window stood empty
+      if (n.destroyed || !this.holds(n)) continue;
       stopTree(n);
       n.removeFromParent();
     }

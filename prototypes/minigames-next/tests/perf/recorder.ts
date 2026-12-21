@@ -20,6 +20,8 @@ export interface Opening {
   longMs: number;
   /** pictures sent to the graphics card: how many, megapixels, the biggest ones as "w×h" */
   uploads: number;
+  /** their pixels, whole (a budget is held against this: megapixels rounded to hundredths hide a small picture) */
+  uploadPx: number;
   uploadMp: number;
   uploadList: string[];
   /** canvases made (a baked picture or a text is one) and their megapixels */
@@ -148,7 +150,7 @@ function collect(span: number): Opening {
     jsMax: r1(Math.max(0, ...f.map((x) => x.js))), jsOver16: f.filter((x) => x.js > 16.7).length, jsOver33: f.filter((x) => x.js > 33.4).length,
     gapMax: r1(Math.max(0, ...gaps)), gapOver33: gaps.filter((g) => g > 33.4).length,
     longTasks: l.length, longMs: r1(l.reduce((s, x) => s + x.d, 0)),
-    uploads: u.length, uploadMp: mp(u), uploadList: [...u].sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12).map((x) => `${x.w}×${x.h}`),
+    uploads: u.length, uploadPx: u.reduce((n, x) => n + x.w * x.h, 0), uploadMp: mp(u), uploadList: [...u].sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12).map((x) => `${x.w}×${x.h}`),
     canvases: c.length, canvasMp: mp(c),
     drawsMax: Math.max(0, ...f.map((x) => x.draws)), drawsLast: f.length ? f[f.length - 1].draws : 0,
     worst: [...f].sort((a, b) => b.js - a.js).slice(0, 5).map((x) => [Math.round(x.t - from), r1(x.js), x.ups]),

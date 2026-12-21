@@ -39,7 +39,7 @@
     "ping_burns": "your 50% discount burns in 3 hours ⏳",
     "game_discount": "Valid for 24 hours on any number of regular videos.\n\n💡 The discount covers one whole purchase. On 1 video it saves {one}, on {count} videos — {many}. Take {count} or more!",
     "web": "🌐 Web version\n\nThis same bot in your browser, on your phone or computer. Purchases, archive and games are shared with Telegram.\n\nA sign-in code comes in handy when Telegram won't open: keep it safe.",
-    "web_moved": "✅ Your account from the website has moved to Telegram: purchases, tries and prizes are here now.\n\nTo continue in the browser, open the web version with the button below — the link works once.",
+    "web_moved": "✅ Your account from the website has moved to Telegram: purchases, tries and prizes are here now.\n\n🎬 You can get a video for free — tap the button below.",
     "web_not_moved": "This website account can't be moved: two website accounts have already been moved to your Telegram.\n\nContinue here in Telegram: purchases, games and the archive work the same way.",
     "web_video": "🎬 Your video is ready!\n\nYou can watch it in Telegram: tap the button below, the video is already waiting for you in the bot.\n\nThe bot won't open? Write to the manager and they will send the video personally.",
     "stars_bought": "✅ Stars have been added to your game balance!",
@@ -83,7 +83,8 @@
     "⭐ Пополнить": "⭐ Top up",
     "💸 Вывести": "💸 Withdraw",
     "▶️ Играть": "▶️ Play",
-    "🎡 Играть": "🎡 Play"
+    "🎡 Играть": "🎡 Play",
+    "🎁 Получить видео бесплатно": "🎁 Get a free video"
   },
   "messages": {
     "Этот промокод у тебя уже использован.": "You have already used this promo code.",

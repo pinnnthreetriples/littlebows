@@ -58,10 +58,13 @@ window or screen is not done until both know about it.
    in the frames of a screen's own way in (`navBusy()`).
 4. **It rests when hidden**: its tick is taken off, its tweens die with it (`Sheet.keep`, `stopTree`).
 5. **Register it** in `tests/perf/openings.ts` with a driver in `tests/bot/open-budget.spec.ts`. The budget of a new
-   opening is zero canvases and zero megapixels sent while it opens; `tests/unit/openings.test.ts` fails when a file
+   opening is zero canvases and not a pixel sent while it opens; `tests/unit/openings.test.ts` fails when a file
    that opens a sheet or is a scene is in neither list, and the list of unchecked old ones only shrinks.
 6. **Time it** before the pull request: `OPEN_CPU=4 npm run perf:open` (a real graphics card, the processor four
-   times slower) prints the longest frame of each opening. No frame over 16.7 ms; put the line in the pull request.
+   times slower) prints the longest frame of each opening and fails on a frame over 16.7 ms (`slowFrames`); put the
+   line in the pull request. CI does not time: a runner's software drawing says nothing about a phone.
+7. **It is opened again while it closes** in its test (0, 50, 150, 300 ms after the closing tap): a window that keeps
+   its lines shares them with its next opening, and the one that falls must leave them alone (`Sheet.keep`).
 
 `tests/unit/frame-guard.test.ts` reads every frame function (`frame`, `update`, `step`, `tick`, what is given to
 `onFrame`, `tick(` or `ticker.add`) and counts what the section «In the frame» forbids: `new`, array and object

@@ -36,7 +36,7 @@ describe("opening checks", () => {
     expect([...UNCHECKED, ...checked].filter((f) => !existsSync(join(SRC, f))), "a file that is gone").toEqual([]);
   });
   it("a budget is zero unless a dated ceiling says why not", () => {
-    const loose = OPENINGS.filter((o) => (o.budget.canvases > 0 || o.budget.uploadMp > 0) && !("ceiling" in o && /20\d\d-\d\d-\d\d/.test(String(o.ceiling))));
+    const loose = OPENINGS.filter((o) => (o.budget.canvases > 0 || o.budget.uploadMp > 0 || o.budget.slowFrames > 0) && !("ceiling" in o && /20\d\d-\d\d-\d\d/.test(String(o.ceiling))));
     expect(loose.map((o) => o.id)).toEqual([]);
   });
 });
