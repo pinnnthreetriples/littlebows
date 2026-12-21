@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.jackpot import ROW, Jackpot, JackpotHit
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.uow import Uow
@@ -28,7 +29,8 @@ def _play(game_id: int, n: int, at: datetime, user: int = PLAYER, **what: object
 
 async def _seed(maker: async_sessionmaker) -> None:
     """Two players. This week: 300 stars bought in two top-ups (one player's first, the other's
-    third), 100 spent on five plays, 40 on the chests, 150 won with one key, 500 taken out.
+    third), 100 spent on five plays, 40 on the chests, 150 won with one key, 50 with the jackpot,
+    500 taken out.
     Ten days ago: one more top-up, one more play."""
     now = utc_now()
     week, old = now - timedelta(days=2), now - timedelta(days=10)
@@ -47,6 +49,7 @@ async def _seed(maker: async_sessionmaker) -> None:
             (OTHER, -20, "spin", old),
             (PLAYER, -40, "chests", week),
             (PLAYER, 150, "win", week),
+            (PLAYER, 50, "jackpot", week),
             (PLAYER, -500, "withdraw", week),
         ]
         for user, amount, kind, at in moves:
@@ -64,6 +67,8 @@ async def _seed(maker: async_sessionmaker) -> None:
         for row in plays:
             uow.add(row)
         uow.add(RoomSpin(user_id=PLAYER, request_id="s1", prize_id=1, stars=150, created_at=week))
+        uow.add(JackpotHit(user_id=PLAYER, play_id=1, amount=50, created_at=week))
+        uow.add(Jackpot(id=ROW, pool=1200, reserve=300, seeded=1000))
         uow.add(Payout(user_id=PLAYER, amount=500, request_id="p1", status="sent", sent_at=week))
         uow.add(Payout(user_id=OTHER, amount=700, request_id="p2", status="new"))
         used = PromoCode(code="USED", percent=25, uses=1, owner_id=PLAYER)
@@ -90,7 +95,8 @@ async def test_the_week_is_counted_from_what_happened(
         "spent": 100,
         "chests": 40,
         "won": 150,
-        "return": 1.5,
+        "jackpot": 50,
+        "return": 2.0,
         "taken": 500,
         "cash_out": 500 / 300,
         "waiting": 700,
@@ -117,6 +123,7 @@ async def test_the_week_is_counted_from_what_happened(
     }
     assert body["room"] == {"spins": 1, "stars": 150, "average": 150.0}
     assert body["discounts"] == {"won": 2, "used": 1}
+    assert body["jackpot"] == {"hits": 1, "paid": 50, "pool": 1200, "reserve": 300, "seeded": 1000}
 
 
 async def test_a_longer_period_takes_the_older_moves_in(
