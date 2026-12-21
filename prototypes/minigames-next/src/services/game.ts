@@ -88,11 +88,14 @@ export const methods = () => state?.tries.methods ?? ["stars"];
  * percent, its end on this page's clock (performance.now() in seconds) and what it is for (`scope`, "video": the regular
  * videos; null when the server did not say). One source for the home's plate and the «ЛИЧНАЯ СКИДКА» sheet. */
 export interface Offer { pct: number; end: number; scope: string | null; unit: number | null }
-/** The shop's price of one video in stars for the discount window: the offer's, else the price the wheel's own video
- * prizes carry (an offer without counts: the bot's name was not known to the server); 0: no star price anywhere. */
+/** The shop's price of one video in stars for the discount window: the offer's, else in the owner's practice the shop's own
+ * (a practice win reaches no server and brings no offer: the window had no price row and no struck-out price, owner
+ * 2026-12-21), else the price the wheel's own video prizes carry (an offer without counts: the bot's name was not known
+ * to the server); 0: no star price anywhere. */
 export function videoUnit(): number {
   const u = getOffer()?.unit;
   if (u) return u;
+  if (practice && practiceInfo.video_stars > 0) return practiceInfo.video_stars;
   for (const s of sectors) if (s.prize.kind === "video" && s.prize.n > 0 && s.prize.priceStars) return s.prize.priceStars / s.prize.n;
   return 0;
 }
@@ -263,12 +266,14 @@ export function takeHeld(): { play: Play; prize: Prize } | null {
 
 // ---- «👑 Режим владельца» (owner 2026-12-18): the owner spins the real wheels on the page alone, as the demo does ----
 // No play, spin, chest or deck reaches the server while it is on, so nothing is spent, given or counted; the server is only
-// asked for real blurred pieces and the chests' price (webapp/admin_practice.py, an admin's endpoint). The owner picks the
+// asked for real blurred pieces, the chests' price and the shop's video price (webapp/admin_practice.py, an admin's endpoint). The owner picks the
 // sector a wheel stops on (a tap on it; another tap: chance again). Only the owner may switch it on; the numbers the page
 // shows meanwhile are its own, and the server's come back when it is switched off.
 const PRACTICE_KEY = "lbPractice";
 let practice = false;
-let practiceInfo: { peeks: string[]; chest_price: number } = { peeks: [], chest_price: 0 };
+/** what the practice asks the server for: real blurred pieces, the chests' price, the shop's price of one video in stars */
+type PracticeInfo = { peeks: string[]; chest_price: number; video_stars: number };
+let practiceInfo: PracticeInfo = { peeks: [], chest_price: 0, video_stars: 0 };
 const picks = { wheel: null as number | null, room: null as number | null };
 const practiceSubs = new Set<(on: boolean) => void>();
 /** The owner's practice is on. */
@@ -284,8 +289,12 @@ export function pickSector(w: "wheel" | "room", i: number): number | null {
   return picks[w];
 }
 async function practiceLoad(): Promise<void> {
-  if (DEMO) return;
-  practiceInfo = await call<{ peeks: string[]; chest_price: number }>("/api/admin/practice").catch(() => practiceInfo);
+  if (DEMO) {
+    practiceInfo = { ...practiceInfo, video_stars: DEMO_VIDEO_STARS };
+    return;
+  }
+  const got = await call<Partial<PracticeInfo>>("/api/admin/practice").catch(() => null);
+  if (got) practiceInfo = { peeks: got.peeks ?? [], chest_price: got.chest_price ?? 0, video_stars: got.video_stars ?? 0 };
 }
 /** Switches the practice; only for the owner. Off: the server's numbers are read again and a made-up deck is dropped. */
 export async function setPractice(on: boolean): Promise<void> {
