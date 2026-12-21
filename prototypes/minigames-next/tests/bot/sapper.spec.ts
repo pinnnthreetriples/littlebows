@@ -94,3 +94,29 @@ test("left after the first hat: the prize is the player's, its deck opens at the
   await expect.poll(async () => await state(page), { timeout: 10_000 }).toBeUndefined();
   await expect.poll(async () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth()), { timeout: 20_000 }).toBeGreaterThan(2);
 });
+
+// «?» tapped while «КАК ИГРАТЬ» is still falling: the lines are the same objects in both windows (made once, kept), and the falling
+// one took them out of the new one when its fall ended. The new window stood with its frame and title only.
+for (const wait of [0, 50, 150, 300]) {
+  test(`the rules opened again ${wait} ms after «ИГРАТЬ»: the lines and the button are there`, async ({ page }) => {
+    await start(page);
+    await openGame(page);
+    await home(page);
+    await tapText(page, /^САПЁР$/);
+    await tapText(page, /^ИГРАТЬ$/);
+    const help = await page.evaluate(() => {
+      interface N { label?: string; children?: N[]; getBounds(): { x: number; y: number; width: number; height: number } }
+      const find = (n: N): N | null => (n.label === "help" ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
+      const b = find((window as unknown as { __probe: { stage(): N } }).__probe.stage())!.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
+      return { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 };
+    });
+    await page.waitForTimeout(wait);
+    await page.mouse.click(help.x, help.y);
+    // the first window's fall is long over, the second one stands whole
+    await page.waitForTimeout(1500);
+    const seen = (await texts(page)).filter((t) => !t.off).map((t) => t.text);
+    expect(seen, "the window is open").toContain("КАК ИГРАТЬ");
+    expect(seen, "its button").toContain("ИГРАТЬ");
+    expect(seen.length, `its lines: ${seen.join(" | ")}`).toBeGreaterThan(8);
+  });
+}

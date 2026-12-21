@@ -89,7 +89,6 @@ export async function land(wheel: WheelView, index: number, prize: Prize, fx: Em
   S.mode = miss ? "idle" : "win";
   S.lamps = miss ? "idle" : "win";
   gsap.to(S, { glow: P.glow.to, duration: P.glow.duration, ease: ease.out });
-  gsap.to(S, { dim: P.dim.to, duration: P.dim.duration, ease: ease.wave });
   if (!miss) {
     gsap.fromTo(S, { pop: 0 }, { pop: P.pop.to, duration: P.pop.duration, ease: P.pop.ease });
     sparks(fx, at.x, at.y, P.sparks.count, P.sparks.speed);

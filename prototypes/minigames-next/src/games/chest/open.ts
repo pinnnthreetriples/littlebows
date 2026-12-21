@@ -13,7 +13,7 @@ import { palette } from "../../design/tokens";
 import { enterBlue } from "../../fx/portal";
 import { chestsOf, last } from "../../services/game";
 import { roomKnown } from "./known";
-import { firstKey } from "./firstKey";
+import { enterFirstKey } from "../../fx/firstKey";
 import { openChest, type ChestEnd } from "./scene";
 import { openTrio } from "./trio";
 
@@ -61,7 +61,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       await acquire("room", "home", undefined, true);
       void ready("room", { portal: true });
       // the first key's scene takes the chest down first; the blue lets the summary stand under it, and takes it down once it covers the screen
-      const way = !known && r.from ? await (end.dispose(), firstKey(L.width, L.height, r.from)) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 }, () => end?.dispose());
+      const way = !known && r.from ? await enterFirstKey(L, r.from, () => end?.dispose()) : await enterBlue(L, r.from ?? { x: L.width / 2, y: L.height / 2 }, () => end?.dispose());
       try {
         await go("room", { portal: true }, way);
         entered = true;

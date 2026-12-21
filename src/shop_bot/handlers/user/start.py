@@ -7,7 +7,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.handlers.context import Ctx, make_ctx, run
 from shop_bot.handlers.ui import reply_hint
 from shop_bot.handlers.user.navigation import CLIENT_HINT
-from shop_bot.handlers.user.web import NOT_MOVED, send_sign_in
+from shop_bot.handlers.user.web import NOT_MOVED, send_moved
 from shop_bot.services.commands import START_WORDS
 from shop_bot.services.i18n import t
 from shop_bot.services.newbie_offer import START as OFFER_START
@@ -88,7 +88,7 @@ async def _adopt(message: Message, data: dict[str, object], args: str) -> None:
     await run(message, ctx, "main" if record.lang else "language", fresh=True)
     if guest_id is not None and merged is Merged.MOVED:
         await adopted(ctx.bot, guest_id, ctx.user_id)
-        await send_sign_in(ctx)
+        await send_moved(ctx)
 
 
 async def _open_web_play(message: Message, data: dict[str, object], args: str) -> None:
