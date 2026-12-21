@@ -32,6 +32,7 @@ import { killDeep, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
 import { askBar, buyBar, cross, priceTags, restBar, rubyChests, ungild, type Bar } from "./saleParts";
+import { SwapPrice } from "./salePrice";
 import type { SummaryResult } from "./summary";
 import { trioLayout } from "./trioLayout";
 import { chests as makeChests, exits as makeExits, stage } from "./trioParts";
@@ -96,15 +97,22 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     let entrance: gsap.core.Timeline | null = run(() => {
       const tl = enter({ scenery, rays, title, row, hint, bar: start.bar, rk: lay.rk, hintY: lay.hintY }, run, sways);
       tl.to(x.node, { alpha: 1, duration: time.medium3 }, SM.crossAt);
-      // the prices come under their chests with the buttons; then one by one, left to right, each is struck and turns
-      // into the discounted one, and last the total on the button
-      let n = 0;
+      // the prices come under their chests with the buttons; then one at a time, left to right, each steps forward, is
+      // struck and turns into the discounted one, and last the total on the button
+      const F = SM.focus, step = SwapPrice.lands + SM.beat;
+      let at = M.at.buttons + SM.strike.after;
       tags.forEach((g, i) => {
         if (was.includes(i)) return;
-        tl.to(g.node, { alpha: 1, duration: SM.tagIn, ease: ease.out }, M.at.buttons + i * SM.tagStep);
-        g.price.play(tl, M.at.buttons + SM.strike.after + n++ * SM.strikeStep);
+        const { node } = g, k = node.scale.x, y = node.y;
+        tl.to(node, { alpha: 1, duration: SM.tagIn, ease: ease.out }, M.at.buttons + i * SM.tagStep);
+        tl.to(node.scale, { x: k * F.scale, y: k * F.scale, duration: F.inFor, ease: F.inEase }, at - F.inFor);
+        tl.to(node, { y: y + F.lift, duration: F.inFor, ease: F.inEase }, at - F.inFor);
+        g.price.play(tl, at);
+        tl.to(node.scale, { x: k, y: k, duration: F.outFor, ease: F.outEase }, at + SwapPrice.lands);
+        tl.to(node, { y, duration: F.outFor, ease: F.outEase }, at + SwapPrice.lands);
+        at += step;
       });
-      for (const p of start.prices ?? []) p.play(tl, M.at.buttons + SM.strike.after + n * SM.strikeStep);
+      for (const p of start.prices ?? []) p.play(tl, at);
       // the chests bought before the page was opened again open as it comes in
       if (was.length) tl.add(() => land(sale), M.at.buttons);
       return tl;

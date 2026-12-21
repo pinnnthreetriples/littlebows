@@ -34,6 +34,9 @@ export class SwapPrice implements Line {
     this.now.visible = false;
   }
 
+  /** from the start of `play` to the moment the discounted price lands (s) */
+  static readonly lands = K.line + K.hold + K.landAt;
+
   /** the change on `tl` from `at` (s); once only: a bar shown again keeps the discounted price */
   play(tl: gsap.core.Timeline, at: number): void {
     if (this.played) return;

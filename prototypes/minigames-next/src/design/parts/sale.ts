@@ -20,10 +20,13 @@ export const saleLook = {
   },
   motion: {
     /** a bar of buttons swaps in `swap` s (the old one fades, the new one rises); the prices under the chests come in
-     *  `tagIn` s, `tagStep` s apart, and go in `tagOut` s when theirs is bought. Their strikes go one by one, left to right,
-     *  `strikeStep` s apart (a line is drawn before the next starts), then the total on the button (owner 2026-12-21: «с лево
-     *  на право по очереди … и в конце зачёркивается на кнопке как итоговая стоимость») */
-    swap: time.medium3, tagIn: time.medium3, tagStep: time.short2, tagOut: time.medium2, strikeStep: time.long2,
+     *  `tagIn` s, `tagStep` s apart, and go in `tagOut` s when theirs is bought. Their strikes go one at a time, left to
+     *  right, then the total on the button (owner 2026-12-21: «с лево на право по очереди … и в конце зачёркивается на
+     *  кнопке как итоговая стоимость»; then «слишком быстрая, глаз не успевает»): the next starts only `beat` s after the
+     *  new price of the one before has landed. The price being changed steps forward: it grows to `focus.scale` and rises
+     *  `focus.lift` px in `focus.inFor` s, and settles back in `focus.outFor` s once its new price is there */
+    swap: time.medium3, tagIn: time.medium3, tagStep: time.short2, tagOut: time.medium2, beat: time.medium2,
+    focus: { scale: 1.14, lift: -5, inFor: time.medium2, outFor: time.long1, inEase: ease.out, outEase: ease.pop },
     /** the cross pops in `crossAt` s into the entrance (it flips as the win window's: winLook.motion.close) */
     crossAt: 1,
     /** the price in a buying button's pocket (games/chest/salePrice.ts), `after` s once its bar has risen: a line strikes
@@ -31,9 +34,9 @@ export const saleLook = {
      *  `shrink` and fades, and `landAt` s after that the discounted price slams in (fading in for `inFor`), its star
      *  spinning in from `turn` degrees */
     strike: {
-      after: time.medium2, line: time.medium3, lineEase: ease.inOut, dim: 0.5, dimFor: time.short4,
-      hop: 1.08, hopFor: time.short3, hopEase: ease.out, hold: time.medium3,
-      sink: 9, shrink: 0.78, sinkFor: time.medium2, sinkEase: ease.in, landAt: time.short2, inFor: time.short3,
+      after: time.medium2, line: time.long2, lineEase: ease.inOut, dim: 0.45, dimFor: time.medium1,
+      hop: 1.08, hopFor: time.short4, hopEase: ease.out, hold: time.long1,
+      sink: 9, shrink: 0.78, sinkFor: time.medium3, sinkEase: ease.in, landAt: time.short3, inFor: time.short4,
       star: { turn: -120, duration: time.long1, ease: ease.popStrong, turnEase: ease.outStrong },
     },
   },
