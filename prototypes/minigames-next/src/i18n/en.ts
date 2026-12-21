@@ -45,6 +45,7 @@ const en: Messages = {
   "win.triesLeft": "Spins left: {n}",
   "win.starsTotal": "On your account: {n}",
   "win.howMany": "HOW MANY VIDEOS?",
+  "win.pricesWith": "PRICES WITH YOUR −{n}%",
   "win.open": "OPEN THE CHEST",
   "win.open.short": "OPEN",
   "win.again": "SPIN AGAIN",

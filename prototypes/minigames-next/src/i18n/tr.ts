@@ -45,6 +45,7 @@ const tr: Messages = {
   "win.triesLeft": "Kalan çevirme: {n}",
   "win.starsTotal": "Hesabında: {n}",
   "win.howMany": "KAÇ VİDEO?",
+  "win.pricesWith": "FİYATLAR −%{n} İLE",
   "win.open": "SANDIĞI AÇ",
   "win.open.short": "AÇ",
   "win.again": "TEKRAR ÇEVİR",
