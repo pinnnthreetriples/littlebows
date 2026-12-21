@@ -246,6 +246,7 @@
     "До вывода не хватает {count} ★": "Faltan {count} ★ para retirar",
     "Окно вывода — целое число дней от 1 до {max}.": "La ventana de retiro es un número entero de días de 1 a {max}.",
     "Минимум для вывода — целое число звёзд от 1 до {max}.": "El mínimo de retiro es un número entero de estrellas de 1 a {max}.",
+    "Порог пополнений и потолок без пополнения — целые числа звёзд от 0 до {max}.": "El umbral de recargas y el tope sin recargas son números enteros de estrellas de 0 a {max}.",
     "Вывод пока недоступен: окно ещё не закончилось.": "El retiro aún no está disponible: la ventana no ha terminado.",
     "Для вывода нужно не меньше {count} звёзд.": "Para retirar hacen falta al menos {count} estrellas.",
     "⏳ Прошло {days} {word}.\n\n": "⏳ Han pasado {days} d.\n\n",
