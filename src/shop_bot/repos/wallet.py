@@ -147,6 +147,13 @@ class WalletRepo:
             stmt = stmt.where(StarMove.id < before)
         return list(await self.session.scalars(stmt.order_by(StarMove.id.desc()).limit(limit)))
 
+    async def bought_total(self, user_id: int) -> int:
+        """The stars the player bought in all (the ledger's «topup» rows)."""
+        stmt = select(func.coalesce(func.sum(StarMove.amount), 0)).where(
+            StarMove.user_id == user_id, StarMove.kind == "topup"
+        )
+        return int(await self.session.scalar(stmt) or 0)
+
     async def won_total(self, user_id: int) -> int:
         stmt = select(func.coalesce(func.sum(StarMove.amount), 0)).where(
             StarMove.user_id == user_id, StarMove.kind.in_(("win", "jackpot"))

@@ -19,9 +19,12 @@ interface Draft {
   packs: number[];
   withdraw_days: number;
   withdraw_min: number;
+  top_deposit: number;
+  free_cap: number;
 }
 const draftOf = (r: RoomState): Draft => ({
   sectors: r.sectors.map((s) => ({ stars: s.stars, weight: s.weight })), spin_price: r.spin_price, packs: [...r.packs], withdraw_days: r.withdraw_days, withdraw_min: r.withdraw_min,
+  top_deposit: r.top_deposit, free_cap: r.free_cap,
 });
 
 /** Builds the tab from the server's answer ({ sectors, spin_price, packs, withdraw_days, withdraw_min, limits }). */
@@ -140,6 +143,10 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     page.group(col, tk("editor.roomSpin"), (c, rw) => {
       page.number(c, rw, { id: "price", title: tk("editor.price"), sheet: tk("editor.priceShort"), hint: tk("editor.hintPrice"), value: d.spin_price, min: 1, max: L.price_max, set: (n) => ((d.spin_price = n), render()) });
       c.put(infoRow(rw, tk("editor.avg"), tk("editor.avgOf", { n: one(d.sectors.reduce((a, s) => a + (sum ? (s.stars * s.weight) / sum : 0), 0)) })));
+    });
+    page.group(col, tk("editor.roomTop"), (c, rw) => {
+      page.number(c, rw, { id: "topDeposit", title: tk("editor.topDeposit"), sheet: tk("editor.topDepositShort"), hint: tk("editor.hintTopDeposit"), value: d.top_deposit, min: 0, max: L.stars_max, mid: true, set: (n) => ((d.top_deposit = n), render()) });
+      page.number(c, rw, { id: "freeCap", title: tk("editor.freeCap"), sheet: tk("editor.freeCapShort"), hint: tk("editor.hintFreeCap"), value: d.free_cap, min: 0, max: L.stars_max, mid: true, set: (n) => ((d.free_cap = n), render()) });
     });
     page.group(col, tk("editor.roomPacks"), packs, { hint: tk("editor.hintPacks") });
     page.group(col, tk("editor.roomWithdraw"), (c, rw) => {
