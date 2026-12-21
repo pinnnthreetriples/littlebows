@@ -26,6 +26,7 @@ import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 import { askSure } from "./editor/ask";
 import { clear, segments, tk } from "./editor/kit";
+import { buildMoney } from "./editor/money";
 import { buildNewbies } from "./editor/newbies";
 import type { Host, Tab } from "./editor/page";
 import { buildRoom } from "./editor/room";
@@ -35,10 +36,10 @@ import { buildWheel } from "./editor/wheel";
 const E = editorLook.px, L = profileLook.layout, M = profileLook.motion;
 
 interface Data { room: RoomState; editor: EditorState }
-type TabId = "wheel" | "room" | "newbies" | "settings";
+type TabId = "wheel" | "room" | "newbies" | "settings" | "money";
 const TABS: { id: TabId; text: string }[] = [
   { id: "wheel", text: "editor.tabWheel" }, { id: "room", text: "editor.tabRoom" },
-  { id: "newbies", text: "editor.tabNewbies" }, { id: "settings", text: "editor.tabSettings" },
+  { id: "newbies", text: "editor.tabNewbies" }, { id: "settings", text: "editor.tabSettings" }, { id: "money", text: "editor.tabMoney" },
 ];
 
 const GUARD = "editor-unsaved";
@@ -164,6 +165,7 @@ class Editor implements Scene {
       room: () => buildRoom(d.room, this.cw, host),
       newbies: () => buildNewbies(d.editor.scenarios, this.cw, host),
       settings: () => buildSettings(d.editor, this.cw, host),
+      money: () => buildMoney(this.cw, host),
     };
     this.at = id;
     const now = (this.made[id] ??= build[id]());
