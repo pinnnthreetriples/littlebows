@@ -13,6 +13,7 @@ export const GAMES_PATH = "/api/admin/games";
 export const SETTINGS_PATH = "/api/admin/settings";
 export const SCENARIOS_PATH = "/api/admin/scenarios";
 export const SAMPLES_PATH = "/api/admin/samples";
+export const ECONOMY_PATH = "/api/admin/economy";
 
 let transport: Transport | null = null;
 /** Demo only: answers instead of the server. */
@@ -116,6 +117,22 @@ export interface RoomState {
   withdraw_days: number;
   withdraw_min: number;
   limits: RoomLimits;
+}
+
+/** The plays of one kind of try in the period, and what they gave; `hit`: the share that gave anything (null: no plays). */
+export interface EconomyPlays { plays: number; players: number; hit: number | null; video: number; tries: number; discount: number; empty: number }
+/** «ДЕНЬГИ»: what the games took and gave in the last `days` days (services/games/economy_report.py). Stars everywhere;
+ *  `return` is won / spent, `cash_out` is taken out / bought (null while there is nothing to divide by). */
+export interface EconomyReport {
+  days: number;
+  money: {
+    bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chests: number; won: number;
+    return: number | null; taken: number; cash_out: number | null; waiting: number; held: number; held_out: number;
+  };
+  paid: EconomyPlays;
+  free: EconomyPlays;
+  room: { spins: number; stars: number; average: number | null };
+  discounts: { won: number; used: number };
 }
 
 export const kindOf = (p: Prize): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? "discount" : "empty");
