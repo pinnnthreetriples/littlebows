@@ -82,6 +82,15 @@ export type PayoutPreset = "hard" | "balance" | "generous";
 export interface Payout {
   rtp: number | null; hit: number; jackpot: number; preset: PayoutPreset | null;
   presets: Record<PayoutPreset, [number, number]>; ranges: { rtp: [number, number]; hit: [number, number] };
+  stoploss: Stoploss;
+}
+/** The weekly correction of the paid wheel (services/games/stoploss.py): its switch; the `factor` the videos' weights for bought
+ *  tries are multiplied by now (1: as set); the last recounts, newest first (`fact`: the stars really given back per star spent
+ *  in that week, null: nothing was spent; `target`: what the wheel was set to give). Weeks with fewer than `min_plays` bought
+ *  plays are not judged. */
+export interface Stoploss {
+  enabled: boolean; factor: number; min_plays: number; days: number;
+  last: { at: string; plays: number; spent: number; paid_out: number; fact: number | null; target: number; factor: number }[];
 }
 export interface GameInfo {
   id: number;
