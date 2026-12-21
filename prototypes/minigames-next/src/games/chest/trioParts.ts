@@ -81,11 +81,17 @@ function keyLine(): Line {
 
 export interface Buttons { bar: Container; lamps: LampButton[]; sell: LampButton; all: LampButton }
 
+/** the glass of a lamp button in `box` that a pocket `lineW` wide leaves to the word */
+export function pocketRoom(box: Box, lineW: number): number {
+  const F = uiLook.lampButton.frame;
+  return box.w - 2 * F.glassX * F.h * box.h - (lineW + 2 * uiLook.tag.pad) - PK.end - PK.gap - PK.start;
+}
+
 /** a lamp button with what it costs or gives in a pocket at the end of its glass, the word in the middle of what is left */
 export function pocketButton(text: string, box: Box, violet: boolean, line: Line, fn: () => void): LampButton {
   const F = uiLook.lampButton.frame;
   const gw = box.w - 2 * F.glassX * F.h * box.h, pw = line.w + 2 * uiLook.tag.pad;
-  const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - PK.end - PK.gap - PK.start });
+  const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: pocketRoom(box, line.w) });
   b.position.set(box.x, box.y);
   const gy = b.glass.y, ph = Math.min(uiLook.tag.h, b.glass.height - PK.pad), px = gw / 2 - PK.end - pw / 2, pocket = new Container({ label: "pocket" });
   // the rim lies on the box's edge, half of it outside: the plate is that much bigger
