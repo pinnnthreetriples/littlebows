@@ -5,12 +5,12 @@ import pytest
 
 from shop_bot.db.models.games import GamePrize
 from shop_bot.handlers.admin.admin_lists import prize_icons
-from shop_bot.handlers.admin.game_ask import parse_prize, prize_line, videos_word
+from shop_bot.handlers.admin.game_ask import coupon_asked, parse_prize, prize_line, videos_word
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import editor
+from shop_bot.services.games import editor, prize_rules
 from shop_bot.services.games.policy import Caps, Standing, odds
-from shop_bot.services.games.pool import Pool
+from shop_bot.services.games.pool import Pool, sector_groups
 from shop_bot.services.games.prize import label_of, prize_label, prize_name
 from shop_bot.services.games.roll import GEM_BUCKETS, pick_prize
 from shop_bot.services.games.scenarios import EMPTY, TRY1, VIDEO, prize_for
@@ -131,10 +131,10 @@ async def test_the_editor_makes_a_prize_a_discount_and_back(uow: Uow) -> None:
 @pytest.mark.parametrize(
     ("videos", "tries", "discount", "said"),
     [
-        (1, 0, 25, editor.ONE_KIND),
-        (0, 1, 25, editor.ONE_KIND),
-        (0, 0, 91, editor.DISCOUNT_RANGE),
-        (0, 0, 100, editor.DISCOUNT_RANGE),
+        (1, 0, 25, prize_rules.ONE_KIND),
+        (0, 1, 25, prize_rules.ONE_KIND),
+        (0, 0, 91, prize_rules.DISCOUNT_RANGE),
+        (0, 0, 100, prize_rules.DISCOUNT_RANGE),
     ],
 )
 async def test_the_editor_refuses_two_kinds_and_a_percent_out_of_range(
@@ -157,3 +157,27 @@ async def test_an_enabled_game_keeps_its_empty_prize_and_its_videos(uow: Uow) ->
     with pytest.raises(Notice, match="приз с видео"):
         await editor.edit_prize(uow, video, discount=25)
     assert (empty.discount_pct, video.discount_pct) == (0, 0)
+
+
+def test_the_admin_types_a_coupon_apart_from_the_chests() -> None:
+    assert parse_prize("купон 25") == (0, 0, 25) and coupon_asked(" Купон 25")
+    assert not coupon_asked("скидка 25") and not coupon_asked("25%")
+    assert videos_word(0, 0, 25, coupon=True) == "купон 25%"
+    assert prize_line(0, 8, 100, None, 0, True, 25, coupon=True) == "Купон 25% · вес 8 · 8.0%"
+    with using("ru"):
+        assert prize_name(0, 0, 25, coupon=True) == "Купон 25%"
+
+
+async def test_a_coupon_and_the_chests_of_one_percent_are_two_sectors(uow: Uow) -> None:
+    _, tier_id = await _setup(uow, prizes=((2, 1), (0, 5)))
+    chests = await editor.add_prize(uow, 0, 8, discount=25)
+    coupon = await editor.add_prize(uow, 0, 4, discount=25, coupon=True)
+    assert (chests.coupon, coupon.coupon) == (False, True)
+    groups = sector_groups(await uow.games.prizes(tier_id))
+    assert [g[0].id for g in groups if g[0].discount_pct] == [chests.id, coupon.id]
+    await editor.edit_prize(uow, chests, coupon=True)  # the chests become a coupon
+    assert chests.coupon is True
+    await editor.edit_prize(uow, chests, tries=1)  # no discount, no coupon
+    assert (chests.coupon, chests.discount_pct) == (False, 0)
+    plain = await editor.add_prize(uow, 0, 3, coupon=True)  # a coupon of nothing is no coupon
+    assert plain.coupon is False

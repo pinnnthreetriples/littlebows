@@ -20,7 +20,8 @@ The body of `editor_state` (GET /api/admin/editor):
              playable (false: nothing the archive can pay out is worth opening, so the players
              do not see the games),
              prizes[]: id, videos, tries (how many tries the prize adds, then videos is 0),
-             discount (the percent off regular videos the prize gives; 0: none), weight,
+             discount (the percent off regular videos the prize gives; 0: none), coupon (the
+             discount comes as the 24-hour coupon, not as the chests at once), weight,
              paid_weight (the weight for a bought try; 0: never with one),
              title (the owner's Russian name or null), name (as the player sees it),
              active (the archive can pay it out: false means the players' wheel hides it),
@@ -43,7 +44,7 @@ from shop_bot.services.games import first_paid, payout, stoploss, tries
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors, sapper_on
 from shop_bot.services.games.limits import WEEK, caps
-from shop_bot.services.games.pool import WHEEL_SECTORS, Pool, kind_of, sectors_over, within_stock
+from shop_bot.services.games.pool import WHEEL_SECTORS, Pool, sector_key, sectors_over, within_stock
 from shop_bot.services.games.prize import label_of
 from shop_bot.services.games.reminder import reminder_hour
 from shop_bot.services.games.roll import gems
@@ -57,6 +58,7 @@ def _prize_json(prize: GamePrize, total: int, pool: Pool, active: bool) -> dict[
         "videos": prize.videos_count,
         "tries": prize.tries_count,
         "discount": prize.discount_pct,
+        "coupon": bool(prize.discount_pct and prize.coupon),
         "weight": prize.weight,
         "paid_weight": prize.paid_weight,
         "title": prize.title,
@@ -91,7 +93,7 @@ async def pool_json(uow: Uow) -> dict[str, Any]:
     return {
         "min_sectors": await min_sectors(uow),
         "sectors_max": WHEEL_SECTORS,
-        "sectors_over": sectors_over([kind_of(p) for p in prizes]),
+        "sectors_over": sectors_over([sector_key(p) for p in prizes]),
         "average": averages.videos_per_play,
         "tries_per_play": averages.tries_per_play,
         "per_free_try": averages.videos_per_free_try,

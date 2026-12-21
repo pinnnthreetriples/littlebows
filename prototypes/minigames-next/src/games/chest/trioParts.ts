@@ -66,8 +66,8 @@ const PK = L.pocket, KEY = L.line;
 
 /** what a choice gives or costs, as a line of its own: the price «120» with the star (the common Price) or «+1» and the key.
  *  Origin: its middle; `w` its width */
-interface Line { node: Container; w: number }
-function priceLine(value: number): Line {
+export interface Line { node: Container; w: number }
+export function priceLine(value: number): Line {
   const p = new Price(num(value));
   return { node: p, w: p.textWidth };
 }
@@ -82,7 +82,7 @@ function keyLine(): Line {
 export interface Buttons { bar: Container; lamps: LampButton[]; sell: LampButton; all: LampButton }
 
 /** a lamp button with what it costs or gives in a pocket at the end of its glass, the word in the middle of what is left */
-function pocketButton(text: string, box: Box, violet: boolean, line: Line, fn: () => void): LampButton {
+export function pocketButton(text: string, box: Box, violet: boolean, line: Line, fn: () => void): LampButton {
   const F = uiLook.lampButton.frame;
   const gw = box.w - 2 * F.glassX * F.h * box.h, pw = line.w + 2 * uiLook.tag.pad;
   const b = new LampButton(text, box.w, { violet, onTap: fn, h: box.h, fit: gw - pw - PK.end - PK.gap - PK.start });

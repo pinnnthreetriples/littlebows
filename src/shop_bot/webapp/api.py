@@ -115,7 +115,8 @@ async def get_last_play(request: web.Request) -> web.Response:
     new = await new_game.is_open(request[UOW], request[IS_ADMIN])
     body = await last_play_json(request[UOW], request[USER_ID], now, new)
     if body is not None:
-        body["offer"] = await _offer(request, body["play_id"], body["discount"])
+        coupon = body["discount"] if body["coupon"] else 0
+        body["offer"] = await _offer(request, body["play_id"], coupon)
     return web.json_response(body)
 
 
@@ -186,6 +187,7 @@ async def _prize_event(uow: Uow, user_id: int, game_id: int, result: PlayResult)
     (`stars_move`): the economy's sums must agree. Its star cost is `stars_move` «spin»."""
     game = await uow.games.game(game_id)
     kind = "video" if result.videos else "discount" if result.discount else "empty"
+    kind = "coupon" if kind == "discount" and result.coupon else kind
     kind = "ticket" if kind == "empty" and result.tries else kind
     props: dict[str, analytics.Value] = {"game": game.kind if game else "unknown", "prize": kind}
     props |= {"videos": result.videos, "tries": result.tries, "discount": result.discount}
@@ -200,7 +202,7 @@ async def _after_play(request: web.Request, game_id: int, result: PlayResult) ->
         await uow.site.mark_played(result.play_id)
     if result.order_id is not None and not result.held:
         _deliver_later(request, user_id, result.order_id, result.offer)
-    if result.discount:
+    if result.discount and result.coupon:
         _announce_later(request, user_id, result.play_id)
     await _prize_event(uow, user_id, game_id, result)
 
@@ -244,8 +246,9 @@ async def post_play(request: web.Request) -> web.Response:
     if not result.replayed:
         await _after_play(request, game_id, result)
     body = await play_json(uow, result, new_game=new)
-    won = result.videos or result.discount
-    body["offer"] = await _offer(request, result.play_id, result.discount) if won else None
+    coupon = result.discount if body["coupon"] else 0  # a discount's chests offer no coupon
+    won = result.videos or coupon
+    body["offer"] = await _offer(request, result.play_id, coupon) if won else None
     return web.json_response(body)
 
 

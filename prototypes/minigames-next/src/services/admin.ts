@@ -33,12 +33,14 @@ export { wording } from "./api";
 /** 401 and 403 are «not the owner». */
 export const notOwner = (e: unknown): boolean => e instanceof ApiError && (e.status === 401 || e.status === 403);
 
-export type PrizeKind = "videos" | "tries" | "discount" | "empty";
-/** The four kinds of a prize: exactly one is on. `def` is the amount a prize gets when it is switched to this kind. */
+export type PrizeKind = "videos" | "tries" | "discount" | "coupon" | "empty";
+/** The kinds of a prize: exactly one is on. `def` is the amount a prize gets when it is switched to this kind. «Скидка» gives
+ *  three chests with the percent off at once, «Купон» the same percent as a 24-hour coupon (both are the server's `discount`). */
 export const PRIZE_KINDS: Record<PrizeKind, { def: number; max: number }> = {
   videos: { def: 1, max: 100 },
   tries: { def: 1, max: 100 },
   discount: { def: 10, max: 90 },
+  coupon: { def: 10, max: 90 },
   empty: { def: 0, max: 0 },
 };
 export const WEIGHT = { min: 1, max: 100 };
@@ -54,6 +56,8 @@ export interface Prize {
   videos: number;
   tries: number;
   discount: number;
+  /** the discount comes as the 24-hour coupon, not as the chests */
+  coupon: boolean;
   weight: number;
   paid_weight: number;
   /** false: the archive has too few videos to pay it out, so the players' wheel hides it */
@@ -157,11 +161,16 @@ export interface EconomyReport {
   free: EconomyPlays;
   room: { spins: number; stars: number; average: number | null };
   discounts: { won: number; used: number };
+  /** the chests of a «Скидка» sector: offered, sold anything, videos and stars they sold */
+  sale: { given: number; sold: number; videos: number; stars: number };
 }
 
-export const kindOf = (p: Prize): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? "discount" : "empty");
-export const patchFor = (kind: PrizeKind, n: number): { videos: number; tries: number; discount: number } => ({
+export const kindOf = (p: Prize): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? (p.coupon ? "coupon" : "discount") : "empty");
+/** what a prize of `kind` gives: its videos, tries or percent */
+export const amountOf = (p: Prize, kind: PrizeKind): number => (kind === "videos" ? p.videos : kind === "tries" ? p.tries : kind === "empty" ? 0 : p.discount);
+export const patchFor = (kind: PrizeKind, n: number): { videos: number; tries: number; discount: number; coupon: boolean } => ({
   videos: kind === "videos" ? n : 0,
   tries: kind === "tries" ? n : 0,
-  discount: kind === "discount" ? n : 0,
+  discount: kind === "discount" || kind === "coupon" ? n : 0,
+  coupon: kind === "coupon",
 });

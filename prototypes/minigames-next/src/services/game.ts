@@ -2,7 +2,7 @@
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { unitOf } from "./offerUnit";
-import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
@@ -230,7 +230,7 @@ export const telegramOnly = (): TelegramOnly | null => state?.telegram_only ?? n
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
 let held: Play | null = null;
 const prizeOfPlay = (res: Play): Prize =>
-  prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents, price_stars: res.price_stars });
+  prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, coupon: res.coupon, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents, price_stars: res.price_stars });
 /** Asks the server whether the last play still waits for the deck's choice. Never throws. */
 export async function checkHeld(): Promise<boolean> {
   // the practice keeps its own made-up deck and never opens a real one (its choice would not reach the server)
@@ -543,7 +543,7 @@ export function applyWin(r: SpinResult): void {
   else if (r.prize.kind === "ticket") wallet.tries += r.prize.n;
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play?.offer) offer = offerOf(r.play.offer);
-  else if (!r.play && r.prize.kind === "discount") offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: DEMO_VIDEO_STARS });
+  else if (!r.play && r.prize.kind === "discount" && r.prize.coupon) offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: DEMO_VIDEO_STARS });
   emit();
   if (r.play && !r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
 }
@@ -639,6 +639,47 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
   if (r.offer) offer = offerOf(r.offer);
   emit();
   return r;
+}
+
+// ---- the chests of a «Скидка» sector (server: services/games/sale.py) ----
+/** the server's price after the discount (services/payables.py `take_off`) */
+const takeOff = (price: number, pct: number): number => price - Math.floor((price * pct) / 100);
+/** the made-up sale of the demo and the practice: nothing reaches the server */
+let fakeSale: Sale | null = null;
+/** The chests of this play's discount, or null: a coupon, or a sale already over. */
+export function saleOf(play: Play | null, prize: Prize): Sale | null {
+  if (prize.kind !== "discount" || prize.coupon) return null;
+  if (practice || DEMO || !play) {
+    const price = (practice && practiceInfo.video_stars) || DEMO_VIDEO_STARS;
+    fakeSale = { percent: prize.n, price, unit: takeOff(price, prize.n), state: "held", chest: null, bought: 0, count: 3, peeks: practice ? practicePeeks(3) : [] };
+    return fakeSale;
+  }
+  fakeSale = null;
+  return play.sale && play.sale.state !== "done" ? play.sale : null;
+}
+
+/** The player's choice of the sale's chests: «one» buys `chest`, «all» the three, «rest» the other two after «one», «skip»
+ * gives them up (the page closes them). Throws ApiError no_stars when it costs more than the balance (the page offers a
+ * top-up and asks again); a repeat is answered with the state as it is. The practice pays nothing. */
+export async function chooseSale(action: SaleAction, chest: number | null): Promise<Sale> {
+  if (fakeSale || !lastPlay) return fakeChoice(action, chest);
+  const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest });
+  writes++;
+  if (r.stars_balance !== undefined) setTotal(r.stars_balance, "out");
+  emit();
+  return r;
+}
+function fakeChoice(action: SaleAction, chest: number | null): Sale {
+  const s = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
+  const n = action === "one" && s.state === "held" ? 1 : action === "all" && s.state === "held" ? 3 : action === "rest" && s.state === "rest" ? 2 : 0;
+  if (n && !practice) {
+    if (wallet.stars < s.unit * n) throw new ApiError(t("trio.needStars", { n: s.unit * n - wallet.stars }), "no_stars", 400);
+    spend(s.unit * n);
+  }
+  const next: Sale = { ...s, bought: s.bought + n, chest: action === "one" && n ? chest : s.chest, state: action === "one" && n ? "rest" : "done", stars_balance: wallet.stars };
+  fakeSale = next.state === "done" ? null : next;
+  emit();
+  return next;
 }
 
 /** Deck decision: sold cards give keys. */

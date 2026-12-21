@@ -1,5 +1,6 @@
 """A prize pool as a play sees it: what is in it and what the archive can still pay out."""
 
+from collections.abc import Hashable, Iterable
 from dataclasses import dataclass
 
 from shop_bot.db.models.games import GamePrize
@@ -14,24 +15,34 @@ BIG_DISCOUNT = 50  # from this percent a discount looks «epic», below it «rar
 WHEEL_SECTORS = 12
 
 Kind = tuple[int, int, int]  # what a prize gives the player: (videos, tries, discount percent)
+Sector = tuple[Kind, bool]  # what a sector is told apart by: the kind, and a discount's coupon
 
 
 def kind_of(prize: GamePrize) -> Kind:
     return prize.videos_count, prize.tries_count, prize.discount_pct or 0
 
 
+def sector_of(kind: Kind, coupon: bool) -> Sector:
+    """The sector of a prize of `kind`: a discount as chests and as a coupon are two sectors."""
+    return kind, bool(kind[2] and coupon)
+
+
+def sector_key(prize: GamePrize) -> Sector:
+    return sector_of(kind_of(prize), prize.coupon)
+
+
 def sector_groups(prizes: list[GamePrize]) -> list[list[GamePrize]]:
-    """The wheel's sectors: prizes that give the player the same (kind_of) are one sector, in
+    """The wheel's sectors: prizes that give the player the same (sector_key) are one sector, in
     the order the first of them appears in `prizes`."""
-    groups: dict[Kind, list[GamePrize]] = {}
+    groups: dict[Sector, list[GamePrize]] = {}
     for prize in prizes:
-        groups.setdefault(kind_of(prize), []).append(prize)
+        groups.setdefault(sector_key(prize), []).append(prize)
     return list(groups.values())
 
 
-def sectors_over(kinds: list[Kind]) -> int:
-    """How many different prizes among `kinds` the wheel has no sector for."""
-    return max(len(set(kinds)) - WHEEL_SECTORS, 0)
+def sectors_over(sectors: Iterable[Hashable]) -> int:
+    """How many different prizes among `sectors` (sector_key) the wheel has no sector for."""
+    return max(len(set(sectors)) - WHEEL_SECTORS, 0)
 
 
 @dataclass(frozen=True)

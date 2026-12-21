@@ -123,7 +123,8 @@ export const requestId = (): string =>
   crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 
 // ---- shapes ----
-export interface ServerPrize { id: number; videos: number; tries: number; discount: number; name: string; price_cents: number; chance?: number; rarity: number }
+/** `coupon`: a discount that comes as the 24-hour coupon, not as the three chests of the sale (services/games/sale.py) */
+export interface ServerPrize { id: number; videos: number; tries: number; discount: number; coupon?: boolean; name: string; price_cents: number; chance?: number; rarity: number }
 export interface ServerSector extends Omit<ServerPrize, "id"> { index: number; prize_ids: number[] }
 export interface TelegramOnly { url: string; support_url?: string }
 export interface ServerState {
@@ -176,6 +177,10 @@ export interface ServerOffer {
 }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
+  /** the discount came as the 24-hour coupon (the sector's own kind, or the chests could not be offered) */
+  coupon?: boolean;
+  /** the chests of a «Скидка» sector while they are offered (services/games/sale.py) */
+  sale?: Sale;
   product_name: string; price_cents: number; free: boolean;
   /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
   price_stars?: number; tries: number; rarity: number; params?: { segment?: number; /** «Сапёр»: the sectors the hats show, in order (the last of a bomb is its «Пусто») */ reveal?: number[]; bomb?: boolean };
@@ -194,5 +199,13 @@ export interface Chests { count: number; price: number; left: number; peeks?: st
 /** `rest`: «ЗАБРАТЬ ВСЕ» after the free chest (services/games/chest_rest.py): "held" while offered, "taken" once bought,
  * "gone" once declined or over; null: not offered */
 export interface ChestAnswer { outcome: "one" | "all" | "sell" | "late"; chest: number | null; keys: number; stars_balance: number; offer?: ServerOffer | null; rest?: "held" | "taken" | "gone" | null }
+/** The three chests of a «Скидка» sector (services/games/sale.py `answer`): `percent` off the shop's `price` of a video in
+ * stars makes `unit`. `state`: "held" while all three are offered, "rest" after one was bought (the other two are), "done"
+ * once over; `chest` the one bought, `bought` how many. `peeks` (only with the play): the pieces in the chests' order. */
+export interface Sale {
+  percent: number; price: number; unit: number; state: "held" | "rest" | "done"; chest: number | null; bought: number;
+  count?: number; peeks?: string[]; stars_balance?: number;
+}
+export type SaleAction = "one" | "all" | "rest" | "skip";
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
 export interface HistoryItem { id: string | number; kind: string; amount: number; at: string }

@@ -12,7 +12,7 @@ from aiohttp import web
 from shop_bot.db.models.games import Game
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import editor, first_paid, payout, stoploss
+from shop_bot.services.games import editor, first_paid, payout, prize_rules, stoploss
 from shop_bot.services.games.admin_view import (
     editor_state,
     game_json,
@@ -25,7 +25,7 @@ from shop_bot.webapp.keys import CONFIG, MAKER, UOW
 
 VIDEOS = (0, 100)
 TRIES = (0, 100)  # tries a prize gives: 0 is none
-DISCOUNT = (0, editor.DISCOUNT_MAX)  # the percent off a prize gives: 0 is none
+DISCOUNT = (0, prize_rules.DISCOUNT_MAX)  # the percent off a prize gives: 0 is none
 WEIGHT = (editor.WEIGHT_MIN, editor.WEIGHT_MAX)
 PAID_WEIGHT = (editor.PAID_WEIGHT_MIN, editor.PAID_WEIGHT_MAX)  # 0: never with a bought try
 CAP = (0, editor.CAP_MAX)  # a hidden limit; 0 is no limit
@@ -67,7 +67,7 @@ def _title(value: object) -> str | None:
     return value.strip() or None
 
 
-PRIZE_KEYS = ("videos", "tries", "discount", "weight", "paid_weight", "title")
+PRIZE_KEYS = ("videos", "tries", "discount", "coupon", "weight", "paid_weight", "title")
 
 
 def _paid_weight(body: dict[str, Any]) -> int | None:
@@ -76,6 +76,14 @@ def _paid_weight(body: dict[str, Any]) -> int | None:
         if "paid_weight" in body
         else None
     )
+
+
+def _coupon(body: dict[str, Any]) -> bool | None:
+    """A discount as the 24-hour coupon (true) or as the chests at once (false); None: not asked."""
+    value = body.get("coupon")
+    if value is not None and not isinstance(value, bool):
+        raise Notice(BAD)
+    return value
 
 
 def _known(body: dict[str, Any], *keys: str) -> None:
@@ -115,6 +123,7 @@ async def add_prize(request: web.Request) -> web.Response:
         tries=_int(body, "tries", TRIES, "Попытка") if "tries" in body else 0,
         paid_weight=_paid_weight(body),
         discount=_int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else 0,
+        coupon=bool(_coupon(body)),
     )
     if title:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
@@ -140,7 +149,8 @@ async def patch_prize(request: web.Request) -> web.Response:
     tries = _int(body, "tries", TRIES, "Попытка") if "tries" in body else None
     discount = _int(body, "discount", DISCOUNT, "Скидка") if "discount" in body else None
     title = _title(body["title"]) if "title" in body else prize.title
-    await editor.edit_prize(uow, prize, videos, weight, tries, _paid_weight(body), discount)
+    paid = _paid_weight(body)
+    await editor.edit_prize(uow, prize, videos, weight, tries, paid, discount, _coupon(body))
     if "title" in body:
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
     return await _pool_answer(uow)

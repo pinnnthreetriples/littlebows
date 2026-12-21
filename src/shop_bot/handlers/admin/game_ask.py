@@ -11,15 +11,13 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.editor import (
     CAP_MAX,
-    DISCOUNT_MAX,
-    DISCOUNT_MIN,
-    DISCOUNT_RANGE,
     PAID_WEIGHT_MAX,
     PAID_WEIGHT_MIN,
     WEIGHT_MAX,
     WEIGHT_MIN,
 )
 from shop_bot.services.games.pool import drawable_prizes
+from shop_bot.services.games.prize_rules import DISCOUNT_MAX, DISCOUNT_MIN, DISCOUNT_RANGE
 from shop_bot.services.render import Rendered
 
 TITLE_MAX = 32
@@ -97,12 +95,14 @@ def parse_videos(raw: str, minimum: int = 0) -> int:
 
 
 TRY_WORDS = ("попытка", "п", "try", "🎟")
-# «скидка 25», «скидка 25%», «25%»
-DISCOUNT_RE = re.compile(r"(?:скидка\s*)?(\d{1,3})\s*%|скидка\s*(\d{1,3})")
+# «скидка 25», «скидка 25%», «25%», «купон 25»
+DISCOUNT_RE = re.compile(r"(?:(?:скидка|купон)\s*)?(\d{1,3})\s*%|(?:скидка|купон)\s*(\d{1,3})")
+COUPON_WORD = "купон"
 PRIZE_HOW = (
     "Пришлите число видео (0 — пустой приз), «попытка» — приз 🎟 одна дополнительная попытка, "
-    f"или «скидка 25» — скидка в процентах (от {DISCOUNT_MIN} до {DISCOUNT_MAX}) на одну покупку "
-    "обычных видео, действует 24 часа."
+    f"«скидка 25» — три сундука с видео со скидкой в процентах (от {DISCOUNT_MIN} до "
+    f"{DISCOUNT_MAX}) прямо в игре, только пока они открыты, или «купон 25» — скидка на одну "
+    "покупку обычных видео, действует 24 часа."
 )
 
 
@@ -121,6 +121,11 @@ def parse_prize(raw: str) -> tuple[int, int, int]:
     return 0, 0, percent
 
 
+def coupon_asked(raw: str) -> bool:
+    """«купон 25»: the discount comes as the 24-hour coupon, not as the chests."""
+    return raw.strip().lower().startswith(COUPON_WORD)
+
+
 def plural(n: int, one: str, few: str, many: str) -> str:
     if n % 10 == 1 and n % 100 != 11:
         return one
@@ -133,13 +138,13 @@ def prizes_word(n: int) -> str:
     return f"{n} {plural(n, 'приз', 'приза', 'призов')}"
 
 
-def videos_word(n: int, tries: int = 0, discount: int = 0) -> str:
-    """The prize as the admin reads it: «3 видео», «🎟 попытка», «🎟 попыток: 3», «скидка 25%»
-    or «пусто»."""
+def videos_word(n: int, tries: int = 0, discount: int = 0, coupon: bool = False) -> str:
+    """The prize as the admin reads it: «3 видео», «🎟 попытка», «🎟 попыток: 3», «скидка 25%»,
+    «купон 25%» or «пусто»."""
     if n > 0:
         return f"{n} видео"
     if discount > 0:
-        return f"скидка {discount}%"
+        return f"{COUPON_WORD if coupon else 'скидка'} {discount}%"
     if tries > 1:
         return f"🎟 попыток: {tries}"
     return "🎟 попытка" if tries > 0 else "пусто"
@@ -175,10 +180,11 @@ def prize_line(
     tries: int = 0,
     active: bool = True,
     discount: int = 0,
+    coupon: bool = False,
 ) -> str:
     """A prize as the admin reads it: «1 видео · вес 22 · 22.0%», with its own name first; one
     the archive cannot pay out reads «не выпадает» (the players do not see it)."""
-    base = videos_word(videos, tries, discount)
+    base = videos_word(videos, tries, discount, coupon)
     if title:
         name = f"{title} ({base})"
     elif tries > 0 and videos <= 0:

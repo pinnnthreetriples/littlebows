@@ -7,6 +7,7 @@ from aiogram.types import Message
 from shop_bot.handlers.admin.common import finish_input, on_input
 from shop_bot.handlers.admin.game_ask import (
     ask,
+    coupon_asked,
     game_cb,
     parse_cap,
     parse_paid_weight,
@@ -68,8 +69,9 @@ async def on_game_cap(message: Message, ctx: Ctx, payload: dict[str, Any]) -> No
 async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     game = await get_game(ctx, int(payload["game_id"]))
     videos, tries, discount = parse_prize(message.text or "")
+    coupon = coupon_asked(message.text or "")
     text = (
-        f"Приз: {videos_word(videos, tries, discount)}. Какой у него вес? Шанс = вес / сумма весов призов, "
+        f"Приз: {videos_word(videos, tries, discount, coupon)}. Какой у него вес? Шанс = вес / сумма весов призов, "
         "на которые хватает видео в архиве.\n\n"
         f"Пришлите целое число от {editor.WEIGHT_MIN} до {editor.WEIGHT_MAX}, например 30."
     )
@@ -82,6 +84,7 @@ async def on_prize_new_videos(message: Message, ctx: Ctx, payload: dict[str, Any
         videos=videos,
         tries=tries,
         discount=discount,
+        coupon=coupon,
     )
     await show(message, screen, ctx)
 
@@ -96,6 +99,7 @@ async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any
         weight,
         tries=int(payload["tries"]),
         discount=int(payload.get("discount", 0)),
+        coupon=bool(payload.get("coupon", False)),
     )
     await finish_input(ctx)
     await show(message, await card_panel(ctx, game), ctx)
@@ -105,7 +109,10 @@ async def on_prize_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any
 async def on_prize_videos(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     prize = await editor.prize_of(ctx.uow, int(payload["item_id"]))
     videos, tries, discount = parse_prize(message.text or "")
-    await editor.edit_prize(ctx.uow, prize, videos=videos, tries=tries, discount=discount)
+    coupon = coupon_asked(message.text or "")
+    await editor.edit_prize(
+        ctx.uow, prize, videos=videos, tries=tries, discount=discount, coupon=coupon
+    )
     await finish_input(ctx)
     await show(message, await prize_panel(ctx, prize), ctx)
 

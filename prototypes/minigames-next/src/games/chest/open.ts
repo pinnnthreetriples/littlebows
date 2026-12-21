@@ -11,11 +11,12 @@ import type { Prize } from "../../design/catalog";
 import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
 import { enterBlue } from "../../fx/portal";
-import { chestsOf, last } from "../../services/game";
+import { chestsOf, last, saleOf } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
 import { openChest, type ChestEnd } from "./scene";
+import { openSale } from "./sale";
 import { openTrio } from "./trio";
 
 /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
@@ -44,8 +45,9 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     let leave!: () => void;
     const left = new Promise<void>((r) => (leave = r));
     pushOverlay("modal", "deck", () => leave());
-    // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), else the deck's chest
-    const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p);
+    // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), a «Скидка» sector as three
+    // ruby ones at the discount (sale.ts), else the deck's chest
+    const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p), sale = saleOf(last(), p);
     // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window
     // dragged on a computer, a phone turned) gets it scaled to fit and centred, the shade over all of it
     stopFit = onLayout((l) => {
@@ -55,7 +57,9 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       host.scale.set(k);
       host.position.set((l.width - size.w * k) / 2, l.safe.top + (h - size.h * k) / 2);
     });
-    end = trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
+    end = sale
+      ? { result: await openSale(host, sale, size, left), dispose: () => undefined }
+      : trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
     const r = end.result;
     // «В КОМНАТУ» on the summary: the first time, the first-key scene plays over the chest and carries the player in
     // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers

@@ -34,7 +34,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -1641,7 +1641,10 @@ class Home implements Scene {
     // (its dark still on) goes once the chest's shade covers it
     let dropped = false;
     const drop = () => void (dropped || ((dropped = true), win.dispose()));
-    if (act === "open" && p.kind === "video") await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
+    // a «Скидка» sector's chests (sale.ts) open the same way; closed unopened, they go back at once
+    const sale = p.kind === "discount" ? saleOf(r?.play ?? null, p) : null;
+    if (act === "open" && (p.kind === "video" || sale)) await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
+    else if (sale) void chooseSale("skip", null).catch(() => undefined);
     drop();
     // overwrite: a window closed at once must not let its dim (it starts late) come after this
     gsap.to(this.wheel.root, { alpha: 1, duration: P.back, overwrite: true });

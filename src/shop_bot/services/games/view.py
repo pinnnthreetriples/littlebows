@@ -6,10 +6,14 @@ The body of `state` (the contract of GET /api/state):
     games[]: id, kind, title (in the player's language), free_available (one free try a day for all
              the games), free_resets_in (seconds to 00:00 shop time),
              tiers[]: id, level, title, prizes[]: id, videos, tries (how many tries the prize adds,
-             then videos is 0), discount (the percent off regular videos it gives; 0: none), name (owner's own name in the player's language, else «Пусто» /
-             «N видео» / «🎟 Попытка» / «🎟 Попытки ×N»), price_cents (0 for a try), chance (0..1), rarity (0..3)
+             then videos is 0), discount (the percent off regular videos it gives; 0: none), coupon
+             (the discount comes as the 24-hour coupon; false: as three chests at once, sale.py),
+             name (owner's own name in the player's language, else «Пусто» / «N видео» /
+             «🎟 Попытка» / «🎟 Попытки ×N» / «Скидка N%» / «Купон N%»), price_cents (0 for a try),
+             chance (0..1), rarity (0..3)
              (the drawable prizes; params.segment of a play is an index in this list),
-             sectors[] (new game only): index, videos, tries, discount, name, price_cents, chance, rarity,
+             sectors[] (new game only): index, videos, tries, discount, coupon, name, price_cents,
+             chance, rarity,
              prize_ids (the new wheel of up to pool.WHEEL_SECTORS sectors: the prizes that give the
              same are one sector, its chance their sum; every prize of the tier is in one, an
              undrawable one with chance 0; name and rarity are the first prize's; a play's
@@ -34,7 +38,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.games import Game, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
@@ -45,22 +49,23 @@ from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.deck import cards_json
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.play import PlayResult, result_of
-from shop_bot.services.games.pool import Pool, kind_of, pool_of, sector_groups
-from shop_bot.services.games.prize import label_of, prize_label, prize_name, prize_value_stars
+from shop_bot.services.games.pool import Pool, pool_of
+from shop_bot.services.games.prize import label_of, prize_name, prize_value_stars
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
+from shop_bot.services.games.sale import sale_json
 from shop_bot.services.games.streak import days_of
 from shop_bot.services.games.tries import terms_of
 from shop_bot.services.games.wallet import CUSTOM_MAX, CUSTOM_MIN, PACKS_KEY, packs_of
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.services.games.withdraw import withdraw_json
+from shop_bot.services.games.won import prize_of, sector_index
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_starter import capacity
 
 RECENT_WINS = 20
-SECTOR_GAMES = ("wheel", sapper.KIND)  # they show a prize by its sector
 # A play the page may not have shown (the connection dropped) is offered again only this long;
 # an older one was shown or is not worth a pop-up on entry.
 REPLAY_WINDOW = timedelta(minutes=10)
@@ -96,6 +101,7 @@ def _prize_json(prize: GamePrize, pool: Pool, video_cents: int, chance: float) -
         "videos": prize.videos_count,
         "tries": prize.tries_count,
         "discount": prize.discount_pct,
+        "coupon": bool(prize.discount_pct and prize.coupon),
         "name": label_of(prize),
         "price_cents": prize.videos_count * video_cents,  # as prize.prize_value_cents
         "chance": chance,
@@ -205,34 +211,6 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     return body
 
 
-async def _prize_of(uow: Uow, play: GamePlay) -> tuple[str, int]:
-    """(name, rarity) of what the play won. The name is the one recorded with the play, never
-    the prize's name now (the owner may have edited it since); the rarity is the prize's place
-    among the pool while it still gives the same, else 0."""
-    won = (play.videos_count, play.tries_count, play.discount_pct)
-    name = prize_label(won[0], play.prize_title, play.prize_titles, won[1], won[2])
-    if play.tier_id is not None:
-        prizes = await uow.games.prizes(play.tier_id)
-        pool = Pool(prizes, [])  # by value among all the prizes: no stock needed
-        for prize in prizes:
-            same = (prize.videos_count, prize.tries_count, prize.discount_pct) == won
-            if prize.id == play.prize_id and same:
-                return name, gems(*pool.place(prize))
-    return name, 0
-
-
-async def _sector_of(uow: Uow, play: GamePlay) -> int | None:
-    """The sector (state's sectors[].index) of what a play of the wheel or of «Сапёр» won: the
-    one of the prizes that give the same as the play did. None for the dice, and when the owner
-    has since edited that prize away."""
-    game = await uow.games.game(play.game_id)
-    if game is None or game.kind not in SECTOR_GAMES or play.tier_id is None:
-        return None
-    won = (play.videos_count, play.tries_count, play.discount_pct or 0)
-    groups = sector_groups(await uow.games.prizes(play.tier_id))
-    return next((i for i, group in enumerate(groups) if kind_of(group[0]) == won), None)
-
-
 async def play_json(
     uow: Uow, result: PlayResult, now: datetime | None = None, new_game: bool = False
 ) -> dict[str, Any]:
@@ -240,11 +218,11 @@ async def play_json(
     the new game is open to the player (`new_game`) it adds `sector`, `stars_balance` and
     `price_stars`, and a deck still waiting for the player's choice (`now` is UTC) adds `held`
     and its `cards` — or, for the newbie's chests (chests.py), `chests` (count, price, left) and
-    no cards."""
+    no cards. A discount's chests while they are offered add `sale` (sale.py `sale_json`)."""
     play = await uow.games.play_by_id(result.play_id)
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
-    name, rarity = await _prize_of(uow, play)
+    name, rarity = await prize_of(uow, play)
     user = await uow.users.get(play.user_id)
     day = play.day if result.streak else None
     streak_days = await days_of(uow, play.user_id, day) if day else 0
@@ -257,6 +235,7 @@ async def play_json(
         "videos": result.videos,
         "won_tries": result.tries,  # tries the prize added; `tries` is the balance now
         "discount": result.discount,  # the percent off regular videos the prize gave; 0: none
+        "coupon": result.coupon,  # the discount came as the 24-hour coupon, not as the chests
         "product_name": name,
         "price_cents": result.price_cents,
         "free": result.free,
@@ -268,11 +247,11 @@ async def play_json(
     }
     if not new_game:
         return body
-    body["sector"] = await _sector_of(uow, play)  # SECTOR_GAMES; null: the dice
+    body["sector"] = await sector_index(uow, play)  # won.SECTOR_GAMES; null: the dice
     body["stars_balance"] = user.game_stars if user else 0
-    # price_cents in Stars, as the bot sells videos; 0: Stars do not pay, the page shows dollars
-    body["price_stars"] = await prize_value_stars(uow, result.videos)
+    body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars
     now = now or utc_now()
+    body |= await sale_json(uow, play, now)  # a discount's chests while they are offered
     if waiting(play, now):
         chest = await uow.chests.of_play(play.id)
         body["held"] = True
