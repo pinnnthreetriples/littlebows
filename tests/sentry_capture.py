@@ -1,6 +1,7 @@
 """Sentry with a transport that keeps the events instead of sending them, for the tests of error reports."""
 
 import json
+import logging
 from collections.abc import Iterator
 from typing import Any
 
@@ -44,6 +45,9 @@ def capturing(monkeypatch: pytest.MonkeyPatch) -> Iterator[Capture]:
 
 
 def switch_off() -> None:
-    """Sentry as before any test turned it on: no client at all (is_initialized() is False again)."""
+    """Sentry as before any test turned it on: no client at all (is_initialized() is False again), and no
+    polling filter left on aiogram's logger by `sentry.setup` (its real clock turned the next test's drops into
+    warnings, whatever that test's own filter said: a test that ran after it at random failed)."""
     sentry_sdk.get_client().close()
     sentry_sdk.get_global_scope().set_client(None)
+    logging.getLogger("aiogram.dispatcher").removeFilter(sentry.HICCUPS)
