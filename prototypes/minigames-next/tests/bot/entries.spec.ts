@@ -32,7 +32,10 @@ test("«🎞 Пробники» (?p=samples, the old buttons too) open the game 
   await expect(page.locator(".sm-tile"), "no list of the previews for a player").toHaveCount(0);
   expect(w.api.map((h) => h.path), "the list is not asked").not.toContain("/api/samples");
   await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 20_000 }).toBe(true);
-  await tapText(page, /^КРУТИТЬ$/);
+  await settle(page);
+  // two «КРУТИТЬ» on the stage: the home's wheel button under the sheet and the sheet's own, the lower one
+  const spin = (await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "КРУТИТЬ" && !t.off).sort((a, b) => b.y - a.y)[0];
+  await page.mouse.click(spin.x + spin.w / 2, spin.y + spin.h / 2);
   await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 15_000 }).toBe(false);
   expect(errs).toEqual([]);
 });
