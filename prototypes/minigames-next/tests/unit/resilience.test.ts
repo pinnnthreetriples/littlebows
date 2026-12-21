@@ -1,7 +1,7 @@
 // The rules behind the game's handling of a bad network and a stale page: the paid action's retries and their pauses,
 // the age of Telegram's sign-in, the guard of the automatic reload, and the quality step's judgement of jank.
 import { describe, expect, it } from "vitest";
-import { initDataAge, initDataStale, retryable, RETRY_DELAYS_MS, withRetry } from "../../src/services/retry";
+import { initDataAge, initDataStale, landOn, retryable, RETRY_DELAYS_MS, undecided, withRetry } from "../../src/services/retry";
 import { mayReload, RELOAD_GAP_MS } from "../../src/services/reload";
 import { jankShare } from "../../src/core/quality";
 
@@ -12,6 +12,18 @@ describe("paid action retries", () => {
   it("retries no answer and 502/503/504 only", () => {
     expect([undefined, 502, 503, 504].map(retryable)).toEqual([true, true, true, true]);
     expect([400, 401, 404, 409, 429, 500, 599].map(retryable)).toEqual([false, false, false, false, false, false, false]);
+  });
+
+  it("keeps the request after no answer and any 5xx, drops it after a refusal", () => {
+    expect([undefined, 500, 502, 503, 504, 599].map(undecided)).toEqual([true, true, true, true, true, true]);
+    expect([400, 401, 404, 409, 429].map(undecided)).toEqual([false, false, false, false, false]);
+  });
+
+  it("lands a wheel on a sector that shows the prize won", () => {
+    expect(landOn([100, 20, 5], 1, 20)).toBe(1);
+    expect(landOn([100, 20, 5], 0, 5)).toBe(2);
+    expect(landOn([100, 20, 5], 0, 7)).toBe(-1);
+    expect(landOn([100, 20, 5], 9, 100)).toBe(0);
   });
 
   it("waits ~1.5 s, then ~3.5 s, then gives up with the last error", async () => {

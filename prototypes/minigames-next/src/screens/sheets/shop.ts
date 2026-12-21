@@ -170,7 +170,7 @@ export async function openShop(): Promise<void> {
         s.close();
       } else if (method === "stars") {
         // no number in the toast: the server may not have counted the payment yet
-        if (await pay(r.url, () => getWallet().tries !== was, tk("shop.paid"))) s.close();
+        if (await pay(r.url, () => getWallet().tries > was, tk("shop.paid"), tk("shop.cryptoLater"))) s.close();
       } else {
         payCrypto(r.url, tk("shop.cryptoLater"));
         s.close();

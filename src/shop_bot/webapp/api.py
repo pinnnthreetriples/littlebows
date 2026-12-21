@@ -20,6 +20,7 @@ from shop_bot.services.games.daily import local_now
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import NoStars, NoTries, PlayResult, play
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
+from shop_bot.services.games.spend import PriceChanged
 from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
@@ -209,6 +210,7 @@ async def post_play(request: web.Request) -> web.Response:
     game_id, tier_id = _int(body.get("game_id")), _int(body.get("tier_id"), nullable=True)
     request_id = body.get("request_id")
     deck, pay = body.get("deck", False), body.get("pay")
+    price = _int(body.get("price"), nullable=True)  # the stars the page showed; older pages: none
     if game_id is None or not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
         raise Notice(t(BAD_REQUEST))
     if not isinstance(deck, bool) or pay not in (None, "stars"):
@@ -231,7 +233,10 @@ async def post_play(request: web.Request) -> web.Response:
             deck=deck,
             pay=pay,
             admin=request[IS_ADMIN],
+            price=price,
         )
+    except PriceChanged as notice:  # the page reads the price again
+        return web.json_response({"error": "price_changed", "message": str(notice)}, status=409)
     except NoTries as notice:  # the page offers to buy tries
         return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
     except NoStars as notice:  # the page offers to top up the stars

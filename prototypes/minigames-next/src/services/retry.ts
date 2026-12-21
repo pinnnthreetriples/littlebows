@@ -7,6 +7,16 @@ export const RETRY_DELAYS_MS = [1500, 3500] as const;
 /** A failure worth sending the same request again: no answer at all, or the proxy saying the bot is away. */
 export const retryable = (status: number | undefined): boolean => status === undefined || status === 502 || status === 503 || status === 504;
 
+/** A failure that does not say whether the server did the paid action: no answer, or any 5xx (a crash after the play
+ *  was written answers 500). The request is kept and sent again as it was, so its request_id gets the first answer. */
+export const undecided = (status: number | undefined): boolean => status === undefined || status >= 500;
+
+/** Where a wheel lands for a prize of `won` when its sectors show `shown`: the server's sector when it shows that
+ *  prize, else the first that does (the wheel was edited since it was drawn), else -1 (none shows it). */
+export function landOn(shown: readonly number[], index: number, won: number): number {
+  return shown[index] === won ? index : shown.indexOf(won);
+}
+
 /** Runs `job` until it succeeds, a failure is final (`again` says no), or the pauses run out; then throws the last error. */
 export async function withRetry<T>(
   job: () => Promise<T>,
