@@ -119,6 +119,8 @@ class Sapper implements Scene {
   private rulesQ: Step[] = [];
   private rulesDue = false;
   private rulesMade: (() => void) | null = null;
+  /** the «не хватает звёзд» sheet's steps are still to be put in `warm` (its pictures are on their way) */
+  private warmDue = false;
   /** the prize of the game under way is counted in and its window was shown */
   private settled = false;
   private built = false;
@@ -234,10 +236,12 @@ class Sapper implements Scene {
   }
   /** the sheet's pictures come to the GPU one by one, then its pieces are drawn, each in a quiet frame */
   private warmSheet(): void {
+    this.warmDue = true;
     void acquire("win", ID, undefined, true).then(() => {
       if (this.left) return;
       this.warm = [];
       almostAhead(getWallet().price, this.warm);
+      this.warmDue = false;
     }, () => undefined);
   }
 
@@ -487,6 +491,8 @@ class Sapper implements Scene {
   private report(): Record<string, unknown> {
     return {
       s: this.s, coach: this.coach?.report() ?? null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
+      // nothing is left to make ahead (tests/bot/open-budget.spec.ts opens a window only then)
+      made: !this.warmDue && !this.warm.length && !this.ahead.length && !this.rulesQ.length,
       shade: this.shade.power, light: this.bd.light,
       hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
     };

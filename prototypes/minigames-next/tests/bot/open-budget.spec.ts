@@ -11,7 +11,7 @@ import { home, installTelegram, mockServer, openGame, settle, stateBody, stillne
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
 const SPAN = 1500;
-interface Probe { depth(): number; busy(): boolean; hook(n: string): { hats: { x: number; y: number }[] } | undefined; stage(): Node }
+interface Probe { depth(): number; busy(): boolean; hook(n: string): { hats: { x: number; y: number }[]; made: boolean } | undefined; stage(): Node }
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 type Cost = { open: Opening; over: number };
 
@@ -40,6 +40,8 @@ const markAtOpening = (page: Page, by = 1) => page.evaluate((by) => {
   };
   requestAnimationFrame(look);
 }, by);
+/** What the scene makes ahead is made (scenes/sapper.ts `report`). */
+const madeAhead = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")?.made === true), { timeout: 60_000, message: "the scene's making ahead is over" }).toBe(true);
 const opened = (page: Page) => page.evaluate(() => !!(window as unknown as { __opened?: boolean }).__opened);
 /** Taps the middle of the container with this label (a button without words). */
 async function tapLabel(page: Page, label: string): Promise<void> {
@@ -99,8 +101,9 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await play(page);
     const hats = () => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")!.hats.map((h) => [Math.round(h.x), Math.round(h.y)]));
     await expect.poll(stillness(page, async () => JSON.stringify(await hats()), (a, b) => a === b), { timeout: 20_000, intervals: [150] }).toBe(true);
-    // the window is made ahead in the field's quiet frames (scenes/sapper.ts `ahead`): a player needs longer than this to find a hat
-    await page.waitForTimeout(CPU ? 6000 : 3000);
+    // the window is made ahead in the field's quiet frames (scenes/sapper.ts `warm`), a step a frame: on a slow runner that takes
+    // seconds, so the tap waits for the last step (a player needs longer than that to find a hat)
+    await madeAhead(page);
     const alone = await draws(page);
     await markAtOpening(page);
     const [x, y] = (await hats())[4];
