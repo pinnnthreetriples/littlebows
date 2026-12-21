@@ -7,6 +7,8 @@ import { uiLook } from "../../design/parts/ui";
 import { typeSet, type TextRole } from "../../design/type-set";
 import { measure, Sticker } from "./sticker";
 
+/** everything a cell ever shows */
+const CELLS = "0123456789:";
 /** the digits that set the width of a cell: every one but the narrow «1» */
 const WIDE = [..."023456789"];
 
@@ -52,5 +54,15 @@ export class DigitClock extends Container {
   }
   get text(): string {
     return this.value;
+  }
+  /** Every picture its cells ever show, a step each: drawn into the shared pictures' page now, a cell then only swaps to it. Without
+   *  this each digit was drawn in the second it first showed, and the whole 1024 px page went to the graphics card again (measured
+   *  2026-12-21: one to three pages, 1–3 MP, in the frames a window with a clock opened, then one more for every new digit). */
+  warmSteps(): (() => void)[] {
+    return [...CELLS].map((ch) => () => {
+      const c = new Sticker({ text: ch, role: this.role });
+      c.shrinkTo(this.size);
+      c.destroy({ children: true });
+    });
   }
 }

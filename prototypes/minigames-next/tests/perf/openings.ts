@@ -1,0 +1,45 @@
+// Every window and screen of the game, and what its opening may cost. The check is tests/bot/open-budget.spec.ts (CI runs it with
+// the bot build's other checks); tests/unit/openings.test.ts fails when a window or a screen is in neither list below.
+//
+// A NEW WINDOW OR SCREEN GOES INTO `OPENINGS`, with a driver in open-budget.spec.ts, before its PR (docs/CODE-RULES.md «A new window
+// or screen»). Its budget is zero: nothing is drawn into a canvas (a baked picture, a text, a letter) and nothing is sent to the
+// graphics card in the frames in which it opens. What it needs is made ahead (src/core/ahead.ts).
+export interface Budget {
+  /** canvases made while it opens: a baked picture (smooth, sharpPic), a canvas text or a new letter on a page is one */
+  canvases: number;
+  /** megapixels sent to the graphics card while it opens (a new picture, or a letter page drawn on again) */
+  uploadMp: number;
+  /** by hand only (`OPEN_CPU=4 npm run perf:open`: a real graphics card, the processor four times slower; a CI runner's times say
+   *  nothing): frames whose own work is over 16.7 ms while it opens */
+  slowFrames: number;
+  /** draw calls of a frame with it standing, over the screen it stands on (a window adds its own, never the screen's again) */
+  draws: number;
+}
+export interface Opening {
+  id: string;
+  /** in the owner's words */
+  what: string;
+  /** the source files it covers (from src/) */
+  src: string[];
+  budget: Budget;
+  /** why the budget is not zero yet: a ceiling measured on the day named, which may only go down */
+  ceiling?: string;
+}
+
+const ZERO = { canvases: 0, uploadMp: 0, slowFrames: 0 };
+export const OPENINGS = [
+  { id: "sapper-rules-entry", what: "«Сапёр»: «КАК ИГРАТЬ» при входе", src: ["screens/sheets/sapperRules.ts", "scenes/sapper.ts"], budget: { ...ZERO, slowFrames: 1, draws: 12 },
+    ceiling: "2026-12-21: the first frame of its first rise is 19–25 ms at a processor 4 times slower (the sheet's own frame is built in it). To cut, then zero." },
+  { id: "sapper-rules-help", what: "«Сапёр»: «КАК ИГРАТЬ» по кнопке «?»", src: ["screens/sheets/sapperRules.ts"], budget: { ...ZERO, draws: 12 } },
+  { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { ...ZERO, draws: 20 } },
+] as const satisfies readonly Opening[];
+export type OpeningId = (typeof OPENINGS)[number]["id"];
+
+/** Windows and screens that were in the game before the check (2026-12-21) and have no driver yet. The list only shrinks: a file is
+ *  taken out when its opening gets a driver. tests/unit/openings.test.ts holds the same list frozen, so nothing new hides here. */
+export const UNCHECKED: readonly string[] = [
+  "scenes/home.ts", "scenes/room.ts", "screens/profile.ts", "screens/staking.ts", "screens/editor.ts", "screens/samples.ts",
+  "screens/sheets/freeVideo.ts", "screens/sheets/key.ts", "screens/sheets/lure.ts", "screens/sheets/offer.ts", "screens/sheets/shop.ts",
+  "screens/sheets/stake.ts", "screens/sheets/stakeIntro.ts", "screens/sheets/telegramOnly.ts", "screens/sheets/topup.ts",
+  "screens/sheets/topupOwn.ts", "screens/sheets/withdraw.ts", "screens/sheets/payChoice.ts",
+];

@@ -1,7 +1,7 @@
 // Small building blocks every Pixi screen uses: a picture at a width, press feedback (SPEC press feedback: a quick press, a slower
 // release, a light haptic), plain text in a role of the set (design/type-set.ts).
 import gsap from "gsap";
-import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild } from "pixi.js";
+import { BitmapFontManager, BitmapText, Container, Sprite, Text, type ContainerChild, type TextureSource } from "pixi.js";
 import { app, textRes } from "../../core/app";
 import { onFrame } from "../../core/loop";
 import type { ArtName } from "../../design/art";
@@ -112,6 +112,8 @@ type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: n
 // line. Arabic needs joined letters: it stays canvas text.
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 const fontNames = new Set<string>();
+/** the letter pages by name: a page draws a letter (and measures it against every letter it has) the first time a word asks for it */
+const pages = new Map<string, { ensureCharacters?: (c: string) => void }>();
 /** Pixi's letter layout breaks lines at every `\s`, the no-break space too («60 | дней»): a letter label shows it as this
  *  sign instead, which each letter page holds as a copy of its space (as wide, drawn as nothing) and never breaks at. */
 const GLUE = "\uE000", NBSP_RE = /\u00A0/g;
@@ -124,6 +126,7 @@ function letterFont(family: string[], weight: string, size: number): string {
     dyn.ensureCharacters?.(" ");
     font.chars[GLUE] = font.chars[" "];
     dyn._currentChars?.push(GLUE);
+    pages.set(name, dyn);
   }
   return name;
 }
@@ -132,6 +135,25 @@ function letterFont(family: string[], weight: string, size: number): string {
 export function warmLetters(role: PlainRole, shown?: number): void {
   const r = typeSet[role];
   letterFont(pixiFamilies(r.face), String(r.weight), pagePx(Math.max(r.size, legible.px / (shown ?? 1)), bakeOf(shown)));
+}
+/** The pictures `root` draws, into `into`: its sprites' and meshes' own, and the pages of its letters (a label has no texture of its
+ *  own to find: its page was missed by every walk that looked for one, was parked with what a scene does not draw, and went back to
+ *  the graphics card in the first frame of the window that shows the label). */
+export function sourcesOf(root: Container, into: Set<TextureSource>): void {
+  const src = (root as { texture?: { source?: TextureSource } }).texture?.source;
+  if (src) into.add(src);
+  if (root instanceof BitmapText) for (const p of BitmapFontManager.getFont(root.text, root.style).pages) into.add(p.texture.source);
+  for (const k of root.children) sourcesOf(k as Container, into);
+}
+
+/** Draws the letters of `text` on a role's page ahead of the label that shows them: a page draws a new letter and measures it
+ *  against all it holds in the frame the word is first made (5 lines of new words: 170 ms on a slow phone). A step of work ahead
+ *  (core/ahead.ts) calls it with a word at a time. Arabic is canvas text and has no page. */
+export function warmWord(role: PlainRole, text: string, shown?: number): void {
+  if (RTL_RE.test(text)) return;
+  const r = typeSet[role];
+  const name = letterFont(pixiFamilies(r.face), String(r.weight), pagePx(Math.max(r.size, legible.px / (shown ?? 1)), bakeOf(shown)));
+  pages.get(name)?.ensureCharacters?.((r.caps ? text.toLocaleUpperCase(currentLang()) : text).replace(NBSP_RE, " "));
 }
 /** how many times bigger than a label's own units its letters' page is drawn: the scale the label is shown at */
 const bakeOf = (shown?: number): number => (shown && shown > 0 ? shown : 1);
