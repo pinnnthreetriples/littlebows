@@ -50,6 +50,19 @@ export const bootNap = (): Promise<void> => {
   const s = Number(dev("slow"));
   return s > 0 ? new Promise((done) => setTimeout(done, s * 1000)) : Promise.resolve();
 };
+/** Lets the browser paint once before a long piece of work. The loading screen's light runs on the compositor, but an animation
+ *  it starts (the last bulbs, the room's full light: lbBoot.step("home")) reaches the compositor only with a painted frame: the
+ *  home's building, seconds on a phone, held it back, and the screen stood still at half light, then did it all at once (owner
+ *  2026-12-21: «загрузка дерганная»). Two frames: the first is painted with them. A hidden page paints nothing: then a timer. */
+export const bootPaint = (): Promise<void> =>
+  new Promise((done) => {
+    const t = setTimeout(done, PAINT_WAIT_MS);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      clearTimeout(t);
+      done();
+    }));
+  });
+const PAINT_WAIT_MS = 100; // not-look: how long a page that paints nothing (hidden) waits for its frames
 /** The code of a failure: the step, the error's kind and the start of its message (no addresses' query or hash). */
 function failCode(e: unknown): string {
   const what = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
