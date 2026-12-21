@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.payout import PayoutCorrection
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.span import Span
@@ -52,6 +53,11 @@ class EconomyRepo:
             .group_by(StarMove.kind)
         )
         return {str(kind): int(total) for kind, total in (await self.session.execute(stmt)).all()}
+
+    async def corrections(self, limit: int) -> list[PayoutCorrection]:
+        """The last recounts of the weekly correction, newest first."""
+        stmt = select(PayoutCorrection).order_by(PayoutCorrection.id.desc()).limit(limit)
+        return list(await self.session.scalars(stmt))
 
     async def plays(self, span: Span, paid: bool) -> Plays:
         """The plays on bought tries (`paid`) or on free and won ones."""
