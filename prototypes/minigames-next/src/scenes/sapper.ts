@@ -4,9 +4,10 @@
 // It is built when the player comes in and taken down, with its pictures, when he goes.
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
+import { runAhead, type Step } from "../core/ahead";
 import { acquire, drop, park, release } from "../core/assets";
 import type { Layout } from "../core/layout";
-import { onFrame, setRest } from "../core/loop";
+import { onFrame, quietFor, setRest } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
 import { probeHook } from "../core/probe";
 import { haptic, on as tgOn } from "../core/telegram";
@@ -25,7 +26,8 @@ import { Coach } from "../games/sapper/coach";
 import type { Hat } from "../games/sapper/hat";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
-import { fetchSapperRules, openAlmost, openSapperRules, openShop, openTelegramOnly } from "../screens/sheets";
+import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
+import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant, wording } from "../services/api";
@@ -112,6 +114,13 @@ class Sapper implements Scene {
   private ahead: (() => void)[] = [];
   /** pieces of the «не хватает звёзд» sheet, made the same way: its first opening costs nothing then */
   private warm: (() => void)[] = [];
+  /** «КАК ИГРАТЬ» in small steps (screens/sheets/sapperRules.ts rulesAhead): a few run every frame from the scene's first one, and the
+   *  window opens when the last has run; `rulesDue`: it is to open by itself (no hat is taken before it) */
+  private rulesQ: Step[] = [];
+  private rulesDue = false;
+  private rulesMade: (() => void) | null = null;
+  /** the «не хватает звёзд» sheet's steps are still to be put in `warm` (its pictures are on their way) */
+  private warmDue = false;
   /** the prize of the game under way is counted in and its window was shown */
   private settled = false;
   private built = false;
@@ -129,6 +138,8 @@ class Sapper implements Scene {
     this.tearDown(); // he came back before the last visit was cleared (a deck stood open then)
     this.build();
     almostLetters(getWallet().price);
+    this.rulesQ = [];
+    rulesAhead(this.rulesQ);
   }
 
   private build(): void {
@@ -153,7 +164,7 @@ class Sapper implements Scene {
       void this.turns.tap(h);
     }, bgLook);
     this.turns = new Turns<Hat>(this.board, {
-      can: () => !this.win && !this.deck && !this.coach?.holds && !navBusy() && top()?.id === ID,
+      can: () => !this.win && !this.deck && !this.rulesDue && !this.coach?.holds && !navBusy() && top()?.id === ID,
       afford: () => nextSpin() !== "none", ask: this.ask, say: (l) => this.said(l),
       broke: () => void openAlmost(getWallet().price), failed: (e) => this.failed(e),
       over: (p) => this.finish(p), late: (p) => {
@@ -190,12 +201,21 @@ class Sapper implements Scene {
     this.stir();
     this.board.enter();
     this.warmSheet();
-    fetchSapperRules();
+    // the rules open on every entry (owner 2026-12-21): no hat is taken until they have
+    this.rulesDue = sapperRulesWanted();
     void sapperIntroWanted().then(async (wanted) => {
+      this.rulesDue ||= wanted;
       // the player may have begun a game while the flag was read: the rules and the lesson are for before the first tap only
       if (!this.built || this.left || this.turns.busy || this.turns.play) return;
-      // the rules open on every entry (owner 2026-12-21); a newcomer then has the lesson on the field
-      if (sapperRulesWanted() || wanted) await openSapperRules().catch(() => undefined);
+      // a newcomer then has the lesson on the field
+      if (this.rulesDue) {
+        // the window is made in small steps while the scene comes in (`frame`), and rises once the scene stands: made and shown in
+        // the frames of the scene's own entrance it stopped the picture for half a second on a slow phone
+        await new Promise<void>((done) => (this.rulesMade = done));
+        this.rulesDue = false;
+        if (!this.built || this.left) return;
+        await openSapperRules().catch(() => undefined);
+      }
       if (!wanted || !this.built || this.left || this.turns.busy || this.turns.play) return;
       this.coach = new Coach({ parent: this.coachLayer, hat: () => this.hatSpot(), nests: () => this.nestsSpot() });
       this.coach.open();
@@ -216,10 +236,12 @@ class Sapper implements Scene {
   }
   /** the sheet's pictures come to the GPU one by one, then its pieces are drawn, each in a quiet frame */
   private warmSheet(): void {
+    this.warmDue = true;
     void acquire("win", ID, undefined, true).then(() => {
       if (this.left) return;
       this.warm = [];
       almostAhead(getWallet().price, this.warm);
+      this.warmDue = false;
     }, () => undefined);
   }
 
@@ -238,6 +260,10 @@ class Sapper implements Scene {
     this.stops = [];
     this.ahead = [];
     this.warm = [];
+    this.rulesQ = [];
+    this.rulesDue = false;
+    this.rulesMade?.();
+    this.rulesMade = null;
     this.turns.dispose();
     // the deck's way into the room still stands on this scene: it goes when that is over (showDeck)
     if (!this.deck) this.tearDown();
@@ -250,6 +276,7 @@ class Sapper implements Scene {
     this.coach?.dispose();
     this.coach = null;
     this.board.dispose();
+    dropRules();
     for (const c of this.root.removeChildren()) c.destroy({ children: true, context: true });
     release("win", ID);
     drop("sapper", ID);
@@ -436,24 +463,38 @@ class Sapper implements Scene {
   private still = (): boolean => !this.win && !this.deck && !this.coach?.busy && !navBusy() && this.board.quiet && performance.now() - this.stirred > L.idle.awake * 1000;
   private frame = (dt: number, now: number): void => {
     this.board.step(dt);
-    // the work ahead (the sheet's, the win window's) goes one piece a frame, and never while the lesson is on the screen: a piece
-    // taking 20 ms would jerk its window and card
-    if (this.board.quiet && !this.coach?.busy) (this.ahead.length ? this.ahead : this.warm).shift()?.();
+    // the work ahead never runs while a window or the lesson is on the screen (a piece taking 20 ms would jerk it: the pieces of «не
+    // хватает звёзд» ran under the rising «КАК ИГРАТЬ»). The rules' own steps are small and go first, a few a frame, the hats still
+    // landing; the win window's and the sheet's pieces one a frame, once the field stands and nothing else moves (a window going
+    // down: a piece of 30 ms under it showed as a jerk of its last frames)
+    // the window rises in a frame of its own: the queue's last steps (pictures sent to the graphics card) are a frame behind it
+    const made = !this.rulesQ.length;
+    if (!this.coach?.busy && top()?.id === ID) {
+      if (this.rulesQ.length) runAhead(this.rulesQ);
+      else if (this.board.quiet && quietFor(0)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
+    }
+    if (this.rulesMade && made && !navBusy()) {
+      this.rulesMade();
+      this.rulesMade = null;
+    }
     this.win?.update(dt, now);
     if (this.firstOpened && this.coach?.waiting && this.board.quiet) {
       this.firstOpened = false;
       this.coach.opened(false);
     }
     this.coach?.update(now);
-    if (!this.alone && !navBusy()) {
+    // (once the rules are made: what they draw stays on the graphics card, or their first opening would send it there again)
+    if (!this.alone && !navBusy() && !this.rulesQ.length) {
       this.alone = true;
-      park(this.root, { bundles: ["win"], sources: openPages() });
+      park(this.root, { bundles: ["win"], sources: [...openPages(), ...rulesSources()] }); // frame-ok: once, in the first frame after the way in
     }
   };
   /** for the checks (tests/e2e/sapper.spec.ts) */
   private report(): Record<string, unknown> {
     return {
       s: this.s, coach: this.coach?.report() ?? null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
+      // nothing is left to make ahead (tests/bot/open-budget.spec.ts opens a window only then)
+      made: !this.warmDue && !this.warm.length && !this.ahead.length && !this.rulesQ.length,
       shade: this.shade.power, light: this.bd.light,
       hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
     };
