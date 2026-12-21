@@ -30,7 +30,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { killDeep, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
-import { askBar, buyBar, cross, priceRow, restBar, rubyChests, ungild, type Bar } from "./saleParts";
+import { askBar, buyBar, cross, restBar, rubyChests, ungild, type Bar } from "./saleParts";
 import type { SummaryResult } from "./summary";
 import { trioLayout } from "./trioLayout";
 import { chests as makeChests, exits as makeExits, stage } from "./trioParts";
@@ -53,7 +53,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     host.addChild(root, fx);
     const lay = trioLayout(W, H);
 
-    // ---- the stage, the ribbon, the hint, the ruby chests, the price, the buttons, the cross ----
+    // ---- the stage, the ribbon, the hint, the ruby chests, the buttons (the struck price in their pockets), the cross ----
     const { scenery, rays } = stage(lay, cx);
     const title = new Ribbon(tk("sale.title", { n: sale.percent }), L.ribbon.tone, lay.rk);
     title.scale.set(lay.rk);
@@ -64,17 +64,15 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     const tell = (text: string) => void hint.set((said = text));
     hint.position.set(cx, lay.hintY);
     const row = makeChests(lay, (i) => void look(i), (c, fn, hit) => pressable(c, fn, { hit }));
-    const tags = rubyChests(row, sale.percent);
+    rubyChests(row);
     const peek = sale.peeks?.some(Boolean) || demoPeek() ? new TrioPeek(row, lay, sale) : null;
-    const price = priceRow(sale.price, sale.unit);
-    price.position.set(cx, lay.resultY);
-    const buy = buyBar(lay, sale.unit, count, () => void act("all"), () => void act("one"));
+    const buy = buyBar(lay, sale.price, sale.unit, count, () => void act("all"), () => void act("one"));
     buy.one.visible = false;
     const x = run(() => cross(W, () => ask()));
     const lamps = new Set<LampButton>(buy.lamps);
-    root.addChild(scenery.back, rays, scenery.floor, row[0].slot, row[2].slot, row[1].slot, scenery.light, title, hint, price, buy.bar, x.node);
+    root.addChild(scenery.back, rays, scenery.floor, row[0].slot, row[2].slot, row[1].slot, scenery.light, title, hint, buy.bar, x.node);
     if (peek) root.addChild(peek.layer);
-    hint.alpha = buy.bar.alpha = price.alpha = x.node.alpha = 0;
+    hint.alpha = buy.bar.alpha = x.node.alpha = 0;
 
     const offFrame = onFrame((dt, now) => {
       const t = now / 1000;
@@ -90,8 +88,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     const sways: gsap.core.Tween[] = [];
     let entrance: gsap.core.Timeline | null = run(() => {
       const tl = enter({ scenery, rays, title, row, hint, bar: buy.bar, rk: lay.rk, hintY: lay.hintY }, run, sways);
-      tl.to(price, { alpha: 1, duration: time.long1, ease: ease.pop }, M.at.hint);
       tl.to(x.node, { alpha: 1, duration: time.medium3 }, SM.crossAt);
+      for (const p of buy.prices ?? []) p.play(tl, M.at.buttons + SM.strike.after);
       return tl;
     });
     /** a choice made while the entrance plays ends it where it was going */
@@ -101,7 +99,6 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     let state = sale, picked: number | null = null, shown: Bar | null = buy, result: Sticker | null = null;
     let busy = false, closed = false, asking = false, armed = false;
     const looked = new Set<number>(), opened = new Set<number>();
-    const saving = (sale.price - sale.unit) * count;
 
     // Back asks as the cross does: the screen keeps its own entry on the overlays while it can ask
     const arm = () => void (armed || ((armed = true), pushOverlay("modal", "sale", () => ((armed = false), ask()))));
@@ -126,14 +123,24 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       if (!closed && !opened.has(i)) run(() => peek.crack(gsap.timeline(), i, 0));
     }
 
+    /** the hint fades away (a picked chest needs no «нажми»; the question brings it back) */
+    function quiet(): void {
+      run(() => gsap.to(hint, { alpha: 0, duration: SM.swap, ease: ease.in, overwrite: true }));
+    }
+
     function pick(i: number): void {
       settle();
       picked = i;
       row.forEach((c, j) => run(() => gsap.to(c.slot.scale, { x: j === i ? S.pick : S.rest, y: j === i ? S.pick : S.rest, duration: SM.pick, ease: ease.out, overwrite: true })));
       if (buy.one.visible) return;
       buy.one.visible = true;
-      tell(tk("sale.save", { n: saving }));
-      run(() => gsap.fromTo(buy.one, { alpha: 0 }, { alpha: 1, duration: SM.swap, ease: ease.out }));
+      quiet(); // the hint is done: the piece of the picked chest shows in its place
+      run(() => {
+        const tl = gsap.timeline();
+        tl.fromTo(buy.one, { alpha: 0 }, { alpha: 1, duration: SM.swap, ease: ease.out }, 0);
+        buy.onePrice.play(tl, SM.swap);
+        return tl;
+      });
     }
 
     async function act(action: SaleAction): Promise<void> {
@@ -174,8 +181,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       const fresh = done ? ALL.filter((i) => !opened.has(i)) : [r.chest ?? picked ?? 1];
       fresh.forEach((i) => opened.add(i));
       show(null, tl);
-      // the open heap rises into the hint's place (as on the newbie's chests): the hint and the price go
-      tl.to([price, hint], { alpha: 0, duration: time.medium3, ease: ease.in }, 0);
+      // the open heap rises into the hint's place (as on the newbie's chests): the hint goes
+      tl.to(hint, { alpha: 0, duration: time.medium3, ease: ease.in }, 0);
       retitle(title, tk(done && r.bought > 1 ? "trio.doneAll" : "trio.doneOne"), tl, lay.rk);
       peek?.hideChests(tl, 0, fresh);
       // three open heaps side by side keep inside the grid only drawn together first
@@ -184,13 +191,13 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       (together ? [1, 0, 2] : fresh).forEach((i, n) => {
         const c = row[i], at = n * O.each, burst = at + O.tense + O.lock;
         burstOpen(c, at, tl, together ? k : Math.min(O.grow, fitsOpen(c, c.slot.x, W)), fx, () => swayOf(sways, i)?.kill());
-        tl.add(() => ((tags[i].visible = false), ungild(c)), burst);
+        tl.add(() => ungild(c), burst);
         peek?.ownShow(tl, i, burst + PK.ownAt, together ? PK.own / 2 : PK.own);
       });
       say(tk(done && r.bought > 1 ? "trio.toChatAll" : "trio.toChat"), tl, together ? M.resultAllAt : M.resultAt);
       const next = done ? makeExits(lay, false, finish, finish) : null;
       if (next) tl.add(() => show({ bar: next.ways, lamps: next.lamps }, gsap.timeline()), together ? M.exitAllAt : M.exitAt);
-      else tl.add(() => show(restBar(lay, r.unit, count - r.bought, () => void act("rest"), finish), gsap.timeline()), M.exitAt);
+      else tl.add(() => show(restBar(lay, r.price, r.unit, count - r.bought, () => void act("rest"), finish), gsap.timeline()), M.exitAt);
       if (done) disarm();
     }
 
@@ -214,9 +221,15 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       if (old) tl.to(old.bar, { alpha: 0, duration: SM.swap, ease: ease.in, onComplete: () => void (old.bar.visible = false) }, 0);
       if (!next) return;
       if (!next.bar.parent) root.addChildAt(next.bar, root.getChildIndex(x.node));
+      // hidden from this frame until it rises: a new bar is made opaque, and a bar fading out (a quick «Остаться») must
+      // not be hidden by the end of that fade
+      gsap.killTweensOf(next.bar);
+      next.bar.alpha = 0;
+      next.bar.y = M.buttonRise;
       next.bar.visible = true;
       next.lamps.forEach((l) => lamps.add(l));
-      tl.fromTo(next.bar, { alpha: 0, y: M.buttonRise }, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop, immediateRender: false }, SM.swap);
+      tl.to(next.bar, { alpha: 1, y: 0, duration: time.long2, ease: ease.pop }, SM.swap);
+      for (const p of next.prices ?? []) p.play(tl, SM.swap + SM.strike.after);
     }
 
     /** the chests are gone (the server's time ran out, or a refusal): said, and the way on */
@@ -238,6 +251,9 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       asking = true;
       haptic("press");
       tell(tk("sale.ask"));
+      // the question takes the hint's place, over the pieces: they step back while it is asked
+      run(() => gsap.to(hint, { alpha: 1, duration: SM.swap, ease: ease.out, overwrite: true }));
+      if (peek) run(() => gsap.to(peek.layer, { alpha: 0, duration: SM.swap, ease: ease.in, overwrite: true }));
       const q = (question ??= askBar(lay, stay, finish));
       run(() => show(q, gsap.timeline()));
       pushOverlay("modal", "saleAsk", stay);
@@ -246,7 +262,9 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       if (!asking || closed) return;
       asking = false;
       popOverlay("saleAsk");
-      tell(tk(buy.one.visible ? "sale.save" : "sale.hint", { n: saving }));
+      tell(tk("sale.hint"));
+      if (picked !== null) quiet();
+      if (peek) run(() => gsap.to(peek.layer, { alpha: 1, duration: SM.swap, ease: ease.out, overwrite: true }));
       run(() => show(buy, gsap.timeline()));
       arm();
     }
