@@ -62,6 +62,8 @@ const uk: Messages = {
   "deck.summary": "ГОТОВО",
   "deck.toWheel": "ДО КОЛЕСА",
   "deck.toWheel.short": "ДО КОЛЕСА",
+  "deck.toSapper": "ДО САПЕРА",
+  "deck.toSapper.short": "ДО САПЕРА",
   "deck.toRoom": "У КІМНАТУ",
   "deck.toRoom.short": "У КІМНАТУ",
   "deck.tagChat": "В ЧАТ",

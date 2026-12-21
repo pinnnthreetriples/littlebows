@@ -62,6 +62,8 @@ const ar: Messages = {
   "deck.summary": "تمّ",
   "deck.toWheel": "إلى العجلة",
   "deck.toWheel.short": "إلى العجلة",
+  "deck.toSapper": "إلى الألغام",
+  "deck.toSapper.short": "إلى الألغام",
   "deck.toRoom": "إلى الغرفة",
   "deck.toRoom.short": "إلى الغرفة",
   "deck.tagChat": "إلى الدردشة",

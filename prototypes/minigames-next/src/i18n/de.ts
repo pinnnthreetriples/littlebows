@@ -62,6 +62,8 @@ const de: Messages = {
   "deck.summary": "FERTIG",
   "deck.toWheel": "ZUM RAD",
   "deck.toWheel.short": "ZUM RAD",
+  "deck.toSapper": "ZU DEN MINEN",
+  "deck.toSapper.short": "ZU MINEN",
   "deck.toRoom": "IN DEN RAUM",
   "deck.toRoom.short": "ZUM RAUM",
   "deck.tagChat": "IN DEN CHAT",

@@ -441,7 +441,7 @@ class Sapper implements Scene {
     this.deck = true;
     let gone = false;
     try {
-      gone = await openDeck(this.root, this.L, p, covered);
+      gone = await openDeck(this.root, this.L, p, covered, "sapper");
     } catch (e) {
       // the deck still waits on the server: the home, or the next look at it, opens it again
       console.error(e);

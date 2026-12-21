@@ -79,6 +79,30 @@ for (const [w, h] of SIZES)
     expect(errors).toEqual([]);
   });
 
+// the deck won in «Сапёр» leads back to it, not to the wheel (owner 2026-12-21)
+test("the deck won here: its way out is «К САПЁРУ», and it comes back to the field", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=low&sapper=win");
+  await enter(page);
+  for (const i of [4, 0, 8, 2]) await tap(page, i);
+  expect((await tap(page, 6)).win).toBe(true);
+  await press(page, "ОТКРЫТЬ СУНДУК", "ОТКРЫТЬ");
+  await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.deck, null, { timeout: 30_000 });
+  const words = async () => (await texts(page)).map((t) => t.text.replace(/\s+/g, " "));
+  // a newbie's deck is three chests (games/chest/trio.ts): the free one is opened, its way out is then the only button
+  type Trio = { chests: { x: number; y: number }[] };
+  await page.waitForFunction(() => !!(window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio"), null, { timeout: 30_000 });
+  await expect.poll(async () => (await words()).includes("ОТКРЫТЬ ВСЕ"), { timeout: 20_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  const c = (await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): unknown } }).__probe.hook("trio") as Trio)).chests[1];
+  await page.mouse.click(c.x, c.y);
+  await expect.poll(async () => (await words()).includes("К САПЁРУ"), { timeout: 30_000 }).toBe(true);
+  expect(await words()).not.toContain("К КОЛЕСУ");
+  await press(page, "К САПЁРУ");
+  await page.waitForFunction(() => ((s) => !!s && !s.deck)((window as unknown as Win).__probe.hook("sapper")), null, { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
 /** the room is as lit as at the start: no shade over the field, the backdrop's lights at rest */
 async function lit(page: Page, where: string): Promise<void> {
   await expect.poll(async () => ((s) => ({ shade: s.shade, light: s.light }))((await state(page))!), { timeout: 10_000, message: where }).toEqual({ shade: 0, light: sapperLook.room.lights.rest });
