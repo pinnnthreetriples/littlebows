@@ -45,6 +45,7 @@ const de: Messages = {
   "win.triesLeft": "Drehungen übrig: {n}",
   "win.starsTotal": "Auf deinem Konto: {n}",
   "win.howMany": "WIE VIELE VIDEOS?",
+  "win.pricesWith": "PREISE MIT DEINEN −{n}%",
   "win.open": "TRUHE ÖFFNEN",
   "win.open.short": "ÖFFNEN",
   "win.again": "NOCHMAL",
