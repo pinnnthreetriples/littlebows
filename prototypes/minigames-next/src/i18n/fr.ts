@@ -61,6 +61,8 @@ const fr: Messages = {
   "deck.summary": "TERMINÉ",
   "deck.toWheel": "VERS LA ROUE",
   "deck.toWheel.short": "À LA ROUE",
+  "deck.toSapper": "VERS MINES",
+  "deck.toSapper.short": "À MINES",
   "deck.toRoom": "VERS LA SALLE",
   "deck.toRoom.short": "À LA SALLE",
   "deck.tagChat": "AU CHAT",

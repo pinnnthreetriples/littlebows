@@ -61,6 +61,8 @@ export const ru = {
   "deck.summary": "ГОТОВО",
   "deck.toWheel": "К КОЛЕСУ",
   "deck.toWheel.short": "К КОЛЕСУ",
+  "deck.toSapper": "К САПЁРУ",
+  "deck.toSapper.short": "К САПЁРУ",
   "deck.toRoom": "В КОМНАТУ",
   "deck.toRoom.short": "В КОМНАТУ",
   "deck.tagChat": "В ЧАТ",
