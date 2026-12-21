@@ -2,8 +2,9 @@
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { unitOf } from "./offerUnit";
-import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
+import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
 
@@ -245,6 +246,9 @@ export async function checkHeld(): Promise<boolean> {
   const p = await call<Play | null>("/api/plays/last").catch(() => null);
   if (p) past.played = true;
   held = p?.held && (p.cards?.length || p.chests) ? p : null;
+  // the deck of a play whose answer was lost opens from here: its request is over (sent again after the deck is decided,
+  // it would bring the finished play back as a new one)
+  if (held) for (const key of pending.keys()) if (key.startsWith("/api/play:")) pending.delete(key);
   return !!held;
 }
 function demoHeld(n: number): Play {
@@ -383,7 +387,12 @@ function fromState(s: ServerState, free: boolean): void {
 
 export async function refresh(): Promise<void> {
   if (DEMO) return emit();
+  const mine = ++reads, before = writes;
   const s = await call<ServerState>("/api/state");
+  // an answer older than what the page already knows never comes back over it: a later read is on its way (it will
+  // tell), or an action's answer wrote the numbers since this was asked (the state is read once more)
+  if (mine !== reads) return;
+  if (before !== writes) return refresh();
   state = s;
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   remember(s.admin === true);
@@ -392,6 +401,8 @@ export async function refresh(): Promise<void> {
   if (!asking) {
     try {
       if (lookOf(wheelOf(s).sectors) !== wheelLook) wheelStale = true;
+      // the room's wheel too: its prizes are drawn once, at the start
+      if (s.room.prizes.map((p) => p.stars).join("|") !== roomSectors.map((p) => p.n).join("|")) wheelStale = true;
     } catch {
       wheelStale = true;
     }
@@ -434,8 +445,9 @@ export function nextSpin(): "try" | "stars" | "none" {
 }
 
 let asking = false;
-/** A paid request whose answer never came: the next tap sends it again as it was (same request_id, so the server
- * answers a repeat with what it already decided), until an answer or a refusal ends it. */
+/** A paid request whose answer never came, or came as a server failure (5xx: the play may be written all the same):
+ * the next tap sends it again as it was (same request_id, so the server answers a repeat with what it already decided),
+ * until an answer or a refusal ends it. */
 const pending = new Map<string, Record<string, unknown>>();
 async function paid<T>(path: string, fresh: () => Record<string, unknown>, key = path): Promise<T> {
   const body = pending.get(key) ?? fresh();
@@ -445,8 +457,19 @@ async function paid<T>(path: string, fresh: () => Record<string, unknown>, key =
     pending.delete(key);
     return res;
   } catch (e) {
-    if (!isRetryable(e)) pending.delete(key);
+    if (!isUndecided(e)) pending.delete(key);
     throw e;
+  }
+}
+/** The server's numbers were written by an action's answer: a read of the state asked before it is older (refresh). */
+let writes = 0;
+let reads = 0;
+/** The stored choices of a deck go; a storage that refuses must not break the answer being handled. */
+function dropDeck(playId: number): void {
+  try {
+    localStorage.removeItem(deckKey(playId));
+  } catch {
+    /* storage off */
   }
 }
 
@@ -477,7 +500,8 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
       emit();
       return { play: null, prize: null, paid: mode === "stars" };
     }
-    const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars" } : {}) }), `/api/play:${game}`);
+    const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
+    writes++;
     lastPlay = res;
     if (res.free) wallet.free = false;
     // the try is spent now; won tries arrive with the win window (applyWin)
@@ -539,10 +563,16 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
     return { index, prize: roomSectors[index], res: null };
   }
   const res = await paid<RoomSpin>("/api/room/spin", () => ({ request_id: requestId() }));
+  writes++;
   wallet.keys = res.keys;
   setTotal(res.stars_balance, "out");
   emit();
-  return { index: res.index, prize: roomSectors[res.index] ?? prizeOf({ stars: res.stars }), res };
+  // the prize is the server's amount, never the sector's of a wheel drawn before the owner edited the room: the wheel
+  // lands on a sector that shows it, and the edited room is read for the next start
+  const at = landOn(roomSectors.map((p) => p.n), res.index, res.stars);
+  if (at !== res.index) wheelStale = true;
+  if (at >= 0) return { index: at, prize: roomSectors[at], res };
+  return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res };
 }
 
 // Each card's choice is stored on the device the moment it is made (the server takes the whole deck at once, at the
@@ -602,6 +632,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
     return { outcome, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
   }
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
+  writes++;
   wallet.keys = r.keys;
   setTotal(r.stars_balance, "out");
   // the scenario's offer comes with the choice: the lobby's badge is there on the way back
@@ -617,8 +648,12 @@ export async function choose(sell: number[]): Promise<number> {
     return wallet.keys;
   }
   if (DEMO && lastPlay) {
-    localStorage.removeItem(deckKey(lastPlay.play_id));
-    localStorage.setItem("lbDemoHeldDone", "1");
+    dropDeck(lastPlay.play_id);
+    try {
+      localStorage.setItem("lbDemoHeldDone", "1");
+    } catch {
+      /* storage off */
+    }
   }
   if (DEMO || !lastPlay) {
     wallet.keys += sell.length;
@@ -633,12 +668,13 @@ export async function choose(sell: number[]): Promise<number> {
     // a refusal is final (the time to choose ran out, the deck went to the chat): the stored choices go, the numbers are
     // read again
     if (!isRetryable(e)) {
-      localStorage.removeItem(deckKey(playId));
+      dropDeck(playId);
       void refresh().catch(() => undefined);
     }
     throw e;
   }
-  localStorage.removeItem(deckKey(playId));
+  writes++;
+  dropDeck(playId);
   wallet.keys = r.keys;
   emit();
   return r.keys;
@@ -710,6 +746,7 @@ export async function withdraw(): Promise<number> {
     return n;
   }
   const r = await paid<{ amount: number; stars_balance: number; withdraw: ServerWithdraw }>("/api/withdraw", () => ({ request_id: requestId() }));
+  writes++;
   // only `out` is taken out
   wallet.out = Math.max(0, r.stars_balance - wallet.play);
   wallet.stars = wallet.play + wallet.out;

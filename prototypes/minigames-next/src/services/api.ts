@@ -3,7 +3,7 @@
 // original). Errors carry `.code` (no_tries, no_stars, no_keys, notice, unauthorized…) and `.status`.
 import { initData } from "../core/telegram";
 import { t } from "./i18n";
-import { retryable, withRetry } from "./retry";
+import { retryable, undecided, withRetry } from "./retry";
 import { authorization, endSession, session } from "./session";
 
 export class ApiError extends Error {
@@ -54,7 +54,13 @@ export async function call<T>(path: string, body?: unknown, method?: string): Pr
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctl.signal,
     });
-    const data = await r.json().catch(() => null);
+    let read = true;
+    const data = await r.json().catch(() => {
+      read = false;
+      return null;
+    });
+    // 200 with a body that is no JSON (cut on the way): no answer at all, the same request may be sent again
+    if (r.ok && !read) throw new ApiError("network", "network");
     if (!r.ok) {
       // no message of the server's own (a proxy's page, a crash): the player is told about the connection, never «Error 502»
       const said = typeof data?.message === "string" && data.message ? data.message : "";
@@ -86,6 +92,9 @@ export async function photo(): Promise<ImageBitmap | null> {
 
 /** A failure the same request may be sent again for: no answer, or 502/503/504 from the proxy. */
 export const isRetryable = (e: unknown): boolean => e instanceof ApiError && e.code !== "busy" && retryable(e.status);
+
+/** A failure after which the server may have done the action all the same (retry.ts `undecided`). */
+export const isUndecided = (e: unknown): boolean => e instanceof ApiError && e.code !== "busy" && undecided(e.status);
 
 /** Why a failure stops the game (ui/dom/down.ts says it): no connection, nothing to win now, the game switched off,
  * the sign-in gone, a refusal in the server's words, or anything else that broke the start. */

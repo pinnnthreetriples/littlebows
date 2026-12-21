@@ -41,15 +41,21 @@ function watchOutside(changed: () => boolean, done: string): void {
   void run();
 }
 
-/** Opens a Telegram invoice; true when the sheet may close. Paid (or pending): the toast `done` now, the wallet is
- * re-read in the background until `changed`. The invoice of the separate stars bot that this client would not open
+/** Opens a Telegram invoice; true when the sheet may close. Paid: the toast `done` now, the wallet is re-read in the
+ * background until `changed`. Pending (Telegram has not confirmed it yet): the toast `later`, and `done` only once the
+ * wallet shows the payment. The invoice of the separate stars bot that this client would not open
  * here ("failed"), or a client without invoices: the link opens in the chat (old startPayment) and the wallet is watched
  * when the player comes back; the toast comes once the payment shows. Closed: false. */
-export async function pay(url: string, changed: () => boolean, done: string): Promise<boolean> {
+export async function pay(url: string, changed: () => boolean, done: string, later: string): Promise<boolean> {
   const status = await openInvoice(url);
-  if (status === "paid" || status === "pending") {
+  if (status === "paid") {
     toast(done);
     void watch(changed);
+    return true;
+  }
+  if (status === "pending") {
+    toast(later);
+    watchOutside(changed, done);
     return true;
   }
   if (status === "failed" || status === "unsupported") {
@@ -88,7 +94,7 @@ export async function runTopup(n: number, sheet: Sheet, method: "stars" | "crypt
     } else if (method === "cryptobot") {
       payCrypto(r.url, tk("topup.cryptoLater"));
       sheet.close();
-    } else if (await pay(r.url, () => getWallet().stars !== was, tk("topup.paid"))) sheet.close();
+    } else if (await pay(r.url, () => getWallet().stars > was, tk("topup.paid"), tk("topup.cryptoLater"))) sheet.close();
   } catch (e) {
     refuse(e, sheet);
   } finally {

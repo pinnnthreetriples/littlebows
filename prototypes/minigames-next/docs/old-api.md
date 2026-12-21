@@ -139,7 +139,7 @@ Request (built once; the same body is re-sent on network failure):
 { "game_id": 1, "tier_id": 1, "request_id": "uuid-v4", "deck": true, "pay": "stars" }
 ```
 - `request_id`: `crypto.randomUUID()` or fallback `${Date.now()}-${random base36 10 chars}` (server regex `[A-Za-z0-9-]{8,64}`).
-- `deck: true` always: a prize with videos is *held* for the sell/keep choice. `pay` is sent only when the player has 0 tries and `stars >= price` (`payStars() = REAL && WAL.tries <= 0 && WAL.stars >= COST`); server accepts only `"stars"` or absent.
+- `deck: true` always: a prize with videos is *held* for the sell/keep choice. `pay` is sent only when the player has 0 tries and `stars >= price` (`payStars() = REAL && WAL.tries <= 0 && WAL.stars >= COST`); server accepts only `"stars"` or absent. With `pay` the page also sends `price`: the stars it showed for the play; when the play costs more now (the owner raised the price), the server spends nothing and answers 409 `price_changed` with a message, and the page reads the state again.
 - Server spends in order: today's free try -> won tries (`bonus_tries`) -> bought tries (`game_tries`) -> if none and `pay:"stars"`: `price_stars` game stars (ledger kind `spin`).
 - Errors (HTTP 400): `{"error":"no_tries","message":"Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купите ещё."}`, `{"error":"no_stars","message":"Не хватает звёзд на попытку. Пополните счёт."}`, bad body `{"error":"notice","message":"Некорректный запрос."}`.
   Client `wheel/wallet.js refuse(e)`: `no_tries`/`no_stars` -> opens `funnel/almost.html?have=<stars>` in an iframe `#almost`; `no_keys` -> nokeys sheet; anything else -> `say(e)`. While a request runs `asking = true` (a second press is ignored).
