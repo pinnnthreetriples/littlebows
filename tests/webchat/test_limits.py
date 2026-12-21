@@ -15,6 +15,7 @@ from shop_bot.webchat import auth, human
 from tests.webchat.conftest import BUYER
 
 HOST = "games.test"  # the site's host (conftest.SITE)
+SHOP = "shop.test"  # the shop's own domain: the same site answers there too
 
 
 async def _code(maker: async_sessionmaker) -> str:
@@ -27,20 +28,25 @@ async def _code(maker: async_sessionmaker) -> str:
 
 @pytest.fixture
 def checked(site_config: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turnstile on: the token "good" passes on the site's host, "elsewhere" on another site's."""
+    """Turnstile on: the token "good" is solved on the site's host, "shop" on the shop's domain,
+    "elsewhere" on another site's."""
     monkeypatch.setattr(site_config, "turnstile_site_key", "site-key")
     monkeypatch.setattr(site_config, "turnstile_secret", SecretStr("secret"))
+    solved_on = {"good": HOST, "shop": SHOP, "elsewhere": "evil.example"}
 
     async def ask(_secret: str, answer: str, _address: str) -> dict:
-        if answer == "elsewhere":
-            return {"success": True, "hostname": "evil.example"}
-        return {"success": answer == "good", "hostname": HOST}
+        return {"success": answer in solved_on, "hostname": solved_on.get(answer, HOST)}
 
     monkeypatch.setattr(human, "_ask", ask)
 
 
+def _at(host: str, address: str) -> dict[str, str]:
+    """A request to the page opened at `host`, from `address` (both as Cloudflare passes them)."""
+    return {"Host": host, "CF-Connecting-IP": address}
+
+
 def _from(address: str) -> dict[str, str]:
-    return {"CF-Connecting-IP": address}
+    return _at(HOST, address)
 
 
 @pytest.mark.usefixtures("checked")
@@ -70,9 +76,15 @@ async def test_failed_checks_do_not_use_up_everyones_new_guests(site: TestClient
 
 
 @pytest.mark.usefixtures("checked")
-async def test_a_token_of_another_site_is_refused(site: TestClient) -> None:
-    assert (await site.post("/w/api/guest", json={"check": "elsewhere"})).status == 403
-    assert (await site.post("/w/api/guest", json={"check": "good"})).status == 200
+async def test_a_token_counts_only_on_the_address_it_was_solved_at(site: TestClient) -> None:
+    async def guest(check: str, headers: dict[str, str]) -> int:
+        return (await site.post("/w/api/guest", json={"check": check}, headers=headers)).status
+
+    assert await guest("elsewhere", _from("10.5.0.1")) == 403
+    assert await guest("shop", _from("10.5.0.2")) == 403
+    assert await guest("good", _at(SHOP, "10.5.0.3")) == 403
+    assert await guest("shop", _at(SHOP, "10.5.0.4")) == 200
+    assert await guest("good", _from("10.5.0.5")) == 200
 
 
 async def test_neighbouring_addresses_share_a_limit_of_codes(

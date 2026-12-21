@@ -214,7 +214,7 @@ async def test_signing_in_asks_for_the_robot_check_when_it_is_set(
 
     monkeypatch.setattr(human, "_ask", ask)
     assert (await (await site.get("/w/api/hello")).json())["check"] == "site-key"
-    headers = {"CF-Connecting-IP": "10.2.2.2"}
+    headers = {"CF-Connecting-IP": "10.2.2.2", "Host": "games.test"}
     no_token = {"check": "", "why": "error 600010"}
     assert (await site.post("/w/api/guest", json=no_token, headers=headers)).status == 403
     assert (await site.post("/w/api/guest", json={"check": "bad"}, headers=headers)).status == 403
