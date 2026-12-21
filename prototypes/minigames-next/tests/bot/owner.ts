@@ -28,6 +28,7 @@ const POOL = {
 };
 const SETTINGS = {
   tries: { price_stars: 25, price_cents: 50 }, reminder_enabled: true, reminder_hour: 18, streak_enabled: false, sapper_enabled: false,
+  jackpot: { enabled: false, fee_pct: 5, odds: 5000, seed: 1000, least: 1000, cap: 20000, reserve_pct: 20, pool: 0, reserve: 0, seeded: 0, ranges: { fee_pct: [1, 20], odds: [10, 1000000], seed: [0, 100000], least: [1, 100000], cap: [1, 1000000], reserve_pct: [0, 50] } },
   limits: { week_video_cap: 3, day_bonus_cap: 5, week_video_budget: 200 },
 };
 const SCENARIOS = [
