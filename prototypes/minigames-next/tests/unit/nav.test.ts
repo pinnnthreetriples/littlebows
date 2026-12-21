@@ -142,3 +142,57 @@ describe("Back while a scene changes", () => {
     expect(nav.activeScene()?.id).toBe("profile");
   });
 });
+
+describe("a way in asked while a scene changes", () => {
+  const idle = (want: string) => new Promise<void>((r) => {
+    const wait = () => (nav.activeScene()?.id === want && !nav.navBusy() ? r() : setTimeout(wait, 0));
+    wait();
+  });
+
+  it("goes once the change is done (a tap on the avatar during a way home is not lost)", async () => {
+    for (const id of ["home", "profile", "staking"]) nav.register(make(id));
+    await play(nav.root("home"));
+    await play(nav.go("profile"));
+    const h = held();
+    const going = nav.go("staking", undefined, h.show);
+    await flush();
+    const asked = nav.go("home");
+    h.end();
+    await going;
+    await play(Promise.all([asked, idle("home")]));
+    expect(nav.depth()).toBe(4);
+  });
+
+  it("only the latest one goes; the caller of the one it replaced is let go", async () => {
+    for (const id of ["home", "profile", "staking"]) nav.register(make(id));
+    await play(nav.root("home"));
+    const h = held();
+    const going = nav.go("profile", undefined, h.show);
+    await flush();
+    let first = false;
+    void nav.go("home").then(() => (first = true));
+    const second = nav.go("staking");
+    await flush();
+    expect(first).toBe(true);
+    h.end();
+    await going;
+    await play(Promise.all([second, idle("staking")]));
+    expect(nav.depth()).toBe(3);
+  });
+
+  it("one that draws itself (the portal) is refused, as its caller expects", async () => {
+    for (const id of ["home", "profile", "staking"]) nav.register(make(id));
+    await play(nav.root("home"));
+    const h = held(), portal = held();
+    const going = nav.go("profile", undefined, h.show);
+    await flush();
+    let refused = false;
+    void nav.go("staking", undefined, portal.show).then(() => (refused = true));
+    await flush();
+    expect(refused).toBe(true);
+    h.end();
+    await going;
+    await play(flush());
+    expect(nav.activeScene()?.id).toBe("profile");
+  });
+});

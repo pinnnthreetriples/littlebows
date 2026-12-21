@@ -87,15 +87,20 @@ function syncBack(): void {
 // its Back lands on the entry under it, and that is turned into one step back here; the extra entry is laid again while
 // more is open. When the app is back at its first scene, the extra entry is taken away.
 let dropping = 0;
-/** Backs asked for while a scene was changing; taken one by one when it is done (never more than there are steps back) */
-let pendingBack = 0;
+/** What was asked for while a scene was changing (a Back, a way to another scene): not lost, done in turn once the change
+ *  is over. One that changes nothing (a Back on the first scene, a way to the scene already shown) is passed over at once,
+ *  so none of them waits to undo a later change. */
+interface Asked { run: () => void; /** a way in, replaced by a later one: its caller is let go */ drop?: () => void }
+const pending: Asked[] = [];
+const BACK: Asked = { run: () => back() };
+/** a Back is kept no more times than there are steps back now */
 function holdBack(): void {
-  pendingBack = Math.min(pendingBack + 1, Math.max(0, stack.length - 1));
+  if (pending.filter((p) => p === BACK).length < stack.length - 1) pending.push(BACK);
 }
 function takePending(): void {
-  if (!pendingBack) return;
-  pendingBack--;
-  queueMicrotask(() => back());
+  queueMicrotask(() => {
+    while (!busy && pending.length) pending.shift()!.run();
+  });
 }
 const guarded = (): boolean => (history.state as { lbGuard?: number } | null)?.lbGuard === 1;
 function syncBrowser(): void {
@@ -256,10 +261,20 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   setRenderPaused(!!to.dom && !to.root);
 }
 
-/** Goes to a scene (pushes it). */
+/** Goes to a scene (pushes it). Asked for while a scene is changing, it goes once that change is done (the latest such
+ *  way in only: a second tap on another door replaces the first). A way in that draws itself (`show`, the portal) is
+ *  already playing when it asks: then it is refused, as its caller expects (it puts its door back). */
 export async function go(id: string, params?: unknown, show?: Show): Promise<void> {
   const s = scenes.get(id);
-  if (!s || busy || s === active) return;
+  if (!s || (busy && show)) return;
+  if (busy) {
+    return new Promise<void>((done) => {
+      const i = pending.findIndex((p) => p !== BACK);
+      if (i >= 0) pending.splice(i, 1)[0].drop?.();
+      pending.push({ run: () => void go(id, params, show).then(done), drop: done });
+    });
+  }
+  if (s === active) return;
   busy = true;
   try {
     const prev = active;
@@ -299,10 +314,7 @@ async function backTo(id: string): Promise<void> {
 /** Back: closes the topmost sheet/modal, else leaves the scene. The root scene ignores it. A Back while a scene is
  *  changing (Telegram's button, the arrow, a quick second tap) is not lost: it is taken as soon as the change is done. */
 export function back(fromBrowser = false): void {
-  if (stack.length <= 1) {
-    pendingBack = 0;
-    return;
-  }
+  if (stack.length <= 1) return;
   if (busy) return holdBack();
   const e = stack.pop()!;
   syncBack();
