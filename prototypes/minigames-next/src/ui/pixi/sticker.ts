@@ -57,7 +57,7 @@ export interface StickerOpts {
   /** the scale its part is drawn at on the screen (under 1 on a small window): for that rule, and the letters grow back
    *  to it when their role's own size would show smaller */
   shown?: number;
-  /** a ribbon's title only: its part is drawn smaller than 1 by design, and the letters make up for it */
+  /** the letters grow by it: a ribbon's title (its part is drawn smaller than 1 by design), a sign on a grown button */
   zoom?: number;
   /** one sprite per letter (ignored for right-to-left scripts) */
   letters?: boolean;

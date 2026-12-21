@@ -31,7 +31,7 @@ import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant, wording } from "../services/api";
 import { applyWin, getWallet, keepHeld, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
-import { markIntroDone, sapperIntroWanted } from "../services/intro";
+import { markIntroDone, sapperIntroWanted, sapperRulesWanted } from "../services/intro";
 import { sapperPlay, type SapperPlay } from "../services/sapper";
 import { toast } from "../ui/dom/toast";
 import { openPages } from "../ui/pixi/atlas";
@@ -75,11 +75,13 @@ class Shade extends Container {
   }
 }
 
-/** The round «?» (the sheet cross's base, the sign on it). */
+/** The round «?» (the sheet cross's base, the sign on it), as tall as the wallet's chips, the sign grown with it. */
+const HELP = homeLook.starsChip.h;
 function helpButton(onTap: () => void): Container {
-  const HP = L.rules.help, c = new Container({ label: "help" });
-  c.addChild(sharpPic("cx_base", HP.size), new Sticker({ text: "?", role: "btn" }));
-  pressable(c, onTap, { hit: { x: -HP.hit / 2, y: -HP.hit / 2, w: HP.hit, h: HP.hit } });
+  const c = new Container({ label: "help" }), round = sharpPic("cx_base", HELP);
+  round.label = "helpRound";
+  c.addChild(round, new Sticker({ text: "?", role: "btn", zoom: HELP / L.rules.help.sign }));
+  pressable(c, onTap, { hit: { x: -HELP / 2, y: -HELP / 2, w: HELP, h: HELP } });
   return c;
 }
 
@@ -94,7 +96,7 @@ class Sapper implements Scene {
   private hud!: Container;
   private wallet!: WalletRow;
   private arrow!: ReturnType<typeof backArrow>;
-  /** «?» beside the arrow: «КАК ИГРАТЬ» */
+  /** «?» at the wallet's outer end: «КАК ИГРАТЬ» */
   private help!: Container;
   /** the first-game lesson, for a player who never had it (it goes on its own layer, over the wallet, under the windows) */
   private coach: Coach | null = null;
@@ -190,11 +192,11 @@ class Sapper implements Scene {
     this.warmSheet();
     fetchSapperRules();
     void sapperIntroWanted().then(async (wanted) => {
-      // the player may have begun a game while the flag was read: the rules and the lesson are for the first tap only
-      if (!wanted || !this.built || this.left || this.turns.busy || this.turns.play) return;
-      // a newcomer reads the rules first (owner 2026-12-21), then the lesson shows them on the field
-      await openSapperRules().catch(() => undefined);
+      // the player may have begun a game while the flag was read: the rules and the lesson are for before the first tap only
       if (!this.built || this.left || this.turns.busy || this.turns.play) return;
+      // the rules open on every entry (owner 2026-12-21); a newcomer then has the lesson on the field
+      if (sapperRulesWanted() || wanted) await openSapperRules().catch(() => undefined);
+      if (!wanted || !this.built || this.left || this.turns.busy || this.turns.play) return;
       this.coach = new Coach({ parent: this.coachLayer, hat: () => this.hatSpot(), nests: () => this.nestsSpot() });
       this.coach.open();
     });
@@ -279,21 +281,16 @@ class Sapper implements Scene {
     this.winLayer.position.set(w.x, w.y);
     this.winLayer.scale.set(w.s);
   }
-  /** the wallet ends at the margin across from the arrow */
+  /** «?» at the margin across from the arrow (owner 2026-12-21), the wallet beside it, the chips' gap between; on a screen
+   *  too narrow for the three beside the arrow, the wallet ends at the margin and «?» stands under its end */
   private placeWallet(): void {
-    const l = this.L, row = this.wallet;
-    row.position.set(l.rtl ? l.margin - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - homeLook.starsChip.w, l.safe.top + homeLook.comp.topInset);
-    this.placeHelp();
-  }
-  /** «?» beside the arrow; on a screen too narrow for it between the arrow and the wallet, under the arrow */
-  private placeHelp(): void {
-    const l = this.L, row = this.wallet, HP = L.rules.help, dir = l.rtl ? -1 : 1, a = this.arrow;
-    const x = a.x + dir * (uiLook.back.size / 2 + HP.gap + HP.size / 2);
-    // the wallet's edge on the arrow's side
-    const edge = l.rtl ? row.x + homeLook.starsChip.w : row.x + Math.min(row.stars.x, row.tries.x);
-    const fits = dir * (edge - x) >= HP.size / 2 + HP.gap;
-    if (fits) this.help.position.set(x, a.y);
-    else this.help.position.set(a.x, a.y + uiLook.back.size / 2 + HP.gap + HP.size / 2);
+    const l = this.L, row = this.wallet, gap = homeLook.walletRow.gap, top = l.safe.top + homeLook.comp.topInset, mid = top + homeLook.starsChip.h / 2;
+    const long = homeLook.starsChip.w - Math.min(row.stars.x, row.tries.x), arrowEnd = uiLook.back.size / 2 + Math.abs(this.arrow.x - (l.rtl ? l.width : 0));
+    // half the chips' gap is enough room by the arrow: a 360 px phone has the three in the row
+    const fits = l.width - arrowEnd - gap / 2 - l.margin - HELP - gap >= long;
+    const room = fits ? HELP + gap : 0, end = l.width - l.margin - HELP / 2;
+    row.position.set(l.rtl ? l.margin + room - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - room - homeLook.starsChip.w, top);
+    this.help.position.set(l.rtl ? l.width - end : end, fits ? mid : mid + homeLook.starsChip.h / 2 + gap + HELP / 2);
   }
   /** the win window's own stage (390 × 700), as the wheel's */
   private winFit(): { x: number; y: number; s: number } {
