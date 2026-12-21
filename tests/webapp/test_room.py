@@ -5,7 +5,7 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.room import RoomSpin
+from shop_bot.db.models.room import RoomSpin, StarMove
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.games import room
@@ -15,14 +15,19 @@ from tests.webapp.deck_helpers import give, moves, user_row
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
-class Fixed:
-    """A wheel that always stops on the sector at `index`."""
+FULL = [6830, 450, 1600, 60, 900, 160]
+SMALL = [6830, 450, 1600, 0, 900, 160]  # without the 750-star sector
 
-    def __init__(self, index: int) -> None:
-        self.index = index
+
+class Fixed:
+    """A wheel that always stops on the sector at `index`. `weights`: what it must be drawn with
+    (a player who bought no stars does not draw the 750-star sector)."""
+
+    def __init__(self, index: int, weights: list[int] | None = None) -> None:
+        self.index, self.weights = index, weights or SMALL
 
     def choices(self, population: tuple, weights: list[int]) -> list[tuple[int, int, int]]:
-        assert weights == [2, 6800, 450, 1600, 60, 900, 28, 160]
+        assert weights == self.weights
         return [population[self.index]]
 
 
@@ -31,19 +36,17 @@ async def _spin(web: TestClient, request_id: str = "spin-req-0001", user_id: int
 
 
 async def test_the_wheel_is_the_agreed_table(sessionmaker: async_sessionmaker) -> None:
-    """A new base is seeded with the 100..10 000 star wheel (the migration zb1economy writes the
-    same for an older one, tests/unit/test_economy_rebalance_migration.py)."""
+    """A new base is seeded with the 100..750 star wheel (the migration zb7roomtop makes an older
+    one the same, tests/unit/test_room_top_migration.py)."""
     async with sessionmaker() as session:
         sectors = await room.wheel(Uow(session))
     assert sectors == [
-        (1, 10000, 2),
-        (2, 100, 6800),
-        (3, 200, 450),
-        (4, 125, 1600),
-        (5, 750, 60),
-        (6, 150, 900),
-        (7, 2500, 28),
-        (8, 350, 160),
+        (1, 100, 6830),
+        (2, 200, 450),
+        (3, 125, 1600),
+        (4, 750, 60),
+        (5, 150, 900),
+        (6, 350, 160),
     ]
 
 
@@ -57,7 +60,7 @@ async def test_the_state_tells_the_keys_the_stars_and_the_wheel(
     assert body["room"] == {
         "prizes": [
             {"id": i, "stars": s}
-            for i, s in zip(range(1, 9), (10000, 100, 200, 125, 750, 150, 2500, 350), strict=False)
+            for i, s in zip(range(1, 7), (100, 200, 125, 750, 150, 350), strict=True)
         ]
     }
     assert body["spin_price"] == body["tries"]["price_stars"] == 25
@@ -80,15 +83,49 @@ async def test_a_spin_costs_a_key_and_pays_the_stars_into_the_wallet(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2, stars=10)
-    monkeypatch.setattr(room, "_RNG", Fixed(7))
+    monkeypatch.setattr(room, "_RNG", Fixed(5))
     resp = await _spin(web)
     body = await resp.json()
     assert resp.status == 200
-    assert (body["prize_id"], body["index"], body["stars"]) == (8, 7, 350)
+    assert (body["prize_id"], body["index"], body["stars"]) == (6, 5, 350)
     assert (body["keys"], body["stars_balance"]) == (1, 360)
     assert await moves(sessionmaker) == [("win", 350, body["spin_id"])]
     state = await (await web.get("/api/state", headers=auth())).json()
     assert (state["keys"], state["stars"], state["won_total"]) == (1, 360, 350)
+
+
+async def _bought(maker: async_sessionmaker, stars: int) -> None:
+    async with maker() as session:
+        session.add(StarMove(user_id=PLAYER, amount=stars, kind="topup"))
+        await session.commit()
+
+
+@pytest.mark.parametrize(("bought", "weights"), [(199, SMALL), (200, FULL)])
+async def test_the_big_sector_is_for_those_who_bought_enough_stars(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    monkeypatch: pytest.MonkeyPatch,
+    bought: int,
+    weights: list[int],
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1)
+    await _bought(sessionmaker, bought)
+    monkeypatch.setattr(room, "_RNG", Fixed(0, weights))
+    assert (await _spin(web)).status == 200
+
+
+@pytest.mark.parametrize("off", ["room_top_deposit", "room_free_cap"])
+async def test_a_zero_in_either_number_opens_every_sector(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch, off: str
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1)
+    async with sessionmaker() as session:
+        await Uow(session).settings.set(off, "0")
+        await session.commit()
+    monkeypatch.setattr(room, "_RNG", Fixed(0, FULL))
+    assert (await _spin(web)).status == 200
 
 
 async def test_a_sector_of_no_stars_writes_no_ledger_row(
@@ -116,7 +153,7 @@ async def test_a_repeated_request_is_the_same_spin_and_costs_nothing(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2)
-    monkeypatch.setattr(room, "_RNG", Fixed(7))
+    monkeypatch.setattr(room, "_RNG", Fixed(5))
     first = await (await _spin(web)).json()
     monkeypatch.setattr(room, "_RNG", Fixed(0))  # a replay never draws again
     again = await (await _spin(web)).json()

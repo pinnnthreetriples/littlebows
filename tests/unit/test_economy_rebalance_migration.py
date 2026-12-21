@@ -30,6 +30,18 @@ from shop_bot.services.seed_wallet import ROOM_SECTORS
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
 BEFORE, THIS = "zb2antifraud", "zb1economy"
+# The room's wheel this migration writes. The shipped one has since lost its two huge sectors
+# (zb7roomtop, tests/unit/test_room_top_migration.py).
+ZB1_ROOM: tuple[tuple[int, int], ...] = (
+    (10000, 2),
+    (100, 6800),
+    (200, 450),
+    (125, 1600),
+    (750, 60),
+    (150, 900),
+    (2500, 28),
+    (350, 160),
+)
 PROD_POOL: tuple[tuple[int, int, int, int], ...] = (
     (0, 0, 0, 28),
     (1, 0, 0, 5),
@@ -83,10 +95,11 @@ async def _prepare_pool(
 
 
 def test_seeded_economy_is_healthy_and_within_rtp_limit() -> None:
-    assert len(ROOM_SECTORS) == 8
+    assert len(ROOM_SECTORS) == 6
     assert min(s for s, _ in ROOM_SECTORS) == 100
-    assert max(s for s, _ in ROOM_SECTORS) == 10_000
-    assert room_average(ROOM_SECTORS) == pytest.approx(129.6)
+    assert max(s for s, _ in ROOM_SECTORS) == 750
+    assert room_average(ROOM_SECTORS) == pytest.approx(120.9)
+    assert room_average(ZB1_ROOM) == pytest.approx(129.6)
     prizes = [
         GamePrize(videos_count=v, tries_count=0, weight=w, paid_weight=pw)
         for (v, w), pw in zip(PRIZES, PAID_WEIGHTS, strict=True)
@@ -96,7 +109,7 @@ def test_seeded_economy_is_healthy_and_within_rtp_limit() -> None:
     ]
     assert all(p.paid_weight >= 1 for p in prizes if p.videos_count > 0)
     rtp = paid_rtp(prizes, ROOM_SECTORS, spin_price=25)
-    assert rtp is not None and 0.45 <= rtp <= 0.49 < MAX_RTP
+    assert rtp is not None and 0.42 <= rtp <= 0.46 < MAX_RTP  # 120.9 stars a key, not 129.6
     check_rtp(prizes, ROOM_SECTORS, spin_price=25)
 
 
@@ -111,7 +124,7 @@ async def test_migration_updates_room_paid_weights_and_withdraw_min(tmp_path: Pa
     config, tier_id, _ = await _prepare_pool(db, seed_pool, price=25)
     await asyncio.to_thread(command.upgrade, config, THIS)
     assert _rows(db, "SELECT id, stars, weight FROM room_sectors ORDER BY id") == [
-        (i, s, w) for i, (s, w) in enumerate(ROOM_SECTORS, start=1)
+        (i, s, w) for i, (s, w) in enumerate(ZB1_ROOM, start=1)
     ]
     assert _rows(
         db, "SELECT paid_weight FROM game_prizes WHERE tier_id = ? ORDER BY id", (tier_id,)
@@ -150,9 +163,9 @@ async def test_migration_adds_ten_videos_and_fits_prod_pool(tmp_path: Path, pric
     by_v = {p.videos_count: p.paid_weight for p in prizes if p.videos_count > 0}
     assert all(pw >= 1 for pw in by_v.values())
     assert by_v[10] <= by_v[5] <= by_v[1]
-    rtp = paid_rtp(prizes, ROOM_SECTORS, spin_price=price)
+    rtp = paid_rtp(prizes, ZB1_ROOM, spin_price=price)
     assert rtp is not None and 0.45 <= rtp <= 0.49
-    check_rtp(prizes, ROOM_SECTORS, spin_price=price)
+    check_rtp(prizes, ZB1_ROOM, spin_price=price)
     await asyncio.to_thread(command.downgrade, config, BEFORE)
     assert len(_rows(db, "SELECT id FROM game_prizes WHERE tier_id = ?", (tier_id,))) == 7
     assert (

@@ -25,7 +25,7 @@ from typing import Any
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import check_live_rtp
-from shop_bot.services.games.room import wheel
+from shop_bot.services.games.room import FREE_CAP, TOP_DEPOSIT, wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
 from shop_bot.services.games.withdraw import DAYS_KEY, DAYS_MAX, MIN_KEY, MIN_MAX, limits
 from shop_bot.services.i18n import mark, t
@@ -45,6 +45,7 @@ NO_WEIGHT = mark("Сумма весов должна быть больше 0, и
 BAD_PRICE = mark("Цена прокрута — целое число звёзд от 1 до {max}.")
 BAD_DAYS = mark("Окно вывода — целое число дней от 1 до {max}.")
 BAD_MIN = mark("Минимум для вывода — целое число звёзд от 1 до {max}.")
+BAD_GATE = mark("Порог пополнений и потолок без пополнения — целые числа звёзд от 0 до {max}.")
 BAD_PACKS = mark("Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.")
 
 
@@ -92,6 +93,15 @@ def check_withdraw(days: object, least: object) -> tuple[int, int]:
     return window, floor
 
 
+def check_gate(deposit: object, cap: object) -> tuple[int, int]:
+    """The stars a player must have bought to win the big sectors, and the biggest sector the
+    others win; 0 in either: no limit. Or a Notice."""
+    need, most = _whole(deposit, 0, STARS_MAX), _whole(cap, 0, STARS_MAX)
+    if need is None or most is None:
+        raise Notice(t(BAD_GATE, max=STARS_MAX))
+    return need, most
+
+
 def check_packs(value: object) -> list[int]:
     """A non-empty list of at most PACKS_MAX packs, each 1..PACK_MAX stars, ascending."""
     found = [_whole(p, 1, PACK_MAX) for p in value] if isinstance(value, list) else []
@@ -120,6 +130,8 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
         "packs": await packs(uow),
         "withdraw_days": days,
         "withdraw_min": least,
+        "top_deposit": await uow.settings.get_int(TOP_DEPOSIT),
+        "free_cap": await uow.settings.get_int(FREE_CAP),
         "limits": {
             "sectors_min": SECTORS_MIN,
             "sectors_max": SECTORS_MAX,
@@ -140,10 +152,11 @@ async def save_room_wheel(
     price: int | None,
     pack_list: list[int],
     window: tuple[int, int] | None = None,
+    gate: tuple[int, int] | None = None,
 ) -> None:
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
     ones come), the price when it is given and changed, the packs and, when it is given, the
-    withdrawal's (days, min)."""
+    withdrawal's (days, min) and the big sectors' gate (check_gate)."""
     await check_live_rtp(uow, sectors=sectors, spin_price=price)
     await uow.wallet.set_sectors(sectors)
     if price is not None and price != await uow.settings.get_int(PRICE_KEY):
@@ -152,4 +165,7 @@ async def save_room_wheel(
     if window is not None:
         await uow.settings.set(DAYS_KEY, str(window[0]))
         await uow.settings.set(MIN_KEY, str(window[1]))
+    if gate is not None:
+        await uow.settings.set(TOP_DEPOSIT, str(gate[0]))
+        await uow.settings.set(FREE_CAP, str(gate[1]))
     await uow.flush()
