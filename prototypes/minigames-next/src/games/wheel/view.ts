@@ -77,7 +77,7 @@ export type WheelMode = "idle" | "spin" | "win";
 /** Everything that moves the wheel. Tweens and the spin controller write it; update() reads it. */
 export interface WheelState {
   theta: number; omega: number; z: number; ptr: number; ptrV: number; tremble: number; tense: number; blur: number;
-  tickT: number; mode: WheelMode; spinning: boolean; win: number; glow: number; dim: number; pop: number; taken: boolean;
+  tickT: number; mode: WheelMode; spinning: boolean; win: number; glow: number; pop: number; taken: boolean;
   lamps: "idle" | "spin" | "win" | "turbo"; chase: number; winT: number; flashAll: number; heat: number; contactSlow: boolean;
   /** turbo: extra speed from taps, tap energy 0..1 and its stage, speed lines, shake and punch of the whole wheel */
   boost: number; energy: number; stage: number; shake: number; punch: number;
@@ -88,7 +88,7 @@ export interface WheelState {
 }
 export const freshState = (): WheelState => ({
   theta: 0, omega: 0, z: 0, ptr: 0, ptrV: 0, tremble: 0, tense: 0, blur: 0, tickT: -LK.freshState.k1, mode: "idle", spinning: false, win: -1,
-  glow: 0, dim: 0, pop: 0, taken: false, lamps: "idle", chase: 0, winT: 0, flashAll: 0, heat: 0, contactSlow: false,
+  glow: 0, pop: 0, taken: false, lamps: "idle", chase: 0, winT: 0, flashAll: 0, heat: 0, contactSlow: false,
   boost: 0, energy: 0, stage: 0, shake: 0, punch: 0, lunge: 0, hubIn: 0,
 });
 
@@ -579,12 +579,13 @@ export class WheelView {
       // the won prize does not play its call (hops, spins) on landing: it only lifts, smoothly (owner 2026-12-19: «дёргается»)
       this.callTau[i] = idle ? tau : LK.update.k44;
     }
-    // dimming of the losers after a landing; in the owner's practice, of all but the sector he picked while the wheel waits
-    const landed = S.dim > LK.update.k45, hole = landed ? S.win : this.pick >= 0 && !S.spinning ? this.pick : null;
+    // the owner's practice: all but the sector he picked are dimmed while the wheel waits. A landing dims nothing (owner
+    // 2026-12-21: with the camera in, the losers' dark stood as two black wedges at the screen's sides for a second)
+    const hole = this.pick >= 0 && !S.spinning ? this.pick : null;
     if (hole !== null) {
       if (this.dimFor !== hole) this.drawDim(hole);
       this.dimG.visible = true;
-      this.dimG.alpha = landed ? S.dim : PICK.dim;
+      this.dimG.alpha = PICK.dim;
       this.dimG.rotation = S.theta;
     } else this.dimG.visible = false;
 

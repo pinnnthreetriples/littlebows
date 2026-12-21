@@ -37,7 +37,7 @@ async def _chooser(ctx: Ctx) -> bool:
     return ctx.edit_mode or await ctx.uow.settings.get_bool("premium_sales", fresh=True)
 
 
-async def _no_samples(ctx: Ctx) -> frozenset[str]:
+async def no_samples(ctx: Ctx) -> frozenset[str]:
     """«🎞 Пробники» opens the game with «ВИДЕО БЕСПЛАТНО» (there is no list of the previews for a
     player any more): it is hidden while the game is closed to this person; an admin always sees it."""
     if ctx.is_admin or await games_url(ctx.uow, ctx.config.webapp_url):
@@ -45,7 +45,7 @@ async def _no_samples(ctx: Ctx) -> frozenset[str]:
     return frozenset({SAMPLES})
 
 
-async def _open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
+async def open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
     """The button opens the game, where «ВИДЕО БЕСПЛАТНО» calls to the wheel (`?open=video`), for an
     admin too; the previews' list with its tools is the editor's link alone (handlers/admin/samples.py)."""
     pressed = SysCb(name=SAMPLES.partition(":")[2]).pack()
@@ -63,10 +63,8 @@ async def videos_view(ctx: Ctx) -> Rendered:
     await ctx.uow.visits.mark(ctx.user_id, "videos")
     if not await _chooser(ctx):
         return await regular_view(ctx)
-    hide = await _no_samples(ctx)
-    return await _open_samples(
-        ctx, await compose(ctx.uow, "videos", admin=ctx.edit_mode, hide=hide)
-    )
+    hide = await no_samples(ctx)
+    return await open_samples(ctx, await compose(ctx.uow, "videos", admin=ctx.edit_mode, hide=hide))
 
 
 @view("samples")
@@ -104,10 +102,10 @@ async def _regular(ctx: Ctx) -> Rendered:
         tail_entities=tail[1],
         slots={"video_options": rows},
         admin=ctx.edit_mode,
-        hide=await _no_samples(ctx),
+        hide=await no_samples(ctx),
         admin_rows=await _admin_rows(ctx) if ctx.edit_mode else None,
     )
-    return await _open_samples(ctx, rendered)
+    return await open_samples(ctx, rendered)
 
 
 async def _admin_rows(ctx: Ctx) -> Rows:

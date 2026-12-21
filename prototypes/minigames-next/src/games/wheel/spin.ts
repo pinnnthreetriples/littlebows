@@ -240,7 +240,7 @@ export function runSpin(S: WheelState, n: number, index: number, hooks: SpinHook
 export function settleBack(S: WheelState, n: number): Promise<void> {
   const step = (Math.PI * 2) / n;
   return new Promise((resolve) => {
-    gsap.to(S, { dim: 0, glow: 0, pop: 0, ...P.settleBack.dim });
+    gsap.to(S, { glow: 0, pop: 0, ...P.settleBack.dim });
     gsap.to(S, { theta: Math.round(S.theta / step) * step, ...P.settleBack.turn, onComplete: () => {
       S.mode = "idle";
       S.lamps = "idle";

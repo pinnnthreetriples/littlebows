@@ -11,9 +11,12 @@ const opening = { x0: 160, x1: 948, cx: 554, top: 227, bottom: 1351, r: 394 };
 
 /** natural size (a scale of one) */
 const whole = { x: 1, y: 1 };
+const none = { x: 0, y: 0 };
 
 export const portalLook = {
   whole,
+  /** a thing not yet there (grown from nothing) */
+  none,
   door: {
     frame,
     opening,
@@ -97,8 +100,10 @@ export const portalLook = {
     /** the key leaves its counter and flies an arc to the keyhole, turning lightly; the counter's own key goes to an outline */
     key: {
       at: 0.25, duration: 0.9, ease: "power2.inOut", bend: { x: -140, y: -150 }, turnFrom: -110, turnTo: 0,
-      /** the key picture (nt_key_xl): its bow's middle (share of the picture) and the bow's share of its width */
-      bow: { x: 0.263, y: 0.5, share: 0.53 },
+      /** the key picture (nt_key_xl, and its parts on the same canvas): its bow's middle (share of the picture), the
+       *  bow's share of its width, the ruby's middle (tools/make-key.py prints them) */
+      bow: { x: 0.2594, y: 0.4952, share: 0.5157 },
+      ruby: { x: 0.5375, y: 0.5515 },
       /** its light: this many bows wide */
       halo: { k: 2.6, alpha: 0.75, in: 0.12 },
       /** a glint every this many frames (every `litePerFrames` on the weak levels), size, life */
@@ -190,6 +195,63 @@ export const portalLook = {
     /** the opening starts at `start` × its size (a mask of no size is no mask: the whole tunnel would show) */
     iris: { at: 0.12, r: 80, start: 0.05 },
     sparks: 14,
+    /** the screen under it goes dark as the opening grows (its buttons with it); a rim of light rides the opening's
+     *  edge (× the opening: the ring picture's bright line lies at 0.62 of its radius) and fades as it leaves */
+    dim: { alpha: 0.9, duration: 0.35, ease: ease.out },
+    rim: { k: 1.62, alpha: 0.9 },
+  },
+
+  /** THE FIRST KEY (fx/firstKey.ts): the first sale's «В КОМНАТУ». The night comes down over the summary, the key
+   *  flies up out of its medal and stands in its light with the room's name; then the door of the way in rises behind
+   *  it and the same ceremony plays, a little faster. Seconds from the tap */
+  firstKey: {
+    /** the night is whole: nothing of the summary shows through (it is taken down under it, `gone` s after the tap) */
+    dim: { alpha: 1, duration: 0.3, ease: ease.out, gone: 0.32 },
+    /** the key standing: its length (share of the height, at most `max` px and what the width lets in: `fit` of its
+     *  length is its width when tilted), tilted this many degrees (bow up), its middle at this share of the height */
+    key: {
+      len: 0.42, max: 400, fit: 0.74, side: 28, tilt: 82, y: 0.5,
+      /** born in the medal this wide, turned this far back; flies up with a spring */
+      born: { w: 56, turn: -250, at: 0.05, duration: 0.62, ease: "back.out(1.35)" },
+      /** standing, it floats along its length (px, turns a second) and sways (degrees) */
+      bob: { amp: 5, rate: 0.55, sway: 2.2 },
+      /** before the door comes it steps aside and grows small (so the door rises in the open): to this share of its
+       *  length, this far from the screen's middle (shares of the width and of the door's height above the lock),
+       *  turned to `turn` degrees; it starts `lead` s before the door */
+      aside: { k: 0.42, x: 0.3, up: 0.62, turn: 38, lead: 0.3, duration: 0.46, ease: "power2.inOut" },
+      /** the dark under it once it is over the door (× its width, how dark) */
+      shade: { k: 1.25, alpha: 0.5, color: "ink6", dy: 0.06 },
+    },
+    /** its light: a soft glow (× the key's length) and two slow fans of rays behind it, turning against each other
+     *  (each: degrees lit, degrees to the next ray, alpha, turns a second) */
+    glow: { k: 1.9, tint: "night1", alpha: 0.75, at: 0.12, duration: 0.5, ease: "back.out(1.6)", from: 0.3, breathe: 0.05 },
+    rays: {
+      k: 1.75, color: "night1", texAlpha: 0.8, at: 0.2, duration: 0.5, ease: ease.out,
+      fans: [{ on: 7, period: 36, alpha: 0.3, turn: 0.16 }, { on: 3, period: 22.5, alpha: 0.2, turn: -0.11 }],
+    },
+    /** stars twinkling in the night round the key: how many, how far out (shares of the key's length), their sizes,
+     *  how fast they twinkle (turns a second, each its own), how bright */
+    stars: { n: 16, near: 0.45, far: 1.15, size: [7, 18], rate: [0.35, 0.9], alpha: 0.85, at: 0.35, duration: 0.4, out: 0.5 },
+    /** the star in the bow glints: a spark on the stone, pulsing and turning */
+    gem: { size: 0.17, pulse: 0.25, rate: 1.4, turn: 0.9, alpha: 0.75 },
+    /** it lands: sparks, a jolt */
+    /** the key comes together as it lands: the shaft slides out from behind the collar (from this share of its length),
+     *  the stone drops into its socket (from this size), the ruby pops into the collar */
+    parts: {
+      stem: { from: 0.1, to: 1, at: 0.4, duration: 0.3, ease: "back.out(2.2)" },
+      gem: { from: 2.4, at: 0.62, duration: 0.2, ease: "power3.in", flash: 0.5, flashOut: 0.45 },
+      ruby: { at: 0.98, duration: 0.24, ease: "back.out(3.2)", sparks: 5, power: 0.6 },
+    },
+    hit: { at: 0.82, sparks: 22, power: 1.25, shake: [[0, 0], [-4, 3], [3, -3], [-2, 1], [1, 0], [0, 0]], step: 0.03 },
+    /** the room's name: it lands over the key, where the door's top will be (this far above the door's frame and the
+     *  key's bow, never nearer the screen's top than `top`), and stays until the leaves open */
+    title: { at: 1.0, gap: 30, top: 28, fit: 0.86, from: 1.7, duration: 0.26, ease: "back.out(1.8)", sparks: 10, out: 0.25 },
+    /** the door: its ceremony starts here and plays this much faster (so only this share of its waves of stars come);
+     *  the key's own light goes as it leaves */
+    door: { at: 1.9, speed: 1.7, waves: 0.55, lightOut: 0.4 },
+    rise: { at: 0, dy: 90, from: 0.84, duration: 0.6, ease: "back.out(1.3)" },
+    /** a tap plays the rest this much faster */
+    fast: 2.5,
   },
 
   /** THE WAY BACK (no door): the wheel's heart flares and opens into a round warm tunnel; a moment down it, then

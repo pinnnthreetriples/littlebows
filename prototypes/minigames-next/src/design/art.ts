@@ -203,8 +203,12 @@ export const art = {
   // drawn up to 110 px (the sale's burst, the summary's medal): kept that big, or it came out blurred (owner 2026-12-18)
   nt_key: a("nt_key.webp", "core", 120),
   nt_key_gem: a("nt_key_gem.webp", "core", 60),
-  nt_key_xl: a("nt_key_xl.webp", "room", 260),
-  nt_key_gem_xl: a("nt_key_gem_xl.webp", "room", 260),
+  nt_key_xl: a("nt_key_xl.webp", "room", 400),
+  nt_key_gem_xl: a("nt_key_gem_xl.webp", "room", 400),
+  // the same key in parts, one canvas (tools/make-key.py): the bow with the collar (its sockets empty), the shaft with the bit, the ruby; the stone is nt_key_gem_xl
+  key_head: a("key_head.webp", "room", 400),
+  key_stem: a("key_stem.webp", "room", 400),
+  key_ruby: a("key_ruby.webp", "room", 400),
   // the small door on the home (the same pictures as the portal's, small)
   // (the door stands on its own slide now, as wide as the screen: its pictures are that big)
   dr2_frame_s: a("dr2_frame.webp", "room", 340),
@@ -219,7 +223,7 @@ export const art = {
   dr2_leaf_side: a("dr2_leaf_side.webp", "portal", 330),
   dr2_lock_ring: a("dr2_lock_ring.webp", "portal", 90),
   dr2_lock_star: a("dr2_lock_star.webp", "portal", 80),
-  dr2_key_bow: a("dr2_key_bow.webp", "portal", 60),
+  dr2_key_bow: a("dr2_key_bow.webp", "portal", 110),
   // the stones lit from inside: the round ones of the frame and the lock, the faceted one at the arch's crown
   dr2_ruby_on: a("dr2_ruby_on.webp", "portal", 40),
   dr2_crown_on: a("dr2_crown_on.webp", "portal", 70),

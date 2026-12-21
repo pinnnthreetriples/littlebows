@@ -4,6 +4,11 @@ from shop_bot.services.seed_buttons import b, back
 # comes under the text (handlers/user/web.py). The start-up seed adds it to every database.
 VIDEO_KEY = "web_video"  # in place of a video the site cannot play (services/web_video.py)
 PLAY_KEY = "web_play"  # opened by /start play or /start play_web_... from the site Mini App
+MOVED_TEXT = (
+    "✅ Аккаунт с сайта перенесён в Telegram: покупки, попытки и призы теперь здесь.\n\n"
+    "🎬 Видео можно получить бесплатно — жми кнопку ниже."
+)
+FREE_VIDEO = "🎁 Получить видео бесплатно"
 WEB_SCREENS: dict[str, dict] = {
     PLAY_KEY: {
         "title": "Веб-версия: открыть игру в Telegram",
@@ -40,15 +45,13 @@ WEB_SCREENS: dict[str, dict] = {
             [back("⬅️ Назад", "screen:main")],
         ],
     },
-    # After a guest of the site opened the bot here: the site is opened again with the one-time
-    # link of the slot, the guest's old page only says where the account went.
+    # After a guest of the site opened the bot here: a rich message whose button opens the game
+    # with «ВИДЕО БЕСПЛАТНО» (handlers/user/web.py), the guest's old page only says where the
+    # account went.
     "web_moved": {
         "title": "Веб-версия: аккаунт с сайта перенесён",
-        "text": (
-            "✅ Аккаунт с сайта перенесён в Telegram: покупки, попытки и призы теперь здесь.\n\n"
-            "Чтобы продолжить в браузере, открой веб-версию кнопкой ниже — ссылка одноразовая."
-        ),
-        "rows": [[b("Открыть", "slot:web_open")]],
+        "text": MOVED_TEXT,
+        "rows": [[b(FREE_VIDEO, "sys:samples", "success")]],
     },
     # A guest's link opened in an account that took two guests already (web_guests.MAX_GUESTS):
     # the guest is not moved and stays on the site.

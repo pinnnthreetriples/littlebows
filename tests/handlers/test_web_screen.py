@@ -9,6 +9,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access, web_guests
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
 from tests.handlers.harness_calls import as_plain
+from tests.handlers.test_games_screen import _only_wheel
 
 
 async def test_web_opens_the_screen_with_a_link_that_signs_in(
@@ -54,6 +55,7 @@ async def test_a_new_code_is_shown_once_and_signs_in(
 async def test_the_bot_in_telegram_takes_the_guests_account(
     client: Chatter, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    await _only_wheel(sessionmaker)  # the game is open to players
     async with sessionmaker() as session:
         uow = Uow(session)
         guest_id = await web_guests.new_guest(uow)
@@ -72,10 +74,12 @@ async def test_the_bot_in_telegram_takes_the_guests_account(
     await client.say(f"/start {link.split('?start=', 1)[1]}")
 
     assert seen == [(guest_id, USER_ID)]
-    # The site gets nothing of this account: its owner signs in there with the bot's link.
+    # A rich message whose button opens the game with «ВИДЕО БЕСПЛАТНО», not the site again.
     assert client.text().startswith("✅ Аккаунт с сайта перенесён")
-    url = client.markup().inline_keyboard[0][0].url
-    assert url and url.startswith("https://games.noxxshop.com/w/#login=")
+    assert client.rich() is not None
+    button = client.markup().inline_keyboard[0][0]
+    assert button.text == "🎁 Получить видео бесплатно"
+    assert button.web_app is not None and button.web_app.url.endswith("/next/?open=video")
     async with sessionmaker() as session:
         user = await session.get(User, USER_ID)
         assert user is not None and user.game_tries == 4
