@@ -140,11 +140,19 @@ export async function ready(id: string, params?: unknown): Promise<void> {
 
 async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<void> {
   const from = active;
+  if (from?.root && from !== to) from.root.interactiveChildren = false;
   await to.prepare?.(params);
-  if (to.root && !to.root.parent) layers.scene.addChild(to.root);
+  if (to.root && !to.root.parent) {
+    // each scene owns its RenderGroup and batcher: fading/scaling a scene updates one GPU uniform instead of rebuilding
+    // a shared index/vertex buffer across both scenes during rapid transitions
+    to.root.isRenderGroup = true;
+    layers.scene.addChild(to.root);
+  }
   if (to.root) {
     to.root.visible = true;
+    to.root.renderable = false;
     to.root.alpha = 0;
+    to.root.interactiveChildren = true;
   }
   if (to.dom) {
     to.dom.hidden = false;
@@ -160,24 +168,47 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   setScene(to.id);
   shown?.(to.id);
   const S = shellLook.nav;
-  if (show) await show(from?.root ?? null, to.root);
-  else {
+  if (show) {
+    if (to.root) to.root.renderable = true;
+    await show(from?.root ?? null, to.root);
+  } else {
     const tl = gsap.timeline();
-    if (from?.root) tl.to(from.root, { alpha: 0, duration: time.sceneOut, ease: ease.in }, 0);
+    if (from?.root) {
+      tl.to(from.root, {
+        alpha: 0,
+        duration: time.sceneOut,
+        ease: ease.in,
+        onComplete: () => {
+          if (from.root && from !== to) from.root.visible = false;
+        },
+      }, 0);
+    }
     if (from?.dom) tl.to(from.dom, { opacity: 0, duration: time.sceneOut, ease: ease.in }, 0);
     if (to.root) {
       // the scene settles about the screen's middle (about its corner the whole page slid up and left as it came)
       const r = to.root, l = layout();
       const centre = (): void => void r.position.set((l.width / 2) * (1 - r.scale.x), (l.height / 2) * (1 - r.scale.y));
-      tl.fromTo(r.scale, { x: S.sceneInScale, y: S.sceneInScale }, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out, onStart: centre, onUpdate: centre }, time.sceneOut * S.inAtK);
+      r.scale.set(S.sceneInScale);
+      centre();
+      const at = from ? time.sceneOut * S.inAtK : 0;
+      tl.to(r.scale, { x: S.sceneRestScale, y: S.sceneRestScale, duration: time.sceneIn, ease: ease.out, onStart: () => { r.renderable = true; centre(); }, onUpdate: centre }, at);
+      tl.to(r, { alpha: 1, duration: time.sceneIn, ease: ease.out }, at);
     }
-    if (to.root) tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
-    if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, time.sceneOut * S.inAtK);
+    if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, from ? time.sceneOut * S.inAtK : 0);
     await tl;
+    if (to.root) {
+      to.root.renderable = true;
+      to.root.scale.set(S.sceneRestScale);
+      to.root.position.set(0, 0);
+      to.root.alpha = 1;
+    }
   }
   if (from && from !== to) {
     from.leave();
-    if (from.root) from.root.visible = false;
+    if (from.root) {
+      from.root.visible = false;
+      from.root.interactiveChildren = true;
+    }
     if (from.dom) from.dom.hidden = true;
   }
   // a DOM screen over everything: the canvas has nothing visible to draw

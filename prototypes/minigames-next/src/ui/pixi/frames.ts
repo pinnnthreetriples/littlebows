@@ -1,12 +1,12 @@
 // Stretchable frames cut from the art (the old CSS border-image recipes): capsule (button2), panel, jelly fills; and the
 // plain plate painted by code (plate). A frame grows in width and height; its corners keep the size the design gives
 // (border = h/2 for a capsule).
-import { CanvasSource, Container, Graphics, NineSliceSprite, Sprite, Texture, TilingSprite } from "pixi.js";
+import { CanvasSource, Container, Mesh, MeshGeometry, NineSliceSprite, Sprite, Texture } from "pixi.js";
 import { art, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
 import { band } from "../../fx/textures";
 import { uiLook } from "../../design/parts/ui";
-import { palette, rgba, type ColorName } from "../../design/tokens";
+import { rgba, type ColorName } from "../../design/tokens";
 import { atlasPiece } from "./atlas";
 import { smooth } from "./smooth";
 
@@ -84,39 +84,92 @@ export function plate(w: number, h: number, o: PlateLook): Sprite {
   return new Sprite(t);
 }
 
-/** A light band that sweeps across a box every `period` seconds (old `.sheen`). It is cut to its box with round ends
- *  (the capsule and jelly frames, radius h/2): the band never passes outside the button or plate (owner 2026-12-14). */
+/** Rounded-capsule triangle-fan mesh (no stencil mask: Metal on iPhone corrupts adjacent UI under stencil masks). */
+const PILL_ARC = 8; // not-look: segments per semicircle end
+const PILL_VERTS = 1 + (PILL_ARC + 1) * 2; // not-look: centre + left/right semicircle perimeter vertices
+const PILL_INDICES = (() => {
+  const ring = (PILL_ARC + 1) * 2;
+  const idx = new Uint32Array(ring * 3);
+  for (let i = 0; i < ring; i++) {
+    idx[i * 3] = 0;
+    idx[i * 3 + 1] = i + 1;
+    idx[i * 3 + 2] = ((i + 1) % ring) + 1;
+  }
+  return idx;
+})();
+
+function makePillGeometry(): MeshGeometry {
+  return new MeshGeometry({
+    positions: new Float32Array(PILL_VERTS * 2),
+    uvs: new Float32Array(PILL_VERTS * 2),
+    indices: PILL_INDICES,
+  });
+}
+
+function writePill(pos: Float32Array, w: number, h: number): void {
+  const r = Math.min(w, h) / 2, cxL = r, cxR = w - r, cy = h / 2;
+  pos[0] = w / 2;
+  pos[1] = cy;
+  let k = 2;
+  // right semicircle: -PI/2 -> +PI/2 (top-right to bottom-right)
+  for (let i = 0; i <= PILL_ARC; i++) {
+    const a = -Math.PI / 2 + (Math.PI * i) / PILL_ARC;
+    pos[k++] = cxR + Math.cos(a) * r;
+    pos[k++] = cy + Math.sin(a) * r;
+  }
+  // left semicircle: +PI/2 -> +3*PI/2 (bottom-left to top-left)
+  for (let i = 0; i <= PILL_ARC; i++) {
+    const a = Math.PI / 2 + (Math.PI * i) / PILL_ARC;
+    pos[k++] = cxL + Math.cos(a) * r;
+    pos[k++] = cy + Math.sin(a) * r;
+  }
+}
+
+/** A light band that sweeps across a box every `period` seconds (old `.sheen`). Cut to its rounded-capsule box by its own
+ *  mesh (no stencil mask: stencil masks on iOS Metal corrupted adjacent cards and triggered per-frame batch rebuilds). */
 export class Sheen extends Container {
-  private sp: Sprite;
-  private w: number;
-  private clip = new Graphics();
+  private mesh: Mesh;
+  private w = 0;
+  private h = 0;
   constructor(w: number, h: number, public period: number = uiLook.sheen.period, public delay: number = uiLook.sheen.delay, alpha: number = uiLook.sheen.alpha) {
     super({ label: "sheen" });
-    this.w = w;
-    this.sp = new Sprite(band());
-    this.sp.anchor.set(0.5);
-    this.sp.blendMode = "add";
-    this.sp.alpha = alpha;
-    this.sp.skew.x = uiLook.sheen.skewX;
-    this.addChild(this.sp, this.clip);
-    this.sp.mask = this.clip;
+    this.mesh = new Mesh({ geometry: makePillGeometry(), texture: band() });
+    this.mesh.blendMode = "add";
+    this.mesh.alpha = alpha;
+    this.mesh.renderable = false;
+    this.addChild(this.mesh);
     this.resize(w, h);
   }
   resize(w: number, h: number): void {
     this.w = w;
-    this.clip.clear().roundRect(0, 0, w, h, h / 2).fill(palette.white);
-    this.sp.height = h * uiLook.sheen.heightK;
-    this.sp.width = w * uiLook.sheen.widthK;
-    this.sp.y = h / 2;
+    this.h = h;
+    if (w <= 0 || h <= 0) {
+      this.mesh.renderable = false;
+      return;
+    }
+    writePill(this.mesh.geometry.positions, w, h);
+    this.mesh.geometry.getBuffer("aPosition").update();
   }
   /** Position by the clock: crosses between 62 % and 90 % of the period (old keyframes). */
   tick(now: number): void {
     const SH = uiLook.sheen;
     const u = (((now / 1000 - this.delay) % this.period) + this.period) % this.period / this.period;
     const p = u < SH.from ? 0 : u > SH.to ? 1 : (u - SH.from) / SH.span;
-    const x = -this.w * SH.startK + p * this.w * SH.travelK;
-    this.sp.x = x;
-    this.sp.visible = p > 0 && p < 1;
+    const on = this.w > 0 && this.h > 0 && p > 0 && p < 1;
+    if (this.mesh.renderable !== on) this.mesh.renderable = on;
+    if (!on) return;
+    const cx = -this.w * SH.startK + p * this.w * SH.travelK;
+    const cy = this.h / 2;
+    const bw = Math.max(1, this.w * SH.widthK);
+    const bh = Math.max(1, this.h * SH.heightK * Math.cos(SH.skewX));
+    const tan = Math.tan(SH.skewX);
+    const pos = this.mesh.geometry.positions, uvs = this.mesh.geometry.uvs;
+    for (let i = 0; i < pos.length; i += 2) {
+      const dy = pos[i + 1] - cy;
+      uvs[i] = (pos[i] - cx - dy * tan) / bw + 0.5;
+      uvs[i + 1] = dy / bh + 0.5;
+    }
+    this.mesh.geometry.getBuffer("aUV").update();
   }
 }
 
@@ -135,31 +188,50 @@ function stripeTile(): Texture {
     c.fillStyle = g;
     c.fillRect(0, 0, cv.width, cv.height);
   }
-  stripeTex = new Texture({ source: new CanvasSource({ resource: cv }) });
+  const source = new CanvasSource({ resource: cv, addressModeU: "repeat", addressModeV: "clamp-to-edge" });
+  stripeTex = new Texture({ source });
   return stripeTex;
 }
 
-/** The light stripes that run over a progress bar's fill, cut by the fill's own jelly picture (a mask drawn by code came
- *  out in steps). One for every bar of the game: the home cards and the sheets' Bar. `fit` takes the fill's box. */
+/** The light stripes that run over a progress bar's fill, cut to its rounded-capsule shape by its own mesh (no stencil mask:
+ *  eliminates 2 NineSlice stencil passes per bar on every frame). `fit` takes the fill's box. */
 export class Stripes extends Container {
-  private flow = new TilingSprite({ texture: stripeTile() });
-  private clip: ReturnType<typeof jelly>;
-  constructor(tone: Parameters<typeof jelly>[2], h: number) {
+  private mesh: Mesh;
+  private fw = 0;
+  private fh = 0;
+  private dx = 0;
+  constructor(_tone: Parameters<typeof jelly>[2], _h: number) {
     super({ label: "stripes" });
-    this.clip = jelly(10, h, tone);
-    this.flow.mask = this.clip;
-    this.addChild(this.flow, this.clip);
+    this.mesh = new Mesh({ geometry: makePillGeometry(), texture: stripeTile() });
+    this.mesh.renderable = false;
+    this.addChild(this.mesh);
   }
   fit(x: number, y: number, w: number, h: number): void {
     const I = uiLook.stripes.inset;
-    this.flow.width = Math.max(1, w - 2 * I);
-    this.flow.height = h - 2 * I;
-    this.flow.position.set(x + I, y + I);
-    this.clip.resize(this.flow.width, this.flow.height);
-    this.clip.position.set(this.flow.x, this.flow.y);
+    const fw = Math.max(0, w - 2 * I), fh = Math.max(0, h - 2 * I);
+    this.fw = fw;
+    this.fh = fh;
+    this.mesh.position.set(x + I, y + I);
+    const on = fw > 0 && fh > 0;
+    this.mesh.renderable = on;
+    if (!on) return;
+    writePill(this.mesh.geometry.positions, fw, fh);
+    this.mesh.geometry.getBuffer("aPosition").update();
+    this.writeUv();
+  }
+  private writeUv(): void {
+    if (this.fw <= 0 || this.fh <= 0) return;
+    const period = Math.ceil(uiLook.stripes.period);
+    const pos = this.mesh.geometry.positions, uvs = this.mesh.geometry.uvs;
+    for (let i = 0; i < pos.length; i += 2) {
+      uvs[i] = pos[i] / period - this.dx;
+      uvs[i + 1] = pos[i + 1] / this.fh;
+    }
+    this.mesh.geometry.getBuffer("aUV").update();
   }
   /** `t`: seconds of the clock */
   tick(t: number): void {
-    this.flow.tilePosition.x = (t / uiLook.stripes.flowS) * uiLook.stripes.period;
+    this.dx = ((t / uiLook.stripes.flowS) % 1 + 1) % 1;
+    this.writeUv();
   }
 }
