@@ -31,6 +31,14 @@ DEFAULTS: dict[str, str] = {
     "game_try_price_cents": "50",
     "game_try_price_stars": "25",  # also what a play costs in game stars (the room's spin_price)
     "game_star_packs": "50,100,250,500",  # the game stars a player can buy (games/wallet.py)
+    # the progressive jackpot of the paid plays (games/jackpot.py): off until the owner turns it on
+    "jackpot_enabled": "0",
+    "jackpot_fee_pct": "5",  # of what a paid play costs
+    "jackpot_odds": "5000",  # a paid play wins it once in so many
+    "jackpot_seed": "1000",  # what the pool starts from
+    "jackpot_min": "1000",  # a smaller pool is not won
+    "jackpot_cap": "20000",  # the pool grows no further
+    "jackpot_reserve_pct": "20",  # of the fee, put aside for the next start
     "new_games_enabled": "0",  # the games Mini App for the players (games/new_game.py)
     "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars

@@ -3,7 +3,7 @@
 // (services/game.ts `askPlay`).
 import { prizeOf, type Prize } from "../design/catalog";
 import { DEMO, dev } from "./api";
-import { askPlay, gameOf, getSectors, getWallet, type SpinResult } from "./game";
+import { applyJackpot, askPlay, gameOf, getSectors, getWallet, type SpinResult } from "./game";
 import { ordered } from "./sapperOrder";
 
 /** What the hats show, in order (a bomb is the last of them), and the play itself for the win window. */
@@ -16,6 +16,8 @@ export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!game
 export async function sapperPlay(): Promise<SapperPlay> {
   const g = gameOf("mines"), tier = g?.tiers[0];
   const { play, prize, paid } = await askPlay(g?.id ?? 0, tier?.id ?? 0);
+  // a jackpot won here has no window of its own yet: its stars are counted at once
+  applyJackpot();
   if (!play || !prize) return demoPlay(paid);
   const shown = (i: number): Prize | undefined => {
     const s = tier?.sectors.find((x) => x.index === i);

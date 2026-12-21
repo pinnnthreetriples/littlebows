@@ -38,8 +38,8 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import jackpot, sapper
 from shop_bot.services.games import new_game as switch
-from shop_bot.services.games import sapper
 from shop_bot.services.games.chests import chests_json
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.deck import cards_json
@@ -164,6 +164,7 @@ async def _new_game_json(
         "topup": {"packs": packs_of(packs), "min": CUSTOM_MIN, "max": CUSTOM_MAX},
         "wins_feed": await wins_feed(uow),
         "withdraw": await withdraw_json(uow, user, utc_now()),
+        "jackpot": await jackpot.shown(uow),  # {pool, min}; None while the owner keeps it off
     }
 
 
@@ -270,6 +271,7 @@ async def play_json(
         return body
     body["sector"] = await _sector_of(uow, play)  # SECTOR_GAMES; null: the dice
     body["stars_balance"] = user.game_stars if user else 0
+    body |= await jackpot.play_fields(uow, play.jackpot)
     # price_cents in Stars, as the bot sells videos; 0: Stars do not pay, the page shows dollars
     body["price_stars"] = await prize_value_stars(uow, result.videos)
     now = now or utc_now()

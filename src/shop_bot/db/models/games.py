@@ -136,4 +136,6 @@ class GamePlay(Base):
     held_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
     deck_sold: Mapped[int | None] = mapped_column(Integer, default=None)
     deck_kept: Mapped[int | None] = mapped_column(Integer, default=None)
+    # The stars of the jackpot this play won on top of its prize (games/jackpot.py); 0: none.
+    jackpot: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
