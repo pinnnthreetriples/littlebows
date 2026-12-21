@@ -6,9 +6,10 @@ The play picks three videos for the player (video_starter.pick, as a purchase wo
 them in an order of their own that never leaves for the chat by itself (`NEVER`); the page shows
 three closed chests. Opening one costs nothing: the page shows its blurred piece (peek.py) and
 the two others'. Then the player buys:
-«one» — the opened chest's video for `unit` game stars; the two others stay offered («rest»);
+«one» — the video of the chest whose price was tapped, for `unit` game stars: any chest still
+offered, in any order (`taken` keeps which); the others stay offered («rest»), the last one ends it;
 «all» — the three for 3 × `unit`;
-«rest» — after «one», the two others for 2 × `unit` (one by one costs what «all» does);
+«rest» — after «one», all those still offered at `unit` each (one by one costs what «all» does);
 «skip» — nothing: what is still offered goes back to the archive.
 The offer burns when the player closes the chests: the page sends «skip» and never shows it again.
 A page that is gone says nothing, so an offer still open SALE_TIMEOUT after the play goes back
@@ -87,9 +88,16 @@ async def sale_json(uow: Uow, play: GamePlay, now: datetime) -> dict[str, Any]:
     if sale is None or sale.state == DONE or now >= sale.created_at + SALE_TIMEOUT:
         return {}
     cards = await uow.deck.cards(sale.order_id) if sale.order_id else []
-    body = answer(sale, None)
-    body |= {"count": COUNT, "peeks": await addresses(uow, [link for _, link in cards])}
-    return {"sale": body}
+    pieces = await addresses(uow, [link for _, link in cards])
+    peeks = [""] * COUNT  # chest n's piece at n: a bought chest has none here
+    for chest, piece in zip(left(sale), pieces, strict=False):
+        peeks[chest] = piece
+    return {"sale": answer(sale, None) | {"count": COUNT, "peeks": peeks}}
+
+
+def left(sale: SaleChest) -> list[int]:
+    """The chests still offered, in order: the held order's videos are theirs, one each."""
+    return [n for n in range(COUNT) if not sale.taken >> n & 1]
 
 
 def answer(sale: SaleChest, stars: int | None) -> dict[str, Any]:
@@ -100,6 +108,7 @@ def answer(sale: SaleChest, stars: int | None) -> dict[str, Any]:
         "state": sale.state,
         "chest": sale.chest,
         "bought": sale.bought,
+        "taken": [n for n in range(COUNT) if sale.taken >> n & 1],
     }
     if stars is not None:
         body["stars_balance"] = stars
@@ -119,12 +128,22 @@ async def _deliver(uow: Uow, order: Order, now: datetime) -> None:
     await uow.deliveries.release(order.id, now)
 
 
-async def _buy_one(uow: Uow, sale: SaleChest, held: Order, chest: int, now: datetime) -> int:
-    """The video of `chest` moves to an order of its own, sent now; the others stay held."""
-    cards = await uow.deck.cards(held.id)
-    if not 0 <= chest < len(cards):
+async def _buy_one(uow: Uow, sale: SaleChest, held: Order, chest: int, now: datetime) -> int | None:
+    """The video of `chest` (any still offered, in any order) moves to an order of its own, sent
+    now; the others stay held. The last one sends the held order itself. A chest bought already: a
+    repeat, nothing changes (None)."""
+    if not 0 <= chest < COUNT:
         raise Notice(t(BAD_CHEST))
+    if sale.taken >> chest & 1:
+        return None
+    cards, free = await uow.deck.cards(held.id), left(sale)
     await _pay(uow, sale, 1)
+    sale.taken |= 1 << chest
+    sale.chest = chest
+    if len(cards) == 1:
+        await _deliver(uow, held, now)
+        sale.state, sale.settled_at = DONE, now
+        return held.id
     bought = await uow.orders.add(
         Order(
             user_id=sale.user_id,
@@ -137,7 +156,7 @@ async def _buy_one(uow: Uow, sale: SaleChest, held: Order, chest: int, now: date
             source=SOURCE,
         )
     )
-    await uow.deck.split_off(held, bought, [cards[chest]], now)
+    await uow.deck.split_off(held, bought, [cards[free.index(chest)]], now)
     held.product_name = order_name(len(cards) - 1)
     await _deliver(uow, bought, now)
     sale.state, sale.chest = RESTING, chest
@@ -160,12 +179,13 @@ async def _act(
     if held is None or late or action == SKIP:
         await _give_back(uow, sale, held, now)
         return None
-    if action == ONE and sale.state == HELD:
+    if action == ONE:
         return await _buy_one(uow, sale, held, -1 if chest is None else chest, now)
     if (action, sale.state) not in ((ALL, HELD), (REST, RESTING)):
-        return None  # a repeat of «one»: answered as it stands
+        return None  # a repeat: answered as it stands
     await _pay(uow, sale, len(await uow.deck.cards(held.id)))
     await _deliver(uow, held, now)
+    sale.taken = (1 << COUNT) - 1
     sale.state, sale.settled_at = DONE, now
     return held.id
 

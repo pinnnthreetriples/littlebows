@@ -189,7 +189,6 @@ const uk: Messages = {
   "sale.title": "ЗНИЖКА −{n}%",
   "sale.hint": "Натисни на скриню — подивись відео",
   "sale.all": "ЗАБРАТИ ВСІ {n}",
-  "sale.one": "ЛИШЕ ЦЮ",
   "sale.rest": "ЗАБРАТИ ЩЕ {n}",
   "sale.close": "ЗАКРИТИ",
   "sale.stay": "ЗАЛИШИТИСЯ",

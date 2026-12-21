@@ -10,11 +10,12 @@ from shop_bot.db.base import Base
 
 
 class SaleChest(Base):
-    """The offer of one play. `order_id` holds the videos still offered (chest n is its n-th video
-    while none is bought); `price` and `unit` are a video's game stars before and after `percent`
-    off, as they were at the play. `state`: «held» (nothing bought yet), «rest» (`chest` bought
-    alone, the two others still offered), «done» (the offer is over: bought, refused, closed or
-    timed out). `bought` videos were bought for `paid` game stars in all."""
+    """The offer of one play. `order_id` holds the videos still offered: the chests not in
+    `taken` (bit n: chest n was bought), in their order; `price` and `unit` are a video's game stars
+    before and after `percent` off, as they were at the play. `state`: «held» (nothing bought yet),
+    «rest» (some bought one by one, `chest` the last; the others still offered), «done» (the offer
+    is over: bought, refused, closed or timed out). `bought` videos were bought for `paid` game
+    stars in all."""
 
     __tablename__ = "sale_chests"
 
@@ -32,6 +33,7 @@ class SaleChest(Base):
     )
     state: Mapped[str] = mapped_column(String(8), index=True)
     chest: Mapped[int | None] = mapped_column(Integer, default=None)
+    taken: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     bought: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     paid: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)

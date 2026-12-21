@@ -224,5 +224,8 @@ async def test_the_sdk_sends_from_its_own_thread_and_never_holds_the_event_loop(
             assert got == []
             await asyncio.to_thread(sentry.flush)
         finally:
+            # setup() put the process-wide filter on aiogram's logger: left there, it would lower the
+            # polling failures of the tests that run after this one in the same process
+            logging.getLogger("aiogram.dispatcher").removeFilter(sentry.HICCUPS)
             switch_off()
     assert got == ["/api/42/envelope/"]

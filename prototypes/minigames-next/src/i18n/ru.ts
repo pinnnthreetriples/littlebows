@@ -189,7 +189,6 @@ export const ru = {
   "sale.title": "СКИДКА −{n}%",
   "sale.hint": "Нажми на сундук — посмотри видео",
   "sale.all": "ЗАБРАТЬ ВСЕ {n}",
-  "sale.one": "ТОЛЬКО ЭТО",
   "sale.rest": "ЗАБРАТЬ ЕЩЁ {n}",
   "sale.close": "ЗАКРЫТЬ",
   "sale.stay": "ОСТАТЬСЯ",

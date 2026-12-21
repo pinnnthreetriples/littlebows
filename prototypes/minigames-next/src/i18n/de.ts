@@ -189,7 +189,6 @@ const de: Messages = {
   "sale.title": "RABATT −{n}%",
   "sale.hint": "Tippe auf eine Truhe — sieh dir das Video an",
   "sale.all": "ALLE {n} NEHMEN",
-  "sale.one": "NUR DIESE",
   "sale.rest": "NOCH {n} NEHMEN",
   "sale.close": "SCHLIESSEN",
   "sale.stay": "BLEIBEN",

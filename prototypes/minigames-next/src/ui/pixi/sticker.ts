@@ -11,6 +11,7 @@ import { textRes } from "../../core/app";
 import { keepSharp } from "./kit";
 import { uiLook } from "../../design/parts/ui";
 import { currentLang } from "../../services/i18n";
+import { canvasSource } from "./canvasSource";
 
 const S = uiLook.sticker;
 
@@ -303,7 +304,7 @@ export class Sticker extends Container {
       const c = cv.getContext("2d")!;
       c.scale(dpr, dpr);
       draw(c);
-      src = this.source = new CanvasSource({ resource: cv, resolution: dpr });
+      src = this.source = canvasSource(cv, dpr);
     }
     let cx = 0;
     const total = width(text, s.size, s.track, s);

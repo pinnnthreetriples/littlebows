@@ -651,7 +651,7 @@ export function saleOf(play: Play | null, prize: Prize): Sale | null {
   if (prize.kind !== "discount" || prize.coupon) return null;
   if (practice || DEMO || !play) {
     const price = (practice && practiceInfo.video_stars) || DEMO_VIDEO_STARS;
-    fakeSale = { percent: prize.n, price, unit: takeOff(price, prize.n), state: "held", chest: null, bought: 0, count: 3, peeks: practice ? practicePeeks(3) : [] };
+    fakeSale = { percent: prize.n, price, unit: takeOff(price, prize.n), state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: practice ? practicePeeks(3) : [] };
     return fakeSale;
   }
   fakeSale = null;
@@ -669,14 +669,21 @@ export async function chooseSale(action: SaleAction, chest: number | null): Prom
   emit();
   return r;
 }
+/** the server's rule (services/games/sale.py) for the demo and the practice: any chest still offered, in any order */
 function fakeChoice(action: SaleAction, chest: number | null): Sale {
   const s = fakeSale ?? { percent: 0, price: 0, unit: 0, state: "done", chest: null, bought: 0 };
-  const n = action === "one" && s.state === "held" ? 1 : action === "all" && s.state === "held" ? 3 : action === "rest" && s.state === "rest" ? 2 : 0;
+  const count = s.count ?? 3, taken = s.taken ?? [], open = s.state !== "done";
+  const left = Array.from({ length: count }, (_, i) => i).filter((i) => !taken.includes(i));
+  const one = action === "one" && open && chest !== null && left.includes(chest);
+  const bought = one ? [chest] : (action === "all" && s.state === "held") || (action === "rest" && s.state === "rest") ? left : [];
+  const n = bought.length;
   if (n && !practice) {
     if (wallet.stars < s.unit * n) throw new ApiError(t("trio.needStars", { n: s.unit * n - wallet.stars }), "no_stars", 400);
     spend(s.unit * n);
   }
-  const next: Sale = { ...s, bought: s.bought + n, chest: action === "one" && n ? chest : s.chest, state: action === "one" && n ? "rest" : "done", stars_balance: wallet.stars };
+  const now = [...taken, ...bought].sort((a, b) => a - b);
+  const state = action === "skip" || now.length === count ? "done" : n ? "rest" : s.state;
+  const next: Sale = { ...s, bought: s.bought + n, taken: now, chest: one ? chest : s.chest, state, stars_balance: wallet.stars };
   fakeSale = next.state === "done" ? null : next;
   emit();
   return next;

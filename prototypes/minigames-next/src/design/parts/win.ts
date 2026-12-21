@@ -234,9 +234,10 @@ export const winLook = {
       /** the struck line (owner 2026-12-17: the blurred red gradient looked awful; no red; then «сделай чёткой красивой
        *  проработанной»; «слишком толстая, сделай наискосок»): a thin bar with round ends leaning `turn` degrees across the
        *  old price, rising to the right — a dark edge `edge` wide, its body `h` high shaded top to bottom (`shade` stops), a
-       *  thin light line `gloss` along its top; the old price dims to `dim` */
+       *  thin light line `gloss` along its top; the old price dims to `dim`. 2026-12-21 «полоса слишком толстая, сделай её
+       *  минималистичнее»: thinner and less steep, the same in every window that strikes a price */
       gap: 14, strikeY: -1, strikeOver: 4,
-      strike: { h: 2.5, edge: 1, turn: -16, outline: "ink2", shade: [[0, "white"], [0.5, "violet1"], [1, "violet3"]], gloss: { w: 0.6, inset: 0.7, alpha: 0.8 }, dim: 0.5, dimFor: time.medium3 },
+      strike: { h: 1.6, edge: 0.7, turn: -12, outline: "ink2", shade: [[0, "white"], [0.5, "violet1"], [1, "violet3"]], gloss: { w: 0.6, inset: 0.7, alpha: 0.8 }, dim: 0.5, dimFor: time.medium3 },
       /** the new price's star: it pops in with the number, then sways and breathes, a glint winks on its tip */
       star: { pop: { from: 0, turn: -120, duration: time.long1, ease: ease.popStrong, turnEase: ease.outStrong }, sway: { deg: 7, period: 2.4 }, breath: { base: 1, amp: 0.06, period: 1.6 }, glint: { size: 22, x: 0.32, y: -0.34, period: 2.4, peak: 0.9 } },
       stamp: { each: 0.04, from: 2.2 },
