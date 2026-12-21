@@ -149,6 +149,8 @@ export interface ServerState {
   offer: ServerOffer | null;
   /** the latest wins of other players, newest first (the home's ticker); older servers and the game switched off leave it out */
   wins_feed?: ServerWin[];
+  /** null, or left out: the owner keeps the jackpot off */
+  jackpot?: Jackpot | null;
   /** the withdrawal of stars: its window (older servers leave it out) */
   withdraw?: ServerWithdraw;
   /** the server takes the game's error reports (SENTRY_GAME_DSN set; services/errors.ts) */
@@ -174,12 +176,16 @@ export interface ServerOffer {
    * price before the discount in stars (0: Stars do not pay) and cents; it has no `options` */
   pack?: { count: number; stars: number; cents: number };
 }
+/** The jackpot of the paid plays as the players see it: what the next winner takes, and from how much it can be won. */
+export interface Jackpot { pool: number; min: number }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   product_name: string; price_cents: number; free: boolean;
   /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
   price_stars?: number; tries: number; rarity: number; params?: { segment?: number; /** «Сапёр»: the sectors the hats show, in order (the last of a bomb is its «Пусто») */ reveal?: number[]; bomb?: boolean };
   sector: number | null; stars_balance: number; held?: boolean;
+  /** while the jackpot is on: the stars of it this play won on top of its prize (0: none), and the pool after the play */
+  jackpot?: number; jackpot_pool?: Jackpot;
   /** `peek`: the address of the video's blurred piece (a frame sheet the bot cut from it), null: none (games/chest/peek.ts) */
   cards?: { id: number; name: string; peek?: string | null }[];
   /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */

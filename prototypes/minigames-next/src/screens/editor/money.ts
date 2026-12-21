@@ -68,6 +68,7 @@ export function buildMoney(width: number, host: Host): Tab {
       c.put(infoRow(rw, tk("editor.moneySpent"), num(m.spent)));
       c.put(infoRow(rw, tk("editor.moneyChests"), num(m.chests)));
       c.put(infoRow(rw, tk("editor.moneyWon"), num(m.won)));
+      c.put(infoRow(rw, tk("editor.moneyJackpot"), num(m.jackpot)));
       c.put(infoRow(rw, tk("editor.moneyReturn"), share(m.return)));
     }, { hint: tk("editor.hintMoneyStars") });
     page.group(col, tk("editor.moneyOut"), (c, rw) => {
@@ -83,6 +84,13 @@ export function buildMoney(width: number, host: Host): Tab {
       c.put(infoRow(rw, tk("editor.moneyKeys"), num(r.room.spins)));
       c.put(infoRow(rw, tk("editor.moneyRoomStars"), num(r.room.stars)));
       c.put(infoRow(rw, tk("editor.moneyPerKey"), r.room.average === null ? "—" : one(r.room.average)));
+    });
+    page.group(col, tk("editor.moneyJackpotTitle"), (c, rw) => {
+      c.put(infoRow(rw, tk("editor.moneyJackpotHits"), num(r.jackpot.hits)));
+      c.put(infoRow(rw, tk("editor.moneyJackpotPaid"), num(r.jackpot.paid)));
+      c.put(infoRow(rw, tk("editor.jackpotPool"), num(r.jackpot.pool)));
+      c.put(infoRow(rw, tk("editor.jackpotReserveNow"), num(r.jackpot.reserve)));
+      c.put(infoRow(rw, tk("editor.jackpotSeeded"), num(r.jackpot.seeded)));
     });
     page.group(col, tk("editor.moneyDiscounts"), (c, rw) => {
       c.put(infoRow(rw, tk("editor.moneyDiscWon"), num(r.discounts.won)));
