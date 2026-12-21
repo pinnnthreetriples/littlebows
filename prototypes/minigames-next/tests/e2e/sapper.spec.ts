@@ -226,7 +226,7 @@ for (const [w, h] of [[320, 480], [390, 844], [844, 390]] as const)
     expect(errors).toEqual([]);
   });
 
-test("no rules and no lesson for a player who had them (the demo shows them only when asked)", async ({ page }) => {
+test("no rules and no lesson in the demo unless asked (the bot shows the rules on every entry)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "q=low&sapper=win");
   await enter(page);
@@ -235,21 +235,45 @@ test("no rules and no lesson for a player who had them (the demo shows them only
   expect((await texts(page)).some((t) => t.text === "КАК ИГРАТЬ")).toBe(false);
 });
 
+test("the rules on every entry, the lesson only once", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=low&sapper=win&sapRules=1");
+  await page.evaluate(() => localStorage.setItem("lbSapperIntro.done", "1"));
+  for (let n = 0; n < 2; n++) {
+    await enter(page);
+    await shown(page, "КАК ИГРАТЬ");
+    await press(page, "ИГРАТЬ");
+    await page.waitForFunction(() => !(window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "КАК ИГРАТЬ"), null, { timeout: 10_000 });
+    expect((await state(page))!.coach).toBeNull();
+    await probe(page, "back");
+    await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper") === undefined, null, { timeout: 20_000 });
+    await page.waitForTimeout(1500);
+  }
+  expect(errors).toEqual([]);
+});
+
 // ---- «?»: the rules at any time ----
-for (const [w, h] of [[320, 568], [390, 844]] as const)
-  test(`«?» opens the rules and does not touch the wallet, ${w}x${h}`, async ({ page }) => {
+for (const [w, h] of [[320, 568], [360, 640], [390, 844]] as const)
+  test(`«?» at the wallet's end opens the rules, ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     const errors = await open(page, "q=low&sapper=win");
     await enter(page);
     const box = (label: string) => page.evaluate((l) => {
       type N = { label?: string; children: N[]; getBounds(): { x: number; y: number; width: number; height: number } };
-      const find = (c: N): N | undefined => (c.label === l ? c : c.children.reduce<N | undefined>((r, k) => r ?? find(k), undefined));
-      const b = find((window as unknown as { __probe: { stage(): N } }).__probe.stage())!.getBounds();
+      const find = (c: N, k: string): N | undefined => (c.label === k ? c : c.children.reduce<N | undefined>((r, x) => r ?? find(x, k), undefined));
+      // the home stays built under the game with a wallet of its own: in the sapper's scene only
+      const b = find(find((window as unknown as { __probe: { stage(): N } }).__probe.stage(), "sapper")!, l)!.getBounds();
       return { x: b.x, y: b.y, w: b.width, h: b.height };
     }, label);
-    const help = await box("help"), wallet = await box("walletRow");
-    const apart = help.x + help.w <= wallet.x || help.y >= wallet.y + wallet.h;
-    expect(apart, `«?» ${JSON.stringify(help)} and the wallet ${JSON.stringify(wallet)}`).toBe(true);
+    const help = await box("helpRound"), wallet = await box("walletRow"), stars = await box("starsChip"), arrow = await box("back");
+    // at the right end past the wallet, as tall as its chips (owner 2026-12-21); a screen too narrow for the three beside
+    // the arrow has it under the wallet's end
+    const beside = wallet.x + wallet.w <= help.x && Math.abs(help.y + help.h / 2 - (stars.y + stars.h / 2)) < 2;
+    expect(beside || help.y >= wallet.y + wallet.h, `«?» ${JSON.stringify(help)} and the wallet ${JSON.stringify(wallet)}`).toBe(true);
+    expect(beside, `beside the wallet at ${w} px`).toBe(w >= 360);
+    expect(arrow.x + arrow.w <= wallet.x, `the arrow ${JSON.stringify(arrow)} and the wallet ${JSON.stringify(wallet)}`).toBe(true);
+    expect(help.x + help.w).toBeLessThanOrEqual(w);
+    expect(Math.abs(help.h - stars.h), `«?» ${help.h} px, the stars chip ${stars.h} px`).toBeLessThan(4);
     await page.mouse.click(help.x + help.w / 2, help.y + help.h / 2);
     await shown(page, "КАК ИГРАТЬ");
     await readable(page, `the rules ${w}`);
