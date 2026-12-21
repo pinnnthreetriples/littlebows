@@ -181,7 +181,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npx --yes aislop@0.13.1 ci
+      - run: npx --yes aislop@0.25.1 ci
 
   # The new games Mini App: its source builds, its own tests pass, and the build the bot serves
   # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
