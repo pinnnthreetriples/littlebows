@@ -24,7 +24,9 @@ export interface SamplesAnswer {
 }
 
 const params = new URLSearchParams(location.search);
-export const isSamplesPage = (): boolean => params.get("p") === "samples";
+/** The list of the previews is the owner's editor only (the bot's «Открыть в редакторе», `&edit=`): a player's «🎞 Пробники»
+ *  (`?p=samples`, the old buttons in the chats too) opens the game with «ВИДЕО БЕСПЛАТНО» (services/game.ts `wantsFreeVideo`). */
+export const isSamplesPage = (): boolean => params.get("p") === "samples" && params.has("edit");
 /** The sample whose editor opens at once (the bot's «Открыть в редакторе»); 0: none. */
 export const askedSample = (): number => Number(params.get("edit")) || 0;
 
