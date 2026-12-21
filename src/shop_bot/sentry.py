@@ -104,8 +104,9 @@ class PollingHiccups(logging.Filter):
     """On aiogram's dispatcher logger: the first OUTAGE_AFTER - 1 failures of a run are logged as WARNING (no
     report), the rest stay ERROR."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         super().__init__()
+        self.clock = clock
         self.run = 0
         self.last = -float("inf")
         self.lock = threading.Lock()
@@ -113,7 +114,7 @@ class PollingHiccups(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if record.msg != POLLING_FAILED or record.levelno < logging.ERROR:
             return True
-        now = time.monotonic()
+        now = self.clock()
         with self.lock:
             self.run = self.run + 1 if now - self.last <= OUTAGE_GAP_S else 1
             self.last = now

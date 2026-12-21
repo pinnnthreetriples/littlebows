@@ -158,11 +158,10 @@ def test_the_same_error_goes_out_ten_times_an_hour_at_most(sentry_events: Captur
 
 
 def test_a_dropped_polling_connection_is_a_warning_and_only_a_long_outage_a_report(
-    sentry_events: Capture, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    sentry_events: Capture, caplog: pytest.LogCaptureFixture
 ) -> None:
     clock = [1000.0]
-    monkeypatch.setattr(sentry.time, "monotonic", lambda: clock[0])
-    hiccups = sentry.PollingHiccups()
+    hiccups = sentry.PollingHiccups(clock=lambda: clock[0])
     log = logging.getLogger("aiogram.dispatcher")
     log.addFilter(hiccups)
     try:
@@ -171,7 +170,8 @@ def test_a_dropped_polling_connection_is_a_warning_and_only_a_long_outage_a_repo
             clock[0] += 3600
         sentry_sdk.flush()
         assert sentry_events.events == []
-        assert all(r.levelname == "WARNING" for r in caplog.records)
+        drops = [r for r in caplog.records if r.msg == sentry.POLLING_FAILED]
+        assert [r.levelname for r in drops] == ["WARNING"] * 3
         for _ in range(sentry.OUTAGE_AFTER):  # an outage: a failure every few seconds
             log.error(sentry.POLLING_FAILED, "TelegramNetworkError", "ServerDisconnectedError")
             clock[0] += 5
