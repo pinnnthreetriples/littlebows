@@ -287,10 +287,10 @@ class Trip {
     layers.flight.addChild(this.root);
     this.stop = onFrame((dt) => {
       this.fx.step(dt);
-      this.frame();
+      this.frame(dt);
     });
   }
-  protected frame(): void {}
+  protected frame(_dt: number): void {}
   shake(tl: gsap.core.Timeline, at: number, steps: readonly (readonly number[])[], every: number): void {
     steps.forEach(([x, y], i) => tl.set(this.root, { x, y }, at + i * every));
   }
@@ -305,10 +305,15 @@ class Trip {
 }
 
 /** The way in through the door: the trip with the big door, the key that flies into its lock, the light the key carries. */
-class DoorTrip extends Trip {
+export class DoorTrip extends Trip {
   hold = new Container({ label: "portalHold" });
   door = new PortalDoor();
-  key = new Sprite(tex("nt_key_xl"));
+  /** the key (its origin: the middle of its bow); with its gem laid over it for the first key */
+  key = new Container({ label: "portalKey" });
+  /** the key picture's own width (a scale of one) */
+  keyW = tex("key_head").width;
+  /** the key in parts, bottom to top: the shaft with its bit, the bow with the collar, the stone, the ruby */
+  parts = { stem: new Sprite(tex("key_stem")), head: new Sprite(tex("key_head")), gem: new Sprite(tex("nt_key_gem_xl")), ruby: new Sprite(tex("key_ruby")) };
   keyHalo = new Sprite(glow());
   /** the tunnel's heart stays on the door's lock while the door is on the screen */
   follow = true;
@@ -316,11 +321,16 @@ class DoorTrip extends Trip {
   diving = false;
   constructor(W: number, H: number) {
     super(W, H, false);
+    const P = this.parts, B = E.key.bow, R = E.key.ruby;
+    for (const s of [P.stem, P.head, P.gem]) s.anchor.set(B.x, B.y);
+    // the ruby turns and grows about its own middle
+    P.ruby.anchor.set(R.x, R.y);
+    P.ruby.position.set((R.x - B.x) * P.ruby.texture.width, (R.y - B.y) * P.ruby.texture.height);
+    this.key.addChild(P.stem, P.head, P.gem, P.ruby);
     // kept hidden until the tunnel shows at release: in Pixi 8 a Graphics mask whose container moves while the masked
     // tunnel is hidden gets an empty _gpuData and didViewUpdate = false from updateRenderable, so the mask later draws
     // nothing into the stencil buffer and clips out the whole tunnel
     this.door.arch.visible = false;
-    this.key.anchor.set(E.key.bow.x, E.key.bow.y);
     this.key.visible = false;
     this.keyHalo.anchor.set(0.5);
     this.keyHalo.blendMode = "add";
@@ -336,7 +346,7 @@ class DoorTrip extends Trip {
       return { x: r.x, y: r.y, w: r.width, h: r.height, diving: this.diving };
     });
   }
-  protected override frame(): void {
+  protected override frame(_dt: number): void {
     if (!this.door.visible || !this.follow) return;
     const p = this.door.toGlobal({ x: D.lock.x, y: D.lock.y });
     this.tunnel.at(p.x, p.y);
@@ -367,7 +377,7 @@ const bez = (a: { x: number; y: number }, c: { x: number; y: number }, b: { x: n
 
 /** The portal's pictures are on the GPU only for a trip: each trip owns them, and lets them off the GPU when it ends
  * (decoded, they stay for the next one). */
-const BUNDLE = "portal";
+export const BUNDLE = "portal";
 
 /** The way in as the navigation takes it: the Show, and `cancel` for a trip the navigation never took (the room failed to
  * build, or the navigation refused): the trip is taken off the screen and everything it hid comes back. Harmless once
@@ -375,7 +385,7 @@ const BUNDLE = "portal";
 export type Way = Show & { cancel(): void };
 
 /** One trip's course: its timeline, the moment the screen is covered (the scene change waits for it), the end. */
-class Run {
+export class Run {
   tl: gsap.core.Timeline;
   private done: Promise<void>;
   private finish!: () => void;
@@ -386,6 +396,10 @@ class Run {
   constructor(private trip: Trip, private owner: string, private undo: () => void = () => {}) {
     this.done = new Promise<void>((r) => (this.finish = r));
     this.tl = gsap.timeline({ onComplete: () => this.end() });
+  }
+  /** a timeline of its own for a part of the trip (to be added to `tl`) */
+  child(): gsap.core.Timeline {
+    return gsap.timeline();
   }
   /** the tunnel covers the screen: the scene change may happen now; the trip waits for the room if it is not in yet */
   cover = (): void => {
@@ -426,8 +440,8 @@ class Run {
 /** THE BLUE, shared by every way in: from `at` the tunnel dives (rush, swirl, the black heart) and covers the screen;
  * then it flies down to the wheel's heart and opens around the room, which comes in under it. What a way adds before
  * (the door's dive, the opening that grows from a point) is timed by the caller to end with the dive. */
-function blue(run: Run, trip: Trip, at: number): void {
-  const { tl } = run, { tunnel } = trip;
+function blue(tl: gsap.core.Timeline, run: Run, trip: Trip, at: number): void {
+  const { tunnel } = trip;
   const V2 = E.dive;
   tl.to(tunnel, { speed: portalLook.tunnel.speed.dive, duration: V2.duration, ease: V2.ease }, at);
   // pulled in like into a black hole: everything starts to wheel round the dark heart
@@ -459,8 +473,9 @@ function blue(run: Run, trip: Trip, at: number): void {
   tl.to(tunnel.base, { alpha: 0, duration: A.open.duration, ease: A.open.ease }, arriveAt);
   tl.to(tunnel, { rest: 0, duration: A.open.duration, ease: A.open.ease }, arriveAt);
   tl.to(tunnel, { holeIn: 0, swirl: 0, duration: A.open.duration, ease: A.open.ease }, arriveAt);
-  tl.fromTo(trip.heart, { alpha: A.heart.alpha }, { alpha: 0, duration: A.heart.duration, ease: A.heart.ease }, arriveAt);
-  tl.fromTo(trip.heart, { width: A.heart.from, height: A.heart.from }, { width: A.heart.to, height: A.heart.to, duration: A.heart.duration, ease: A.heart.ease }, arriveAt);
+  // (not drawn ahead of its time: without this the heart's light stood in the screen's corner from the first frame)
+  tl.fromTo(trip.heart, { alpha: A.heart.alpha }, { alpha: 0, duration: A.heart.duration, ease: A.heart.ease, immediateRender: false }, arriveAt);
+  tl.fromTo(trip.heart, { width: A.heart.from, height: A.heart.from }, { width: A.heart.to, height: A.heart.to, duration: A.heart.duration, ease: A.heart.ease, immediateRender: false }, arriveAt);
   // the trip ends once everything in it has (the flight to the heart is the longest)
   tl.set({}, {}, Math.max(arriveAt + A.open.duration, flyAt + F.cruise + F.slow.duration));
 }
@@ -473,7 +488,7 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   const owner = "portal:in";
   await acquire(BUNDLE, owner, undefined, true);
   const trip = new DoorTrip(W, H);
-  const { door: dr, hold, key, tunnel, fx } = trip;
+  const { hold } = trip;
   const f0 = spot.frameAt();
   // the lock of the small door on the screen: the big door starts exactly over it
   hold.position.set(f0.x + (D.lock.x - D.frame.w / 2) * f0.k, f0.y + (D.lock.y - D.frame.h / 2) * f0.k);
@@ -485,30 +500,54 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
     spot.dimKey(1);
   };
   const run = new Run(trip, owner, home);
-  const { tl } = run;
-  // tap: the door gives a touch and springs back, the home goes dark
-  const T = E.tap;
-  tl.to(trip.dim, { alpha: E.dim.alpha, duration: E.dim.duration, ease: E.dim.ease }, 0);
-  tl.to(dr.scale, { x: T.squash[0], y: T.squash[1], duration: T.down, ease: T.downEase }, 0);
-  tl.to(dr.scale, { x: T.rebound[0], y: T.rebound[1], duration: T.up, ease: T.upEase }, T.down);
-  tl.to(dr.scale, { ...portalLook.whole, duration: T.settle }, T.down + T.up);
-  // to the centre, whole inside the screen; then it keeps coming slowly closer until the dive
-  const V = E.travel;
-  tl.to(hold, { x: st.x, y: st.y, duration: V.duration, ease: V.ease }, V.at);
-  tl.to(hold.scale, { x: st.k, y: st.k, duration: V.duration, ease: V.ease }, V.at);
+  ceremony({ tl: run.tl, run, trip, st, key0: spot.keyAt(), turnFrom: E.key.turnFrom, dimKey: (al) => spot.dimKey(al), rise: false });
+  return run.show(home);
+}
+
+/** What a way through the door gives the ceremony: the timeline it is written on (seconds from its start), the trip with
+ * the door, where the door stands (`st`), where the key starts (`key0`: its bow's middle and its width on the screen) and
+ * how it is turned there, the counter's key to dim. `rise`: there is no small door to start from (the first key): the big
+ * door rises out of the dark at its place, and the dark is the caller's. */
+export interface Ceremony {
+  tl: gsap.core.Timeline; run: Run; trip: DoorTrip; st: { x: number; y: number; k: number };
+  key0: { x: number; y: number; w: number }; turnFrom: number; dimKey(alpha: number): void; rise: boolean;
+  /** the share of the waves of stars drawn into the doorway that come (1: all; less when the ceremony plays faster) */
+  waves?: number;
+}
+
+/** THE DOOR'S CEREMONY, the same for every way through it: the key flies into the lock, presses in and turns; the click,
+ * the rubies, the charge; the leaves swing open onto the tunnel, the camera dives through; then the blue. */
+export function ceremony({ tl, run, trip, st, key0: k0, turnFrom, dimKey, rise, waves = 1 }: Ceremony): void {
+  const { door: dr, hold, key, tunnel, fx } = trip;
+  if (rise) {
+    // no small door to come from: the big one rises out of the dark at its place
+    const Ri = portalLook.firstKey.rise;
+    tl.fromTo(hold, { alpha: 0, x: st.x, y: st.y + Ri.dy }, { alpha: 1, y: st.y, duration: Ri.duration, ease: Ri.ease }, Ri.at);
+    tl.fromTo(hold.scale, { x: st.k * Ri.from, y: st.k * Ri.from }, { x: st.k, y: st.k, duration: Ri.duration, ease: Ri.ease }, Ri.at);
+  } else {
+    // tap: the door gives a touch and springs back, the home goes dark
+    const T = E.tap;
+    tl.to(trip.dim, { alpha: E.dim.alpha, duration: E.dim.duration, ease: E.dim.ease }, 0);
+    tl.to(dr.scale, { x: T.squash[0], y: T.squash[1], duration: T.down, ease: T.downEase }, 0);
+    tl.to(dr.scale, { x: T.rebound[0], y: T.rebound[1], duration: T.up, ease: T.upEase }, T.down);
+    tl.to(dr.scale, { ...portalLook.whole, duration: T.settle }, T.down + T.up);
+    // to the centre, whole inside the screen; then it keeps coming slowly closer until the dive
+    const V = E.travel;
+    tl.to(hold, { x: st.x, y: st.y, duration: V.duration, ease: V.ease }, V.at);
+    tl.to(hold.scale, { x: st.k, y: st.k, duration: V.duration, ease: V.ease }, V.at);
+  }
   const P = E.stage.push;
   tl.to(hold.scale, { x: st.k * P.k, y: st.k * P.k, duration: P.duration, ease: P.ease }, P.at);
   // the key leaves its counter and flies an arc to the keyhole
   const K = E.key;
-  const k0 = spot.keyAt();
-  const kw = key.texture.width;
+  const kw = trip.keyW;
   const fly = { u: 0 };
   let frames = 0;
   const every = lite() ? K.trail.litePerFrames : K.trail.perFrames;
   // at the end of its flight the key's bow is the lock's bow, size for size
   const keyEnd = (D.lock.bow * st.k) / K.bow.share;
   tl.call(() => {
-    spot.dimKey(K.counterAlpha);
+    dimKey(K.counterAlpha);
     key.visible = true;
     key.position.set(k0.x, k0.y);
     key.scale.set(k0.w / kw);
@@ -522,8 +561,8 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
       key.position.set(p.x, p.y);
       key.scale.set((k0.w + (keyEnd - k0.w) * fly.u) / kw);
       trip.keyHalo.position.set(p.x, p.y);
-      trip.keyHalo.width = trip.keyHalo.height = key.width * K.bow.share * K.halo.k;
-      key.rotation = (K.turnFrom + (K.turnTo - K.turnFrom) * fly.u) * D2R;
+      trip.keyHalo.width = trip.keyHalo.height = kw * key.scale.x * K.bow.share * K.halo.k;
+      key.rotation = (turnFrom + (K.turnTo - turnFrom) * fly.u) * D2R;
       frames += 1;
       if (frames % every === 0) fx.add({ art: "fx_glint", x: p.x, y: p.y, size: K.trail.size[0] + Math.random() * (K.trail.size[1] - K.trail.size[0]), life: K.trail.life, g: 0, vx: 0, vy: 0 });
     },
@@ -693,7 +732,7 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   }, [], burstAt);
   // and everything round is sucked into the doorway: waves of stars spiral to its heart
   const Sk = Lg.suck;
-  for (let wv = 0; wv < Sk.waves; wv++) tl.call(() => {
+  for (let wv = 0; wv < Sk.waves; wv++) if (Math.floor((wv + 1) * waves) > Math.floor(wv * waves)) tl.call(() => {
     const c = dr.toGlobal({ x: D.lock.x, y: D.lock.y });
     for (let i = 0; i < Sk.n; i++) {
       const more = 1 + ((Sk.grow - 1) * wv) / (Sk.waves - 1);
@@ -708,8 +747,7 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
     trip.dim.visible = false;
     trip.follow = false;
   }, [], pullEnd);
-  blue(run, trip, diveAt);
-  return run.show(home);
+  blue(tl, run, trip, diveAt);
 }
 
 /** THE WAY IN WITHOUT A DOOR (the deck's summary «В КОМНАТУ», the first key): the blue is born at `from` (a point on the
@@ -739,6 +777,17 @@ export async function enterBlue(L: Pick<Layout, "width" | "height">, from: { x: 
     sparks(fx, from.x, from.y, Th.sparks);
   }, [], Th.iris.at);
   const reach = Math.hypot(W, H);
+  tl.to(trip.dim, { alpha: Th.dim.alpha, duration: Th.dim.duration, ease: Th.dim.ease }, 0);
+  // a rim of light on the opening's edge, growing with it
+  const rim = new Sprite(ringTex());
+  rim.anchor.set(0.5);
+  rim.blendMode = "add";
+  rim.position.set(from.x, from.y);
+  const rim1 = (Th.iris.r * 2 * Th.rim.k) / rim.texture.width;
+  rim.scale.set(rim1 * Th.iris.start);
+  trip.root.addChild(rim);
+  tl.to(rim.scale, { x: (rim1 * reach) / Th.iris.r, y: (rim1 * reach) / Th.iris.r, duration: V2.duration, ease: V2.ease }, Th.iris.at);
+  tl.fromTo(rim, { alpha: Th.rim.alpha }, { alpha: 0, duration: V2.duration, ease: V2.ease }, Th.iris.at);
   tl.to(iris.scale, { x: reach / Th.iris.r, y: reach / Th.iris.r, duration: V2.duration, ease: V2.ease }, Th.iris.at);
   tl.to(heart, { alpha: 0, duration: V2.duration, ease: V2.ease }, Th.iris.at);
   tl.call(() => {
@@ -746,7 +795,7 @@ export async function enterBlue(L: Pick<Layout, "width" | "height">, from: { x: 
     iris.visible = false;
     onCovered?.();
   }, [], Th.iris.at + V2.duration);
-  blue(run, trip, Th.iris.at);
+  blue(tl, run, trip, Th.iris.at);
   return run.show();
 }
 

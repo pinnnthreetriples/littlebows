@@ -228,6 +228,41 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
   expect(errors).toEqual([]);
 });
 
+test("the first sale's «В КОМНАТУ»: the key comes together over the night, the summary is gone under it, the door opens, the room", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=low&keys=0&show=4&first&cards=2");
+  const has = (re: string) => page.evaluate((re) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => new RegExp(re).test(t.text.replace(/\s+/g, " "))), re);
+  await expect.poll(() => has("^ОТКРЫТЬ СУНДУК$"), { timeout: 30_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  const open1 = (await texts(page)).find((t) => t.text === "ОТКРЫТЬ СУНДУК")!;
+  await page.mouse.click(open1.x + open1.w / 2, open1.y + open1.h / 2);
+  await expect.poll(() => has("^1 / \\d+$"), { timeout: 30_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 2; i++) {
+    await page.mouse.move(195, 425);
+    await page.mouse.down();
+    for (let j = 1; j <= 12; j++) await page.mouse.move(195 - (150 * j) / 12, 425 + j);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+  }
+  await expect.poll(() => has("^В КОМНАТУ$"), { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(1200);
+  const b = (await texts(page)).find((t) => t.text.replace(/\s+/g, " ") === "В КОМНАТУ")!;
+  await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+  // the key (in its four parts) is up, the room's name with it; the summary under the night is taken down
+  await expect.poll(() => find(page, "portalKey"), { timeout: 20_000 }).not.toBeNull();
+  await expect.poll(() => has("^СЕКРЕТНАЯ КОМНАТА$"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => has("^К КОЛЕСУ$"), { timeout: 10_000 }).toBe(false);
+  if (process.env.FILM) await page.screenshot({ path: `${process.env.FILM}/first-key.png` });
+  // the same door as the home's rises, and the way leads into the room
+  await expect.poll(() => find(page, "portalDoor"), { timeout: 20_000 }).not.toBeNull();
+  if (process.env.FILM) await page.screenshot({ path: `${process.env.FILM}/first-door.png` });
+  await arrived(page, "room");
+  expect(await find(page, "portal")).toBeNull();
+  expect(await page.evaluate(() => (window as unknown as { __probe: { deadTweens(): unknown[] } }).__probe.deadTweens())).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("through the open door: the tunnel's arch mask actually draws, and the room never appears while the door is still on screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = await open(page, "q=high&keys=3&secret");
