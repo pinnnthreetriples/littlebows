@@ -15,8 +15,8 @@ from tests.webapp.deck_helpers import give, moves, user_row
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
-FULL = [6830, 450, 1600, 60, 900, 160]
-SMALL = [6830, 450, 1600, 0, 900, 160]  # without the 750-star sector
+FULL = [7630, 40, 760, 100, 60, 900, 160, 350]
+SMALL = [7630, 0, 760, 100, 0, 900, 160, 350]  # without the 500 and 750-star sectors
 
 
 class Fixed:
@@ -36,17 +36,19 @@ async def _spin(web: TestClient, request_id: str = "spin-req-0001", user_id: int
 
 
 async def test_the_wheel_is_the_agreed_table(sessionmaker: async_sessionmaker) -> None:
-    """A new base is seeded with the 100..750 star wheel (the migration zb7roomtop makes an older
-    one the same, tests/unit/test_room_top_migration.py)."""
+    """A new base is seeded with the 100..750 star wheel (the migrations zb7roomtop and zb8room8
+    make an older one the same, tests/unit/test_room_top_migration.py)."""
     async with sessionmaker() as session:
         sectors = await room.wheel(Uow(session))
     assert sectors == [
-        (1, 100, 6830),
-        (2, 200, 450),
-        (3, 125, 1600),
-        (4, 750, 60),
-        (5, 150, 900),
-        (6, 350, 160),
+        (1, 100, 7630),
+        (2, 500, 40),
+        (3, 125, 760),
+        (4, 250, 100),
+        (5, 750, 60),
+        (6, 150, 900),
+        (7, 350, 160),
+        (8, 200, 350),
     ]
 
 
@@ -60,7 +62,7 @@ async def test_the_state_tells_the_keys_the_stars_and_the_wheel(
     assert body["room"] == {
         "prizes": [
             {"id": i, "stars": s}
-            for i, s in zip(range(1, 7), (100, 200, 125, 750, 150, 350), strict=True)
+            for i, s in zip(range(1, 9), (100, 500, 125, 250, 750, 150, 350, 200), strict=True)
         ]
     }
     assert body["spin_price"] == body["tries"]["price_stars"] == 25
@@ -83,11 +85,11 @@ async def test_a_spin_costs_a_key_and_pays_the_stars_into_the_wallet(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2, stars=10)
-    monkeypatch.setattr(room, "_RNG", Fixed(5))
+    monkeypatch.setattr(room, "_RNG", Fixed(6))
     resp = await _spin(web)
     body = await resp.json()
     assert resp.status == 200
-    assert (body["prize_id"], body["index"], body["stars"]) == (6, 5, 350)
+    assert (body["prize_id"], body["index"], body["stars"]) == (7, 6, 350)
     assert (body["keys"], body["stars_balance"]) == (1, 360)
     assert await moves(sessionmaker) == [("win", 350, body["spin_id"])]
     state = await (await web.get("/api/state", headers=auth())).json()
@@ -153,7 +155,7 @@ async def test_a_repeated_request_is_the_same_spin_and_costs_nothing(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2)
-    monkeypatch.setattr(room, "_RNG", Fixed(5))
+    monkeypatch.setattr(room, "_RNG", Fixed(6))
     first = await (await _spin(web)).json()
     monkeypatch.setattr(room, "_RNG", Fixed(0))  # a replay never draws again
     again = await (await _spin(web)).json()
