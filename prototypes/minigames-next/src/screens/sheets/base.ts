@@ -13,6 +13,7 @@ import type { RibbonTone } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
 import { ease, grid, palette, time, z } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
+import { DigitClock } from "../../ui/pixi/clock";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable, sharpPic, sourcesOf } from "../../ui/pixi/kit";
@@ -162,6 +163,8 @@ export class Sheet {
         const t = c;
         out.push(() => void BitmapFontManager.getFont(t.text, t.style));
       }
+      // a clock's cell shows every digit in turn: all of them are drawn ahead, not each in the second it first shows
+      if (c instanceof DigitClock) out.push(...c.warmSteps());
       for (const k of c.children) walk(k as Container);
     };
     walk(this.content);

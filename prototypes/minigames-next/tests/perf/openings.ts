@@ -31,8 +31,7 @@ export const OPENINGS = [
   { id: "sapper-rules-entry", what: "«Сапёр»: «КАК ИГРАТЬ» при входе", src: ["screens/sheets/sapperRules.ts", "scenes/sapper.ts"], budget: { ...ZERO, slowFrames: 1, draws: 12 },
     ceiling: "2026-12-21: the first frame of its first rise is 19–25 ms at a processor 4 times slower (the sheet's own frame is built in it). To cut, then zero." },
   { id: "sapper-rules-help", what: "«Сапёр»: «КАК ИГРАТЬ» по кнопке «?»", src: ["screens/sheets/sapperRules.ts"], budget: { ...ZERO, draws: 12 } },
-  { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { canvases: 2, uploadMp: 2.2, slowFrames: 0, draws: 20 },
-    ceiling: "2026-12-21: with everything made ahead, its opening still draws a letter or two the pages do not have and sends a 1024² letter page again (1.05 MP, seen once or twice a run, on CI too). To find and make ahead, then zero." },
+  { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { ...ZERO, draws: 20 } },
 ] as const satisfies readonly Opening[];
 export type OpeningId = (typeof OPENINGS)[number]["id"];
 
