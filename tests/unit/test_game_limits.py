@@ -49,6 +49,7 @@ async def _segment_is_the_prize(uow: Uow, tier_id: int, result: PlayResult) -> N
 
 async def test_one_free_video_then_nothing_but_a_bought_try_still_wins(uow: Uow) -> None:
     game_id, tier_id = await _setup(uow, prizes=((1, 100), (0, 1)), limits=True)
+    await _caps(uow)  # a cap of 1 video a week
     first = await play(uow, USER, game_id, "free", NOW, _rng(), tz=UTC)
     assert first.videos == 1
     await _give(uow, USER, 500)
@@ -128,6 +129,7 @@ async def test_a_replay_of_a_capped_play_is_the_same_play(uow: Uow) -> None:
 
 async def test_the_player_never_sees_which_limit_fired(uow: Uow) -> None:
     game_id, _ = await _setup(uow, prizes=((1, 100), (0, 1)), limits=True)
+    await _caps(uow)  # a cap of 1 video a week
     await play(uow, USER, game_id, "win", NOW, _rng(), tz=UTC)
     await _give(uow, USER, 1)
     result = await play(uow, USER, game_id, "capped", NOW, _rng(), tz=UTC)

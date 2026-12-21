@@ -27,6 +27,7 @@ from tests.webapp.withdraw_helpers import (
     ready,
     state,
     take,
+    wager_once,
     window,
 )
 
@@ -194,3 +195,9 @@ async def test_one_of_the_two_numbers_alone_is_refused(web: TestClient) -> None:
         "withdraw_days": 30,
     }
     assert (await web.put("/api/admin/room", json=body, headers=auth(ADMIN))).status == 400
+
+
+@pytest.fixture(autouse=True)
+async def _wager_once(sessionmaker: async_sessionmaker) -> None:
+    """These tests are of the withdrawal, not of its wagering gate (test_withdraw_antifraud)."""
+    await wager_once(sessionmaker)

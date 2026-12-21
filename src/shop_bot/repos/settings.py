@@ -36,9 +36,9 @@ DEFAULTS: dict[str, str] = {
     "stoploss_factor": "1000",  # thousandths; the videos' paid weights are multiplied by it
     "stoploss_at": "",  # the last recount
     "stoploss_min_plays": "2500",  # fewer bought plays in a week are not judged
-    # the room's big sectors (games/room.py): a player who bought fewer stars than this in all …
+    # the room's big sectors (games/room.py): a player who paid fewer stars than this in all …
     "room_top_deposit": "200",  # 0: everyone may win any sector
-    "room_free_cap": "350",  # … wins no sector above this many stars
+    "room_free_cap": "200",  # … wins no sector above this many stars
     # a player's first bought plays draw «1 видео» and «+1 попытка» more often (games/first_paid.py)
     "first_paid_plays": "0",  # how many; 0: off until the owner turns it on
     "first_paid_boost_pct": "180",  # their weights × this / 100
@@ -48,7 +48,7 @@ DEFAULTS: dict[str, str] = {
     "withdraw_days": "21",  # the stars withdrawal's window, in days (services/games/withdraw.py)
     "withdraw_min": "500",  # the least balance that can be withdrawn, in game stars
     "withdraw_require_deposit": "1",  # require at least one deposit/try purchase before withdrawal
-    "withdraw_wager_x": "1",  # wagering multiplier (0: off, N: wager >= N * withdrawal)
+    "withdraw_wager_x": "2",  # wagering multiplier (0: off, N: wager >= N * withdrawal)
     "luck_reminder_enabled": "1",
     # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
     "newbie_ping_no_luck": "1",
@@ -59,9 +59,9 @@ DEFAULTS: dict[str, str] = {
     "luck_reminder_hour": "11",  # shop time: the reminder goes out from this hour of the day
     "game_streak_bonus_enabled": "1",  # services/games/streak.py
     # Hidden limits of the free game (services/games/policy.py); 0 is no limit.
-    "game_week_video_cap": "1",
+    "game_week_video_cap": "3",
     "game_day_bonus_cap": "3",
-    "game_week_video_budget": "20",
+    "game_week_video_budget": "0",
 }
 
 

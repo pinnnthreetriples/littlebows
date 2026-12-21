@@ -9,7 +9,17 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import profile
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, user_row
-from tests.webapp.withdraw_helpers import DAYS, MIN, deposit, enter, ready, state, take, window
+from tests.webapp.withdraw_helpers import (
+    DAYS,
+    MIN,
+    deposit,
+    enter,
+    ready,
+    state,
+    take,
+    wager_once,
+    window,
+)
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 DAY = 86400
@@ -199,3 +209,9 @@ async def test_the_profile_line_follows_the_window(sessionmaker: async_sessionma
     assert await found() == profile.Withdrawal(opened=True, short=MIN - 70)
     await give(sessionmaker, keys=1, stars=MIN)
     assert await found() == profile.Withdrawal(opened=True, stars=MIN)
+
+
+@pytest.fixture(autouse=True)
+async def _wager_once(sessionmaker: async_sessionmaker) -> None:
+    """These tests are of the withdrawal, not of its wagering gate (test_withdraw_antifraud)."""
+    await wager_once(sessionmaker)

@@ -127,7 +127,7 @@ async def test_the_price_of_a_try_and_the_reminder_are_set(
         "reminder_hour": 11,
         "streak_enabled": True,
         "sapper_enabled": False,
-        "limits": {"week_video_cap": 1, "day_bonus_cap": 3, "week_video_budget": 20},
+        "limits": {"week_video_cap": 3, "day_bonus_cap": 3, "week_video_budget": 0},
     }
     body = await _send(web, "PATCH", "/api/admin/settings", {"reminder_enabled": False})
     assert body["reminder_enabled"] is False and body["tries"]["price_stars"] == 40

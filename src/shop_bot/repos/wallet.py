@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 
@@ -147,10 +148,13 @@ class WalletRepo:
             stmt = stmt.where(StarMove.id < before)
         return list(await self.session.scalars(stmt.order_by(StarMove.id.desc()).limit(limit)))
 
-    async def bought_total(self, user_id: int) -> int:
-        """The stars the player bought in all (the ledger's «topup» rows)."""
-        stmt = select(func.coalesce(func.sum(StarMove.amount), 0)).where(
-            StarMove.user_id == user_id, StarMove.kind == "topup"
+    async def paid_total(self, user_id: int) -> int:
+        """The Stars the player really paid in all: delivered invoices of any kind (stars, tries,
+        videos), paid with money; won stars, promo codes and refunded payments do not count."""
+        stmt = select(func.coalesce(func.sum(Invoice.stars), 0)).where(
+            Invoice.user_id == user_id,
+            Invoice.status == "delivered",
+            Invoice.method.in_(("stars", "cryptobot")),
         )
         return int(await self.session.scalar(stmt) or 0)
 

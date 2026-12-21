@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, auth
 from tests.webapp.deck_helpers import give, user_row
@@ -72,3 +73,11 @@ __all__ = [
     "user_row",
     "window",
 ]
+
+
+async def wager_once(maker: async_sessionmaker) -> None:
+    """Wagering of 1× the withdrawal (the default is 2×): the spins `deposit` records with `wager`
+    let exactly `wager` stars out. For the tests of the withdrawal itself, not of its gate."""
+    async with maker() as session:
+        await Uow(session).settings.set("withdraw_wager_x", "1")
+        await session.commit()

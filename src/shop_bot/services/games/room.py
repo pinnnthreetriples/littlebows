@@ -5,8 +5,9 @@ wheel), each with its stars and weight, which the owner edits (room_editor.py). 
 idempotent by `request_id` (`room_spins`); the stars go to the player's wallet with a `win` row
 of the ledger (`star_moves`), in the same transaction as the key taken.
 
-The big sectors are for the players who pay: one who bought fewer than `room_top_deposit` stars
-in all draws only from the sectors of `room_free_cap` stars and less (`open_weights`). Both are
+The big sectors are for the players who pay: one who paid fewer than `room_top_deposit` Stars in
+all (stars, tries or videos bought; won stars do not count) draws only from the sectors of
+`room_free_cap` stars and less, the others' weight left out (`open_weights`). Both are
 the owner's numbers; 0 in either means no such limit."""
 
 import random
@@ -42,7 +43,7 @@ async def open_weights(uow: Uow, user_id: int, sectors: list[Sector]) -> list[in
     so a spin's index is the place the players' wheel shows."""
     usual = [weight for *_, weight in sectors]
     need, cap = await uow.settings.get_int(TOP_DEPOSIT), await uow.settings.get_int(FREE_CAP)
-    if need <= 0 or cap <= 0 or await uow.wallet.bought_total(user_id) >= need:
+    if need <= 0 or cap <= 0 or await uow.wallet.paid_total(user_id) >= need:
         return usual
     small = [weight if stars <= cap else 0 for _, stars, weight in sectors]
     return small if any(small) else usual  # a wheel of big sectors alone stays as it is
