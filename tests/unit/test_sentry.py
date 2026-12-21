@@ -157,6 +157,42 @@ def test_the_same_error_goes_out_ten_times_an_hour_at_most(sentry_events: Captur
     assert messages.count("Another failure") == 1
 
 
+def test_a_dropped_polling_connection_is_a_warning_and_only_a_long_outage_a_report(
+    sentry_events: Capture, caplog: pytest.LogCaptureFixture
+) -> None:
+    clock = [1000.0]
+    hiccups = sentry.PollingHiccups(clock=lambda: clock[0])
+    log = logging.getLogger("aiogram.dispatcher")
+    log.addFilter(hiccups)
+    try:
+        for _ in range(3):  # single drops, hours apart: aiogram reconnects by itself
+            log.error(sentry.POLLING_FAILED, "TelegramNetworkError", "ServerDisconnectedError")
+            clock[0] += 3600
+        sentry_sdk.flush()
+        assert sentry_events.events == []
+        drops = [r for r in caplog.records if r.msg == sentry.POLLING_FAILED]
+        assert [r.levelname for r in drops] == ["WARNING"] * 3
+        for _ in range(sentry.OUTAGE_AFTER):  # an outage: a failure every few seconds
+            log.error(sentry.POLLING_FAILED, "TelegramNetworkError", "ServerDisconnectedError")
+            clock[0] += 5
+        sentry_sdk.flush()
+    finally:
+        log.removeFilter(hiccups)
+    [event] = sentry_events.events
+    assert event["logentry"]["message"] == sentry.POLLING_FAILED
+    assert event["level"] == "error"
+
+
+def test_setup_installs_the_polling_filter() -> None:
+    log = logging.getLogger("aiogram.dispatcher")
+    try:
+        assert sentry.setup(settings())
+        assert sentry.HICCUPS in log.filters
+    finally:
+        log.removeFilter(sentry.HICCUPS)
+        switch_off()
+
+
 def test_the_throttle_starts_over_every_hour() -> None:
     throttle = sentry.Throttle()
     event = {"logentry": {"message": "x"}}
