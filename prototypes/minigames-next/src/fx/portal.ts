@@ -316,7 +316,10 @@ class DoorTrip extends Trip {
   diving = false;
   constructor(W: number, H: number) {
     super(W, H, false);
-    this.tunnel.mask = this.door.arch;
+    // kept hidden until the tunnel shows at release: in Pixi 8 a Graphics mask whose container moves while the masked
+    // tunnel is hidden gets an empty _gpuData and didViewUpdate = false from updateRenderable, so the mask later draws
+    // nothing into the stencil buffer and clips out the whole tunnel
+    this.door.arch.visible = false;
     this.key.anchor.set(E.key.bow.x, E.key.bow.y);
     this.key.visible = false;
     this.keyHalo.anchor.set(0.5);
@@ -635,6 +638,8 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   const at = R.at + R.hold;
   tl.call(() => {
     haptic("big");
+    dr.arch.visible = true;
+    tunnel.mask = dr.arch;
     tunnel.visible = true;
     const p = dr.toGlobal({ x: D.lock.x, y: D.lock.y });
     sparks(fx, p.x, p.y, R.sparks.gold, R.sparks.power);
@@ -664,9 +669,9 @@ export async function enterRoom(spot: DoorSpot, L: Layout): Promise<Way> {
   // the dive: into the arch, the door passes the screen's edges; then the tunnel is everything
   const V2 = E.dive;
   const Lg = E.lunge, pullAt = at + Lg.recoil.duration, pullEnd = pullAt + Lg.pull.duration;
-  const crossAt = pullAt + Lg.pull.duration * Lg.pull.cross;
-  // the tunnel's dive is at its fastest as we cross the doorway
-  const diveAt = crossAt - V2.duration;
+  // the tunnel's dive ends with the pull, once the doorway has passed every edge of the screen and the unmasked tunnel
+  // covers everything (so the scene swap and the glide to the wheel's heart never happen while the door is still visible)
+  const diveAt = pullEnd - V2.duration;
   // the dive begins with the spring forward: from there the door may pass the screen's edges
   tl.call(() => (trip.diving = true), [], wide);
   // the camera: it recoils as the leaves crack, springs forward as they swing wide, then lunges through
@@ -755,13 +760,13 @@ export function backHome(W: number, H: number): Show {
     const trip = new Trip(W, H, true);
     const { tunnel, fx } = trip;
     const h0 = portalRoom.heart?.() ?? { x: W / 2, y: H / 2 };
-    // the tunnel shows through a round opening that grows out of the wheel's heart
+    // the tunnel shows through a round opening that grows out of the wheel's heart (starts at a tiny non-zero scale
+    // when the iris opens: scale 0 is degenerate triangles on Metal and a hidden tunnel's mask can lose its batches)
     const iris = new Graphics().circle(0, 0, B.iris.r).fill({ color: palette.white });
     iris.position.set(h0.x, h0.y);
-    iris.scale.set(0);
+    iris.scale.set(portalLook.through.iris.start);
+    iris.visible = false;
     trip.root.addChild(iris);
-    tunnel.mask = iris;
-    tunnel.visible = true;
     tunnel.at(h0.x, h0.y);
     trip.heart.tint = palette.gold3;
     trip.heart.position.set(h0.x, h0.y);
@@ -777,7 +782,12 @@ export function backHome(W: number, H: number): Show {
     // the room lets go: its heart flares, the wheel shrinks back
     portalRoom.depart?.();
     tl.fromTo(trip.heart, { alpha: 0, width: 0, height: 0 }, { alpha: 1, width: B.heart.size, height: B.heart.size, duration: B.heart.duration, ease: B.heart.ease }, 0);
-    tl.call(() => sparks(fx, h0.x, h0.y, B.sparks), [], B.iris.at);
+    tl.call(() => {
+      iris.visible = true;
+      tunnel.mask = iris;
+      tunnel.visible = true;
+      sparks(fx, h0.x, h0.y, B.sparks);
+    }, [], B.iris.at);
     // the opening grows over the whole screen, the tunnel speeds up and turns
     const I = B.iris, reach = Math.hypot(W, H);
     tl.to(iris.scale, { x: reach / I.r, y: reach / I.r, duration: I.duration, ease: I.ease }, I.at);
