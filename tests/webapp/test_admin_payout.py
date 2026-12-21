@@ -31,7 +31,7 @@ async def test_the_pool_tells_what_the_paid_wheel_gives(
     payout = (await _send(web, "GET", "/api/admin/editor", None))["pool"]["payout"]
     # 5 of 100 plays give a video worth 4 plays, 25 give one more play: 0.05 × 4 / 0.75
     assert round(payout["rtp"], 4) == 0.2667 and payout["hit"] == 0.4
-    assert payout["jackpot"] == 0 and payout["preset"] is None
+    assert payout["preset"] is None
     assert payout["presets"]["balance"] == [50, 45]
 
 

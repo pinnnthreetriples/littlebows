@@ -3,7 +3,7 @@ N days, counted from what really happened (repos/economy.py), next to the plan t
 on its other tabs (economics.py).
 
 - `money`: the stars the players bought, spent on plays and on the three chests, won in the
-  room and with the jackpot, and took out; `return` is (won + jackpot) / spent on plays (the return by turnover: the stars a
+  room and took out; `return` is won / spent on plays (the return by turnover: the stars a
   player wins and plays again are counted every time), `cash_out` is taken out / bought (what
   really left). Both are None while there is nothing to divide by. `held` and `held_out` are the
   stars on the players' balances now, `waiting` the payouts that wait for the owner now.
@@ -11,8 +11,6 @@ on its other tabs (economics.py).
   many players, what they gave, and `hit`: the share that gave anything.
 - `room`: the keys spent and what a key gave on average.
 - `discounts`: won in the period, and used by a paid purchase.
-- `jackpot`: its wins in the period (`hits`, `paid`), and what it holds now: the pool the players
-  see, the reserve for the next start, and the owner's own stars put in so far (`seeded`).
 
 A bought try is paid with game stars (then the ledger has its «spin») or was bought as a try in
 a pack: `spent` counts the first only, `paid.plays` both."""
@@ -54,8 +52,6 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
     payers = await eco.payers(span)
     spins, stars = await eco.room(span)
     discounts_won, discounts_used = await eco.discounts(span)
-    hits, jackpot = await uow.jackpot.hits(span)
-    pool, reserve, seeded = await uow.jackpot.numbers()
     return {
         "days": days,
         "money": {
@@ -66,8 +62,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
             "spent": spent,
             "chests": -moves.get("chests", 0),
             "won": won,
-            "jackpot": jackpot,
-            "return": _share(won + jackpot, spent),
+            "return": _share(won, spent),
             "taken": taken,
             "cash_out": _share(taken, bought),
             "waiting": await eco.waiting(),
@@ -78,11 +73,4 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
         "free": _plays_json(await eco.plays(span, paid=False)),
         "room": {"spins": spins, "stars": stars, "average": _share(stars, spins)},
         "discounts": {"won": discounts_won, "used": discounts_used},
-        "jackpot": {
-            "hits": hits,
-            "paid": jackpot,
-            "pool": pool,
-            "reserve": reserve,
-            "seeded": seeded,
-        },
     }

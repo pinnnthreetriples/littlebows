@@ -39,7 +39,7 @@ from typing import Any
 
 from shop_bot.db.models.games import Game, GamePrize
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import first_paid, jackpot, payout, stoploss, tries
+from shop_bot.services.games import first_paid, payout, stoploss, tries
 from shop_bot.services.games.economics import economics
 from shop_bot.services.games.editor import REMINDER, STREAK, min_sectors, sapper_on
 from shop_bot.services.games.limits import WEEK, caps
@@ -114,7 +114,6 @@ async def settings_json(uow: Uow) -> dict[str, Any]:
         "reminder_hour": await reminder_hour(uow),
         "streak_enabled": await uow.settings.get_bool(STREAK),
         "sapper_enabled": await sapper_on(uow),
-        "jackpot": await jackpot.editor_json(uow),
         "limits": {
             "week_video_cap": limits.week_videos,
             "day_bonus_cap": limits.day_tries,

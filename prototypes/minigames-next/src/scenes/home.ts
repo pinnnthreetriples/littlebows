@@ -34,7 +34,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyJackpot, applyWin, demoKeys, getJackpot, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -306,7 +306,7 @@ class Home implements Scene {
     this.edgeTab = new EdgeTab(1, () => void this.tapEdgeTab());
     this.edgeLayer.addChild(this.edgeTab);
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
-    this.more.setStars(getWallet().stars, getJackpot());
+    this.more.setStars(getWallet().stars);
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
@@ -380,7 +380,7 @@ class Home implements Scene {
       }
       this.syncOffer();
       this.syncNumbers(true);
-      this.more.setStars(getWallet().stars, getJackpot());
+      this.more.setStars(getWallet().stars);
       if (this.nightDue) this.maybeNight();
     });
     // the night slide comes a moment after the home shows: its pictures must not hold up the home's own (the demo's
@@ -1097,7 +1097,7 @@ class Home implements Scene {
       this.stale = false;
       this.syncOffer();
       this.syncNumbers(false);
-      this.more.setStars(getWallet().stars, getJackpot());
+      this.more.setStars(getWallet().stars);
       this.maybeNight();
     }
     this.bd.sleeping = false;
@@ -1643,36 +1643,16 @@ class Home implements Scene {
     const drop = () => void (dropped || ((dropped = true), win.dispose()));
     if (act === "open" && p.kind === "video") await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
     drop();
-    // its own «КРУТИТЬ ЕЩЁ» is the one that counts: it is the window the player leaves
-    const again = r?.jackpot ? (await this.showJackpot(r.jackpot, WinWindow)) === "again" : act === "again";
     // overwrite: a window closed at once must not let its dim (it starts late) come after this
     gsap.to(this.wheel.root, { alpha: 1, duration: P.back, overwrite: true });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
-    if (again || (dev("auto") !== null && dev("auto") !== "room")) {
+    if (act === "again" || (dev("auto") !== null && dev("auto") !== "room")) {
       if (this.busy) this.againNext = true;
       else void this.spin();
     }
-  }
-
-  /** The spin won the jackpot on top of its prize: once the prize's window is gone, the stars' own «ДЖЕКПОТ!» window (the
-   *  room's biggest win) rises from the wheel's middle. Its stars are counted as it opens. */
-  private async showJackpot(n: number, Win: typeof import("../games/wheel/win").WinWindow): Promise<string> {
-    const s = this.stageFit, wr = this.wheel.root;
-    applyJackpot();
-    const win = new Win({ prize: { kind: "stars", n, rarity: 3 }, total: getWallet().stars, room: true }, this.L.width, this.L.height, { x: (wr.x - s.x) / s.s, y: (wr.y + this.page.y - s.y) / s.s, s: 0 }, s.s);
-    this.win = win;
-    pushOverlay("modal", "win", () => win.close("close"));
-    setTeleScene("win");
-    this.winLayer.addChild(win.dark, win.root);
-    const act = await win.result;
-    popOverlay("win");
-    this.win = null;
-    setTeleScene("wheel");
-    win.dispose();
-    return act;
   }
 
   // ------------------------------------------------------------------ the secret room: the second slide

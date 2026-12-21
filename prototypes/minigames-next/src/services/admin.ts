@@ -76,11 +76,11 @@ export interface Pool {
   payout: Payout;
 }
 export type PayoutPreset = "hard" | "balance" | "generous";
-/** What the paid wheel gives now (services/games/payout.py): `rtp`, the stars a bought try gives back per star, the jackpot's
- *  share (`jackpot`) in it (null: the won tries never end); `hit`, the share of bought tries that win anything; both 0…1. The
+/** What the paid wheel gives now (services/games/payout.py): `rtp`, the stars a bought try gives back per star
+ *  (null: the won tries never end); `hit`, the share of bought tries that win anything; both 0…1. The
  *  presets and the ranges are percents: [the return, the hit rate], [least, most]. */
 export interface Payout {
-  rtp: number | null; hit: number; jackpot: number; preset: PayoutPreset | null;
+  rtp: number | null; hit: number; preset: PayoutPreset | null;
   presets: Record<PayoutPreset, [number, number]>; ranges: { rtp: [number, number]; hit: [number, number] };
   stoploss: Stoploss;
   /** a player's first `plays` bought plays draw «1 видео» and «+1 попытка» with their weight × `boost` / 100 (0 plays: off) */
@@ -111,19 +111,7 @@ export interface Settings {
   /** «Сапёр» is open to the players (the owner sees it always) */
   sapper_enabled: boolean;
   limits: Record<Limit, number>;
-  jackpot: JackpotSettings;
 }
-export const JACKPOT_NUMBERS = ["fee_pct", "odds", "seed", "least", "cap", "reserve_pct"] as const;
-export type JackpotNumber = (typeof JACKPOT_NUMBERS)[number];
-/** The jackpot of the paid plays (services/games/jackpot.py): its switch, its numbers with the ranges the server takes,
- *  and what it holds now (`pool`: what the players see; `reserve`: for the next start; `seeded`: the owner's own stars). */
-export type JackpotSettings = Record<JackpotNumber, number> & {
-  enabled: boolean; pool: number; reserve: number; seeded: number; ranges: Record<JackpotNumber, [number, number]>;
-};
-/** the names the server's PATCH takes for the jackpot's numbers */
-export const JACKPOT_FIELD: Record<JackpotNumber, string> = {
-  fee_pct: "jackpot_fee_pct", odds: "jackpot_odds", seed: "jackpot_seed", least: "jackpot_min", cap: "jackpot_cap", reserve_pct: "jackpot_reserve_pct",
-};
 export const CAP_MAX = 10_000;
 export const CENTS_MAX = 10_000_000;
 export const HOUR_MAX = 23;
@@ -162,14 +150,13 @@ export interface EconomyPlays { plays: number; players: number; hit: number | nu
 export interface EconomyReport {
   days: number;
   money: {
-    bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chests: number; won: number; jackpot: number;
+    bought: number; payers: number; new_payers: number; repeat_payers: number; spent: number; chests: number; won: number;
     return: number | null; taken: number; cash_out: number | null; waiting: number; held: number; held_out: number;
   };
   paid: EconomyPlays;
   free: EconomyPlays;
   room: { spins: number; stars: number; average: number | null };
   discounts: { won: number; used: number };
-  jackpot: { hits: number; paid: number; pool: number; reserve: number; seeded: number };
 }
 
 export const kindOf = (p: Prize): PrizeKind => (p.videos ? "videos" : p.tries ? "tries" : p.discount ? "discount" : "empty");
