@@ -24,7 +24,7 @@ import { openEditor } from "./services/owner";
 import { isSamplesPage, loadSamples, samplesPage } from "./services/samples";
 import { reloadNow } from "./services/reload";
 import { session } from "./services/session";
-import { bootDone, bootNap, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
+import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { stakingOn } from "./services/staking";
@@ -94,6 +94,8 @@ async function main(): Promise<void> {
   track("assets_ready", { ms: ms(), quality: q });
   await bootNap();
   bootStep("home");
+  // the last of the light starts now and plays on while the home is built
+  await bootPaint();
   // the player's language in the bot wins over Telegram's (an explicit ?lang still wins over both)
   const theirs = samples ? samplesPage().lang : serverLang();
   if (theirs && !params.has("lang") && pickLang(theirs) !== currentLang()) {

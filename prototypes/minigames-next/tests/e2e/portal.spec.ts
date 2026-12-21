@@ -227,3 +227,66 @@ test("the summary's «В КОМНАТУ» leads in on the blue alone: no door, n
   await arrived(page, "room");
   expect(errors).toEqual([]);
 });
+
+test("through the open door: the tunnel's arch mask actually draws, and the room never appears while the door is still on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=high&keys=3&secret");
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => {
+    type C = {
+      label?: string;
+      visible: boolean;
+      alpha: number;
+      mask?: { _gpuData?: Record<string, { batches?: unknown[] }> } | null;
+      children?: C[];
+      renderGroup?: { instructionSet?: { instructionSize: number; instructions: { renderPipeId?: string; action?: string }[] } };
+    };
+    const find = (c: C, l: string): C | undefined => (c.label === l ? c : (c.children ?? []).map((k) => find(k, l)).find(Boolean));
+    const log: { maskBatches: number; emptyStencil: boolean; doorVis: boolean; homeAlpha: number; roomAlpha: number }[] = [];
+    (window as unknown as { __portalCheck: typeof log }).__portalCheck = log;
+    const tick = () => {
+      const st = (window as unknown as Win).__probe.stage() as C;
+      const tunnel = find(st, "tunnel");
+      const door = find(st, "portalDoor");
+      const home = find(st, "home");
+      const room = find(st, "room");
+      if (tunnel?.visible && door) {
+        const g = tunnel.mask?._gpuData;
+        const maskBatches = g ? Object.values(g).reduce((a, v) => a + (v?.batches?.length ?? 0), 0) : -1;
+        const rg = st.renderGroup?.instructionSet;
+        const instrs = rg ? rg.instructions.slice(0, rg.instructionSize) : [];
+        let emptyStencil = false;
+        for (let i = 0; i + 1 < instrs.length; i++) {
+          if (instrs[i]?.renderPipeId === "stencilMask" && instrs[i]?.action === "pushMaskBegin"
+            && instrs[i + 1]?.renderPipeId === "stencilMask" && instrs[i + 1]?.action === "pushMaskEnd") {
+            emptyStencil = true;
+          }
+        }
+        log.push({
+          maskBatches,
+          emptyStencil,
+          doorVis: door.visible,
+          homeAlpha: home?.alpha ?? -1,
+          roomAlpha: room?.alpha ?? -1,
+        });
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const door = await nightSpot(page);
+  expect(door).not.toBeNull();
+  await page.mouse.click(door!.x, door!.y);
+  await arrived(page, "room");
+  const log = await page.evaluate(() => (window as unknown as { __portalCheck: { maskBatches: number; emptyStencil: boolean; doorVis: boolean; homeAlpha: number; roomAlpha: number }[] }).__portalCheck);
+  // the tunnel was shown behind the open door before the door left the screen
+  const withMask = log.filter((f) => f.doorVis && f.maskBatches >= 0);
+  expect(withMask.length, "saw frames with tunnel masked by the door arch").toBeGreaterThan(2);
+  // the arch mask must draw into the stencil buffer on every masked frame (never 0 batches / empty pushMaskBegin→pushMaskEnd)
+  expect(withMask.filter((f) => f.maskBatches === 0), "arch mask had 0 GPU batches").toEqual([]);
+  expect(withMask.filter((f) => f.emptyStencil), "empty stencil pass between pushMaskBegin and pushMaskEnd").toEqual([]);
+  // the home must not vanish and the room must not appear while the door is still visible
+  const earlySwap = log.filter((f) => f.doorVis && (f.roomAlpha > 0 || f.homeAlpha < 1));
+  expect(earlySwap, "scene swapped while the door was still visible").toEqual([]);
+  expect(errors).toEqual([]);
+});
