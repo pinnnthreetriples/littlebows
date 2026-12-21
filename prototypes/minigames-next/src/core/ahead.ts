@@ -46,7 +46,7 @@ let scrap: RenderTexture | null = null;
  *  on, a container the caller keeps for this alone (Pixi turns what it is told to draw into a group of its own, for good: the stand
  *  takes that, not the node, which would then never batch with its neighbours). */
 export function drawAhead(node: Container, stand: Container): void {
-  scrap ??= RenderTexture.create({ width: 1, height: 1 });
+  scrap ??= RenderTexture.create({ width: 1, height: 1 }); // not-look: a picture nobody sees
   stand.addChild(node);
   try {
     app.renderer.render({ container: stand, target: scrap });

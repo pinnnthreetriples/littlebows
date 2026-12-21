@@ -167,7 +167,7 @@ class Rules {
     while (h > s.maxH && k > R.shrink.min) h = this.place(s, (k = Math.max(R.shrink.min, k - R.shrink.step)));
     // a sheet that closed while a line was still rising, or while the button was held, left them so
     for (const r of this.rows) r.alpha = 1;
-    this.cta!.scale.set(1);
+    this.cta!.scale.set(1); // not-look: its own size, as it was made
     return h;
   }
   /** the pictures turn, the button's light passes (the sheet's frame calls it; nothing is made here) */
