@@ -79,7 +79,7 @@ function* build(s: Sheet, plan: Plan): Generator<void, { h: number; rows: Contai
         if (!r.url) {
           toast(tk("shop.paid"));
           s.close();
-        } else if (await pay(r.url, () => getWallet().tries !== was, tk("shop.paid"))) s.close();
+        } else if (await pay(r.url, () => getWallet().tries > was, tk("shop.paid"), tk("shop.cryptoLater"))) s.close();
       } else {
         const sorted = [...topupPacks()].sort((x, y) => x - y);
         const miss = b.price - plan.have;

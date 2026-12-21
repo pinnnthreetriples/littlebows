@@ -38,26 +38,12 @@ from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
 from shop_bot.services.games.roll import animation, pick_prize
 from shop_bot.services.games.scenarios import Scripted, played, scripted
+from shop_bot.services.games.spend import NO_STARS, NO_TRIES, NoStars, NoTries, source_of
 from shop_bot.services.games.streak import award
-from shop_bot.services.games.tries import price as try_price
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.i18n import t
 from shop_bot.services.locks import buy_lock
 
 _RNG = secrets.SystemRandom()
-NO_TRIES = mark("Попытки закончились. Бесплатная обновится в 00:00 по Москве — или купи ещё.")
-
-
-class NoTries(Notice):
-    """The free try of the day is spent and no bought try is left: the Mini App offers
-    to buy some (it gets error "no_tries")."""
-
-
-NO_STARS = mark("Не хватает звёзд на попытку. Пополни счёт.")
-
-
-class NoStars(Notice):
-    """The player chose to pay for the play with the game stars and has too few: the Mini App
-    offers to top up (it gets error "no_stars")."""
 
 
 @dataclass(frozen=True)
@@ -114,6 +100,7 @@ class _Request:
     deck: bool = False
     pay: str | None = None
     admin: bool = False
+    price: int | None = None
 
 
 def _unavailable() -> Notice:
@@ -166,23 +153,6 @@ def _draw(
     return _Draw(game, tier, prize, params)
 
 
-async def _source(uow: Uow, user: User, free: bool, pay: str | None) -> tuple[str, int]:
-    """The try this play will spend: the day's free one, a won one, else a bought one; with none
-    left and `pay` "stars", a bought one paid with game stars: (source, the stars it costs)."""
-    if free:
-        return "free", 0
-    if (user.bonus_tries or 0) > 0:
-        return "bonus", 0
-    if (user.game_tries or 0) > 0:
-        return "bought", 0
-    stars = (await try_price(uow))[1] if pay == "stars" else 0
-    if stars <= 0:
-        raise NoTries(t(NO_TRIES))
-    if (user.game_stars or 0) < stars:
-        raise NoStars(t(NO_STARS))
-    return "bought", stars
-
-
 async def play(
     uow: Uow,
     user_id: int,
@@ -196,6 +166,7 @@ async def play(
     deck: bool = False,
     pay: str | None = None,
     admin: bool = False,
+    price: int | None = None,
 ) -> PlayResult:
     """One play: the free try of `now`'s day (shop time in `tz`, the shop's own
     zone: it has no default, so no caller can count the limits' days in UTC), else a won try,
@@ -203,13 +174,14 @@ async def play(
     `request_id` returns the play it already made. The try is spent and the prize given in one
     transaction; when anything fails neither happens. `deck`: a prize of videos is held for the
     player's choice (deck.py). `pay` "stars": with no try left the play costs game stars.
-    `admin`: «Сапёр» is playable before the players get it (sapper.py)."""
+    `admin`: «Сапёр» is playable before the players get it (sapper.py). `price`: the stars the
+    page showed for the play; when it costs more now, PriceChanged and nothing is spent."""
     try:
         await uow.video_starter.lock(user_id)
         async with buy_lock:
             result = await _play_locked(
                 uow,
-                _Request(user_id, game_id, tier_id, request_id, now, tz, deck, pay, admin),
+                _Request(user_id, game_id, tier_id, request_id, now, tz, deck, pay, admin, price),
                 rng or _RNG,
             )
             if result.replayed:
@@ -234,7 +206,7 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     tier, pool = await _tier(uow, request.tier_id, request.user_id)
     day = day_of(request.now)
     free = not await uow.games.has_free_play(user.id, day)
-    source, stars = await _source(uow, user, free, request.pay)
+    source, stars = await source_of(uow, user, free, request.pay, request.price)
     moment = Moment.of(request.now, request.tz)
     step = await scripted(uow, user.id, source, pool.drawable, moment.utc, rng)
     odds = usual = await play_odds(uow, pool.drawable, user.id, source, moment)
