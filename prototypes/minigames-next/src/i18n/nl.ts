@@ -45,6 +45,7 @@ const nl: Messages = {
   "win.triesLeft": "Spins over: {n}",
   "win.starsTotal": "Op je rekening: {n}",
   "win.howMany": "HOEVEEL VIDEO'S?",
+  "win.pricesWith": "PRIJZEN MET JOUW −{n}%",
   "win.open": "OPEN DE KIST",
   "win.open.short": "OPENEN",
   "win.again": "NOG EEN KEER",

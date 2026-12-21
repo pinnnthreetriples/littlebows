@@ -20,7 +20,7 @@ import { onFrame } from "../../core/loop";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
-import { getWallet } from "../../services/game";
+import { getOffer, getWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig, fineStep, fineSteps } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
@@ -213,7 +213,7 @@ export class WinWindow {
       lines.push(add(this.totalRow("win.starsTotal", "rb_star", this.info.total ?? p.n), W.layout.lineH));
     } else if (p.kind === "discount") {
       // the old window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ
-      const d = (this.disc = new DiscountRows(p.n, this.stage));
+      const d = (this.disc = new DiscountRows(p.n, this.stage, getOffer()));
       const DY = W.discount.y;
       if (this.value) this.value.y = DY.value;
       this.body.addChild(d.orn, ...d.lines, ...d.later);
