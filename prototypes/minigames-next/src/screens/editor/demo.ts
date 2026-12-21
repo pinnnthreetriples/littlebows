@@ -3,7 +3,6 @@
 import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
 import type { EditorState, Limit, Method, Pool, Prize, RoomState } from "../../services/admin";
-import { samplesPage } from "../../services/samples";
 import { noTriesAt, type Scenario } from "../../services/scenarios";
 
 // demo data: a string holds the numbers (they are a fixture, not a look)
@@ -44,15 +43,6 @@ function scenarios(method: Method, path: string, b: Partial<Scenario>): { scenar
   else all.push(fresh(b.title ?? "", b.steps ?? []));
   return { scenarios: copy(all) };
 }
-function samples(method: Method, path: string, b: Record<string, unknown>): unknown {
-  if (path.endsWith("/wait")) return { ok: true };
-  const all = [...samplesPage().samples];
-  const at = all.findIndex((s) => s.id === Number(path.split("/")[4]));
-  if (method === "DELETE") all.splice(at, 1);
-  else if (method === "PATCH") all[at] = { ...all[at], ...b };
-  else all.splice(at + (b.direction === "up" ? -1 : 1), 0, ...all.splice(at, 1));
-  return { samples: all };
-}
 function settings(b: Record<string, number | boolean>): unknown {
   for (const [k, v] of Object.entries(b)) {
     if (k in REST.limits) REST.limits[k as Limit] = v as number;
@@ -73,7 +63,6 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (method === "GET" && path.endsWith("/room")) return copy(ROOM) as T;
   if (method === "GET" && path.endsWith("/editor")) return { pool: copy(POOL), ...copy(REST) } as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
-  if (path.includes("/samples")) return samples(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.endsWith("/settings")) return settings(b) as T;
   if (path.includes("/games/")) return { game: copy(Object.assign(REST.games[0], b)) } as T;
   if (method === "PUT" && path.endsWith("/room")) {

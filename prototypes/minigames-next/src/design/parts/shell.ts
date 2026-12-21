@@ -28,8 +28,6 @@ export const shellLook = {
     bottomH: { small: 72, regular: 96 },
   },
   down: { retryMs: 5000 },
-  /** the head of a DOM page, drawn by the canvas under it: the ribbon's box (as uiLook.ribbon's) and its scale */
-  pageHead: { box: { w: 362, h: 140 }, scale: 0.74 },
   sheet: {
     /** the close ends by itself if no transitionend arrives */
     closeFallbackMs: 400,

@@ -1,22 +1,11 @@
-// The server of the previews and of the owner's editor for tests/bot: the bodies copy what src/shop_bot/webapp/samples_api.py,
-// admin_samples.py, admin_scenarios.py and services/games/admin_view.py answer.
+// The server of the owner's editor for tests/bot, and the old address of «🎞 Пробники»: the bodies copy what
+// src/shop_bot/webapp/admin_scenarios.py and services/games/admin_view.py answer.
 import { expect, type Page } from "@playwright/test";
 import { HASH, QUERY, installTelegram, isReady, json, mockServer, stateBody } from "./tg";
 
-const file = (id: number, name: string) => `/media/samples/signed/${id}/${name}`;
-export const SAMPLES = [
-  { id: 1, title: "Первый", description: "Описание первого", video: file(1, "a.mp4"), cover: file(1, "a.jpg") },
-  { id: 2, title: "Второй", description: "", video: file(2, "b.mp4"), cover: null },
-];
-export const samplesBody = (over: Record<string, unknown> = {}) => ({ samples: SAMPLES, buy_url: "https://t.me/bottest?start=videos", lang: "ru", admin: false, game: true, ...over });
-
-/** Opens the previews the way the bot's button does. */
-export async function openSamples(page: Page, query = ""): Promise<void> {
-  // a cover the size of nothing and no video behind the address: what is asked for matters here, not what is in it
-  await page.route("**/media/samples/**", (r) => (r.request().url().endsWith(".jpg")
-    ? r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#e05a9c"/><stop offset="1" stop-color="#4a2a9c"/></linearGradient></defs><rect width="16" height="9" fill="url(#g)"/></svg>' })
-    : r.fulfill({ status: 404, body: "" })));
-  await page.goto(`next/${QUERY}&p=samples${query}${HASH}`);
+/** Opens the game at the address of the old «🎞 Пробники» buttons in the chats (`?p=samples`). */
+export async function openSamples(page: Page): Promise<void> {
+  await page.goto(`next/${QUERY}&p=samples${HASH}`);
   await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
 }
 
@@ -45,9 +34,7 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
   page.on("request", (r) => new URL(r.url()).pathname.includes("/owner/") && files.push(new URL(r.url()).search));
   await installTelegram(page);
   await mockServer(page, state);
-  const samples = SAMPLES.map((s) => ({ ...s, visible: true }));
   const pool = structuredClone(POOL);
-  await page.route("**/api/samples", (r) => json(r, samplesBody({ admin: true, samples })));
   await page.route("**/api/admin/**", (r) => {
     const path = new URL(r.request().url()).pathname.slice("/api/admin/".length);
     const body = (r.request().postDataJSON() ?? {}) as Record<string, unknown>;
@@ -60,8 +47,6 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
     if (path === "room") return json(r, r.request().method() === "PUT" ? { ...ROOM, ...body } : ROOM);
     if (path === "settings") return json(r, { ...SETTINGS, ...body });
     if (path.startsWith("scenarios/")) return json(r, { scenarios: SCENARIOS.map((s) => (path === `scenarios/${s.id}` ? { ...s, ...body } : s)) });
-    if (path === "samples/wait") return json(r, { ok: true });
-    if (path.startsWith("samples/")) return json(r, { samples: samples.map((s) => (path === `samples/${s.id}` ? Object.assign(s, body) : s)) });
     return json(r, { error: "notice", message: `not mocked: ${path}` }, 400);
   });
   return { files };

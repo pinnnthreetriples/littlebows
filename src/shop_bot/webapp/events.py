@@ -55,7 +55,7 @@ def yes_no(v: Any) -> bool | None:
 # The game's screens (its scenes and their windows) and what a game can give: words from these lists only, so no
 # value can carry anything a person typed. The page sends nothing else (src/services/events.ts).
 SCENE = one_of(
-    *("boot", "home", "wheel", "profile", "staking", "room", "sapper", "samples"),  # scenes
+    *("boot", "home", "wheel", "profile", "staking", "room", "sapper"),  # scenes
     *("win", "room_win", "deck", "sapper_coach", "intro", "sheet"),  # what opens over them
 )
 PRIZE = one_of("video", "ticket", "discount", "stars", "chest", "empty", "bomb")

@@ -1,4 +1,6 @@
-"""«🎞 Пробники»: short preview videos the players watch in the Mini App before they buy.
+"""«🎞 Пробники»: short preview videos the players watched in the Mini App before they buy.
+
+The feature was removed on 2026-12-21; the table is kept until a separate pull request drops it.
 
 The owner sends or forwards a video to the bot (services/sample_intake.py); the bot downloads it
 once into `Settings.samples_dir`, and the Mini App plays it from our server. `video_path` and

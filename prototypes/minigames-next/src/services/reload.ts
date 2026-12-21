@@ -42,11 +42,3 @@ export function reloadOnce(): boolean {
   return true;
 }
 
-/** From a page of its own (`?p=…`: services/samples.ts) into the game: the same address without the page's own query. */
-export function toGame(): void {
-  const q = new URLSearchParams(location.search);
-  q.delete("p");
-  q.delete("edit");
-  const search = q.toString();
-  location.replace((BOT ? "/next/" : location.pathname) + (search ? `?${search}` : "") + location.hash);
-}

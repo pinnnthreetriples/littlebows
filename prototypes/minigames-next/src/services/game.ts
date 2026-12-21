@@ -733,10 +733,10 @@ export const wantsWithdraw = (): boolean => withdrawLink;
 export function withdrawOpened(): void {
   withdrawLink = false;
 }
-/** The bot's «🎞 Пробники» opens the game with «ВИДЕО БЕСПЛАТНО»: `?open=video` (or the old buttons' `?p=samples`, not the
- *  owner's editor with `&edit=`) asks the home for the sheet, once a page. */
+/** The bot's «🎞 Пробники» opens the game with «ВИДЕО БЕСПЛАТНО»: `?open=video` (or `?p=samples`, the address of the old
+ *  buttons in the chats, whose page of previews is gone) asks the home for the sheet, once a page. */
 const linkParams = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
-let videoLink = linkParams.get("open") === "video" || (linkParams.get("p") === "samples" && !linkParams.has("edit"));
+let videoLink = linkParams.get("open") === "video" || linkParams.get("p") === "samples";
 export const wantsFreeVideo = (): boolean => videoLink;
 export function freeVideoOpened(): void {
   videoLink = false;
