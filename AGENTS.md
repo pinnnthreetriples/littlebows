@@ -61,7 +61,7 @@ uv lock --check && uv run ruff format --check src tests .claude/hooks && uv run 
 ```
 
 ```bash
-npx --yes aislop@0.13.1 ci
+npx --yes aislop@0.25.1 ci
 ```
 
 ## Deploy
