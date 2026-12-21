@@ -69,11 +69,12 @@ export const sapperLook = {
    */
   coach: { first: 0.7, dim: 0.85, hat: { index: 4, top: 28, bottom: 4, pad: 4 }, nests: { pad: 4 } },
   /**
-   * The «КАК ИГРАТЬ» window (screens/sheets/sapperRules.ts, owner 2026-12-21): before the lesson for a newcomer, and by the
-   * «?» beside the arrow for everyone. A line of it is a picture in a box `icon` wide (its height: `iconH`), `gap` to its words,
+   * The «КАК ИГРАТЬ» window (screens/sheets/sapperRules.ts, owner 2026-12-21): on every entry (before the lesson for a newcomer), and by the
+   * «?» for everyone. A line of it is a picture in a box `icon` wide (its height: `iconH`), `gap` to its words,
    * `row` between the lines; `note`: the room above the last small line. The pictures are the field's own drawings in layers:
    * the hat bobs and leans (`hat`), three clappers clap in turn (`claps`: `size`, `step` apart, each at [x in steps, y px, size share], the stick's swing), the bomb
-   * rocks and its flame flickers at the fuse's end (`bomb`). `help`: the «?» button (the sheet cross's base, the sign on it).
+   * rocks and its flame flickers at the fuse's end (`bomb`). `help`: the «?» button (the sheet cross's base, the sign on it) at the
+   * wallet's outer end, as tall as its chips (owner 2026-12-21); `sign`: the round's size the «?»'s letter size is made for.
    */
   rules: {
     icon: 64, iconH: 56, gap: 12, row: 14, note: 4,
@@ -83,7 +84,7 @@ export const sapperLook = {
     cta: { ...cta.main, top: 6, bottom: -8 },
     /** a screen too low for the window (a phone on its side): the pictures and the gaps shrink by `step`, down to `min` */
     shrink: { min: 0.55, step: 0.05 },
-    help: { size: 36, gap: 10, hit: 48 },
+    help: { sign: 36 },
   },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },

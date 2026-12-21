@@ -16,6 +16,10 @@ async function enter(page: Page): Promise<void> {
   await home(page);
   await tapText(page, /^САПЁР$/);
   await expect.poll(async () => !!(await state(page)), { timeout: 20_000 }).toBe(true);
+  // «КАК ИГРАТЬ» opens on every entry (owner 2026-12-21): its «ИГРАТЬ» gives the field back
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КАК ИГРАТЬ"), { timeout: 20_000 }).toBe(true);
+  await tapText(page, /^ИГРАТЬ$/);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
   // a hat takes a tap only once the way in is over (scenes/sapper.ts `can`: no scene change under way); it plays on the
   // frames, and a runner whose drawing lags (CI's software GL right after the start) holds it for seconds
   await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy()), { timeout: 20_000 }).toBe(false);

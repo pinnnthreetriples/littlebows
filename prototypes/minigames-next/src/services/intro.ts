@@ -26,6 +26,12 @@ export async function introWanted(): Promise<boolean> {
   return !(await page.done());
 }
 
+/** «Сапёр»'s «КАК ИГРАТЬ» opens on every entry (owner 2026-12-21); the demo only with `&sapRules=1`, or before its lesson
+ *  (`&sapIntro=1`), so its other checks find the field free */
+export function sapperRulesWanted(): boolean {
+  return !DEMO || dev("sapRules") === "1" || dev("sapIntro") === "1";
+}
+
 /** «Сапёр»'s first-game lesson is over (shown to the end, or the first game was played without it) */
 export const markSapperIntroDone = (): void => sapper.mark();
 /** «Сапёр»'s first-game lesson opens for this visit: once for every player (device and Telegram account); the demo only with
