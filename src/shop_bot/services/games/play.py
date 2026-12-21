@@ -28,7 +28,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
-from shop_bot.services.games import chests, jackpot, sapper, stoploss
+from shop_bot.services.games import chests, first_paid, jackpot, sapper, stoploss
 from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -215,8 +215,9 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     odds = usual = await play_odds(uow, pool.drawable, user.id, source, moment)
     if step is not None:  # a newbie's scenario: exactly its prize, no hidden limits
         odds = Odds(tuple(int(p is step.prize) for p in pool.drawable))
-    elif source == BOUGHT:  # the week's correction of the videos' weights, when the owner has it on
-        odds = Odds(await stoploss.bought_weights(uow, pool.drawable, odds.weights, moment.utc))
+    elif source == BOUGHT:  # the week's correction and the first plays' boost, each when it is on
+        found = await stoploss.bought_weights(uow, pool.drawable, odds.weights, moment.utc)
+        odds = Odds(await first_paid.bought_weights(uow, user.id, pool.drawable, found))
     draw = _draw(game, tier, pool, odds, usual, rng)
     paid = hit = None
     if stars:

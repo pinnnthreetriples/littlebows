@@ -83,6 +83,8 @@ export interface Payout {
   rtp: number | null; hit: number; jackpot: number; preset: PayoutPreset | null;
   presets: Record<PayoutPreset, [number, number]>; ranges: { rtp: [number, number]; hit: [number, number] };
   stoploss: Stoploss;
+  /** a player's first `plays` bought plays draw «1 видео» and «+1 попытка» with their weight × `boost` / 100 (0 plays: off) */
+  first: { plays: number; boost: number; plays_max: number; boost_range: [number, number] };
 }
 /** The weekly correction of the paid wheel (services/games/stoploss.py): its switch; the `factor` the videos' weights for bought
  *  tries are multiplied by now (1: as set); the last recounts, newest first (`fact`: the stars really given back per star spent
