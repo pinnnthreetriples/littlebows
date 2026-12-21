@@ -1,0 +1,90 @@
+{
+ "frames": {
+  "fx/tunnel.ts:tick#1": {
+   "closure": 1
+  },
+  "games/chest/peek.ts:update#1": {
+   "closure": 1
+  },
+  "games/chest/rig.ts:update#1": {
+   "closure": 1
+  },
+  "games/chest/scenery.ts:update#1": {
+   "closure": 1
+  },
+  "games/chest/trio.ts:onFrame#1": {
+   "closure": 3
+  },
+  "games/sapper/coach.ts:update#1": {
+   "alloc": 1
+  },
+  "games/wheel/discount.ts:update#1": {
+   "alloc": 1
+  },
+  "games/wheel/pedestal.ts:update#1": {
+   "closure": 1
+  },
+  "games/wheel/tapFx.ts:update#1": {
+   "alloc": 4,
+   "closure": 1
+  },
+  "games/wheel/turbo.ts:update#1": {
+   "closure": 1
+  },
+  "games/wheel/turboButton.ts:update#1": {
+   "closure": 4
+  },
+  "games/wheel/view.ts:update#1": {
+   "alloc": 2,
+   "closure": 5
+  },
+  "scenes/home.ts:frame#1": {
+   "alloc": 1,
+   "closure": 1
+  },
+  "scenes/homeDoor.ts:update#1": {
+   "closure": 2
+  },
+  "scenes/homeSlide.ts:update#1": {
+   "closure": 1
+  },
+  "scenes/room.ts:frame#1": {
+   "closure": 2
+  },
+  "screens/sheets/shop.ts:tick#2": {
+   "closure": 1
+  },
+  "screens/sheets/topupOwn.ts:tick#1": {
+   "alloc": 1
+  },
+  "ui/intro/intro.ts:frame#1": {
+   "alloc": 1
+  },
+  "ui/intro/stars.ts:update#1": {
+   "closure": 1
+  },
+  "ui/pixi/backdrop.ts:update#1": {
+   "closure": 1
+  },
+  "ui/pixi/lampButton.ts:update#1": {
+   "closure": 1
+  },
+  "ui/pixi/ribbon.ts:update#1": {
+   "closure": 2
+  }
+ },
+ "files": {
+  "fx/portal.ts": {
+   "mask": 3
+  },
+  "games/chest/scenery.ts": {
+   "mask": 2
+  },
+  "games/wheel/turboButton.ts": {
+   "mask": 1
+  },
+  "lab/main.ts": {
+   "mask": 2
+  }
+ }
+}

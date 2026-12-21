@@ -119,6 +119,8 @@ class Sapper implements Scene {
   private rulesQ: Step[] = [];
   private rulesDue = false;
   private rulesMade: (() => void) | null = null;
+  /** the «не хватает звёзд» sheet's steps are still to be put in `warm` (its pictures are on their way) */
+  private warmDue = false;
   /** the prize of the game under way is counted in and its window was shown */
   private settled = false;
   private built = false;
@@ -234,10 +236,12 @@ class Sapper implements Scene {
   }
   /** the sheet's pictures come to the GPU one by one, then its pieces are drawn, each in a quiet frame */
   private warmSheet(): void {
+    this.warmDue = true;
     void acquire("win", ID, undefined, true).then(() => {
       if (this.left) return;
       this.warm = [];
       almostAhead(getWallet().price, this.warm);
+      this.warmDue = false;
     }, () => undefined);
   }
 
@@ -463,11 +467,13 @@ class Sapper implements Scene {
     // хватает звёзд» ran under the rising «КАК ИГРАТЬ»). The rules' own steps are small and go first, a few a frame, the hats still
     // landing; the win window's and the sheet's pieces one a frame, once the field stands and nothing else moves (a window going
     // down: a piece of 30 ms under it showed as a jerk of its last frames)
+    // the window rises in a frame of its own: the queue's last steps (pictures sent to the graphics card) are a frame behind it
+    const made = !this.rulesQ.length;
     if (!this.coach?.busy && top()?.id === ID) {
       if (this.rulesQ.length) runAhead(this.rulesQ);
       else if (this.board.quiet && quietFor(0)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
     }
-    if (this.rulesMade && !this.rulesQ.length && !navBusy()) {
+    if (this.rulesMade && made && !navBusy()) {
       this.rulesMade();
       this.rulesMade = null;
     }
@@ -480,13 +486,15 @@ class Sapper implements Scene {
     // (once the rules are made: what they draw stays on the graphics card, or their first opening would send it there again)
     if (!this.alone && !navBusy() && !this.rulesQ.length) {
       this.alone = true;
-      park(this.root, { bundles: ["win"], sources: [...openPages(), ...rulesSources()] });
+      park(this.root, { bundles: ["win"], sources: [...openPages(), ...rulesSources()] }); // frame-ok: once, in the first frame after the way in
     }
   };
   /** for the checks (tests/e2e/sapper.spec.ts) */
   private report(): Record<string, unknown> {
     return {
       s: this.s, coach: this.coach?.report() ?? null, busy: this.turns.busy, playing: !!this.turns.play, still: this.still(), quiet: this.board.quiet, win: !!this.win, deck: this.deck,
+      // nothing is left to make ahead (tests/bot/open-budget.spec.ts opens a window only then)
+      made: !this.warmDue && !this.warm.length && !this.ahead.length && !this.rulesQ.length,
       shade: this.shade.power, light: this.bd.light,
       hats: this.board.hats.map((h) => ({ x: this.under.x + h.x * this.s, y: this.under.y + (h.y + L.grid.turnY) * this.s, state: h.state })),
     };
