@@ -59,7 +59,7 @@ async def test_a_paid_spin_of_the_room_is_a_key_and_a_win(
 ) -> None:
     await open_game(sessionmaker)
     await give(sessionmaker, keys=2)
-    monkeypatch.setattr(room, "_RNG", Fixed(5))
+    monkeypatch.setattr(room, "_RNG", Fixed(6))
     body = {"request_id": "spin-req-0001"}
     assert (await web.post("/api/room/spin", headers=auth(), json=body)).status == 200
     monkeypatch.setattr(room, "_RNG", Fixed(0))
