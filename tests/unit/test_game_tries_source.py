@@ -82,6 +82,7 @@ async def test_the_player_sees_won_and_bought_as_one_balance(uow: Uow) -> None:
         "videos",
         "tries",
         "discount",
+        "coupon",
         "name",
         "price_cents",
         "chance",

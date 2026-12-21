@@ -36,15 +36,16 @@ export type PrizeKind = "video" | "ticket" | "discount" | "empty" | "stars" | "c
 /** One prize, as the server describes it, made into everything the game shows about it. */
 /** `priceStars`: the videos' price in the shop in stars (the server's `price_stars`, 0 or missing: none); `priceCents` the
  *  same in dollars, shown only without a star price. */
-export interface Prize { kind: PrizeKind; n: number; rarity: 0 | 1 | 2 | 3; name?: string; priceCents?: number; priceStars?: number }
-export function prizeOf(p: { videos?: number; tries?: number; discount?: number; stars?: number; rarity?: number; name?: string; price_cents?: number; price_stars?: number }): Prize {
+/** `coupon`: a discount that is the 24-hour coupon; without it a discount is the three chests of the sale. */
+export interface Prize { kind: PrizeKind; n: number; rarity: 0 | 1 | 2 | 3; name?: string; priceCents?: number; priceStars?: number; coupon?: boolean }
+export function prizeOf(p: { videos?: number; tries?: number; discount?: number; coupon?: boolean; stars?: number; rarity?: number; name?: string; price_cents?: number; price_stars?: number }): Prize {
   const r = (x?: number) => Math.max(0, Math.min(3, x ?? 0)) as 0 | 1 | 2 | 3;
   if (p.videos) {
     const v = p.videos;
     return { kind: "video", n: v, rarity: v >= 10 ? 3 : v >= 5 ? 2 : v >= 2 ? 1 : 0, name: p.name, priceCents: p.price_cents, priceStars: p.price_stars || undefined };
   }
   if (p.tries) return { kind: "ticket", n: p.tries, rarity: p.rarity !== undefined ? r(p.rarity) : p.tries >= 3 ? 1 : 0 };
-  if (p.discount) return { kind: "discount", n: p.discount, rarity: p.discount >= 50 ? 2 : 1 };
+  if (p.discount) return { kind: "discount", n: p.discount, rarity: p.discount >= 50 ? 2 : 1, ...(p.coupon ? { coupon: true } : {}) };
   if (p.stars) return { kind: "stars", n: p.stars, rarity: p.stars >= 100 ? 3 : p.stars >= 50 ? 2 : p.stars >= 10 ? 1 : 0 };
   return { kind: "empty", n: 0, rarity: 0 };
 }

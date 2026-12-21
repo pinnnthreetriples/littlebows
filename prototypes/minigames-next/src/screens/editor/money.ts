@@ -84,6 +84,12 @@ export function buildMoney(width: number, host: Host): Tab {
       c.put(infoRow(rw, tk("editor.moneyRoomStars"), num(r.room.stars)));
       c.put(infoRow(rw, tk("editor.moneyPerKey"), r.room.average === null ? "—" : one(r.room.average)));
     });
+    page.group(col, tk("editor.moneySale"), (c, rw) => {
+      c.put(infoRow(rw, tk("editor.moneySaleGiven"), num(r.sale.given)));
+      c.put(infoRow(rw, tk("editor.moneySaleSold"), num(r.sale.sold)));
+      c.put(infoRow(rw, tk("editor.moneySaleVideos"), num(r.sale.videos)));
+      c.put(infoRow(rw, tk("editor.moneySaleStars"), num(r.sale.stars)));
+    });
     page.group(col, tk("editor.moneyDiscounts"), (c, rw) => {
       c.put(infoRow(rw, tk("editor.moneyDiscWon"), num(r.discounts.won)));
       c.put(infoRow(rw, tk("editor.moneyDiscUsed"), num(r.discounts.used)));

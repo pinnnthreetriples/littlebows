@@ -211,8 +211,11 @@ export class WinWindow {
       lines.push(add(this.totalRow("win.triesTotal", "tk_body", this.info.total ?? p.n), W.layout.lineH));
     } else if (p.kind === "stars") {
       lines.push(add(this.totalRow("win.starsTotal", "rb_star", this.info.total ?? p.n), W.layout.lineH));
+    } else if (isSale(p)) {
+      // the chests of a «Скидка» sector wait (games/chest/sale.ts): the button opens them
+      lines.push(add(this.pill(tr("win.saleWait")), W.layout.pillH));
     } else if (p.kind === "discount") {
-      // the old window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ
+      // the coupon's window: «-20%», the divider, «Сгорит через», «СКОЛЬКО ВИДЕО?», 1 / 3 / 5 / 10, the prices, КУПИТЬ
       const d = (this.disc = new DiscountRows(p.n, this.stage, getOffer()));
       const DY = W.discount.y;
       if (this.value) this.value.y = DY.value;
@@ -245,19 +248,20 @@ export class WinWindow {
     lines.forEach((l) => (l.alpha = 0));
     y += W.layout.afterLines;
     // buttons
-    const act: WinAction = p.kind === "video" ? "open" : p.kind === "discount" ? "buy" : "again";
+    const act: WinAction = p.kind === "video" || isSale(p) ? "open" : p.kind === "discount" ? "buy" : "again";
     // on a small window the button grows with its word (one share of the word to the glass at every size)
     const b = mainButton(this.info, this.stage, () => this.close(act));
     // never lower than the grid margin above the screen's bottom edge: the stage is scaled by `stage`, so the margin is its px / scale,
     // and a stage that fits the screen with room to spare (a tall screen) leaves that room below it
     const gap = Math.max(0, this.screenH - homeLook.comp.stageH * this.stage) / 2;
     const edge = (this.screenW < grid.narrowBelow ? grid.marginNarrow : grid.margin) / this.stage - gap / this.stage;
-    b.position.set(CX, Math.min(p.kind === "discount" ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2), homeLook.comp.stageH - edge - b.getLocalBounds().maxY));
+    b.position.set(CX, Math.min(p.kind === "discount" && !isSale(p) ? W.discount.y.button : this.miss ? W.layout.miss.buttonY : Math.max(W.layout.button.y, y + b.h / 2), homeLook.comp.stageH - edge - b.getLocalBounds().maxY));
     b.alpha = 0;
     this.buttons.push(b);
     this.body.addChild(b);
     // close cross (top right of the stage)
-    if (p.kind !== "video") {
+    // (none over a video or the sale's chests: the way on is to open them)
+    if (p.kind !== "video" && !isSale(p)) {
       const x = new Container({ label: "close" });
       const base = sharpPic("cx_base", W.layout.close.base);
       const cross = sharpPic("cx_x", W.layout.close.cross);
@@ -683,13 +687,15 @@ export class WinWindow {
 
 /** how much finer than the wheel's the window's prize is baked: as big as it stands there on a stage drawn at `stage` */
 const heroFine = (p: Prize, stage: number): number => fineStep(rigScale[rigOf(p)] * heroFit(rigOf(p)).hk * stage);
+/** a discount that comes as the sale's three chests (no coupon) */
+const isSale = (p: Prize): boolean => p.kind === "discount" && !p.coupon;
 /** the ribbon's word */
 const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
 /** the lit button under the prize; on a small window it grows with its word (one share of the word to the glass at every size) */
 function mainButton(info: WinInfo, stage: number, onTap: () => void): LampButton {
   const p = info.prize, BT = W.layout.button, bk = letterSize("btn", stage) / letterSize("btn");
-  const word = p.kind === "video" ? tr("win.open") : p.kind === "discount" ? tr("win.buy") : info.againPrice ? tr("win.againFor", { price: num(info.againPrice) }) : info.words?.again ?? tr("win.again");
-  return new LampButton(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : undefined, shown: stage });
+  const word = p.kind === "video" ? tr("win.open") : isSale(p) ? tr("win.saleOpen") : p.kind === "discount" ? tr("win.buy") : info.againPrice ? tr("win.againFor", { price: num(info.againPrice) }) : info.words?.again ?? tr("win.again");
+  return new LampButton(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : isSale(p) ? tr("win.saleOpen.short") : undefined, shown: stage });
 }
 /** The window's costly pieces (its letters, its glass, its rays), each drawn once and kept: a game that knows its end early
  *  makes them one by one while nothing moves, so the window itself opens without a pause. Needs the win bundle. */

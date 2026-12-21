@@ -44,6 +44,7 @@ async def prize_panel(ctx: Ctx, prize: GamePrize) -> Rendered:
                 prize.tries_count,
                 prize.id in live,
                 prize.discount_pct,
+                prize.coupon,
             ),
             f"Вес для купленных попыток: {prize.paid_weight}"
             + (" (с купленной попыткой не выпадает)" if prize.paid_weight <= 0 else ""),
@@ -69,7 +70,7 @@ async def _item(ctx: Ctx, prize: GamePrize) -> Rendered:
 
 
 async def _videos(ctx: Ctx, prize: GamePrize) -> Rendered:
-    now = videos_word(prize.videos_count, prize.tries_count, prize.discount_pct)
+    now = videos_word(prize.videos_count, prize.tries_count, prize.discount_pct, prize.coupon)
     text = f"Что даёт приз. Сейчас: {now}\n\n{PRIZE_HOW}"
     return await ask(ctx, "prize_videos", text, prize_cb("item", prize.id), item_id=prize.id)
 
