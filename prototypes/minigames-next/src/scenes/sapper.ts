@@ -15,6 +15,7 @@ import { layout, onLayout } from "../core/viewport";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { sapperLook } from "../design/parts/sapper";
+import { uiLook } from "../design/parts/ui";
 import { ease, palette } from "../design/tokens";
 import type { Prize } from "../design/catalog";
 import { vignette } from "../fx/textures";
@@ -24,7 +25,7 @@ import { Coach } from "../games/sapper/coach";
 import type { Hat } from "../games/sapper/hat";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
-import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
+import { fetchSapperRules, openAlmost, openSapperRules, openShop, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant, wording } from "../services/api";
@@ -35,6 +36,8 @@ import { sapperPlay, type SapperPlay } from "../services/sapper";
 import { toast } from "../ui/dom/toast";
 import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
+import { pressable, sharpPic } from "../ui/pixi/kit";
+import { Sticker } from "../ui/pixi/sticker";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { box, type Spot } from "../ui/intro/lit";
 import { WalletRow } from "../ui/pixi/walletRow";
@@ -72,6 +75,14 @@ class Shade extends Container {
   }
 }
 
+/** The round «?» (the sheet cross's base, the sign on it). */
+function helpButton(onTap: () => void): Container {
+  const HP = L.rules.help, c = new Container({ label: "help" });
+  c.addChild(sharpPic("cx_base", HP.size), new Sticker({ text: "?", role: "btn" }));
+  pressable(c, onTap, { hit: { x: -HP.hit / 2, y: -HP.hit / 2, w: HP.hit, h: HP.hit } });
+  return c;
+}
+
 class Sapper implements Scene {
   id = ID;
   root = new Container({ label: ID });
@@ -83,6 +94,8 @@ class Sapper implements Scene {
   private hud!: Container;
   private wallet!: WalletRow;
   private arrow!: ReturnType<typeof backArrow>;
+  /** «?» beside the arrow: «КАК ИГРАТЬ» */
+  private help!: Container;
   /** the first-game lesson, for a player who never had it (it goes on its own layer, over the wallet, under the windows) */
   private coach: Coach | null = null;
   private coachLayer!: Container;
@@ -150,7 +163,8 @@ class Sapper implements Scene {
     this.wallet = new WalletRow();
     this.arrow = backArrow(() => back());
     this.hud = new Container({ label: "hud" });
-    this.hud.addChild(this.arrow, this.wallet);
+    this.help = helpButton(() => this.rules());
+    this.hud.addChild(this.arrow, this.help, this.wallet);
     this.L = layout();
     this.fit(this.L);
     this.under.addChild(this.board.field);
@@ -174,9 +188,13 @@ class Sapper implements Scene {
     this.stir();
     this.board.enter();
     this.warmSheet();
-    void sapperIntroWanted().then((wanted) => {
-      // the player may have begun a game while the flag was read: the lesson is for the first tap only
+    fetchSapperRules();
+    void sapperIntroWanted().then(async (wanted) => {
+      // the player may have begun a game while the flag was read: the rules and the lesson are for the first tap only
       if (!wanted || !this.built || this.left || this.turns.busy || this.turns.play) return;
+      // a newcomer reads the rules first (owner 2026-12-21), then the lesson shows them on the field
+      await openSapperRules().catch(() => undefined);
+      if (!this.built || this.left || this.turns.busy || this.turns.play) return;
       this.coach = new Coach({ parent: this.coachLayer, hat: () => this.hatSpot(), nests: () => this.nestsSpot() });
       this.coach.open();
     });
@@ -265,6 +283,17 @@ class Sapper implements Scene {
   private placeWallet(): void {
     const l = this.L, row = this.wallet;
     row.position.set(l.rtl ? l.margin - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - homeLook.starsChip.w, l.safe.top + homeLook.comp.topInset);
+    this.placeHelp();
+  }
+  /** «?» beside the arrow; on a screen too narrow for it between the arrow and the wallet, under the arrow */
+  private placeHelp(): void {
+    const l = this.L, row = this.wallet, HP = L.rules.help, dir = l.rtl ? -1 : 1, a = this.arrow;
+    const x = a.x + dir * (uiLook.back.size / 2 + HP.gap + HP.size / 2);
+    // the wallet's edge on the arrow's side
+    const edge = l.rtl ? row.x + homeLook.starsChip.w : row.x + Math.min(row.stars.x, row.tries.x);
+    const fits = dir * (edge - x) >= HP.size / 2 + HP.gap;
+    if (fits) this.help.position.set(x, a.y);
+    else this.help.position.set(a.x, a.y + uiLook.back.size / 2 + HP.gap + HP.size / 2);
   }
   /** the win window's own stage (390 × 700), as the wheel's */
   private winFit(): { x: number; y: number; s: number } {
@@ -287,6 +316,13 @@ class Sapper implements Scene {
   // ---- the turns' words: only the lesson listens (the first hat has opened and more are to come) ----
   private said(line: Line): void {
     if (line === "start" || line === "pair") this.firstOpened = true;
+  }
+
+  /** «?»: the rules, when nothing else is going on */
+  private rules(): void {
+    this.stir();
+    if (this.turns.busy || this.win || this.deck || this.coach?.busy || navBusy() || top()?.id !== ID) return;
+    void openSapperRules();
   }
 
   // ---- the game ----
