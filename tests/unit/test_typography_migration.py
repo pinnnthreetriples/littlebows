@@ -98,7 +98,14 @@ async def _db(tmp_path: Path, owner: bool = False) -> Path:
 
 
 # Texts a later migration changed again: z7langtext left the picker one line.
-LATER = {"language": "🌐 Choose your language"}
+LATER = {
+    "language": "🌐 Choose your language",
+    # zb4movedvideo: the moved account calls to a free video instead of the web version.
+    "web_moved": (
+        "✅ Аккаунт с сайта перенесён в Telegram: покупки, попытки и призы теперь здесь.\n\n"
+        "🎬 Видео можно получить бесплатно — жми кнопку ниже."
+    ),
+}
 # Shipped no more: the Discord bot's wheel screen and its button went with the Discord bot.
 GONE = {"wheel_spin", "sys:wheel"}
 
