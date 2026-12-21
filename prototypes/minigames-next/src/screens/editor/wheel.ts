@@ -8,7 +8,7 @@ import { Container } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { editorLook } from "../../design/parts/editor";
 import {
-  admin, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
+  admin, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PAYOUT_PATH, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
   type Pool, type Prize, type PrizeKind,
 } from "../../services/admin";
 import { toast } from "../../ui/dom/toast";
@@ -19,6 +19,7 @@ import { askNumber, askSure, askText } from "./ask";
 import { pct, two } from "./fmt";
 import { cut, errorBlock, glyph, helpMark, hintBlock, infoRow, lines, noteBlock, reveal, roundButton, segments, settingRow, textButton, titleBlock, tk, valueBox, type Block } from "./kit";
 import { column, Page, type Column, type Host, type Tab } from "./page";
+import { payoutGroup } from "./payout";
 
 const E = editorLook.px;
 const KINDS: PrizeKind[] = ["videos", "tries", "discount", "empty"];
@@ -30,6 +31,8 @@ const GIVES: Record<PrizeKind, string> = { videos: "editor.amtVideos", tries: "e
 const HINT = {
   Sums: "editor.hintSums", Kind: "editor.hintKind", Amount: "editor.hintAmount", Weight: "editor.hintWeight", Paid: "editor.hintPaid", Name: "editor.hintName",
 } as const;
+/** the id the server's refusal of a payout stands under (no prize has it) */
+const PAYOUT = -1;
 const ICON: Record<PrizeKind, ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", empty: "ic_empty" };
 
 /** Builds the tab from the server's pool ({ prizes, sectors_max, min_sectors, averages, stock }), `width` wide. */
@@ -53,7 +56,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
       return true;
     } catch (e) {
       err = { id, text: wording(e) };
-      if (id !== null) opened = id;
+      if (id !== null && id !== PAYOUT) opened = id;
       return false;
     } finally {
       page.busy(false);
@@ -229,6 +232,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     col.put(sums());
     page.hintOf(col, "sums", tk(HINT.Sums), w);
     col.space(E.group - E.gap);
+    payoutGroup(page, col, pool, err?.id === PAYOUT ? err.text : null, (rtp, hit) => void send(PAYOUT, () => admin<{ pool: Pool }>("PUT", PAYOUT_PATH, { rtp, hit })));
     col.put(titleBlock(w, tk("editor.prizesTitle")));
     // a prize the archive cannot pay out has no chance; a bought try never draws a prize the players see at 0 % (the server's rule)
     const free = (p: Prize): number => (p.active ? p.weight : 0), paid = (p: Prize): number => (free(p) > 0 ? p.paid_weight : 0);
