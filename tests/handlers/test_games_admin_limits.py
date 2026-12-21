@@ -46,10 +46,20 @@ async def _plays(maker: async_sessionmaker) -> None:
         await uow.commit()
 
 
+async def _old_caps(sessionmaker: async_sessionmaker) -> None:
+    """The caps of before 2026-12-21 (1 video a week, a budget of 20): the budget line shows."""
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("game_week_video_cap", "1")
+        await uow.settings.set("game_week_video_budget", "20")
+        await uow.commit()
+
+
 async def test_the_limits_and_their_week_are_on_the_luck_zone(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _plays(sessionmaker)
+    await _old_caps(sessionmaker)
     await _open_games(admin)
     buttons, text = admin.buttons(), admin.text()
     assert "🎬 Видео в неделю на игрока: 1" in buttons
@@ -79,6 +89,7 @@ async def test_the_card_says_its_averages_are_before_the_limits_and_shows_the_re
 async def test_a_limit_is_set_and_0_turns_it_off(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
+    await _old_caps(sessionmaker)
     await _open_games(admin)
     await admin.press("📦 Бюджет видео в неделю: 20")
     assert "0 — без лимита" in admin.text()

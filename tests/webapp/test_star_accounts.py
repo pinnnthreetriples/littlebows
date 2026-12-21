@@ -12,7 +12,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games.withdraw_notice import send_notices
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, play, user_row
-from tests.webapp.withdraw_helpers import DAYS, MIN, deposit, state, take, window
+from tests.webapp.withdraw_helpers import DAYS, MIN, deposit, state, take, wager_once, window
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -96,3 +96,9 @@ async def test_bought_stars_do_not_reach_the_minimum(
     assert await _accounts(sessionmaker) == (MIN * 4 + 1, MIN - 1)
     async with sessionmaker() as session:  # and the bot does not call them to take stars out
         assert await send_notices(Uow(session), bot, config) == 0
+
+
+@pytest.fixture(autouse=True)
+async def _wager_once(sessionmaker: async_sessionmaker) -> None:
+    """These tests are of the withdrawal, not of its wagering gate (test_withdraw_antifraud)."""
+    await wager_once(sessionmaker)

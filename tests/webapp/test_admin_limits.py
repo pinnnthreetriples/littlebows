@@ -14,7 +14,7 @@ from tests.webapp.conftest import PLAYER, auth
 from tests.webapp.test_admin import _error, _fill_archive, _pool, _send
 
 PLAYER_ID = 7002
-LIMITS = {"week_video_cap": 1, "day_bonus_cap": 3, "week_video_budget": 20}
+LIMITS = {"week_video_cap": 3, "day_bonus_cap": 3, "week_video_budget": 0}
 
 
 async def _wheel_game(web: TestClient) -> dict:

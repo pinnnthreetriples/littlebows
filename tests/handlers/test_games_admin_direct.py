@@ -41,7 +41,7 @@ async def test_the_luck_zone_lists_the_games_the_settings_and_the_check_button(
     assert "🕚 Время напоминания: с 11:00" in labels
     assert "🎮 Открыть игру (проверка)" in labels
     assert any(b.startswith("🧰 Открыть все сундуки: ⭐") for b in labels)
-    assert "🎬 Видео в неделю на игрока: 1" in labels
+    assert "🎬 Видео в неделю на игрока: 3" in labels
     assert "Серия от" in screen.text and "💸 Выплаты звёзд: ждут 0" in labels
 
 

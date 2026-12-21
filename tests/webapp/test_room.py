@@ -5,6 +5,7 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import RoomSpin, StarMove
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
@@ -16,7 +17,7 @@ pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 FULL = [7630, 40, 760, 100, 60, 900, 160, 350]
-SMALL = [7630, 0, 760, 100, 0, 900, 160, 350]  # without the 500 and 750-star sectors
+SMALL = [7630, 0, 760, 0, 0, 900, 0, 350]  # only the sectors of 200 stars and less
 
 
 class Fixed:
@@ -96,14 +97,17 @@ async def test_a_spin_costs_a_key_and_pays_the_stars_into_the_wallet(
     assert (state["keys"], state["stars"], state["won_total"]) == (1, 360, 350)
 
 
-async def _bought(maker: async_sessionmaker, stars: int) -> None:
+async def _bought(maker: async_sessionmaker, stars: int, **invoice: str) -> None:
+    """A delivered invoice of `stars` Stars: by default stars paid for tries."""
+    fields = {"kind": "game_tries", "method": "stars", "status": "delivered"} | invoice
     async with maker() as session:
-        session.add(StarMove(user_id=PLAYER, amount=stars, kind="topup"))
+        session.add(Invoice(user_id=PLAYER, cents=0, stars=stars, **fields))
+        session.add(StarMove(user_id=PLAYER, amount=500, kind="win"))  # won stars never count
         await session.commit()
 
 
-@pytest.mark.parametrize(("bought", "weights"), [(199, SMALL), (200, FULL)])
-async def test_the_big_sector_is_for_those_who_bought_enough_stars(
+@pytest.mark.parametrize(("bought", "weights"), [(0, SMALL), (180, SMALL), (200, FULL)])
+async def test_the_big_sector_is_for_those_who_paid_enough_stars(
     web: TestClient,
     sessionmaker: async_sessionmaker,
     monkeypatch: pytest.MonkeyPatch,
@@ -194,3 +198,31 @@ async def test_spins_are_throttled_but_a_replay_is_not(
     resp = await _spin(web, "spin-req-0002")
     assert resp.status == 400 and (await resp.json())["error"] == "notice"
     assert (await user_row(sessionmaker)).game_keys == 2
+
+
+@pytest.mark.parametrize(
+    "invoice",
+    [{"status": "refunded"}, {"method": "promo"}, {"status": "pending"}],
+)
+async def test_refunded_unpaid_and_promo_purchases_do_not_open_it(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    monkeypatch: pytest.MonkeyPatch,
+    invoice: dict[str, str],
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1)
+    await _bought(sessionmaker, 300, **invoice)
+    monkeypatch.setattr(room, "_RNG", Fixed(0, SMALL))
+    assert (await _spin(web)).status == 200
+
+
+async def test_videos_and_a_topup_paid_count_together(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, keys=1)
+    await _bought(sessionmaker, 120, kind="videos")
+    await _bought(sessionmaker, 80, kind="stars_topup", method="cryptobot")
+    monkeypatch.setattr(room, "_RNG", Fixed(0, FULL))
+    assert (await _spin(web)).status == 200
