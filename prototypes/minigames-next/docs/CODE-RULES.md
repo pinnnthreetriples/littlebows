@@ -41,6 +41,35 @@ code and how to prove it works.
 - **Destroy** subtrees with `destroy({ children: true, context: true })`. Every tween on an object dies with it
   (`killTweensOf` or a `gsap.context`). `tests/bot/tweens.spec.ts` fails when a tween outlives its object.
 
+## A new window or screen
+Every lag fixed in December 2026 (20 pull requests in four days) was found by the owner's eyes after
+the screen was shipped: the rules above were text, and nothing measured an opening. Now two checks do, and a new
+window or screen is not done until both know about it.
+
+1. **Nothing is made in the frame it opens.** A baked picture (`smooth`, `sharpPic`), a text, a letter the page has not
+   drawn yet, a `Graphics` path, a picture sent to the graphics card: each costs 5–50 ms on a cheap phone. Cut the
+   making into steps of a millisecond or two and run them ahead with `src/core/ahead.ts` (`runAhead` in the scene's
+   frame, `aheadAtRest` on a resting screen, `drawAhead` for the first drawing). The worked example is
+   `src/screens/sheets/sapperRules.ts`: its letters (`warmWord`), its frame and button (`frameSteps`, `lampBakes`), its
+   lines, their first drawing and their sending are separate steps; the window is kept between openings (`s.keep`).
+2. **What it draws stays on the graphics card.** `park` unloads what the screen does not draw: name the window's
+   sources to it (`sourcesOf` finds the letter pages too, which have no `.texture`), or its opening sends them again.
+3. **Nothing else works under it.** Another queue of steps waits while a window rises or falls; a window does not rise
+   in the frames of a screen's own way in (`navBusy()`).
+4. **It rests when hidden**: its tick is taken off, its tweens die with it (`Sheet.keep`, `stopTree`).
+5. **Register it** in `tests/perf/openings.ts` with a driver in `tests/bot/open-budget.spec.ts`. The budget of a new
+   opening is zero canvases and zero megapixels sent while it opens; `tests/unit/openings.test.ts` fails when a file
+   that opens a sheet or is a scene is in neither list, and the list of unchecked old ones only shrinks.
+6. **Time it** before the pull request: `OPEN_CPU=4 npm run perf:open` (a real graphics card, the processor four
+   times slower) prints the longest frame of each opening. No frame over 16.7 ms; put the line in the pull request.
+
+`tests/unit/frame-guard.test.ts` reads every frame function (`frame`, `update`, `step`, `tick`, what is given to
+`onFrame`, `tick(` or `ticker.add`) and counts what the section «In the frame» forbids: `new`, array and object
+literals, closures, `Graphics` rebuilt, tweens made, pictures baked; and, in a whole file, `.mask =`, `.filters =`,
+pixels read back. What was there on 2026-12-21 is in `tests/unit/frame-guard.baseline.json`, which only shrinks:
+a new one fails the build. A line that is right as it is gets `// frame-ok: <reason>`, like `// not-look:`. After
+taking one out: `UPDATE_FRAME_BASELINE=1 npx vitest run tests/unit/frame-guard.test.ts`.
+
 ## Quality levels
 - The quality level only changes resolution and effect counts, through tokens in `src/design/` (`quality`, `budget`).
   Low stays sharp (resolution 2). Lite is only for phones without WebGL2 or with 2 GB or less. Never make the picture
@@ -54,6 +83,7 @@ code and how to prove it works.
   A change sold as faster needs a number.
 - **Same look:** shoot the screen before and after at the same frozen moment (`__probe.freeze`) and compare. The
   owner's approved look does not change unless the owner asks.
+- A window or a screen: `OPEN_CPU=4 npm run perf:open` (see «A new window or screen»).
 - Tests: vitest, the bot build's Playwright (`tests/bot`, Russian only), and the bot build committed (see AGENTS.md).
   Heavy and parallel runs go on the work PC. A test that fails only there is a flake: find out why instead of
   rerunning until it is green.

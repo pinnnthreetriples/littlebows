@@ -1,0 +1,124 @@
+// What a window costs in the frames in which it opens (tests/perf/openings.ts has the budgets, docs/CODE-RULES.md «A new window or
+// screen» the rule). Counted, not timed, so the answer is the same on any machine: canvases made (a baked picture, a canvas text or a
+// new letter is one), megapixels sent to the graphics card, and the draw calls the window adds to the screen under it. A window that
+// makes its pictures when it is opened fails here, before a phone shows the skipped frames.
+// With OPEN_CPU=4 (the processor four times slower, a real graphics card, by hand: `npm run perf:open`) the times are printed too.
+import { test, expect, type Page } from "@playwright/test";
+import { OPENINGS, type OpeningId } from "../perf/openings";
+import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
+import { home, installTelegram, mockServer, openGame, settle, stateBody, stillness, tapText, texts } from "./tg";
+
+const CPU = Number(process.env.OPEN_CPU) || 0;
+/** the window's way in (the sheet rises in under a second), with room for a slow runner */
+const SPAN = 1500;
+interface Probe { depth(): number; busy(): boolean; hook(n: string): { hats: { x: number; y: number }[] } | undefined; stage(): Node }
+interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
+type Cost = { open: Opening; over: number };
+
+const has = (page: Page, text: string) => async () => (await texts(page)).some((t) => t.text === text);
+const quiet = (page: Page) => page.evaluate(() => !(window as unknown as { __probe: Probe }).__probe.busy());
+/** Draw calls of a frame as the screen stands now (the most over a third of a second: a resting scene skips frames). */
+async function draws(page: Page): Promise<number> {
+  await mark(page);
+  return (await take(page, 350)).drawsMax;
+}
+/** From now on the recorder's mark is put at the last frame before something opens over the screen: the stack (core/nav.ts) grows
+ *  by `by` (2 from the home: the screen, then the window that opens by itself). */
+const markAtOpening = (page: Page, by = 1) => page.evaluate((by) => {
+  const w = window as unknown as { __probe: Probe; __rec: { mark: number }; __opened?: boolean };
+  const base = w.__probe.depth();
+  let prev = performance.now();
+  w.__opened = false;
+  const look = (): void => {
+    if (w.__probe.depth() >= base + by) {
+      w.__rec.mark = prev;
+      w.__opened = true;
+      return;
+    }
+    prev = performance.now();
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}, by);
+const opened = (page: Page) => page.evaluate(() => !!(window as unknown as { __opened?: boolean }).__opened);
+/** Taps the middle of the container with this label (a button without words). */
+async function tapLabel(page: Page, label: string): Promise<void> {
+  const at = await page.evaluate((label) => {
+    const find = (n: Node): Node | null => (n.label === label ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
+    const b = find((window as unknown as { __probe: Probe }).__probe.stage())?.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
+    return b ? { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 } : null;
+  }, label);
+  expect(at, `the button «${label}» on the stage`).not.toBeNull();
+  await page.mouse.click(at!.x, at!.y);
+}
+async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}): Promise<void> {
+  await install(page);
+  await installTelegram(page);
+  // the first-game lesson is another opening (games/sapper/coach.ts): here the player has had it
+  await page.addInitScript(() => localStorage.setItem("lbSapperIntro.done", "1"));
+  await mockServer(page, stateBody({ sapper: true, ...over }));
+  await openGame(page);
+  await home(page);
+  if (CPU) await slowCpu(page, CPU);
+}
+/** «КАК ИГРАТЬ» is closed and the field stands. */
+async function play(page: Page): Promise<void> {
+  await tapText(page, /^ИГРАТЬ$/);
+  await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
+  await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
+  await settle(page);
+}
+
+const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
+  "sapper-rules-entry": async (page) => {
+    await sapper(page);
+    await markAtOpening(page, 2);
+    await tapText(page, /^САПЁР$/);
+    await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
+    const open = await take(page, SPAN);
+    const withIt = await draws(page);
+    await play(page);
+    return { open, over: withIt - (await draws(page)) };
+  },
+  "sapper-rules-help": async (page) => {
+    await sapper(page);
+    await tapText(page, /^САПЁР$/);
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
+    await play(page);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapLabel(page, "help");
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN);
+    return { open, over: (await draws(page)) - alone };
+  },
+  "sapper-almost": async (page) => {
+    await sapper(page, { tries: 0, stars: 0, free: false });
+    await tapText(page, /^САПЁР$/);
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
+    await play(page);
+    const hats = () => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")!.hats.map((h) => [Math.round(h.x), Math.round(h.y)]));
+    await expect.poll(stillness(page, async () => JSON.stringify(await hats()), (a, b) => a === b), { timeout: 20_000, intervals: [150] }).toBe(true);
+    // the window is made ahead in the field's quiet frames (scenes/sapper.ts `ahead`): a player needs longer than this to find a hat
+    await page.waitForTimeout(CPU ? 6000 : 3000);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    const [x, y] = (await hats())[4];
+    await page.mouse.click(x, y);
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN);
+    return { open, over: (await draws(page)) - alone };
+  },
+};
+
+for (const o of OPENINGS) {
+  test(`opening within its budget: ${o.id}`, async ({ page }) => {
+    const { open, over } = await DRIVERS[o.id](page);
+    const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}`;
+    console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
+    expect(open.frames, "frames were drawn while it opened").toBeGreaterThan(5);
+    expect.soft(open.canvases, `${line}\ncanvases made while it opens: a picture baked or a text drawn at the tap. Make it ahead (src/core/ahead.ts)`).toBeLessThanOrEqual(o.budget.canvases);
+    expect.soft(open.uploadMp, `${line}\nmegapixels sent to the graphics card while it opens: send them ahead (warm) and keep them through park`).toBeLessThanOrEqual(o.budget.uploadMp);
+    expect.soft(over, `${line}\ndraw calls it adds to the screen under it`).toBeLessThanOrEqual(o.budget.draws);
+  });
+}

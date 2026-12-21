@@ -480,7 +480,7 @@ class Sapper implements Scene {
     // (once the rules are made: what they draw stays on the graphics card, or their first opening would send it there again)
     if (!this.alone && !navBusy() && !this.rulesQ.length) {
       this.alone = true;
-      park(this.root, { bundles: ["win"], sources: [...openPages(), ...rulesSources()] });
+      park(this.root, { bundles: ["win"], sources: [...openPages(), ...rulesSources()] }); // frame-ok: once, in the first frame after the way in
     }
   };
   /** for the checks (tests/e2e/sapper.spec.ts) */
