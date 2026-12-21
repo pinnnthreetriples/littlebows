@@ -45,6 +45,7 @@ export const ru = {
   "win.triesLeft": "Попыток осталось: {n}",
   "win.starsTotal": "На\u00A0счёте: {n}",
   "win.howMany": "СКОЛЬКО ВИДЕО?",
+  "win.pricesWith": "ЦЕНЫ С ТВОЕЙ −{n}%",
   "win.open": "ОТКРЫТЬ СУНДУК",
   "win.open.short": "ОТКРЫТЬ",
   "win.again": "КРУТИТЬ ЕЩЁ",
