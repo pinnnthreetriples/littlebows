@@ -1,7 +1,7 @@
 // «Сапёр» (scenes/sapper.ts): its tile on the home, the two ends of a game, the words on every screen, what it takes of the
 // memory and what it gives back, and that a still field is not drawn again and again.
 import { test, expect, type Page } from "./fast";
-import { clashes, open, probe, SIZES, texts } from "./helpers";
+import { clashes, open, probe, settle, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
@@ -35,6 +35,11 @@ async function press(page: Page, ...words: string[]): Promise<void> {
   await page.waitForTimeout(1200);
   const b = (await texts(page)).find((t) => words.includes(t.text))!;
   await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+}
+/** the words are on the screen and have stopped coming in */
+async function shown(page: Page, word: string): Promise<void> {
+  await page.waitForFunction((v) => (window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === v), word, { timeout: 30_000 });
+  await settle(page);
 }
 async function readable(page: Page, where: string): Promise<void> {
   const t = await texts(page);
@@ -191,10 +196,15 @@ test("a still field is not drawn again and again", async ({ page }) => {
 // ---- the first-game lesson (games/sapper/coach.ts) ----
 const step = (page: Page, n: number) => page.waitForFunction((k) => (window as unknown as Win).__probe.hook("sapper")!.coach?.step === k, n, { timeout: 30_000 });
 for (const [w, h] of [[320, 480], [390, 844], [844, 390]] as const)
-  test(`the lesson: the hat, then the nests, then nothing more, ${w}x${h}`, async ({ page }) => {
+  test(`the rules, then the lesson: the hat, then the nests, then nothing more, ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     const errors = await open(page, "q=low&sapper=win&sapIntro=1");
     await enter(page);
+    // «КАК ИГРАТЬ» comes first; the lesson waits for its «ИГРАТЬ»
+    await shown(page, "КАК ИГРАТЬ");
+    await readable(page, "the rules");
+    expect((await state(page))!.coach).toBeNull();
+    await press(page, "ИГРАТЬ");
     await step(page, 1);
     await page.waitForTimeout(900); // the card has come
     await readable(page, "the hat's step");
@@ -216,13 +226,38 @@ for (const [w, h] of [[320, 480], [390, 844], [844, 390]] as const)
     expect(errors).toEqual([]);
   });
 
-test("no lesson for a player who had it (the demo shows it only when asked)", async ({ page }) => {
+test("no rules and no lesson for a player who had them (the demo shows them only when asked)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "q=low&sapper=win");
   await enter(page);
   await page.waitForTimeout(1500);
   expect((await state(page))!.coach).toBeNull();
+  expect((await texts(page)).some((t) => t.text === "КАК ИГРАТЬ")).toBe(false);
 });
+
+// ---- «?»: the rules at any time ----
+for (const [w, h] of [[320, 568], [390, 844]] as const)
+  test(`«?» opens the rules and does not touch the wallet, ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const errors = await open(page, "q=low&sapper=win");
+    await enter(page);
+    const box = (label: string) => page.evaluate((l) => {
+      type N = { label?: string; children: N[]; getBounds(): { x: number; y: number; width: number; height: number } };
+      const find = (c: N): N | undefined => (c.label === l ? c : c.children.reduce<N | undefined>((r, k) => r ?? find(k), undefined));
+      const b = find((window as unknown as { __probe: { stage(): N } }).__probe.stage())!.getBounds();
+      return { x: b.x, y: b.y, w: b.width, h: b.height };
+    }, label);
+    const help = await box("help"), wallet = await box("walletRow");
+    const apart = help.x + help.w <= wallet.x || help.y >= wallet.y + wallet.h;
+    expect(apart, `«?» ${JSON.stringify(help)} and the wallet ${JSON.stringify(wallet)}`).toBe(true);
+    await page.mouse.click(help.x + help.w / 2, help.y + help.h / 2);
+    await shown(page, "КАК ИГРАТЬ");
+    await readable(page, `the rules ${w}`);
+    await press(page, "ИГРАТЬ");
+    await page.waitForFunction(() => !(window as unknown as { __probe: { texts(): { text: string }[] } }).__probe.texts().some((t) => t.text === "КАК ИГРАТЬ"), null, { timeout: 10_000 });
+    expect((await tap(page, 0)).hats[0].state).toBe("open");
+    expect(errors).toEqual([]);
+  });
 
 // ---- «не хватает звёзд» ----
 /** the free try's clock on the sheet, in seconds: its digits stand in cells, side by side on one line */

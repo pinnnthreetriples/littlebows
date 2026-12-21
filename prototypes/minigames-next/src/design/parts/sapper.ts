@@ -1,7 +1,7 @@
 // The look of «Сапёр» (scenes/sapper.ts, games/sapper/): nine hats «Шатёр» on their podiums in a gold frame, the wand, the
 // somersault, the prize, the nests, the bomb and the win. Sizes in px of the 390 × 844 stage, times in seconds, turns in
 // degrees. The drawings themselves and where their layers lie: sapperArt.ts.
-import { ease, type ColorName } from "../tokens";
+import { cta, ease, time, type ColorName } from "../tokens";
 
 /** One step of a motion: when it starts, how long it takes (0: at once), where the values go, the curve. Values are added to
  *  where the thing stands: dx, dy px; deg; sx, sy, k (both) in shares of its size; alpha as it is. Played by `play()` (games/sapper/parts.ts). */
@@ -68,6 +68,23 @@ export const sapperLook = {
    * podium (`bottom`), stage px, then `pad` screen px round it; `nests`: the pad round the nests' row.
    */
   coach: { first: 0.7, dim: 0.85, hat: { index: 4, top: 28, bottom: 4, pad: 4 }, nests: { pad: 4 } },
+  /**
+   * The «КАК ИГРАТЬ» window (screens/sheets/sapperRules.ts, owner 2026-12-21): before the lesson for a newcomer, and by the
+   * «?» beside the arrow for everyone. A line of it is a picture in a box `icon` wide (its height: `iconH`), `gap` to its words,
+   * `row` between the lines; `note`: the room above the last small line. The pictures are the field's own drawings in layers:
+   * the hat bobs and leans (`hat`), three clappers clap in turn (`claps`: `size`, `step` apart, each at [x in steps, y px, size share], the stick's swing), the bomb
+   * rocks and its flame flickers at the fuse's end (`bomb`). `help`: the «?» button (the sheet cross's base, the sign on it).
+   */
+  rules: {
+    icon: 64, iconH: 56, gap: 12, row: 14, note: 4,
+    hat: { size: 58, bob: 3, deg: 4, period: time.loop5 },
+    claps: { size: 28, step: 19, at: [[-1, 5, 0.9], [0, -3, 1.15], [1, 5, 0.9]], lift: 3, swing: 16, period: time.loop3, lag: 0.22 },
+    bomb: { size: 44, deg: 6, period: time.loop2, flame: { size: 16, lo: 0.8, hi: 1.15, period: 0.16 } },
+    cta: { ...cta.main, top: 6, bottom: -8 },
+    /** a screen too low for the window (a phone on its side): the pictures and the gaps shrink by `step`, down to `min` */
+    shrink: { min: 0.55, step: 0.05 },
+    help: { size: 36, gap: 10, hit: 48 },
+  },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 

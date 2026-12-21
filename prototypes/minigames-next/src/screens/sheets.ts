@@ -17,6 +17,7 @@ const topup = () => import("./sheets/topup");
 const lure = () => import("./sheets/lure");
 const freeVideo = () => import("./sheets/freeVideo");
 const telegramOnly = () => import("./sheets/telegramOnly");
+const sapperRules = () => import("./sheets/sapperRules");
 
 type M<T extends () => Promise<unknown>> = Awaited<ReturnType<T>>;
 // «не хватает» (the analytics' short_open): what is missing and how many of it
@@ -35,6 +36,11 @@ export const openRoomLure = async (...a: Parameters<M<typeof lure>["openRoomLure
 export const openFreeVideo = async (...a: Parameters<M<typeof freeVideo>["openFreeVideo"]>) => (await freeVideo()).openFreeVideo(...a);
 export const openTelegramOnly = async (...a: Parameters<M<typeof telegramOnly>["openTelegramOnly"]>) =>
   (await telegramOnly()).openTelegramOnly(...a);
+
+/** «КАК ИГРАТЬ» of «Сапёр» (its piece is fetched when the game opens, by the scene) */
+export const openSapperRules = async (): Promise<void> => (await sapperRules()).openSapperRules();
+/** the rules' piece, fetched ahead */
+export const fetchSapperRules = (): void => void sapperRules().catch(() => undefined);
 
 /** Fetches every sheet's piece now (a failure waits for the tap that needs it). */
 export function fetchSheets(): void {
