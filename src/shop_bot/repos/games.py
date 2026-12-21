@@ -271,6 +271,13 @@ class GameRepo:
         stmt = select(GamePlay.id).where(GamePlay.user_id == user_id, GamePlay.day == day)
         return await self.session.scalar(stmt.limit(1)) is not None
 
+    async def bought_count(self, user_id: int) -> int:
+        """The plays of the user on bought tries, all the games together."""
+        stmt = select(func.count(GamePlay.id)).where(
+            GamePlay.user_id == user_id, GamePlay.source == "bought"
+        )
+        return int(await self.session.scalar(stmt) or 0)
+
     async def last_play(self, user_id: int, game_id: int | None = None) -> GamePlay | None:
         stmt = select(GamePlay).where(GamePlay.user_id == user_id)
         if game_id is not None:

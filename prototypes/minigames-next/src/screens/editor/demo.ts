@@ -8,7 +8,7 @@ import { noTriesAt, type Scenario } from "../../services/scenarios";
 
 // demo data: a string holds the numbers (they are a fixture, not a look)
 const POOL = JSON.parse(
-  '{"sectors_max":12,"min_sectors":2,"average":0.4,"paid_average":0.89,"per_free_try":0.53,"tries_per_play":0.25,"endless":false,"stock":37,"playable":true,"payout":{"rtp":0.473,"hit":0.246,"jackpot":0.05,"preset":null,"presets":{"hard":[40,40],"balance":[50,45],"generous":[60,50]},"ranges":{"rtp":[10,85],"hit":[5,95]},"stoploss":{"enabled":false,"factor":0.86,"min_plays":2500,"days":7,"last":[{"at":"2026-12-20T09:00:00Z","plays":3120,"spent":62400,"paid_out":36200,"fact":0.58,"target":0.5,"factor":0.86}]}},"prizes":[{"id":1,"videos":1,"tries":0,"discount":0,"weight":30,"paid_weight":20,"active":true,"title":"Приз дня"},{"id":2,"videos":0,"tries":1,"discount":0,"weight":25,"paid_weight":0,"active":true},{"id":3,"videos":0,"tries":0,"discount":10,"weight":20,"paid_weight":15,"active":true},{"id":4,"videos":2,"tries":0,"discount":0,"weight":5,"paid_weight":10,"active":false},{"id":5,"videos":0,"tries":0,"discount":0,"weight":20,"paid_weight":0,"active":true}]}',
+  '{"sectors_max":12,"min_sectors":2,"average":0.4,"paid_average":0.89,"per_free_try":0.53,"tries_per_play":0.25,"endless":false,"stock":37,"playable":true,"payout":{"rtp":0.473,"hit":0.246,"jackpot":0.05,"preset":null,"presets":{"hard":[40,40],"balance":[50,45],"generous":[60,50]},"ranges":{"rtp":[10,85],"hit":[5,95]},"first":{"plays":0,"boost":180,"plays_max":10,"boost_range":[100,300]},"stoploss":{"enabled":false,"factor":0.86,"min_plays":2500,"days":7,"last":[{"at":"2026-12-20T09:00:00Z","plays":3120,"spent":62400,"paid_out":36200,"fact":0.58,"target":0.5,"factor":0.86}]}},"prizes":[{"id":1,"videos":1,"tries":0,"discount":0,"weight":30,"paid_weight":20,"active":true,"title":"Приз дня"},{"id":2,"videos":0,"tries":1,"discount":0,"weight":25,"paid_weight":0,"active":true},{"id":3,"videos":0,"tries":0,"discount":10,"weight":20,"paid_weight":15,"active":true},{"id":4,"videos":2,"tries":0,"discount":0,"weight":5,"paid_weight":10,"active":false},{"id":5,"videos":0,"tries":0,"discount":0,"weight":20,"paid_weight":0,"active":true}]}',
 ) as Pool;
 const ROOM = JSON.parse(
   '{"sectors":[{"stars":0,"weight":40},{"stars":5,"weight":30},{"stars":10,"weight":20},{"stars":50,"weight":8},{"stars":200,"weight":2}],"spin_price":25,"packs":[50,100,250,500],"top_deposit":200,"free_cap":350,"withdraw_days":21,"withdraw_min":100,"limits":{"stars_max":10000,"weight_max":1000,"price_max":1000,"pack_max":5000,"packs_max":6,"sectors_min":3,"sectors_max":8,"withdraw_days_max":365,"withdraw_min_max":100000}}',
@@ -92,6 +92,10 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
     if (next.sectors.reduce((a, s) => a + s.weight, 0) === 0) refuse("Сумма весов должна быть больше нуля");
     Object.assign(ROOM, { sectors: next.sectors, spin_price: next.spin_price, packs: next.packs, withdraw_days: next.withdraw_days, withdraw_min: next.withdraw_min, top_deposit: next.top_deposit, free_cap: next.free_cap });
     return copy(ROOM) as T;
+  }
+  if (method === "PUT" && path.endsWith("/payout") && "first_plays" in b) {
+    POOL.payout.first = { ...POOL.payout.first, plays: b.first_plays, boost: b.first_boost };
+    return { pool: copy(POOL) } as T;
   }
   if (method === "PUT" && path.endsWith("/payout") && "stoploss" in b) {
     POOL.payout.stoploss = { ...POOL.payout.stoploss, enabled: !!b.stoploss };
