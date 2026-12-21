@@ -154,11 +154,11 @@ export const portalLook = {
       recoil: { k: 0.82, duration: 0.42, ease: "power2.out" },
       /** the pull, straight from the recoil: `duration` s to this many times the staged door. The zoom is geometric
        *  (each moment the door grows by a share of itself), so we are seen drawn to the doorway all the way, faster and
-       *  faster, and whip THROUGH it (the frame passes the screen's edges `cross` of the way in, by time). The tunnel's
-       *  own dive is at its fastest at that crossing: the rush is seen through the doorway BEFORE we fly in. The
-       *  door stays upright all the way. BEFORE the doorway (`burst` of the way in, by time, the whole door still on
-       *  the screen) the screen jolts and stars burst out of the doorway past us */
-      pull: { scale: 12, duration: 1.4, ease: "power2.in", cross: 0.66, burst: 0.38 },
+       *  faster, and whip THROUGH it until its frame passes every edge of the screen. The tunnel's own dive finishes
+       *  with the pull, once the unmasked tunnel covers the whole screen. The door stays upright all the way. BEFORE
+       *  the doorway (`burst` of the way in, by time, the whole door still on the screen) the screen jolts and stars
+       *  burst out of the doorway past us */
+      pull: { scale: 12, duration: 1.4, ease: "power2.in", burst: 0.38 },
       cross: { shake: [[0, 0], [-5, 3], [4, -4], [-3, 2], [2, -1], [0, 0]], step: 0.03, stars: 26, from: 30, fan: 0.2, speed: [700, 1500], size: [14, 34], life: 0.32 },
       /** the waves begin with the crack; each next one comes from farther and is bigger (×grow by the last) */
       suck: { waves: 20, every: 0.085, n: 14, from: [220, 520], life: 0.32, size: [12, 26], turn: 0.7, grow: 1.9 },
