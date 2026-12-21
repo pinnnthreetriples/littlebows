@@ -47,8 +47,8 @@ with `dist-bot/`. The `game` CI job fails when the two differ. The source is not
 
 How its code is written (nothing allocated or rebuilt per frame, no stencil masks, check the current Pixi/GSAP
 docs before using an API, measure before and after, suggest what you see) is in its `docs/CODE-RULES.md`: read it
-before changing the game. Look values live only in its `src/design/` (`tests/unit/design-guard.test.ts`). «🎞 Пробники» are the
-page `/next/?p=samples`. The owner's editor and everything that names hidden settings go into
+before changing the game. Look values live only in its `src/design/` (`tests/unit/design-guard.test.ts`). «🎞 Пробники» open the game
+with the window «ВЫИГРАЙ ВИДЕО» (`?open=video`; the old `?p=samples` too): there is no list of previews any more. The owner's editor and everything that names hidden settings go into
 `src/screens/owner.ts`: the build puts it into `next/owner/`, and the server gives it only to an
 admin (`webapp/owner_js.py`); its texts are in `src/i18n/owner/ru.ts` (Russian only). Players get the game only after
 the owner's switch «🎡 Игра для всех» in «🍀 Зона удачи» (`services/games/new_game.py`); until then

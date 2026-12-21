@@ -47,7 +47,7 @@ async def _no_samples(ctx: Ctx) -> frozenset[str]:
 
 async def _open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
     """The button opens the game, where «ВИДЕО БЕСПЛАТНО» calls to the wheel (`?open=video`), for an
-    admin too; the previews' list with its tools is the editor's link alone (handlers/admin/samples.py)."""
+    admin too."""
     pressed = SysCb(name=SAMPLES.partition(":")[2]).pack()
     shown = any(b.callback == pressed for row in rendered.rows for b in row)
     game = await games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin) if shown else ""
