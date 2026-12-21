@@ -39,6 +39,11 @@ DEFAULTS: dict[str, str] = {
     "jackpot_min": "1000",  # a smaller pool is not won
     "jackpot_cap": "20000",  # the pool grows no further
     "jackpot_reserve_pct": "20",  # of the fee, put aside for the next start
+    # the weekly correction of the paid wheel (games/stoploss.py): off until the owner turns it on
+    "stoploss_enabled": "0",
+    "stoploss_factor": "1000",  # thousandths; the videos' paid weights are multiplied by it
+    "stoploss_at": "",  # the last recount
+    "stoploss_min_plays": "2500",  # fewer bought plays in a week are not judged
     "new_games_enabled": "0",  # the games Mini App for the players (games/new_game.py)
     "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars

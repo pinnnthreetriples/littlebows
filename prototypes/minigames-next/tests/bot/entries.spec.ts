@@ -108,7 +108,15 @@ async function line(page: Page, name: RegExp): Promise<{ y: number; end: number 
 }
 /** taps the control of a setting (the value's box or the switch: it ends 20 px before the «?»'s middle) and waits for what it does */
 async function tapControl(page: Page, name: RegExp): Promise<void> {
-  const l = await line(page, name);
+  let l = await line(page, name);
+  // a line near the screen's lower edge, or under it, is scrolled to the middle first
+  const h = page.viewportSize()!.height;
+  if (l.y > h - 80) {
+    await page.mouse.move(page.viewportSize()!.width / 2, h / 2);
+    await page.mouse.wheel(0, l.y - h / 2);
+    await page.waitForTimeout(700);
+    l = await line(page, name);
+  }
   await page.mouse.click(l.end - 40, l.y);
   await page.waitForTimeout(900);
 }
