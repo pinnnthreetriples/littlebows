@@ -1,0 +1,144 @@
+// The shared scene change (core/nav.ts). Audit 2026-12-21: the profile and the home were on the screen together (a
+// cross-fade showed the wheel through the profile's cards and dimmed the page under both), and a Back pressed while a
+// scene was changing was lost. Time here is GSAP's own, stepped by hand: every moment of the change is looked at.
+import gsap from "gsap";
+import { Container } from "pixi.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { layers } from "../../src/core/app";
+import * as nav from "../../src/core/nav";
+import type { Scene, Show } from "../../src/core/nav";
+
+// the page's history (nav.ts keeps one entry over the first scene for the browser's Back)
+vi.hoisted(() => {
+  const g = globalThis as unknown as Record<string, unknown>;
+  const h: { state: unknown; pushState(s: unknown): void; back(): void } = {
+    state: null,
+    pushState(s) { h.state = s; },
+    back() { h.state = null; },
+  };
+  g.history = h;
+  g.addEventListener = () => undefined;
+});
+vi.mock("../../src/core/app", async () => {
+  const { Container: C } = await import("pixi.js");
+  return { layers: { scene: new C() } };
+});
+vi.mock("../../src/core/telemetry", () => ({ setScene: () => undefined }));
+vi.mock("../../src/core/telegram", () => ({ backButton: () => undefined, haptic: () => undefined }));
+vi.mock("../../src/core/loop", () => ({ nextFrame: () => Promise.resolve(), setRenderPaused: () => undefined }));
+vi.mock("../../src/core/assets", () => ({ upload: () => Promise.resolve() }));
+vi.mock("../../src/core/viewport", () => ({ layout: () => ({ width: 390, height: 844 }) }));
+
+const scene = layers.scene;
+
+/** a Pixi scene; `outro` (its own way out) only when a test holds the change open */
+function make(id: string, outro?: () => Show | null): Scene & { root: Container } {
+  return { id, root: new Container({ label: id }), enter: () => undefined, leave: () => undefined, outro };
+}
+const flush = () => new Promise<void>((r) => setTimeout(r, 0));
+/** steps GSAP's clock 10 ms at a time until `p` is done (at most `s` seconds), calling `look` at every step */
+async function play(p: Promise<unknown>, look: () => void = () => undefined, s = 3): Promise<void> {
+  let done = false;
+  void p.then(() => (done = true));
+  const tl = gsap.globalTimeline;
+  for (let t = 0; t < s && !done; t += 0.01) {
+    await flush();
+    tl.time(tl.time() + 0.01);
+    look();
+  }
+  await flush();
+  expect(done).toBe(true);
+}
+/** a change the test ends when it wants (its `end`), as the room's own way home is */
+function held(): { show: Show; end: () => void } {
+  let end = () => undefined as void;
+  const gate = new Promise<void>((r) => (end = r));
+  return { show: () => gate, end };
+}
+/** the scenes the GPU draws now (the cover not counted) */
+const drawn = (): string[] => scene.children.filter((c) => c.label !== "navVeil" && c.visible && c.renderable && c.alpha > 0).map((c) => c.label);
+
+beforeEach(() => {
+  scene.removeChildren();
+  gsap.globalTimeline.pause();
+});
+afterEach(() => void gsap.globalTimeline.clear());
+
+describe("the shared scene change", () => {
+  it("never shows two scenes at once; the old one stands still until it is covered", async () => {
+    const home = make("home"), profile = make("profile");
+    nav.register(home);
+    nav.register(profile);
+    await play(nav.root("home"));
+    const seen = new Set<string>(), homeAlpha = new Set<number>();
+    let most = 0;
+    await play(nav.go("profile"), () => {
+      const d = drawn();
+      most = Math.max(most, d.length);
+      seen.add(d.join("+"));
+      if (home.root.visible) homeAlpha.add(home.root.alpha);
+    });
+    expect(most).toBe(1);
+    expect([...seen].filter(Boolean)).toEqual(["home", "profile"]);
+    expect([...homeAlpha]).toEqual([1]);
+    // at rest: the profile whole, the home put away, the cover gone
+    expect(drawn()).toEqual(["profile"]);
+    expect([profile.root.alpha, profile.root.scale.x, profile.root.x, profile.root.y]).toEqual([1, 1, 0, 0]);
+    expect(scene.children.find((c) => c.label === "navVeil")?.visible).toBe(false);
+    // and the way back is the same
+    most = 0;
+    nav.back();
+    await play(new Promise<void>((r) => {
+      const wait = () => (nav.navBusy() ? setTimeout(wait, 0) : r());
+      setTimeout(wait, 0);
+    }), () => void (most = Math.max(most, drawn().length)));
+    expect(most).toBe(1);
+    expect(nav.activeScene()?.id).toBe("home");
+    expect(drawn()).toEqual(["home"]);
+  });
+});
+
+describe("Back while a scene changes", () => {
+  it("is taken once the change is done, not lost", async () => {
+    nav.register(make("home"));
+    nav.register(make("profile"));
+    await play(nav.root("home"));
+    const h = held();
+    const going = nav.go("profile", undefined, h.show);
+    await flush();
+    expect(nav.navBusy()).toBe(true);
+    nav.back();
+    expect(nav.depth()).toBe(2);
+    h.end();
+    await going;
+    await play(new Promise<void>((r) => {
+      const wait = () => (nav.activeScene()?.id === "home" && !nav.navBusy() ? r() : setTimeout(wait, 0));
+      wait();
+    }));
+    expect(nav.depth()).toBe(1);
+  });
+
+  it("is kept no more times than there are steps back: a later change is not undone by it", async () => {
+    nav.register(make("home"));
+    nav.register(make("profile"));
+    await play(nav.root("home"));
+    const h = held();
+    const going = nav.go("profile", undefined, h.show);
+    await flush();
+    nav.back();
+    nav.back();
+    nav.back();
+    h.end();
+    await going;
+    await play(new Promise<void>((r) => {
+      const wait = () => (nav.activeScene()?.id === "home" && !nav.navBusy() ? r() : setTimeout(wait, 0));
+      wait();
+    }));
+    expect(nav.depth()).toBe(1);
+    // the next way in stays in
+    await play(nav.go("profile"));
+    await play(flush());
+    expect(nav.depth()).toBe(2);
+    expect(nav.activeScene()?.id).toBe("profile");
+  });
+});
