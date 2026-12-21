@@ -44,6 +44,9 @@ DEFAULTS: dict[str, str] = {
     "stoploss_factor": "1000",  # thousandths; the videos' paid weights are multiplied by it
     "stoploss_at": "",  # the last recount
     "stoploss_min_plays": "2500",  # fewer bought plays in a week are not judged
+    # the room's big sectors (games/room.py): a player who bought fewer stars than this in all …
+    "room_top_deposit": "200",  # 0: everyone may win any sector
+    "room_free_cap": "350",  # … wins no sector above this many stars
     "new_games_enabled": "0",  # the games Mini App for the players (games/new_game.py)
     "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars

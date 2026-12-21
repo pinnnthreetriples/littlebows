@@ -3,7 +3,11 @@
 The wheel is the table `room_sectors`: 4 to 12 sectors in order (id 1..N is the place on the
 wheel), each with its stars and weight, which the owner edits (room_editor.py). A spin is
 idempotent by `request_id` (`room_spins`); the stars go to the player's wallet with a `win` row
-of the ledger (`star_moves`), in the same transaction as the key taken."""
+of the ledger (`star_moves`), in the same transaction as the key taken.
+
+The big sectors are for the players who pay: one who bought fewer than `room_top_deposit` stars
+in all draws only from the sectors of `room_free_cap` stars and less (`open_weights`). Both are
+the owner's numbers; 0 in either means no such limit."""
 
 import random
 import secrets
@@ -28,6 +32,20 @@ class NoKeys(Notice):
 async def wheel(uow: Uow) -> list[Sector]:
     """The sectors in their order on the wheel: (id, stars, weight)."""
     return [(s.id, s.stars, s.weight) for s in await uow.wallet.sectors()]
+
+
+TOP_DEPOSIT, FREE_CAP = "room_top_deposit", "room_free_cap"
+
+
+async def open_weights(uow: Uow, user_id: int, sectors: list[Sector]) -> list[int]:
+    """The weight each sector is drawn with for this player. The list and its order never change,
+    so a spin's index is the place the players' wheel shows."""
+    usual = [weight for *_, weight in sectors]
+    need, cap = await uow.settings.get_int(TOP_DEPOSIT), await uow.settings.get_int(FREE_CAP)
+    if need <= 0 or cap <= 0 or await uow.wallet.bought_total(user_id) >= need:
+        return usual
+    small = [weight if stars <= cap else 0 for _, stars, weight in sectors]
+    return small if any(small) else usual  # a wheel of big sectors alone stays as it is
 
 
 async def room_json(uow: Uow) -> dict[str, Any]:
@@ -67,7 +85,8 @@ async def spin(
         if not await uow.wallet.take_key(user_id):
             raise NoKeys(t(NO_KEYS))
         sectors = await wheel(uow)
-        prize_id, stars, _ = (rng or _RNG).choices(sectors, weights=[w for *_, w in sectors])[0]
+        weights = await open_weights(uow, user_id, sectors)
+        prize_id, stars, _ = (rng or _RNG).choices(sectors, weights=weights)[0]
         made = await uow.wallet.add_spin(
             RoomSpin(user_id=user_id, request_id=request_id, prize_id=prize_id, stars=stars)
         )

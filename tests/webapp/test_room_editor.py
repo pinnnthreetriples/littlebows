@@ -205,3 +205,15 @@ async def test_the_edited_packs_can_be_bought_and_below_the_own_amount_only_they
 def test_a_broken_packs_setting_reads_as_the_shipped_packs() -> None:
     assert wallet.packs_of("50,abc") == [50, 100, 250, 500]
     assert wallet.packs_of("10, 20") == [10, 20]
+
+
+async def test_the_big_sectors_gate_is_read_and_saved_with_the_wheel(web: TestClient) -> None:
+    shipped = await (await web.get(PATH, headers=auth(ADMIN))).json()
+    assert (shipped["top_deposit"], shipped["free_cap"]) == (200, 350)
+    saved = await (await _put(web, _body() | {"top_deposit": 500, "free_cap": 0})).json()
+    assert (saved["top_deposit"], saved["free_cap"]) == (500, 0)
+    assert (await _put(web, _body() | {"top_deposit": 500})).status == 400  # both or none
+    refused = await _put(web, _body() | {"top_deposit": -1, "free_cap": 350})
+    assert refused.status == 400 and "Порог пополнений" in (await refused.json())["message"]
+    kept = await (await web.get(PATH, headers=auth(ADMIN))).json()
+    assert (kept["top_deposit"], kept["free_cap"]) == (500, 0)
