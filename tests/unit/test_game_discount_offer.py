@@ -93,6 +93,8 @@ async def test_the_chat_screen_names_the_player_sells_five_and_buys_in_a_tap(uow
     ]
     hot = screen.rows[0][0]
     assert hot.callback == SysCb(name=CONFIRM, arg=5).pack() and hot.style == "success"
+    assert [b.style for row in screen.rows[:-1] for b in row] == ["success"] * 4
+    assert screen.rows[-1][0].style == "primary"
 
 
 async def test_without_five_to_buy_the_line_about_five_is_left_out(uow: Uow) -> None:
@@ -138,6 +140,12 @@ async def test_the_screen_is_sent_once_the_prize_is_shown(sessionmaker, uow: Uow
     await send_discount(bot, sessionmaker, USER, play_id + 100, CONFIG.tz)  # no such play: nothing
     [text] = sent(bot, USER)
     assert text.startswith("🎉 Аня, тебе выпала скидка 25%!") and TIP in text
+    assert isinstance(bot.session, RecordingSession)
+    [call] = bot.session.calls
+    assert type(call).__name__ == "SendRichMessage"
+    assert call.rich_message.html.startswith(
+        "<h3>🎉 <b><i>Аня</i></b>, тебе выпала скидка 25%!</h3>"
+    )
     await bot.session.close()
 
 

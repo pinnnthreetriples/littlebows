@@ -15,9 +15,8 @@ from shop_bot.services.game_discount_offer import discount_screen
 from shop_bot.services.games.new_game import games_url
 from shop_bot.services.i18n import t
 from shop_bot.services.render import Rendered, Rows
-from shop_bot.services.samples import page_url
 from shop_bot.services.screens import admin_row, compose, rebind
-from shop_bot.services.video_counts import regular_body
+from shop_bot.services.video_counts import regular_parts
 from shop_bot.services.videos import CONFIRM, SOURCE, terms
 
 CHOOSER = SysCb(name="videos").pack()
@@ -39,29 +38,21 @@ async def _chooser(ctx: Ctx) -> bool:
 
 
 async def _no_samples(ctx: Ctx) -> frozenset[str]:
-    """«🎞 Пробники» is hidden from a player while there is no Mini App or nothing to watch; an
-    admin always sees it."""
-    if ctx.is_admin or (ctx.config.webapp_url and await ctx.uow.samples.any_visible()):
+    """«🎞 Пробники» opens the game with «ВИДЕО БЕСПЛАТНО» (there is no list of the previews for a
+    player any more): it is hidden while the game is closed to this person; an admin always sees it."""
+    if ctx.is_admin or await games_url(ctx.uow, ctx.config.webapp_url):
         return frozenset()
     return frozenset({SAMPLES})
 
 
-async def _samples_url(ctx: Ctx) -> str:
-    """A player goes into the game, where «ВИДЕО БЕСПЛАТНО» calls them to the wheel (`?open=video`);
-    while the game is closed to players, and for an admin (the samples' editor is there), the
-    button opens the samples' page."""
-    base = ctx.config.webapp_url
-    game = "" if ctx.is_admin else await games_url(ctx.uow, base)
-    return f"{game}?open=video" if game else page_url(base)
-
-
 async def _open_samples(ctx: Ctx, rendered: Rendered) -> Rendered:
-    """The button opens the Mini App: the game with its window, or the samples' page."""
+    """The button opens the game, where «ВИДЕО БЕСПЛАТНО» calls to the wheel (`?open=video`), for an
+    admin too; the previews' list with its tools is the editor's link alone (handlers/admin/samples.py)."""
     pressed = SysCb(name=SAMPLES.partition(":")[2]).pack()
     shown = any(b.callback == pressed for row in rendered.rows for b in row)
-    if ctx.config.webapp_url and shown:  # a hidden button costs no reading of the game's switch
-        url = await _samples_url(ctx)
-        rendered.rows = rebind(rendered.rows, pressed, callback=None, web_app=url)
+    game = await games_url(ctx.uow, ctx.config.webapp_url, ctx.is_admin) if shown else ""
+    if game:  # a hidden button costs no reading of the game's switch
+        rendered.rows = rebind(rendered.rows, pressed, callback=None, web_app=f"{game}?open=video")
     return rendered
 
 
@@ -103,10 +94,14 @@ async def _regular(ctx: Ctx) -> Rendered:
         for n in options
     ]
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
+    parts = await regular_parts(ctx.uow, tz=ctx.config.tz)
+    body, tail = parts if parts is not None else (None, ("", []))
     rendered = await compose(
         ctx.uow,
         "videos_regular",
-        body=await regular_body(ctx.uow, tz=ctx.config.tz),
+        body=body,
+        tail=tail[0],
+        tail_entities=tail[1],
         slots={"video_options": rows},
         admin=ctx.edit_mode,
         hide=await _no_samples(ctx),

@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from aiogram import Bot
-from aiogram.methods import CopyMessage, SendMessage
+from aiogram.methods import CopyMessage, SendMessage, SendRichMessage
 from aiogram.types import InlineKeyboardMarkup
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -103,5 +103,5 @@ async def test_a_repeating_broadcast(
         message.buttons = PLAY
         await session.commit()
     await runner.run(sessionmaker, bot, bid, None, 0, URL)
-    (sent,) = [c for c in calls(bot, SendMessage) if c.chat_id == USER_ID]
+    (sent,) = [c for c in calls(bot, SendMessage | SendRichMessage) if c.chat_id == USER_ID]
     assert _targets(sent.reply_markup) == [expected or SOON, f"{URL}/"]

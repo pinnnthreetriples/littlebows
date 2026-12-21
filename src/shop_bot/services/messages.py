@@ -17,6 +17,7 @@ from aiogram.types import (
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services import uploads
+from shop_bot.services.identity import is_web_guest
 from shop_bot.services.render import BLANK, EMPTY_TEXT, Media, Rendered
 from shop_bot.services.rich import rich_html, rich_message
 from shop_bot.services.web_scope import in_web
@@ -25,11 +26,15 @@ logger = logging.getLogger(__name__)
 FALLBACK_TEXT = "·"
 
 
-def rich_of(screen: Rendered) -> str | None:
-    """The screen's rich markup; None for a plain one (media, no parts, a changed text, a
-    message that is not a screen of the navigation)."""
+def rich_of(screen: Rendered, chat_id: int = 0) -> str | None:
+    """The screen's rich markup; None for a plain one (media, no parts, a changed text, a site
+    guest, or a message that does not go rich)."""
     if (
-        screen.media or screen.rich is None or not screen.navigated or in_web()
+        screen.media
+        or screen.rich is None
+        or not screen.navigated
+        or in_web()
+        or is_web_guest(chat_id)
     ):  # the site's page draws plain messages
         return None
     return rich_html(screen.rich, screen.text)
@@ -79,7 +84,7 @@ async def send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
 async def _send(bot: Bot, chat_id: int, screen: Rendered) -> Message:
     if screen.media:
         return await send_media(bot, chat_id, screen)
-    html = rich_of(screen)
+    html = rich_of(screen, chat_id)
     if html:
         try:
             return await bot.send_rich_message(
@@ -175,7 +180,7 @@ async def edit_text(
 ) -> None:
     """Puts a screen without media into a text message, as a rich one when the screen is. A
     refusal is raised: the caller sends the screen anew, where the plain one is the fallback."""
-    html = rich_of(screen)
+    html = rich_of(screen, chat_id)
     if html:
         await bot.edit_message_text(
             chat_id=chat_id,

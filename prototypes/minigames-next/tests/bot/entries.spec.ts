@@ -2,9 +2,10 @@
 // editor (its file comes by a signed address). The game's own start is in start.spec.ts.
 import { test, expect, type Page } from "@playwright/test";
 import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, watch } from "./tg";
-import { adminServer, openSamples, samplesBody } from "./owner";
+import { adminServer, openSamples } from "./owner";
 
 const bought = async (page: Page) => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
+const has = async (page: Page, word: string): Promise<boolean> => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ").toUpperCase() === word && !t.off);
 const signIns = (page: Page): string[] => {
   const out: string[] = [];
   page.on("request", (r) => new URL(r.url()).pathname.startsWith("/api/") && out.push(r.headers().authorization ?? ""));
@@ -22,39 +23,22 @@ for (const path of ["", "index.html"]) {
   });
 }
 
-test("the previews: a player watches one and goes to buy, without a word to the game, which is closed", async ({ page }) => {
+test("«🎞 Пробники» (?p=samples, the old buttons too) open the game with «ВЫИГРАЙ ВИДЕО», not a list; «КРУТИТЬ» goes to the wheel", async ({ page }) => {
   const errs = errors(page);
   const w = watch(page);
-  const videos: string[] = [];
-  page.on("request", (r) => r.url().includes("/media/") && r.url().endsWith(".mp4") && videos.push(r.url()));
-  await installTelegram(page);
-  await page.route("**/api/**", (r) => json(r, { error: "not_found" }, 404));
-  await page.route("**/api/samples", (r) => json(r, samplesBody({ game: false })));
-  await openSamples(page);
-  await expect(page.locator(".sm-tile")).toHaveCount(2);
-  expect(w.api.map((h) => h.path)).toEqual(["/api/samples"]);
-  expect(videos, "no video before its sheet opens").toEqual([]);
-  await page.locator(".sm-tile").first().click();
-  const sheet = page.locator(".dm-sheet");
-  await expect(sheet).toContainText("Описание первого");
-  await expect.poll(() => videos.length).toBeGreaterThan(0);
-  await sheet.getByRole("button", { name: "КУПИТЬ ВИДЕО" }).click();
-  await expect.poll(() => bought(page)).toEqual([["openTelegramLink", "https://t.me/bottest?start=videos"], ["close"]]);
-  await expect(page.locator("video"), "the video is dropped with its sheet").toHaveCount(0);
-  expect(errs).toEqual([]);
-});
-
-test("the previews: the arrow goes to the game when there is one, an empty list says so", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
-  await page.route("**/api/samples", (r) => json(r, samplesBody({ samples: [] })));
   await openSamples(page);
-  await expect(page.getByText("Пробники скоро появятся")).toBeVisible();
-  await page.getByRole("button", { name: "Назад" }).click();
-  await page.waitForURL((u) => !u.searchParams.has("p"), { timeout: 15_000 });
   await home(page);
-  const u = new URL(page.url());
-  expect([u.search, u.hash]).toEqual([QUERY, HASH]);
+  await expect(page.locator(".sm-tile"), "no list of the previews for a player").toHaveCount(0);
+  expect(w.api.map((h) => h.path), "the list is not asked").not.toContain("/api/samples");
+  await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 20_000 }).toBe(true);
+  await settle(page);
+  // two «КРУТИТЬ» on the stage: the home's wheel button under the sheet and the sheet's own, the lower one
+  const spin = (await texts(page)).filter((t) => t.text.replace(/\s+/g, " ") === "КРУТИТЬ" && !t.off).sort((a, b) => b.y - a.y)[0];
+  await page.mouse.click(spin.x + spin.w / 2, spin.y + spin.h / 2);
+  await expect.poll(() => has(page, "ВЫИГРАЙ ВИДЕО"), { timeout: 15_000 }).toBe(false);
+  expect(errs).toEqual([]);
 });
 
 test("the previews: the owner edits, moves, hides, deletes and adds them; «edit» in the address opens its sheet", async ({ page }) => {

@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
-from aiogram.methods import EditMessageText, SendMessage
+from aiogram.methods import EditMessageText, SendMessage, SendRichMessage
 from aiogram.types import MessageEntity
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -19,6 +19,7 @@ from shop_bot.services.notices import run_notices
 from shop_bot.services.notices.rules import create, switch
 from shop_bot.services.promo import NOT_FOUND, SCOPES, refusal
 from tests.handlers.harness import ADMIN_ID, USER_ID, Chatter, RecordingSession
+from tests.handlers.harness_calls import as_plain
 
 
 async def _rule(sessionmaker: async_sessionmaker, **changes: object) -> int:
@@ -47,9 +48,13 @@ async def _tick(sessionmaker: async_sessionmaker, bot: Bot, config: Settings) ->
         await run_notices(Uow(session), bot, config)
 
 
-def _sends(bot: Bot, chat_id: int = USER_ID) -> list[SendMessage]:
+def _sends(bot: Bot, chat_id: int = USER_ID) -> list[SendMessage | SendRichMessage]:
     assert isinstance(bot.session, RecordingSession)
-    return [c for c in bot.session.calls if isinstance(c, SendMessage) and c.chat_id == chat_id]
+    return [
+        c
+        for c in bot.session.calls
+        if isinstance(c, SendMessage | SendRichMessage) and c.chat_id == chat_id
+    ]
 
 
 def _edits(bot: Bot) -> list[EditMessageText]:
@@ -73,10 +78,11 @@ async def test_newcomer_gets_the_code_once_after_the_delay(sessionmaker, bot, co
     await _tick(sessionmaker, bot, config)
     await _tick(sessionmaker, bot, config)
     (sent,) = _sends(bot)
-    assert "скидка 50%" in sent.text
-    assert "⏳ Сгорит через: 24:00:00" in sent.text  # seconds tick at first
-    (code,) = [e for e in sent.entities or [] if e.type == "code"]
-    promo_code = sent.text.encode("utf-16-le")[code.offset * 2 : (code.offset + code.length) * 2]
+    plain = as_plain(sent)
+    assert "скидка 50%" in plain.text
+    assert "⏳ Сгорит через: 24:00:00" in plain.text  # seconds tick at first
+    (code,) = [e for e in plain.entities if e.type == "code"]
+    promo_code = plain.text.encode("utf-16-le")[code.offset * 2 : (code.offset + code.length) * 2]
     assert promo_code.decode("utf-16-le").startswith("NEW")
     async with sessionmaker() as session:
         uow = Uow(session)
@@ -93,8 +99,9 @@ async def test_text_says_the_discount_the_code_gives(sessionmaker, bot, config) 
     await _joined(sessionmaker, 31)
     await _tick(sessionmaker, bot, config)
     (sent,) = _sends(bot)
-    assert "скидка 20% на первую" in sent.text and "50%" not in sent.text
-    assert "{discount}" not in sent.text
+    text = as_plain(sent).text
+    assert "скидка 20% на первую" in text and "50%" not in text
+    assert "{discount}" not in text
     async with sessionmaker() as session:
         promo = await session.scalar(select(PromoCode).where(PromoCode.owner_id == USER_ID))
         assert promo is not None and promo.percent == 20
@@ -124,7 +131,8 @@ async def test_all_users_audience_and_no_conditions(sessionmaker, bot, config) -
         await session.commit()
     await _tick(sessionmaker, bot, config)
     (sent,) = _sends(bot, 777)
-    assert "промокод" in sent.text and "{code}" not in sent.text
+    text = as_plain(sent).text
+    assert "промокод" in text and "{code}" not in text
     assert (await _send_row(sessionmaker)).status == "done"
 
 
@@ -138,15 +146,16 @@ async def test_minute_timer_runs_then_the_code_burns(sessionmaker, bot, config) 
         )
         await session.commit()
     await _tick(sessionmaker, bot, config)
-    assert "⏳ Сгорит через: 01:31:00" in _edits(bot)[-1].text
+    assert "⏳ Сгорит через: 01:31:00" in as_plain(_edits(bot)[-1]).text
     await _tick(sessionmaker, bot, config)
     assert len(_edits(bot)) == 1  # nothing new to show, nothing edited
     async with sessionmaker() as session:
         await session.execute(update(NoticeSend).values(expires_at=utc_now()))
         await session.commit()
     await _tick(sessionmaker, bot, config)
-    assert "⌛️ Срок промокода истёк." in _edits(bot)[-1].text
-    assert "{code}" not in _edits(bot)[-1].text
+    last_edit = as_plain(_edits(bot)[-1]).text
+    assert "⌛️ Срок промокода истёк." in last_edit
+    assert "{code}" not in last_edit
     assert (await _send_row(sessionmaker)).status == "done"
 
 
@@ -158,7 +167,7 @@ async def test_used_code_is_shown_as_used(sessionmaker, bot, config) -> None:
         await session.execute(update(PromoCode).values(uses=1))
         await session.commit()
     await _tick(sessionmaker, bot, config)
-    assert "✅ Промокод использован" in _edits(bot)[-1].text
+    assert "✅ Промокод использован" in as_plain(_edits(bot)[-1]).text
 
 
 async def test_buttons_under_the_notification_keep_it(sessionmaker, bot, config, client) -> None:
@@ -182,7 +191,7 @@ async def test_blocked_user_fails_once_and_the_code_is_off(
     original = bot.session.make_request
 
     async def refuse(bot_, method, timeout=None):
-        if isinstance(method, SendMessage) and method.chat_id == USER_ID:
+        if isinstance(method, SendMessage | SendRichMessage) and method.chat_id == USER_ID:
             raise TelegramForbiddenError(method=method, message="blocked")
         return await original(bot_, method, timeout)
 
@@ -265,7 +274,7 @@ async def test_admin_test_send_text_editor_and_delete(admin: Chatter, sessionmak
     await admin.press("➕ Новое уведомление")
     await admin.press("👁 Прислать себе пример")
     assert "Пример отправлен" in " ".join(admin.alerts())
-    assert any("Ваш промокод: NEW" in (c.text or "") for c in _sends(admin.bot, ADMIN_ID))
+    assert any("Ваш промокод: NEW" in as_plain(c).text for c in _sends(admin.bot, ADMIN_ID))
     async with sessionmaker() as session:
         assert await session.scalar(select(NoticeSend)) is None  # a test leaves no delivery
     await admin.press("💬 Текст, картинка и кнопки")

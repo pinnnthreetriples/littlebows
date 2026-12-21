@@ -12,6 +12,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
+from tests.handlers.harness_calls import as_plain
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.test_admin import _error, _fill_archive, _send
 
@@ -36,9 +37,9 @@ async def _play(web: TestClient, game_id: int, request: str = "req-disc-01") -> 
 def _sent(bot: Bot) -> list[str]:
     assert isinstance(bot.session, RecordingSession)
     return [
-        c.text or ""
+        as_plain(c).text
         for c in bot.session.calls
-        if type(c).__name__ == "SendMessage" and c.chat_id == PLAYER
+        if type(c).__name__ in ("SendMessage", "SendRichMessage") and c.chat_id == PLAYER
     ]
 
 

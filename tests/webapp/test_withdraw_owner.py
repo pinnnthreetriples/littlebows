@@ -16,6 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import pay_out
 from shop_bot.services.games.withdraw_notice import send_notices
 from tests.handlers.harness import RecordingSession
+from tests.handlers.harness_calls import as_plain
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
 from tests.webapp.withdraw_helpers import (
     DAYS,
@@ -35,7 +36,9 @@ pytestmark = pytest.mark.usefixtures("new_game_on")
 def _sent(bot: Bot, chat_id: int) -> list[Any]:
     assert isinstance(bot.session, RecordingSession)
     return [
-        c for c in bot.session.calls if type(c).__name__ == "SendMessage" and c.chat_id == chat_id
+        c
+        for c in bot.session.calls
+        if type(c).__name__ in ("SendMessage", "SendRichMessage") and c.chat_id == chat_id
     ]
 
 
@@ -84,9 +87,8 @@ async def test_the_day_21_message_goes_once_per_window(
     assert await _notify(sessionmaker, bot, config) == 1
     assert await _notify(sessionmaker, bot, config) == 0  # once
     [message] = _sent(bot, PLAYER)
-    assert "Прошло 21 день" in (message.text or "") and "Звёзды можно вывести" in (
-        message.text or ""
-    )
+    text = as_plain(message).text
+    assert "Прошло 21 день" in text and "Звёзды можно вывести" in text
     markup = message.reply_markup
     assert isinstance(markup, InlineKeyboardMarkup)
     assert markup.inline_keyboard[0][0].web_app is not None

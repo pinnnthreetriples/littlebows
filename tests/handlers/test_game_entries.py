@@ -4,7 +4,7 @@ and the wheel is on; otherwise there is none: the welcome, the reminder and its 
 
 import pytest
 from aiogram import Bot
-from aiogram.methods import SendMessage
+from aiogram.methods import SendMessage, SendRichMessage
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
@@ -84,7 +84,7 @@ async def test_the_reminder(
         assert await send_reminders(uow, bot, config) == (1 if expected else 0)
     if not expected:
         return
-    sent = [c for c in client.session.calls if isinstance(c, SendMessage)][-1]
+    sent = [c for c in client.session.calls if isinstance(c, SendMessage | SendRichMessage)][-1]
     client.last = client.session._message_for(sent)
     assert client.text() == "🍀 Бесплатная попытка снова доступна"
     assert _web_apps(client) == [("🎮 Играть", expected)]

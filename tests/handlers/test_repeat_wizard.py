@@ -3,7 +3,7 @@
 from datetime import date, datetime, timedelta
 
 import pytest
-from aiogram.methods import SendMessage, SendPhoto
+from aiogram.methods import SendMessage, SendPhoto, SendRichMessage
 from aiogram.types import Chat, Message, Video
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -88,7 +88,7 @@ async def test_four_steps_from_the_message_to_a_running_broadcast(
     assert "▶️ Включена" in admin.text() and "Каждые 5 мин" in admin.text()
     await runner.drain()  # the first message goes out at once, not at the next tick
     assert texts_to(admin.bot, USER_ID) == ["Акция выходного дня\nСкидка 20% на всё"]
-    sent = [c for c in calls(admin.bot, SendMessage) if c.chat_id == USER_ID][0]
+    sent = [c for c in calls(admin.bot, SendMessage | SendRichMessage) if c.chat_id == USER_ID][0]
     assert sent.reply_markup is not None
     broadcast = await _broadcast(sessionmaker)
     assert (broadcast.enabled, broadcast.step, broadcast.interval_minutes) == (True, 0, 5)

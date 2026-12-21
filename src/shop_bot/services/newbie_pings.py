@@ -90,7 +90,12 @@ async def ping_screen(uow: Uow, kind: Kind, user_id: int, url: str, named: bool 
     head = f"{t(HELLO, name=name)} " if name else ""
     slots = {"play": play_slot(url)} if url else {}
     return await compose(
-        uow, screen_key(kind.key), head=head, head_entities=name_marks(head, name), slots=slots
+        uow,
+        screen_key(kind.key),
+        head=head,
+        head_entities=name_marks(head, name),
+        slots=slots,
+        as_rich=True,
     )
 
 
