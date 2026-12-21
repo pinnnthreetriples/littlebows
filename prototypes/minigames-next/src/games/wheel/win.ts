@@ -2,7 +2,7 @@
 // on the wheel, alive), the ribbon with the rarity word, the value counting up, the lines, the buttons, coins and
 // confetti by grade. Laid out on the 390 × 700 game stage; the dark covers the whole screen.
 import gsap from "gsap";
-import { CanvasSource, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { grade, raysArt, rigOf, rigScale, toneOf, type Prize, type Rig } from "../../design/catalog";
 import { grid, palette, rgba } from "../../design/tokens";
@@ -25,6 +25,7 @@ import { num, t as tr } from "../../services/i18n";
 import { drawRig, fineStep, fineSteps } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
 import { winLook as W } from "../../design/parts/win";
+import { canvasSource } from "../../ui/pixi/canvasSource";
 const LK = W.draw;
 
 export type WinAction = "again" | "open" | "buy" | "close";
@@ -738,7 +739,7 @@ function roundRays(name: ArtName): Texture {
   g.addColorStop(LK.blit.k2, rgba("black", 0));
   c.fillStyle = g;
   c.fillRect(0, 0, S, S);
-  t = new Texture({ source: new CanvasSource({ resource: cv }) });
+  t = new Texture({ source: canvasSource(cv) });
   rayCache.set(name, t);
   return t;
 }

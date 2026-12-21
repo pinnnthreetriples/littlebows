@@ -189,7 +189,6 @@ const nl: Messages = {
   "sale.title": "KORTING −{n}%",
   "sale.hint": "Tik op een kist om de video te zien",
   "sale.all": "ALLE {n} NEMEN",
-  "sale.one": "ALLEEN DEZE",
   "sale.rest": "NOG {n} NEMEN",
   "sale.close": "SLUITEN",
   "sale.stay": "BLIJVEN",

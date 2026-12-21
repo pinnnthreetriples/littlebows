@@ -189,7 +189,6 @@ const pt: Messages = {
   "sale.title": "DESCONTO −{n}%",
   "sale.hint": "Toque num baú para ver o vídeo",
   "sale.all": "LEVAR OS {n}",
-  "sale.one": "SÓ ESTE",
   "sale.rest": "LEVAR MAIS {n}",
   "sale.close": "FECHAR",
   "sale.stay": "FICAR",

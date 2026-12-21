@@ -1,6 +1,6 @@
 // Light pictures drawn once by code (glows, rings, ray fans, light bands). Small and stretched on screen:
 // glows are soft, so a low-resolution texture costs little fill and looks the same (SPEC §4).
-import { CanvasSource, Rectangle, Texture } from "pixi.js";
+import { Rectangle, Texture } from "pixi.js";
 import { rgba, type ColorName } from "../design/tokens";
 import type { ArtName } from "../design/art";
 import { fxLook } from "../design/parts/fx";
@@ -9,6 +9,7 @@ import { turboLook } from "../design/parts/turbo";
 import { tex } from "../core/assets";
 import { current } from "../core/quality";
 import { repaintPixels, type Repaint } from "./repaintPixels";
+import { canvasSource } from "../ui/pixi/canvasSource";
 
 const T = fxLook.tex;
 const cache = new Map<string, Texture>();
@@ -33,7 +34,7 @@ function make(key: string, w: number, h: number, draw: (c: CanvasRenderingContex
   const c = cv.getContext("2d")!;
   c.scale(cv.width / w, cv.height / h);
   draw(c);
-  const source = new CanvasSource({ resource: cv, resolution: cv.width / w });
+  const source = canvasSource(cv, cv.width / w);
   // the trimmed box in canvas texels (whole texels, the circle rounded outwards, a pad of empty ones round it)
   const bx = Math.max(0, Math.floor((cv.width * (1 - reach)) / 2) - TRIM_PAD), by = Math.max(0, Math.floor((cv.height * (1 - reach)) / 2) - TRIM_PAD);
   if (reach < 1 && bx > 0 && by > 0) {
@@ -231,7 +232,7 @@ export function repaint(name: ArtName, R: Repaint = turboLook.night.repaint): Te
   const img = c.getImageData(0, 0, w, h);
   repaintPixels(img.data, R);
   c.putImageData(img, 0, 0);
-  const made = new Texture({ source: new CanvasSource({ resource: cv, resolution: r }) });
+  const made = new Texture({ source: canvasSource(cv, r) });
   repainted.set(key, made);
   return made;
 }

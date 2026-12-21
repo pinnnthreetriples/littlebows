@@ -189,7 +189,6 @@ const fr: Messages = {
   "sale.title": "PROMO −{n}%",
   "sale.hint": "Touche un coffre pour voir sa vidéo",
   "sale.all": "PRENDRE LES {n}",
-  "sale.one": "JUSTE CELUI-CI",
   "sale.rest": "EN PRENDRE {n} DE PLUS",
   "sale.close": "FERMER",
   "sale.stay": "RESTER",

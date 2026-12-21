@@ -94,10 +94,15 @@ async def test_one_then_the_other_two_at_the_same_price(
     await give(sessionmaker, stars=300)
     one = await (await _act(web, play_id, "one", 1)).json()
     assert (one["state"], one["bought"], one["chest"], one["stars_balance"]) == ("rest", 1, 1, 240)
-    again = await (await _act(web, play_id, "one", 2)).json()
-    assert (again["bought"], again["chest"], again["stars_balance"]) == (1, 1, 240)  # a repeat
+    again = await (await _act(web, play_id, "one", 1)).json()
+    assert (again["bought"], again["taken"], again["stars_balance"]) == (1, [1], 240)  # a repeat
     rest = await (await _act(web, play_id, "rest")).json()
-    assert (rest["state"], rest["bought"], rest["stars_balance"]) == ("done", 3, 120)
+    assert (rest["state"], rest["bought"], rest["taken"], rest["stars_balance"]) == (
+        "done",
+        3,
+        [0, 1, 2],
+        120,
+    )
     assert await moves(sessionmaker) == [("chests", -60, play_id), ("chests", -120, play_id)]
     await asyncio.gather(*web.app[TASKS])
     assert sorted(await _orders(sessionmaker)) == [("delivered", 1), ("delivered", 2)]
@@ -105,6 +110,41 @@ async def test_one_then_the_other_two_at_the_same_price(
     assert (row.paid, row.bought, row.settled_at is not None) == (180, 3, True)
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     assert "sale" not in last
+
+
+async def test_any_chest_in_any_order_one_by_one(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body = await _won(web, sessionmaker)
+    play_id, peeks = body["play_id"], body["sale"]["peeks"]
+    await give(sessionmaker, stars=300)
+    one = await (await _act(web, play_id, "one", 2)).json()
+    assert (one["state"], one["taken"], one["stars_balance"]) == ("rest", [2], 240)
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert last["sale"]["peeks"] == [peeks[0], peeks[1], ""]  # each chest keeps its own piece
+    # each purchase sends its video in the background: the test's one connection waits for it
+    await asyncio.gather(*web.app[TASKS])
+    two = await (await _act(web, play_id, "one", 0)).json()
+    assert (two["state"], two["taken"], two["bought"]) == ("rest", [0, 2], 2)
+    await asyncio.gather(*web.app[TASKS])
+    three = await (await _act(web, play_id, "one", 1)).json()
+    assert (three["state"], three["taken"], three["bought"], three["stars_balance"]) == (
+        "done",
+        [0, 1, 2],
+        3,
+        120,
+    )
+    await asyncio.gather(*web.app[TASKS])
+    assert sorted(await _orders(sessionmaker)) == [("delivered", 1)] * 3
+    assert (await _act(web, play_id, "one", 5)).status == 200  # over: answered as it stands
+
+
+async def test_a_chest_that_is_not_there(web: TestClient, sessionmaker: async_sessionmaker) -> None:
+    body = await _won(web, sessionmaker)
+    await give(sessionmaker, stars=300)
+    assert (await _act(web, body["play_id"], "one", 3)).status == 400
+    assert (await _act(web, body["play_id"], "one")).status == 400
+    assert (await user_row(sessionmaker)).game_stars == 300
 
 
 async def test_all_three_at_once(web: TestClient, sessionmaker: async_sessionmaker) -> None:

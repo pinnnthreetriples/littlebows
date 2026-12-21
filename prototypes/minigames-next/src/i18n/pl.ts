@@ -189,7 +189,6 @@ const pl: Messages = {
   "sale.title": "ZNIŻKA −{n}%",
   "sale.hint": "Dotknij skrzyni — zobacz film",
   "sale.all": "WEŹ WSZYSTKIE {n}",
-  "sale.one": "TYLKO TEN",
   "sale.rest": "WEŹ JESZCZE {n}",
   "sale.close": "ZAMKNIJ",
   "sale.stay": "ZOSTAŃ",

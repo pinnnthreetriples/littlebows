@@ -189,7 +189,6 @@ const tr: Messages = {
   "sale.title": "İNDİRİM −%{n}",
   "sale.hint": "Videoyu görmek için bir sandığa dokun",
   "sale.all": "{n} TANESİNİ DE AL",
-  "sale.one": "SADECE BUNU",
   "sale.rest": "{n} TANE DAHA AL",
   "sale.close": "KAPAT",
   "sale.stay": "KAL",

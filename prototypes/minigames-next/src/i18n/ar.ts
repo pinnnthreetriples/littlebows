@@ -189,7 +189,6 @@ const ar: Messages = {
   "sale.title": "خصم −{n}%",
   "sale.hint": "اضغط على صندوق لترى الفيديو",
   "sale.all": "خذ الـ{n} كلها",
-  "sale.one": "هذا فقط",
   "sale.rest": "خذ {n} أخرى",
   "sale.close": "إغلاق",
   "sale.stay": "البقاء",

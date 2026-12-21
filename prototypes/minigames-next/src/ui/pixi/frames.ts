@@ -1,7 +1,7 @@
 // Stretchable frames cut from the art (the old CSS border-image recipes): capsule (button2), panel, jelly fills; and the
 // plain plate painted by code (plate). A frame grows in width and height; its corners keep the size the design gives
 // (border = h/2 for a capsule).
-import { CanvasSource, Container, Mesh, MeshGeometry, NineSliceSprite, Sprite, Texture } from "pixi.js";
+import { Container, Mesh, MeshGeometry, NineSliceSprite, Sprite, Texture } from "pixi.js";
 import { art, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
 import { band } from "../../fx/textures";
@@ -9,6 +9,7 @@ import { uiLook } from "../../design/parts/ui";
 import { rgba, type ColorName } from "../../design/tokens";
 import { atlasPiece } from "./atlas";
 import { smooth } from "./smooth";
+import { canvasSource } from "./canvasSource";
 
 /** A 9-slice of an art piece. `border` = the on-screen width of the slice edge in CSS px. */
 export class Frame extends Container {
@@ -188,7 +189,7 @@ function stripeTile(): Texture {
     c.fillStyle = g;
     c.fillRect(0, 0, cv.width, cv.height);
   }
-  const source = new CanvasSource({ resource: cv, addressModeU: "repeat", addressModeV: "clamp-to-edge" });
+  const source = canvasSource(cv, 1, { addressModeU: "repeat", addressModeV: "clamp-to-edge" });
   stripeTex = new Texture({ source });
   return stripeTex;
 }

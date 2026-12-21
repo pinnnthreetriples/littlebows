@@ -1,6 +1,6 @@
 // Parts the sheets share (old funnel kit.js small() / bar() / put() / rigHTML(), the lamp button, the star mark, the glint).
 import gsap from "gsap";
-import { CanvasSource, Container, Sprite, Texture } from "pixi.js";
+import { Container, Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import type { Rig } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -16,6 +16,7 @@ import { smooth } from "../../ui/pixi/smooth";
 import { uiLook } from "../../design/parts/ui";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { measure, Sticker } from "../../ui/pixi/sticker";
+import { canvasSource } from "../../ui/pixi/canvasSource";
 
 const K = sheetsLook;
 
@@ -317,7 +318,7 @@ export function roundRays(name: ArtName): Texture {
   g.addColorStop(R.clear, rgba("black", 0));
   c.fillStyle = g;
   c.fillRect(0, 0, S, S);
-  t = new Texture({ source: new CanvasSource({ resource: cv }) });
+  t = new Texture({ source: canvasSource(cv) });
   rayCache.set(name, t);
   return t;
 }

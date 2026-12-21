@@ -5,7 +5,7 @@
 // a medal with an icon on the left, the word and a line under it; it leans (grows, lights up) while the card is dragged
 // towards it and flashes when its side is chosen.
 import gsap from "gsap";
-import { CanvasSource, Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import type { ArtName } from "../../design/art";
 import { Sticker, type StickerOpts } from "./sticker";
@@ -17,6 +17,7 @@ import { brandInto } from "../../design/brand";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
 import { deckLook } from "../../design/parts/deck";
+import { canvasSource } from "./canvasSource";
 
 const L = uiLook.lampButton;
 const CH = L.choice;
@@ -67,7 +68,7 @@ export function violetGlassSteps(): (() => void)[] {
   for (let i = 0; i < parts; i++) steps.push(() => rows(Math.floor((h * i) / parts), Math.floor((h * (i + 1)) / parts)));
   steps.push(() => {
     c.putImageData(img!, 0, 0);
-    violetTex = new Texture({ source: new CanvasSource({ resource: cv }) });
+    violetTex = new Texture({ source: canvasSource(cv) });
   });
   return steps;
 }

@@ -4,9 +4,11 @@
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { saleLook } from "../../design/parts/sale";
+import { trioLook } from "../../design/parts/trio";
 import { winLook } from "../../design/parts/win";
 import { palette } from "../../design/tokens";
 import { pressable, sharpPic } from "../../ui/pixi/kit";
+import { plate } from "../../ui/pixi/frames";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { tk } from "./common";
 import { backWords } from "./from";
@@ -14,7 +16,7 @@ import { SwapPrice } from "./salePrice";
 import { pocketButton, type Chest } from "./trioParts";
 import type { Box, TrioLayout } from "./trioLayout";
 
-const S = saleLook.layout;
+const S = saleLook.layout, TG = S.tag, BASE = trioLook.layout.chest.baseK;
 
 /** a bar of lamp buttons, shown and hidden as one */
 export interface Bar { bar: Container; lamps: LampButton[]; prices?: SwapPrice[] }
@@ -49,18 +51,38 @@ function bar(label: string, ...lamps: LampButton[]): Bar {
   return { bar: c, lamps };
 }
 
-/** before a purchase: «ЗАБРАТЬ ВСЕ 3» (green, the three's price in it) and, once a chest is picked, «ТОЛЬКО ЭТО» (violet,
- *  one's price); `one` is the lower button, hidden until then */
-export function buyBar(lay: TrioLayout, full: number, unit: number, count: number, onAll: () => void, onOne: () => void): Bar & { one: LampButton; onePrice: SwapPrice } {
+/** before a purchase: «ЗАБРАТЬ ВСЕ 3» (green, the three's price in it); one chest is bought by the price under it */
+export function buyBar(lay: TrioLayout, full: number, unit: number, count: number, onAll: () => void): Bar {
   const all = buyButton(tk("sale.all", { n: count }), lay.all, false, full * count, unit * count, onAll);
-  const one = buyButton(tk("sale.one"), lay.sell, true, full, unit, onOne);
-  return { ...bar("saleBuy", one.b, all.b), prices: [all.price], one: one.b, onePrice: one.price };
+  return { ...bar("saleBuy", all.b), prices: [all.price] };
 }
 
-/** after one was bought: «ЗАБРАТЬ ЕЩЁ 2» (green, their price) and «К КОЛЕСУ» (violet: they go back) */
+/** the price under one chest: a tap buys it */
+export interface Tag { node: Container; price: SwapPrice }
+/** a price under each chest (its middle under the chest's box), the full one turning into the discounted one */
+export function priceTags(row: Chest[], lay: TrioLayout, full: number, unit: number, onTap: (i: number) => void): Tag[] {
+  const prices = row.map(() => new SwapPrice(full, unit)), w = prices[0].w + 2 * TG.pad;
+  // chests standing close (a low screen): the prices shrink to keep a gap between two
+  const k = Math.min(1, (Math.abs(lay.at[1].x - lay.at[0].x) - TG.gap) / w);
+  return row.map((c, i) => {
+    const price = prices[i], node = new Container({ label: `saleTag-${i}` });
+    const bg = plate(w, TG.h, { fill: TG.fill, alpha: TG.alpha, rim: TG.rim, rimW: TG.rimW });
+    bg.position.set(-w / 2, -TG.h / 2);
+    node.addChild(bg, price.node);
+    node.scale.set(k);
+    node.position.set(lay.at[i].x, lay.at[i].y + c.size * BASE + TG.h * k * TG.drop);
+    pressable(node, () => onTap(i), { hit: { x: -w / 2, y: -TG.h / 2, w, h: TG.h } });
+    return { node, price };
+  });
+}
+
+/** after one was bought: «ЗАБРАТЬ ЕЩЁ 2» (green, their price) and «К КОЛЕСУ» (violet: they go back); the last one is
+ *  bought by its price alone, so then only «К КОЛЕСУ» */
 export function restBar(lay: TrioLayout, full: number, unit: number, left: number, onRest: () => void, onWheel: () => void): Bar {
+  const wheel = plain(tk(backWords().full), lay.exits.lower, true, onWheel);
+  if (left < 2) return bar("saleRest", wheel);
   const take = buyButton(tk("sale.rest", { n: left }), lay.all, false, full * left, unit * left, onRest);
-  return { ...bar("saleRest", plain(tk(backWords().full), lay.exits.lower, true, onWheel), take.b), prices: [take.price] };
+  return { ...bar("saleRest", wheel, take.b), prices: [take.price] };
 }
 
 /** «Скидка сгорит — точно закрыть?»: «ОСТАТЬСЯ» (green, above) and «ЗАКРЫТЬ» (violet) */
