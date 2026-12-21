@@ -1,8 +1,9 @@
 // The parts of the profile page (old profile.html): the player card, the stars card, the three tiles, a history row
 // and the empty state. Each builder returns its container and the per-frame motion of its parts.
-import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { palette } from "../../design/tokens";
+import { atlasPiece } from "../../ui/pixi/atlas";
 import { plate } from "../../ui/pixi/frames";
 import { profileLook } from "../../design/parts/profile";
 import { lineOf } from "../../design/type-set";
@@ -14,6 +15,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 
 const L = profileLook.layout, M = profileLook.motion;
 const TAU = Math.PI * 2;
+const photoCache = new WeakMap<ImageBitmap, Texture>();
 
 export type Anim = (t: number, now: number) => void;
 export interface Part { root: Container; anims: Anim[] }
@@ -91,16 +93,25 @@ export function playerCard(): PlayerCard {
       handle.y = N.y + N.pair;
     },
     setPhoto(img) {
-      photo.removeChildren().forEach((c) => c.destroy({ texture: true }));
+      photo.removeChildren().forEach((c) => c.destroy());
       letter.visible = !img;
       if (!img) return;
-      const sp = new Sprite(Texture.from(img));
-      const d = A.size * A.glass;
+      const d = Math.round(A.size * A.glass);
+      // baked into a round piece once (same as home's avatar: no stencil mask on iOS Metal)
+      let tex = photoCache.get(img);
+      if (!tex) {
+        tex = atlasPiece(d, d, (c) => {
+          const k = d / Math.min(img.width, img.height), w = img.width * k, h = img.height * k;
+          c.beginPath();
+          c.arc(d / 2, d / 2, d / 2, 0, Math.PI * 2);
+          c.clip();
+          c.drawImage(img, (d - w) / 2, (d - h) / 2, w, h);
+        });
+        photoCache.set(img, tex);
+      }
+      const sp = new Sprite(tex);
       sp.anchor.set(0.5);
-      sp.scale.set(d / Math.min(sp.texture.width, sp.texture.height));
-      const m = new Graphics().circle(0, 0, d / 2).fill(palette.white);
-      photo.addChild(sp, m);
-      sp.mask = m;
+      photo.addChild(sp);
     },
     setW(w) {
       av.position.set(w / 2, A.y);

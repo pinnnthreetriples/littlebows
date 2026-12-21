@@ -100,7 +100,7 @@ export class NightSlide {
   private door: HomeDoor;
   private tag = new KeyTag();
   /** the way to the door, at the screen's edge on the day slide (the left edge for right-to-left) */
-  private tab = new EdgeTab(1, () => void this.goTo(1));
+  private tab: EdgeTab;
   private zone = new Container({ label: "doorTap" });
   private ring = new Sprite(ringTex());
   private f: SlideFrame | null = null;
@@ -126,7 +126,8 @@ export class NightSlide {
   private inited = false;
   private entering = false;
 
-  constructor(private host: SlideHost) {
+  constructor(private host: SlideHost, tab?: EdgeTab) {
+    this.tab = tab ?? new EdgeTab(1, () => void this.goTo(1));
     // the light behind the door
     this.halo.anchor.set(0.5);
     this.halo.blendMode = "add";

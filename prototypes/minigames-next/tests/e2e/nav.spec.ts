@@ -81,3 +81,87 @@ test("the deck (chest opened from a win) → back to the home", ({ page }) =>
     await p.waitForTimeout(1000);
     await tapText(p, /^ОТКРЫТЬ СУНДУК$/, 14000);
   }));
+
+test("home & profile use no active stencil masks, profile backdrop sleeps when hidden, rapid trips never drift", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=high&disc=50&keys=2");
+
+  const activeStencilMasks = () => page.evaluate(() => {
+    const stage = (window as unknown as { __probe: { stage(): { children: unknown[] } } }).__probe.stage();
+    const out: string[] = [];
+    const walk = (c: { visible?: boolean; mask?: { constructor?: { name?: string } } | null; _maskOptions?: { channel?: string }; label?: string; children?: unknown[] }, path: string): void => {
+      if (c.visible === false) return;
+      const here = `${path}/${c.label || "?"}`;
+      // alpha masks (ticker fade) are safe; stencil masks (Graphics / NineSlice) break iOS Metal
+      if (c.mask && c._maskOptions?.channel !== "alpha") out.push(`${here} (${c.mask.constructor?.name ?? "mask"})`);
+      for (const ch of c.children ?? []) walk(ch as typeof c, here);
+    };
+    walk(stage as { children: unknown[] }, "");
+    return out;
+  });
+
+  expect(await activeStencilMasks(), "home has zero active stencil masks").toEqual([]);
+
+  // Open profile once to capture settled baseline
+  await tap(page, 36, 36, 1200);
+  await stands(page, 2);
+  expect(await activeStencilMasks(), "profile has zero active stencil masks").toEqual([]);
+  const readProf = () => page.evaluate(() => {
+    const stage = (window as unknown as { __probe: { stage(): { getChildByLabel(l: string, d: boolean): unknown } } }).__probe.stage();
+    const prof = stage.getChildByLabel("profile", true) as { getChildByLabel(l: string, d: boolean): unknown };
+    const col = prof.getChildByLabel("column", true) as { children: { label: string; children: { y: number; alpha: number }[] }[] };
+    const back = prof.getChildByLabel("back", true) as { y: number; alpha: number };
+    return {
+      backY: Math.round(back.y),
+      backAlpha: +back.alpha.toFixed(2),
+      cards: col.children.slice(1).map((w) => ({ y: Math.round(w.children[0].y), a: +w.children[0].alpha.toFixed(2) })),
+    };
+  });
+  const base = await readProf();
+  await tgBack(page);
+  await stands(page, 1);
+
+  // Profile backdrop must sleep when hidden
+  const sleeping = await page.evaluate(() => {
+    const stage = (window as unknown as { __probe: { stage(): { getChildByLabel(l: string, d: boolean): unknown } } }).__probe.stage();
+    const prof = stage.getChildByLabel("profile", true) as { getChildByLabel(l: string, d: boolean): { sleeping?: boolean } };
+    return prof.getChildByLabel("backdrop", true).sleeping;
+  });
+  expect(sleeping, "profile backdrop sleeps after leave()").toBe(true);
+
+  // Rapid Profile <-> Home round-trips interrupting profile.entrance() mid-flight
+  for (let i = 0; i < 5; i++) {
+    await page.mouse.click(36, 36);
+    await page.waitForTimeout(480);
+    await tgBack(page);
+    await page.waitForTimeout(480);
+  }
+  await tap(page, 36, 36, 1200);
+  await stands(page, 2);
+  expect(await readProf(), "profile header and cards never drift after rapid round-trips").toEqual(base);
+  expect(errors).toEqual([]);
+});
+
+test("right-edge secret-room tab appears immediately on Home and opens the night slide on tap", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto("index.html?demo&q=high&keys=2");
+  await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
+  await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
+  // Must appear right with Home's entrance (< 1.5s), not after the 2.5s+1.1s night bundle wait
+  await expect.poll(async () => {
+    const r = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { tab: { x: number; y: number; w: number; h: number } | null } } }).__probe.hook("homeRects"));
+    return !!r?.tab && r.tab.x < 390;
+  }, { timeout: 1500, message: "EdgeTab visible immediately on Home" }).toBe(true);
+
+  // Wait for entrance to settle, then tap the edge tab and verify it slides to the night door
+  await settle(page);
+  const tab = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { tab: { x: number; y: number; w: number; h: number } | null } } }).__probe.hook("homeRects").tab!);
+  await page.mouse.click(Math.min(385, tab.x + 20), tab.y + tab.h / 2);
+  await expect.poll(async () => {
+    const s = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { slide: number; p: number } } }).__probe.hook("homeSlide"));
+    return s?.slide === 1 && s?.p > 0.95;
+  }, { timeout: 20_000, message: "tapping EdgeTab opens the night door slide" }).toBe(true);
+  expect(errors).toEqual([]);
+});
