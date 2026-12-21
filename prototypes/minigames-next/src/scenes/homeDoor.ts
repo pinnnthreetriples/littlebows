@@ -1,10 +1,8 @@
 // THE DOOR OF THE SECRET ROOM: it stands on the home's second slide (scenes/homeSlide.ts), which takes its taps,
-// and is the one the way in opens (fx/portal.ts); the first key's scene shows a big one (games/chest/firstKey.ts) and its
+// and is the one the way in opens (fx/portal.ts); the first key's scene (fx/firstKey.ts) opens that same big one; its
 // flight through it (old shell/door.js). Built once the room bundle is in. The room itself is scenes/room.ts.
 import gsap from "gsap";
-import { Container, Sprite, Texture } from "pixi.js";
-import { layers } from "../core/app";
-import { haptic } from "../core/telegram";
+import { Container, Sprite } from "pixi.js";
 import { tex } from "../core/assets";
 import { ease, palette } from "../design/tokens";
 import { roomLook } from "../design/parts/room";
@@ -21,7 +19,6 @@ export class HomeDoor extends Container {
   private art = new Container({ label: "doorArt" });
   private leaves: Sprite[] = [];
   /** a leaf's own width scale (shut) */
-  private leafK = 1;
   private hole = new Container({ label: "hole" });
   private holeHalo = new Sprite(haloNight());
   private seam = new Sprite(glowTex());
@@ -69,7 +66,6 @@ export class HomeDoor extends Container {
       lf.anchor.set(0, 0);
       lf.width = O.cx - O.x0 + ov;
       lf.height = O.bottom - O.top + ov * 2;
-      this.leafK = lf.scale.x;
       if (side) lf.scale.x *= -1;
       lf.position.set(side ? O.x1 + ov : O.x0 - ov, O.top - ov);
       this.leaves.push(lf);
@@ -218,69 +214,4 @@ export class HomeDoor extends Container {
     });
   }
   baseY = 0;
-  /**
-   * The flight: a full-size copy of this door comes to the screen centre on the flight layer, the keyhole flares,
-   * the leaves swing open, the door rushes past the camera into the light (the first key's scene); resolves when the light covers
-   * the screen (the room then starts under it).
-   */
-  flight(W: number, H: number): Promise<void> {
-    const F = roomLook.door.flight;
-    const g = this.box.getGlobalPosition();
-    const k0 = this.box.worldTransform.a;
-    const fl = new Container({ label: "flight" });
-    const bg = new Sprite(Texture.WHITE);
-    bg.tint = palette.night5;
-    bg.width = W;
-    bg.height = H;
-    bg.alpha = 0;
-    const light = new Sprite(haloNight());
-    light.anchor.set(0.5);
-    light.position.set(W / 2, H * F.lightY);
-    light.width = light.height = Math.hypot(W, H) * F.lightSize;
-    light.alpha = 0;
-    fl.addChild(bg, light);
-    layers.flight.addChild(fl);
-    // the real door goes up to the flight layer for the trip
-    const box = this.box;
-    const parent = box.parent!;
-    fl.addChild(box);
-    box.position.set(g.x, g.y);
-    box.scale.set(k0);
-    this.visible = false;
-    const k = Math.min(F.maxK, W / F.refW, H / F.refH) * F.margin;
-    return new Promise((resolve) => {
-      const tl = gsap.timeline({ onComplete: () => {
-        {
-          parent.addChild(box);
-          box.position.set(0, 0);
-          box.scale.set(F.restScale);
-          box.alpha = 1;
-          this.leaves.forEach((l, i) => (l.scale.x = this.leafK * (i ? -1 : 1)));
-          this.hole.alpha = 1;
-          this.hole.scale.set(F.holeRestScale);
-          this.visible = true;
-          // only its own layer goes: the blue of the way in may still be over it (the first key's scene)
-          fl.destroy({ children: false });
-        }
-      } });
-      tl.to(bg, { alpha: 1, duration: F.bgIn.duration, ease: F.bgIn.ease }, F.bgIn.at);
-      tl.to(box, { x: W / 2, y: H * F.landY + F.landDrop * k, duration: F.landPos.duration, ease: F.landPos.ease }, F.landPos.at);
-      tl.to(box.scale, { x: k, y: k, duration: F.landScale.duration, ease: F.landScale.ease }, F.landScale.at);
-      tl.to(this.holeHalo.scale, { x: this.holeHalo.scale.x * F.haloFlare.scale, y: this.holeHalo.scale.y * F.haloFlare.scale, duration: F.haloFlare.duration, ease: F.haloFlare.ease }, F.haloFlare.at);
-      tl.add("open", F.openAt);
-      tl.to(this.hole.scale, { x: F.holeShrink.to, y: F.holeShrink.to, duration: F.holeShrink.duration, ease: F.holeShrink.ease }, F.holeShrink.at);
-      tl.to(this.hole, { alpha: 0, duration: F.holeFade.duration, ease: F.holeFade.ease }, F.holeFade.at);
-      tl.to(this.seam.scale, { x: this.seam.scale.x * F.seamWiden.scale, duration: F.seamWiden.duration, ease: F.seamWiden.ease }, F.seamWiden.at);
-      // a leaf turning on its hinge, seen from the front, is its width shrinking to the hinge
-      tl.to(this.leaves[0].scale, { x: this.leafK * F.leafTurn.to, duration: F.leafTurn.duration, ease: F.leafTurn.ease }, "open");
-      tl.to(this.leaves[1].scale, { x: -this.leafK * F.leafTurn.to, duration: F.leafTurn.duration, ease: F.leafTurn.ease }, "open");
-      tl.to(light, { alpha: 1, duration: F.lightIn.duration, ease: F.lightIn.ease }, "open");
-      tl.to(box.scale, { x: k * F.rush.scale, y: k * F.rush.scale, duration: F.rush.duration, ease: F.rush.ease }, `open+=${F.rush.gap}`);
-      tl.to(box, { alpha: 0, duration: F.rush.duration, ease: F.rush.ease }, `open+=${F.rush.gap}`);
-      tl.call(() => haptic("big"), [], `open+=${F.hapticGap}`);
-      // the light covers the screen: the room is swapped in under it, then the light lets go
-      tl.call(resolve, [], `open+=${F.coverGap}`);
-      tl.to(fl, { alpha: 0, duration: F.lightOut.duration, ease: F.lightOut.ease }, `open+=${F.lightOut.gap}`);
-    });
-  }
 }
