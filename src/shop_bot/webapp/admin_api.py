@@ -12,7 +12,7 @@ from aiohttp import web
 from shop_bot.db.models.games import Game
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import editor, jackpot
+from shop_bot.services.games import editor, jackpot, payout
 from shop_bot.services.games.admin_view import (
     editor_state,
     game_json,
@@ -157,6 +157,18 @@ async def patch_prize(request: web.Request) -> web.Response:
     return await _pool_answer(uow)
 
 
+async def put_payout(request: web.Request) -> web.Response:
+    """The paid wheel by its return and hit rate, in percents (services/games/payout.py)."""
+    uow, body = request[UOW], await body_of(request)
+    _known(body, "rtp", "hit")
+    if not {"rtp", "hit"} <= set(body):
+        raise Notice(BAD)
+    rtp = _int(body, "rtp", payout.RTP_RANGE, "Отдача")
+    hit = _int(body, "hit", payout.HIT_RANGE, "Выигрышных попыток")
+    await payout.apply(uow, rtp, hit)
+    return await _pool_answer(uow)
+
+
 async def delete_prize(request: web.Request) -> web.Response:
     uow = request[UOW]
     prize = await editor.prize_of(uow, _id(request, "prize_id"))
@@ -214,3 +226,4 @@ def add_routes(app: web.Application) -> None:
     router.add_delete("/api/admin/prizes/{prize_id}", delete_prize)
     router.add_post("/api/admin/prizes/{prize_id}/move", move_prize)
     router.add_patch("/api/admin/settings", patch_settings)
+    router.add_put("/api/admin/payout", put_payout)
