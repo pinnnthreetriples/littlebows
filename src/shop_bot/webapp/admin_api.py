@@ -12,7 +12,7 @@ from aiohttp import web
 from shop_bot.db.models.games import Game
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import editor, jackpot, payout
+from shop_bot.services.games import editor, jackpot, payout, stoploss
 from shop_bot.services.games.admin_view import (
     editor_state,
     game_json,
@@ -160,7 +160,12 @@ async def patch_prize(request: web.Request) -> web.Response:
 async def put_payout(request: web.Request) -> web.Response:
     """The paid wheel by its return and hit rate, in percents (services/games/payout.py)."""
     uow, body = request[UOW], await body_of(request)
-    _known(body, "rtp", "hit")
+    _known(body, "rtp", "hit", "stoploss")
+    if "stoploss" in body:  # the weekly correction's switch (services/games/stoploss.py)
+        if not isinstance(body["stoploss"], bool) or len(body) > 1:
+            raise Notice(BAD)
+        await stoploss.set_enabled(uow, body["stoploss"])
+        return await _pool_answer(uow)
     if not {"rtp", "hit"} <= set(body):
         raise Notice(BAD)
     rtp = _int(body, "rtp", payout.RTP_RANGE, "Отдача")
