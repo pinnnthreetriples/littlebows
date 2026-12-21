@@ -15,6 +15,7 @@ from shop_bot.repos.game_limits import GameLimitsRepo
 from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.invoices import InvoiceRepo
+from shop_bot.repos.jackpot import JackpotRepo
 from shop_bot.repos.newbie_pings import NewbiePingRepo
 from shop_bot.repos.notices import NoticeRepo
 from shop_bot.repos.one_off import OneOffRepo
@@ -56,6 +57,7 @@ class Uow:
         self.promos = PromoRepo(session)
         self.discounts = DiscountRepo(session)
         self.economy = EconomyRepo(session)
+        self.jackpot = JackpotRepo(session)
         self.invoices = InvoiceRepo(session)
         self.stars_payments = StarsPaymentRepo(session)
         self.settings = SettingsRepo(session)

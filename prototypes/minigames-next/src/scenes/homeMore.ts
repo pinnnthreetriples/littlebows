@@ -3,6 +3,7 @@
 import { Container, Graphics, Sprite } from "pixi.js";
 import { homeLook } from "../design/parts/home";
 import { palette } from "../design/tokens";
+import type { Jackpot } from "../services/api";
 import { t as tr } from "../services/i18n";
 import { capsule, jelly, panel, Stripes } from "../ui/pixi/frames";
 import { pic } from "../ui/pixi/kit";
@@ -143,6 +144,10 @@ class Card extends Container {
     this.setProgress(this.p);
   }
 
+  rename(text: string, short?: string): void {
+    this.title.say(text, short);
+  }
+
   /** the header row and the captions: their places depend on the numbers' widths */
   private layoutWords(): void {
     const H = M.head, x0 = H.icon.dx + H.icon.w + H.gap, room = this.iw - x0 - H.gap - H.valueGap - H.starPic;
@@ -181,9 +186,9 @@ class Card extends Container {
     this.mark.position.set(head, c);
   }
 
-  /** the numbers: `have` towards `total` */
-  show(have: number): void {
-    const T = this.kind === "super" ? M.totals.super : M.totals.full;
+  /** the numbers: `have` towards `total` (the card's own when none is given) */
+  show(have: number, total?: number): void {
+    const T = total ?? (this.kind === "super" ? M.totals.super : M.totals.full);
     const a = Math.min(T, have);
     this.value.text = String(T);
     this.leftNum.text = String(a);
@@ -207,9 +212,12 @@ export class MoreCards extends Container {
     super({ label: "more" });
     this.addChild(...this.cards);
   }
-  /** both cards count the player's stars (the demo's too) */
-  setStars(stars: number): void {
-    this.cards[0].show(stars);
+  /** both cards count the player's stars (the demo's too); with a jackpot on, the first is the jackpot: its pool, and
+   *  the bar towards the sum it is won from */
+  setStars(stars: number, pot: Jackpot | null = null): void {
+    this.cards[0].rename(pot ? tr("home.jackpot") : tr("home.superPrize"), pot ? undefined : tr("home.superPrize.short"));
+    if (pot) this.cards[0].show(pot.pool, Math.max(pot.pool, pot.min));
+    else this.cards[0].show(stars);
     this.cards[1].show(stars);
   }
   /** places the cards in a column `w` wide; the height of the whole section (top gap to bottom padding) */

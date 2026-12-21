@@ -15,11 +15,11 @@ const ROOM = JSON.parse(
 ) as RoomState;
 
 const REST = JSON.parse(
-  '{"games":[{"id":1,"kind":"wheel","enabled":true,"week_plays":412,"week_videos":96}],"tries":{"price_stars":25,"price_cents":50},"reminder_enabled":true,"reminder_hour":18,"streak_enabled":false,"sapper_enabled":false,"limits":{"week_video_cap":3,"day_bonus_cap":5,"week_video_budget":200},"scenarios":[{"id":1,"title":"Первый день","enabled":true,"locked":true,"steps":["try1","try3","empty","video"],"started":184,"finished":121},{"id":2,"title":"Короткий","enabled":false,"locked":false,"steps":["try1","video"],"started":0,"finished":0}]}',
+  '{"games":[{"id":1,"kind":"wheel","enabled":true,"week_plays":412,"week_videos":96}],"tries":{"price_stars":25,"price_cents":50},"reminder_enabled":true,"reminder_hour":18,"streak_enabled":false,"sapper_enabled":false,"jackpot":{"enabled":false,"fee_pct":5,"odds":5000,"seed":1000,"least":1000,"cap":20000,"reserve_pct":20,"pool":0,"reserve":0,"seeded":0,"ranges":{"fee_pct":[1,20],"odds":[10,1000000],"seed":[0,100000],"least":[1,100000],"cap":[1,1000000],"reserve_pct":[0,50]}},"limits":{"week_video_cap":3,"day_bonus_cap":5,"week_video_budget":200},"scenarios":[{"id":1,"title":"Первый день","enabled":true,"locked":true,"steps":["try1","try3","empty","video"],"started":184,"finished":121},{"id":2,"title":"Короткий","enabled":false,"locked":false,"steps":["try1","video"],"started":0,"finished":0}]}',
 ) as Omit<EditorState, "pool">;
 
 const MONEY = JSON.parse(
-  '{"days":7,"money":{"bought":18400,"payers":61,"new_payers":22,"repeat_payers":34,"spent":31260,"chests":1840,"won":14980,"return":0.479,"taken":2600,"cash_out":0.141,"waiting":700,"held":9120,"held_out":4310},"paid":{"plays":1563,"players":88,"hit":0.452,"video":47,"tries":412,"discount":248,"empty":856},"free":{"plays":2210,"players":640,"hit":0.71,"video":20,"tries":1180,"discount":370,"empty":640},"room":{"spins":118,"stars":14980,"average":126.9},"discounts":{"won":618,"used":41}}',
+  '{"days":7,"money":{"bought":18400,"payers":61,"new_payers":22,"repeat_payers":34,"spent":31260,"chests":1840,"won":14980,"jackpot":4620,"return":0.627,"taken":2600,"cash_out":0.141,"waiting":700,"held":9120,"held_out":4310},"paid":{"plays":1563,"players":88,"hit":0.452,"video":47,"tries":412,"discount":248,"empty":856},"free":{"plays":2210,"players":640,"hit":0.71,"video":20,"tries":1180,"discount":370,"empty":640},"room":{"spins":118,"stars":14980,"average":126.9},"discounts":{"won":618,"used":41},"jackpot":{"hits":1,"paid":4620,"pool":2310,"reserve":640,"seeded":1000}}',
 ) as EconomyReport;
 
 const refuse = (message: string): never => {
@@ -57,8 +57,13 @@ function samples(method: Method, path: string, b: Record<string, unknown>): unkn
   else all.splice(at + (b.direction === "up" ? -1 : 1), 0, ...all.splice(at, 1));
   return { samples: all };
 }
+const JACKPOT_KEYS: Record<string, string> = { jackpot_fee_pct: "fee_pct", jackpot_odds: "odds", jackpot_seed: "seed", jackpot_min: "least", jackpot_cap: "cap", jackpot_reserve_pct: "reserve_pct", jackpot_enabled: "enabled" };
 function settings(b: Record<string, number | boolean>): unknown {
   for (const [k, v] of Object.entries(b)) {
+    if (k in JACKPOT_KEYS) {
+      Object.assign(REST.jackpot, { [JACKPOT_KEYS[k]]: v });
+      continue;
+    }
     if (k in REST.limits) REST.limits[k as Limit] = v as number;
     else if (k === "price_cents") REST.tries.price_cents = v as number;
     else Object.assign(REST, { [k]: v });
