@@ -1,5 +1,5 @@
 // The paid wheel by two numbers, on the tab «КОЛЕСО» above the prizes (the server's services/games/payout.py): the return (the
-// stars a bought try gives back per star, the jackpot's share in it) and the share of bought tries that win anything. Three
+// stars a bought try gives back per star) and the share of bought tries that win anything. Three
 // presets set both; either number can be set alone. The server then counts the weights for bought tries itself (the prizes and
 // what the players see stay), so the line below says what really came out: weights are whole numbers.
 import { editorLook } from "../../design/parts/editor";

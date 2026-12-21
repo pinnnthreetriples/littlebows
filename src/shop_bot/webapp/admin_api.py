@@ -12,14 +12,13 @@ from aiohttp import web
 from shop_bot.db.models.games import Game
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import editor, first_paid, jackpot, payout, stoploss
+from shop_bot.services.games import editor, first_paid, payout, stoploss
 from shop_bot.services.games.admin_view import (
     editor_state,
     game_json,
     pool_json,
     settings_json,
 )
-from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.limits import set_cap
 from shop_bot.webapp.api import body_of
 from shop_bot.webapp.keys import CONFIG, MAKER, UOW
@@ -46,16 +45,6 @@ SWITCHES = {
     "reminder_enabled": editor.set_reminder,
     "streak_enabled": editor.set_streak,
     "sapper_enabled": editor.set_sapper,
-    "jackpot_enabled": jackpot.set_enabled,
-}
-# The jackpot's numbers as the API names them -> (jackpot.KEYS name, what the refusal calls it).
-JACKPOT = {
-    "jackpot_fee_pct": ("fee_pct", "Доля джекпота"),
-    "jackpot_odds": ("odds", "Шанс джекпота"),
-    "jackpot_seed": ("seed", "Стартовый пул"),
-    "jackpot_min": ("least", "Порог розыгрыша"),
-    "jackpot_cap": ("cap", "Потолок пула"),
-    "jackpot_reserve_pct": ("reserve_pct", "Доля в резерв"),
 }
 BAD = "Некорректный запрос."
 ID_DIGITS = 18  # a longer id does not fit SQLite's integer: it is no row of ours
@@ -201,25 +190,13 @@ async def move_prize(request: web.Request) -> web.Response:
 
 async def patch_settings(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
-    _known(body, "price_stars", "price_cents", *SWITCHES, "reminder_hour", *LIMITS, *JACKPOT)
+    _known(body, "price_stars", "price_cents", *SWITCHES, "reminder_hour", *LIMITS)
     stars = _int(body, "price_stars", STARS, "Цена в Stars") if "price_stars" in body else None
     cents = _int(body, "price_cents", CENTS, "Цена в центах") if "price_cents" in body else None
     caps = {LIMITS[k][0]: _int(body, k, CAP, LIMITS[k][1]) for k in LIMITS if k in body}
-    pot = {
-        n: _int(body, k, jackpot.RANGES[n], label) for k, (n, label) in JACKPOT.items() if k in body
-    }
-    if "jackpot_enabled" in body or "fee_pct" in pot:
-        # refused before anything is written: the jackpot's share is paid out too
-        if not isinstance(body.get("jackpot_enabled", True), bool):
-            raise Notice(BAD)
-        now = await jackpot.rules(uow)
-        share = pot.get("fee_pct", now.fee_pct) if body.get("jackpot_enabled", now.enabled) else 0
-        await check_live_rtp(uow, jackpot_pct=share, only_when_open=True)
     await editor.set_try_price(uow, stars, cents)
     for field, value in caps.items():
         await set_cap(uow, field, value)
-    for name, value in pot.items():
-        await jackpot.set_number(uow, name, value)
     if "reminder_hour" in body:
         await editor.set_reminder_hour(uow, _int(body, "reminder_hour", HOUR, "Час напоминания"))
     for key, setter in SWITCHES.items():

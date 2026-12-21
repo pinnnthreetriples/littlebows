@@ -28,7 +28,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
-from shop_bot.services.games import chests, first_paid, jackpot, sapper, stoploss
+from shop_bot.services.games import chests, first_paid, sapper, stoploss
 from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -65,7 +65,6 @@ class PlayResult:
     offer: bool = field(default=False, compare=False)
     # The videos wait for the player's choice to sell or keep them (deck.py).
     held: bool = field(default=False, compare=False)
-    jackpot: int = 0  # the stars of the jackpot the play won on top of its prize; 0: none
 
 
 @dataclass(frozen=True)
@@ -88,7 +87,6 @@ class _Spent:
     at: datetime  # UTC, as created_at is stored
     paid: StarMove | None = None  # the game stars the play cost: its ledger row, ref set at settle
     deck: bool = False  # the videos are held for the player's choice
-    jackpot: StarMove | None = None  # the jackpot the play won: its ledger row, ref set at settle
 
 
 @dataclass(frozen=True)
@@ -121,7 +119,6 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         play.prize_id,
         play.streak_tries,
         play.discount_pct,
-        jackpot=play.jackpot,
     )
 
 
@@ -219,16 +216,15 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
         found = await stoploss.bought_weights(uow, pool.drawable, odds.weights, moment.utc)
         odds = Odds(await first_paid.bought_weights(uow, user.id, pool.drawable, found))
     draw = _draw(game, tier, pool, odds, usual, rng)
-    paid = hit = None
+    paid = None
     if stars:
         paid = await uow.wallet.change(user.id, -stars, "spin")
         if paid is None:
             raise NoStars(t(NO_STARS))
-        hit = await jackpot.charge(uow, user, stars, moment.utc, rng)
     elif not free and await uow.users.take_try(user.id, source) != source:
         raise NoTries(t(NO_TRIES))
     spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc, paid)
-    spent = replace(spent, deck=request.deck, jackpot=hit)
+    spent = replace(spent, deck=request.deck)
     return await _settle(uow, user, draw, request.request_id, spent, step)
 
 
@@ -264,15 +260,11 @@ async def _settle(
         capped=spent.capped,
         created_at=spent.at,
         held_at=spent.at if hold is not None else None,
-        jackpot=spent.jackpot.amount if spent.jackpot is not None else 0,
     )
     uow.add(row)
     await uow.flush()
     if spent.paid is not None:
         spent.paid.ref = row.id
-    if spent.jackpot is not None:
-        spent.jackpot.ref = row.id
-        await uow.jackpot.add_hit(user.id, row.id, row.jackpot)
     if trio:
         await chests.hold(uow, row)
     if row.discount_pct > 0:
