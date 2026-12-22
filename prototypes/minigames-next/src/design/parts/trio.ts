@@ -2,7 +2,7 @@
 // one opens for free, all three for stars, or they are sold for a key. Built from the design system's parts: the deck's
 // carnival stage (arch, curtains, spotlights, the podium with its bulbs), the ribbon, the chest rig, the hint bubble, the
 // lamp buttons (green «ОТКРЫТЬ ВСЕ» with its price, violet «ПРОДАТЬ»), the key of the «НУЖЕН КЛЮЧ» sheet (its light,
-// drift and glints: sheetsLook.key). Every value of its look lives here. Sizes in screen px (the chest scene's band
+// drift and glints: sheetsLateLook.key). Every value of its look lives here. Sizes in screen px (the chest scene's band
 // between the notch and the home bar); seconds.
 
 export const trioLook = {

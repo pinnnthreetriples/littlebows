@@ -17,7 +17,7 @@ from tests.handlers.harness import INVOICE_LINK, TEST_TOKEN, RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import give, moves, play, user_row
 
-pytestmark = pytest.mark.usefixtures("new_game_on")
+pytestmark = pytest.mark.usefixtures("new_game_on", "no_streak")
 
 
 @pytest.fixture

@@ -152,8 +152,6 @@ export const deckLook = {
       seal: { at: 0.84, from: 2.4, t: 0.2 }, glints: { at: 1.04, n: 10, k: 0.6, dy: 10 }, pop: { s: 1.1, t: 0.1 },
       fly: { at: 1.4, s: 0.25, rot: 25, t: 0.5 }, arrive: { at: 1.85, n: 8, k: 0.6 },
     },
-    /** the button of the chosen side flashes */
-    press: { flash: 0.45, t: 0.5, from: 1.1, popT: 0.45 },
     advance: { duration: 0.45, gap: 0.04, release: 0.35, reset: 0.3 },
     /** the last card's show ends before the summary comes */
     endWait: 1.9,
