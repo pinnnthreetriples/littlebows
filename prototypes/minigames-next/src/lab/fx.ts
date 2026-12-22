@@ -11,6 +11,8 @@ import { onFrame } from "../core/loop";
 import { acquire, initAssets } from "../core/assets";
 import { isRtl, pickLang, setLang } from "../services/i18n";
 import { WinWindow } from "../games/wheel/win";
+import { plugStars } from "../games/wheel/rigs";
+import { starRigs } from "../games/wheel/starRigs";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { setParticleBoost } from "../fx/particles";
 import type { Quality } from "../design/tokens";
@@ -121,7 +123,8 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "fx"), acquire("wheel", "fx"), acquire("home", "fx"), acquire("win", "fx")]);
+  await Promise.all([acquire("core", "fx"), acquire("wheel", "fx"), acquire("home", "fx"), acquire("win", "fx"), acquire("night", "fx")]);
+  plugStars(starRigs);
   const bd = new Backdrop();
   layers.scene.addChild(bd, stage);
   const place = () => {

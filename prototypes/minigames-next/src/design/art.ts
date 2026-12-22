@@ -276,6 +276,19 @@ export const art = {
   sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
 } satisfies Record<string, ArtDef>;
 
+/** The layers of the wheel's star prizes of 100+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
+ *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Apart from `art`, which is in the
+ *  start's script: only the asset build reads this list. */
+const starSheet = <K extends string>(max: Record<K, number>): Record<K, ArtDef> =>
+  Object.fromEntries(Object.entries<number>(max).map(([k, m]) => [k, a(`${k}.webp`, "night", m, { sheet: "stars8" })])) as Record<K, ArtDef>;
+export const starArt = /* @__PURE__ */ starSheet({
+  pz_star: 200, pz_pile: 250, pz_coin_t: 80, pz_star_l: 60, pz_star_r: 40, pz_lid: 150, pz_box: 180,
+  pz_box_front: 180, pz_stack_m: 140, pz_stack_l: 110, pz_stack_r: 110, pz_pouch: 220, pz_heap: 160, pz_pouch_front: 200,
+  pz_foot: 290, pz_sack: 170, pz_mound: 250, pz_ruby: 210, pz_chest_lid: 190, pz_chest: 190, pz_chest_heap: 170,
+  pz_chest_front: 190, pz_foot_l: 80, pz_foot_r: 80, pz_diamond: 100, pz_coin: 40,
+});
+export type StarArtName = keyof typeof starArt;
+
 export type ArtName = keyof typeof art;
 /** the source pictures (the game's own copy: the PNG master where one exists, else the WebP/JPG) */
 export const SOURCE_DIR = "art";
