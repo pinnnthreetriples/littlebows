@@ -205,7 +205,7 @@ const nl: Messages = {
   "trio.toChat": "De video komt in de chat",
   "trio.toChatAll": "3 video's komen in de chat",
   "trio.sold": "+1 sleutel voor de geheime kamer",
-  "trio.needStars": "Je mist {n} ★ — waardeer op",
+  "trio.needStars": "Je mist {n} ★",
   "trio.doneOne": "JOUW VIDEO",
   "trio.doneAll": "ALLEMAAL JOUW",
   "trio.doneKey": "DE SLEUTEL IS VAN JOU",

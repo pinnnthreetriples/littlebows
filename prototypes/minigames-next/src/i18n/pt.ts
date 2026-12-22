@@ -205,7 +205,7 @@ const pt: Messages = {
   "trio.toChat": "O vídeo chegará ao chat",
   "trio.toChatAll": "3 vídeos chegarão ao chat",
   "trio.sold": "+1 chave para a sala secreta",
-  "trio.needStars": "Faltam {n} ★ — recarrega o saldo",
+  "trio.needStars": "Faltam {n} ★",
   "trio.doneOne": "SEU VÍDEO",
   "trio.doneAll": "TODOS SEUS",
   "trio.doneKey": "A CHAVE É SUA",

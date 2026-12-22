@@ -2,7 +2,7 @@
 // medals on the podium pop in —
 // the keys the sales gave (the key flies up into its medal out of the deck's key nest, which leaves) and the videos that go to the chat (with no sale: that
 // medal alone, in the middle); a line says what comes next. The choice is sent to the server (choose); then the way on:
-// back to the wheel, or (after a sale) into the room. If the server cannot be reached a toast says so and a retry button
+// back to the wheel, or (after a sale) into the room. If the server cannot be reached a plate says so and a retry button
 // appears.
 import gsap from "gsap";
 import { Container, type Sprite } from "pixi.js";
@@ -10,9 +10,8 @@ import { haptic } from "../../core/telegram";
 import { ease, time } from "../../design/tokens";
 import { summaryLook } from "../../design/parts/summary";
 import { choose } from "../../services/game";
-import { isRetryable, wording } from "../../services/api";
-import { toast as domToast } from "../../ui/dom/toast";
-import { capsule } from "../../ui/pixi/frames";
+import { isRetryable } from "../../services/api";
+import { noticeError } from "../../ui/notice";
 import { probeHook } from "../../core/probe";
 import { D2R } from "../../fx/curves";
 import { label, pic } from "../../ui/pixi/kit";
@@ -128,16 +127,6 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     // ---- sending the choice ----
     let sending = false;
     let retry: LampButton | null = null;
-    const toast = (text: string): void => {
-      const cap = capsule(L.toast.w, L.toast.h), l = label(text, "row", { align: "center" });
-      const c = new Container();
-      cap.position.set(-L.toast.w / 2, -L.toast.h / 2);
-      c.addChild(cap, l);
-      c.position.set(cx, M.toast.y);
-      root.addChild(c);
-      gsap.fromTo(c, { alpha: 0, y: M.toast.from }, { alpha: 1, y: M.toast.y, duration: time.long1, ease: ease.pop });
-      gsap.to(c, { alpha: 0, duration: time.medium3, delay: M.toast.hold, onComplete: () => void c.destroy({ children: true, context: true }) });
-    };
     async function commit(): Promise<void> {
       if (sending) return;
       sending = true;
@@ -151,7 +140,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
         if (!isRetryable(e)) {
           if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
           retry = null;
-          domToast(wording(e));
+          noticeError(e);
           // the server gave no keys: the medal dims, the line says where the videos went
           env.run(() => {
             if (keyMedal) gsap.to(keyMedal, { alpha: M.refusedDim, duration: time.long1 });
@@ -161,8 +150,8 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
           return;
         }
         sending = false;
+        noticeError(e);
         env.run(() => {
-          toast(tk("chest.netError"));
           if (retry) return;
           retry = button(tk("deck.retry"), L.retry.w, env.h - L.retry.y, () => env.run(() => void commit()), false);
         });

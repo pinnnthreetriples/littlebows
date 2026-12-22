@@ -1,4 +1,4 @@
-// The shell around the scenes: scene transition, viewport fallback, telemetry panel, DOM styles, toast, sheets
+// The shell around the scenes: scene transition, viewport fallback, telemetry panel, DOM styles, sheets
 // (design system; every value of its look lives here).
 export const shellLook = {
   nav: {
@@ -103,18 +103,4 @@ export const shellLook = {
   /** the "down" screen (ui/dom/down.ts): its gap and padding, the glow behind it (centre and end, %), the text's widest and
    *  alpha, the small code under it (size, line, alpha) */
   downPage: { gap: 16, pad: 24, glowAt: [50, 35], glowEnd: 70, textW: 300, textAlpha: 0.85, code: { size: 12, line: 1.3, alpha: 0.6 } },
-  toast: {
-    /** it rises from this offset (px) and leaves toward the leave offset */
-    enterY: 12,
-    leaveY: 8,
-    /** seconds on the screen, from its start until it is gone (owner 2026-12-15: 2.5 s) */
-    life: 2.5,
-    /** its place: this far over the bottom's safe area; next to a box it avoids, this gap; above one only when it keeps
-     *  this far from the top */
-    bottom: 96, gap: 12, minTop: 56,
-    /** "top": this far under the top's safe area (over a sheet rising from the bottom) */
-    top: 96,
-    /** the room it leaves at the screen's sides, its gold rim, its shadow [dy, blur] and darkness */
-    side: 48, rim: 1.5, drop: [6, 14], dropAlpha: 0.55,
-  },
 } as const;

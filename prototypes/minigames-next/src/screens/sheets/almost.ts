@@ -9,11 +9,10 @@ import { warm } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
 import { DEMO } from "../../services/api";
 import { buyTries, freeLeft, getWallet, packs, topupPacks } from "../../services/game";
-import { toast } from "../../ui/dom/toast";
 import { warmLetters } from "../../ui/pixi/kit";
 import { violetGlassSteps } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
-import { pay, refuse, runTopup, tk } from "./flows";
+import { paid, pay, refuse, runTopup, tk } from "./flows";
 import { layAlmostIn, type Ask, type Buy } from "./almostLead";
 
 const K = sheetsLook, A = K.almost;
@@ -78,9 +77,9 @@ function* build(s: Sheet, plan: Plan): Generator<void, { h: number; rows: Contai
         const was = getWallet().tries;
         const r = await buyTries(b.count, "stars");
         if (!r.url) {
-          toast(tk("shop.paid"));
+          paid("tries");
           s.close();
-        } else if (await pay(r.url, () => getWallet().tries > was, tk("shop.paid"), tk("shop.cryptoLater"))) s.close();
+        } else if (await pay(r.url, () => getWallet().tries > was, "tries")) s.close();
       } else {
         const sorted = [...topupPacks()].sort((x, y) => x - y);
         const miss = b.price - plan.have;

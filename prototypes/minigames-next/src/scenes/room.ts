@@ -32,7 +32,7 @@ import { WindowOpened } from "./roomWindow";
 import { runAhead, type Step } from "../core/ahead";
 import { withdrawLook } from "../design/parts/withdraw";
 import { glow } from "../fx/textures";
-import { ApiError, dev, wording } from "../services/api";
+import { ApiError, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0 } from "../games/wheel/geometry";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
@@ -49,7 +49,7 @@ import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { dropRoomRules, openRoomRules, roomRulesAhead } from "../screens/sheets/roomRules";
 import { markRoomIntroDone, roomIntroWanted } from "../services/intro";
-import { toast } from "../ui/dom/toast";
+import { noticeError } from "../ui/notice";
 import { onCancel } from "../core/pointer";
 import { skipWhenClear } from "../ui/pixi/clear";
 
@@ -533,7 +533,7 @@ class Room implements Scene {
       if (e instanceof ApiError && e.code === "no_keys") void openNoKey();
       else if (!(e instanceof ApiError && e.code === "busy")) {
         if (!(e instanceof ApiError)) console.error(e);
-        toast(wording(e));
+        noticeError(e);
         // the server may have spun and only the answer was lost: the keys and stars are read again
         void refresh().catch(() => undefined);
       }
