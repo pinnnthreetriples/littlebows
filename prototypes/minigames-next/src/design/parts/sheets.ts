@@ -65,8 +65,6 @@ export const sheetsLook = {
    *  plate in a row have uiLook.tag's) */
   small: {
     h: 40, pad: 20, gap: 4,
-    /** a button with its own height: the half of the border the content hangs out over */
-    sheen: { period: 5, delay: 3, alpha: 0.5 },
   },
   /** a progress bar (old .bar in the almost rows) */
   /** fillGrow: the shortest piece of the fill, a short even capsule (owner 2026-12-15: at 10 % it was a drop) */

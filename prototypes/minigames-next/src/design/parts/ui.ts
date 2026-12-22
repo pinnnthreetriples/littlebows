@@ -1,4 +1,4 @@
-// Shared Pixi pieces: frames (sheen), text kit, ribbon, sticker, painter, lamp button (design system; every
+// Shared Pixi pieces: frames, text kit, ribbon, sticker, painter, lamp button (design system; every
 // value of their look lives here).
 import { minTextSize, space } from "../tokens";
 
@@ -12,20 +12,6 @@ export const uiLook = {
   /** the running light stripes over a progress bar's fill (frames.ts Stripes): one tile, tilted like the old repeating
    *  gradient (110deg), `inset` inside the fill, a period every `flowS` seconds */
   stripes: { h: 22, period: 29.8, len: 28, dirX: 0.94, dirY: 0.342, inset: 2, alpha: 0.34, stops: [[0, 0], [0.4286, 0], [0.5714, 1], [0.7143, 0], [1, 0]], repeats: [-2, -1, 0, 1, 2], flowS: 1.2 },
-  sheen: {
-    /** seconds between sweeps */
-    period: 5,
-    /** seconds before the first sweep */
-    delay: 1,
-    alpha: 0.75,
-    skewX: -0.31,
-    /** the band's height and width as a share of the box */
-    heightK: 1.4, widthK: 0.34,
-    /** the sweep crosses between these shares of the period */
-    from: 0.62, to: 0.9, span: 0.28,
-    /** the band starts this far left of the box and travels this far (shares of the width) */
-    startK: 0.6, travelK: 2.2,
-  },
   frames: {
     /** the slice edge of a panel (CSS px) */
     panelBorder: 20,
@@ -117,12 +103,11 @@ export const uiLook = {
     pressScale: 0.94,
     /** each button starts its loops at a random second up to this */
     phaseSpan: 10,
-    /** the light band: period, delay, crosses between `from` and `to` (span apart), peak alpha */
-    sweep: { period: 3.6, delay: 1.2, from: 0.55, to: 0.85, span: 0.3, alpha: 0.35 },
-    /** the glint on a star of the frame (owner 2026-12-16: the popping yellow star «очень плохо сделана»): when in the
-     *  sweep's period the left and the right one open, for how long, its size (share of the frame's height), turn, colour */
-    glint: { at: [0.42, 0.8], span: 0.14, size: 0.8, turn: 0.5, tint: "gold1" },
-    /** below this alpha the band and the glints are hidden */
+    /** the glint on a star of the frame (owner 2026-12-16: the popping yellow star «очень плохо сделана»): when the
+     *  left and the right one open (shares of the running light's period, from the start of its run: just before it and as it
+     *  leaves; design/parts/sheen.ts), for how long, its size (share of the frame's height), turn, colour */
+    glint: { at: [-0.09, 0.18], span: 0.1, size: 0.8, turn: 0.5, tint: "gold1" },
+    /** below this alpha the glints are hidden */
     minAlpha: 0.01,
     /** the «choice» variant (the deck's ПРОДАТЬ / ОСТАВИТЬ): the thin gold rim as a rounded box, a violet or blue glass, a
      *  medal with an icon on the left, the word on the right, both on the glass's middle line. Shares of the width (x) and height (y). */

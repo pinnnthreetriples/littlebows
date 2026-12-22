@@ -4,7 +4,6 @@
 import { Container, Mesh, MeshGeometry, NineSliceSprite, Sprite, Texture } from "pixi.js";
 import { art, type ArtName } from "../../design/art";
 import { tex } from "../../core/assets";
-import { band } from "../../fx/textures";
 import { uiLook } from "../../design/parts/ui";
 import { rgba, type ColorName } from "../../design/tokens";
 import { atlasPiece } from "./atlas";
@@ -123,54 +122,6 @@ function writePill(pos: Float32Array, w: number, h: number): void {
     const a = Math.PI / 2 + (Math.PI * i) / PILL_ARC;
     pos[k++] = cxL + Math.cos(a) * r;
     pos[k++] = cy + Math.sin(a) * r;
-  }
-}
-
-/** A light band that sweeps across a box every `period` seconds (old `.sheen`). Cut to its rounded-capsule box by its own
- *  mesh (no stencil mask: stencil masks on iOS Metal corrupted adjacent cards and triggered per-frame batch rebuilds). */
-export class Sheen extends Container {
-  private mesh: Mesh;
-  private w = 0;
-  private h = 0;
-  constructor(w: number, h: number, public period: number = uiLook.sheen.period, public delay: number = uiLook.sheen.delay, alpha: number = uiLook.sheen.alpha) {
-    super({ label: "sheen" });
-    this.mesh = new Mesh({ geometry: makePillGeometry(), texture: band() });
-    this.mesh.blendMode = "add";
-    this.mesh.alpha = alpha;
-    this.mesh.renderable = false;
-    this.addChild(this.mesh);
-    this.resize(w, h);
-  }
-  resize(w: number, h: number): void {
-    this.w = w;
-    this.h = h;
-    if (w <= 0 || h <= 0) {
-      this.mesh.renderable = false;
-      return;
-    }
-    writePill(this.mesh.geometry.positions, w, h);
-    this.mesh.geometry.getBuffer("aPosition").update();
-  }
-  /** Position by the clock: crosses between 62 % and 90 % of the period (old keyframes). */
-  tick(now: number): void {
-    const SH = uiLook.sheen;
-    const u = (((now / 1000 - this.delay) % this.period) + this.period) % this.period / this.period;
-    const p = u < SH.from ? 0 : u > SH.to ? 1 : (u - SH.from) / SH.span;
-    const on = this.w > 0 && this.h > 0 && p > 0 && p < 1;
-    if (this.mesh.renderable !== on) this.mesh.renderable = on;
-    if (!on) return;
-    const cx = -this.w * SH.startK + p * this.w * SH.travelK;
-    const cy = this.h / 2;
-    const bw = Math.max(1, this.w * SH.widthK);
-    const bh = Math.max(1, this.h * SH.heightK * Math.cos(SH.skewX));
-    const tan = Math.tan(SH.skewX);
-    const pos = this.mesh.geometry.positions, uvs = this.mesh.geometry.uvs;
-    for (let i = 0; i < pos.length; i += 2) {
-      const dy = pos[i + 1] - cy;
-      uvs[i] = (pos[i] - cx - dy * tan) / bw + 0.5;
-      uvs[i + 1] = dy / bh + 0.5;
-    }
-    this.mesh.geometry.getBuffer("aUV").update();
   }
 }
 

@@ -4,16 +4,18 @@ import { Container, type Sprite } from "pixi.js";
 import { uiLook } from "../../design/parts/ui";
 import { capsule } from "./frames";
 import { pic } from "./kit";
+import type { Sheen } from "./sheen";
 import { isRtlText, Sticker } from "./sticker";
 
 const H = uiLook.hint;
 
-/** Puts the plate and its words into `into`, around its origin. */
-export function hintPlate(into: Container, text: string, o: { letters?: boolean; hot?: boolean } = {}): Sticker {
-  const word = new Sticker({ text, role: "head", fit: H.maxW - H.pad * 2, ...o });
+/** Puts the plate and its words into `into`, around its origin; `light`: the running light over them. */
+export function hintPlate(into: Container, text: string, light?: Sheen): Sticker {
+  const word = new Sticker({ text, role: "head", fit: H.maxW - H.pad * 2 });
   const w = word.textWidth + H.pad * 2, plate = capsule(w, H.h);
   plate.position.set(-w / 2, -H.h / 2);
   into.addChild(plate, word);
+  if (light) into.addChild(light.box(-w / 2, -H.h / 2, w, H.h));
   return word;
 }
 
