@@ -12,6 +12,8 @@ const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
 /** the discount's stage: a sheet of its own, so that the reels stay on one page */
 const STAGED = { sheet: "sale" };
+/** the rare video of «Барабаны»: its lens, frame and film on a sheet of their own */
+const FILMED = { sheet: "film" };
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -299,6 +301,8 @@ export const art = {
   rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, STAGED), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_beam: a("boot_beam.webp", "reels", 128),
+  rl_vd_frame: a("rl_vd_frame.png", "reels", 347, FILMED), rl_vd_iris: a("rl_vd_iris.png", "reels", 320, FILMED), rl_vd_blade: a("rl_vd_blade.png", "reels", 154, FILMED), rl_vd_reel: a("rl_vd_reel.png", "reels", 140, FILMED), rl_vd_strip: a("rl_vd_strip.png", "reels", 44, FILMED),
+  rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED), rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 } satisfies Record<string, ArtDef>;
