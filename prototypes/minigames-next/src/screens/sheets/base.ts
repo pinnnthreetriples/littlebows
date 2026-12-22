@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Graphics, Rectangle, type TextureSource } from "pixi.js";
 import { app } from "../../core/app";
 import { acquire, release, warm } from "../../core/assets";
-import { onFrame, setRenderPaused } from "../../core/loop";
+import { keepDrawn, onFrame, setRenderPaused, stir } from "../../core/loop";
 import { activeScene, popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
@@ -312,7 +312,7 @@ export class Sheet {
     this.pageId = `${this.id}-page`;
     document.addEventListener("keydown", this.onKey, true);
     this.stops.push(onLayout(() => this.layoutAll()));
-    this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)));
+    this.stops.push(onFrame((_dt, now) => this.frame(now / 1000)), keepDrawn());
     haptic("press");
 
     // in: the panel rises with a pop, the ribbon and the cross pop in after it, the lines rise one by one
@@ -435,6 +435,7 @@ export class Sheet {
     popOverlay(this.id);
     document.removeEventListener("keydown", this.onKey, true);
     this.root.interactiveChildren = false;
+    stir(); // Telegram's Back is no touch of the page: the fall is drawn at the full pace from its first frame
     const tl = gsap.timeline({ onComplete: () => this.dispose() });
     tl.to(this.box, { y: this.restY + this.h * M.hideK, duration: time.sheetOut, ease: ease.in }, 0);
     tl.to(this.dim, { alpha: 0, duration: time.sheetOut }, 0);

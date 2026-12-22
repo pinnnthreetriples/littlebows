@@ -19,6 +19,8 @@ let renderPaused = false;
 /** a scene where nothing moves for seconds (setRest) is drawn only so often then, ms */
 const REST_MS = 250;
 let resting: (() => boolean) | null = null;
+/** windows on the screen (keepDrawn) */
+let windows = 0;
 let drawnAt = 0;
 /** the pace while something decisive moves or a finger is on the screen; idle and resting paces (frames a second) */
 const ACTIVE_FPS = 60;
@@ -145,10 +147,15 @@ export function paceWhy(): { fps: number; holds: number; sinceTouchMs: number; s
   return { fps, holds, sinceTouchMs: Math.round(performance.now() - stirredAt), sceneQuiet: idleOk ? idleOk() : null, tweens };
 }
 
+/** The scene's picture may stand: it says so itself, and no window is over it (a scene knows only its own movement). */
+const atRest = (): boolean => windows === 0 && !!resting?.();
+
 function paceFor(now: number): number {
   if (frozen !== null) return ACTIVE_FPS;
-  if (renderPaused || resting?.()) return REST_FPS;
-  if (holds === 0 && idleOk && now - stirredAt > IDLE_AFTER_MS && idleOk() && !tweening(now)) return IDLE_FPS;
+  if (renderPaused || atRest()) return REST_FPS;
+  // a window over a scene that would rest: only the window's own loops move
+  const quiet = idleOk ?? (windows ? resting : null);
+  if (holds === 0 && quiet && now - stirredAt > IDLE_AFTER_MS && quiet() && !tweening(now)) return IDLE_FPS;
   return ACTIVE_FPS;
 }
 
@@ -178,7 +185,7 @@ function tick(): void {
   Ticker.system.update(now);
   Ticker.shared.update(now);
   for (let i = 0; i < systems.length; i++) systems[i](dt, now);
-  if (!renderPaused && !(resting?.() && now - drawnAt < REST_MS)) {
+  if (!renderPaused && !(atRest() && now - drawnAt < REST_MS)) {
     drawnAt = now;
     app.render();
   }
@@ -233,6 +240,20 @@ export function setRenderPaused(v: boolean): void {
 export function setRest(still: (() => boolean) | null): void {
   resting = still;
   stir();
+}
+/** A window is on the screen (from its first frame to its last): the picture is drawn although the scene under it stands. The scene's
+ *  own check (setRest) knows nothing of the window: «КАК ИГРАТЬ» of «Сапёр» was drawn 4 times a second from the middle of its rise
+ *  on, while every frame's work took 2 ms (2026-12-22). Returns the release: the picture without the window is drawn at once. */
+export function keepDrawn(): () => void {
+  windows++;
+  stir();
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    windows--;
+    drawnAt = 0;
+  };
 }
 export const isSleeping = (): boolean => sleeping;
 
