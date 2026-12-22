@@ -51,11 +51,10 @@ from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.deck import cards_json
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.play import PlayResult, result_of
-from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.pool import Pool, pool_of
 from shop_bot.services.games.prize import label_of, prize_name, prize_value_stars
-from shop_bot.services.games.reels.grid import lines
 from shop_bot.services.games.reels.terms import SWITCH as REELS
+from shop_bot.services.games.reels.view import reels_json
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
@@ -227,22 +226,6 @@ async def _held_json(uow: Uow, play: GamePlay, now: datetime) -> dict[str, Any]:
     return {"held": True, "cards": await cards_json(uow, play)}
 
 
-async def _reels_json(uow: Uow, play: GamePlay) -> dict[str, Any]:
-    """What a spin of «Барабаны» showed; nothing for a play of another game."""
-    spun = await uow.reels.spin(play.id)
-    if spun is None:
-        return {}
-    return {
-        "reels": {
-            "grid": spun.grid,
-            "lines": [{"path": line.path, "n": line.length} for line in lines(spun.grid)],
-            "kind": spun.kind,
-            "amount": spun.amount,
-            "paid": play.source == BOUGHT,
-        }
-    }
-
-
 async def play_json(
     uow: Uow, result: PlayResult, now: datetime | None = None, new_game: bool = False
 ) -> dict[str, Any]:
@@ -285,7 +268,7 @@ async def play_json(
     body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)
     body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars
     now = now or utc_now()
-    body |= await _reels_json(uow, play)
+    body |= await reels_json(uow, play)
     body |= await sale_json(uow, play, now)  # a discount's chests while they are offered
     return body | (await _held_json(uow, play, now) if waiting(play, now) else {})
 
