@@ -5,7 +5,6 @@
 // hat or in the nest. Its lights are made once, ahead (`Board.ready`); a flight only moves them.
 import { Container } from "pixi.js";
 import { warm } from "../../core/assets";
-import { settings } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { D2R } from "../../fx/curves";
 import { glow, rays } from "../../fx/textures";
@@ -143,8 +142,6 @@ export class Show extends Container {
     const burn = last ? L.win.meet.at + L.win.meet.time : end - at;
     tl.call(() => {
       this.back.visible = true;
-      // the weak phones draw one fan, the others two that turn against each other
-      this.fans.forEach((s, i) => (s.visible = i === 0 || settings().rays > S.fans.both));
     }, [], at - S.core.before);
     play(tl, this.core, S.core.track, at - S.core.before);
     this.fans.forEach((s, i) => {

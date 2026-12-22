@@ -22,13 +22,17 @@ import { openTrio } from "./trio";
 
 const stageOf = (L: Layout): { w: number; h: number } => ({ w: L.width, h: L.height - L.safe.top - L.safe.bottom });
 
+/** each waiting window holds the chest's pictures under a name of its own (the next window may come before the last is gone) */
+let waits = 0;
 /** While the window of a won video waits for its tap (games/wheel/win.ts): the chest's pictures come (asked for by the tap, they came
- *  after it, under the shade), and what is left to make of them before it opens is returned, a piece a step. */
-export async function openAhead(L: Layout, p: Prize): Promise<Step[]> {
-  await acquire("chest", "chestAhead", undefined, true);
-  release("chest", "chestAhead");
+ *  after it, under the shade), and what is left to make of them before it opens is returned, a piece a step. `free` is called when
+ *  the window is gone: pictures of a chest nobody opened leave the graphics card (7.4 MiB stood there for a minute, 2026-12-22);
+ *  an opened chest owns them by then, and they stay. */
+export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
+  const owner = `chestAhead${++waits}`;
+  await acquire("chest", owner, undefined, true);
   const { w, h } = stageOf(L);
-  return chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h);
+  return { steps: chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h), free: () => release("chest", owner, true) };
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night

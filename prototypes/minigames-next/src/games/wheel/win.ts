@@ -11,7 +11,7 @@ import { haptic } from "../../core/telegram";
 import { flare as flareTex, glow } from "../../fx/textures";
 import { acquire, tex } from "../../core/assets";
 import { cannon, confetti, Emitter, firework, fountain, popper, puff, salvo, scaled, sparks } from "../../fx/particles";
-import { blit, Painter } from "../../ui/pixi/painter";
+import { blit, Painter, pixelsOf } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { StarLine } from "../../ui/pixi/starLine";
 import { isRtlText, letterSize, Sticker, warmStickers } from "../../ui/pixi/sticker";
@@ -91,6 +91,9 @@ export class WinWindow {
   private done = false;
   /** what «ОТКРЫТЬ» shows next, in pieces: made while the window waits for the tap */
   private next: Step[] = [];
+  /** gives back the pictures held for it; the window is taken down */
+  private freeNext: (() => void) | null = null;
+  private gone = false;
   private resolve!: (a: WinAction) => void;
   readonly result: Promise<WinAction>;
   private tier: number;
@@ -181,7 +184,11 @@ export class WinWindow {
       this.H.s = from.s;
     }
     this.entrance();
-    if (p.kind === "video" || isSale(p)) void import("../chest/open").then((m) => m.openAhead(layout(), p)).then((q) => (this.next = q), () => undefined);
+    if (p.kind === "video" || isSale(p)) void import("../chest/open").then((m) => m.openAhead(layout(), p)).then(({ steps, free }) => {
+      if (this.gone) return free();
+      this.next = steps;
+      this.freeNext = free;
+    }, () => undefined);
   }
 
   private buildBody(): void {
@@ -644,6 +651,10 @@ export class WinWindow {
   }
 
   dispose(): void {
+    this.gone = true;
+    this.next = [];
+    this.freeNext?.();
+    this.freeNext = null;
     this.disc?.dispose();
     for (const s of this.stops) s();
     this.tl.kill();
@@ -751,7 +762,8 @@ const rayCache = new Map<string, Texture>();
 function roundRays(name: ArtName): Texture {
   let t = rayCache.get(name);
   if (t) return t;
-  const S = LK.if.k1;
+  // never finer than the picture itself (Low and Lite load it at 1x): the pixels over that were only memory
+  const S = Math.min(LK.if.k1, pixelsOf(name));
   const cv = document.createElement("canvas");
   cv.width = cv.height = S;
   const c = cv.getContext("2d")!;

@@ -200,9 +200,9 @@ export const sapperLook = {
     /** while it stands there it still comes nearer, slowly: never a stopped picture */
     near: { at: 0.05, k: 1.07 },
     core: { size: 340, color: "gold6", before: 0.06, end: 0.5, track: [[0, 0, { alpha: 0, k: 0.3 }], [0, 0.12, { alpha: 1, k: 1.15 }, out], [0.12, 0.3, { alpha: 0.7, k: 1 }, wave]] as Track },
-    /** two fans of light turning against each other; `both`: the quality's ray level over which the second is drawn */
+    /** two fans of light turning against each other */
     fans: {
-      on: 9, period: 24, tex: 256, both: 0.5, end: 0.45, list: [{ size: 470, color: "gold5", turn: 34 }, { size: 370, color: "night1", turn: -46 }],
+      on: 9, period: 24, tex: 256, end: 0.45, list: [{ size: 470, color: "gold5", turn: 34 }, { size: 370, color: "night1", turn: -46 }],
       track: [[0, 0, { alpha: 0, k: 0.25 }], [0, 0.26, { alpha: 0.85, k: 1 }, "back.out(1.6)"]] as Track,
     },
     rings: { size: 175, step: 0.07, track: [[0, 0, { alpha: 1, k: 0.5 }], [0, 0.4, { alpha: 0, k: 2.1 }, out]] as Track },

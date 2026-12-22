@@ -94,7 +94,7 @@ export const backdropLook = {
     { on: "portal", u: 0.013, v: 0.361, phase: 0.04 }, { on: "portal", u: 0.013, v: 0.402, phase: 0.123 }, { on: "portal", u: 0.013, v: 0.432, phase: 0.206 }, { on: "portal", u: 0.013, v: 0.462, phase: 0.289 }, { on: "portal", u: 0.013, v: 0.488, phase: 0.372 }, { on: "portal", u: 0.013, v: 0.522, phase: 0.455 }, { on: "portal", u: 0.013, v: 0.546, phase: 0.538 }, { on: "portal", u: 0.013, v: 0.577, phase: 0.621 }, { on: "portal", u: 0.013, v: 0.607, phase: 0.704 }, { on: "portal", u: 0.013, v: 0.642, phase: 0.787 },
     { on: "portal", u: 0.984, v: 0.361, phase: 0.04 }, { on: "portal", u: 0.984, v: 0.402, phase: 0.123 }, { on: "portal", u: 0.984, v: 0.432, phase: 0.206 }, { on: "portal", u: 0.984, v: 0.462, phase: 0.289 }, { on: "portal", u: 0.984, v: 0.488, phase: 0.372 }, { on: "portal", u: 0.984, v: 0.522, phase: 0.455 }, { on: "portal", u: 0.984, v: 0.546, phase: 0.538 }, { on: "portal", u: 0.984, v: 0.577, phase: 0.621 }, { on: "portal", u: 0.984, v: 0.607, phase: 0.704 }, { on: "portal", u: 0.984, v: 0.642, phase: 0.787 },
   ],
-  /** gold motes drifting in the spotlight (only on the high and ultra quality, never with reduced motion) */
+  /** gold motes drifting in the spotlight */
   fireflies: [
     { x: 0.16, y: 0.34, rx: 18, ry: 26, period: 11, size: 12, color: "gold5", phase: 0.1 },
     { x: 0.86, y: 0.26, rx: 22, ry: 20, period: 13, size: 10, color: "gold6", phase: 0.45 },
