@@ -1,5 +1,6 @@
-// The first-visit tutorial (owner 2026-12-15): three steps over the home, each one tap. 1 — the welcome window; 2 — the
-// wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the way into the secret room (the night slide's peek and pager jewel) lit, with what the room plays for and where a key comes from; its «ПОНЯТНО» only closes the tutorial (the player stays on the home). The dim
+// The first-visit tutorial (owner 2026-12-15): four steps over the home, each one tap. 1 — the welcome window, its list read point by point; 2 — the
+// wheel with its «КРУТИТЬ» lit and a hint beside it; 3 — the edge tab, the way to the secret room, lit with a hand that pokes it: the player taps it
+// and the home slides to the door (owner 2026-12-22); 4 — the door lit, with what the room plays for and where a key comes from; its «ПОНЯТНО» closes the tutorial and the home slides back to the wheel. The dim
 // over the home eats every tap (only the tutorial's own buttons answer); Telegram's Back and finishing the last
 // step set the device's «done» flag. What is lit comes from the home's live objects every frame, so the window follows a
 // resize and the wheels' moves. All of its look is design/parts/intro.ts.
@@ -17,7 +18,13 @@ import { markIntroDone } from "../../services/intro";
 import { t as tr } from "../../services/i18n";
 import { Card } from "./card";
 import { around, Lit, type Spot } from "./lit";
+import { TapHand } from "./tapHand";
+import { pressable } from "../pixi/kit";
 import { Welcome } from "./welcome";
+
+// what the home needs to open it, in the same late download
+export { introLook };
+export * as lit from "./lit";
 
 const I = introLook;
 
@@ -28,8 +35,12 @@ export interface IntroHooks {
   wheel(): Spot;
   /** makes sure the night slide (the secret room's wheel, a swipe from the day's) is there; false when it cannot */
   night(): Promise<boolean>;
-  /** its peek at the screen's edge and its pager jewel, live on the screen */
+  /** the edge tab, the way to it, live on the screen */
   nightSpot(): Spot | null;
+  /** slides the home to the door; false when it cannot */
+  toDoor(): Promise<boolean>;
+  /** the door on its slide */
+  doorSpot(): Spot | null;
   /** the tutorial is over: the home is free again */
   closed(): void;
 }
@@ -44,6 +55,9 @@ export class Intro {
   private lit = new Lit();
   private welcome: Welcome;
   private card: Card | null = null;
+  /** step 3: the hand that pokes the tab, and where a tap counts */
+  private hand: TapHand | null = null;
+  private zone: Container | null = null;
   private step = 0;
   private spot: (() => Spot | null) | null = null;
   /** the window's openness and the dim's darkness */
@@ -53,7 +67,6 @@ export class Intro {
   private stops: (() => void)[] = [];
   private tl: gsap.core.Timeline | null = null;
   private size = { w: 0, h: 0, res: 0 };
-  private placed = "";
 
   constructor(private hooks: IntroHooks) {
     this.welcome = new Welcome(
@@ -77,7 +90,7 @@ export class Intro {
     // what the checks read: the step, the lit window's box, the card's box (screen px)
     probeHook("intro", () => {
       const spot = this.spot?.() ?? null, c = this.card?.panelBox();
-      return { step: this.step, win: this.v.win, spot: spot && around(spot), card: c, shapes: spot };
+      return { step: this.step, point: this.welcome.point, win: this.v.win, spot: spot && around(spot), card: c, shapes: spot };
     });
     const W = I.welcome.in;
     this.tl = gsap.timeline();
@@ -94,7 +107,7 @@ export class Intro {
     this.lit.resize(l.width, l.height, res);
     this.root.hitArea = new Rectangle(0, 0, l.width, l.height);
     this.welcome.fit(l.width, l.safe.top + l.margin, l.height - l.safe.bottom - l.margin, l.margin);
-    this.placed = "";
+    this.card?.loose();
   }
 
   private frame = (dt: number, now: number): void => {
@@ -110,14 +123,21 @@ export class Intro {
     if (card && spot) {
       card.update(t);
       const b = around(spot);
-      const key = `${Math.round(b.x)}|${Math.round(b.y)}|${Math.round(b.w)}|${Math.round(b.h)}`;
-      if (key !== this.placed) {
-        this.placed = key;
+      if (card.moved(b)) {
         const l = layout();
         card.place(b, spot, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
+        this.aim(b, l.width);
       }
     }
   };
+
+  /** the hand's fingertip and the tap's zone follow the lit tab (at the right edge, or the left one for right-to-left) */
+  private aim(b: { x: number; y: number; w: number; h: number }, W: number): void {
+    if (!this.hand || !this.zone) return;
+    const H = I.hand, right = b.x + b.w / 2 > W / 2;
+    this.hand.point(b.x + b.w * (right ? H.at.x : 1 - H.at.x), b.y + b.h * H.at.y, right ? 1 : -1); // not-look: which way it points
+    this.zone.hitArea = new Rectangle(right ? b.x - H.reach.x : b.x, b.y, b.w + H.reach.x, b.h + H.reach.y);
+  }
 
   private async next(): Promise<void> {
     if (this.moving || this.ended) return;
@@ -126,6 +146,7 @@ export class Intro {
     try {
       if (this.step === 1) await this.toWheel();
       else if (this.step === 2) await this.toNight();
+      else if (this.step === 3) await this.toDoor();
     } finally {
       this.moving = false;
     }
@@ -133,31 +154,50 @@ export class Intro {
 
   /** the old step's words go (and its window closes), the new step's come */
   private async out(): Promise<void> {
-    this.placed = "";
+    // a step still coming stops where it is and goes from there: a quick tap is never lost
+    this.tl?.kill();
     const tl = (this.tl = gsap.timeline());
     const old = this.step === 1 ? this.welcome : this.card;
+    if (this.v.dim < 1) tl.to(this.v, { dim: 1, duration: I.dim.fade }, 0);
     if (old) tl.to(old, { alpha: 0, duration: I.card.out.duration, ease: I.card.out.ease }, 0);
+    if (this.hand) tl.to(this.hand, { alpha: 0, duration: I.card.out.duration, ease: I.card.out.ease }, 0);
     if (this.step > 1) tl.to(this.v, { win: 0, duration: I.card.out.duration, ease: I.card.out.ease }, 0);
     await tl;
+    this.dropHand();
     this.welcome.visible = false;
     this.card?.destroy({ children: true });
     this.card = null;
   }
 
-  private async into(text: string, button: string, onTap: () => void, spot: () => Spot | null): Promise<void> {
+  private dropHand(): void {
+    this.hand?.dispose();
+    this.zone?.destroy();
+    this.hand = this.zone = null;
+  }
+
+  private into(text: string, button: string | undefined, onTap: () => void, spot: () => Spot | null): void {
     if (this.ended) return;
-    const card = new Card(text, button, onTap);
+    const card = new Card(text, button, onTap, !button);
     card.alpha = 0;
     this.card = card;
     this.root.addChild(card);
     this.spot = spot;
-    this.placed = "";
+    if (!button) this.askTap(onTap);
     const C = I.card.in;
     const tl = (this.tl = gsap.timeline());
+    if (this.hand) tl.to(this.hand, { alpha: 1, duration: C.duration }, I.step.gap);
     tl.to(this.v, { win: 1, duration: I.window.open, ease: I.window.openEase }, I.step.gap);
     tl.to(card, { alpha: 1, duration: C.duration }, I.step.gap);
     tl.fromTo(card.body, { y: C.rise }, { y: 0, duration: C.duration, ease: C.ease }, I.step.gap);
-    await tl;
+  }
+
+  /** a step without a button: the player taps the lit object itself, and the hand shows it */
+  private askTap(onTap: () => void): void {
+    this.zone = new Container({ label: "introTap" });
+    pressable(this.zone, onTap, { scale: 1 });
+    this.hand = new TapHand();
+    this.hand.alpha = 0;
+    this.root.addChild(this.zone, this.hand);
   }
 
   private async toWheel(): Promise<void> {
@@ -165,7 +205,7 @@ export class Intro {
     void this.hooks.night().catch(() => false);
     await this.out();
     this.step = 2;
-    await this.into(tr("intro.wheel"), tr("intro.next"), () => void this.next(), () => this.hooks.wheel());
+    this.into(tr("intro.wheel"), tr("intro.next"), () => void this.next(), () => this.hooks.wheel());
   }
 
   private async toNight(): Promise<void> {
@@ -175,7 +215,17 @@ export class Intro {
     if (!ok) return void this.end();
     await this.out();
     this.step = 3;
-    await this.into(tr("intro.room"), tr("intro.ok"), () => void this.end(), () => this.hooks.nightSpot());
+    this.into(tr("intro.tap"), undefined, () => void this.next(), () => this.hooks.nightSpot());
+  }
+
+  /** the tab is tapped: the home slides to the door under the same dim (it never lightens between the steps), then the door is lit */
+  private async toDoor(): Promise<void> {
+    await this.out();
+    this.spot = null;
+    if (this.ended) return;
+    if (!(await this.hooks.toDoor().catch(() => false))) return void this.end();
+    this.step = 4;
+    this.into(tr("intro.room"), tr("intro.ok"), () => void this.end(), () => this.hooks.doorSpot());
   }
 
   /** closes the tutorial (any step): the flag is set, the dim goes, the home is free again */
@@ -198,6 +248,8 @@ export class Intro {
     probeHook("intro", null);
     this.tl?.kill();
     gsap.killTweensOf([this.root, this.v, this.welcome, this.welcome.scale]);
+    this.dropHand();
+    this.welcome.still();
     this.lit.dispose();
     this.root.destroy({ children: true, context: true });
   }

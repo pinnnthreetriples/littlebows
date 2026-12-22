@@ -40,7 +40,6 @@ export class Coach {
   private ended = false;
   private tl: gsap.core.Timeline | null = null;
   private res = 0;
-  private placed = "";
 
   constructor(private hooks: CoachHooks) {
     this.root.eventMode = "none";
@@ -93,7 +92,7 @@ export class Coach {
     this.res = res;
     this.lit.resize(l.width, l.height, res);
     this.root.hitArea = new Rectangle(0, 0, l.width, l.height);
-    this.placed = "";
+    this.card?.loose();
   }
 
   update(now: number): void {
@@ -105,9 +104,8 @@ export class Coach {
     const card = this.card;
     if (!card || !spot) return;
     card.update(t);
-    const b = around(spot), key = `${Math.round(b.x)}|${Math.round(b.y)}|${Math.round(b.w)}|${Math.round(b.h)}`;
-    if (key === this.placed) return;
-    this.placed = key;
+    const b = around(spot);
+    if (!card.moved(b)) return;
     const l = layout();
     card.place(b, spot, l.width, l.safe.top + I.card.edge, l.height - l.safe.bottom - I.card.edge, l.margin);
   }
@@ -118,7 +116,6 @@ export class Coach {
     this.tl?.kill(); // a step still going ends now (its card is dropped)
     this.step = step;
     this.spot = spot;
-    this.placed = "";
     // the first step lets the taps through (any hat takes the first one); the second takes them all but its button's
     this.root.eventMode = button ? "static" : "none";
     if (button) pushOverlay("modal", "sapperCoach", () => void this.end());

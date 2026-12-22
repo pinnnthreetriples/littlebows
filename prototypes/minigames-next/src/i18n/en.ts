@@ -168,6 +168,7 @@ const en: Messages = {
   "intro.go": "LET'S GO",
   "intro.wheel": "Spin the wheel to win videos. Sell a video to get a *key* to the room where *stars* are drawn.",
   "intro.next": "NEXT",
+  "intro.tap": "The *secret room*, where you can win _stars_. Tap here!",
   "intro.room": "The secret room. Only *stars* are at stake. Entry is by *key*: you get one for a sold video.",
   "intro.ok": "GOT IT",
   "trio.title": "PICK A CHEST",

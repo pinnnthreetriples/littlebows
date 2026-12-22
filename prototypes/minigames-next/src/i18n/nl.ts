@@ -168,6 +168,7 @@ const nl: Messages = {
   "intro.go": "AAN DE SLAG",
   "intro.wheel": "Draai aan het rad en win video's. Verkoop een video en krijg een *sleutel* voor de kamer waar *sterren* worden verloot.",
   "intro.next": "VERDER",
+  "intro.tap": "De *geheime kamer*, waar je _sterren_ kunt winnen. Tik hier!",
   "intro.room": "De geheime kamer. Er staan alleen *sterren* op het spel. Toegang met een *sleutel*: die krijg je voor een verkochte video.",
   "intro.ok": "BEGREPEN",
   "trio.title": "KIES EEN KIST",

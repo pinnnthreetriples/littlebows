@@ -66,8 +66,7 @@ import { MoreCards } from "./homeMore";
 import { OfferPlate } from "./offerPlate";
 import { toast } from "../ui/dom/toast";
 import type { Intro } from "../ui/intro/intro";
-import { box, ring, type Spot } from "../ui/intro/lit";
-import { introLook } from "../design/parts/intro";
+import type { Spot } from "../ui/intro/lit";
 import { withdrawLook } from "../design/parts/withdraw";
 import { introWanted, markIntroDone } from "../services/intro";
 import { skipWhenClear } from "../ui/pixi/clear";
@@ -1764,20 +1763,32 @@ class Home implements Scene {
     this.introTried = true;
     if (!(await introWanted().catch(() => false))) return;
     // the tutorial's code is a piece of its own: only a newcomer downloads it, while the home's entrance plays
-    const [{ Intro }] = await Promise.all([import("../ui/intro/intro"), new Promise<void>((r) => gsap.delayedCall(introLook.openDelay, r))]);
+    // (its look and its shapes come with it: nothing of it is in the first download)
+    const asked = performance.now();
+    const { Intro, introLook, lit } = await import("../ui/intro/intro");
+    await new Promise<void>((r) => gsap.delayedCall(Math.max(0, introLook.openDelay - (performance.now() - asked) / 1000), r));
     // a deck waiting, a game under way or another screen: the tutorial stays out of the way (the flag is not set)
     if (activeScene() !== this || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return;
     const W = introLook.window;
     this.intro = new Intro({
       parent: this.root,
-      wheel: () => this.wheelSpot(W.padWheel, W.pad),
+      wheel: () => this.wheelSpot(lit, W.padWheel, W.pad),
       night: async () => (void this.maybeNight(), true),
       nightSpot: () => {
         const spots = this.night ? this.night.spots() : this.tabSpots();
-        return spots.length ? spots.map((r) => box(r, W.padNight)) : null;
+        return spots.length ? spots.map((r) => lit.box(r, W.padTab)) : null;
       },
+      toDoor: async () => {
+        const n = await this.maybeNight(true);
+        if (!n || activeScene() !== this) return false;
+        await n.goTo(1);
+        return true;
+      },
+      doorSpot: () => (this.night ? [lit.arch(this.night.doorSpot(), W.padDoor)] : null),
       closed: () => {
         this.intro = null;
+        // the player starts at the wheel
+        if (this.night && !this.night.atDay) void this.night.goTo(0);
       },
     });
     this.intro.open();
@@ -1793,10 +1804,10 @@ class Home implements Scene {
   }
 
   /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled) */
-  private wheelSpot(padRim: number, padTicket: number): Spot {
+  private wheelSpot(lit: typeof import("../ui/intro/lit"), padRim: number, padTicket: number): Spot {
     const c = this.wheel.root.getGlobalPosition(), a = this.badgeBody.getBounds(), g = this.badgeTag.getBounds();
     const x = Math.min(a.x, g.x), y = Math.min(a.y, g.y), b = { x, y, width: Math.max(a.x + a.width, g.x + g.width) - x, height: Math.max(a.y + a.height, g.y + g.height) - y };
-    return [ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
+    return [lit.ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), lit.box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
   }
 
   /** The way into the room, the tap on the door with a key: the

@@ -168,6 +168,7 @@ const pl: Messages = {
   "intro.go": "JEDZIEMY",
   "intro.wheel": "Kręć kołem i wygrywaj wideo. Sprzedaj wideo i dostań *klucz* do pokoju, w którym losuje się *gwiazdki*.",
   "intro.next": "DALEJ",
+  "intro.tap": "*Tajny pokój*, w którym możesz wygrać _gwiazdki_. Dotknij tutaj!",
   "intro.room": "Tajny pokój. Do wygrania są tylko *gwiazdki*. Wejście na *klucz*: dostajesz go za sprzedane wideo.",
   "intro.ok": "ROZUMIEM",
   "trio.title": "WYBIERZ SKRZYNIĘ",

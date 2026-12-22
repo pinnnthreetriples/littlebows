@@ -168,6 +168,7 @@ const fr: Messages = {
   "intro.go": "C'EST PARTI",
   "intro.wheel": "Fais tourner la roue pour gagner des vidéos. Vends une vidéo et reçois une *clé* pour la salle où l'on tire des *étoiles*.",
   "intro.next": "SUITE",
+  "intro.tap": "La *salle secrète*, où tu peux gagner des _étoiles_. Appuie ici !",
   "intro.room": "La salle secrète. Seules des *étoiles* sont en jeu. On y entre avec une *clé* : on la reçoit pour une vidéo vendue.",
   "intro.ok": "COMPRIS",
   "trio.title": "CHOISIS UN COFFRE",
