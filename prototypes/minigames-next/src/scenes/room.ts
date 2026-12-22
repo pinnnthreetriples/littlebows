@@ -29,6 +29,7 @@ import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
 import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWallet, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
 import { WindowOpened } from "./roomWindow";
+import { runAhead, type Step } from "../core/ahead";
 import { withdrawLook } from "../design/parts/withdraw";
 import { glow } from "../fx/textures";
 import { ApiError, dev, wording } from "../services/api";
@@ -111,6 +112,9 @@ class Room implements Scene {
    *  the room is shown, and no spin or hint while it plays */
   private openNow = false;
   private opening: WindowOpened | null = null;
+  /** its making, a few steps a frame while the portal lets the player in (core/ahead.ts) */
+  private openSteps: Step[] = [];
+  private openReady: WindowOpened | null = null;
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
@@ -234,6 +238,7 @@ class Room implements Scene {
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
+    (this.opening ?? this.openReady)?.place(W, H);
   }
 
   /** «?» at the margin across from the arrow, the wallet beside it, as in «Сапёр» (scenes/sapper.ts placeWallet): on a screen too
@@ -297,12 +302,18 @@ class Room implements Scene {
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
     // the server is told the room was opened: the first time with a key it starts the window of the withdrawal
     let gone = false;
-    void enterRoom().then((now) => void (this.openNow = now && !gone));
+    void enterRoom().then((now) => {
+      if (!now || gone) return;
+      this.openNow = true;
+      this.makeWindow();
+    });
     this.stops.push(() => {
       gone = true;
       this.openNow = false;
       this.opening?.dispose();
-      this.opening = null;
+      this.openReady?.dispose();
+      this.opening = this.openReady = null;
+      this.openSteps.length = 0;
     });
     this.frame(0, performance.now());
     // demo ?auto=room: the room's wheel spins by itself once the portal has let the room in (and again after each window)
@@ -363,7 +374,8 @@ class Room implements Scene {
     this.turbo.update(S, t, dt, W, this.L.height);
     this.backBtn.renderable = !this.turbo.plaqueUp;
     // «ОКНО ОТКРЫТО» once the room is shown (the portal's light gone, the UI in) and nothing covers it
-    if (this.openNow && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
+    if (this.openSteps.length) runAhead(this.openSteps);
+    else if (this.openNow && this.openReady && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
     this.opening?.update(t);
     const waiting = !this.opening && !this.openNow && !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     // no hint over a sheet, the win window or a scene change
@@ -382,11 +394,18 @@ class Room implements Scene {
     this.win?.update(dt, now);
   };
 
-  private openWindow(): void {
-    this.openNow = false;
+  private makeWindow(): void {
     const chip = this.wallet.second, at = () => chip.toGlobal({ x: chip.w / 2, y: HL.starsChip.h / 2 });
-    const o = (this.opening = new WindowOpened({ days: getWithdraw().days, w: this.L.width, h: this.L.height, target: at, flash: () => this.flashStars(at()), fx: this.front, more: () => void openWithdraw() }));
-    this.root.addChild(o);
+    this.openReady = new WindowOpened({ days: getWithdraw().days, target: at, flash: () => this.flashStars(at()), fx: this.front, more: () => void openWithdraw() });
+    this.openReady.place(this.L.width, this.L.height);
+    this.openSteps = this.openReady.steps();
+  }
+
+  private openWindow(): void {
+    const o = (this.opening = this.openReady!);
+    this.openNow = false;
+    this.openReady = null;
+    this.root.addChildAt(o, this.root.getChildIndex(this.front));
     void o.play().then(() => {
       if (this.opening === o) this.opening = null;
     });

@@ -6,34 +6,50 @@ import { cta, ease, space, time } from "../tokens";
 export const withdrawLook = {
   /** the last day's sheet on the home: while the home is busy (the tutorial, a spin, a deck, the chests) it looks again every `retry` s */
   ask: { retry: time.xlong4 },
-  /** «ОКНО ОТКРЫТО» (scenes/roomWindow.ts): the room's first moment of a new window, about 3 s. Places are px of a box
-   *  `box` big round the screen's middle (smaller screens draw it smaller); `at` are seconds from its start:
-   *  0–0.4 the room darkens; 0.4–1.2 the ribbon falls in from above and «21» is stamped together with «ДЕНЬ» under it;
-   *  1.2–2.0 the ring of the window's days lights star by star, the first one green (today); 2.0–2.6 two lines rise in;
-   *  2.4 «ПОДРОБНЕЕ» pops in and it waits (`more.hold` s at most, or a tap); then it all shrinks into the stars chip of the
-   *  room's header, which flashes once, and «ПОДРОБНЕЕ» opens the sheet of the withdrawal with its terms. A tap before the
-   *  wait ends it at once (after `skip` s). */
+  /** «ОКНО ОТКРЫТО» (scenes/roomWindow.ts): the room's first moment of a new window, made of one thing, a jewelled medallion that
+   *  counts the window's days. Places are px of a box `box` big round the screen's middle (smaller screens draw it smaller); `at` are
+   *  seconds from its start:
+   *  0–0.5 the room darkens and a gold star falls into the middle; 0.5 it bursts, and the medallion comes out of the flash
+   *  spinning as a coin; 1.0 the silver sun opens behind it and the ribbon falls on; 1.3–2.4 the lamps of its rim light one by
+   *  one, a lamp a day, while the number counts with them; 2.4 the number lands, every lamp flashes; then the date and
+   *  «ПОДРОБНЕЕ» rise. It waits (`more.hold` s at most, or a tap); then the coin spins into the stars chip of the room's
+   *  header, which flashes. A tap before the wait ends it at once (after `skip` s). */
   open: {
-    /** quality levels that show only the words coming and going: no particles, no ring, no rays */
-    lite: ["low", "lite"],
-    box: { w: 360, h: 540 },
+    /** quality levels without the rays and the sparks; the medallion itself is the same on every phone */
+    lite: ["lite"],
+    box: { w: 372, h: 590 },
     skip: 0.6,
-    dim: { color: "ink6", alpha: 0.88, duration: time.long1 },
-    ribbon: { y: -222, from: -520, at: 0.4, duration: time.xlong2, ease: ease.popStrong, turn: -9, scale: 0.92, sway: { deg: 1.4, period: time.loop10 } },
-    /** the big number: the display letters `zoom` times their size (drawn at that size, on their own canvas) */
-    num: { y: -16, zoom: 2.2, at: 0.5, each: 0.12, from: 2.4 },
-    day: { y: 46, at: 0.95, duration: time.medium4, from: 0.4 },
-    /** the light behind the number and the slow rays */
-    halo: { size: 330, at: 0.4, duration: time.xlong2, lo: 0.85, hi: 1.05, period: time.loop7 },
-    rays: { size: 420, alpha: 0.5, period: 24 },
-    /** the ring of the window's days: radius, a star's size; each lights `span`/days after the one before, popping from `pop` */
-    ring: { r: 112, star: 18, at: 1.2, span: 0.8, pop: 2.2, duration: time.medium3, ease: ease.popStrong, first: "green4", glow: { size: 54, tint: "green5", alpha: 0.95 } },
-    sparks: { n: 22, power: 1.2 },
-    lines: { y: 150, gap: 30, at: 2.0, duration: time.medium4, rise: 14 },
-    /** everything shrinks to `to` and flies into the stars chip; the ribbon goes up */
-    /** «ПОДРОБНЕЕ»: a capsule under the lines; the moment waits for a tap from `at` + its pop, `hold` s at most */
-    more: { y: 222, at: 2.4, duration: time.medium3, from: 0.6, hold: 6 },
-    fly: { at: 2.8, duration: time.long4, to: 0.06, ease: ease.inStrong, ribbonUp: -120 },
+    dim: { color: "ink6", alpha: 0.84, duration: time.long1 },
+    /** the medallion's middle; it floats `float` px up and down */
+    y: -34, float: { px: 4, period: time.loop10 },
+    /** the falling star: from `from` over the medallion's middle, its tail of light over it */
+    star: { size: 58, from: -430, duration: 0.5, turn: 220, ease: ease.in, tail: { w: 46, h: 260, tint: "gold5", alpha: 0.75 } },
+    /** the flash it makes, the wave of light that runs from it, the sparks */
+    burst: { at: 0.48, glow: { size: 460, tint: "gold5", duration: time.xlong2 }, wave: { tint: "gold5", from: 90, to: 560, alpha: 0.8, duration: time.xlong2, ease: ease.outStrong }, sparks: 18, power: 1.25 },
+    /** the coin: it comes out `from` small and turns `turns` times round its upright axis */
+    dial: { size: 262, at: 0.5, duration: 1.15, from: 0.25, turns: 2, ease: ease.outStrong, pop: ease.pop, edge: 0.04, shade: { size: 330, alpha: 0.75 } },
+    /** the silver sun behind it opens from `from` of its size, then turns once in `period` s */
+    sun: { size: 356, at: 0.95, duration: 0.9, from: 0.6, turn: -75, ease: ease.pop, period: 70 },
+    /** the light behind it all and the slow rays */
+    halo: { size: 520, at: 0.6, duration: time.xlong2, alpha: 0.95, lo: 0.92, hi: 1.05, period: time.loop7 },
+    rays: { size: 640, alpha: 0.42, period: 30 },
+    /** the rim's lamps, one a day: on a circle `r`; `size` at most, `share` of the room each has. They light over `span` s, the last
+     *  ones slower (`slow`); the lit one swells from `pop` with a flash `glow` big; a tap in the phone every `tick` lamps. Then a
+     *  light runs round them: each breathes down to `lo`, `waves` waves on the circle */
+    lamps: { r: 113.5, size: 25, share: 0.8, at: 1.3, span: 1.1, slow: 1.3, pop: 1.7, duration: time.medium3, tick: 3, glow: { size: 62, alpha: 0.9 }, lo: 0.3, waves: 3, period: 2.4 },
+    /** the number (the display letters `zoom` times their size) and its word, on the dark glass (`fit`: its width there) */
+    num: { y: -13, zoom: 2.15, fit: 158, in: 0.2, land: 1.32, duration: time.xlong2, ease: ease.spring },
+    day: { y: 45, zoom: 1.12, fit: 140, duration: time.medium3 },
+    /** all of it is lit: every lamp and the glass flash once; the number shines again every `shine` s */
+    whole: { glow: { size: 380, tint: "gold5", alpha: 0.9 }, duration: time.xlong1, bump: 1.07, sparks: 3, from: 9, power: 0.9, shine: 3.2 },
+    /** glints on the gold and on the sun's rays */
+    glints: [{ x: -92, y: -96, size: 44, lag: 0 }, { x: 128, y: 74, size: 36, lag: -1.3 }, { x: -146, y: 62, size: 30, lag: -2.1 }],
+    ribbon: { y: -206, from: -560, at: 1.0, duration: time.xlong2, ease: ease.pop, turn: -7, scale: 0.94, sway: { deg: 1.2, period: time.loop10 } },
+    /** «ВЫВОД С 12 ЯНВАРЯ» and «ПОДРОБНЕЕ», `after` the number has landed */
+    date: { y: 176, zoom: 1.25, after: 0.25, duration: time.medium4, rise: 16 },
+    more: { y: 238, w: 230, after: 0.4, duration: time.medium4, from: 0.7, hold: 8 },
+    /** the way into the stars chip: the words go in `words` s, the coin turns `turns` times and flies in an arc */
+    fly: { words: time.medium2, duration: 0.7, to: 0.09, turns: 1, easeX: ease.in, easeY: ease.inStrong, shrink: ease.inOut, fade: 0.12, ribbonUp: -140 },
     /** the chip's flash: a gold light over it and a bump */
     flash: { glow: 150, tint: "gold5", duration: time.long3, bump: 1.22, sparks: 10 },
   },
