@@ -11,7 +11,8 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
                           withdraw_days and withdraw_min (the stars withdrawal's window and least
                           balance: both or none; withdraw.py), top_deposit and free_cap (the
                           stars a player must have bought to win the big sectors, and the
-                          biggest sector the others win: both or none; room.py)}
+                          biggest sector the others win: both or none; room.py),
+                          the four gift_* of gifts.py SETTINGS: all or none}
                          -> room_wheel_json as saved; a refusal is {"message"} with 400 and
                             writes nothing"""
 
@@ -19,6 +20,7 @@ from aiohttp import web
 
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import room_editor
+from shop_bot.services.games.gifts import SETTINGS as GIFTS
 from shop_bot.services.i18n import t
 from shop_bot.webapp.api import BAD_REQUEST, body_of
 from shop_bot.webapp.keys import UOW
@@ -36,15 +38,18 @@ async def get_room(request: web.Request) -> web.Response:
 async def put_room(request: web.Request) -> web.Response:
     uow, body = request[UOW], await body_of(request)
     given, gated = set(body) & set(WITHDRAW), set(body) & set(GATE)
+    gifted = set(body) & set(GIFTS)
     whole = given in (set(), set(WITHDRAW)) and gated in (set(), set(GATE))
-    if set(body) - {PRICE, *WITHDRAW, *GATE} != FIELDS or not whole:
+    whole = whole and gifted in (set(), set(GIFTS))
+    if set(body) - {PRICE, *WITHDRAW, *GATE, *GIFTS} != FIELDS or not whole:
         raise Notice(t(BAD_REQUEST))
     sectors = room_editor.check_sectors(body["sectors"])
     price = room_editor.check_price(body[PRICE]) if PRICE in body else None
     packs = room_editor.check_packs(body["packs"])
     window = room_editor.check_withdraw(*(body[key] for key in WITHDRAW)) if given else None
     gate = room_editor.check_gate(*(body[key] for key in GATE)) if gated else None
-    await room_editor.save_room_wheel(uow, sectors, price, packs, window, gate)
+    gifts = room_editor.check_gifts([body[key] for key in GIFTS]) if gifted else None
+    await room_editor.save_room_wheel(uow, sectors, price, packs, window, gate, gifts)
     return web.json_response(await room_editor.room_wheel_json(uow))
 
 

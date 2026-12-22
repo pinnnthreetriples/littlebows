@@ -152,11 +152,19 @@ export interface ServerState {
   wins_feed?: ServerWin[];
   /** the withdrawal of stars: its window (older servers leave it out) */
   withdraw?: ServerWithdraw;
+  /** the gifts for the stars spent (older servers leave them out: the home shows no such cards) */
+  gifts?: ServerGifts;
   /** the server takes the game's error reports (SENTRY_GAME_DSN set; services/errors.ts) */
   reports?: boolean;
   /** the server takes the game's analytics events (POSTHOG_KEY set; services/events.ts) */
   events?: boolean;
 }
+export type GiftKind = "super" | "full";
+export type GiftState = "save" | "ready" | "taken";
+/** A gift for the stars spent in the games (services/games/gifts.py): its `goal` in stars, `count` videos of «super» (else 0),
+ *  `url` of the archive once «full» is taken. */
+export interface ServerGift { kind: GiftKind; goal: number; count: number; state: GiftState; url: string | null }
+export interface ServerGifts { spent: number; items: ServerGift[] }
 export type WithdrawState = "none" | "run" | "ready";
 /** The window of the withdrawal: its state, seconds `left` until it opens, the owner's `days` and `min`, the stars that can be
  *  taken out now (`available`, the whole balance when ready), `ask`: the last day's window is still to be shown. */
@@ -185,6 +193,8 @@ export interface Play {
   /** the videos' shop price in stars (0: none, the dollars are shown); older servers leave it out */
   price_stars?: number; tries: number; rarity: number; params?: { segment?: number; /** «Сапёр»: the sectors the hats show, in order (the last of a bomb is its «Пусто») */ reveal?: number[]; bomb?: boolean };
   sector: number | null; stars_balance: number; held?: boolean;
+  /** the stars spent on plays in all, this one too (services/games/gifts.py); older servers leave it out */
+  gifts_spent?: number;
   /** `peek`: the address of the video's blurred piece (a frame sheet the bot cut from it), null: none (games/chest/peek.ts) */
   cards?: { id: number; name: string; peek?: string | null }[];
   /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */

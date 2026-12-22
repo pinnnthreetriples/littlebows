@@ -124,6 +124,8 @@ export interface EditorState extends Settings {
   games: GameInfo[];
   scenarios: Scenario[];
 }
+/** the most videos «СУПЕР-ПРИЗ» gives (room_editor.py GIFT_VIDEOS_MAX) */
+export const GIFT_VIDEOS_MAX = 500;
 export interface RoomLimits {
   stars_max: number;
   weight_max: number;
@@ -144,6 +146,13 @@ export interface RoomState {
   /** the stars a player must have bought in all to win the big sectors, and the biggest sector the others win (0: no limit) */
   top_deposit: number;
   free_cap: number;
+  /** the gifts for the stars spent (services/games/gifts.py): the goals (0: no such gift), the videos of «СУПЕР-ПРИЗ», the
+   *  tariff whose link «ПОЛНЫЙ ДОСТУП» gives (0: none chosen, the gift is hidden) and the ones to choose from */
+  gift_super_stars: number;
+  gift_super_videos: number;
+  gift_full_stars: number;
+  gift_full_tariff: number;
+  gift_tariffs: { id: number; name: string }[];
   limits: RoomLimits;
 }
 
