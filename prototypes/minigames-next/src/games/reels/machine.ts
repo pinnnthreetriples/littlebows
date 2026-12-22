@@ -455,6 +455,7 @@ export class Machine {
     const { sale, desk, wind, counter } = this.stage;
     await wind.handsOff();
     desk.sleep(true);
+    this.stage.sink(true);
     this.h.staged(true);
     // the sign says the percent: the counter folds, so that it is not said twice
     counter.say([]);

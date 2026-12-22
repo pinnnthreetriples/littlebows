@@ -36,9 +36,9 @@ export function run(o: Runner, dt: number, top: number, low: number): void {
   if (o.gait === "dart") {
     o.beat -= dt;
     if (o.beat <= 0) {
-      // far enough to be seen going: over to the other half
-      const half = o.x < W / 2 ? 1 : 0;
-      aim(o, between(left + (half * (right - left)) / 2, left + ((half + 1) * (right - left)) / 2), between(Math.max(roof, o.y - R.dart.climb), Math.min(floor, o.y + R.dart.climb)));
+      // far enough to be seen going, towards the other half
+      const way = o.x < W / 2 ? 1 : -1;
+      aim(o, Math.max(left, Math.min(right, o.x + way * between(R.dart.far[0], R.dart.far[1]))), between(Math.max(roof, o.y - R.dart.climb), Math.min(floor, o.y + R.dart.climb)));
     }
     const k = 1 - Math.exp(-R.dart.k * dt), x = o.x + (o.goX - o.x) * k;
     o.vx = dt > 0 ? (x - o.x) / dt : 0;
