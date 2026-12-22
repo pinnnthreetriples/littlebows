@@ -36,7 +36,7 @@ export class Counter extends Container {
       this.addChild(bg);
       this.slots.push({ bg, open: i ? 0 : 1, from: 0, goal: i ? 0 : 1, t: 1, x: 0, glyph: 0, drop: 1 });
     }
-    this.icons = { video: spr("ic_video"), key: spr("nt_key") };
+    this.icons = { video: spr("rl_fm_video"), key: spr("nt_key") };
     this.addChild(this.digits, this.icons.video, this.icons.key);
     this.icons.video.visible = this.icons.key.visible = false;
     this.count = 1;
