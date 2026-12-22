@@ -11,6 +11,8 @@ import { go, home, installTelegram, json, mockServer, openGame, settle, stateBod
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
 const SPAN = 1500;
+/** and at least this many frames drawn in it, however slow the runner */
+const FRAMES = 6;
 interface Probe { depth(): number; busy(): boolean; hook(n: string): { hats: { x: number; y: number }[]; made: boolean } | undefined; stage(): Node }
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 type Cost = { open: Opening; over: number };
@@ -125,7 +127,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   await markAtOpening(page);
   await tapLabel(page, card);
   await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-  const open = await take(page, SPAN);
+  const open = await take(page, SPAN, FRAMES);
   return { open, over: (await draws(page)) - alone };
 }
 
@@ -135,7 +137,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page, 2);
     await tapText(page, /^САПЁР$/);
     await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
-    const open = await take(page, SPAN);
+    const open = await take(page, SPAN, FRAMES);
     // the stack grows before the way from the home is over (core/nav.ts `go`): on a slow runner the wipe still drew the home
     // under it after SPAN (CI 2026-12-21: 60 draw calls), so the screen is counted once the way is over and it stands
     await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
@@ -156,7 +158,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page);
     await tapLabel(page, "help");
     await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN);
+    const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
   "sapper-almost": async (page) => {
@@ -174,7 +176,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const [x, y] = (await hats())[4];
     await page.mouse.click(x, y);
     await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN);
+    const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
   "room-window": async (page) => {
@@ -195,7 +197,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page, 2);
     await go(page, "room");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
-    const open = await take(page, SPAN);
+    const open = await take(page, SPAN, FRAMES);
     await settle(page);
     const withIt = await draws(page);
     await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
@@ -209,7 +211,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page);
     await tapLabel(page, "help");
     await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN);
+    const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
   "room-rules-page": async (page) => {
@@ -221,7 +223,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await markAtOpening(page);
     await tapText(page, /^ДАЛЬШЕ$/);
     await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN);
+    const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
   "prize-super": (page) => prize(page, "superPrize"),
@@ -272,7 +274,7 @@ for (const o of OPENINGS) {
     const { open, over } = await DRIVERS[o.id](page);
     const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, the picture stood ${open.stoodMs} ms`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
-    expect(open.frames, "frames were drawn while it opened").toBeGreaterThan(5);
+    expect(open.frames, "frames were drawn while it opened").toBeGreaterThanOrEqual(FRAMES);
     expect.soft(open.stoodMs, `${line}\nms the picture stood while it opens: the scene under it rests (core/loop.ts keepDrawn)`).toBeLessThanOrEqual(STOOD_MS);
     expect.soft(open.canvases, `${line}\ncanvases made while it opens: a picture baked or a text drawn at the tap. Make it ahead (src/core/ahead.ts)`).toBeLessThanOrEqual(o.budget.canvases);
     expect.soft(open.uploadPx, `${line}\npixels sent to the graphics card while it opens: send them ahead (warm) and keep them through park`).toBeLessThanOrEqual(Math.round(o.budget.uploadMp * 1e6));

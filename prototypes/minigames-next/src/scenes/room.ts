@@ -204,8 +204,8 @@ class Room implements Scene {
     this.vig.anchor.set(0.5);
     this.vig.alpha = 0;
     skipWhenClear(this.vig);
-    // the tap hint's ring is first drawn a moment later, in the frames in which «?» may be opening
-    this.rulesQ.push(() => warm([ring().source]));
+    // the hints' ring and the swipe's line are first drawn a moment later, in the frames in which «?» may be opening
+    this.rulesQ.push(() => warm([ring().source, this.swipeHint.lineSource]));
     roomRulesAhead(this.rulesQ);
     this.root.addChild(this.sky, this.clouds[0], this.burst, this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.vig, this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer);
     wireTurbo(this.turbo, this.wheel);
@@ -337,6 +337,11 @@ class Room implements Scene {
       gsap.delayedCall(HL.timing.showDelay, auto);
       this.stops.push(() => gsap.killTweensOf(auto));
     }
+  }
+
+  /** as on the wheel: a spin is seen to its end (left in the middle, its window came up in a room nobody was in) */
+  holdsBack(): boolean {
+    return this.busy;
   }
 
   /** the way home: back through the portal (once its pictures are in), else the shared transition */
