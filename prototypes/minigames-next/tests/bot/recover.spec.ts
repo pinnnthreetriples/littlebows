@@ -100,13 +100,13 @@ test("WebGL context lost and never restored: the page reloads via /next/ after t
  * 30 s it shows the «no connection» screen instead of reloading again. */
 async function failsTwice(page: Page, open: () => Promise<void>): Promise<void> {
   const reloads = entries(page);
-  // the page is on /next/ already: wait for the NEW load of it, not for the URL (it matches before the reload)
-  const back = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).pathname === "/next/", { timeout: 20_000 });
+  // the page is on /next/ already and loaded: wait for the NEW page's own load. Its request, the address and the load state all hold
+  // while the old page still stands, and a look at it then is cut off by the change of pages (CI 2026-12-22)
+  const back = page.waitForEvent("load", { timeout: 30_000 });
   await open();
   await expect.poll(() => reloads.length, { timeout: 10_000, message: "a reload via /next/" }).toBe(1);
   expect(new URL(reloads[0]).search).toBe(QUERY);
   await back;
-  await page.waitForLoadState("load");
   expect(new URL(page.url()).hash).toBe(HASH);
   await home(page);
   await open();

@@ -14,6 +14,11 @@ const SPAN = 1500;
 interface Probe { depth(): number; busy(): boolean; hook(n: string): { hats: { x: number; y: number }[]; made: boolean } | undefined; stage(): Node }
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 type Cost = { open: Opening; over: number };
+/** After the way in the window is watched on, past every pause a scene waits for before it lets its picture stand (0.8 s of «Сапёр»,
+ *  1.8 s of core/loop.ts), then as it falls by Telegram's Back (no finger on the page, which would wake the picture). */
+const STANDS = 2500, FALLS = 200;
+/** The idle pace (30 frames a second) skips every other refresh; two in a row and more is a picture that stands. */
+const UNDRAWN = 1;
 
 const has = (page: Page, text: string) => async () => (await texts(page)).some((t) => t.text === text);
 const quiet = (page: Page) => page.evaluate(() => !(window as unknown as { __probe: Probe }).__probe.busy());
@@ -118,12 +123,31 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
 };
 
+// The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a
+// second), while the loop went on ticking 60 times a second with 2 ms of work, so everything timed here looked perfect.
+test("«КАК ИГРАТЬ» is drawn all the time it is on the screen", async ({ page }) => {
+  await sapper(page);
+  await markAtOpening(page, 2);
+  await tapText(page, /^САПЁР$/);
+  await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
+  const stands = await take(page, STANDS);
+  await mark(page);
+  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  const falls = await take(page, FALLS);
+  expect(stands.frames, "the loop ticked").toBeGreaterThan(10);
+  expect.soft(stands.undrawn, "frames in a row without a picture while the window rises and stands").toBeLessThanOrEqual(UNDRAWN);
+  expect.soft(falls.undrawn, "frames in a row without a picture while the window falls").toBeLessThanOrEqual(UNDRAWN);
+  // and with the window gone the still scene rests again (the phone's heat)
+  await expect.poll(async () => (await mark(page), (await take(page, 700)).undrawn), { timeout: 20_000, message: "the scene rests after the window" }).toBeGreaterThan(UNDRAWN);
+});
+
 for (const o of OPENINGS) {
   test(`opening within its budget: ${o.id}`, async ({ page }) => {
     const { open, over } = await DRIVERS[o.id](page);
-    const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}`;
+    const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, frames undrawn in a row ${open.undrawn}`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
     expect(open.frames, "frames were drawn while it opened").toBeGreaterThan(5);
+    expect.soft(open.undrawn, `${line}\nframes in a row in which nothing was drawn while it opens: the scene under it rests (core/loop.ts keepDrawn)`).toBeLessThanOrEqual(UNDRAWN);
     expect.soft(open.canvases, `${line}\ncanvases made while it opens: a picture baked or a text drawn at the tap. Make it ahead (src/core/ahead.ts)`).toBeLessThanOrEqual(o.budget.canvases);
     expect.soft(open.uploadPx, `${line}\npixels sent to the graphics card while it opens: send them ahead (warm) and keep them through park`).toBeLessThanOrEqual(Math.round(o.budget.uploadMp * 1e6));
     if (!o.budget.uploadMp) expect.soft(open.uploads, `${line}\npictures sent to the graphics card while it opens`).toBe(0);
