@@ -25,12 +25,11 @@ export function homeRests(): void {
   void Promise.all([sheets, rules]).then(() => aheadAtRest((q) => void q.push(...plateSteps())));
 }
 
-const PLATES: readonly NoticeKind[] = ["short", "stars", "tries", "done", "wait", "net", "alert", "soon"];
+const PLATES: readonly NoticeKind[] = ["stars", "tries", "done", "wait", "net", "alert", "soon"];
 /** The pictures and the letters of every plate, a kind a step: the first one shown makes nothing. */
 const plateSteps = (): (() => void)[] => [
   () => warmLetters("row"),
-  () => warmLetters("name"),
-  ...PLATES.map((k) => () => new PlateLine(k, k === "short" ? { before: "", stars: "0", after: "" } : "").destroy({ children: true })),
+  ...PLATES.map((k) => () => new PlateLine(k, "").destroy({ children: true })),
 ];
 
 /** What every sheet is made of: its frame, its button (three widths in the whole game, design/tokens.ts `cta`); and the words of the

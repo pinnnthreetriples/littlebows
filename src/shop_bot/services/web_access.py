@@ -105,6 +105,8 @@ def issue(bot_token: str, kind: str, user_id: int, version: int, seconds: int) -
 
 def verify(bot_token: str, kind: str, token: str, now: float | None = None) -> Claims:
     body, _, sent = token.rpartition(".")
+    if not token.isascii():  # no genuine token; compare_digest and encode raise on such text
+        raise BadToken("bad characters")
     if not body or not hmac.compare_digest(sent, sign(bot_token, body)):
         raise BadToken("bad signature")
     parts = body.split(".")

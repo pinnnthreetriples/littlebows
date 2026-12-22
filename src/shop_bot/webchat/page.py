@@ -94,7 +94,8 @@ async def greeting(app: web.Application) -> dict[str, str]:
 
 def _origin(request: web.Request) -> str:
     """https://<host> behind Cloudflare (cloudflared speaks plain HTTP to the app)."""
-    scheme = request.headers.get("X-Forwarded-Proto", request.scheme)
+    forwarded = request.headers.get("X-Forwarded-Proto")
+    scheme = forwarded if forwarded in ("http", "https") else request.scheme  # goes into the HTML
     return f"{scheme}://{request.host}"
 
 

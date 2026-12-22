@@ -71,6 +71,8 @@ def token_for(bot_token: str, ref: str, kind: str, now: float | None = None) -> 
 
 def read_token(bot_token: str, token: str, now: float | None = None) -> tuple[str, str]:
     """(ref, kind) of a genuine, unexpired token; Missing otherwise."""
+    if not token.isascii():  # no genuine token; compare_digest and encode raise on such text
+        raise Missing("bad characters")
     body, _, sent = token.partition(".")
     wanted = hmac.new(_key(bot_token), body.encode(), hashlib.sha256).hexdigest()[:32]
     if not body or not hmac.compare_digest(sent, wanted):

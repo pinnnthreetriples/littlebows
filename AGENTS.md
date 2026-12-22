@@ -85,5 +85,6 @@ drops or rewrites data needs its own pull request that says so.
 
 ## The server
 
-`root@144.31.102.56`: code in `/opt/littlebows/app`, systemd unit `littlebows`, logs
-in `journalctl -u littlebows`, backups in `/opt/littlebows/backups`.
+The address is not in the repository, which is public: `git config littlebows.host` (set once per
+clone as `root@<address>`, ask the owner). Code in `/opt/littlebows/app`, systemd unit `littlebows`,
+logs in `journalctl -u littlebows`, backups in `/opt/littlebows/backups`.

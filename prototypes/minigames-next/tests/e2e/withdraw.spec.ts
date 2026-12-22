@@ -147,8 +147,8 @@ test.describe("the flows", () => {
       (window as unknown as { __opened: string[] }).__opened = [];
       window.open = (u?: string | URL) => ((window as unknown as { __opened: string[] }).__opened.push(String(u)), null);
     });
-    const errors = await toProfile(page, "wd=run&wdleft=14&bal=600", "ru");
-    await tap(page, MESSAGES.ru["profile.withdraw"]);
+    const errors = await toProfile(page, "wd=run&wdleft=14&play=0&out=600", "ru");
+    await tap(page, MESSAGES.ru["stars.out"]);
     await waitFor(page, MESSAGES.ru["wd.left"]);
     // a low screen keeps the terms on their own page
     if ((await shown(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.terms"]))) await tap(page, MESSAGES.ru["wd.terms"]);
