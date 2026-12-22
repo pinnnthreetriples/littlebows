@@ -18,7 +18,7 @@ from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import next_game, web_session
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
 from shop_bot.webchat import files, human
-from shop_bot.webchat.auth import WHO, Attempts, address, refusal, signed_in
+from shop_bot.webchat.auth import WHO, Attempts, address, network, refusal, signed_in
 from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
 STALE = mark("Эта кнопка устарела. Нажми /start.")
@@ -158,8 +158,9 @@ def _too_often(request: web.Request) -> web.Response | None:
 async def send(request: web.Request) -> web.Response:
     if refused := _too_often(request):
         return refused
-    text = str((await _json(request)).get("text") or "")
-    return await _answered(request, await request.app[DRIVER].say(request[WHO], text))
+    who, text = request[WHO], str((await _json(request)).get("text") or "")
+    typed_from = network(address(request)) if is_web_guest(who.id) else None
+    return await _answered(request, await request.app[DRIVER].say(who, text, typed_from))
 
 
 @signed_in

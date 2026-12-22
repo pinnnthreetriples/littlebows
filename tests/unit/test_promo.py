@@ -10,6 +10,7 @@ from shop_bot.services import promo
 from shop_bot.services.errors import Notice
 from shop_bot.services.payables import Payable, price_of, take_off
 from shop_bot.services.promo import SCOPES
+from shop_bot.webchat.driver import scoped
 from tests.unit.promo_fakes import NOW, add_user, make_code, paid_invoice
 
 MSK = ZoneInfo("Europe/Moscow")
@@ -148,6 +149,36 @@ async def test_a_generated_code_is_valid_and_new(uow: Uow) -> None:
     generated = await promo.generate(uow)
     assert promo.valid_code(generated) and len(generated) == promo.GENERATED_LENGTH
     assert await uow.promos.by_code(generated) is None
+
+
+async def test_a_known_code_buys_no_more_tries(uow: Uow) -> None:
+    await add_user(uow, 5)
+    uow.add(make_code())
+    await uow.commit()
+    for _ in range(promo.MAX_WRONG - 1):
+        with pytest.raises(Notice, match="нет"):
+            await promo.apply(uow, 5, "NOPE", "video", NOW)
+    await promo.apply(uow, 5, "SALE", "video", NOW)
+    with pytest.raises(Notice, match="нет"):
+        await promo.apply(uow, 5, "NOPE", "video", NOW)
+    with pytest.raises(Notice, match="Слишком много"):
+        await promo.apply(uow, 5, "SALE", "video", NOW)
+
+
+async def test_guests_of_one_network_share_their_tries(
+    uow: Uow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(promo, "MAX_WRONG_NETWORK", 3)
+
+    async def wrong(user_id: int, network: str | None, why: str) -> None:
+        with scoped(user_id, network), pytest.raises(Notice, match=why):
+            await promo.apply(uow, user_id, "NOPE", "video", NOW)
+
+    for guest in range(3):  # a new guest for every try
+        await wrong(100 + guest, "10.0.0.0/24", "нет")
+    await wrong(200, "10.0.0.0/24", "Слишком много")
+    await wrong(200, "10.0.1.0/24", "нет")  # another network
+    await wrong(201, None, "нет")  # and who came from Telegram are not held back
 
 
 async def test_wrong_codes_in_a_row_lock_the_input(uow: Uow) -> None:
