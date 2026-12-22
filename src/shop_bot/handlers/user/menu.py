@@ -8,9 +8,10 @@ from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import finish_input
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
-from shop_bot.handlers.menu_keys import MAIN, menu_keyboard, opens_screen
 from shop_bot.keyboards.builder import LEADING_EMOJI
 from shop_bot.repos.uow import Uow
+from shop_bot.services.live_screen import SLOTS
+from shop_bot.services.menu_keys import MAIN, menu_keyboard, opens_screen
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 
@@ -33,7 +34,7 @@ async def main_view(ctx: Ctx) -> Rendered:
     rendered = await compose(
         ctx.uow, MAIN, admin=ctx.edit_mode, hide=frozenset(b.action for b in buttons)
     )
-    rendered.reply_keyboard = await menu_keyboard(ctx)
+    rendered.reply_keyboard = await menu_keyboard(ctx.uow, ctx.is_admin)
     return rendered
 
 
@@ -51,6 +52,7 @@ async def _tapped(message: Message, uow: Uow) -> dict[str, str] | bool:
 async def on_menu(message: Message, action: str, **data: object) -> None:
     ctx = make_ctx(message, data)
     await finish_input(ctx)
+    await SLOTS.menu_used(ctx.user_id)
     await run(message, ctx, action.partition(":")[2], fresh=True)
 
 

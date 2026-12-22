@@ -9,16 +9,17 @@ from aiogram.types import CallbackQuery, Message
 
 from shop_bot import analytics
 from shop_bot.config import Settings
-from shop_bot.handlers.menu_keys import bring_back
 from shop_bot.handlers.ui import refuse, reply_hint, show
 from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, current, t
 from shop_bot.services.looks import apply_looks
+from shop_bot.services.menu_keys import menu_keyboard, missing
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
 from shop_bot.services.stars_bot import StarsBot
+from shop_bot.services.web_scope import in_web
 
 
 @dataclass
@@ -91,6 +92,18 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
         maker=data.get("sessionmaker"),
         stars=data.get("stars") or StarsBot(),
     )
+
+
+async def bring_back(event: Message | CallbackQuery, ctx: Ctx, key: str, screen: Rendered) -> None:
+    """A client whose keys under the chat are gone (services/menu_keys.py) gets them with this
+    screen, as a note under it. Not with the language picker: its answer brings the menu in the
+    chosen language."""
+    if ctx.is_admin or in_web() or key == "language" or not screen.rows or screen.reply_keyboard:
+        return
+    if isinstance(event, Message) and event.chat.id != ctx.user_id:  # a group
+        return
+    if await missing(ctx.user_id, pressed=isinstance(event, CallbackQuery)):
+        screen.reply_keyboard = await menu_keyboard(ctx.uow)
 
 
 async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool = False) -> None:

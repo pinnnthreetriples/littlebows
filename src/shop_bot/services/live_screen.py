@@ -5,6 +5,7 @@ under it, a copy of the text being edited). Whatever shows next removes them."""
 
 import logging
 from contextlib import suppress
+from time import time
 from typing import Any
 
 from aiogram import Bot
@@ -88,7 +89,18 @@ class ScreenSlots:
         return int(found) if found is not None else None
 
     async def set_menu(self, chat_id: int, message_id: int) -> None:
-        await self.storage.set_data(self._menu(chat_id), {"id": message_id})
+        await self.storage.set_data(self._menu(chat_id), {"id": message_id, "at": int(time())})
+
+    async def menu_used(self, chat_id: int) -> None:
+        """A key was pressed: the keys are there."""
+        found = await self.menu(chat_id)
+        if found is not None:
+            await self.set_menu(chat_id, found)
+
+    async def menu_age(self, chat_id: int) -> float | None:
+        """Seconds since the keys were brought or used; None when no message is known to hold them."""
+        found = await self.storage.get_data(self._menu(chat_id))
+        return time() - found.get("at", 0) if found.get("id") is not None else None
 
     async def add(self, chat_id: int, message_id: int) -> None:
         """A message that belongs to the current screen and leaves together with it."""

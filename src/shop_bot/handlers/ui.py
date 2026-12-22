@@ -3,13 +3,14 @@ from typing import TYPE_CHECKING
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, Message, ReplyKeyboardMarkup
 
 from shop_bot.keyboards.builder import to_markup
 from shop_bot.services import uploads
 from shop_bot.services.errors import Notice
-from shop_bot.services.i18n import mark, t
+from shop_bot.services.i18n import t
 from shop_bot.services.live_screen import SLOTS, carry_menu, hint, take_over
+from shop_bot.services.menu_keys import MENU_NOTE
 from shop_bot.services.messages import edit_by_id, edit_text, has_media, input_media, send
 from shop_bot.services.render import Rendered
 
@@ -17,9 +18,6 @@ if TYPE_CHECKING:  # context.py imports this module
     from shop_bot.handlers.context import Ctx
 
 __all__ = ["MENU_NOTE", "edit_by_id", "send", "show"]
-
-# Carries the menu under the chat when the screen itself has inline buttons (an admin's edit rows).
-MENU_NOTE = mark("⌨️ Меню — кнопками внизу.")
 
 
 async def _edit(message: Message, screen: Rendered) -> bool:
@@ -150,11 +148,18 @@ async def _menu_note(bot: Bot, chat_id: int, screen: Rendered) -> None:
         await hint(bot, chat_id, t(MENU_NOTE), reply_markup=screen.reply_keyboard)
 
 
-async def reply_hint(message: Message, text: str, parse_mode: str | None = None) -> None:
+async def reply_hint(
+    message: Message,
+    text: str,
+    parse_mode: str | None = None,
+    keys: ReplyKeyboardMarkup | None = None,
+) -> None:
     """Answers a typed message with a note under the current screen: the input is removed,
-    the note leaves with the next screen. For wrong input and short confirmations."""
+    the note leaves with the next screen (one that brings the menu's `keys` stays with them).
+    For wrong input and short confirmations."""
     await _safe_delete(message)
-    await hint(event_bot(message), message.chat.id, text, parse_mode=parse_mode)
+    bot = event_bot(message)
+    await hint(bot, message.chat.id, text, parse_mode=parse_mode, reply_markup=keys)
 
 
 async def _safe_delete(message: Message) -> None:
