@@ -1721,7 +1721,7 @@ class Home implements Scene {
         lit: () => !!this.intro,
         hold: (on) => (this.page.interactiveChildren = !on),
         enter: () => void this.openRoom(),
-        noKey: () => void this.noKey(),
+        noKey: () => this.noKey(),
       }, this.edgeTab);
       this.night = n;
       this.edgeLayer.visible = false;
@@ -1835,7 +1835,7 @@ class Home implements Scene {
    *  once the room is known, it shows what it gives, and the way there leads through the game's wheel. */
   private async noKey(): Promise<void> {
     if (this.busy || this.mode !== "home") return;
-    if (!roomKnown()) return void openNoKey();
+    if (!roomKnown()) return openNoKey();
     if (await openRoomLure()) await this.enterGame();
   }
 

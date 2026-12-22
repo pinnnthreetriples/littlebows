@@ -70,8 +70,25 @@ test("door: a newbie's door stands locked; a tap says how to get a key; the foun
   await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { p: number } } }).__probe.hook("homeSlide").p), { timeout: 15_000, message: "the home slid to the night" }).toBe(1);
   await settle(page);
   const wheel = (await rects(page)).wheel;
-  await page.mouse.click((page.viewportSize()?.width ?? 0) / 2, wheel.y + wheel.h / 2);
+  // a double tap: the door knocks twice, the sheet comes once
+  await page.evaluate(() => {
+    type N = { label?: string; on(e: string, f: (c: N) => void): void; children: N[] };
+    const g = window as unknown as { __probe: { stage(): N }; __sheets: number };
+    g.__sheets = 0;
+    const watchIn = (c: N): void => {
+      c.on("childAdded", (k) => {
+        if (k.label === "sheet") g.__sheets++;
+        if (k.label === "sheets") watchIn(k);
+      });
+    };
+    const stage = g.__probe.stage();
+    watchIn(stage);
+    stage.children.forEach(watchIn);
+  });
+  for (let i = 0; i < 2; i++) await page.mouse.click((page.viewportSize()?.width ?? 0) / 2, wheel.y + wheel.h / 2);
   await seen(page, /^НУЖЕН КЛЮЧ$/);
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => (window as unknown as { __sheets: number }).__sheets), "one sheet for a double tap").toBe(1);
   // the first key writes the mark, as before
   await page.route("**/api/state", (r) => json(r, stateBody({ keys: 1 })));
   await page.reload();

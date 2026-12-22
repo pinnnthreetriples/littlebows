@@ -348,9 +348,9 @@ export class Deck {
   }
   /** the card back to its place, its lean undone */
   private goBack(d: NonNullable<Deck["drag"]>): void {
-    const D = M.drag, c = d.card, f = { dx: d.dx };
-    gsap.to(c, { x: d.home.x, y: d.home.y, rotation: 0, duration: D.back.duration, ease: D.back.ease });
-    gsap.to(f, { dx: 0, duration: D.back.duration, ease: D.back.ease, onUpdate: () => this.lean(c, f.dx) });
+    const D = M.drag, c = d.card;
+    // the lean follows the card itself: whoever takes the card on its way back (a finger, a choice) stops both with one kill
+    gsap.to(c, { x: d.home.x, y: d.home.y, rotation: 0, duration: D.back.duration, ease: D.back.ease, onUpdate: () => this.lean(c, c.x - d.home.x) });
     this.rest();
   }
 

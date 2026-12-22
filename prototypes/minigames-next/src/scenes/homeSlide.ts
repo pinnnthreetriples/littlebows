@@ -71,7 +71,7 @@ export interface SlideHost {
   hold(on: boolean): void;
   /** a tap on the night wheel or the plaque */
   enter(): void;
-  noKey(): void;
+  noKey(): Promise<void>;
 }
 
 export class NightSlide {
@@ -458,6 +458,8 @@ export class NightSlide {
   }
 
   // ---------------------------------------------------------------- the way in
+  /** the sheet of the locked door is asked for or open */
+  private asking = false;
   /** A tap on the door: with a key the way in; without one it knocks, its tag shakes, then the sheet says how a key is got. */
   private tapDoor(): void {
     if (this.entering || !this.can()) return;
@@ -465,7 +467,10 @@ export class NightSlide {
     gsap.fromTo(this.tag.pivot, { x: S.knock.x }, { x: 0, duration: S.knock.duration, ease: S.knock.ease });
     this.door.knock();
     haptic("error");
-    gsap.delayedCall(roomLook.door.locked.knock.sheet, () => this.host.noKey());
+    // a second tap before the sheet stands knocks again, but asks for no second sheet
+    if (this.asking) return;
+    this.asking = true;
+    gsap.delayedCall(roomLook.door.locked.knock.sheet, () => void this.host.noKey().finally(() => (this.asking = false)));
   }
 
   /** The way in starts: the spot the way (fx/portal.ts) takes the door from; from here the door is the way's. */

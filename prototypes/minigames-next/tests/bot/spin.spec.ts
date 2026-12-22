@@ -75,3 +75,27 @@ test("spin: 400 with the server's message (cooldown) — that message in the toa
   await page.waitForTimeout(5_000);
   expect(w.count("/api/play"), "a refusal is final").toBe(1);
 });
+
+test("spin: the win's own sparks leave room for its coins (a trail counted in seconds, not in milliseconds)", async ({ page }) => {
+  const w = await ready(page);
+  await openGame(page);
+  await home(page);
+  await page.evaluate(() => {
+    type N = { label?: string; count?: number; live?: { flipY: boolean; vf: number }[]; children?: N[] };
+    const g = window as unknown as { __probe: { stage(): N }; __fx: { all: number; coins: number } };
+    g.__fx = { all: 0, coins: 0 };
+    const walk = (c: N, win: boolean): void => {
+      if (win && c.label === "particles") {
+        g.__fx.all = Math.max(g.__fx.all, c.count ?? 0);
+        g.__fx.coins = Math.max(g.__fx.coins, (c.live ?? []).filter((p) => p.vf && !p.flipY).length);
+      }
+      for (const k of c.children ?? []) walk(k, win || c.label === "win");
+    };
+    const look = (): void => (walk(g.__probe.stage(), false), void requestAnimationFrame(look));
+    look();
+  });
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  const fx = () => page.evaluate(() => (window as unknown as { __fx: { all: number; coins: number } }).__fx);
+  await expect.poll(async () => (await fx()).coins, { timeout: 40_000, message: "coins fly out of the win" }).toBeGreaterThan(0);
+  expect((await fx()).all, "particles at once: far from the emitter's limit of 700").toBeLessThan(300);
+});

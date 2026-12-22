@@ -587,7 +587,8 @@ export class WinWindow {
     P.restore();
     P.end();
     const TR = W.motion.hit.trail;
-    this.trailN = this.trail ? this.trailN + dt * scaled(TR.perSecond) : 0;
+    // `perSecond` counts seconds, `dt` is in ms: taken as it was, the trails filled the emitter to its limit and the coins found no room
+    this.trailN = this.trail ? this.trailN + (dt / 1000) * scaled(TR.perSecond) : 0;
     for (; this.trailN >= 1; this.trailN--)
       this.back.add({ art: this.frames % 4 ? "fx_glint" : "fx_star", x: H.x, y: H.y, vx: (Math.random() - 0.5) * TR.drift, vy: (Math.random() - 0.5) * TR.drift, g: TR.g, size: TR.size[0] + Math.random() * (TR.size[1] - TR.size[0]), life: TR.life });
     // the charge: the star of light behind the prize, the stars spiralling in
@@ -597,7 +598,7 @@ export class WinWindow {
     this.flare.rotation = tt * FL.speed;
     this.flare.width = this.flare.height = FL.size * A.charge * (1 + FL.kick * A.pulse);
     this.flare.alpha = Math.min(1, A.charge * FL.early) * FL.alpha;
-    this.cometN += dt * scaled(CO.trail.perSecond);
+    this.cometN += (dt / 1000) * scaled(CO.trail.perSecond);
     const cometN = Math.floor(this.cometN);
     this.cometN -= cometN;
     for (const c of this.comets) {

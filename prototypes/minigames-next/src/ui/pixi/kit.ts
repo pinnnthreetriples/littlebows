@@ -113,8 +113,7 @@ type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: n
 // line. Arabic needs joined letters: it stays canvas text.
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 const fontNames = new Set<string>();
-/** the letter pages by name: a page draws a letter the first time a word asks for it. It starts with a space alone: by default Pixi draws
- *  the Latin alphabet and the digits on every new page, 63 letters no Russian word uses, for each size of each face */
+/** the letter pages by name: a page draws a letter the first time a word asks for it */
 const pages = new Map<string, { ensureCharacters?: (c: string) => void }>();
 /** Pixi's letter layout breaks lines at every `\s`, the no-break space too («60 | дней»): a letter label shows it as this
  *  sign instead, which each letter page holds as a copy of its space (as wide, drawn as nothing) and never breaks at. */
@@ -123,7 +122,9 @@ function letterFont(family: string[], weight: string, size: number): string {
   const name = `lb ${family[0]} ${weight} ${size} @${textRes}`;
   if (!fontNames.has(name)) {
     fontNames.add(name);
-    const font = BitmapFontManager.install({ name, style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding, chars: " " });
+    // only the digits ahead (a counter shows them all in turn): Pixi's default is the whole Latin alphabet too,
+    // and most pages never show a letter of it
+    const font = BitmapFontManager.install({ name, chars: "0123456789 ", style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding });
     const dyn = font as unknown as { ensureCharacters?: (c: string) => void; _currentChars?: string[] };
     dyn.ensureCharacters?.(" ");
     font.chars[GLUE] = font.chars[" "];
