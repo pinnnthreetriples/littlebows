@@ -55,7 +55,17 @@ def yes_no(v: Any) -> bool | None:
 # The game's screens (its scenes and their windows) and what a game can give: words from these lists only, so no
 # value can carry anything a person typed. The page sends nothing else (src/services/events.ts).
 SCENE = one_of(
-    *("boot", "home", "wheel", "profile", "staking", "room", "sapper", "samples"),  # scenes
+    *(
+        "boot",
+        "home",
+        "wheel",
+        "profile",
+        "staking",
+        "room",
+        "sapper",
+        "samples",
+        "reels",
+    ),  # scenes
     *("win", "room_win", "deck", "sapper_coach", "intro", "sheet"),  # what opens over them
 )
 PRIZE = one_of("video", "ticket", "discount", "stars", "chest", "empty", "bomb")
@@ -70,7 +80,7 @@ QUALITY = one_of("ultra", "high", "low", "lite")
 PLATFORM = one_of(
     "android", "ios", "tdesktop", "macos", "weba", "webk", "web", "unigram", "unknown"
 )
-GAME = one_of("wheel", "sapper", "room")
+GAME = one_of("wheel", "sapper", "room", "reels")
 MS = whole(0, 600_000)
 PERCENT = whole(0, 100)
 
@@ -83,6 +93,19 @@ SCHEMA: dict[str, dict[str, Check]] = {
     "game_start": {"game": GAME, "paid": yes_no},
     "game_finish": {"game": GAME, "ms": MS, "prize": PRIZE},
     "game_abort": {"game": GAME, "ms": MS},
+    # «Барабаны», one per spin: the taps on the field, the spins chosen in a row, the fast mode, and
+    # whether the run went on by itself
+    "reels_round": {
+        "taps": whole(0, 10_000),
+        "run": whole(1, 100),
+        "fast": yes_no,
+        "auto": yes_no,
+    },
+    # its mini-game between the spins: how far it went and how many were caught
+    "reels_bonus": {
+        "step": one_of("offered", "started", "done", "left"),
+        "caught": whole(0, 10_000),
+    },
     "short_open": {"what": one_of("stars", "tries", "keys"), "need": whole(0, 1_000_000)},
     "webgl_context_lost": {"scene": SCENE, "restored": yes_no},
     "perf_summary": {

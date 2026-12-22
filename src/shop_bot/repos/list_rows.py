@@ -49,6 +49,7 @@ class PlayRow:
     tries: int
     prize: str | None
     discount: int = 0
+    stars: int = 0  # game stars won: only «Барабаны» give them
 
 
 @dataclass(frozen=True)

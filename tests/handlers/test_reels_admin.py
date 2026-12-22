@@ -1,5 +1,7 @@
 """«🍀 Зона удачи → 🎰 Барабаны»: the owner sets the slot game up by buttons and typed numbers."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -7,7 +9,7 @@ from shop_bot.db.models.reels import ReelPrize
 from shop_bot.handlers.admin.reels_common import reel_cb
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
-from tests.reels_setup import no_prizes
+from tests.reels_setup import no_prizes, past
 
 
 @pytest.fixture(autouse=True)
@@ -203,3 +205,27 @@ async def test_a_prize_free_tries_never_draw_says_so(
     assert "не выпадет" not in texts[0]
     assert "не выпадет: он больше лимита" in texts[1]
     assert "не выпадет: он крупный" in texts[2]
+
+
+async def test_the_statistics_open_and_change_their_period(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _open(admin)
+    await admin.press("📊 Статистика")
+    assert "Барабаны за 7 дней" in admin.text() and "Прокруток пока не было" in admin.text()
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.reel_prizes.add(
+            ReelPrize(kind="stars", amount=5, symbol="horse", weight=1, paid_weight=1)
+        )
+        at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=2)
+        await past(uow, "stars", 5, cost=25, at=at)
+        await uow.reels.refused(at.strftime("%Y-%m-%d"), "no_tries")
+        await uow.commit()
+    await admin.press("30 дней")
+    assert "Прокруток: 1, игроков: 1" in admin.text()
+    assert "Факт: 20%, план: 20%." in admin.text()
+    assert "• 5 ⭐: 1 (план 1.0)" in admin.text()
+    assert "нет билетов 1" in admin.text()
+    await admin.press("⬅️ К барабанам")
+    assert "➕ Приз" in admin.buttons()

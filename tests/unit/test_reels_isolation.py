@@ -17,6 +17,7 @@ from shop_bot.services.games.economy_report import report_json
 from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.pool import load_pool
 from shop_bot.services.games.scenarios import scripted
+from tests.reels_setup import past
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
 AT = NOW - timedelta(days=1)
@@ -175,11 +176,11 @@ async def test_the_money_report_keeps_reels_apart_but_counts_its_stars(uow: Uow)
     await _play(uow, "reels", "free", source="free", day="2026-11-05")
     _move(uow, -200, "spin", paid.id)
     _move(uow, 100, "reelwin", paid.id)
-    await uow.flush()
+    await past(uow, "stars", 100, cost=200, at=AT, user_id=USER)
     after = await report_json(uow, 7, NOW)
     assert (after["paid"], after["free"]) == (before["paid"], before["free"])
     assert after["reels"] == {
-        "plays": 2,
+        "plays": 1,  # the spins: «paid» and «free» above are plays with none
         "paid_plays": 1,
         "players": 1,
         "spent": 200,

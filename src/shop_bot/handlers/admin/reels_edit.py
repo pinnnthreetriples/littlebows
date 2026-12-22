@@ -19,6 +19,7 @@ from shop_bot.handlers.admin.reels_common import (
     prize_text,
     reel_cb,
 )
+from shop_bot.handlers.admin.reels_stats import stats_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -139,6 +140,7 @@ async def _setting(ctx: Ctx, data: AdmCb) -> Rendered:
 GAME_ACTIONS: dict[str, Callable[[Ctx, AdmCb], Awaitable[Rendered]]] = {
     "switch": _switch,
     "set": _setting,
+    "stats": stats_panel,
     "add": reels_add.add_kind,
     "akind": reels_add.kind_chosen,
     "asymbol": reels_add.symbol_chosen,

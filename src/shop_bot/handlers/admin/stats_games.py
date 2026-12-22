@@ -37,7 +37,7 @@ from shop_bot.services.render import BtnSpec, Rendered, Rows
 SECTION = "st_game"
 KINDS = {"f": True, "t": False, "a": None}  # free plays, plays on tries, all
 KIND_NAMES = {"f": "🆓 Бесплатные", "t": "🎟 За попытки", "a": "Все"}
-LEGEND = "🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка 🏷 скидка ❌ пусто"
+LEGEND = "🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка 🏷 скидка ⭐ звёзды ❌ пусто"
 ALL_GAMES = "Все"
 
 
@@ -48,7 +48,7 @@ def value_of(period: str, kind: str, game_id: int) -> str:
 def play_line(row: PlayRow, tz: ZoneInfo) -> str:
     """«🆓 Колесо удачи 🎬 2 👤 @ник 🕐 14.11 12:44»."""
     mark = "🆓" if row.free else "🎟"
-    prize = prize_icons(row.videos, row.tries, row.discount)
+    prize = prize_icons(row.videos, row.tries, row.discount, row.stars)
     return f"{mark} {row.game or '—'} {prize} 👤 {person(row.who)} {when(row.at, tz)}"
 
 

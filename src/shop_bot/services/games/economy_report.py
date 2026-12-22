@@ -9,8 +9,9 @@ on its other tabs (economics.py).
   stars on the players' balances now, `waiting` the payouts that wait for the owner now.
 - `paid` and `free`: the pool games' plays on bought tries, and on free and won ones: how many,
   by how many players, what they gave, and `hit`: the share that gave anything.
-- `reels`: «Барабаны» apart: its plays (`paid_plays`: on bought tries), players, the game stars
-  its plays cost (`spent`), the stars it gave (`won`) and `return`, won / spent (None: nothing).
+- `reels`: «Барабаны» apart: its plays (`paid_plays`: on bought tries), players, the stars
+  really paid for them (`spent`; bought packs too), the stars it gave (`won`) and `return`: what the
+  bought tries won, videos too, / spent (None: nothing). Admins' spins are left out (reels/report.py).
 - `room`: the keys spent and what a key gave on average.
 - `discounts`: the 24-hour coupons won in the period, and used by a paid purchase.
 - `sale`: the chests of a «Скидка» sector (sale.py): offered, those that sold anything, the videos
@@ -25,6 +26,8 @@ from typing import Any
 from shop_bot.repos.economy import Plays
 from shop_bot.repos.span import Span
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.policy import BOUGHT
+from shop_bot.services.games.reels.report import money_of
 
 DAYS = (1, 7, 30)
 
@@ -45,17 +48,16 @@ def _plays_json(found: Plays) -> dict[str, Any]:
     }
 
 
-async def _reels_json(uow: Uow, span: Span, moves: dict[str, int]) -> dict[str, Any]:
-    plays, paid, players = await uow.economy.reel_plays(span)
-    spent = -moves.get("spin", 0) - await uow.economy.pool_spent(span)
-    won = moves.get("reelwin", 0)
+async def _reels_json(uow: Uow, span: Span) -> dict[str, Any]:
+    groups, worth = await money_of(uow, span)
+    spent = sum(group.cost for group in groups)
     return {
-        "plays": plays,
-        "paid_plays": paid,
-        "players": players,
+        "plays": sum(group.spins for group in groups),
+        "paid_plays": sum(group.spins for group in groups if group.source == BOUGHT),
+        "players": await uow.reel_stats.players(span),
         "spent": spent,
-        "won": won,
-        "return": _share(won, spent),
+        "won": sum(group.stars for group in groups),
+        "return": worth / spent if spent else None,
     }
 
 
@@ -91,7 +93,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
         },
         "paid": _plays_json(await eco.plays(span, paid=True)),
         "free": _plays_json(await eco.plays(span, paid=False)),
-        "reels": await _reels_json(uow, span, moves),
+        "reels": await _reels_json(uow, span),
         "room": {"spins": spins, "stars": stars, "average": _share(stars, spins)},
         "discounts": {"won": discounts_won, "used": discounts_used},
         "sale": {

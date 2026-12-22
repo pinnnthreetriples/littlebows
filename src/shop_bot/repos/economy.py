@@ -75,16 +75,6 @@ class EconomyRepo:
         found, every = (await self.session.execute(stmt)).one()
         return int(found), int(every or 0)
 
-    async def reel_plays(self, span: Span) -> tuple[int, int, int]:
-        """«Барабаны»'s (plays, plays on bought tries, players)."""
-        stmt = select(
-            func.count(),
-            func.coalesce(func.sum(case((GamePlay.source == BOUGHT, 1), else_=0)), 0),
-            func.count(distinct(GamePlay.user_id)),
-        ).where(~pool_plays(), *span.bounds(GamePlay.created_at))
-        plays, paid, players = (await self.session.execute(stmt)).one()
-        return int(plays), int(paid), int(players)
-
     async def corrections(self, limit: int) -> list[PayoutCorrection]:
         """The last recounts of the weekly correction, newest first."""
         stmt = select(PayoutCorrection).order_by(PayoutCorrection.id.desc()).limit(limit)

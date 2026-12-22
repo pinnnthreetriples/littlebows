@@ -4,10 +4,11 @@ of the games that share the common pool."""
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, case, func, select
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
-from shop_bot.db.models.reels import KIND, ReelPrize, ReelSpin
+from shop_bot.db.models.reels import KIND, ReelConfig, ReelPrize, ReelRefusal, ReelSpin
 from shop_bot.db.models.shop import User
 
 
@@ -25,6 +26,18 @@ class ReelRepo:
 
     async def spin(self, play_id: int) -> ReelSpin | None:
         return await self.session.get(ReelSpin, play_id)
+
+    async def config(self, digest: str) -> ReelConfig | None:
+        return await self.session.scalar(select(ReelConfig).where(ReelConfig.digest == digest))
+
+    async def refused(self, day: str, reason: str) -> None:
+        """One more refused spin of the `day` (shop time)."""
+        row = insert(ReelRefusal).values(day=day, reason=reason, count=1)
+        await self.session.execute(
+            row.on_conflict_do_update(
+                index_elements=["day", "reason"], set_={"count": ReelRefusal.count + 1}
+            )
+        )
 
     async def star_wins_since(
         self, since: datetime, limit: int

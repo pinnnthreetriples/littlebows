@@ -27,6 +27,8 @@
 | `game_ready` | главный экран показан | `load_ms`, `quality`, `platform` |
 | `scene_view` | открылся экран | `scene`, `from` |
 | `game_start` / `game_finish` / `game_abort` | колесо, сапёр, комната | `game`, `paid`, `ms`, `prize` |
+| `reels_round` | «Барабаны»: одна прокрутка | `taps` (тапы по полю), `run` (сколько выбрано подряд), `fast`, `auto` |
+| `reels_bonus` | «Барабаны»: мини-игра | `step` (offered/started/done/left), `caught` |
 | `short_open` | открылось «не хватает» | `what` (stars/keys), `need` |
 | `webgl_context_lost` | пропала графика | `scene`, `restored` |
 | `perf_summary` | 1 сессия из 10, первое вращение | `fps_p95` (lt20…55_up), `quality` |

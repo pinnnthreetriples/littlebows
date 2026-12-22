@@ -8,7 +8,7 @@ POST /api/reels/spin  {request_id, pay: "stars" | null, price: the stars the pag
                       -> the body of /api/play (view.play_json) with `reels`: grid (4 rows of 4
                       symbols, top to bottom), lines[]: path (the row on each reel) and n (3 or 4
                       reels from the first; grid.py), kind (empty, stars, videos, tries, discount, coupon),
-                      amount. `sector` is null and `product_name` says nothing of won stars. One
+                      amount, paid (a bought try). `sector` is null and `product_name` says nothing of won stars. One
                       request is one spin: ten in a row are ten requests, each with its own id,
                       and a repeated id answers the same spin again
 
@@ -16,17 +16,20 @@ Won videos wait for the player's choice (`held`, `cards`: /api/play/choose, whos
 those shown for choice_seconds with no choice: deck.py), a discount's chests come as
 `sale` (/api/play/sale), a coupon as `offer`. Refusals are those of /api/play (refusals.py)."""
 
+import logging
+from datetime import datetime
 from typing import Any
 
 from aiohttp import web
+from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot import analytics
 from shop_bot.services.errors import Notice
-from shop_bot.services.games.daily import local_now
+from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.hold import BURN_AFTER
 from shop_bot.services.games.play import result_of
 from shop_bot.services.games.reels.draw import EMPTY
-from shop_bot.services.games.reels.spin import SpinResult, playable, spin
+from shop_bot.services.games.reels.spin import NothingToWin, SpinResult, playable, spin
 from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
 from shop_bot.services.games.view import play_json
 from shop_bot.services.i18n import t
@@ -43,6 +46,14 @@ from shop_bot.webapp.api import (
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, UOW, USER_ID
 from shop_bot.webapp.refusals import refusal
 
+logger = logging.getLogger(__name__)
+REASONS: tuple[tuple[type[Exception], str], ...] = (  # the first that fits
+    (PriceChanged, "price_changed"),
+    (NoTries, "no_tries"),
+    (NoStars, "no_stars"),
+    (NothingToWin, "nothing_to_win"),
+    (Notice, "refused"),
+)
 SPIN_PAUSE = 0.5  # seconds between spins: a run of them comes faster than plays of the wheel
 EVENT_KINDS = {"videos": "video", "tries": "ticket"}  # the names `prize_won` already uses
 
@@ -50,6 +61,23 @@ EVENT_KINDS = {"videos": "video", "tries": "ticket"}  # the names `prize_won` al
 async def _open(request: web.Request) -> None:
     if not await playable(request[UOW], request[IS_ADMIN]):
         raise web.HTTPNotFound()
+
+
+def _reason_of(error: Exception) -> str:
+    return next((name for kind, name in REASONS if isinstance(error, kind)), "failed")
+
+
+async def _count_refusal(request: web.Request, now: datetime, reason: str) -> None:
+    """Counts a refused spin for the statistics; an admin's is a check and does not count. The
+    spin has rolled everything back, so only the counter is written here."""
+    if request[IS_ADMIN]:
+        return
+    try:
+        await request[UOW].reels.refused(day_of(now), reason)
+        await request[UOW].commit()
+    except SQLAlchemyError as error:  # never instead of the answer itself
+        await request[UOW].rollback()
+        logger.warning("A refused spin was not counted: %s", error)
 
 
 async def get_reels(request: web.Request) -> web.Response:
@@ -98,19 +126,23 @@ async def post_spin(request: web.Request) -> web.Response:
     if not await _is_replay(uow, user_id, request_id):  # a replay is answered, never throttled
         cooldown("web_reels", user_id, SPIN_PAUSE)
     config = request.app[CONFIG]
+    now = local_now(config)
     try:
         result = await spin(
             uow,
             user_id,
             request_id,
-            local_now(config),
+            now,
             tz=config.tz,
             pay=pay,
             price=price,
             admin=request[IS_ADMIN],
         )
-    except (PriceChanged, NoTries, NoStars) as notice:
-        return refusal(notice)
+    except Exception as error:  # what is not answered here is answered by middleware.py
+        await _count_refusal(request, now, _reason_of(error))
+        if isinstance(error, PriceChanged | NoTries | NoStars):
+            return refusal(error)
+        raise
     return web.json_response(await _answer(request, result))
 
 

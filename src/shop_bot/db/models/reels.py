@@ -5,7 +5,18 @@ pool's editor, limits or weekly correction reads these tables."""
 
 from datetime import datetime
 
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shop_bot.db.base import Base
@@ -32,6 +43,33 @@ class ReelPrize(Base):
     paid_weight: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
+class ReelConfig(Base):
+    """What the game was set to when a spin was made (services/games/reels/snapshot.py): the prizes
+    with their weights, the limits, the price of a try in stars and what a key of the secret room won
+    on average. Never changed once written; `digest` finds the same settings again."""
+
+    __tablename__ = "reel_configs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    price: Mapped[int] = mapped_column(Integer)
+    key_stars: Mapped[float] = mapped_column(Float)
+    prizes: Mapped[list] = mapped_column(JSON)
+    settings: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ReelRefusal(Base):
+    """How many spins were refused on a `day` (shop time) for a `reason` (webapp/api_reels.py): a
+    refused spin spends nothing and leaves no other trace."""
+
+    __tablename__ = "reel_refusals"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(16), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
 class ReelSpin(Base):
     """What a play of «Барабаны» drew. The play itself (the try spent, the videos, the tries, the
     discount) is a `game_plays` row like any game's, so the decks, the chests, the history and the
@@ -55,5 +93,14 @@ class ReelSpin(Base):
     cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Its videos nobody chose about in time: neither the player's nor sold (games/deck.py).
     burned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The videos went to the chat because nobody chose in time, not because the player kept them.
+    late: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    config_id: Mapped[int | None] = mapped_column(
+        ForeignKey("reel_configs.id", ondelete="SET NULL"), default=None
+    )
+    # The prizes this try had a chance of but could not draw: {prize id: why} (reels/shut.py).
+    shut: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    fund: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # stars, before it
+    admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     grid: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

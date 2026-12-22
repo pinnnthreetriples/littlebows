@@ -197,6 +197,9 @@ async def _settle_one(uow: Uow, play_id: int, now: datetime) -> int | None:
     play.deck_sold, play.deck_kept = 0, play.videos_count if order is not None else 0
     if order is not None:
         await _release(uow, order, now)
+    spun = await uow.reels.spin(play_id)
+    if spun is not None:
+        spun.late = True
     _chosen(uow, play, late=True)
     await uow.commit()
     return user_id

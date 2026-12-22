@@ -1,6 +1,7 @@
 """«Барабаны» (services/games/reels/): a game with prizes of its own.
 
-ADDS the tables `reel_prizes` (with the prizes the game starts with) and `reel_spins`,
+ADDS the tables `reel_prizes` (with the prizes the game starts with), `reel_spins`, `reel_configs`
+and `reel_refusals`,
 and the row «Барабаны» of `games`. The players do not see it: its switch `reels_enabled` is off and
 no list of the shared pool's games shows it. No data is changed or dropped. The downgrade drops the
 tables and the row.
@@ -52,6 +53,27 @@ def upgrade() -> None:
     )
     op.bulk_insert(prizes, [dict(zip(FIELDS, row, strict=True)) for row in PRIZES])
     op.create_table(
+        "reel_configs",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("digest", sa.String(length=64), nullable=False),
+        sa.Column("price", sa.Integer(), nullable=False),
+        sa.Column("key_stars", sa.Float(), nullable=False),
+        sa.Column("prizes", sa.JSON(), nullable=False),
+        sa.Column("settings", sa.JSON(), nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(), server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=False
+        ),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("digest"),
+    )
+    op.create_table(
+        "reel_refusals",
+        sa.Column("day", sa.String(length=10), nullable=False),
+        sa.Column("reason", sa.String(length=16), nullable=False),
+        sa.Column("count", sa.Integer(), server_default="0", nullable=False),
+        sa.PrimaryKeyConstraint("day", "reason"),
+    )
+    op.create_table(
         "reel_spins",
         sa.Column("play_id", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("user_id", sa.BigInteger(), nullable=False),
@@ -60,10 +82,16 @@ def upgrade() -> None:
         sa.Column("amount", sa.Integer(), server_default="0", nullable=False),
         sa.Column("cost", sa.Integer(), server_default="0", nullable=False),
         sa.Column("burned", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("late", sa.Boolean(), server_default="0", nullable=False),
+        sa.Column("config_id", sa.Integer(), nullable=True),
+        sa.Column("shut", sa.JSON(), server_default="{}", nullable=False),
+        sa.Column("fund", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("admin", sa.Boolean(), server_default="0", nullable=False),
         sa.Column("grid", sa.JSON(), nullable=False),
         sa.Column(
             "created_at", sa.DateTime(), server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=False
         ),
+        sa.ForeignKeyConstraint(["config_id"], ["reel_configs.id"], ondelete="SET NULL"),
         sa.ForeignKeyConstraint(["play_id"], ["game_plays.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("play_id"),
@@ -78,5 +106,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("reel_spins")
+    op.drop_table("reel_refusals")
+    op.drop_table("reel_configs")
     op.drop_table("reel_prizes")
     op.execute("DELETE FROM games WHERE kind = 'reels'")

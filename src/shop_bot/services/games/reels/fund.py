@@ -38,8 +38,6 @@ async def big_open(uow: Uow) -> BigPrizes:
     return BigPrizes(threshold, max(paid * pct // 100 - paid_out, 0))
 
 
-async def closed(uow: Uow, prizes: Sequence[ReelPrize], source: str = BOUGHT) -> list[ReelPrize]:
-    """The prizes a try of this `source` cannot draw for want of the fund; also for showing them
-    as unavailable outside a spin."""
-    big = await big_open(uow)
+def closed(big: BigPrizes, prizes: Sequence[ReelPrize], source: str = BOUGHT) -> list[ReelPrize]:
+    """The prizes a try of this `source` cannot draw for want of the fund."""
     return [prize for prize in prizes if not big.payable(prize.kind, prize.amount, source)]

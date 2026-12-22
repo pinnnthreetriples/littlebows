@@ -12,6 +12,7 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.reels.fund import BIG_STARS
 from shop_bot.services.games.reels.limits import KEYS as LIMIT_KEYS
+from shop_bot.services.games.reels.snapshot import config_of
 from shop_bot.services.games.reels.spin import SpinResult, spin
 
 NEARLY_SURE = 10**9  # against a win of weight 1
@@ -63,8 +64,11 @@ async def past(
     source: str = "bought",
     at: datetime = NOW,
     user_id: int = USER,
-) -> None:
-    """A spin made before, as the fund and the caps read it: its play and what it drew (UTC)."""
+    deck: dict[str, int] | None = None,
+    **spun: object,
+) -> ReelSpin:
+    """A spin made before, by the settings as they are now: its play (`deck`: more of its columns)
+    and what it drew (`spun`: more of the spin's). UTC."""
     game = await uow.games.game_by_kind("reels")
     assert game is not None
     number = await count(uow, GamePlay)
@@ -76,13 +80,18 @@ async def past(
         request_id=f"past-{number}",
         result={},
         created_at=at,
+        **deck or {},
     )
     uow.add(play)
     await uow.flush()
     spin_row = ReelSpin(play_id=play.id, user_id=user_id, kind=kind, amount=amount, cost=cost)
     spin_row.grid, spin_row.created_at = [], at
+    spin_row.config_id = await config_of(uow, await uow.reels.prizes())
+    for name, value in spun.items():
+        setattr(spin_row, name, value)
     uow.add(spin_row)
     await uow.commit()
+    return spin_row
 
 
 async def run(uow: Uow, request_id: str, **kwargs: object) -> SpinResult:

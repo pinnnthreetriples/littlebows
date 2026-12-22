@@ -13,6 +13,7 @@ import random
 import secrets
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, tzinfo
+from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.reels import KIND, ReelPrize, ReelSpin
@@ -25,10 +26,11 @@ from shop_bot.services.games.award import sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import waiting
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.reels import fund, limits
 from shop_bot.services.games.reels.draw import EMPTY, drawable, pick
 from shop_bot.services.games.reels.givers import GIVERS, Win
 from shop_bot.services.games.reels.grid import grid
+from shop_bot.services.games.reels.shut import Shut, shut_now
+from shop_bot.services.games.reels.snapshot import config_of
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.games.spend import NO_STARS, NO_TRIES, NoStars, NoTries, source_of
 from shop_bot.services.games.streak import award
@@ -81,6 +83,10 @@ class _Spent:
     spent_before: int = 0
 
 
+class NothingToWin(Notice):
+    """No prize can be drawn now, or for a bought try only an empty one."""
+
+
 def _unavailable() -> Notice:
     return Notice(t("Игра сейчас недоступна."))
 
@@ -128,12 +134,13 @@ async def _spin_locked(uow: Uow, request: _Request, rng: random.Random) -> SpinR
     game, user = await _open(uow, request)
     prizes, gone = await _prizes(uow, user.id)
     spent = await _source(uow, user, request)
-    held = await _held(uow, prizes, user.id, spent.source, request)
-    prize = pick(prizes, spent.source, rng, gone=gone, held=held)
+    shut = await shut_now(uow, prizes, gone, user.id, spent.source, request.now, request.tz)
+    prize = pick(prizes, spent.source, rng, gone=gone, held=shut.held)
     if prize is None:
-        raise sold_out()  # nothing is spent yet
+        raise NothingToWin(str(sold_out()))  # nothing is spent yet
+    terms = await _terms(uow, prizes, shut, spent.source)
     spent = await _spend(uow, user, spent)
-    return await _settle(uow, user, game, prize, request, spent, rng)
+    return await _settle(uow, user, game, prize, request, spent, terms, rng)
 
 
 async def _replay(uow: Uow, play: GamePlay, request: _Request) -> SpinResult:
@@ -164,14 +171,13 @@ async def _prizes(uow: Uow, user_id: int) -> tuple[list[ReelPrize], list[ReelPri
     return prizes, [prize for prize in prizes if prize not in found]
 
 
-async def _held(
-    uow: Uow, prizes: list[ReelPrize], user_id: int, source: str, request: _Request
-) -> list[ReelPrize]:
-    """The prizes the player may not get with this try: over a cap of free and won tries, or a
-    big one the fund cannot pay. Read under the spin's locks, so two spins never both count on
-    the same room."""
-    capped = await limits.closed(uow, prizes, user_id, source, request.now, request.tz)
-    return capped + await fund.closed(uow, prizes, source)
+async def _terms(uow: Uow, prizes: list[ReelPrize], shut: Shut, source: str) -> dict[str, Any]:
+    """What the spin was made by, for the statistics (ReelSpin's columns)."""
+    return {
+        "config_id": await config_of(uow, prizes),
+        "shut": shut.reasons(source),
+        "fund": shut.fund,
+    }
 
 
 async def _source(uow: Uow, user: User, request: _Request) -> _Spent:
@@ -226,6 +232,7 @@ async def _settle(
     prize: ReelPrize,
     request: _Request,
     spent: _Spent,
+    terms: dict[str, Any],
     rng: random.Random,
 ) -> SpinResult:
     """Records the spin and gives its prize."""
@@ -240,6 +247,8 @@ async def _settle(
         kind=prize.kind,
         amount=prize.amount,
         cost=cost,
+        admin=request.admin,
+        **terms,
         grid=grid(symbol, prize.length, prize.rows, rng),
         created_at=request.utc,
     )

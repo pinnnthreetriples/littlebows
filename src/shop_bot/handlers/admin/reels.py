@@ -100,6 +100,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
         )
     text += ["", *_bought_lines(look), "", "Настройки:"]
     rows: Rows = [[cb("⛔ Выключить" if on else "✅ Включить", reel_cb("switch"))]]
+    rows[0].append(cb("📊 Статистика", reel_cb("stats")))
     rows += _prize_rows(prizes, look)
     rows.append([cb("➕ Приз", reel_cb("add"), "success")])
     for key, (label, _unit, _zero, about) in SETTINGS.items():
