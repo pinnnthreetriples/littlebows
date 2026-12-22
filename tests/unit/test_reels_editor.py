@@ -9,6 +9,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor as games_editor
 from shop_bot.services.games.reels import editor
 from shop_bot.services.games.room_editor import save_room_wheel
+from tests.reels_setup import no_prizes
 
 PRICE = 25
 
@@ -16,6 +17,7 @@ PRICE = 25
 @pytest.fixture(autouse=True)
 async def _room(uow: Uow) -> None:
     """A key of the secret room wins 5 stars on average, a try costs 25."""
+    await no_prizes(uow)
     await uow.wallet.set_sectors([(0, 1), (10, 1)])
     await uow.settings.set("game_try_price_stars", str(PRICE))
     await uow.commit()
@@ -42,10 +44,6 @@ def stars(uow: Uow, amount: int = 5, paid_weight: int = 1, **kwargs: Any) -> Any
 
 def empty(uow: Uow, weight: int = 10, paid_weight: int = 10) -> Any:
     return editor.add_prize(uow, "empty", weight=weight, paid_weight=paid_weight)
-
-
-async def test_the_table_starts_empty(uow: Uow) -> None:
-    assert await uow.reel_prizes.all() == []
 
 
 @pytest.mark.parametrize(

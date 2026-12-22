@@ -7,6 +7,7 @@ from shop_bot.db.models.reels import ReelPrize
 from shop_bot.handlers.admin.reels_common import reel_cb
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
+from tests.reels_setup import no_prizes
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +15,7 @@ async def _room(sessionmaker: async_sessionmaker) -> None:
     """A key of the secret room wins 5 stars on average, a try costs 25."""
     async with sessionmaker() as session:
         uow = Uow(session)
+        await no_prizes(uow)
         await uow.wallet.set_sectors([(0, 1), (10, 1)])
         await uow.commit()
 

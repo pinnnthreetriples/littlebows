@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from random import Random
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.reels import ReelPrize, ReelSpin
@@ -27,6 +27,11 @@ def prize(kind: str, amount: int = 1, weight: int = 1, paid_weight: int = 1) -> 
     )
 
 
+async def no_prizes(uow: Uow) -> None:
+    """Takes away the prizes a new database starts with (services/seed_reels.py)."""
+    await uow.session.execute(delete(ReelPrize))
+
+
 async def setup(
     uow: Uow, *prizes: ReelPrize, links: int = 10, user_id: int = USER, **user: int
 ) -> None:
@@ -38,6 +43,7 @@ async def setup(
         for one in prizes:
             one.weight = one.paid_weight = NEARLY_SURE
         prizes = (*prizes, prize("stars", 1))
+    await no_prizes(uow)
     uow.add(User(id=user_id, **user))
     for key in (*LIMIT_KEYS.values(), BIG_STARS):
         await uow.settings.set(key, "0")

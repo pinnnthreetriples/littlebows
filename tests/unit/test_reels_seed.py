@@ -1,0 +1,31 @@
+"""The prizes «Барабаны» start with obey the rules of their own editor."""
+
+import pytest
+
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games.reels import editor
+from shop_bot.services.seed_reels import PRIZES
+from tests.reels_setup import no_prizes
+
+
+async def test_a_new_shop_has_them_and_the_game_is_closed(uow: Uow) -> None:
+    prizes = await uow.reel_prizes.all()
+    assert [tuple(getattr(p, f) for f in editor.FIELDS) for p in prizes] == list(PRIZES)
+    assert (sum(p.weight for p in prizes), sum(p.paid_weight for p in prizes)) == (100_000,) * 2
+    assert await uow.settings.get("reels_enabled") == "0"
+    await editor.set_switch(uow, True)  # nothing is missing for the owner to open it
+
+
+async def test_the_editor_would_take_every_one(uow: Uow) -> None:
+    await no_prizes(uow)
+    for kind, amount, symbol, length, rows, weight, paid_weight in PRIZES:
+        await editor.add_prize(uow, kind, amount, symbol, length, rows, weight, paid_weight)
+
+
+async def test_what_a_try_gives_back(uow: Uow) -> None:
+    look = await editor.outlook(uow, await uow.reel_prizes.all())
+    assert look.rtp is not None and look.rtp < 0.5
+    assert look.bought.stars == pytest.approx(8.15)
+    assert look.bought.tries == pytest.approx(0.12)
+    assert look.bought.videos == pytest.approx(0.011)
+    assert 1 - look.free.hit == pytest.approx(0.538)
