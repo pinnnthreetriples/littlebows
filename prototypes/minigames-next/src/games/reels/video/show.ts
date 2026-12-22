@@ -1,11 +1,12 @@
-// The show of a won video: the clappers of the line fly together into one, it claps, an old film rushes down through the screen, slows frame
-// by frame and stops in a gold window on a moment of the video. Then the choice stands; then one of three ways out: cut out of the film
-// and thrown up into the counter, spun into a key that flies there, or a shiver and a puff of smoke. All of it is a function of time.
+// The show of a won video, small, at its place on the reels: the clappers of the line fly into the middle one, it claps, turns over, and on
+// its back is a little gold window with an old film running in it, as on the wheel. The film stops on a moment of the video and the choice
+// stands; then one of three ways out: it flies up into the counter, spins into a key that flies there, or shivers and goes up in smoke.
+// All of it is a function of time.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { bell, clamp01, inCubic, lerp, outBack, outCubic, outQuad, ring, smooth, TAU } from "../../../fx/curves";
+import { bell, clamp01, inCubic, lerp, mod, outBack, outCubic, outQuad, ring, smooth, TAU } from "../../../fx/curves";
 import type { Piece } from "../../chest/peek";
 import { burst, spr } from "../parts";
 import type { Cell } from "../reel";
@@ -27,6 +28,8 @@ export interface Choice {
   /** 1 falling to 0 since it has been led far enough */
   ding: number;
 }
+/** the winning place (from the left) where it all goes on */
+export const MID = 1;
 type Act = "none" | "show" | "hold" | Fate;
 
 export class Show extends Container {
@@ -50,6 +53,10 @@ export class Show extends Container {
   private readonly key = spr("rl_fm_key");
   private frames = new Frames(null);
   private from: readonly Cell[] = [];
+  /** where the winning clappers stood */
+  private readonly at0 = Array.from({ length: C.most }, () => ({ x: 0, y: 0 }));
+  /** what stands on the reels to the left and right of the window */
+  private beside: readonly Cell[] = [];
   private frame = 0;
   private last = 0;
   private ticks = 0;
@@ -65,8 +72,8 @@ export class Show extends Container {
     this.puffs = X.puffs.map((_, i) => spr(`rl_vd_smoke${i % 4}` as ArtName)); // not-look: four pictures of smoke
     this.world.addChild(this.window);
     this.crown.addChild(this.dial);
-    // the ends of the film go into the dark under the window; the lamps, the medals' light and the dial's lie together: one draw call
-    this.addChild(this.strip, ...kit.ends, this.world, kit.halos[-1], kit.halos[1], this.crown, this.clapper, ...this.ghosts, ...this.puffs, this.key);
+    // the lamps, the medals' light, the red of the edges and the dial's light lie together: one draw call
+    this.addChild(this.strip, this.world, kit.halos[-1], kit.halos[1], kit.edge, this.crown, this.clapper, ...this.ghosts, ...this.puffs, this.key, kit.over);
     for (const c of this.children) c.eventMode = "none";
     this.visible = false;
   }
@@ -74,17 +81,21 @@ export class Show extends Container {
     return this.dial.steps();
   }
 
-  begin(cells: readonly Cell[], piece: Piece | null): void {
+  begin(cells: readonly Cell[], beside: readonly Cell[], piece: Piece | null): void {
     const { kit } = this;
     this.frames = new Frames(piece);
     this.from = cells;
+    this.beside = beside;
+    cells.forEach((c, i) => {
+      this.at0[i].x = c.x;
+      this.at0[i].y = c.y;
+    });
     this.visible = true;
     this.t = this.was = this.clock = this.ticks = this.frame = this.last = 0;
     this.passed = -1;
     this.hurried = false;
     this.act = "show";
-    this.strip.cut = false;
-    this.strip.apart = this.strip.wave = 0;
+    this.strip.alpha = 1;
     for (const c of [this.world, this.strip, this.crown]) {
       c.position.set(kit.mid.x, kit.mid.y);
       c.scale.set(kit.k);
@@ -92,6 +103,7 @@ export class Show extends Container {
       c.visible = false;
     }
     for (const c of cells) c.hide();
+    this.setChildIndex(kit.over, this.children.length - 1);
     this.window.calm();
     this.dial.position.set(0, -G.w / 2 - V.clock.y);
     this.dial.visible = this.clapper.visible = this.key.visible = false;
@@ -109,6 +121,7 @@ export class Show extends Container {
     letAt.rz = pose.rz;
     this.t = this.was = 0;
     this.act = f;
+    this.setChildIndex(this.kit.over, this.children.length - 1);
   }
   private at(at: number): boolean {
     return this.was < at && this.t >= at;
@@ -129,76 +142,77 @@ export class Show extends Container {
 
   // ---- the way in ----
   private come(t: number): boolean {
-    const { kit } = this;
+    const { kit, window } = this, s = t - C.at;
     kit.dark(V.veil.a * clamp01(t / V.veil.s));
     this.clap(t);
-    this.rush(t - C.at);
-    const g = clamp01((t - R.gateAt) / G.s);
-    if (t > C.at) {
-      this.window.lay(this.pose, g, lerp(G.from, 1, inCubic(g)), clamp01(g * 2), this.clock);
-      this.window.lamps(this.pose, 1, clamp01((t - R.gateAt - G.s) / G.lightS), 0, 0, 1);
-      kit.duskAt(clamp01((t - C.at) / V.dusk.s));
-    }
-    if (this.at(R.gateAt + G.s)) {
+    // the clapper turns over and over, on its back is the window
+    const u = clamp01(s / R.turnS), a = outQuad(u) * Math.PI * R.turns, front = Math.cos(a) > 0;
+    this.clapper.visible = front && u < 1;
+    this.world.visible = this.strip.visible = this.crown.visible = !front || u >= 1;
+    if (this.clapper.visible) this.clapper.scale.x *= Math.max(R.thin, Math.cos(a));
+    if (s <= 0) return false;
+    this.pose.set(0, -R.hop * bell(u), lerp(R.small, 1, outBack(u)) + R.pop * Math.max(0, ring(s - R.s, R.popHz, R.popDamp)) * (s >= R.s ? 1 : 0), 0, a - Math.PI * R.turns, 0);
+    this.rush(s);
+    window.lay(this.pose, 1, 1, 1, this.clock);
+    // the lamps run round it while the film runs
+    const lit = s < R.s ? mod(s * R.lampHz, 1) : 1;
+    window.lamps(this.pose, 1, s < R.s ? lit : 1, 0, s < R.s ? 0 : 1 - clamp01((s - R.s) / R.beatS), 1);
+    kit.light(clamp01(u * 2) * (1 + H.flicker * Math.sin(this.clock * H.flickerHz)), N.blue, kit.mid.x, kit.mid.y);
+    if (this.at(C.at + R.s)) {
+      // the dial and the medals come out of this blow: its light goes under them, to the lamps'
+      this.setChildIndex(kit.over, this.getChildIndex(this.crown));
       kit.bang(kit.mid.x, kit.mid.y, G.power, N.gold);
-      kit.dust(kit.mid.x, kit.mid.y, G.dust);
+      kit.dust(kit.mid.x, kit.mid.y, G.dust, R.dustV);
     }
-    if (g >= 1) this.play();
-    const d = clamp01((t - R.dialAt) / V.clock.s);
-    this.dial.come(d, 1);
+    if (s >= R.s) this.play();
+    const d = clamp01((s - R.dialAt) / V.clock.s);
+    this.dial.come(d, V.clock.k);
     this.dial.show(0, 0, this.clock, d);
-    kit.signsAt(clamp01((t - R.signsAt) / V.sign.s), 0, 0, 0, 0);
-    return t >= R.end;
+    this.signs(clamp01((s - R.signsAt) / V.sign.s), 0, 0, 0, 0);
+    return s >= R.end;
   }
-  /** the clappers of the line come together, the big one lifts its arm, snaps it down and is thrown past the eye */
+  /** the medals take the places beside the window: what stood there gives way */
+  private signs(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number): void {
+    this.kit.signsAt(come, side, near, ding, beat);
+    const k = 1 - outCubic(come);
+    for (const c of this.beside) c.scale.set(k);
+  }
+  /** the clappers of the line fly into the middle one; it lifts its arm and snaps it */
   private clap(t: number): void {
-    const { kit, clapper: c } = this, { x, y } = kit.mid, u = clamp01(t / C.fly);
+    const { kit, clapper: c } = this, { x, y } = kit.mid, all = this.from.length;
+    let got = 0;
     for (let i = 0; i < this.ghosts.length; i++) {
-      const s = this.ghosts[i], from = this.from[i], q = inCubic(clamp01((t - i * C.lag) / C.fly));
-      s.visible = !!from && q < 1 && t < C.at;
+      const s = this.ghosts[i], q = inCubic(clamp01((t - i * C.lag) / C.fly));
+      s.visible = i < all && i !== MID && q < 1;
+      if (i < all && i !== MID && q >= 1) got += ring(t - C.fly - i * C.lag, C.hit.hz, C.hit.damp);
       if (!s.visible) continue;
+      const from = this.at0[i];
       s.position.set(lerp(from.x, x, q), lerp(from.y, y, q) - C.arc * bell(q));
       s.scale.set(lerp(1, C.ghost, q) * (1 + C.pop * bell(clamp01(t / C.popS))));
       s.rotation = C.turn * (i - 1) * bell(q);
     }
-    const born = clamp01((t - C.fly) / C.bornS), out = clamp01((t - C.at) / C.outS);
-    c.visible = u >= 1 && out < 1;
-    if (c.visible) {
-      const lift = smooth(C.fly, C.snap, t), snap = clamp01((t - C.snap) / (C.at - C.snap)), hit = ring(t - C.at, C.hit.hz, C.hit.damp) * (t >= C.at ? 1 : 0);
-      c.position.set(x, y + C.drop * inCubic(out));
-      c.scale.set(outBack(born) * (1 + C.near * inCubic(out)) * (1 + C.squash * hit) * kit.k, outBack(born) * (1 + C.near * inCubic(out)) * (1 - C.squash * hit) * kit.k);
-      c.rotation = C.lean * (lift - snap) + C.spin * out;
-      c.alpha = 1 - smooth(C.solid, 1, out);
-      this.arm.rotation = lerp(lerp(C.arm.open, C.arm.up, outQuad(lift)), 0, inCubic(snap));
-    }
+    const home = this.at0[MID] ?? kit.mid, lift = smooth(0, C.snap, t), snap = clamp01((t - C.snap) / (C.at - C.snap)), hit = ring(t - C.at, C.hit.hz, C.hit.damp) * (t >= C.at ? 1 : 0), k = lerp(C.k0, C.k, lift);
+    c.position.set(lerp(home.x, x, lift), lerp(home.y, y, lift));
+    c.scale.set(k * (1 + C.squash * (hit + got)), k * (1 - C.squash * (hit - got)));
+    c.rotation = C.lean * (lift - snap);
+    this.arm.rotation = lerp(lerp(C.arm.open, C.arm.up, outQuad(lift)), 0, inCubic(snap));
     if (this.at(C.fly)) haptic("press");
     if (this.at(C.at)) {
       kit.bang(x, y, C.power, N.ice);
-      kit.dust(x, y, C.dust);
+      kit.dust(x, y, C.dust, R.dustV);
     }
   }
-  /** the film: `t` s since the clap */
+  /** the film runs in the window, slower and slower, and stops on a moment of the video: `t` s since the clap */
   private rush(t: number): void {
-    const { strip, world, pose } = this;
-    world.visible = strip.visible = this.crown.visible = t > 0;
-    if (t <= 0) return;
-    const u = clamp01(t / R.s), left = Math.pow(1 - u, R.pow), speed = (R.pow * (R.frames - R.from) * Math.pow(1 - u, R.pow - 1)) / R.s;
-    let run = R.frames - (R.frames - R.from) * left;
+    const u = clamp01(t / R.s), left = Math.pow(1 - u, R.pow), speed = (R.pow * R.frames * Math.pow(1 - u, R.pow - 1)) / R.s;
+    let run = R.frames * (1 - left);
     // slow, it goes as a projector pulls it: a pull, a stop
     const pull = clamp01(1 - speed / R.jerkAt), whole = Math.floor(run);
     run = whole + lerp(run - whole, smooth(R.pull, 1 - R.pull, run - whole), pull);
     if (u >= 1) run = R.frames + R.settle * ring(t - R.s, R.settleHz, R.settleDamp) * Math.sin((t - R.s) * R.settleHz);
-    const fast = clamp01(speed / R.fast), calm = outCubic(u);
-    if (whole !== this.passed && whole >= 0 && speed < R.feel) haptic("tick");
+    if (whole !== this.passed && speed < R.feel) haptic("tick");
     this.passed = whole;
-    strip.wave = fast;
-    pose.set(0, 0, 1, 0, R.yaw * (1 - calm), 0);
-    strip.scale.set(this.kit.k * lerp(R.zoom, 1, calm));
-    strip.rotation = R.tilt * (1 - calm);
-    strip.fade(1, 1);
-    strip.show(this.frames, run, this.frame, this.ticks, fast, this.dt);
-    this.kit.light(clamp01(t / R.lightS) * (1 + H.flicker * Math.sin(this.clock * H.flickerHz)), N.blue, this.kit.mid.x, this.kit.mid.y);
-    if (fast > R.sparkAt && Math.random() < R.sparkOften) for (const d of [-1, 1]) burst(this.kit.h.sparks, this.kit.mid.x + d * V.strip.w * R.sparkX, this.kit.mid.y + (Math.random() - 0.5) * R.sparkY, R.sparks); // frame-ok: two sides, a constant list
+    this.strip.show(this.frames, run, this.frame, this.ticks, clamp01(speed / R.fast));
   }
   /** the video goes on in the window: its pictures change, the holes step on */
   private play(fast = 1): void {
@@ -212,61 +226,55 @@ export class Show extends Container {
 
   // ---- the choice ----
   hold(c: Choice): void {
-    const { kit, pose, strip } = this, heat = clamp01((V.hot - c.left) / (V.hot - 1)), beat = Math.pow(1 - c.u, H.beatPow) * lerp(H.beat, 1, heat); // not-look: hottest in the last second
+    const { kit, pose } = this, heat = clamp01((V.hot - c.left) / (V.hot - 1)), beat = Math.pow(1 - c.u, H.beatPow) * lerp(H.beat, 1, heat); // not-look: hottest in the last second
     this.play(lerp(1, H.quicker, heat));
     const f = this.last - this.frame, jump = this.frame % this.frames.jump === 0 ? H.jump * (1 - outCubic(f)) : 0;
     const shiver = H.shiver * heat * heat, a = this.clock * H.shiverHz;
     pose.set(
       c.dx * H.follow + Math.sin(a) * shiver, Math.sin(this.clock * H.breathHz) * H.breath + Math.cos(a * 1.3) * shiver - jump - H.lift * c.near, // not-look: the two never in step
-      1 + H.near * c.near + H.pulse * beat, 0, -c.dx * H.yaw, c.dx * H.lean + Math.sin(a * 0.8) * shiver * H.shiverTurn, // not-look: as above
+      1 + H.near * c.near + H.pulse * beat * (1 + heat), 0, -c.dx * H.yaw, c.dx * H.lean + Math.sin(a * 0.8) * shiver * H.shiverTurn, // not-look: as above
     );
-    strip.wave = H.wave;
-    strip.show(this.frames, R.frames, this.frame, this.ticks, 0, this.dt);
+    this.strip.show(this.frames, R.frames, this.frame, this.ticks, 0);
     this.window.lay(pose, 1, 1, 1, this.clock);
     this.window.lamps(pose, c.left / V.think, 1, heat, beat, 1);
     this.window.choice(pose, c.side, c.near, c.ding);
     this.dial.show(c.u, heat, this.clock);
-    this.dial.scale.set(H.dial * beat * (1 + heat) + 1);
+    this.dial.scale.set(V.clock.k * (H.dial * beat * (1 + heat) + 1));
     this.dial.position.set(pose.x * H.dialFollow, -G.w / 2 - V.clock.y + pose.y);
     kit.dark(lerp(V.veil.a, V.veil.hot, heat));
     kit.danger(heat * lerp(H.redLow, 1, beat));
-    kit.signsAt(1, c.side, c.near, c.ding, beat * heat);
+    this.signs(1, c.side, c.near, c.ding, beat * heat);
     const color = c.side < 0 ? N.keep : c.side > 0 ? N.sell : N.blue;
-    kit.light(lerp(1, H.bright, c.near) * (1 + H.flicker * Math.sin(this.clock * H.flickerHz)), c.near > H.colorAt ? color : heat > 0.5 ? N.sell : N.blue, kit.mid.x + pose.x * kit.k, kit.mid.y); // not-look: red in the second half of the heat
+    kit.light(lerp(1, H.bright, Math.max(c.near, heat * beat)) * (1 + H.flicker * Math.sin(this.clock * H.flickerHz)), c.near > H.colorAt ? color : heat > 0.5 ? N.sell : N.blue, kit.mid.x + pose.x * kit.k, kit.mid.y); // not-look: red in the second half of the heat
   }
 
   // ---- the ways out ----
-  /** the film is cut above and below the window and whipped away; the dial and the medals go */
-  private sever(t: number, S: { cutS: number; pull: number }): void {
-    const { strip, kit } = this, u = clamp01(t / S.cutS);
+  /** the dial and the medals go */
+  private close(t: number, side: -1 | 0 | 1): void {
+    const u = clamp01(t / V.sign.outS);
     if (this.at(0)) haptic("press");
-    strip.cut = true;
-    strip.apart = S.pull * u * u;
-    strip.wave = 1;
-    strip.fade(1 - inCubic(u), 1);
-    kit.duskAt(1 - u);
-    this.dial.scale.set(-inCubic(clamp01(t / V.clock.outS)) + 1);
+    this.dial.scale.set(V.clock.k * (1 - inCubic(clamp01(t / V.clock.outS))));
     this.dial.visible = t < V.clock.outS;
-    kit.danger(0);
+    this.signs(1 - inCubic(u), side, side ? 1 : 0, 1 - u, 0);
+    this.kit.danger(0);
   }
   /** the window goes home from where the finger left it */
   private home(t: number, s: number): number {
     return 1 - outBack(clamp01(t / s));
   }
   private draw(rim: number, glass = 1): void {
-    this.strip.show(this.frames, R.frames, this.frame, 0, 0, this.dt);
+    this.strip.alpha = rim;
+    this.strip.show(this.frames, R.frames, this.frame, 0, 0);
     this.window.lay(this.pose, glass, 1, rim, this.clock);
   }
   private keep(t: number): boolean {
     const { kit, pose, letAt } = this, h = this.home(t, K.homeS), wind = bell(clamp01((t - K.windAt) / K.windS)), fly = clamp01((t - K.flyAt) / K.flyS), q = fly * fly * (3 - 2 * fly); // not-look: smoothstep
-    this.sever(t, K);
+    this.close(t, -1);
     kit.dark(V.veil.a * (1 - clamp01((t - K.flyAt) / K.veilS)));
-    kit.signsAt(1 - inCubic(clamp01(t / V.sign.outS)), -1, 1, 1 - clamp01(t / V.sign.outS), 0);
     this.play();
     const x = (TO.x - kit.mid.x) / kit.k, y = (TO.y - kit.mid.y) / kit.k;
     pose.set(letAt.x * h + x * q - K.arc * bell(q), letAt.y * h + K.wind * wind + y * Math.pow(fly, K.rise), (1 + K.pop * bell(clamp01(t / K.homeS)) - K.squeeze * wind) * lerp(1, K.end, q), 0, letAt.ry * h + K.turns * TAU * q, letAt.rz * h + K.roll * q);
     const seen = fly < 1 ? 1 : 0;
-    this.strip.fade(this.strip.cut && t < K.cutS ? 1 : 0, seen);
     this.draw(seen);
     this.window.lamps(pose, 1, 1, 0, K.beat, seen);
     this.window.dye(N.keep, seen * K.dye * (1 - q));
@@ -279,11 +287,9 @@ export class Show extends Container {
   }
   private sell(t: number): boolean {
     const { kit, pose, letAt, key } = this, h = this.home(t, Q.homeS), u = clamp01((t - Q.spinAt) / (Q.at - Q.spinAt)), spin = u * u * u, seen = t < Q.at ? 1 : 0;
-    this.sever(t, Q);
-    kit.signsAt(1 - inCubic(clamp01(t / V.sign.outS)), 1, 1, 1 - clamp01(t / V.sign.outS), 0);
+    this.close(t, 1);
     // quicker and quicker, narrower and narrower in the light, till it is a key
     pose.set(letAt.x * h, letAt.y * h - Q.lift * u, lerp(1 + Q.pop * bell(clamp01(t / Q.homeS)), Q.small, spin), 0, letAt.ry * h + (Q.turns + 0.25) * TAU * spin, letAt.rz * h); // not-look: it ends on its edge
-    this.strip.fade(t < Q.cutS ? 1 : 0, seen);
     this.draw(seen);
     this.window.lamps(pose, 1, 1, 0, u, seen);
     this.window.dye(u > Q.goldAt ? N.gold : N.sell, seen * lerp(Q.dye, 1, spin));
@@ -312,22 +318,21 @@ export class Show extends Container {
     const { kit, pose, letAt, strip } = this, u = clamp01(t / X.at), p = t - X.at, a = this.clock * X.hz, amp = X.shake * (X.calm + (1 - X.calm) * u * u) * (p < 0 ? 1 : 0), h = 1 - outCubic(clamp01(t / X.homeS)), gone = clamp01(p / X.fadeS), nip = smooth(X.nipAt, X.at, t);
     pose.set(letAt.x * h + Math.sin(a) * amp, letAt.y * h + Math.cos(a * 1.4) * amp, (1 - X.nip * nip) * (1 + X.swell * outCubic(gone)), 0, letAt.ry * h, letAt.rz * h + Math.sin(a * 0.7) * amp * X.turn); // not-look: the shakes never in step
     this.play(X.quick);
-    strip.wave = lerp(X.wave, 1, u);
-    strip.fade(1 - gone, 1 - gone);
-    strip.show(this.frames, R.frames, this.frame, p < 0 ? this.ticks : 0, 0, this.dt);
+    strip.alpha = 1 - gone;
+    strip.show(this.frames, R.frames, this.frame, p < 0 ? this.ticks : 0, 0);
     this.window.lay(pose, 1 - gone, 1, 1 - gone, this.clock);
     this.window.lamps(pose, 1, 1, 1, 0, p < 0 && Math.sin(t * X.blinkHz) > 0 ? 1 : 0);
     this.window.calm();
     this.window.dye(N.white, clamp01(X.pale * u + (p > 0 ? 1 : 0)) * (1 - gone) * X.paleA);
-    this.dial.scale.set(X.dial * bell(clamp01(t / V.clock.outS)) + 1);
+    this.dial.scale.set(V.clock.k * (X.dial * bell(clamp01(t / V.clock.outS)) + 1));
     this.dial.number(0);
     this.dial.show(1, 1, this.clock);
     this.dial.alpha = 1 - gone;
     if (p > 0 && gone >= 1) this.dial.visible = false;
-    kit.signsAt(1 - inCubic(clamp01(t / V.sign.outS)), 0, 0, 0, 0);
+    this.signs(1 - inCubic(clamp01(t / V.sign.outS)), 0, 0, 0, 0);
     kit.danger((1 - clamp01(t / X.at)) * (Math.sin(t * X.blinkHz) > 0 ? 1 : H.redLow));
-    kit.duskAt(1 - gone);
-    kit.light(1 - gone, N.sell, kit.mid.x, kit.mid.y);
+    // the blow's own light takes over from it
+    kit.light(p < 0 ? 1 : 0, N.sell, kit.mid.x, kit.mid.y);
     kit.dark(V.veil.hot * (1 - clamp01((p - X.veilAt) / X.veilS)));
     if (p < 0 && Math.floor(t / X.tick) !== Math.floor((t - this.dt) / X.tick)) haptic("tick");
     if (this.at(X.at)) {

@@ -270,9 +270,9 @@ export const reelsLook = {
     cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
     /** the white light everything blue is tinted from (the reels' own glow is gold) */
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
-    /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone */
-    swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.45, tap: 24, caughtS: 0.22 },
-    hand: { k: 1.6, ax: 0.3, ay: 0.05, y: 60, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
+    /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone; how quickly it comes from the hint's place to the finger, a s */
+    swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.45, tap: 24, caughtS: 0.22, slack: 16 },
+    hand: { k: 1.4, ax: 0.3, ay: 0.05, y: 215, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
   },
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {

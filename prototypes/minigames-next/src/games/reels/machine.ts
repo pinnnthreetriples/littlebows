@@ -8,6 +8,7 @@ import type { ReelsLine, ReelsPlay } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
+import { MID as MIDDLE } from "./video/show";
 import { burst } from "./parts";
 import type { Cell } from "./reel";
 import { Stage } from "./stage";
@@ -449,7 +450,8 @@ export class Machine {
     await wind.handsOff();
     desk.sleep(true);
     this.settle();
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), this.stage.deskY + R.field.floor);
+    const beside = [reels[MIDDLE - 1], reels[MIDDLE + 1]].map((r) => r.row(line.path[MIDDLE]));
+    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), beside, this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
     if (fate === "gone") this.stage.counter.set(0);

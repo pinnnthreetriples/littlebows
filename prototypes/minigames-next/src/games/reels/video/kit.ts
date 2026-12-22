@@ -1,5 +1,5 @@
 // What stands round the film: the dark over the reels, the light behind the window, a blow (a flash, a flare, two rings, the reels jump),
-// gold dust, the red at the edges in the last seconds, the two medals of the choice with the arrows to them.
+// gold dust, the red at the edges in the last seconds, the two medals of the choice.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
@@ -10,7 +10,7 @@ import { type Emitter, scaled } from "../../../fx/particles";
 import { rays } from "../../../fx/textures";
 import { bake, burst, middle, part, spr, tapRing, whiteLight } from "../parts";
 
-const V = videoLook, W = reelsLook.stage.w, B = V.blow, N = V.colors, S = V.sign, A = V.arrows, E = V.edge, LIT = V.back;
+const V = videoLook, W = reelsLook.stage.w, B = V.blow, N = V.colors, S = V.sign, E = V.edge, LIT = V.back;
 export type Fate = "keep" | "sell" | "gone";
 export type Side = -1 | 1;
 const SIDES = [-1, 1] as const;
@@ -24,53 +24,29 @@ const redEdge = (): Texture => bake("rl:fmEdge", 160, 160, (c) => { // not-look:
   c.fillStyle = g;
   c.fillRect(0, 0, 160, 160); // not-look: all of it
 }, 1); // not-look: a unit left off the picture's clear edge
-/** the dark into which the film goes above and below the window */
-const dusk = (): Texture => bake("rl:fmDusk", 8, 160, (c) => { // not-look: a strip to be stretched
-  const g = c.createLinearGradient(0, 0, 0, 160); // not-look: its height
-  for (const [o, color] of V.dusk.stops) g.addColorStop(o, color);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 8, 160); // not-look: all of it
-}, 1); // not-look: as above
-const arrow = (): Texture => bake("rl:fmArrow", A.w, A.h, (c) => {
-  const l = A.line, x0 = l, x1 = A.w - l, m = A.h / 2;
-  c.lineCap = c.lineJoin = "round";
-  for (const [w, color] of A.lines) {
-    c.beginPath();
-    c.moveTo(x0, l);
-    c.lineTo(x1, m);
-    c.lineTo(x0, A.h - l);
-    c.lineWidth = w;
-    c.strokeStyle = color;
-    c.stroke();
-  }
-});
 
 export class Kit {
-  /** under the film; the medals and the arrows; the light over all of it. What shines lies together, so that it is one draw call */
+  /** under the film; the medals; the light of a blow, which the show puts over or under its things. What shines lies together, so that it is one draw call */
   readonly back = new Container({ label: "filmBack" });
   readonly front = new Container({ label: "filmFront" });
   readonly over = new Container({ label: "filmOver" });
   private readonly veil = middle(Texture.WHITE);
-  private readonly dusks = [middle(dusk()), middle(dusk())];
   private readonly fan: Sprite;
   private readonly bloom = middle(whiteLight());
   private readonly flash = middle(Texture.WHITE);
   private readonly flare = spr("rl_vs_flare");
   private readonly hoops = [middle(tapRing()), middle(tapRing())];
-  private readonly edge = middle(redEdge());
-  private readonly arrows: Sprite[] = [];
+  /** the red of the last seconds: it lies with the lamps too */
+  readonly edge = middle(redEdge());
   /** what the finger can lead it to: the clapper on the left, the key on the right */
   readonly signs: Record<Side, Container>;
   /** the light behind each medal: it lies with the lamps of the window */
   readonly halos: Record<Side, Sprite>;
   top = 0;
   floor = 0;
-  /** the window's middle, how much of its full size it has here */
+  /** the window's middle; how much of its drawn size it has */
   readonly mid = { x: W / 2, y: 0 };
-  k = 1;
-  /** where a medal stands, from the window's middle; there is room under the window for them and the arrows */
-  readonly sign = { x: 0, y: 0 };
-  private roomy = true;
+  readonly k = V.place.k;
   private clock = 0;
   private blow = -1;
   private power = 1;
@@ -80,24 +56,13 @@ export class Kit {
     this.fan.setSize(LIT.rays.r * 2);
     this.halos = { [-1]: middle(whiteLight(), 0, 0, S.glow), 1: middle(whiteLight(), 0, 0, S.glow) } as Record<Side, Sprite>;
     this.signs = { [-1]: this.medal(-1), 1: this.medal(1) } as Record<Side, Container>;
-    for (const side of SIDES) for (let i = 0; i < A.n; i++) {
-      const s = middle(arrow());
-      s.scale.x = side;
-      this.arrows.push(s);
-    }
-    this.dusks[0].anchor.set(0.5, 0);
-    this.dusks[1].anchor.set(0.5, 0);
     for (const s of [this.fan, this.bloom, this.flash, this.flare, ...this.hoops, this.edge]) s.blendMode = "add";
     this.back.addChild(this.veil, this.fan, this.bloom);
-    this.front.addChild(...this.arrows, this.signs[-1], this.signs[1]);
-    this.over.addChild(this.edge, this.flare, ...this.hoops, this.flash);
+    this.front.addChild(this.signs[-1], this.signs[1]);
+    this.over.addChild(this.flare, ...this.hoops, this.flash);
     this.back.eventMode = this.over.eventMode = "none";
     for (const c of this.front.children) if (c !== this.signs[-1] && c !== this.signs[1]) c.eventMode = "none";
     this.hide();
-  }
-  /** what hides the film's far ends: over the film, under the window */
-  get ends(): readonly Sprite[] {
-    return this.dusks;
   }
   private medal(side: Side): Container {
     const c = new Container({ label: side < 0 ? "keep" : "sell" });
@@ -116,19 +81,16 @@ export class Kit {
       all.visible = false;
       for (const c of all.children) c.visible = false;
     }
-    this.halos[-1].visible = this.halos[1].visible = false;
+    this.halos[-1].visible = this.halos[1].visible = this.edge.visible = false;
   }
-  begin(top: number, floor: number): void {
-    const P = V.place, h = floor - top, g = V.gate.w;
+  /** `x`, `y`: the place on the reels where it all goes on */
+  begin(top: number, floor: number, x: number, y: number): void {
+    const P = V.place, h = floor - top;
     this.hide();
     this.top = top;
     this.floor = floor;
-    this.roomy = h >= P.dial + g + P.signs;
-    this.k = this.roomy ? Math.min(P.big, h / (P.dial + g + P.signs)) : Math.min(1, (h - P.edge) / (P.dial + g));
-    const block = (P.dial + g + (this.roomy ? P.signs : 0)) * this.k;
-    this.mid.y = top + (h - block) / 2 + (P.dial + g / 2) * this.k;
-    this.sign.x = this.roomy ? P.signX * this.k : W / 2 - P.signSide;
-    this.sign.y = this.roomy ? (g / 2 + P.signY) * this.k : g * this.k * P.signLow;
+    this.mid.x = x;
+    this.mid.y = Math.max(top + P.over, Math.min(floor - P.under, y));
     this.back.visible = this.front.visible = this.over.visible = this.veil.visible = true;
     for (const s of [this.veil, this.flash, this.edge]) {
       s.position.set(W / 2, (top + floor) / 2);
@@ -136,22 +98,11 @@ export class Kit {
     }
     this.veil.alpha = 0;
     this.blow = -1;
-    // from the window's rims out to the field's ends; the upper one turned over
-    const half = (g / 2) * this.k, [up, down] = this.dusks;
-    up.position.set(W / 2, this.mid.y - half);
-    up.setSize(W, Math.max(1, up.y - top + V.dusk.over));
-    up.scale.y *= -1; // not-look: turned over
-    down.position.set(W / 2, this.mid.y + half);
-    down.setSize(W, Math.max(1, floor - down.y + V.dusk.over));
-    up.alpha = down.alpha = 0;
   }
 
   // ---- light ----
   dark(k: number): void {
     this.veil.alpha = k;
-  }
-  duskAt(k: number): void {
-    for (const d of this.dusks) d.alpha = k;
   }
   /** the light behind a thing, `k` 0..1; `fan`: with rays */
   light(k: number, color: number, x: number, y: number, fan = 0): void {
@@ -218,29 +169,22 @@ export class Kit {
     }
   }
 
-  // ---- the medals and the arrows ----
+  // ---- the medals ----
   /** `come`: how far they have come up; `side`, `near`: where the finger leads it, how far; `beat` 0..1: on every second */
   signsAt(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number): void {
-    const { mid, sign } = this;
+    const { mid } = this;
     for (const d of SIDES) {
       const c = this.signs[d], on = d === side ? near : 0, off = d === side || !side ? 0 : near;
       const halo = this.halos[d];
       c.visible = halo.visible = come > 0;
       if (!c.visible) continue;
-      c.position.set(mid.x + d * (sign.x + S.sway * Math.max(0, Math.sin(this.clock * S.hz)) * (1 - near) + S.out * (1 - outBack(come))), mid.y + sign.y);
-      c.scale.set((this.roomy ? 1 : S.small) * outBack(come) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
+      // out from behind the window to the place beside it
+      c.position.set(mid.x + d * (S.x * outBack(come) + S.sway * Math.max(0, Math.sin(this.clock * S.hz)) * (1 - near)), mid.y);
+      c.scale.set(S.k * outBack(come) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
       c.alpha = 1 - S.away * off;
       halo.position.copyFrom(c.position);
       halo.scale.set(S.glow * c.scale.x);
       halo.alpha = lerp(S.low, 1, on) * c.alpha;
-    }
-    for (let i = 0; i < this.arrows.length; i++) {
-      const a = this.arrows[i], d = SIDES[Math.floor(i / A.n)], j = i % A.n;
-      a.visible = this.roomy && come >= 1;
-      if (!a.visible) continue;
-      const u = (this.clock * A.hz - j * A.lag) % 1, on = d === side ? near : 0, off = d === side || !side ? 0 : near;
-      a.position.set(mid.x + d * (A.x + j * A.gap), mid.y + sign.y);
-      a.alpha = clamp01(lerp(A.low, 1, Math.max(0, Math.sin(u * TAU))) + on) * (1 - off);
     }
   }
   /** it has flown into the counter */

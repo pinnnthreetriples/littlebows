@@ -243,7 +243,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     return { open, over: open.drawsMax - alone };
   },
   "reels-catch": (page) => reelsShow(page, 0, "catch", 4),
-  // each of the four shows: the way in, the choice nobody makes, the smoke
+  // the way in, the choice nobody makes, the smoke
   "reels-film": (page) => reelsShow(page, 1, "film", 14),
   "reels-big": (page) => reelsShow(page, 5, "big", 4),
   "room-window": async (page) => {

@@ -13,7 +13,7 @@ import type { Acts } from "./acts";
 import { spr, tapRing, whiteLight } from "./parts";
 import type { Cell } from "./reel";
 import { type Fate, Kit } from "./video/kit";
-import { type Choice, Show } from "./video/show";
+import { type Choice, MID, Show } from "./video/show";
 
 const F = reelsLook.film, S = F.swipe, V = videoLook;
 export type { Fate } from "./video/kit";
@@ -42,6 +42,8 @@ export class Film extends Container {
   private speed = 0;
   /** where the finger or the hint's hand has led it */
   shift = 0;
+  /** how far the hint's hand had led it when the finger came: it comes to the finger, it does not jump */
+  private slack = 0;
   private lesson: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; shake: (y: number, s: number) => void }) {
@@ -52,7 +54,7 @@ export class Film extends Container {
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
     this.hand.eventMode = "none";
     this.stand.visible = false;
-    this.addChild(this.stand, this.kit.back, this.scene, this.kit.front, this.hand, this.kit.over);
+    this.addChild(this.stand, this.kit.back, this.scene, this.kit.front, this.hand);
     this.eventMode = "static";
     this.on("pointerdown", this.press);
     this.on("globalpointermove", this.move);
@@ -72,20 +74,20 @@ export class Film extends Container {
     return [() => void tapRing(), () => void whiteLight()];
   }
 
-  /** The show, then the choice; `cells`: the winning ones; `floor`: where the console begins. Resolves with what became of the video. */
-  show(cells: readonly Cell[], floor: number): Promise<Fate> {
+  /** The show, then the choice; `cells`: the winning ones; `beside`: what stands to the left and right of the middle one; `floor`: where the console begins. Resolves with what became of the video. */
+  show(cells: readonly Cell[], beside: readonly Cell[], floor: number): Promise<Fate> {
     const { top } = reelsLook, c = this.choice;
     this.hitArea = new Rectangle(0, top, reelsLook.stage.w, floor - top);
     c.left = V.think;
     c.dx = c.near = c.side = c.u = c.ding = this.moved = this.shift = this.caught = 0;
     this.held = this.open = false;
     this.from = null;
-    this.shown = 0;
+    this.shown = this.slack = 0;
     this.hand.visible = false;
     this.visible = true;
-    this.kit.begin(top, floor);
+    this.kit.begin(top, floor, cells[MID].x, cells[MID].y);
     this.second(V.think);
-    this.scene.begin(cells, this.pieces[this.turn++ % this.pieces.length] ?? null);
+    this.scene.begin(cells, beside, this.pieces[this.turn++ % this.pieces.length] ?? null);
     haptic("press");
     return new Promise((done) => (this.done = done));
   }
@@ -100,6 +102,7 @@ export class Film extends Container {
     this.scene.hurry();
     if (!this.open || this.from || p.x < S.edge) return;
     this.unlearn();
+    this.slack += this.shift;
     this.moved = this.speed = this.shift = 0;
     this.last = p.x;
     this.when = performance.now();
@@ -130,7 +133,7 @@ export class Film extends Container {
   }
   /** the hand leads it left, then right, until the first touch */
   private teach(): void {
-    const M = F.hand, hand = this.hand, { mid } = this.kit, y = mid.y + M.y * this.kit.k;
+    const M = F.hand, hand = this.hand, { mid } = this.kit, y = mid.y + M.y;
     const put = (): void => void (hand.x = mid.x + this.shift * M.lead);
     hand.visible = true;
     hand.alpha = this.shift = 0;
@@ -156,7 +159,8 @@ export class Film extends Container {
     if (over === "show") this.offer();
     else if (over !== "none" && over !== "hold") return this.finish(over);
     if (!this.held) return;
-    const c = this.choice, near = clamp01(Math.abs(this.shift) / S.far), most = V.hold.most;
+    const c = this.choice, led = this.shift + this.slack, most = V.hold.most;
+    this.slack *= Math.exp(-dt * S.slack);
     this.catchT += dt;
     this.feel();
     c.left -= dt;
@@ -164,9 +168,9 @@ export class Film extends Container {
     if (n !== this.shown) this.second(n);
     c.u = clamp01(n - c.left);
     // it follows the finger less and less
-    c.dx = most * Math.tanh(this.shift / most);
-    c.near = near;
-    c.side = this.shift < 0 ? -1 : this.shift > 0 ? 1 : 0;
+    c.dx = most * Math.tanh(led / most);
+    c.near = clamp01(Math.abs(led) / S.far);
+    c.side = led < 0 ? -1 : led > 0 ? 1 : 0;
     c.ding = this.caught ? 1 - outCubic(this.catchT / S.caughtS) : 0;
     this.scene.hold(c);
     if (c.left <= 0) this.choose(this.caught ? (this.caught < 0 ? "keep" : "sell") : "gone");

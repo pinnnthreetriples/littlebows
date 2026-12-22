@@ -51,7 +51,7 @@ class Reels implements Scene {
     this.tearDown();
     this.fit(layout());
     // the film's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
-    const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).reverse().map(loadPiece))).filter((p) => p !== null) : [];
+    const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES + 1).slice(1).map(loadPiece))).filter((p) => p !== null) : [];
     const q = [...lineAhead(), ...chestAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
