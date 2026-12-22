@@ -3,12 +3,11 @@
 // midnight-blue big top (the far tent, the frame of poles, valance and ring band). Over them the wheel's shadow, a soft
 // gold glow round the wheel, the bulbs' glows and a few gold motes. They
 // loop forever as functions of time (no timers to restart) and move a little against each other: with the camera
-// (setCamera) and the scroll (setScroll). Still on the lite quality / with reduced motion: the pictures stay, the motion
-// goes (the twinkle and the motes only on high and ultra).
+// (setCamera) and the scroll (setScroll). The same on every quality level (owner 2026-12-22): the twinkle is a number per
+// bulb, the motes are three small pictures in the bulbs' own batch.
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { onFrame } from "../../core/loop";
-import { current } from "../../core/quality";
 import { clamp01, smooth } from "../../fx/curves";
 import { palette } from "../../design/tokens";
 import { backdropLook as BD } from "../../design/parts/backdrop";
@@ -57,7 +56,7 @@ export class Backdrop extends Container {
   private cam = 0;
   private scroll = 0;
   private now = 0;
-  private still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private still = false;
   private offFrame: () => void = () => undefined;
   /** the scene that owns it is covered by another one: nothing is laid out again until it is back */
   private asleep = false;
@@ -138,7 +137,6 @@ export class Backdrop extends Container {
   /** Lays the pictures out for the current size, camera, scroll and time. */
   private place(): void {
     const { w, h, cx, cy, cam, scroll } = this;
-    const lvl = current();
     const move = !this.still;
     const now = move ? this.now : 0;
     const zoom = (s: Container, x: number, y: number, k: number): void => {
@@ -210,15 +208,14 @@ export class Backdrop extends Container {
     this.halo.width = this.halo.height = w * H.width;
     this.halo.alpha = H.alpha * (1 - H.breath * (0.5 - 0.5 * Math.cos((now / H.breathPeriod) * TAU)));
     zoom(this.halo, cx, cy, H.camGrow);
-    // bulbs: each on its picture, twinkling (two waves multiplied) on high and ultra
+    // bulbs: each on its picture, twinkling (two waves multiplied)
     const B = BD.bulb;
-    const twinkle = move && (lvl === "high" || lvl === "ultra");
     const burn = (b: { on: "frame" | "far" | "portal"; u: number; v: number; phase: number }, g: Sprite, fade: number): void => {
       const pic = b.on === "frame" ? this.frame : b.on === "far" ? this.far : this.portal, t = pic.texture;
       g.width = g.height = t.width * pic.scale.x * B.width;
       g.position.set(pic.x + (b.u - 0.5) * t.width * pic.scale.x, pic.y + (b.v - pic.anchor.y) * t.height * pic.scale.y);
       const a = (now / B.period + b.phase * B.phaseSpread) * TAU;
-      g.alpha = fade * B.alpha * (twinkle ? 1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)) : 1);
+      g.alpha = fade * B.alpha * (move ? 1 - B.twinkle * (0.5 - 0.5 * Math.sin(a) * Math.sin(a * B.fastK)) : 1);
     };
     // the big top's bulbs: full when shown (the curtain covers them)
     if (tentOn) BD.bulbs.forEach((b, i) => burn(b, this.bulbs[i], this.lit));
@@ -228,19 +225,16 @@ export class Backdrop extends Container {
     });
   }
 
-  /** Gold motes on slow loops of the scene's clock (hidden below the high quality and with reduced motion). */
+  /** Gold motes on slow loops of the scene's clock. */
   update(t: number): void {
-    const lvl = current();
-    const on = !this.still && (lvl === "high" || lvl === "ultra");
+    if (this.still) return;
     const F = BD.firefly;
-    this.flies.forEach((s, i) => {
-      s.visible = on;
-      if (!on) return;
-      const f = BD.fireflies[i];
+    for (let i = 0; i < this.flies.length; i++) {
+      const s = this.flies[i], f = BD.fireflies[i];
       const a = (t / f.period + f.phase) * TAU;
       s.position.set(f.x * this.w + Math.sin(a) * f.rx, f.y * this.h + Math.sin(a * F.wobbleK + F.wobbleShift) * f.ry);
       s.alpha = F.alpha * (1 - F.twinkle * (0.5 - 0.5 * Math.cos((t / F.twinklePeriod + f.phase * 2) * TAU)));
-    });
+    }
   }
 
   override destroy(options?: Parameters<Container["destroy"]>[0]): void {

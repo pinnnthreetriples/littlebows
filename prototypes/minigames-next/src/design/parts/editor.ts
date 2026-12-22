@@ -97,6 +97,5 @@ export const editorLook = {
     segOnMid: 55,
     flowMin: 140,
     busyOpacity: 0.6,
-    reducedMs: 1,
   },
 } as const;

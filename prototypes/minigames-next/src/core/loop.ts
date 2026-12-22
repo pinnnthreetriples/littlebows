@@ -105,13 +105,13 @@ export function setWaiting(quiet: () => boolean): () => void {
     stir();
   };
 }
-let idleWaiters: (() => void)[] = [];
+const idleWaiters: { here: () => boolean; go: () => void }[] = [];
 /** Resolves once the screen rests (drawn at the idle pace): its entrance is over and nobody touches it. What can wait for
  *  that (main.ts: the pieces of the screens not opened yet) does not compete with the first seconds. It waits as long as
  *  the screen keeps moving (a held finger, a spin) and while time is frozen (the checks): nothing is lost by that, a screen
- *  opened first loads its own piece on the spot. */
-export function untilIdle(): Promise<void> {
-  return fps === IDLE_FPS ? Promise.resolve() : new Promise((r) => idleWaiters.push(r));
+ *  opened first loads its own piece on the spot. `here`: only a rest in which this holds counts, the next one is waited for else. */
+export function untilIdle(here: () => boolean = () => true): Promise<void> {
+  return fps === IDLE_FPS && here() ? Promise.resolve() : new Promise((go) => idleWaiters.push({ here, go }));
 }
 /** No touch, no hold and no finite tween for `ms`: what a resting screen's own check starts from. */
 export const quietFor = (ms: number): boolean => holds === 0 && performance.now() - stirredAt > ms && !tweening(performance.now());
@@ -208,10 +208,14 @@ function tick(): void {
   if (want !== fps) {
     fps = want;
     due = real + 1000 / fps;
-    if (fps === IDLE_FPS && idleWaiters.length) {
-      const waiting = idleWaiters;
-      idleWaiters = [];
-      for (const w of waiting) w();
+  }
+  // (looked at in every resting frame: a window may close over a screen that already rests)
+  if (fps === IDLE_FPS) {
+    for (let i = idleWaiters.length - 1; i >= 0; i--) {
+      const w = idleWaiters[i];
+      if (!w.here()) continue;
+      idleWaiters.splice(i, 1); // frame-ok: once a waiter
+      w.go();
     }
   }
 }
@@ -225,9 +229,14 @@ export function startLoop(a: Application): void {
   }
   gsap.ticker.lagSmoothing(250, 33);
   gsap.ticker.add(tick);
-  // any touch, drag, wheel or key: the full pace in the same frame
+  // any touch, drag, wheel or key: the full pace in the same frame. A finger on the page also means that the page is seen: a
+  // Telegram that said «deactivated» and never «activated» would leave the picture standing
   const opts = { passive: true, capture: true };
-  for (const ev of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) addEventListener(ev, stir, opts);
+  const touched = (): void => {
+    if (!document.hidden) wake();
+    stir();
+  };
+  for (const ev of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) addEventListener(ev, touched, opts);
 }
 
 /** The app went to the background or a scene covers everything: no frames at all. */

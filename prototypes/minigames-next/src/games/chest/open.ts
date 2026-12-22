@@ -6,7 +6,6 @@ import type { Step } from "../../core/ahead";
 import { acquire, release } from "../../core/assets";
 import type { Layout } from "../../core/layout";
 import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
-import { current as quality } from "../../core/quality";
 import { setScene as setTeleScene } from "../../core/telemetry";
 import { onLayout } from "../../core/viewport";
 import type { Prize } from "../../design/catalog";
@@ -23,20 +22,17 @@ import { openTrio } from "./trio";
 
 const stageOf = (L: Layout): { w: number; h: number } => ({ w: L.width, h: L.height - L.safe.top - L.safe.bottom });
 
+/** each waiting window holds the chest's pictures under a name of its own (the next window may come before the last is gone) */
+let waits = 0;
 /** While the window of a won video waits for its tap (games/wheel/win.ts): the chest's pictures come (asked for by the tap, they came
- *  after it, under the shade), and what is left to make of them before it opens is returned, a piece a step. */
-export async function openAhead(L: Layout, p: Prize): Promise<Step[]> {
-  // a 2 GB phone has no room for them on the graphics card under the open window: there they wait decoded, and go up with the tap
-  const off = quality() === "lite";
-  await acquire("chest", "chestAhead", undefined, !off);
-  release("chest", "chestAhead", off);
+ *  after it, under the shade), and what is left to make of them before it opens is returned, a piece a step. `free` is called when
+ *  the window is gone: pictures of a chest nobody opened leave the graphics card (7.4 MiB stood there for a minute, 2026-12-22);
+ *  an opened chest owns them by then, and they stay. */
+export async function openAhead(L: Layout, p: Prize): Promise<{ steps: Step[]; free: () => void }> {
+  const owner = `chestAhead${++waits}`;
+  await acquire("chest", owner, undefined, true);
   const { w, h } = stageOf(L);
-  return chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h);
-}
-
-/** The window closed and the chest was not opened: its pictures leave the graphics card (they stayed there over the home). */
-export function notOpened(): void {
-  release("chest", "chestAhead", true);
+  return { steps: chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h), free: () => release("chest", owner, true) };
 }
 
 /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night

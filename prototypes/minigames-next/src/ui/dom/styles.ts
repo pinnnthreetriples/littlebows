@@ -74,7 +74,6 @@ const css = `
   background:linear-gradient(var(--c-gold4),var(--c-gold9));transition:transform var(--t-xlong3) var(--e-out)}
 [dir=rtl] .dm-bar i{transform-origin:right center}
 .dm-tag{font:var(--fw-win-huge) var(--fs-ribbon)/var(--lh-ribbon) var(--ff-display);color:var(--c-gold5);text-shadow:0 ${px(C.tagDrop)} 0 var(--c-violet13)}
-@media (prefers-reduced-motion:reduce){.dm-sheet,.dm-sheet.on,.dm-dim,.dm-btn{transition-duration:${shellLook.styles.reducedMs}ms}}
 `;
 
 let done = false;

@@ -42,16 +42,15 @@ removeEventListener("webglcontextlost", keep, true);
 #lb-boot .dark{position:absolute;left:0;top:0;width:100%;height:100%;background:#09072b;opacity:0.79}
 #lb-boot .veil{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(9,7,43,0.82);opacity:0;transition:opacity 0.6s}
 #lb-boot.lost .veil{opacity:1}
-#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity 0.6s}
-@media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}}</style>
-    <script type="module" crossorigin src="./assets/main-Bea3rTcJ.js"></script>
+#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity 0.6s}</style>
+    <script type="module" crossorigin src="./assets/main-DPM0EUnL.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
-    <link rel="modulepreload" crossorigin href="./assets/Filter-CTTyyCN8.js">
-    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-Bhuh0z1q.js">
-    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-LxCgwUlh.js">
-    <link rel="modulepreload" crossorigin href="./assets/browserAll-Cuhev3W4.js">
-    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeBoxes-jrBU7B4M.js">
-    <link rel="modulepreload" crossorigin href="./assets/init-B7aMstGz.js">
+    <link rel="modulepreload" crossorigin href="./assets/Filter-BwmsZYMn.js">
+    <link rel="modulepreload" crossorigin href="./assets/RenderTargetSystem-6cglsfKP.js">
+    <link rel="modulepreload" crossorigin href="./assets/WebGLRenderer-tstirDAR.js">
+    <link rel="modulepreload" crossorigin href="./assets/browserAll-Bx25MtEx.js">
+    <link rel="modulepreload" crossorigin href="./assets/getTexelRangeBoxes-R_xpj8XM.js">
+    <link rel="modulepreload" crossorigin href="./assets/init-Cbb7axZQ.js">
   </head>
   <body>
     <div id="app"></div>
@@ -92,12 +91,12 @@ pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + 
 lay();
 addEventListener("resize", lay);
 var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
-var slow = +q.get("slow") || 1, T = D.chaseMs * slow, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+var slow = +q.get("slow") || 1, T = D.chaseMs * slow;
 var dark = root.querySelector(".dark"), anims = [], ended = 0, endMs = 0;
 var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; });
 var pop = [{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: "scale(" + D.halo + ")" }];
 function popAt(el, delay) {
-return el.animate(pop, { duration: reduce ? 1 : D.popMs, delay: delay, fill: "both", easing: "ease-out" });
+return el.animate(pop, { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
 }
 var chase = []; // [bulb, its animation, its delay]
 bulbs.forEach(function (el) {

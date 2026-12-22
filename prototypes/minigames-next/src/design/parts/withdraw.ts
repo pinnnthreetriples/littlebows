@@ -15,8 +15,6 @@ export const withdrawLook = {
    *  room's header, which flashes once, and «ПОДРОБНЕЕ» opens the sheet of the withdrawal with its terms. A tap before the
    *  wait ends it at once (after `skip` s). */
   open: {
-    /** quality levels that show only the words coming and going: no particles, no ring, no rays */
-    lite: ["low", "lite"],
     box: { w: 360, h: 540 },
     skip: 0.6,
     dim: { color: "ink6", alpha: 0.88, duration: time.long1 },

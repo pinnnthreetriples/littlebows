@@ -33,6 +33,10 @@ test("five chests in a row", async ({ page }) => {
     await page.waitForTimeout(1000);
     await gc1();
   };
+  // the first chest came out of the win window, the next ones come from the home (`chestAgain`): the first of those makes a few
+  // pieces of its own, once (twelve more in a row added nothing, 2026-12-22)
+  await hook(page, "chestAgain");
+  await round();
   // between chests the home rests and makes its windows' pieces ahead, once (screens/atRest.ts): they are not the chest's, so
   // the count starts when they are all made — the atlas has taken nothing new for 3 s
   let fill = -1, since = Date.now();
