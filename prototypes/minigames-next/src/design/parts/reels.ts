@@ -1,0 +1,222 @@
+// The look of «Барабаны» (scenes/reels.ts, games/reels/): the arch with the counter, four paper reels, the gold console with the
+// emerald. Sizes are units of a stage 1170 wide (three to a CSS px of a 390 px phone), the console's own ones of a drawing 2000 wide
+// (`console.k` of a stage unit each), times in seconds, turns in radians.
+import type { ArtName } from "../art";
+import { ease } from "../tokens";
+
+/** the eight symbols, in the order of nothing in particular */
+export const SYMBOLS = ["bird", "seven", "fan", "gram", "horse", "key", "rose", "masks"] as const;
+export type Sym = (typeof SYMBOLS)[number];
+/** [time in the call, value]: read by fx/curves.ts `keyed` */
+type Keys = readonly (readonly [number, number])[];
+
+/** How big each picture stands on the stage at scale 1, units. */
+const size: Partial<Record<ArtName, readonly [number, number]>> = {
+  rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_paper: [292, 32], rl_rail: [10, 32], rl_shade: [128, 128], rl_glow: [128, 128],
+  rl_base: [2000, 797], rl_gem: [450, 450], rl_ring: [580, 580], rl_arrow: [240, 255], rl_plate: [302, 146], rl_star: [114, 116], rl_ticket: [124, 112],
+  rl_btn_minus: [186, 186], rl_btn_plus: [186, 186], rl_btn_fast: [344, 191], rl_btn_auto: [287, 191],
+  rl_i_minus: [106, 34], rl_i_plus: [103, 102], rl_i_fast: [89, 125], rl_i_auto: [149, 147], rl_dl: [1000, 130],
+  rl_s_bird: [520, 546], rl_s_seven: [267, 276], rl_s_fan: [281, 294], rl_s_gram: [259, 321], rl_s_horse: [271, 311], rl_s_key: [255, 309], rl_s_rose: [244, 348], rl_s_masks: [283, 270],
+  rl_s_bird_b: [255, 378], rl_s_seven_b: [267, 386], rl_s_fan_b: [281, 404], rl_s_gram_b: [259, 431], rl_s_horse_b: [271, 421], rl_s_key_b: [255, 419], rl_s_rose_b: [244, 458], rl_s_masks_b: [283, 380],
+  rl_tail: [205, 241], rl_leg_b: [144, 184], rl_leg_f: [155, 197], rl_wkey: [167, 199], rl_body: [365, 395], rl_gear_g: [83, 83], rl_gear_c: [52, 52], rl_wing: [232, 195],
+  rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_cloth: [440, 900],
+  rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
+  rl_curtain: [221, 820], rl_podium: [700, 146], rl_lamp: [130, 180], rl_beam: [128, 256], rl_rim: [400, 201],
+  ch_box: [400, 272], ch_lid: [400, 179], ch_crown: [120, 108], lk_body: [79, 80], lk_shackle: [40, 52], lk_hole: [31, 32],
+  ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
+};
+
+/** One part of the nightingale: its picture, its corner on the drawing, the point it turns about. */
+const bird = {
+  /** the middle of the drawing: where the whole symbol's picture has its own */
+  pivot: [305, 307],
+  tail: ["rl_tail", 356, 335, 385, 362], legB: ["rl_leg_b", 77, 353, 200, 370], legF: ["rl_leg_f", 151, 363, 285, 385],
+  stem: { at: [322, 238], turn: 0.6, pic: ["rl_wkey", 293, 56, 322, 238] },
+  body: ["rl_body", 73, 50, 255, 430], g1: ["rl_gear_g", 195, 219, 236.5, 260.5], g2: ["rl_gear_c", 241, 282, 267, 308], wing: ["rl_wing", 270, 220, 306, 256],
+  neck: [190, 185], head: ["rl_head", 92, 38, 179, 124], low: ["rl_beak_l", 49, 103, 130, 116], up: ["rl_beak_u", 53, 59, 130, 100],
+  /** the beak shut */
+  shut: { low: 0.28, up: -0.2 },
+  /** the small gear turns so much faster than the big one */
+  gearK: 1.6,
+  /** the song: one call after another, each `call` s long; the winding turns once in `turnS` */
+  sing: {
+    call: 0.62, turnS: 1.3, neck: 0.17, neckIn: 0.28, neckOut: 0.3,
+    wing: [[0, 0], [0.17, -1.25], [0.33, 0.1], [0.53, 0], [0.62, 0]] as Keys, wingY: [[0, 1], [0.17, 0.8], [0.33, 1.04], [0.53, 1], [0.62, 1]] as Keys,
+    up: [[0, -0.2], [0.12, 0.13], [0.18, 0.13], [0.27, -0.02], [0.37, 0.15], [0.46, 0.15], [0.6, -0.2], [0.62, -0.2]] as Keys,
+    low: [[0, 0.28], [0.12, -0.14], [0.18, -0.14], [0.27, 0.06], [0.37, -0.16], [0.46, -0.16], [0.6, 0.28], [0.62, 0.28]] as Keys,
+    tail: [[0, 0], [0.18, -0.1], [0.2, -0.1], [0.46, 0], [0.62, 0]] as Keys,
+  },
+  /** at rest one of them looks round and flutters now and then */
+  twitch: {
+    time: 1.3, every: 3.2,
+    neck: [[0, 0], [0.1, 0], [0.32, -0.1], [0.55, -0.1], [0.8, 0.1], [1, 0.1], [1.25, 0], [1.3, 0]] as Keys, wing: [[0, 0], [0.5, 0], [0.64, -0.28], [0.88, 0], [1.3, 0]] as Keys,
+    tail: [[0, 0], [0.3, 0], [0.42, -0.09], [0.54, 0], [0.66, -0.09], [0.78, 0], [1.3, 0]] as Keys,
+  },
+  /** how many can sing at once */
+  most: 8,
+} as const;
+
+/** a gold pill and its glass: [offset, colour] from the top down */
+type Stops = readonly (readonly [number, string])[];
+const tones = {
+  green: [[0, "#37e07a"], [0.5, "#0c9a47"], [1, "#046030"]], ruby: [[0, "#e0465c"], [0.5, "#a01230"], [1, "#5c081c"]], dark: [[0, "#3a1424"], [1, "#1c0712"]],
+} as const satisfies Record<string, Stops>;
+export type Tone = keyof typeof tones;
+
+/** a handful of small lights: `r` how far they start from the point */
+export interface Burst { readonly n: number; readonly size: number; readonly v: number; readonly r?: number }
+
+/** a thing at its own size: where every pop, press and leap ends */
+export const ONE = { x: 1, y: 1 } as const;
+
+export const reelsLook = {
+  size, bird,
+  stage: {
+    w: 1170,
+    /** the stage is as wide as the screen, or this share of its height */
+    ratio: 0.64,
+    /** the background over the arch and at the sides: the colour of the arch's own top */
+    back: 0x1d0126,
+    /** under the console on a phone with a round bottom: as much of the safe area as this, px, is left to the console's foot */
+    foot: 12, footColor: 0x5a2a08,
+    /** the pictures drawn by code are this fine: units to a CSS px of the bake */
+    bake: 3,
+  },
+  /** the middles of the reels, their edges */
+  cols: [146, 441, 731, 1024], edges: [0, 291, 586, 876, 1170],
+  top: 330,
+  paper: { above: 60, railW: 11, railNudge: 4, shade: [[0, "rgba(50,16,22,.6)"], [0.13, "rgba(70,30,20,.12)"], [0.25, "rgba(70,30,20,0)"], [0.8, "rgba(70,30,20,0)"], [1, "rgba(50,16,10,.5)"]] as Stops, shadeUp: 10, shadeDown: 165, shadeH: 256 },
+  symbol: { w: 268, h: 0.84, k: 0.94, shadeX: 6, shadeY: 0.43, shadeW: 118, dim: 0xa58a78 },
+  reel: {
+    /** seconds between the starts of neighbours; the pull back, cells and s; the run up; the way the brake takes (s of the run's speed), its overshoot */
+    gap: { normal: 0.09, quick: 0.03 }, pull: 0.16, pullS: 0.13, upS: 0.28, smearFrom: 0.8, brakeS: 0.48, brakeK: 3.9, over: 0.9, least: 0.4,
+    /** the result is written into the strip this many cells above the picture */
+    ahead: 5.5,
+    thud: { y: 5, s: 0.22 }, thudSparks: { n: 5, size: 0.35, v: 110, r: 110 }, thudUp: 70,
+  },
+  /** «Завод»: taps on the turning reels wind the theatre up. A tap clicks the gear, lights the next pair of the 24 lamps (from the emerald out
+   *  along the console, then up the arch to the ruby) and speeds the reels; the twelfth is «ПОЛНЫЙ ЗАВОД!». The result does not depend on it. */
+  wind: {
+    full: 12, stages: [4, 8], quiet: 0.6, drain: 3, base: 25, perTap: 1.25, top: 36, peak: 40, wound: 34, fadeAfter: 0.3, fade: 4,
+    /** when the first reel brakes (s from the start) and the gap to the next ones: a spin of its own, a plain one of a row, a wound row, the quick mode */
+    first: 2.1, plain: 1.15, gap: 0.41, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09,
+    keep: 1, latest: 5, show: 1.4, hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.25, end: 0.15,
+    tick: 0.25, follow: 12, ringRate: 22, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
+    /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
+    guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
+    cover: { archR: 13, deskR: 21, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
+    emerald: { k: 5, tint: 0x5dff9a }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
+    streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
+    ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
+    tap: { sparks: { n: 4, size: 0.6, v: 190 }, y: 4, s: 0.12 }, stageSparks: { n: 5, size: 0.6, v: 170 }, fullSparks: { n: 8, size: 0.9, v: 340 },
+    hit: { back: 2, backS: 0.15, press: 0.92, pressS: 0.13, up: ease.spring, upS: 0.5, y: 9, s: 0.3, turns: 2, turnS: 1.2, flash: 1, flashS: 0.8 },
+    plates: { hint: [760, 124, -150], more: [320, 116, 0], go: [400, 116, 0], peak: [1000, 176, 0], lasts: [900, 108, 170] }, pad: 110,
+    showS: 0.25, from: 0.5, peakFrom: 0.3, hideS: 0.15, stageHold: 0.5, peakHold: 0.72, rowHold: 1.05, blink: 0.08,
+    hand: { k: 1.36, x: 700, y: 150, toX: 610, toY: 60, inS: 0.2, press: 0.82, pressS: 0.07, upS: 0.14, awayX: 660, awayY: 110, awayS: 0.16, pokeX: 600 },
+  },
+  arch: {
+    counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.45, dropGap: 0.1, minOpen: 0.02 },
+    openSparks: { n: 4, size: 0.45, v: 110 }, doneSparks: { n: 14, size: 0.8, v: 230 }, doneW: 610,
+    bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
+  },
+  /** the digit strips: one digit's box; the signs after 9 on the counter's one */
+  digit: { w: 100, h: 130, signs: "−%+×" },
+  bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
+  console: {
+    k: 0.585, h: 857, baseY: 60, over: 72,
+    bulbs: [[244, 203], [323, 197], [408, 187], [494, 169], [574, 143], [651, 101], [732, 64], [822, 44]], bulbK: 1.066, bulb: 1.5,
+    /** a number: its middle when it has one digit, how much room it has in digits, its window */
+    drums: {
+      stars: { left: 224, y: 443, fit: 3.5, n: 6, step: 61, digit: 0.86, from: 342, to: 540 },
+      bet: { left: 350, y: 696, fit: 2.3, n: 3, step: 60, digit: 0.8, from: 594, to: 794 },
+      tickets: { left: 1589, y: 443, fit: 2.6, n: 3, step: 61, digit: 0.86, from: 342, to: 540 },
+    },
+    roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
+    icons: { star: [134, 442, 1], bet: [290, 696, 0.62], ticket: [1490, 442, 1] },
+    gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3 },
+    arrow: { x: 1000, y: 462, k: 1.08, ax: 0.54, ay: 0.504, s: 0.9 },
+    teeth: 30,
+    flash: { x: 1000, y: 440, k: 4.6, tint: 0x8dffb0, press: 0.75, pressS: 0.5, idle: 0.35, idleS: 1.1 },
+    plate: { x: 1000, y: 749 },
+    lamps: { n: 10, row: 5, dx: 46, dy: 44, one: 1.5, size: 34, glow: 0.62, offS: 0.3, popS: 0.35, rim: "#8a4a12", off: "#2c0d10", on: ["#fff6d0", "#ffd45c", "#f0a01e"] },
+    /** picture, sign, the sign's shift, place, the touch zone (x, y to x, y) */
+    buttons: {
+      minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, x: 151, y: 695, zone: [0, 574, 300, 857] },
+      plusB: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 590, y: 695, zone: [442, 574, 752, 857] },
+      plusS: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 558, y: 441, zone: [12, 318, 672, 566] },
+      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 1852, y: 441, zone: [1328, 318, 1988, 566] },
+      fast: { art: "rl_btn_fast", sign: "rl_i_fast", dx: 24, x: 1454, y: 694.5, zone: [1255, 574, 1640, 857] },
+      auto: { art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, x: 1792.5, y: 694.5, zone: [1640, 574, 2000, 857] },
+    },
+    button: { down: 0.92, downS: 0.06, upS: 0.32, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.95, rest: 0.5, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, autoTurnS: 3 },
+    hop: { k: 1.35, s: 0.5, ease: ease.spring },
+    /** the console behind a stage or a video */
+    asleep: 0x8c8088, asleepS: 0.5,
+  },
+  /** the strip of the reels' field over the console and under it: how far the papers and the shade go */
+  field: { down: 160, floor: 70 },
+  /** spins in a row to choose from, one ticket each */
+  packs: [1, 5, 10],
+  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, winS: 1.7, bigS: 3.6, big: 1000, hold: 0.7, bigHold: 1, sale: 1.5, video: 0.5 },
+  win: {
+    glow: { tint: 0xff9d1c, w: 3.1, h: 3.4, cell: 420, high: 0.95, low: 0.5, inS: 0.3, breath: 0.5 },
+    lines: 3, most: 16, grow: { bird: 1.12, other: 1.06, s: 0.35, ease: ease.popStrong }, rock: { a: 0.07, s: 0.24, n: 5, big: 11 }, song: { n: 4, big: 9, lag: 0.12 },
+    sparks: { n: 4, size: 0.7, v: 210 }, dusk: 0x2a0614, duskA: 0.34, duskS: 0.3,
+  },
+  /** the winning line: a velvet carpet with a gold rim and bulbs, laid behind the symbols by a running light */
+  line: {
+    cloths: [["#7d0820", "#c9162f"], ["#0b5a3a", "#17a866"], ["#4b1a86", "#8d45d8"]], dim: 0.42,
+    /** points along it; how far it comes past the edges; the bends' radius; its width; a line's run and the wait before the next one's */
+    points: 96, past: 20, bend: 70, w: 66, run: 0.72, gap: 0.5,
+    strip: { h: 72, w: 16, rim: ["#fff0a8", "#e09a26", "#f6c04a", "#8a4a0c"], rimAt: [0, 0.12, 0.88, 1], groove: "#5a2508", shade: "rgba(40,10,10,.35)", rimY: 4, grooveY: 13, clothY: 16 },
+    lampEvery: 4, lamp: 20, lampGlow: 0.55, lampTint: 0xffc24a, lampOff: 0x9a6a3a, lampLow: 0.2, lampHigh: 0.8, lampSpeed: 10.4, lampStep: 2.8, head: 2.6,
+    trail: { every: 0.04, burst: { n: 1, size: 0.5, v: 90 } },
+  },
+  /** sparks: the glow thrown about (units a second), the coins of a big win */
+  spark: { art: "rl_glow", unit: 128, sizeMin: 0.6, sizeMax: 1.3, lifeMin: 0.4, lifeMax: 0.8, g: 160, lift: 0.6, fade: 3, drag: 1.6 },
+  coins: { n: 46, k: 114, sizeMin: 0.5, sizeMax: 1.25, side: 60, vxMin: 80, vxMax: 560, vyMin: 1500, vyMax: 2500, g: 2100, flipMin: 9, flipMax: 16, life: 2.6, up: 330, fade: 4 },
+  tones,
+  /** a pill: shadow, gold rim, a dark groove, glass, a sheen on it */
+  pill: { pad: 12, shadowDy: 8, shadow: "rgba(18,4,8,.55)", gold: [[0, "#ffeb9a"], [0.3, "#f2b233"], [0.7, "#b86c12"], [1, "#f0b840"]] as Stops, rim: 6, groove: "#5e2c0a", glass: 11, sheenX: 26, sheenY: 17, sheenH: 0.26, sheen: "rgba(255,255,255,.2)" },
+  /** the won video plays in its own cell, a little nearer, and burns from its frame to the middle for six seconds: led left it is taken, right it
+   *  is sold for a key; nobody chose, it is ash */
+  film: {
+    think: 6, w: 400, h: 264, rim: 26, reach: 62, side: 106, topGap: 48, floorGap: 20, foot: 70,
+    frame: { gold: [[0, "#fff0a8"], [0.25, "#f4b838"], [0.7, "#b5680f"], [1, "#f2bd48"]] as Stops, r: 40, band: "#7a1226", bandIn: 6, bandR: 34, line: "#f0b43a", lineIn: 20, lineR: 24, holeR: 18, lamps: 20, lampR: 6, lampOff: 13, lamp: "#fff0b8", lampGlow: "rgba(255,190,80,.55)", glowR: 13 },
+    clock: { r: 44, pad: 8, dy: 4, shadow: "rgba(26,5,8,.5)", gold: [[0, "#fff0a8"], [0.4, "#f0b034"], [1, "#a85c0c"]] as Stops, hole: 35, face: "#5a0c1e", digit: 0.52, tick: 1.18, hot: 1.4, hotAt: 2, hotTint: 0xff8a6a, tickS: 0.3 },
+    halo: { tint: 0xff8a20, a: 1, w: 8, h: 6.2, from: 3 },
+    from: 246, flat: 0.02, openS: 0.26, comeAt: 0.34, comeS: 0.42, sideAt: 0.5, sideS: 0.32, ready: 0.82,
+    /** the pieces of the video, cut one after another: how long each is on, how much bigger than the screen it is and grows, how far it slides, the flash of a cut */
+    cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
+    /** the fire: how far past the card it may reach, its start and how it grows with the time gone, the noise picture; the embers */
+    fire: { padX: 90, padY: 130, from: 0.07, power: 1.9, span: 1.2, noise: 128, seed: 9, outS: 0.18, every: 0.12, ember: { n: 1, size: 0.45, v: 190 }, emberUp: 20 },
+    /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone */
+    swipe: { far: 110, flick: 1, flickMin: 40, flickMs: 90, edge: 72, turn: 0.0006, near: 0.32, away: 0.2, fade: 0.6, arrow: 16, backS: 0.35, tap: 24 },
+    medal: { r: 74, pad: 14, dy: 8, shadow: "rgba(18,4,8,.5)", gold: [[0, "#fff0a8"], [0.35, "#f2b233"], [0.7, "#b0640f"], [1, "#f0b840"]] as Stops, groove: "#5e2c0a", grooveIn: 9, glassIn: 13,
+      keep: [[0, "#3fd184"], [1, "#07582f"]] as Stops, sell: [[0, "#e04a63"], [1, "#740a22"]] as Stops, glow: 2.4, keepTint: 0x50ffa0, sellTint: 0xff7080, video: 0.323, key: 0.467, keyTurn: -0.6, hit: 200,
+      tick: { x: 44, y: 44, r: 25, in: 20, gold: "#f2b233", green: "#0b7a43", line: 7 }, arrow: { x: 14, h: 20, w: 18, line: 9, edge: 17, color: "#ffdf7a", dark: "#4a0a12", pad: 14 } },
+    hand: { k: 1.07, ax: 0.3, ay: 0.05, y: 34, reach: 78, go: 0.42, stay: 0.16, home: 0.32, rest: 0.35, wait: 0.15, lead: 1.7, fadeS: 0.15 },
+    leaveS: 0.15, haloS: 0.3, into: { at: 0.1, s: 0.3, turn: 0.3, k: 0.1, pop: 1.7, stay: 1.25 }, keep: { x: -160, turn: -0.5, s: 0.38, at: 0.3, stay: 0.15 },
+    sell: { from: 0.42, key: 1.04, inS: 0.32, turn: -0.6, x: 583, y: 280, s: 0.4, at: 0.42, k: 0.3, stay: 0.6 },
+    ash: { n: 12, w: 230, h: 90, colors: [0x3a2a26, 0x6e5a50], size: 20, sizeMax: 34, g: 220, v: 60, life: 1, stay: 1.15, art: "rl_shade" },
+    bangs: { open: { n: 9, size: 0.7, v: 240 }, into: { n: 14, size: 0.8, v: 280 } }, backS: 0.25,
+  },
+  /** the discount: a curtain closes over the reels, behind it three chests with videos at the won price */
+  sale: {
+    n: 3, floor: 40, low: 150, back: [[0, "#12061f"], [0.5, "#3a1024"], [1, "#1a0712"]] as Stops, base: 0.665, tallAt: 1330,
+    rays: { r: 1500, turnS: 60, a: 0.5 }, light: { k: 15, tint: 0xff8a4a, a: 0.6 }, dim: 0.12, dimS: 0.4,
+    drape: { over: 140, h: 820, w: 0.62, x: 24, up: 40 }, lamp: { x: 470, y: 250, k: 0.95, beamA: 0.32, beamDx: 26, beamDy: 60, turn: 0.42, w: 3.4, h: 261 },
+    podium: { k: 1.58, dy: 34 }, bulbs: { n: 13, x: 520, y: 48, dy: 60, from: 0.06, span: 0.88, k: 1 },
+    chest: { dx: 362, mid: 0.82, side: 0.74, midY: 14, sideY: -6, least: 0.86, hit: [-190, -430, 380, 430], drop: 60 },
+    parts: { lid: -246, crown: -412, film: -270, filmK: 0.95, lock: -250, shackle: -26, body: 10, hole: 36, glowY: -230, glow: 6.4 },
+    look: { lid: -282, lidTurn: -0.05, s: 0.3, glow: 0.9, w: 300, h: 204, screenW: 276, screenH: 180, r: 26, hole: 18, y: -470, from: -260, inS: 0.42, outS: 0.22 },
+    take: { lid: -352, lidY: 0.8, crown: -520, filmFrom: -230, film: -400, rest: -360, k0: 0.6, k: 1.15, s: 0.5, lagS: 0.18, glow: 0.45, wait: 0.9 },
+    sign: { y: 118, w: 770, h: 144, r: 34, glass: [[0, "#b3172e"], [0.5, "#7c0c22"], [1, "#450613"]] as Stops, rimW: 396, rimH: 168, digit: 0.76, step: 60, gap: 22, from: 420, inS: 0.7 },
+    now: { y: 256, only: 82, w: 560, h: 84, beat: 1.045, beatS: 0.6 }, cross: { x: 1098, y: 88, base: 0.95, x0: 0.48, hit: 130, flipS: 0.5, flipEvery: 2.6 },
+    tag: { y: 122, mid: 24, w: 236, h: 88, hit: 116 }, bar: { y: 96, h: 126, gap: 26, most: 1110, all: 860, more: 500, back: 520, alone: 640, stay: 520, close: 480, from: 50, inS: 0.35, outS: 0.15 },
+    price: { digit: 0.52, big: 0.52, step: 37, star: 0.5, gap: 8, bar: "#ff3348", barH: 10, turn: -0.07, strikeS: 0.3, fadeS: 0.2, old: 0.5, fall: 26, fallAt: 0.62, nowAt: 0.78, nowS: 0.34, from: 1.9, wordGap: 26 },
+    curtain: { over: 14, hem: 12, hemTint: 0xd9962a, hemLight: 0xffe28a, shutS: 0.6, openS: 0.8, endS: 0.5, awayS: 0.7, pause: 0.12 },
+    enter: { chest: 0.3, chestGap: 0.14, chestS: 0.4, now: 0.55, bar: 1, tag: 0.95, tagGap: 0.08, tagS: 0.2, strike: 1.35, strikeGap: 0.5, all: 2.9, ready: 1.6 },
+    burn: { turn: 0.16, turnS: 0.25, fall: 2400, fallTurn: 0.6, fallS: 0.75, at: 0.6 }, bangs: { n: 9, size: 0.8, v: 290 }, bangY: 220,
+  },
+} as const;

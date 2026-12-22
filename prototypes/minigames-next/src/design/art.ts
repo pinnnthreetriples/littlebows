@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper";
+export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -272,6 +272,27 @@ export const art = {
   sp_spark1: a("sp_spark1.webp", "sapper", 16), sp_spark2: a("sp_spark2.webp", "sapper", 12), sp_spark3: a("sp_spark3.webp", "sapper", 14), sp_spark4: a("sp_spark4.webp", "sapper", 16),
   sp_ribbon1: a("sp_ribbon1.webp", "sapper", 20), sp_ribbon2: a("sp_ribbon2.webp", "sapper", 20), sp_ribbon3: a("sp_ribbon3.webp", "sapper", 20), sp_ribbon4: a("sp_ribbon4.webp", "sapper", 20),
   sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
+  // ---- «Барабаны» (scenes/reels.ts): the arch with the counter, the console, the eight symbols (`_b`: smeared, for the reels at speed), the
+  // nightingale in parts, the velvet and the pieces of a preview. How big each stands on the 1170-wide stage: design/parts/reels.ts `size`.
+  // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
+  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_dw: a("rl_dw.png", "reels", 518), rl_paper: a("rl_paper.png", "reels", 88),
+  rl_rail: a("rl_rail.png", "reels", 10), rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
+  rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 55), rl_plate: a("rl_plate.png", "reels", 65),
+  rl_star: a("rl_star.png", "reels", 43), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
+  rl_btn_fast: a("rl_btn_fast.png", "reels", 74), rl_btn_auto: a("rl_btn_auto.png", "reels", 62), rl_i_minus: a("rl_i_minus.png", "reels", 23), rl_i_plus: a("rl_i_plus.png", "reels", 22),
+  rl_i_fast: a("rl_i_fast.png", "reels", 27), rl_i_auto: a("rl_i_auto.png", "reels", 32), rl_dl: a("rl_dl.png", "reels", 216),
+  rl_s_bird: a("rl_s_bird.png", "reels", 202), rl_s_bird_b: a("rl_s_bird_b.png", "reels", 140), rl_s_seven: a("rl_s_seven.png", "reels", 102), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 143),
+  rl_s_fan: a("rl_s_fan.png", "reels", 109), rl_s_fan_b: a("rl_s_fan_b.png", "reels", 149), rl_s_gram: a("rl_s_gram.png", "reels", 119), rl_s_gram_b: a("rl_s_gram_b.png", "reels", 159),
+  rl_s_horse: a("rl_s_horse.png", "reels", 115), rl_s_horse_b: a("rl_s_horse_b.png", "reels", 156), rl_s_key: a("rl_s_key.png", "reels", 114), rl_s_key_b: a("rl_s_key_b.png", "reels", 155),
+  rl_s_rose: a("rl_s_rose.png", "reels", 129), rl_s_rose_b: a("rl_s_rose_b.png", "reels", 169), rl_s_masks: a("rl_s_masks.png", "reels", 105), rl_s_masks_b: a("rl_s_masks_b.png", "reels", 141),
+  rl_tail: a("rl_tail.png", "reels", 89), rl_leg_b: a("rl_leg_b.png", "reels", 68), rl_leg_f: a("rl_leg_f.png", "reels", 73), rl_wkey: a("rl_wkey.png", "reels", 74),
+  rl_body: a("rl_body.png", "reels", 146), rl_gear_g: a("rl_gear_g.png", "reels", 44), rl_gear_c: a("rl_gear_c.png", "reels", 19), rl_wing: a("rl_wing.png", "reels", 86),
+  rl_head: a("rl_head.png", "reels", 65), rl_beak_l: a("rl_beak_l.png", "reels", 33), rl_beak_u: a("rl_beak_u.png", "reels", 32),
+  rl_cloth: a("rl_cloth.png", "reels", 180), rl_frag0: a("rl_frag0.png", "reels", 148), rl_frag1: a("rl_frag1.png", "reels", 148), rl_frag2: a("rl_frag2.png", "reels", 148),
+  rl_frag3: a("rl_frag3.png", "reels", 148), rl_frag4: a("rl_frag4.png", "reels", 148),
+  rl_curtain: a("sc_curtain.webp", "reels", 210), rl_podium: a("sc_podium.webp", "reels", 320), rl_lamp: a("sc_spot_lamp.webp", "reels", 64), rl_beam: a("boot_beam.webp", "reels", 128),
+  rl_rim: a("bt_rim_box.webp", "reels", 200),
+  reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 } satisfies Record<string, ArtDef>;
 
 export type ArtName = keyof typeof art;

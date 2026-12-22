@@ -38,7 +38,7 @@ import { applyWin, chooseSale, demoKeys, getOffer, playerPhoto, getSectors, getW
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
-import { ApiError, dev } from "../services/api";
+import { ApiError, DEMO, dev } from "../services/api";
 import { reloadOnce } from "../services/reload";
 import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
@@ -80,7 +80,10 @@ const cardCache = new Map<string, ReturnType<typeof atlasPiece>>();
 const FEED_ART: Record<ServerWin["kind"], ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", stars: "rb_star", keys: "nt_key" };
 const feedArt = (w: ServerWin): ArtName => (w.kind === "videos" ? iconOf(prizeOf({ videos: w.n })) : FEED_ART[w.kind]);
 
-function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<typeof atlasPiece> {
+/** «Барабаны» is not in the bot's build yet: nothing of it is fetched or shown there */
+const REELS = import.meta.env.MODE !== "bot", REELS_NAME = "БАРАБАНЫ";
+type CardArt = "dice_sq" | "mines_sq" | "reels_sq";
+function cardArt(art: CardArt, w: number, h: number): ReturnType<typeof atlasPiece> {
   const key = `${art}:${Math.round(w)}x${Math.round(h)}`;
   let t = cardCache.get(key);
   if (t) return t;
@@ -632,7 +635,7 @@ class Home implements Scene {
    *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. */
   private buildGames(): void {
     const GC = H.gameCard, SN = GC.soon;
-    const mk = (art: "dice_sq" | "mines_sq", name: string, k: number, open?: () => void) => {
+    const mk = (art: CardArt, name: string, k: number, open?: () => void) => {
       const c = new Container({ label: art });
       const fr = panel(GC.w, GC.h, GC.r);
       fr.label = "frame";
@@ -656,15 +659,25 @@ class Home implements Scene {
       } });
       return c;
     };
-    this.games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? () => void this.openSapper() : undefined));
+    // the reels stand in the demo alone until the server has them (services/reels.ts)
+    const first = REELS && DEMO ? mk("reels_sq", REELS_NAME, 0, () => void this.openReels()) : mk("dice_sq", tr("home.dice"), 0);
+    this.games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? () => void this.openSapper() : undefined));
   }
 
-  /** «Сапёр» is a scene of its own, fetched at the first tap. */
-  private async openSapper(): Promise<void> {
+  /** «Сапёр» is a scene of its own, fetched at the first tap; «Барабаны» too. */
+  private openSapper(): Promise<void> {
+    return this.openGame(async () => (await import("./sapper")).goSapper());
+  }
+  private openReels(): Promise<void> {
+    return this.openGame(async () => {
+      if (REELS) await (await import("./reels")).goReels();
+    });
+  }
+  private async openGame(into: () => Promise<void>): Promise<void> {
     if (this.busy || this.mode !== "home" || navBusy()) return;
     this.busy = true;
     try {
-      await (await import("./sapper")).goSapper();
+      await into();
     } catch (e) {
       console.error(e);
       noticeError(e);
@@ -763,7 +776,7 @@ class Home implements Scene {
       card.position.set(sideX + i * (gw + H.comp.gap), gy);
       const p = card.p;
       p.fr.resize(gw, gh);
-      p.pic0.texture = cardArt(p.pic0.label as "dice_sq" | "mines_sq", gw - H.card.inset * 2, gh - H.card.inset * 2);
+      p.pic0.texture = cardArt(p.pic0.label as CardArt, gw - H.card.inset * 2, gh - H.card.inset * 2);
       p.pic0.position.set(H.card.inset, H.card.inset);
       p.shade.clear();
       p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);

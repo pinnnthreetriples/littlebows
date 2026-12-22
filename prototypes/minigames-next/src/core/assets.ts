@@ -22,22 +22,37 @@ export const onBundleLost = (fn: (e: unknown) => void): void => void (onLost = f
 
 export async function initAssets(): Promise<void> {
   const base = new URL("assets/", document.baseURI).href;
-  // the list is in the script (tools/asset-list.ts); a copy (Chrome 79 has no structuredClone), the soft pictures below change it
+  // the list is in the script (tools/asset-list.ts); a copy (Chrome 79 has no structuredClone), `soften` changes it
   manifest = JSON.parse(JSON.stringify(list)) as Manifest;
-  // the level's soft pictures: only their 1x file is offered, so the resolver cannot pick the 2x one
-  const soft = new Set(Q[currentQuality()].soft);
-  if (soft.size)
-    for (const b of manifest.bundles)
-      for (const a of b.assets) {
-        const name = Array.isArray(a.alias) ? a.alias[0] : a.alias;
-        if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
-      }
+  soften(manifest);
   await Assets.init({
     basePath: base,
     manifest,
     texturePreference: { resolution: Q[currentQuality()].artRes, format: ["webp", "png"] },
     loadOptions: { strategy: "retry", retryCount: 3, retryDelay: 400 },
   });
+}
+
+/** The level's soft pictures: only their 1x file is offered, so the resolver cannot pick the 2x one. */
+function soften(m: Manifest): void {
+  const soft = new Set(Q[currentQuality()].soft);
+  if (!soft.size) return;
+  for (const b of m.bundles)
+    for (const a of b.assets) {
+      const name = Array.isArray(a.alias) ? a.alias[0] : a.alias;
+      if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
+    }
+}
+/** The bundles of the scenes the bot's build has not got yet (tools/asset-list.ts LAZY) join the list; the bot's build has neither. */
+export async function addLazyBundles(): Promise<void> {
+  if (import.meta.env.MODE === "bot") return;
+  const more = JSON.parse(JSON.stringify((await import("virtual:lb-assets-lazy")).default)) as Manifest;
+  soften(more);
+  for (const b of more.bundles) {
+    if (manifest.bundles.some((x) => x.name === b.name)) continue;
+    manifest.bundles.push(b);
+    Assets.addBundle(b.name, b.assets);
+  }
 }
 
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);

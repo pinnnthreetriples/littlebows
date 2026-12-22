@@ -72,6 +72,13 @@ export function demoKeys(n: number): void {
   wallet.keys = n;
   emit();
 }
+/** One try of the demo's wallet for a game the server does not have yet («Барабаны»); false: none is left. */
+export function demoTry(): boolean {
+  if (!DEMO || wallet.tries < 1) return false;
+  wallet.tries -= 1;
+  emit();
+  return true;
+}
 export const getSectors = (): Sector[] => sectors;
 /** A game of the state by its kind; null while it is closed for this player. */
 export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;

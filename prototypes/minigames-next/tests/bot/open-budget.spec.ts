@@ -6,6 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
+import { demo } from "./demo";
 import { home, installTelegram, mockServer, openGame, settle, stateBody, stillness, tapText, texts } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
@@ -35,14 +36,15 @@ async function draws(page: Page): Promise<number> {
   return most;
 }
 /** From now on the recorder's mark is put at the last frame before something opens over the screen: the stack (core/nav.ts) grows
- *  by `by` (2 from the home: the screen, then the window that opens by itself). */
-const markAtOpening = (page: Page, by = 1) => page.evaluate((by) => {
+ *  by `by` (2 from the home: the screen, then the window that opens by itself). With `scene`: when that scene comes on the screen, all
+ *  it needs loaded and made (its probe hook is there). */
+const markAtOpening = (page: Page, by = 1, scene = "") => page.evaluate(([by, scene]) => {
   const w = window as unknown as { __probe: Probe; __rec: { mark: number }; __opened?: boolean };
   const base = w.__probe.depth();
   let prev = performance.now();
   w.__opened = false;
   const look = (): void => {
-    if (w.__probe.depth() >= base + by) {
+    if (scene ? w.__probe.hook(scene) : w.__probe.depth() >= base + by) {
       w.__rec.mark = prev;
       w.__opened = true;
       return;
@@ -51,7 +53,7 @@ const markAtOpening = (page: Page, by = 1) => page.evaluate((by) => {
     requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
-}, by);
+}, [by, scene] as const);
 /** What the scene makes ahead is made (scenes/sapper.ts `report`). */
 const madeAhead = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")?.made === true), { timeout: 60_000, message: "the scene's making ahead is over" }).toBe(true);
 const opened = (page: Page) => page.evaluate(() => !!(window as unknown as { __opened?: boolean }).__opened);
@@ -104,6 +106,25 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
+interface ReelsReport { quiet: boolean; sale: boolean; film: boolean }
+const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
+/** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
+async function reelsHome(page: Page, first: number): Promise<void> {
+  test.setTimeout(300_000);
+  await install(page);
+  await installTelegram(page);
+  await page.goto(`${await demo()}?demo&tr=20&bal=1240&reels=${first}`);
+  await home(page);
+  await settle(page);
+  if (CPU) await slowCpu(page, CPU);
+}
+async function reelsScene(page: Page, first: number): Promise<void> {
+  await reelsHome(page, first);
+  await tapLabel(page, "reels_sq");
+  await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
+  await settle(page);
+}
+
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -152,6 +173,26 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, SPAN);
     return { open, over: (await draws(page)) - alone };
   },
+  // the scene covers the home whole, so its draw calls are counted alone, not over the home's
+  "reels-entry": async (page) => {
+    await reelsHome(page, 0);
+    await markAtOpening(page, 1, "reels");
+    await tapLabel(page, "reels_sq");
+    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+    const open = await take(page, SPAN);
+    await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
+    await settle(page);
+    return { open, over: await draws(page) };
+  },
+  "reels-sale": async (page) => {
+    await reelsScene(page, 2);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapLabel(page, "gem");
+    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+    const open = await take(page, 3 * SPAN);
+    return { open, over: (await draws(page)) - alone };
+  },
   "prize-super": (page) => prize(page, "superPrize"),
   "prize-full": (page) => prize(page, "fullAccess"),
 };
@@ -193,6 +234,33 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
   const open = await take(page, 4000);
   expect.soft(open.uploads, `pictures sent under the window: ${open.uploadList.join(" ")}`).toBe(0);
   expect.soft(open.canvases, "canvases made under the window").toBe(0);
+});
+
+// Every result one after another by themselves: small wins, a video that burns out, the discount's stage, the big win with its rain.
+test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", async ({ page }) => {
+  await reelsScene(page, 0);
+  await tapLabel(page, "fast");
+  await mark(page);
+  const from = Date.now();
+  await tapLabel(page, "auto");
+  await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
+  // its stage stands: the cross asks, asked again by Back it stays; then it is closed
+  await page.waitForTimeout(4000);
+  for (const button of ["close", "closeSale"]) {
+    await tapLabel(page, button);
+    await page.waitForTimeout(700);
+  }
+  await expect.poll(async () => (await reels(page))!.sale, { timeout: 30_000, message: "the discount closed" }).toBe(false);
+  // fifty stars, nothing, five thousand
+  await page.waitForTimeout(12_000);
+  const all = await take(page, Date.now() - from);
+  const line = `canvases ${all.canvases}, sent ${all.uploads} (${all.uploadList.join(" ")}), draw calls at most ${all.drawsMax}`;
+  console.log(`${line}; frames ${all.frames}, longest work ${all.jsMax} ms, over 16.7 ms ${all.jsOver16}, long tasks ${all.longMs} ms`);
+  expect(all.frames, "frames were drawn").toBeGreaterThan(100);
+  expect.soft(all.canvases, `${line}\ncanvases made while it is played`).toBe(0);
+  expect.soft(all.uploads, `${line}\npictures sent while it is played`).toBe(0);
+  expect.soft(all.drawsMax, `${line}\ndraw calls of a frame`).toBeLessThanOrEqual(8);
 });
 
 for (const o of OPENINGS) {

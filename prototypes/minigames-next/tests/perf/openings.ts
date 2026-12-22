@@ -32,6 +32,8 @@ export const OPENINGS = [
     ceiling: "2026-12-21: the first frame of its first rise is 19–25 ms at a processor 4 times slower (the sheet's own frame is built in it). To cut, then zero." },
   { id: "sapper-rules-help", what: "«Сапёр»: «КАК ИГРАТЬ» по кнопке «?»", src: ["screens/sheets/sapperRules.ts"], budget: { ...ZERO, draws: 12 } },
   { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "reels-entry", what: "«Барабаны»: вход с главного экрана (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-sale", what: "«Барабаны»: занавес и сцена со скидкой (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "prize-super", what: "Дом: окно «СУПЕР-ПРИЗ»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "prize-full", what: "Дом: окно «ПОЛНЫЙ ДОСТУП»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
 ] as const satisfies readonly Opening[];

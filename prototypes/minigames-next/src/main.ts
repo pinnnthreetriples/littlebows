@@ -12,7 +12,7 @@ import { current, initialQuality, settings, startAdaptive } from "./core/quality
 import { app, createApp, onGpuGone } from "./core/app";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
-import { acquire, initAssets, onBundleLost } from "./core/assets";
+import { acquire, addLazyBundles, initAssets, onBundleLost } from "./core/assets";
 import { activeScene, go, lazy, navBusy, onSceneShown, register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
@@ -52,10 +52,12 @@ async function main(): Promise<void> {
   // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
   setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   const bundles = samples ? ["core", "home"] : ["core", "wheel", "home"];
+  const demoTiles = import.meta.env.MODE !== "bot" && DEMO && !samples;
+  if (demoTiles) bundles.push("reelsTile");
   const got: Record<string, number> = Object.fromEntries(bundles.map((b) => [b, 0]));
   let picsStep = false;
   const picsLight = () => picsStep && bootStep("pics", Object.values(got).reduce((a, x) => a + x, 0) / bundles.length);
-  const listed = initAssets();
+  const listed = demoTiles ? initAssets().then(addLazyBundles) : initAssets();
   const pictures = Promise.all(bundles.map((b) => listed.then(() => acquire(b, b === "home" ? "home" : "app", (p) => {
     got[b] = p;
     picsLight();
