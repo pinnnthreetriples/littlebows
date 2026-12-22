@@ -8,7 +8,8 @@ POST /api/reels/spin  {request_id, pay: "stars" | null, price: the stars the pag
                       -> the body of /api/play (view.play_json) with `reels`: grid (4 rows of 4
                       symbols, top to bottom), lines[]: path (the row on each reel) and n (3 or 4
                       reels from the first; grid.py), kind (empty, stars, videos, tries, discount, coupon),
-                      amount, paid (a bought try). `sector` is null and `product_name` says nothing of won stars. One
+                      amount, paid (a bought try), ticket (free, bonus, bought), cost (stars paid for it).
+                      The page adds them up into one `reels_visit` (events.py). `sector` is null and `product_name` says nothing of won stars. One
                       request is one spin: ten in a row are ten requests, each with its own id,
                       and a repeated id answers the same spin again
 
@@ -56,7 +57,6 @@ REASONS: tuple[tuple[type[Exception], str], ...] = (  # the first that fits
 )
 PAGE_TELLS = ("no_tries", "no_stars")  # the page itself sends `short_open` for these
 SPIN_PAUSE = 0.5  # seconds between spins: a run of them comes faster than plays of the wheel
-EVENT_KINDS = {"videos": "video", "tries": "ticket"}  # the names `prize_won` already uses
 
 
 async def _open(request: web.Request) -> None:
@@ -99,27 +99,6 @@ async def get_reels(request: web.Request) -> web.Response:
     return web.json_response({"prizes": prizes, "choice_seconds": int(BURN_AFTER.total_seconds())})
 
 
-def _prize_event(user_id: int, result: SpinResult, cost: int) -> None:
-    """The same event as a play's (api._prize_event), with the stars won, the try spent and the
-    stars really paid for it (`cost`)."""
-    props: dict[str, analytics.Value] = {
-        "game": "reels",
-        "prize": EVENT_KINDS.get(result.kind, result.kind),
-        "free": result.source == "free",
-        "ticket": result.source,
-        "cost": cost,
-        "held": result.held,
-    }
-    for name, kinds in (
-        ("videos", ("videos",)),
-        ("tries", ("tries",)),
-        ("discount", ("discount", "coupon")),
-        ("stars", ("stars",)),
-    ):
-        props[name] = result.amount if result.kind in kinds else 0
-    analytics.capture(user_id, "prize_won", props)
-
-
 async def post_spin(request: web.Request) -> web.Response:
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
@@ -158,11 +137,8 @@ async def _answer(request: web.Request, result: SpinResult) -> dict[str, Any]:
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
     coupon = play.discount_pct if play.coupon else 0
-    if not result.replayed:
-        if coupon:
-            _announce_later(request, user_id, play.id)
-        spun = await uow.reels.spin(play.id)
-        _prize_event(user_id, result, spun.cost if spun else 0)
+    if coupon and not result.replayed:
+        _announce_later(request, user_id, play.id)
     body = await play_json(uow, await result_of(uow, play), new_game=True)
     body["offer"] = await _offer(request, play.id, coupon) if coupon else None
     return body

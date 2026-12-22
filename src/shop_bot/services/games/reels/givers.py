@@ -42,7 +42,10 @@ class Giver:
 async def _stars(win: Win) -> None:
     """Stars that can be taken out. No ledger row means no stars: never let that pass. They start
     the withdrawal's window: the player may never have a key to open it in the room."""
-    if await win.uow.wallet.change(win.user.id, win.amount, "reelwin", win.play.id) is None:
+    if (
+        await win.uow.wallet.change(win.user.id, win.amount, "reelwin", win.play.id, told=False)
+        is None
+    ):
         raise RuntimeError(f"Play {win.play.id}: {win.amount} stars were not credited")
     start_window(win.user, win.at)  # after `change`, which reads the user again
 

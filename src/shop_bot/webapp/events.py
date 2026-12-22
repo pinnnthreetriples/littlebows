@@ -80,9 +80,11 @@ QUALITY = one_of("ultra", "high", "low", "lite")
 PLATFORM = one_of(
     "android", "ios", "tdesktop", "macos", "weba", "webk", "web", "unigram", "unknown"
 )
-GAME = one_of("wheel", "sapper", "room", "reels")
+GAME = one_of("wheel", "sapper", "room")  # a play of «Барабаны» is told by its visit only
 MS = whole(0, 600_000)
 PERCENT = whole(0, 100)
+COUNT = whole(0, 100_000)
+STARS = whole(0, 100_000_000)
 
 # The game's events (prototypes/minigames-next/src/services/events.ts sends them).
 SCHEMA: dict[str, dict[str, Check]] = {
@@ -93,18 +95,20 @@ SCHEMA: dict[str, dict[str, Check]] = {
     "game_start": {"game": GAME, "paid": yes_no},
     "game_finish": {"game": GAME, "ms": MS, "prize": PRIZE},
     "game_abort": {"game": GAME, "ms": MS},
-    # «Барабаны», one per spin: the taps on the field, the spins chosen in a row, the fast mode, and
-    # whether the run went on by itself
-    "reels_round": {
-        "taps": whole(0, 10_000),
-        "run": whole(1, 100),
-        "fast": yes_no,
-        "auto": yes_no,
-    },
-    # its mini-game between the spins: how far it went and how many were caught
-    "reels_bonus": {
-        "step": one_of("offered", "started", "done", "left"),
-        "caught": whole(0, 10_000),
+    # «Барабаны»: one for a whole visit, sent as the player leaves the screen or hides the page, and
+    # only if he spun. A spin sends nothing of its own (a visit is dozens of them); each is in
+    # the database (db/models/reels.py)
+    "reels_visit": {
+        "ms": whole(0, 86_400_000),
+        **dict.fromkeys(("spins", "runs", "fast", "auto", "taps"), COUNT),
+        **dict.fromkeys(("free", "bonus", "bought"), COUNT),  # the tickets by where they came from
+        # the spins by what they gave
+        **dict.fromkeys(("n_empty", "n_stars", "n_videos", "n_tries"), COUNT),
+        **dict.fromkeys(("n_discount", "n_coupon"), COUNT),
+        "cost": STARS,  # paid for the tickets
+        **dict.fromkeys(("stars", "videos", "tries"), STARS),  # won in all
+        **dict.fromkeys(("kept", "sold", "burned"), COUNT),  # what became of the videos
+        **dict.fromkeys(("bonus_offered", "bonus_done", "caught"), COUNT),  # the mini-game
     },
     "short_open": {"what": one_of("stars", "tries", "keys"), "need": whole(0, 1_000_000)},
     "webgl_context_lost": {"scene": SCENE, "restored": yes_no},

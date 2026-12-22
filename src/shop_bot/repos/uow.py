@@ -104,8 +104,8 @@ class Uow:
         self._after_commit.append(action)
 
     def _star_moved(self, move: StarMove) -> None:
-        """Every change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
-        committed: what the economy really gives and takes, to compare with its model."""
+        """A change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
+        committed (every one but the spins of «Барабаны»): what the economy really gives and takes, to compare with its model."""
         props = {"kind": move.kind, "amount": move.amount}
         analytics.on_commit(self, move.user_id, "stars_move", props)
 

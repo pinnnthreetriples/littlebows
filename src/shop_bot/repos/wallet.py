@@ -23,7 +23,7 @@ class WalletRepo:
         self, session: AsyncSession, on_move: Callable[[StarMove], None] | None = None
     ) -> None:
         self.session = session
-        self.on_move = on_move  # told of every ledger row written (the unit of work's analytics)
+        self.on_move = on_move  # told of the ledger rows written (the unit of work's analytics)
 
     async def _reload(self, user_id: int) -> None:
         user = await self.session.get(User, user_id)
@@ -31,14 +31,22 @@ class WalletRepo:
             await self.session.refresh(user)  # the row changed behind the loaded object's back
 
     async def change(
-        self, user_id: int, amount: int, kind: str, ref: int | None = None
+        self,
+        user_id: int,
+        amount: int,
+        kind: str,
+        ref: int | None = None,
+        *,
+        told: bool = True,
     ) -> StarMove | None:
         """Adds `amount` stars (negative: takes them) and writes the ledger row, which is
         returned. A conditional statement, so parallel spends never go below zero: None, and
         nothing is written, when the balance is too small.
 
         The account follows the kind: OUT_KINDS move the stars that can be taken out; any other
-        kind adds stars to play with, or spends those first and the ones to take out after them."""
+        kind adds stars to play with, or spends those first and the ones to take out after them.
+
+        `told` False: `on_move` does not hear of it («Барабаны» tell of a whole visit at once)."""
         total = User.game_stars + amount
         stmt = update(User).where(User.id == user_id)
         if kind in OUT_KINDS:
@@ -61,7 +69,7 @@ class WalletRepo:
         self.session.add(move)
         await self.session.flush()
         await self._reload(user_id)
-        if self.on_move is not None:
+        if told and self.on_move is not None:
             self.on_move(move)
         return move
 

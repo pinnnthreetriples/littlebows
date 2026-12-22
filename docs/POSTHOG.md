@@ -26,9 +26,8 @@
 | `assets_ready` | картинки загружены | `ms` |
 | `game_ready` | главный экран показан | `load_ms`, `quality`, `platform` |
 | `scene_view` | открылся экран | `scene`, `from` |
-| `game_start` / `game_finish` / `game_abort` | колесо, сапёр, комната, «Барабаны» | `game`, `paid`, `ms`, `prize` |
-| `reels_round` | «Барабаны»: одна прокрутка | `taps` (тапы по полю), `run` (сколько выбрано подряд), `fast`, `auto` |
-| `reels_bonus` | «Барабаны»: мини-игра | `step` (offered/started/done/left), `caught` |
+| `game_start` / `game_finish` / `game_abort` | колесо, сапёр, комната | `game`, `paid`, `ms`, `prize` |
+| `reels_visit` | «Барабаны»: один заход целиком, когда игрок ушёл с экрана или свернул игру (если крутил) | `ms`, `spins`, `runs` (запусков), `fast` и `auto` (прокруток быстро и подряд), `taps`; билеты `free`/`bonus`/`bought`; прокрутки по призам `n_empty`/`n_stars`/`n_videos`/`n_tries`/`n_discount`/`n_coupon`; звёзды `cost` (заплачено) и `stars` (выиграно); `videos` и `tries` (выиграно); видео `kept`/`sold`/`burned`; мини-игра `bonus_offered`/`bonus_done`/`caught` |
 | `short_open` | открылось «не хватает» | `what` (stars/keys), `need` |
 | `webgl_context_lost` | пропала графика | `scene`, `restored` |
 | `perf_summary` | 1 сессия из 10, первое вращение | `fps_p95` (lt20…55_up), `quality` |
@@ -36,10 +35,10 @@
 | `invoice_created` / `invoice_paid` | сервер: счёт создан или оплачен | `kind`, `method`, `stars`, `cents`, `discount_pct` |
 | `bot_start` | бот: /start (и слова «старт», «меню») | `came_from` (откуда пришёл, см. ниже), `new` (первый раз) |
 | `screen_view` | бот: /start, выбор языка или кнопка открыли экран | `screen` (ключ экрана из «🎨 Тексты и кнопки») |
-| `prize_won` | сервер: что выпало в игре | `game`, `prize` (video/discount/coupon/ticket/empty, у «Барабанов» ещё stars), `videos`, `tries`, `discount`, `stars` (только «Барабаны»), `ticket` (только «Барабаны»: free/bonus/bought), `cost` (только «Барабаны»: сколько звёзд заплачено за билет), `free` (бесплатная попытка дня), `held` (видео ждут выбора) |
-| `stars_move` | сервер: изменились игровые звёзды | `kind` (topup/spin/win/reelwin/chests/withdraw/wd_back/refund), `amount` (± звёзды) |
+| `prize_won` | сервер: что выпало в игре (кроме «Барабанов») | `game`, `prize` (video/discount/coupon/ticket/empty), `videos`, `tries`, `discount`, `free` (бесплатная попытка дня), `held` (видео ждут выбора) |
+| `stars_move` | сервер: изменились игровые звёзды (кроме прокруток «Барабанов») | `kind` (topup/spin/win/chests/withdraw/wd_back/refund), `amount` (± звёзды) |
 | `room_spin` | сервер: прокрутка колеса тайной комнаты за ключ | `stars` (выигрыш, 0 — пусто) |
-| `deck_choice` | сервер: игрок решил, какие видео из колоды оставить | `kept`, `sold` (продано за ключи), `game` и `burned` (только «Барабаны»: `reels` и сколько сгорело без выбора), `late` (не ответил вовремя) |
+| `deck_choice` | сервер: игрок решил, какие видео из колоды оставить (кроме «Барабанов») | `kept`, `sold` (продано за ключи), `late` (не ответил вовремя) |
 | `reels_refused` | сервер: «Барабаны» не дали прокрутить | `reason` (nothing_to_win/price_changed/refused/failed). Нехватку билетов и звёзд показывает `short_open` |
 | `chests_choice` | сервер: новичок выбрал в трёх сундуках | `outcome` (one/all/sell/late), `kept` (видео), `sold` (ключей) |
 
@@ -119,8 +118,8 @@
   - `refund` — забрали после возврата покупки в Telegram (минус);
   - `spin` — игра за звёзды, `chests` — «открыть все» сундуки (минус);
   - `win` — выиграли в колесе тайной комнаты (плюс);
-  - `reelwin` — выиграли в «Барабанах» (плюс);
-  - `withdraw` — вывели (минус). Вывести можно только выигранные звёзды, поэтому `withdraw` не больше `win` и `reelwin` вместе;
+  - «Барабаны» сюда не входят: их звёзды в `reels_visit`, `cost` (минус) и `stars` (плюс);
+  - `withdraw` — вывели (минус). Вывести можно только выигранные звёзды, поэтому `withdraw` не больше `win` и `stars` из `reels_visit` вместе;
   - `wd_back` — вы отказали в выплате кнопкой «↩️ Вернуть ⭐», звёзды вернулись игроку (плюс).
 
   Это игровые звёзды. Звёзды Telegram в `invoice_paid` — другие деньги, не складывайте их. Звёзды гостя сайта, который
@@ -128,14 +127,15 @@
 - **Колода и сундуки** (Trends, суммы `kept` и `sold`): `deck_choice` (колода из нескольких видео) и `chests_choice`
   (одно видео новичка в трёх сундуках).
 
-«Барабаны» (графики ещё не собраны: соберите, когда игра откроется):
-- **Начали крутить** (Funnel, окно 1 день): `game_ready` → `scene_view` (`scene = reels`) → `game_start` (`game = reels`);
-- **Отдача** (Trends): две серии по `prize_won` с фильтром `game = reels`: сумма `cost` и сумма `stars`. Видео сюда не входят,
-  точная отдача есть в боте: «🎰 Барабаны → 📊 Статистика»;
-- **Призы** (Trends): `prize_won`, `game = reels`, разбивка по `prize`, вторая копия с разбивкой по `ticket`;
-- **Видео** (Trends, суммы `kept`, `sold`, `burned`): `deck_choice`, `game = reels`;
-- **Как крутят** (Trends): `reels_round`, среднее `taps`, разбивка по `run`, `fast` и `auto`;
-- **Вернулись** (Retention): старт и возврат `game_start` с `game = reels`.
+«Барабаны» (графики ещё не собраны: соберите, когда игра откроется). Прокрутки приходят одной сводкой за заход, иначе они
+съели бы бесплатный миллион событий в месяц. Каждая прокрутка отдельно есть в базе, точные цифры — в боте: «🎰 Барабаны →
+📊 Статистика». Если телефон закрыл игру резко, сводка захода может не дойти, поэтому здесь суммы чуть меньше:
+- **Начали крутить** (Funnel, окно 1 день): `game_ready` → `scene_view` (`scene = reels`) → `reels_visit`;
+- **Отдача** (Trends): две серии по `reels_visit`: сумма `cost` и сумма `stars`. Видео сюда не входят;
+- **Призы** (Trends): `reels_visit`, суммы `n_empty`, `n_stars`, `n_videos`, `n_tries`, `n_discount`, `n_coupon`;
+- **Видео** (Trends): `reels_visit`, суммы `kept`, `sold`, `burned`;
+- **Как крутят** (Trends): `reels_visit`, среднее `spins`, `taps` и `ms`;
+- **Вернулись** (Retention): старт и возврат `reels_visit`.
 
 События экономики считают и игры админа: иначе суммы звёзд и призов не сойдутся. Пока игра закрыта для игроков, все эти
 цифры — ваши проверки.

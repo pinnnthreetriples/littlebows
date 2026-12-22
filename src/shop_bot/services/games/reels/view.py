@@ -20,5 +20,7 @@ async def reels_json(uow: Uow, play: GamePlay) -> dict[str, Any]:
             "kind": spun.kind,
             "amount": spun.amount,
             "paid": play.source == BOUGHT,
+            "ticket": play.source,
+            "cost": spun.cost,
         }
     }

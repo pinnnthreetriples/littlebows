@@ -82,8 +82,7 @@ async def test_one_video_is_sold_and_the_other_burns(
     assert (await _choose(web, body, [first], [first]))[0] == 400
     assert await _choose(web, body, [first], [second]) == (200, {"keys": 1, "sold": 1, "kept": 0})
     assert await _left(sessionmaker, body) == ("cancelled", 0, 1)
-    chosen = [e["properties"] for e in analytics_events.events if e["event"] == "deck_choice"]
-    assert chosen == [{"kept": 0, "sold": 1, "late": False, "game": "reels", "burned": 1}]
+    assert analytics_events.events == []  # the page tells of the whole visit
 
 
 async def test_a_video_does_not_burn_before_its_time(

@@ -192,7 +192,7 @@ async def _source(uow: Uow, user: User, request: _Request) -> _Spent:
 async def _spend(uow: Uow, user: User, spent: _Spent) -> _Spent:
     """Takes the try, or the stars it costs; the free try is taken by the play's `day`."""
     if spent.stars:
-        paid = await uow.wallet.change(user.id, -spent.stars, "spin")
+        paid = await uow.wallet.change(user.id, -spent.stars, "spin", told=False)
         if paid is None:
             raise NoStars(t(NO_STARS))
         return replace(spent, paid=paid)

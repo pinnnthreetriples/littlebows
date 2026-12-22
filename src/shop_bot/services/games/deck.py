@@ -26,7 +26,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot import analytics
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
-from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -85,17 +84,13 @@ async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
 
 
 async def _chosen(uow: Uow, play: GamePlay, *, late: bool) -> None:
-    """The deck's videos kept, sold for keys and, in «Барабаны», burned, once committed; `late`:
-    nobody answered in time."""
-    props: dict[str, analytics.Value] = {
-        "kept": play.deck_kept or 0,
-        "sold": play.deck_sold or 0,
-        "late": late,
-    }
+    """The deck's videos kept and sold for keys, once committed; `late`: nobody answered in time.
+    A spin of «Барабаны» writes it down and sends nothing: the page tells of the whole visit."""
     spun = await uow.reels.spin(play.id)
     if spun is not None:
         spun.late = late
-        props |= {"game": REELS, "burned": spun.burned}
+        return
+    props = {"kept": play.deck_kept or 0, "sold": play.deck_sold or 0, "late": late}
     analytics.on_commit(uow, play.user_id, "deck_choice", props)
 
 

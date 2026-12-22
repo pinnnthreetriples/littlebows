@@ -119,7 +119,7 @@ async def test_stars_that_are_not_credited_undo_the_spin(
 ) -> None:
     await setup(uow, prize("stars", 5), game_tries=1)
 
-    async def nothing(*_: object) -> None:
+    async def nothing(*_: object, **__: object) -> None:
         return None
 
     monkeypatch.setattr(uow.wallet, "change", nothing)

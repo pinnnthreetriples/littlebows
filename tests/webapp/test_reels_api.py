@@ -81,24 +81,25 @@ async def test_a_star_win_shows_its_line_and_a_repeat_is_the_same_spin(
         and [shown["grid"][r][c] for c, r in enumerate(line["path"])][:3] == ["horse"] * 3
     )
     assert await spin(web, "reel-0001") == (200, body)
-    won = [e for e in analytics_events.events if e["event"] == "prize_won"]
-    assert [e["properties"] for e in won] == [
-        {
-            "game": "reels",
-            "prize": "stars",
-            "free": True,
-            "ticket": "free",
-            "cost": 0,
-            "held": False,
-            "videos": 0,
-            "tries": 0,
-            "discount": 0,
-            "stars": 7,
-        }
-    ]
-    assert shown["paid"] is False
+    assert (shown["paid"], shown["ticket"], shown["cost"]) == (False, "free", 0)
     paid = (await spin(web, "reel-0002"))[1]  # the free try is gone: a bought one
     assert (paid["tries"], paid["reels"]["paid"]) == (4, True)
+    assert (paid["reels"]["ticket"], paid["reels"]["cost"]) == ("bought", 0)
+    assert analytics_events.events == []  # the page tells of the whole visit instead
+
+
+async def test_a_spin_for_stars_tells_its_cost_and_sends_no_event(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    new_game_on: None,
+    analytics_events: Recorder,
+) -> None:
+    await shop(sessionmaker, prize("stars", 7), game_tries=0, game_stars=100)
+    await spin(web, "reel-0001")
+    status, body = await spin(web, "reel-0002", pay="stars", price=25)
+    assert (status, body["reels"]["ticket"], body["reels"]["cost"]) == (200, "bought", 25)
+    assert body["stars_balance"] == 100 + 7 + 7 - 25
+    assert analytics_events.events == []
 
 
 async def test_ten_spins_in_a_row_take_ten_tries(
