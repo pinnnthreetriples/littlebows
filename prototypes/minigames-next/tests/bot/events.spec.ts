@@ -43,7 +43,8 @@ test("events taken: the start, the screens and a spin go in batches with the sig
   }, { timeout: 45_000 }).toEqual(expect.arrayContaining(["scene_view", "game_start", "game_finish"]));
   const views = sent.flatMap((s) => s.events).filter((e) => e.name === "scene_view").map((e) => e.props);
   expect(views.slice(0, 2)).toEqual([{ scene: "home", from: "boot" }, { scene: "wheel", from: "home" }]);
-  expect(find(sent, "game_start")!.props).toEqual({ game: "wheel", paid: false });
+  expect(find(sent, "game_start")!.props).toEqual({ game: "wheel", paid: false, play: expect.any(Number) });
+  expect(ready.props.build, "which build the page is").toMatch(/^[\w-]{8}$/);
   const finish = find(sent, "game_finish")!;
   expect(finish.props.game).toBe("wheel");
   expect(finish.props.ms as number).toBeGreaterThan(0);

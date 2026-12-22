@@ -1,6 +1,7 @@
 """What an admin does for one user: gives videos or tries, blocks and unblocks."""
 
 from shop_bot.db.models.shop import Order, User
+from shop_bot.repos.log import note
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.locks import buy_lock
@@ -38,6 +39,7 @@ async def give_videos(uow: Uow, user_id: int, count: int) -> Order:
 async def give_tries(uow: Uow, user_id: int, count: int) -> int:
     """Gifts game tries (they count as won ones, not bought); returns the user's balance now."""
     await uow.users.add_tries(user_id, count, bonus=True)
+    note(uow.session, "tries", user_id, count)
     user = await uow.users.get(user_id)
     return user.tries_balance if user else count
 

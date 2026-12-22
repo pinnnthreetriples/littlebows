@@ -59,7 +59,7 @@ async def _pay(ctx: Ctx, method: str) -> Rendered:
     code, item = unpack_arg(ctx.arg)
     throttle.cooldown("pay_new", ctx.user_id)
     invoice = await open_invoice(
-        ctx.uow, ctx.config, ctx.user_id, kind_by_code(code).key, item, method, ctx.stars_bot
+        ctx.uow, ctx.config, ctx.user_id, kind_by_code(code).key, item, method, ctx.stars_bot, "bot"
     )
     return await invoice_screen(ctx, invoice)
 

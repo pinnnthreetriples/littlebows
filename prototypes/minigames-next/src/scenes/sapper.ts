@@ -353,7 +353,7 @@ class Sapper implements Scene {
     this.settled = false;
     const p = await sapperPlay();
     this.hats = "";
-    if (p.result.play) gameStarted("sapper", p.result.paid);
+    if (p.result.play) gameStarted("sapper", p.result.paid, p.result.play.play_id);
     markIntroDone(); // whoever has played does not need the tutorial
     void acquire("win", ID, undefined, true).then(() => {
       if (!this.left) this.ahead = winAhead(this.winInfo(p), this.winFit().s);

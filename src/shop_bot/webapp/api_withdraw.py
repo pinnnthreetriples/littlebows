@@ -17,6 +17,7 @@ from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, body_of
 from shop_bot.webapp.api_room import _open
 from shop_bot.webapp.keys import BOT, CONFIG, UOW, USER_ID
+from shop_bot.webapp.refused import counted
 
 
 async def post_enter(request: web.Request) -> web.Response:
@@ -25,6 +26,7 @@ async def post_enter(request: web.Request) -> web.Response:
     return web.json_response(await withdraw.enter(request[UOW], request[USER_ID], utc_now()))
 
 
+@counted("withdraw")
 async def post_withdraw(request: web.Request) -> web.Response:
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]

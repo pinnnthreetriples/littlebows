@@ -159,13 +159,14 @@ async def _open_at_provider(
 
 
 def _new_invoice(
-    user_id: int, kind: str, item: int, method: str, price: Price, minutes: int
+    user_id: int, kind: str, item: int, method: str, price: Price, minutes: int, origin: str | None
 ) -> Invoice:
     return Invoice(
         user_id=user_id,
         kind=kind,
         item=item,
         method=method,
+        origin=origin,
         cents=price.cents,
         stars=price.stars,
         discount_pct=price.discount.percent,
@@ -189,9 +190,11 @@ async def open_invoice(
     item: int,
     method: str,
     stars_bot: Bot | None = None,
+    origin: str | None = None,
 ) -> Invoice:
     """An invoice with a payment link for `item` of `kind`, paid by `method`; a Notice for the
-    buyer when it cannot be made (the item is gone, the method is off, the provider is down)."""
+    buyer when it cannot be made (the item is gone, the method is off, the provider is down).
+    `origin`: the screen it was asked for on. The same invoice asked for again keeps its first."""
     payable = await quote_for(uow, user_id, kind, item)
     client = await ensure_available(uow, config, method, stars_bot)
     price = await price_of(uow, user_id, payable)
@@ -206,7 +209,7 @@ async def open_invoice(
         return twin
     released = await _release_oldest(uow, user_id)
     minutes = await lifetime(uow, kind, method)
-    invoice = await _issue(uow, _new_invoice(user_id, kind, item, method, price, minutes))
+    invoice = await _issue(uow, _new_invoice(user_id, kind, item, method, price, minutes, origin))
     await hold(uow, invoice)
     try:
         invoice.external_id, invoice.pay_url = await _open_at_provider(

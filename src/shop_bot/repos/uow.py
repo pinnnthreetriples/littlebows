@@ -33,6 +33,7 @@ from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
+from shop_bot.repos.shop_report import ShopReportRepo
 from shop_bot.repos.site_funnel import SiteFunnelRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
@@ -81,6 +82,7 @@ class Uow:
         self.sale = SaleRepo(session)
         self.game_report = GameReportRepo(session)
         self.room_report = RoomReportRepo(session)
+        self.shop_report = ShopReportRepo(session)
         self.play_stats = PlayStatsRepo(session)
         self.wallet = WalletRepo(session, on_move=self._star_moved)
         self.gifts = GiftRepo(session)

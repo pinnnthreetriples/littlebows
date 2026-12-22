@@ -115,6 +115,19 @@ async def test_the_refused_plays_are_counted_with_their_reason(
     assert len(await _all(sessionmaker, PlayStat)) == 1
 
 
+async def test_a_refused_withdrawal_is_counted_with_its_reason(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    await give(sessionmaker, stars=100)
+    body = {"request_id": "withdraw-0001"}
+    refused = await web.post("/api/withdraw", headers=auth(), json=body)
+    assert refused.status == 400
+    [row] = await _all(sessionmaker, GameRefusal)
+    assert (row.game, row.reason) == ("withdraw", (await refused.json())["error"])
+    assert row.reason != "refused"
+
+
 async def test_a_flood_of_bad_requests_is_one_refusal(
     web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -8,6 +8,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.play_stats import GameKey
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.log import note
 from shop_bot.repos.stats import refunded
 
 # Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
@@ -126,6 +127,7 @@ class WalletRepo:
                 self.session.add(RoomSector(id=place, stars=stars, weight=weight))
         for row in rows[len(values) :]:
             await self.session.delete(row)
+        note(self.session, "sectors", data={"sectors": [list(pair) for pair in values]})
         await self.session.flush()
 
     async def spin_wins_since(

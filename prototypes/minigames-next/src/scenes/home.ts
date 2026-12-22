@@ -1534,7 +1534,7 @@ class Home implements Scene {
       // the result first (server or demo); nothing moves before it is decided
       this.asked++;
       const r = await askSpin();
-      if (r.play) gameStarted("wheel", r.paid);
+      if (r.play) gameStarted("wheel", r.paid, r.play.play_id);
       void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.stageFit.s, "wheelGame")).catch(() => undefined);
       // whoever has spun does not need the tutorial
       markIntroDone();

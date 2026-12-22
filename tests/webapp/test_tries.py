@@ -73,6 +73,17 @@ async def test_buying_stars_opens_the_invoice_and_answers_with_its_link(
     )
 
 
+@pytest.mark.parametrize(("told", "kept"), [("sapper", "sapper"), ("Анна", None), (5, None)])
+async def test_the_invoice_remembers_the_screen_it_was_asked_on(
+    paying: TestClient, sessionmaker: async_sessionmaker, told: object, kept: str | None
+) -> None:
+    await open_game(sessionmaker)
+    body = {"count": 5, "method": "stars", "from": told}
+    assert (await paying.post("/api/tries/buy", headers=auth(), json=body)).status == 200
+    (invoice,) = await _invoices(sessionmaker)
+    assert invoice.origin == kept
+
+
 async def test_the_pack_price_is_the_try_price_times_the_count(
     paying: TestClient, sessionmaker: async_sessionmaker
 ) -> None:

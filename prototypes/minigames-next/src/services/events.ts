@@ -41,13 +41,18 @@ const sampled = able && ((globalThis as { __lbSample?: unknown }).__lbSample ===
 const queue: { name: string; props: Record<string, Value>; at: number }[] = [];
 let taken: boolean | null = null;
 let here = "boot";
-const begun: Partial<Record<Game, number>> = {};
+const begun: Partial<Record<Game, { at: number; play?: number }>> = {};
 let frames: (() => { p95: number; frames: number }) | null = null;
 let framesDone = !sampled;
 
 export const ms = (): number => Math.round(performance.now());
 export const platform = (): string => (PLATFORMS.has(tg?.platform ?? "") ? tg!.platform : "unknown");
 const took = (since: number): number => Math.min(MAX_MS, Math.round(performance.now() - since));
+
+/** the screen the player is on: what a purchase was asked for from */
+export const whereNow = (): string => here;
+/** which build this page is: the hash in its main file's name */
+export const build = (): string => /-([\w-]{8})\.js/.exec(import.meta.url)?.[1] ?? "";
 
 export function track(name: string, props: Record<string, Value> = {}): void {
   if (!able || taken === false || queue.length >= KEEP) return;
@@ -100,12 +105,13 @@ export function gpuGone(): void {
   flush();
 }
 
-/** A play the server took (not the practice): its clock starts; a sampled session looks at the frames of its first spin. */
-export function gameStarted(game: Game, paid: boolean): void {
+const numbered = (play?: number): { play?: number } => (play ? { play } : {});
+/** A play the server took (not the practice; `play`: its number there): its clock starts; a sampled session looks at the frames of its first spin. */
+export function gameStarted(game: Game, paid: boolean, play?: number): void {
   // the one before never finished (a spin that failed after the server took it): it was left
   gameLeft(game);
-  begun[game] = performance.now();
-  track("game_start", { game, paid });
+  begun[game] = { at: performance.now(), play };
+  track("game_start", { game, paid, ...numbered(play) });
   if (game === "wheel" && !framesDone) {
     framesDone = true;
     frames = watchFrames();
@@ -113,10 +119,10 @@ export function gameStarted(game: Game, paid: boolean): void {
 }
 
 export function gameEnded(game: Game, prize: string): void {
-  const at = begun[game];
-  if (at === undefined) return;
+  const was = begun[game];
+  if (!was) return;
   delete begun[game];
-  track("game_finish", { game, ms: took(at), prize });
+  track("game_finish", { game, ms: took(was.at), prize, ...numbered(was.play) });
   if (game === "wheel" && frames) {
     const f = frames();
     frames = null;
@@ -141,12 +147,15 @@ export function shortOpened(what: "stars" | "tries" | "keys", need: number): voi
   track("short_open", { what, need, scene: here });
 }
 
+/** A shop of the game opened: the stars' or the tries'. */
+export const shopOpened = (what: "stars" | "tries"): void => track("shop_open", { what, scene: here });
+
 /** A play begun and left unfinished (the player went away from it). */
 export function gameLeft(game: Game): void {
-  const at = begun[game];
-  if (at === undefined) return;
+  const was = begun[game];
+  if (!was) return;
   delete begun[game];
-  track("game_abort", { game, ms: took(at) });
+  track("game_abort", { game, ms: took(was.at), ...numbered(was.play) });
   // the frames of a spin that never landed are not its summary
   if (game === "wheel" && frames) {
     frames();

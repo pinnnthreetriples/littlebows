@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Setting
+from shop_bot.repos.log import note
 
 DEFAULTS: dict[str, str] = {
     "cryptobot_enabled": "1",
@@ -70,6 +71,11 @@ DEFAULTS: dict[str, str] = {
 }
 
 
+# The settings whose changes the shop's log tells (repos/log.py): the owner's numbers and switches.
+# None of them holds a secret: those are not in DEFAULTS. The correction writes its own log.
+LOGGED = DEFAULTS.keys() - {"stoploss_factor", "stoploss_at"}
+
+
 def int_of(key: str, value: str) -> int:
     """A setting's text as a whole number; a broken one reads as the key's default."""
     return int(value) if value.lstrip("-").isdigit() else int(DEFAULTS.get(key, "0") or 0)
@@ -91,6 +97,10 @@ class SettingsRepo:
 
     async def set(self, key: str, value: str) -> None:
         row = await self.session.get(Setting, key)
+        if key in LOGGED:
+            old = row.value if row is not None else DEFAULTS[key]
+            if old != value:
+                note(self.session, "setting", data={"key": key, "old": old, "new": value})
         if row is None:
             self.session.add(Setting(key=key, value=value))
         else:

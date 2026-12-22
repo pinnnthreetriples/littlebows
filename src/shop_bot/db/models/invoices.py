@@ -36,6 +36,8 @@ class Invoice(Base):
     cents: Mapped[int] = mapped_column(Integer)
     stars: Mapped[int] = mapped_column(Integer)
     discount_pct: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Where the buyer asked for it: «bot», or the game's screen (webapp/events.py SCENE).
+    origin: Mapped[str | None] = mapped_column(String(16), default=None)
     promo_code: Mapped[str | None] = mapped_column(String(32))
     external_id: Mapped[str | None] = mapped_column(String(128), unique=True)
     pay_url: Mapped[str | None] = mapped_column(String(512))

@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
+from shop_bot.repos.log import note
 
 
 class UserRepo:
@@ -23,8 +24,14 @@ class UserRepo:
             return user, True
         user.username = username
         user.first_name = first_name
-        user.blocked = False
+        self.reached(user)
         return user, False
+
+    def reached(self, user: User) -> None:
+        """A player who had blocked the bot is back."""
+        if user.blocked:
+            user.blocked = False
+            note(self.session, "back", user.id)
 
     async def find(self, query: str) -> User | None:
         query = query.strip().removeprefix("@")
@@ -52,15 +59,19 @@ class UserRepo:
 
     async def mark_blocked(self, user_ids: list[int]) -> None:
         if user_ids:
+            left = select(User.id).where(User.id.in_(user_ids), User.blocked.is_(False))
+            for user_id in (await self.session.scalars(left)).all():
+                note(self.session, "blocked", user_id)
             await self.session.execute(
                 update(User).where(User.id.in_(user_ids)).values(blocked=True)
             )
 
     async def unblock(self, user_id: int) -> None:
         """The user can be written to again: their waiting videos go out at once."""
-        await self.session.execute(
-            update(User).where(User.id == user_id, User.blocked.is_(True)).values(blocked=False)
-        )
+        user = await self.session.get(User, user_id, populate_existing=True)
+        if user is not None:
+            self.reached(user)
+            await self.session.flush()
 
     async def clear_promo(self, user_id: int, code: str | None = None) -> bool:
         """Drops the promo code the user applied (only `code`, when given): True when one was
@@ -97,8 +108,9 @@ class UserRepo:
 
     async def set_banned(self, user_id: int, banned: bool) -> None:
         user = await self.session.get(User, user_id)
-        if user is not None:
+        if user is not None and user.banned != banned:
             user.banned = banned
+            note(self.session, "banned" if banned else "unbanned", user_id)
 
     async def take_try(self, user_id: int, source: str | None = None) -> str | None:
         """Spends one try, a won one before a bought one (or only the kind `source` names):
@@ -167,3 +179,4 @@ class UserRepo:
         await self.session.execute(
             update(User).where(User.id == user_id).values(luck_reminded_on=day)
         )
+        note(self.session, "reminder", user_id)

@@ -18,6 +18,7 @@ TABLES = {
     "game_refusals",
     "play_stats",
     "room_stats",
+    "shop_log",
 }
 
 

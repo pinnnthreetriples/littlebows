@@ -89,10 +89,27 @@ def upgrade() -> None:
     )
     op.create_index("ix_game_events_created", "game_events", ["created_at"])
     op.create_index("ix_game_events_user_id", "game_events", ["user_id"])
+    op.create_table(
+        "shop_log",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column(
+            "user_id", sa.BigInteger(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+        ),
+        sa.Column("admin_id", sa.BigInteger(), nullable=True),
+        sa.Column("kind", sa.String(length=12), nullable=False),
+        sa.Column("value", sa.Integer(), nullable=True),
+        sa.Column("data", sa.JSON(), nullable=False),
+        sa.Column("created_at", sa.DateTime(), server_default=NOW, nullable=False),
+    )
+    op.create_index("ix_shop_log_kind_created", "shop_log", ["kind", "created_at"])
+    op.create_index("ix_shop_log_user_id", "shop_log", ["user_id"])
+    op.add_column("invoices", sa.Column("origin", sa.String(length=16), nullable=True))
 
 
 def downgrade() -> None:
+    op.drop_column("invoices", "origin")
     for table in (
+        "shop_log",
         "game_events",
         "game_refusals",
         "game_keys",

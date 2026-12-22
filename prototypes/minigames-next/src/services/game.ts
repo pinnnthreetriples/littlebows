@@ -1,5 +1,6 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
+import { whereNow } from "./events";
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { unitOf } from "./offerUnit";
 import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerGift, type ServerGifts, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
@@ -752,7 +753,7 @@ export async function buyTries(count: number, method: string): Promise<{ url?: s
     emit();
     return {};
   }
-  return call<{ url: string }>("/api/tries/buy", { count, method });
+  return call<{ url: string }>("/api/tries/buy", { count, method, from: whereNow() });
 }
 export async function topup(stars: number, method: string): Promise<{ url?: string }> {
   if (DEMO) {
@@ -761,7 +762,7 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
     emit();
     return {};
   }
-  return call<{ url: string }>("/api/wallet/topup", { stars, method });
+  return call<{ url: string }>("/api/wallet/topup", { stars, method, from: whereNow() });
 }
 
 // ---- the gifts for the stars spent (server: /api/state `gifts`, /api/gift) ----

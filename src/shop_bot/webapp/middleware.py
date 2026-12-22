@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from shop_bot import sentry
 from shop_bot.db.models.shop import User
+from shop_bot.repos.log import ADMIN
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
@@ -150,6 +151,7 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
                 return web.json_response({"error": "blocked", "message": message}, status=403)
             request[UOW], request[USER_ID], request[IS_ADMIN] = uow, web_user.id, is_admin
             request[ON_SITE] = version is not None
+            ADMIN.set(web_user.id if is_admin else None)  # each request is a task of its own
             if request[ON_SITE] and request.method != "GET":
                 return web.json_response(
                     {"error": "telegram_only", "message": t(PLAY_IN_TELEGRAM)}, status=403

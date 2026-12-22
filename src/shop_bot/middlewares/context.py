@@ -13,6 +13,7 @@ from aiogram.types import (
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.repos.log import ADMIN
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.i18n import edit_lang_key, guess, t, using
@@ -61,13 +62,14 @@ class ContextMiddleware(BaseMiddleware):
             mode, edit_lang = f"edit_mode:{user_id}", edit_lang_key(user_id)
             own = await uow.settings.many([mode, edit_lang]) if is_admin else {}  # one read
             editing = own.get(mode) == "1"
+            ADMIN.set(user_id if is_admin else None)
             data["uow"] = uow
             data["sessionmaker"] = self.sessionmaker
             data["is_admin"] = is_admin
             data["edit_mode"] = editing
             record = await uow.users.get(user_id) if user is not None else None
             if self.reachable and not web and record is not None and record.blocked:
-                record.blocked = False  # they are back: their parked videos go out now
+                uow.users.reached(record)  # they are back: their parked videos go out now
                 await uow.commit()
             lang = record.lang if record is not None else None
             if is_admin:  # «🌐 Язык правки» wins for the admin's own screens, not for notices

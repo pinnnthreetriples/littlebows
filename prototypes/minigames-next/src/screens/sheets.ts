@@ -5,7 +5,7 @@
 // Each sheet is a piece of its own, fetched the first time it opens, or ahead by `fetchSheets` (main.ts, once the home
 // rests): the start does not download what no one has tapped yet.
 import { aheadAtRest } from "../core/ahead";
-import { shortOpened } from "../services/events";
+import { shopOpened, shortOpened } from "../services/events";
 import { getWallet } from "../services/game";
 
 export type { TgReason } from "./sheets/telegramOnly";
@@ -31,9 +31,13 @@ export const openNoKey = async (...a: Parameters<M<typeof key>["openNoKey"]>) =>
   return (await key()).openNoKey(...a);
 };
 export const openOffer = async (...a: Parameters<M<typeof offer>["openOffer"]>) => (await offer()).openOffer(...a);
-export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => (await shop()).openShop(...a);
+export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => {
+  shopOpened("tries");
+  return (await shop()).openShop(...a);
+};
 export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) => {
   if (a[0]) shortOpened("stars", Math.max(1, a[0] - getWallet().stars));
+  shopOpened("stars");
   return (await topup()).openTopup(...a);
 };
 export const openRoomLure = async (...a: Parameters<M<typeof lure>["openRoomLure"]>) => (await lure()).openRoomLure(...a);

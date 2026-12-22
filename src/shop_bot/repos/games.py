@@ -2,11 +2,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
+from shop_bot.repos.log import note, note_new, write_logged
 
 # Every game draws from one prize pool: this game's first tier (`GameRepo.tiers`). The other
 # games' own tiers stay in the database for the history of their old plays, unused.
@@ -143,11 +144,7 @@ class GameRepo:
         return await self.add_tier(game.id, "Призы")
 
     async def update_tier(self, tier_id: int, **values: object) -> None:
-        values = {k: v for k, v in values.items() if k in TIER_FIELDS}
-        if values:
-            await self.session.execute(
-                update(GameTier).where(GameTier.id == tier_id).values(**values)
-            )
+        await write_logged(self.session, GameTier, tier_id, TIER_FIELDS, values)
 
     async def add_prize(
         self,
@@ -172,14 +169,11 @@ class GameRepo:
         )
         self.session.add(prize)
         await self.session.flush()
+        note_new(self.session, prize)
         return prize
 
     async def update_prize(self, prize_id: int, **values: object) -> None:
-        values = {k: v for k, v in values.items() if k in PRIZE_FIELDS}
-        if values:
-            await self.session.execute(
-                update(GamePrize).where(GamePrize.id == prize_id).values(**values)
-            )
+        await write_logged(self.session, GamePrize, prize_id, PRIZE_FIELDS, values)
 
     async def titled_prizes(self) -> list[GamePrize]:
         """Prizes with a name of their own: the owner's texts to translate."""
@@ -188,6 +182,7 @@ class GameRepo:
 
     async def delete_prize(self, prize_id: int) -> None:
         await self.session.execute(delete(GamePrize).where(GamePrize.id == prize_id))
+        note(self.session, "prize", data={"id": prize_id, "gone": True})
 
     async def play_by_request(self, request_id: str) -> GamePlay | None:
         stmt = select(GamePlay).where(GamePlay.request_id == request_id)

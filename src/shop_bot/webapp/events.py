@@ -4,8 +4,8 @@ and, those of `STORED`, kept in our own database for the owner's report (service
 The page sends batches: {"events": [{"name": "scene_view", "props": {"scene": "home"}, "ago": 1200}, ...]}.
 Only the events of SCHEMA pass, each with only its listed properties, each value checked (a word from a list,
 a whole number in a range, a yes/no, Telegram's version number): no value can carry text a person typed;
-anything else is dropped, never stored. `play` (`sapper_round`) is the play's number: it only finds the
-player's own play here and goes nowhere else. `ago`
+anything else is dropped, never stored. `play` is the play's number: it is kept only here, PostHog
+does not get it. `ago`
 says how many ms before the batch the event happened (at most 10 min): the server's clock dates it, not the
 phone's. The player is the one the request signs in (api_guard: Telegram's sign-in; a site's session may not
 post, so the site's players send none), sent as his anonymous ID; the language is his.
@@ -66,6 +66,13 @@ PRIZE = one_of("video", "ticket", "discount", "stars", "chest", "empty", "bomb")
 TG_VERSION = re.compile(r"\d{1,2}\.\d{1,2}")
 
 
+BUILD = re.compile(r"[\w-]{8}")  # the hash in the name of the page's main file
+
+
+def build(v: Any) -> str | None:
+    return v if isinstance(v, str) and BUILD.fullmatch(v) else None
+
+
 def tg_version(v: Any) -> str | None:
     return v if isinstance(v, str) and TG_VERSION.fullmatch(v) else None
 
@@ -83,18 +90,25 @@ PLATFORM = one_of(
 )
 GAME = one_of("wheel", "sapper", "room")
 MS = whole(0, 600_000)
+PLAY = whole(1, 2**31)  # the play's own number: kept here, never sent on
 PERCENT = whole(0, 100)
 
 # The game's events (prototypes/minigames-next/src/services/events.ts sends them).
 SCHEMA: dict[str, dict[str, Check]] = {
-    "page_open": {"platform": PLATFORM, "quality": QUALITY, "tg_version": tg_version},
+    "page_open": {
+        "platform": PLATFORM,
+        "quality": QUALITY,
+        "tg_version": tg_version,
+        "build": build,
+    },
     "assets_ready": {"ms": MS, "quality": QUALITY},
-    "game_ready": {"load_ms": MS, "quality": QUALITY, "platform": PLATFORM},
+    "game_ready": {"load_ms": MS, "quality": QUALITY, "platform": PLATFORM, "build": build},
     "scene_view": {"scene": SCENE, "from": SCENE},
-    "game_start": {"game": GAME, "paid": yes_no},
-    "game_finish": {"game": GAME, "ms": MS, "prize": PRIZE},
-    "game_abort": {"game": GAME, "ms": MS},
-    "sapper_round": {"hats": hats, "play": whole(1, 2**31), "done": yes_no},
+    "game_start": {"game": GAME, "paid": yes_no, "play": PLAY},
+    "game_finish": {"game": GAME, "ms": MS, "prize": PRIZE, "play": PLAY},
+    "game_abort": {"game": GAME, "ms": MS, "play": PLAY},
+    "shop_open": {"what": one_of("stars", "tries"), "scene": SCENE},
+    "sapper_round": {"hats": hats, "play": PLAY, "done": yes_no},
     "short_open": {
         "what": one_of("stars", "tries", "keys"),
         "need": whole(0, 1_000_000),
@@ -112,8 +126,17 @@ SCHEMA: dict[str, dict[str, Check]] = {
 
 # What the owner's report counts: visits, the screens, the games finished and left, what was missing.
 STORED = frozenset(
-    {"game_ready", "scene_view", "game_start", "game_finish", "game_abort", "short_open"}
+    {
+        *("game_ready", "scene_view", "game_start", "game_finish", "game_abort"),
+        *("short_open", "shop_open"),
+    }
 )
+
+
+def screen(body: dict[str, Any]) -> str | None:
+    """The screen a purchase was asked for on, as the page says it (older pages do not)."""
+    where = SCENE(body.get("from"))
+    return where if isinstance(where, str) else None
 
 
 def clean(raw: Any) -> tuple[str, dict[str, analytics.Value], int] | None:

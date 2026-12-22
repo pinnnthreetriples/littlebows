@@ -4,9 +4,11 @@ from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.play_stats import GameKey, RoomStat
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.play_stats import GameKey, GameRefusal, RoomStat
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.db.models.shop import User
+from shop_bot.db.models.shop_log import ShopLog
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import Chatter
@@ -71,3 +73,26 @@ async def test_nothing_yet_and_another_period(admin: Chatter) -> None:
     await admin.press("30 дней")
     assert "✅ Сапёр" in admin.buttons() and "✅ 30 дней" in admin.buttons()
     assert "Сапёр за 30 дней" in admin.text()
+
+
+async def test_the_purchases_the_players_and_the_edits(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        uow.add(User(id=1, first_name="Анна"))
+        invoice = Invoice(user_id=1, kind="game_stars", method="stars", cents=0, stars=100)
+        invoice.origin, invoice.status = "sapper", "paid"
+        uow.add(invoice)
+        uow.add(ShopLog(user_id=1, kind="tries", value=5, data={}))
+        uow.add(GameRefusal(user_id=1, game="withdraw", reason="below_min"))
+        await uow.settings.set("game_try_price_stars", "30")
+        await uow.wallet.set_sectors([(100, 1)])
+        await uow.commit()
+    await _open(admin)
+    await admin.press("Покупки и игроки")
+    text = admin.text()
+    assert "• «Сапёр»: счетов 1, оплачено 1 (100,0%), 100 ⭐" in text
+    assert "Подарено попыток: 5 (подарков 1)." in text
+    assert "Отказы в выводе звёзд: меньше минимума 1." in text
+    assert "цена попытки, ⭐: 25 → 30" in text and "секретное колесо: новые сектора" in text

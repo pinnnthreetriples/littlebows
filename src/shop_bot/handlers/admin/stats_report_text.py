@@ -33,11 +33,11 @@ def percent(share: float | None) -> str:
     return SOON if share is None else f"{number(share * 100)}%"
 
 
-def _share(part: float, whole: float) -> str:
+def share(part: float, whole: float) -> str:
     return percent(part / whole if whole else None)
 
 
-def _named(found: dict[str, int], names: dict[str, str]) -> str:
+def named(found: dict[str, int], names: dict[str, str]) -> str:
     listed = sorted(found.items(), key=lambda item: -item[1])
     return ", ".join(f"{names.get(name, name)} {count}" for name, count in listed) or "нет"
 
@@ -48,12 +48,12 @@ def _limits(capped: dict[str, int]) -> str:
     for names, count in capped.items():
         for name in names.split(","):
             found[name] = found.get(name, 0) + count
-    return _named(found, CAPS)
+    return named(found, CAPS)
 
 
 def _tries(r: Report) -> list[str]:
     return [
-        f"• {name}: {t.plays}, с призом {_share(t.hits, t.plays)}, "
+        f"• {name}: {t.plays}, с призом {share(t.hits, t.plays)}, "
         f"дали {t.videos} видео и {t.tries} попыток"
         for source, name in SOURCES.items()
         if (t := r.tries.get(source)) is not None
@@ -78,14 +78,14 @@ def _edit(edit: Edit, tz: tzinfo) -> str:
     since = edit.since.replace(tzinfo=UTC).astimezone(tz)
     return (
         f"• с {since:%d.%m %H:%M}: игр {edit.plays}, с призом "
-        f"{_share(edit.hits, edit.plays)}, отдача {percent(edit.money.rate)}"
+        f"{share(edit.hits, edit.plays)}, отдача {percent(edit.money.rate)}"
     )
 
 
 def _back(name: str, found: Returned) -> str:
     if not found.players:
         return f"{name}: рано судить"
-    return f"{name}: {found.came} из {found.players} ({_share(found.came, found.players)})"
+    return f"{name}: {found.came} из {found.players} ({share(found.came, found.players)})"
 
 
 def _visits(v: Visits, plays: int) -> list[str]:
@@ -97,7 +97,7 @@ def _visits(v: Visits, plays: int) -> list[str]:
             f"Игра в среднем {v.average_ms / 1000:.0f} с.",
         ]
     if v.short:
-        lines.append(f"Окно «не хватает»: {_named(v.short, SHORT)}.")
+        lines.append(f"Окно «не хватает»: {named(v.short, SHORT)}.")
     return lines
 
 
@@ -136,17 +136,17 @@ def _hats(hats: Hats) -> list[str]:
     ]
 
 
-def _joined(blocks: list[list[str]]) -> str:
+def joined(blocks: list[list[str]]) -> str:
     return "\n\n".join("\n".join(block) for block in blocks)
 
 
 def game_text(r: Report, title: str, days: int, tz: tzinfo) -> str:
     head = [f"📈 {title} за {DAY_NAMES[days]}", NOTE]
-    refused = f"Отказы: {_named(r.refusals, REFUSALS)}."
+    refused = f"Отказы: {named(r.refusals, REFUSALS)}."
     if not r.plays:
-        return _joined([head, ["Игр пока не было.", refused]])
+        return joined([head, ["Игр пока не было.", refused]])
     edits = [["До и после правки настроек", *(_edit(e, tz) for e in r.edits)]]
-    return _joined(
+    return joined(
         [
             head,
             [f"Игр: {r.plays}, игроков: {r.players}", *_tries(r)],
@@ -169,11 +169,11 @@ def _origin(key: tuple[str | None, str | None], spins: int, stars: int) -> str:
 
 def room_text(r: RoomReport, title: str, days: int) -> str:
     head = [f"📈 {title} за {DAY_NAMES[days]}", NOTE]
-    refused = f"Отказы: {_named(r.refusals, REFUSALS)}."
+    refused = f"Отказы: {named(r.refusals, REFUSALS)}."
     if not r.spins:
-        return _joined([head, ["Прокруток пока не было.", refused]])
+        return joined([head, ["Прокруток пока не было.", refused]])
     origins = sorted(r.origins.items(), key=lambda item: -item[1][0])
-    return _joined(
+    return joined(
         [
             head,
             [

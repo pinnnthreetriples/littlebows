@@ -18,7 +18,12 @@ from shop_bot.webapp.keys import IS_ADMIN, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
 ROOM = "room"
-WORDS = frozenset({"no_tries", "no_stars", "no_keys", "price_changed"})
+WORDS = frozenset(
+    {
+        *("no_tries", "no_stars", "no_keys", "price_changed"),
+        *("not_ready", "below_min", "deposit_required", "wager_required"),  # «withdraw»
+    }
+)
 Handler = Callable[[web.Request], Awaitable[web.Response]]
 
 

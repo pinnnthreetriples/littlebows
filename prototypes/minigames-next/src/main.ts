@@ -27,7 +27,7 @@ import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
 import { stakingOn } from "./services/staking";
 import { startReports } from "./services/errors";
-import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
+import { build, gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
 
 const BOT = import.meta.env.MODE === "bot";
 /** Letters every language's first screen uses; Arabic's own face (Cairo) is fetched only when Arabic is shown. */
@@ -48,7 +48,7 @@ async function main(): Promise<void> {
   // The pictures are asked first, before the language, the fonts and the renderer: none of these needs another, and the
   // pictures are most of what the phone downloads. Their share of the loading light waits for the step "pics" (it only grows).
   const q = initialQuality();
-  track("page_open", { platform: platform(), quality: q, tg_version: tg?.version ?? "" });
+  track("page_open", { platform: platform(), quality: q, tg_version: tg?.version ?? "", build: build() });
   // never finer than the screen: on a 1× screen pieces drawn at 2× were squeezed back down, and their letters smeared
   setAtlasRes(Math.min(settings().artRes, Math.ceil(devicePixelRatio || 1)));
   const bundles = samples ? ["core", "home"] : ["core", "wheel", "home"];
@@ -141,7 +141,7 @@ async function main(): Promise<void> {
   bootDone(samples ? undefined : foyerAt());
   tgReady();
   performance.mark("lb-ready");
-  if (!samples) track("game_ready", { load_ms: ms(), quality: current(), platform: platform() });
+  if (!samples) track("game_ready", { load_ms: ms(), quality: current(), platform: platform(), build: build() });
 }
 
 main().catch((e) => {
