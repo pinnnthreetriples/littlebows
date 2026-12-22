@@ -284,7 +284,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
 export function withdrawAhead(inner: number): (() => void)[] {
   const gone = (c: Container): void => c.destroy({ children: true, context: true }), bw = Math.min(W.cta.w, inner);
   return [
-    () => gone(terms(inner, getWithdraw().days, getWithdraw().min).node),
+    () => gone(terms(inner, termTexts(getWithdraw().days, getWithdraw().min)).node),
     () => gone(new LampButton(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
     () => gone(new LampButton(tk("wd.play"), bw, { short: tk("wd.play.short"), violet: true })),
   ];
