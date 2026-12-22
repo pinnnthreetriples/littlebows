@@ -30,7 +30,6 @@ const DRAWS: Record<string, string> = {
 /** Files that set type in HTML. */
 const HTML: Record<string, string> = {
   "src/ui/dom/down.ts": "«Загрузка» и «Нет связи»: решение 2 владелец не выбрал",
-  "src/ui/dom/toast.ts": "всплывающая строка: стиль 7 набора через переменные CSS (проверяется ниже)",
   "src/ui/dom/editorStyles.ts": "правка пробников: инструмент владельца на странице «Пробники», не экран игры",
   "src/ui/dom/amountField.ts": "своя сумма вклада в стейкинге: её набирают цифровой клавиатурой телефона, ей нужно настоящее поле ввода; буквы — стилем набора через переменные CSS",
   "src/screens/editor/ask.ts": "поле названия в редакторе владельца: название набирают клавиатурой телефона, ей нужно настоящее поле ввода; буквы — стилем набора через переменные CSS",
@@ -97,7 +96,5 @@ describe("every text of the game is of the set", () => {
   it("no new lettering in HTML", () => {
     const bad = game.filter(([p, s]) => !(p in HTML) && /\bfont(?:-size|-family|-weight)?:|--f[sfw]-|\.font(?:Size|Family|Weight)\b/.test(s)).map(([p]) => p);
     expect(bad).toEqual([]);
-    const toast = game.find(([p]) => p === "src/ui/dom/toast.ts")![1];
-    expect(toast).toContain("font:var(--fw-caption) var(--fs-caption)/var(--lh-caption) var(--ff-text)");
   });
 });

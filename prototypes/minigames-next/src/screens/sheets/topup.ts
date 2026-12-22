@@ -10,7 +10,7 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
-import { methods, topupMax, topupMin, topupPacks } from "../../services/game";
+import { getWallet, methods, topupMax, topupMin, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
 import { screenHit } from "../../ui/pixi/hit";
 import { label } from "../../ui/pixi/kit";
@@ -24,11 +24,14 @@ import { ownField, type Cell } from "./topupOwn";
 
 const K = sheetsLook, U = K.topup, B = K.layout.border;
 
-export async function openTopup(): Promise<void> {
-  const list = topupPacks();
+/** `need`: what the player was buying when the stars ran short: the sheet stands on the smallest amount that covers the missing
+ *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). */
+export async function openTopup(need = 0): Promise<void> {
+  const list = topupPacks(), miss = need && Math.max(1, need - getWallet().stars);
   const s = await Sheet.open({ title: tk("topup.title"), tone: "epic" });
   const cx = s.bw / 2, cw = s.inner;
-  let pick = Math.min(1, list.length - 1);
+  const cover = list.reduce((b, n, i) => (n >= miss && (b < 0 || n < list[b]) ? i : b), -1);
+  let pick = !miss ? Math.min(1, list.length - 1) : cover < 0 ? list.length - 1 : cover;
   const rSub = new Container({ label: "sub" }), rPacks = new Container({ label: "packs" });
   s.content.addChild(rSub, rPacks);
 
@@ -40,9 +43,8 @@ export async function openTopup(): Promise<void> {
   const cta = wantStars || wantCrypto
     ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m)) })
     : null;
-  const nt = note(tk("topup.note"), cw);
-  // the honest line: bought stars are to play with, what is won can be taken out
-  const fair = note(tk("topup.play"), cw);
+  // over the amounts: the note and the honest line (bought stars are to play with, what is won can be taken out)
+  const nt = note(tk("topup.note"), cw), fair = note(tk("topup.play"), cw);
   // the whole sheet's height; on a screen lower than that the first note goes and the lines stand closer
   const full = B + K.layout.padTop + U.note.top + nt.height + U.note.between + fair.height + Math.max(s.gap, U.note.gap)
     + prow * (P.h + P.gapY) + P.h + O.hintGap + O.hintH + P.padBottom + s.gap + (cta ? U.cta.top + cta.h + U.cta.bottom : 0) + B;

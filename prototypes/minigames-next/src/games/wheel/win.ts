@@ -162,7 +162,7 @@ export class WinWindow {
     }
     // ribbon
     // the ribbon says what was won (not how rare it is)
-    this.ribbon = new Ribbon(titleOf(p), tone);
+    this.ribbon = new Ribbon(titleOf(p), tone, 1, this.stage);
     this.ribbon.position.set(W.layout.ribbon.x, this.ribbonY);
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
@@ -204,12 +204,12 @@ export class WinWindow {
     // value
     if (!this.miss) {
       const text = valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0));
-      this.value = add(new Sticker({ text, ...VALUE }), W.layout.valueH);
+      this.value = add(new Sticker({ text, ...VALUE, shown: this.stage }), W.layout.valueH);
       this.value.alpha = 0;
       // the count-up's numbers are drawn ahead, one per frame, while the window charges
       if (p.kind !== "discount") {
         const ks = [...new Set(countSteps(p.n))];
-        this.stops.push(warmStickers(VALUE, ks.map((k) => valueText(p, k)), onFrame));
+        this.stops.push(warmStickers({ ...VALUE, shown: this.stage }, ks.map((k) => valueText(p, k)), onFrame));
       }
     }
     const lines: Container[] = [];
@@ -723,8 +723,8 @@ export function winAhead(info: WinInfo, stage: number): (() => void)[] {
   return [
     () => void roundRays(raysArt[toneOf(p)]), () => void roundRays("winrays"),
     ...fineSteps(rigOf(p), heroFine(p, stage)),
-    () => gone(new Ribbon(titleOf(p), toneOf(p))),
-    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ text: valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0)), ...VALUE }))]),
+    () => gone(new Ribbon(titleOf(p), toneOf(p), 1, stage)),
+    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ text: valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0)), ...VALUE, shown: stage }))]),
     ...(p.kind === "video" || isSale(p) ? [() => gone(label(tr(p.kind === "video" ? "win.videosWait" : "win.saleWait"), "good", { shown: stage }))] : [() => gone(sharpPic("cx_base", W.layout.close.base)), () => gone(sharpPic("cx_x", W.layout.close.cross))]),
     ...(p.kind === "ticket" || p.kind === "stars" ? [() => gone(totalRow(info, stage))] : []),
     ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),

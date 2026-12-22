@@ -3,7 +3,7 @@ import { openInvoice, openLink, tg } from "../../core/telegram";
 import { wording } from "../../services/api";
 import { getWallet, refresh, topup, watchWallet as watch } from "../../services/game";
 import { t, type Key } from "../../services/i18n";
-import { toast } from "../../ui/dom/toast";
+import { notice } from "../../ui/notice";
 import type { Sheet } from "./base";
 
 export const tk = (k: Key, v?: Record<string, string | number>): string => t(k, v);
@@ -12,9 +12,14 @@ export const msg = (e: unknown): string => wording(e);
 /** a refusal stands inside the sheet, in red, until the next try (old: the red line between the lines and the button) */
 export const refuse = (e: unknown, sheet: Sheet): void => sheet.showError(msg(e));
 
+/** What a payment brings, and what the plate says of it: come (`paid`), or on its way (`later`). */
+export type Bought = "stars" | "tries";
+export const paid = (what: Bought): void => notice(what, tk(what === "stars" ? "topup.paid" : "shop.paid"));
+const later = (what: Bought): void => notice("wait", tk(what === "stars" ? "topup.cryptoLater" : "shop.cryptoLater"));
+
 /** The payment made outside the page (the invoice opened in the chat): watched now and each time the page is back. */
 let outside: (() => void) | null = null;
-function watchOutside(changed: () => boolean, done: string): void {
+function watchOutside(changed: () => boolean, what: Bought): void {
   outside?.();
   let running = false;
   const run = async (): Promise<void> => {
@@ -23,7 +28,7 @@ function watchOutside(changed: () => boolean, done: string): void {
     try {
       if (await watch(changed)) {
         stop();
-        toast(done);
+        paid(what);
       }
     } finally {
       running = false;
@@ -41,37 +46,37 @@ function watchOutside(changed: () => boolean, done: string): void {
   void run();
 }
 
-/** Opens a Telegram invoice; true when the sheet may close. Paid: the toast `done` now, the wallet is re-read in the
- * background until `changed`. Pending (Telegram has not confirmed it yet): the toast `later`, and `done` only once the
+/** Opens a Telegram invoice; true when the sheet may close. Paid: the plate says so now, the wallet is re-read in the
+ * background until `changed`. Pending (Telegram has not confirmed it yet): the plate says «after the payment», and that it came only once the
  * wallet shows the payment. The invoice of the separate stars bot that this client would not open
  * here ("failed"), or a client without invoices: the link opens in the chat (old startPayment) and the wallet is watched
- * when the player comes back; the toast comes once the payment shows. Closed: false. */
-export async function pay(url: string, changed: () => boolean, done: string, later: string): Promise<boolean> {
+ * when the player comes back; the plate comes once the payment shows. Closed: false. */
+export async function pay(url: string, changed: () => boolean, what: Bought): Promise<boolean> {
   const status = await openInvoice(url);
   if (status === "paid") {
-    toast(done);
+    paid(what);
     void watch(changed);
     return true;
   }
   if (status === "pending") {
-    toast(later);
-    watchOutside(changed, done);
+    later(what);
+    watchOutside(changed, what);
     return true;
   }
   if (status === "failed" || status === "unsupported") {
     openLink(url);
-    watchOutside(changed, done);
+    watchOutside(changed, what);
     return true;
   }
   return false;
 }
 
-/** CryptoBot: paid out of sight. Its link opens in Telegram, the toast `later` says what comes after the payment, and
+/** CryptoBot: paid out of sight. Its link opens in Telegram, the plate says what comes after the payment, and
  * the numbers are read again when the player is back on the page. */
-export function payCrypto(url: string, later: string): void {
+export function payCrypto(url: string, what: Bought): void {
   if (/^https:\/\/t\.me\//.test(url) && tg?.openTelegramLink) tg.openTelegramLink(url);
   else window.open(url, "_blank", "noopener");
-  toast(later);
+  later(what);
   const back = (): void => {
     if (document.visibilityState === "visible") {
       document.removeEventListener("visibilitychange", back);
@@ -89,12 +94,12 @@ export async function runTopup(n: number, sheet: Sheet, method: "stars" | "crypt
   try {
     const r = await topup(n, method);
     if (!r.url) {
-      toast(tk("topup.paid"));
+      paid("stars");
       sheet.close();
     } else if (method === "cryptobot") {
-      payCrypto(r.url, tk("topup.cryptoLater"));
+      payCrypto(r.url, "stars");
       sheet.close();
-    } else if (await pay(r.url, () => getWallet().stars > was, tk("topup.paid"), tk("topup.cryptoLater"))) sheet.close();
+    } else if (await pay(r.url, () => getWallet().stars > was, "stars")) sheet.close();
   } catch (e) {
     refuse(e, sheet);
   } finally {

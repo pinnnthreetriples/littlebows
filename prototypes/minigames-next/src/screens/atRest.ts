@@ -4,6 +4,8 @@ import { acquire, release } from "../core/assets";
 import { cta } from "../design/tokens";
 import { sapperOpen } from "../services/sapper";
 import { lampBakes, violetGlassSteps } from "../ui/pixi/lampButton";
+import { warmLetters } from "../ui/pixi/kit";
+import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";
 import { fetchSheets, prizesAtRest } from "./sheets";
 
 export function homeRests(): void {
@@ -11,14 +13,24 @@ export function homeRests(): void {
   void import("../games/wheel/win").catch(() => undefined);
   void import("../games/chest/open").catch(() => undefined);
   void import("../fx/portal").catch(() => undefined);
+  void import("../ui/noticeShow").catch(() => undefined);
   fetchSheets();
   // the violet glass of the pay buttons is made pixel by pixel: in one go it stopped the first such window for 110–150 ms on a slow phone
   aheadAtRest((q) => void q.push(...violetGlassSteps()));
-  void sheetsAhead().catch(() => undefined);
+  const sheets = sheetsAhead().catch(() => undefined);
   prizesAtRest();
   // «Сапёр» shows «КАК ИГРАТЬ» at every entry: its letters and baked pictures are made while the home rests, a step a frame
-  if (sapperOpen()) void import("./sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined);
+  const rules = sapperOpen() ? import("./sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined) : undefined;
+  // the plates of the short messages, the last: before the rules they kept a quick player's «КАК ИГРАТЬ» from being made in time (CI 2026-12-22)
+  void Promise.all([sheets, rules]).then(() => aheadAtRest((q) => void q.push(...plateSteps())));
 }
+
+const PLATES: readonly NoticeKind[] = ["stars", "tries", "done", "wait", "net", "alert", "soon"];
+/** The pictures and the letters of every plate, a kind a step: the first one shown makes nothing. */
+const plateSteps = (): (() => void)[] => [
+  () => warmLetters("row"),
+  ...PLATES.map((k) => () => new PlateLine(k, "").destroy({ children: true })),
+];
 
 /** What every sheet is made of: its frame, its button (three widths in the whole game, design/tokens.ts `cta`); and the words of the
  *  withdrawal's, the longest of them */
