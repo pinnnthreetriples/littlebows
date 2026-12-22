@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Is LittleBows up, seen from outside (.github/workflows/uptime.yml)? Prints the failures, exits 1 on any.
 #  - the games page /next/ answers 200 with the loading screen in it (Cloudflare's tunnel, aiohttp, the build);
-#  - /healthz answers 200: the bot's database reads and its Telegram polling runs (webapp/health.py).
+#  - /healthz answers 200: the bot's database reads, its Telegram polling and the Stars bot's run (webapp/health.py).
 # Each address is tried 3 times, 20 s apart: one slow answer is not an outage.
 set -uo pipefail
 base=${GAMES_URL:-https://games.noxxshop.com}

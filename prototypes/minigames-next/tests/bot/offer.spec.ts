@@ -10,13 +10,15 @@ const plate = async (page: Page) => {
   const all = (await texts(page)).filter((t) => /СКИДКА|покупк/.test(t.text) && !t.off).map((t) => t.text);
   return all.length > 1 ? [all[0], all.slice(1).join(" ")] : all;
 };
+/** The plate comes in after the home's first texts: on a slow runner it may not be there yet when they stand (CI 2026-12-22). */
+const PLATE = { timeout: 20_000 };
 
 test("the plate shows the server's discount: -25 % on one purchase of regular videos, its own time", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ offer: won(25, 3725) }));
   await openGame(page);
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА −25%"]);
+  await expect.poll(() => plate(page), PLATE).toEqual(["СКИДКА −25%"]);
   // the clock counts down from what the server said (1:02:05), not from a day
   // (every character of the clock is its own cell: read them in the order they stand)
   const cells = (await texts(page)).filter((t) => /^[\d:]$/.test(t.text) && !t.off).map((t) => t.text).join("");
@@ -33,7 +35,7 @@ test("no discount, no plate; a discount without a scope still says what it is fo
   await page.route("**/api/state", (r) => json(r, stateBody({ offer: bare })));
   await page.reload();
   await home(page);
-  expect(await plate(page)).toEqual(["СКИДКА −10%"]);
+  await expect.poll(() => plate(page), PLATE).toEqual(["СКИДКА −10%"]);
 });
 
 test("a discount won on the wheel shows on the plate once the player is back home", async ({ page }) => {
@@ -51,7 +53,7 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   });
   await openGame(page);
   await home(page);
-  expect(await plate(page)).toContain("СКИДКА −10%");
+  await expect.poll(() => plate(page), PLATE).toContain("СКИДКА −10%");
   await spinOnce(page, () => w.count("/api/play") > 0);
   // the win window over the game, then back to the home
   const depth = () => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
