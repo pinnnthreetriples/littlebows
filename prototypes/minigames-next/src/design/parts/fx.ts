@@ -25,12 +25,6 @@ export const fxLook = {
       /** the fade towards the edge: [position, alpha] */
       fade: [[0, 1], [0.1, 1], [1, 0]],
     },
-    /** light band swept over buttons */
-    band: {
-      w: 96, h: 128,
-      across: [[0, 0], [0.48, 0.8], [1, 0]],
-      along: [[0, 0], [0.2, 1], [0.8, 1], [1, 0]],
-    },
     /** rotating beams of the idle wheel */
     beam: {
       w: 128, h: 256,
