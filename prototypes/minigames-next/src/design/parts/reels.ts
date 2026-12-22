@@ -16,8 +16,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> = {
   rl_base: [2000, 797], rl_gem: [450, 450], rl_ring: [580, 580], rl_arrow: [240, 255], rl_plate: [302, 146], rl_star: [114, 116], rl_ticket: [124, 112],
   rl_btn_minus: [186, 186], rl_btn_plus: [186, 186], rl_btn_fast: [344, 191], rl_btn_auto: [287, 191],
   rl_i_minus: [106, 34], rl_i_plus: [103, 102], rl_i_fast: [89, 125], rl_i_auto: [149, 147], rl_dl: [1000, 130],
-  rl_s_bird: [520, 546], rl_s_seven: [267, 276], rl_s_fan: [281, 294], rl_s_gram: [259, 321], rl_s_horse: [271, 311], rl_s_key: [255, 309], rl_s_rose: [244, 348], rl_s_masks: [283, 270],
-  rl_s_bird_b: [255, 378], rl_s_seven_b: [267, 386], rl_s_fan_b: [281, 404], rl_s_gram_b: [259, 431], rl_s_horse_b: [271, 421], rl_s_key_b: [255, 419], rl_s_rose_b: [244, 458], rl_s_masks_b: [283, 380],
+  rl_s_bird: [520, 546], rl_s_seven: [267, 283], rl_s_fan: [281, 276], rl_s_gram: [259, 299], rl_s_horse: [271, 331], rl_s_key: [255, 293], rl_s_rose: [244, 387], rl_s_masks: [283, 265],
+  rl_s_bird_b: [255, 378], rl_s_seven_b: [267, 393], rl_s_fan_b: [281, 386], rl_s_gram_b: [259, 409], rl_s_horse_b: [271, 441], rl_s_key_b: [255, 403], rl_s_rose_b: [244, 497], rl_s_masks_b: [283, 375],
   rl_tail: [205, 241], rl_leg_b: [144, 184], rl_leg_f: [155, 197], rl_wkey: [167, 199], rl_body: [365, 395], rl_gear_g: [83, 83], rl_gear_c: [52, 52], rl_wing: [232, 195],
   rl_big_g: [220, 220], rl_big_c: [220, 220],
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_cloth: [440, 900],
@@ -86,7 +86,10 @@ export const reelsLook = {
   /** the middles of the reels, their edges */
   cols: [146, 441, 731, 1024], edges: [0, 291, 586, 876, 1170],
   top: 330,
-  paper: { above: 60, railW: 11, railNudge: 4, shade: [[0, "rgba(50,16,22,.6)"], [0.13, "rgba(70,30,20,.12)"], [0.25, "rgba(70,30,20,0)"], [0.8, "rgba(70,30,20,0)"], [1, "rgba(50,16,10,.5)"]] as Stops, shadeUp: 10, shadeDown: 165, shadeH: 256 },
+  paper: { above: 60, railW: 11, railNudge: 4, shade: [[0, "rgba(50,16,22,.6)"], [0.13, "rgba(70,30,20,.12)"], [0.25, "rgba(70,30,20,0)"], [0.8, "rgba(70,30,20,0)"], [1, "rgba(50,16,10,.5)"]] as Stops, shadeUp: 10, shadeDown: 165, shadeH: 256,
+    /** the silk's woven pattern, one square of it a row; a gold thread with a bead parts the rows */
+    silk: { h: 290, ink: "rgba(150,88,30,.2)", fill: "rgba(170,104,40,.1)", light: "rgba(255,250,232,.5)", line: 3, waist: 0.2, inner: 0.72, leaf: 0.2,
+      thread: [[0, "rgba(178,112,34,0)"], [0.2, "rgba(178,112,34,.55)"], [0.5, "rgba(214,150,52,.9)"], [0.8, "rgba(178,112,34,.55)"], [1, "rgba(178,112,34,0)"]] as Stops, threadH: 3, bead: 9, beadRim: "#8a4f12", beadGold: "#ffd873" } },
   symbol: { w: 268, h: 0.84, k: 0.94, shadeX: 6, shadeY: 0.43, shadeW: 118, dim: 0x6e5560 },
   reel: {
     /** seconds between the starts of neighbours; the pull back, cells and s; the run up; the way the brake takes (s of the run's speed), its overshoot */
@@ -221,7 +224,7 @@ export const reelsLook = {
   /** the won video plays in its own cell, a little nearer, and burns from its frame to the middle for six seconds: led left it is taken, right it
    *  is sold for a key; nobody chose, it is ash */
   film: {
-    think: 6, w: 400, h: 264, rim: 26, reach: 62, side: 106, topGap: 48, floorGap: 20, foot: 70,
+    think: 6, w: 400, h: 264, rim: 26, reach: 62, side: 112, topGap: 48, floorGap: 20, foot: 70,
     frame: { gold: [[0, "#fff0a8"], [0.25, "#f4b838"], [0.7, "#b5680f"], [1, "#f2bd48"]] as Stops, r: 40, band: "#7a1226", bandIn: 6, bandR: 34, line: "#f0b43a", lineIn: 20, lineR: 24, holeR: 18, lamps: 20, lampR: 6, lampOff: 13, lamp: "#fff0b8", lampGlow: "rgba(255,190,80,.55)", glowR: 13 },
     clock: { r: 44, pad: 8, dy: 4, shadow: "rgba(26,5,8,.5)", gold: [[0, "#fff0a8"], [0.4, "#f0b034"], [1, "#a85c0c"]] as Stops, hole: 35, face: "#5a0c1e", digit: 0.52, tick: 1.18, hot: 1.4, hotAt: 2, hotTint: 0xff8a6a, tickS: 0.3 },
     halo: { tint: 0xff8a20, a: 1, w: 8, h: 6.2, from: 3 },
@@ -231,8 +234,8 @@ export const reelsLook = {
     /** the fire: how far past the card it may reach, its start and how it grows with the time gone, the noise picture; the embers */
     fire: { padX: 90, padY: 130, from: 0.07, power: 1.9, span: 1.2, noise: 128, seed: 9, outS: 0.18, every: 0.12, ember: { n: 1, size: 0.45, v: 190 }, emberUp: 20 },
     /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone */
-    swipe: { far: 110, flick: 1, flickMin: 40, flickMs: 90, edge: 72, turn: 0.0006, near: 0.32, away: 0.2, fade: 0.6, arrow: 16, backS: 0.35, tap: 24 },
-    medal: { r: 74, pad: 14, dy: 8, shadow: "rgba(18,4,8,.5)", gold: [[0, "#fff0a8"], [0.35, "#f2b233"], [0.7, "#b0640f"], [1, "#f0b840"]] as Stops, groove: "#5e2c0a", grooveIn: 9, glassIn: 13,
+    swipe: { far: 110, flick: 1, flickMin: 40, flickMs: 90, edge: 72, turn: 0.0006, near: 0.32, away: 0.14, fade: 0.42, arrow: 16, backS: 0.35, tap: 24 },
+    medal: { r: 82, shadeK: 2.9, shadeA: 0.85, pad: 14, dy: 8, shadow: "rgba(18,4,8,.5)", gold: [[0, "#fff0a8"], [0.35, "#f2b233"], [0.7, "#b0640f"], [1, "#f0b840"]] as Stops, groove: "#5e2c0a", grooveIn: 9, glassIn: 13,
       keep: [[0, "#3fd184"], [1, "#07582f"]] as Stops, sell: [[0, "#e04a63"], [1, "#740a22"]] as Stops, glow: 2.4, keepTint: 0x50ffa0, sellTint: 0xff7080, video: 0.323, key: 0.467, keyTurn: -0.6, hit: 200,
       tick: { x: 44, y: 44, r: 25, in: 20, gold: "#f2b233", green: "#0b7a43", line: 7 }, arrow: { x: 14, h: 20, w: 18, line: 9, edge: 17, color: "#ffdf7a", dark: "#4a0a12", pad: 14 } },
     hand: { k: 1.07, ax: 0.3, ay: 0.05, y: 34, reach: 78, go: 0.42, stay: 0.16, home: 0.32, rest: 0.35, wait: 0.15, lead: 1.7, fadeS: 0.15 },

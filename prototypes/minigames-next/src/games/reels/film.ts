@@ -117,9 +117,10 @@ export class Film extends Container {
   private medal(side: Side): Medal {
     const box = new Container({ label: side < 0 ? "keep" : "sell" }), glow = spr("rl_glow", 0, 0, M.glow), icon = side < 0 ? spr("ic_video", 0, 0, M.video) : spr("nt_key", 0, 0, M.key);
     glow.tint = side < 0 ? M.keepTint : M.sellTint;
-    const arrow = middle(arrowTex());
+    const arrow = middle(arrowTex()), shade = spr("rl_shade", 0, 0, M.shadeK);
+    shade.alpha = M.shadeA;
     arrow.scale.x = side;
-    box.addChild(glow, middle(medalTex(side)), icon);
+    box.addChild(shade, glow, middle(medalTex(side)), icon);
     if (side < 0) box.addChild(middle(tickTex(), M.tick.x, M.tick.y));
     else icon.rotation = M.keyTurn;
     box.addChild(arrow);

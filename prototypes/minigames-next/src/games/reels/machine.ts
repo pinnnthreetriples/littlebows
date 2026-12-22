@@ -304,9 +304,9 @@ export class Machine {
   }
   set shade(v: number) {
     this.dark = v;
-    const tint = mixTint(0xffffff, R.symbol.dim, v), { reels, papers } = this.stage, paper = mixTint(0xffffff, W.paper, v); // not-look: from no tint
+    const tint = mixTint(0xffffff, R.symbol.dim, v), { reels } = this.stage; // not-look: from no tint
     for (const r of reels) for (const c of r.cells) c.mute(this.won.has(c) ? 0xffffff : tint); // not-look: no tint
-    for (const p of papers) p.tint = paper;
+    this.stage.ground = mixTint(0xffffff, W.paper, v); // not-look: from no tint
   }
   private fade(to: number, s: number): void {
     this.acts.to(this, { shade: to, duration: s, overwrite: "auto" });
@@ -423,10 +423,21 @@ export class Machine {
     if (bird) bird.sing(big ? W.song.big : W.song.n, t + (row % 2) * W.song.lag);
     acts.call(t, () => burst(stage.sparks, c.x, c.y, W.sparks));
   }
+  /** the line goes and all the symbols step back: the video is alone in the light */
+  private settle(): void {
+    for (const l of this.stage.lines) if (l.visible) this.acts.to(l, { alpha: 0, duration: F.offS, overwrite: true, onComplete: () => l.clear() });
+    for (const s of this.shines) {
+      s.on = false;
+      s.cell = null;
+    }
+    this.won.clear();
+    this.fade(1, F.offS);
+  }
   private async video(line: ReelsLine): Promise<void> {
     const { film, desk, reels, wind } = this.stage;
     await wind.handsOff();
     desk.sleep(true);
+    this.settle();
     const fate = await film.show(reels[1].row(line.path[1]), this.stage.deskY + R.field.floor);
     if (fate !== "sell") this.h.fate(fate);
     desk.sleep(false);

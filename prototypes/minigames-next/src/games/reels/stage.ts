@@ -13,7 +13,7 @@ import { Desk, type ButtonName } from "./desk";
 import { Film } from "./film";
 import { Flock } from "./flock";
 import { WinLine } from "./line";
-import { bake, burst, down, middle, spr } from "./parts";
+import { bake, burst, down, middle, round, spr } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Wind } from "./wind";
@@ -39,6 +39,61 @@ function plain(color: number): Sprite {
   return s;
 }
 
+/** a square of the silk: pointed ovals one in another, leaves where they meet, the row's thread along the top */
+function silk(w: number): Texture {
+  const S = R.paper.silk, h = S.h;
+  return bake(`rl:silk:${w}`, w, h, (c) => {
+    const oval = (cx: number, cy: number, k: number): void => {
+      const rx = (w / 2) * k, ry = (h / 2) * k, q = ry * S.waist;
+      c.beginPath();
+      c.moveTo(cx, cy - ry);
+      c.bezierCurveTo(cx + q, cy - ry / 2, cx + rx, cy - ry / 2, cx + rx, cy);
+      c.bezierCurveTo(cx + rx, cy + ry / 2, cx + q, cy + ry / 2, cx, cy + ry);
+      c.bezierCurveTo(cx - q, cy + ry / 2, cx - rx, cy + ry / 2, cx - rx, cy);
+      c.bezierCurveTo(cx - rx, cy - ry / 2, cx - q, cy - ry / 2, cx, cy - ry);
+    };
+    const flower = (cx: number, cy: number): void => {
+      const r = w * S.leaf;
+      for (let i = 0; i < 8; i++) { // not-look: eight petals
+        c.save();
+        c.translate(cx, cy);
+        c.rotate((i * Math.PI) / 4);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(r / 4, -r / 2, 0, i % 2 ? -r * S.inner : -r);
+        c.quadraticCurveTo(-r / 4, -r / 2, 0, 0);
+        c.fill();
+        c.stroke();
+        c.restore();
+      }
+    };
+    c.lineWidth = S.line;
+    c.fillStyle = S.fill;
+    for (const [dy, color] of [[S.line / 2, S.light], [0, S.ink]] as const) {
+      c.strokeStyle = color;
+      c.save();
+      c.translate(0, dy);
+      oval(w / 2, h / 2, 1);
+      c.stroke();
+      oval(w / 2, h / 2, S.inner);
+      c.stroke();
+      if (!dy) for (const x of [0, w]) for (const y of [0, h]) flower(x, y);
+      c.restore();
+    }
+    const g = c.createLinearGradient(0, 0, w, 0);
+    for (const [o, color] of S.thread) g.addColorStop(o, color);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, S.threadH);
+  }, 0.5); // not-look: a part of a pixel left off the edge, so two squares meet without a seam
+}
+const bead = (): Texture => {
+  const S = R.paper.silk, b = S.bead;
+  return bake("rl:bead", 2 * b, 2 * b, (c) => {
+    round(c, b, b, b, S.beadRim);
+    round(c, b, b, b * S.inner, S.beadGold);
+  });
+};
+
 export class Stage {
   readonly root = new Container({ label: "reelsStage" });
   /** everything on the paper: it jumps when a reel lands */
@@ -63,8 +118,16 @@ export class Stage {
   readonly coins = new Emitter();
   /** the arch's eight lamps, then the console's sixteen */
   readonly bulbs: Sprite[];
-  /** they go dark round a win */
-  readonly papers: Sprite[];
+  private readonly papers: Sprite[];
+  /** the papers' colour: they go dark round a win */
+  set ground(tint: number) {
+    for (const p of this.papers) p.tint = tint;
+    for (const p of this.silks) p.tint = tint;
+    for (const p of this.beads) p.tint = tint;
+  }
+  /** the silk on them, a square a cell, and the beads between the rows */
+  private readonly silks: Sprite[] = [];
+  private readonly beads: Sprite[] = [];
   private readonly rails: Sprite[];
   private readonly shade: Sprite;
   private readonly roof = plain(R.stage.back);
@@ -78,11 +141,21 @@ export class Stage {
   constructor(private readonly acts: Acts, start: readonly (readonly Sym[])[], on: StageHost) {
     const P = R.paper, ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
     const arch = new Container({ label: "arch" }), covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
-    this.papers = R.cols.map((_, i) => {
+    const papers = R.cols.map((_, i) => {
       const s = spr("rl_paper", R.edges[i]);
       s.anchor.set(0);
       s.width = R.edges[i + 1] - R.edges[i] + 1;
       return s;
+    });
+    this.papers = papers;
+    R.cols.forEach((_, i) => {
+      const w = R.edges[i + 1] - R.edges[i], t = silk(w);
+      for (let row = 0; row < ROWS; row++) {
+        const s = middle(t, R.edges[i]);
+        s.anchor.set(0);
+        this.silks.push(s);
+        if (row) this.beads.push(middle(bead(), R.edges[i] + w / 2));
+      }
     });
     this.rails = [1, 2, 3].map((i) => {
       const s = spr("rl_rail", R.edges[i] + (i === 1 ? P.railNudge : 0));
@@ -109,7 +182,7 @@ export class Stage {
       this.thud(x, i);
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    ground.addChild(...this.papers, ...this.lines, ...this.shines);
+    ground.addChild(...this.papers, ...this.silks, ...this.beads, ...this.lines, ...this.shines);
     this.field.addChild(ground, cells, ...this.rails, this.shade);
 
     const top = spr("rl_top");
@@ -157,6 +230,11 @@ export class Stage {
       s.y = top - P.above;
       s.height = low - s.y;
     }
+    this.silks.forEach((s, i) => {
+      s.y = top + (i % ROWS) * this.cell;
+      s.height = this.cell;
+    });
+    this.beads.forEach((s, i) => (s.y = top + ((i % (ROWS - 1)) + 1) * this.cell));
     this.shade.y = top - P.shadeUp;
     this.shade.setSize(W, this.deskY + P.shadeDown - top);
     for (const r of this.reels) r.place(top, this.cell);
