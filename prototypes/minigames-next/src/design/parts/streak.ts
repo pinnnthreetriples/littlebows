@@ -4,8 +4,8 @@ import { cta, time } from "../tokens";
 
 export const streakLook = {
   hero: {
-    /** on a low screen it shrinks down to `min` of its size */
-    h: 176, min: 0.45,
+    /** on a low screen it shrinks down to `min` of its size; the window narrower than `w` shrinks it too */
+    h: 176, min: 0.45, w: 250,
     rays: { size: 400, alpha: 0.5, spin: time.turn2 },
     halo: { size: 340, amp: 0.05, period: time.loop7, alpha: 0.6, lost: 0.25 },
     /** the gift in the middle; `asleep`: its light until today is played */
@@ -14,6 +14,8 @@ export const streakLook = {
   },
   /** the strip of seven days: a medal each (`today`'s is larger), its number under it; the days ahead are dimmer */
   week: {
+    /** the days stand closer than this on a narrow screen: they shrink with the room */
+    pitch: 38,
     h: 62, y: 21, size: 34, today: 40, gift: 27, numY: 34, ahead: 0.7, glow: 74, longest: 0.05,
     check: { size: 16, x: 12, y: 11 }, halo: { size: 78, amp: 0.1, period: time.loop3 },
     /** the gift that waits shakes now and then, its medal `medal` times as much as the picture */

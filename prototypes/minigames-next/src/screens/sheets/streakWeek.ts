@@ -50,14 +50,14 @@ export class WeekStrip extends Container {
     const step = w / DAYS, today = this.today;
     this.halo.position.set(step * (today + 0.5) - w / 2, W.y);
     this.addChild(this.halo);
-    for (let i = 0; i < DAYS; i++) this.cells.push(this.cell(i, step * (i + 0.5) - w / 2));
+    for (let i = 0; i < DAYS; i++) this.cells.push(this.cell(i, step * (i + 0.5) - w / 2, Math.min(1, step / W.pitch)));
     this.addChild(this.light);
   }
   /** the strip's day that is played today, or the one that waits for it */
   private get today(): number {
     return Math.min(DAYS - 1, this.days.lit - (this.days.fresh ? 1 : 0));
   }
-  private cell(i: number, x: number): Cell {
+  private cell(i: number, x: number, k: number): Cell {
     const { lit, first, gift: giftOf } = this.days, done = i < lit, now = i === this.today;
     const node = new Container({ label: `day${first + i}` }), medal = new Container(), glow = new Sprite(softGlow()), tick = check(W.check.size);
     medal.addChild(pic("cx_base", now ? W.today : W.size), giftOf(i));
@@ -71,6 +71,7 @@ export class WeekStrip extends Container {
     const n = label(String(first + i), now ? "hot" : "line", { align: "center" });
     n.position.set(0, W.numY);
     node.position.set(x, W.y);
+    node.scale.set(k);
     if (!done && !now) node.alpha = W.ahead;
     node.addChild(medal, glow, tick, n);
     this.addChild(node);

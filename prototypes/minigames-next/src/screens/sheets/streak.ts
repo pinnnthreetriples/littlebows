@@ -91,7 +91,7 @@ class Lines {
         this.rows.push(cta);
         // on a low screen the picture gives up its height, the words and the button keep theirs
         const under = Y.big.h + Y.week.h + line.h + s.gap * 3 + Y.cta.top + cta.h + Y.cta.bottom + B; // not-look: the gaps between the lines
-        const k = Math.max(Y.hero.min, Math.min(1, (s.maxH - s.top - under) / Y.hero.h));
+        const k = Math.max(Y.hero.min, Math.min(1, cw / Y.hero.w, (s.maxH - s.top - under) / Y.hero.h));
         let y = s.top + Y.hero.h * k;
         this.hero.scale.set(k);
         this.hero.position.set(cx, s.top + (Y.hero.h * k) / 2);
