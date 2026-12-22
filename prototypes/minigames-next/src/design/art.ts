@@ -261,8 +261,8 @@ export const art = {
   sp_fire07: a("sp_fire07.webp", "sapper", 212), sp_fire08: a("sp_fire08.webp", "sapper", 206), sp_fire09: a("sp_fire09.webp", "sapper", 194), sp_fire10: a("sp_fire10.webp", "sapper", 164),
   sp_fire11: a("sp_fire11.webp", "sapper", 156), sp_fire12: a("sp_fire12.webp", "sapper", 144),
   // end of the sapper sheets
-  sp_clap_body: a("sp_clap_body.webp", "sapper", 58), sp_clap_stick: a("sp_clap_stick.webp", "sapper", 52), sp_vfan: a("sp_vfan.webp", "sapper", 60),
-  sp_tix_body: a("sp_tix_body.webp", "sapper", 64), sp_tix_arrow: a("sp_tix_arrow.webp", "sapper", 30), sp_tag_body: a("sp_tag_body.webp", "sapper", 64), sp_tag_pct: a("sp_tag_pct.webp", "sapper", 30), sp_tag_cord: a("sp_tag_cord.webp", "sapper", 32),
+  sp_clap_body: a("sp_clap_body.webp", "sapper", 104), sp_clap_stick: a("sp_clap_stick.webp", "sapper", 92), sp_vfan: a("sp_vfan.webp", "sapper", 64),
+  sp_tix_body: a("sp_tix_body.webp", "sapper", 114), sp_tix_arrow: a("sp_tix_arrow.webp", "sapper", 52), sp_tag_body: a("sp_tag_body.webp", "sapper", 114), sp_tag_pct: a("sp_tag_pct.webp", "sapper", 53), sp_tag_cord: a("sp_tag_cord.webp", "sapper", 60),
   sp_nest: a("hb_ring.webp", "sapper", 64), // the wheel's gold ring, small: the wheel's own sheet stays off the GPU here
   sp_podium: a("sp_podium.webp", "sapper", 120),
   sp_bomb_body: a("sp_bomb_body.webp", "sapper", 68), sp_bomb_belt: a("sp_bomb_belt.webp", "sapper", 64), sp_bomb_ruby: a("sp_bomb_ruby.webp", "sapper", 29), sp_bomb_collar: a("sp_bomb_collar.webp", "sapper", 26),

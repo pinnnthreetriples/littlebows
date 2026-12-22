@@ -142,6 +142,7 @@ class Sapper implements Scene {
     almostLetters(getWallet().price);
     this.rulesQ = [];
     rulesAhead(this.rulesQ);
+    this.rulesQ.push(() => void this.board.ready());
   }
 
   private build(): void {

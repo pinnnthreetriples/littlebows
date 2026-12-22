@@ -14,7 +14,7 @@ const A = sapperArt.down, K = sapperArt.k, [W, H] = A.size;
 const L = sapperLook, R = L.rise;
 /** the middle of the mouth from the hat's foot */
 export const MOUTH = { x: (A.mouth[0] - W / 2) * K, y: (A.mouth[1] - H) * K } as const;
-/** where the prize stands over the hat */
+/** where the prize comes up to over the hat */
 export const OVER = { x: 0, y: MOUTH.y - L.prize.over } as const;
 
 export class Opened extends Container {
@@ -35,6 +35,11 @@ export class Opened extends Container {
     this.rays.stand(MOUTH.x, MOUTH.y);
     this.addChild(this.behind, this.glow, this.rays, this.prize, this.inside, this.front, this.bent, this.soot);
     this.clear();
+  }
+  /** its prize has flown to its nest: back in its hat, hidden */
+  take(): void {
+    this.prize.hide();
+    this.addChildAt(this.prize.stand(OVER.x, OVER.y), this.getChildIndex(this.inside));
   }
   /** as new, hidden, for the next hat */
   clear(): void {
@@ -72,6 +77,7 @@ export class Opened extends Container {
     z.alpha = 0;
     if (z.plate) z.plate.alpha = 0;
     if (still) {
+      z.plain();
       z.stand(OVER.x, OVER.y);
       z.dy = R.still.from;
       move(tl, z, at + R.still.at, R.still.time, { alpha: 1, dy: 0 }, ease.out);

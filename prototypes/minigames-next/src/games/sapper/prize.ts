@@ -63,6 +63,10 @@ export class PrizeView extends Body {
   act(tl: gsap.core.Timeline, at: number): void {
     this.figure?.act(tl, at);
   }
+  /** It comes without its motion. */
+  plain(): void {
+    this.figure?.plain();
+  }
   hide(): void {
     this.rest();
     this.figure?.removeFromParent();

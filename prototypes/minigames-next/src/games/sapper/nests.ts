@@ -1,7 +1,8 @@
-// The nests under the field: a gold ring for every hat a game may open. What came out of a hat flies into the next one; the
-// nests of one kind light up together.
+// The nests under the field: a gold ring for every hat a game may open. What came out of a hat flies into the next one
+// (show.ts); the nests of one kind light up together.
 import { Container, Graphics } from "pixi.js";
 import { tex } from "../../core/assets";
+import { haptic } from "../../core/telegram";
 import { ring } from "../../fx/textures";
 import type { Prize } from "../../design/catalog";
 import { ease, palette } from "../../design/tokens";
@@ -9,7 +10,7 @@ import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
 import { mote, stars, type Field } from "./field";
 import { Body, light, move, Part, play } from "./parts";
-import { flatOf, PrizeView } from "./prize";
+import { PrizeView } from "./prize";
 
 const L = sapperLook, N = L.nests, T = L.toNest;
 
@@ -28,9 +29,9 @@ class Nest extends Body {
 
 export class Nests extends Container {
   private list: Nest[] = [];
-  /** the copy on its way: one at a time */
+  /** the smoke of a bomb on its way */
   private flier = new Part(tex("ic_video"), 0, 0, L.prize.size, L.prize.size);
-  /** the copy flies over everything: the scene puts it on its upper layer */
+  /** it flies over everything: the field puts it on its upper layer */
   readonly above = new Container({ label: "flier" });
   constructor(private field: Field) {
     super({ label: "nests" });
@@ -40,16 +41,48 @@ export class Nests extends Container {
     this.above.addChild(this.flier);
   }
 
-  /** The prize's copy leaves (x, y) and lands in nest `i`. Returns when it is there. */
-  take(tl: gsap.core.Timeline, at: number, p: Prize | null, i: number, from: { x: number; y: number }): number {
+  /** where the prize of nest `i` stands */
+  spot(i: number): { x: number; y: number } {
+    const n = this.list[i];
+    return { x: n.x, y: n.y - N.up };
+  }
+  /** The prize has come down into nest `i`. */
+  land(tl: gsap.core.Timeline, at: number, p: Prize, i: number): void {
+    const n = this.list[i];
+    tl.call(() => {
+      n.prize.show(p, this.field.shown());
+      haptic("tick");
+    }, [], at);
+    if (this.field.still) {
+      tl.fromTo(n.prize, { alpha: 0 }, { alpha: 1, duration: T.up, immediateRender: false }, at);
+      return;
+    }
+    play(tl, n.prize, T.land, at);
+    this.greet(tl, at, n);
+  }
+  /** its prize leaves the nest (three of a kind fly into one) */
+  lend(i: number): void {
+    this.list[i].prize.visible = false;
+  }
+  /** a nest of the three of a kind lights up */
+  shine(tl: gsap.core.Timeline, at: number, i: number): void {
+    if (!this.field.still) play(tl, this.list[i], T.nest, at);
+    play(tl, this.list[i].ringS, T.ring, at);
+  }
+  private greet(tl: gsap.core.Timeline, at: number, n: Nest): void {
+    tl.call(() => stars(this.field, n.x, n.y, T.sparks), [], at);
+    play(tl, n.ringS, T.ring, at);
+    play(tl, n, T.nest, at);
+  }
+  /** The smoke of a bomb leaves (x, y) and lands in nest `i`. */
+  smoke(tl: gsap.core.Timeline, at: number, i: number, from: { x: number; y: number }): void {
     const n = this.list[i], f = this.flier, end = at + T.time, peak = Math.min(from.y, n.y) - T.lift;
     if (this.field.still) {
-      tl.call(() => this.fill(i, p), [], at);
-      tl.fromTo(n.prize, { alpha: 0 }, { alpha: 1, duration: T.up, immediateRender: false }, at);
-      return at + T.up;
+      tl.call(() => void (n.smoke.visible = true), [], at);
+      return;
     }
     tl.call(() => {
-      f.show(tex(p ? flatOf(p) : sapperArt.smoke[i % sapperArt.smoke.length]), L.prize.size);
+      f.show(tex(sapperArt.smoke[i % sapperArt.smoke.length]), L.prize.size);
       f.rest();
       f.stand(from.x, from.y);
       f.visible = true;
@@ -62,18 +95,10 @@ export class Nests extends Container {
     for (let k = 1; k <= T.trail; k++) tl.call(() => mote(this.field, f.x, f.y), [], at + (T.time * k) / (T.trail + 1));
     tl.call(() => {
       f.visible = false;
-      this.fill(i, p);
-      stars(this.field, n.x, n.y, T.sparks);
+      n.smoke.visible = true;
     }, [], end);
-    play(tl, p ? n.prize : n.smoke, T.pop, end);
-    play(tl, n.ringS, T.ring, end);
-    play(tl, n, T.nest, end);
-    return end;
-  }
-  private fill(i: number, p: Prize | null): void {
-    const n = this.list[i];
-    if (p) n.prize.show(p, this.field.shown());
-    else n.smoke.visible = true;
+    play(tl, n.smoke, T.pop, end);
+    this.greet(tl, end, n);
   }
   /** These nests hold the same: they call to each other. */
   call(tl: gsap.core.Timeline, at: number, same: readonly number[]): void {

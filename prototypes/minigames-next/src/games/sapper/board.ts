@@ -1,12 +1,12 @@
 // The field of «Сапёр»: the frame, nine hats, the wand, the nests and the bomb, and what they do together. The scene
-// (scenes/sapper.ts) says which hat opens and what is in it; here it is shown. `open` plays one hat from its landing
-// prize to its nest; `finish` the three of a kind; `fresh` sets the field for a new game.
+// (scenes/sapper.ts) says which hat opens and what is in it; here it is shown. `open` plays one hat from the tap
+// to its prize in the nest (show.ts); `finish` the three of a kind; `fresh` sets the field for a new game.
 import gsap from "gsap";
 import { Container } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
 import { tex } from "../../core/assets";
-import { samePrize, type Prize } from "../../design/catalog";
+import type { Prize } from "../../design/catalog";
 import { ease } from "../../design/tokens";
 import { sapperLook, type FrameLook } from "../../design/parts/sapper";
 import { Bomb, type Room } from "./bomb";
@@ -18,6 +18,7 @@ import { Opened, OVER } from "./opened";
 import { Body, glint, move, Part, play } from "./parts";
 import { flatOf } from "./prize";
 import type { Opening } from "./round";
+import { Show } from "./show";
 import { Wand } from "./wand";
 
 const L = sapperLook, I = L.idle;
@@ -40,6 +41,16 @@ export class Board {
   private wand: Wand;
   private nests: Nests;
   private bomb: Bomb;
+  /** the prize on its way to the player and to its nest; made ahead (`ready`) */
+  private show: Show | null = null;
+  private showLayer = new Container({ label: "showLayer" });
+  /** a prize stands before the player: a tap made now hurries it; `hasty`: a tap was made since the hat was picked */
+  private air: gsap.core.Timeline | null = null;
+  private hasty = false;
+  /** the hats and the nests of the three of a kind */
+  private won: { hat: Hat; nest: number }[] = [];
+  /** what came out of the hats of this game, by its nest */
+  private from: Hat[] = [];
   /** the three prizes on their way into one */
   private three: Part[] = [];
   private room: Room;
@@ -69,7 +80,7 @@ export class Board {
       this.three.push(p);
     }
     this.field.addChild(this.frame, ...this.hats);
-    this.top.addChild(this.nests, this.bomb.blast, this.mist, this.bomb.fire, this.wand, this.nests.above, ...this.three, this.paper, this.lights);
+    this.top.addChild(this.nests, this.bomb.blast, this.mist, this.bomb.fire, this.wand, this.nests.above, this.showLayer, ...this.three, this.paper, this.lights);
     this.top.eventMode = "none";
     this.room = {
       jolt: (tl, at, hat, heavy) => this.jolt(tl, at, hat, heavy), near: (hat) => this.near(hat), body: this.field,
@@ -81,6 +92,11 @@ export class Board {
     const tl = gsap.timeline({ onComplete: () => void this.running.delete(tl) });
     this.running.add(tl);
     return tl;
+  }
+  /** The lights of the prize's flight are made (a step of the scene's work ahead; at the latest when the first prize comes up). */
+  ready(): Show {
+    if (!this.show) this.showLayer.addChild((this.show = new Show(this.f)));
+    return this.show;
   }
   /** nothing on the field moves */
   get quiet(): boolean {
@@ -96,6 +112,7 @@ export class Board {
   /** The finger is on the hat: it gives, the wand comes and touches it. Resolves at the touch. */
   async pick(h: Hat): Promise<void> {
     this.calm();
+    this.hasty = false;
     h.state = "busy";
     const tl = this.timeline();
     h.press(tl);
@@ -121,8 +138,10 @@ export class Board {
     h.state = "closed";
     this.wake();
   }
-  /** a hat that cannot open now */
+  /** a hat that cannot open now: the prize on the screen makes haste */
   nudge(h: Hat): void {
+    this.hasty = true;
+    this.air?.timeScale(L.show.hurry);
     h.nudge(this.timeline(), 0);
   }
 
@@ -138,12 +157,26 @@ export class Board {
     // the rest is put together as the hat lands, so the jump starts without a pause
     await new Promise<void>((r) => void tl.call(r, [], land));
     h.state = "open";
-    const up = this.timeline(), from = { x: h.x + OVER.x, y: h.y + OVER.y };
+    this.from[o.nest] = h;
+    const up = (this.air = this.timeline());
+    if (this.hasty) up.timeScale(L.show.hurry);
     opened.rise(up, 0, o.prize, this.host.shown(), this.f.still);
     up.call(() => stars(this.f, h.x, h.y + OVER.y / 2, L.rise.sparks.n, "up"), [], L.rise.sparks.at);
-    const there = this.nests.take(up, L.rise.leave, o.prize, o.nest, from);
+    // the flight is put together in a frame of its own, the prize still rising: with the landing it was one long frame
+    await new Promise<void>((r) => void up.call(r, [], L.show.make));
+    const home = () => opened.take(), from = { x: h.x + OVER.x, y: h.y + OVER.y }, show = this.ready();
+    const { leave, land: there } = this.f.still ? show.appear(up, opened.prize, home) : show.fly(up, opened.prize, { from, to: this.nests.spot(o.nest), same: o.same.length }, home);
+    this.host.shade(up, L.show.at, L.show.shade, L.show.shadeIn);
+    // the third of a kind goes down in the dark: the win begins in it
+    if (!o.last) this.host.shade(up, leave, 0, L.show.shadeOut);
+    this.nests.land(up, there, o.prize, o.nest);
     if (o.same.length === 2) this.pair(up, there, o.same);
-    await new Promise<void>((r) => void up.call(r, [], there));
+    if (o.last) this.won = o.same.map((nest) => ({ hat: this.from[nest], nest }));
+    // the next hat may be picked as soon as the prize leaves the middle; the last one's is waited for
+    await new Promise<void>((r) => void up.call(() => {
+      if (this.air === up) this.air = null;
+      r();
+    }, [], o.last ? there : leave));
   }
   /** Two of a kind: the nests call, some hats hop: which one? The room stays lit. */
   private pair(tl: gsap.core.Timeline, at: number, same: readonly number[]): void {
@@ -173,7 +206,7 @@ export class Board {
     }, [], land);
     await new Promise<void>((r) => void tl.call(r, [], land));
     const next = this.timeline(), end = this.bomb.blow(next, 0, h, opened, this.room);
-    this.nests.take(next, end - L.bomb.blast.end + L.bomb.blast.nestAt, null, nest, { x: h.x, y: h.y + OVER.y / 2 });
+    this.nests.smoke(next, end - L.bomb.blast.end + L.bomb.blast.nestAt, nest, { x: h.x, y: h.y + OVER.y / 2 });
     await new Promise<void>((r) => void next.call(r, [], end));
   }
   private near(h: Hat): Hat[] {
@@ -185,10 +218,10 @@ export class Board {
   }
 
   // ---- three of a kind ----
-  /** The lamps run, the three hats hop one after another, their prizes fly into one. Resolves when they have met (the win
+  /** The lamps run, the three hats hop one after another, their nests light up, the prizes fly out of them into one. Resolves when they have met (the win
    *  window opens there). */
   async finish(p: Prize): Promise<{ x: number; y: number }> {
-    const Q = L.win, M = Q.meet, tl = this.timeline(), won = this.hats.filter((h) => h.opened?.prize.prize && samePrize(h.opened.prize.prize, p));
+    const Q = L.win, M = Q.meet, tl = this.timeline(), size = L.nests.icon / L.prize.size;
     haptic("win");
     this.host.shade(tl, 0, L.room.shade.win, L.room.shadeIn);
     if (this.f.still) this.room.lamps(tl, 0, 1, L.room.shadeIn);
@@ -196,21 +229,23 @@ export class Board {
       this.frame.wave(tl, 0);
       confetti(this.paper, L.stage.w, L.stage.h / 2, Q.confetti);
     }
-    won.forEach((h, i) => {
+    this.won.forEach(({ hat: h, nest }, i) => {
       const at = Q.hats.at + i * Q.hats.step;
       play(tl, h.body, this.f.still ? Q.hats.still : Q.hats.track, at);
       if (!this.f.still) h.flash(tl, at + Q.hats.land);
-      const c = this.three[i], t = M.at + i * M.step, view = h.opened!.prize;
+      const c = this.three[i], t = M.at + i * M.step, s = this.nests.spot(nest);
+      this.nests.shine(tl, at + Q.hats.land, nest);
       if (!c) return;
       tl.call(() => {
         c.show(tex(flatOf(p)), L.prize.size);
         c.rest();
-        c.stand(h.x + OVER.x, h.y + OVER.y);
+        c.stand(s.x, s.y);
+        c.k = size;
         c.visible = true;
-        view.visible = false;
+        this.nests.lend(nest);
       }, [], t);
-      move(tl, c, t, M.time, { dx: M.x - h.x - OVER.x }, ease.inOut);
-      move(tl, c, t, M.time, { dy: M.y - h.y - OVER.y, k: M.k, deg: (i - 1) * M.deg }, ease.inOut);
+      move(tl, c, t, M.time, { dx: M.x - s.x }, ease.inOut);
+      move(tl, c, t, M.time, { dy: M.y - s.y, k: M.k, deg: (i - 1) * M.deg }, ease.inOut);
     });
     const met = M.at + 2 * M.step + M.time;
     tl.call(() => stars(this.f, M.x, M.y, Q.sparks, "big"), [], met);
@@ -226,6 +261,8 @@ export class Board {
   async fresh(): Promise<void> {
     const tl = this.timeline();
     this.taken();
+    this.won = [];
+    this.from = [];
     this.host.shade(tl, 0, 0, L.room.shadeIn);
     this.room.lamps(tl, 0, L.frame.lamps.rest, L.room.shadeIn);
     this.nests.empty(tl, 0);

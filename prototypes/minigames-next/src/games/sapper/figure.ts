@@ -1,6 +1,6 @@
 // The prizes that move by themselves as they come out of a hat: the clapper claps, the ticket spins, the tag swings on its cord,
-// several videos open like a fan. Each is drawn in layers (sapperArt.prizes) and ends as its flat icon, so the copy that flies
-// to the nest is the same picture. The others (the chest, stars) are flat and get a glint.
+// several videos open like a fan. Each is drawn in layers (sapperArt.prizes) and ends as its flat icon, so the prize
+// that lands in the nest is the same picture. The others (the chest, stars) are flat and get a glint.
 import type { Prize } from "../../design/catalog";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
@@ -60,6 +60,12 @@ export class Figure extends Body {
     if (this.light) this.light.alpha = 0;
   }
 
+  /** without motion: as its flat icon, no cord to swing on */
+  plain(): void {
+    const cord = this.rigs[0]?.one("cord");
+    if (cord) cord.alpha = 0;
+  }
+
   act(tl: gsap.core.Timeline, at: number): void {
     const [r] = this.rigs;
     if (this.kind === "clap") {
@@ -78,7 +84,7 @@ export class Figure extends Body {
       play(tl, r.one("number"), F.tag.number, at);
       play(tl, r.one("cord"), F.tag.cord, at);
     }
-    if (this.kind !== "clap" && this.kind !== "fan") play(tl, this.light!, F.glint.track, at + F.glint.at[this.kind]);
+    if (this.kind !== "clap" && this.kind !== "fan") for (const t of F.glint.at[this.kind]) play(tl, this.light!, F.glint.track, at + t);
   }
   private clap(tl: gsap.core.Timeline, at: number, r: Rig): void {
     play(tl, r.one("stick"), F.clap.stick, at);
