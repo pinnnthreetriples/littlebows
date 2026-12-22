@@ -1,5 +1,5 @@
-// «Лови шестерёнки»: after a spin eight gears jump out of the machine for three seconds; a caught one flies into the counter. The lamps are
-// the clock. Built once, ahead; where a gear is, is a function of its time, so nothing is made while they are out.
+// «Лови шестерёнки»: after a spin eight gears jump out of the machine and run about for three seconds (gearRun.ts); a caught one flies into the
+// counter. The lamps are the clock. Built once, ahead: nothing is made while they are out.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook, type Tone } from "../../design/parts/reels";
@@ -10,6 +10,7 @@ import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Glyph } from "./counter";
 import { Digits } from "./digits";
+import { GAITS, type Runner, run, runner, setOff } from "./gearRun";
 import { bake, burst, middle, pill, round, spr, word } from "./parts";
 
 const C = reelsLook.catch, W = reelsLook.stage.w, SIGNS = reelsLook.digit.signs, TEN = 10, ROWS = 4;
@@ -17,7 +18,7 @@ type Plate = keyof typeof C.plates;
 type Phase = "off" | "ready" | "go" | "end";
 /** a gear: in the machine, out, caught and on its way to the counter, fallen */
 type Where = "in" | "out" | "caught" | "fallen" | "gone";
-interface Gear { box: Container; pic: Sprite; halo: Sprite; x: number; y: number; fromX: number; up: number; sx: number; sy: number; at: number; t: number; where: Where; way: number; nth: number }
+interface Gear { box: Container; pic: Sprite; halo: Sprite; run: Runner; sx: number; sy: number; at: number; t: number; where: Where; way: number; nth: number }
 
 const hubTex = (): Texture => {
   const H = C.hub, r = H.r;
@@ -41,7 +42,8 @@ export class Catch {
   private readonly plus: { w: Container; t: number; x: number; y: number }[] = [];
   private readonly plates = {} as Record<Plate, Container>;
   private readonly num = new Digits("rl_dw", ROWS);
-  private readonly spots: { col: number; row: number }[] = [];
+  /** which gait and which row a gear gets: shuffled for every game */
+  private readonly order: number[] = Array.from({ length: C.n }, (_, i) => i);
   private phase: Phase = "off";
   private t = 0;
   private lit = 0;
@@ -57,7 +59,6 @@ export class Catch {
     this.root.visible = this.veil.visible = false;
     this.root.addChild(this.halos, this.field);
     this.halos.eventMode = "none";
-    for (let col = 0; col < C.cols.length; col++) for (let row = 0; row < ROWS; row++) this.spots.push({ col, row });
   }
   get on(): boolean {
     return this.phase !== "off";
@@ -108,7 +109,7 @@ export class Catch {
     box.visible = false;
     box.cursor = "pointer";
     box.hitArea = { contains: (x, y) => x * x + y * y < C.touch * C.touch };
-    const o: Gear = { box, pic, halo, x: 0, y: 0, fromX: 0, up: 0, sx: 0, sy: 0, at: i * C.every, t: 0, where: "in", way: i % 2 ? 1 : -1, nth: 0 };
+    const o: Gear = { box, pic, halo, run: runner(), sx: 0, sy: 0, at: i * C.every, t: 0, where: "in", way: i % 2 ? 1 : -1, nth: 0 };
     box.on("pointerdown", () => this.take(o));
     this.gears.push(o);
     this.field.addChild(box);
@@ -143,22 +144,18 @@ export class Catch {
     haptic("spinStart");
     return new Promise((done) => (this.done = done));
   }
-  /** eight places, the corners first, never two on one */
+  /** every gait twice, every row twice (once from each side), in an order of its own */
   private shuffle(): void {
-    const S = this.spots, corner = (o: { col: number; row: number }): number => (o.col !== 1 && (o.row === 0 || o.row === ROWS - 1) ? 0 : 1);
+    const S = this.order;
     for (let i = S.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1)), o = S[i];
       S[i] = S[j];
       S[j] = o;
     }
-    S.sort((a, b) => corner(a) - corner(b));
-    const y0 = this.top + C.topGap, tall = this.low - C.footGap - y0, J = C.jump, off = (): number => (Math.random() - 0.5) * 2 * C.jitter;
+    const y0 = this.top + C.topGap, tall = this.low - C.footGap - y0;
     this.gears.forEach((o, i) => {
-      const { col, row } = S[i], mid = col === 1;
-      o.x = C.cols[col] + off();
-      o.y = y0 + (tall * row) / (ROWS - 1) + off();
-      o.fromX = mid ? o.x : col ? W + J.side : -J.side;
-      o.up = mid ? J.upMid : J.up;
+      const n = S[i], side = i % 2 ? 1 : -1;
+      setOff(o.run, GAITS[n % GAITS.length], side, y0 + (tall * (S[(i + 1) % C.n] % ROWS)) / (ROWS - 1) + (Math.random() - 0.5) * 2 * C.jitter, this.top, this.low);
       o.where = "in";
       o.t = 0;
       o.box.visible = false;
@@ -276,11 +273,12 @@ export class Catch {
     if (o.where === "in" || o.where === "gone") return;
     const { box, pic } = o, J = C.jump, H = C.halo;
     o.t += dt;
-    pic.rotation += dt * o.way * (o.where === "caught" ? C.spinFast : C.spin);
+    // it turns the way it rolls
+    pic.rotation += o.where === "out" ? dt * (o.run.vx / C.run.rim + o.way * C.spin) : dt * o.way * C.spinFast;
     o.halo.alpha = H.low + H.amp * Math.sin(this.t * H.w + i);
     if (o.where === "out") {
-      const u = clamp01(o.t / J.s);
-      box.position.set(lerp(o.fromX, o.x, outQuad(u)), lerp(o.y + o.up, o.y, outBack(u, J.over)) + (u < 1 ? 0 : C.bob.y * Math.sin(o.t * C.bob.w + i * C.bob.lag)));
+      run(o.run, dt, this.top, this.low);
+      box.position.set(o.run.x, o.run.y);
       box.scale.set(lerp(J.from, 1, outBack(o.t / J.growS, J.growOver)));
     } else if (o.where === "caught") {
       const F = C.fly, u = clamp01((o.t - F.popS) / F.s);
