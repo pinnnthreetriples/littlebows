@@ -95,6 +95,18 @@ async def test_a_discount_without_chests_is_the_coupon(uow: Uow) -> None:
     assert await count(uow, WonDiscount) == 1
 
 
+async def test_a_coupon_never_opens_the_chests(uow: Uow) -> None:
+    await setup(uow, prize("coupon", 30))
+    await uow.settings.set("video_price_stars", "100")
+    await uow.commit()
+    result = await run(uow, "a")
+    play = await uow.games.play_by_id(result.play_id)
+    assert play is not None and (play.discount_pct, play.coupon) == (30, True)
+    assert await uow.sale.of_play(play.id) is None
+    won = await uow.session.scalar(select(WonDiscount))
+    assert won is not None and (won.percent, won.play_id) == (30, play.id)
+
+
 async def test_an_empty_prize_gives_nothing_and_shows_no_line(uow: Uow) -> None:
     await setup(uow, prize("empty", 0))
     result = await run(uow, "a")

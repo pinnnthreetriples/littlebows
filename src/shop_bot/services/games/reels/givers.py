@@ -63,9 +63,13 @@ async def _tries(win: Win) -> None:
 async def _discount(win: Win) -> None:
     """The three chests with the percent off, or the 24-hour coupon when they cannot be made."""
     win.play.discount_pct = win.amount
-    if await sale.start(win.uow, win.user, win.play, win.at):
-        return
-    win.play.coupon = True
+    if not await sale.start(win.uow, win.user, win.play, win.at):
+        await _coupon(win)
+
+
+async def _coupon(win: Win) -> None:
+    """A percent off one purchase of regular videos, for 24 hours (game_discount.py)."""
+    win.play.discount_pct, win.play.coupon = win.amount, True
     await grant(win.uow, win.play, win.amount, win.at)
 
 
@@ -74,4 +78,5 @@ GIVERS: dict[str, Giver] = {
     "videos": Giver(_videos, videos=True),
     "tries": Giver(_tries),
     "discount": Giver(_discount),
+    "coupon": Giver(_coupon),
 }
