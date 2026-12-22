@@ -12,7 +12,7 @@ import fs from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import sharp from "sharp";
-import { art, SOURCE_DIR } from "../src/design/art.ts";
+import { art, starArt, SOURCE_DIR } from "../src/design/art.ts";
 import { brandPixel } from "../src/design/brand.ts";
 
 register("./glob-hook.mjs", import.meta.url);
@@ -34,7 +34,7 @@ for (const d of [raw, out, path.join(root, ".assetpack")]) if (fs.existsSync(d))
 
 const FRAMES = new Set(["bt_frame", "bt_rim", "button2", "bt_glass", "gl_pink", "gl_gold", "panel", "rb_band"]);
 let n = 0;
-for (const [name, def] of Object.entries(art)) {
+for (const [name, def] of Object.entries({ ...art, ...starArt })) {
   const base = def.src.replace(/\.(webp|jpg|png)$/, "");
   const png = path.join(src, base + ".png");
   const file = fs.existsSync(png) ? png : path.join(src, def.src);

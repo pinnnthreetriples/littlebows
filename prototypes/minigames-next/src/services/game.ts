@@ -137,7 +137,7 @@ function demoSectors(): Sector[] {
   }
   return out;
 }
-// the demo's room: 100, 20, 5 and an empty one
+// the demo's room: 100, 20, 5 and an empty one; `&room=100,500,…` puts other sectors there
 const DEMO_ROOM = [100, 0, 5, 20];
 
 /** The wheel of `s`: its game, tier and sectors. Throws ApiError "empty" when there is nothing to win now (the server
@@ -163,7 +163,7 @@ export const wheelChanged = (): boolean => wheelStale;
 export async function load(): Promise<void> {
   if (DEMO) {
     sectors = demoSectors();
-    roomSectors = DEMO_ROOM.map((s) => prizeOf({ stars: s }));
+    roomSectors = (dev("room")?.split(",").map(Number) ?? DEMO_ROOM).map((s) => prizeOf({ stars: s }));
     // &play= and &out= the two accounts; &bal= alone is all `play`
     const play = Number(dev("play") ?? dev("bal") ?? 15), out = Number(dev("out") ?? 0);
     Object.assign(wallet, {

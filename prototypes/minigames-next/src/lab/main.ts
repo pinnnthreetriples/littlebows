@@ -5,7 +5,10 @@ import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { installCss, loadFonts } from "../design/css";
 import { cta, ease, grid, palette, quality as QT, space, time, touch, type, type Quality, type TypeRole } from "../design/tokens";
 import { setRoles, typeSet, type PlainRole } from "../design/type-set";
-import { ribbonTone, sectorArt, iconOf, prizeOf, type RibbonTone } from "../design/catalog";
+import { ribbonTone, sectorArt, iconOf, prizeOf, rigOf, type RibbonTone } from "../design/catalog";
+import { drawRig, fineSteps, plugStars } from "../games/wheel/rigs";
+import { starRigs } from "../games/wheel/starRigs";
+import { Painter } from "../ui/pixi/painter";
 import { toggleCatalogue } from "./catalogue";
 import { initViewport, setRtl, layout, onLayout } from "../core/viewport";
 import { initialQuality, setQuality, current as currentQuality } from "../core/quality";
@@ -145,6 +148,24 @@ async function main(): Promise<void> {
   const sheens: Sheen[] = [];
 
   let y = 96;
+  plugStars(starRigs);
+  // the room's star prizes (games/wheel/starRigs.ts), each playing its win over and over
+  const stars = [100, 125, 150, 200, 250, 350, 500, 750].map((n) => {
+    const rig = rigOf(prizeOf({ stars: n }));
+    for (const bake of fineSteps(rig, 2)) bake();
+    const under = new Container(), over = new Container(), p = new Painter(under, over);
+    const cap = label(`${n}`, "line");
+    cap.position.set(-cap.width / 2, 92);
+    const box = new Container({ boundsArea: new Rectangle(-89, -100, 178, 214) });
+    box.addChild(under, over, cap);
+    anims.push((t) => {
+      p.begin();
+      drawRig(p, rig, t % 4, 1, t, 2);
+      p.end();
+    });
+    return box;
+  });
+  y = row(board, y, "Звёздные призы комнаты · выигрыш по кругу", stars, 2, 214);
   // the set of lettering (design/type-set.ts): every gold role, with letters and the glow twin
   const st = setRoles.filter((r) => typeSet[r].face === "display").map((role) => {
     const k = new Sticker({ text: role.startsWith("num") ? "10" : tr("home.wheel").split(" ")[0], role, letters: true, hot: true });
