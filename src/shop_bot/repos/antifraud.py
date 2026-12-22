@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import exists, func, select, tuple_
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +9,7 @@ from shop_bot.db.models.antifraud import UserSignal
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, StarMove
+from shop_bot.repos.stats import refunded
 
 
 @dataclass(frozen=True)
@@ -96,10 +97,11 @@ class AntifraudRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def activity(self, user_id: int) -> PlayerActivity:
-        """Aggregates deposits, spends and spins for `user_id`."""
+        """Aggregates deposits (not the refunded ones), spends and spins for `user_id`."""
+        taken_back = exists().where(Invoice.id == StarMove.ref, refunded())
         topup = await self._scalar_int(
             select(func.coalesce(func.sum(StarMove.amount), 0)).where(
-                StarMove.user_id == user_id, StarMove.kind == "topup"
+                StarMove.user_id == user_id, StarMove.kind == "topup", ~taken_back
             )
         )
         bought_tries = await self._scalar_int(
@@ -107,6 +109,7 @@ class AntifraudRepo:
                 Invoice.user_id == user_id,
                 Invoice.kind == "game_tries",
                 Invoice.status == "delivered",
+                ~refunded(),
             )
         )
         spend = await self._scalar_int(
