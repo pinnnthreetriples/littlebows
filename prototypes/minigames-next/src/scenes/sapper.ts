@@ -30,12 +30,12 @@ import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
-import { ApiError, variant, wording } from "../services/api";
+import { ApiError, variant } from "../services/api";
 import { applyWin, chooseSale, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { markIntroDone, sapperIntroWanted, sapperRulesWanted } from "../services/intro";
 import { sapperPlay, type SapperPlay } from "../services/sapper";
-import { toast } from "../ui/dom/toast";
+import { noticeError } from "../ui/notice";
 import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
 import { pressable, sharpPic } from "../ui/pixi/kit";
@@ -380,7 +380,7 @@ class Sapper implements Scene {
       else void openShop();
     } else if (code !== "busy") {
       if (!(e instanceof ApiError)) console.error(e);
-      toast(wording(e));
+      noticeError(e);
     }
     // the server may have decided and only the answer was lost: the numbers are read again, and a deck it holds opens
     if (e instanceof ApiError && code !== "busy") void resync().then((waits) => (waits ? this.resume() : undefined));
@@ -450,7 +450,7 @@ class Sapper implements Scene {
     } catch (e) {
       // the deck still waits on the server: the home, or the next look at it, opens it again
       console.error(e);
-      toast(wording(e));
+      noticeError(e);
     } finally {
       this.deck = false;
       if (!gone) setTeleScene(ID);

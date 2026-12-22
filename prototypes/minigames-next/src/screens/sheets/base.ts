@@ -5,8 +5,9 @@ import gsap from "gsap";
 import { BitmapFontManager, BitmapText, Container, Graphics, Rectangle, type TextureSource } from "pixi.js";
 import { app } from "../../core/app";
 import { acquire, release, warm } from "../../core/assets";
-import { keepDrawn, onFrame, setRenderPaused, stir } from "../../core/loop";
-import { activeScene, popOverlay, pushOverlay } from "../../core/nav";
+import { keepDrawn, onFrame, stir } from "../../core/loop";
+import { overDom } from "../../core/overDom";
+import { popOverlay, pushOverlay } from "../../core/nav";
 import { haptic } from "../../core/telegram";
 import { layout, onLayout } from "../../core/viewport";
 import type { RibbonTone } from "../../design/catalog";
@@ -83,7 +84,6 @@ export class Sheet {
   private narrow: boolean;
   /** the ribbon's size: its own, less where the screen is narrower than the ribbon with its tails */
   private rk: number;
-  private dom: boolean;
   private bundles: string[];
   private kept: Container[] = [];
 
@@ -111,7 +111,6 @@ export class Sheet {
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
     this.tone = o.tone;
-    this.dom = !!activeScene()?.dom;
   }
 
   /** Loads what the sheet draws, then builds it (the caller fills `content` and calls `present`). */
@@ -306,7 +305,7 @@ export class Sheet {
       app.stage.addChild(host);
     }
     host.addChild(this.root);
-    if (this.dom) this.overDom(true);
+    this.stops.push(overDom(z.sheet, true));
 
     pushOverlay("sheet", this.id, () => this.close());
     this.pageId = `${this.id}-page`;
@@ -414,20 +413,6 @@ export class Sheet {
     if (!this.closed && !gsap.isTweening(this.box)) this.box.y = this.restY - this.lifted;
   }
 
-  /** A DOM screen (the profile) covers the canvas and the canvas rests: for the sheet's time the canvas lies over it,
-   * transparent, and draws only the sheet. */
-  private overDom(on: boolean): void {
-    const canvas = app.canvas;
-    const hostEl = canvas.parentElement;
-    if (hostEl) hostEl.style.zIndex = on ? String(z.sheet) : "";
-    app.renderer.background.alpha = on ? 0 : 1;
-    if (on) setRenderPaused(false);
-    else {
-      const s = activeScene();
-      setRenderPaused(!!s?.dom && !s.root);
-    }
-  }
-
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -460,7 +445,6 @@ export class Sheet {
       n.removeFromParent();
     }
     this.root.destroy({ children: true, context: true });
-    if (this.dom) this.overDom(false);
     for (const b of this.bundles) release(b, this.id);
     if (current === this) current = null;
     this.finish();

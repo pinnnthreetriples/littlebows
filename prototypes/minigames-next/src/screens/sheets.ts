@@ -30,7 +30,10 @@ export const openNoKey = async (...a: Parameters<M<typeof key>["openNoKey"]>) =>
 };
 export const openOffer = async (...a: Parameters<M<typeof offer>["openOffer"]>) => (await offer()).openOffer(...a);
 export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => (await shop()).openShop(...a);
-export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) => (await topup()).openTopup(...a);
+export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) => {
+  if (a[0]) shortOpened("stars", Math.max(1, a[0] - getWallet().stars));
+  return (await topup()).openTopup(...a);
+};
 export const openRoomLure = async (...a: Parameters<M<typeof lure>["openRoomLure"]>) => (await lure()).openRoomLure(...a);
 export const openFreeVideo = async (...a: Parameters<M<typeof freeVideo>["openFreeVideo"]>) => (await freeVideo()).openFreeVideo(...a);
 export const openTelegramOnly = async (...a: Parameters<M<typeof telegramOnly>["openTelegramOnly"]>) =>

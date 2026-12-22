@@ -11,7 +11,7 @@ import {
   admin, amountOf, kindOf, NEW_PRIZE, PAID_WEIGHT, patchFor, PAYOUT_PATH, PRIZE_KINDS, PRIZE_TITLE_MAX, PRIZES_PATH, WEIGHT, wording,
   type Pool, type Prize, type PrizeKind,
 } from "../../services/admin";
-import { toast } from "../../ui/dom/toast";
+import { notice } from "../../ui/notice";
 import { plate } from "../../ui/pixi/frames";
 import { label, pic, pressable } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
@@ -52,7 +52,7 @@ export function buildWheel(first: Pool, width: number, host: Host): Tab {
     err = null;
     try {
       pool = (await call()).pool;
-      toast(tk("editor.saved"));
+      notice("done", tk("editor.saved"));
       return true;
     } catch (e) {
       err = { id, text: wording(e) };

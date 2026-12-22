@@ -8,7 +8,7 @@ import type { Sample, SamplesAnswer } from "../../services/samples";
 import { installEditorStyles } from "../../ui/dom/editorStyles";
 import { el, errBox, tk } from "../../ui/dom/parts";
 import { button, openSheet } from "../../ui/dom/sheet";
-import { toast } from "../../ui/dom/toast";
+import { notice, noticeError } from "../../ui/notice";
 import type { SampleTools } from "../samples";
 import { onOff, textField } from "./block";
 import { ask } from "./confirm";
@@ -31,7 +31,7 @@ export async function sampleTools(take: (a: SamplesAnswer) => void): Promise<Sam
     try {
       await admin("POST", `${SAMPLES_PATH}/wait`, id === undefined ? { kind } : { kind, id });
     } catch (e) {
-      return toast(wording(e));
+      return noticeError(e);
     }
     const [title, text] = ASK[kind];
     const body = el("div", "ed-ask");
@@ -63,7 +63,7 @@ export async function sampleTools(take: (a: SamplesAnswer) => void): Promise<Sam
       try {
         take(await admin<SamplesAnswer>("PATCH", `${SAMPLES_PATH}/${s.id}`, { title: title.input.value.trim(), description: text.input.value.trim(), visible }));
         sheet.close();
-        toast(tk("editor.saved"));
+        notice("done", tk("editor.saved"));
       } catch (e) {
         err.show(wording(e));
       } finally {
@@ -78,9 +78,9 @@ export async function sampleTools(take: (a: SamplesAnswer) => void): Promise<Sam
   async function change(method: "POST" | "DELETE", path: string, body: unknown, done?: string): Promise<void> {
     try {
       take(await admin<SamplesAnswer>(method, SAMPLES_PATH + path, body));
-      if (done) toast(tk(done));
+      if (done) notice("done", tk(done));
     } catch (e) {
-      toast(wording(e));
+      noticeError(e);
     }
   }
 

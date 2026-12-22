@@ -35,6 +35,9 @@ import { WheelView } from "../games/wheel/view";
 import { chipIcon, ValueChip } from "../ui/pixi/chip";
 import { Bar, glintMark, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
 import { Price, StarLine } from "../ui/pixi/starLine";
+import { PlateLine, type NoticeKind, type NoticeText } from "../ui/pixi/plateLine";
+import { shortText } from "../screens/sheets/flows";
+import { notice } from "../ui/notice";
 import { DigitClock } from "../ui/pixi/clock";
 import { Stopwatch } from "../ui/pixi/stopwatch";
 import { MoreCards } from "../scenes/homeMore";
@@ -450,6 +453,20 @@ async function main(): Promise<void> {
     card.lean(v > 0 ? "s" : "g", Math.abs(v));
     card.rotation = -v * 0.12;
   });
+  // the plates of the short messages: a tap drops one from the top as in the game
+  const said: [NoticeKind, NoticeText][] = [
+    ["short", shortText(177)], ["stars", tr("topup.paid")], ["tries", tr("shop.paid")], ["wait", tr("topup.cryptoLater")],
+    ["net", tr("net.error")], ["alert", tr("trio.restGone")], ["soon", tr("home.soon")], ["done", "Сохранено"],
+  ];
+  const plates = said.map(([kind, text]) => {
+    const p = new PlateLine(kind, text, W - 32), box = new Container();
+    p.position.set(p.w / 2, p.h / 2);
+    box.addChild(p);
+    pressable(box, () => notice(kind, text));
+    anims.push((t) => p.tick(t));
+    return box;
+  });
+  y = row(board, y, "Короткие сообщения (ui/notice.ts): нажми, и плашка выпадет сверху, как в игре", plates, 16);
   // the envelope, the keys pill and the clapper: their pictures
   const envPics = (["env_back", "env_flap_open", "env_front", "env_flap_closed", "env_seal", "bt_pill", "bt_medal"] as const).map((n) => pic(n, 64));
   y = row(board, y, "Колода · конверт (задник, клапан открыт, перед, клапан закрыт, печать), пилюля, медаль (хлопушка — на карте выше)", envPics, 10, 80);
