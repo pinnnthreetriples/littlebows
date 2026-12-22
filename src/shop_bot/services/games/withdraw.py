@@ -21,6 +21,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import check_eligible, eligibility
 from shop_bot.services.games.pay_out import pay_out
@@ -131,6 +132,7 @@ async def withdraw(
         known = await uow.wallet.payout_by_request(request_id)
         if known is not None:
             if known.user_id != user_id:
+                suspicion.record(suspicion.FOREIGN, user_id)
                 raise Notice(t(TAKEN))
             return await _answer(uow, user_id, known.amount, now)
         state = await withdraw_json(uow, user, now)

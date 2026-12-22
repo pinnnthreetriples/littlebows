@@ -2,6 +2,7 @@
 
 import time
 
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 
@@ -17,6 +18,8 @@ def cooldown(action: str, user_id: int) -> None:
     now = time.monotonic()
     last = _last_call.get((action, user_id))
     if last is not None and now - last < COOLDOWN_SECONDS:
+        if action.startswith("web_"):  # the Mini App's API: its page never asks this often
+            suspicion.record(suspicion.TOO_FAST, user_id)
         raise Notice(t(TOO_OFTEN))
     _last_call[(action, user_id)] = now
 

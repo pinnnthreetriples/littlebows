@@ -17,6 +17,10 @@ class InitDataError(Exception):
     """The initData is missing, forged, expired or has no user."""
 
 
+class BadSignature(InitDataError):
+    """Whoever sent it changed or made it up: Telegram, or the bot, did not sign it."""
+
+
 @dataclass(frozen=True)
 class WebUser:
     id: int
@@ -56,7 +60,7 @@ def validate_init_data(
     if not init_data.isascii() or not sent.isascii():  # Telegram's is; compare_digest would raise
         raise InitDataError("bad characters")
     if not sent or not hmac.compare_digest(sent, _signature(fields, bot_token)):
-        raise InitDataError("bad signature")
+        raise BadSignature("bad signature")
     try:
         age = (time.time() if now is None else now) - int(fields["auth_date"])
     except (KeyError, ValueError) as error:

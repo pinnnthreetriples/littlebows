@@ -12,6 +12,7 @@ from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
 from shop_bot.services.games.deck import settle_expired as settle_decks
+from shop_bot.services.games.linked import announce as announce_linked
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.games.sale import expire as expire_sales
 from shop_bot.services.games.withdraw_notice import send_notices as send_withdraw_notices
@@ -24,6 +25,7 @@ from shop_bot.services.premium_draft import backfill as backfill_drafts
 from shop_bot.services.premium_hold import release_expired
 from shop_bot.services.repeat import start_due as start_repeats
 from shop_bot.services.stars_paid import settle_stars
+from shop_bot.services.suspicion import report as report_suspicious
 from shop_bot.services.video_delivery import alert as alert_deliveries
 from shop_bot.services.video_delivery import run as send_videos
 
@@ -117,6 +119,8 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await expire_sales(uow, utc_now())
         await send_reminders(uow, bot, config)
         await send_withdraw_notices(uow, bot, config)
+        await announce_linked(uow, bot, config)
+        await report_suspicious(uow, bot, config)
         await start_repeats(uow, bot, maker, config)
 
 

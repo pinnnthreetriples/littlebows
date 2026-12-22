@@ -28,6 +28,7 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
 from shop_bot.services.games import chests, first_paid, sale, sapper, stoploss
@@ -200,6 +201,7 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     known = await uow.games.play_by_request(request.request_id)
     if known is not None:
         if known.user_id != request.user_id:
+            suspicion.record(suspicion.FOREIGN, request.user_id)
             raise _unavailable()
         return replace(await result_of(uow, known), replayed=True)
     game = await uow.games.game(request.game_id)

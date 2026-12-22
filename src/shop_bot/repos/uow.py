@@ -16,6 +16,7 @@ from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.gifts import GiftRepo
 from shop_bot.repos.invoices import InvoiceRepo
+from shop_bot.repos.linked import LinkedRepo
 from shop_bot.repos.newbie_pings import NewbiePingRepo
 from shop_bot.repos.notices import NoticeRepo
 from shop_bot.repos.one_off import OneOffRepo
@@ -53,6 +54,7 @@ class Uow:
         self.screens = ScreenRepo(session)
         self.admins = AdminRepo(session)
         self.antifraud = AntifraudRepo(session)
+        self.linked = LinkedRepo(session)
         self.users = UserRepo(session)
         self.orders = OrderRepo(session)
         self.promos = PromoRepo(session)

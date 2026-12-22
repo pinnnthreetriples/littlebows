@@ -17,6 +17,7 @@ from typing import Any
 from shop_bot import analytics
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.repos.uow import Uow
+from shop_bot.services import suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
 
@@ -81,6 +82,7 @@ async def spin(
         known = await uow.wallet.spin_by_request(request_id)
         if known is not None:
             if known.user_id != user_id:
+                suspicion.record(suspicion.FOREIGN, user_id)
                 raise Notice(t(SPIN_TAKEN))
             return await _body(uow, known)
         if not await uow.wallet.take_key(user_id):

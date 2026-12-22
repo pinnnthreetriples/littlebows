@@ -14,6 +14,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.antifraud import build_dossier, format_dossier
+from shop_bot.services.games.linked import linked_block
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.messenger import MessengerError, send_screen
 from shop_bot.services.notify import to_admins, who
@@ -56,6 +57,7 @@ async def pay_out(
     dossier_block = ""
     try:
         dossier_block = f"\n\n{format_dossier(await build_dossier(uow, user_id, amount))}"
+        dossier_block += await linked_block(uow, user_id)
     except Exception as error:
         logger.exception("Failed to build antifraud dossier for payout %s: %s", payout.id, error)
     text = f"💸 Вывод звёзд\n{await who(uow, user_id)}\nСумма: ⭐ {amount}{dossier_block}"

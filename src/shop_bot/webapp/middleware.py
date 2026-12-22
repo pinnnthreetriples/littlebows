@@ -10,13 +10,13 @@ from sqlalchemy.exc import IntegrityError
 from shop_bot import sentry
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admins
+from shop_bot.services import admins, suspicion
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import web_session
-from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
+from shop_bot.webapp.auth import BadSignature, InitDataError, WebUser, validate_init_data
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
@@ -130,7 +130,9 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
     token = app[CONFIG].bot_token.get_secret_value()
     try:
         web_user, version = _web_user(request, token)
-    except InitDataError:
+    except InitDataError as error:
+        if isinstance(error, BadSignature):
+            suspicion.record(suspicion.UNSIGNED)
         return _refused("unauthorized", UNAUTHORIZED, 401)
     async with app[MAKER]() as session:
         uow = Uow(session)
