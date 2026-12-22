@@ -61,7 +61,7 @@ class Curtain extends Container {
     this.halves.forEach((c, i) => {
       c.x = i ? STAGE : 0;
       c.setSize(Math.max(1, w), this.tall);
-      if (i) c.scale.x *= -1;
+      if (i) c.scale.x = -Math.abs(c.scale.x);
       this.hems[i].x = i ? STAGE - w : w;
     });
   }

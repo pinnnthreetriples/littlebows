@@ -33,6 +33,8 @@ export const OPENINGS = [
   { id: "sapper-rules-help", what: "«Сапёр»: «КАК ИГРАТЬ» по кнопке «?»", src: ["screens/sheets/sapperRules.ts"], budget: { ...ZERO, draws: 12 } },
   { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "reels-entry", what: "«Барабаны»: вход с главного экрана (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-catch", what: "«Барабаны»: мини-игра «Лови шестерёнки» (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "reels-big", what: "«Барабаны»: показ крупного выигрыша (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "reels-sale", what: "«Барабаны»: занавес и сцена со скидкой (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "room-window", what: "Секретная комната: «ОКНО ОТКРЫТО · 21 ДЕНЬ»", src: ["scenes/roomWindow.ts"], budget: { ...ZERO, draws: 40 } },
   { id: "room-rules-entry", what: "Секретная комната: «?» при первом входе", src: ["screens/sheets/roomRules.ts", "screens/sheets/rulesLines.ts"], budget: { ...ZERO, draws: 20 } },

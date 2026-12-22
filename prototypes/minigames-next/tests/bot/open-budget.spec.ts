@@ -37,15 +37,17 @@ async function draws(page: Page): Promise<number> {
 }
 /** From now on the recorder's mark is put at the last frame before something opens over the screen: the stack (core/nav.ts) grows
  *  by `by` (2 from the home: the screen, then the window that opens by itself), or a thing with this `label` is on the stage, or the
- *  `scene` comes on the screen with all it needs loaded and made (its probe hook is there). */
+ *  `scene` comes on the screen with all it needs loaded and made (its probe hook is there); `scene.flag`: that flag of its report is up. */
 const markAtOpening = (page: Page, by = 1, label = "", scene = "") => page.evaluate(([by, label, scene]) => {
   const w = window as unknown as { __probe: Probe; __rec: { mark: number }; __opened?: boolean };
   const base = w.__probe.depth();
   let prev = performance.now();
   w.__opened = false;
   const has = (n: Node): boolean => n.label === label || (n.children ?? []).some(has);
+  const [hook, flag] = scene.split(".");
+  const shown = (): unknown => (flag ? w.__probe.hook(hook)?.[flag] : w.__probe.hook(hook));
   const look = (): void => {
-    if (scene ? w.__probe.hook(scene) : label ? has(w.__probe.stage()) : w.__probe.depth() >= base + by) {
+    if (scene ? shown() : label ? has(w.__probe.stage()) : w.__probe.depth() >= base + by) {
       w.__rec.mark = prev;
       w.__opened = true;
       return;
@@ -131,7 +133,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-interface ReelsReport { quiet: boolean; sale: boolean; film: boolean }
+interface ReelsReport { quiet: boolean; sale: boolean; film: boolean; catch: boolean; big: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number): Promise<void> {
@@ -148,6 +150,16 @@ async function reelsScene(page: Page, first: number): Promise<void> {
   await tapLabel(page, "reels_sq");
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
   await settle(page);
+}
+/** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
+async function reelsShow(page: Page, first: number, flag: "catch" | "big", spans: number): Promise<Cost> {
+  await reelsScene(page, first);
+  const alone = await draws(page);
+  await markAtOpening(page, 1, "", `reels.${flag}`);
+  await tapLabel(page, "gem");
+  await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+  const open = await take(page, spans * SPAN);
+  return { open, over: open.drawsMax - alone };
 }
 
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
@@ -218,6 +230,8 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, 3 * SPAN);
     return { open, over: (await draws(page)) - alone };
   },
+  "reels-catch": (page) => reelsShow(page, 0, "catch", 4),
+  "reels-big": (page) => reelsShow(page, 5, "big", 4),
   "room-window": async (page) => {
     await nearRoom(page, false, true);
     await markAtOpening(page, 0, "windowOpened");
@@ -308,13 +322,14 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
   expect.soft(open.canvases, "canvases made under the window").toBe(0);
 });
 
-// Every result one after another by themselves: small wins, a video that burns out, the discount's stage, the big win with its rain.
+// Every result one after another by themselves: a win and the gears after it, a video that burns out, the discount's stage, the big win.
 test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", async ({ page }) => {
   await reelsScene(page, 0);
   await tapLabel(page, "fast");
   await mark(page);
   const from = Date.now();
   await tapLabel(page, "auto");
+  await expect.poll(async () => (await reels(page))!.catch, { timeout: 60_000, message: "the gears jumped out" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
   // its stage stands: the cross asks, asked again by Back it stays; then it is closed
@@ -324,8 +339,9 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
     await page.waitForTimeout(700);
   }
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 30_000, message: "the discount closed" }).toBe(false);
-  // fifty stars, nothing, five thousand
-  await page.waitForTimeout(12_000);
+  // fifty stars, nothing, a thousand
+  await expect.poll(async () => (await reels(page))!.big, { timeout: 60_000, message: "the big win" }).toBe(true);
+  await page.waitForTimeout(6000);
   const all = await take(page, Date.now() - from);
   const line = `canvases ${all.canvases}, sent ${all.uploads} (${all.uploadList.join(" ")}), draw calls at most ${all.drawsMax}`;
   console.log(`${line}; frames ${all.frames}, longest work ${all.jsMax} ms, over 16.7 ms ${all.jsOver16}, long tasks ${all.longMs} ms`);

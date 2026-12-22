@@ -4,6 +4,7 @@ import { Container, type Sprite, type Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { ease } from "../../design/tokens";
+import { approach } from "../../fx/curves";
 import type { TextRole } from "../../design/type-set";
 import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
@@ -43,6 +44,8 @@ export interface WindHost {
   shake: (y: number, s: number) => void;
   /** the emerald ends the row now (it does not wind) */
   rowGoes: () => boolean;
+  /** three alike stand on a line and the last reel still runs */
+  tense: () => void;
 }
 
 export class Wind {
@@ -65,13 +68,18 @@ export class Wind {
   private gap: number = W.gap;
   private since: number = W.latest;
   private seen = 0;
+  /** the result is known; how much longer the last reel runs; its own speed */
+  private aimed = false;
+  private tense = 0;
+  private lastV = 0;
   private full = false;
   private back = false;
   private dimmed = false;
   private locked = false;
   private lit = 0;
   private stopped = 0;
-  private taps = 0;
+  /** the player's taps on the turning reels in this spin */
+  taps = 0;
   private untapped = 0;
   private fulls = 0;
   private hints = 0;
@@ -208,9 +216,21 @@ export class Wind {
     const wound = this.wound;
     this.base = this.v = quick || wound ? W.wound : W.base;
     this.gap = quick ? W.quickGap : wound ? W.woundGap : W.gap;
+    this.aimed = false;
+    this.tense = 0;
     this.brake = quick ? W.quickFirst : wound ? W.woundFirst : this.later || this.untapped >= W.lazy ? W.plain : W.first;
     this.zone.eventMode = "static";
     return new Promise((done) => (this.done = done));
+  }
+  /** The result has come: the reels may brake. `tense`: how much longer the last one runs. */
+  aim(tense: number): void {
+    this.aimed = true;
+    this.tense = tense;
+  }
+  /** The lamps as a clock of another game: so many pairs are alight; null gives them back. */
+  clockwork(pairs: number | null): void {
+    this.gauge = pairs !== null;
+    this.level = pairs ?? 0;
   }
   private unwind(): void {
     this.wound = false;
@@ -310,15 +330,19 @@ export class Wind {
     const goal = this.full && !this.back ? W.peak : this.base + this.boost;
     this.v += (goal - this.v) * Math.min(1, dt * W.follow);
     if (!this.quick && !this.later && !this.taps && !this.locked && this.t > W.hintAt && this.fulls < 2 && this.hints < W.hintMost && this.brake > W.hintLeast) this.hintOn();
+    if (!this.aimed) this.brake = Math.max(this.brake, this.t + W.grace);
     if (!this.locked && this.t > this.brake - W.lockAt) {
       this.locked = true;
       this.lit = Math.floor(this.level);
       this.hintOff();
     }
     const reels = this.h.reels, ring = this.h.desk.ring;
+    const last = reels.length - 1, held = this.tense > 0 && this.stopped === last;
+    this.lastV = held ? approach(this.lastV, W.tense.v, W.tense.rate, dt) : this.v;
     let still = true;
     for (let i = 0; i < reels.length; i++) {
-      reels[i].step(dt, this.t, this.v, this.brake + i * this.gap);
+      const end = i === last;
+      reels[i].step(dt, this.t, end ? this.lastV : this.v, this.brake + i * this.gap + (end ? this.tense : 0));
       still &&= reels[i].still;
     }
     ring.rotation += (this.gear - ring.rotation) * Math.min(1, dt * W.ringRate);
@@ -341,7 +365,7 @@ export class Wind {
   /** a reel stands: it takes a quarter of the winding, a wound row only blinks; the same before a win and before nothing */
   stand(): void {
     this.stopped++;
-    haptic(this.stopped === this.h.reels.length ? "land" : "press");
+    if (this.tense && this.stopped === this.h.reels.length - 1) this.h.tense();
     for (const s of this.streaks) this.h.acts.to(s, { alpha: 0, duration: W.streak.offS, overwrite: true });
     if (this.quick) return;
     if (this.h.rowGoes() && (this.wound || this.level)) {

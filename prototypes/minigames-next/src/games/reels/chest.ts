@@ -21,6 +21,8 @@ export class Chest extends Container {
   private readonly glow: Sprite;
   private readonly lid: Sprite;
   private readonly crown: Sprite;
+  private readonly box: Sprite;
+  private behind = false;
   private readonly film: Sprite;
   private readonly lock = new Container();
   private readonly card = new Container();
@@ -46,12 +48,22 @@ export class Chest extends Container {
       this.lock.addChild(s);
     }
     this.card.addChild(this.peek, middle(cardTex()));
-    this.addChild(this.glow, this.lid, this.crown, this.film, foot(spr("ch_box"), 0), this.lock, this.card);
+    this.box = foot(spr("ch_box"), 0);
+    const [w0, h0, y0] = C.chest.shade, shade = spr("rl_shade", 0, y0);
+    shade.scale.set(w0, h0);
+    this.addChild(shade, this.glow, this.film, this.box, this.lid, this.crown, this.lock, this.card);
     const [x, y, w, h] = C.chest.hit;
     this.hitArea = new Rectangle(x, y, w, h);
     this.eventMode = "static";
     this.cursor = "pointer";
     this.shut();
+  }
+  /** the lid lies on the box, or stands behind it: as high as it is */
+  private seat(): void {
+    const up = this.lid.y < P.behind + 1;
+    if (up === this.behind) return;
+    this.behind = up;
+    this.setChildIndex(this.lid, this.getChildIndex(this.box) + (up ? 0 : 1) - (up && this.getChildIndex(this.lid) < this.getChildIndex(this.box) ? 1 : 0));
   }
   shut(): void {
     this.open = this.looks = false;
@@ -63,6 +75,7 @@ export class Chest extends Container {
     this.lock.y = P.lock;
     this.film.visible = this.card.visible = false;
     this.peek.stop();
+    this.seat();
   }
   look(on: boolean): void {
     if (this.open || on === this.looks) return;
@@ -101,6 +114,7 @@ export class Chest extends Container {
       .to(this.glow, { alpha: K.glow, duration: K.s }, K.wait);
   }
   step(dt: number): void {
+    this.seat();
     if (this.card.visible) this.peek.step(dt);
   }
 }

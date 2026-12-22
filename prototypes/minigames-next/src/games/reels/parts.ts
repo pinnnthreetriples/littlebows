@@ -91,9 +91,9 @@ export function pill(w: number, h: number, tone: Tone): Sprite {
 /** how big a unit is on the screen (CSS px): the words are drawn for it */
 let unit = 1 / BAKE;
 export const setUnit = (u: number): void => void (unit = u);
-/** A word of the game's set of lettering on the stage of units; `fit`: units it must stand in. */
-export function word(text: string, role: TextRole, fit?: number): Container & { label2: Sticker; wide: number } {
-  const label2 = new Sticker({ text, role, shown: BAKE * unit, ...(fit ? { fit: fit / BAKE } : {}) });
+/** A word of the game's set of lettering on the stage of units; `fit`: units it must stand in; `grown`: how much bigger it will be shown. */
+export function word(text: string, role: TextRole, fit?: number, grown = 1): Container & { label2: Sticker; wide: number } {
+  const label2 = new Sticker({ text, role, shown: BAKE * unit, ...(grown > 1 ? { bake: BAKE * unit * grown } : {}), ...(fit ? { fit: fit / BAKE } : {}) });
   const c = Object.assign(new Container({ label: "word" }), { label2, wide: label2.textWidth * BAKE });
   label2.scale.set(BAKE);
   c.addChild(label2);
@@ -109,17 +109,6 @@ export function burst(e: Emitter, x: number, y: number, B: Burst, w = 0): void {
     e.add({
       art: S.art, x: x + r + w * (Math.random() - 0.5), y, vx: Math.cos(a) * v, vy: (Math.sin(a) - S.lift) * v, g: S.g, drag: S.drag, vr: 0, fade: S.fade,
       size: S.unit * B.size * between(S.sizeMin, S.sizeMax), life: between(S.lifeMin, S.lifeMax),
-    });
-  }
-}
-/** The rain of a big win: stars shoot up from the emerald and fall past the reels, for `time` seconds. */
-export function rain(e: Emitter, x: number, y: number, time: number): void {
-  const C = R.coins;
-  for (let i = 0, n = scaled(C.n); i < n; i++) {
-    const side = i % 2 ? 1 : -1;
-    e.add({
-      art: "rl_star", x: x + side * C.side, y, vx: side * between(C.vxMin, C.vxMax), vy: -between(C.vyMin, C.vyMax), g: C.g, delay: (i / n) * time,
-      size: C.k * between(C.sizeMin, C.sizeMax), vf: between(C.flipMin, C.flipMax), life: C.life, fade: C.fade,
     });
   }
 }

@@ -323,7 +323,8 @@ export class Film extends Container {
   private async into(side: Side, f: Fate): Promise<void> {
     const { acts, sparks } = this.h, m = this.sides[side], I = F.into;
     acts.to(this.card, { burn: 0, duration: F.fire.outS, ease: ease.out });
-    this.lean(side * S.far);
+    this.shift = this.moved;
+    acts.to(this, { shift: side * S.far, duration: I.leanS, ease: ease.out, overwrite: true, onUpdate: () => this.lean(this.shift) });
     acts.to(this.screen, { x: m.home, rotation: side * I.turn, duration: I.s, delay: I.at, ease: ease.in });
     await acts.end(acts.to(this.screen.scale, { x: I.k, y: I.k, duration: I.s, delay: I.at, ease: ease.in, overwrite: true }));
     this.screen.visible = false;

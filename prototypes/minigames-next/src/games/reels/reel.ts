@@ -3,11 +3,11 @@
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
-import { outBack, outQuad } from "../../fx/curves";
+import { clamp01, outBack, outQuad } from "../../fx/curves";
 import type { Bird } from "./bird";
 import { part, spr } from "./parts";
 
-const L = reelsLook.symbol, R = reelsLook.reel, ROWS = 4, CELLS = ROWS + 2;
+const W = reelsLook.win, L = reelsLook.symbol, R = reelsLook.reel, ROWS = 4, CELLS = ROWS + 2;
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
 const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): ArtName => `rl_s_${s}_b` as ArtName;
 
@@ -50,6 +50,19 @@ export class Cell extends Container {
     this.pic.visible = false;
     return b;
   }
+  /** its colour (a symbol that has not won goes dark) */
+  mute(tint: number): void {
+    this.pic.tint = tint;
+    if (this.bird) this.bird.tint = tint;
+  }
+  /** wins in its own way, `t` s since the light came to it */
+  dance(t: number): void {
+    if (this.bird) return;
+    const D = W.dance[this.id], a = W.least + (1 - W.least) * Math.exp(-t / W.calm), u = t * D.w, beat = 1 + D.k * a * Math.abs(Math.sin(u)), p = this.pic;
+    p.rotation = D.turn * a * Math.sin(u);
+    p.y = -D.up * a * Math.abs(Math.sin(u));
+    p.scale.set(this.k * beat * (D.flip ? Math.cos(u) : 1), this.k * beat);
+  }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
     if (this.bird) {
@@ -60,8 +73,9 @@ export class Cell extends Container {
       this.bird = null;
     }
     this.pic.visible = this.shade.visible = true;
-    this.pic.tint = 0xffffff; // not-look: no tint
+    this.pic.position.set(0);
     this.pic.rotation = 0;
+    if (!this.blur) this.pic.scale.set(this.k);
     this.scale.set(ONE.x);
     this.alpha = 1;
   }
@@ -85,10 +99,12 @@ export class Reel {
   private speed = 1;
   private left = 0;
   private end = -1;
-  private target: readonly Sym[] = [];
+  private target: readonly Sym[] | null = null;
+  private struck = false;
+  private stretch = 1;
   private top = 0;
   private cell = 1;
-  constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly on: { brake: (x: number) => void; stand: () => void }) {
+  constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly on: { hit: () => void; stand: () => void }) {
     this.write(0, start);
     for (let i = 0; i < CELLS; i++) {
       const c = new Cell();
@@ -122,12 +138,19 @@ export class Reel {
       const c = this.cells[i];
       c.y = this.top + (ROWS - i + f + 0.5) * this.cell;
       c.visible = f > 0 || (i > 0 && i <= ROWS);
-      if (c.visible) c.show(this.tape[Math.max(0, base + i - 1) % RING], this.fast, this.cell);
+      if (!c.visible) continue;
+      c.show(this.tape[Math.max(0, base + i - 1) % RING], this.fast, this.cell);
+      if (this.fast) c.pic.scale.y = c.pic.scale.x * this.stretch;
     }
   }
-  /** Off after `wait` s, to stand on `target` (the column from the top) when `step` is told to brake. */
-  start(target: readonly Sym[], wait: number): void {
+  /** what it will stand on (the column from the top); it runs until it is told */
+  aim(target: readonly Sym[]): void {
     this.target = target;
+  }
+  /** Off after `wait` s, to stand on its aim when `step` is told to brake. */
+  start(wait: number): void {
+    this.target = null;
+    this.struck = false;
     this.wait = wait;
     this.end = -1;
     this.t = this.ramp = 0;
@@ -154,6 +177,12 @@ export class Reel {
         this.t += dt;
         const u = (this.t * this.speed) / (this.left * R.brakeK);
         this.pos = u >= 1 ? this.end : this.end - this.left + this.left * outBack(u, R.over);
+        const H = R.squash, after = this.t - (R.hit * this.left * R.brakeK) / this.speed;
+        if (after >= 0 && !this.struck) {
+          this.struck = true;
+          this.on.hit();
+        }
+        this.dent(after >= 0 && u < 1 ? clamp01(1 - after / H.s) : 0);
         if (u >= 1) {
           this.phase = "still";
           // the numbers of the cells start over, the picture stays
@@ -166,14 +195,21 @@ export class Reel {
     }
     this.draw();
   }
+  /** the blow presses the symbols flat, `k` 1 to 0 */
+  private dent(k: number): void {
+    const H = R.squash;
+    for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + H.x * k, ONE.y - H.y * k);
+  }
   private run(dt: number, t: number, v: number, brake: number): void {
     this.ramp = Math.min(1, this.ramp + dt / R.upS);
     this.fast = this.ramp > R.smearFrom;
+    const S = R.stretch;
+    this.stretch = 1 + S.k * clamp01((v - S.from) / (S.to - S.from));
     this.pos += v * this.ramp * dt;
     const way = (v * R.brakeS) / R.brakeK;
     if (this.end < 0) {
       this.more(Math.floor(this.pos) + CELLS);
-      if (this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
+      if (!this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
       const n = Math.ceil(this.pos) + ROWS + 1;
       this.more(n - 1);
       this.write(n, this.target);
@@ -186,7 +222,6 @@ export class Reel {
     this.pos = this.end - this.left;
     this.speed = v;
     this.t = 0;
-    this.on.brake(this.x);
   }
   get still(): boolean {
     return this.phase === "still";

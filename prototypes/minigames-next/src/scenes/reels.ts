@@ -20,8 +20,9 @@ import { Machine } from "../games/reels/machine";
 import { dropParts, setUnit } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError } from "../services/api";
+import { gameLeft } from "../services/events";
 import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuy, reelsPaid, reelsPlay, reelsSold, reelsVideo } from "../services/reels";
+import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsSold, reelsVideo } from "../services/reels";
 import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
@@ -61,7 +62,7 @@ class Reels implements Scene {
     this.ground = new Sprite(Texture.WHITE);
     this.ground.tint = S.back;
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, price: reelsVideo, buy: (price) => this.buy(price),
+      acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: () => void openShop(), topup: () => void openTopup(), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       staged: (on) => (on ? this.staged() : popOverlay(STAGED)),
@@ -71,8 +72,8 @@ class Reels implements Scene {
   }
   /** Everything the theatre can show is drawn once where nobody sees it: its pictures and letters are on the graphics card. */
   private async warm(): Promise<void> {
-    const { sale, film, wind } = this.machine.stage, stand = new Container();
-    for (const c of [sale.root, sale.curtain, film, wind.words]) {
+    const { sale, film, wind, big, gears } = this.machine.stage, stand = new Container();
+    for (const c of [sale.root, sale.curtain, film, wind.words, big, gears.veil, gears.root]) {
       const p = c.parent!, at = p.getChildIndex(c);
       const hid: Container[] = [];
       const show = (n: Container): void => {
@@ -106,6 +107,8 @@ class Reels implements Scene {
     if (!this.built) return;
     this.built = false;
     popOverlay(STAGED);
+    this.machine.quit();
+    gameLeft("reels");
     this.acts.kill();
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
     dropParts();
@@ -161,7 +164,7 @@ class Reels implements Scene {
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, film: stage.film.visible, still: stage.reels.every((r) => r.still),
+      s: this.s, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, film: stage.film.visible, catch: stage.gears.on, big: stage.big.visible, still: stage.reels.every((r) => r.still),
       grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count,
     };
   }

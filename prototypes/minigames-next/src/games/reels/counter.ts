@@ -80,15 +80,17 @@ export class Counter extends Container {
     this.icons.video.visible = this.icons.key.visible = false;
     this.dirty = true;
   }
-  /** a gift instead of a sum, a glyph a cell */
+  /** a gift instead of a sum, a glyph a cell; said over another, only what differs falls in, and at once */
   say(glyphs: readonly Glyph[]): void {
+    const over = this.said && !this.icon;
     this.hush();
     this.roll.set(0);
     this.said = true;
     glyphs.forEach((g, k) => {
       const i = glyphs.length - 1 - k, s = this.slots[i], sign = SIGNS.indexOf(g);
-      s.drop = -C.dropGap * (k + 1);
-      s.glyph = sign >= 0 ? SIGN0 + sign : Number(g);
+      const glyph = sign >= 0 ? SIGN0 + sign : Number(g);
+      if (!over || !s.goal || s.glyph !== glyph) s.drop = over ? 0 : -C.dropGap * (k + 1);
+      s.glyph = glyph;
       if (g !== "video" && g !== "key") return;
       const pic = this.icons[g], w = pic.texture.width, h = pic.texture.height;
       s.glyph = -1;

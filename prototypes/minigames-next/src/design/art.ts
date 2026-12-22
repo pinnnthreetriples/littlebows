@@ -294,6 +294,7 @@ export const art = {
   rl_frag3: a("rl_frag3.png", "reels", 148), rl_frag4: a("rl_frag4.png", "reels", 148),
   rl_curtain: a("sc_curtain.webp", "reels", 210), rl_podium: a("sc_podium.webp", "reels", 320), rl_lamp: a("sc_spot_lamp.webp", "reels", 64), rl_beam: a("boot_beam.webp", "reels", 128),
   rl_rim: a("bt_rim_box.webp", "reels", 200),
+  rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 } satisfies Record<string, ArtDef>;
 

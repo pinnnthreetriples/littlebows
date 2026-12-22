@@ -1,13 +1,17 @@
 // The theatre of «Барабаны» put together: the paper reels, the arch with the counter, the console, and one layer of light over them all.
 // The pictures lie on one or two pages, so what stands under the lights is a draw call or two and the lights another. Placed once a layout.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
+import { haptic } from "../../core/telegram";
 import { reelsLook, type Sym } from "../../design/parts/reels";
 import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
+import { Big } from "./big";
 import { Bird } from "./bird";
+import { Catch } from "./catch";
 import { Counter } from "./counter";
 import { Desk, type ButtonName } from "./desk";
 import { Film } from "./film";
+import { Flock } from "./flock";
 import { WinLine } from "./line";
 import { bake, burst, down, middle, spr } from "./parts";
 import { Reel } from "./reel";
@@ -20,15 +24,18 @@ export interface StageHost {
   press: () => void; touch: () => void; button: (b: ButtonName) => void;
   /** a row of spins that the emerald would end */
   rowGoes: () => boolean;
+  /** the reel `i` has struck its place; three alike stand and the last one still runs */
+  hit: (i: number) => void; tense: () => void;
+  /** a tap on the big win */
+  hurry: () => void;
   key: () => void; buy: (price: number) => Promise<boolean>;
 }
 
 /** a flat rectangle: one white pixel stretched */
-function plain(color: number, a = 1): Sprite {
+function plain(color: number): Sprite {
   const s = middle(Texture.WHITE);
   s.anchor.set(0);
   s.tint = color;
-  s.alpha = a;
   return s;
 }
 
@@ -36,7 +43,6 @@ export class Stage {
   readonly root = new Container({ label: "reelsStage" });
   /** everything on the paper: it jumps when a reel lands */
   readonly field = new Container({ label: "field" });
-  readonly dusk = plain(R.win.dusk, 0);
   readonly shines: Sprite[];
   readonly lines: WinLine[];
   readonly reels: Reel[];
@@ -48,11 +54,17 @@ export class Stage {
   readonly wind: Wind;
   readonly film: Film;
   readonly sale: Sale;
+  readonly big: Big;
+  readonly gears: Catch;
+  readonly flock: Flock;
+  /** the light down the fourth reel while everything waits for it */
+  readonly beam: Sprite;
   readonly sparks = new Emitter(true);
   readonly coins = new Emitter();
   /** the arch's eight lamps, then the console's sixteen */
   readonly bulbs: Sprite[];
-  private readonly papers: Sprite[];
+  /** they go dark round a win */
+  readonly papers: Sprite[];
   private readonly rails: Sprite[];
   private readonly shade: Sprite;
   private readonly roof = plain(R.stage.back);
@@ -83,18 +95,21 @@ export class Stage {
       c.fillRect(0, 0, 4, P.shadeH);
     }, 1)); // not-look: units left off the picture's clear edge
     this.shade.anchor.set(0);
-    this.dusk.visible = false;
     this.shines = Array.from({ length: R.win.most }, () => {
       const s = spr("rl_glow");
       s.tint = R.win.glow.tint;
+      s.blendMode = "add";
       s.visible = false;
       return s;
     });
     this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
     this.birds = Array.from({ length: R.bird.most }, () => new Bird());
     this.spare = [...this.birds];
-    this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, { brake: (at) => this.thud(at), stand: () => this.wind.stand() }));
-    ground.addChild(...this.papers, this.dusk, ...this.lines, ...this.shines);
+    this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, { hit: () => {
+      this.thud(x, i);
+      on.hit(i);
+    }, stand: () => this.wind.stand() }));
+    ground.addChild(...this.papers, ...this.lines, ...this.shines);
     this.field.addChild(ground, cells, ...this.rails, this.shade);
 
     const top = spr("rl_top");
@@ -111,19 +126,26 @@ export class Stage {
     lights.addChild(this.archLights, this.desk.lights, ...this.lines.map((l) => l.head));
     this.wind = new Wind({
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, bulbs: this.bulbs, arch: covers, over, lights,
-      shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes,
+      shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
     });
-    lights.addChild(this.sparks);
+    this.beam = spr("rl_glow", R.cols[ROWS - 1]);
+    this.beam.tint = R.wind.tense.beam.tint;
+    this.beam.blendMode = "add";
+    this.beam.alpha = 0;
+    lights.addChild(this.beam, this.sparks);
+    this.flock = new Flock(this.sparks);
+    this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
+    this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, key: on.key });
     this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price) });
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.sale.root, this.sale.curtain, arch, this.low, lights, this.coins);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.low, this.gears.root, this.coins, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.wind.steps(), ...this.sale.steps(), () => this.film.warm()];
+    return [...this.wind.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), () => this.film.warm()];
   }
   /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch */
   place(h: number, foot: number, over: number): void {
@@ -135,8 +157,6 @@ export class Stage {
       s.y = top - P.above;
       s.height = low - s.y;
     }
-    this.dusk.position.set(0, top - P.above);
-    this.dusk.setSize(W, low - this.dusk.y);
     this.shade.y = top - P.shadeUp;
     this.shade.setSize(W, this.deskY + P.shadeDown - top);
     for (const r of this.reels) r.place(top, this.cell);
@@ -147,13 +167,24 @@ export class Stage {
     this.foot.height = foot + 1;
     this.wind.place(top, this.deskY + C.over - top);
     this.sale.place(top, this.deskY);
+    this.big.place(top, this.deskY + C.over);
+    this.gears.place(top, this.deskY, h);
+    const B = R.wind.tense.beam;
+    this.beam.y = (top + this.deskY) / 2;
+    this.beam.scale.set(B.w, (this.deskY - top) * B.h);
   }
   shake(y: number, s: number): void {
     this.acts.fromTo(this.field, { y }, { y: 0, duration: s, overwrite: true });
   }
-  private thud(x: number): void {
-    const T = R.reel;
-    this.shake(T.thud.y, T.thud.s);
+  /** where the wallet's star stands */
+  get wallet(): { x: number; y: number } {
+    const [x, y] = R.console.icons.star, k = R.console.k;
+    return { x: x * k, y: this.deskY + y * k };
+  }
+  private thud(x: number, i: number): void {
+    const T = R.reel, last = i === ROWS - 1;
+    haptic(last ? "land" : "press");
+    this.shake(last ? T.thud.last : T.thud.y, T.thud.s);
     burst(this.sparks, x, R.top + ROWS * this.cell - T.thudUp, T.thudSparks);
   }
 }
