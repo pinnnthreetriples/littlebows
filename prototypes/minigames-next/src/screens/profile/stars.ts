@@ -10,7 +10,7 @@ import gsap from "gsap";
 import { Container, Rectangle } from "pixi.js";
 import { profileLook } from "../../design/parts/profile";
 import { sheetsLook } from "../../design/parts/sheets";
-import { ease, palette } from "../../design/tokens";
+import { ease, legible, palette } from "../../design/tokens";
 import { BoxedLight } from "../../fx/boxedLight";
 import { glow, rays } from "../../fx/textures";
 import { DAY, getWithdraw, type Wallet } from "../../services/game";
@@ -111,7 +111,10 @@ function way(icon: (w: number) => Container, tap: () => void): Way {
       cap.text = text;
     },
     tick(t) {
-      if (go) tag.scale.set(T.from + (T.to - T.from) * unit(t, M.twinkle.period));
+      if (!go) return;
+      // the breath never takes the word under the smallest text (a word set smaller to fit a narrow chip stands at it)
+      const from = Math.max(T.from, legible.px / word.style.size);
+      tag.scale.set(from + (T.to - from) * unit(t, M.twinkle.period));
     },
   };
 }
