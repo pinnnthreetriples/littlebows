@@ -18,7 +18,8 @@ export const sheetsLook = {
     gap: { funnel: 10, home: 12 },
     /** on a screen lower than `under` the lines stand closer: the same room above the first line and between them */
     tight: { under: 560, padTop: space[3], gap: 6 },
-    dim: { funnel: 0.74, home: 0.72 },
+    /** `light`: the home's two gifts (owner 2026-12-22: «затемнения позади экрана лёгкие») */
+    dim: { funnel: 0.74, home: 0.72, light: 0.5 },
     /** the ribbon: its pivot on the 362 × 140 holder, its top (from the panel's inside) and its size; on a screen narrower
      *  than the holder (`w`) at that size it shrinks to stand `side` off the screen's edges (at 320 its tails were cut) */
     ribbon: { pivotX: 181, pivotY: 42, top: -110, scale: 0.96, w: 362, side: 6 },
@@ -179,6 +180,26 @@ export const sheetsLook = {
     /** «ВЫИГРАЙ ВИДЕО» over the video (its middle `y` in the block); `fit`: its share of the inner width */
     words: { y: 18, fit: 0.92 },
     glints: [{ size: 30, x: 0.14, y: 0.42, lag: 0 }, { size: 24, x: 0.86, y: 0.3, lag: -1.1 }, { size: 22, x: 0.78, y: 0.86, lag: -1.9 }],
+    cta: { ...cta.main, top: 0, bottom: -8 },
+  },
+
+  // ---- the home's saving cards: the super prize, full access (screens/sheets/prize.ts) ----
+  prize: {
+    /** the picture's block; on a low screen it shrinks down to `min` of its size */
+    h: 190, min: 0.3,
+    rays: { size: 330, alpha: 0.5, spin: time.turn2 },
+    halo: { size: 300, base: 0.98, amp: 0.08, period: time.loop7 },
+    /** the open chest: its size, its middle under the block's; `born`: seconds since it opened when first seen */
+    chest: { size: 190, y: 14, born: 3, maxDt: 0.1 },
+    /** the videos behind the lock, back to front: x, y, width, lean; each floats in turn */
+    fan: {
+      at: [[-98, 6, 84, -20], [98, 6, 84, 20], [-54, -26, 100, -10], [54, -26, 100, 10], [0, -22, 122, 0]],
+      period: time.loop5, lag: 0.45, rise: 4, sway: 2,
+    },
+    /** the lock over the videos: how much bigger than on the card, its top; `open`: where its shackle stands once open */
+    lock: { k: 2.1, y: 0, open: { x: 9, y: -7, deg: 24 } },
+    glints: [{ size: 30, x: -0.4, y: -0.3, lag: 0 }, { size: 24, x: 0.42, y: -0.16, lag: -1.1 }, { size: 22, x: 0.32, y: 0.4, lag: -1.9 }],
+    big: { h: 38, fit: 0.96 },
     cta: { ...cta.main, top: 0, bottom: -8 },
   },
 

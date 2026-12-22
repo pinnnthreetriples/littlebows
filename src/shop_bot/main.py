@@ -1,16 +1,16 @@
 import asyncio
 import logging
 import time
-from collections.abc import Coroutine
+from collections.abc import Awaitable, Callable
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any
 
 import sentry_sdk
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage
+from aiogram.utils.backoff import Backoff, BackoffConfig
 from aiogram.utils.token import TokenValidationError, extract_bot_id
 
 from shop_bot import analytics, sentry
@@ -23,13 +23,14 @@ from shop_bot.handlers.admin import broadcast_send
 from shop_bot.handlers.stars import build_stars_router
 from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.middlewares.pings import PingCleanup
-from shop_bot.redact import RedactTokens
+from shop_bot.redact import RedactTokens, mask
 from shop_bot.repos.uow import Uow
 from shop_bot.services import bot_api
 from shop_bot.services.commands import refresh_menus
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notices.ticker import run_ticker
+from shop_bot.services.notify import to_admins
 from shop_bot.services.peek_queue import run_peeks
 from shop_bot.services.seed import seed
 from shop_bot.services.stars_bot import PREVIOUS, StarsBot, resume_previous
@@ -40,6 +41,9 @@ from shop_bot.webapp.server import start_webapp
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 NO_ADMINS = "ADMIN_IDS в .env пуст: укажите свой Telegram ID (несколько — через запятую)."
+# Seconds between the tries of a Stars bot Telegram does not answer at its start.
+STARS_RETRY = BackoffConfig(min_delay=2, max_delay=60, factor=2, jitter=0.1)
+STARS_ALERT_AFTER = 6  # tries (about a minute) before the admins are told
 logger = logging.getLogger(__name__)
 
 
@@ -83,6 +87,27 @@ def build_stars_dispatcher(
     return dp
 
 
+async def reach_stars(bot: Bot, tell: Callable[[str], Awaitable[object]]) -> None:
+    """Returns once Telegram has answered for the Stars bot. aiogram asks getMe before its polling
+    and only once: a single failure there ended the polling until the next restart of the shop."""
+    backoff = Backoff(STARS_RETRY)
+    while True:
+        try:
+            await bot.me()  # remembered by the bot: the polling does not ask again
+        except TelegramAPIError as error:
+            logger.warning("The Stars bot is not listening yet, trying again: %s", error)
+            await backoff.asleep()
+            if backoff.counter == STARS_ALERT_AFTER:
+                await tell(
+                    "⚠️ Бот для оплаты звёздами не запустился: оплатить звёздами сейчас нельзя. "
+                    f"Бот пробует снова сам. Ответ Telegram: {mask(str(error))}"
+                )
+        else:
+            break
+    if backoff.counter >= STARS_ALERT_AFTER:
+        await tell("✅ Бот для оплаты звёздами снова принимает оплату.")
+
+
 async def poll_stars(dp: Dispatcher, bot: Bot) -> None:
     # Signals stay with the shop dispatcher; this polling is cancelled when the shop one stops.
     try:
@@ -94,8 +119,19 @@ async def poll_stars(dp: Dispatcher, bot: Bot) -> None:
 def build_stars(config: Settings, sessionmaker, shop_bot: Bot) -> StarsBot:
     """The holder of the Stars bot; each bot it gets listens through a dispatcher of its own."""
 
-    def poll(bot: Bot) -> Coroutine[Any, Any, None]:
-        return poll_stars(build_stars_dispatcher(config, sessionmaker, shop_bot, stars), bot)
+    async def tell(text: str) -> None:
+        async with sessionmaker() as session:
+            await to_admins(Uow(session), shop_bot, config, text)
+
+    async def poll(bot: Bot) -> None:
+        stars.silent.add(bot.id)
+        try:
+            await reach_stars(bot, tell)
+            stars.silent.discard(bot.id)
+            await poll_stars(build_stars_dispatcher(config, sessionmaker, shop_bot, stars), bot)
+        finally:
+            stars.silent.discard(bot.id)
+            await bot.session.close()  # the polling closes it, a stop before the polling did not
 
     stars = StarsBot(poll)
     return stars

@@ -25,6 +25,8 @@ test("five chests in a row", async ({ page }) => {
     await page.waitForTimeout(1200);
   };
   await round();
+  // the home, seen for the first time here, makes its two gift windows ahead (screens/sheets/prize.ts), once: counted from then on
+  await expect.poll(async () => ((await hook(page, "prizes")) as { made: boolean } | undefined)?.made, { timeout: 30_000 }).toBe(true);
   const gc1 = () => page.evaluate(() => (globalThis as unknown as { gc?: () => void }).gc?.());
   const gc = async () => {
     await gc1();
