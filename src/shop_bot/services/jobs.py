@@ -16,6 +16,7 @@ from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.games.sale import expire as expire_sales
 from shop_bot.services.games.withdraw_notice import send_notices as send_withdraw_notices
 from shop_bot.services.lifetime import deadline, utc_now
+from shop_bot.services.menu_keys import restore as restore_menus
 from shop_bot.services.newbie_pings import run_pings
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
@@ -120,6 +121,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await uow.play_stats.forget_events(utc_now())
         await uow.commit()
         await start_repeats(uow, bot, maker, config)
+        await restore_menus(uow, bot, config)
 
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
