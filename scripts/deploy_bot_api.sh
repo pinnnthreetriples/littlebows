@@ -11,7 +11,9 @@
 # and nothing is downloaded when the server already has that hash.
 set -euo pipefail
 
-HOST="${SHOPBOT_HOST:-root@144.31.102.56}"
+# The server's address is not in the repository: it is in this clone's git config.
+HOST="${SHOPBOT_HOST:-$(git config littlebows.host || true)}"
+: "${HOST:?set it once: git config littlebows.host root@<address>}"
 KEY="${SHOPBOT_KEY:-$HOME/.ssh/gosputin_vps}"
 REPO="pinnnthreetriples/littlebows"
 sha=${1:?usage: deploy_bot_api.sh <sha>}

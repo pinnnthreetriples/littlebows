@@ -4,7 +4,7 @@
 import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { admin, GIFT_VIDEOS_MAX, NEW_SECTOR, ROOM_PATH, wording, type RoomState } from "../../services/admin";
-import { toast } from "../../ui/dom/toast";
+import { notice } from "../../ui/notice";
 import { label } from "../../ui/pixi/kit";
 import { askNumber, askSure } from "./ask";
 import { one, pct } from "./fmt";
@@ -71,7 +71,7 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
       // the server's answer is the saved state (it may have normalised something)
       d = draftOf(await admin<RoomState>("PUT", ROOM_PATH, d));
       saved = JSON.stringify(d);
-      toast(tk("editor.saved"));
+      notice("done", tk("editor.saved"));
     } catch (e) {
       err = wording(e);
     } finally {

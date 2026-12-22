@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import Order, User
+from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import sale
 from shop_bot.services.lifetime import utc_now
@@ -33,6 +34,7 @@ async def _game(
         uow = Uow(session)
         prize = await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=25)
         prize.coupon = coupon
+        await uow.settings.set("game_streak_bonus_enabled", "0")  # its stars are not counted here
         await uow.commit()
     return game_id, tier_id
 
@@ -51,6 +53,13 @@ async def _act(
 ) -> ClientResponse:
     body = {"play_id": play_id, "action": action, "chest": chest}
     return await web.post("/api/play/sale", headers=auth(user), json=body)
+
+
+async def _kept(maker: async_sessionmaker) -> int:
+    """How many videos wait in the queue until they are bought."""
+    async with maker() as session:
+        kept = VideoDelivery.next_attempt_at == sale.NEVER
+        return len(list(await session.scalars(select(VideoDelivery.id).where(kept))))
 
 
 async def _row(maker: async_sessionmaker, play_id: int) -> SaleChest:
@@ -246,3 +255,21 @@ async def test_the_coupon_when_chests_cannot_be_offered(
     assert (body["coupon"], "sale" in body) == (True, False)
     assert body["product_name"] == "Купон 25%"
     assert body["offer"]["percent"] == 25 and await _orders(sessionmaker) == []
+
+
+async def test_the_offered_videos_stay_until_bought(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    game_id, tier_id = await _game(sessionmaker, links=0)
+    async with sessionmaker() as session:  # the channel's videos: only they go through the queue
+        links = [f"https://t.me/c/1234567890/{n}" for n in range(40, 50)]
+        await Uow(session).videos.add_links(links)
+        await session.commit()
+    resp = await play(web, game_id, tier_id, "sale-req-0001", deck=True)
+    body = await resp.json()
+    held = (await _row(sessionmaker, body["play_id"])).order_id
+    shown = await web.post("/api/play/shown", headers=auth(), json={"order_id": held})
+    assert shown.status == 200 and await _kept(sessionmaker) == 3
+    await give(sessionmaker, stars=1000)
+    assert (await _act(web, body["play_id"], "all")).status == 200
+    assert await _kept(sessionmaker) == 0

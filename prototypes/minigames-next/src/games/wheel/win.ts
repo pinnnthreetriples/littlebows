@@ -21,12 +21,14 @@ import { onFrame } from "../../core/loop";
 import { layout } from "../../core/viewport";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
-import { shine, slam, stamp } from "../../ui/pixi/letters";
+import { slam, stamp } from "../../ui/pixi/letters";
 import { getOffer, getWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig, fineStep, fineSteps } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
 import { winLook as W } from "../../design/parts/win";
+import { sheenLook } from "../../design/parts/sheen";
+import { Sheen } from "../../ui/pixi/sheen";
 import { canvasSource } from "../../ui/pixi/canvasSource";
 const LK = W.draw;
 
@@ -67,6 +69,12 @@ export class WinWindow {
   private buttons: LampButton[] = [];
   /** the discount window's rows: timer, quantity chips, prices */
   private disc: DiscountRows | null = null;
+  /** the videos picked in the coupon's window (the action «buy») */
+  get count(): number {
+    return this.disc?.pick ?? 0;
+  }
+  /** the running light over the prize's word, once it stands */
+  private valueLight: Sheen | null = null;
   private tl = gsap.timeline();
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
@@ -162,7 +170,7 @@ export class WinWindow {
     }
     // ribbon
     // the ribbon says what was won (not how rare it is)
-    this.ribbon = new Ribbon(titleOf(p), tone);
+    this.ribbon = new Ribbon(titleOf(p), tone, 1, this.stage);
     this.ribbon.position.set(W.layout.ribbon.x, this.ribbonY);
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
@@ -204,12 +212,12 @@ export class WinWindow {
     // value
     if (!this.miss) {
       const text = valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0));
-      this.value = add(new Sticker({ text, ...VALUE }), W.layout.valueH);
+      this.value = add(new Sticker({ text, ...VALUE, shown: this.stage }), W.layout.valueH);
       this.value.alpha = 0;
       // the count-up's numbers are drawn ahead, one per frame, while the window charges
       if (p.kind !== "discount") {
         const ks = [...new Set(countSteps(p.n))];
-        this.stops.push(warmStickers(VALUE, ks.map((k) => valueText(p, k)), onFrame));
+        this.stops.push(warmStickers({ ...VALUE, shown: this.stage }, ks.map((k) => valueText(p, k)), onFrame));
       }
     }
     const lines: Container[] = [];
@@ -498,7 +506,7 @@ export class WinWindow {
         }, t0 + V.count.at);
         tD = t0 + Math.max(0, V.count.at + (n > 1 ? G.count : V.count.single) + V.wait.tail - V.wait.drop);
       }
-      tl.call(() => void this.loops.push(shine(v, { delay: V.shine.delay, rest: V.shine.rest, each: V.shine.each, lift: V.shine.lift })), [], tD + V.shine.at);
+      tl.call(() => void (this.valueLight = new Sheen(this.t0 + sheenLook.word).word(v)), [], tD + V.lightAt);
     } else tD = t0 + G.hold;
     const lines = (this.body as Container & { lines?: Container[] }).lines ?? [];
     const LN = M.lines;
@@ -630,6 +638,7 @@ export class WinWindow {
     this.ribbon.update(tt);
     for (const b of this.buttons) b.update(tt);
     this.disc?.update(tt);
+    this.valueLight?.tick(tt);
   }
 
   close(a: WinAction): void {
@@ -723,8 +732,8 @@ export function winAhead(info: WinInfo, stage: number): (() => void)[] {
   return [
     () => void roundRays(raysArt[toneOf(p)]), () => void roundRays("winrays"),
     ...fineSteps(rigOf(p), heroFine(p, stage)),
-    () => gone(new Ribbon(titleOf(p), toneOf(p))),
-    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ text: valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0)), ...VALUE }))]),
+    () => gone(new Ribbon(titleOf(p), toneOf(p), 1, stage)),
+    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ text: valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0)), ...VALUE, shown: stage }))]),
     ...(p.kind === "video" || isSale(p) ? [() => gone(label(tr(p.kind === "video" ? "win.videosWait" : "win.saleWait"), "good", { shown: stage }))] : [() => gone(sharpPic("cx_base", W.layout.close.base)), () => gone(sharpPic("cx_x", W.layout.close.cross))]),
     ...(p.kind === "ticket" || p.kind === "stars" ? [() => gone(totalRow(info, stage))] : []),
     ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),

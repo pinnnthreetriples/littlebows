@@ -58,7 +58,7 @@ from shop_bot.services.games.reels.view import reels_json
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
-from shop_bot.services.games.streak import days_of
+from shop_bot.services.games.streak import days_of, gift_json
 from shop_bot.services.games.tries import terms_of
 from shop_bot.services.games.wallet import CUSTOM_MAX, CUSTOM_MIN, PACKS_KEY, packs_of
 from shop_bot.services.games.wins_feed import wins_feed
@@ -230,7 +230,7 @@ async def play_json(
     uow: Uow, result: PlayResult, now: datetime | None = None, new_game: bool = False
 ) -> dict[str, Any]:
     """The API body of a play; the same for the play itself and for every replay of it. Only while
-    the new game is open to the player (`new_game`) it adds `sector`, `stars_balance`,
+    the new game is open to the player (`new_game`) it adds `sector`, `stars_balance`, `keys`,
     `gifts_spent` and `price_stars`, and a deck still waiting for the player's choice (`now` is UTC) adds `held`
     and its `cards` — or, for the newbie's chests (chests.py), `chests` (count, price, left) and
     no cards. A discount's chests while they are offered add `sale` (sale.py `sale_json`). A spin of
@@ -240,8 +240,7 @@ async def play_json(
         raise LookupError(f"play {result.play_id} is gone")
     name, rarity = await prize_of(uow, play)
     user = await uow.users.get(play.user_id)
-    day = play.day if result.streak else None
-    streak_days = await days_of(uow, play.user_id, day) if day else 0
+    streak_days = await days_of(uow, play.user_id, play.day) if result.gift and play.day else 0
     body: dict[str, Any] = {
         "play_id": play.id,
         "prize_id": play.prize_id,
@@ -259,12 +258,13 @@ async def play_json(
         "rarity": rarity,
         "params": dict(result.params),
         "streak_bonus": result.streak,  # bonus tries the daily streak gave; 0: none
-        "streak_days": streak_days,  # the streak that gave them
+        "streak_days": streak_days,  # the streak that gave them, or its other gift
     }
     if not new_game:
         return body
+    body["streak_gift"] = gift_json(result.gift, play.created_at, utc_now())
     body["sector"] = await sector_index(uow, play)  # won.SECTOR_GAMES; null: the dice
-    body["stars_balance"] = user.game_stars if user else 0
+    body["stars_balance"], body["keys"] = (user.game_stars, user.game_keys) if user else (0, 0)
     body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)
     body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars
     now = now or utc_now()

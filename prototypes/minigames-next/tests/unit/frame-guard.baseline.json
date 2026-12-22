@@ -15,9 +15,6 @@
   "games/chest/trio.ts:onFrame#1": {
    "closure": 3
   },
-  "games/sapper/coach.ts:update#1": {
-   "alloc": 1
-  },
   "games/wheel/discount.ts:update#1": {
    "alloc": 1
   },
@@ -55,9 +52,6 @@
    "closure": 1
   },
   "screens/sheets/topupOwn.ts:tick#1": {
-   "alloc": 1
-  },
-  "ui/intro/intro.ts:frame#1": {
    "alloc": 1
   },
   "ui/intro/stars.ts:update#1": {

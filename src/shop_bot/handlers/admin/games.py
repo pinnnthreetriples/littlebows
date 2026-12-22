@@ -1,5 +1,5 @@
 """«🍀 Зона удачи»: the games, the price of a try (the same for every game), the reminder (switch and
-hour), the daily streak's bonus try, and a game's card with its prizes (a wheel sector is a prize: its videos, weight and chance)."""
+hour), the daily streak's gifts, and a game's card with its prizes (a wheel sector is a prize: its videos, weight and chance)."""
 
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -59,7 +59,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
         [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
         [cb(f"🕚 Время напоминания: с {hour}:00", game_cb("remind_hour"))],
-        [cb(f"🔥 Попытка за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
+        [cb(f"🔥 Подарки за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
         [cb(f"🎡 Игра для всех: {'вкл' if fresh else 'выкл'}", game_cb("new_game"))],
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
@@ -91,8 +91,8 @@ async def _streak_line(ctx: Ctx) -> str:
     week_ago = Moment.at(datetime.now(UTC), ctx.config.tz).week_ago
     s = await streak.stats(ctx.uow, day_of(local_now(ctx.config)), week_ago)
     return (
-        "🔥 Кто играет бесплатно несколько дней подряд, получает +1 попытку на 3-й и 7-й день "
-        "серии, дальше так же каждые 7 дней (10-й, 14-й …). "
+        "🔥 Кто играет бесплатно несколько дней подряд, каждый день получает подарок: 10 звёзд, "
+        "15 звёзд, попытка, купон 25%, попытка, 25 звёзд, ключ, дальше по кругу. "
         f"Серия от {streak.ACTIVE} дней сейчас у игроков: {s.active}; попыток за серии за 7 дней: "
         f"{s.tries}."
     )

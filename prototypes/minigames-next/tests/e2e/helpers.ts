@@ -56,6 +56,11 @@ export function clashes(t: TextReport[]): string[] {
 /** Goes to the home's night slide (the secret room's door, a swipe from the day wheel) and gives the door's lock on the
  * screen: tapping the door with a key takes the way in. */
 export async function nightSpot(page: Page): Promise<{ x: number; y: number }> {
+  // the slide is built a moment after the home shows: asked before that, the hook has nothing to move
+  await page.waitForFunction(() => {
+    const r = (window as unknown as { __probe: { hook(n: string): { doorLock: unknown } | undefined } }).__probe.hook("homeRects");
+    return !!r?.doorLock;
+  }, null, { timeout: 30_000 });
   await probe(page, "hook", "homeSlideTo", 1);
   await page.waitForFunction(() => {
     const s = (window as unknown as { __probe: { hook(n: string): { p: number; slide: number } | undefined } }).__probe.hook("homeSlide");

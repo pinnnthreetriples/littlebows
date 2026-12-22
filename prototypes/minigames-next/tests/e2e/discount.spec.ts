@@ -53,6 +53,9 @@ for (const [w, h] of SIZES)
   test(`plate look ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     const errors = await open(page, "q=low&keys=2&disc=50");
+    // the tag swings: its box is measured at the moment it hangs straight
+    await probe(page, "freeze", Math.round(homeLook.offerBar.tagPeriod * 13 * 1000));
+    await page.waitForTimeout(400);
     const r = await rects(page);
     const p = r.plateParts!;
     expect(p, "the plate's parts").toBeTruthy();
@@ -108,13 +111,14 @@ for (const [w, h] of SIZES)
       expect(errors, "page errors").toEqual([]);
     });
 
+// (the coupon's window, `&coupon`: a plain discount comes as three chests, with no prices in the win window)
 // Prices in the Mini App are in stars (owner 2026-12-16): the window of a won discount shows the shop's price of the picked
 // count (the demo's 80 ★ a video, 3 picked) struck out and with the discount taken off, and no dollar sign anywhere.
 for (const [w, h] of [[320, 480], [390, 844]] as const)
   test(`the discount window's prices are in stars ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     // ?show opens the window without a spin (no win is credited): the 20 % is given as held, so the window has its price
-    expect(await open(page, "q=low&show=2&to=2&disc=20")).toEqual([]);
+    expect(await open(page, "q=low&show=2&to=2&disc=20&coupon")).toEqual([]);
     await expect.poll(async () => !!find(await texts(page), /^КУПИТЬ$/), { timeout: 30_000 }).toBe(true);
     await page.waitForTimeout(3500);
     const t = (await texts(page)).filter((x) => !x.off);
@@ -189,10 +193,10 @@ async function spinHome(page: Page, atWin?: () => Promise<void>): Promise<void> 
 }
 
 for (const [had, won, shown] of [[10, 20, 20], [50, 20, 50], [0, 20, 20]] as const)
-  test(`a ${won}% discount won on the wheel, ${had}% held → the plate says ${shown}%`, async ({ page }) => {
+  test(`a ${won}% coupon won on the wheel, ${had}% held → the plate says ${shown}%`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    // the demo's sector 2 gives 20 % off
-    const errors = await open(page, `q=low&tr=5&to=2&disc=${had}`);
+    // the demo's sector 2 gives 20 % off, here as the coupon: only that one is kept and shown on the plate
+    const errors = await open(page, `q=low&tr=5&to=2&disc=${had}&coupon`);
     // the win window: with a bigger discount in hand the prices are that one's, and the row over the counts says so
     const row = shown > won ? `ЦЕНЫ С ТВОЕЙ −${shown}%` : "СКОЛЬКО ВИДЕО?";
     await spinHome(page, () => expect.poll(async () => !!(await texts(page)).find((x) => x.text === row), { timeout: 10_000 }).toBe(true));

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.games import GamePlay
 from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
+from shop_bot.services.games import streak
 from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.games.wins_feed import wins_feed
@@ -225,3 +226,21 @@ async def test_nothing_to_win_is_a_refusal_of_its_own(
     await shop(sessionmaker, prize("videos", 1), links=0)
     assert (await spin(web, "reel-0001"))[0] == 400
     assert await _refused(sessionmaker) == {"nothing_to_win": 1}
+
+
+async def test_a_spin_brings_the_daily_streaks_coupon_with_its_offer(
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    new_game_on: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await shop(sessionmaker, prize("stars", 7))
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.settings.set("game_streak_bonus_enabled", "1")
+        await uow.commit()
+    monkeypatch.setattr(streak, "ROUND", (streak.Gift(streak.COUPON_GIFT, 25),))
+    _, body = await spin(web, "reel-0001")
+    assert (body["streak_gift"]["kind"], body["streak_gift"]["amount"]) == ("coupon", 25)
+    assert body["reels"]["kind"] == "stars" and body["offer"]["percent"] == 25
+    assert (await spin(web, "reel-0002"))[1]["streak_gift"] is None  # once a day

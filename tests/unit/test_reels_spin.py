@@ -156,9 +156,14 @@ async def test_the_streak_is_given_for_the_free_spin(uow: Uow) -> None:
     await setup(uow, prize("empty", 0))
     await uow.settings.set("game_streak_bonus_enabled", "1")
     await uow.commit()
-    streaks = [(await run(uow, str(n), now=NOW + timedelta(days=n))).streak for n in range(3)]
-    assert streaks == [0, 0, 1]
-    assert (await player(uow)).bonus_tries == 1
+    spins = [await run(uow, str(n), now=NOW + timedelta(days=n)) for n in range(4)]
+    assert [made.streak for made in spins] == [0, 0, 1, 0]
+    user = await player(uow)
+    assert (user.bonus_tries, user.game_stars, user.game_stars_out) == (1, 10 + 15, 0)
+    plays = [await uow.games.play_by_id(made.play_id) for made in spins]
+    assert [play.streak_gift for play in plays if play] == ["stars", "stars", "try", "coupon"]
+    codes = await uow.discounts.won_codes(USER, NOW.replace(tzinfo=None) + timedelta(days=3))
+    assert [code.percent for code in codes] == [25]
 
 
 async def test_a_failing_giver_rolls_everything_back(

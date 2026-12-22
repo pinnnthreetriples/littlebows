@@ -32,6 +32,7 @@ from shop_bot.services.games.play import result_of
 from shop_bot.services.games.reels.draw import EMPTY
 from shop_bot.services.games.reels.spin import NothingToWin, SpinResult, playable, spin
 from shop_bot.services.games.spend import NoStars, NoTries, PriceChanged
+from shop_bot.services.games.streak import coupon_of
 from shop_bot.services.games.view import play_json
 from shop_bot.services.i18n import t
 from shop_bot.services.throttle import cooldown
@@ -139,7 +140,9 @@ async def _answer(request: web.Request, result: SpinResult) -> dict[str, Any]:
     coupon = play.discount_pct if play.coupon else 0
     if coupon and not result.replayed:
         _announce_later(request, user_id, play.id)
-    body = await play_json(uow, await result_of(uow, play), new_game=True)
+    made = await result_of(uow, play)
+    body = await play_json(uow, made, new_game=True)
+    coupon = coupon or coupon_of(made.gift)  # the daily streak's gift may be one too
     body["offer"] = await _offer(request, play.id, coupon) if coupon else None
     return body
 

@@ -101,7 +101,7 @@ export class Deck {
   private waiting = false;
   private hand: Sprite | null = null;
   private handTl: gsap.core.Timeline | null = null;
-  private drag: { card: VideoCard; x0: number; y0: number; home: { x: number; y: number }; dx: number; hist: { t: number; x: number }[] } | null = null;
+  private drag: { card: VideoCard; x0: number; y0: number; home: { x: number; y: number }; dx: number; from: number; hist: { t: number; x: number }[] } | null = null;
   private touched = false;
   /** ids of the sold cards (now and before a reload), for the server */
   readonly soldIds: number[] = [];
@@ -304,7 +304,7 @@ export class Deck {
     this.calm(c);
     gsap.killTweensOf(c);
     const home = this.slot(0);
-    this.drag = { card: c, x0: p.x - (c.x - home.x), y0: p.y - (c.y - home.y), home: { x: home.x, y: home.y }, dx: c.x - home.x, hist: [{ t: stamp(e), x: p.x }] };
+    this.drag = { card: c, x0: p.x - (c.x - home.x), y0: p.y - (c.y - home.y), home: { x: home.x, y: home.y }, dx: c.x - home.x, from: p.x, hist: [{ t: stamp(e), x: p.x }] };
     // the browser took the finger away: the card goes back, nothing is decided
     onCancel(e.pointerId, () => this.env.run(() => this.cancel(i)));
   }
@@ -334,7 +334,7 @@ export class Deck {
     if (!d || this.cards[i] !== d.card) return;
     this.move(i, e);
     this.drag = null;
-    const kind = release(d.dx, d.hist);
+    const kind = release(d.dx, d.hist, this.fan.toLocal(e.global).x - d.from);
     if (kind) return this.decide(kind);
     this.goBack(d);
     // a tap (the finger hardly moved): the piece plays again

@@ -56,8 +56,11 @@ export interface StickerOpts {
    *  letters in `fit` (design/tokens.ts `legible`: under 12 px on the screen, or squeezed too hard) */
   short?: string;
   /** the scale its part is drawn at on the screen (under 1 on a small window): for that rule, and the letters grow back
-   *  to it when their role's own size would show smaller */
+   *  to it when their role's own size would show smaller. The letters are drawn at the size they have there (as a label's,
+   *  ui/pixi/kit.ts): drawn for a 390 px stage and stretched to a bigger window, they were soft (owner 2026-12-22) */
   shown?: number;
+  /** drawn this many times bigger than its own units where that is not `shown` (a part that grows on its way) */
+  bake?: number;
   /** the letters grow by it: a ribbon's title (its part is drawn smaller than 1 by design), a sign on a grown button */
   zoom?: number;
   /** one sprite per letter (ignored for right-to-left scripts) */
@@ -187,6 +190,8 @@ export class Sticker extends Container {
   parts: Sprite[] = [];
   /** glowing twins (hidden until an effect shows them), drawn after all parts so they batch together */
   hots: Sprite[] = [];
+  /** the running light over the letters (ui/pixi/sheen.ts `word`): cut to these very letters, it goes with them */
+  light: Container | null = null;
   textWidth = 0;
   textHeight = 0;
   private source: CanvasSource | null = null;
@@ -263,13 +268,18 @@ export class Sticker extends Container {
     const rtl = isRtlText(text);
     const split = !!this.opts.letters && !rtl && [...text].length > 1;
     const cells = split ? [...text] : [text];
+    // letters at least as fine as the screen (on Low the art's pages are coarser than the screen)
+    const res = Math.max(ATLAS_RES, textRes);
+    // `b` px of its picture in one of its own; its pieces are whole pixels of the picture
+    const b = this.opts.bake ?? shown, q = b === 1 ? 1 : b * res;
     const pad = Math.ceil(s.sw + s.depth + S.padExtra);
-    const h = Math.ceil(s.size * S.heightK + pad * 2);
+    const h = Math.ceil((s.size * S.heightK + pad * 2) * q) / q;
     const by = pad + s.size * S.baselineK;
-    const widths = cells.map((ch) => Math.ceil(width(ch, s.size, split ? 0 : s.track, s)) + pad * 2);
+    const widths = cells.map((ch) => Math.ceil((width(ch, s.size, split ? 0 : s.track, s) + pad * 2) * q) / q);
     const W = widths.reduce((a, b) => a + b, 0);
     const rows = this.opts.hot ? 2 : 1;
     const draw = (c: CanvasRenderingContext2D) => {
+      c.scale(b, b);
       let x0 = 0;
       for (let i = 0; i < cells.length; i++) {
         if (cells[i].trim()) {
@@ -282,15 +292,13 @@ export class Sticker extends Container {
     };
     let src: CanvasSource;
     let ox = 0, oy = 0;
-    const key = `${text}|${JSON.stringify(s)}|${split}|${rows}`;
+    const key = `${text}|${JSON.stringify(s)}|${split}|${rows}|${b}`;
     // already in the atlas (drawn before, or warmed up ahead with warmStickers) → free; else atlas while the text is
     // still settling, own canvas once it keeps changing
-    // letters at least as fine as the screen (on Low the art's pages are coarser than the screen)
-    const res = Math.max(ATLAS_RES, textRes);
-    if (!this.opts.own && (shared.has(key) || (this.changes < LIVE_AFTER && atlasFits(W, h * rows, res)))) {
+    if (!this.opts.own && (shared.has(key) || (this.changes < LIVE_AFTER && atlasFits(W * b, h * b * rows, res)))) {
       let piece = shared.get(key);
       if (!piece) {
-        piece = atlasPiece(W, h * rows, draw, res);
+        piece = atlasPiece(W * b, h * b * rows, draw, res);
         shared.set(key, piece);
       }
       src = piece.source as CanvasSource;
@@ -299,8 +307,8 @@ export class Sticker extends Container {
     } else {
       const dpr = DPR();
       const cv = document.createElement("canvas");
-      cv.width = Math.max(1, Math.ceil(W * dpr));
-      cv.height = Math.ceil(h * rows * dpr);
+      cv.width = Math.max(1, Math.ceil(W * b * dpr));
+      cv.height = Math.ceil(h * b * rows * dpr);
       const c = cv.getContext("2d")!;
       c.scale(dpr, dpr);
       draw(c);
@@ -310,14 +318,15 @@ export class Sticker extends Container {
     const total = width(text, s.size, s.track, s);
     // every letter's top-left corner on a whole device pixel of the sticker's own space: the sticker as a whole is then
     // set on the screen grid by `keepSharp`, and all its letters are on it
-    const grid = (v: number) => Math.round(v * textRes) / textRes;
+    const grid = (v: number) => Math.round(v * textRes * b) / (textRes * b);
     const yMid = grid(s.size * S.midK - by) + h / 2;
     let first = true;
+    const orig = b === 1 ? undefined : (w: number) => new Rectangle(0, 0, w, h);
     const hots: Sprite[] = [];
     for (let i = 0; i < cells.length; i++) {
       const w = widths[i];
       if (cells[i].trim()) {
-        const t = new Texture({ source: src, frame: new Rectangle(ox + cx, oy, w, h) });
+        const t = new Texture({ source: src, frame: new Rectangle(ox + cx * b, oy, w * b, h * b), orig: orig?.(w) });
         this.textures.push(t);
         const sp = new Sprite({ texture: t });
         const ax = split ? 0.5 : anchor;
@@ -335,7 +344,7 @@ export class Sticker extends Container {
         this.parts.push(sp);
         this.face.addChild(sp);
         if (rows === 2) {
-          const ht = new Texture({ source: src, frame: new Rectangle(ox + cx, oy + h, w, h) });
+          const ht = new Texture({ source: src, frame: new Rectangle(ox + cx * b, oy + h * b, w * b, h * b), orig: orig?.(w) });
           this.textures.push(ht);
           const hs = new Sprite({ texture: ht });
           hs.anchor.copyFrom(sp.anchor);
@@ -372,6 +381,8 @@ export class Sticker extends Container {
   }
 
   private clear(): void {
+    this.light?.destroy();
+    this.light = null;
     if (this.hots.length && this.opts.layer) this.opts.layer.detach(...this.hots);
     this.face.removeChildren();
     for (const p of [...this.parts, ...this.hots]) p.destroy();

@@ -198,10 +198,10 @@ class GameRepo:
         return list(await self.session.scalars(stmt.order_by(GamePlay.id).limit(limit)))
 
     async def wins(self, user_id: int, before: int | None, limit: int) -> list[GamePlay]:
-        """The player's plays that won videos, tries or a discount, older than the play `before`
-        (None: all of them), newest first."""
+        """Plays that won something or got a streak's gift but stars, before `before`, newest first."""
         won = or_(GamePlay.videos_count > 0, GamePlay.tries_count > 0, GamePlay.discount_pct > 0)
-        stmt = select(GamePlay).where(GamePlay.user_id == user_id, won)
+        gift = GamePlay.streak_gift.not_in(("", "stars"))
+        stmt = select(GamePlay).where(GamePlay.user_id == user_id, or_(won, gift))
         if before is not None:
             stmt = stmt.where(GamePlay.id < before)
         return list(await self.session.scalars(stmt.order_by(GamePlay.id.desc()).limit(limit)))

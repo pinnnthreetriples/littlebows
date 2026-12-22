@@ -5,6 +5,7 @@
 // button «КРУТИТЬ» that takes the player to the game's wheel, where the videos are won.
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { haloNight } from "../../fx/textures";
 import { label, pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
@@ -14,7 +15,7 @@ import { Sheet } from "./base";
 import { tk } from "./flows";
 import { glintMark, note } from "./parts";
 
-const K = sheetsLook, Y = K.lure, B = K.layout.border;
+const K = sheetsLook, Y = sheetsLateLook.lure, B = K.layout.border;
 const wave = (t: number, period: number): number => 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2);
 
 /** Resolves true when the player chose to go to the wheel. */

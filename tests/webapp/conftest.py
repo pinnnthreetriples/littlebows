@@ -15,6 +15,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.new_game import SWITCH
+from shop_bot.services.games.streak import ENABLED
 from shop_bot.webapp import api
 from shop_bot.webapp.server import build_app
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
@@ -35,6 +36,12 @@ def prize_goes_out_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
 def new_game_on(monkeypatch: pytest.MonkeyPatch) -> None:
     """The owner has turned the new game on for the players (test_new_game.py checks it off)."""
     monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
+
+
+@pytest.fixture
+def no_streak(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No gifts for days in a row: a free play leaves the stars and their ledger alone."""
+    monkeypatch.setitem(settings.DEFAULTS, ENABLED, "0")
 
 
 def init_data(

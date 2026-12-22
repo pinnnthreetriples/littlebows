@@ -41,14 +41,24 @@ async function tapWord(page: Page, lang: Lang, key: string): Promise<void> {
   const at = async () => (await texts(page)).find((t) => [word, short].includes(flat(t.text)) && !t.off);
   await expect.poll(async () => !!(await at()), { timeout: 30_000, message: `«${word}» (${key}) on the screen` }).toBe(true);
   await settle(page);
-  const t = (await at())!;
+  let t = (await at())!;
+  // on a low window the word may lie below the screen of a page that scrolls: a tap there would hit nothing
+  const { width, height } = page.viewportSize()!;
+  for (let i = 0; i < 8 && t.y + t.h > height; i++) {
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.wheel(0, height / 2);
+    await page.waitForTimeout(600);
+    t = (await at())!;
+  }
+  expect(t.y + t.h, `«${word}» (${key}) scrolled onto the screen`).toBeLessThanOrEqual(height);
   await page.mouse.click(t.x + t.w / 2, t.y + t.h / 2);
 }
 
-/** waits until the sheet or the page with this title stands alone (the one before it has left) */
-async function shows(page: Page, lang: Lang, key: string): Promise<void> {
+/** waits until the sheet or the page with this title stands alone (the one before it has left); `over`: a sheet whose title may be
+ *  the very word of the button under it, so only the word above the page counts */
+async function shows(page: Page, lang: Lang, key: string, over = false): Promise<void> {
   const word = flat(MESSAGES[lang][key]);
-  await expect.poll(async () => (await texts(page)).filter((t) => flat(t.text) === word && !t.off).length, { timeout: 30_000, message: `«${word}» (${key}) on the screen` }).toBeGreaterThan(0);
+  await expect.poll(async () => (await texts(page)).filter((t) => flat(t.text) === word && !t.off && (!over || t.layer > 0)).length, { timeout: 30_000, message: `«${word}» (${key}) on the screen` }).toBeGreaterThan(0);
   await page.waitForTimeout(1500);
   await settle(page);
 }
@@ -83,7 +93,7 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
     await shows(page, lang, "profile.title");
     await look("profile");
     await tapWord(page, lang, "profile.topup");
-    await shows(page, lang, "topup.title");
+    await shows(page, lang, "topup.title", true);
     await look("topup");
   },
   async almost(page, lang, look, q) {
@@ -114,7 +124,7 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
     await settle(page);
     await look("summary");
   },
-  async room(page, _lang, look, q) {
+  async room(page, lang, look, q) {
     await open(page, `${q}&keys=2&secret`);
     { const s = await nightSpot(page); await page.mouse.click(s.x, s.y); }
     await page.waitForTimeout(8000);
@@ -122,12 +132,12 @@ const WALKS: Record<string, (page: Page, lang: Lang, look: Look, q: string) => P
     await look("room");
     await open(page, `${q}&keys=0&secret`);
     { const s = await nightSpot(page); await page.mouse.click(s.x, s.y); }
-    await page.waitForTimeout(2500);
+    await shows(page, lang, "room.title", true);
     await look("lure");
     await open(page, `${q}&keys=0`);
     await page.evaluate(() => localStorage.removeItem("lbRoom.found"));
     { const s = await nightSpot(page); await page.mouse.click(s.x, s.y); }
-    await page.waitForTimeout(2500);
+    await shows(page, lang, "room.needKey", true);
     await look("no key");
   },
   async trio(page, _lang, look, q) {

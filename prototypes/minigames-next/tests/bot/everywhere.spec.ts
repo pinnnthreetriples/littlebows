@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { errors, go, HASH, home, installTelegram, json, mockServer, openGame, QUERY, stateBody, withdrawBody } from "./tg";
 
 interface Pic { visible: boolean; alpha: number; x: number; y: number }
-interface Node extends Pic { label?: string; children: Node[]; flies?: Pic[]; pBulbs?: Pic[]; stars?: Pic[]; rays?: Pic & { rotation: number } }
+interface Node extends Pic { label?: string; children: Node[]; flies?: Pic[]; pBulbs?: Pic[]; lamps?: Pic[]; lit?: { v: number }[]; rays?: Pic & { rotation: number } }
 
 const openAt = (page: Page, q: string) => page.goto(`next/${QUERY}&q=${q}${HASH}`);
 /** the home's motes and the portal's bulbs as they are now */
@@ -23,7 +23,7 @@ async function lightsMove(page: Page): Promise<void> {
 }
 
 for (const q of ["low", "lite"])
-  test(`the home's lights move and «ОКНО ОТКРЫТО» has its ring and rays: ${q}`, async ({ page }) => {
+  test(`the home's lights move and «ОКНО ОТКРЫТО» has its lamps and rays: ${q}`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page, stateBody({ keys: 2 }));
     await page.route("**/api/room/enter", (r) => json(r, { withdraw: withdrawBody({ state: "run", left: 21 * 86400 }), opened_now: true }));
@@ -31,11 +31,11 @@ for (const q of ["low", "lite"])
     await home(page);
     await lightsMove(page);
     await go(page, "room");
-    // the whole ring of the days has lit, over the rays
+    // every lamp of the days has lit and shows it, over the rays
     await expect.poll(() => page.evaluate(() => {
       const find = (c: Node): Node | undefined => (c.label === "windowOpened" ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k), undefined));
       const w = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage());
-      return w ? { lit: w.stars!.filter((s) => s.alpha === 1).length, all: w.stars!.length, rays: w.rays!.alpha > 0 && w.rays!.rotation !== 0 } : null;
+      return w ? { lit: w.lamps!.filter((s, i) => w.lit![i].v === 1 && s.alpha > 0).length, all: w.lamps!.length, rays: w.rays!.alpha > 0 && w.rays!.rotation !== 0 } : null;
     }), { timeout: 30_000, intervals: [100] }).toEqual({ lit: 21, all: 21, rays: true });
   });
 

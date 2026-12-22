@@ -33,7 +33,8 @@ from shop_bot.services.games.reels.shut import Shut, shut_now
 from shop_bot.services.games.reels.snapshot import config_of
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.games.spend import NO_STARS, NO_TRIES, NoStars, NoTries, source_of
-from shop_bot.services.games.streak import award
+from shop_bot.services.games.streak import columns, gift_for
+from shop_bot.services.games.streak import give as give_streak
 from shop_bot.services.i18n import t
 from shop_bot.services.locks import buy_lock
 from shop_bot.services.video_starter import capacity
@@ -204,7 +205,7 @@ async def _spend(uow: Uow, user: User, spent: _Spent) -> _Spent:
 async def _journal(uow: Uow, user: User, game: Game, request: _Request, spent: _Spent) -> GamePlay:
     """The spin's row of `game_plays`; the giver fills in what was won."""
     # before the row is added: the streak counts the days that had a free play already
-    streak = await award(uow, user.id, spent.free_day) if spent.free_day else 0
+    gift = await gift_for(uow, user.id, spent.free_day) if spent.free_day else None
     row = GamePlay(
         user_id=user.id,
         game_id=game.id,
@@ -216,12 +217,14 @@ async def _journal(uow: Uow, user: User, game: Game, request: _Request, spent: _
         request_id=request.request_id,
         result={},
         created_at=request.utc,
-        streak_tries=streak,
+        **columns(gift),
     )
     uow.add(row)
     await uow.flush()
     if spent.paid is not None:
         spent.paid.ref = row.id
+    if gift is not None:
+        await give_streak(uow, row, gift, request.utc)
     return row
 
 

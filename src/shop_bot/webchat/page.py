@@ -3,11 +3,20 @@ script, nothing from other sites. The version is a hash of the files, so a deplo
 hidden behind a cached copy."""
 
 import hashlib
+import json
+import logging
+import re
+from html import escape
 from pathlib import Path
 
+from aiogram.exceptions import TelegramAPIError
 from aiohttp import web
 
+from shop_bot.webapp.keys import BOT, CONFIG
 from shop_bot.webapp.static_files import file_response
+from shop_bot.webchat import human
+
+logger = logging.getLogger(__name__)
 
 STATIC = Path(__file__).parent / "static"
 CSP = "; ".join(
@@ -46,16 +55,59 @@ HEADERS = {"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"}
 NOT_PAGES = ("/api/", "/w/api/", "/w/v/", "/w/emoji/", "/w/file/", "/w/ws")
 
 
+# The script of «я не робот» (check.js), started with the page's own files.
+CHECK_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+CHECK_PRELOAD = f'<link rel="preload" href="{CHECK_SCRIPT}" as="script">'
+
+
+def _links() -> str:
+    """The page's files as a Link header: with Cloudflare's Early Hints on, the browser starts on
+    them while this server still answers. Cloudflare passes on only preload and preconnect, so the
+    scripts go as `preload` here (index.html has them as modulepreload)."""
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    scripts = re.findall(r'<link rel="modulepreload" href="\{\{v\}\}([^"]+)"', html)
+    return ", ".join(
+        [
+            f"<{PREFIX}chat.css>; rel=preload; as=style",
+            *(
+                f"<{PREFIX}{name}>; rel=preload; as=script; crossorigin"
+                for name in ("chat.js", *scripts)
+            ),
+        ]
+    )
+
+
+LINKS = _links()
+
+
+async def greeting(app: web.Application) -> dict[str, str]:
+    """What the sign-in shows and needs: the bot's name, where to get a code, the key of «я не
+    робот». Telegram out of reach leaves the name out: the page opens all the same."""
+    check = human.site_key(app[CONFIG])
+    try:
+        bot = await app[BOT].me()  # asked of Telegram once, then remembered
+    except (TelegramAPIError, OSError) as error:
+        logger.warning("The site opens without the bot's name: %s", type(error).__name__)
+        return {"bot": "", "title": "", "check": check}
+    return {"bot": bot.username or "", "title": bot.first_name, "check": check}
+
+
 def _origin(request: web.Request) -> str:
     """https://<host> behind Cloudflare (cloudflared speaks plain HTTP to the app)."""
-    scheme = request.headers.get("X-Forwarded-Proto", request.scheme)
+    forwarded = request.headers.get("X-Forwarded-Proto")
+    scheme = forwarded if forwarded in ("http", "https") else request.scheme  # goes into the HTML
     return f"{scheme}://{request.host}"
 
 
 async def index(request: web.Request) -> web.Response:
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     html = html.replace("{{v}}", PREFIX).replace("{{origin}}", _origin(request))
-    return web.Response(text=html, content_type="text/html", headers=HEADERS)
+    hello, links = await greeting(request.app), LINKS
+    if hello["check"]:
+        links += f", <{CHECK_SCRIPT}>; rel=preload; as=script"
+    html = html.replace("{{check}}", CHECK_PRELOAD if hello["check"] else "")
+    html = html.replace("{{hello}}", escape(json.dumps(hello, ensure_ascii=False)))
+    return web.Response(text=html, content_type="text/html", headers={**HEADERS, "Link": links})
 
 
 def not_found_page() -> web.Response:

@@ -96,7 +96,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     };
   }
   w.Telegram = { WebApp: webApp };
-  // what the page shows in its toast ([role=status]) and what the CSP refused
+  // what the page says in its short messages (src/ui/notice.ts puts the words into [role=status] too) and what the CSP refused
   const toasts: string[] = [];
   w.__toasts = toasts;
   const csp: string[] = [];
@@ -212,6 +212,8 @@ export const json = (route: Route, body: unknown, status = 200) => route.fulfill
 /** The usual server (the owner's switch on): state, no last play, an empty history, plays, the room. A test overrides
  * one endpoint by routing it again AFTER this (Playwright asks the newest route first). */
 export async function mockServer(page: Page, state: ReturnType<typeof stateBody> = stateBody()): Promise<void> {
+  // the player has been in the room: its «?» does not open by itself (a test of the first entry takes the mark away)
+  await page.addInitScript(() => localStorage.setItem("lbRoomIntro.done", "1"));
   await page.route("**/api/state", (r) => json(r, state));
   await page.route("**/api/plays/last", (r) => json(r, null));
   await page.route("**/api/wallet/history**", (r) => json(r, { items: [], next: null }));
@@ -269,8 +271,9 @@ export function entries(page: Page): string[] {
 export const go = (page: Page, id: string) => page.evaluate((id) => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go(id), id);
 export const tgCalls = (page: Page) => page.evaluate(() => (window as unknown as { __tgCalls: unknown[][] }).__tgCalls);
 export const toasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts);
-/** The game's toast (src/ui/dom/toast.ts), not the loading screen, which is a [role=status] too while it fades out. */
-export const toastBox = (page: Page) => page.locator("#ui > [role=status]");
+/** The plate of a short message (src/ui/notice.ts) on the screen now: its box, or null. */
+export const noticeBox = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { x: number; y: number; w: number; h: number } | null } }).__probe.hook("notice") ?? null);
 
 /** Back to the home, one back at a time: each is taken only once no scene change runs (a back during one is dropped,
  *  core/nav.ts) and takes its entry at once; done when the home stands and its own entrance is over. No fixed waits: a

@@ -38,7 +38,7 @@ async def setup(
 ) -> None:
     """A player (`user`: columns such as game_tries), `links` videos and exactly these prizes.
     With only empty ones a win that all but never comes joins them: a spin nobody can win is
-    refused. The game's caps and the fuse of the big prizes are off (`no_limits`): their own
+    refused. The game's caps, the fuse of the big prizes and the daily streak are off: their own
     tests set what they check."""
     if prizes and all(one.kind == "empty" for one in prizes):
         for one in prizes:
@@ -48,6 +48,7 @@ async def setup(
     uow.add(User(id=user_id, **user))
     for key in (*LIMIT_KEYS.values(), BIG_STARS):
         await uow.settings.set(key, "0")
+    await uow.settings.set("game_streak_bonus_enabled", "0")  # its stars are not counted here
     if links:
         await uow.videos.add_links(LINKS[:links])
     for one in prizes:

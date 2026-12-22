@@ -36,7 +36,7 @@
 | `bot_start` | бот: /start (и слова «старт», «меню») | `came_from` (откуда пришёл, см. ниже), `new` (первый раз) |
 | `screen_view` | бот: /start, выбор языка или кнопка открыли экран | `screen` (ключ экрана из «🎨 Тексты и кнопки») |
 | `prize_won` | сервер: что выпало в игре (кроме «Барабанов») | `game`, `prize` (video/discount/coupon/ticket/empty), `videos`, `tries`, `discount`, `free` (бесплатная попытка дня), `held` (видео ждут выбора) |
-| `stars_move` | сервер: изменились игровые звёзды (кроме прокруток «Барабанов») | `kind` (topup/spin/win/chests/withdraw/wd_back/refund), `amount` (± звёзды) |
+| `stars_move` | сервер: изменились игровые звёзды (кроме прокруток «Барабанов») | `kind` (topup/spin/win/chests/withdraw/wd_back/refund/streak), `amount` (± звёзды) |
 | `room_spin` | сервер: прокрутка колеса тайной комнаты за ключ | `stars` (выигрыш, 0 — пусто) |
 | `deck_choice` | сервер: игрок решил, какие видео из колоды оставить (кроме «Барабанов») | `kept`, `sold` (продано за ключи), `late` (не ответил вовремя) |
 | `reels_refused` | сервер: «Барабаны» не дали прокрутить | `reason` (nothing_to_win/price_changed/refused/failed). Нехватку билетов и звёзд показывает `short_open` |

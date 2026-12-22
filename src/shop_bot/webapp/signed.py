@@ -20,7 +20,9 @@ def sign(purpose: bytes, token: str, user_id: int, ttl: int, now: float | None =
 def verify(purpose: bytes, token: str, signed: str) -> int | None:
     """The user the address was signed for, if it is genuine and still valid."""
     parts = signed.split(".")
-    if len(parts) != 3 or not parts[0].isdigit() or not parts[1].isdigit():
+    if not signed.isascii() or len(parts) != 3:  # compare_digest raises on other letters
+        return None
+    if not parts[0].isdigit() or not parts[1].isdigit():
         return None
     user_id, until = int(parts[0]), int(parts[1])
     if until < time.time():

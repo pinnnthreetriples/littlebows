@@ -127,6 +127,15 @@ export const art = {
   ic_vstack: a("ic_vstack.webp", "core", 130),
   ic_vchest: a("ic_vchest.webp", "core", 130),
   ic_ticket: a("ic_ticket.webp", "core", 130),
+  // «ДНИ ПОДРЯД» (ChatGPT; a sheet of their own, on the card only while drawn): the gifts at the size
+  // they come at the eyes (up to 390 css px: the icons of 110-130 px and their masters of 610 px turned to mush there)
+  sk_ticket: a("sk_ticket.webp", "win", 390, { sheet: "streak" }),
+  sk_key: a("nt_key_xl.webp", "win", 400, { sheet: "streak" }),
+  sk_coupon: a("sk_coupon.webp", "win", 400, { sheet: "streak" }),
+  sk_star: a("sk_star.webp", "win", 290, { sheet: "streak" }),
+  sk_streak: a("fx_streak.webp", "win", 90, { sheet: "streak" }), // the salvos' streaks: the turbo takes its own sheet off the card after every spin
+  // the coupon of 24 hours (ChatGPT): a voucher, while the red tag is the discount of the sale's chests
+  ic_coupon: a("ic_coupon.webp", "core", 130),
   ic_crypto: a("ic_crypto.webp", "win", 120), // the crypto coin of the pay window (ChatGPT, keyed from green; in the style of the star and the key)
   ic_discount: a("ic_discount.webp", "core", 130),
   ic_empty: a("ic_empty.webp", "core", 130),
@@ -184,6 +193,8 @@ export const art = {
   nw_rim: big("nw_rim.webp", "night", 500), // only drawn into the baked rim (~960 px at most): 1000 px is enough
   nw_bulb_off: a("nw_bulb_off.webp", "night", 60),
   nw_bulb_on: a("nw_bulb_on.webp", "night", 60),
+  // the medallion of «ОКНО ОТКРЫТО» (scenes/roomWindow.ts): the same gold and night glass, big; a file of its own, so the night page stays one
+  wd_dial: big("nw_bulb_off.webp", "night", 262),
   nw_bulb_halo: a("nw_bulb_halo.webp", "night", 270),
   nw_hub_sun: a("nw_hub_sun.webp", "night", 310),
   nw_hub_ring: a("nw_hub_ring.webp", "night", 240),
@@ -261,8 +272,8 @@ export const art = {
   sp_fire07: a("sp_fire07.webp", "sapper", 212), sp_fire08: a("sp_fire08.webp", "sapper", 206), sp_fire09: a("sp_fire09.webp", "sapper", 194), sp_fire10: a("sp_fire10.webp", "sapper", 164),
   sp_fire11: a("sp_fire11.webp", "sapper", 156), sp_fire12: a("sp_fire12.webp", "sapper", 144),
   // end of the sapper sheets
-  sp_clap_body: a("sp_clap_body.webp", "sapper", 58), sp_clap_stick: a("sp_clap_stick.webp", "sapper", 52), sp_vfan: a("sp_vfan.webp", "sapper", 60),
-  sp_tix_body: a("sp_tix_body.webp", "sapper", 64), sp_tix_arrow: a("sp_tix_arrow.webp", "sapper", 30), sp_tag_body: a("sp_tag_body.webp", "sapper", 64), sp_tag_pct: a("sp_tag_pct.webp", "sapper", 30), sp_tag_cord: a("sp_tag_cord.webp", "sapper", 32),
+  sp_clap_body: a("sp_clap_body.webp", "sapper", 104), sp_clap_stick: a("sp_clap_stick.webp", "sapper", 92), sp_vfan: a("sp_vfan.webp", "sapper", 64),
+  sp_tix_body: a("sp_tix_body.webp", "sapper", 114), sp_tix_arrow: a("sp_tix_arrow.webp", "sapper", 52), sp_tag_body: a("sp_tag_body.webp", "sapper", 114), sp_tag_pct: a("sp_tag_pct.webp", "sapper", 53), sp_tag_cord: a("sp_tag_cord.webp", "sapper", 60),
   sp_nest: a("hb_ring.webp", "sapper", 64), // the wheel's gold ring, small: the wheel's own sheet stays off the GPU here
   sp_podium: a("sp_podium.webp", "sapper", 120),
   sp_bomb_body: a("sp_bomb_body.webp", "sapper", 68), sp_bomb_belt: a("sp_bomb_belt.webp", "sapper", 64), sp_bomb_ruby: a("sp_bomb_ruby.webp", "sapper", 29), sp_bomb_collar: a("sp_bomb_collar.webp", "sapper", 26),
@@ -273,6 +284,19 @@ export const art = {
   sp_ribbon1: a("sp_ribbon1.webp", "sapper", 20), sp_ribbon2: a("sp_ribbon2.webp", "sapper", 20), sp_ribbon3: a("sp_ribbon3.webp", "sapper", 20), sp_ribbon4: a("sp_ribbon4.webp", "sapper", 20),
   sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
 } satisfies Record<string, ArtDef>;
+
+/** The layers of the wheel's star prizes of 100+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
+ *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Apart from `art`, which is in the
+ *  start's script: only the asset build reads this list. */
+const starSheet = <K extends string>(max: Record<K, number>): Record<K, ArtDef> =>
+  Object.fromEntries(Object.entries<number>(max).map(([k, m]) => [k, a(`${k}.webp`, "night", m, { sheet: "stars8" })])) as Record<K, ArtDef>;
+export const starArt = /* @__PURE__ */ starSheet({
+  pz_star: 200, pz_pile: 250, pz_coin_t: 80, pz_star_l: 60, pz_star_r: 40, pz_lid: 150, pz_box: 180,
+  pz_box_front: 180, pz_stack_m: 140, pz_stack_l: 110, pz_stack_r: 110, pz_pouch: 220, pz_heap: 160, pz_pouch_front: 200,
+  pz_foot: 290, pz_sack: 170, pz_mound: 250, pz_ruby: 210, pz_chest_lid: 190, pz_chest: 190, pz_chest_heap: 170,
+  pz_chest_front: 190, pz_foot_l: 80, pz_foot_r: 80, pz_diamond: 100, pz_coin: 40,
+});
+export type StarArtName = keyof typeof starArt;
 
 export type ArtName = keyof typeof art;
 /** the source pictures (the game's own copy: the PNG master where one exists, else the WebP/JPG) */

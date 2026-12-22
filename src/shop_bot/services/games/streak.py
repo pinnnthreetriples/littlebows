@@ -1,28 +1,50 @@
 """The daily streak of the free game: a player who uses a free try on consecutive shop days gets a
-bonus try (`users.bonus_tries`) on the 3rd and the 7th day in a row, then every 7 days the same
-way: days 3, 7, 10, 14, 17, 21 … (`rewarded`). A day counts once, whatever games were played
-on it; a missed day starts the streak again.
+gift every day, a round of seven (`ROUND`), then the same round again:
 
-The try is given inside the play's transaction, by the day's first free play (`award`), and is
-recorded on that play (`game_plays.streak_tries`), so a replayed request gives nothing new. It is
-a bonus try: the hidden limits (policy.py) hold for its play as for any won try. It is not a
-prize, so the daily cap of won tries (limits.py, `tries_count`) does not count it.
+- 1st, 2nd and 6th: stars to play with (never to take out);
+- 3rd and 5th: a bonus try (`users.bonus_tries`);
+- 4th: a coupon, a percent off regular videos for 24 hours (game_discount.py);
+- 7th: a key of the secret room.
+
+A day counts once, whatever games were played on it; a missed day starts the streak again.
+
+The gift is given inside the play's transaction, by the day's first free play (`gift_for`, then
+`give` once the play is recorded), and is written on that play (`game_plays.streak_gift`), so a
+replayed request gives nothing new. A try is a bonus try: the hidden limits (policy.py) hold for
+its play as for any won try. It is not a prize, so the daily cap of won tries (limits.py,
+`tries_count`) does not count it.
 Switch: `game_streak_bonus_enabled` (the owner's, «🍀 Зона удачи»)."""
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import Any
 
+from shop_bot.db.models.games import GamePlay
 from shop_bot.repos.uow import Uow
+from shop_bot.services.game_discount import HOURS, grant
 from shop_bot.services.games.editor import STREAK as ENABLED
 
-REWARD = 1  # bonus tries a rewarded day gives
-FIRST, CYCLE = 3, 7  # rewarded days: the 3rd, the 7th, then the same every 7 days
+TRY, KEY, COUPON_GIFT, STARS = "try", "key", "coupon", "stars"
 ACTIVE = 3  # the owner sees players whose streak is at least this long
+LEDGER = "streak"
 
 
-def rewarded(length: int) -> bool:
-    """A streak of `length` days gets the bonus today: 3, 7, 10, 14, 17, 21 …"""
-    return length >= FIRST and length % CYCLE in (FIRST % CYCLE, 0)
+@dataclass(frozen=True)
+class Gift:
+    kind: str
+    amount: int  # tries, keys, percent or stars
+
+
+# The gifts of a round, from its first day.
+ROUND = (
+    Gift(STARS, 10),
+    Gift(STARS, 15),
+    Gift(TRY, 1),
+    Gift(COUPON_GIFT, 25),
+    Gift(TRY, 1),
+    Gift(STARS, 25),
+    Gift(KEY, 1),
+)
 
 
 def length_on(days: list[str] | set[str], day: str) -> int:
@@ -34,16 +56,56 @@ def length_on(days: list[str] | set[str], day: str) -> int:
     return length
 
 
-async def award(uow: Uow, user_id: int, day: str) -> int:
-    """Bonus tries for the free play the user makes now on `day` (before it is recorded): only
-    the day's first free play can get them. Adds them to the user's won tries."""
+async def gift_for(uow: Uow, user_id: int, day: str) -> Gift | None:
+    """What the free play the user makes now on `day` (before it is recorded) gets for the
+    streak: only the day's first free play gets it."""
     if not await uow.settings.get_bool(ENABLED):
-        return 0
+        return None
     days = await uow.game_streak.free_days(user_id)
-    if day in days or not rewarded(length_on(days, day)):
-        return 0
-    await uow.users.add_tries(user_id, REWARD, bonus=True)
-    return REWARD
+    if day in days:
+        return None
+    return ROUND[(length_on(days, day) - 1) % len(ROUND)]
+
+
+def columns(gift: Gift | None) -> dict[str, Any]:
+    """The gift as the play's row keeps it."""
+    if gift is None:
+        return {}
+    tries = gift.amount if gift.kind == TRY else 0
+    return {
+        "streak_tries": tries,
+        "streak_gift": gift.kind,
+        "streak_amount": gift.amount,
+    }
+
+
+def gift_json(gift: Gift | None, given: datetime, now: datetime) -> dict[str, Any] | None:
+    """The gift for the page; a coupon also tells the seconds `left` of its own day (the player
+    may have another discount too, with an end of its own). `given`, `now`: UTC."""
+    if gift is None:
+        return None
+    body: dict[str, Any] = {"kind": gift.kind, "amount": gift.amount}
+    if gift.kind == COUPON_GIFT:
+        left = given + timedelta(hours=HOURS) - now
+        body["left"] = max(0, int(left.total_seconds()))
+    return body
+
+
+def coupon_of(gift: Gift | None) -> int:
+    """The percent of the discount the gift is; 0: it is none."""
+    return gift.amount if gift is not None and gift.kind == COUPON_GIFT else 0
+
+
+async def give(uow: Uow, play: GamePlay, gift: Gift, now: datetime) -> None:
+    """Gives the player of the recorded `play` the gift (`now` is UTC); the caller commits."""
+    if gift.kind == TRY:
+        await uow.users.add_tries(play.user_id, gift.amount, bonus=True)
+    elif gift.kind == KEY:
+        await uow.wallet.add_keys(play.user_id, gift.amount)
+    elif gift.kind == STARS:
+        await uow.wallet.change(play.user_id, gift.amount, LEDGER, play.id)
+    else:
+        await grant(uow, play, gift.amount, now, prize=False)
 
 
 async def days_of(uow: Uow, user_id: int, day: str) -> int:

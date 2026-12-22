@@ -1,12 +1,12 @@
 // The tab «НАСТРОЙКИ», three groups: the games (the owner's practice, the wheel and «Сапёр» for the players, what the wheel's free tries really gave),
-// the tries (the price of one in cents, the reminder and its hour, the bonus for days in a row) and the hidden limits of the free
+// the tries (the price of one in cents, the reminder and its hour, the gifts for days in a row) and the hidden limits of the free
 // game. Every setting saves itself; a refusal of the server stands under its group.
 import {
   admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, wording,
   type EditorState, type GameInfo, type Settings,
 } from "../../services/admin";
 import { inPractice, setPractice } from "../../services/game";
-import { toast } from "../../ui/dom/toast";
+import { notice } from "../../ui/notice";
 import { dollars } from "./fmt";
 import { infoRow, noteBlock, tk } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
@@ -25,7 +25,7 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
     err = null;
     try {
       await job();
-      toast(tk("editor.saved"));
+      notice("done", tk("editor.saved"));
     } catch (e) {
       err = { at, text: wording(e) };
     } finally {
@@ -42,7 +42,7 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
       page.toggle(c, rw, {
         id: "practice", title: tk("editor.setPractice"), hint: tk("editor.hintPractice"), value: inPractice(),
         set: (on) => void setPractice(on).then(() => {
-          toast(tk(on ? "editor.practiceOn" : "editor.practiceOff"));
+          notice("done", tk(on ? "editor.practiceOn" : "editor.practiceOff"));
           page.render();
         }),
       });

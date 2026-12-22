@@ -53,6 +53,8 @@ def validate_init_data(
     if not init_data or len(fields) != len(pairs):
         raise InitDataError("empty or repeated fields")
     sent = fields.pop("hash", "")
+    if not init_data.isascii() or not sent.isascii():  # Telegram's is; compare_digest would raise
+        raise InitDataError("bad characters")
     if not sent or not hmac.compare_digest(sent, _signature(fields, bot_token)):
         raise InitDataError("bad signature")
     try:

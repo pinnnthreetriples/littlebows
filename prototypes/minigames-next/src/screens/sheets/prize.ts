@@ -12,14 +12,15 @@ import { probeHook } from "../../core/probe";
 import { layout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { D2R } from "../../fx/curves";
 import { haloNight, rays } from "../../fx/textures";
 import { ChestRig } from "../../games/chest/rig";
 import type { PrizeKind } from "../../scenes/homeMore";
-import { wording, type GiftState } from "../../services/api";
+import type { GiftState } from "../../services/api";
 import { giftOf, giftsSpent, onWallet, refresh, takeGift, telegramOnly } from "../../services/game";
 import { closeApp, haptic, openPage } from "../../core/telegram";
-import { toast } from "../../ui/dom/toast";
+import { notice, noticeError } from "../../ui/notice";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
@@ -28,7 +29,7 @@ import { tk } from "./flows";
 import { glintMark, richLine } from "./parts";
 import { openTelegramOnly } from "./telegramOnly";
 
-const K = sheetsLook, Y = K.prize, B = K.layout.border;
+const K = sheetsLook, Y = sheetsLateLook.prize, B = K.layout.border;
 const KINDS = ["super", "full"] as const;
 const TAU = Math.PI * 2; // not-look: a full turn
 const wave = (t: number, period: number, lag = 0): number => Math.sin(((t + lag) / period) * TAU);
@@ -257,13 +258,13 @@ export async function openPrize(kind: PrizeKind): Promise<boolean> {
     s.busy(true);
     try {
       const got = await takeGift(kind);
-      if (s.isClosed) return toast(tk("prize.done"));
+      if (s.isClosed) return notice("done", tk("prize.done"));
       haptic("win");
       turn(nowOf(kind)!);
       if (got.url) openPage(got.url);
     } catch (e) {
       // the gift stays: the button can be pressed again; the server may know more than the page (the goal was raised)
-      toast(wording(e));
+      noticeError(e);
       void refresh().catch(() => undefined);
     } finally {
       asking = false;

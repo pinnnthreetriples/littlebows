@@ -52,7 +52,7 @@ async def test_the_switches_and_the_questions_of_the_luck_zone(
         screen = await games.games_section(ctx, _games("new_game"))
         assert "🎡 Игра для всех: вкл" in _labels(screen)
         screen = await games.games_section(ctx, _games("streak"))
-        assert "🔥 Попытка за дни подряд: выкл" in _labels(screen)
+        assert "🔥 Подарки за дни подряд: выкл" in _labels(screen)
         for action, word in (
             ("price_stars", "Цена одной попытки в Stars"),
             ("remind_hour", "С какого часа"),
