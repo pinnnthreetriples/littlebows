@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
 from shop_bot.db.models.video_delivery import VideoDelivery
+from shop_bot.repos.stats import refunded
 
 # Money that really arrives is honoured even on an invoice that expired or was cancelled.
 PAYABLE = ("pending", "expired", "cancelled")
@@ -71,8 +72,10 @@ class InvoiceRepo:
         return list((await self.session.scalars(stmt)).all())
 
     async def unannounced(self, since: datetime) -> list[Invoice]:
-        """Delivered, but the buyer's message may not have gone out; recent ones only."""
+        """Delivered and not refunded, but the buyer's message may not have gone out; recent ones
+        only."""
         stmt = select(Invoice).where(
+            ~refunded(),
             Invoice.status.in_(("delivered", "delivering")),
             Invoice.notified_at.is_(None),
             or_(
@@ -85,6 +88,13 @@ class InvoiceRepo:
             ),
         )
         return list((await self.session.scalars(stmt.order_by(Invoice.id))).all())
+
+    async def is_refunded(self, invoice_id: int) -> bool:
+        """Telegram took its stars back, before the goods were given or after."""
+        stmt = select(Invoice.id).where(
+            Invoice.id == invoice_id, or_(Invoice.status == "refunded", refunded())
+        )
+        return await self.session.scalar(stmt) is not None
 
     async def expire(self, invoice_id: int) -> None:
         """Only an unpaid invoice expires: a payment settled meanwhile must stay paid."""

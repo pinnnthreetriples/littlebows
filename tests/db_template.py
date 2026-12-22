@@ -1,12 +1,13 @@
-"""One empty-schema and one seeded database per test process. Each test's in-memory database
-starts as a copy of one of them (sqlite3 backup: a millisecond instead of create_all and seed)."""
+"""One empty-schema and one seeded database per test process. Each test's database is a copy of
+one of them (a file copy: milliseconds instead of create_all and seed)."""
 
 import asyncio
+import shutil
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, tzinfo
 from pathlib import Path
-from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -42,23 +43,18 @@ async def _build(schema: Path, seeded: Path) -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     await engine.dispose()
+    _to_wal(schema)
     backup(schema, seeded)
+    _to_wal(seeded)
     engine = create_async_engine(f"sqlite+aiosqlite:///{seeded.as_posix()}")
     async with make_sessionmaker(engine)() as session:
         await seed.seed(session)
     await engine.dispose()
 
 
-def copy_of(template: Path) -> type[sqlite3.Connection]:
-    """A connection class for `sqlite3.connect(factory=...)`: it opens as a copy of `template`."""
-
-    class Copy(sqlite3.Connection):
-        def __init__(self, *args: Any, **kwargs: Any) -> None:
-            super().__init__(*args, **kwargs)
-            with closing(sqlite3.connect(template)) as source:
-                source.backup(self)
-
-    return Copy
+def copy_of(template: Path) -> Path:
+    """A new file next to `template` with its content; the caller deletes it."""
+    return Path(shutil.copyfile(template, template.with_name(f"{uuid4().hex}.db")))
 
 
 async def now_in_settings(engine: AsyncEngine) -> None:
@@ -68,6 +64,13 @@ async def now_in_settings(engine: AsyncEngine) -> None:
         await conn.execute(
             update(Setting).where(Setting.value == STAMP.isoformat()).values(value=now)
         )
+
+
+def _to_wal(file: Path) -> None:
+    """The production engine's journal mode, kept in the file: switching every copy to it costs
+    ten times more than the copy."""
+    with closing(sqlite3.connect(file)) as db:
+        db.execute("PRAGMA journal_mode=WAL")
 
 
 def backup(source: Path, target: Path) -> None:

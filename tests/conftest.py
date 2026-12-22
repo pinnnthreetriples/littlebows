@@ -6,8 +6,7 @@ import pytest
 from aiogram.fsm.storage.memory import MemoryStorage
 from alembic import command
 from sqlalchemy import event
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.base import Base
@@ -94,19 +93,20 @@ def db_templates(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
 async def engine(
     request: pytest.FixtureRequest, db_templates: tuple[Path, Path]
 ) -> AsyncIterator[AsyncEngine]:
-    """The schema, or the seeded catalog when the test also takes `sessionmaker`: a copy."""
+    """The schema, or the seeded catalog when the test also takes `sessionmaker`: a copy, on the
+    production engine. Each session has a connection of its own: on a shared one, a background
+    job closing its session rolled back what a request had not committed yet."""
     seeded = "sessionmaker" in request.fixturenames
-    factory = db_template.copy_of(db_templates[seeded])
-    engine = create_async_engine(
-        "sqlite+aiosqlite://",
-        poolclass=StaticPool,
-        connect_args={"check_same_thread": False, "factory": factory},
-    )
+    file = db_template.copy_of(db_templates[seeded])
+    engine = make_engine(f"sqlite+aiosqlite:///{file.as_posix()}")
+    event.listen(engine.sync_engine, "connect", _patient)
+    event.listen(engine.sync_engine, "connect", _loose)
     if seeded:
         await db_template.now_in_settings(engine)
     yield engine
     await translate.drain()  # background jobs still use the engine: end them before closing it
     await engine.dispose()
+    file.unlink()
 
 
 @pytest.fixture
@@ -126,10 +126,15 @@ def _patient(dbapi_conn: Any, _record: Any) -> None:
     dbapi_conn.execute("PRAGMA synchronous=OFF")
 
 
+def _loose(dbapi_conn: Any, _record: Any) -> None:
+    # Many tests add rows whose user or play does not exist; `filedb` checks the foreign keys.
+    dbapi_conn.execute("PRAGMA foreign_keys=OFF")
+
+
 @pytest.fixture
 async def filedb(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
     """The production engine (make_engine: a file SQLite in WAL mode) with the demo catalog:
-    for races between sessions, which the in-memory StaticPool cannot show."""
+    for races between sessions. Unlike `engine`, it checks the foreign keys."""
     engine = make_engine(f"sqlite+aiosqlite:///{tmp_path.as_posix()}/file.db")
     # A loaded CI machine can hold a write for longer than SQLite's 5 seconds: wait, do not fail.
     event.listen(engine.sync_engine, "connect", _patient)
