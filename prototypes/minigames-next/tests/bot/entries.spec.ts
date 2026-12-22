@@ -206,10 +206,15 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await typeNumber(page, "30");
   await tapControl(page, /^Минимум, звёзд$/);
   await typeNumber(page, "250");
+  // «СОХРАНИТЬ» stands under the gifts' settings now
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 2000);
+  await settle(page);
   await tapText(page, /^СОХРАНИТЬ$/);
   await expect.poll(() => puts().length).toBe(1);
   const sent = puts()[0].body as Record<string, unknown>;
   expect([sent.withdraw_days, sent.withdraw_min, sent.spin_price, sent.packs]).toEqual([30, 250, 25, [50, 100]]);
+  expect([sent.gift_super_stars, sent.gift_super_videos, sent.gift_full_stars, sent.gift_full_tariff], "the gifts go with the rest").toEqual([1000, 50, 3000, 0]);
 });
 
 test("an empty wheel: the owner opens the editor from the «nothing to win» screen", async ({ page }) => {

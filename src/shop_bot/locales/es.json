@@ -254,6 +254,10 @@
     "Играть можно только в Telegram.": "Solo se puede jugar en Telegram.",
     "Для вывода нужно хотя бы одно пополнение или покупка попыток.": "Necesitas al menos una recarga o compra de intentos para retirar.",
     "Для вывода нужно сыграть в играх ещё на {need} ⭐.": "Juega por {need} ⭐ más para poder retirar.",
-    "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Tu solicitud de retiro de {amount} ⭐ fue rechazada — las estrellas se devolvieron a tu saldo."
+    "Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.": "Tu solicitud de retiro de {amount} ⭐ fue rechazada — las estrellas se devolvieron a tu saldo.",
+    "До подарка осталось потратить звёзд: {count}.": "Estrellas que faltan por gastar para el regalo: {count}.",
+    "Этот подарок сейчас недоступен.": "Este regalo no está disponible ahora.",
+    "Подарок ещё собирается. Он никуда не денется, загляни позже.": "El regalo aún se está preparando. No se perderá, vuelve más tarde.",
+    "Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.": "Regalos: metas de 0 a {max} estrellas, vídeos de 1 a {videos}."
   }
 }

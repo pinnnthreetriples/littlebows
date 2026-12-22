@@ -1,6 +1,8 @@
 // The home screen: top bar chips, ticker, hero ticket badge, offer bar, game cards, the wheel's hub button and the
 // transitions between home, the game and the win (design system; every value of its look lives here).
 
+import { time } from "../tokens";
+
 export const homeLook = {
   /** the letter glint of the offer plate's title: start delay, rest, per-letter step, lift */
   shine: {
@@ -248,10 +250,11 @@ export const homeLook = {
     scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
     /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
     layout: { top: 12, gap: 12, bottom: 26, cardH: 108, border: 16, maxW: 398 },
-    /** the totals the old home used: the super prize, full access */
-    totals: { super: 200, full: 900 },
+    rest: { x: 1, y: 1 },
+    /** a card under the finger (it opens its window) */
+    press: 0.97,
     /** the header row and the bar row */
-    head: { h: 38, gap: 8, icon: { w: 46, h: 44, dx: -2, dy: -1 }, valueGap: 3, starPic: 20, starS: 2.4, starDeg: 10 },
+    head: { h: 38, gap: 8, icon: { w: 46, h: 44, dx: -2, dy: -1 }, valueGap: 3, starPic: 20, got: 28, starS: 2.4, starDeg: 10 },
     /** the progress bar (owner 2026-12-17: «детализированными, красивыми, качественными»): the capsule track; the ticks under
      *  the fill (the fill covers the ones passed), whole pixels; the fill never shorter than `minFill`, so a piece of it shows
      *  before the marker; the marker on the fill's round head (its middle `fill/2` in from the end; owner 2026-12-17: no light
@@ -260,9 +263,18 @@ export const homeLook = {
      *  right end, and the free track before it; its pieces' gap, its star's size and drop, the free track between the full fill and it */
     bar: {
       h: 30, border: 15, fill: 22, fillInset: 4, minFill: 44,
-      left: { pad: 16, gap: 4, star: 16, starDy: 0, fillGap: 8 },
+      left: { pad: 16, gap: 4, star: 16, starDy: 0, fillGap: 12 },
       tick: { w: 2, h: 10, alpha: 0.5, color: "gold3", inset: 21, counts: { super: 9, full: 8 } },
       mark: { w: 26, period: 1.6, deg: 8, lo: 0.94, hi: 1.12 },
+      /** the last star came: after `at` the fill runs to the capsule's end in `duration`; the number is gone by `gone` of the way */
+      done: { at: 0.25, duration: time.xlong3, gone: 0.35 },
+      /** stars were spent since the card was last seen: `at` after it comes into view the fill grows, «+25» stands in the goal's place for `stay` */
+      grow: { at: 0.35, duration: time.xlong1 },
+      plus: { from: 0.5, pop: time.long2, fade: time.short4, stay: 1.1 },
+      /** the goal is near (from this share on): light comes and goes over the fill, up to `light` */
+      near: { from: 0.9, period: 1.1, light: 0.4 },
+      /** the word in the full bar: «ЗАБРАТЬ» breathes, «ПОЛУЧЕНО» stands; it comes with the last of the fill's run */
+      word: { period: 1.2, lo: 0.96, hi: 1.06, from: 0.6, dx: -8 },
     },
     /** the super prize's icon (heap, coin, star, crown, glint) */
     sup: {

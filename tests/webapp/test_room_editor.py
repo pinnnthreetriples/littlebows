@@ -219,3 +219,26 @@ async def test_the_big_sectors_gate_is_read_and_saved_with_the_wheel(web: TestCl
     assert refused.status == 400 and "Порог пополнений" in (await refused.json())["message"]
     kept = await (await web.get(PATH, headers=auth(ADMIN))).json()
     assert (kept["top_deposit"], kept["free_cap"]) == (500, 0)
+
+
+async def test_the_gifts_are_saved_together_and_checked(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        linked, bare = await uow.tariffs.add("Архив"), await uow.tariffs.add("Без ссылки")
+        linked.url = "https://mega.nz/archive"
+        await uow.commit()
+        tariff, _ = linked.id, bare.id
+    shipped = await (await web.get(PATH, headers=auth(ADMIN))).json()
+    assert shipped["gift_tariffs"] == [{"id": tariff, "name": "Архив"}]
+    keys = ("gift_super_stars", "gift_super_videos", "gift_full_stars", "gift_full_tariff")
+    assert [shipped[key] for key in keys] == [1000, 50, 3000, 0]
+    good = dict(zip(keys, (800, 40, 2500, tariff), strict=True))
+    saved = await _put(web, _body() | good)
+    assert saved.status == 200
+    assert {key: (await saved.json())[key] for key in keys} == good
+    for bad in ({keys[0]: 1}, good | {keys[1]: 0}, good | {keys[2]: -1}):
+        assert (await _put(web, _body() | bad)).status == 400
+    again = await _put(web, _body())  # a save without them leaves them alone
+    assert {key: (await again.json())[key] for key in keys} == good

@@ -4,6 +4,7 @@
 // (buy, invoice, top-up) is in sheets/flows.ts.
 // Each sheet is a piece of its own, fetched the first time it opens, or ahead by `fetchSheets` (main.ts, once the home
 // rests): the start does not download what no one has tapped yet.
+import { aheadAtRest } from "../core/ahead";
 import { shortOpened } from "../services/events";
 import { getWallet } from "../services/game";
 
@@ -16,6 +17,7 @@ const shop = () => import("./sheets/shop");
 const topup = () => import("./sheets/topup");
 const lure = () => import("./sheets/lure");
 const freeVideo = () => import("./sheets/freeVideo");
+const prize = () => import("./sheets/prize");
 const telegramOnly = () => import("./sheets/telegramOnly");
 
 type M<T extends () => Promise<unknown>> = Awaited<ReturnType<T>>;
@@ -33,10 +35,13 @@ export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => 
 export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) => (await topup()).openTopup(...a);
 export const openRoomLure = async (...a: Parameters<M<typeof lure>["openRoomLure"]>) => (await lure()).openRoomLure(...a);
 export const openFreeVideo = async (...a: Parameters<M<typeof freeVideo>["openFreeVideo"]>) => (await freeVideo()).openFreeVideo(...a);
+export const openPrize = async (...a: Parameters<M<typeof prize>["openPrize"]>) => (await prize()).openPrize(...a);
+/** Both windows of the home's saving cards are made while the home rests; asked again when a card is full. */
+export const prizesAtRest = (): void => void prize().then((m) => aheadAtRest(m.prizesAhead), () => undefined);
 export const openTelegramOnly = async (...a: Parameters<M<typeof telegramOnly>["openTelegramOnly"]>) =>
   (await telegramOnly()).openTelegramOnly(...a);
 
 /** Fetches every sheet's piece now (a failure waits for the tap that needs it). */
 export function fetchSheets(): void {
-  for (const f of [almost, key, offer, shop, topup, lure, freeVideo, telegramOnly]) void f().catch(() => undefined);
+  for (const f of [almost, key, offer, shop, topup, lure, freeVideo, prize, telegramOnly]) void f().catch(() => undefined);
 }

@@ -1,11 +1,14 @@
 // Below the fold of the home (old shell/scales.js + home/scales.css): the super prize and the credit towards full access,
 // two panels with an icon that plays, the value, a progress bar with a running light, a marker and what is left inside it.
+import gsap from "gsap";
 import { Container, Graphics, Sprite } from "pixi.js";
 import { homeLook } from "../design/parts/home";
-import { palette } from "../design/tokens";
-import { t as tr } from "../services/i18n";
+import { ease, palette } from "../design/tokens";
+import type { GiftKind, ServerGift } from "../services/api";
+import { giftOf, giftsSpent } from "../services/game";
+import { num, t as tr } from "../services/i18n";
 import { capsule, jelly, panel, Stripes } from "../ui/pixi/frames";
-import { pic } from "../ui/pixi/kit";
+import { pic, pressable } from "../ui/pixi/kit";
 import { Sticker } from "../ui/pixi/sticker";
 import { lerp } from "../fx/curves";
 import { glintMark } from "../screens/sheets/parts";
@@ -20,11 +23,15 @@ const beat = (s: Sprite, t: number, w: number, period: number, deg: number, lo: 
   s.scale.set((w / s.texture.width) * ((lo + hi) / 2 + ((hi - lo) / 2) * u));
 };
 
-type Kind = "super" | "full";
+export type PrizeKind = GiftKind;
 
 class Card extends Container {
-  readonly kind: Kind;
+  readonly kind: PrizeKind;
+  /** the owner has set its gift up */
+  there = false;
   private iw = 0;
+  /** everything of the card, round its middle: a press shrinks it there, while the card itself keeps its place in the column */
+  private body = new Container({ label: "body" });
   private frame = panel(10, M.layout.cardH, M.layout.border);
   private inner = new Container({ label: "inner" });
   private title: Sticker;
@@ -34,6 +41,10 @@ class Card extends Container {
   private cap = capsule(10, M.bar.h);
   private fill = jelly(10, M.bar.fill, "green");
   private flow: Stripes;
+  /** light over the fill when the goal is near, and the green of a button under the word of the full bar (gold letters on the
+   *  gold fill could not be read) */
+  private shine: ReturnType<typeof jelly>;
+  private green = jelly(10, M.bar.fill, "green");
   private ticks = new Graphics();
   private mark: Sprite;
   private icon = new Container({ label: "icon" });
@@ -44,11 +55,25 @@ class Card extends Container {
   private leftNum = new Sticker({ text: "0", role: "numS", anchor: 0 });
   private leftStar = pic("fx_star", M.bar.left.star);
   private p = 0;
-  /** where the fill ends when full: just before what is left */
+  /** where the fill ends while the stars are being saved: just before their number */
   private track = 0;
+  /** `done`: the goal is reached, 0..1: the number goes and the fill runs on to the capsule's very end (owner 2026-12-22);
+   *  `grow`: the fill's way from the width it had (`from`) to its new one */
+  private run = { done: 0, grow: 1 };
+  private from = 0;
+  private shownW = 0;
+  private tl: gsap.core.Timeline | null = null;
+  /** the stars it showed last; null: none yet (the first ones stand at once, nothing plays) */
+  private had: number | null = null;
+  private gift: ServerGift | null = null;
+  private next: { gift: ServerGift; have: number } | null = null;
+  /** the word in the full bar, «+25» in the goal's place, the check of a gift taken */
+  private word = new Sticker({ text: "", role: "btnS" });
+  private plus = new Sticker({ text: "", role: "numS" });
+  private got = pic("ui_check", M.head.got);
   private anim: (t: number) => void = () => {};
 
-  constructor(kind: Kind) {
+  constructor(kind: PrizeKind, onTap?: (kind: PrizeKind) => void) {
     super({ label: kind === "super" ? "superPrize" : "fullAccess" });
     this.kind = kind;
     const sup = kind === "super";
@@ -56,12 +81,17 @@ class Card extends Container {
     this.value = new Sticker({ text: "0", role: "numS", anchor: 1 });
     this.valueStar = pic("fx_star", M.head.starPic);
     this.fill = jelly(10, M.bar.fill, sup ? "gold" : "green");
+    this.shine = jelly(10, M.bar.fill, sup ? "gold" : "green");
+    this.shine.blendMode = "add";
     this.flow = new Stripes(sup ? "gold" : "green", M.bar.fill);
     this.mark = pic(sup ? "rb_star" : "ui_check", M.bar.mark.w);
     this.left.addChild(this.leftNum, this.leftStar);
-    this.bar.addChild(this.cap, this.ticks, this.fill, this.flow, this.mark, this.left);
-    this.inner.addChild(this.icon, this.title, this.value, this.valueStar, this.bar);
-    this.addChild(this.frame, this.inner);
+    this.bar.addChild(this.cap, this.ticks, this.fill, this.green, this.shine, this.flow, this.mark, this.left, this.word);
+    this.plus.alpha = 0;
+    this.inner.addChild(this.icon, this.title, this.value, this.valueStar, this.got, this.bar, this.plus);
+    this.body.addChild(this.frame, this.inner);
+    this.addChild(this.body);
+    if (onTap) pressable(this.body, () => onTap(kind), { scale: M.press });
     this.inner.position.set(M.layout.border, M.layout.border);
     if (sup) this.buildSuper();
     else this.buildLock();
@@ -133,9 +163,12 @@ class Card extends Container {
     const B = M.layout.border;
     this.iw = w - 2 * B;
     this.frame.resize(w, M.layout.cardH);
+    this.body.pivot.set(w / 2, M.layout.cardH / 2);
+    this.body.position.copyFrom(this.body.pivot);
     const H = M.head;
     this.icon.position.set(H.icon.dx, H.icon.dy);
     this.valueStar.position.set(this.iw - H.starPic / 2, H.h / 2);
+    this.got.position.set(this.iw - H.got / 2, H.h / 2);
     this.bar.position.set(0, H.h + H.gap);
     const Bar = M.bar;
     this.cap.resize(this.iw, Bar.h);
@@ -148,7 +181,7 @@ class Card extends Container {
     const H = M.head, x0 = H.icon.dx + H.icon.w + H.gap, room = this.iw - x0 - H.gap - H.valueGap - H.starPic;
     // the name and the number are one size; the name never reaches the number on the other side
     this.value.shrinkTo(null);
-    this.title.setFit(room - this.value.textWidth);
+    this.title.setFit(this.gift?.state === "taken" ? room : room - this.value.textWidth);
     this.value.shrinkTo(this.title.style.size);
     this.title.position.set(x0, H.h / 2);
     this.value.position.set(this.iw - H.starPic - H.valueGap, H.h / 2);
@@ -163,68 +196,164 @@ class Card extends Container {
     }
     const lw = Math.max(0, x - L.gap), lx = this.iw - L.pad - lw;
     this.left.position.set(Math.round(lx), Bar.h / 2);
+    this.word.position.set(this.iw / 2 + Bar.word.dx, Bar.h / 2);
     this.track = lx - L.fillGap;
     const n = T.counts[this.kind], span = lx - L.pad - T.inset, gap = (span - n * T.w) / (n + 1);
     this.ticks.clear();
     for (let k = 0; k < n; k++) this.ticks.rect(Math.round(T.inset + gap * (k + 1) + T.w * k), Math.round(Bar.h / 2 - T.h / 2), T.w, T.h).fill({ color: palette[T.color], alpha: T.alpha });
   }
 
+  /** the fill and everything on it, for the share spent, the run of its growth and of the last star */
   private setProgress(p: number): void {
     this.p = p;
     const Bar = M.bar, c = Bar.h / 2;
-    // the fill runs up to the words, never under them (gold on gold could not be read)
-    const w = Math.max(Bar.minFill, (this.track - Bar.fillInset) * p);
+    // the fill runs up to the number, never under it (gold on gold could not be read); with the goal reached the number is
+    // gone and the fill takes the whole capsule, as far from its right end as from its left
+    const k = this.run.done, end = lerp(this.track, this.iw - Bar.fillInset, k);
+    const w = lerp(this.from, Math.max(Bar.minFill, (end - Bar.fillInset) * p), this.run.grow);
+    this.shownW = w;
+    const seen = Math.max(0, 1 - k / Bar.done.gone);
+    this.left.alpha = seen;
+    this.left.visible = this.ticks.visible = seen > 0;
+    this.word.alpha = Math.max(0, (k - Bar.word.from) / (1 - Bar.word.from));
+    this.word.visible = this.word.alpha > 0;
     this.fill.resize(w, Bar.fill);
-    this.fill.position.set(Bar.fillInset, c - Bar.fill / 2);
+    this.green.alpha = Math.min(1, k / Bar.word.from);
+    this.green.visible = this.kind === "super" && this.green.alpha > 0;
+    if (this.green.visible) this.green.resize(w, Bar.fill);
+    if (p >= Bar.near.from) this.shine.resize(w, Bar.fill);
+    this.fill.y = this.green.y = this.shine.y = c - Bar.fill / 2;
+    this.fill.x = this.green.x = this.shine.x = Bar.fillInset;
     this.flow.fit(Bar.fillInset, c - Bar.fill / 2, w, Bar.fill);
-    const head = Bar.fillInset + w - Bar.fill / 2;
-    this.mark.position.set(head, c);
+    this.mark.position.set(Bar.fillInset + w - Bar.fill / 2, c);
   }
 
-  /** the numbers: `have` towards `total` */
-  show(have: number): void {
-    const T = this.kind === "super" ? M.totals.super : M.totals.full;
-    const a = Math.min(T, have);
-    this.value.text = String(T);
-    this.leftNum.text = String(a);
+  /** The gift as it is now and the stars spent. Stars spent since the card was last seen wait until it is in view (`arrive`). */
+  show(gift: ServerGift, spent: number): void {
+    const a = Math.min(gift.goal, spent), first = this.had === null;
+    // nothing new (every wallet change comes here): what is running into the bar goes on
+    if (a === this.had && gift.state === this.gift?.state && gift.goal === this.gift.goal) return void (this.next = null);
+    this.next = { gift, have: a };
+    if (first || gift.state === "taken" || a <= (this.had ?? 0) || gift.goal !== this.gift?.goal) this.stand();
+  }
+  /** what came stands at once */
+  private stand(): void {
+    if (!this.next) return;
+    this.stopRun();
+    this.take();
+    this.run.grow = 1;
+    this.run.done = this.gift?.state === "save" ? 0 : 1;
+    this.setProgress(this.p);
+  }
+  /** `next` becomes what the card shows: its words */
+  private take(): number {
+    const { gift, have } = this.next!, was = this.had ?? have;
+    this.next = null;
+    this.gift = gift;
+    this.had = have;
+    const taken = gift.state === "taken";
+    // an archive bought in the bot is the player's whatever the stars spent
+    this.p = taken ? 1 : have / gift.goal;
+    this.value.text = num(gift.goal);
+    this.value.visible = this.valueStar.visible = !taken;
+    this.got.visible = taken;
+    this.mark.visible = !taken;
+    if (gift.state !== "save") this.word.text = tr(taken ? "home.giftTaken" : "home.giftTake");
+    // the number that is about to go stays as it was
+    if (gift.state === "save") this.leftNum.text = num(have);
     this.layoutWords();
-    this.setProgress(a / T);
+    return have - was;
+  }
+  /** The card is in view: the stars spent meanwhile run into the bar, «+25» stands in the header a moment; at the goal the fill goes on to
+   *  the capsule's end and the word «ЗАБРАТЬ» comes. */
+  arrive(): void {
+    if (!this.next) return;
+    const G = M.bar.grow, D = M.bar.done, P = M.bar.plus, v = this.run;
+    this.stopRun();
+    this.from = this.shownW;
+    v.grow = 0;
+    v.done = 0;
+    const plus = this.take(), step = (): void => this.setProgress(this.p);
+    step();
+    this.tl = gsap.timeline();
+    this.tl.to(v, { grow: 1, duration: G.duration, ease: ease.outStrong, onUpdate: step }, G.at);
+    if (this.gift?.state === "ready") this.tl.to(v, { done: 1, duration: D.duration, ease: ease.outStrong, onUpdate: step }, `>${D.at}`);
+    this.plus.text = `+${num(plus)}`;
+    // the goal gives its place in the header to what came, and takes it back
+    this.plus.position.set(this.value.x - this.plus.textWidth / 2, this.value.y);
+    this.tl.to(this.value, { alpha: 0, duration: P.fade }, G.at);
+    this.tl.to(this.plus, { alpha: 1, duration: P.fade }, G.at);
+    this.tl.fromTo(this.plus.scale, { x: P.from, y: P.from }, { ...M.rest, duration: P.pop, ease: ease.pop }, G.at);
+    this.tl.to(this.plus, { alpha: 0, duration: P.fade }, G.at + P.stay);
+    this.tl.to(this.value, { alpha: 1, duration: P.fade }, G.at + P.stay);
+  }
+  private stopRun(): void {
+    this.tl?.kill();
+    this.tl = null;
+    this.plus.alpha = 0;
+    this.value.alpha = 1;
+  }
+  override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+    this.tl?.kill();
+    super.destroy(options);
   }
 
   update(t: number): void {
     this.anim(t);
     this.flow.tick(t);
-    const mk = M.bar.mark;
+    const mk = M.bar.mark, N = M.bar.near, W = M.bar.word;
     beat(this.mark, t, mk.w, mk.period, mk.deg, mk.lo, mk.hi);
     this.valueStar.rotation = Math.sin((t / M.head.starS) * TAU) * rad(M.head.starDeg);
+    const near = this.gift?.state === "save" && this.p >= N.from;
+    this.shine.visible = near;
+    if (near) this.shine.alpha = N.light * (0.5 + 0.5 * Math.sin((t / N.period) * TAU));
+    // the gift waits: its word breathes; a gift taken stands still
+    this.word.scale.set(this.gift?.state === "ready" ? lerp(W.lo, W.hi, 0.5 + 0.5 * Math.sin((t / W.period) * TAU)) : 1);
   }
 }
 
 /** The section: two cards under the first screen, laid out in a column. */
 export class MoreCards extends Container {
-  readonly cards = [new Card("super"), new Card("full")];
-  constructor() {
+  readonly cards: Card[];
+  /** `onTap`: a card is tapped (its window opens); without it the cards only show */
+  constructor(onTap?: (kind: PrizeKind) => void) {
     super({ label: "more" });
+    this.cards = [new Card("super", onTap), new Card("full", onTap)];
     this.addChild(...this.cards);
   }
-  /** both cards count the player's stars (the demo's too) */
-  setStars(stars: number): void {
-    this.cards[0].show(stars);
-    this.cards[1].show(stars);
+  /** Both cards show their gift; one the owner has not set up is not there. True: other cards stand here now than before
+   *  (the page is to be laid out again). */
+  sync(): boolean {
+    let changed = false;
+    const spent = giftsSpent();
+    for (const c of this.cards) {
+      const gift = giftOf(c.kind), there = gift !== null;
+      changed ||= c.there !== there;
+      c.there = there;
+      if (gift) c.show(gift, spent);
+      else c.visible = false;
+    }
+    return changed;
   }
   /** places the cards in a column `w` wide; the height of the whole section (top gap to bottom padding) */
   layout(w: number): number {
-    this.cards.forEach((c, i) => {
+    let y: number = M.layout.top;
+    for (const c of this.cards) {
+      if (!c.there) continue;
       c.fit(w);
-      c.y = M.layout.top + i * (M.layout.cardH + M.layout.gap);
-    });
-    return M.layout.top + this.cards.length * M.layout.cardH + (this.cards.length - 1) * M.layout.gap + M.layout.bottom;
+      c.y = y;
+      y += M.layout.cardH + M.layout.gap;
+    }
+    return y === M.layout.top ? M.layout.bottom : y - M.layout.gap + M.layout.bottom;
   }
   update(t: number, top: number, bottom: number): void {
     for (const c of this.cards) {
+      if (!c.there) continue;
       const y = this.y + c.y;
       c.visible = y + M.layout.cardH > top - M.scroll.pause && y < bottom + M.scroll.pause;
-      if (c.visible) c.update(t);
+      if (!c.visible) continue;
+      if (y >= top && y + M.layout.cardH <= bottom) c.arrive();
+      c.update(t);
     }
   }
 }
