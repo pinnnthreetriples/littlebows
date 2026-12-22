@@ -399,7 +399,7 @@ class Sapper implements Scene {
   private async finish(p: SapperPlay): Promise<void> {
     // the game ended at its first hat: the lesson has nothing more to show
     if (this.coach?.waiting) this.coach.opened(true);
-    const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish(p.result.prize);
+    const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish();
     const { act, drop } = await this.showWin(p, at);
     if (act === "open") await this.showDeck(p.result.prize, drop);
     else if (p.result.prize.kind === "discount" && saleOf(last(), p.result.prize)) void chooseSale("skip", null).catch(() => undefined);

@@ -5,8 +5,6 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { confetti, Emitter } from "../../fx/particles";
-import { tex } from "../../core/assets";
-import type { Prize } from "../../design/catalog";
 import { ease } from "../../design/tokens";
 import { sapperLook, type FrameLook } from "../../design/parts/sapper";
 import { Bomb, type Room } from "./bomb";
@@ -15,8 +13,8 @@ import { Hat, Pose } from "./hat";
 import { Frame } from "./lamps";
 import { Nests } from "./nests";
 import { Opened, OVER } from "./opened";
-import { Body, glint, move, Part, play } from "./parts";
-import { flatOf, warmPlates } from "./prize";
+import { Body, glint, move, play } from "./parts";
+import { warmPlates } from "./prize";
 import type { Opening } from "./round";
 import { Show } from "./show";
 import { Wand } from "./wand";
@@ -47,12 +45,10 @@ export class Board {
   /** a prize stands before the player: a tap made now hurries it; `hasty`: a tap was made since the hat was picked */
   private air: gsap.core.Timeline | null = null;
   private hasty = false;
-  /** the hats and the nests of the three of a kind */
+  /** the hats and the nests of the three of a kind, in the order they stand in the middle */
   private won: { hat: Hat; nest: number }[] = [];
   /** what came out of the hats of this game, by its nest */
   private from: Hat[] = [];
-  /** the three prizes on their way into one */
-  private three: Part[] = [];
   private room: Room;
   private running = new Set<gsap.core.Timeline>();
   /** what a hat waits for (the answer of the server): it trembles */
@@ -74,13 +70,8 @@ export class Board {
     this.wand = new Wand(this.f);
     this.nests = new Nests(this.f);
     this.bomb = new Bomb(this.f);
-    for (let i = 0; i < 3; i++) {
-      const p = new Part(tex("ic_video"), 0, 0, L.prize.size, L.prize.size);
-      p.visible = false;
-      this.three.push(p);
-    }
     this.field.addChild(this.frame, ...this.hats);
-    this.top.addChild(this.nests, this.bomb.blast, this.mist, this.bomb.fire, this.wand, this.nests.above, this.showLayer, ...this.three, this.paper, this.lights);
+    this.top.addChild(this.nests, this.bomb.blast, this.mist, this.bomb.fire, this.wand, this.nests.above, this.showLayer, this.paper, this.lights);
     this.top.eventMode = "none";
     this.room = {
       jolt: (tl, at, hat, heavy) => this.jolt(tl, at, hat, heavy), near: (hat) => this.near(hat), body: this.field,
@@ -167,19 +158,24 @@ export class Board {
     up.call(() => stars(this.f, h.x, h.y + OVER.y / 2, L.rise.sparks.n, "up"), [], L.rise.sparks.at);
     // the flight is put together in a frame of its own, the prize still rising: with the landing it was one long frame
     await new Promise<void>((r) => void up.call(r, [], L.show.make));
-    const home = () => opened.take(), from = { x: h.x + OVER.x, y: h.y + OVER.y }, show = this.ready();
-    const { leave, land: there } = this.f.still ? show.appear(up, opened.prize, home) : show.fly(up, opened.prize, { from, to: this.nests.spot(o.nest), same: o.same.length }, home);
+    // the ones of its kind come up to it out of their nests
+    const mates = o.same.filter((i) => i !== o.nest).map((i) => ({ spot: this.nests.spot(i), leave: () => this.nests.lend(i), home: () => this.nests.back(i) }));
+    const { leave, land: there } = this.ready().fly(up, opened.prize, {
+      from: { x: h.x + OVER.x, y: h.y + OVER.y }, to: this.nests.spot(o.nest), prize: o.prize, shown: this.host.shown(), mates, last: o.last, home: () => opened.take(),
+    });
     this.host.shade(up, L.show.at, L.show.shade, L.show.shadeIn);
-    // the third of a kind goes down in the dark: the win begins in it
-    if (!o.last) this.host.shade(up, leave, 0, L.show.shadeOut);
-    this.nests.land(up, there, o.prize, o.nest);
-    if (o.same.length === 2) this.pair(up, there, o.same);
+    // the last one stays in the middle, in the dark: the win begins there
     if (o.last) this.won = o.same.map((nest) => ({ hat: this.from[nest], nest }));
-    // the next hat may be picked as soon as the prize leaves the middle; the last one's is waited for
+    else {
+      this.host.shade(up, leave, 0, L.show.shadeOut);
+      this.nests.land(up, there, o.prize, o.nest);
+      if (o.same.length === 2) this.pair(up, there, o.same);
+    }
+    // the next hat may be picked as soon as the prize leaves the middle
     await new Promise<void>((r) => void up.call(() => {
       if (this.air === up) this.air = null;
       r();
-    }, [], o.last ? there : leave));
+    }, [], leave));
   }
   /** Two of a kind: the nests call, some hats hop: which one? The room stays lit. */
   private pair(tl: gsap.core.Timeline, at: number, same: readonly number[]): void {
@@ -221,43 +217,31 @@ export class Board {
   }
 
   // ---- three of a kind ----
-  /** The lamps run, the three hats hop one after another, their nests light up, the prizes fly out of them into one. Resolves when they have met (the win
-   *  window opens there). */
-  async finish(p: Prize): Promise<{ x: number; y: number }> {
-    const Q = L.win, M = Q.meet, tl = this.timeline(), size = L.nests.icon / L.prize.size;
+  /** The three stand in the middle: they jump one after another, each with its hat and its nest, the lamps run; then they whirl into one.
+   *  Resolves when they have met (the win window opens there). */
+  async finish(): Promise<{ x: number; y: number }> {
+    const Q = L.win, M = Q.meet, tl = this.timeline(), show = this.ready();
     haptic("win");
     this.host.shade(tl, 0, L.room.shade.win, L.room.shadeIn);
-    if (this.f.still) this.room.lamps(tl, 0, 1, L.room.shadeIn);
-    else {
-      this.frame.wave(tl, 0);
-      confetti(this.paper, L.stage.w, L.stage.h / 2, Q.confetti);
-    }
+    this.frame.wave(tl, 0);
     this.won.forEach(({ hat: h, nest }, i) => {
       const at = Q.hats.at + i * Q.hats.step;
-      play(tl, h.body, this.f.still ? Q.hats.still : Q.hats.track, at);
-      if (!this.f.still) h.flash(tl, at + Q.hats.land);
-      const c = this.three[i], t = M.at + i * M.step, s = this.nests.spot(nest);
+      play(tl, h.body, Q.hats.track, at);
+      h.flash(tl, at + Q.hats.land);
       this.nests.shine(tl, at + Q.hats.land, nest);
-      if (!c) return;
-      tl.call(() => {
-        c.show(tex(flatOf(p)), L.prize.size);
-        c.rest();
-        c.stand(s.x, s.y);
-        c.k = size;
-        c.visible = true;
-        this.nests.lend(nest);
-      }, [], t);
-      move(tl, c, t, M.time, { dx: M.x - s.x }, ease.inOut);
-      move(tl, c, t, M.time, { dy: M.y - s.y, k: M.k, deg: (i - 1) * M.deg }, ease.inOut);
+      show.jump(tl, at, i);
     });
-    const met = M.at + 2 * M.step + M.time;
-    tl.call(() => stars(this.f, M.x, M.y, Q.sparks, "big"), [], met);
+    const met = show.gather(tl);
+    tl.call(() => {
+      stars(this.f, M.x, M.y, Q.sparks, "big");
+      confetti(this.paper, L.stage.w, L.stage.h / 2, Q.confetti);
+    }, [], met);
     await new Promise<void>((r) => void tl.call(r, [], met));
     return { x: M.x, y: M.y };
   }
   /** the window has taken the prize over */
   taken(): void {
-    for (const c of this.three) c.visible = false;
+    this.show?.clear();
   }
 
   /** A new game: the opened hats turn back, the nests empty, the light is as at the start. */

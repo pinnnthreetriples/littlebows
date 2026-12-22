@@ -86,6 +86,14 @@ export class Figure extends Body {
     }
     if (this.kind !== "clap" && this.kind !== "fan") for (const t of F.glint.at[this.kind]) play(tl, this.light!, F.glint.track, at + t);
   }
+  /** Once more, short: the prizes of a kind have met. */
+  beat(tl: gsap.core.Timeline, at: number): void {
+    const [r] = this.rigs;
+    if (this.kind === "clap" || this.kind === "fan") for (const c of this.rigs) this.clap(tl, at, c);
+    else if (this.kind === "ticket") play(tl, r, F.beat.ticket, at);
+    else if (this.kind === "tag") play(tl, r, F.beat.tag, at);
+    if (this.light) play(tl, this.light, this.kind === "clap" ? F.clap.flash.track : F.glint.track, at);
+  }
   private clap(tl: gsap.core.Timeline, at: number, r: Rig): void {
     play(tl, r.one("stick"), F.clap.stick, at);
     play(tl, r.one("body"), F.clap.body, at);

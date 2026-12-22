@@ -25,14 +25,14 @@ const px = (v: number): number => Math.round(v * textRes) / textRes;
 function plateOf(p: Prize, shown: number, z: number): Body | null {
   const l = sectorLabel(p);
   if (!l) return null;
-  const word = new Sticker({ text: l.unitFirst ? l.unit + l.main : l.main + l.unit, role: "btnS", shown: Math.min(1, shown), zoom: z * P.plate.letters });
+  const word = new Sticker({ text: l.unitFirst ? l.unit + l.main : l.main + l.unit, role: "btnS", shown: Math.min(1, shown), bake: z, zoom: P.plate.letters });
   // the game's capsule drawn whole at its size: cut as a frame, the middle of so short a one is a few px stretched into a soft band;
   // whole device pixels, and set on them while it stands: its thin gold rim is not smeared over two
-  const h = px(P.plate.h * z), w = px(Math.max(P.plate.minW * z, word.textWidth + P.plate.pad * 2 * z)), cap = new Sprite(smooth("button2", w, h));
+  const h = px(P.plate.h * z), w = px(Math.max(P.plate.minW * z, (word.textWidth + P.plate.pad * 2) * z)), cap = new Sprite(smooth("button2", w, h));
   cap.position.set(-w / 2, -h / 2);
   const face = new Container({ label: "plateFace", scale: 1 / z }), c = new Body({ label: "plate" });
-  face.addChild(cap, word);
-  c.addChild(face);
+  face.addChild(cap);
+  c.addChild(face, word);
   c.once("destroyed", keepSharp(c, face, () => ({ x: -w / 2 / z, y: -h / 2 / z })));
   return c;
 }
@@ -43,7 +43,7 @@ export function warmPlates(shown: number): void {
 }
 
 /** the flat picture of a prize in this game: as it stands when its motion is over */
-export const flatOf = (p: Prize): ArtName => (figureOf(p) === "fan" ? sapperArt.prizes.fan.icon : iconOf(p));
+const flatOf = (p: Prize): ArtName => (figureOf(p) === "fan" ? sapperArt.prizes.fan.icon : iconOf(p));
 
 export class PrizeView extends Body {
   readonly icon: Part;
@@ -80,6 +80,10 @@ export class PrizeView extends Body {
   /** Its own motion as it comes out: a clap, a spin, a swing. */
   act(tl: gsap.core.Timeline, at: number): void {
     this.figure?.act(tl, at);
+  }
+  /** Its picture plays once more, short. */
+  beat(tl: gsap.core.Timeline, at: number): void {
+    this.figure?.beat(tl, at);
   }
   /** It comes without its motion. */
   plain(): void {

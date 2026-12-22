@@ -87,7 +87,7 @@ export const sapperLook = {
     help: { sign: 36 },
   },
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
-  room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.62, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
+  room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.7, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 
   // ---- the field ----
   frame,
@@ -186,12 +186,20 @@ export const sapperLook = {
    * `come`: it grows on its way into the middle (`center`: the place and the size there, `over`: past it and back); `hit`: its
    * moment, the burst of light behind it and its own motion (`figure`); it stands there `hold` more (the first of a kind, the
    * second, the third: the more they mean, the longer), its plate under it (`foot`: how far from its middle, how big); `wind`: a breath up; `dive`: down into its nest, where it is as big as
-   * the nest shows it. The next hat may be picked when it leaves the middle; `hurry`: a tap made before that plays the rest faster.
+   * the nest shows it. `stand`: where they stand for one, two and three of a kind, the new one last (x, y, size); `rise`: the ones from the
+   * nests come up, `before` the moment they are there; `touch`: two of them close in by `by` and touch. The next hat may be picked when it leaves the middle; `hurry`: a tap made before that plays the rest faster.
    */
   show: {
     make: 0.25, at: 0.6, center: { x: 195, y: 408, k: 3 }, foot: { y: 33, k: 0.8 }, shade: 0.7, shadeIn: 0.55, shadeOut: 0.6, hurry: 1.7,
     come: { time: 0.62, up: 0.24, lift: 14, over: 1.07, settle: 0.18, lean: 9, motes: 9 },
-    hit: 1.36, hold: [0.95, 0.95, 1.1], stars: [20, 24, 40], out: 0.3,
+    hit: 1.36, hold: [0.95, 1.15, 0], stars: [20, 32, 44], out: 0.3,
+    stand: [
+      [{ x: 195, y: 408, k: 3 }],
+      [{ x: 121, y: 408, k: 2.3 }, { x: 269, y: 408, k: 2.3 }],
+      [{ x: 99, y: 478, k: 2 }, { x: 291, y: 478, k: 2 }, { x: 195, y: 330, k: 2.4 }],
+    ],
+    rise: { step: 0.07, before: 0.14, lean: 12, motes: 7 },
+    touch: { in: 0.14, by: 20, deg: 9, out: 0.6, ease: "elastic.out(1,.5)" },
     /** while it stands there it still comes nearer, slowly: never a stopped picture */
     near: { at: 0.05, k: 1.07 },
     core: { size: 340, color: "gold6", before: 0.06, end: 0.5, track: [[0, 0, { alpha: 0, k: 0.3 }], [0, 0.12, { alpha: 1, k: 1.15 }, out], [0.12, 0.3, { alpha: 0.7, k: 1 }, wave]] as Track },
@@ -205,7 +213,6 @@ export const sapperLook = {
     punch: [[0, 0.09, { sx: 1.08, sy: 0.93 }, out], [0.09, 0.55, { sx: 1, sy: 1 }, ease.spring]] as Track,
     plate: [[0.04, 0.12, { k: 0.98 }, out], [0.16, 0.4, { k: 0.8 }, "back.out(1.8)"]] as Track,
     wind: { time: 0.22, lift: 14, k: 1.1, deg: 4 }, dive: { time: 0.56, deg: 14, motes: 9 },
-    still: { at: 0.55, time: 0.15, hold: 0.45 },
   },
   /** the prizes' own motions, from the moment they leave the hat (games/sapper/figure.ts); each ends as its flat icon */
   figure: {
@@ -229,6 +236,8 @@ export const sapperLook = {
       number: [[0.24, 0.24, { deg: 4.2 }, wave], [0.48, 0.24, { deg: -2.6 }, wave], [0.72, 0.24, { deg: 1.5 }, wave], [0.96, 0.24, { deg: -1 }, wave], [1.2, 0.16, { deg: -4 }, out], [1.36, 0.26, { deg: 2.4 }, wave], [1.62, 0.4, { deg: 0 }, wave]] as Track,
       cord: [[0.46, 0.3, { alpha: 0 }, into]] as Track,
     },
+    /** once more, short: when prizes of a kind meet and when the three jump (the clapper claps) */
+    beat: { ticket: [[0, 0, { roll: 0 }], [0, 0.6, { roll: 360 }, out]] as Track, tag: [[0, 0.12, { deg: 9 }, out], [0.12, 0.22, { deg: -6 }, wave], [0.34, 0.22, { deg: 0 }, wave]] as Track },
     glint: { size: 22, x: { ticket: -8, tag: 6, flat: -8 }, y: { ticket: -12, tag: -4, flat: -10 }, at: { ticket: [0.9, 1.75], tag: [0.5, 1.3, 1.75], flat: [0.45, 1.24, 1.6] }, track: [[0, 0, { alpha: 0, k: 0.3, deg: 0 }], [0, 0.14, { alpha: 1, k: 1.1, deg: 40 }, out], [0.14, 0.2, { alpha: 0, k: 0.3, deg: 90 }, "power1.in"]] as Track },
   },
   /** the smoke of a bomb flies to its nest: up by `lift`, then down into it; `land`: a prize comes down into its nest */
@@ -243,10 +252,12 @@ export const sapperLook = {
   win: {
     /** the lamps run round the frame twice */
     lamps: { step: 0.02, k: 1.7, in: 0.09, out: 0.25, again: 0.9, againStep: 0.016, rest: 0.75 },
-    hats: { at: 0.12, step: 0.15, track: [[0, 0.15, { dy: -24, sx: 0.96, sy: 1.07 }, out], [0.15, 0.22, { dy: 0, sx: 1, sy: 1 }, into], [0.37, 0.05, { sx: 1.1, sy: 0.9 }, out], [0.42, 0.18, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, land: 0.37, still: [[0, 0.14, { dy: -8 }, out], [0.14, 0.2, { dy: 0 }, into]] as Track },
+    hats: { at: 0.42, step: 0.17, track: [[0, 0.15, { dy: -24, sx: 0.96, sy: 1.07 }, out], [0.15, 0.22, { dy: 0, sx: 1, sy: 1 }, into], [0.37, 0.05, { sx: 1.1, sy: 0.9 }, out], [0.42, 0.18, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, land: 0.37 },
     confetti: 46,
-    /** the nests of the three light up one after another, their prizes fly up into one, which the win window takes over */
-    meet: { x: 195, y: 338, at: 0.6, step: 0.07, time: 0.5, k: 1.5, deg: 40 }, sparks: 16,
+    /** the three in the middle jump one after another with their hats; at `beatAt` of a jump its picture plays */
+    jump: [[0, 0.14, { dy: -9, sx: 0.96, sy: 1.06 }, out], [0.14, 0.16, { dy: 0, sx: 1.08, sy: 0.92 }, into], [0.3, 0.3, { sx: 1, sy: 1 }, "back.out(2.6)"]] as Track, beatAt: 0.12, jumpStars: 7,
+    /** then they whirl (`turn` degrees, a little wider first: `wide`) into one at (x, y), `k` big, which the win window takes over; it starts `first` after their places are read */
+    meet: { x: 195, y: 408, at: 1.25, first: 0.02, time: 0.8, ease: "power2.in", turn: 420, wide: 0.5, lean: 16, k: 1.5, plate: 0.2, flash: 0.12, core: 1.3 }, sparks: 30,
     /** the window's prize starts at this size (its own scale) */
     heroK: 0.9,
   },

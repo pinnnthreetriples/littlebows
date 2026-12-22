@@ -60,9 +60,17 @@ export class Nests extends Container {
     play(tl, n.prize, T.land, at);
     this.greet(tl, at, n);
   }
-  /** its prize leaves the nest (three of a kind fly into one) */
+  /** its prize leaves the nest: it goes up to one of its kind */
   lend(i: number): void {
     this.list[i].prize.visible = false;
+    this.greet(this.field.timeline(), 0, this.list[i]);
+  }
+  /** and is back in it */
+  back(i: number): void {
+    const n = this.list[i], tl = this.field.timeline();
+    n.prize.visible = true;
+    play(tl, n.prize, T.land);
+    this.greet(tl, 0, n);
   }
   /** a nest of the three of a kind lights up */
   shine(tl: gsap.core.Timeline, at: number, i: number): void {
