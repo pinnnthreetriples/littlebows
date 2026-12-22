@@ -27,7 +27,7 @@ def cooldown(action: str, user_id: int) -> None:
 
 
 def locked_for(action: str, user_id: int, max_failures: int, lock_seconds: float) -> float:
-    """Seconds left of the lock after `max_failures` failures in a row; 0 when not locked.
+    """Seconds left of the lock after `max_failures` failures; 0 when not locked.
     Failures are forgotten `lock_seconds` after the last one."""
     count, last = _failures.get((action, user_id), (0, 0.0))
     left = last + lock_seconds - time.monotonic()
@@ -40,10 +40,6 @@ def locked_for(action: str, user_id: int, max_failures: int, lock_seconds: float
 def failed(action: str, user_id: int) -> None:
     count, _last = _failures.get((action, user_id), (0, 0.0))
     _failures[(action, user_id)] = (count + 1, time.monotonic())
-
-
-def succeeded(action: str, user_id: int) -> None:
-    _failures.pop((action, user_id), None)
 
 
 def reset() -> None:

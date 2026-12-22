@@ -47,6 +47,8 @@ def issue(
 def verify(bot_token: str, token: str, now: float | None = None) -> Claims:
     """The claims of a genuine, unexpired session. Raises InitDataError otherwise."""
     body, _, sent = token.rpartition(".")
+    if not token.isascii():  # no genuine token; compare_digest and encode raise on such text
+        raise InitDataError("bad characters")
     if not body or not hmac.compare_digest(sent, _sign(bot_token, body)):
         raise InitDataError("bad signature")
     parts = body.split(".")

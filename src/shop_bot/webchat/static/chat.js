@@ -278,6 +278,11 @@ async function refresh() {
   if (code === 401) return ended(data);
   if (code === 403) return signOut(data.message);
   if (code !== 200) return null;
+  return fill(data);
+}
+
+// The user's page as the server has it: from /me, or from the answer that signed the user in.
+function fill(data) {
   const { messages, keyboard: rows, ...me } = data;
   applyMe(me);
   feed.sync(messages);
@@ -335,7 +340,7 @@ async function reveal() {
 }
 
 let offlineSaid = false;
-export async function enter() {
+export async function enter(me = null) {
   const kept = revealed ? null : snapshot.load();
   if (kept) {
     paint(kept);
@@ -343,7 +348,7 @@ export async function enter() {
   } else {
     veil();
   }
-  const data = await refresh();
+  const data = me ? fill(me) : await refresh();
   if (!data) {
     if (!session.get()) return; // signed out
     if (!offlineSaid) toast(t("offline"));

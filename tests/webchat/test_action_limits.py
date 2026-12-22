@@ -2,12 +2,14 @@
 Telegram user only by its own, so guests in any number never lock a signed-in user out."""
 
 import pytest
+from aiogram.types import User
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_access
 from shop_bot.webchat import auth, setup
+from shop_bot.webchat.keys import DRIVER
 from tests.webchat.conftest import BUYER
 
 PER_USER, PER_NETWORK = 2, 4
@@ -88,3 +90,19 @@ async def test_a_press_on_a_message_number_too_big_is_refused(
             "/w/api/press", json={"id": number, "data": "x"}, headers=_from("10.0.0.9", session)
         )
         assert pressed.status == 400, number
+
+
+async def test_only_a_guests_network_goes_with_what_is_typed(
+    site: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Wrong promo codes are counted by it (services/promo.py)."""
+    guest, buyer = await _guest(site, "10.7.7.7"), await _buyer(site, sessionmaker)
+    seen: list[str | None] = []
+
+    async def say(_person: User, _text: str, network: str | None = None) -> list:
+        seen.append(network)
+        return []
+
+    monkeypatch.setattr(site.app[DRIVER], "say", say)
+    assert await _say(site, "10.7.7.7", guest) == await _say(site, "10.7.7.7", buyer) == 200
+    assert seen == ["10.7.7.0/24", None]

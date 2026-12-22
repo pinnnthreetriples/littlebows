@@ -2,7 +2,9 @@
 # Deploys origin/main to the VPS once its CI has passed. The only way code reaches production.
 set -euo pipefail
 
-HOST="${SHOPBOT_HOST:-root@144.31.102.56}"
+# The server's address is not in the repository: it is in this clone's git config.
+HOST="${SHOPBOT_HOST:-$(git config littlebows.host || true)}"
+: "${HOST:?set it once: git config littlebows.host root@<address>}"
 KEY="${SHOPBOT_KEY:-$HOME/.ssh/gosputin_vps}"
 REPO="pinnnthreetriples/littlebows"
 APP=/opt/littlebows/app

@@ -9,6 +9,10 @@ from contextvars import ContextVar
 
 WEB_USER: ContextVar[int | None] = ContextVar("web_user", default=None)
 
+# The network a guest of the site types from: guests are free to make, so what limits a person's
+# tries (promo.py) counts all of a network's guests together. None for everyone else.
+GUEST_NETWORK: ContextVar[str | None] = ContextVar("guest_network", default=None)
+
 
 def web_user() -> int | None:
     return WEB_USER.get()
