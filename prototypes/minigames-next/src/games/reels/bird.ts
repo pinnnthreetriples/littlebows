@@ -1,12 +1,12 @@
-// The wind-up nightingale: eleven parts of one drawing, each turning about its own point. Its song and its look round at rest are functions
-// of time (keys in design/parts/reels.ts `bird`), so many of them sing at once without a tween.
+// The wind-up nightingale: eleven parts of one drawing, each turning about its own point. Its look round at rest is a
+// function of time (keys in design/parts/reels.ts `bird`), without a tween.
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { keyed, smooth } from "../../fx/curves";
 import { spr } from "./parts";
 
-const B = reelsLook.bird, S = B.sing, T = B.twitch, SIZE = reelsLook.size;
+const B = reelsLook.bird, T = B.twitch, SIZE = reelsLook.size;
 type Spec = readonly [ArtName, number, number, number, number];
 
 function piece([art, x, y, px, py]: Spec, parent: Container): Sprite {
@@ -28,8 +28,7 @@ export class Bird extends Container {
   private up: Sprite;
   private t = 0;
   private len = 0;
-  private turns = 0;
-  private mode: "still" | "sing" | "twitch" = "still";
+  private mode: "still" | "twitch" = "still";
   constructor() {
     super({ label: "bird" });
     this.pivot.set(B.pivot[0], B.pivot[1]);
@@ -66,14 +65,6 @@ export class Bird extends Container {
     this.low.rotation = B.shut.low;
     this.up.rotation = B.shut.up;
   }
-  /** `calls` in a row, the first after `wait` s */
-  sing(calls: number, wait: number): void {
-    this.rest();
-    this.mode = "sing";
-    this.t = -wait;
-    this.len = calls * S.call;
-    this.turns = Math.max(1, Math.round(this.len / S.turnS));
-  }
   twitch(): void {
     this.rest();
     this.mode = "twitch";
@@ -94,20 +85,9 @@ export class Bird extends Container {
       this.rest();
       return;
     }
-    if (this.mode === "twitch") {
-      this.gears(smooth(0, this.len, t) * Math.PI * 2);
-      this.neck.rotation = keyed(T.neck, t);
-      this.wing.rotation = keyed(T.wing, t);
-      this.tail.rotation = keyed(T.tail, t);
-      return;
-    }
-    const a = t % S.call;
-    this.gears(smooth(0, this.len, t) * Math.PI * 2 * this.turns);
-    this.neck.rotation = S.neck * smooth(0, S.neckIn, t) * (1 - smooth(this.len - S.neckOut, this.len, t));
-    this.wing.rotation = keyed(S.wing, a);
-    this.wing.scale.y = keyed(S.wingY, a);
-    this.up.rotation = keyed(S.up, a);
-    this.low.rotation = keyed(S.low, a);
-    this.tail.rotation = keyed(S.tail, a);
+    this.gears(smooth(0, this.len, t) * Math.PI * 2);
+    this.neck.rotation = keyed(T.neck, t);
+    this.wing.rotation = keyed(T.wing, t);
+    this.tail.rotation = keyed(T.tail, t);
   }
 }

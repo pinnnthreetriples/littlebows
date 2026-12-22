@@ -13,7 +13,7 @@ import { Desk, type ButtonName } from "./desk";
 import { Film } from "./film";
 import { Flock } from "./flock";
 import { WinLine } from "./line";
-import { bake, burst, down, middle, round, spr } from "./parts";
+import { bake, burst, down, middle, round, spr, winFrame } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Wind } from "./wind";
@@ -84,14 +84,23 @@ function silk(w: number): Texture {
     for (const [o, color] of S.thread) g.addColorStop(o, color);
     c.fillStyle = g;
     c.fillRect(0, 0, w, S.threadH);
+    const stud = (x: number, y: number, r: number): void => {
+      round(c, x, y, r, S.beadRim);
+      round(c, x, y, r * S.inner, S.beadGold);
+    };
+    stud(w / 2, S.bead, S.bead);
+    for (let i = 0; i < S.studs; i++) for (const x of [S.studX, w - S.studX]) stud(x, (h * (i + 0.5)) / S.studs, S.stud);
   }, 0.5); // not-look: a part of a pixel left off the edge, so two squares meet without a seam
 }
-const bead = (): Texture => {
-  const S = R.paper.silk, b = S.bead;
-  return bake("rl:bead", 2 * b, 2 * b, (c) => {
-    round(c, b, b, b, S.beadRim);
-    round(c, b, b, b * S.inner, S.beadGold);
-  });
+/** between two drums: a gold hoop, the dark, a gold hoop */
+const slit = (): Texture => {
+  const S = R.paper.slit;
+  return bake("rl:slit", S.w, 24, (c) => { // not-look: a strip to be stretched
+    const g = c.createLinearGradient(0, 0, S.w, 0);
+    for (const [o, color] of S.stops) g.addColorStop(o, color);
+    c.fillStyle = g;
+    c.fillRect(0, 0, S.w, 24); // not-look: as above
+  }, 1); // not-look: units left off the picture's clear edge
 };
 
 export class Stage {
@@ -99,6 +108,9 @@ export class Stage {
   /** everything on the paper: it jumps when a reel lands */
   readonly field = new Container({ label: "field" });
   readonly shines: Sprite[];
+  /** the frames of the winning places, one a glow */
+  readonly frames: Sprite[];
+  private readonly blazes: Sprite[];
   readonly lines: WinLine[];
   readonly reels: Reel[];
   readonly birds: Bird[];
@@ -123,11 +135,9 @@ export class Stage {
   set ground(tint: number) {
     for (const p of this.papers) p.tint = tint;
     for (const p of this.silks) p.tint = tint;
-    for (const p of this.beads) p.tint = tint;
   }
-  /** the silk on them, a square a cell, and the beads between the rows */
+  /** the silk on them, a square a cell: each drum turns its own */
   private readonly silks: Sprite[] = [];
-  private readonly beads: Sprite[] = [];
   private readonly rails: Sprite[];
   private readonly shade: Sprite;
   private readonly roof = plain(R.stage.back);
@@ -150,17 +160,15 @@ export class Stage {
     this.papers = papers;
     R.cols.forEach((_, i) => {
       const w = R.edges[i + 1] - R.edges[i], t = silk(w);
-      for (let row = 0; row < ROWS; row++) {
+      for (let row = 0; row < ROWS + 2; row++) {
         const s = middle(t, R.edges[i]);
         s.anchor.set(0);
         this.silks.push(s);
-        if (row) this.beads.push(middle(bead(), R.edges[i] + w / 2));
       }
     });
-    this.rails = [1, 2, 3].map((i) => {
-      const s = spr("rl_rail", R.edges[i] + (i === 1 ? P.railNudge : 0));
+    this.rails = R.edges.map((x) => {
+      const s = middle(slit(), x);
       s.anchor.set(0.5, 0);
-      s.width = P.railW;
       return s;
     });
     this.shade = middle(bake("rl:curve", 4, P.shadeH, (c) => {
@@ -175,14 +183,26 @@ export class Stage {
       s.visible = false;
       return s;
     });
+    this.frames = this.shines.map(() => {
+      const s = middle(winFrame());
+      s.visible = false;
+      return s;
+    });
+    this.blazes = R.cols.map((x) => {
+      const s = spr("rl_glow", x);
+      s.tint = R.reel.blaze.tint;
+      s.blendMode = "add";
+      s.visible = false;
+      return s;
+    });
     this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
     this.birds = Array.from({ length: R.bird.most }, () => new Bird());
     this.spare = [...this.birds];
-    this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, { hit: () => {
+    this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.silks.slice(i * (ROWS + 2), (i + 1) * (ROWS + 2)), { hit: () => {
       this.thud(x, i);
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    ground.addChild(...this.papers, ...this.silks, ...this.beads, ...this.lines, ...this.shines);
+    ground.addChild(...this.papers, ...this.silks, ...this.blazes, ...this.lines, ...this.shines, ...this.frames);
     this.field.addChild(ground, cells, ...this.rails, this.shade);
 
     const top = spr("rl_top");
@@ -218,7 +238,7 @@ export class Stage {
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.wind.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps(), () => this.film.warm()];
+    return [...this.wind.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
   }
   /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch */
   place(h: number, foot: number, over: number): void {
@@ -230,14 +250,14 @@ export class Stage {
       s.y = top - P.above;
       s.height = low - s.y;
     }
-    this.silks.forEach((s, i) => {
-      s.y = top + (i % ROWS) * this.cell;
-      s.height = this.cell;
-    });
-    this.beads.forEach((s, i) => (s.y = top + ((i % (ROWS - 1)) + 1) * this.cell));
     this.shade.y = top - P.shadeUp;
     this.shade.setSize(W, this.deskY + P.shadeDown - top);
     for (const r of this.reels) r.place(top, this.cell);
+    const Z = R.reel.blaze;
+    for (const b of this.blazes) {
+      b.y = (top + this.deskY) / 2;
+      b.scale.set(Z.w, (this.deskY - top) * Z.h);
+    }
     this.roof.y = -over;
     this.roof.height = over + 1;
     this.low.y = this.desk.lights.y = this.deskY;
@@ -263,6 +283,9 @@ export class Stage {
     const T = R.reel, last = i === ROWS - 1;
     haptic(last ? "land" : "press");
     this.shake(last ? T.thud.last : T.thud.y, T.thud.s);
+    const blaze = this.blazes[i];
+    blaze.visible = true;
+    this.acts.fromTo(blaze, { alpha: T.blaze.a }, { alpha: 0, duration: T.blaze.s, overwrite: true, onComplete: () => (blaze.visible = false) });
     burst(this.sparks, x, R.top + ROWS * this.cell - T.thudUp, T.thudSparks);
   }
 }

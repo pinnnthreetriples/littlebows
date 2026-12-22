@@ -10,8 +10,8 @@ export interface ReelsLine { path: readonly number[]; n: number }
 export interface ReelsPlay { grid: readonly (readonly Sym[])[]; lines: readonly ReelsLine[]; stars: number; video: boolean; sale: number;
   /** the gears jump out after it («Лови шестерёнки») */
   catch?: boolean;
-  /** a bought ticket paid for it (for the owner's numbers) */
-  paid?: boolean }
+  /** which ticket paid for it and what it cost, stars (for the owner's numbers) */
+  ticket?: "free" | "bonus" | "bought"; cost?: number }
 
 export const reelsOpen = (): boolean => DEMO;
 
@@ -23,7 +23,7 @@ export const REELS_START = rows("rose fan bird key", "seven bird gram masks", "h
 const SHOWS: readonly ReelsPlay[] = [
   { ...NONE, grid: rows("fan bird bird seven", "bird key rose bird", "horse masks gram key", "rose seven fan masks"), stars: 250, lines: [line("1001", 4)] },
   { ...NONE, grid: rows("gram bird key rose", "seven gram horse fan", "fan rose gram bird", "key horse seven masks"), video: true, lines: [line("0123", 3)] },
-  { ...NONE, grid: rows("key bird rose horse", "masks rose seven gram", "fan horse key bird", "gram fan fan seven"), sale: 20, lines: [line("2332", 3)] },
+  { ...NONE, grid: rows("key bird rose horse", "masks rose seven gram", "fan horse key bird", "gram fan fan seven"), sale: 25, lines: [line("2332", 3)] },
   { ...NONE, grid: rows("key bird fan rose", "masks horse key horse", "horse gram horse masks", "bird rose seven key"), stars: 50, lines: [line("2121", 4)] },
   { ...NONE, grid: rows("key bird fan horse", "masks rose seven gram", "bird fan key rose", "gram horse masks seven"), lines: [] },
   { ...NONE, grid: rows("bird rose key fan", "seven seven seven seven", "seven seven seven seven", "masks gram horse bird"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },

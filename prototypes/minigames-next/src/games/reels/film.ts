@@ -1,21 +1,20 @@
-// A won video: its cell turns into a little screen, comes a little nearer and burns while the player chooses. Led left (or a tap on the
-// green medal) it is taken, led right (the ruby one) sold for a key; nobody chose, it is ash. Built once, ahead; shown again and again.
+// A won video: its cell turns into a little screen, comes a little nearer and plays while the seconds are counted and the player chooses. Led left (or a tap on the
+// green medal) it is taken, led right (the ruby one) sold for a key; nobody chose, it vanishes like a conjurer's card. Built once, ahead; shown again and again.
 import { Container, type FederatedPointerEvent, Rectangle, type Sprite, type Texture } from "pixi.js";
-import { drawAhead } from "../../core/ahead";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { ease } from "../../design/tokens";
-import { clamp01 } from "../../fx/curves";
+import { clamp01, lerp, outQuad } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
-import { BurningCard, burnAhead } from "./burn";
+import { Card, cardAhead } from "./card";
 import { Digits } from "./digits";
-import { bake, burst, down, middle, round, spr } from "./parts";
+import { bake, burst, down, middle, round, spr, tapRing } from "./parts";
 import type { Cell } from "./reel";
 
 const F = reelsLook.film, M = F.medal, S = F.swipe, STAGE = reelsLook.stage.w, W = F.w + 2 * F.rim, H = F.h + 2 * F.rim;
-export type Fate = "keep" | "sell" | "burn";
+export type Fate = "keep" | "sell" | "gone";
 type Side = -1 | 1;
 interface Medal { box: Container; glow: Sprite; arrow: Sprite; home: number }
 
@@ -68,7 +67,7 @@ const clockTex = (): Texture => {
 };
 
 export class Film extends Container {
-  private readonly card = new BurningCard();
+  private readonly card = new Card();
   private readonly screen = new Container({ label: "screen" });
   private readonly halo: Sprite;
   private readonly clock = new Container({ label: "clock" });
@@ -79,8 +78,11 @@ export class Film extends Container {
   private mid = { x: 0, y: 0 };
   private left = 0;
   private shown = 0;
-  private ember = 0;
-  /** the choice is open: the fire burns, the finger counts */
+  /** the time of the trick; under 0: none */
+  private trick = -1;
+  private readonly blast: Sprite;
+  private readonly hoop: Sprite;
+  /** the choice is open: the seconds run, the finger counts */
   private open = false;
   private from: { x: number; id: number } | null = null;
   private moved = 0;
@@ -103,7 +105,12 @@ export class Film extends Container {
     this.hand = spr("hd_hand", 0, 0, F.hand.k);
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
     this.key = spr("nt_key");
-    this.addChild(this.halo, this.screen, this.sides[-1].box, this.sides[1].box, this.key, this.hand);
+    this.blast = spr("rl_glow");
+    this.blast.tint = F.trick.flash.tint;
+    this.hoop = middle(tapRing());
+    this.blast.blendMode = this.hoop.blendMode = "add";
+    this.blast.visible = this.hoop.visible = false;
+    this.addChild(this.halo, this.screen, this.sides[-1].box, this.sides[1].box, this.key, this.hand, this.blast, this.hoop);
     this.eventMode = "static";
     this.on("pointerdown", this.press);
     this.on("globalpointermove", this.move);
@@ -112,7 +119,7 @@ export class Film extends Container {
     this.visible = false;
   }
   static ahead(): (() => void)[] {
-    return [...burnAhead(), () => void medalTex(-1), () => void medalTex(1), () => void tickTex(), () => void arrowTex(), () => void clockTex()];
+    return [...cardAhead(), () => void tapRing(), () => void medalTex(-1), () => void medalTex(1), () => void tickTex(), () => void arrowTex(), () => void clockTex()];
   }
   private medal(side: Side): Medal {
     const box = new Container({ label: side < 0 ? "keep" : "sell" }), glow = spr("rl_glow", 0, 0, M.glow), icon = side < 0 ? spr("ic_video", 0, 0, M.video) : spr("nt_key", 0, 0, M.key);
@@ -130,13 +137,6 @@ export class Film extends Container {
     box.on("pointertap", () => this.open && Math.abs(this.moved) < S.tap && this.choose(side < 0 ? "keep" : "sell"));
     return { box, glow, arrow, home: 0 };
   }
-  /** The card's program is put together on the graphics card now, not in the first frame of the first video. */
-  warm(): void {
-    this.card.step(0);
-    this.screen.removeChild(this.card);
-    drawAhead(this.card, new Container());
-    this.screen.addChildAt(this.card, 0);
-  }
   private number(n: number): void {
     const k = F.clock.digit, D = reelsLook.digit.h;
     this.digit.begin();
@@ -152,7 +152,7 @@ export class Film extends Container {
     this.mid = { x, y };
     this.hitArea = new Rectangle(0, reelsLook.top, STAGE, floor - reelsLook.top);
     this.left = F.think;
-    this.ember = 0;
+    this.trick = -1;
     this.moved = this.shift = 0;
     this.from = null;
     this.number(F.think);
@@ -167,7 +167,8 @@ export class Film extends Container {
     this.halo.position.set(cell.x, cell.y);
     this.halo.scale.set(F.halo.from);
     this.halo.alpha = 0;
-    this.card.fresh();
+    this.card.turn(0);
+    this.card.peek.play();
     for (const k of [-1, 1] as const) {
       const m = this.sides[k];
       m.home = x + k * reach;
@@ -179,7 +180,7 @@ export class Film extends Container {
       m.arrow.visible = true;
       m.arrow.x = k * (M.r + M.arrow.x);
     }
-    cell.pic.visible = cell.shade.visible = false;
+    cell.hide();
     burst(sparks, cell.x, cell.y, F.bangs.open);
     const T = F.comeS, tl = (this.way = acts.line());
     tl.to(this.screen.scale, { y: small, duration: F.openS, ease: ease.popStrong }, 0)
@@ -273,30 +274,18 @@ export class Film extends Container {
     this.hand.visible = false;
   }
 
-  // ---- the time and the fire ----
+  // ---- the time ----
   step(dt: number): void {
     if (!this.visible) return;
-    this.card.step(dt);
+    this.card.peek.step(dt);
+    if (this.trick >= 0) this.conjure(dt);
     if (!this.open) return;
-    const f = F.fire;
     this.left -= dt;
-    const gone = clamp01(1 - this.left / F.think);
-    this.card.burn = f.from + gone ** f.power * f.span;
-    this.ember -= dt;
-    if (this.ember <= 0) {
-      this.ember = f.every;
-      this.fly(gone);
-    }
     const n = Math.max(1, Math.ceil(this.left));
     if (n !== this.shown) this.second(n);
     if (this.left > 0) return;
     const far = this.from && Math.abs(this.moved) > S.far;
-    this.choose(far ? (this.moved < 0 ? "keep" : "sell") : "burn");
-  }
-  /** an ember from the burning rim */
-  private fly(gone: number): void {
-    const f = F.fire, whole = 1 - gone ** f.power, k = Math.random() < 0.5 ? -1 : 1, flat = Math.random() < 0.5, a = Math.random() - 0.5;
-    burst(this.h.sparks, this.screen.x + (flat ? a * W : (k * W) / 2) * whole, this.mid.y + (flat ? (k * H) / 2 : a * H) * whole - f.emberUp, f.ember);
+    this.choose(far ? (this.moved < 0 ? "keep" : "sell") : "gone");
   }
   private second(n: number): void {
     const C = F.clock, hot = n <= C.hotAt, k = hot ? C.hot : C.tick;
@@ -314,22 +303,22 @@ export class Film extends Container {
     this.unlearn();
     this.way?.kill();
     this.clock.visible = false;
-    const side = f === "burn" ? 0 : f === "keep" ? -1 : 1;
+    const side = f === "gone" ? 0 : f === "keep" ? -1 : 1;
     this.h.acts.to(this.halo, { alpha: 0, duration: F.haloS, overwrite: true });
     for (const k of [-1, 1] as const) if (k !== side) this.h.acts.to(this.sides[k].box, { alpha: 0, duration: F.leaveS, overwrite: "auto" });
-    haptic(f === "burn" ? "error" : "win");
-    void (side ? this.into(side, f) : this.ash());
+    haptic(side ? "win" : "press");
+    if (side) void this.into(side, f);
+    else this.vanish();
   }
-  /** the fire goes out and the medal of that side swallows the screen */
+  /** the medal of that side swallows the screen */
   private async into(side: Side, f: Fate): Promise<void> {
     const { acts, sparks } = this.h, m = this.sides[side], I = F.into;
-    acts.to(this.card, { burn: 0, duration: F.fire.outS, ease: ease.out });
     this.shift = this.moved;
     acts.to(this, { shift: side * S.far, duration: I.leanS, ease: ease.out, overwrite: true, onUpdate: () => this.lean(this.shift) });
     acts.to(this.screen, { x: m.home, rotation: side * I.turn, duration: I.s, delay: I.at, ease: ease.in });
     await acts.end(acts.to(this.screen.scale, { x: I.k, y: I.k, duration: I.s, delay: I.at, ease: ease.in, overwrite: true }));
     this.screen.visible = false;
-    this.card.cuts.stop();
+    this.card.peek.stop();
     burst(sparks, m.home, this.mid.y, F.bangs.into);
     acts.fromTo(m.box.scale, { x: I.pop, y: I.pop }, { x: I.stay, y: I.stay, duration: I.s, ease: ease.popStrong, overwrite: true });
     m.arrow.visible = false;
@@ -353,21 +342,58 @@ export class Film extends Container {
     this.h.key();
     return this.finish(f, E.stay);
   }
-  /** nobody chose: grey flakes sink where the video was */
-  private ash(): Promise<void> {
-    const A = F.ash;
+  /** nobody chose: the card turns over and over, shrinks and is gone */
+  private vanish(): void {
+    this.trick = 0;
+  }
+  private conjure(dt: number): void {
+    const T = F.trick, was = this.trick;
+    this.trick += dt;
+    const t = this.trick, u = clamp01((t - T.breath) / T.s), k = u ** T.power, breath = Math.sin(clamp01(t / T.breath) * (Math.PI / 2));
+    this.card.turn(k * T.turns * Math.PI * 2);
+    this.screen.scale.set(lerp(1 + T.swell * breath, T.k, k));
+    this.screen.position.set(this.mid.x, this.mid.y - T.up * u);
+    this.screen.rotation = T.tilt * k;
+    const gone = t - T.breath - T.s, L = T.flash, R = T.ring;
+    if (gone < 0) return;
+    if (was - T.breath - T.s < 0) this.poof();
+    const f = clamp01(gone / L.s), r = clamp01(gone / R.s);
+    this.blast.scale.set(lerp(L.from, L.k, outQuad(f)));
+    this.blast.alpha = 1 - f;
+    this.hoop.scale.set(lerp(R.from, R.to, outQuad(r)));
+    this.hoop.alpha = R.a * (1 - r);
+    if (gone < T.stay) return;
+    this.trick = -1;
+    this.blast.visible = this.hoop.visible = false;
+    void this.finish("gone", 0);
+  }
+  /** the moment it is gone: smoke, stars, sparks */
+  private poof(): void {
+    const { smoke: M, stars: S, sparks } = F.trick, { x } = this.mid, y = this.mid.y - F.trick.up, e = this.h.flakes;
     this.screen.visible = false;
-    for (let i = 0; i < A.n; i++)
-      this.h.flakes.add({
-        art: A.art, x: this.mid.x + (Math.random() - 0.5) * A.w, y: this.mid.y + (Math.random() - 0.5) * A.h, vx: (Math.random() - 0.5) * 2 * A.v, vy: (Math.random() - 0.5) * A.v, g: A.g,
-        size: A.size + Math.random() * (A.sizeMax - A.size), life: A.life * (0.5 + Math.random() / 2), tint: A.colors[i % A.colors.length],
+    this.card.peek.stop();
+    haptic("big");
+    for (const s of [this.blast, this.hoop]) {
+      s.visible = true;
+      s.position.set(x, y);
+    }
+    for (let i = 0; i < M.n; i++) {
+      const a = (i / M.n) * Math.PI * 2, v = M.v * (0.4 + Math.random()); // not-look: a share of the look's speed
+      e.add({
+        art: M.art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vr: (Math.random() - 0.5) * M.turn, size: lerp(M.size, M.sizeMax, Math.random()), life: M.life * (0.5 + Math.random() / 2),
+        grow: M.grow, alpha: M.alpha, fade: M.fade, tint: M.colors[i % M.colors.length],
       });
-    return this.finish("burn", A.stay);
+    }
+    for (let i = 0; i < S.n; i++) {
+      const a = Math.random() * Math.PI * 2, v = S.v * (0.5 + Math.random() / 2);
+      e.add({ art: S.art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - S.lift, g: S.g, size: lerp(S.size, S.sizeMax, Math.random()), life: S.life * (0.5 + Math.random() / 2) });
+    }
+    burst(this.h.sparks, x, y, sparks);
   }
   private async finish(f: Fate, stay: number): Promise<void> {
     await this.h.acts.wait(stay);
     this.visible = false;
-    this.card.cuts.stop();
+    this.card.peek.stop();
     this.done?.(f);
   }
 }

@@ -1,13 +1,17 @@
-// One reel: a strip of symbols on six pooled cells. Where the strip stands is a function of the time since its start (a pull back, a run
+// One reel: a drum with a strip of symbols on six pooled cells, the silk between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
 // up, an even run on smeared pictures, a brake with a small overshoot): a slow frame lands further along the same way, never late.
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
-import { clamp01, outBack, outQuad } from "../../fx/curves";
+import { clamp01, lerp, outBack, outCubic, outQuad } from "../../fx/curves";
 import type { Bird } from "./bird";
 import { part, spr } from "./parts";
 
 const W = reelsLook.win, L = reelsLook.symbol, R = reelsLook.reel, ROWS = 4, CELLS = ROWS + 2;
+/** the drum seen from the front: its radius in cells, so that four rows fill the window as they would lying flat */
+const TURN = R.drum.turn, RADIUS = ROWS / 2 / Math.sin((ROWS / 2) * TURN), FRONT = Math.cos(TURN / 2);
+/** `v`: cells from the middle of the window along the strip; how far from the middle it is seen, cells */
+const seen = (v: number): number => RADIUS * Math.sin(Math.max(-R.drum.edge, Math.min(R.drum.edge, v * TURN)));
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
 const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): ArtName => `rl_s_${s}_b` as ArtName;
 
@@ -15,6 +19,11 @@ const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): Art
 export class Cell extends Container {
   readonly shade: Sprite = spr("rl_shade", L.shadeX);
   readonly pic: Sprite = spr("rl_s_bird");
+  /** the prize on the symbol's back */
+  readonly prize: Sprite = spr("rl_star");
+  /** carries the drum's curve; the cell's own scale is for its leaps */
+  private readonly round = new Container();
+  private coin = 1;
   id: Sym = "bird";
   bird: Bird | null = null;
   private k = 1;
@@ -22,7 +31,9 @@ export class Cell extends Container {
   private size = 0;
   constructor() {
     super({ label: "cell" });
-    this.addChild(this.shade, this.pic);
+    this.prize.visible = false;
+    this.round.addChild(this.shade, this.pic, this.prize);
+    this.addChild(this.round);
   }
   show(id: Sym, blur: boolean, size: number): void {
     if (id === this.id && blur === this.blur && size === this.size) return;
@@ -46,33 +57,51 @@ export class Cell extends Container {
     this.bird = b;
     b.scale.set(this.k);
     b.visible = true;
-    this.addChild(b);
+    this.round.addChild(b);
     this.pic.visible = false;
     return b;
   }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {
-    this.pic.tint = tint;
+    this.pic.tint = this.prize.tint = tint;
     if (this.bird) this.bird.tint = tint;
   }
-  /** wins in its own way, `t` s since the light came to it */
-  dance(t: number): void {
-    if (this.bird) return;
-    const D = W.dance[this.id], a = W.least + (1 - W.least) * Math.exp(-t / W.calm), u = t * D.w, beat = 1 + D.k * a * Math.abs(Math.sin(u)), p = this.pic;
-    p.rotation = D.turn * a * Math.sin(u);
-    p.y = -D.up * a * Math.abs(Math.sin(u));
-    p.scale.set(this.k * beat * (D.flip ? Math.cos(u) : 1), this.k * beat);
+  /** `v`: cells from the middle of the window; the farther from it, the more the drum turns the symbol away */
+  bend(v: number): void {
+    const c = Math.cos(Math.min(R.drum.edge, Math.abs(v) * TURN)) / FRONT;
+    this.round.scale.set(lerp(1, c, R.drum.narrow), c);
+  }
+  /** the picture it will turn over to */
+  back(art: ArtName): void {
+    this.prize.texture = part(art);
+    this.coin = (Math.min(L.w, this.size * L.h) * W.flip.k) / Math.max(this.prize.texture.width, this.prize.texture.height);
+  }
+  /** `t` s since the light came to it: it turns over and over about its upright axis and stops on the prize */
+  flip(t: number): void {
+    const P = W.flip, u = clamp01(t / P.s), a = outCubic(u) * P.turns * Math.PI, c = Math.cos(a), front = c > 0, hop = Math.sin(u * Math.PI), rest = Math.max(0, t - P.s);
+    const live = Math.min(1, rest / P.s), k = 1 + P.grow * hop + P.beat * live * Math.sin(rest * P.w), wide = Math.max(P.edge, Math.abs(c));
+    this.pic.visible = front;
+    this.prize.visible = !front;
+    this.pic.scale.set(this.k * k * wide, this.k * k);
+    this.prize.scale.set(this.coin * k * wide, this.coin * k);
+    this.pic.y = this.prize.y = -P.up * hop;
+    this.prize.rotation = P.sway * live * Math.sin((rest * P.w) / 2);
+  }
+  /** nothing stands on the paper here */
+  hide(): void {
+    this.pic.visible = this.shade.visible = this.prize.visible = false;
   }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
     if (this.bird) {
       this.bird.rest();
       this.bird.visible = false;
-      this.removeChild(this.bird);
+      this.round.removeChild(this.bird);
       pool.push(this.bird);
       this.bird = null;
     }
     this.pic.visible = this.shade.visible = true;
+    this.prize.visible = false;
     this.pic.position.set(0);
     this.pic.rotation = 0;
     if (!this.blur) this.pic.scale.set(this.k);
@@ -104,7 +133,8 @@ export class Reel {
   private stretch = 1;
   private top = 0;
   private cell = 1;
-  constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly on: { hit: () => void; stand: () => void }) {
+  /** `silks`: the squares of the drum's silk from the bottom up, one more than the cells */
+  constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly silks: readonly Sprite[], private readonly on: { hit: () => void; stand: () => void }) {
     this.write(0, start);
     for (let i = 0; i < CELLS; i++) {
       const c = new Cell();
@@ -134,9 +164,17 @@ export class Reel {
   /** The strip runs down as `pos` grows; the tape's cell `pos` stands in the bottom row. */
   private draw(): void {
     const base = Math.floor(this.pos), f = this.pos - base;
+    for (let i = 0; i < this.silks.length; i++) {
+      const s = this.silks[i], v = ROWS / 2 - i + f, y = seen(v);
+      s.y = this.top + (ROWS / 2 + y) * this.cell;
+      s.height = Math.max(1, (seen(v + 1) - y) * this.cell);
+      s.alpha = this.fast ? R.drum.smear : 1;
+    }
     for (let i = 0; i < CELLS; i++) {
       const c = this.cells[i];
-      c.y = this.top + (ROWS - i + f + 0.5) * this.cell;
+      const v = ROWS / 2 - i + f + 0.5;
+      c.y = this.top + (ROWS / 2 + seen(v)) * this.cell;
+      c.bend(v);
       c.visible = f > 0 || (i > 0 && i <= ROWS);
       if (!c.visible) continue;
       c.show(this.tape[Math.max(0, base + i - 1) % RING], this.fast, this.cell);

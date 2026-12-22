@@ -52,8 +52,7 @@ npm run dev                     # http://127.0.0.1:5180/index.html?demo
 
 ### «Барабаны» (слот), пока только в демо
 
-Сцена `src/scenes/reels.ts`, театр и игра `src/games/reels/`, все числа вида `src/design/parts/reels.ts`, шейдер горящего видео
-`src/design/parts/reelsFire.ts`. Результаты записаны заранее в `src/services/reels.ts`: серверной части нет, поэтому сборка бота
+Сцена `src/scenes/reels.ts`, театр и игра `src/games/reels/`, все числа вида `src/design/parts/reels.ts`. Результаты записаны заранее в `src/services/reels.ts`: серверной части нет, поэтому сборка бота
 не содержит ни сцены, ни её картинок (`tools/asset-list.ts`, `LAZY`). Когда сервер будет готов: `reelsPlay` спрашивает его,
 бандлы уходят из `LAZY`, условие `REELS` в `scenes/home.ts` снимается. Тексты слота только русские (`src/i18n/reels/ru.ts`).
 

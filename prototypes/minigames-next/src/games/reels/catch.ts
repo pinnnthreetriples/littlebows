@@ -7,7 +7,6 @@ import { ease } from "../../design/tokens";
 import { clamp01, lerp, outBack, outQuad } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
-import { track } from "../../services/events";
 import type { Acts } from "./acts";
 import type { Glyph } from "./counter";
 import { Digits } from "./digits";
@@ -189,7 +188,6 @@ export class Catch {
     o.sy = o.box.y;
     o.t = 0;
     o.box.eventMode = "none";
-    if (o.nth === 1) track("reels_bonus", { step: "started", caught: 1 });
     haptic("land");
     burst(this.h.sparks, o.sx, o.sy, C.sparks);
     p.t = 0;

@@ -11,7 +11,7 @@ import { DEMO, apiUrl } from "./api";
 import { authorization } from "./session";
 
 type Value = string | number | boolean;
-export type Game = "wheel" | "sapper" | "room" | "reels";
+export type Game = "wheel" | "sapper" | "room";
 
 const BOT = import.meta.env.MODE === "bot";
 const FLUSH_MS = 15_000;

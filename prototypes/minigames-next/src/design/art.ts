@@ -278,7 +278,7 @@ export const art = {
   // nightingale in parts, the velvet and the pieces of a preview. How big each stands on the 1170-wide stage: design/parts/reels.ts `size`.
   // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
   rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_dw: a("rl_dw.png", "reels", 518), rl_paper: a("rl_paper.png", "reels", 88),
-  rl_rail: a("rl_rail.png", "reels", 10), rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
+  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
   rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 55), rl_plate: a("rl_plate.png", "reels", 65),
   rl_star: a("rl_star.png", "reels", 43), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
   rl_btn_fast: a("rl_btn_fast.png", "reels", 74), rl_btn_auto: a("rl_btn_auto.png", "reels", 62), rl_i_minus: a("rl_i_minus.png", "reels", 23), rl_i_plus: a("rl_i_plus.png", "reels", 22),
@@ -290,11 +290,12 @@ export const art = {
   rl_tail: a("rl_tail.png", "reels", 89), rl_leg_b: a("rl_leg_b.png", "reels", 68), rl_leg_f: a("rl_leg_f.png", "reels", 73), rl_wkey: a("rl_wkey.png", "reels", 74),
   rl_body: a("rl_body.png", "reels", 146), rl_gear_g: a("rl_gear_g.png", "reels", 44), rl_gear_c: a("rl_gear_c.png", "reels", 19), rl_wing: a("rl_wing.png", "reels", 86),
   rl_head: a("rl_head.png", "reels", 65), rl_beak_l: a("rl_beak_l.png", "reels", 33), rl_beak_u: a("rl_beak_u.png", "reels", 32),
-  rl_cloth: a("rl_cloth.png", "reels", 180), rl_frag0: a("rl_frag0.png", "reels", 148), rl_frag1: a("rl_frag1.png", "reels", 148), rl_frag2: a("rl_frag2.png", "reels", 148),
+  rl_velvet: a("rl_velvet.png", "reels", 330), rl_smoke: a("rl_smoke.png", "reels", 110),
+  rl_frag0: a("rl_frag0.png", "reels", 148), rl_frag1: a("rl_frag1.png", "reels", 148), rl_frag2: a("rl_frag2.png", "reels", 148),
   rl_frag3: a("rl_frag3.png", "reels", 148), rl_frag4: a("rl_frag4.png", "reels", 148),
   rl_curtain: a("sc_curtain.webp", "reels", 210), rl_podium: a("sc_podium.webp", "reels", 320), rl_lamp: a("sc_spot_lamp.webp", "reels", 64), rl_beam: a("boot_beam.webp", "reels", 128),
-  rl_rim: a("bt_rim_box.webp", "reels", 200),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
+  rl_rim: a("bt_rim_box.webp", "reels", 200),
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 } satisfies Record<string, ArtDef>;
 

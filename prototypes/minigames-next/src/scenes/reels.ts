@@ -20,7 +20,6 @@ import { Machine } from "../games/reels/machine";
 import { dropParts, setUnit } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError } from "../services/api";
-import { gameLeft } from "../services/events";
 import { getWallet, onWallet } from "../services/game";
 import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsSold, reelsVideo } from "../services/reels";
 import { noticeError } from "../ui/notice";
@@ -108,7 +107,6 @@ class Reels implements Scene {
     this.built = false;
     popOverlay(STAGED);
     this.machine.quit();
-    gameLeft("reels");
     this.acts.kill();
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
     dropParts();

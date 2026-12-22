@@ -1,16 +1,17 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
 import { haptic } from "../../core/telegram";
+import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { clamp01, flash, lerp, mixTint, outQuad, smooth } from "../../fx/curves";
 import type { ReelsLine, ReelsPlay } from "../../services/reels";
-import { gameEnded, gameStarted, track } from "../../services/events";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
 import { burst } from "./parts";
 import type { Cell } from "./reel";
 import { Stage } from "./stage";
+import { Visit } from "./visit";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
 const even = (u: number): number => smooth(0, 1, u);
@@ -45,6 +46,8 @@ export class Machine {
   private quick = false;
   private auto = false;
   busy = false;
+  /** what is counted for the owner */
+  private readonly visit = new Visit();
   private skip: (() => void) | null = null;
   /** the emerald was pressed while a win still stood: the next spin starts at once */
   private again = false;
@@ -218,7 +221,7 @@ export class Machine {
     if (this.dead) return;
     reels.forEach((r, i) => r.aim(show ? show.grid.map((g) => g[i]) : was[i]));
     if (show) {
-      gameStarted("reels", !!show.paid);
+      this.visit.spin(show, !next, quick, next || this.auto);
       this.waits = show.lines.filter((l) => l.n >= R.cols.length - 1);
       desk.row(this.total, --this.left);
     }
@@ -232,8 +235,7 @@ export class Machine {
       this.showPack();
       return this.h.failed(wrong);
     }
-    track("reels_round", { taps: wind.taps, run: this.total, fast: quick, auto: next || this.auto });
-    gameEnded("reels", show.video ? "video" : show.sale ? "discount" : show.stars ? "stars" : "empty");
+    this.visit.tapped(wind.taps);
     if (kept && !show.stars) counter.set(0);
     if (show.lines.length) await this.celebrate(show);
     if (show.video) await this.video(show.lines[0]);
@@ -322,7 +324,6 @@ export class Machine {
     }
     for (const r of stage.reels)
       for (const c of r.cells) {
-        this.acts.to(c.scale, { duration: 0, overwrite: true });
         c.calm(stage.spare);
       }
   }
@@ -344,7 +345,7 @@ export class Machine {
     return hits;
   }
   private async celebrate(show: ReelsPlay): Promise<void> {
-    const { acts, stage } = this, big = show.stars >= F.big, A = R.arch, hits = this.lay(show.lines);
+    const { acts, stage } = this, big = show.stars >= F.big, A = R.arch, hits = this.lay(show.lines), prize = W.prize[show.video ? "video" : show.sale ? "sale" : "stars"];
     this.pace = B.win;
     haptic(big ? "big" : "win");
     for (const s of this.shines) s.on = false;
@@ -352,7 +353,7 @@ export class Machine {
     for (const r of stage.reels)
       for (let row = 0; row < R.cols.length; row++) {
         const c = r.row(row), t = hits.get(c);
-        if (t !== undefined) this.light(c, t, n++, row, big);
+        if (t !== undefined) this.light(c, t, n++, prize);
       }
     await acts.wait(big ? F.bigLine : F.say);
     const cheer = (): void => burst(stage.sparks, A.counter.x, A.counter.y, A.doneSparks, A.doneW);
@@ -409,19 +410,24 @@ export class Machine {
     const G = W.glow, g = this.stage.shines[n], s = this.shines[n];
     if (!g) return;
     g.position.set(c.x, c.y);
+    this.stage.frames[n].position.copyFrom(g.position);
     g.scale.set((G.w * this.stage.cell) / G.cell, (G.h * this.stage.cell) / G.cell);
     s.t = -wait;
     s.on = true;
     s.cell = c;
     s.dances = dances;
   }
-  /** a winning symbol wakes: the glow behind it, a leap, its own dance (a nightingale sings) */
-  private light(c: Cell, t: number, n: number, row: number, big: boolean): void {
-    const { acts, stage } = this, bird = c.id === "bird" ? c.wake(stage.spare) : null, k = c.id === "bird" ? W.grow.bird : W.grow.other;
+  /** a winning symbol, `t` s from now: the glow and the frame behind it, sparks; it turns over to the prize that was won */
+  private light(c: Cell, t: number, n: number, prize: ArtName): void {
+    const { acts, stage } = this, F0 = W.flip;
+    c.calm(stage.spare);
+    c.back(prize);
     this.shine(n, c, t, true);
-    acts.fromTo(c.scale, { ...ONE }, { x: k, y: k, duration: W.grow.s, delay: t, ease: W.grow.ease, overwrite: true });
-    if (bird) bird.sing(big ? W.song.big : W.song.n, t + (row % 2) * W.song.lag);
     acts.call(t, () => burst(stage.sparks, c.x, c.y, W.sparks));
+    acts.call(t + F0.s, () => {
+      haptic("tick");
+      burst(stage.sparks, c.x, c.y, W.shown);
+    });
   }
   /** the line goes and all the symbols step back: the video is alone in the light */
   private settle(): void {
@@ -439,6 +445,7 @@ export class Machine {
     desk.sleep(true);
     this.settle();
     const fate = await film.show(reels[1].row(line.path[1]), this.stage.deskY + R.field.floor);
+    this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
     desk.sleep(false);
     this.clear();
@@ -455,24 +462,21 @@ export class Machine {
     this.clear();
     this.pace = B.calm;
   }
-  /** «Лови шестерёнки»: what was caught stands in the counter until the next spin's reels stop */
-  /** the gears are out and the player has gone from them */
+  /** the player has gone from the reels */
   quit(): void {
     this.dead = true;
-    if (this.offered) track("reels_bonus", { step: "left", caught: this.stage.gears.caught });
+    this.visit.end();
   }
-  private offered = false;
+  /** «Лови шестерёнки»: what was caught stands in the counter until the next spin's reels stop */
   private async gears(): Promise<void> {
     const { gears, desk, counter, wind } = this.stage;
     await wind.handsOff();
     this.again = false;
     this.clear();
     desk.interactiveChildren = false;
-    this.offered = true;
-    track("reels_bonus", { step: "offered", caught: 0 });
+    this.visit.offered();
     const n = await gears.open();
-    this.offered = false;
-    track("reels_bonus", { step: "done", caught: n });
+    this.visit.played(n);
     desk.interactiveChildren = true;
     this.promised = n > 0;
     this.h.caught(n);
@@ -508,15 +512,22 @@ export class Machine {
   private glow(dt: number): void {
     const G = W.glow, half = (G.high - G.low) / 2;
     for (let i = 0; i < this.shines.length; i++) {
-      const s = this.shines[i], g = this.stage.shines[i];
+      const s = this.shines[i], g = this.stage.shines[i], f = this.stage.frames[i], Q = W.frame;
       if (!s.on) {
-        if (g.visible) g.alpha -= dt / F.offS;
+        if (g.visible) f.alpha = g.alpha -= dt / F.offS;
         g.visible &&= g.alpha > 0;
+        f.visible &&= g.visible;
         continue;
       }
       s.t += dt;
-      if (s.t > 0 && s.dances) s.cell?.dance(s.t);
+      if (s.t > 0 && s.dances) s.cell?.flip(s.t);
       g.visible = s.t > 0;
+      f.visible = g.visible && s.dances;
+      if (f.visible) {
+        const k = lerp(Q.from, 1, outQuad(s.t / Q.s)) * (this.stage.cell / G.cell) * Q.k;
+        f.scale.set(k);
+        f.alpha = clamp01(s.t / Q.s) * (Q.low + Q.high * Math.abs(Math.cos(s.t * Q.w0)));
+      }
       g.alpha = s.t < G.inS ? G.high * clamp01(s.t / G.inS) : G.low + half * (1 + Math.cos(((s.t - G.inS) / G.breath) * Math.PI));
     }
   }

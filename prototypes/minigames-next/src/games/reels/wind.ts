@@ -10,7 +10,7 @@ import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
-import { bake, burst, middle, pill, round, spr, word } from "./parts";
+import { bake, burst, middle, pill, round, spr, tapRing, word } from "./parts";
 import type { Reel } from "./reel";
 
 const W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w;
@@ -20,16 +20,6 @@ const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.ful
   n < SIDE ? [ARCH + SIDE - 1 - n, ARCH + SIDE + n] : [n - SIDE, ARCH - 1 - (n - SIDE)]);
 type Plate = keyof typeof W.plates;
 
-const ringTex = (): Texture => {
-  const R = W.ring, s = 2 * (R.r + R.line / 2 + R.pad);
-  return bake("rl:tapRing", s, s, (c) => {
-    c.beginPath();
-    c.arc(s / 2, s / 2, R.r, 0, Math.PI * 2);
-    c.lineWidth = R.line;
-    c.strokeStyle = R.color;
-    c.stroke();
-  });
-};
 const coverTex = (r: number): Texture => bake(`rl:cover:${r}`, 2 * r, 2 * r, (c) => {
   round(c, r, r, r, W.cover.color);
   round(c, r + W.cover.sx * r, r + W.cover.sy * r, W.cover.sr * r, W.cover.shine);
@@ -129,7 +119,7 @@ export class Wind {
       return s;
     });
     this.rings = Array.from({ length: W.ring.n }, () => {
-      const s = middle(ringTex());
+      const s = middle(tapRing());
       s.visible = false;
       s.blendMode = "add";
       return s;

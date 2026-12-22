@@ -74,6 +74,32 @@ export function round(c: CanvasRenderingContext2D, x: number, y: number, r: numb
   c.fill();
 }
 
+/** the ring that spreads from a tap, and from where a video vanished */
+export function tapRing(): Texture {
+  const W = R.wind.ring, s = 2 * (W.r + W.line / 2 + W.pad);
+  return bake("rl:tapRing", s, s, (c) => {
+    c.beginPath();
+    c.arc(s / 2, s / 2, W.r, 0, Math.PI * 2);
+    c.lineWidth = W.line;
+    c.strokeStyle = W.color;
+    c.stroke();
+  });
+}
+
+/** the gold frame that snaps on round a winning place */
+export function winFrame(): Texture {
+  const W = R.win.frame, w = W.w + 2 * W.pad, h = W.h + 2 * W.pad;
+  return bake("rl:winFrame", w, h, (c) => {
+    for (const [line, color] of W.lines) {
+      c.beginPath();
+      c.roundRect(W.pad, W.pad, W.w, W.h, W.r);
+      c.lineWidth = line;
+      c.strokeStyle = color;
+      c.stroke();
+    }
+  });
+}
+
 /** A gold pill with coloured glass, its middle at the sprite's. */
 export function pill(w: number, h: number, tone: Tone): Sprite {
   const P = R.pill, p = P.pad;

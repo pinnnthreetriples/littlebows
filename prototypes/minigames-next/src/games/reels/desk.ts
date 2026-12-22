@@ -46,7 +46,6 @@ export class Desk extends Container {
     this.scale.set(D.k);
     this.lights.scale.set(D.k);
     this.lights.eventMode = "none";
-    this.digits.tint = D.ink;
     const base = spr("rl_base");
     base.anchor.set(0);
     base.y = D.baseY;

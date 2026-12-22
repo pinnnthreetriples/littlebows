@@ -1,37 +1,28 @@
-// A winning line: a velvet carpet with a gold rim laid behind the symbols by a running light, its bulbs alight as far as the line has won.
-// One mesh of a fixed number of points; a frame only moves its vertices, and the carpet not yet laid lies folded under the light.
+// A winning line: a ray of light with a white-hot heart that whips through the winning symbols behind a running light, swells, and then
+// lights run along it. One mesh of a fixed number of points; a frame only moves its vertices, and the ray not yet drawn lies folded under the light.
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
-import { clamp01, flash } from "../../fx/curves";
-import { bake, down, middle, round, spr } from "./parts";
+import { clamp01 } from "../../fx/curves";
+import { bake, spr } from "./parts";
 
 const R = reelsLook, L = R.line, N = L.points, FINE = 24; // not-look: steps a bend and a straight are cut into before the even points are laid
-const LIVE = 0.25, DIM = 0.75; // not-look: the middles of the two halves of the carpet's picture
-
-/** the carpet's cut: lit on the left half of the picture, unlit on the right one */
-function cloth(i: number): Texture {
-  const S = L.strip, [dark, light] = L.cloths[i % L.cloths.length];
-  return bake(`rl:cloth:${i % L.cloths.length}`, S.w * 2, S.h, (c) => {
-    const flat = (y: number, fill: string | CanvasGradient): void => {
-      c.fillStyle = fill;
-      c.fillRect(0, y, S.w * 2, S.h - 2 * y);
-    };
-    flat(0, S.shade);
-    flat(S.rimY, down(c, S.rimY, S.h - S.rimY, S.rim.map((color, k) => [S.rimAt[k], color] as const)));
-    flat(S.grooveY, S.groove);
-    flat(S.clothY, down(c, S.clothY, S.h - S.clothY, [[0, dark], [0.5, light], [1, dark]]));
-    c.globalCompositeOperation = "source-atop";
-    c.globalAlpha = L.dim;
-    c.fillStyle = "black";
-    c.fillRect(S.w, 0, S.w, S.h);
+/** the ray across: its light falls off from the white-hot heart */
+function ray(i: number): Texture {
+  const S = L.fall, [glow, tube, heart] = L.rays[i % L.rays.length];
+  return bake(`rl:ray:${i % L.rays.length}`, S.w, S.h, (c) => {
+    for (let y = 0; y < S.h; y++) {
+      const d = Math.abs((2 * y + 1) / S.h - 1), of = (color: string, a: number): void => {
+        c.fillStyle = `rgba(${color},${a})`;
+        c.fillRect(0, y, S.w, 1);
+      };
+      of(glow, S.glow * (1 - d) ** S.power);
+      if (d < 2 * S.tube) of(tube, Math.min(1, 2 - d / S.tube));
+      if (d < 2 * S.heart) of(heart, Math.min(1, 2 - d / S.heart));
+    }
   }, 1); // not-look: units left off the picture's clear edge
 }
-const lampTex = (): Texture => bake("rl:lineLamp", L.lamp, L.lamp, (c) => {
-  round(c, L.lamp / 2, L.lamp / 2, L.lamp / 2, L.strip.groove);
-  round(c, L.lamp / 2, L.lamp / 2, L.lamp / 3, "white");
-});
 /** The line's pictures, made ahead. */
-export const lineAhead = (): (() => void)[] => [...L.cloths.map((_, i) => () => void cloth(i)), () => void lampTex()];
+export const lineAhead = (): (() => void)[] => L.rays.map((_, i) => () => void ray(i));
 
 export class WinLine extends Container {
   private xs = new Float32Array(N);
@@ -40,32 +31,32 @@ export class WinLine extends Container {
   private ny = new Float32Array(N);
   private mesh: Mesh<MeshGeometry>;
   private pos: Float32Array;
-  private uv: Float32Array;
-  private lamps: { core: Sprite; glow: Sprite; i: number; won: boolean }[] = [];
+  private readonly runners: Sprite[] = [];
   /** the running light, for the layer over the symbols */
   readonly head: Sprite;
   private t = 0;
-  private stop = 0;
   private laid = false;
   private going = false;
   constructor(color: number) {
     super({ label: "winLine" });
-    const idx = new Uint32Array((N - 1) * 6); // not-look: two triangles a piece
+    const idx = new Uint32Array((N - 1) * 6), uvs = new Float32Array(N * 4); // not-look: two triangles a piece
     for (let i = 0, k = 0; i < N - 1; i++) for (const v of [0, 1, 2, 2, 1, 3]) idx[k++] = 2 * i + v;
-    const geometry = new MeshGeometry({ positions: new Float32Array(N * 4), uvs: new Float32Array(N * 4), indices: idx });
+    for (let i = 0; i < N; i++) uvs.set([0.5, 0, 0.5, 1], i * 4);
+    const geometry = new MeshGeometry({ positions: new Float32Array(N * 4), uvs, indices: idx });
     geometry.batchMode = "batch";
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
-    this.uv = geometry.getBuffer("aUV").data as Float32Array;
-    this.mesh = new Mesh({ geometry, texture: cloth(color) });
+    this.mesh = new Mesh({ geometry, texture: ray(color) });
+    this.mesh.blendMode = "add";
     this.addChild(this.mesh);
-    const lamp = lampTex();
-    for (let i = 2; i < N; i += L.lampEvery) {
-      const core = middle(lamp), glow = spr("rl_glow", 0, 0, L.lampGlow);
-      glow.tint = L.lampTint;
-      this.lamps.push({ core, glow, i, won: false });
-      this.addChild(core, glow);
+    for (let i = 0; i < 2 * L.runners.n; i++) {
+      const s = spr("rl_glow");
+      s.blendMode = "add";
+      if (i < L.runners.n) s.tint = L.tints[color % L.tints.length];
+      this.runners.push(s);
+      this.addChild(s);
     }
     this.head = spr("rl_glow", 0, 0, L.head);
+    this.head.tint = L.tints[color % L.tints.length];
     this.head.blendMode = "add";
     this.head.visible = this.visible = false;
     this.eventMode = "none";
@@ -75,22 +66,8 @@ export class WinLine extends Container {
   }
   /** `px`, `py`: where the four symbols of the line stand; `won`: how many of them are alike. The light starts after `wait` s. */
   lay(px: readonly number[], py: readonly number[], won: number, wait: number): void {
-    this.trace(px, py);
-    this.stop = won > 3 ? R.stage.w + L.past : (px[won - 1] + px[won]) / 2;
-    for (let i = 0; i < N; i++) {
-      const u = this.xs[i] > this.stop ? DIM : LIVE, o = i * 4;
-      this.uv[o] = this.uv[o + 2] = u;
-      this.uv[o + 1] = 0;
-      this.uv[o + 3] = 1;
-    }
-    this.mesh.geometry.getBuffer("aUV").update();
-    for (const l of this.lamps) {
-      l.won = this.xs[l.i] < this.stop;
-      l.core.position.set(this.xs[l.i], this.ys[l.i]);
-      l.glow.position.copyFrom(l.core.position);
-      l.core.tint = l.won ? 0xffffff : L.lampOff; // not-look: no tint
-      l.core.visible = l.glow.visible = false;
-    }
+    this.trace(px, py, won);
+    for (const r of this.runners) r.visible = false;
     this.t = -wait;
     this.laid = false;
     this.going = true;
@@ -110,21 +87,32 @@ export class WinLine extends Container {
     this.t += dt;
     if (this.t < 0) return;
     this.visible = true;
-    const u = clamp01(this.t / L.run) * (N - 1), m = Math.floor(u);
-    if (!this.laid) {
-      this.unroll(u);
-      this.laid = u >= N - 1;
-    }
-    for (const l of this.lamps) {
-      l.core.visible = l.i <= m;
-      l.glow.visible = l.won && l.i <= m;
-      if (l.glow.visible) l.glow.alpha = L.lampLow + L.lampHigh * flash(this.t * L.lampSpeed - (l.i / L.lampEvery) * L.lampStep, 2);
-    }
+    const T = L.beat, S = L.swell, m = Math.min(N - 1, Math.floor(clamp01(this.t / L.run) * (N - 1))), after = this.t - L.run;
+    if (!this.laid || after < S.s) this.unroll(clamp01(this.t / L.run) * (N - 1), 1 + S.k * (after < 0 ? 0 : Math.sin(Math.PI * clamp01(after / S.s))));
+    this.laid = after >= 0;
+    this.mesh.alpha = T.low + T.amp * Math.sin(this.t * T.w);
     this.head.position.set(this.xs[m], this.ys[m]);
-    this.head.visible = !this.laid && this.xs[m] < this.stop;
+    this.head.alpha = 1 - clamp01(after / L.headS);
+    this.head.visible = this.head.alpha > 0;
+    if (this.laid) this.chase(after);
   }
-  private unroll(u: number): void {
-    const m = Math.floor(u), f = u - m, p = this.pos, h = L.w / 2, k = Math.min(N - 1, m + 1);
+  /** the line drawn, lights run along it one after another, each with a white heart */
+  private chase(t: number): void {
+    const Q = L.runners;
+    for (let i = 0; i < Q.n; i++) {
+      const u = (t / Q.s - i / Q.n) % 1, on = u > 0, k = Math.floor(clamp01(u) * (N - 1)), a = Math.atan2(this.nx[k], -this.ny[k]) + Math.PI, fade = Math.sin(Math.PI * clamp01(u));
+      for (let j = 0; j < 2; j++) {
+        const s = this.runners[i + j * Q.n], w = j ? Q.core : 1;
+        s.visible = on;
+        s.position.set(this.xs[k], this.ys[k]);
+        s.rotation = a;
+        s.scale.set(Q.sx * w, Q.sy * w);
+        s.alpha = Q.a * fade;
+      }
+    }
+  }
+  private unroll(u: number, wide: number): void {
+    const m = Math.floor(u), f = u - m, p = this.pos, h = (L.w / 2) * wide, k = Math.min(N - 1, m + 1);
     const hx = this.xs[m] + (this.xs[k] - this.xs[m]) * f, hy = this.ys[m] + (this.ys[k] - this.ys[m]) * f;
     for (let i = 0; i < N; i++) {
       const past = i > m, x = past ? hx : this.xs[i], y = past ? hy : this.ys[i], j = past ? m : i, o = i * 4;
@@ -136,8 +124,12 @@ export class WinLine extends Container {
     this.mesh.geometry.getBuffer("aPosition").update();
   }
   /** N points at even steps along the way through the four symbols, its corners rounded. Once a line, not a frame. */
-  private trace(px: readonly number[], py: readonly number[]): void {
-    const kx = [-L.past, ...px, R.stage.w + L.past], ky = [py[0], ...py, py[py.length - 1]], fx: number[] = [], fy: number[] = [];
+  private trace(px: readonly number[], py: readonly number[], won: number): void {
+    const all4 = won >= px.length, kx = [-L.past, ...px.slice(0, won)], ky = [py[0], ...py.slice(0, won)], fx: number[] = [], fy: number[] = [];
+    if (all4) {
+      kx.push(R.stage.w + L.past);
+      ky.push(py[won - 1]);
+    }
     for (let i = 0; i < kx.length - 1; i++) {
       const ax = kx[i], ay = ky[i], bx = kx[i + 1], by = ky[i + 1], len = Math.hypot(bx - ax, by - ay), last = i === kx.length - 2;
       const from = i ? L.bend / len : 0, to = last ? 1 : 1 - L.bend / len;

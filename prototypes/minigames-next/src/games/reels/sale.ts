@@ -10,6 +10,7 @@ import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import { Chest, chestAhead } from "./chest";
+import { Curtain } from "./curtain";
 import { Digits } from "./digits";
 import { bake, burst, down, middle, pill, rounded, spr, word } from "./parts";
 import { Price } from "./price";
@@ -22,50 +23,6 @@ const strip = (key: string, h: number, stops: readonly (readonly [number, string
   c.fillStyle = down(c, 0, h, stops);
   c.fillRect(0, 0, 24, h); // not-look: as above
 }, 3); // not-look: units left off the picture's clear edge
-
-/** the two halves of the velvet: 0 is open (gathered at the sides), 1 is shut */
-class Curtain extends Container {
-  private readonly halves = [spr("rl_cloth"), spr("rl_cloth")];
-  private readonly hems = [new Container(), new Container()];
-  private v = 0;
-  private tall = 0;
-  constructor() {
-    super({ label: "curtain" });
-    for (const h of this.hems) {
-      const edge = middle(Texture.WHITE), light = middle(Texture.WHITE);
-      edge.tint = C.curtain.hemTint;
-      light.tint = C.curtain.hemLight;
-      h.addChild(edge, light);
-    }
-    for (const s of this.halves) s.anchor.set(0);
-    this.addChild(...this.halves, ...this.hems);
-    this.eventMode = "none";
-  }
-  fit(top: number, bottom: number): void {
-    this.y = top;
-    this.tall = bottom - top;
-    for (const h of this.hems)
-      h.children.forEach((c, i) => {
-        c.setSize(C.curtain.hem / (i ? 4 : 1), this.tall);
-        c.y = this.tall / 2;
-      });
-    this.shut = this.v;
-  }
-  get shut(): number {
-    return this.v;
-  }
-  set shut(v: number) {
-    this.v = v;
-    this.visible = v > 0;
-    const w = v * (MID + C.curtain.over);
-    this.halves.forEach((c, i) => {
-      c.x = i ? STAGE : 0;
-      c.setSize(Math.max(1, w), this.tall);
-      if (i) c.scale.x = -Math.abs(c.scale.x);
-      this.hems[i].x = i ? STAGE - w : w;
-    });
-  }
-}
 
 export interface SaleHost {
   acts: Acts; sparks: Emitter;
@@ -118,7 +75,7 @@ export class Sale {
     this.light.alpha = C.light.a;
     this.beams.addChild(this.fan, this.light);
     this.root.addChild(this.back, this.beams, this.show);
-    this.root.visible = this.curtain.visible = false;
+    this.root.visible = false;
   }
   private get left(): number {
     return this.got.filter((x) => !x).length;
@@ -317,13 +274,20 @@ export class Sale {
     this.arrange([]);
     acts.to(this.fan, { rotation: this.fan.rotation + Math.PI * 2, duration: C.rays.turnS, ease: ease.linear, repeat: -1, overwrite: true });
     acts.fromTo(this.only.scale, { ...ONE }, { x: C.now.beat, y: C.now.beat, duration: C.now.beatS, yoyo: true, repeat: -1, ease: ease.wave, overwrite: true });
-    await this.draw(1, V.shutS, ease.in);
+    await this.close(V.shutS);
     this.root.visible = true;
     await acts.wait(V.pause);
     void this.draw(0, V.openS, ease.inOut);
     const result = new Promise<number>((done) => (this.done = done));
     this.enter();
     return result;
+  }
+  /** the halves meet: gold dust along the seam */
+  private async close(s: number): Promise<void> {
+    await this.draw(1, s, ease.in);
+    haptic("land");
+    const { y } = this.curtain, D = C.curtain.dust;
+    for (let i = 0; i < D.rows; i++) burst(this.h.sparks, MID, y + this.curtain.height * ((i + 0.5) / D.rows), D.burst);
   }
   private draw(to: number, s: number, e: string): Promise<void> {
     return this.h.acts.end(this.h.acts.to(this.curtain, { shut: to, duration: s, ease: e, overwrite: true }));
@@ -458,7 +422,7 @@ export class Sale {
         .to(this.sign, { rotation: B.turn, duration: B.turnS, ease: ease.in }, B.at)
         .to(this.sign, { y: this.signY + B.fall, rotation: B.fallTurn, duration: B.fallS, ease: ease.in }, B.at + B.turnS));
     }
-    await this.draw(1, V.endS, ease.in);
+    await this.close(V.endS);
     this.root.visible = false;
     acts.to([this.only.scale, this.fan], { duration: 0, overwrite: true });
     this.on = false;
@@ -466,6 +430,7 @@ export class Sale {
     void this.draw(0, V.awayS, ease.inOut).then(() => this.done?.(bought));
   }
   step(dt: number): void {
+    this.curtain.step(dt);
     if (!this.root.visible) return;
     for (const c of this.chests) c.step(dt);
   }
