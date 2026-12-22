@@ -6,7 +6,7 @@ import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { videoLook } from "../../design/parts/reelsVideo";
 import { ease } from "../../design/tokens";
-import { clamp01, outCubic } from "../../fx/curves";
+import { clamp01, hump, lerp } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import type { Piece } from "../chest/peek";
 import type { Acts } from "./acts";
@@ -21,7 +21,7 @@ export type { Fate } from "./video/kit";
 export class Film extends Container {
   private readonly kit: Kit;
   private readonly scene: Show;
-  /** the blurred moments of videos to run on the film; none: the reels' own pictures */
+  /** the blurred moments of videos to run in the window; none: the reels' own pictures */
   private pieces: readonly Piece[] = [];
   private readonly stand = new Container({ label: "pieces" });
   /** whose turn it is */
@@ -42,8 +42,8 @@ export class Film extends Container {
   private speed = 0;
   /** where the finger or the hint's hand has led it */
   shift = 0;
-  /** how far the hint's hand had led it when the finger came: it comes to the finger, it does not jump */
-  private slack = 0;
+  /** where the window is on its way there: it comes after the finger softly, however rarely the phone tells of it */
+  private led = 0;
   private lesson: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; shake: (y: number, s: number) => void }) {
@@ -82,7 +82,7 @@ export class Film extends Container {
     c.dx = c.near = c.side = c.u = c.ding = this.moved = this.shift = this.caught = 0;
     this.held = this.open = false;
     this.from = null;
-    this.shown = this.slack = 0;
+    this.shown = this.led = 0;
     this.hand.visible = false;
     this.visible = true;
     this.kit.begin(top, floor, cells[MID].x, cells[MID].y);
@@ -102,7 +102,6 @@ export class Film extends Container {
     this.scene.hurry();
     if (!this.open || this.from || p.x < S.edge) return;
     this.unlearn();
-    this.slack += this.shift;
     this.moved = this.speed = this.shift = 0;
     this.last = p.x;
     this.when = performance.now();
@@ -159,8 +158,7 @@ export class Film extends Container {
     if (over === "show") this.offer();
     else if (over !== "none" && over !== "hold") return this.finish(over);
     if (!this.held) return;
-    const c = this.choice, led = this.shift + this.slack, most = V.hold.most;
-    this.slack *= Math.exp(-dt * S.slack);
+    const c = this.choice, most = V.hold.most, led = (this.led = lerp(this.led, this.shift, 1 - Math.exp(-dt * S.follow)));
     this.catchT += dt;
     this.feel();
     c.left -= dt;
@@ -171,7 +169,7 @@ export class Film extends Container {
     c.dx = most * Math.tanh(led / most);
     c.near = clamp01(Math.abs(led) / S.far);
     c.side = led < 0 ? -1 : led > 0 ? 1 : 0;
-    c.ding = this.caught ? 1 - outCubic(this.catchT / S.caughtS) : 0;
+    c.ding = this.caught ? hump(this.catchT / S.caughtS) : 0;
     this.scene.hold(c);
     if (c.left <= 0) this.choose(this.caught ? (this.caught < 0 ? "keep" : "sell") : "gone");
   }

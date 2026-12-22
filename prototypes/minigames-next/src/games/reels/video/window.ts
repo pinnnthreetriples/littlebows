@@ -1,8 +1,8 @@
-// The projector's window the film stops in: a gold rim with lamps, the lamp's shade over the picture, the colour of the choice that floods
-// it, the clapper or the key stamped on it. The lamps are the time: they go out one by one round the rim.
-import { Container, Mesh, MeshGeometry, type Sprite, Texture } from "pixi.js";
+// The little window: a gold frame in the manner of the reels' arch and console, with lamps round it, a shade and a glint on its glass, the
+// colour of the choice that floods it, the clapper or the key on it. The lamps are the time: they go out one by one round the frame.
+import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
+import { bell, clamp01, lerp, mixTint, outCubic, smooth } from "../../../fx/curves";
 import { bake, middle, part, spr, whiteLight } from "../parts";
 import type { Pose } from "./pose";
 
@@ -11,7 +11,7 @@ const G = videoLook.gate, L = G.lamps, S = G.stamp, N = videoLook.colors, T = vi
 /** a flat picture that turns with the window */
 class Slab extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
-  constructor(t: Texture, private readonly w: number, private readonly h: number) {
+  constructor(t: Texture, private readonly w: number, private readonly h: number, private readonly atX = 0, private readonly atY = 0) {
     const n = G.grid, row = n + 1, pos = new Float32Array(row * row * 2), uv = new Float32Array(row * row * 2), idx = new Uint32Array(n * n * 6); // not-look: two triangles a cell
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) uv.set([i / n, j / n], 2 * (j * row + i));
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 6) { // not-look: as above
@@ -24,10 +24,11 @@ class Slab extends Mesh<MeshGeometry> {
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
     this.eventMode = "none";
   }
-  lay(p: Pose, k = 1): void {
+  /** `x`: how far it is moved in the window's plane; `lean`: how far its upper edge is moved past the lower one */
+  lay(p: Pose, x = 0, lean = 0): void {
     const { pos } = this, n = G.grid;
     for (let j = 0, o = 0; j <= n; j++) for (let i = 0; i <= n; i++, o += 2) {
-      p.put((i / n - 0.5) * this.w * k, (j / n - 0.5) * this.h * k);
+      p.put(this.atX + x + (i / n - 0.5) * this.w + lean * (0.5 - j / n), this.atY + (j / n - 0.5) * this.h);
       pos[o] = p.px;
       pos[o + 1] = p.py;
     }
@@ -48,55 +49,42 @@ const round = (key: string, L: { from: number; to: number; stops: readonly (read
   c.fillRect(0, 0, 128, 128); // not-look: all of it
 }, 1); // not-look: a unit left off the picture's clear edge
 
+/** the glint that crosses the glass: a soft light band */
+const band = (): Texture => bake("rl:fmGlint", 64, 64, (c) => { // not-look: a small picture to be stretched
+  const g = c.createLinearGradient(0, 0, 64, 0); // not-look: as above
+  for (const [o, color] of G.glint.stops) g.addColorStop(o, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 64, 64); // not-look: all of it
+}, 1); // not-look: a unit left off the picture's clear edge
+
 export class Window extends Container {
-  private readonly dark = new Slab(round("rl:fmShade", G.shade), T.w - 2 * T.col, T.frame);
-  private readonly flood = new Slab(round("rl:fmFlood", G.flood), T.w, T.frame);
-  private readonly rim = new Slab(part("rl_fm_gate"), G.w, G.w);
-  private readonly lines: Sprite[];
+  private readonly dark = new Slab(round("rl:fmShade", G.shade), 2 * T.open, 2 * T.open);
+  private readonly glint = new Slab(band(), G.glint.w, 2 * T.open);
+  private readonly flood = new Slab(round("rl:fmFlood", G.flood), 2 * T.open, 2 * T.open);
+  private readonly rim = new Slab(part("rl_fm_frame"), G.art.w, G.art.h, G.art.x, G.art.y);
   private readonly halos: Sprite[];
   private readonly lit: Sprite[];
-  private readonly beam = middle(whiteLight(), 0, 0, G.beam.k);
   private readonly stamps: Record<-1 | 1, Sprite>;
   constructor() {
     super({ label: "window" });
-    this.lines = Array.from({ length: G.scratch.n }, () => {
-      const s = middle(Texture.WHITE);
-      s.setSize(G.scratch.w, T.frame);
-      return s;
-    });
     this.halos = L.at.map(() => middle(whiteLight(), 0, 0, L.halo));
     this.lit = L.at.map(() => middle(whiteLight(), 0, 0, L.k));
-    this.beam.tint = G.beam.color;
-    for (const s of [this.beam, ...this.halos, ...this.lit]) s.blendMode = "add";
+    for (const s of [...this.halos, ...this.lit]) s.blendMode = "add";
     this.stamps = { [-1]: spr("rl_fm_clap"), 1: spr("rl_fm_key") } as Record<-1 | 1, Sprite>;
-    this.addChild(this.dark, ...this.lines, this.flood, this.stamps[-1], this.stamps[1], this.rim, this.beam, ...this.halos, ...this.lit);
+    this.addChild(this.dark, this.glint, this.flood, this.stamps[-1], this.stamps[1], this.rim, ...this.halos, ...this.lit);
     this.eventMode = "none";
   }
-  /** `glass`: the picture stands in it (its shade and scratches are seen); `rim`: how much bigger than its place the rim is, its strength */
-  lay(p: Pose, glass: number, rimK: number, rimA: number, t: number): void {
-    this.dark.alpha = glass;
-    this.dark.visible = glass > 0;
-    this.rim.alpha = rimA;
-    this.rim.visible = rimA > 0;
+  /** `a`: its strength; `glint`: how far the glint has crossed the glass, 0..1 */
+  lay(p: Pose, a: number, glint = 0): void {
+    this.dark.alpha = this.rim.alpha = a;
+    this.dark.visible = this.rim.visible = a > 0;
+    this.glint.visible = a > 0 && glint > 0 && glint < 1;
     this.dark.lay(p);
     this.flood.lay(p);
-    this.rim.lay(p, rimK);
-    // the scratches jump to new places a few times a second, the lamp's light with them
-    const C = G.scratch, step = Math.floor(t * C.hz);
-    p.put(0, 0);
-    this.beam.visible = glass > 0;
-    this.beam.position.set(p.px, p.py);
-    this.beam.scale.set(G.beam.k * p.ps * Math.abs(Math.cos(p.ry)), G.beam.k * p.ps);
-    this.beam.alpha = glass * (G.beam.a + G.beam.jump * Math.sin(step * C.seed));
-    for (let i = 0; i < this.lines.length; i++) {
-      const s = this.lines[i], r = Math.sin((step + 1) * (i + 1) * C.seed) * C.seed * TAU, q = r - Math.floor(r); // not-look: a number that looks random, 0..1
-      s.visible = glass > 0 && q < C.often;
-      if (!s.visible) continue;
-      p.put((q / C.often - 0.5) * (T.w - 2 * T.col - 2 * T.lap), 0);
-      s.position.set(p.px, p.py);
-      s.rotation = p.rz;
-      s.alpha = C.a * glass;
-    }
+    this.rim.lay(p);
+    if (!this.glint.visible) return;
+    this.glint.alpha = G.glint.a * bell(glint);
+    this.glint.lay(p, lerp(-1, 1, smooth(0, 1, glint)) * (T.open - G.glint.w), G.glint.lean);
   }
   /** `left`: the share of the time left; `on`: how many of the lamps have been lit, 0..1; `heat`: 0 calm .. 1 the last second */
   lamps(p: Pose, left: number, on: number, heat: number, beat: number, a: number): void {
@@ -105,7 +93,7 @@ export class Window extends Container {
       const [x, y] = L.at[i], h = this.halos[i], s = this.lit[i], out = clamp01((left * all - i) / L.soft), k = Math.min(out, clamp01((on * all - i) / L.soft)) * a;
       h.visible = s.visible = k > 0;
       if (k <= 0) continue;
-      p.put(x * G.w, y * G.w);
+      p.put(x, y);
       h.position.set(p.px, p.py);
       s.position.set(p.px, p.py);
       const last = i > left * all - 2 ? L.spark : 1; // not-look: the one that is about to go out
@@ -117,17 +105,15 @@ export class Window extends Container {
       s.alpha = k;
     }
   }
-  /** the choice the finger leads it to: `side`, how far 0..1, `ding`: 1 falling to 0 since it was led far enough */
-  choice(p: Pose, side: -1 | 0 | 1, near: number, ding: number): void {
-    this.flood.visible = side !== 0 && near > 0;
-    this.flood.tint = side < 0 ? N.keep : N.sell;
-    this.flood.alpha = G.flood.a * near;
+  /** the choice the finger leads it to: `side`, how far 0..1, `ding`: a swell when it has been led far enough; `a`: its strength */
+  choice(p: Pose, side: -1 | 0 | 1, near: number, ding: number, a = 1): void {
+    this.dye(side < 0 ? N.keep : N.sell, side ? G.flood.a * near * a : 0);
     for (const d of [-1, 1] as const) { // frame-ok: two sides, a constant list
       const s = this.stamps[d], u = d === side ? clamp01((near - S.from) / (1 - S.from)) : 0;
-      s.visible = u > 0;
+      s.visible = u * a > 0;
       if (!s.visible) continue;
-      s.alpha = clamp01(u * 2);
-      this.print(p, d, lerp(S.big, 1, outCubic(u)) * (1 + S.ding * ding));
+      s.alpha = smooth(0, 1, u) * a;
+      this.print(p, d, lerp(S.small, 1, outCubic(u)) * (1 + S.ding * ding));
     }
   }
   /** a stamp lies in the window's plane: it grows narrow with it as it turns */
@@ -144,14 +130,6 @@ export class Window extends Container {
     this.flood.visible = a > 0;
     this.flood.tint = color;
     this.flood.alpha = a;
-  }
-  /** the stamp stands alone in the window, `k` of its size */
-  stamp(p: Pose, side: -1 | 1, u: number, a: number): void {
-    const s = this.stamps[side];
-    this.stamps[side < 0 ? 1 : -1].visible = false;
-    s.visible = a > 0;
-    s.alpha = a;
-    this.print(p, side, outBack(u));
   }
   calm(): void {
     this.stamps[-1].visible = this.stamps[1].visible = this.flood.visible = false;

@@ -27,8 +27,10 @@ import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
 const ID = "reels", S = reelsLook.stage, STAGED = "reelsSale";
-/** how many different videos the film shows in turn */
+/** how many different videos the window shows in turn, with the dull one */
 const PIECES = 3;
+/** the demo's piece that is not shown here: a figure in brown light, the reels are all gold and purple */
+const DULL = 1;
 /** what one frame of the making gives to it, ms: the home still moves under it */
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
 
@@ -50,8 +52,8 @@ class Reels implements Scene {
     await acquire("reels", ID, undefined, true);
     this.tearDown();
     this.fit(layout());
-    // the film's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
-    const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES + 1).slice(1).map(loadPiece))).filter((p) => p !== null) : [];
+    // the window's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
+    const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
     const q = [...lineAhead(), ...chestAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);

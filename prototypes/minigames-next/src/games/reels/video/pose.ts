@@ -1,4 +1,4 @@
-// Where a flat thing hangs in space and what the eye sees of it: the window with its frame of the film turns, leans and flies by this.
+// Where a flat thing hangs in space and what the eye sees of it: the window with its picture turns, leans and flies by this.
 import { videoLook } from "../../../design/parts/reelsVideo";
 
 const EYE = videoLook.eye;

@@ -1,9 +1,10 @@
-// The six seconds: a dial like the leader of an old film. Every second its hand goes once round and darkens the paper behind it, the number
-// strikes in; near the end it goes red, beats harder and shakes.
+// The six seconds: a small dial set into the window's crown, so it goes wherever the window goes. Its light runs out round the face in one
+// smooth sweep, the number changes softly every second; near the end it all grows warm, then red.
 import { Container, Mesh, MeshGeometry, type Sprite, Texture } from "pixi.js";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
+import { clamp01, lerp, mixTint, outCubic, TAU } from "../../../fx/curves";
 import { middle, spr, whiteLight, word } from "../parts";
+import type { Pose } from "./pose";
 
 const C = videoLook.clock, PIE = C.pie;
 
@@ -23,11 +24,11 @@ export class Clock extends Container {
     const geometry = new MeshGeometry({ positions: pos, uvs: new Float32Array(pos.length).fill(0.5), indices: idx }); // not-look: one colour
     geometry.batchMode = "batch";
     this.pie = new Mesh({ geometry, texture: Texture.WHITE });
+    this.pie.alpha = PIE.a;
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
     this.hand.anchor.set(0.5, 1);
     this.hand.setSize(C.hand.w, PIE.r);
-    this.hand.tint = C.ink;
-    this.addChild(this.glow, spr("rl_fm_dial"), this.pie, this.hand);
+    this.addChild(this.glow, spr("rl_fm_timer"), this.pie, this.hand);
     this.eventMode = "none";
   }
   steps(): (() => void)[] {
@@ -43,31 +44,31 @@ export class Clock extends Container {
     this.shown = n;
     this.digits.forEach((d, i) => (d.visible = i + 1 === n));
   }
-  /** `u`: how much of this second has gone, 0..1; `struck`: how far the number has struck in; `heat`: 0 calm .. 1 the last second; `t`: s that never stop */
-  show(u: number, heat: number, t: number, struck = clamp01(u / C.strikeS)): void {
-    const { pos } = this, a = u * TAU, n = PIE.n, d = this.digits[this.shown - 1];
+  /** `left`: the share of the six seconds left; `u`: how much of this second has gone, 0..1; `heat`: 0 calm .. 1 the last moment; `beat`: 0..1 */
+  show(left: number, u: number, heat: number, beat: number): void {
+    const { pos } = this, a = left * TAU, n = PIE.n, d = this.digits[this.shown - 1], light = mixTint(C.calm, C.hot, heat);
     for (let i = 0; i <= n; i++) {
       const b = (i / n) * a;
-      pos[2 * i + 2] = Math.sin(b) * PIE.r;
+      pos[2 * i + 2] = -Math.sin(b) * PIE.r;
       pos[2 * i + 3] = -Math.cos(b) * PIE.r;
     }
     this.pie.geometry.getBuffer("aPosition").update();
-    this.pie.tint = mixTint(C.ink, C.red, heat);
-    this.pie.alpha = PIE.a;
-    this.hand.rotation = a;
+    this.pie.tint = this.hand.tint = this.glow.tint = light;
+    this.hand.rotation = -a;
     if (d) {
-      d.scale.set(C.digit * lerp(C.strike + C.strikeHot * heat, 1, outCubic(struck)));
-      d.tint = mixTint(C.inkDigit, C.redDigit, heat);
+      const come = outCubic(clamp01(u / C.strikeS));
+      d.scale.set(C.digit * lerp(C.strike, 1, come));
+      d.alpha = lerp(C.dim, 1, come);
+      d.tint = mixTint(C.cream, C.hotDigit, heat);
     }
-    this.glow.tint = mixTint(C.calm, C.red, clamp01(heat * 2)); // not-look: red by the middle of the way
-    this.glow.alpha = lerp(C.glowA, 1, heat * (1 - u));
-    const shake = C.shake * heat * heat;
-    this.pivot.set(Math.sin(t * C.shakeHz) * shake, Math.cos(t * C.shakeHz * 1.3) * shake); // not-look: the two never in step
+    this.glow.alpha = lerp(C.glowA, 1, heat * beat);
   }
-  come(u: number, k: number): void {
-    this.visible = u > 0;
-    this.scale.set(k * outBack(u, C.over));
-    this.rotation = C.swing * (1 - outBack(u, C.over));
+  /** it is set into the window's crown: it turns, leans and flies with it */
+  hang(p: Pose, k = 1): void {
+    p.put(0, -C.y);
+    this.position.set(p.px, p.py);
+    this.rotation = p.rz;
+    this.scale.set(C.k * k * p.ps * Math.abs(Math.cos(p.ry)), C.k * k * p.ps);
   }
   override destroy(): void {
     const g = this.pie.geometry;

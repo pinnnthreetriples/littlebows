@@ -27,7 +27,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_beam: [128, 256], rl_sc_video: [570, 560],
-  rl_fm_gate: [890, 890], rl_fm_mid: [560, 720], rl_fm_col_l: [80, 720], rl_fm_col_r: [80, 720], rl_fm_col_lb: [80, 720], rl_fm_col_rb: [80, 720], rl_fm_dial: [310, 310],
+  rl_fm_frame: [1002, 1341], rl_fm_timer: [310, 310],
   rl_fm_clap: [440, 531], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
@@ -270,8 +270,8 @@ export const reelsLook = {
     cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
     /** the white light everything blue is tinted from (the reels' own glow is gold) */
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
-    /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone; how quickly it comes from the hint's place to the finger, a s */
-    swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.45, tap: 24, caughtS: 0.22, slack: 16 },
+    /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone; how quickly the window comes after the finger, a s */
+    swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.45, tap: 24, caughtS: 0.34, follow: 20 },
     hand: { k: 1.4, ax: 0.3, ay: 0.05, y: 215, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
   },
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */

@@ -303,8 +303,7 @@ export const art = {
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_video: a("ic_video.png", "reels", 190, STAGED), // the big one of the bought videos
   rl_beam: a("boot_beam.webp", "reels", 128),
-  rl_fm_gate: a("rl_fm_gate.png", "reels", 400, FILMED), rl_fm_mid: a("rl_fm_mid.png", "reels", 330, FILMED), rl_fm_col_l: a("rl_fm_col_l.png", "reels", 330, FILMED), rl_fm_col_r: a("rl_fm_col_r.png", "reels", 330, FILMED),
-  rl_fm_col_lb: a("rl_fm_col_lb.png", "reels", 330, FILMED), rl_fm_col_rb: a("rl_fm_col_rb.png", "reels", 330, FILMED), rl_fm_dial: a("rl_fm_dial.png", "reels", 145, FILMED),
+  rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 135, FILMED),
   rl_fm_clap: a("rl_fm_clap.png", "reels", 235, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
   rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),

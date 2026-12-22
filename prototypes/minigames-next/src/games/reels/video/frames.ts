@@ -1,4 +1,4 @@
-// What the film shows: the blurred moments of the won video, the same pieces the wheel's old film plays (games/chest/peek.ts); without one,
+// What the window shows: the blurred moments of the won video, the same pieces the wheel's preview plays (games/chest/peek.ts); without one,
 // the reels' own blurred pictures.
 import type { Texture } from "pixi.js";
 import type { ArtName } from "../../../design/art";
@@ -11,13 +11,11 @@ const V = videoLook.spare;
 
 export class Frames {
   readonly pics: readonly Texture[];
-  /** pictures a second; after how many of them the film jumps to another moment */
+  /** pictures a second */
   readonly fps: number;
-  readonly jump: number;
   constructor(piece: Piece | null) {
     this.pics = piece?.frames ?? Array.from({ length: V.n }, (_, i) => part(`rl_frag${i}` as ArtName));
     this.fps = piece ? peekLook.sheet.fps : V.fps;
-    this.jump = piece ? peekLook.sheet.frames / peekLook.sheet.moments : 1;
   }
   at(n: number): Texture {
     const all = this.pics.length;

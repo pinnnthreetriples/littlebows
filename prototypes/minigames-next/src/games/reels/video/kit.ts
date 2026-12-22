@@ -1,11 +1,12 @@
-// What stands round the film: the dark over the reels, the light behind the window, a blow (a flash, a flare, two rings, the reels jump),
-// gold dust, the red at the edges in the last seconds, the two medals of the choice.
+// What stands round the window: the dark over the reels, the light behind it, a blow (a flash, a flare, two rings, the reels give a little),
+// gold dust, the red at the edges in the last seconds, the two medals of the choice. The dark, the light and the red are only told where to
+// go: they come to it softly by themselves, so nothing jumps where one part of the show gives way to the next.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { clamp01, lerp, outBack, outCubic, TAU } from "../../../fx/curves";
+import { clamp01, lerp, mixTint, outCubic, smooth, TAU } from "../../../fx/curves";
 import { type Emitter, scaled } from "../../../fx/particles";
 import { rays } from "../../../fx/textures";
 import { bake, burst, middle, part, spr, tapRing, whiteLight } from "../parts";
@@ -26,7 +27,7 @@ const redEdge = (): Texture => bake("rl:fmEdge", 160, 160, (c) => { // not-look:
 }, 1); // not-look: a unit left off the picture's clear edge
 
 export class Kit {
-  /** under the film; the medals; the light of a blow, which the show puts over or under its things. What shines lies together, so that it is one draw call */
+  /** under the window; the medals; the light of a blow, which the show puts over or under its things. What shines lies together, so that it is one draw call */
   readonly back = new Container({ label: "filmBack" });
   readonly front = new Container({ label: "filmFront" });
   readonly over = new Container({ label: "filmOver" });
@@ -49,6 +50,13 @@ export class Kit {
   readonly k = V.place.k;
   private clock = 0;
   private blow = -1;
+  /** what the dark, the red, the light and its rays go to */
+  private readonly to = { dark: 0, red: 0, light: 0, fan: 0, color: 0 };
+  /** they are half way there: what is eased twice starts as softly as it stops */
+  private readonly half = { dark: 0, red: 0, light: 0, fan: 0 };
+  private lit = 0;
+  private fanned = 0;
+  private color = 0;
   private power = 1;
   constructor(readonly h: KitHost) {
     this.veil.tint = V.veil.color;
@@ -96,24 +104,50 @@ export class Kit {
       s.position.set(W / 2, (top + floor) / 2);
       s.setSize(W, h + 2 * reelsLook.paper.above);
     }
-    this.veil.alpha = 0;
+    this.veil.alpha = this.edge.alpha = this.lit = this.fanned = 0;
+    for (const all of [this.to, this.half]) all.dark = all.red = all.light = all.fan = 0;
+    this.color = this.to.color = N.blue;
     this.blow = -1;
   }
 
   // ---- light ----
   dark(k: number): void {
-    this.veil.alpha = k;
+    this.to.dark = k;
   }
-  /** the light behind a thing, `k` 0..1; `fan`: with rays */
+  /** the light behind a thing, `k` 0..1; `fan`: its rays */
   light(k: number, color: number, x: number, y: number, fan = 0): void {
-    this.bloom.visible = k > 0;
-    this.fan.visible = k * fan > 0;
-    if (k <= 0) return;
+    this.to.light = k;
+    this.to.fan = k * fan;
+    this.to.color = color;
     this.fan.position.set(x, y);
     this.bloom.position.set(x, y);
-    this.fan.tint = this.bloom.tint = color;
-    this.fan.alpha = LIT.rays.a * k * fan;
-    this.bloom.alpha = LIT.a * k;
+  }
+  /** what is left of the light, too weak to be seen, goes at once: a draw call less under the blow */
+  snuff(): void {
+    this.lit = this.half.light = 0;
+    this.bloom.visible = false;
+  }
+  /** the red of the last seconds */
+  danger(a: number): void {
+    this.to.red = a;
+  }
+  private ease(dt: number): void {
+    const { to, half: m } = this, u = 1 - Math.exp(-dt * V.ease), few = V.few;
+    m.dark = lerp(m.dark, to.dark, u);
+    m.red = lerp(m.red, to.red, u);
+    m.light = lerp(m.light, to.light, u);
+    m.fan = lerp(m.fan, to.fan, u);
+    this.veil.alpha = lerp(this.veil.alpha, m.dark, u);
+    this.edge.alpha = lerp(this.edge.alpha, m.red, u);
+    this.edge.visible = this.edge.alpha > few;
+    this.lit = lerp(this.lit, m.light, u);
+    this.fanned = lerp(this.fanned, m.fan, u);
+    this.color = mixTint(this.color, to.color, u);
+    this.bloom.visible = this.lit > few;
+    this.fan.visible = this.fanned > few;
+    this.fan.tint = this.bloom.tint = this.color;
+    this.bloom.alpha = LIT.a * this.lit;
+    this.fan.alpha = LIT.rays.a * this.fanned;
     this.bloom.scale.set(LIT.k * this.k);
   }
   bang(x: number, y: number, power: number, color: number): void {
@@ -133,6 +167,7 @@ export class Kit {
   }
   step(dt: number): void {
     this.clock += dt;
+    this.ease(dt);
     this.fan.rotation = this.clock * LIT.rays.turn;
     if (this.blow < 0) return;
     this.blow += dt;
@@ -151,12 +186,6 @@ export class Kit {
     this.flare.visible = f < 1;
     if (u >= 1 && f >= 1 && this.blow > B.hoop.s + B.hoop.lag) this.blow = -1;
   }
-  /** the red of the last seconds */
-  danger(a: number): void {
-    this.edge.visible = a > 0;
-    this.edge.alpha = a;
-  }
-
   // ---- bits ----
   dust(x: number, y: number, n: number, fast = 1): void {
     const M = V.dust, e = this.h.flakes;
@@ -179,8 +208,8 @@ export class Kit {
       c.visible = halo.visible = come > 0;
       if (!c.visible) continue;
       // out from behind the window to the place beside it
-      c.position.set(mid.x + d * (S.x * outBack(come) + S.sway * Math.max(0, Math.sin(this.clock * S.hz)) * (1 - near)), mid.y);
-      c.scale.set(S.k * outBack(come) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
+      c.position.set(mid.x + d * (S.x * lerp(S.from, 1, smooth(0, 1, come)) + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y);
+      c.scale.set(S.k * smooth(0, 1, come) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat) * (1 - S.shrink * off));
       c.alpha = 1 - S.away * off;
       halo.position.copyFrom(c.position);
       halo.scale.set(S.glow * c.scale.x);
