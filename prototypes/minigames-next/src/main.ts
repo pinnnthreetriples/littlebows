@@ -12,7 +12,6 @@ import { current, initialQuality, settings, startAdaptive } from "./core/quality
 import { app, createApp, onGpuGone } from "./core/app";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
-import { installProbe } from "./core/probe";
 import { acquire, initAssets, onBundleLost } from "./core/assets";
 import { go, lazy, onSceneShown, register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
@@ -134,7 +133,7 @@ async function main(): Promise<void> {
     lostPiece();
   });
   // the hooks of the checks: in the bot's build only for its own tests (they set the flag before the page loads)
-  if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) installProbe();
+  if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) (await import("./core/probePage")).installProbe();
   document.documentElement.classList.add("ready");
   // the loading screen (it took over from Telegram's one as the page opened) fades onto the same scene
   bootDone(samples ? undefined : foyerAt());
