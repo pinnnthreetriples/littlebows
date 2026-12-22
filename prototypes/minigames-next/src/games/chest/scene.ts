@@ -12,6 +12,7 @@ import type { Prize } from "../../design/catalog";
 import { ease, palette, rgba, time } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
 import { deckLook } from "../../design/parts/deck";
+import type { Step } from "../../core/ahead";
 import { onFrame } from "../../core/loop";
 import { settings } from "../../core/quality";
 import { haptic } from "../../core/telegram";
@@ -27,7 +28,7 @@ import { Sticker } from "../../ui/pixi/sticker";
 import { slam } from "../../ui/pixi/letters";
 import { drawRig, rigBox } from "../wheel/rigs";
 import { killDeep, rnd, tk, type Env } from "./common";
-import { Deck } from "./deck";
+import { Deck, deckAhead } from "./deck";
 import { ChestRig } from "./rig";
 import { summary, type SummaryResult } from "./summary";
 import { dropPieces, piecesOf } from "./peek";
@@ -68,8 +69,16 @@ export interface ChestEnd { result: SummaryResult | null; dispose(): void }
 
 /** `leave`: resolves when the player goes Back: the chest closes at once (choices made so far stay stored, the server
  *  still holds the deck, it opens again later); the result is then null. */
+const chestSide = (h: number): number => Math.min(L.chestMax, h * L.chestFrac);
+const beamsTex = (): Texture => rays("chest-beams", "gold3", L.beamsTex.alpha, L.beamsTex.n, L.beamsTex.rot, L.beamsTex.size);
+/** What the chest for `n` videos on a w × h stage is made of, one piece a step (deck.ts deckAhead) */
+export function chestAhead(n: number, w: number, h: number): Step[] {
+  const rig = n < deckLook.motion.fan.max ? [] : [() => new ChestRig(chestSide(h)).destroy({ children: true })];
+  return [() => void beamsTex(), ...rig, ...deckAhead(w, h)];
+}
+
 export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }, leave: Promise<void> = new Promise(() => {})): Promise<ChestEnd> {
-  const W = size.w, H = size.h, cx = W / 2, X = cx, Y = H / 2, chestSize = Math.min(L.chestMax, H * L.chestFrac);
+  const W = size.w, H = size.h, cx = W / 2, X = cx, Y = H / 2, chestSize = chestSide(H);
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
     let r!: T;
@@ -105,7 +114,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const rayTex = roundRays();
   const ry = add(new Sprite(rayTex), L.rays);
   ry.position.set(X, Y);
-  const beams = add(new Sprite(rays("chest-beams", "gold3", L.beamsTex.alpha, L.beamsTex.n, L.beamsTex.rot, L.beamsTex.size)), L.rays);
+  const beams = add(new Sprite(beamsTex()), L.rays);
   beams.position.set(X, Y);
   const lite = add(new Sprite(glow()), L.lite);
   lite.position.set(X, Y);

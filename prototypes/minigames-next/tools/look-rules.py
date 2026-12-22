@@ -20,7 +20,7 @@ R = {
 # 100, 180, 255, 360, 1000, 1024, 1048576). Logic-only files (no look in them) are exempt from this one rule.
 NUM = re.compile(r"(?<![\w.$#])(\d+\.\d+|\.\d+|\d+)(?![\w.])")
 NUM_OK = {0, 1, 2, 3, 4, 0.5, 10, 16, 60, 100, 180, 255, 360, 1000, 1024, 1048576}
-NUM_EXEMPT = ("src/services/", "src/core/telemetry.ts", "src/core/probe.ts", "src/core/quality.ts", "src/core/loop.ts",
+NUM_EXEMPT = ("src/services/", "src/core/telemetry.ts", "src/core/probePage.ts", "src/core/quality.ts", "src/core/loop.ts",
               "src/core/telegram.ts", "src/core/assets.ts", "src/core/app.ts", "src/ui/pixi/atlas.ts")
 STRINGS = re.compile(r"(['\"])(?:\\.|(?!\1).)*\1")
 verbose = "-v" in sys.argv

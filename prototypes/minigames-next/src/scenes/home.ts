@@ -54,7 +54,7 @@ import { openAlmost, openFreeVideo, openNoKey, openRoomLure, openShop, openTeleg
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
-import type { WinWindow } from "../games/wheel/win";
+import type { WinInfo, WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { roomKnown } from "../games/chest/known";
@@ -1525,6 +1525,7 @@ class Home implements Scene {
       this.asked++;
       const r = await askSpin();
       if (r.play) gameStarted("wheel", r.paid);
+      void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.stageFit.s, "wheelGame")).catch(() => undefined);
       // whoever has spun does not need the tutorial
       markIntroDone();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
@@ -1608,6 +1609,11 @@ class Home implements Scene {
     return { x: root.x + p.x * root.scale.x, y: root.y + this.page.y + p.y * root.scale.y };
   }
 
+  /** what the window says, by the wallet as it is now (`more`: tries it does not have yet) */
+  private winInfo(p: Prize, more = 0): WinInfo {
+    const w = getWallet();
+    return { prize: p, total: p.kind === "ticket" ? w.tries + more : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined };
+  }
   private async showWin(index: number, r?: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
     const p = r?.prize ?? getSectors()[index].prize;
     // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
@@ -1621,8 +1627,7 @@ class Home implements Scene {
     // «Всего попыток: 0»)
     this.turbo.show(false);
     if (r) applyWin(r);
-    const w = getWallet();
-    const win = new WinWindow({ prize: p, total: p.kind === "ticket" ? w.tries + (r ? 0 : p.n) : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined }, this.L.width, this.L.height, from, s.s);
+    const win = new WinWindow(this.winInfo(p, r ? 0 : p.n), this.L.width, this.L.height, from, s.s);
     this.win = win;
     // Back closes the window (as its cross does)
     pushOverlay("modal", "win", () => win.close("close"));
