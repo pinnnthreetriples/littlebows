@@ -2,6 +2,7 @@
 // (sapperRules.ts) and the secret room's «?» (roomRules.ts) are made of it. Its look: design/parts/sapper.ts `rules`.
 import { Container, type TextureSource } from "pixi.js";
 import { drawAhead } from "../../core/ahead";
+import { openStarsRules } from "../../core/telegram";
 import { layout } from "../../core/viewport";
 import { sapperLook } from "../../design/parts/sapper";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -33,10 +34,10 @@ export class Rules {
   /** `lines`: a picture and a text (a key of the texts) each; `cost`: the small line under them; `go`: the button's words */
   constructor(private lines: readonly RuleLine[], private go: string, private costText = "") {}
 
-  /** one line: its picture and its words */
+  /** one line: its picture and its words (a link in them, «_правилам Telegram_», opens Telegram's rules on the 21 days) */
   line(i: number): void {
     if (this.made.length > i) return;
-    const [make, key, vars] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(tr(key, vars));
+    const [make, key, vars] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(tr(key, vars), openStarsRules);
     row.addChild(icon.node, words);
     this.made.push({ row, icon, words });
     this.rows.push(row);
