@@ -27,8 +27,9 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_beam: [128, 256], rl_sc_video: [570, 560],
-  rl_vs_dial: [400, 400], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
-  rl_mz_keep: [1170, 1755], rl_mz_sell: [1170, 1755], rl_mz_rod: [110, 907], rl_mz_frame: [1170, 1755], rl_cr_roof: [1150, 662], rl_cr_base: [1130, 415], rl_cr_pole: [300, 673], rl_cr_panel: [800, 847], rl_cr_keep: [800, 847], rl_cr_sell: [800, 847], rl_cd_back: [700, 980], rl_cd_front: [700, 980], rl_cd_keep: [300, 420], rl_cd_sell: [300, 420], rl_eg_left: [400, 1191], rl_eg_right: [400, 1191], rl_eg_body: [800, 1191], rl_eg_inl: [400, 1191], rl_eg_inr: [400, 1191], rl_eg_crown: [250, 215], rl_eg_stand: [680, 250], rl_eg_cup: [532, 33],
+  rl_fm_gate: [890, 890], rl_fm_mid: [560, 720], rl_fm_col_l: [80, 720], rl_fm_col_r: [80, 720], rl_fm_col_lb: [80, 720], rl_fm_col_rb: [80, 720], rl_fm_dial: [310, 310],
+  rl_fm_clap: [440, 531], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
+  rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
@@ -202,7 +203,9 @@ export const reelsLook = {
   packs: [1, 5, 10],
   flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, winS: 1.7, bigS: 3.6, big: 500, hold: 0.7, bigHold: 1.3, sale: 1.4, video: 0.5,
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
-    say: 1.25, bigLine: 1.7, offS: 0.2 },
+    say: 1.25, bigLine: 1.7, offS: 0.2,
+    /** how dark the reels behind a won video are */
+    behind: 0.3 },
   win: {
     glow: { tint: 0xff9d1c, w: 3.1, h: 3.4, cell: 420, high: 0.95, low: 0.5, inS: 0.3, breath: 0.5 },
     lines: 3, most: 16, sparks: { n: 9, size: 0.75, v: 330 }, shown: { n: 7, size: 0.6, v: 240 }, dusk: 0x1a0618, paper: 0x5a4886, duskS: 0.3,
@@ -263,23 +266,13 @@ export const reelsLook = {
   film: {
     /** the gold of the little frame over a chest of the discount */
     frame: { gold: [[0, "#fff0a8"], [0.25, "#f4b838"], [0.7, "#b5680f"], [1, "#f2bd48"]] as Stops },
-    /** s to choose */
-    think: 6,
     /** the pieces of the video, cut one after another: how long each is on, how much bigger than the screen it is and grows, how far it slides, the flash of a cut */
     cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
     /** the white light everything blue is tinted from (the reels' own glow is gold) */
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
-    colors: { keep: 0x3f9bff, sell: 0xff4a63, blue: 0x4fb4ff, ice: 0xbfe6ff, gold: 0xffd27a, white: 0xffffff },
     /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone */
     swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.45, tap: 24, caughtS: 0.22 },
-    hand: { k: 1.07, ax: 0.3, ay: 0.05, y: 60, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
-    veil: { color: 0x020824 },
-    rays: { r: 1050, a: 0.5, turn: 0.22 },
-    back: { k: 2.1, a: 0.85, turn: -0.12 },
-    /** a blow: the flash over the field, the flare, the rings, how the reels jump */
-    blow: { flash: { a: 0.55, s: 0.24 }, flare: { from: 0.5, to: 2.5, s: 0.46, turn: 0.5 }, hoop: { from: 0.3, to: 4.6, s: 0.5, lag: 0.12, a: 0.95 }, shake: { y: 34, s: 0.5 } },
-    dust: { arts: ["rl_vs_flare", "rl_star", "rl_vs_flare", "rl_gear_g"], tints: [0xbfe6ff, 0xffffff, 0x7fc4ff, 0xffffff], v: 1150, up: 380, g: 560, drag: 1.7, flip: 5, flipMax: 13, sway: 60, size: 26, sizeMax: 60, life: 2.1, fade: 2 },
-    smoke: { v: 900, r: 50, up: 60, g: -90, drag: 3.2, turn: 1.6, size: 260, sizeMax: 480, life: 1.5, grow: 0.8, alpha: 0.75, fade: 1.3, tints: [0x9cc8ff, 0xffffff, 0x5f9cff] },
+    hand: { k: 1.6, ax: 0.3, ay: 0.05, y: 60, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
   },
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {

@@ -29,9 +29,8 @@ export interface StageHost {
   hit: (i: number) => void; tense: () => void;
   /** a tap on the big win */
   hurry: () => void;
-  /** always this show of a won video (1..4), 0: one after another */
-  video: () => number;
-  key: () => void; buy: (price: number) => Promise<boolean>; balance: () => number;
+  /** the won video, or the key it was sold for, has flown into the counter */
+  landed: (f: "keep" | "sell") => void; buy: (price: number) => Promise<boolean>; balance: () => number;
 }
 
 /** a flat rectangle: one white pixel stretched */
@@ -242,7 +241,7 @@ export class Stage {
     this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
-    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, key: on.key, shake: (y, s) => this.shake(y, s), only: on.video });
+    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s) });
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);

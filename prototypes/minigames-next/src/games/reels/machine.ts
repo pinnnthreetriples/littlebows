@@ -20,8 +20,6 @@ export interface MachineHost {
   acts: Acts;
   start: ReelsPlay["grid"];
   wallet: () => { stars: number; tries: number };
-  /** always this show of a won video (1..4), 0: one after another */
-  video: () => number;
   play: () => Promise<ReelsPlay>;
   failed: (e: unknown) => void;
   paid: (stars: number) => void;
@@ -71,7 +69,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), key: () => h.fate("sell"), buy: h.buy, balance: () => h.wallet().stars, video: h.video, hit: (i) => i === R.cols.length - 1 && this.relax(), tense: () => this.strain(), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => i === R.cols.length - 1 && this.relax(), tense: () => this.strain(), hurry: () => this.nudge(),
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
@@ -431,7 +429,7 @@ export class Machine {
       burst(stage.sparks, c.x, c.y, W.shown);
     });
   }
-  /** the line goes and all the symbols step back: the video is alone in the light */
+  /** the line goes and all the symbols step back a little: the video is alone in the light */
   private settle(): void {
     for (const l of this.stage.lines) if (l.visible) this.acts.to(l, { alpha: 0, duration: F.offS, overwrite: true, onComplete: () => l.clear() });
     for (const s of this.shines) {
@@ -439,16 +437,22 @@ export class Machine {
       s.cell = null;
     }
     this.won.clear();
-    this.fade(1, F.offS);
+    this.fade(F.behind, F.offS);
+  }
+  /** it has flown into the counter, which says so */
+  private landed(f: "keep" | "sell"): void {
+    if (f === "sell") this.h.fate(f);
+    this.stage.counter.say([f === "sell" ? "key" : "video", "×", "1"]);
   }
   private async video(line: ReelsLine): Promise<void> {
     const { film, desk, reels, wind } = this.stage;
     await wind.handsOff();
     desk.sleep(true);
     this.settle();
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), reels, this.stage.deskY + R.field.floor);
+    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
+    if (fate === "gone") this.stage.counter.set(0);
     desk.sleep(false);
     this.clear();
     this.pace = B.calm;

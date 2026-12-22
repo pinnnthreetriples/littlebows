@@ -12,6 +12,7 @@ import { layout, onLayout } from "../core/viewport";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
+import { dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { chestAhead } from "../games/reels/chest";
 import { Film } from "../games/reels/film";
@@ -21,11 +22,13 @@ import { dropParts, setUnit } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsShow, reelsSold, reelsVideo, reelsWant } from "../services/reels";
+import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsSold, reelsVideo, reelsWant } from "../services/reels";
 import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
 const ID = "reels", S = reelsLook.stage, STAGED = "reelsSale";
+/** how many different videos the film shows in turn */
+const PIECES = 3;
 /** what one frame of the making gives to it, ms: the home still moves under it */
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
 
@@ -47,8 +50,11 @@ class Reels implements Scene {
     await acquire("reels", ID, undefined, true);
     this.tearDown();
     this.fit(layout());
+    // the film's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
+    const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).reverse().map(loadPiece))).filter((p) => p !== null) : [];
     const q = [...lineAhead(), ...chestAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
+    this.machine.stage.film.load(pieces);
     const more = this.machine.stage.steps();
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
@@ -62,7 +68,7 @@ class Reels implements Scene {
     this.ground.tint = S.back;
     this.machine = new Machine({
       acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
-      wallet: getWallet, video: reelsShow, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
+      wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: () => void openShop(), topup: () => void openTopup(), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       staged: (on) => {
         // the cross is the way out of the discount: no arrow beside it
@@ -99,10 +105,10 @@ class Reels implements Scene {
     addEventListener("pointerdown", touch, true);
     this.stops.push(() => removeEventListener("pointerdown", touch, true), onFrame(this.frame), onLayout((l) => this.place(l)), onWallet(() => this.machine.sync()), setIdle(this.quiet));
     if (DEMO) {
-      // the demo page's own buttons: `lbVideo` with the number of the show
-      const want = (e: Event): void => {
+      // the demo page's own button
+      const want = (): void => {
         if (this.machine.busy) return;
-        reelsWant((e as CustomEvent<number>).detail);
+        reelsWant();
         this.machine.press();
       };
       addEventListener("lbVideo", want);
@@ -125,6 +131,7 @@ class Reels implements Scene {
     this.acts.kill();
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
     dropParts();
+    dropPieces();
     drop("reels", ID);
   }
 
