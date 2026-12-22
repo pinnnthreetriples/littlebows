@@ -235,7 +235,7 @@ export class Sheet {
       const h = line.height + E.padY * 2;
       const box = new Container({ label: "sheetError" });
       box.addChild(plate(w, h, { r: E.radius, fill: E.fill, alpha: E.fillAlpha, rim: E.rim, rimAlpha: E.rimAlpha, rimW: E.rimW }));
-      line.position.set(w / 2, h / 2);
+      line.position.set(w / 2, h / 2 - line.drop);
       box.addChild(line);
       box.position.set(LY.border + E.margin, this.errAt);
       this.content.addChild(box);

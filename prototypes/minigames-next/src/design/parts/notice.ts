@@ -8,8 +8,8 @@ export const noticeLook = {
   plate: { h: 48, padY: 13, padX: 22, maxW: 358, side: 14 },
   /** the medal: its middle from the capsule's near end, half of its width, the words' distance from it */
   medal: { x: 25, r: 28, gap: 9 },
-  /** «Не хватает 177 ★»: from the words to the number; the number set down to the middle of the words */
-  priceGap: 7, priceDy: 2,
+  /** «Не хватает 177 ★»: from the words to the number */
+  priceGap: 7,
   /** the medals' pictures: widths, and the small tick of what has come (its middle off the medal's) */
   star: 60, ticket: 62, disc: 50,
   tick: { size: 24, x: 17, y: 15 },

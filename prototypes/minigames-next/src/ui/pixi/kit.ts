@@ -235,6 +235,10 @@ export class Label extends Container {
     set(w);
     if (this.under) this.under.style.wordWrapWidth = w * k;
   }
+  /** how far the letters stand under the label's middle: a line centred in a plate is put this much higher */
+  get drop(): number {
+    return this.fontPx * uiLook.kit.capDrop;
+  }
   /** width of the letters (CSS px) */
   get textWidth(): number {
     return this.main.width;

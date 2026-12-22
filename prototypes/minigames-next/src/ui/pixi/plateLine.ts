@@ -59,22 +59,22 @@ export class PlateLine extends Container {
     let tw = 0, th = 0;
     if (plain) {
       const l = label(text, "row", { wrap: room, align: rtl ? "right" : "left" });
-      l.x = rtl ? l.textWidth : 0;
+      l.position.set(rtl ? l.textWidth : 0, -l.drop);
       tw = l.textWidth;
       th = l.height;
       words.addChild(l);
     } else {
       const price = new Price(text.stars, "num");
-      const row: { node: Container; w: number; mid: boolean }[] = [{ node: price, w: price.textWidth, mid: true }];
+      const row: { node: Container; w: number; mid: boolean; y: number }[] = [{ node: price, w: price.textWidth, mid: true, y: 0 }];
       for (const [s, first] of [[text.before.trim(), true], [text.after.trim(), false]] as const) {
         if (!s) continue;
         const l = label(s, "name");
-        row[first ? "unshift" : "push"]({ node: l, w: l.textWidth, mid: false });
+        row[first ? "unshift" : "push"]({ node: l, w: l.textWidth, mid: false, y: -l.drop });
       }
       if (rtl) row.reverse();
-      for (const { node, w, mid } of row) {
+      for (const { node, w, mid, y } of row) {
         if (tw) tw += N.priceGap;
-        node.position.set(tw + (mid ? w / 2 : 0), mid ? N.priceDy : 0);
+        node.position.set(tw + (mid ? w / 2 : 0), y);
         tw += w;
         words.addChild(node);
       }
