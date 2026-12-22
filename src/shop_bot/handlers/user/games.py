@@ -1,5 +1,5 @@
 from shop_bot.handlers.context import Ctx, view
-from shop_bot.handlers.user.menu import menu_keyboard
+from shop_bot.handlers.menu_keys import menu_keyboard
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb

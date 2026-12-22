@@ -9,6 +9,7 @@ from aiogram.types import CallbackQuery, Message
 
 from shop_bot import analytics
 from shop_bot.config import Settings
+from shop_bot.handlers.menu_keys import bring_back
 from shop_bot.handlers.ui import refuse, reply_hint, show
 from shop_bot.repos.uow import Uow
 from shop_bot.services import auto_translate
@@ -106,4 +107,5 @@ async def run(event: Message | CallbackQuery, ctx: Ctx, key: str, *, fresh: bool
         analytics.on_commit(ctx.uow, ctx.user_id, "screen_view", {"screen": key})
     screen = await apply_looks(ctx.uow, screen)
     screen.fresh = screen.fresh or fresh
+    await bring_back(event, ctx, key, screen)
     await show(event, screen, ctx)

@@ -4,7 +4,7 @@
 closed to the players) only «В меню» is left. The menu under the chat rides along, so it is there if the user never taps it."""
 
 from shop_bot.handlers.context import Ctx, view
-from shop_bot.handlers.user.menu import menu_keyboard
+from shop_bot.handlers.menu_keys import menu_keyboard
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.services.entities import name_marks
 from shop_bot.services.games import new_game
