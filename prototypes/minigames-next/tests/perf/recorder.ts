@@ -15,9 +15,12 @@ export interface Opening {
   /** the longest gap between two frames, ms; gaps over two frames of 60 fps */
   gapMax: number;
   gapOver33: number;
-  /** frames of the loop in a row in which nothing was drawn, the longest run: the loop may tick 60 times a second with 2 ms of work
-   *  in each while the picture on the screen stands (core/loop.ts setRest). The gaps above do not see that */
-  undrawn: number;
+  /** how long the picture stood while the loop ticked on, ms, the longest: the time of the refreshes in a row in which nothing was
+   *  drawn. The loop may tick 60 times a second with 2 ms of work in each while the picture on the screen stands (core/loop.ts
+   *  setRest); the gaps above do not see that. In ms, not in frames: after a late refresh the next ones come a few ms apart, and two
+   *  or three in a row are skipped though the picture is on time (CI 2026-12-22). And a refresh counts for one at most: a machine
+   *  that stops for 100 ms is a gap (`gapMax`), not a picture that stands */
+  stoodMs: number;
   /** long tasks (50 ms and more) and their sum, ms */
   longTasks: number;
   longMs: number;
@@ -145,15 +148,16 @@ function collect(span: number): Opening {
   const rec = (window as unknown as { __rec: Rec }).__rec, from = rec.mark, to = from + span;
   const within = <T extends { t: number }>(a: T[]): T[] => a.filter((x) => x.t >= from && x.t <= to);
   const f = within(rec.frames), u = within(rec.ups), c = within(rec.canvases), l = within(rec.longs);
-  let undrawn = 0, run = 0;
-  for (const x of f) undrawn = Math.max(undrawn, (run = x.draws ? 0 : run + 1));
+  const REFRESH = 1000 / 60;
+  let stood = 0, run = 0;
+  f.forEach((x, i) => (stood = Math.max(stood, (run = x.draws ? 0 : run + (i ? Math.min(x.t - f[i - 1].t, REFRESH) : 0)))));
   const r1 = (x: number): number => Math.round(x * 10) / 10;
   const gaps = f.slice(1).map((x, i) => x.t - f[i].t);
   const mp = (a: { w: number; h: number }[]): number => Math.round(a.reduce((s, x) => s + x.w * x.h, 0) / 1e4) / 100;
   return {
     span, frames: f.length,
     jsMax: r1(Math.max(0, ...f.map((x) => x.js))), jsOver16: f.filter((x) => x.js > 16.7).length, jsOver33: f.filter((x) => x.js > 33.4).length,
-    gapMax: r1(Math.max(0, ...gaps)), gapOver33: gaps.filter((g) => g > 33.4).length, undrawn,
+    gapMax: r1(Math.max(0, ...gaps)), gapOver33: gaps.filter((g) => g > 33.4).length, stoodMs: r1(stood),
     longTasks: l.length, longMs: r1(l.reduce((s, x) => s + x.d, 0)),
     uploads: u.length, uploadPx: u.reduce((n, x) => n + x.w * x.h, 0), uploadMp: mp(u), uploadList: [...u].sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12).map((x) => `${x.w}×${x.h}`),
     canvases: c.length, canvasMp: mp(c),
