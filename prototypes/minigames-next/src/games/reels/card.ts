@@ -1,64 +1,85 @@
-// The won video's card: the gold frame with the pieces playing in it, and its back, a velvet one with a star, seen while the card turns
-// over and over at the end of the count, as a conjurer's card does before it is gone.
-import { Container, type Sprite, type Texture } from "pixi.js";
+// The won video in its film window: the blurred pieces play in it, the film's holes at both sides are lit from behind by lights that run
+// down as the film goes. Its back, a blue one with a star, is seen while it turns over.
+import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
+import { bell, mixTint, TAU } from "../../fx/curves";
 import { Peek } from "./cuts";
-import { bake, down, middle, round, rounded, spr } from "./parts";
+import { bake, down, middle, round, rounded, spr, whiteLight } from "./parts";
 
-const F = reelsLook.film, B = F.back, U = F.runner;
+const F = reelsLook.film, C = F.card, B = C.back, U = C.run, WHITE = F.colors.white;
 
-/** the back of the card: velvet in the same frame */
-const backTex = (): Texture => bake("rl:filmBack", F.w + 2 * B.over, F.h + 2 * B.over, (c) => {
-  const w = F.w + 2 * B.over, h = F.h + 2 * B.over;
-  rounded(c, 0, 0, w, h, B.corner, down(c, 0, h, B.velvet));
+/** what is seen through the holes when no light runs there */
+const baseTex = (): Texture => bake("rl:filmBase", C.w, C.h, (c) => rounded(c, C.baseIn, C.baseIn, C.w - 2 * C.baseIn, C.h - 2 * C.baseIn, C.baseR, C.base));
+const backTex = (): Texture => bake("rl:filmBack", C.peek, C.peek, (c) => {
+  const w = C.peek, h = C.peek, i = B.inset;
+  rounded(c, 0, 0, w, h, C.baseR, down(c, 0, h, B.fill));
   c.strokeStyle = B.ring;
   c.lineWidth = B.line;
   c.beginPath();
-  c.roundRect(B.inset, B.inset, w - 2 * B.inset, h - 2 * B.inset, B.corner);
+  c.roundRect(i, i, w - 2 * i, h - 2 * i, B.corner);
   c.stroke();
   round(c, w / 2, h / 2, B.r, B.ring);
-  round(c, w / 2, h / 2, B.r - B.line, B.velvet[1][1]);
+  round(c, w / 2, h / 2, B.r - B.line, B.fill[1][1]);
 });
-export const cardAhead = (): (() => void)[] => [() => void backTex()];
+export const cardAhead = (): (() => void)[] => [() => void baseTex(), () => void backTex()];
 
 export class Card extends Container {
-  readonly peek = new Peek(F.w + 2 * B.over, F.h + 2 * B.over);
+  readonly peek = new Peek(C.peek, C.peek);
   private readonly face = new Container({ label: "face" });
   private readonly back = new Container({ label: "cardBack" });
-  private readonly lights = new Container({ label: "cardLights" });
-  private readonly runners: Sprite[];
+  private readonly runs: Sprite[];
+  private readonly flash = middle(Texture.WHITE);
+  private readonly play = spr("pc_play", C.play.x, C.play.y, C.play.k);
+  private readonly base = middle(baseTex());
+  private readonly rim = spr("rl_vs_window");
+  private readonly tinge = middle(whiteLight(), 0, C.low, C.wash.k);
   private t = 0;
   constructor() {
     super({ label: "card" });
-    this.face.addChild(this.peek);
-    this.back.addChild(middle(backTex()), spr("rl_star", 0, 0, B.star));
-    this.runners = Array.from({ length: U.n }, () => {
-      const s = spr("rl_glow", 0, 0, U.k);
+    this.flash.setSize(C.peek, C.peek);
+    this.back.y = C.low;
+    this.flash.tint = C.flashTint;
+    this.runs = Array.from({ length: 2 * U.n }, (_, i) => {
+      const s = middle(whiteLight(), i % 2 ? C.hole : -C.hole);
       s.tint = U.tint;
       return s;
     });
-    this.lights.addChild(...this.runners);
-    this.addChild(this.face, this.back, spr("rl_vd_frame"), this.lights);
+    this.tinge.alpha = 0;
+    this.face.addChild(this.peek, this.flash);
+    this.back.addChild(middle(backTex()), spr("rl_star", 0, 0, B.star));
+    this.addChild(this.base, ...this.runs, this.face, this.back, this.tinge, this.rim, this.play);
     this.turn(0);
   }
   /** turned about its upright axis by `a` radians */
   turn(a: number): void {
     const k = Math.cos(a);
-    this.face.visible = k >= 0;
+    this.face.visible = this.play.visible = k >= 0;
     this.back.visible = k < 0;
-    this.scale.x = Math.max(B.edge, Math.abs(k));
+    this.scale.x = Math.max(C.edge, Math.abs(k));
   }
-  /** lights run round the frame, a few bulbs' worth each */
+  /** it is being led to a side: that side's light falls on it, `k` 0..1 */
+  wash(color: number, k: number): void {
+    this.tinge.tint = color;
+    this.tinge.alpha = k * C.wash.a;
+  }
+  /** its lights go out, `k` 0..1 */
+  dim(k: number): void {
+    const c = mixTint(WHITE, F.gone.dark, k);
+    this.rim.tint = this.peek.tint = this.base.tint = this.play.tint = c;
+    for (const s of this.runs) s.tint = mixTint(U.tint, 0, k);
+  }
   step(dt: number): void {
     this.peek.step(dt);
     this.t += dt;
-    const w = 2 * U.x, h = 2 * U.y, all = 2 * (w + h);
-    for (let i = 0; i < U.n; i++) {
-      const d = ((this.t * U.speed + i / U.n) % 1) * all, s = this.runners[i];
-      if (d < w) s.position.set(d - U.x, -U.y);
-      else if (d < w + h) s.position.set(U.x, d - w - U.y);
-      else if (d < 2 * w + h) s.position.set(U.x - (d - w - h), U.y);
-      else s.position.set(-U.x, U.y - (d - 2 * w - h));
+    const f = this.peek.flash;
+    this.flash.alpha = f * C.flash;
+    this.face.y = C.low - C.jump * f;
+    this.play.scale.set(C.play.k * (1 + C.play.beat * Math.sin(this.t * C.play.hz)));
+    for (let i = 0; i < this.runs.length; i++) {
+      const s = this.runs[i], u = (this.t * U.speed + Math.floor(i / 2) / U.n) % 1, k = bell(u);
+      s.y = C.low + (2 * u - 1) * C.far;
+      s.scale.set(U.w, U.h);
+      s.alpha = U.a * Math.min(1, k * TAU);
     }
   }
 }

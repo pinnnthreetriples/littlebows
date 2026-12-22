@@ -303,8 +303,9 @@ export const art = {
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_video: a("ic_video.png", "reels", 190, STAGED), // the big one of the bought videos
   rl_beam: a("boot_beam.webp", "reels", 128),
-  rl_vd_frame: a("rl_vd_frame.png", "reels", 347, FILMED), rl_vd_iris: a("rl_vd_iris.png", "reels", 320, FILMED), rl_vd_blade: a("rl_vd_blade.png", "reels", 154, FILMED), rl_vd_reel: a("rl_vd_reel.png", "reels", 140, FILMED), rl_vd_strip: a("rl_vd_strip.png", "reels", 127, FILMED),
-  rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED), rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
+  rl_vs_tape: a("rl_vs_tape.png", "reels", 300, FILMED), rl_vs_tape_b: a("rl_vs_tape_b.png", "reels", 150, FILMED), rl_vs_film: a("rl_vs_film.png", "reels", 90, FILMED), rl_vs_window: a("rl_vs_window.png", "reels", 280, FILMED), rl_vs_dial: a("rl_vs_dial.png", "reels", 60, FILMED),
+  rl_vs_keep: a("rl_vs_keep.png", "reels", 130, FILMED), rl_vs_sell: a("rl_vs_sell.png", "reels", 100, FILMED), rl_vs_gear: a("rl_vs_gear.png", "reels", 143, FILMED), rl_vs_clamp: a("rl_vs_clamp.png", "reels", 150, FILMED), rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),
+  rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 } satisfies Record<string, ArtDef>;

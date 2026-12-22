@@ -38,7 +38,7 @@ export class Cuts {
     this.sx = this.w / (p.width * r * k);
     this.sy = this.h / (p.height * r * k);
     this.mx = 0.5 + (this.i % 2 ? 1 : -1) * C.slide * (1 - 2 * u);
-    this.flash = C.flash * Math.max(0, 1 - this.t / C.flashS);
+    this.flash = this.playing ? C.flash * Math.max(0, 1 - this.t / C.flashS) : 0;
   }
 }
 
@@ -52,6 +52,10 @@ export class Peek extends Mesh {
     this.cuts = cuts;
     this.uv = geometry.getBuffer("aUV").data as Float32Array;
     this.step(0);
+  }
+  /** the flash of the last cut, 0..1 */
+  get flash(): number {
+    return this.cuts.flash;
   }
   play(): void {
     this.cuts.play();

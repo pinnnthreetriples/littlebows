@@ -1,38 +1,32 @@
-// A won video: its cell turns into a little screen, comes a little nearer and plays while the seconds are counted and the player chooses. Led left (or a tap on the
-// green medal) it is taken, led right (the ruby one) sold for a key; nobody chose, it vanishes like a conjurer's card. Built once, ahead; shown again and again.
+// A won video: its show (show.ts), then the choice. The film window stands on a film that lies across the field, with a plaque at each end; led left
+// (or a tap on the blue plaque) it is taken, led right (the ruby one) sold for a key; the film and its holes go with the finger. A dial over the
+// window puts out its lamps; nobody chose, it is gone. Built once, ahead; shown again and again.
 import { Container, type FederatedPointerEvent, Rectangle, type Sprite, type Texture } from "pixi.js";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { ease } from "../../design/tokens";
-import { clamp01 } from "../../fx/curves";
+import { clamp01, outBack, outCubic, TAU } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import { Card, cardAhead } from "./card";
 import { Digits } from "./digits";
-import { bake, burst, down, middle, round, spr, tapRing } from "./parts";
-import { Premiere } from "./premiere";
+import { bake, middle, round, spr, tapRing, whiteLight } from "./parts";
 import type { Cell } from "./reel";
+import { Show } from "./show";
+import { drumShade, Track } from "./tape";
 
-const F = reelsLook.film, M = F.medal, S = F.swipe, STAGE = reelsLook.stage.w, H = F.h + 2 * F.rim;
+const F = reelsLook.film, D = F.dial, P = F.plaque, S = F.swipe, N = F.colors, STAGE = reelsLook.stage.w, WHITE = F.colors.white;
 export type Fate = "keep" | "sell" | "gone";
 type Side = -1 | 1;
-interface Medal { box: Container; glow: Sprite; arrow: Sprite; home: number }
+/** `disc`: what turns over like a coin; `home`: where its middle rests */
+export interface Plaque { box: Container; disc: Container; glow: Sprite; tick: Sprite; home: number }
 
-const medalTex = (side: Side): Texture => {
-  const s = 2 * (M.r + M.pad), m = s / 2, r = M.r;
-  return bake(`rl:medal:${side}`, s, s, (c) => {
-    round(c, m, m + M.dy, r + 4, M.shadow);
-    round(c, m, m, r, down(c, m - r, m + r, M.gold));
-    round(c, m, m, r - M.grooveIn, M.groove);
-    round(c, m, m, r - M.glassIn, down(c, m - r, m + r, side < 0 ? M.keep : M.sell));
-  });
-};
 const tickTex = (): Texture => {
-  const T = M.tick, r = T.r;
-  return bake("rl:tick", 2 * r, 2 * r, (c) => {
+  const T = P.tick, r = T.r;
+  return bake("rl:plaqueTick", 2 * r, 2 * r, (c) => {
     round(c, r, r, r, T.gold);
-    round(c, r, r, T.in, T.green);
+    round(c, r, r, T.in, T.blue);
     c.beginPath();
     c.moveTo(r * 0.6, r); // not-look: as below
     c.lineTo(r * 0.9, r * 1.35); // not-look: the tick's own corners in shares of its size
@@ -43,73 +37,55 @@ const tickTex = (): Texture => {
     c.stroke();
   });
 };
-const arrowTex = (): Texture => {
-  const A = M.arrow, w = A.w + 2 * A.pad, h = 2 * (A.h + A.pad);
-  return bake("rl:medalArrow", w, h, (c) => {
-    c.lineCap = c.lineJoin = "round";
-    for (const [line, color] of [[A.edge, A.dark], [A.line, A.color]] as const) {
-      c.beginPath();
-      c.moveTo(A.pad, A.pad);
-      c.lineTo(A.pad + A.w, h / 2);
-      c.lineTo(A.pad, h - A.pad);
-      c.lineWidth = line;
-      c.strokeStyle = color;
-      c.stroke();
-    }
-  });
-};
-const clockTex = (): Texture => {
-  const C = F.clock, m = C.r + C.pad;
-  return bake("rl:clock", 2 * m, 2 * m, (c) => {
-    round(c, m, m + C.dy, C.r + 2, C.shadow);
-    round(c, m, m, C.r, down(c, m - C.r, m + C.r, C.gold));
-    round(c, m, m, C.hole, C.face);
-  });
-};
 
 export class Film extends Container {
   private readonly card = new Card();
   private readonly screen = new Container({ label: "screen" });
-  private readonly halo: Sprite;
-  private readonly clock = new Container({ label: "clock" });
+  private readonly track = new Track();
+  private readonly dial = new Container({ label: "dial" });
+  private readonly lamps: Sprite[];
   private readonly digit = new Digits("rl_dl", 1);
-  private readonly sides: Record<Side, Medal>;
+  private readonly plaques: Record<Side, Plaque>;
   private readonly hand: Sprite;
-  private mid = { x: 0, y: 0 };
+  private readonly play: Show;
   private left = 0;
   private shown = 0;
-  /** how it comes and how it goes */
-  private readonly play: Premiere;
+  /** s since the window came to the middle; a negative one: the choice is not there */
+  private since = -1;
   /** the choice is open: the seconds run, the finger counts */
   private open = false;
   private from: { x: number; id: number } | null = null;
   private moved = 0;
+  /** the side the finger has led it to far enough, s since then */
+  private caught: Side | 0 = 0;
+  private catchT = 0;
   private last = 0;
   private when = 0;
   private speed = 0;
-  /** where the hand of the hint has led the screen */
+  /** where the hand of the hint has led the window */
   shift = 0;
   private lesson: gsap.core.Timeline | null = null;
-  private way: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; key: () => void; shake: (y: number, s: number) => void }) {
     super({ label: "film" });
-    this.halo = spr("rl_glow");
-    this.halo.tint = F.halo.tint;
-    this.sides = { [-1]: this.medal(-1), 1: this.medal(1) } as Record<Side, Medal>;
-    this.clock.addChild(middle(clockTex()), this.digit);
-    this.clock.y = -F.clock.y;
-    this.screen.addChild(this.card, this.clock);
+    this.plaques = { [-1]: this.plaque(-1), 1: this.plaque(1) } as Record<Side, Plaque>;
+    this.lamps = Array.from({ length: D.lamps }, (_, i) => {
+      const a = (i / D.lamps) * TAU - TAU / 4; // not-look: the first lamp is on the top
+      return middle(whiteLight(), Math.cos(a) * D.r, Math.sin(a) * D.r, D.lamp);
+    });
+    this.dial.addChild(spr("rl_vs_dial"), ...this.lamps, this.digit);
+    this.dial.y = D.y;
+    this.screen.addChild(this.card, this.dial);
     this.hand = spr("hd_hand", 0, 0, F.hand.k);
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
-    this.play = new Premiere({
-      sparks: h.sparks, flakes: h.flakes, shake: h.shake, key: h.key, screen: this.screen, card: this.card, settled: () => this.offer(), over: (f) => {
+    this.play = new Show({
+      sparks: h.sparks, flakes: h.flakes, shake: h.shake, key: h.key, screen: this.screen, card: this.card, track: this.track, plaques: this.plaques, settled: () => this.offer(), over: (f) => {
         this.visible = false;
         this.card.peek.stop();
         this.done?.(f);
       },
     });
-    this.addChild(this.play.back, this.halo, this.screen, this.sides[-1].box, this.sides[1].box, this.hand, this.play.lens, this.play.front);
+    this.addChild(this.play.back, this.track, this.plaques[-1].box, this.plaques[1].box, this.screen, this.hand, this.play.front);
     this.eventMode = "static";
     this.on("pointerdown", this.press);
     this.on("globalpointermove", this.move);
@@ -121,78 +97,71 @@ export class Film extends Container {
     return this.play.steps();
   }
   static ahead(): (() => void)[] {
-    return [...cardAhead(), () => void tapRing(), () => void medalTex(-1), () => void medalTex(1), () => void tickTex(), () => void arrowTex(), () => void clockTex()];
+    return [...cardAhead(), () => void tapRing(), () => void drumShade(), () => void whiteLight(), () => void tickTex()];
   }
-  private medal(side: Side): Medal {
-    const box = new Container({ label: side < 0 ? "keep" : "sell" }), glow = spr("rl_glow", 0, 0, M.glow), icon = side < 0 ? spr("ic_video", 0, 0, M.video) : spr("nt_key", 0, 0, M.key);
-    glow.tint = side < 0 ? M.keepTint : M.sellTint;
-    const arrow = middle(arrowTex()), shade = spr("rl_shade", 0, 0, M.shadeK);
-    shade.alpha = M.shadeA;
-    arrow.scale.x = side;
-    box.addChild(shade, glow, middle(medalTex(side)), icon);
-    if (side < 0) box.addChild(middle(tickTex(), M.tick.x, M.tick.y));
-    else icon.rotation = M.keyTurn;
-    box.addChild(arrow);
+  private plaque(side: Side): Plaque {
+    const keep = side < 0, box = new Container({ label: keep ? "keep" : "sell" }), disc = new Container({ label: "disc" }), glow = middle(whiteLight(), 0, 0, P.glow), shade = spr("rl_shade");
+    const icon = keep ? spr("ic_video", 0, 0, P.icon) : spr("nt_key", 0, 0, P.key), tick = middle(tickTex(), P.tick.x, P.tick.y);
+    if (!keep) icon.rotation = P.keyTurn;
+    shade.scale.set(P.shade[0], P.shade[1]);
+    shade.alpha = P.shadeA;
+    disc.addChild(spr(keep ? "rl_vs_keep" : "rl_vs_sell"), icon, tick);
+    box.addChild(shade, glow, disc);
     box.eventMode = "static";
     box.cursor = "pointer";
-    box.hitArea = new Rectangle(-M.hit / 2, -M.hit / 2, M.hit, M.hit);
-    box.on("pointertap", () => this.open && Math.abs(this.moved) < S.tap && this.choose(side < 0 ? "keep" : "sell"));
-    return { box, glow, arrow, home: 0 };
+    box.hitArea = new Rectangle(-P.hit, -P.hit, 2 * P.hit, 2 * P.hit);
+    box.on("pointertap", () => this.open && Math.abs(this.moved) < S.tap && this.choose(keep ? "keep" : "sell"));
+    return { box, disc, glow, tick, home: 0 };
   }
   private number(n: number): void {
-    const k = F.clock.digit, D = reelsLook.digit.h;
+    const k = D.digit / D.k, h = reelsLook.digit.h * k;
     this.digit.begin();
-    this.digit.put(n, 0, 0, k, k, -D, D);
+    this.digit.put(n, 0, 0, k, k, -h, h);
     this.digit.end();
     this.shown = n;
   }
 
-  /** The show, then the choice at the place of the middle one of the winning `cells`; `floor`: where the console begins. Resolves with what became of the video. */
+  /** The show, then the choice; `cells`: the winning ones; `floor`: where the console begins. Resolves with what became of the video. */
   show(cells: readonly Cell[], floor: number): Promise<Fate> {
-    const cell = cells[1], top = reelsLook.top, edge = F.w / 2 + F.rim + F.reach + F.side;
-    const x = Math.max(edge, Math.min(STAGE - edge, cell.x)), y = Math.max(top + F.topGap + H / 2, Math.min(floor - H / 2 - F.floorGap, cell.y));
-    this.mid = { x, y };
+    const { top } = reelsLook;
     this.hitArea = new Rectangle(0, top, STAGE, floor - top);
     this.left = F.think;
-    this.moved = this.shift = 0;
+    this.moved = this.shift = this.caught = 0;
+    this.since = -1;
     this.from = null;
     this.number(F.think);
-    this.digit.tint = 0xffffff; // not-look: no tint
-    this.hand.visible = this.clock.visible = this.halo.visible = false;
+    this.digit.tint = WHITE;
+    this.hand.visible = this.dial.visible = false;
+    for (const k of [-1, 1] as const) this.plaques[k].box.visible = false;
     this.visible = true;
     this.card.turn(0);
-    for (const k of [-1, 1] as const) this.sides[k].box.visible = false;
-    this.play.begin(cells, this.mid, top, floor);
+    this.play.begin(cells, top, floor);
     for (const c of cells) c.hide();
     return new Promise((done) => (this.done = done));
   }
-  /** it has come to its place: the clock and the two medals come up */
+  /** it stands in the middle: the film slides in under it, the plaques and the dial come up */
   private offer(): void {
-    const { x, y } = this.mid, tl = (this.way = this.h.acts.line()), reach = F.w / 2 + F.rim + F.reach;
-    this.clock.visible = this.halo.visible = true;
-    this.clock.scale.set(0);
-    this.halo.position.set(x, y);
-    this.halo.scale.set(F.halo.w, F.halo.h);
-    this.halo.alpha = 0;
-    tl.to(this.halo, { alpha: F.halo.a, duration: F.haloS }, 0).to(this.clock.scale, { ...ONE, duration: F.sideS, ease: ease.popStrong }, 0);
-    burst(this.h.sparks, x, y, F.bang);
-    haptic("land");
+    const { mid, fit } = this.play, L = F.track;
+    this.since = 0;
+    this.dial.visible = this.track.visible = true;
+    this.track.position.set(mid.x, mid.y);
+    this.track.scale.set(L.k, L.k * fit);
     for (const k of [-1, 1] as const) {
-      const m = this.sides[k];
-      m.home = x + k * reach;
-      m.box.visible = m.arrow.visible = true;
-      m.box.position.set(x + (k * F.w) / 2, y);
-      m.box.scale.set(0);
-      m.box.alpha = 1;
-      m.glow.alpha = 0;
-      m.arrow.x = k * (M.r + M.arrow.x);
-      tl.to(m.box, { x: m.home, duration: F.sideS, ease: ease.pop }, 0);
-      tl.to(m.box.scale, { ...ONE, duration: F.sideS, ease: ease.pop }, 0);
+      const p = this.plaques[k];
+      p.home = mid.x + k * P.x;
+      p.box.visible = true;
+      p.box.alpha = 1;
+      p.box.position.set(p.home, mid.y);
+      p.disc.scale.set(ONE.x);
+      p.tick.visible = false;
+      p.glow.alpha = 0;
+      p.glow.tint = k < 0 ? N.keep : N.sell;
     }
-    tl.add(() => {
+    this.arrange();
+    this.h.acts.call(F.choice.ready, () => {
       this.open = true;
       this.teach();
-    }, F.ready);
+    });
   }
 
   // ---- the finger ----
@@ -201,7 +170,7 @@ export class Film extends Container {
     this.play.hurry();
     if (!this.open || this.from || p.x < S.edge) return;
     this.unlearn();
-    this.moved = this.speed = 0;
+    this.moved = this.speed = this.shift = 0;
     this.last = p.x;
     this.when = performance.now();
     this.from = { x: p.x, id: e.pointerId };
@@ -209,7 +178,6 @@ export class Film extends Container {
       this.from = null;
       this.home();
     });
-    this.lean(0);
   };
   private move = (e: FederatedPointerEvent): void => {
     if (!this.from || !this.open || e.pointerId !== this.from.id) return;
@@ -217,8 +185,7 @@ export class Film extends Container {
     this.speed = (x - this.last) / Math.max(4, now - this.when);
     this.when = now;
     this.last = x;
-    this.moved = x - this.from.x;
-    this.lean(this.moved);
+    this.moved = this.shift = x - this.from.x;
   };
   private lift = (e: FederatedPointerEvent): void => {
     if (!this.from || e.pointerId !== this.from.id) return;
@@ -229,39 +196,47 @@ export class Film extends Container {
     else this.home();
   };
   private home(): void {
-    this.shift = this.moved;
-    this.h.acts.to(this, { shift: 0, duration: S.backS, ease: ease.popStrong, onUpdate: () => {
-      if (this.open && !this.from) this.lean(this.shift);
-    } });
+    this.h.acts.to(this, { shift: 0, duration: S.backS, ease: ease.popStrong, overwrite: true });
   }
-  /** the screen follows the finger, the medal it goes to grows and lights up, the other steps back */
-  private lean(dx: number): void {
-    this.screen.x = this.mid.x + dx;
+  /** everything where the finger (or the hint's hand) and the time have it: the window leans, the film runs under it, the plaque it goes to grows and lights up */
+  private arrange(): void {
+    const { mid, fit } = this.play, dx = this.shift, side = dx < 0 ? -1 : 1, near = clamp01(Math.abs(dx) / S.far), came = this.since, L = F.track;
+    const lying = outCubic(came / L.inS);
+    this.play.ran = dx * L.more - L.from * (1 - lying);
+    this.track.run(this.play.ran);
+    this.track.alpha = lying;
+    this.screen.x = mid.x + dx;
     this.screen.rotation = dx * S.turn;
+    this.screen.scale.set(fit * F.choice.k * (1 - Math.abs(dx) * S.lean), fit * F.choice.k);
+    this.card.wash(side < 0 ? N.keep : N.sell, near);
+    const ding = this.caught ? S.caught * (1 - outCubic(this.catchT / S.caughtS)) : 0;
     for (let k = -1; k <= 1; k += 2) {
-      const m = this.sides[k as Side], near = clamp01((dx * k) / S.far), away = clamp01((-dx * k) / S.far);
-      m.box.scale.set(ONE.x + S.near * near - S.away * away);
-      m.box.alpha = 1 - S.fade * away;
-      m.glow.alpha = near;
-      m.arrow.x = k * (M.r + M.arrow.x + S.arrow * near);
+      const p = this.plaques[k as Side], mine = k === side, up = outBack(clamp01((came - P.lag) / P.inS));
+      const call = P.beckon * Math.max(0, k * Math.sin(came * P.hz)) * (1 - near);
+      p.box.scale.set(P.k * fit * up * (mine ? 1 + S.near * near + ding + call : 1 - S.away * near + call));
+      p.box.alpha = mine ? 1 : 1 - S.fade * near;
+      p.glow.alpha = mine ? near * near : 0;
     }
+    this.dial.scale.set(D.k * outBack(clamp01(came / D.inS)) * this.beat());
   }
-  /** the hand leads the screen left, then right, until the first touch */
+  /** the dial jumps with every second */
+  private beat(): number {
+    const u = 1 - (this.left - Math.floor(this.left)), hot = this.left <= D.hotAt;
+    return this.open ? 1 + ((hot ? D.hot : D.tick) - 1) * (1 - outCubic(u / D.tickS)) : 1;
+  }
+  /** the hand leads the window left, then right, until the first touch */
   private teach(): void {
-    const N = F.hand, hand = this.hand;
-    const put = (): void => {
-      this.lean(this.shift);
-      hand.x = this.mid.x + this.shift * N.lead;
-    };
+    const M = F.hand, hand = this.hand, { mid } = this.play;
+    const put = (): void => void (hand.x = mid.x + this.shift * M.lead);
     hand.visible = true;
     hand.alpha = this.shift = 0;
-    hand.position.set(this.mid.x, this.mid.y + N.y);
-    const tl = (this.lesson = this.h.acts.line({ repeat: -1, repeatDelay: N.rest, delay: N.wait }).to(hand, { alpha: 1, duration: N.fadeS }));
+    hand.position.set(mid.x, mid.y + M.y);
+    const tl = (this.lesson = this.h.acts.line({ repeat: -1, repeatDelay: M.rest, delay: M.wait }).to(hand, { alpha: 1, duration: M.fadeS }));
     for (const k of [-1, 1]) {
-      tl.to(this, { shift: N.reach * k, duration: N.go, ease: ease.inOut, onUpdate: put });
-      tl.to(this, { shift: 0, duration: N.home, ease: ease.inOut, onUpdate: put, delay: N.stay });
+      tl.to(this, { shift: M.reach * k, duration: M.go, ease: ease.inOut, onUpdate: put });
+      tl.to(this, { shift: 0, duration: M.home, ease: ease.inOut, onUpdate: put, delay: M.stay });
     }
-    tl.to(hand, { alpha: 0, duration: N.fadeS });
+    tl.to(hand, { alpha: 0, duration: M.fadeS });
   }
   private unlearn(): void {
     this.lesson?.kill();
@@ -274,20 +249,40 @@ export class Film extends Container {
     if (!this.visible) return;
     this.card.step(dt);
     this.play.step(dt);
-    if (!this.open) return;
-    this.left -= dt;
-    const n = Math.max(1, Math.ceil(this.left));
-    if (n !== this.shown) this.second(n);
-    if (this.left > 0) return;
-    const far = this.from && Math.abs(this.moved) > S.far;
-    this.choose(far ? (this.moved < 0 ? "keep" : "sell") : "gone");
+    if (this.since < 0) return;
+    this.since += dt;
+    this.catchT += dt;
+    this.feel();
+    if (this.open) {
+      this.left -= dt;
+      const n = Math.max(1, Math.ceil(this.left));
+      if (n !== this.shown) this.second(n);
+      if (this.left <= 0) return this.choose(this.caught ? (this.caught < 0 ? "keep" : "sell") : "gone");
+    }
+    this.light();
+    this.arrange();
+  }
+  /** the finger has led it far enough: a click, and the plaque leaps */
+  private feel(): void {
+    const c = this.from && Math.abs(this.moved) > S.far ? (this.moved < 0 ? -1 : 1) : 0;
+    if (c === this.caught) return;
+    this.caught = c;
+    this.catchT = 0;
+    haptic(c ? "press" : "tick");
+  }
+  private light(): void {
+    const on = (this.left / F.think) * D.lamps, hot = this.left <= D.hotAt;
+    for (let i = 0; i < D.lamps; i++) {
+      const l = this.lamps[D.lamps - 1 - i];
+      l.alpha = clamp01(on - i);
+      l.tint = hot ? D.hotTint : N.blue;
+    }
   }
   private second(n: number): void {
-    const C = F.clock, hot = n <= C.hotAt, k = hot ? C.hot : C.tick;
+    const hot = n <= D.hotAt;
     this.number(n);
-    if (hot) this.digit.tint = C.hotTint;
+    if (hot) this.digit.tint = D.hotTint;
     haptic(hot ? "tap" : "tick");
-    this.h.acts.fromTo(this.clock.scale, { x: k, y: k }, { ...ONE, duration: C.tickS, ease: ease.popStrong, overwrite: true });
   }
 
   // ---- the end ----
@@ -295,20 +290,11 @@ export class Film extends Container {
     if (!this.open) return;
     this.open = false;
     this.from = null;
+    this.since = -1;
     this.unlearn();
-    this.way?.kill();
-    this.clock.visible = false;
-    const side = f === "gone" ? 0 : f === "keep" ? -1 : 1;
-    const { acts, sparks } = this.h, m = side && this.sides[side as Side], Q = F.chosen;
-    acts.to(this.halo, { alpha: 0, duration: F.haloS, overwrite: true });
-    for (const k of [-1, 1] as const) acts.to(this.sides[k].box, { alpha: 0, duration: F.leaveS, delay: k === side ? Q.s : 0, overwrite: "auto" });
-    haptic(side ? "win" : "press");
-    if (m) {
-      m.glow.alpha = 1;
-      m.arrow.visible = false;
-      acts.to(m.box.scale, { x: Q.pop, y: Q.pop, duration: Q.s, ease: ease.popStrong, overwrite: true });
-      burst(sparks, m.box.x, m.box.y, F.bang);
-    }
+    this.h.acts.to(this, { shift: this.shift, duration: 0, overwrite: true });
+    this.dial.visible = false;
+    haptic(f === "gone" ? "press" : "win");
     this.play.leave(f);
   }
 }

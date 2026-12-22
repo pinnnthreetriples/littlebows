@@ -86,6 +86,16 @@ export function tapRing(): Texture {
   });
 }
 
+/** a soft white light, to be tinted */
+export function whiteLight(): Texture {
+  const L = R.film.light, r = L.r;
+  return bake("rl:whiteLight", 2 * r, 2 * r, (c) => {
+    const g = c.createRadialGradient(r, r, 0, r, r, r);
+    for (const [o, color] of L.stops) g.addColorStop(o, color);
+    round(c, r, r, r, g);
+  });
+}
+
 /** the gold frame that snaps on round a winning place */
 export function winFrame(): Texture {
   const W = R.win.frame, w = W.w + 2 * W.pad, h = W.h + 2 * W.pad;
