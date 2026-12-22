@@ -33,6 +33,8 @@ import { withdrawLook } from "../design/parts/withdraw";
 import { glow } from "../fx/textures";
 import { ApiError, dev, wording } from "../services/api";
 import { WheelView } from "../games/wheel/view";
+import { plugStars } from "../games/wheel/rigs";
+import { starRigs } from "../games/wheel/starRigs";
 import { K0 } from "../games/wheel/geometry";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
@@ -121,6 +123,7 @@ class Room implements Scene {
       this.clouds.push(c);
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
+    plugStars(starRigs);
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.swipeHint = new SwipeHint("nw_cuff");
