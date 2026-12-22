@@ -181,7 +181,13 @@ export class WinWindow {
       this.H.s = from.s;
     }
     this.entrance();
-    if (p.kind === "video" || isSale(p)) void import("../chest/open").then((m) => m.openAhead(layout(), p)).then((q) => (this.next = q), () => undefined);
+    if (chestComes(p)) void this.chestAhead(p).catch(() => undefined);
+  }
+
+  private async chestAhead(p: Prize): Promise<void> {
+    const m = await import("../chest/open"), q = await m.openAhead(layout(), p);
+    if (this.done) m.notOpened(); // closed while they were coming (a chest that did open holds them itself)
+    else this.next = q;
   }
 
   private buildBody(): void {
@@ -628,6 +634,8 @@ export class WinWindow {
   close(a: WinAction): void {
     if (this.done) return;
     this.done = true;
+    this.next = [];
+    if (a !== "open" && chestComes(this.info.prize)) void import("../chest/open").then((m) => m.notOpened(), () => undefined);
     this.disc?.dispose();
     this.tl.kill();
     this.loops.forEach((l) => l.kill());
@@ -660,6 +668,8 @@ export class WinWindow {
 const heroFine = (p: Prize, stage: number): number => fineStep(rigScale[rigOf(p)] * heroFit(rigOf(p)).hk * stage);
 /** a discount that comes as the sale's three chests (no coupon) */
 const isSale = (p: Prize): boolean => p.kind === "discount" && !p.coupon;
+/** a prize whose button opens the chest */
+const chestComes = (p: Prize): boolean => p.kind === "video" || isSale(p);
 /** the ribbon's word */
 const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
 /** the lit button under the prize; on a small window it grows with its word (one share of the word to the glass at every size) */

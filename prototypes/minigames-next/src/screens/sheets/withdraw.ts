@@ -230,10 +230,19 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
   };
   /** the terms on the sheet's second page (Back returns to the lines) */
   const openTerms = (): void => {
-    const w = getWithdraw(), t = terms(s.inner, w.days, w.min), page = new Container({ label: "terms" });
+    const w = getWithdraw(), page = new Container({ label: "terms" }), P = W.terms.low;
+    // on the lowest screens the plate is set smaller until the page fits (its ribbon and cross stood over the top)
+    let k = 1, t = terms(s.inner, w.days, w.min);
+    const tall = (): number => s.top + t.h * k + W.terms.page + B;
+    while (tall() > s.maxH && k > P.min) {
+      t.node.destroy({ children: true, context: true });
+      k = Math.max(P.min, k - P.step);
+      t = terms(s.inner / k, w.days, w.min);
+    }
+    t.node.scale.set(k);
     t.node.position.set(B, s.top);
     page.addChild(t.node);
-    s.page(page, s.top + t.h + W.terms.page + B, tk("wd.terms"));
+    s.page(page, tall(), tk("wd.terms"));
   };
 
   /** the lines again for the state now (the wallet changed, the stars were taken out) */

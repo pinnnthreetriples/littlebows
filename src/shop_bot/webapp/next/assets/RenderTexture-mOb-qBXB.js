@@ -1,0 +1,1 @@
+import{Jo as e,gs as t}from"./main-D4kVG7L5.js";var n=class n extends e{static create(e){let{dynamic:r,textureOptions:i,...a}=e;return new n({...i,source:new t(a),dynamic:r!=null&&r})}resize(e,t,n){return this.source.resize(e,t,n),this}};export{n as t};

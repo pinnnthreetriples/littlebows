@@ -31,6 +31,17 @@ test("five chests in a row", async ({ page }) => {
     await page.waitForTimeout(1000);
     await gc1();
   };
+  // between chests the home rests and makes its windows' pieces ahead, once (screens/atRest.ts): they are not the chest's, so
+  // the count starts when they are all made — the atlas has taken nothing new for 3 s
+  let fill = -1, since = Date.now();
+  await expect.poll(async () => {
+    const now = (await probe<Mem>(page, "mem")).atlas, all = now.fill * now.pages;
+    if (all !== fill) {
+      fill = all;
+      since = Date.now();
+    }
+    return Date.now() - since > 3000;
+  }, { timeout: 60_000, message: "the home has made its windows ahead" }).toBe(true);
   await gc();
   const before = { ...(await probe<Mem>(page, "mem")), tex: await tele(page) };
   for (let i = 0; i < 5; i++) {
