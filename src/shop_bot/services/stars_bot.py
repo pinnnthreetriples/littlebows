@@ -66,6 +66,16 @@ class StarsBot:
         self.bot = bot
         self._current: _Listener | None = None
         self._retired: dict[int, _Listener] = {}  # replaced bots, by bot id
+        self.silent: set[int] = set()  # ids of the bots Telegram has not answered for yet
+
+    @property
+    def listening(self) -> bool:
+        """False while the Stars bot takes no payments: it has not started yet, or its polling
+        ended. True without a Stars bot: nothing is expected to listen."""
+        if self.bot is None:
+            return True
+        ended = self._current is not None and self._current.task.done()
+        return not ended and self.bot.id not in self.silent
 
     async def open(self, token: str, shop: Bot) -> Bot:
         """A bot for `token`, proven to exist and free to listen; a Notice says what is wrong."""

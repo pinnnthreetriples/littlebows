@@ -49,6 +49,11 @@ DEFAULTS: dict[str, str] = {
     "withdraw_min": "500",  # the least balance that can be withdrawn, in game stars
     "withdraw_require_deposit": "1",  # require at least one deposit/try purchase before withdrawal
     "withdraw_wager_x": "2",  # wagering multiplier (0: off, N: wager >= N * withdrawal)
+    # the gifts for the stars spent in the games (services/games/gifts.py); a goal of 0: no such gift
+    "gift_super_stars": "1000",
+    "gift_super_videos": "50",
+    "gift_full_stars": "3000",
+    "gift_full_tariff": "0",  # the tariff of «Полный доступ» it gives; 0: the owner chose none
     "luck_reminder_enabled": "1",
     # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
     "newbie_ping_no_luck": "1",

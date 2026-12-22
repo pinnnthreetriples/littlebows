@@ -4,7 +4,7 @@ import { acquire, release } from "../core/assets";
 import { cta } from "../design/tokens";
 import { sapperOpen } from "../services/sapper";
 import { lampBakes, violetGlassSteps } from "../ui/pixi/lampButton";
-import { fetchSheets } from "./sheets";
+import { fetchSheets, prizesAtRest } from "./sheets";
 
 export function homeRests(): void {
   // the pieces the home opens: the win window, the chest and its deck, the withdrawal's sheet, the way into the room
@@ -15,6 +15,7 @@ export function homeRests(): void {
   // the violet glass of the pay buttons is made pixel by pixel: in one go it stopped the first such window for 110–150 ms on a slow phone
   aheadAtRest((q) => void q.push(...violetGlassSteps()));
   void sheetsAhead().catch(() => undefined);
+  prizesAtRest();
   // «Сапёр» shows «КАК ИГРАТЬ» at every entry: its letters and baked pictures are made while the home rests, a step a frame
   if (sapperOpen()) void import("./sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined);
 }

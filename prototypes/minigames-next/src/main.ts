@@ -13,7 +13,7 @@ import { app, createApp, onGpuGone } from "./core/app";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
 import { acquire, initAssets, onBundleLost } from "./core/assets";
-import { depth, go, lazy, navBusy, onSceneShown, register, root } from "./core/nav";
+import { activeScene, go, lazy, navBusy, onSceneShown, register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
 import { initDataStale } from "./services/retry";
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     void untilIdle().then(startReports);
     // (the home itself: a resting window of «Сапёр» over it is a rest too, and the room built under it stopped its picture for 0.6 s
     // on a slow phone, 2026-12-22)
-    void untilIdle(() => depth() === 1 && !navBusy()).then(() => {
+    void untilIdle(() => activeScene()?.id === "home" && !navBusy()).then(() => {
       for (const s of later) void s.fetch().catch(() => undefined);
       // and the pieces the home opens, with what they are made of
       void import("./screens/atRest").then((m) => m.homeRests(), () => undefined);

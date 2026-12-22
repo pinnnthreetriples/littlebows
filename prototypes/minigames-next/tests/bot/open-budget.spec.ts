@@ -23,10 +23,16 @@ const STOOD_MS = 50;
 
 const has = (page: Page, text: string) => async () => (await texts(page)).some((t) => t.text === text);
 const quiet = (page: Page) => page.evaluate(() => !(window as unknown as { __probe: Probe }).__probe.busy());
-/** Draw calls of a frame as the screen stands now (the most over a third of a second: a resting scene skips frames). */
+/** Draw calls of a frame as the screen stands now (the most over a third of a second: a resting scene skips frames). On a slow runner
+ *  a resting scene can draw nothing in all that time: zero is no answer, the look is taken again (CI 2026-12-22: the field alone
+ *  counted 0, and the window over it got the field's 55 draw calls as its own). */
 async function draws(page: Page): Promise<number> {
-  await mark(page);
-  return (await take(page, 350)).drawsMax;
+  let most = 0;
+  await expect.poll(async () => {
+    await mark(page);
+    return (most = (await take(page, 350)).drawsMax);
+  }, { timeout: 20_000, message: "a frame of the screen as it stands was drawn" }).toBeGreaterThan(0);
+  return most;
 }
 /** From now on the recorder's mark is put at the last frame before something opens over the screen: the stack (core/nav.ts) grows
  *  by `by` (2 from the home: the screen, then the window that opens by itself). */
@@ -77,6 +83,27 @@ async function play(page: Page): Promise<void> {
   await settle(page);
 }
 
+/** The home's card is tapped once its window is made: the page is scrolled down to the cards first. */
+async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cost> {
+  await install(page);
+  await installTelegram(page);
+  const item = { count: 0, state: "save" as const, url: null };
+  await mockServer(page, stateBody({ gifts: { spent: 640, items: [{ ...item, kind: "super", goal: 1000, count: 50 }, { ...item, kind: "full", goal: 3000 }] } }));
+  await openGame(page);
+  await home(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("prizes")?.made === true), { timeout: 60_000, message: "the windows are made ahead" }).toBe(true);
+  if (CPU) await slowCpu(page, CPU);
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 2000);
+  await settle(page);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapLabel(page, card);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN);
+  return { open, over: (await draws(page)) - alone };
+}
+
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -125,6 +152,8 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, SPAN);
     return { open, over: (await draws(page)) - alone };
   },
+  "prize-super": (page) => prize(page, "superPrize"),
+  "prize-full": (page) => prize(page, "fullAccess"),
 };
 
 // The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a

@@ -105,7 +105,7 @@ export function setWaiting(quiet: () => boolean): () => void {
     stir();
   };
 }
-let idleWaiters: { here: () => boolean; go: () => void }[] = [];
+const idleWaiters: { here: () => boolean; go: () => void }[] = [];
 /** Resolves once the screen rests (drawn at the idle pace): its entrance is over and nobody touches it. What can wait for
  *  that (main.ts: the pieces of the screens not opened yet) does not compete with the first seconds. It waits as long as
  *  the screen keeps moving (a held finger, a spin) and while time is frozen (the checks): nothing is lost by that, a screen
@@ -208,10 +208,14 @@ function tick(): void {
   if (want !== fps) {
     fps = want;
     due = real + 1000 / fps;
-    if (fps === IDLE_FPS && idleWaiters.length) {
-      const waiting = idleWaiters;
-      idleWaiters = [];
-      for (const w of waiting) w.here() ? w.go() : idleWaiters.push(w); // frame-ok: once a rest, a few waiters after the start
+  }
+  // (looked at in every resting frame: a window may close over a screen that already rests)
+  if (fps === IDLE_FPS) {
+    for (let i = idleWaiters.length - 1; i >= 0; i--) {
+      const w = idleWaiters[i];
+      if (!w.here()) continue;
+      idleWaiters.splice(i, 1); // frame-ok: once a waiter
+      w.go();
     }
   }
 }
