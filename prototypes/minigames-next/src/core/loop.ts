@@ -105,13 +105,13 @@ export function setWaiting(quiet: () => boolean): () => void {
     stir();
   };
 }
-let idleWaiters: (() => void)[] = [];
+let idleWaiters: { here: () => boolean; go: () => void }[] = [];
 /** Resolves once the screen rests (drawn at the idle pace): its entrance is over and nobody touches it. What can wait for
  *  that (main.ts: the pieces of the screens not opened yet) does not compete with the first seconds. It waits as long as
  *  the screen keeps moving (a held finger, a spin) and while time is frozen (the checks): nothing is lost by that, a screen
- *  opened first loads its own piece on the spot. */
-export function untilIdle(): Promise<void> {
-  return fps === IDLE_FPS ? Promise.resolve() : new Promise((r) => idleWaiters.push(r));
+ *  opened first loads its own piece on the spot. `here`: only a rest in which this holds counts, the next one is waited for else. */
+export function untilIdle(here: () => boolean = () => true): Promise<void> {
+  return fps === IDLE_FPS && here() ? Promise.resolve() : new Promise((go) => idleWaiters.push({ here, go }));
 }
 /** No touch, no hold and no finite tween for `ms`: what a resting screen's own check starts from. */
 export const quietFor = (ms: number): boolean => holds === 0 && performance.now() - stirredAt > ms && !tweening(performance.now());
@@ -211,7 +211,7 @@ function tick(): void {
     if (fps === IDLE_FPS && idleWaiters.length) {
       const waiting = idleWaiters;
       idleWaiters = [];
-      for (const w of waiting) w();
+      for (const w of waiting) w.here() ? w.go() : idleWaiters.push(w); // frame-ok: once a rest, a few waiters after the start
     }
   }
 }

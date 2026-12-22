@@ -60,11 +60,14 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
       const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
       loaded.add(bundle);
       offGpu.delete(bundle);
-      if (spread) await spreadUpload(res);
+      if (spread) spreadOf(bundle, res);
     } else if (spread && offGpu.has(bundle)) {
       offGpu.delete(bundle);
-      await spreadUpload((await Assets.loadBundle(bundle)) as Record<string, unknown>);
+      spreadOf(bundle, (await Assets.loadBundle(bundle)) as Record<string, unknown>);
     }
+    // its pictures may still be on their way to the GPU for somebody else (the home's preload): a window that did not wait for them
+    // sent them in its own first frames («КАК ИГРАТЬ» for a player quick to enter on a slow net, 2026-12-22)
+    await spreading.get(bundle);
     if (set.size) stay(bundle, true);
   } catch (e) {
     set.delete(owner);
@@ -126,7 +129,7 @@ export function preload(bundle: string, delayS = 0, also: string[] = []): void {
     loaded.add(bundle);
     own(bundle, "preload");
     stay(bundle, true);
-    await spreadUpload(res, also);
+    await spreadOf(bundle, res, also);
   };
   if (delayS > 0) setTimeout(() => void go().catch(() => undefined), delayS * 1000);
   else void go().catch(() => undefined);
@@ -146,6 +149,15 @@ export function fetchAhead(bundle: string, delayS = 0): void {
   else void go().catch(() => undefined);
 }
 
+/** bundles whose pictures are going to the GPU now, one per frame: who acquires one waits for the frame after the last */
+const spreading = new Map<string, Promise<void>>();
+function spreadOf(bundle: string, res: Record<string, unknown>, also?: string[]): Promise<void> {
+  const p = spreadUpload(res, also).then(nextFrame).finally(() => {
+    if (spreading.get(bundle) === p) spreading.delete(bundle);
+  });
+  spreading.set(bundle, p);
+  return p;
+}
 /** The texture sources of a loaded bundle, uploaded one per frame: its spritesheets, and of its single pictures only
  * those named in `also` (a big picture the scene may never show, the room's sky, stays off the GPU until it is). */
 async function spreadUpload(res: Record<string, unknown> | undefined, also: string[] = []): Promise<void> {

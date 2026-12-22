@@ -145,6 +145,27 @@ test("«КАК ИГРАТЬ» is drawn all the time it is on the screen", async 
   await expect.poll(async () => (await mark(page), (await take(page, 700)).stoodMs), { timeout: 20_000, message: "the scene rests after the window" }).toBeGreaterThan(STOOD_MS);
 });
 
+// The race of 2026-12-22: a player quick to enter on a slow net. The win pictures came while the scene did, and the window sent them to the
+// graphics card in its own first frames; and the home, thinking that it rested, built the secret room under the standing window.
+test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made or sent under it", async ({ page }) => {
+  let come!: () => void;
+  const net = new Promise<void>((r) => (come = r));
+  await page.route(/\/assets\/win\//, async (r) => {
+    await net;
+    await r.continue();
+  });
+  await sapper(page);
+  await markAtOpening(page, 2);
+  await tapText(page, /^САПЁР$/);
+  await page.waitForTimeout(1500);
+  come();
+  await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
+  // long enough for the home's «rest» (1.8 s without a touch, core/loop.ts) and what followed it
+  const open = await take(page, 4000);
+  expect.soft(open.uploads, `pictures sent under the window: ${open.uploadList.join(" ")}`).toBe(0);
+  expect.soft(open.canvases, "canvases made under the window").toBe(0);
+});
+
 for (const o of OPENINGS) {
   test(`opening within its budget: ${o.id}`, async ({ page }) => {
     const { open, over } = await DRIVERS[o.id](page);

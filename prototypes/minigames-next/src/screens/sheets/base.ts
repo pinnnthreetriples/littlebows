@@ -118,7 +118,7 @@ export class Sheet {
   static async open(o: SheetOpts): Promise<Sheet> {
     current?.close();
     const id = `sheet-${++seq}`;
-    await Promise.all(["win", ...(o.bundles ?? [])].map((b) => acquire(b, id)));
+    await Promise.all(["win", ...(o.bundles ?? [])].map((b) => acquire(b, id, undefined, true)));
     return new Sheet(o, id);
   }
 
