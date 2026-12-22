@@ -1,5 +1,5 @@
 // A chest of the discount's stage: a tap throws its lid back and the video's blurred pieces leap out in a gold frame and hover over it; it
-// stays open. A purchase turns the lock, the video grows and shrinks into its sign. The lid is two pictures of one thing: its front till it
+// stays open. A purchase turns the lock, the video grows, flies up and meets the others (bought.ts). The lid is two pictures of one thing: its front till it
 // stands on edge, then its velvet lining. Its units are the pixels of the drawing (design/parts/reels.ts `sale.chest`).
 import { Container, Rectangle, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
@@ -9,7 +9,8 @@ import type { Acts } from "./acts";
 import { Peek } from "./cuts";
 import { bake, down, middle, rounded, spr } from "./parts";
 
-const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take;
+const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take, B = C.bought, G = C.gone;
+interface At { x: number; y: number }
 
 /** the card's gold frame, its middle cut out */
 const cardTex = (): Texture => bake("rl:peekFrame", L.w, L.h, (c) => {
@@ -69,6 +70,8 @@ export class Chest extends Container {
     this.lining.scale.y = Math.max(P.edge, inside / -Math.cos(P.swing));
   }
   shut(): void {
+    for (const p of this.children) p.alpha = 1;
+    this.card.x = 0;
     this.open = this.looks = false;
     this.lift = 0;
     this.lock.rotation = this.glow.alpha = 0;
@@ -102,30 +105,51 @@ export class Chest extends Container {
     A.fromTo(c, { y: L.from, rotation: (side || 1) * L.spin }, { y: L.y, rotation: side * L.side, duration: L.inS, delay: at, ease: ease.pop });
     A.fromTo(c.scale, { x: 0, y: 0 }, { x: L.k, y: L.k, duration: L.inS, delay: at, ease: ease.pop, overwrite: true });
   }
-  private sink(y: number, wait = 0): void {
+  private sink(y: number): void {
     const c = this.card, k = L.k * K.k0;
-    this.acts.to(c.scale, { x: k, y: k, duration: K.awayS, delay: wait, ease: ease.in, overwrite: !wait });
-    this.acts.to(c, { y, alpha: 0, rotation: 0, duration: K.awayS, delay: wait, ease: ease.in, overwrite: !wait, onComplete: () => {
+    this.acts.to(c.scale, { x: k, y: k, duration: K.awayS, ease: ease.in, overwrite: true });
+    this.acts.to(c, { y, alpha: 0, rotation: 0, duration: K.awayS, ease: ease.in, overwrite: true, onComplete: () => {
       c.visible = false;
       this.peek.stop();
     } });
   }
   /** bought, `wait` s from now */
   take(side: number, wait: number): void {
-    const A = this.acts, f = this.film, big = L.k * K.grow, k = P.filmK * K.k, at = wait + K.lockS + K.showS;
+    const A = this.acts, big = L.k * K.grow;
     this.open = true;
     A.to(this.lock, { rotation: K.turn, duration: K.lockS, delay: wait, ease: ease.pop, overwrite: true });
     A.fromTo(this.lock.scale, { x: P.lockK * K.press, y: P.lockK * K.press }, { x: P.lockK, y: P.lockK, duration: K.lockS, delay: wait, ease: ease.popStrong, overwrite: true });
     if (!this.looks) this.leap(side, wait + K.lockS);
     else A.to(this.card.scale, { x: big, y: big, duration: K.growS, delay: wait + K.lockS, ease: ease.popStrong, overwrite: true });
     this.looks = false;
-    this.sink(K.rest, at);
-    A.call(at + K.awayS / 2, () => {
-      f.visible = true;
-      f.y = K.rest;
-      A.fromTo(f.scale, { x: 0, y: 0 }, { x: k, y: k, duration: K.s, ease: ease.popStrong, overwrite: true });
-      A.to(this.glow, { alpha: K.glow, duration: K.s, overwrite: true });
-    });
+  }
+  /** Its video flies up to its place in the row, then to where they all meet (both in the stage's units); `k`: the stage's size of things. */
+  fly(row: At, to: At, k: number, wait: number): void {
+    const c = this.card, h = this.home, U = B.up, M = B.merge, lean = Math.sign(row.x - to.x), big = (U.k * k) / h.k, small = big * M.k, at = U.s + M.at;
+    this.acts.line({ delay: wait })
+      .to(c, { x: (row.x - h.x) / h.k, duration: U.s, ease: ease.inOut }, 0)
+      .to(c, { y: (row.y - h.y) / h.k, rotation: lean * U.turn, duration: U.s, ease: ease.pop }, 0)
+      .to(c.scale, { x: big, y: big, duration: U.s, ease: ease.out }, 0)
+      .to(c, { x: (to.x - h.x) / h.k, y: (to.y - h.y) / h.k, rotation: lean * M.turn, duration: M.s, ease: ease.windup }, at)
+      .to(c.scale, { x: small, y: small, duration: M.s, ease: ease.in }, at)
+      .add(() => {
+        c.visible = false;
+        c.x = 0;
+        this.peek.stop();
+      });
+  }
+  /** it has given all it had, or is not wanted now: it is gone; its video may still be in the air */
+  go(wait: number): void {
+    for (const p of this.children) if (p !== this.card) this.acts.to(p, { alpha: 0, duration: G.s, delay: wait, ease: ease.in, overwrite: "auto" });
+  }
+  /** it stands open and empty but for the sign of what was bought */
+  spent(): void {
+    this.shut();
+    this.open = true;
+    this.lift = 1;
+    this.glow.alpha = K.glow;
+    this.film.visible = true;
+    this.film.scale.set(P.filmK * K.k);
   }
   step(dt: number): void {
     this.t += dt;

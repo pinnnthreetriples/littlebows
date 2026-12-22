@@ -9,12 +9,13 @@ import { bake, middle, rounded, spr } from "./parts";
 
 const P = reelsLook.sale.price, TEN = 10;
 
-class Sum extends Container {
-  private readonly digits = new Digits("rl_dl", 4);
+export class Sum extends Container {
+  private readonly digits: Digits;
   private readonly star: Sprite = spr("rl_star", 0, 0, P.star);
   wide = 0;
-  constructor() {
+  constructor(most = 4) {
     super();
+    this.digits = new Digits("rl_dl", most);
     this.addChild(this.digits, this.star);
   }
   set(v: number): void {

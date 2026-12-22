@@ -69,7 +69,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), key: () => h.fate("sell"), buy: h.buy, hit: (i) => i === R.cols.length - 1 && this.relax(), tense: () => this.strain(), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), key: () => h.fate("sell"), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => i === R.cols.length - 1 && this.relax(), tense: () => this.strain(), hurry: () => this.nudge(),
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);

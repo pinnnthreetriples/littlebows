@@ -11,6 +11,7 @@ import { clamp01, flash } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
+import { Bought } from "./bought";
 import { Chest, chestAhead } from "./chest";
 import { Curtain } from "./curtain";
 import { Digits } from "./digits";
@@ -26,6 +27,10 @@ export interface SaleHost {
   acts: Acts; sparks: Emitter;
   /** pays for `n` videos; false: not enough stars */
   buy: (n: number, price: number) => Promise<boolean>;
+  /** the stars the player has */
+  balance: () => number;
+  /** the paid stars fly */
+  stars: (x: number, y: number, toX: number, toY: number) => void;
   /** the arch loses its word and counter, or has them back */
   arch: (bare: boolean) => void;
 }
@@ -48,6 +53,9 @@ export class Sale {
   private readonly podiumLamps = new Container();
   /** what the button takes costs so much */
   private readonly sum = new Price();
+  private icon!: Sprite;
+  /** what the stage turns into after a purchase */
+  private readonly bought: Bought;
   private counting: gsap.core.Timeline | null = null;
   private readonly chests: Chest[] = [];
   /** over the arch: the sign that takes the place of its word, and the cross; the sign's lamps lie with the other lights */
@@ -55,6 +63,7 @@ export class Sale {
   readonly crownLights = new Container({ label: "crownLights" });
   private readonly sign = new Container({ label: "sign" });
   private title!: Word;
+  private sold!: Word;
   private readonly percent = new Digits("rl_dw", 3);
   private readonly now = new Container();
   private readonly lines: Record<string, Word> = {};
@@ -85,7 +94,8 @@ export class Sale {
     this.light.alpha = C.light.a;
     this.far.addChild(this.back, this.floor, this.light, this.wheel);
     this.glows.eventMode = "none";
-    this.root.addChild(this.far, this.show, this.glows);
+    this.bought = new Bought(h);
+    this.root.addChild(this.far, this.bought.rays, this.show, this.glows, this.bought);
     this.root.visible = this.crown.visible = this.crownLights.visible = false;
   }
   private get left(): number {
@@ -115,6 +125,7 @@ export class Sale {
         this.show.addChild(c);
       }),
       () => this.board(),
+      ...this.bought.steps(),
       () => void this.only.addChild(spr("rl_sc_btn2", 0, 0, N.plateK)),
       text("sure", words.sure),
       text("bought", words.bought), text("all", words.boughtAll),
@@ -126,7 +137,7 @@ export class Sale {
       },
       () => this.button("all", words.takeAll, () => void this.buy()),
       () => this.button("take", words.take, () => void this.buy(), true),
-      () => this.button("more", words.more, () => void this.buy(), true),
+      () => this.button("more", words.more, () => this.again(), true),
       () => this.button("back", words.back, () => void this.leave(false)),
       () => this.button("alone", words.back, () => void this.leave(false)),
       () => this.button("stay", words.stay, () => this.stay()),
@@ -145,7 +156,9 @@ export class Sale {
     const D = C.podium, [w, h] = reelsLook.size.rl_sc_podium, mirror = spr("rl_sc_podium", 0, h + (h * D.mirror) / 2);
     mirror.scale.y = -D.mirror;
     mirror.alpha = D.mirrorA;
-    this.podium.addChild(mirror, spr("rl_sc_podium", 0, h / 2), spr("ic_video", D.icon[0], D.window, D.icon[1]), this.sum);
+    this.icon = spr("ic_video", D.icon[0], D.window, D.icon[1]);
+    this.podium.addChild(mirror, spr("rl_sc_podium", 0, h / 2), this.icon, this.sum, this.bought.purse);
+    this.bought.purse.position.set(C.bought.purse.x, D.window);
     this.sum.position.set(D.price, D.window);
     this.show.addChild(this.podium);
     this.lamps(D.lamps.map(([x, y]) => [x - w / 2, y] as const), D.lampK, this.podiumLamps);
@@ -171,7 +184,10 @@ export class Sale {
     const S = C.sign, [w, h] = reelsLook.size.rl_sc_sign;
     this.title = word(words.sale, "big", undefined, S.titleK);
     this.title.y = this.percent.y = S.glassY - h / 2;
-    this.sign.addChild(spr("rl_sc_sign"), this.title, this.percent);
+    this.sold = word(words.boughtSign, "big", undefined, S.titleK);
+    this.sold.y = this.title.y;
+    this.sold.scale.set(S.titleK);
+    this.sign.addChild(spr("rl_sc_sign"), this.title, this.percent, this.sold);
     this.lamps(S.lamps.map(([x, y]) => [x - w / 2, y - h / 2] as const), S.lampK, this.crownLights);
     this.sign.scale.set(S.k);
     this.crownLights.scale.set(S.k);
@@ -249,6 +265,7 @@ export class Sale {
       c.position.set(c.home.x, c.home.y);
       c.scale.set(c.home.k);
     });
+    this.bought.place(MID, base - C.bought.y * k, k, base + C.bought.foot * k);
     this.now.position.set(MID, top + C.now.y * k);
     this.now.scale.set(k);
     this.cross.position.copyFrom(this.corner);
@@ -271,17 +288,15 @@ export class Sale {
     this.sign.position.set(C.sign.x, C.sign.y - C.sign.from);
     this.sign.rotation = 0;
     this.swung = -1;
+    this.page(false);
     this.title.alpha = this.percent.alpha = 1;
     this.crown.visible = this.crownLights.visible = true;
     this.now.alpha = this.cross.alpha = 0;
     this.say();
     this.total();
-    this.chests.forEach((c) => {
-      c.shut();
-      c.alpha = 0;
-      c.position.y = c.home.y - C.chest.drop;
-    });
+    for (const c of this.chests) c.shut();
     this.arrange([]);
+    for (const c of this.chests) c.alpha = 0;
     acts.to(this.wheel, { rotation: this.wheel.rotation + Math.PI * 2, duration: C.wheel.turnS, ease: ease.linear, repeat: -1, overwrite: true });
     acts.fromTo(this.only.scale, { ...ONE }, { x: C.now.beat, y: C.now.beat, duration: C.now.beatS, yoyo: true, repeat: -1, ease: ease.wave, overwrite: true });
     this.drop();
@@ -328,6 +343,8 @@ export class Sale {
     tl.to(this.now, { alpha: 1, duration: E.fadeS }, E.now).to(this.cross, { alpha: 1, duration: E.fadeS }, E.now);
     this.chests.forEach((c, i) => {
       const at = E.chest + i * E.chestGap, k = c.home.k;
+      c.alpha = 0;
+      c.y = c.home.y - H.drop;
       tl.to(c, { alpha: 1, duration: E.fadeS }, at).to(c, { y: c.home.y, duration: E.chestS, ease: ease.in }, at)
         .add(() => {
           haptic("land");
@@ -353,10 +370,9 @@ export class Sale {
   // ---- the row of buttons ----
   private offer(): void {
     const n = this.wanted.length, opened = this.chests.some((c) => c.looks);
-    if (!this.left) return this.arrange(["alone"]);
-    if (n === C.n) return this.arrange(["all"]);
-    this.counted(opened ? "take" : "more", n);
-    this.arrange(opened ? ["take"] : ["more", "back"]);
+    if (n === C.n && !opened) return this.arrange(["all"]);
+    this.counted("take", n);
+    this.arrange(["take"]);
   }
   /** «ВЗЯТЬ 2»: the word and how many, their middle on the button's */
   private counted(name: "take" | "more", n: number): void {
@@ -407,23 +423,70 @@ export class Sale {
     const want = this.wanted;
     if (this.busy || this.asking || !want.length) return;
     this.busy = true;
-    if (!(await this.h.buy(want.length, this.unit * want.length))) {
+    const price = this.unit * want.length, had = this.h.balance();
+    if (!(await this.h.buy(want.length, price))) {
       this.busy = false;
       return;
     }
     haptic("win");
-    this.h.acts.to(this.bar, { alpha: 0, duration: C.bar.outS, overwrite: true });
+    const { acts } = this.h, T = C.take, G = C.gone, L = C.bought, chests = want.map((i) => this.chests[i]);
+    acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
+    this.counting?.kill();
+    this.icon.visible = this.sum.visible = false;
+    this.bought.pay(had, price);
+    this.h.stars(MID, this.podium.y + C.podium.window * this.podium.scale.y, MID, this.chests[1].home.y - C.bangY * this.chests[1].home.k);
     want.forEach((i, n) => {
-      const c = this.chests[i], at = n * C.take.lagS;
+      const c = this.chests[i], at = n * T.lagS;
       this.got[i] = true;
       c.take(i - 1, at);
-      this.h.acts.call(at + C.take.lockS, () => burst(this.h.sparks, c.x, c.y - C.bangY * c.home.k, C.bangs));
+      acts.call(at + T.lockS, () => burst(this.h.sparks, c.x, c.y - C.bangY * c.home.k, C.bangs));
     });
-    await this.h.acts.wait(C.take.wait);
-    this.say(this.left ? "bought" : "all");
-    this.offer();
-    if (this.left) this.recount();
+    await acts.wait(T.wait);
+    this.chests.forEach((c, i) => c.go(G.at + i * G.lag));
+    this.flip();
+    await this.bought.join(chests);
+    this.page(true);
+    this.say(want.length === C.n ? "all" : "bought");
+    acts.fromTo(this.now, { alpha: 0 }, { alpha: 1, duration: L.sayS, overwrite: true });
+    if (this.left) this.counted("more", this.left);
+    this.arrange(this.left ? ["more", "back"] : ["alone"]);
     this.busy = false;
+  }
+  /** what is written on the sign turns over: «КУПЛЕНО» */
+  private flip(): void {
+    const { acts, sparks } = this.h, S = C.sign, s = C.bought.signS, old = this.title.scale.y;
+    acts.line().to([this.title.scale, this.percent.scale], { y: 0, duration: s, ease: ease.in }).add(() => {
+      this.name(true);
+      this.title.scale.y = old;
+      this.percent.scale.y = ONE.y;
+      this.swung = 0;
+      burst(sparks, S.x, S.y, C.bangs, S.thudW);
+    }).fromTo(this.sold.scale, { y: 0 }, { y: S.titleK, duration: s * 2, ease: ease.popStrong, immediateRender: false });
+  }
+  private name(bought: boolean): void {
+    this.sold.visible = bought;
+    this.title.visible = this.percent.visible = !bought;
+  }
+  /** the stage as it is with the videos bought, or as it was before */
+  private page(bought: boolean): void {
+    this.name(bought);
+    this.icon.visible = this.sum.visible = !bought;
+    this.light.tint = bought ? C.bought.tint : C.light.tint;
+    this.wheel.tint = bought ? C.bought.wheel : C.wheel.tint;
+    this.cross.visible = !bought;
+    if (!bought) this.bought.hide();
+  }
+  /** «ЕЩЁ 2»: back to the chests that are left, at the same price */
+  private again(): void {
+    if (this.busy) return;
+    this.busy = true;
+    haptic("press");
+    this.page(false);
+    this.say();
+    this.total();
+    this.chests.forEach((c, i) => (this.got[i] ? c.spent() : c.shut()));
+    this.arrange([]);
+    this.enter();
   }
   /** the cross, Telegram's Back: a discount nobody used asks once */
   ask(): void {
@@ -483,6 +546,7 @@ export class Sale {
       m.s.alpha = M.a * Math.sin(u * Math.PI);
     }
     this.light.alpha = C.light.a * this.glows.alpha * (1 - C.light.breath * clamp01(flash(this.t * C.light.w0, 1)));
+    this.bought.step(dt);
     for (const c of this.chests) c.step(dt);
   }
   /** the sign shakes from its fall, less and less; its lamps go with it */

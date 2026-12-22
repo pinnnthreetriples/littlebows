@@ -29,7 +29,7 @@ export interface StageHost {
   hit: (i: number) => void; tense: () => void;
   /** a tap on the big win */
   hurry: () => void;
-  key: () => void; buy: (price: number) => Promise<boolean>;
+  key: () => void; buy: (price: number) => Promise<boolean>; balance: () => number;
 }
 
 /** a flat rectangle: one white pixel stretched */
@@ -230,7 +230,7 @@ export class Stage {
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, bulbs: this.bulbs, arch: covers, over, lights,
       shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
     });
-    this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price), arch: (bare) => this.strip(bare) });
+    this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price), balance: on.balance, stars: (x, y, toX, toY) => this.flock.fly(x, y, toX, toY, () => undefined), arch: (bare) => this.strip(bare) });
     this.beam = spr("rl_glow", R.cols[ROWS - 1]);
     this.beam.tint = R.wind.tense.beam.tint;
     this.beam.blendMode = "add";
