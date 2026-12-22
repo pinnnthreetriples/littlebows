@@ -2,7 +2,7 @@
 
 The shop's animated picture comes after the page has loaded, in the still's place; the flags'
 font preloaded is the small one of the languages' flags; the buttons draw no blur; «я не робот»
-starts loading with the sign-in; the emoji pictures' addresses follow the drawing (render.py)."""
+is solved ahead, as soon as the sign-in shows; the emoji pictures' addresses follow the drawing (render.py)."""
 
 import re
 from pathlib import Path
@@ -73,11 +73,14 @@ def test_the_buttons_draw_no_blur() -> None:
     assert "backdrop-filter" not in _rule(".ib")
 
 
-def test_the_check_starts_loading_when_the_sign_in_shows() -> None:
+def test_the_check_is_solved_ahead_when_the_sign_in_shows() -> None:
+    gate = (STATIC / "gate.js").read_text(encoding="utf-8")
+    show_gate = gate[gate.index("export function showGate") :]
+    show_gate = show_gate[: show_gate.index("\n}\n")]
+    assert 'prepare($("gate-check"))' in show_gate
     check = (STATIC / "check.js").read_text(encoding="utf-8")
-    set_key = check[check.index("export function setKey") :]
-    set_key = set_key[: set_key.index("\n}\n")]
-    assert 'getElementById("gate")' in set_key and "load()" in set_key
+    assert f'const SRC = "{page.CHECK_SCRIPT}";' in check  # the preloaded script is this one
+    assert "LOAD_WAIT" in check and "SOLVE_WAIT" in check  # a silent Cloudflare is given up on
 
 
 def test_the_emoji_addresses_follow_the_drawing() -> None:

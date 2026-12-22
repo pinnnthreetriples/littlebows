@@ -2,7 +2,7 @@
 // code typed here.
 
 import { call, session } from "./api.js";
-import { proof, reason, setKey, settled } from "./check.js";
+import { prepare, proof, reason, setKey, settled } from "./check.js";
 import { t } from "./i18n.js";
 import { hide, show } from "./motion.js";
 import * as snapshot from "./snapshot.js";
@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const ERRORS = { 401: "bad_code", 403: "check", 429: "slow", 0: "offline" };
 let enter = null; // set by initGate: opens the chat once signed in
 let begin = null; // and starts the bot for a new guest
-let greeted = null; // the server's hello: the bot's name and the key of «я не робот»
+let greeted = null; // settles once the bot's name and the key of «я не робот» are here
 let botUrl = "https://t.me/"; // the bot in Telegram, once the hello names it
 const GUESTS_FROM = 2 ** 52; // services/identity.py: the ids of the site's guests begin here
 
@@ -33,10 +33,11 @@ async function signIn(path, body, errors) {
   const { status, data } = await call(path, body);
   if (status === 200 && data.session) {
     session.set(data.session);
-    await enter();
-    return true;
+    await enter(data.me);
+    return data;
   }
   fail(errors[status] ?? "offline");
+  if (path !== "link") prepare($("gate-check")); // the token is spent: the next try has its own
   return false;
 }
 
@@ -44,10 +45,20 @@ async function submit(event) {
   event.preventDefault();
   const code = $("code").value.replace(/-/g, "");
   if (code.length !== 12) return fail("short_code");
-  const go = $("gate-go");
-  go.disabled = true;
-  await signIn("login", { code, ...(await check()) }, ERRORS);
-  go.disabled = false;
+  await working($("gate-go"), async () => signIn("login", { code, ...(await check()) }, ERRORS));
+}
+
+// The button takes no second press while `work` runs; past a moment it shows it is at work.
+async function working(button, work) {
+  button.disabled = true;
+  const slow = setTimeout(() => button.classList.add("busy"), 400);
+  try {
+    return await work();
+  } finally {
+    clearTimeout(slow);
+    button.classList.remove("busy");
+    button.disabled = false;
+  }
 }
 
 // The token of «я не робот» for one sign-in; the widget shows under the buttons if it must.
@@ -58,11 +69,8 @@ async function check() {
 }
 
 async function start() {
-  const go = $("gate-start");
-  go.disabled = true;
-  const done = await signIn("guest", await check(), ERRORS);
-  go.disabled = false;
-  if (done) await begin();
+  const done = await working($("gate-start"), async () => signIn("guest", await check(), ERRORS));
+  if (done && !done.me) await begin(); // with `me` the server has started the bot already
 }
 
 // «У меня есть код»: the code field instead of «Начать»; the same button leads back.
@@ -89,11 +97,26 @@ export function showGate(message = "") {
   $("gate-err").textContent = message;
   $("code").value = "";
   byCode(false);
+  prepare($("gate-check"));
 }
 
+// The greeting the page came with (page.py), so the sign-in shows and works without a request.
+function carried() {
+  try {
+    return JSON.parse(document.querySelector('meta[name="hello"]').content);
+  } catch {
+    return null;
+  }
+}
+
+// Asked at every load all the same: the server counts the site's openings by it. It is waited
+// for only if the page came without the bot's name.
 async function hello() {
   const { status, data } = await call("hello");
-  if (status !== 200) return;
+  if (status === 200) greet(data);
+}
+
+function greet(data) {
   setKey(data.check);
   if (!data.bot) return;
   if (data.title) {
@@ -127,10 +150,13 @@ export async function initGate(options) {
   $("gate-form").addEventListener("submit", submit);
   $("moved-bot").addEventListener("click", () => window.open(botUrl, "_blank", "noopener,noreferrer"));
   $("moved-enter").addEventListener("click", () => showGate());
-  greeted = hello();
+  const known = carried();
+  if (known) greet(known);
+  const asked = hello();
+  greeted = known?.bot ? Promise.resolve() : asked;
   // A link from the bot opened in a tab that already shows this page: sign in with it too.
   window.addEventListener("hashchange", () => linked() && location.reload());
-  if (await fromLink()) return;
+  if (linked()) return fromLink();
   if (session.get()) return enter();
   showGate();
 }
@@ -139,20 +165,15 @@ function linked() {
   return new URLSearchParams(location.hash.slice(1)).get("login");
 }
 
-// Signs in with the bot's one-time link, if the address has one; true when it was there.
+// Signs in with the bot's one-time link the address has.
 // A link used twice (the bot's button pressed again) keeps the session this browser has.
 async function fromLink() {
   const token = linked();
-  if (!token) return false;
   history.replaceState(null, "", location.pathname);
-  if (!(await switching(token))) {
-    await enter();
-    return true;
-  }
-  if (await signIn("link", { token }, { 401: "bad_link", 0: "offline" })) return true;
+  if (!(await switching(token))) return enter();
+  if (await signIn("link", { token }, { 401: "bad_link", 0: "offline" })) return;
   if (session.get()) await enter();
   else showGate($("gate-err").textContent);
-  return true;
 }
 
 // The account a token is for: <kind>.<user id>.… (services/web_access.py).
