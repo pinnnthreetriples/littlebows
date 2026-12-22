@@ -276,7 +276,7 @@ export const reelsLook = {
     runner: { x: 220, y: 150, n: 4, k: 0.5, speed: 0.16, tint: 0xffe2a0 },
     /** the rare moment (games/reels/premiere.ts): the way in, by the moments of `at`, and the three ways out, s */
     premiere: {
-      tall: 1120, down: 10, least: 0.01, hurry: 3,
+      tall: 1280, down: 50, least: 0.01, hurry: 3,
       at: { lens: 0.3, beat: 1.02, bang: 1.86, home: 3.3, end: 3.85 },
       veil: { color: 0x0d0322, a: 0.84, inS: 0.5, rest: 0.45 },
       rays: { r: 1050, a: 0.5, turn: 0.3, burst: 2.4, burstA: 0.9 },
@@ -289,7 +289,7 @@ export const reelsLook = {
       open: { s: 0.42, blades: 0.5, grow: 3, breath: 0.14, breathS: 0.1, smoke: { n: 14, v: 1150 }, stars: 34, sparks: { n: 40, size: 1.1, v: 1000 } },
       /** the video in its full glory */
       hero: { from: 0.12, k: 2, s: 0.5, over: 2.1, turns: 1, turnS: 0.62, breath: 0.018, hz: 6, sway: 0.022, swayHz: 2.6, dip: -0.16, up: 40, lightS: 0.2,
-        title: { w: 900, k: 1.5, y: 470, at: 0.36, s: 0.3, from: 2.2, over: 2.4, sparks: { n: 16, size: 0.8, v: 380 } } },
+        title: { w: 900, k: 1.5, y: 575, at: 0.36, s: 0.3, from: 2.2, over: 2.4, sparks: { n: 16, size: 0.8, v: 380 } } },
       ribbon: { tiles: 26, reach: 980, h: 128, amp: 250, slope: 330, waves: 5.2, flow: 2.2, twists: 3.4, turn: 1.5, thin: 0.3, calm: 0.25, shift: 2.4, s: 0.7 },
       flash: { tint: 0xffd890, a: 0.6, s: 0.26 }, flare: { from: 0.6, to: 4.6, s: 0.5, turn: 0.5 }, hoop: { from: 0.3, to: 4.6, s: 0.5, lag: 0.12, a: 0.95 }, shake: { y: 30, s: 0.5, beat: 9 },
       smoke: { r: 50, up: 60, g: -70, drag: 3.2, turn: 1.6, size: 300, sizeMax: 560, life: 1.7, grow: 0.8, alpha: 0.8, fade: 1.3, colors: [0xffffff, 0xe2d2ff, 0xfff0d6] },
