@@ -180,8 +180,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       }
       if (!short) return;
       // the top-up sheet says how many are missing; the purchase goes on once the stars are there
-      await openTopup(short);
-      if (closed) return;
+      const paid = await openTopup(short);
+      if (closed || paid !== "stars") return;
       // the paid stars are on their way: nothing else is bought meanwhile (the button is dim), the cross still works
       const pay = shown?.prices ? shown.lamps[shown.lamps.length - 1] : null;
       waiting = true;

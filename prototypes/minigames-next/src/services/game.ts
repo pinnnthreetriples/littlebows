@@ -437,8 +437,8 @@ export function watchWallet(changed: () => boolean): Promise<boolean> {
   return (watching = mine);
 }
 let watching: Promise<boolean> | null = null;
-/** After the top-up sheet: are there `need` stars? A payment made there shows in the wallet a moment after the sheet has
- * gone, so its watch is waited for; with none (closed, CryptoBot) the answer comes at once. */
+/** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
+ * gone, so the payment's watch is waited for. */
 export async function starsCome(need: number): Promise<boolean> {
   if (wallet.stars < need) await watching;
   return wallet.stars >= need;

@@ -16,8 +16,8 @@ import { palette } from "../../design/tokens";
 import { playLook } from "../../design/parts/play";
 import { t as tr } from "../../services/i18n";
 import { haptic } from "../../core/telegram";
-import { Sticker } from "../../ui/pixi/sticker";
-import { shine } from "../../ui/pixi/letters";
+import { Sheen } from "../../ui/pixi/sheen";
+import { sheenLook } from "../../design/parts/sheen";
 import { hintPlate } from "../../ui/pixi/hintPlate";
 import { pic } from "../../ui/pixi/kit";
 import { K0, RS } from "./geometry";
@@ -280,14 +280,14 @@ function pokeFrame(h: { c: Container; hn: Sprite; cf: Sprite }, rings: Sprite[],
 
 /** The tap hint, in the 390-wide stage (the scene places it at stage 195, 400 and scales it with the stage). */
 export class TapHint extends Container {
-  private word: Sticker;
+  private light = new Sheen();
   /** the plate with the word: it beats with each poke of the hand */
   private plate = new Container({ label: "tapWord" });
-  private wordLoop: gsap.core.Timeline | null = null;
   private hand = handParts(P.tap.hand);
   private rings = [new Sprite(ringTex()), new Sprite(ringTex())];
   private shownNow = false;
   private lastTap = 0;
+  private t = 0;
   private cruising = false;
   private turbo = false;
   constructor() {
@@ -297,7 +297,7 @@ export class TapHint extends Container {
     this.visible = false;
     this.alpha = 0;
     const w = this.plate;
-    this.word = hintPlate(w, tr("wheel.tapHint"), { letters: true, hot: true });
+    hintPlate(w, tr("wheel.tapHint"), this.light);
     w.y = Wd.y;
     for (const r of this.rings) {
       r.anchor.set(0.5);
@@ -330,15 +330,15 @@ export class TapHint extends Container {
     this.shownNow = false;
     this.alpha = 0;
     this.visible = false;
-    this.wordLoop?.kill();
-    this.wordLoop = null;
   }
   update(t: number, z: number): void {
     const T = P.tap;
+    this.t = t;
     // it comes once nobody tapped for a while and stays until the wheel settles (old tick.js / settle())
     if (!this.shownNow && this.cruising && !this.turbo && z > T.zMin && t - this.lastTap > T.quiet) this.toggle(true);
     else if (this.shownNow && !this.cruising) this.toggle(false);
     if (!this.visible) return;
+    this.light.tick(t);
     pokeFrame(this.hand, this.rings, t);
     // the plate beats when the hand presses in, in time with it
     const Wd = T.word, k = (t % T.poke.period) / T.poke.period;
@@ -350,19 +350,13 @@ export class TapHint extends Container {
     this.shownNow = on;
     if (on) {
       this.visible = true;
-      this.wordLoop?.kill();
-      this.wordLoop = shine(this.word, { ...P.tap.word.shine });
+      this.light.delay = this.t + sheenLook.hint;
     }
     gsap.to(this, { alpha: on ? 1 : 0, duration: P.tap.fade, overwrite: true, onComplete: () => {
-      if (!this.shownNow) {
-        this.visible = false;
-        this.wordLoop?.kill();
-        this.wordLoop = null;
-      }
+      if (!this.shownNow) this.visible = false;
     } });
   }
   dispose(): void {
-    this.wordLoop?.kill();
     gsap.killTweensOf(this);
   }
 }

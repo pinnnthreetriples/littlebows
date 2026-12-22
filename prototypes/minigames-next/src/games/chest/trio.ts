@@ -91,7 +91,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     run(() => void (entrance = enter({ scenery, rays, title, row, hint, bar: btn.bar, rk: lay.rk, hintY: lay.hintY }, run, sways)));
 
     // ---- the choice ----
-    let busy = false, decided = false, wantAll = false, last: ChestAnswer | null = null;
+    let busy = false, decided = false, wantAll = false, coming = false, last: ChestAnswer | null = null;
     // until the choice is made the chests only wait (loops and tweens; an opening chest moves by its own clock)
     const stopWaiting = setWaiting(() => !decided && fx.count === 0);
     const offWallet = onWallet((w) => {
@@ -113,8 +113,9 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     });
 
     async function act(action: Action, chest: number | null): Promise<void> {
-      if (busy || decided || closed) return;
+      if (busy || decided || closed || (coming && action === "all")) return;
       busy = true;
+      let mine = true;
       haptic("press");
       try {
         // the pieces are waited for while the server answers (at most a moment more): without them the chest would open
@@ -130,10 +131,21 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         if (e instanceof ApiError && e.code === "no_stars") {
           await recount(info.price);
           if (closed) return;
-          wantAll = true;
-          busy = false;
-          await openTopup(info.price);
-          if (getWallet().stars >= info.price && !decided) void act("all", null);
+          // from here `busy` is the next choice's: this one does not let it go below
+          wantAll = busy = mine = false;
+          const paid = await openTopup(info.price);
+          if (closed) return;
+          if (paid === "stars") {
+            // the paid stars are on their way: «ОТКРЫТЬ ВСЕ» waits with them (dim, no second payment), the rest can be chosen
+            coming = true;
+            btn.all.setOff(true);
+            await starsCome(info.price);
+            coming = false;
+            if (closed) return;
+            btn.all.setOff(false);
+          }
+          wantAll = paid !== null;
+          if (wantAll && getWallet().stars >= info.price) void act("all", null);
           return;
         }
         noticeError(e);
@@ -143,7 +155,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
           run(() => exits(false));
         }
       } finally {
-        busy = false;
+        if (mine) busy = false;
       }
     }
 
@@ -239,8 +251,9 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         if (e instanceof ApiError && e.code === "no_stars") {
           await recount(info.price);
           if (closed) return;
-          await openTopup(info.price);
+          const paid = await openTopup(info.price);
           if (closed) return;
+          if (paid !== "stars") return void (taking = false);
           // the paid stars are on their way: a second tap waits with them (the button is dim)
           const pay = offered?.all;
           pay?.setOff(true);

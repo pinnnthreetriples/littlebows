@@ -1,4 +1,4 @@
-// Letter motions of sticker text (old ds/text.js): stamp, slam, glint/shine, surge, live. They move the sticker's
+// Letter motions of sticker text (old ds/text.js): stamp, slam, glint, surge, live. They move the sticker's
 // letter sprites (offsets on pivot, so layouts may move the letters freely) and flash their glowing twins; every loop is a GSAP timeline owned by the caller (kill on leave).
 import gsap from "gsap";
 import type { Sticker } from "./sticker";
@@ -60,12 +60,6 @@ export function glint(s: Sticker, { each = L.glint.each, lift = L.glint.lift }: 
     tl.to(p.pivot, { y: 0, duration: K.back.duration, ease: K.back.ease }, t + K.back.at);
     tl.to(p.scale, { ...L.rest, duration: K.back.duration, ease: K.back.ease }, t + K.back.at);
   });
-  return tl;
-}
-/** A glint that repeats forever after `rest` seconds. */
-export function shine(s: Sticker, { delay = L.shine.delay, rest = L.shine.rest, each = L.shine.each, lift = L.shine.lift }: { delay?: number; rest?: number; each?: number; lift?: number } = {}): gsap.core.Timeline {
-  const tl = gsap.timeline({ delay, repeat: -1, repeatDelay: rest });
-  tl.add(glint(s, { each, lift }));
   return tl;
 }
 /** Letters rise in a fast wave, over and over. */

@@ -216,7 +216,7 @@ export class Sheet {
 
   /** Greys the content out and stops its taps while a request runs. */
   busy(on: boolean): void {
-    if (this.closed) return; // the answer came after Back: the content is gone
+    if (this.content.destroyed) return; // the answer came after Back
     if (on) this.showError(null);
     this.content.alpha = on ? M.busyAlpha : 1;
     this.content.interactiveChildren = !on;

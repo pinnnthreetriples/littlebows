@@ -190,6 +190,8 @@ export class Sticker extends Container {
   parts: Sprite[] = [];
   /** glowing twins (hidden until an effect shows them), drawn after all parts so they batch together */
   hots: Sprite[] = [];
+  /** the running light over the letters (ui/pixi/sheen.ts `word`): cut to these very letters, it goes with them */
+  light: Container | null = null;
   textWidth = 0;
   textHeight = 0;
   private source: CanvasSource | null = null;
@@ -379,6 +381,8 @@ export class Sticker extends Container {
   }
 
   private clear(): void {
+    this.light?.destroy();
+    this.light = null;
     if (this.hots.length && this.opts.layer) this.opts.layer.detach(...this.hots);
     this.face.removeChildren();
     for (const p of [...this.parts, ...this.hots]) p.destroy();

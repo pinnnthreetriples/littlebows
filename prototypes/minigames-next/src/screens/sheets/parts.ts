@@ -8,7 +8,9 @@ import { typeSet } from "../../design/type-set";
 import { ease, rgba, touch } from "../../design/tokens";
 import { drawRig } from "../../games/wheel/rigs";
 import { D2R } from "../../fx/curves";
-import { capsule, jelly, Sheen, Stripes } from "../../ui/pixi/frames";
+import { capsule, jelly, Stripes } from "../../ui/pixi/frames";
+import { Sheen } from "../../ui/pixi/sheen";
+import { sheenLook } from "../../design/parts/sheen";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit";
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
@@ -141,7 +143,7 @@ function assemble(p: Prepared, w: number): SmallButton {
   if (value) put(word, word.textWidth);
   if (after) put(after, o.after!.w);
   if (o.sheen !== false) {
-    const sh = new Sheen(w, h, S.sheen.period, Math.random() * S.sheen.delay, S.sheen.alpha);
+    const sh = new Sheen(Math.random() * sheenLook.period).box(0, 0, w, h);
     c.addChild(sh);
     (c as unknown as { sheen: Sheen }).sheen = sh;
   }
@@ -161,9 +163,9 @@ export function smallButtons(items: readonly (readonly [string, SmallOpts])[]): 
   const ps = items.map(([v, o]) => prepare(v, o)), w = Math.max(...ps.map((p) => p.need));
   return ps.map((p) => assemble(p, w));
 }
-/** Advances the sheen of a small button. */
-export function tickSmall(b: SmallButton, now: number): void {
-  (b as unknown as { sheen?: Sheen }).sheen?.tick(now);
+/** Advances the sheen of a small button (`t`: seconds of the clock). */
+export function tickSmall(b: SmallButton, t: number): void {
+  (b as unknown as { sheen?: Sheen }).sheen?.tick(t);
 }
 
 /** The percent on a button's corner (owner 2026-12-17: «−50 на кнопке сделай интереснее красивее»): the small button's
@@ -182,12 +184,11 @@ export class PriceTag extends Container {
     const num = new Sticker({ text: value, role: "numS" });
     this.w = T.pad * 2 + num.textWidth;
     const frame = pill(this.w, this.h, "pink");
-    this.sheen = new Sheen(this.w, this.h, K.small.sheen.period, K.small.sheen.delay, K.small.sheen.alpha);
-    frame.addChild(this.sheen);
+    this.sheen = new Sheen(Math.random() * sheenLook.period).box(-this.w / 2, -this.h / 2, this.w, this.h);
     frame.position.set(-this.w / 2, -this.h / 2);
     this.glint = glintMark(T.glint.size, T.glint.lag);
     this.glint.position.set(this.w / 2 - T.glint.in, -this.h / 2 + T.glint.in);
-    this.body.addChild(frame, num, this.glint);
+    this.body.addChild(frame, num, this.sheen, this.glint);
     this.body.rotation = T.turn * D2R;
     this.addChild(this.body);
   }

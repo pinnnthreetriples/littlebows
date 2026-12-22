@@ -384,7 +384,7 @@ class Staking implements Scene {
     // the vault scrolled off the screen is not animated
     const top_ = this.col.y + this.page.y;
     if (top_ + L.vault.y + L.vault.h > 0) for (const a of this.vault.anims) a(t, now);
-    if (this.outBtn) tickSmall(this.outBtn, now);
+    if (this.outBtn) tickSmall(this.outBtn, t);
     for (const f of this.footTicks) f(t);
   };
 
