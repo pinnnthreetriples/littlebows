@@ -17,14 +17,15 @@ import { onFrame } from "../core/loop";
 import { acquire, initAssets } from "../core/assets";
 import { isRtl, pickLang, setLang, t as tr, currentLang, num } from "../services/i18n";
 import { Sticker } from "../ui/pixi/sticker";
-import { capsule, jelly, panel, plate, Sheen } from "../ui/pixi/frames";
+import { capsule, jelly, panel, plate } from "../ui/pixi/frames";
+import { Sheen } from "../ui/pixi/sheen";
 import { LampButton } from "../ui/pixi/lampButton";
 import { TurboButton } from "../games/wheel/turboButton";
 import { TapFx } from "../games/wheel/tapFx";
 import { turboLook } from "../design/parts/turbo";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { label, pic, pressable } from "../ui/pixi/kit";
-import { shine, live, glint } from "../ui/pixi/letters";
+import { live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { Emitter, sparks, confetti, firework, cannon, salvo } from "../fx/particles";
 import { repaint } from "../fx/textures";
@@ -169,7 +170,7 @@ async function main(): Promise<void> {
   // the set of lettering (design/type-set.ts): every gold role, with letters and the glow twin
   const st = setRoles.filter((r) => typeSet[r].face === "display").map((role) => {
     const k = new Sticker({ text: role.startsWith("num") ? "10" : tr("home.wheel").split(" ")[0], role, letters: true, hot: true });
-    shine(k, { delay: 1, rest: 3 });
+    sheens.push(new Sheen().word(k));
     return k;
   });
   y = row(board, y, "Набор · " + setRoles.filter((r) => typeSet[r].face === "display").join(" · "), st, 14, 56);
@@ -184,7 +185,7 @@ async function main(): Promise<void> {
   const pn = panel(160, 90);
   const jg = jelly(120, 36, "green"), jo = jelly(120, 36, "gold"), jp = jelly(120, 36, "pink");
   for (const f of [cap, pn]) {
-    const s = new Sheen(160, f === cap ? 40 : 90, 4, 0.5);
+    const s = f === cap ? new Sheen().box(0, 0, 160, 40) : new Sheen().box(0, 0, 160, 90, 20);
     f.addChild(s);
     sheens.push(s);
   }
@@ -560,7 +561,7 @@ async function main(): Promise<void> {
     const t = now / 1000;
     bd.update(t);
     for (const a of anims) a(t);
-    for (const s of sheens) s.tick(now);
+    for (const s of sheens) s.tick(t);
     back.step(dt);
     front.step(dt);
   });

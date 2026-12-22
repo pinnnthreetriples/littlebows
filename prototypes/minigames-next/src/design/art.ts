@@ -278,6 +278,10 @@ export const art = {
   sp_spark1: a("sp_spark1.webp", "sapper", 16), sp_spark2: a("sp_spark2.webp", "sapper", 12), sp_spark3: a("sp_spark3.webp", "sapper", 14), sp_spark4: a("sp_spark4.webp", "sapper", 16),
   sp_ribbon1: a("sp_ribbon1.webp", "sapper", 20), sp_ribbon2: a("sp_ribbon2.webp", "sapper", 20), sp_ribbon3: a("sp_ribbon3.webp", "sapper", 20), sp_ribbon4: a("sp_ribbon4.webp", "sapper", 20),
   sp_smoke1: a("sp_smoke1.webp", "sapper", 110), sp_smoke2: a("sp_smoke2.webp", "sapper", 110), sp_smoke3: a("sp_smoke3.webp", "sapper", 110), sp_smoke4: a("sp_smoke4.webp", "sapper", 110), sp_smoke5: a("sp_smoke5.webp", "sapper", 110), sp_smoke6: a("sp_smoke6.webp", "sapper", 90),
+} satisfies Record<string, ArtDef>;
+
+/** The pictures of «Барабаны». Apart from `art`, which is in the start's script: only the asset build reads this list. */
+export const reelsArt = /* @__PURE__ */ (() => ({
   // ---- «Барабаны» (scenes/reels.ts): the arch with the counter, the console, the eight symbols (`_b`: smeared, for the reels at speed), the
   // nightingale in parts, the velvet and the pieces of a preview. How big each stands on the 1170-wide stage: design/parts/reels.ts `size`.
   // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
@@ -311,7 +315,7 @@ export const art = {
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
-} satisfies Record<string, ArtDef>;
+}) satisfies Record<string, ArtDef>)();
 
 /** The layers of the wheel's star prizes of 100+ (games/wheel/starRigs.ts) by their `max`: in the night room's bundle on
  *  their own sheet; they are only baked from, so the sheet never goes to the GPU. Apart from `art`, which is in the
@@ -326,6 +330,8 @@ export const starArt = /* @__PURE__ */ starSheet({
 });
 export type StarArtName = keyof typeof starArt;
 
-export type ArtName = keyof typeof art;
+export type ArtName = keyof typeof art | keyof typeof reelsArt;
+/** a picture's entry in the start's list; none for «Барабаны», whose pictures have no 9-slice */
+export const artDef = (name: ArtName): ArtDef | undefined => (art as Partial<Record<ArtName, ArtDef>>)[name];
 /** the source pictures (the game's own copy: the PNG master where one exists, else the WebP/JPG) */
 export const SOURCE_DIR = "art";
