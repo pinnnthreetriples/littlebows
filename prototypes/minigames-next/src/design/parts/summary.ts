@@ -21,7 +21,6 @@ export const summaryLook = {
     refusedDim: 0.35,
     stars: { n: 24, k: 1.4 },
     bump: 1.25,
-    toast: { y: 120, from: 130, hold: 3.2 },
     buttonRise: 20,
     buttonDelay: 0.5,
   },
@@ -37,7 +36,6 @@ export const summaryLook = {
      *  what comes next `gap` below (at most as low as `up` above the exit button's middle; wraps at `w`) */
     podium: 152,
     note: { gap: space[4], up: 64, w: 300, side: 24 },
-    toast: { w: 300, h: 44 },
     retry: { w: 200, y: 62 },
     /** the way on: one button, or two side by side (duoW each, their centres duoDx off the middle) */
     exit: { w: 220, y: 70,

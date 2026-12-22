@@ -10,39 +10,50 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
-import { methods, topupMax, topupMin, topupPacks } from "../../services/game";
+import { getWallet, methods, topupMax, topupMin, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
 import { screenHit } from "../../ui/pixi/hit";
 import { label } from "../../ui/pixi/kit";
+import { PlateLine } from "../../ui/pixi/plateLine";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { ease } from "../../design/tokens";
 import { Sheet } from "./base";
-import { runTopup, tk } from "./flows";
+import { runTopup, shortText, tk } from "./flows";
 import { payTap } from "./payChoice";
 import { check, note, smallButton, type SmallButton } from "./parts";
 import { ownField, type Cell } from "./topupOwn";
 
 const K = sheetsLook, U = K.topup, B = K.layout.border;
 
-export async function openTopup(): Promise<void> {
-  const list = topupPacks();
+/** `need`: what the player was buying when the stars ran short: the sheet says how many are missing (the plate in place of the
+ *  notes) and stands on the smallest amount that covers them. */
+export async function openTopup(need = 0): Promise<void> {
+  const list = topupPacks(), miss = need && Math.max(1, need - getWallet().stars);
   const s = await Sheet.open({ title: tk("topup.title"), tone: "epic" });
   const cx = s.bw / 2, cw = s.inner;
-  let pick = Math.min(1, list.length - 1);
+  const cover = list.reduce((b, n, i) => (n >= miss && (b < 0 || n < list[b]) ? i : b), -1);
+  let pick = !miss ? Math.min(1, list.length - 1) : cover < 0 ? list.length - 1 : cover;
   let y = B + K.layout.padTop;
   const rSub = new Container({ label: "sub" }), rPacks = new Container({ label: "packs" });
   s.content.addChild(rSub, rPacks);
 
-  y += U.note.top;
-  const nt = note(tk("topup.note"), cw);
-  nt.position.set(cx, y + nt.height / 2);
-  rSub.addChild(nt);
-  y += nt.height + U.note.between;
-  // the honest line: bought stars are to play with, what is won can be taken out
-  const fair = note(tk("topup.play"), cw);
-  fair.position.set(cx, y + fair.height / 2);
-  rSub.addChild(fair);
-  y += fair.height + Math.max(s.gap, U.note.gap);
+  const line = miss ? new PlateLine("short", shortText(miss), cw) : null;
+  if (line) {
+    line.position.set(cx, y + U.short.top + line.h / 2);
+    rSub.addChild(line);
+    y += U.short.top + line.h + U.short.gap;
+  } else {
+    y += U.note.top;
+    const nt = note(tk("topup.note"), cw);
+    nt.position.set(cx, y + nt.height / 2);
+    rSub.addChild(nt);
+    y += nt.height + U.note.between;
+    // the honest line: bought stars are to play with, what is won can be taken out
+    const fair = note(tk("topup.play"), cw);
+    fair.position.set(cx, y + fair.height / 2);
+    rSub.addChild(fair);
+    y += fair.height + Math.max(s.gap, U.note.gap);
+  }
 
   // the packs: two columns of small jelly buttons, and one's own amount across the row under them
   const P = U.packs, O = U.own;
@@ -162,7 +173,13 @@ export async function openTopup(): Promise<void> {
   s.tick((t) => {
     cta?.update(t);
     field.tick(t);
+    line?.tick(t);
   });
+  if (line) {
+    const tl = gsap.timeline();
+    line.enter(tl, U.short.at);
+    s.loop(tl);
+  }
   s.present(y + B, [rSub, rPacks]);
   return s.done;
 }

@@ -19,7 +19,9 @@ export interface Field {
 
 const jitter = (v: number): number => (Math.random() * 2 - 1) * v;
 
-export const stars = (f: Field, x: number, y: number, n: number, kind: "stars" | "up" | "big" | "hot" = "stars"): void => fly(f.lights, F[kind], x, y, n);
+export const stars = (f: Field, x: number, y: number, n: number, kind: "stars" | "up" | "big" | "hot" | "show" = "stars"): void => {
+  fly(f.lights, F[kind], x, y, n);
+};
 /** one light of a trail (a trail keeps its number on every quality level) */
 export const mote = (f: Field, x: number, y: number): void => fly(f.lights, F.trail, x, y, 1, { exact: true });
 

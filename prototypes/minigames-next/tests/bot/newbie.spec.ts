@@ -3,7 +3,7 @@
 // in stars, the profile (name, history of the wheel's wins, what «выиграно» counts), the top counters, the «СКОРО»
 // tiles and their short toast, the ticker's soft ends. NEWBIE_SHOTS=<folder> also saves the screens for the report.
 import { test, expect, type Page } from "@playwright/test";
-import { go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, toastBox, toasts, watch } from "./tg";
+import { go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
 import type { TextReport } from "../e2e/helpers";
 
 const SHOTS = process.env.NEWBIE_SHOTS;
@@ -264,35 +264,38 @@ test("top counters: the stars top up, the tickets buy tries", async ({ page }) =
   await seen(page, /^ПОПЫТКИ$/);
 });
 
-test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the toast lasts ~2.5 s and keeps off the tile", async ({ page }) => {
+test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message lasts ~2.5 s and keeps off the tile", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
   await home(page);
   // the home's parts come in one by one: its first text can be on the stage before the tiles (CI 2026-12-21: none yet, 4 s in)
   await expect.poll(async () => (await words(page)).filter((t) => t === "СКОРО").length, { timeout: 15_000, message: "a «СКОРО» on each tile" }).toBe(2);
-  // its time is taken in the page, from its first fade to the end of its last: polled from here it came out up to a
-  // poll's step (1 s) and a slow machine's answer longer than the toast really stood
+  // its time is taken in the page, frame by frame: polled from here it came out up to a poll's step (1 s) and a slow machine's
+  // answer longer than the message really stood
   await page.evaluate(() => {
-    const at: { from?: number; ends: number[] } = { ends: [] };
-    (window as unknown as { __toastAt: typeof at }).__toastAt = at;
-    const mine = (e: TransitionEvent) => e.propertyName === "opacity" && (e.target as Element).getAttribute("role") === "status";
-    document.addEventListener("transitionrun", (e) => void (mine(e) && (at.from ??= performance.now())));
-    document.addEventListener("transitionend", (e) => void (mine(e) && at.ends.push(performance.now())));
+    const w = window as unknown as { __noticeAt: { from?: number; to?: number }; __probe: { hook(n: string): unknown } };
+    w.__noticeAt = {};
+    const look = () => {
+      const on = !!w.__probe.hook("notice"), at = w.__noticeAt;
+      if (on) at.from ??= performance.now();
+      else if (at.from) return void (at.to = performance.now());
+      requestAnimationFrame(look);
+    };
+    look();
   });
   await tapText(page, /^КОСТИ$/);
   await expect.poll(() => toasts(page), { timeout: 5_000 }).toContain("Эта игра скоро откроется");
-  // measured once it stands in its place (it rises from shellLook.toast.enterY below), with the tiles at that moment
-  await expect.poll(() => toastBox(page).evaluate((e) => getComputedStyle(e).transform), { timeout: 3_000 }).toBe("none");
-  const box = (await toastBox(page).boundingBox())!;
+  // measured once it stands in its place (it drops from noticeLook.in.y over it), with the tiles at that moment
+  await page.waitForTimeout(900);
+  const box = (await noticeBox(page))!;
   const tile = (await rects(page)).cards;
-  const apart = box.y + box.height <= tile.y || box.y >= tile.y + tile.h;
-  expect(apart, `the toast ${JSON.stringify(box)} off the tiles ${JSON.stringify(tile)}`).toBe(true);
-  await expect.poll(() => toastBox(page).evaluate((e) => getComputedStyle(e).opacity), { timeout: 6_000 }).toBe("0");
-  const times = () => page.evaluate(() => (window as unknown as { __toastAt: { from?: number; ends: number[] } }).__toastAt);
-  await expect.poll(async () => (await times()).ends.length, { timeout: 3_000, message: "one fade in, one fade out" }).toBe(2);
+  const apart = box.y + box.h <= tile.y || box.y >= tile.y + tile.h;
+  expect(apart, `the message ${JSON.stringify(box)} off the tiles ${JSON.stringify(tile)}`).toBe(true);
+  const times = () => page.evaluate(() => (window as unknown as { __noticeAt: { from: number; to?: number } }).__noticeAt);
+  await expect.poll(async () => (await times()).to ?? 0, { timeout: 8_000, message: "the message is gone" }).toBeGreaterThan(0);
   const at = await times();
-  const lasted = at.ends[1] - at.from!;
+  const lasted = at.to! - at.from;
   expect(lasted, "gone after ~2.5 s").toBeGreaterThan(2_000);
   expect(lasted, "gone after ~2.5 s").toBeLessThan(4_000);
 });
