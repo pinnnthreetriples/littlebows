@@ -118,6 +118,8 @@ class Sapper implements Scene {
    *  window opens when the last has run; `rulesDue`: it is to open by itself (no hat is taken before it) */
   private rulesQ: Step[] = [];
   private rulesDue = false;
+  /** the rules (or that there are none) are still to come: until they are closed nothing else is made ahead */
+  private rulesFirst = false;
   private rulesMade: (() => void) | null = null;
   /** the «не хватает звёзд» sheet's steps are still to be put in `warm` (its pictures are on their way) */
   private warmDue = false;
@@ -203,6 +205,7 @@ class Sapper implements Scene {
     this.warmSheet();
     // the rules open on every entry (owner 2026-12-21): no hat is taken until they have
     this.rulesDue = sapperRulesWanted();
+    this.rulesFirst = true;
     void sapperIntroWanted().then(async (wanted) => {
       this.rulesDue ||= wanted;
       // the player may have begun a game while the flag was read: the rules and the lesson are for before the first tap only
@@ -219,7 +222,7 @@ class Sapper implements Scene {
       if (!wanted || !this.built || this.left || this.turns.busy || this.turns.play) return;
       this.coach = new Coach({ parent: this.coachLayer, hat: () => this.hatSpot(), nests: () => this.nestsSpot() });
       this.coach.open();
-    });
+    }).finally(() => (this.rulesFirst = false));
   }
   /** the hat the lesson lights first, on the screen: its cell less the air over the hat */
   private hatSpot(): Spot {
@@ -472,7 +475,7 @@ class Sapper implements Scene {
     const made = !this.rulesQ.length;
     if (!this.coach?.busy && top()?.id === ID) {
       if (this.rulesQ.length) runAhead(this.rulesQ);
-      else if (this.board.quiet && quietFor(0)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
+      else if (!this.rulesFirst && this.board.quiet && quietFor(0)) (this.ahead.length ? this.ahead : this.warm).shift()?.();
     }
     if (this.rulesMade && made && !navBusy()) {
       this.rulesMade();

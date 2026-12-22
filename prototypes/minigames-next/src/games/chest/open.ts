@@ -2,6 +2,7 @@
 // summary into the secret room. The wheel's home and «Сапёр» open it here; what stood behind it is theirs.
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
+import type { Step } from "../../core/ahead";
 import { acquire, release } from "../../core/assets";
 import type { Layout } from "../../core/layout";
 import { go, popOverlay, pushOverlay, ready } from "../../core/nav";
@@ -15,9 +16,20 @@ import { chestsOf, last, saleOf } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
-import { openChest, type ChestEnd } from "./scene";
+import { chestAhead, openChest, type ChestEnd } from "./scene";
 import { openSale } from "./sale";
 import { openTrio } from "./trio";
+
+const stageOf = (L: Layout): { w: number; h: number } => ({ w: L.width, h: L.height - L.safe.top - L.safe.bottom });
+
+/** While the window of a won video waits for its tap (games/wheel/win.ts): the chest's pictures come (asked for by the tap, they came
+ *  after it, under the shade), and what is left to make of them before it opens is returned, a piece a step. */
+export async function openAhead(L: Layout, p: Prize): Promise<Step[]> {
+  await acquire("chest", "chestAhead", undefined, true);
+  release("chest", "chestAhead");
+  const { w, h } = stageOf(L);
+  return chestsOf(last(), p) || saleOf(last(), p) ? [] : chestAhead(last()?.cards?.length || p.n, w, h);
+}
 
 /** The chest and its deck on the screen itself (not the 390 stage), between the notch and the home bar; a night
  * shade fills the strips outside that band. Resolves when it is over: true when the player went on into the room.
@@ -47,7 +59,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     pushOverlay("modal", "deck", () => leave());
     // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), a «Скидка» sector as three
     // ruby ones at the discount (sale.ts), else the deck's chest
-    const size = { w: L.width, h: L.height - L.safe.top - L.safe.bottom }, trio = chestsOf(last(), p), sale = saleOf(last(), p);
+    const size = stageOf(L), trio = chestsOf(last(), p), sale = saleOf(last(), p);
     // the chest is laid out once, for the window it opened in: a window that changes size later (Telegram's window
     // dragged on a computer, a phone turned) gets it scaled to fit and centred, the shade over all of it
     stopFit = onLayout((l) => {

@@ -77,11 +77,12 @@ export function violetGlass(): Texture {
   for (const step of violetGlassSteps()) step();
   return violetTex!;
 }
-/** The baked pictures of a plain green button `w` wide (its glass, its gold frame with the shadow), one a step: made ahead
+/** The baked pictures of a plain button `w` wide (its green or `violet` glass, its gold frame with the shadow), one a step: made ahead
  *  (core/ahead.ts), the button finds them. The sizes are the constructor's own. */
-export function lampBakes(w: number): (() => void)[] {
+export function lampBakes(w: number, violet = false): (() => void)[] {
   const h = (w * L.ratio.h) / L.ratio.w, FR = L.frame, fh = h * FR.h;
-  return [() => void smooth("bt_glass", w - 2 * FR.glassX * fh, fh * FR.glassH), () => void smooth("bt_frame", w, fh, { shadow: L.shadow })];
+  const gw = w - 2 * FR.glassX * fh, gh = fh * FR.glassH;
+  return [() => void (violet ? smooth(violetGlass(), gw, gh, { end: L.glassEnd }) : smooth("bt_glass", gw, gh)), () => void smooth("bt_frame", w, fh, { shadow: L.shadow })];
 }
 export class LampButton extends Container {
   readonly w: number;
