@@ -31,8 +31,7 @@ export function bootCss(): string {
 #lb-boot .dark{${FILL};background:${hex(K.color)};opacity:${K.from}}
 #lb-boot .veil{${FILL};background:${rgba(K.color, B.lost.veil)};opacity:0;transition:opacity ${B.lost.fadeS}s}
 #lb-boot.lost .veil{opacity:1}
-#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity ${B.lost.fadeS}s}
-@media (prefers-reduced-motion:reduce){#lb-boot *{animation:none!important}}`;
+#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity ${B.lost.fadeS}s}`;
 }
 
 /** The screen's elements: back to front, the pictures, the dark over them, the bulbs shining over the dark, the veil of a lost

@@ -8,7 +8,6 @@
 import gsap from "gsap";
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { drawAhead, type Step } from "../core/ahead";
-import { current } from "../core/quality";
 import { haptic } from "../core/telegram";
 import { sheetsLook } from "../design/parts/sheets";
 import { lettersLook } from "../design/parts/letters";
@@ -61,7 +60,7 @@ export class WindowOpened extends Container {
   private coin = new Container({ label: "coin" });
   private ribbon!: Ribbon;
   private halo!: Sprite;
-  private rays: Sprite | null = null;
+  private rays!: Sprite;
   /** the sun opens in its holder and turns in itself */
   private sunHold = new Container({ label: "sun" });
   private sun!: Sprite;
@@ -82,7 +81,6 @@ export class WindowOpened extends Container {
   private day!: Sticker;
   private date!: Sticker;
   private goBtn!: LampButton;
-  private lite = (O.lite as readonly string[]).includes(current());
   private tl = gsap.timeline({ paused: true });
   private k = 1;
   private w = 0;
@@ -120,7 +118,7 @@ export class WindowOpened extends Container {
       // each picture goes to the graphics card in a step of its own (all at once took 65 ms at a processor 4 times slower)
       () => drawAhead(this.star, stand),
       () => drawAhead(this.halo, stand),
-      () => void (this.rays && drawAhead(this.rays, stand)),
+      () => drawAhead(this.rays, stand),
       () => drawAhead(this.sunHold, stand),
       () => drawAhead(this.dial, stand),
       () => drawAhead(this.wave, stand),
@@ -148,7 +146,7 @@ export class WindowOpened extends Container {
 
   private makeLight(): void {
     this.halo = mid(haloNight(), O.halo.size, true);
-    if (!this.lite) this.rays = mid(roundRays("winrays"), O.rays.size, true);
+    this.rays = mid(roundRays("winrays"), O.rays.size, true);
     this.flash = mid(glow(), O.burst.glow.size, true);
     this.flash.tint = palette[O.burst.glow.tint];
     this.wave = mid(ring(), O.burst.wave.to, true);
@@ -216,7 +214,7 @@ export class WindowOpened extends Container {
     this.coin.addChild(this.lampGlow, ...this.count, this.num, this.day);
     this.medal.y = O.y;
     // the lights together, so the draws stay few: behind the medallion, then over it
-    this.medal.addChild(this.halo, ...(this.rays ? [this.rays] : []), this.sunHold, this.coin, this.shine, ...this.glints);
+    this.medal.addChild(this.halo, this.rays, this.sunHold, this.coin, this.shine, ...this.glints);
     this.core.addChild(this.medal, this.star, this.wave, this.flash);
     this.words.addChild(this.date, this.goBtn);
     this.ribbon.pivot.set(RB.pivotX, RB.pivotY);
@@ -284,7 +282,7 @@ export class WindowOpened extends Container {
     // the light, the sun behind it, the ribbon
     const H = O.halo, S = O.sun, R = O.ribbon;
     T.fromTo(this.halo, { alpha: 0 }, { alpha: H.alpha, duration: H.duration }, H.at);
-    if (this.rays) T.fromTo(this.rays, { alpha: 0 }, { alpha: O.rays.alpha, duration: H.duration }, S.at);
+    T.fromTo(this.rays, { alpha: 0 }, { alpha: O.rays.alpha, duration: H.duration }, S.at);
     T.fromTo(this.sunHold, { alpha: 0, rotation: S.turn * D2R }, { alpha: 1, rotation: 0, duration: S.duration, ease: D.ease }, S.at);
     T.fromTo(this.sunHold.scale, { x: S.from, y: S.from }, { ...lettersLook.rest, duration: S.duration, ease: S.ease }, S.at);
     T.fromTo(this.ribbon, { y: () => this.cy + R.from * this.k, rotation: R.turn * D2R }, { y: () => this.cy + R.y * this.k, rotation: 0, duration: R.duration, ease: R.ease }, R.at);
@@ -369,7 +367,6 @@ export class WindowOpened extends Container {
 
   /** `n` sparks from each of `points` places on the circle `r` round the medallion's middle */
   private sparks(n: number, power: number, points: number, r: number): void {
-    if (this.lite) return;
     const p = this.medal.toGlobal({ x: 0, y: 0 });
     for (let i = 0; i < points; i++) {
       const a = (i / points) * TAU;
@@ -400,7 +397,7 @@ export class WindowOpened extends Container {
     this.medal.y = O.y + O.float.px * Math.sin((time / O.float.period) * TAU);
     this.sun.rotation = (time / O.sun.period) * TAU;
     this.halo.width = this.halo.height = O.halo.size * (O.halo.lo + (O.halo.hi - O.halo.lo) * wave(time, O.halo.period));
-    if (this.rays) this.rays.rotation = (time / O.rays.period) * TAU;
+    this.rays.rotation = (time / O.rays.period) * TAU;
     const L = O.lamps, n = this.lamps.length;
     for (let i = 0; i < n; i++) {
       const run = this.whole ? L.lo + (1 - L.lo) * wave(time / L.period - (i / n) * L.waves, 1) : 1;
@@ -435,7 +432,7 @@ export class WindowOpened extends Container {
       c.children.forEach((k) => walk(k as Container));
     };
     // its parts are its own once the last step has put them in; before that they stand alone
-    const parts: (Container | undefined)[] = [this, this.dim, this.core, this.words, this.medal, this.halo, this.rays ?? undefined, this.sunHold, this.coin, this.dial, this.star, this.wave, this.flash, this.shine, this.lampGlow, ...this.glints, this.ribbon, ...this.figures, this.num, this.day, this.date, this.goBtn];
+    const parts: (Container | undefined)[] = [this, this.dim, this.core, this.words, this.medal, this.halo, this.rays, this.sunHold, this.coin, this.dial, this.star, this.wave, this.flash, this.shine, this.lampGlow, ...this.glints, this.ribbon, ...this.figures, this.num, this.day, this.date, this.goBtn];
     for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) walk(p);
     for (const c of all) gsap.killTweensOf([c, c.scale, c.pivot]);
     for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) p.destroy({ children: true, context: true });

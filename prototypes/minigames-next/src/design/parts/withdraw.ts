@@ -15,8 +15,6 @@ export const withdrawLook = {
    *  «ПОЕХАЛИ» rise. It waits for that button, however long; then the coin spins into the stars chip of the room's header,
    *  which flashes. */
   open: {
-    /** quality levels without the rays and the sparks; the medallion itself is the same on every phone */
-    lite: ["lite"],
     box: { w: 372, h: 590 },
     dim: { color: "ink6", alpha: 0.84, duration: time.long1 },
     /** the medallion's middle; it floats `float` px up and down */

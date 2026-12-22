@@ -57,9 +57,6 @@
   "ui/intro/stars.ts:update#1": {
    "closure": 1
   },
-  "ui/pixi/backdrop.ts:update#1": {
-   "closure": 1
-  },
   "ui/pixi/lampButton.ts:update#1": {
    "closure": 1
   },

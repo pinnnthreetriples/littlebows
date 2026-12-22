@@ -389,8 +389,8 @@ class Room implements Scene {
     if (this.openSteps.length) runAhead(this.openSteps);
     else if (this.openNow && this.openReady && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
     else if (this.rulesQ.length) {
-      // not under a spin or a window's own motion
-      if (!this.busy && !S.spinning && !this.win && (!this.opening || this.opening.resting)) runAhead(this.rulesQ);
+      // not under a spin or a window's own motion, nor while «ОКНО ОТКРЫТО» waits to come (its first frames had this work in them)
+      if (!this.openNow && !this.busy && !S.spinning && !this.win && (!this.opening || this.opening.resting)) runAhead(this.rulesQ);
     } else if (this.helpNow && this.canHelp()) {
       this.helpNow = false;
       markRoomIntroDone();
