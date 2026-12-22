@@ -7,7 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { demo } from "./demo";
-import { home, installTelegram, mockServer, openGame, settle, stateBody, stillness, tapText, texts } from "./tg";
+import { go, home, installTelegram, json, mockServer, openGame, settle, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
@@ -36,15 +36,16 @@ async function draws(page: Page): Promise<number> {
   return most;
 }
 /** From now on the recorder's mark is put at the last frame before something opens over the screen: the stack (core/nav.ts) grows
- *  by `by` (2 from the home: the screen, then the window that opens by itself). With `scene`: when that scene comes on the screen, all
- *  it needs loaded and made (its probe hook is there). */
-const markAtOpening = (page: Page, by = 1, scene = "") => page.evaluate(([by, scene]) => {
+ *  by `by` (2 from the home: the screen, then the window that opens by itself), or a thing with this `label` is on the stage, or the
+ *  `scene` comes on the screen with all it needs loaded and made (its probe hook is there). */
+const markAtOpening = (page: Page, by = 1, label = "", scene = "") => page.evaluate(([by, label, scene]) => {
   const w = window as unknown as { __probe: Probe; __rec: { mark: number }; __opened?: boolean };
   const base = w.__probe.depth();
   let prev = performance.now();
   w.__opened = false;
+  const has = (n: Node): boolean => n.label === label || (n.children ?? []).some(has);
   const look = (): void => {
-    if (scene ? w.__probe.hook(scene) : w.__probe.depth() >= base + by) {
+    if (scene ? w.__probe.hook(scene) : label ? has(w.__probe.stage()) : w.__probe.depth() >= base + by) {
       w.__rec.mark = prev;
       w.__opened = true;
       return;
@@ -53,7 +54,7 @@ const markAtOpening = (page: Page, by = 1, scene = "") => page.evaluate(([by, sc
     requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
-}, [by, scene] as const);
+}, [by, label, scene] as const);
 /** What the scene makes ahead is made (scenes/sapper.ts `report`). */
 const madeAhead = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")?.made === true), { timeout: 60_000, message: "the scene's making ahead is over" }).toBe(true);
 const opened = (page: Page) => page.evaluate(() => !!(window as unknown as { __opened?: boolean }).__opened);
@@ -76,6 +77,30 @@ async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}): P
   await openGame(page);
   await home(page);
   if (CPU) await slowCpu(page, CPU);
+}
+/** The home, on the way into the secret room. `first`: the player has never been there (its «?» opens by itself); `opens`: the
+ *  server starts the withdrawal's window on this entry. */
+async function nearRoom(page: Page, first: boolean, opens = false): Promise<void> {
+  await install(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ keys: 1 }));
+  if (first) await page.addInitScript(() => localStorage.removeItem("lbRoomIntro.done"));
+  if (opens) await page.route("**/api/room/enter", (r) => json(r, { withdraw: withdrawBody({ state: "run", left: 21 * 86400 }), opened_now: true }));
+  await openGame(page);
+  await home(page);
+  // the player goes in by the door: the home has made its night by then (it draws pictures of its own)
+  await expect.poll(() => page.evaluate(() => !!((window as unknown as { __probe: Probe }).__probe.hook("homeRects") as { keyTag?: unknown } | undefined)?.keyTag), { timeout: 30_000, message: "the home's night is made" }).toBe(true);
+  await settle(page);
+  if (CPU) await slowCpu(page, CPU);
+}
+const roomMade = (page: Page) => expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: Probe }).__probe.hook("roomSpinShow") as { made?: boolean } | undefined)?.made === true), { timeout: 60_000, message: "the room's making ahead is over" }).toBe(true);
+/** in the room, all of it made, nothing open */
+async function inRoom(page: Page): Promise<void> {
+  await nearRoom(page, false);
+  await go(page, "room");
+  await roomMade(page);
+  await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
+  await settle(page);
 }
 /** «КАК ИГРАТЬ» is closed and the field stands. */
 async function play(page: Page): Promise<void> {
@@ -176,7 +201,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the scene covers the home whole, so its draw calls are counted alone, not over the home's
   "reels-entry": async (page) => {
     await reelsHome(page, 0);
-    await markAtOpening(page, 1, "reels");
+    await markAtOpening(page, 1, "", "reels");
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN);
@@ -191,6 +216,53 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await tapLabel(page, "gem");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, 3 * SPAN);
+    return { open, over: (await draws(page)) - alone };
+  },
+  "room-window": async (page) => {
+    await nearRoom(page, false, true);
+    await markAtOpening(page, 0, "windowOpened");
+    await go(page, "room");
+    await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
+    // its show up to the button (then the room goes on making «?», a step a frame)
+    const open = await take(page, SPAN * 2);
+    const withIt = await draws(page);
+    await tapText(page, /^ПОЕХАЛИ$/);
+    await expect.poll(has(page, "ПОЕХАЛИ"), { timeout: 15_000 }).toBe(false);
+    await settle(page);
+    return { open, over: withIt - (await draws(page)) };
+  },
+  "room-rules-entry": async (page) => {
+    await nearRoom(page, true);
+    await markAtOpening(page, 2);
+    await go(page, "room");
+    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+    const open = await take(page, SPAN);
+    await settle(page);
+    const withIt = await draws(page);
+    await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+    await expect.poll(has(page, "ДАЛЬШЕ"), { timeout: 10_000 }).toBe(false);
+    await settle(page);
+    return { open, over: withIt - (await draws(page)) };
+  },
+  "room-rules-help": async (page) => {
+    await inRoom(page);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapLabel(page, "help");
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN);
+    return { open, over: (await draws(page)) - alone };
+  },
+  "room-rules-page": async (page) => {
+    await inRoom(page);
+    const alone = await draws(page);
+    await tapLabel(page, "help");
+    await expect.poll(has(page, "ДАЛЬШЕ"), { timeout: 10_000 }).toBe(true);
+    await settle(page);
+    await markAtOpening(page);
+    await tapText(page, /^ДАЛЬШЕ$/);
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN);
     return { open, over: (await draws(page)) - alone };
   },
   "prize-super": (page) => prize(page, "superPrize"),

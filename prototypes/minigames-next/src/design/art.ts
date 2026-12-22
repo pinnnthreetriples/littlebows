@@ -184,6 +184,8 @@ export const art = {
   nw_rim: big("nw_rim.webp", "night", 500), // only drawn into the baked rim (~960 px at most): 1000 px is enough
   nw_bulb_off: a("nw_bulb_off.webp", "night", 60),
   nw_bulb_on: a("nw_bulb_on.webp", "night", 60),
+  // the medallion of «ОКНО ОТКРЫТО» (scenes/roomWindow.ts): the same gold and night glass, big; a file of its own, so the night page stays one
+  wd_dial: big("nw_bulb_off.webp", "night", 262),
   nw_bulb_halo: a("nw_bulb_halo.webp", "night", 270),
   nw_hub_sun: a("nw_hub_sun.webp", "night", 310),
   nw_hub_ring: a("nw_hub_ring.webp", "night", 240),

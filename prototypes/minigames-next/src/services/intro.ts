@@ -11,6 +11,8 @@ const backing = {
 const page = introFlag(backing);
 const sapper = introFlag(backing, undefined, { local: "lbSapperIntro.done", cloud: "lbSapperIntro" });
 
+const room = introFlag(backing, undefined, { local: "lbRoomIntro.done", cloud: "lbRoomIntro" });
+
 export const markIntroDone = (): void => page.mark();
 
 /** The tutorial opens for this visit: the demo asks for it (`&intro=1` always, `&intro=auto` as the bot would, `&intro=0`
@@ -41,4 +43,15 @@ export async function sapperIntroWanted(): Promise<boolean> {
   if (d === "1") return true;
   if (DEMO && d !== "auto") return false;
   return !(await sapper.done());
+}
+
+/** the secret room's «?» has opened by itself */
+export const markRoomIntroDone = (): void => room.mark();
+/** The secret room's «?» opens by itself on the player's first entry (owner 2026-12-22): once for every player (device and Telegram
+ *  account); the demo only with `&roomIntro=1` (and `&roomIntro=auto` as the bot would). */
+export async function roomIntroWanted(): Promise<boolean> {
+  const d = dev("roomIntro");
+  if (d === "1") return true;
+  if (DEMO && d !== "auto") return false;
+  return !(await room.done());
 }

@@ -1,13 +1,13 @@
 // «ОКНО ОТКРЫТО»: the secret room's moment when the player's window of the withdrawal starts (once a window, the server
-// says when). The room darkens with the wheel behind; the ribbon falls in from above, the big «21» is stamped together with
-// «ДЕНЬ» under it in its light and slow rays; the ring of the window's days lights star by star, the first one green
-// (today), and the phone says «success»; two lines rise in (when the stars can be taken out); then it all shrinks into the
-// stars chip of the room's header, which flashes once. A tap after `skip` ends it at once. The same on every phone (owner
-// 2026-12-22; the quality level only thins the sparks). Every value is withdrawLook.open; nothing of it is kept after it ends.
+// says when). One thing on the screen, a jewelled medallion that counts the window's days: a gold star falls into the dark, the
+// medallion comes out of its flash spinning as a coin, a silver sun opens behind it, and the lamps of its rim light one by one,
+// a lamp a day, while the number counts with them. Then the date and «ПОЕХАЛИ»: only this button ends it
+// (owner 2026-12-22), and the coin spins into the stars chip.
+// Every value is withdrawLook.open. All of it is made in small steps ahead (`steps`, the room runs them while the portal lets the
+// player in): nothing is made or drawn for the first time while it plays. Nothing of it is kept after it ends.
 import gsap from "gsap";
-import { Container, Graphics, Sprite } from "pixi.js";
-import type { Step } from "../core/ahead";
-import { warm } from "../core/assets";
+import { Container, Graphics, Sprite, type Texture } from "pixi.js";
+import { drawAhead, type Step } from "../core/ahead";
 import { haptic } from "../core/telegram";
 import { sheetsLook } from "../design/parts/sheets";
 import { lettersLook } from "../design/parts/letters";
@@ -15,225 +15,402 @@ import { withdrawLook } from "../design/parts/withdraw";
 import { palette } from "../design/tokens";
 import { D2R } from "../fx/curves";
 import { sparks, type Emitter } from "../fx/particles";
-import { glow, haloNight } from "../fx/textures";
-import { roundRays, smallButton, tickSmall, type SmallButton } from "../screens/sheets/parts";
+import { glow, haloNight, ring } from "../fx/textures";
+import { glintMark, roundRays, type Live } from "../screens/sheets/parts";
 import { DAY } from "../services/game";
 import { dayMonth, t } from "../services/i18n";
-import { label, pic, pressable } from "../ui/pixi/kit";
-import { stamp, glint } from "../ui/pixi/letters";
+import { pic } from "../ui/pixi/kit";
+import { LampButton } from "../ui/pixi/lampButton";
+import { glint } from "../ui/pixi/letters";
 import { Ribbon } from "../ui/pixi/ribbon";
 import { Sticker } from "../ui/pixi/sticker";
 
-const O = withdrawLook.open, RB = sheetsLook.layout.ribbon;
-const wave = (t: number, period: number): number => 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2);
-
-const titled = (): Ribbon => new Ribbon(t("wd.opened"), "legend");
-const dayWord = (n: number): Sticker => new Sticker({ text: t("wd.day", { n }), role: "head" });
-const afterLine = (n: number): ReturnType<typeof label> => label(t("wd.after", { n }), "text", { align: "center", wrap: O.box.w });
-const fromLine = (n: number): Sticker => new Sticker({ text: t("wd.from", { date: dayMonth(new Date(Date.now() + n * DAY * 1000)) }), role: "head", fit: O.box.w });
-const moreButton = (): SmallButton => smallButton(t("wd.more"), { kind: "gold", fit: O.box.w });
-
-/** The costly pieces of the moment, each drawn once and kept (as games/wheel/win.ts winAhead): the room makes them one by one while the
- *  portal still carries the player in. Needs the win bundle. */
-export function windowAhead(days: number): Step[] {
-  const gone = (c: Container): void => c.destroy({ children: true, context: true });
-  return [
-    () => warm([roundRays("winrays").source]), () => gone(titled()), () => gone(dayWord(days)),
-    () => gone(afterLine(days)), () => gone(fromLine(days)), () => gone(moreButton()),
-  ];
-}
+const O = withdrawLook.open, RB = sheetsLook.layout.ribbon, TAU = Math.PI * 2;
+const wave = (time: number, period: number): number => 0.5 - 0.5 * Math.cos((time / period) * TAU);
 
 export interface WindowOpenedOpts {
   /** the window's days (the owner's setting) */
   days: number;
-  /** the screen */
-  w: number;
-  h: number;
   /** the stars chip's star on the screen, where it all flies */
   target: () => { x: number; y: number };
   /** the chip's flash at the end */
   flash: () => void;
   /** sparks (the room's own emitter, over the scene) */
   fx: Emitter;
-  /** «ПОДРОБНЕЕ» was tapped: called once it has all flown into the chip */
-  more: () => void;
+}
+
+/** a picture `size` wide, its middle at the origin */
+function mid(texture: Texture, size: number, add = false): Sprite {
+  const s = new Sprite(texture);
+  s.anchor.set(0.5);
+  s.width = s.height = size;
+  if (add) s.blendMode = "add";
+  return s;
 }
 
 export class WindowOpened extends Container {
   readonly done: Promise<void>;
   private finish!: () => void;
   private dim = new Graphics();
-  /** the box round the screen's middle: everything but the ribbon, which flies up on its own */
+  /** round the screen's middle, `box` units: what flies into the chip, and the words that go before it */
   private core = new Container({ label: "core" });
-  private ribbon: Ribbon;
-  private halo = new Sprite(haloNight());
-  private rays = new Sprite(roundRays("winrays"));
-  private stars: Sprite[] = [];
+  private words = new Container({ label: "words" });
+  /** all of the medallion (it floats); the coin in it (it turns round its upright axis) */
+  private medal = new Container({ label: "medal" });
+  private coin = new Container({ label: "coin" });
+  private ribbon!: Ribbon;
+  private halo!: Sprite;
+  private rays!: Sprite;
+  /** the sun opens in its holder and turns in itself */
+  private sunHold = new Container({ label: "sun" });
+  private sun!: Sprite;
+  private dial!: Sprite;
+  private star = new Container({ label: "star" });
+  private flash!: Sprite;
+  private wave!: Sprite;
+  private lamps: Sprite[] = [];
+  /** how lit each lamp is, before the light that runs round them */
+  private lit: { v: number }[] = [];
+  private lampGlow!: Sprite;
+  private shine!: Sprite;
+  private glints: Live[] = [];
+  /** the counting number: a sprite a figure, showing the figures of `figures` */
+  private figures: Sticker[] = [];
+  private count: Sprite[] = [];
+  private num!: Sticker;
+  private day!: Sticker;
+  private date!: Sticker;
+  private goBtn!: LampButton;
   private tl = gsap.timeline({ paused: true });
-  private k: number;
-  private haloK = 1;
+  private k = 1;
+  private w = 0;
+  private h = 0;
+  private cx = 0;
+  private cy = 0;
+  /** the coin's turn, radians: its width on the screen is the cosine */
+  private turn = { a: 0 };
   private ended = false;
-  private moreBtn: SmallButton;
-  /** «ПОДРОБНЕЕ» was tapped; the wait is over (a tap or its time) */
-  private wantMore = false;
+  /** the lamps are all lit: the light runs round them */
+  private whole = false;
   private passed = false;
-  private holdCall: gsap.core.Tween | null = null;
+  /** all of it is shown: it waits for the button, however long (the room draws it at the resting pace) */
+  resting = false;
+  private shineCall: gsap.core.Tween | null = null;
 
   constructor(private o: WindowOpenedOpts) {
     super({ label: "windowOpened" });
     this.done = new Promise<void>((r) => (this.finish = r));
-    const { w, h } = o, cx = w / 2, cy = h / 2;
-    this.k = Math.min(1, w / O.box.w, h / O.box.h);
-    this.dim.rect(0, 0, w, h).fill(palette[O.dim.color]);
-    this.dim.alpha = 0;
-    this.core.position.set(cx, cy);
-    this.core.scale.set(this.k);
+  }
 
-    // the light and the rays behind the number
-    this.halo.anchor.set(0.5);
-    this.halo.blendMode = "add";
-    this.halo.width = this.halo.height = O.halo.size;
-    this.halo.y = O.num.y;
-    this.haloK = this.halo.scale.x;
-    this.halo.alpha = 0;
-    const r = this.rays;
-    r.anchor.set(0.5);
-    r.blendMode = "add";
-    r.width = r.height = O.rays.size;
-    r.y = O.num.y;
-    r.alpha = 0;
-    this.core.addChild(r, this.halo);
+  // ---- the making, ahead ----
 
-    // the ring of the window's days, round the number: the first (today) green in its own light
-    for (let i = 0; i < o.days; i++) {
-      const a = -Math.PI / 2 + (i / o.days) * Math.PI * 2;
-      const s = pic("fx_star", O.ring.star);
-      s.position.set(Math.cos(a) * O.ring.r, O.num.y + Math.sin(a) * O.ring.r);
-      s.scale.set(0);
-      if (i === 0) {
-        const g = new Sprite(glow());
-        g.anchor.set(0.5);
-        g.blendMode = "add";
-        g.tint = palette[O.ring.glow.tint];
-        g.width = g.height = O.ring.glow.size;
-        g.position.copyFrom(s.position);
-        g.alpha = 0;
-        this.core.addChild(g);
-        this.tl.to(g, { alpha: O.ring.glow.alpha, duration: O.ring.duration }, O.ring.at);
-        s.tint = palette[O.ring.first];
-      }
-      this.core.addChild(s);
-      this.stars.push(s);
-      const k = O.ring.star / s.texture.width;
-      const at = O.ring.at + (i / o.days) * O.ring.span;
-      this.tl.fromTo(s.scale, { x: k * O.ring.pop, y: k * O.ring.pop }, { x: k, y: k, duration: O.ring.duration, ease: O.ring.ease, immediateRender: false }, at);
-      this.tl.fromTo(s, { alpha: 0 }, { alpha: 1, duration: O.ring.duration }, at);
+  /** everything it is made of, a small piece a step; the last ones draw it once where nobody sees it */
+  steps(): Step[] {
+    const stand = new Container({ label: "windowStand" });
+    const all: Step[] = [
+      () => this.makeLight(),
+      () => this.makeCoin(),
+      ...Array.from({ length: this.o.days }, (_, i) => () => this.makeLamp(i)),
+      () => (this.num = new Sticker({ text: String(this.o.days), role: "win", zoom: O.num.zoom, fit: O.num.fit, letters: true, hot: true, own: true })),
+      () => this.makeWords(),
+      () => this.makeGo(),
+      () => (this.ribbon = new Ribbon(t("wd.opened"), "legend")),
+      // each picture goes to the graphics card in a step of its own (all at once took 65 ms at a processor 4 times slower)
+      () => drawAhead(this.star, stand),
+      () => drawAhead(this.halo, stand),
+      () => drawAhead(this.rays, stand),
+      () => drawAhead(this.sunHold, stand),
+      () => drawAhead(this.dial, stand),
+      () => drawAhead(this.wave, stand),
+      // the browser draws a letter when it is sent: two figures a step
+      ...["01", "23", "45", "67", "89"].map((text) => () => {
+        const s = new Sticker({ text, role: "win", zoom: O.num.zoom, letters: true, own: true });
+        this.figures.push(s);
+        drawAhead(s, stand);
+      }),
+      () => drawAhead(this.num, stand),
+      () => this.compose(),
+      () => drawAhead(this.core, stand),
+      () => drawAhead(this.words, stand),
+      () => drawAhead(this.ribbon, stand),
+      () => {
+        stand.destroy();
+        this.addChild(this.dim, this.core, this.words, this.ribbon);
+        this.place(this.w, this.h);
+      },
+      () => this.direct(),
+    ];
+    // it was thrown away (the player left the room) while its steps still waited
+    return all.map((step) => () => void (this.ended || step()));
+  }
+
+  private makeLight(): void {
+    this.halo = mid(haloNight(), O.halo.size, true);
+    this.rays = mid(roundRays("winrays"), O.rays.size, true);
+    this.flash = mid(glow(), O.burst.glow.size, true);
+    this.flash.tint = palette[O.burst.glow.tint];
+    this.wave = mid(ring(), O.burst.wave.to, true);
+    this.wave.tint = palette[O.burst.wave.tint];
+    const T = O.star.tail, tail = mid(glow(), T.w, true);
+    tail.anchor.set(0.5, 1);
+    tail.height = T.h;
+    tail.tint = palette[T.tint];
+    tail.alpha = T.alpha;
+    this.star.addChild(tail, pic("nw_star_big", O.star.size));
+  }
+
+  private makeCoin(): void {
+    this.sun = pic("nw_hub_sun", O.sun.size);
+    this.sunHold.addChild(this.sun);
+    // the sun lies in the coin's shade
+    const shade = mid(glow(), O.dial.shade.size);
+    shade.tint = palette.ink6;
+    shade.alpha = O.dial.shade.alpha;
+    this.sunHold.addChild(shade);
+    this.dial = pic("wd_dial", O.dial.size);
+    this.lampGlow = mid(glow(), O.lamps.glow.size, true);
+    this.shine = mid(glow(), O.whole.glow.size, true);
+    this.shine.tint = palette[O.whole.glow.tint];
+    for (const g of O.glints) {
+      const m = glintMark(g.size, g.lag);
+      m.position.set(g.x, g.y);
+      this.glints.push(m);
     }
+  }
 
-    // the number, «ДЕНЬ» under it
-    const num = new Sticker({ text: String(o.days), role: "win", zoom: O.num.zoom, letters: true, hot: true, own: true });
-    num.y = O.num.y;
-    const day = dayWord(o.days);
-    day.y = O.day.y;
-    this.core.addChild(num, day);
-    // the two lines
-    const after = afterLine(o.days);
-    const from = fromLine(o.days);
-    after.y = O.lines.y;
-    from.y = O.lines.y + O.lines.gap;
-    // «ПОДРОБНЕЕ»: the sheet of the withdrawal with its terms, once all of this has flown into the chip
-    const more = (this.moreBtn = moreButton());
-    more.pivot.set(more.w / 2, more.h / 2);
-    more.y = O.more.y;
-    more.alpha = 0;
-    pressable(more, () => {
-      this.wantMore = true;
-      this.go();
-    });
-    this.core.addChild(after, from, more);
+  /** lamp `i` of the rim: the first at the top, then clockwise; the lit one lies over the unlit one */
+  private makeLamp(i: number): void {
+    const L = O.lamps, size = Math.min(L.size, ((TAU * L.r) / this.o.days) * L.share), a = -Math.PI / 2 + (i / this.o.days) * TAU;
+    for (const name of ["nw_bulb_off", "nw_bulb_on"] as const) {
+      const s = pic(name, size);
+      s.position.set(Math.cos(a) * L.r, Math.sin(a) * L.r);
+      this.coin.addChild(s);
+      if (name === "nw_bulb_on") this.lamps.push(s);
+    }
+    this.lit.push({ v: 0 });
+  }
 
-    // the ribbon over it all
-    this.ribbon = titled();
+  private makeWords(): void {
+    this.day = new Sticker({ text: t("wd.day", { n: this.o.days }), role: "head", zoom: O.day.zoom, fit: O.day.fit });
+    this.date = new Sticker({ text: t("wd.from", { date: dayMonth(new Date(Date.now() + this.o.days * DAY * 1000)) }), role: "head", zoom: O.date.zoom, fit: O.box.w });
+    this.day.y = O.day.y;
+  }
+
+  private makeGo(): void {
+    this.goBtn = new LampButton(t("wd.start"), O.go.w, { onTap: () => this.go() });
+    this.goBtn.y = O.go.y;
+  }
+
+  private compose(): void {
+    const figures = String(this.o.days).length;
+    for (let i = 0; i < figures; i++) {
+      const s = new Sprite(this.figure(0).texture);
+      s.anchor.set(0.5);
+      s.y = O.num.y + this.figure(0).y;
+      this.count.push(s);
+    }
+    this.num.y = O.num.y;
+    this.coin.addChildAt(this.dial, 0);
+    this.coin.addChild(this.lampGlow, ...this.count, this.num, this.day);
+    this.medal.y = O.y;
+    // the lights together, so the draws stay few: behind the medallion, then over it
+    this.medal.addChild(this.halo, this.rays, this.sunHold, this.coin, this.shine, ...this.glints);
+    this.core.addChild(this.medal, this.star, this.wave, this.flash);
+    this.words.addChild(this.date, this.goBtn);
     this.ribbon.pivot.set(RB.pivotX, RB.pivotY);
+  }
+
+  // ---- the play ----
+
+  /** on a screen `w` × `h` (again when it changes) */
+  place(w: number, h: number): void {
+    this.w = w;
+    this.h = h;
+    // not made yet: its last step places it
+    if (!this.ribbon?.parent) return;
+    this.k = Math.min(1, w / O.box.w, h / O.box.h);
+    this.cx = w / 2;
+    this.cy = h / 2;
+    this.dim.clear().rect(0, 0, w, h).fill(palette[O.dim.color]);
+    for (const c of [this.core, this.words]) {
+      c.position.set(this.cx, this.cy);
+      c.scale.set(this.k);
+    }
+    this.ribbon.x = this.cx;
     this.ribbon.scale.set(O.ribbon.scale * this.k);
-    const ry = cy + O.ribbon.y * this.k;
-    this.ribbon.position.set(cx, ry);
-    this.addChild(this.dim, this.core, this.ribbon);
-
-    // ---- the timeline ----
-    const T = this.tl;
-    T.to(this.dim, { alpha: O.dim.alpha, duration: O.dim.duration }, 0);
-    T.fromTo(this.ribbon, { y: cy + O.ribbon.from * this.k, rotation: O.ribbon.turn * D2R }, { y: ry, rotation: 0, duration: O.ribbon.duration, ease: O.ribbon.ease }, O.ribbon.at);
-    T.to(this.halo, { alpha: 1, duration: O.halo.duration }, O.halo.at);
-    T.to(this.rays, { alpha: O.rays.alpha, duration: O.halo.duration }, O.halo.at);
-    num.alpha = 0;
-    T.set(num, { alpha: 1 }, O.num.at);
-    T.add(stamp(num, { each: O.num.each, from: O.num.from }), O.num.at);
-    T.fromTo(day, { alpha: 0 }, { alpha: 1, duration: O.day.duration, immediateRender: true }, O.day.at);
-    T.fromTo(day.scale, { x: O.day.from, y: O.day.from }, { ...lettersLook.rest, duration: O.day.duration, ease: O.ribbon.ease, immediateRender: true }, O.day.at);
-    // the ring is whole: the phone says «success», the number shines, sparks round it
-    const whole = O.ring.at + O.ring.span;
-    T.call(() => {
-      haptic("win");
-      T.add(glint(num), T.time());
-      const c = this.core.toGlobal({ x: 0, y: O.num.y });
-      sparks(o.fx, c.x, c.y, O.sparks.n, O.sparks.power * this.k);
-    }, undefined, whole);
-    for (const [i, l] of [after, from].entries()) T.fromTo(l, { alpha: 0, y: l.y + O.lines.rise }, { alpha: 1, y: l.y, duration: O.lines.duration, ease: O.ribbon.ease, immediateRender: true }, O.lines.at + i * O.day.duration / 2);
-
-    // «ПОДРОБНЕЕ» pops in and the moment waits for a tap (its time at most)
-    const M = O.more;
-    T.to(more, { alpha: 1, duration: M.duration }, M.at);
-    T.fromTo(more.scale, { x: M.from, y: M.from }, { ...lettersLook.rest, duration: M.duration, ease: O.ribbon.ease, immediateRender: false }, M.at);
-    T.addPause(M.at + M.duration, () => {
-      if (this.passed) return void T.play();
-      this.holdCall = gsap.delayedCall(M.hold, () => this.go());
-    });
-    // everything into the stars chip
-    const F = O.fly;
-    T.addLabel("fly", F.at);
-    T.call(() => {
-      const p = o.target();
-      gsap.to(this.core, { x: p.x, y: p.y, duration: F.duration, ease: F.ease });
-      gsap.to(this.core.scale, { x: this.k * F.to, y: this.k * F.to, duration: F.duration, ease: F.ease });
-    }, undefined, "fly");
-    T.to(this.core, { alpha: 0, duration: F.duration / 2 }, F.at + F.duration / 2);
-    T.to(this.ribbon, { y: ry + F.ribbonUp * this.k, alpha: 0, duration: F.duration, ease: F.ease }, "fly");
-    T.to(this.dim, { alpha: 0, duration: F.duration, ease: F.ease }, "fly");
-    T.call(() => this.end(), undefined, F.at + F.duration);
-
-    // a tap after a moment ends it at once
-    this.dim.eventMode = "static";
-    this.eventMode = "static";
-    this.on("pointertap", () => {
-      if (this.wantMore) return;
-      if (this.tl.time() >= M.at) this.go();
-      else if (this.tl.time() >= O.skip) this.end();
-    });
+    if (this.tl.time() > 0) this.ribbon.y = this.cy + O.ribbon.y * this.k;
   }
 
   play(): Promise<void> {
+    // it takes every tap, so nothing under it does
+    this.eventMode = this.dim.eventMode = "static";
     this.tl.play(0);
     return this.done;
   }
 
-  /** the wait is over: it flies into the chip */
+  /** a flash of `s` from `alpha` to nothing, growing from `from` of its size */
+  private flare(s: Sprite, alpha: number, duration: number, at: number, from = 0.5): void {
+    const k = s.scale.x;
+    s.alpha = 0;
+    this.tl.fromTo(s, { alpha }, { alpha: 0, duration, ease: "power2.out", immediateRender: false }, at); // not-look: a light goes out
+    this.tl.fromTo(s.scale, { x: k * from, y: k * from }, { x: k, y: k, duration, ease: "power2.out", immediateRender: false }, at); // not-look: the same
+  }
+
+  private direct(): void {
+    const T = this.tl, B = O.burst, D = O.dial, L = O.lamps, n = this.o.days;
+    T.fromTo(this.dim, { alpha: 0 }, { alpha: O.dim.alpha, duration: O.dim.duration }, 0);
+    // the star falls and bursts
+    T.fromTo(this.star, { y: O.star.from, visible: true }, { y: O.y, duration: O.star.duration, ease: O.star.ease }, 0);
+    T.fromTo(this.star.children[1], { rotation: O.star.turn * D2R }, { rotation: 0, duration: O.star.duration, ease: O.star.ease }, 0);
+    T.set(this.star, { visible: false }, B.at);
+    this.flash.y = this.wave.y = O.y;
+    this.flare(this.flash, 1, B.glow.duration, B.at);
+    const wk = this.wave.scale.x, w0 = wk * (B.wave.from / B.wave.to);
+    this.wave.alpha = 0;
+    T.fromTo(this.wave, { alpha: B.wave.alpha }, { alpha: 0, duration: B.wave.duration, ease: B.wave.ease, immediateRender: false }, B.at);
+    T.fromTo(this.wave.scale, { x: w0, y: w0 }, { x: wk, y: wk, duration: B.wave.duration, ease: B.wave.ease, immediateRender: false }, B.at);
+    T.call(() => {
+      haptic("big");
+      this.sparks(B.sparks, B.power, 1, 0);
+    }, undefined, B.at);
+    // the coin
+    this.turn.a = -D.turns * TAU;
+    this.medal.visible = false;
+    T.set(this.medal, { visible: true }, D.at);
+    T.to(this.turn, { a: 0, duration: D.duration, ease: D.ease }, D.at);
+    T.fromTo(this.medal.scale, { x: D.from, y: D.from }, { ...lettersLook.rest, duration: D.duration, ease: D.pop }, D.at);
+    // the light, the sun behind it, the ribbon
+    const H = O.halo, S = O.sun, R = O.ribbon;
+    T.fromTo(this.halo, { alpha: 0 }, { alpha: H.alpha, duration: H.duration }, H.at);
+    T.fromTo(this.rays, { alpha: 0 }, { alpha: O.rays.alpha, duration: H.duration }, S.at);
+    T.fromTo(this.sunHold, { alpha: 0, rotation: S.turn * D2R }, { alpha: 1, rotation: 0, duration: S.duration, ease: D.ease }, S.at);
+    T.fromTo(this.sunHold.scale, { x: S.from, y: S.from }, { ...lettersLook.rest, duration: S.duration, ease: S.ease }, S.at);
+    T.fromTo(this.ribbon, { y: () => this.cy + R.from * this.k, rotation: R.turn * D2R }, { y: () => this.cy + R.y * this.k, rotation: 0, duration: R.duration, ease: R.ease }, R.at);
+
+    // the lamps light one by one and the number counts with them
+    this.num.alpha = this.day.alpha = this.shine.alpha = this.lampGlow.alpha = 0;
+    for (const c of this.count) c.visible = false;
+    for (const l of this.lamps) l.alpha = 0;
+    T.to(this.day, { alpha: 1, duration: O.day.duration }, L.at);
+    const step = (i: number): number => L.at + L.span * Math.pow(n > 1 ? i / (n - 1) : 1, L.slow);
+    const gk = this.lampGlow.scale.x;
+    this.lamps.forEach((lamp, i) => {
+      const at = step(i), k = lamp.scale.x;
+      T.call(() => {
+        this.show(i + 1);
+        this.lampGlow.position.copyFrom(lamp.position);
+        if (i % L.tick === 0) haptic("tick");
+      }, undefined, at);
+      T.to(this.lit[i], { v: 1, duration: L.duration }, at);
+      T.fromTo(lamp.scale, { x: k * L.pop, y: k * L.pop }, { x: k, y: k, duration: L.duration, immediateRender: false }, at);
+    });
+    T.fromTo(this.lampGlow, { alpha: 0 }, { alpha: L.glow.alpha, duration: O.num.in }, L.at);
+    T.to(this.lampGlow.scale, { x: gk * L.pop, y: gk * L.pop, duration: L.span }, L.at);
+    T.to(this.lampGlow, { alpha: 0, duration: L.duration }, step(n - 1));
+
+    // the last lamp: the number lands, everything flashes
+    const W = O.whole, N = O.num, land = step(n - 1) + L.duration / 2;
+    T.call(() => {
+      for (const c of this.count) c.visible = false;
+      this.num.alpha = 1;
+      this.whole = true;
+      haptic("win");
+      this.sparks(W.sparks, W.power, W.from, L.r);
+      this.shineAgain();
+    }, undefined, land);
+    T.fromTo(this.num.scale, { x: N.land, y: N.land }, { ...lettersLook.rest, duration: N.duration, ease: N.ease, immediateRender: false }, land);
+    T.fromTo(this.coin.scale, { y: W.bump }, { y: 1, duration: N.duration, ease: N.ease, immediateRender: false }, land); // not-look: 1 is its own size
+    this.flare(this.shine, W.glow.alpha, W.duration, land);
+
+    // the date and «ПОЕХАЛИ»; then it waits for the button
+    const A = O.date, M = O.go;
+    T.fromTo(this.date, { alpha: 0, y: A.y + A.rise }, { alpha: 1, y: A.y, duration: A.duration, ease: D.ease }, land + A.after);
+    this.goBtn.visible = false;
+    T.set(this.goBtn, { visible: true }, land + M.after);
+    T.fromTo(this.goBtn, { alpha: 0 }, { alpha: 1, duration: M.duration }, land + M.after);
+    T.fromTo(this.goBtn.scale, { x: M.from, y: M.from }, { ...lettersLook.rest, duration: M.duration, ease: D.pop }, land + M.after);
+    const ready = land + M.after + M.duration;
+    T.addPause(ready, () => {
+      if (this.passed) T.play();
+      else this.resting = true;
+    });
+
+    // the words go, the coin spins into the stars chip
+    const F = O.fly, out = ready + 0.001; // not-look: just past the pause
+    // (where the chip is, is read as the flight starts)
+    T.to(this.core, { x: () => this.o.target().x, duration: F.duration, ease: F.easeX }, out);
+    T.to(this.core, { y: () => this.o.target().y - O.y * this.k * F.to, duration: F.duration, ease: F.easeY }, out);
+    T.to(this.words, { alpha: 0, duration: F.words }, out);
+    T.to(this.ribbon, { y: `+=${F.ribbonUp}`, alpha: 0, duration: F.words, ease: F.easeX }, out);
+    T.to(this.turn, { a: F.turns * TAU, duration: F.duration, ease: F.easeX }, out);
+    T.to(this.core.scale, { x: () => this.k * F.to, y: () => this.k * F.to, duration: F.duration, ease: F.shrink }, out);
+    T.to(this.core, { alpha: 0, duration: F.fade }, out + F.duration - F.fade);
+    T.to(this.dim, { alpha: 0, duration: F.duration, ease: F.easeX }, out);
+    T.call(() => this.end(), undefined, out + F.duration);
+  }
+
+  /** the letter of a figure 0–9 */
+  private figure(v: number): Sprite {
+    return this.figures[v >> 1].parts[v % 2];
+  }
+
+  /** the counting number says `v`: its figures side by side round the middle */
+  private show(v: number): void {
+    const s = String(v), adv = this.num.textWidth / this.count.length;
+    this.count.forEach((c, i) => {
+      c.visible = i < s.length;
+      if (!c.visible) return;
+      c.texture = this.figure(Number(s[i])).texture;
+      c.x = (i - (s.length - 1) / 2) * adv;
+    });
+  }
+
+  /** `n` sparks from each of `points` places on the circle `r` round the medallion's middle */
+  private sparks(n: number, power: number, points: number, r: number): void {
+    const p = this.medal.toGlobal({ x: 0, y: 0 });
+    for (let i = 0; i < points; i++) {
+      const a = (i / points) * TAU;
+      sparks(this.o.fx, p.x + Math.cos(a) * r * this.k, p.y + Math.sin(a) * r * this.k, n, power * this.k);
+    }
+  }
+
+  /** a glint runs through the number now and then */
+  private shineAgain(): void {
+    if (this.ended) return;
+    glint(this.num);
+    this.shineCall = gsap.delayedCall(O.whole.shine, () => this.shineAgain());
+  }
+
+  /** «ПОЕХАЛИ»: it flies into the chip */
   private go(): void {
     if (this.passed) return;
     this.passed = true;
-    this.holdCall?.kill();
+    this.resting = false;
     if (this.tl.paused()) this.tl.play();
   }
 
-  /** the ribbon's sway, the light's breath, the rays' turn (the room's frame) */
+  /** the room's frame: the coin's turn, the lamps' running light, the sun, the ribbon's sway */
   update(time: number): void {
     if (this.ended) return;
-    // once it has fallen in, the ribbon sways as a sheet's does
-    if (this.tl.time() > O.ribbon.at + O.ribbon.duration) this.ribbon.rotation = Math.sin((time / O.ribbon.sway.period) * Math.PI * 2) * O.ribbon.sway.deg * D2R;
+    const c = Math.abs(Math.cos(this.turn.a));
+    this.coin.scale.x = c < O.dial.edge ? O.dial.edge : c;
+    this.medal.y = O.y + O.float.px * Math.sin((time / O.float.period) * TAU);
+    this.sun.rotation = (time / O.sun.period) * TAU;
+    this.halo.width = this.halo.height = O.halo.size * (O.halo.lo + (O.halo.hi - O.halo.lo) * wave(time, O.halo.period));
+    this.rays.rotation = (time / O.rays.period) * TAU;
+    const L = O.lamps, n = this.lamps.length;
+    for (let i = 0; i < n; i++) {
+      const run = this.whole ? L.lo + (1 - L.lo) * wave(time / L.period - (i / n) * L.waves, 1) : 1;
+      this.lamps[i].alpha = this.lit[i].v * run;
+    }
+    for (let i = 0; i < this.glints.length; i++) {
+      this.glints[i].visible = this.whole;
+      this.glints[i].tick(time);
+    }
+    const R = O.ribbon;
+    if (this.tl.time() > R.at + R.duration) this.ribbon.rotation = Math.sin((time / R.sway.period) * TAU) * R.sway.deg * D2R;
     this.ribbon.update(time);
-    this.halo.scale.set(this.haloK * (O.halo.lo + (O.halo.hi - O.halo.lo) * wave(time, O.halo.period)));
-    this.rays.rotation = (time / O.rays.period) * Math.PI * 2;
-    tickSmall(this.moreBtn, time);
+    this.goBtn.update(time);
   }
 
   private end(): void {
@@ -242,24 +419,22 @@ export class WindowOpened extends Container {
     this.o.flash();
     this.dispose();
     this.finish();
-    if (this.wantMore) this.o.more();
   }
 
   dispose(): void {
     this.ended = true;
     this.tl.kill();
-    this.holdCall?.kill();
+    this.shineCall?.kill();
+    gsap.killTweensOf([this.turn, ...this.lit]);
     const all: Container[] = [];
     const walk = (c: Container): void => {
       all.push(c);
       c.children.forEach((k) => walk(k as Container));
     };
-    walk(this);
-    for (const c of all) {
-      gsap.killTweensOf(c);
-      gsap.killTweensOf(c.scale);
-      gsap.killTweensOf(c.pivot);
-    }
-    if (!this.destroyed) this.destroy({ children: true, context: true });
+    // its parts are its own once the last step has put them in; before that they stand alone
+    const parts: (Container | undefined)[] = [this, this.dim, this.core, this.words, this.medal, this.halo, this.rays, this.sunHold, this.coin, this.dial, this.star, this.wave, this.flash, this.shine, this.lampGlow, ...this.glints, this.ribbon, ...this.figures, this.num, this.day, this.date, this.goBtn];
+    for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) walk(p);
+    for (const c of all) gsap.killTweensOf([c, c.scale, c.pivot]);
+    for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) p.destroy({ children: true, context: true });
   }
 }

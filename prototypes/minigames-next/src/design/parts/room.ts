@@ -26,6 +26,13 @@ export const roomLook = {
     clouds: { widths: [260, 300, 340], alpha: 0.8, at: [[0.5, 30], [0.15, 0], [0.88, -10]], swing: 12, period: 6 },
     /** the wallet (keys, stars) at the top right */
     hud: { keyIcon: 44 },
+    /** the «?» window's pictures (its lines: sapperLook.rules): the key drifts and its stone lights up; the sapphire on the hub's sun
+     *  (the sun turns, the stone swells); the star with two small ones round it that twinkle */
+    rules: {
+      key: { size: 64, deg: 7, rise: 2, period: time.loop5, gem: 0.8, gemPeriod: time.loop3 },
+      hub: { sun: 64, ring: 50, gem: 35, turn: time.turn2, swell: 0.06, period: time.loop2 },
+      star: { size: 48, bob: 3, deg: 5, period: time.loop5, small: [[-22, 14, 20, 0], [23, -13, 17, 0.7]], lo: 0.75, twinkle: time.loop3 },
+    },
     /** the window over the wheel: the wheel dims under it and comes back, the UI steps aside while the wheel turns */
     spin: {
       wheelDim: { alpha: 0.3, duration: time.long3, delay: time.medium1 }, wheelBack: { alpha: 1, duration: time.long1 }, ui: { duration: time.medium3 },

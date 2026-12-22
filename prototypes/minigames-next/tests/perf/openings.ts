@@ -34,6 +34,10 @@ export const OPENINGS = [
   { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "reels-entry", what: "«Барабаны»: вход с главного экрана (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
   { id: "reels-sale", what: "«Барабаны»: занавес и сцена со скидкой (в демо)", src: ["scenes/reels.ts"], budget: { ...ZERO, draws: 6 } },
+  { id: "room-window", what: "Секретная комната: «ОКНО ОТКРЫТО · 21 ДЕНЬ»", src: ["scenes/roomWindow.ts"], budget: { ...ZERO, draws: 40 } },
+  { id: "room-rules-entry", what: "Секретная комната: «?» при первом входе", src: ["screens/sheets/roomRules.ts", "screens/sheets/rulesLines.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "room-rules-help", what: "Секретная комната: «?» по кнопке", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "room-rules-page", what: "Секретная комната: «?», вторая страница — вывод звёзд", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
   { id: "prize-super", what: "Дом: окно «СУПЕР-ПРИЗ»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "prize-full", what: "Дом: окно «ПОЛНЫЙ ДОСТУП»", src: ["screens/sheets/prize.ts"], budget: { ...ZERO, draws: 24 } },
 ] as const satisfies readonly Opening[];
