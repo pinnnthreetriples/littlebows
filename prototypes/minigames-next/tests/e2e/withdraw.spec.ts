@@ -186,6 +186,7 @@ test.describe("«ОКНО ОТКРЫТО» in the room", () => {
       await page.waitForTimeout(wait);
       await page.screenshot({ path: `docs/review/withdraw/${name}.png` });
     }
+    await tap(page, MESSAGES.ru["wd.start"]);
     await expect.poll(async () => (await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"])), { timeout: 30_000, message: "it ends" }).toBe(false);
     const spin = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { hands: boolean; asked: number } } }).__probe.hook("roomSpinShow"));
     expect(spin.asked, "no spin under it").toBe(0);
@@ -203,15 +204,19 @@ test.describe("«ОКНО ОТКРЫТО» in the room", () => {
     expect(errors).toEqual([]);
   });
 
-  test("«ПОДРОБНЕЕ» waits for a tap and opens the sheet with the terms", async ({ page }) => {
-    const errors = await open(page, "q=high&intro=0&wd=none&wdnew=1&keys=2&bal=600");
+  test("only «ПОЕХАЛИ» ends it, and the room's guide opens after it", async ({ page }) => {
+    const errors = await open(page, "q=high&intro=0&wd=none&wdnew=1&keys=2&bal=600&roomIntro=1");
     await probe(page, "go", "room");
-    const more = await waitFor(page, MESSAGES.ru["wd.more"]);
-    if (SHOTS) await page.screenshot({ path: "docs/review/withdraw/room-open-more.png" });
-    await page.mouse.click(more.x + more.w / 2, more.y + more.h / 2);
-    await waitFor(page, MESSAGES.ru["wd.left"]);
-    expect((await shown(page)).some((t) => flat(t.text) === flat(msg("ru", "wd.days", { n: 21 }))), "21 days left").toBe(true);
-    if (SHOTS) await page.screenshot({ path: "docs/review/withdraw/room-more-sheet.png" });
+    const start = await waitFor(page, MESSAGES.ru["wd.start"]);
+    if (SHOTS) await page.screenshot({ path: "docs/review/withdraw/room-open-go.png" });
+    // a tap beside the button and a long wait: it stays
+    await page.mouse.click(20, start.y + start.h / 2);
+    await page.waitForTimeout(10_000);
+    const opened = async () => (await texts(page)).some((t) => flat(t.text) === flat(MESSAGES.ru["wd.opened"]));
+    expect(await opened(), "it stays").toBe(true);
+    await page.mouse.click(start.x + start.w / 2, start.y + start.h / 2);
+    await expect.poll(opened, { timeout: 15_000, message: "it ends" }).toBe(false);
+    await waitFor(page, MESSAGES.ru["intro.next"]);
     expect(errors).toEqual([]);
   });
 });

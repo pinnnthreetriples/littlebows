@@ -163,7 +163,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       ticks.push((t) => tickSmall(b, t));
       add(b, b.h);
     } else if (mode !== "done") {
-      const t = terms(cw, w.days, w.min);
+      const t = terms(cw, termTexts(w.days, w.min));
       t.node.position.set(B, W.terms.top - s.gap);
       add(t.node, W.terms.top - s.gap + t.h);
     }
@@ -230,7 +230,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
   };
   /** the terms on the sheet's second page (Back returns to the lines) */
   const openTerms = (): void => {
-    const w = getWithdraw(), t = terms(s.inner, w.days, w.min), page = new Container({ label: "terms" });
+    const w = getWithdraw(), t = terms(s.inner, termTexts(w.days, w.min)), page = new Container({ label: "terms" });
     t.node.position.set(B, s.top);
     page.addChild(t.node);
     s.page(page, s.top + t.h + W.terms.page + B, tk("wd.terms"));
@@ -284,7 +284,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
 export function withdrawAhead(inner: number): (() => void)[] {
   const gone = (c: Container): void => c.destroy({ children: true, context: true }), bw = Math.min(W.cta.w, inner);
   return [
-    () => gone(terms(inner, getWithdraw().days, getWithdraw().min).node),
+    () => gone(terms(inner, termTexts(getWithdraw().days, getWithdraw().min)).node),
     () => gone(new LampButton(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
     () => gone(new LampButton(tk("wd.play"), bw, { short: tk("wd.play.short"), violet: true })),
   ];
@@ -316,11 +316,12 @@ function dayBar(w: number, days: number, gone: number): { node: Container; tick:
   return { node, tick: (t) => (bar.tick(t), glint.tick(t)) };
 }
 
+const termTexts = (d: number, min: number): string[] => [tk("wd.term1", { d }), tk("wd.term2", { d }), tk("wd.term3", { min: num(min) }), tk("wd.term4"), tk("wd.term5")];
+
 /** The terms: a dark plate with numbered lines (the window's days and the least withdrawal from the settings). A line
  *  with a link («_правилах Telegram_») is laid by Words: its link opens Telegram's rules on the 21 days. */
-function terms(w: number, days: number, min: number): { node: Container; h: number } {
+export function terms(w: number, texts: readonly string[]): { node: Container; h: number } {
   const T = W.terms, node = new Container({ label: "terms" }), rtl = isRtl();
-  const texts = [tk("wd.term1", { d: days }), tk("wd.term2", { d: days }), tk("wd.term3", { min: num(min) }), tk("wd.term4"), tk("wd.term5")];
   const wrap = w - 2 * T.pad - T.num;
   let y = T.pad;
   const lines: Container[] = [];
