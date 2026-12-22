@@ -14,6 +14,7 @@ from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
 from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
+from shop_bot.repos.gifts import GiftRepo
 from shop_bot.repos.invoices import InvoiceRepo
 from shop_bot.repos.newbie_pings import NewbiePingRepo
 from shop_bot.repos.notices import NoticeRepo
@@ -76,6 +77,7 @@ class Uow:
         self.chests = ChestRepo(session)
         self.sale = SaleRepo(session)
         self.wallet = WalletRepo(session, on_move=self._star_moved)
+        self.gifts = GiftRepo(session)
         self.game_streak = GameStreakRepo(session)
         self.scenarios = ScenarioRepo(session)
         self.samples = SampleRepo(session)
