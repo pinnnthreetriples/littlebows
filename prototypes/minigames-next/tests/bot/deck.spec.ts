@@ -81,7 +81,8 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   await page.mouse.up();
   await page.mouse.move(CARD.x, CARD.y);
   await page.mouse.down();
-  for (let i = 1; i <= 4; i++) await page.mouse.move(CARD.x - 32 * i, CARD.y);
+  // past the threshold even from the hint hand's lean to the right: a slow machine spreads the moves and there is no flick
+  for (let i = 1; i <= 6; i++) await page.mouse.move(CARD.x - 32 * i, CARD.y);
   await page.mouse.up();
   const tag = () => page.evaluate(() => (window as unknown as { __tag: number[] }).__tag);
   await expect.poll(async () => (await tag()).length, { timeout: 10_000 }).toBe(12);
