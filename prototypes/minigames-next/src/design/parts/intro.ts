@@ -17,7 +17,7 @@ export const introLook = {
   dim: { color: "ink6", alpha: 0.82, fade: time.medium3 },
   /** the lit window cut out of the dim: its room around the object (px on the screen), the corner, the rim */
   window: {
-    pad: 12, padWheel: 10, padNight: 10, radius: 26,
+    pad: 12, padWheel: 10, padTab: 4, padDoor: 6, radius: 26,
     /** the rim: a soft wide stroke under a crisp one, the pulse of the soft one */
     rim: { color: "gold5", w: 3, glowColor: "gold3", glowW: 12, glowAlpha: 0.38, pulse: 0.22, pulsePeriod: time.loop3 },
     /** the window opens from this share of its size (the iris) */
@@ -41,12 +41,27 @@ export const introLook = {
     button: { w: 200 },
     /** the tail pointing at the window: width, height, colour, how far it starts inside the card's rim */
     tail: { w: 22, h: 12, color: "gold6", up: 4, margin: 40 },
+    /** the slim card of the «tap here» step: the game's gold panel with a thinner frame, at the side of the lit object */
+    slim: {
+      maxW: 244, padX: 18, padY: 15, border: 13, away: 14, tail: { w: 16, h: 9, up: 3, margin: 22 },
+    },
     /** the space between the window and the card */
     away: 10,
+    /** the lit object sways where it stands (the ticket hops, the edge tab nudges): the card stays put until the window has
+     *  moved more than this (px), as it does when the screen's size changes */
+    hold: 14,
     /** a card fits the room beside the window when this much of a margin is left (share of the screen's margin) */
     fit: 1,
     in: { rise: 14, duration: time.long2, ease: ease.pop },
     out: { duration: time.medium1, ease: ease.in },
+  },
+  /** «tap here» (ui/intro/tapHand.ts): the game's hand without its sleeve, as it is drawn (the finger up and to the side), pokes
+   *  the lit object from under it: `back` px it draws away along the finger. `at`: the fingertip in the lit window, shares of
+   *  its width (from its inner side) and height. `reach`: a tap on the hand counts too, this far from the window (px) */
+  hand: {
+    w: 38, tipX: 3, tipY: 3, back: [6, 10], at: { x: 0.5, y: 0.66 }, reach: { x: 14, y: 46 }, rest: time.medium3,
+    press: { in: time.medium4, inEase: ease.in, out: time.long3, outEase: ease.out, scale: 0.92 },
+    ring: { size: 40, from: 0.4, to: 1.5, duration: time.xlong2, ease: ease.out, tint: "gold2" },
   },
   /** the welcome: its composition at scale 1 and the window it is laid in */
   welcome: {
@@ -59,6 +74,12 @@ export const introLook = {
     big: { line: 22, gap: 8 },
     body: { gap: 12 },
     button: cta.main,
+    /** the list is read point by point (owner 2026-12-22): the current one is bright, all the others `rest` (opacity), and the
+     *  window itself stands in the shade from the start (`shade`, its brightness): one darkness, nothing fades twice. With the last point the shade lifts: the window and
+     *  the whole list are bright. The round
+     *  arrow (`size` px, in the button's place) leads on, with the last point the button comes instead (it
+     *  answers once it has come). The arrow breathes by `breath` every `period` s */
+    points: { shade: 0.42, rest: 0.25, fade: time.medium4, size: 60, breath: 0.05, period: time.loop1 },
     /** at the smallest scale the words (the set's 14) are still the game's smallest readable size */
     minScale: 0.86,
     /** a main word (the greeting, the big line, the buttons) is never under this on the screen; passes of the ribbon's fit */

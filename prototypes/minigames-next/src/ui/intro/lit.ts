@@ -9,7 +9,7 @@ import { lerp } from "../../fx/curves";
 
 const W = introLook.window;
 
-export type Shape = { kind: "circle"; x: number; y: number; r: number } | { kind: "box"; x: number; y: number; w: number; h: number; r: number };
+export type Shape = { kind: "circle"; x: number; y: number; r: number } | { kind: "box"; x: number; y: number; w: number; h: number; r: number; /** the upper corners' own radius (half the width: an arch) */ top?: number };
 export type Spot = Shape[];
 
 /** the smallest rectangle around a spot (screen px) */
@@ -29,6 +29,9 @@ export function around(spot: Spot): { x: number; y: number; w: number; h: number
 export const ring = (x: number, y: number, r: number, pad: number): Shape => ({ kind: "circle", x, y, r: r + pad });
 /** a rounded box from a rectangle on the screen and a pad */
 export const box = (b: { x: number; y: number; w: number; h: number }, pad: number, r: number = W.radius): Shape => ({ kind: "box", x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2, r });
+
+/** a box whose top is an arch: a doorway */
+export const arch = (b: { x: number; y: number; w: number; h: number }, pad: number): Shape => ({ kind: "box", x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2, r: W.radius, top: b.w / 2 + pad });
 
 class Layer {
   readonly cv = document.createElement("canvas");
@@ -85,12 +88,12 @@ function trace(c: CanvasRenderingContext2D, spot: Spot, k: number): void {
       c.arc(s.x, s.y, s.r * u, 0, Math.PI * 2);
       continue;
     }
-    const w = s.w * u, h = s.h * u, x = s.x + (s.w - w) / 2, y = s.y + (s.h - h) / 2, r = Math.min(s.r, w / 2, h / 2);
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y, x + w, y + h, r);
+    const w = s.w * u, h = s.h * u, x = s.x + (s.w - w) / 2, y = s.y + (s.h - h) / 2, r = Math.min(s.r, w / 2, h / 2), a = Math.min((s.top ?? s.r) * u, w / 2, h / 2);
+    c.moveTo(x + a, y);
+    c.arcTo(x + w, y, x + w, y + h, a);
     c.arcTo(x + w, y + h, x, y + h, r);
     c.arcTo(x, y + h, x, y, r);
-    c.arcTo(x, y, x + w, y, r);
+    c.arcTo(x, y, x + w, y, a);
     c.closePath();
   }
 }
