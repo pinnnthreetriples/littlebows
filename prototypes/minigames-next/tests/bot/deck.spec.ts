@@ -50,3 +50,40 @@ test("409 TOO_LATE on the deck's choice: the server's message is shown, state re
   await page.waitForTimeout(5_000);
   expect(w.count("/api/play/choose"), "no endless retry of a refused choice").toBe(asked);
 });
+
+test("a card let go and swiped at once keeps its choice's tag: the way back does not wipe it", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/plays/last", (r) => json(r, playBody()));
+  await openGame(page);
+  await home(page);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "ПРОДАТЬ"), { timeout: 40_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  // the «sold» tag of every card, its lowest since the choice was made
+  await page.evaluate(() => {
+    type Card = { tags?: { s: { alpha: number } }; body?: unknown; children?: Card[] };
+    const w = window as unknown as { __probe: { stage(): Card; hook(n: string): { sold: number } | undefined }; __tag: number[] };
+    const cards: Card[] = [];
+    const walk = (c: Card): void => (c.tags && c.body && cards.push(c), (c.children ?? []).forEach(walk));
+    walk(w.__probe.stage());
+    w.__tag = [];
+    const look = (): void => {
+      if (w.__probe.hook("deck")?.sold) w.__tag.push(Math.max(...cards.map((c) => c.tags!.s.alpha)));
+      if (w.__tag.length < 12) requestAnimationFrame(look);
+    };
+    look();
+  });
+  // a short drag to the right, let go: the card springs back; the finger takes it again on the way and flicks it left
+  await page.mouse.move(CARD.x, CARD.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(CARD.x + 7 * i, CARD.y);
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await page.mouse.move(CARD.x, CARD.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 4; i++) await page.mouse.move(CARD.x - 32 * i, CARD.y);
+  await page.mouse.up();
+  const tag = () => page.evaluate(() => (window as unknown as { __tag: number[] }).__tag);
+  await expect.poll(async () => (await tag()).length, { timeout: 10_000 }).toBe(12);
+  expect(Math.min(...(await tag())), "the sold card's tag stays lit").toBe(1);
+});
