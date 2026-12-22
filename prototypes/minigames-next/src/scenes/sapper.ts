@@ -38,8 +38,7 @@ import { sapperPlay, type SapperPlay } from "../services/sapper";
 import { toast } from "../ui/dom/toast";
 import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
-import { pressable, sharpPic } from "../ui/pixi/kit";
-import { Sticker } from "../ui/pixi/sticker";
+import { HELP, helpButton } from "../ui/pixi/help";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { box, type Spot } from "../ui/intro/lit";
 import { WalletRow } from "../ui/pixi/walletRow";
@@ -75,16 +74,6 @@ class Shade extends Container {
     this.edge.width = w * L.room.edge;
     this.edge.height = h * L.room.edge;
   }
-}
-
-/** The round «?» (the sheet cross's base, the sign on it), as tall as the wallet's chips, the sign grown with it. */
-const HELP = homeLook.starsChip.h;
-function helpButton(onTap: () => void): Container {
-  const c = new Container({ label: "help" }), round = sharpPic("cx_base", HELP);
-  round.label = "helpRound";
-  c.addChild(round, new Sticker({ text: "?", role: "btn", zoom: HELP / L.rules.help.sign }));
-  pressable(c, onTap, { hit: { x: -HELP / 2, y: -HELP / 2, w: HELP, h: HELP } });
-  return c;
 }
 
 class Sapper implements Scene {

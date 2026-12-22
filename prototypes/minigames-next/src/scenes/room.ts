@@ -41,9 +41,12 @@ import { WinWindow } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
+import { HELP, helpButton } from "../ui/pixi/help";
+import { uiLook } from "../design/parts/ui";
 import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { openWithdraw } from "../screens/sheets/withdraw";
+import { openRoomRules } from "../screens/sheets/roomRules";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
 import { skipWhenClear } from "../ui/pixi/clear";
@@ -69,6 +72,8 @@ class Room implements Scene {
   private backBtn = backArrow(() => back());
   private hud = new Container({ label: "hud" });
   private wallet!: ChipRow<IconChip, StarsChip>;
+  /** «?»: how the room works and how the stars are taken out (screens/sheets/roomRules.ts) */
+  private help = helpButton(() => this.rules());
   private turbo = new TurboFx(true);
   /** the turbo button over all of the turbo's light and particles (as in the game) */
   private turboTop = new Container({ label: "turboTop" });
@@ -128,7 +133,7 @@ class Room implements Scene {
     // the wallet: keys and stars
     // the same chips as the home's wallet (ui/pixi/walletRow.ts): the keys, then the stars
     this.wallet = new ChipRow(new IconChip("keysChip", "nt_key", R.hud.keyIcon), new StarsChip());
-    this.hud.addChild(this.wallet);
+    this.hud.addChild(this.wallet, this.help);
     // a finger on the wheel: the pad under the UI takes it (the wallet and the arrow sit above)
     this.grabPad.eventMode = "static";
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
@@ -215,10 +220,7 @@ class Room implements Scene {
     // right-to-left: the arrow on the right, pointing right; the wallet on the left
     const top = l.safe.top + HL.comp.topInset, BK = playLook.back;
     this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: top + HL.starsChip.h / 2 };
-    // the wallet ends at the margin (its right end at the stars chip's design width; right to left: its left end)
-    const wl = this.wallet, left = Math.min(wl.first.x, wl.second.x);
-    this.hudAt = { x: l.rtl ? l.margin - left : W - l.margin - HL.starsChip.w, y: top };
-    this.placeSpread();
+    this.placeWallet();
     this.backBtn.arrow.scale.x = l.rtl ? -1 : 1;
     this.turbo.meter.position.set(this.st.x + (R.stage.w / 2) * s, this.st.y + R.meterY * s);
     this.turbo.meter.scale.set(s);
@@ -227,6 +229,24 @@ class Room implements Scene {
     this.winLayer.position.set(this.st.x, this.st.y);
     this.winLayer.scale.set(s);
     this.grabPad.hitArea = new Rectangle(0, 0, W, H);
+  }
+
+  /** «?» at the margin across from the arrow, the wallet beside it, as in «Сапёр» (scenes/sapper.ts placeWallet): on a screen too
+   *  narrow for the three, the wallet ends at the margin and «?» stands under its end */
+  private placeWallet(): void {
+    const l = this.L, wl = this.wallet, gap = HL.walletRow.gap, left = Math.min(wl.first.x, wl.second.x), right = HL.starsChip.w, mid = HL.starsChip.h / 2;
+    const arrowEnd = l.margin + playLook.back.edge + uiLook.back.size / 2;
+    const fits = l.width - arrowEnd - gap / 2 - l.margin - HELP - gap >= right - left, room = fits ? HELP + gap : 0;
+    this.hudAt = { x: l.rtl ? l.margin + room - left : l.width - l.margin - room - right, y: l.safe.top + HL.comp.topInset };
+    const end = room - HELP / 2;
+    this.help.position.set(l.rtl ? left - end : right + end, fits ? mid : mid + HL.starsChip.h / 2 + gap + HELP / 2);
+    this.placeSpread();
+  }
+
+  /** «?»: the rules, when nothing else is going on */
+  private rules(): void {
+    if (this.busy || this.win || this.opening || this.openNow || this.grab.held || this.ui.alpha < 1 || navBusy() || overlayOpen()) return;
+    void openRoomRules();
   }
 
   /** the wallet and the arrow step away from the centre with the camera's lunge */
@@ -241,6 +261,7 @@ class Room implements Scene {
     const w = getWallet();
     this.wallet.first.text = num(keysShown(w.keys));
     this.wallet.second.text = num(w.stars);
+    if (this.L) this.placeWallet();
   }
 
   /** the wheel's arrival through the portal: its scale on top of the camera's */
@@ -420,7 +441,7 @@ class Room implements Scene {
       flick = this.grab.release() || flick;
       // the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
       gsap.to([this.backBtn, this.hud], { alpha: 0, ...Sp.ui });
-      this.backBtn.eventMode = "none";
+      this.backBtn.eventMode = this.help.eventMode = "none";
       const sp = startSpin(this.wheel, this.turbo, this.tapHint, this.fx, this.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y }),
         burst: () => ({ x: this.st.x + (R.stage.w / 2) * s, y: this.st.y + R.turboY * s }),
@@ -470,7 +491,7 @@ class Room implements Scene {
     } finally {
       this.spinCtl = null;
       gsap.to([this.backBtn, this.hud], { alpha: 1, ...Sp.ui });
-      this.backBtn.eventMode = "static";
+      this.backBtn.eventMode = this.help.eventMode = "static";
       this.sync();
       this.busy = false;
     }
