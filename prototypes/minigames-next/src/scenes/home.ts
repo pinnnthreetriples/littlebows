@@ -18,14 +18,16 @@ import { acquire, preload, tex } from "../core/assets";
 import type { Way } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
+import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
-import { edgeFade, halo as haloTex, rays as raysTex, sheen as sheenTex, vignette } from "../fx/textures";
+import { edgeFade, halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
 import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
-import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
+import { capsule, jelly, panel } from "../ui/pixi/frames";
+import { Sheen } from "../ui/pixi/sheen";
 import { label, legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { screenHit } from "../ui/pixi/hit";
@@ -201,6 +203,9 @@ class Home implements Scene {
   private homeAnims: { el: Container; fn: (t: number) => void }[] = [];
   private gameAnims: ((t: number) => void)[] = [];
   private sheens: Sheen[] = [];
+  private tickSheen = new Sheen(sheenLook.home.ticker);
+  /** the light on the ticket: its picture, «КРУТИТЬ» and the green tag as one */
+  private badgeSheen = new Sheen(sheenLook.home.ticket);
   private tickRun = new Container({ label: "tickRun" });
   /** the names fade softly into the band's ends (owner 2026-12-15: they were cut off there) */
   private tickMask = new Sprite();
@@ -530,9 +535,8 @@ class Home implements Scene {
       lamps[1].alpha = ph(t);
       lamps[3].alpha = ph(t + H.tickerBar.lampPhase);
     } });
-    const sh = new Sheen(H.tickerBar.w, H.tickerBar.h, H.sheens.tickerPeriod, H.sheens.tickerDelay, H.sheens.tickerAlpha);
-    cap.addChild(sh);
-    this.sheens.push(sh);
+    this.tick.addChild(this.tickSheen);
+    this.sheens.push(this.tickSheen);
   }
 
   // ------------------------------------------------------------------ hero: halo, ticket badge
@@ -545,9 +549,6 @@ class Home implements Scene {
     // the free-try ticket stuck on the rim
     const body = pic("tk_body", H.badge.bodyW);
     this.badgeBody = body;
-    const bandS = new Sprite(sheenTex());
-    bandS.anchor.set(0.5);
-    bandS.blendMode = "add";
     // the home's main button (owner 2026-12-15): «КРУТИТЬ» big on the ticket, what it costs on a small tag at its corner
     this.badgeText = new Sticker({ text: tr("wheel.spin"), role: "btn", fit: H.badge.textFit });
     this.badgeText.y = H.badge.wordY;
@@ -570,15 +571,10 @@ class Home implements Scene {
       this.badgeInner.y = ty;
       const pr = k < H.hop.t1 ? lerp(-H.hopStar.rotA, H.hopStar.rotB, k / H.hop.len1) : k < H.hop.t2 ? lerp(H.hopStar.rotB, -H.hopStar.rotA, (k - H.hop.t1) / H.hop.len2) : k < H.hop.t4 ? lerp(-H.hopStar.rotA, H.hopStar.peak, (k - H.hop.t2) / H.hopStar.len3) : k < H.hopStar.t5 ? lerp(H.hopStar.peak, -H.hopStar.rotD, (k - H.hop.t4) / H.hopStar.len4) : lerp(-H.hopStar.rotD, -H.hopStar.rotA, (k - H.hopStar.t5) / H.hopStar.len5);
       star.rotation = (pr * Math.PI) / 180;
-      const u = ((t % H.badge.hopPeriod) / H.badge.hopPeriod);
-      bandS.visible = u > H.badge.bandFrom && u < H.badge.bandTo;
-      bandS.x = lerp(-H.badge.bandX, H.badge.bandX, (u - H.badge.bandFrom) / H.badge.bandLen);
-      bandS.width = H.hero.band.w;
-      bandS.height = H.hero.band.h;
-      bandS.alpha = H.hero.band.alpha;
+      this.badgeSheen.tick(t);
     } });
     const inner = new Container();
-    inner.addChild(body, bandS, this.badgeText, star, this.badgeTag);
+    inner.addChild(body, this.badgeText, this.badgeTag, this.badgeSheen, star);
     inner.pivot.set(H.badge.bodyW * (H.badge.pivotX - 0.5), H.badge.bodyH * (H.badge.pivotY - 0.5));
     inner.position.copyFrom(inner.pivot);
     this.badgeInner = inner;
@@ -590,7 +586,7 @@ class Home implements Scene {
   private badgeInner = new Container();
   /** the ticket as the second slide's swap moves it (the hop turns `badgeInner` inside it; the badge's own tweens are the game's) */
   private badgeBox = new Container({ label: "ticketBox" });
-  /** the ticket's picture (the tutorial lights it, not the sheen band around it) */
+  /** the ticket's picture (the tutorial lights it) */
   private badgeBody!: Sprite;
   private heroK = 1;
   private badgeTag = new Container({ label: "badgeTag" });
@@ -604,14 +600,20 @@ class Home implements Scene {
     this.tagW = w;
     this.badgeTagBg.resize(w, uiLook.tag.h);
     this.badgeTagBg.position.set(-w / 2, -uiLook.tag.h / 2);
+    this.shapeTicket();
     // a wider tag reaches lower on the tilted ticket: the home keeps the plate clear of it
     if (grew && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
   private tagW = 0;
+  /** the light's shape: the ticket with its tag as it stands now */
+  private shapeTicket(): void {
+    const g = this.badgeTag, w = this.tagW * g.scale.x, h = uiLook.tag.h * g.scale.y;
+    this.badgeSheen.pic(this.badgeBody, { x: g.x - w / 2, y: g.y - h / 2, w, h });
+  }
 
   // ------------------------------------------------------------------ offer bar
   private buildOffer(): void {
-    this.offer = new OfferPlate(this.uiGlow);
+    this.offer = new OfferPlate();
     this.homeAnims.push({ el: this.offer, fn: (t) => this.offer.anim(t) });
     this.sheens.push(this.offer.sheen);
     this.syncOffer();
@@ -727,6 +729,7 @@ class Home implements Scene {
       this.tick.position.set(Math.round(x0), Math.round(y));
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
       cap.resize(colW, H.tickerBar.h);
+      this.tickSheen.box(0, 0, colW, H.tickerBar.h);
       this.tickBand = colW;
       this.tickX = Math.round(x0);
       this.tickRun.y = H.layout.ticker.midY;
@@ -802,6 +805,7 @@ class Home implements Scene {
       this.edgeTab.y = wc.y;
     }
     this.badgeTag.scale.set(this.tagK(k));
+    this.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
@@ -1018,7 +1022,7 @@ class Home implements Scene {
     }
     if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
     if (this.ui.visible) this.more.update(t, -this.page.y, -this.page.y + this.L.height);
-    if (this.ui.visible) for (const s of this.sheens) s.tick(now);
+    if (this.ui.visible) for (const s of this.sheens) s.tick(t);
     // game life
     // under an open win window the dark cover hides these anyway: switching them off keeps the full-screen layers in budget
     this.burst.alpha = q * this.under.v;

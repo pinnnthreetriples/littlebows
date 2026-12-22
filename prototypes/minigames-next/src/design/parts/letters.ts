@@ -1,4 +1,4 @@
-// Letter motions of sticker text: stamp, slam, glint, shine, surge, live (design system; every value of their look lives here).
+// Letter motions of sticker text: stamp, slam, glint, surge, live (design system; every value of their look lives here).
 import { ease, time } from "../tokens";
 
 export const lettersLook = {
@@ -37,8 +37,6 @@ export const lettersLook = {
     grow: 1.07,
     back: { duration: time.medium4, ease: ease.popStrong, at: 0.11 },
   },
-  /** a glint that repeats forever after `rest` seconds */
-  shine: { delay: 1, rest: 4, each: 0.05, lift: 2.5 },
   /** letters rise in a fast wave, over and over */
   surge: {
     repeatDelay: 0.05,

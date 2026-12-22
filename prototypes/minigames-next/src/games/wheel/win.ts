@@ -21,12 +21,14 @@ import { onFrame } from "../../core/loop";
 import { layout } from "../../core/viewport";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
-import { shine, slam, stamp } from "../../ui/pixi/letters";
+import { slam, stamp } from "../../ui/pixi/letters";
 import { getOffer, getWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig, fineStep, fineSteps } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
 import { winLook as W } from "../../design/parts/win";
+import { sheenLook } from "../../design/parts/sheen";
+import { Sheen } from "../../ui/pixi/sheen";
 import { canvasSource } from "../../ui/pixi/canvasSource";
 const LK = W.draw;
 
@@ -67,6 +69,8 @@ export class WinWindow {
   private buttons: LampButton[] = [];
   /** the discount window's rows: timer, quantity chips, prices */
   private disc: DiscountRows | null = null;
+  /** the running light over the prize's word, once it stands */
+  private valueLight: Sheen | null = null;
   private tl = gsap.timeline();
   private loops: gsap.core.Animation[] = [];
   private stops: (() => void)[] = [];
@@ -498,7 +502,7 @@ export class WinWindow {
         }, t0 + V.count.at);
         tD = t0 + Math.max(0, V.count.at + (n > 1 ? G.count : V.count.single) + V.wait.tail - V.wait.drop);
       }
-      tl.call(() => void this.loops.push(shine(v, { delay: V.shine.delay, rest: V.shine.rest, each: V.shine.each, lift: V.shine.lift })), [], tD + V.shine.at);
+      tl.call(() => void (this.valueLight = new Sheen(this.t0 + sheenLook.word).word(v)), [], tD + V.lightAt);
     } else tD = t0 + G.hold;
     const lines = (this.body as Container & { lines?: Container[] }).lines ?? [];
     const LN = M.lines;
@@ -630,6 +634,7 @@ export class WinWindow {
     this.ribbon.update(tt);
     for (const b of this.buttons) b.update(tt);
     this.disc?.update(tt);
+    this.valueLight?.tick(tt);
   }
 
   close(a: WinAction): void {

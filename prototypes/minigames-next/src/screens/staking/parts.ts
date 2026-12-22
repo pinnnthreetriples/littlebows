@@ -165,9 +165,9 @@ export function vault(onClaim: () => void, onAdd: () => void): Vault {
   pressable(plus, onAdd);
   root.addChild(plus);
   let idle = false;
-  anims.push((_, now) => {
-    if (btn) tickSmall(btn, now);
-    tickSmall(plus, now);
+  anims.push((t) => {
+    if (btn) tickSmall(btn, t);
+    tickSmall(plus, t);
   });
   const place = (): void => {
     fan.position.set(W / 2, V.rays.y);
