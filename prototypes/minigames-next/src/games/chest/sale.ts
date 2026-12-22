@@ -20,7 +20,7 @@ import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, type Sale, type SaleAction } from "../../services/api";
-import { chooseSale, getWallet } from "../../services/game";
+import { chooseSale, starsCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
@@ -121,7 +121,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
 
     // ---- the state: the server's last word, the open chests, the bar on the screen ----
     let state: Sale = { ...sale, taken: [], bought: 0 }, shown: Bar | null = start, result: Sticker | null = null;
-    let busy = false, closed = false, asking = false, armed = false;
+    let busy = false, waiting = false, closed = false, asking = false, armed = false;
     const looked = new Set<number>(), opened = new Set<number>();
     // until a chest is bought they only wait (loops and tweens; an opening chest moves by its own clock)
     const stopWaiting = setWaiting(() => opened.size === 0 && fx.count === 0);
@@ -158,7 +158,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
 
     async function act(action: SaleAction, chest: number | null = null): Promise<void> {
       const ready = action === "one" ? state.state !== "done" && chest !== null && !opened.has(chest) : action === "rest" ? state.state === "rest" : state.state === "held";
-      if (busy || closed || asking || !ready) return;
+      if (busy || waiting || closed || asking || !ready) return;
       busy = true;
       haptic("press");
       settle();
@@ -179,7 +179,16 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       if (!short) return;
       // the top-up sheet says how many are missing; the purchase goes on once the stars are there
       await openTopup(short);
-      if (!closed && getWallet().stars >= short) void act(action, chest);
+      if (closed) return;
+      // the paid stars are on their way: nothing else is bought meanwhile (the button is dim), the cross still works
+      const pay = shown?.prices ? shown.lamps[shown.lamps.length - 1] : null;
+      waiting = true;
+      pay?.setOff(true);
+      const come = await starsCome(short);
+      waiting = false;
+      if (closed) return;
+      pay?.setOff(false);
+      if (come) void act(action, chest);
     }
 
     /** the server's answer: the chests it sold open with their pieces (their prices go), the ribbon names it, the way on comes */

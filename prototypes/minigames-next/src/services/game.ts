@@ -424,13 +424,24 @@ export async function resync(): Promise<boolean> {
 }
 
 /** Re-reads the wallet until `changed` (the server settles a payment late): 8 times over ~15 s (old watchBalance). */
-export async function watchWallet(changed: () => boolean): Promise<boolean> {
-  for (let i = 0; i < 8; i++) {
-    await new Promise<void>((r) => setTimeout(r, i ? 2000 : 800));
-    await refresh().catch(() => undefined);
-    if (changed()) return true;
-  }
-  return false;
+export function watchWallet(changed: () => boolean): Promise<boolean> {
+  const run = async (): Promise<boolean> => {
+    for (let i = 0; i < 8; i++) {
+      await new Promise<void>((r) => setTimeout(r, i ? 2000 : 800));
+      await refresh().catch(() => undefined);
+      if (changed()) return true;
+    }
+    return false;
+  };
+  const mine = run().finally(() => void (watching === mine && (watching = null)));
+  return (watching = mine);
+}
+let watching: Promise<boolean> | null = null;
+/** After the top-up sheet: are there `need` stars? A payment made there shows in the wallet a moment after the sheet has
+ * gone, so its watch is waited for; with none (closed, CryptoBot) the answer comes at once. */
+export async function starsCome(need: number): Promise<boolean> {
+  if (wallet.stars < need) await watching;
+  return wallet.stars >= need;
 }
 
 /** Back from the background, back on the home, or every 45 s there: the confirmed numbers are read again (another

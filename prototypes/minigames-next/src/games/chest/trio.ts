@@ -15,7 +15,7 @@ import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, type ChestAnswer, type Chests } from "../../services/api";
-import { chooseChests, getWallet, onWallet } from "../../services/game";
+import { chooseChests, getWallet, onWallet, starsCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
@@ -229,12 +229,20 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         if (restState === "taken") run(() => takeShow());
         else run(() => restGone());
       } catch (e) {
-        taking = false;
         if (e instanceof ApiError && e.code === "no_stars") {
           await openTopup(info.price);
-          if (getWallet().stars >= info.price) void takeRest();
+          if (closed) return;
+          // the paid stars are on their way: a second tap waits with them (the button is dim)
+          const pay = offered?.all;
+          pay?.setOff(true);
+          const come = await starsCome(info.price);
+          taking = false;
+          if (closed) return;
+          pay?.setOff(false);
+          if (come) void takeRest();
           return;
         }
+        taking = false;
         noticeError(e);
       }
     }
