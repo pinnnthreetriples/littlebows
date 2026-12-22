@@ -63,7 +63,7 @@ export class Sale {
   readonly crownLights = new Container({ label: "crownLights" });
   private readonly sign = new Container({ label: "sign" });
   private title!: Word;
-  private sold!: Word;
+  private soldWord!: Word;
   private readonly percent = new Digits("rl_dw", 3);
   private readonly now = new Container();
   private readonly lines: Record<string, Word> = {};
@@ -85,6 +85,8 @@ export class Sale {
   private tall = 1;
   private done: ((bought: number) => void) | null = null;
   on = false;
+  /** «КУПЛЕНО» stands, or is on its way */
+  sold = false;
   constructor(private readonly h: SaleHost) {
     this.back.anchor.set(0);
     this.floor.anchor.set(0);
@@ -95,7 +97,7 @@ export class Sale {
     this.far.addChild(this.back, this.floor, this.light, this.wheel);
     this.glows.eventMode = "none";
     this.bought = new Bought(h);
-    this.root.addChild(this.far, this.bought.rays, this.show, this.glows, this.bought);
+    this.root.addChild(this.far, this.bought.rays, this.show, this.glows);
     this.root.visible = this.crown.visible = this.crownLights.visible = false;
   }
   private get left(): number {
@@ -132,7 +134,7 @@ export class Sale {
       () => void this.only.addChild(word(words.only, "head", N.plate)),
       () => {
         this.now.addChild(this.only);
-        this.show.addChild(this.now, this.bar);
+        this.show.addChild(this.bought, this.now, this.bar);
         this.crossButton();
       },
       () => this.button("all", words.takeAll, () => void this.buy()),
@@ -178,16 +180,16 @@ export class Sale {
       this.motes.push({ s, x: Math.random() * STAGE, d: Math.random() });
       this.glows.addChild(s);
     }
-    this.glows.addChild(this.podiumLamps);
+    this.glows.addChild(this.podiumLamps, this.bought.flash);
   }
   private board(): void {
     const S = C.sign, [w, h] = reelsLook.size.rl_sc_sign;
     this.title = word(words.sale, "big", undefined, S.titleK);
     this.title.y = this.percent.y = S.glassY - h / 2;
-    this.sold = word(words.boughtSign, "big", undefined, S.titleK);
-    this.sold.y = this.title.y;
-    this.sold.scale.set(S.titleK);
-    this.sign.addChild(spr("rl_sc_sign"), this.title, this.percent, this.sold);
+    this.soldWord = word(words.boughtSign, "big", undefined, S.titleK);
+    this.soldWord.y = this.title.y;
+    this.soldWord.scale.set(S.titleK);
+    this.sign.addChild(spr("rl_sc_sign"), this.title, this.percent, this.soldWord);
     this.lamps(S.lamps.map(([x, y]) => [x - w / 2, y - h / 2] as const), S.lampK, this.crownLights);
     this.sign.scale.set(S.k);
     this.crownLights.scale.set(S.k);
@@ -428,6 +430,7 @@ export class Sale {
       this.busy = false;
       return;
     }
+    this.sold = true;
     haptic("win");
     const { acts } = this.h, T = C.take, G = C.gone, L = C.bought, chests = want.map((i) => this.chests[i]);
     acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
@@ -461,10 +464,10 @@ export class Sale {
       this.percent.scale.y = ONE.y;
       this.swung = 0;
       burst(sparks, S.x, S.y, C.bangs, S.thudW);
-    }).fromTo(this.sold.scale, { y: 0 }, { y: S.titleK, duration: s * 2, ease: ease.popStrong, immediateRender: false });
+    }).fromTo(this.soldWord.scale, { y: 0 }, { y: S.titleK, duration: s * 2, ease: ease.popStrong, immediateRender: false });
   }
   private name(bought: boolean): void {
-    this.sold.visible = bought;
+    this.soldWord.visible = bought;
     this.title.visible = this.percent.visible = !bought;
   }
   /** the stage as it is with the videos bought, or as it was before */
@@ -474,7 +477,9 @@ export class Sale {
     this.light.tint = bought ? C.bought.tint : C.light.tint;
     this.wheel.tint = bought ? C.bought.wheel : C.wheel.tint;
     this.cross.visible = !bought;
-    if (!bought) this.bought.hide();
+    if (bought) return;
+    this.sold = false;
+    this.bought.hide();
   }
   /** «ЕЩЁ 2»: back to the chests that are left, at the same price */
   private again(): void {

@@ -47,11 +47,12 @@ export class Bought extends Container {
   /** behind the podium: the wheel of light */
   readonly rays = new Container({ label: "rays" });
   /** in the podium's window */
-  readonly purse = new Line(6, B.purse.k, B.purse.room);
-  private readonly paid = new Line(4, B.paid.k, B.paid.room);
+  readonly purse = new Line(B.purse.most, B.purse.k, B.purse.room);
+  private readonly paid = new Line(B.paid.most, B.paid.k, B.paid.room);
   private readonly prize = new Container({ label: "prize" });
   private readonly count = new Digits("rl_dw", 2);
-  private readonly flash: Sprite;
+  /** it lies with the other lights: one draw call for all of them */
+  readonly flash: Sprite;
   private readonly shade: Sprite;
   private readonly roll = new Roll();
   private k = 1;
@@ -80,7 +81,7 @@ export class Bought extends Container {
     const shade = spr("rl_shade", B.count.x, B.count.y, B.count.shade);
     this.prize.addChild(spr("rl_sc_video"), shade, this.count);
     this.shade = shade;
-    this.addChild(this.paid, this.prize, this.flash);
+    this.addChild(this.paid, this.prize);
     this.hide();
   }
   steps(): (() => void)[] {
@@ -95,6 +96,7 @@ export class Bought extends Container {
   }
   hide(): void {
     this.visible = this.rays.visible = this.purse.visible = false;
+    this.flash.alpha = 0;
   }
 
   /** The balance runs from `had` down by `price`. */

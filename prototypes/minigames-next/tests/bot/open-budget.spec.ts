@@ -152,7 +152,7 @@ async function reelsScene(page: Page, first: number): Promise<void> {
   await settle(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
-async function reelsShow(page: Page, first: number, flag: "catch" | "big", spans: number): Promise<Cost> {
+async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film", spans: number): Promise<Cost> {
   await reelsScene(page, first);
   const alone = await draws(page);
   await markAtOpening(page, 1, "", `reels.${flag}`);
@@ -230,7 +230,21 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, 3 * SPAN);
     return { open, over: (await draws(page)) - alone };
   },
+  "reels-bought": async (page) => {
+    await reelsScene(page, 2);
+    const alone = await draws(page);
+    await tapLabel(page, "gem");
+    await expect.poll(async () => (await reels(page))!.sale, { timeout: 60_000 }).toBe(true);
+    await page.waitForTimeout(5000);
+    await markAtOpening(page, 1, "", "reels.bought");
+    await tapLabel(page, "all");
+    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+    const open = await take(page, 4 * SPAN);
+    return { open, over: open.drawsMax - alone };
+  },
   "reels-catch": (page) => reelsShow(page, 0, "catch", 4),
+  // the lens, the premiere, the choice nobody makes, the smoke
+  "reels-film": (page) => reelsShow(page, 1, "film", 13),
   "reels-big": (page) => reelsShow(page, 5, "big", 4),
   "room-window": async (page) => {
     await nearRoom(page, false, true);

@@ -444,7 +444,7 @@ export class Machine {
     await wind.handsOff();
     desk.sleep(true);
     this.settle();
-    const fate = await film.show(reels[1].row(line.path[1]), this.stage.deskY + R.field.floor);
+    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
     desk.sleep(false);

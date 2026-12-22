@@ -2,7 +2,7 @@
 // not here yet, so the reels are open in the demo alone and the written results come one after another.
 import type { Sym } from "../design/parts/reels";
 import { ApiError, DEMO, dev } from "./api";
-import { demoKeys, demoTry, getWallet, moveOut, videoUnit } from "./game";
+import { demoKeys, demoPay, demoTry, getWallet, moveOut, videoUnit } from "./game";
 
 /** `path`: the line's row (from the top) on each reel; `n`: how many of its symbols from the left are alike */
 export interface ReelsLine { path: readonly number[]; n: number }
@@ -68,6 +68,6 @@ export const reelsVideo = (): number => videoUnit() || DEMO_VIDEO;
 /** Videos bought at the won price; false: not enough stars. */
 export async function reelsBuy(price: number): Promise<boolean> {
   if (getWallet().stars < price) return false;
-  moveOut(-price);
+  demoPay(price);
   return true;
 }

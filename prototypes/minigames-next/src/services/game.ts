@@ -66,6 +66,12 @@ export function moveOut(delta: number): void {
   wallet.stars = wallet.play + wallet.out;
   emit();
 }
+/** Stars paid in the demo for what the server does not sell yet. */
+export function demoPay(n: number): void {
+  if (!DEMO) return;
+  spend(n);
+  emit();
+}
 /** The demo's checks set the keys (the home's slide wakes or falls asleep); nothing outside the demo. */
 export function demoKeys(n: number): void {
   if (!DEMO) return;

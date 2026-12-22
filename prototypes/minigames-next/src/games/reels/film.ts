@@ -5,15 +5,16 @@ import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { ease } from "../../design/tokens";
-import { clamp01, lerp, outQuad } from "../../fx/curves";
+import { clamp01 } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import { Card, cardAhead } from "./card";
 import { Digits } from "./digits";
 import { bake, burst, down, middle, round, spr, tapRing } from "./parts";
+import { Premiere } from "./premiere";
 import type { Cell } from "./reel";
 
-const F = reelsLook.film, M = F.medal, S = F.swipe, STAGE = reelsLook.stage.w, W = F.w + 2 * F.rim, H = F.h + 2 * F.rim;
+const F = reelsLook.film, M = F.medal, S = F.swipe, STAGE = reelsLook.stage.w, H = F.h + 2 * F.rim;
 export type Fate = "keep" | "sell" | "gone";
 type Side = -1 | 1;
 interface Medal { box: Container; glow: Sprite; arrow: Sprite; home: number }
@@ -74,14 +75,11 @@ export class Film extends Container {
   private readonly digit = new Digits("rl_dl", 1);
   private readonly sides: Record<Side, Medal>;
   private readonly hand: Sprite;
-  private readonly key: Sprite;
   private mid = { x: 0, y: 0 };
   private left = 0;
   private shown = 0;
-  /** the time of the trick; under 0: none */
-  private trick = -1;
-  private readonly blast: Sprite;
-  private readonly hoop: Sprite;
+  /** how it comes and how it goes */
+  private readonly play: Premiere;
   /** the choice is open: the seconds run, the finger counts */
   private open = false;
   private from: { x: number; id: number } | null = null;
@@ -94,29 +92,33 @@ export class Film extends Container {
   private lesson: gsap.core.Timeline | null = null;
   private way: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; key: () => void }) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; key: () => void; shake: (y: number, s: number) => void }) {
     super({ label: "film" });
     this.halo = spr("rl_glow");
     this.halo.tint = F.halo.tint;
     this.sides = { [-1]: this.medal(-1), 1: this.medal(1) } as Record<Side, Medal>;
     this.clock.addChild(middle(clockTex()), this.digit);
-    this.clock.y = -H / 2 + 4;
+    this.clock.y = -F.clock.y;
     this.screen.addChild(this.card, this.clock);
     this.hand = spr("hd_hand", 0, 0, F.hand.k);
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
-    this.key = spr("nt_key");
-    this.blast = spr("rl_glow");
-    this.blast.tint = F.trick.flash.tint;
-    this.hoop = middle(tapRing());
-    this.blast.blendMode = this.hoop.blendMode = "add";
-    this.blast.visible = this.hoop.visible = false;
-    this.addChild(this.halo, this.screen, this.sides[-1].box, this.sides[1].box, this.key, this.hand, this.blast, this.hoop);
+    this.play = new Premiere({
+      sparks: h.sparks, flakes: h.flakes, shake: h.shake, key: h.key, screen: this.screen, card: this.card, settled: () => this.offer(), over: (f) => {
+        this.visible = false;
+        this.card.peek.stop();
+        this.done?.(f);
+      },
+    });
+    this.addChild(this.play.back, this.halo, this.screen, this.sides[-1].box, this.sides[1].box, this.hand, this.play.lens, this.play.front);
     this.eventMode = "static";
     this.on("pointerdown", this.press);
     this.on("globalpointermove", this.move);
     this.on("pointerup", this.lift);
     this.on("pointerupoutside", this.lift);
     this.visible = false;
+  }
+  steps(): (() => void)[] {
+    return this.play.steps();
   }
   static ahead(): (() => void)[] {
     return [...cardAhead(), () => void tapRing(), () => void medalTex(-1), () => void medalTex(1), () => void tickTex(), () => void arrowTex(), () => void clockTex()];
@@ -145,65 +147,58 @@ export class Film extends Container {
     this.shown = n;
   }
 
-  /** Opens over the cell; `floor`: where the console begins. Resolves with what became of the video. */
-  show(cell: Cell, floor: number): Promise<Fate> {
-    const { acts, sparks } = this.h, reach = F.w / 2 + F.rim + F.reach, edge = reach + F.side;
-    const x = Math.max(edge, Math.min(STAGE - edge, cell.x)), y = Math.max(reelsLook.top + F.topGap + H / 2, Math.min(floor - H / 2 - F.floorGap, cell.y));
+  /** The show, then the choice at the place of the middle one of the winning `cells`; `floor`: where the console begins. Resolves with what became of the video. */
+  show(cells: readonly Cell[], floor: number): Promise<Fate> {
+    const cell = cells[1], top = reelsLook.top, edge = F.w / 2 + F.rim + F.reach + F.side;
+    const x = Math.max(edge, Math.min(STAGE - edge, cell.x)), y = Math.max(top + F.topGap + H / 2, Math.min(floor - H / 2 - F.floorGap, cell.y));
     this.mid = { x, y };
-    this.hitArea = new Rectangle(0, reelsLook.top, STAGE, floor - reelsLook.top);
+    this.hitArea = new Rectangle(0, top, STAGE, floor - top);
     this.left = F.think;
-    this.trick = -1;
     this.moved = this.shift = 0;
     this.from = null;
     this.number(F.think);
     this.digit.tint = 0xffffff; // not-look: no tint
-    this.key.visible = this.hand.visible = false;
-    this.screen.visible = this.clock.visible = this.visible = true;
-    this.screen.position.set(cell.x, cell.y);
-    this.screen.rotation = 0;
-    const small = F.from / W;
-    this.screen.scale.set(small, F.flat);
-    this.clock.scale.set(0);
-    this.halo.position.set(cell.x, cell.y);
-    this.halo.scale.set(F.halo.from);
-    this.halo.alpha = 0;
+    this.hand.visible = this.clock.visible = this.halo.visible = false;
+    this.visible = true;
     this.card.turn(0);
-    this.card.peek.play();
+    for (const k of [-1, 1] as const) this.sides[k].box.visible = false;
+    this.play.begin(cells, this.mid, top, floor);
+    for (const c of cells) c.hide();
+    return new Promise((done) => (this.done = done));
+  }
+  /** it has come to its place: the clock and the two medals come up */
+  private offer(): void {
+    const { x, y } = this.mid, tl = (this.way = this.h.acts.line()), reach = F.w / 2 + F.rim + F.reach;
+    this.clock.visible = this.halo.visible = true;
+    this.clock.scale.set(0);
+    this.halo.position.set(x, y);
+    this.halo.scale.set(F.halo.w, F.halo.h);
+    this.halo.alpha = 0;
+    tl.to(this.halo, { alpha: F.halo.a, duration: F.haloS }, 0).to(this.clock.scale, { ...ONE, duration: F.sideS, ease: ease.popStrong }, 0);
+    burst(this.h.sparks, x, y, F.bang);
+    haptic("land");
     for (const k of [-1, 1] as const) {
       const m = this.sides[k];
       m.home = x + k * reach;
+      m.box.visible = m.arrow.visible = true;
       m.box.position.set(x + (k * F.w) / 2, y);
       m.box.scale.set(0);
       m.box.alpha = 1;
-      m.box.rotation = 0;
       m.glow.alpha = 0;
-      m.arrow.visible = true;
       m.arrow.x = k * (M.r + M.arrow.x);
-    }
-    cell.hide();
-    burst(sparks, cell.x, cell.y, F.bangs.open);
-    const T = F.comeS, tl = (this.way = acts.line());
-    tl.to(this.screen.scale, { y: small, duration: F.openS, ease: ease.popStrong }, 0)
-      .to(this.halo, { alpha: F.halo.a, duration: F.haloS }, 0)
-      .to(this.screen, { x, y, duration: T, ease: ease.outStrong }, F.comeAt)
-      .to(this.screen.scale, { ...ONE, duration: T, ease: ease.pop }, F.comeAt)
-      .to(this.halo, { x, y, duration: T }, F.comeAt)
-      .to(this.halo.scale, { x: F.halo.w, y: F.halo.h, duration: T }, F.comeAt)
-      .to(this.clock.scale, { ...ONE, duration: F.sideS, ease: ease.popStrong }, F.sideAt);
-    for (const k of [-1, 1] as const) {
-      tl.to(this.sides[k].box, { x: this.sides[k].home, duration: F.sideS, ease: ease.pop }, F.sideAt);
-      tl.to(this.sides[k].box.scale, { ...ONE, duration: F.sideS, ease: ease.pop }, F.sideAt);
+      tl.to(m.box, { x: m.home, duration: F.sideS, ease: ease.pop }, 0);
+      tl.to(m.box.scale, { ...ONE, duration: F.sideS, ease: ease.pop }, 0);
     }
     tl.add(() => {
       this.open = true;
       this.teach();
     }, F.ready);
-    return new Promise((done) => (this.done = done));
   }
 
   // ---- the finger ----
   private press = (e: FederatedPointerEvent): void => {
     const p = e.getLocalPosition(this);
+    this.play.hurry();
     if (!this.open || this.from || p.x < S.edge) return;
     this.unlearn();
     this.moved = this.speed = 0;
@@ -277,8 +272,8 @@ export class Film extends Container {
   // ---- the time ----
   step(dt: number): void {
     if (!this.visible) return;
-    this.card.peek.step(dt);
-    if (this.trick >= 0) this.conjure(dt);
+    this.card.step(dt);
+    this.play.step(dt);
     if (!this.open) return;
     this.left -= dt;
     const n = Math.max(1, Math.ceil(this.left));
@@ -304,96 +299,16 @@ export class Film extends Container {
     this.way?.kill();
     this.clock.visible = false;
     const side = f === "gone" ? 0 : f === "keep" ? -1 : 1;
-    this.h.acts.to(this.halo, { alpha: 0, duration: F.haloS, overwrite: true });
-    for (const k of [-1, 1] as const) if (k !== side) this.h.acts.to(this.sides[k].box, { alpha: 0, duration: F.leaveS, overwrite: "auto" });
+    const { acts, sparks } = this.h, m = side && this.sides[side as Side], Q = F.chosen;
+    acts.to(this.halo, { alpha: 0, duration: F.haloS, overwrite: true });
+    for (const k of [-1, 1] as const) acts.to(this.sides[k].box, { alpha: 0, duration: F.leaveS, delay: k === side ? Q.s : 0, overwrite: "auto" });
     haptic(side ? "win" : "press");
-    if (side) void this.into(side, f);
-    else this.vanish();
-  }
-  /** the medal of that side swallows the screen */
-  private async into(side: Side, f: Fate): Promise<void> {
-    const { acts, sparks } = this.h, m = this.sides[side], I = F.into;
-    this.shift = this.moved;
-    acts.to(this, { shift: side * S.far, duration: I.leanS, ease: ease.out, overwrite: true, onUpdate: () => this.lean(this.shift) });
-    acts.to(this.screen, { x: m.home, rotation: side * I.turn, duration: I.s, delay: I.at, ease: ease.in });
-    await acts.end(acts.to(this.screen.scale, { x: I.k, y: I.k, duration: I.s, delay: I.at, ease: ease.in, overwrite: true }));
-    this.screen.visible = false;
-    this.card.peek.stop();
-    burst(sparks, m.home, this.mid.y, F.bangs.into);
-    acts.fromTo(m.box.scale, { x: I.pop, y: I.pop }, { x: I.stay, y: I.stay, duration: I.s, ease: ease.popStrong, overwrite: true });
-    m.arrow.visible = false;
-    if (side < 0) {
-      const K = F.keep;
-      await acts.end(acts.to(m.box, { x: K.x, rotation: K.turn, duration: K.s, delay: K.at, ease: ease.windup }));
-      return this.finish(f, K.stay);
+    if (m) {
+      m.glow.alpha = 1;
+      m.arrow.visible = false;
+      acts.to(m.box.scale, { x: Q.pop, y: Q.pop, duration: Q.s, ease: ease.popStrong, overwrite: true });
+      burst(sparks, m.box.x, m.box.y, F.bang);
     }
-    const E = F.sell, key = this.key;
-    key.visible = true;
-    key.position.set(m.home, this.mid.y);
-    key.scale.set(E.key * E.from);
-    key.rotation = E.turn;
-    acts.to(m.box, { alpha: 0, duration: F.leaveS, delay: F.leaveS, overwrite: "auto" });
-    await acts.end(acts.line()
-      .to(key.scale, { x: E.key, y: E.key, duration: E.inS, ease: ease.popStrong }, 0)
-      .to(key, { rotation: 0, duration: E.inS, ease: ease.popStrong }, 0)
-      .to(key, { x: E.x, y: E.y, duration: E.s, ease: ease.in }, E.at)
-      .to(key.scale, { x: E.key * E.k, y: E.key * E.k, duration: E.s, ease: ease.in }, E.at));
-    key.visible = false;
-    this.h.key();
-    return this.finish(f, E.stay);
-  }
-  /** nobody chose: the card turns over and over, shrinks and is gone */
-  private vanish(): void {
-    this.trick = 0;
-  }
-  private conjure(dt: number): void {
-    const T = F.trick, was = this.trick;
-    this.trick += dt;
-    const t = this.trick, u = clamp01((t - T.breath) / T.s), k = u ** T.power, breath = Math.sin(clamp01(t / T.breath) * (Math.PI / 2));
-    this.card.turn(k * T.turns * Math.PI * 2);
-    this.screen.scale.set(lerp(1 + T.swell * breath, T.k, k));
-    this.screen.position.set(this.mid.x, this.mid.y - T.up * u);
-    this.screen.rotation = T.tilt * k;
-    const gone = t - T.breath - T.s, L = T.flash, R = T.ring;
-    if (gone < 0) return;
-    if (was - T.breath - T.s < 0) this.poof();
-    const f = clamp01(gone / L.s), r = clamp01(gone / R.s);
-    this.blast.scale.set(lerp(L.from, L.k, outQuad(f)));
-    this.blast.alpha = 1 - f;
-    this.hoop.scale.set(lerp(R.from, R.to, outQuad(r)));
-    this.hoop.alpha = R.a * (1 - r);
-    if (gone < T.stay) return;
-    this.trick = -1;
-    this.blast.visible = this.hoop.visible = false;
-    void this.finish("gone", 0);
-  }
-  /** the moment it is gone: smoke, stars, sparks */
-  private poof(): void {
-    const { smoke: M, stars: S, sparks } = F.trick, { x } = this.mid, y = this.mid.y - F.trick.up, e = this.h.flakes;
-    this.screen.visible = false;
-    this.card.peek.stop();
-    haptic("big");
-    for (const s of [this.blast, this.hoop]) {
-      s.visible = true;
-      s.position.set(x, y);
-    }
-    for (let i = 0; i < M.n; i++) {
-      const a = (i / M.n) * Math.PI * 2, v = M.v * (0.4 + Math.random()); // not-look: a share of the look's speed
-      e.add({
-        art: M.art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vr: (Math.random() - 0.5) * M.turn, size: lerp(M.size, M.sizeMax, Math.random()), life: M.life * (0.5 + Math.random() / 2),
-        grow: M.grow, alpha: M.alpha, fade: M.fade, tint: M.colors[i % M.colors.length],
-      });
-    }
-    for (let i = 0; i < S.n; i++) {
-      const a = Math.random() * Math.PI * 2, v = S.v * (0.5 + Math.random() / 2);
-      e.add({ art: S.art, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - S.lift, g: S.g, size: lerp(S.size, S.sizeMax, Math.random()), life: S.life * (0.5 + Math.random() / 2) });
-    }
-    burst(this.h.sparks, x, y, sparks);
-  }
-  private async finish(f: Fate, stay: number): Promise<void> {
-    await this.h.acts.wait(stay);
-    this.visible = false;
-    this.card.peek.stop();
-    this.done?.(f);
+    this.play.leave(f);
   }
 }

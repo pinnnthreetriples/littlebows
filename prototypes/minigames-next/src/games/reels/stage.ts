@@ -240,14 +240,14 @@ export class Stage {
     this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
-    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, key: on.key });
+    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, key: on.key, shake: (y, s) => this.shake(y, s) });
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.wind.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
+    return [...this.wind.steps(), ...this.film.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
   }
   /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch */
   place(h: number, foot: number, over: number): void {
