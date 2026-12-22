@@ -15,7 +15,7 @@ export const videoLook = {
   edge: { from: 0.6, to: 1.3, stops: [[0, "rgba(255,24,48,0)"], [1, "rgba(255,24,48,.42)"]] as Stops },
   back: { a: 0.75, k: 18, rays: { r: 640, a: 0.26, turn: 0.35 }, beams: { k: 3.1, a: 0.85, turn: 0.22, breath: 0.07, hz: 5 } },
   /** a blow: the flash over the field, the flare, the rings, how the reels jump */
-  blow: { flash: { a: 0.34, s: 0.26 }, flare: { from: 0.6, to: 3.4, s: 0.6, turn: 0.6 }, hoop: { from: 0.3, to: 7, s: 0.6, lag: 0.1, a: 1 }, shake: { y: 16, s: 0.5 }, streaks: 20 },
+  blow: { flash: { a: 0.34, s: 0.26 }, flare: { from: 0.6, to: 3.4, s: 0.6, turn: 0.6 }, hoop: { from: 0.3, to: 7, s: 0.6, lag: 0.1, a: 0.75 }, shake: { y: 16, s: 0.5 }, streaks: 20 },
   coin: { r: 190, spread: 1.5, v: 700, vMax: 1750, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 54, sizeMax: 118, life: 1.7, fade: 4 },
   /** what a blow does to the symbols round it: a wave runs through them, each is thrown away from it and swings back */
   wave: { push: 62, turn: 0.0028, speed: 2600, hz: 15, damp: 5.2 },
@@ -33,14 +33,14 @@ export const videoLook = {
   /** the clappers of the line fly into the middle one, it lifts its arm, snaps it (`at`) */
   clap: {
     most: 4, k0: 0.464, k: 0.62, fly: 0.42, lag: 0.04, arc: 90, ghost: 0.85, pop: 0.18, popS: 0.3, turn: 0.35, snap: 0.62, at: 0.74, gotS: 0.24,
-    lean: -0.12, squash: 0.06, power: 0.8, dust: 14, coins: 10, charge: [0.02, 0.2, 0.38], pull: 9, trail: { n: 2, size: 0.4, v: 170, r: 55 }, arm: { ax: 0.126, ay: 0.644, x: -206, y: -155, body: 70, open: -0.3, up: -0.72 },
+    lean: -0.12, squash: 0.06, power: 0.8, dust: 14, coins: 10, charge: [0.02, 0.2, 0.38], pull: 9, shiver: 0.035, shiverHz: 62, trail: { n: 2, size: 0.4, v: 170, r: 55 }, arm: { ax: 0.126, ay: 0.644, x: -206, y: -155, body: 70, open: -0.3, up: -0.72 },
   },
   /** the pictures: `frame` one of them tall; `open`: how far from the middle the window shows them; how they smear as they run; the gold rule between them */
   strip: { frame: 732, open: 366, rows: 4, stride: 5, stretch: 0.35, rule: { h: 14, color: 0xffc64d } },
   spare: { n: 5, fps: 0.9 },
   /** the clapper turns over in `turnS` into the window; `frames` pictures run by in it for `s` s from the clap, slower and slower by `pow` */
   run: {
-    turnS: 0.95, turns: 1.5, soft: 1.35, out: 2.6, thin: 0.03, hop: 90, small: 0.62, near: 0.42, swell: 0.1, back: 0.35, pop: 0.2, popS: 0.55, dustV: 0.8, s: 2.1, frames: 13, pow: 2.3, fast: 14, feel: 9, signsAt: 2.1, end: 2.7,
+    turnS: 0.95, turns: 1.5, soft: 1.35, out: 2.6, thin: 0.03, hop: 90, small: 0.62, near: 0.42, swell: 0.1, back: 0.35, pop: 0.2, popS: 0.55, dustV: 0.8, s: 1.9, frames: 13, pow: 2, fast: 14, feel: 9, glow: 0.8, signsAt: 1.9, end: 2.5,
     /** it sways a little as it hangs there: rad, how quickly */
     sway: 0.2, swayHold: 0.07, swayHz: 2.6, nod: 0.6, blinks: 3, blinkS: 0.2,
   },
@@ -67,12 +67,12 @@ export const videoLook = {
   /** taken: it draws itself in and flies up into the counter, a turn on the way; there it goes out from `outAt` of the way */
   keep: {
     rise: 1.35, homeS: 0.42, windAt: 0.3, windS: 0.5, flyAt: 0.52, flyS: 0.8, arc: 380, wind: 130, pop: 0.22, popS: 0.46, squeeze: 0.12, near: 0.4, coins: 8, power: 0.5, end: 0.22, turns: 1, roll: -0.25, outAt: 0.86,
-    back: 230, trail: { n: 3, size: 0.45, v: 200, r: 60 }, comet: { arts: ["rl_glow"], vMin: 0, vMax: 60, sizeMin: 210, sizeMax: 300, lifeMin: 0.26, lifeMax: 0.36, fade: 3, g: 0, drag: 0 }, restS: 0.85,
+    back: 230, trail: { n: 3, size: 0.45, v: 200, r: 60 }, comet: { arts: ["rl_glow"], vMin: 0, vMax: 60, sizeMin: 150, sizeMax: 230, lifeMin: 0.26, lifeMax: 0.36, fade: 3, g: 0, drag: 0 }, restS: 0.85,
   },
   /** sold: it turns like a coin, quicker and quicker, and on its edge it is a key; the key hangs in the light and flies there */
   sell: {
     homeS: 0.4, spinAt: 0.2, at: 1.25, lift: 60, small: 0.8, turns: 1, pow: 1.7, goldAt: 0.6, power: 0.95, dust: 24, coins: 26, pull: 12, pullAt: 0.75,
-    bornS: 0.5, bornK: 0.75, over: 1.4, hold: 0.7, windS: 0.4, flyS: 0.7, k: 0.62, end: 0.3, rest: -0.5, sway: 0.05, breath: 5, breathHz: 4, arc: 190, wind: 60, back: 190, trail: { n: 3, size: 0.45, v: 200, r: 40 }, comet: { arts: ["rl_glow"], vMin: 0, vMax: 60, sizeMin: 170, sizeMax: 250, lifeMin: 0.26, lifeMax: 0.36, fade: 3, g: 0, drag: 0 }, restS: 0.85,
+    bornS: 0.5, bornK: 0.75, over: 1.4, hold: 0.7, windS: 0.4, flyS: 0.7, k: 0.62, end: 0.3, rest: -0.5, sway: 0.05, breath: 5, breathHz: 4, arc: 190, wind: 60, back: 190, trail: { n: 3, size: 0.45, v: 200, r: 40 }, comet: { arts: ["rl_glow"], vMin: 0, vMax: 60, sizeMin: 130, sizeMax: 200, lifeMin: 0.26, lifeMax: 0.36, fade: 3, g: 0, drag: 0 }, restS: 0.85,
   },
   /** nobody chose: the tremble grows a little more, then smoke; a puff: x, y, size, how much later, which way it turns */
   gone: {

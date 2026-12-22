@@ -36,6 +36,8 @@ export class Kit {
   private readonly fan: Sprite;
   /** a finer burst of light that turns the other way in front of the rays */
   private readonly beams = spr("rl_vd_burst");
+  /** the same, blue by itself: gold light does not take a blue colour */
+  private readonly cold = spr("rl_vs_flare");
   private readonly bloom = middle(whiteLight());
   private readonly flash = middle(Texture.WHITE);
   private readonly flare = spr("rl_vs_flare");
@@ -75,8 +77,8 @@ export class Kit {
     this.fan.setSize(LIT.rays.r * 2);
     this.halos = { [-1]: middle(whiteLight(), 0, 0, S.glow), 1: middle(whiteLight(), 0, 0, S.glow) } as Record<Side, Sprite>;
     this.signs = { [-1]: this.medal(-1), 1: this.medal(1) } as Record<Side, Container>;
-    for (const s of [this.fan, this.beams, this.bloom, this.flash, this.flare, ...this.hoops, this.edge]) s.blendMode = "add";
-    this.back.addChild(this.veil, this.fan, this.beams, this.bloom);
+    for (const s of [this.fan, this.beams, this.cold, this.bloom, this.flash, this.flare, ...this.hoops, this.edge]) s.blendMode = "add";
+    this.back.addChild(this.veil, this.fan, this.beams, this.cold, this.bloom);
     this.front.addChild(this.signs[-1], this.signs[1]);
     this.over.addChild(this.flare, ...this.hoops, this.flash);
     this.back.eventMode = this.over.eventMode = "none";
@@ -142,11 +144,12 @@ export class Kit {
     this.fan.position.set(x, y);
     this.bloom.position.set(x, y);
     this.beams.position.set(x, y);
+    this.cold.position.set(x, y);
   }
   /** what is left of the light, too weak to be seen, goes at once: a draw call less under the blow */
   snuff(): void {
-    this.lit = this.half.light = 0;
-    this.bloom.visible = false;
+    this.lit = this.half.light = this.fanned = this.half.fan = 0;
+    this.bloom.visible = this.fan.visible = this.beams.visible = this.cold.visible = false;
   }
   /** the red of the last seconds */
   danger(a: number): void {
@@ -165,12 +168,18 @@ export class Kit {
     this.fanned = lerp(this.fanned, m.fan, u);
     this.color = mixTint(this.color, to.color, u);
     this.bloom.visible = this.lit > few;
-    this.fan.visible = this.beams.visible = this.fanned > few;
+    // how blue the light is
+    const blue = clamp01(((this.color & 255) - (this.color >> 16)) / 255); // not-look: its channels
+    this.fan.visible = this.fanned > few;
+    this.beams.visible = this.fan.visible && blue < 1;
+    this.cold.visible = this.fan.visible && blue > 0;
     this.fan.tint = this.bloom.tint = this.color;
     this.bloom.alpha = LIT.a * this.lit;
     this.fan.alpha = LIT.rays.a * this.fanned;
-    this.beams.alpha = LIT.beams.a * this.fanned;
+    this.beams.alpha = LIT.beams.a * this.fanned * (1 - blue);
+    this.cold.alpha = LIT.beams.a * this.fanned * blue;
     this.beams.tint = this.color;
+    this.cold.scale.copyFrom(this.beams.scale);
     this.beams.scale.set(LIT.beams.k * (1 + LIT.beams.breath * Math.sin(this.clock * LIT.beams.hz)));
     this.bloom.scale.set(LIT.k * this.k);
   }
@@ -244,7 +253,7 @@ export class Kit {
     this.eye(dt);
     this.swing(dt);
     this.fan.rotation = this.clock * LIT.rays.turn;
-    this.beams.rotation = -this.clock * LIT.beams.turn;
+    this.cold.rotation = this.beams.rotation = -this.clock * LIT.beams.turn;
     if (this.blow < 0) return;
     this.blow += dt;
     const u = clamp01(this.blow / B.flash.s), f = clamp01(this.blow / B.flare.s);

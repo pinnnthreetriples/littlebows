@@ -125,7 +125,8 @@ export class Show extends Container {
   leave(f: Fate): void {
     this.t = this.was = 0;
     this.act = f;
-    this.setChildIndex(this.kit.over, this.children.length - 1);
+    // taken, the blow comes while the window stands: its light stays by the lamps' (one draw call)
+    if (f !== "keep") this.setChildIndex(this.kit.over, this.children.length - 1);
   }
   private at(at: number): boolean {
     return this.was < at && this.t >= at;
@@ -151,15 +152,16 @@ export class Show extends Container {
     kit.dark(V.veil.a);
     this.clap(t);
     // the clapper turns over, on its back is the window
+    // the window is here: the blows' light goes under the dial and the medals, to the lamps'
+    if (!front && !this.world.visible) this.setChildIndex(kit.over, this.getChildIndex(this.crown));
     this.clapper.visible = front;
     this.world.visible = this.strip.visible = this.crown.visible = !front;
     if (front) this.clapper.scale.x *= Math.max(R.thin, Math.cos(a));
     if (s <= 0) {
-      kit.light(smooth(0, C.at, t), N.gold, kit.mid.x, kit.mid.y);
+      const come = smooth(0, C.at, t);
+      kit.light(come, N.gold, kit.mid.x, kit.mid.y, come);
       return false;
     }
-    // the window is here: the blows' light goes under the dial and the medals, to the lamps'
-    if (this.at(C.at + R.turnS / 4)) this.setChildIndex(kit.over, this.getChildIndex(this.crown));
     const q = s - R.s, pull = Math.pow(clamp01(s / R.s), R.pow), stop = bell(Math.sqrt(clamp01(q / R.popS))) ** 2;
     const size = lerp(R.small, 1, smooth(0, 1, u)) + R.near * hump(u) + R.swell * pull * (1 - smooth(0, R.back, q)) + R.pop * stop;
     // it comes at the player, turns, and sways as it hangs there; nearer and nearer to the stop
@@ -173,7 +175,7 @@ export class Show extends Container {
     window.lamps(pose, 1, 1, 0, 2 * blink, 1, lerp(1, G.lamps.chase.hold, smooth(0, R.back, q)), this.clock);
     this.dial.hang(pose);
     this.dial.show(1, 1, 0, 0);
-    kit.light(1 + stop, N.gold, kit.mid.x, kit.mid.y, 1);
+    kit.light(1 + stop + R.glow * pull * (1 - smooth(0, R.back, q)), N.gold, kit.mid.x, kit.mid.y, 1);
     this.glitter();
     if (this.at(C.at + R.s)) {
       kit.bang(kit.mid.x, kit.mid.y, G.power, N.gold, G.coins);
@@ -230,7 +232,8 @@ export class Show extends Container {
     const home = this.at0[MID] ?? kit.mid, lift = smooth(0, C.snap, t), snap = inCubic((t - C.snap) / (C.at - C.snap)), got = hump((t - C.fly) / C.gotS), hit = hump((t - C.at) / C.gotS), k = lerp(C.k0, C.k, lift);
     c.position.set(lerp(home.x, x, lift), lerp(home.y, y, lift));
     c.scale.set(k * (1 + C.squash * (hit + got)), k * (1 + C.squash * (got - hit)));
-    c.rotation = C.lean * (lift - smooth(0, 1, snap));
+    // it shivers with what is drawn into it, more and more to the clap
+    c.rotation = C.lean * (lift - smooth(0, 1, snap)) + C.shiver * smooth(C.fly, C.snap, t) * (1 - snap) * Math.sin(t * C.shiverHz);
     this.arm.rotation = lerp(lerp(C.arm.open, C.arm.up, lift), 0, snap);
     for (const at of C.charge) if (this.at(at)) kit.gather(x, y, C.pull);
     if (this.at(C.fly)) haptic("press");
