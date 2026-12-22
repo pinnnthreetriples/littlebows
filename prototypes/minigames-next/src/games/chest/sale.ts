@@ -19,10 +19,9 @@ import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
-import { ApiError, isRetryable, wording, type Sale, type SaleAction } from "../../services/api";
-import { shortOpened } from "../../services/events";
+import { ApiError, isRetryable, type Sale, type SaleAction } from "../../services/api";
 import { chooseSale, getWallet } from "../../services/game";
-import { toast } from "../../ui/dom/toast";
+import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
@@ -170,7 +169,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       } catch (e) {
         if (e instanceof ApiError && e.code === "no_stars") short = sale.unit * (action === "one" ? 1 : count - state.bought);
         else {
-          toast(wording(e));
+          noticeError(e);
           // a refusal (the chests are gone): the way on
           if (!isRetryable(e) && !closed) run(() => over());
         }
@@ -178,11 +177,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
         busy = false;
       }
       if (!short) return;
-      // at the top: the top-up sheet rises from the bottom right after it; the purchase goes on once the stars are there
-      const n = Math.max(1, short - getWallet().stars);
-      shortOpened("stars", n);
-      toast(tk("trio.needStars", { n }), "top");
-      await openTopup();
+      // the top-up sheet says how many are missing; the purchase goes on once the stars are there
+      await openTopup(short);
       if (!closed && getWallet().stars >= short) void act(action, chest);
     }
 
@@ -253,7 +249,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     /** the chests are gone (the server's time ran out, or a refusal): said, and the way on */
     function over(): void {
       state = { ...state, state: "done" };
-      toast(tk("trio.restGone"));
+      notice("alert", tk("trio.restGone"));
       disarm();
       const ways = makeExits(lay, false, finish, finish);
       show({ bar: ways.ways, lamps: ways.lamps }, gsap.timeline());

@@ -196,7 +196,7 @@ const ar: Messages = {
   "trio.toChat": "سيصل الفيديو إلى الدردشة",
   "trio.toChatAll": "ستصل 3 فيديوهات إلى الدردشة",
   "trio.sold": "+1 مفتاح للغرفة السرية",
-  "trio.needStars": "ينقصك {n} ★ — اشحن رصيدك",
+  "trio.needStars": "ينقصك {n} ★",
   "trio.doneOne": "فيديوك",
   "trio.doneAll": "كلها لك",
   "trio.doneKey": "المفتاح لك",

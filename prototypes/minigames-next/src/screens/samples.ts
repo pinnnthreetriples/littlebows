@@ -5,7 +5,6 @@
 import { Container } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { haptic, inClient } from "../core/telegram";
-import { wording } from "../services/api";
 import { ownerTools } from "../services/owner";
 import { toGame } from "../services/reload";
 import { session, toChat } from "../services/session";
@@ -15,7 +14,7 @@ import { pageHead } from "../ui/dom/pageHead";
 import { installSamplesStyles } from "../ui/dom/samplesStyles";
 import { button, openSheet, ui } from "../ui/dom/sheet";
 import { installDomStyles } from "../ui/dom/styles";
-import { toast } from "../ui/dom/toast";
+import { noticeError } from "../ui/notice";
 
 /** What the owner's file adds to the page. */
 export interface SampleTools {
@@ -32,7 +31,7 @@ async function watch(asked: Sample): Promise<void> {
   try {
     s = await freshSample(asked);
   } catch (e) {
-    return toast(wording(e));
+    return noticeError(e);
   }
   const body = el("div", "sm-view");
   const video = el("video");

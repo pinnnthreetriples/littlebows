@@ -196,7 +196,7 @@ const uk: Messages = {
   "trio.toChat": "Відео прийде в чат",
   "trio.toChatAll": "3 відео прийдуть у чат",
   "trio.sold": "+1 ключ для таємної кімнати",
-  "trio.needStars": "Бракує {n} ★ — поповни рахунок",
+  "trio.needStars": "Бракує {n} ★",
   "trio.doneOne": "ТВОЄ ВІДЕО",
   "trio.doneAll": "УСІ ТВОЇ",
   "trio.doneKey": "КЛЮЧ ТВІЙ",

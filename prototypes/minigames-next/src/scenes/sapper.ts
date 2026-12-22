@@ -30,12 +30,12 @@ import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
-import { ApiError, variant, wording } from "../services/api";
+import { ApiError, variant } from "../services/api";
 import { applyWin, chooseSale, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { markIntroDone, sapperIntroWanted, sapperRulesWanted } from "../services/intro";
 import { sapperPlay, type SapperPlay } from "../services/sapper";
-import { toast } from "../ui/dom/toast";
+import { noticeError } from "../ui/notice";
 import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
 import { pressable, sharpPic } from "../ui/pixi/kit";
@@ -140,7 +140,8 @@ class Sapper implements Scene {
     this.tearDown(); // he came back before the last visit was cleared (a deck stood open then)
     this.build();
     almostLetters(getWallet().price);
-    this.rulesQ = [];
+    // the prizes' plates first: drawn in the queue's last step, they went to the graphics card in the frame «КАК ИГРАТЬ» rises in (CI 2026-12-22)
+    this.rulesQ = [() => void this.board.ready()];
     rulesAhead(this.rulesQ);
   }
 
@@ -156,7 +157,7 @@ class Sapper implements Scene {
     this.winLayer = new Container({ label: "winLayer" });
     // the owner chose the open stage (2026-12-18); `?sapBg` in the demo still shows the others
     const bg = variant("sapBg", L.chosen.bg, L.bgs.length), bgLook = bg ? L.bgs[bg - 1] : undefined;
-    this.board = new Board({ shown: () => Math.min(1, this.s), shade: this.dim }, (h) => {
+    this.board = new Board({ shown: () => this.s, shade: this.dim }, (h) => {
       this.stir();
       if (telegramOnly()) {
         void openTelegramOnly("spin");
@@ -379,7 +380,7 @@ class Sapper implements Scene {
       else void openShop();
     } else if (code !== "busy") {
       if (!(e instanceof ApiError)) console.error(e);
-      toast(wording(e));
+      noticeError(e);
     }
     // the server may have decided and only the answer was lost: the numbers are read again, and a deck it holds opens
     if (e instanceof ApiError && code !== "busy") void resync().then((waits) => (waits ? this.resume() : undefined));
@@ -398,7 +399,7 @@ class Sapper implements Scene {
   private async finish(p: SapperPlay): Promise<void> {
     // the game ended at its first hat: the lesson has nothing more to show
     if (this.coach?.waiting) this.coach.opened(true);
-    const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish(p.result.prize);
+    const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish();
     const { act, drop } = await this.showWin(p, at);
     if (act === "open") await this.showDeck(p.result.prize, drop);
     else if (p.result.prize.kind === "discount" && saleOf(last(), p.result.prize)) void chooseSale("skip", null).catch(() => undefined);
@@ -449,7 +450,7 @@ class Sapper implements Scene {
     } catch (e) {
       // the deck still waits on the server: the home, or the next look at it, opens it again
       console.error(e);
-      toast(wording(e));
+      noticeError(e);
     } finally {
       this.deck = false;
       if (!gone) setTeleScene(ID);

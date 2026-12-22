@@ -196,7 +196,7 @@ const tr: Messages = {
   "trio.toChat": "Video sohbete gelecek",
   "trio.toChatAll": "3 video sohbete gelecek",
   "trio.sold": "Gizli oda için +1 anahtar",
-  "trio.needStars": "{n} ★ eksik — bakiyeni yükle",
+  "trio.needStars": "{n} ★ eksik",
   "trio.doneOne": "VİDEON SENİN",
   "trio.doneAll": "HEPSİ SENİN",
   "trio.doneKey": "ANAHTAR SENİN",

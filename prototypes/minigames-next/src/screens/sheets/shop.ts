@@ -10,7 +10,6 @@ import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
 import { buyTries, getWallet, methods, packs } from "../../services/game";
 import { num } from "../../services/i18n";
-import { toast } from "../../ui/dom/toast";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
 import { uiLook } from "../../design/parts/ui";
 import { pic } from "../../ui/pixi/kit";
@@ -19,7 +18,7 @@ import { Price } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { DEMO } from "../../services/api";
 import { Sheet } from "./base";
-import { pay, payCrypto, refuse, tk } from "./flows";
+import { paid, pay, payCrypto, refuse, tk } from "./flows";
 import { payTap } from "./payChoice";
 import { check, note } from "./parts";
 
@@ -166,13 +165,13 @@ export async function openShop(): Promise<void> {
     try {
       const r = await buyTries(p.count, method);
       if (!r.url) {
-        toast(tk("shop.paid")); // demo: the wallet already changed
+        paid("tries"); // demo: the wallet already changed
         s.close();
       } else if (method === "stars") {
-        // no number in the toast: the server may not have counted the payment yet
-        if (await pay(r.url, () => getWallet().tries > was, tk("shop.paid"), tk("shop.cryptoLater"))) s.close();
+        // no number on the plate: the server may not have counted the payment yet
+        if (await pay(r.url, () => getWallet().tries > was, "tries")) s.close();
       } else {
-        payCrypto(r.url, tk("shop.cryptoLater"));
+        payCrypto(r.url, "tries");
         s.close();
       }
     } catch (e) {

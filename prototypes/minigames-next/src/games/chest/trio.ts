@@ -14,9 +14,9 @@ import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
-import { ApiError, isRetryable, wording, type ChestAnswer, type Chests } from "../../services/api";
+import { ApiError, isRetryable, type ChestAnswer, type Chests } from "../../services/api";
 import { chooseChests, getWallet, onWallet } from "../../services/game";
-import { toast } from "../../ui/dom/toast";
+import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
@@ -31,14 +31,6 @@ import { bigKey, buttons, chests as makeChests, exits as makeExits, offer as mak
 import { demoPeek, dropPieces } from "./peek";
 import { TrioPeek } from "./trioPeek";
 import { peekLook } from "../../design/parts/peek";
-import { shortOpened } from "../../services/events";
-
-/** «не хватает звёзд» for the chests: the toast, and the analytics' short_open */
-function shortOfStars(price: number): void {
-  const n = Math.max(1, price - getWallet().stars);
-  shortOpened("stars", n);
-  toast(tk("trio.needStars", { n }), "top");
-}
 
 const L = trioLook.layout, M = trioLook.motion, O = M.open, PK = peekLook.trio;
 type Action = "one" | "all" | "sell";
@@ -134,14 +126,12 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       } catch (e) {
         if (e instanceof ApiError && e.code === "no_stars") {
           wantAll = true;
-          // at the top: the top-up sheet rises from the bottom right after it
-          shortOfStars(info.price);
           busy = false;
-          await openTopup();
+          await openTopup(info.price);
           if (getWallet().stars >= info.price && !decided) void act("all", null);
           return;
         }
-        toast(wording(e));
+        noticeError(e);
         // a refusal of the server (the time to choose ran out: the first video went to the chat) ends the screen
         if (!isRetryable(e)) {
           decided = true;
@@ -241,12 +231,11 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       } catch (e) {
         taking = false;
         if (e instanceof ApiError && e.code === "no_stars") {
-          shortOfStars(info.price);
-          await openTopup();
+          await openTopup(info.price);
           if (getWallet().stars >= info.price) void takeRest();
           return;
         }
-        toast(wording(e));
+        noticeError(e);
       }
     }
     function takeShow(): void {
@@ -267,7 +256,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     /** the offer stood too long (the server gave the two back): said, and the way on */
     function restGone(): void {
-      toast(tk("trio.restGone"));
+      notice("alert", tk("trio.restGone"));
       if (offered) gsap.to(offered.bar, { alpha: 0, duration: time.medium3, ease: ease.in, onComplete: () => void (offered!.bar.visible = false) });
       exits(false);
     }
