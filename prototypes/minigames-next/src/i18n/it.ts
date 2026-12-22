@@ -187,6 +187,7 @@ const it: Messages = {
   "intro.go": "ANDIAMO",
   "intro.wheel": "Gira la ruota e vinci video. Vendi un video e ricevi una *chiave* per la stanza dove si sorteggiano le *stelle*.",
   "intro.next": "AVANTI",
+  "intro.tap": "La *stanza segreta*, dove puoi vincere _stelle_. Tocca qui!",
   "intro.room": "La stanza segreta. In palio solo *stelle*. Si entra con la *chiave*: la ricevi per un video venduto.",
   "intro.ok": "CAPITO",
   "trio.title": "SCEGLI UN FORZIERE",

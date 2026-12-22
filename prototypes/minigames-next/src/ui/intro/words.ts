@@ -5,6 +5,7 @@
 // most a width, every line from the block's reading edge (left, right for Arabic), with the same space between all words;
 // the block sits in the middle, so the room at its two sides is the same.
 // One label per run of a word, so every language's own letters and the screen's pixel density work as everywhere else.
+import gsap from "gsap";
 import { Container, Graphics } from "pixi.js";
 import { introLook } from "../../design/parts/intro";
 import { palette, touch } from "../../design/tokens";
@@ -53,22 +54,22 @@ export function wordsOf(src: string): Word[] {
 
 /** `links`: which of the pieces are a link's */
 type Run = { pieces: Label[]; links: boolean[]; w: number; glued: boolean };
-type Para = { num: Label | null; words: Run[] };
+/** `box` holds all of a paragraph; `under`: the lines under its links' words */
+type Para = { num: Label | null; words: Run[]; box: Container; under: Graphics };
 type Line = { words: Run[]; w: number };
 
 export class Words extends Container {
   private paras: Para[] = [];
   private rtl: boolean;
-  /** the lines under the links' words */
-  private under = new Graphics();
   constructor(text: string, onLink?: () => void) {
     super({ label: "words" });
-    this.addChild(this.under);
     this.rtl = isRtlText(text);
     for (const src of text.split("\n")) {
       const m = NUM.exec(src);
       const num = m ? label(m[1], "hot") : null;
-      if (num) this.addChild(num);
+      const box = new Container({ label: "para" }), under = new Graphics();
+      box.addChild(under);
+      if (num) box.addChild(num);
       const words: Run[] = [];
       for (const w of wordsOf(m ? src.slice(m[0].length) : src)) {
         const pieces = w.pieces.map((p) => {
@@ -81,10 +82,28 @@ export class Words extends Container {
           return l;
         });
         words.push({ pieces, links: w.pieces.map((p) => p.link), w: pieces.reduce((s, l) => s + l.textWidth, 0), glued: w.glued });
-        this.addChild(...pieces);
+        box.addChild(...pieces);
       }
-      if (words.length) this.paras.push({ num, words });
+      if (words.length) this.paras.push({ num, words, box, under });
+      this.addChild(box);
     }
+  }
+
+  /** how many paragraphs it has */
+  get count(): number {
+    return this.paras.length;
+  }
+  /** Lights paragraph `i`: the others go to `rest` (opacity), in `duration` s. A link
+   *  answers only in a lit paragraph. */
+  focus(i: number, rest: number, duration: number): void {
+    this.paras.forEach((p, j) => {
+      p.box.eventMode = j === i ? "passive" : "none";
+      gsap.to(p.box, { alpha: j === i ? 1 : rest, duration, overwrite: true });
+    });
+  }
+  /** its motion stops (before it is destroyed) */
+  still(): void {
+    for (const p of this.paras) gsap.killTweensOf(p.box);
   }
 
   /** the words in lines of at most `maxW`; glued words go to a line together */
@@ -112,7 +131,7 @@ export class Words extends Container {
   }
 
   /** puts a line's words from `x` (its reading start) on the line whose middle is `y` */
-  private put(ln: Line, x: number, y: number): void {
+  private put(under: Graphics, ln: Line, x: number, y: number): void {
     // a link's line runs under its pieces, and on through the space to a next word that goes on with the link
     const uy = y + SIZE * L.link.below;
     ln.words.forEach((w, i) => {
@@ -122,7 +141,7 @@ export class Words extends Container {
         const reach = on && last && ln.words[i + 1]?.links[0] ? GAP : 0;
         if (this.rtl) px -= p.textWidth;
         p.position.set(px, y);
-        if (on) this.under.rect(this.rtl ? px - reach : px, uy, p.textWidth + reach, L.link.thick);
+        if (on) under.rect(this.rtl ? px - reach : px, uy, p.textWidth + reach, L.link.thick);
         if (!this.rtl) px += p.textWidth;
       });
       x = this.rtl ? x - w.w - GAP : x + w.w + GAP;
@@ -143,17 +162,17 @@ export class Words extends Container {
     });
     const widest = Math.max(0, ...laid.flatMap(({ ind, lines }) => lines.map((l) => ind + l.w)));
     const start = (-dir * widest) / 2;
-    this.under.clear();
     let y = 0;
     laid.forEach(({ p, ind, lines }, i) => {
       if (i) y += LINE * L.para;
       if (p.num) p.num.position.set(this.rtl ? start - p.num.textWidth : start, y + LINE / 2);
+      p.under.clear();
       for (const ln of lines) {
-        this.put(ln, start + dir * ind, y + LINE / 2);
+        this.put(p.under, ln, start + dir * ind, y + LINE / 2);
         y += LINE;
       }
+      p.under.fill(palette[L.link.color]);
     });
-    this.under.fill(palette[L.link.color]);
     return { w: widest, h: y };
   }
 }

@@ -1,14 +1,18 @@
 // The welcome window of the tutorial's first step: the stars on top, the ribbon with the greeting laid over the top edge of
 // the gold panel, the big line, the words and the button. On a wide, low window it goes in two columns.
+// The words are a list read point by point: one is lit, the round arrow leads to the next, the button comes with the last.
 // It lays itself out for the screen it is given and shrinks to fit (never under its own minimum scale).
+import gsap from "gsap";
 import { Container } from "pixi.js";
 import { openStarsRules } from "../../core/telegram";
 import { introLook } from "../../design/parts/intro";
 import { uiLook } from "../../design/parts/ui";
 import { panel, type Frame } from "../pixi/frames";
+import { pic, pressable } from "../pixi/kit";
 import { LampButton } from "../pixi/lampButton";
 import { Ribbon } from "../pixi/ribbon";
-import { letterSize, measure, Sticker } from "../pixi/sticker";
+import { isRtlText, letterSize, measure, Sticker } from "../pixi/sticker";
+import { grey, TAU } from "../../fx/curves";
 import { Stars } from "./stars";
 import { Words } from "./words";
 
@@ -28,6 +32,13 @@ export class Welcome extends Container {
   private frame: Frame | null = null;
   private body: Words;
   private button: LampButton;
+  /** the arrow to the next point; its picture breathes inside it */
+  private arrow = new Container({ label: "introArrow" });
+  private arrowPic = new Container({ label: "arrowPic" });
+  /** the window's own brightness while the list is read; it lifts with the last point */
+  private lamp: { k: number } = { k: V.points.shade };
+  /** the lit point of the list, from 0 */
+  point = -1;
   private bigLines: Sticker[] = [];
   /** everything laid out at scale 1 sits in here; the window scales and centres it */
   private comp = new Container({ label: "welcomeComp" });
@@ -39,7 +50,43 @@ export class Welcome extends Container {
     this.ribbon = new Ribbon(text.title, "legend");
     this.body = new Words(text.body, openStarsRules);
     this.button = new LampButton(text.go, V.button.w, { onTap: onGo });
+    const face = pic("bt_next", V.points.size);
+    if (isRtlText(text.body)) face.scale.x *= -1;
+    this.arrowPic.addChild(face);
+    this.arrow.addChild(this.arrowPic);
+    pressable(this.arrow, () => this.nextPoint());
+    this.button.alpha = 0;
+    this.button.visible = false;
     this.addChild(this.comp);
+    this.nextPoint(0);
+  }
+
+  /** the window stands in the shade until the last point; the list and what leads on stay out of it */
+  private shade(): void {
+    const c = grey(this.lamp.k);
+    this.ribbon.tint = this.stars.tint = c;
+    if (this.frame) this.frame.tint = c;
+    for (const l of this.bigLines) l.tint = c;
+  }
+
+  /** the next point of the list is lit; with the last one the button takes the arrow's place. The arrow answers every tap
+   *  at once (owner 2026-12-22: a tap lost to a pause felt broken); the button when it has come, so a tap meant for the arrow
+   *  does not close the window */
+  private nextPoint(fade: number = V.points.fade): void {
+    const P = V.points, last = ++this.point >= this.body.count - 1, go = this.button;
+    this.body.focus(this.point, last ? 1 : P.rest, fade);
+    if (!last) return;
+    this.arrow.eventMode = go.eventMode = "none";
+    go.visible = true;
+    gsap.to(this.lamp, { k: 1, duration: fade, onUpdate: () => this.shade() });
+    gsap.to(go, { alpha: 1, duration: fade, onComplete: () => void (go.eventMode = "static") });
+    gsap.to(this.arrow, { alpha: 0, duration: fade, onComplete: () => void (this.arrow.visible = false) });
+  }
+
+  /** its motion stops (before it is destroyed) */
+  still(): void {
+    this.body.still();
+    gsap.killTweensOf([this.lamp, this.arrow, this.arrow.scale, this.button]);
   }
 
   /** Lays the window out for a `W` × `H` screen, between `top` and `bottom`, `m` from the sides; scales and centres it. */
@@ -119,18 +166,21 @@ export class Welcome extends Container {
     this.body.position.set(xR, y);
     y += text.h + V.body.gap;
     this.button.position.set(xR, y + this.button.h / 2);
+    this.arrow.position.copyFrom(this.button.position);
     const rightEnd = y + this.button.h;
     const bottom = Math.max(wide ? leftEnd : 0, rightEnd) + V.padB;
     this.bottom = bottom;
     this.frame?.destroy({ children: true });
     this.frame = panel(panelW, bottom - panelTop);
     this.frame.position.set(-panelW / 2, panelTop);
-    comp.addChild(this.frame, this.stars, this.ribbon, ...bigLines, this.body, this.button);
+    comp.addChild(this.frame, this.stars, this.ribbon, ...bigLines, this.body, this.button, this.arrow);
+    this.shade();
   }
 
   update(dt: number, t: number): void {
     this.stars.update(dt, t);
     this.ribbon.update(t);
     this.button.update(t);
+    this.arrowPic.scale.set(1 + V.points.breath * Math.sin((t / V.points.period) * TAU)); // not-look: a breath around its own size
   }
 }

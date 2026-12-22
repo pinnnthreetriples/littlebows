@@ -187,6 +187,7 @@ const de: Messages = {
   "intro.go": "LOS GEHT'S",
   "intro.wheel": "Dreh das Rad und gewinne Videos. Verkaufe ein Video und erhalte einen *Schlüssel* für den Raum, in dem *Sterne* verlost werden.",
   "intro.next": "WEITER",
+  "intro.tap": "Der *geheime Raum*, in dem du _Sterne_ gewinnen kannst. Tippe hier!",
   "intro.room": "Der geheime Raum. Es stehen nur *Sterne* auf dem Spiel. Eintritt mit *Schlüssel*: den gibt es für ein verkauftes Video.",
   "intro.ok": "VERSTANDEN",
   "trio.title": "WÄHLE EINE TRUHE",

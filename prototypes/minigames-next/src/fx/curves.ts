@@ -57,3 +57,18 @@ export const sprungRest = (m: Spring, eps = LK.springEps): number => m.backT + M
 /** How many times finer a picture's part can really be baked: `k` asked, but the art has `artPx` pixels for the
  *  `bakedPx` the part takes at its own size, and past that a bigger piece only costs memory. Never under 1. */
 export const fineCap = (k: number, artPx: number, bakedPx: number): number => Math.max(1, Math.min(k, artPx / bakedPx));
+
+// colours as 0xRRGGBB numbers, mixed by channel in plain arithmetic: these run every frame of the home's slide (a Color object
+// per call made garbage the collector then stopped the frames for)
+const BYTE = 255;
+const chan = (k: number): number => Math.round(Math.min(1, Math.max(0, k)) * BYTE);
+/** a brightness 0..1 as a tint */
+export const grey = (k: number): number => {
+  const v = chan(k);
+  return (v << 16) | (v << 8) | v; // not-look: channel shifts
+};
+/** two colours mixed, `u` of the second */
+export const mixTint = (a: number, b: number, u: number): number => {
+  const ch = (sh: number): number => Math.round(lerp((a >> sh) & BYTE, (b >> sh) & BYTE, u));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0); // not-look: channel shifts
+};
