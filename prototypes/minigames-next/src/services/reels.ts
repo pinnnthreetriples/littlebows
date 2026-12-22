@@ -71,3 +71,5 @@ export async function reelsBuy(price: number): Promise<boolean> {
   demoPay(price);
   return true;
 }
+/** `?video=2` in the demo: a won video always comes with its second show; else the four come one after another */
+export const reelsShow = (): number => Number(dev("video")) || 0;

@@ -136,24 +136,24 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
 interface ReelsReport { quiet: boolean; sale: boolean; film: boolean; catch: boolean; big: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
-async function reelsHome(page: Page, first: number): Promise<void> {
+async function reelsHome(page: Page, first: number, video = 1): Promise<void> {
   test.setTimeout(300_000);
   await install(page);
   await installTelegram(page);
-  await page.goto(`${await demo()}?demo&tr=20&bal=1240&reels=${first}`);
+  await page.goto(`${await demo()}?demo&tr=20&bal=1240&reels=${first}&video=${video}`);
   await home(page);
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
 }
-async function reelsScene(page: Page, first: number): Promise<void> {
-  await reelsHome(page, first);
+async function reelsScene(page: Page, first: number, video = 1): Promise<void> {
+  await reelsHome(page, first, video);
   await tapLabel(page, "reels_sq");
   await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
   await settle(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
-async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film", spans: number): Promise<Cost> {
-  await reelsScene(page, first);
+async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film", spans: number, video = 1): Promise<Cost> {
+  await reelsScene(page, first, video);
   const alone = await draws(page);
   await markAtOpening(page, 1, "", `reels.${flag}`);
   await tapLabel(page, "gem");
@@ -243,8 +243,11 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     return { open, over: open.drawsMax - alone };
   },
   "reels-catch": (page) => reelsShow(page, 0, "catch", 4),
-  // the film over the field, the window, the choice nobody makes, the smoke
-  "reels-film": (page) => reelsShow(page, 1, "film", 13),
+  // each of the four shows: the way in, the choice nobody makes, the smoke
+  "reels-film": (page) => reelsShow(page, 1, "film", 14),
+  "reels-film-2": (page) => reelsShow(page, 1, "film", 14, 2),
+  "reels-film-3": (page) => reelsShow(page, 1, "film", 14, 3),
+  "reels-film-4": (page) => reelsShow(page, 1, "film", 14, 4),
   "reels-big": (page) => reelsShow(page, 5, "big", 4),
   "room-window": async (page) => {
     await nearRoom(page, false, true);

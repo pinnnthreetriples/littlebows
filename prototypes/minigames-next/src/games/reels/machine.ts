@@ -20,6 +20,8 @@ export interface MachineHost {
   acts: Acts;
   start: ReelsPlay["grid"];
   wallet: () => { stars: number; tries: number };
+  /** always this show of a won video (1..4), 0: one after another */
+  video: number;
   play: () => Promise<ReelsPlay>;
   failed: (e: unknown) => void;
   paid: (stars: number) => void;
@@ -69,7 +71,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), key: () => h.fate("sell"), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => i === R.cols.length - 1 && this.relax(), tense: () => this.strain(), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), key: () => h.fate("sell"), buy: h.buy, balance: () => h.wallet().stars, video: h.video, hit: (i) => i === R.cols.length - 1 && this.relax(), tense: () => this.strain(), hurry: () => this.nudge(),
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
@@ -444,7 +446,7 @@ export class Machine {
     await wind.handsOff();
     desk.sleep(true);
     this.settle();
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), this.stage.deskY + R.field.floor);
+    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), reels, this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
     desk.sleep(false);

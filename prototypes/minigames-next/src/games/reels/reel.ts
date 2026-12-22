@@ -152,6 +152,10 @@ export class Reel {
   private more(upTo: number): void {
     while (this.made < upTo) this.tape[++this.made % RING] = any();
   }
+  /** a square of its silk */
+  get silk(): Texture {
+    return this.silks[0].texture;
+  }
   /** `r`: 0 is the top row */
   row(r: number): Cell {
     return this.cells[ROWS - r];

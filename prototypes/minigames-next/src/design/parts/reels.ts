@@ -27,7 +27,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_beam: [128, 256], rl_sc_video: [570, 560],
-  rl_vs_tape: [900, 746], rl_vs_tape_b: [900, 746], rl_vs_film: [207, 250], rl_vs_window: [560, 499], rl_vs_dial: [400, 400], rl_vs_keep: [500, 500], rl_vs_sell: [500, 500], rl_vs_gear: [500, 500], rl_vs_clamp: [500, 473], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
+  rl_vs_dial: [400, 400], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
+  rl_mz_keep: [1170, 1755], rl_mz_sell: [1170, 1755], rl_mz_rod: [110, 907], rl_mz_frame: [1170, 1755], rl_cr_roof: [1150, 662], rl_cr_base: [1130, 415], rl_cr_pole: [300, 673], rl_cr_panel: [800, 847], rl_cr_keep: [800, 847], rl_cr_sell: [800, 847], rl_cd_back: [700, 980], rl_cd_front: [700, 980], rl_cd_keep: [300, 420], rl_cd_sell: [300, 420], rl_eg_left: [400, 1191], rl_eg_right: [400, 1191], rl_eg_body: [800, 1191], rl_eg_inl: [400, 1191], rl_eg_inr: [400, 1191], rl_eg_crown: [250, 215], rl_eg_stand: [680, 250], rl_eg_cup: [532, 33],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
@@ -262,66 +263,23 @@ export const reelsLook = {
   film: {
     /** the gold of the little frame over a chest of the discount */
     frame: { gold: [[0, "#fff0a8"], [0.25, "#f4b838"], [0.7, "#b5680f"], [1, "#f2bd48"]] as Stops },
-    /** the way everything is laid out for: the field's height; how far under its middle the video stands; a tap makes the way in so much quicker */
-    think: 6, tall: 1280, down: 26, hurry: 3,
+    /** s to choose */
+    think: 6,
     /** the pieces of the video, cut one after another: how long each is on, how much bigger than the screen it is and grows, how far it slides, the flash of a cut */
     cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
-    /** the film window: the picture's square, the film under its holes, the lights that run down behind them, the jump between two pieces, the ▶ */
-    card: {
-      w: 560, h: 499, peek: 424, low: 11, base: "#0a2a86", baseIn: 18, baseR: 30, hole: 244, edge: 0.04, far: 205,
-      run: { n: 3, w: 0.44, h: 1.1, speed: 0.55, tint: 0x5fd0ff, a: 1 }, jump: 14, flash: 0.55, flashTint: 0xbfe6ff,
-      play: { x: 152, y: -142, k: 0.42, beat: 0.1, hz: 5 },
-      back: { fill: [[0, "#1d4fd0"], [0.5, "#0f2f96"], [1, "#071a5c"]] as Stops, ring: "#f0b43a", line: 5, inset: 22, corner: 26, r: 96, star: 1.2 },
-      wash: { k: 4.6, a: 0.55 },
-    },
     /** the white light everything blue is tinted from (the reels' own glow is gold) */
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
     colors: { keep: 0x3f9bff, sell: 0xff4a63, blue: 0x4fb4ff, ice: 0xbfe6ff, gold: 0xffd27a, white: 0xffffff },
-    /** the clock: a dial over the window, a lamp out every half a second */
-    dial: { y: -262, k: 0.42, digit: 0.66, lamps: 12, r: 176, lamp: 0.62, inS: 0.34, tick: 1.12, hot: 1.3, hotAt: 2, hotTint: 0xff8a7a, tickS: 0.3 },
-    /** the film that lies across the field behind the window: it goes with the finger, the holes and all */
-    track: { k: 1.3, tile: 207, n: 7, inS: 0.42, from: 1500, tint: 0xb8c8ff, more: 1.5 },
-    /** the two plaques: they beckon in turn */
-    plaque: { x: 447, k: 0.48, icon: 0.95, key: 1.3, keyTurn: -0.6, hit: 260, glow: 6, shade: [5, 5], shadeA: 0.8, inS: 0.4, lag: 0.06, beckon: 0.08, hz: 4.2,
-      tick: { x: 112, y: 112, r: 62, in: 50, gold: "#f2b233", blue: "#1663e8", line: 17 } },
     /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone */
-    swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, turn: 0.00055, lean: 0.0005, near: 0.42, away: 0.2, fade: 0.55, backS: 0.45, tap: 24, caught: 0.16, caughtS: 0.22 },
+    swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.45, tap: 24, caughtS: 0.22 },
     hand: { k: 1.07, ax: 0.3, ay: 0.05, y: 60, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
-    choice: { k: 1.16, light: 0.42, ready: 0.3, leaveS: 0.16 },
-    veil: { color: 0x020824, a: 0.86, inS: 0.35, rest: 0.74, outS: 0.45 },
+    veil: { color: 0x020824 },
     rays: { r: 1050, a: 0.5, turn: 0.22 },
     back: { k: 2.1, a: 0.85, turn: -0.12 },
     /** a blow: the flash over the field, the flare, the rings, how the reels jump */
     blow: { flash: { a: 0.55, s: 0.24 }, flare: { from: 0.5, to: 2.5, s: 0.46, turn: 0.5 }, hoop: { from: 0.3, to: 4.6, s: 0.5, lag: 0.12, a: 0.95 }, shake: { y: 34, s: 0.5 } },
     dust: { arts: ["rl_vs_flare", "rl_star", "rl_vs_flare", "rl_gear_g"], tints: [0xbfe6ff, 0xffffff, 0x7fc4ff, 0xffffff], v: 1150, up: 380, g: 560, drag: 1.7, flip: 5, flipMax: 13, sway: 60, size: 26, sizeMax: 60, life: 2.1, fade: 2 },
-    smoke: { up: 60, g: -90, drag: 3.2, turn: 1.6, size: 260, sizeMax: 480, life: 1.5, grow: 0.8, alpha: 0.75, fade: 1.3, tints: [0x9cc8ff, 0xffffff, 0x5f9cff] },
-    /** the way in: the won pictures leap up out of the field; a film runs down over it like a fifth reel, brakes, hangs on the last frame's edge, falls into it; the
-     *  window is stamped over the frame, the film tears off above and below */
-    show: {
-      icons: { n: 4, lag: 0.06, hopS: 0.2, hop: 1.35, s: 0.3, up: 1500, k: 0.85, sparks: { n: 2, size: 0.6, v: 160 } },
-      tape: { w: 900, pitch: 746, drum: 0.51, bend: 1.4, narrow: 0.3, shade: { color: "6,10,40", a: 0.88, mid: 0.24 }, rows: 6, slots: 4, first: -1.35, stop: 11, picture: 1.14, smearV: 5.5, smearA: 0.85 },
-      at: { run: 0.38, runS: 0.75, brakeS: 0.95, hang: 0.4, hangS: 0.24, fallS: 0.13, creep: 0.05, shiver: 0.006, shiverHz: 70 },
-      gears: { x: 545, k: 0.86, from: 420, inS: 0.35, outS: 0.3, r: 215, sparks: { n: 2, size: 0.6, v: 380 } },
-      lines: { n: 10, w: 0.16, h: 6, v: 3400, a: 0.55, gap: 500, xs: [40, 1120, 90, 1078, 16, 1150, 130, 1040, 66, 1100] },
-      stamp: { s: 0.15, from: 2.5, k: 1.5, ring: 0.07, freq: 26, damp: 7 },
-      clamps: { k: 0.9, from: 520, grip: 66, s: 0.13, stay: 0.55, outS: 0.25 },
-      tear: { at: 0.05, s: 0.42, far: 1500 },
-      title: { w: 900, k: 1.5, y: 545, at: 0.16, s: 0.26, from: 2.4, over: 2, sparks: { n: 16, size: 0.8, v: 380 } },
-      stars: 34, sparks: { n: 40, size: 1.1, v: 1050 }, hero: 1.15, breath: 0.012, hz: 5, homeS: 0.46, dip: -0.12,
-      land: { sparks: { n: 16, size: 0.8, v: 420 }, w: 420, y: 235, shake: 12, s: 0.25 },
-    },
-    /** both choices: it draws back, shoots into its plaque, the plaque takes the blow */
-    into: { back: 46, backS: 0.13, s: 0.2, k: 0.16, spin: 0.35, pop: 1.75, popS: 0.3, power: 0.5, power2: 0.7, trackS: 0.42, track: 1700, sparks: { n: 22, size: 0.9, v: 620 }, stars: 10 },
-    /** kept: the plaque turns over like a coin, coming to the middle, and flies off to the chat */
-    keep: { x: 440, up: 90, s: 0.5, turns: 2, k: 1.9, hold: 0.24, goS: 0.4, pull: 90, toX: -330, drop: -320, end: 0.6, stay: 0.2, trail: { n: 3, size: 0.9, v: 160, r: 40 } },
-    /** sold: the film winds itself round the plaque into a coil, tighter and tighter, and leaves a key */
-    sell: {
-      coil: { tiles: 72, cut: 2, w: 104, turns: 2.6, r: 400, rIn: 90, growS: 0.3, holdS: 0.12, tightS: 0.36, spin: 9, thin: 0.35, wave: 2 }, moveS: 0.4, shrink: 0.6, light: 0.8,
-      key: 1.85, bornS: 0.36, over: 2.6, tilt: -2.4, sway: 0.09, swayHz: 9, hold: 0.62, flyS: 0.42, toX: 583, toY: 280, arc: 170, end: 0.3, whirl: 6.283, stay: 0.5,
-      sparks: { n: 26, size: 1, v: 760 }, stars: 14, trail: { n: 2, size: 0.8, v: 130, r: 24 }, land: { n: 18, size: 0.9, v: 380 },
-    },
-    /** nobody chose: the lights go out, it turns faster and faster into a line of light, the line shuts into a point and there is only smoke */
-    gone: { partS: 0.32, part: 520, spinS: 0.8, turns: 4, power: 2.4, k: 0.72, dark: 0x4a62b8, line: { w: 0.5, h: 7.5, s: 0.2, tint: 0xbfe6ff }, power2: 0.55, smoke: { n: 20, v: 900, r: 50 }, stars: 26, sparks: { n: 24, size: 0.9, v: 700 }, stay: 0.75 },
+    smoke: { v: 900, r: 50, up: 60, g: -90, drag: 3.2, turn: 1.6, size: 260, sizeMax: 480, life: 1.5, grow: 0.8, alpha: 0.75, fade: 1.3, tints: [0x9cc8ff, 0xffffff, 0x5f9cff] },
   },
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {

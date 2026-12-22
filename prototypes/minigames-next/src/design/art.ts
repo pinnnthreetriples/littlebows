@@ -14,6 +14,8 @@ const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle
 const STAGED = { sheet: "sale" };
 /** the rare video of «Барабаны»: its lens, frame and film on a sheet of their own */
 const FILMED = { sheet: "film" };
+/** the four shows of a won video, a sheet each */
+const MOSAIC = { sheet: "mosaic" }, CAROUSEL = { sheet: "carousel" }, CARDS = { sheet: "cards" }, EGG = { sheet: "egg" };
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -303,8 +305,11 @@ export const art = {
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_video: a("ic_video.png", "reels", 190, STAGED), // the big one of the bought videos
   rl_beam: a("boot_beam.webp", "reels", 128),
-  rl_vs_tape: a("rl_vs_tape.png", "reels", 300, FILMED), rl_vs_tape_b: a("rl_vs_tape_b.png", "reels", 150, FILMED), rl_vs_film: a("rl_vs_film.png", "reels", 90, FILMED), rl_vs_window: a("rl_vs_window.png", "reels", 280, FILMED), rl_vs_dial: a("rl_vs_dial.png", "reels", 60, FILMED),
-  rl_vs_keep: a("rl_vs_keep.png", "reels", 130, FILMED), rl_vs_sell: a("rl_vs_sell.png", "reels", 100, FILMED), rl_vs_gear: a("rl_vs_gear.png", "reels", 143, FILMED), rl_vs_clamp: a("rl_vs_clamp.png", "reels", 150, FILMED), rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),
+  rl_vs_dial: a("rl_vs_dial.png", "reels", 60, FILMED), rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),
+  rl_mz_keep: a("rl_mz_keep.png", "reels", 480, MOSAIC), rl_mz_sell: a("rl_mz_sell.png", "reels", 480, MOSAIC), rl_mz_rod: a("rl_mz_rod.png", "reels", 302, MOSAIC), rl_mz_frame: a("rl_mz_frame.png", "reels", 480, MOSAIC),
+  rl_cr_roof: a("rl_cr_roof.png", "reels", 390, CAROUSEL), rl_cr_base: a("rl_cr_base.png", "reels", 380, CAROUSEL), rl_cr_pole: a("rl_cr_pole.png", "reels", 224, CAROUSEL), rl_cr_panel: a("rl_cr_panel.png", "reels", 332, CAROUSEL), rl_cr_keep: a("rl_cr_keep.png", "reels", 300, CAROUSEL), rl_cr_sell: a("rl_cr_sell.png", "reels", 300, CAROUSEL),
+  rl_cd_back: a("rl_cd_back.png", "reels", 327, CARDS), rl_cd_front: a("rl_cd_front.png", "reels", 327, CARDS), rl_cd_keep: a("rl_cd_keep.png", "reels", 160, CARDS), rl_cd_sell: a("rl_cd_sell.png", "reels", 160, CARDS),
+  rl_eg_left: a("rl_eg_left.png", "reels", 355, EGG), rl_eg_right: a("rl_eg_right.png", "reels", 355, EGG), rl_eg_body: a("rl_eg_body.png", "reels", 355, EGG), rl_eg_inl: a("rl_eg_inl.png", "reels", 270, EGG), rl_eg_inr: a("rl_eg_inr.png", "reels", 270, EGG), rl_eg_crown: a("rl_eg_crown.png", "reels", 80, EGG), rl_eg_stand: a("rl_eg_stand.png", "reels", 227, EGG), rl_eg_cup: a("rl_eg_cup.png", "reels", 178, EGG),
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home

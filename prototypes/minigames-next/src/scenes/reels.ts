@@ -21,7 +21,7 @@ import { dropParts, setUnit } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsSold, reelsVideo } from "../services/reels";
+import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsShow, reelsSold, reelsVideo } from "../services/reels";
 import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
@@ -62,7 +62,7 @@ class Reels implements Scene {
     this.ground.tint = S.back;
     this.machine = new Machine({
       acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
-      wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
+      wallet: getWallet, video: reelsShow(), fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: () => void openShop(), topup: () => void openTopup(), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       staged: (on) => {
         // the cross is the way out of the discount: no arrow beside it
