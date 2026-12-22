@@ -53,10 +53,6 @@ export class Nests extends Container {
       n.prize.show(p, this.field.shown());
       haptic("tick");
     }, [], at);
-    if (this.field.still) {
-      tl.fromTo(n.prize, { alpha: 0 }, { alpha: 1, duration: T.up, immediateRender: false }, at);
-      return;
-    }
     play(tl, n.prize, T.land, at);
     this.greet(tl, at, n);
   }
@@ -74,7 +70,7 @@ export class Nests extends Container {
   }
   /** a nest of the three of a kind lights up */
   shine(tl: gsap.core.Timeline, at: number, i: number): void {
-    if (!this.field.still) play(tl, this.list[i], T.nest, at);
+    play(tl, this.list[i], T.nest, at);
     play(tl, this.list[i].ringS, T.ring, at);
   }
   private greet(tl: gsap.core.Timeline, at: number, n: Nest): void {
@@ -85,10 +81,6 @@ export class Nests extends Container {
   /** The smoke of a bomb leaves (x, y) and lands in nest `i`. */
   smoke(tl: gsap.core.Timeline, at: number, i: number, from: { x: number; y: number }): void {
     const n = this.list[i], f = this.flier, end = at + T.time, peak = Math.min(from.y, n.y) - T.lift;
-    if (this.field.still) {
-      tl.call(() => void (n.smoke.visible = true), [], at);
-      return;
-    }
     tl.call(() => {
       f.show(tex(sapperArt.smoke[i % sapperArt.smoke.length]), L.prize.size);
       f.rest();
@@ -113,7 +105,7 @@ export class Nests extends Container {
     for (const [t, k] of L.pair.beats) {
       const n = this.list[same[k]];
       if (!n) continue;
-      if (!this.field.still) play(tl, n, L.pair.nest, at + t);
+      play(tl, n, L.pair.nest, at + t);
       play(tl, n.ringS, L.pair.ring, at + t);
     }
   }

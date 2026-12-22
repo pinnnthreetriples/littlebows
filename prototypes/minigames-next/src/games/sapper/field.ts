@@ -1,6 +1,5 @@
 // What the parts of «Сапёр» share: the layers of small lights, smoke and ribbons (pools, fx/particles.ts), the scale the stage is
-// drawn at, whether the player asked for less motion, and the timelines (the scene counts them: while none runs nothing is
-// drawn anew).
+// drawn at, and the timelines (the scene counts them: while none runs nothing is drawn anew).
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
 import { palette } from "../../design/tokens";
@@ -13,8 +12,6 @@ export interface Field {
   /** lights over everything (added), and smoke, dust and ribbons under them */
   lights: Emitter;
   mist: Emitter;
-  /** less motion: no flashes, no flights, the hats change over instead of turning */
-  still: boolean;
   /** the scale of the stage on the screen (letters under 12 px grow back) */
   shown(): number;
   timeline(): gsap.core.Timeline;
@@ -23,7 +20,7 @@ export interface Field {
 const jitter = (v: number): number => (Math.random() * 2 - 1) * v;
 
 export const stars = (f: Field, x: number, y: number, n: number, kind: "stars" | "up" | "big" | "hot" | "show" = "stars"): void => {
-  if (!f.still) fly(f.lights, F[kind], x, y, n);
+  fly(f.lights, F[kind], x, y, n);
 };
 /** one light of a trail (a trail keeps its number on every quality level) */
 export const mote = (f: Field, x: number, y: number): void => fly(f.lights, F.trail, x, y, 1, { exact: true });

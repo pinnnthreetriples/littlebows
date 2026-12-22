@@ -157,7 +157,7 @@ class Sapper implements Scene {
     this.winLayer = new Container({ label: "winLayer" });
     // the owner chose the open stage (2026-12-18); `?sapBg` in the demo still shows the others
     const bg = variant("sapBg", L.chosen.bg, L.bgs.length), bgLook = bg ? L.bgs[bg - 1] : undefined;
-    this.board = new Board({ shown: () => this.s, shade: this.dim, still: false }, (h) => {
+    this.board = new Board({ shown: () => this.s, shade: this.dim }, (h) => {
       this.stir();
       if (telegramOnly()) {
         void openTelegramOnly("spin");

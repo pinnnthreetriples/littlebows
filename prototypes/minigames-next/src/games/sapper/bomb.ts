@@ -71,7 +71,6 @@ export class Bomb {
     const S = B.shake, M = B.smoke;
     hat.addChildAt(this.heat, hat.getChildIndex(hat.body));
     move(tl, this.heat, at, B.heat.in, { alpha: B.heat.alpha }, ease.out);
-    if (this.field.still) return;
     for (let i = 0; i < S.n; i++) move(tl, hat.turn, at + S.at + i * S.step, S.step, { deg: (i % 2 ? 1 : -1) * (S.deg + i * S.more), dx: (i % 2 ? 1 : -1) * S.dx }, ease.wave);
     move(tl, hat.turn, at + S.at + S.n * S.step, S.step, { deg: 0, dx: 0 }, ease.out);
     for (let i = 0; i < M.n; i++) tl.call(() => puff(this.field, hat.x + (i % 2 ? 1 : -1) * (M.x + Math.random() * M.jitter), hat.y + M.y, { i }), [], at + M.at + i * M.step);
@@ -79,7 +78,7 @@ export class Bomb {
 
   /** From the landing on: the bomb comes out, burns and blows up. Returns when the game's window may come. */
   blow(tl: gsap.core.Timeline, land: number, hat: Hat, opened: Opened, room: Room): number {
-    const O = B.out, t = land + O.at, still = this.field.still;
+    const O = B.out, t = land + O.at;
     move(tl, this.heat, land, B.heat.out, { alpha: 0 }, ease.in);
     this.body.stand(0, O.rest);
     opened.inside.addChild(this.body);
@@ -92,17 +91,17 @@ export class Bomb {
     tl.call(() => void hat.front.addChild(this.body), [], t + O.front);
     move(tl, this.body, t + O.up, O.fall, { dy: 0, dx: 0 }, ease.in);
     play(tl, this.body, O.bounces, t);
-    if (!still) tl.to(this.rig, { deg: 360, duration: O.turn, ease: ease.outStrong }, t);
+    tl.to(this.rig, { deg: 360, duration: O.turn, ease: ease.outStrong }, t);
     tl.set(this.rig, { deg: 0 }, t + O.turn);
     play(tl, this.rig, O.squash, t);
     const boom = this.burn(tl, t + B.fuse.at, room);
     this.explode(tl, boom, hat, opened, room);
-    return boom + (still ? X.stillEnd : X.end);
+    return boom + X.end;
   }
 
   /** The fuse burns down; then it is quiet. Returns the moment of the blast. */
   private burn(tl: gsap.core.Timeline, at: number, room: Room): number {
-    const F = B.fuse, still = this.field.still, time = still ? F.still : F.time, end = at + time, each = time / this.links.length;
+    const F = B.fuse, time = F.time, end = at + time, each = time / this.links.length;
     tl.set(this.flame, { alpha: 1 }, at);
     const run = { u: 0 };
     tl.to(run, {
@@ -113,17 +112,15 @@ export class Bomb {
       },
     }, at);
     this.links.forEach((l, i) => move(tl, l, at + each * (i + 1 - F.linkOut), each * F.linkOut, { alpha: 0 }, ease.in));
-    if (!still) {
-      for (let i = 0, n = Math.floor((time + B.hush.time) / F.flicker); i < n; i++) move(tl, this.flame, at + i * F.flicker, F.flicker, { sy: i % 2 ? F.low : F.tall, sx: i % 2 ? F.tall : F.low }, ease.wave);
-      for (let i = 0; i < F.sparks; i++) tl.call(() => {
-        const p = this.blast.toLocal(this.flame.getGlobalPosition());
-        stars(this.field, p.x, p.y, F.sparksEach, "up");
-      }, [], at + (time * i) / F.sparks);
-      for (let i = 0; i * F.beat < time; i++) {
-        tl.call(() => haptic("tick"), [], at + i * F.beat);
-        move(tl, this.body, at + F.beat * i + O_LAND, F.beat / 3, { k: 1 + F.beatK * (i + 1) }, ease.wave);
-        move(tl, this.body, at + F.beat * i + O_LAND + F.beat / 3, F.beat / 2, { k: 1 }, ease.wave);
-      }
+    for (let i = 0, n = Math.floor((time + B.hush.time) / F.flicker); i < n; i++) move(tl, this.flame, at + i * F.flicker, F.flicker, { sy: i % 2 ? F.low : F.tall, sx: i % 2 ? F.tall : F.low }, ease.wave);
+    for (let i = 0; i < F.sparks; i++) tl.call(() => {
+      const p = this.blast.toLocal(this.flame.getGlobalPosition());
+      stars(this.field, p.x, p.y, F.sparksEach, "up");
+    }, [], at + (time * i) / F.sparks);
+    for (let i = 0; i * F.beat < time; i++) {
+      tl.call(() => haptic("tick"), [], at + i * F.beat);
+      move(tl, this.body, at + F.beat * i + O_LAND, F.beat / 3, { k: 1 + F.beatK * (i + 1) }, ease.wave);
+      move(tl, this.body, at + F.beat * i + O_LAND + F.beat / 3, F.beat / 2, { k: 1 }, ease.wave);
     }
     // the moment of silence: the light goes low, the bomb swells
     room.shade(tl, end, L.room.shade.hush, B.hush.time / 2);
@@ -147,7 +144,7 @@ export class Bomb {
   }
 
   private explode(tl: gsap.core.Timeline, at: number, hat: Hat, opened: Opened, room: Room): void {
-    const x = hat.x, y = hat.y + B.out.rest + X.dy, still = this.field.still;
+    const x = hat.x, y = hat.y + B.out.rest + X.dy;
     tl.call(() => {
       this.reset();
       haptic("big");
@@ -156,10 +153,6 @@ export class Bomb {
     room.shade(tl, at + X.lightBack, 0, L.room.shadeOut);
     room.lamps(tl, at + X.lightBack, L.frame.lamps.rest, L.room.shadeOut);
     const cloud = (n: number) => X.cloud.slice(0, n).forEach(([size, rise, drift, life, delay, grow], i) => puff(this.field, x, y, { size, rise, drift, life, delay, grow: grow - 1, i }));
-    if (still) {
-      tl.call(() => cloud(2), [], at);
-      return;
-    }
     this.burst(tl, at, x, y);
     this.rings.forEach((r, i) => {
       const R = X.rings[i];
