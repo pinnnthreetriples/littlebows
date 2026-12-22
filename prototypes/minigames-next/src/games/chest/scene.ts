@@ -13,7 +13,7 @@ import { ease, palette, rgba, time } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
 import { deckLook } from "../../design/parts/deck";
 import { warm } from "../../core/assets";
-import { onFrame } from "../../core/loop";
+import { onFrame, setWaiting } from "../../core/loop";
 import { settings } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { D2R } from "../../fx/curves";
@@ -242,7 +242,10 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     let tapped!: () => void;
     const tapP = new Promise<void>((r) => (tapped = r));
     call(A.tapIn, () => void dark.on("pointertap", () => tapped()));
+    // while it waits, only its own loops move (the rest are tweens, or the landing's coins): the pace may rest
+    const stopWaiting = setWaiting(() => fx.count === 0);
     await Promise.race([tapP, leave]);
+    stopWaiting();
     dark.removeAllListeners();
     run(() => gsap.to(tap, { alpha: 0, duration: time.medium1, onComplete: () => void pulse.kill() }));
 
