@@ -124,6 +124,8 @@ class Room implements Scene {
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
+    // isolate the wheel's per-frame rig/light visibility toggles from the room's render list (as at home)
+    this.wheel.root.isRenderGroup = true;
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.swipeHint = new SwipeHint("nw_cuff");
     this.wheel.root.addChild(this.swipeHint);

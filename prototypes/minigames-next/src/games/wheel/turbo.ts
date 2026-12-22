@@ -501,7 +501,9 @@ export class TurboFx {
       const d = dt / 1000;
       // the button: the charge
       if (this.on) this.turboT += d;
-      this.bar.update(t, dt, { energy: S.energy, stage: S.stage });
+      // not while its meter is hidden: it flips `visible` on the button's parts, and each flip rebuilds the render list. The
+      // meter comes in from alpha 0, so this runs before the button is seen
+      if (this.meter.visible) this.bar.update(t, dt, { energy: S.energy, stage: S.stage });
       this.bar.x = S.stage >= 2 && !this.on ? T.fill.tremble.amp * Math.sin(t * T.fill.tremble.speed) : 0;
       // the turbo ends when the spin leaves it (spin.ts turns the lamps back from "turbo")
       if (this.on && this.turboT > SA.hitAt && S.lamps !== "turbo") this.cool();
