@@ -67,11 +67,9 @@ function starIcon(): Icon {
   };
 }
 
-const LINES = [[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, "room.rules.stars"]] as const;
-
 export async function openRoomRules(): Promise<void> {
   const s = await Sheet.open({ title: tk("room.title"), tone: "epic", bundles: ["room", "night"] });
-  const r = new Rules(LINES, tk("intro.next"));
+  const r = new Rules([[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, "room.rules.stars", { d: getWithdraw().days }]], tk("intro.next"));
   r.finish();
   let ok: LampButton | null = null;
   r.onGo = () => {

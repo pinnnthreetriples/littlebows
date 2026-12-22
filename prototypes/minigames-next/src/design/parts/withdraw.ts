@@ -12,13 +12,12 @@ export const withdrawLook = {
    *  0–0.5 the room darkens and a gold star falls into the middle; 0.5 it bursts, and the medallion comes out of the flash
    *  spinning as a coin; 1.0 the silver sun opens behind it and the ribbon falls on; 1.3–2.4 the lamps of its rim light one by
    *  one, a lamp a day, while the number counts with them; 2.4 the number lands, every lamp flashes; then the date and
-   *  «ПОДРОБНЕЕ» rise. It waits (`more.hold` s at most, or a tap); then the coin spins into the stars chip of the room's
-   *  header, which flashes. A tap before the wait ends it at once (after `skip` s). */
+   *  «ПОЕХАЛИ» rise. It waits for that button, however long; then the coin spins into the stars chip of the room's header,
+   *  which flashes. */
   open: {
     /** quality levels without the rays and the sparks; the medallion itself is the same on every phone */
     lite: ["lite"],
     box: { w: 372, h: 590 },
-    skip: 0.6,
     dim: { color: "ink6", alpha: 0.84, duration: time.long1 },
     /** the medallion's middle; it floats `float` px up and down */
     y: -34, float: { px: 4, period: time.loop10 },
@@ -45,9 +44,9 @@ export const withdrawLook = {
     /** glints on the gold and on the sun's rays */
     glints: [{ x: -92, y: -96, size: 44, lag: 0 }, { x: 128, y: 74, size: 36, lag: -1.3 }, { x: -146, y: 62, size: 30, lag: -2.1 }],
     ribbon: { y: -206, from: -560, at: 1.0, duration: time.xlong2, ease: ease.pop, turn: -7, scale: 0.94, sway: { deg: 1.2, period: time.loop10 } },
-    /** «ВЫВОД С 12 ЯНВАРЯ» and «ПОДРОБНЕЕ», `after` the number has landed */
+    /** «ВЫВОД С 12 ЯНВАРЯ» and «ПОЕХАЛИ», `after` the number has landed */
     date: { y: 176, zoom: 1.25, after: 0.25, duration: time.medium4, rise: 16 },
-    more: { y: 238, w: 230, after: 0.4, duration: time.medium4, from: 0.7, hold: 8 },
+    go: { y: 238, w: 230, after: 0.4, duration: time.medium4, from: 0.7 },
     /** the way into the stars chip: the words go in `words` s, the coin turns `turns` times and flies in an arc */
     fly: { words: time.medium2, duration: 0.7, to: 0.09, turns: 1, easeX: ease.in, easeY: ease.inStrong, shrink: ease.inOut, fade: 0.12, ribbonUp: -140 },
     /** the chip's flash: a gold light over it and a bump */

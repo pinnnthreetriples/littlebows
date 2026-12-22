@@ -15,7 +15,7 @@ const R = sapperLook.rules;
 /** a swing from −1 to 1 and back in `period` s */
 export const wave = (t: number, period: number, lag = 0): number => Math.sin(((t + lag) / period) * Math.PI * 2);
 export type Icon = { node: Container; tick(t: number): void };
-export type RuleLine = readonly [make: () => Icon, key: Parameters<typeof tr>[0]];
+export type RuleLine = readonly [make: () => Icon, key: Parameters<typeof tr>[0], vars?: Parameters<typeof tr>[1]];
 /** the main button's width in a sheet on the screen as it is now */
 export const ctaW = (): number => Sheet.ctaW(R.cta.w);
 
@@ -36,7 +36,7 @@ export class Rules {
   /** one line: its picture and its words */
   line(i: number): void {
     if (this.made.length > i) return;
-    const [make, key] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(tr(key));
+    const [make, key, vars] = this.lines[i], icon = make(), row = new Container({ label: "rulesRow" }), words = new Words(tr(key, vars));
     row.addChild(icon.node, words);
     this.made.push({ row, icon, words });
     this.rows.push(row);

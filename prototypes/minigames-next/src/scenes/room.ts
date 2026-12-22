@@ -47,8 +47,8 @@ import { HELP, helpButton } from "../ui/pixi/help";
 import { uiLook } from "../design/parts/ui";
 import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { openWithdraw } from "../screens/sheets/withdraw";
 import { openRoomRules } from "../screens/sheets/roomRules";
+import { markRoomIntroDone, roomIntroWanted } from "../services/intro";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
 import { skipWhenClear } from "../ui/pixi/clear";
@@ -111,6 +111,8 @@ class Room implements Scene {
   /** «ОКНО ОТКРЫТО»: the window of the withdrawal has just started (asked of the server on the way in); it plays once
    *  the room is shown, and no spin or hint while it plays */
   private openNow = false;
+  /** the player's first entry: «?» opens by itself once nothing else is on */
+  private helpNow = false;
   private opening: WindowOpened | null = null;
   /** its making, a few steps a frame while the portal lets the player in (core/ahead.ts) */
   private openSteps: Step[] = [];
@@ -255,8 +257,10 @@ class Room implements Scene {
 
   /** «?»: the rules, when nothing else is going on */
   private rules(): void {
-    if (this.busy || this.win || this.opening || this.openNow || this.grab.held || this.ui.alpha < 1 || navBusy() || overlayOpen()) return;
-    void openRoomRules();
+    if (this.canHelp()) void openRoomRules();
+  }
+  private canHelp(): boolean {
+    return !(this.busy || this.win || this.opening || this.openNow || this.grab.held || this.ui.alpha < 1 || navBusy() || overlayOpen());
   }
 
   /** the wallet and the arrow step away from the centre with the camera's lunge */
@@ -280,7 +284,7 @@ class Room implements Scene {
   /** nothing decisive moves (core/loop.ts setIdle: the room's ambient loops then run at 30 frames a second) */
   private quiet = (): boolean => {
     const S = this.wheel.S;
-    return !this.busy && !S.spinning && S.omega === 0 && !this.win && !this.opening && !this.openNow && !this.grab.held && !navBusy()
+    return !this.busy && !S.spinning && S.omega === 0 && !this.win && (!this.opening || this.opening.resting) && !this.openNow && !this.grab.held && !navBusy()
       && this.fx.count === 0 && this.front.count === 0 && this.arrive.k >= 1;
   };
 
@@ -302,14 +306,17 @@ class Room implements Scene {
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
     // the server is told the room was opened: the first time with a key it starts the window of the withdrawal
     let gone = false;
-    void enterRoom().then((now) => {
-      if (!now || gone) return;
+    // «?» opens by itself on the player's first entry: after «ОКНО ОТКРЫТО», when there is one
+    void Promise.all([enterRoom(), roomIntroWanted()]).then(([now, help]) => {
+      if (gone) return;
+      this.helpNow = help;
+      if (!now) return;
       this.openNow = true;
       this.makeWindow();
     });
     this.stops.push(() => {
       gone = true;
-      this.openNow = false;
+      this.openNow = this.helpNow = false;
       this.opening?.dispose();
       this.openReady?.dispose();
       this.opening = this.openReady = null;
@@ -376,6 +383,11 @@ class Room implements Scene {
     // «ОКНО ОТКРЫТО» once the room is shown (the portal's light gone, the UI in) and nothing covers it
     if (this.openSteps.length) runAhead(this.openSteps);
     else if (this.openNow && this.openReady && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
+    else if (this.helpNow && this.canHelp()) {
+      this.helpNow = false;
+      markRoomIntroDone();
+      void openRoomRules();
+    }
     this.opening?.update(t);
     const waiting = !this.opening && !this.openNow && !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     // no hint over a sheet, the win window or a scene change
@@ -396,7 +408,7 @@ class Room implements Scene {
 
   private makeWindow(): void {
     const chip = this.wallet.second, at = () => chip.toGlobal({ x: chip.w / 2, y: HL.starsChip.h / 2 });
-    this.openReady = new WindowOpened({ days: getWithdraw().days, target: at, flash: () => this.flashStars(at()), fx: this.front, more: () => void openWithdraw() });
+    this.openReady = new WindowOpened({ days: getWithdraw().days, target: at, flash: () => this.flashStars(at()), fx: this.front });
     this.openReady.place(this.L.width, this.L.height);
     this.openSteps = this.openReady.steps();
   }

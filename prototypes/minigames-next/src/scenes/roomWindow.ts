@@ -1,7 +1,8 @@
 // «ОКНО ОТКРЫТО»: the secret room's moment when the player's window of the withdrawal starts (once a window, the server
 // says when). One thing on the screen, a jewelled medallion that counts the window's days: a gold star falls into the dark, the
 // medallion comes out of its flash spinning as a coin, a silver sun opens behind it, and the lamps of its rim light one by one,
-// a lamp a day, while the number counts with them. Then the date and «ПОДРОБНЕЕ»; on the way out the coin spins into the stars chip.
+// a lamp a day, while the number counts with them. Then the date and «ПОЕХАЛИ»: only this button ends it
+// (owner 2026-12-22), and the coin spins into the stars chip.
 // Every value is withdrawLook.open. All of it is made in small steps ahead (`steps`, the room runs them while the portal lets the
 // player in): nothing is made or drawn for the first time while it plays. Nothing of it is kept after it ends.
 import gsap from "gsap";
@@ -37,8 +38,6 @@ export interface WindowOpenedOpts {
   flash: () => void;
   /** sparks (the room's own emitter, over the scene) */
   fx: Emitter;
-  /** «ПОДРОБНЕЕ» was tapped: called once it has all flown into the chip */
-  more: () => void;
 }
 
 /** a picture `size` wide, its middle at the origin */
@@ -82,7 +81,7 @@ export class WindowOpened extends Container {
   private num!: Sticker;
   private day!: Sticker;
   private date!: Sticker;
-  private moreBtn!: LampButton;
+  private goBtn!: LampButton;
   private lite = (O.lite as readonly string[]).includes(current());
   private tl = gsap.timeline({ paused: true });
   private k = 1;
@@ -95,11 +94,9 @@ export class WindowOpened extends Container {
   private ended = false;
   /** the lamps are all lit: the light runs round them */
   private whole = false;
-  private wantMore = false;
   private passed = false;
-  /** all of it is shown: it waits for a tap */
-  private waits = false;
-  private holdCall: gsap.core.Tween | null = null;
+  /** all of it is shown: it waits for the button, however long (the room draws it at the resting pace) */
+  resting = false;
   private shineCall: gsap.core.Tween | null = null;
 
   constructor(private o: WindowOpenedOpts) {
@@ -118,7 +115,7 @@ export class WindowOpened extends Container {
       ...Array.from({ length: this.o.days }, (_, i) => () => this.makeLamp(i)),
       () => (this.num = new Sticker({ text: String(this.o.days), role: "win", zoom: O.num.zoom, fit: O.num.fit, letters: true, hot: true, own: true })),
       () => this.makeWords(),
-      () => this.makeMore(),
+      () => this.makeGo(),
       () => (this.ribbon = new Ribbon(t("wd.opened"), "legend")),
       // each picture goes to the graphics card in a step of its own (all at once took 65 ms at a processor 4 times slower)
       () => drawAhead(this.star, stand),
@@ -201,14 +198,9 @@ export class WindowOpened extends Container {
     this.day.y = O.day.y;
   }
 
-  private makeMore(): void {
-    this.moreBtn = new LampButton(t("wd.more"), O.more.w, {
-      onTap: () => {
-        this.wantMore = true;
-        this.go();
-      },
-    });
-    this.moreBtn.y = O.more.y;
+  private makeGo(): void {
+    this.goBtn = new LampButton(t("wd.start"), O.go.w, { onTap: () => this.go() });
+    this.goBtn.y = O.go.y;
   }
 
   private compose(): void {
@@ -226,7 +218,7 @@ export class WindowOpened extends Container {
     // the lights together, so the draws stay few: behind the medallion, then over it
     this.medal.addChild(this.halo, ...(this.rays ? [this.rays] : []), this.sunHold, this.coin, this.shine, ...this.glints);
     this.core.addChild(this.medal, this.star, this.wave, this.flash);
-    this.words.addChild(this.date, this.moreBtn);
+    this.words.addChild(this.date, this.goBtn);
     this.ribbon.pivot.set(RB.pivotX, RB.pivotY);
   }
 
@@ -252,13 +244,8 @@ export class WindowOpened extends Container {
   }
 
   play(): Promise<void> {
-    // a tap: into the chip once it waits, or the end at once
+    // it takes every tap, so nothing under it does
     this.eventMode = this.dim.eventMode = "static";
-    this.on("pointertap", () => {
-      if (this.wantMore) return;
-      if (this.waits) this.go();
-      else if (this.tl.time() >= O.skip) this.end();
-    });
     this.tl.play(0);
     return this.done;
   }
@@ -337,16 +324,17 @@ export class WindowOpened extends Container {
     T.fromTo(this.coin.scale, { y: W.bump }, { y: 1, duration: N.duration, ease: N.ease, immediateRender: false }, land); // not-look: 1 is its own size
     this.flare(this.shine, W.glow.alpha, W.duration, land);
 
-    // the date and «ПОДРОБНЕЕ»; then it waits for a tap (its time at most)
-    const A = O.date, M = O.more;
+    // the date and «ПОЕХАЛИ»; then it waits for the button
+    const A = O.date, M = O.go;
     T.fromTo(this.date, { alpha: 0, y: A.y + A.rise }, { alpha: 1, y: A.y, duration: A.duration, ease: D.ease }, land + A.after);
-    T.fromTo(this.moreBtn, { alpha: 0 }, { alpha: 1, duration: M.duration }, land + M.after);
-    T.fromTo(this.moreBtn.scale, { x: M.from, y: M.from }, { ...lettersLook.rest, duration: M.duration, ease: D.pop }, land + M.after);
+    this.goBtn.visible = false;
+    T.set(this.goBtn, { visible: true }, land + M.after);
+    T.fromTo(this.goBtn, { alpha: 0 }, { alpha: 1, duration: M.duration }, land + M.after);
+    T.fromTo(this.goBtn.scale, { x: M.from, y: M.from }, { ...lettersLook.rest, duration: M.duration, ease: D.pop }, land + M.after);
     const ready = land + M.after + M.duration;
     T.addPause(ready, () => {
-      this.waits = true;
-      if (this.passed) return void T.play();
-      this.holdCall = gsap.delayedCall(M.hold, () => this.go());
+      if (this.passed) T.play();
+      else this.resting = true;
     });
 
     // the words go, the coin spins into the stars chip
@@ -396,11 +384,11 @@ export class WindowOpened extends Container {
     this.shineCall = gsap.delayedCall(O.whole.shine, () => this.shineAgain());
   }
 
-  /** the wait is over: it flies into the chip */
+  /** «ПОЕХАЛИ»: it flies into the chip */
   private go(): void {
     if (this.passed) return;
     this.passed = true;
-    this.holdCall?.kill();
+    this.resting = false;
     if (this.tl.paused()) this.tl.play();
   }
 
@@ -425,7 +413,7 @@ export class WindowOpened extends Container {
     const R = O.ribbon;
     if (this.tl.time() > R.at + R.duration) this.ribbon.rotation = Math.sin((time / R.sway.period) * TAU) * R.sway.deg * D2R;
     this.ribbon.update(time);
-    this.moreBtn.update(time);
+    this.goBtn.update(time);
   }
 
   private end(): void {
@@ -434,13 +422,11 @@ export class WindowOpened extends Container {
     this.o.flash();
     this.dispose();
     this.finish();
-    if (this.wantMore) this.o.more();
   }
 
   dispose(): void {
     this.ended = true;
     this.tl.kill();
-    this.holdCall?.kill();
     this.shineCall?.kill();
     gsap.killTweensOf([this.turn, ...this.lit]);
     const all: Container[] = [];
@@ -449,7 +435,7 @@ export class WindowOpened extends Container {
       c.children.forEach((k) => walk(k as Container));
     };
     // its parts are its own once the last step has put them in; before that they stand alone
-    const parts: (Container | undefined)[] = [this, this.dim, this.core, this.words, this.medal, this.halo, this.rays ?? undefined, this.sunHold, this.coin, this.dial, this.star, this.wave, this.flash, this.shine, this.lampGlow, ...this.glints, this.ribbon, ...this.figures, this.num, this.day, this.date, this.moreBtn];
+    const parts: (Container | undefined)[] = [this, this.dim, this.core, this.words, this.medal, this.halo, this.rays ?? undefined, this.sunHold, this.coin, this.dial, this.star, this.wave, this.flash, this.shine, this.lampGlow, ...this.glints, this.ribbon, ...this.figures, this.num, this.day, this.date, this.goBtn];
     for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) walk(p);
     for (const c of all) gsap.killTweensOf([c, c.scale, c.pivot]);
     for (const p of parts) if (p && !p.destroyed && (p === this || !p.parent)) p.destroy({ children: true, context: true });
