@@ -2,7 +2,7 @@
 // it acts on nothing that is gone (no sheet over another screen, no error), and the room holds Back until its spin is over, as
 // the wheel does.
 import { test, expect, type Page } from "@playwright/test";
-import { errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, stateBody, tapText, texts, watch, withdrawBody } from "./tg";
+import { INVOICE_URL, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, stateBody, tapText, texts, tgCalls, watch, withdrawBody } from "./tg";
 
 type Probe = { hook(n: string): unknown; back(): void; depth(): number };
 type Spot = { x: number; y: number };
@@ -32,6 +32,7 @@ async function toTrio(page: Page, stars = 30) {
   await page.waitForTimeout(1500);
   return w;
 }
+
 test("the room: Back waits for the spin to end; its window closes with Back, and the next Back goes home", async ({ page }) => {
   const w = watch(page);
   await installTelegram(page);
@@ -92,4 +93,58 @@ test("a top-up refused after its sheet was closed: no error", async ({ page }) =
   answer.send();
   await quiet(page);
   expect(errs).toEqual([]);
+});
+
+test("the top-up sheet closed before its invoice came: no invoice opens over the chests", async ({ page }) => {
+  const w = await toTrio(page), answer = late();
+  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
+  await page.route("**/api/wallet/topup", async (r) => (await answer.sent, json(r, { url: INVOICE_URL })));
+  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^ОПЛАТИТЬ$/);
+  await expect.poll(() => w.count("/api/wallet/topup"), { timeout: 10_000 }).toBe(1);
+  await back(page);
+  await page.waitForTimeout(1000);
+  answer.send();
+  await quiet(page);
+  expect((await tgCalls(page)).filter(([name]) => name === "openInvoice")).toEqual([]);
+});
+
+test("the shop of tries closed before its invoice came: no invoice opens over the home", async ({ page }) => {
+  const w = watch(page), answer = late();
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, method: "stars" })));
+  await openGame(page);
+  await home(page);
+  await page.mouse.click(367, 37);
+  await tapText(page, /^ОПЛАТИТЬ$/);
+  await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
+  await back(page);
+  await page.waitForTimeout(1000);
+  answer.send();
+  await quiet(page);
+  expect((await tgCalls(page)).filter(([name]) => name === "openInvoice")).toEqual([]);
+});
+
+test("a paid top-up sheet falls in full light, not greyed out", async ({ page }) => {
+  await toTrio(page);
+  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
+  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL }));
+  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await expect.poll(() => has(page, "ОПЛАТИТЬ"), { timeout: 10_000 }).toBe(true);
+  // the light of the sheet's lines, frame by frame, until they are gone
+  await page.evaluate(() => {
+    type Node = { label?: string; alpha: number; destroyed: boolean; children?: Node[] };
+    const w = window as unknown as { __probe: { stage(): Node }; __light: number[] };
+    const find = (c: Node): Node | undefined => (c.label === "sheetContent" ? c : c.children?.map(find).find(Boolean));
+    const content = find(w.__probe.stage())!;
+    w.__light = [];
+    const look = (): void => void (content.destroyed || (w.__light.push(content.alpha), requestAnimationFrame(look)));
+    look();
+  });
+  await tapText(page, /^ОПЛАТИТЬ$/);
+  await expect.poll(() => has(page, "ОПЛАТИТЬ"), { timeout: 10_000 }).toBe(false);
+  const light = await page.evaluate(() => (window as unknown as { __light: number[] }).__light);
+  expect(Math.min(...light), "greyed while the server and the invoice answer").toBeLessThan(1);
+  expect(light.at(-1)).toBe(1);
 });

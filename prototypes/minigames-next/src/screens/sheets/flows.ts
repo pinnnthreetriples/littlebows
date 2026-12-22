@@ -93,6 +93,7 @@ export async function runTopup(n: number, sheet: Sheet, method: "stars" | "crypt
   const was = getWallet().stars;
   try {
     const r = await topup(n, method);
+    if (r.url && sheet.isClosed) return; // closed before the answer: no invoice comes over another screen
     if (!r.url) {
       paid("stars");
       sheet.close();

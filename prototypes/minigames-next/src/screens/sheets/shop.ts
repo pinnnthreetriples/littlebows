@@ -164,6 +164,7 @@ export async function openShop(): Promise<void> {
     const was = getWallet().tries;
     try {
       const r = await buyTries(p.count, method);
+      if (r.url && s.isClosed) return; // closed before the answer: no invoice comes over another screen
       if (!r.url) {
         paid("tries"); // demo: the wallet already changed
         s.close();
