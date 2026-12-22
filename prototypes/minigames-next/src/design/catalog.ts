@@ -1,5 +1,6 @@
 // The catalogue: every visible THING built from tokens and pictures. One prize record is used by the wheel sector,
 // the win window, the deck, the history and the editor. Lettering: design/type-set.ts.
+import type { StarRig } from "./parts/starRigs";
 import type { ArtName } from "./art";
 import type { ColorName } from "./tokens";
 
@@ -26,10 +27,13 @@ export function sectorColors(n: number): number[] {
 }
 
 /** Prize rigs (layered, animated prize pictures). The number is the old rig index. */
-export type Rig = "clapper" | "ticketFan" | "tag" | "emptyBox" | "stack" | "ticket" | "tagBig" | "chest" | "starTicket" | "star" | "stars3" | "heap" | "jackpot";
+export type Rig = "clapper" | "ticketFan" | "tag" | "emptyBox" | "stack" | "ticket" | "tagBig" | "chest" | "starTicket" | "star" | "stars3" | "heap" | StarRig;
+/** the star prizes from 100 up, a picture of its own for each step (design/parts/starRigs.ts), biggest first */
+const STAR_STEPS: readonly (readonly [number, StarRig])[] = [[750, "royal"], [500, "fountain"], [350, "sack"], [250, "pouch"], [200, "coinStacks"], [150, "gift"], [125, "twins"], [100, "handful"]];
 export const rigScale: Record<Rig, number> = {
   clapper: 1.24, ticketFan: 1.16, tag: 1.2, emptyBox: 0.98, stack: 1.18, ticket: 1.22, tagBig: 1.24, chest: 0.98,
-  starTicket: 1.22, star: 1.1, stars3: 1.08, heap: 1.02, jackpot: 1.12,
+  starTicket: 1.22, star: 1.1, stars3: 1.08, heap: 1.02,
+  handful: 1.08, twins: 1.08, gift: 1.08, coinStacks: 1.08, pouch: 1.08, sack: 1.08, fountain: 1.1, royal: 1.14,
 };
 
 export type PrizeKind = "video" | "ticket" | "discount" | "empty" | "stars" | "chest";
@@ -54,7 +58,7 @@ export function rigOf(p: Prize): Rig {
     case "video": return p.n >= 10 ? "chest" : p.n >= 5 ? "stack" : "clapper";
     case "ticket": return p.n >= 3 ? "ticketFan" : "ticket";
     case "discount": return p.n >= 50 ? "tagBig" : "tag";
-    case "stars": return p.n >= 100 ? "jackpot" : p.n >= 50 ? "heap" : p.n >= 10 ? "stars3" : "star";
+    case "stars": return STAR_STEPS.find(([from]) => p.n >= from)?.[1] ?? (p.n >= 50 ? "heap" : p.n >= 10 ? "stars3" : "star");
     case "chest": return "chest";
     default: return "emptyBox";
   }

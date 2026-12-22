@@ -13,7 +13,7 @@ import { current as quality } from "../../core/quality";
 import { halo as haloTex, sheen as sheenTex, tensionBeam } from "../../fx/textures";
 import { approach, clamp01, mod, outBack, smooth } from "../../fx/curves";
 import { bakeDrawn, bakeParts, blit, Painter, type Part } from "../../ui/pixi/painter";
-import { drawRig, rigBox } from "./rigs";
+import { drawRig, rigBox, starsFor } from "./rigs";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import type { ArtName } from "../../design/art";
 import { wheelLook } from "../../design/parts/wheel";
@@ -332,7 +332,7 @@ export class WheelView {
     const numH = Math.max(0, ...this.nums.map((n) => n?.h ?? 0));
     // the prizes keep inside the rim's inner edge (the night rim covers more of the glass than the day one)
     const edge = night ? N.rim.inner * u : RS;
-    this.fit = this.prizes.map((p) => fitPrize(rigBox(rigOf(p)), numH, g, edge, !sectorLabel(p)));
+    this.fit = this.prizes.map((p) => (starsFor(rigOf(p))?.fit ?? fitPrize)(rigBox(rigOf(p)), numH, g, edge, !sectorLabel(p)));
     // ---- hub halo (additive, below the hub parts)
     this.halo.texture = haloTex();
     this.halo.anchor.set(0.5);
@@ -810,7 +810,7 @@ export class WheelView {
   }
 }
 
-interface PrizeFit { c: number; s: number; cx: number; cy: number }
+export interface PrizeFit { c: number; s: number; cx: number; cy: number }
 /** One size for every prize: its longer side is `size` (× the sector's width share), never taller than the band between
  *  the numbers (at rest: a called number pops over it a moment) and the rim, never wider than the sector at its own inner edge; centred in that band (owner 2026-12-14). */
 function fitPrize(b: { x: number; y: number; w: number; h: number }, numH: number, g: Geo, edge: number, bare = false): PrizeFit {

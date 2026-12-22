@@ -8,6 +8,8 @@ import { bakeParts, Painter, type Part } from "../../ui/pixi/painter";
 import { rigsLook } from "../../design/parts/rigs";
 import { bell, clamp01, D2R, inCubic, outBack, outCubic, ring, TAU } from "../../fx/curves";
 import { probeHook } from "../../core/probe";
+import type { StarRigs } from "./starRigs";
+import type { StarRig } from "../../design/parts/starRigs";
 const LK = rigsLook;
 
 const LIST = rigsLook.parts;
@@ -30,7 +32,7 @@ export function rigParts(): Record<K, Part> {
 // The atlas cannot give a piece back, so the sets stay for the session: one per size step, only the parts of the rigs
 // that were won (all of them at one size: about one atlas page).
 /** every part a rig draws at any moment of its show (tests/e2e/rig-parts.spec.ts holds the lists to the code) */
-const RIG_PARTS: Record<Rig, readonly K[]> = {
+const RIG_PARTS: Record<Exclude<Rig, StarRig>, readonly K[]> = {
   clapper: ["body", "play", "stick", "spark"],
   stack: ["body", "play", "stick", "spark"],
   tag: ["ringp", "tag", "pct", "spark"],
@@ -43,8 +45,15 @@ const RIG_PARTS: Record<Rig, readonly K[]> = {
   star: ["bstar", "spark"],
   stars3: ["bstar", "spark"],
   heap: ["sheap", "bstar", "scoin", "spark"],
-  jackpot: ["sheap2", "bstar", "crown", "scoin", "spark"],
 };
+/** The star prizes' own code and data come with the secret room's script, not with the start (`plugStars` in
+ *  scenes/room.ts): until then, and until their pictures are here, such a prize stands as the plain heap. */
+let stars: StarRigs | null = null;
+export const plugStars = (s: StarRigs): void => void (stars = s);
+const isStarRig = (rig: Rig): rig is StarRig => !(rig in RIG_PARTS);
+/** the star prizes' part when `rig` is one of them and can be drawn as itself */
+export const starsFor = (rig: Rig): StarRigs | null => (isStarRig(rig) && stars?.ready(rig) ? stars : null);
+const shown = (rig: Rig): Rig => (isStarRig(rig) && !starsFor(rig) ? "heap" : rig);
 const fine = new Map<number, { parts: Record<K, Part>; done: Set<K> }>();
 function fineSet(k: number): { parts: Record<K, Part>; done: Set<K> } {
   let set = fine.get(k);
@@ -55,8 +64,10 @@ function fineSet(k: number): { parts: Record<K, Part>; done: Set<K> } {
  *  few sets, not one for every window size), never under the wheel's own; each part then goes as far as its art has. */
 export const fineStep = (scale: number): number => Math.max(1, Math.min(LK.fine.max, Math.ceil(scale / LK.fine.grain - LK.fine.slack) * LK.fine.grain));
 /** What is left to bake of a rig's parts at size `k`, one part a step. */
-export function fineSteps(rig: Rig, k: number): (() => void)[] {
+export function fineSteps(asked: Rig, k: number): (() => void)[] {
   if (k <= 1) return [];
+  const rig = shown(asked);
+  if (isStarRig(rig)) return stars!.steps(rig, k);
   const set = fineSet(k), src = LIST as unknown as Src;
   return RIG_PARTS[rig].filter((key) => !set.done.has(key)).map((key) => () => {
     if (set.done.has(key)) return;
@@ -282,31 +293,27 @@ function star3(c: Painter, tau: number, a: number, t: number): void {
   bigstar(c, 0, 16, tau, a, t, LK.bigstar.k30);
   twinkles(c, a, t, rigsLook.tables.stars3.twinkles);
 }
-function heap(c: Painter, tau: number, a: number, t: number, jack: boolean): void {
+function heap(c: Painter, tau: number, a: number, t: number): void {
   const p = P!;
   const live = a && tau < LK.heap.k3, jump = live ? Math.abs(Math.sin(tau * LK.heap.k2)) * Math.exp(-tau * 2) * clamp01(tau * LK.heap.k1) : 0;
-  const hp = jack ? p.sheap2 : p.sheap, by = LK.heap.k4;
+  const hp = p.sheap, by = LK.heap.k4;
   if (a) {
     c.glowOn(LK.if.k188 + LK.if.k187 * Math.sin(t * LK.if.k186) + LK.if.k185 * jump);
     c.put(p.spark, 0, 0, t * 0.5, 2 + 0.5 * jump);
     c.glowOff();
   }
   c.put(hp, 0, by - LK.if.k191 * jump * a, 0, 1 + LK.if.k190 * jump * a, 1 + LK.if.k189 * jump * a, 0.5, 1);
-  bigstar(c, 0, by - hp.h * LK.bigstar.k33, tau, a, t, jack ? LK.bigstar.k32 : LK.bigstar.k31);
-  if (jack) {
-    const cj = live ? bell(tau / LK.if.k192) : 0;
-    c.put(p.crown, LK.if.k199, by - hp.h * LK.if.k198 - LK.if.k197 * cj * a - (a ? 2 * Math.sin(t * LK.if.k196) : 0), LK.if.k195 + (live ? TAU * outCubic(tau / LK.if.k194) : 0) * a, 1 + LK.if.k193 * cj * a);
-  }
+  bigstar(c, 0, by - hp.h * LK.bigstar.k33, tau, a, t, LK.bigstar.k31);
   if (live && tau < LK.if.k200)
-    for (let n = 0; n < (jack ? LK.if.k201 : 4); n++) {
-      const u = clamp01((tau - n * LK.if.k204) / LK.if.k203), dir = (n - (jack ? 3 : LK.if.k202)) / 2;
+    for (let n = 0; n < 4; n++) {
+      const u = clamp01((tau - n * LK.if.k204) / LK.if.k203), dir = (n - LK.if.k202) / 2;
       if (u <= 0 || u >= 1) continue;
       c.put(p.scoin, dir * LK.if.coinSpread * u, by - LK.if.k211 - LK.if.k210 * u + LK.if.k209 * u * u, u * LK.if.k208 + n, LK.if.k207, LK.if.k206 * Math.abs(Math.cos(u * LK.if.coinSpin + n)) + LK.if.k205, 0.5, 0.5, 1 - inCubic(u));
     }
   twinkles(c, a, t, rigsLook.tables.heap.twinkles);
 }
 
-const RIGS: Record<Rig, Fn> = {
+const RIGS: Record<Exclude<Rig, StarRig>, Fn> = {
   clapper: (c, u, a, t) => clapper(c, u, a, t),
   ticketFan: (c, u, a, t) => ticket(c, u, a, t, true),
   tag: (c, u, a, t) => tag(c, u, a, t, false),
@@ -318,29 +325,32 @@ const RIGS: Record<Rig, Fn> = {
   starTicket: starticket,
   star: star1,
   stars3: star3,
-  heap: (c, u, a, t) => heap(c, u, a, t, false),
-  jackpot: (c, u, a, t) => heap(c, u, a, t, true),
+  heap,
 };
 
 /** Draws one prize rig at the painter's current origin. `k`: with parts baked this many times finer (`fineStep`), for a
  *  prize shown bigger than on the wheel. */
 export function drawRig(c: Painter, rig: Rig, tau: number, a: number, t: number, k = 1): void {
-  P = k > 1 ? fineSet(k).parts : rigParts();
   c.save();
   if (rig === "chest") c.translate(0, -LK.if.k212);
   if (rig === "emptyBox") c.translate(0, -LK.if.k213);
-  c.scale(rigScale[rig]);
-  RIGS[rig](c, tau, a, t);
+  const own = shown(rig);
+  c.scale(rigScale[own]);
+  if (isStarRig(own)) stars!.draw(c, own, rigParts().spark, tau, a, t, k);
+  else {
+    P = k > 1 ? fineSet(k).parts : rigParts();
+    RIGS[own](c, tau, a, t);
+  }
   c.restore();
 }
 
 /** The check of RIG_PARTS (tests/e2e/rig-parts.spec.ts): every rig's whole show is played into nothing and the parts it
  *  took that its list does not name are returned («chest: coin»). Empty: the lists are whole. */
-export function unlistedParts(): string[] {
+function unlistedParts(): string[] {
   const out = new Set<string>();
   const n = new Container(), g = new Container();
   const p = new Painter(n, g), base = rigParts();
-  for (const rig of Object.keys(RIG_PARTS) as Rig[]) {
+  for (const rig of Object.keys(RIG_PARTS) as Exclude<Rig, StarRig>[]) {
     const seen = new Proxy(base, { get: (o, key) => (RIG_PARTS[rig].includes(key as K) || out.add(`${rig}: ${String(key)}`), o[key as K]) });
     for (let tau = 0; tau <= LK.fine.show; tau += LK.fine.tick) {
       p.begin();
@@ -352,8 +362,9 @@ export function unlistedParts(): string[] {
   g.destroy({ children: true });
   return [...out];
 }
-probeHook("unlistedRigParts", unlistedParts);
-const c0 = (c: Painter, rig: Rig, tau: number, t: number): void => {
+// a check of the demo build only (tests/e2e/rig-parts.spec.ts): not in the script the players get
+if (import.meta.env.MODE !== "bot") probeHook("unlistedRigParts", unlistedParts);
+const c0 = (c: Painter, rig: Exclude<Rig, StarRig>, tau: number, t: number): void => {
   c.save();
   c.scale(rigScale[rig]);
   RIGS[rig](c, tau, 1, t);
@@ -372,7 +383,8 @@ export function rigBox(rig: Rig): { x: number; y: number; w: number; h: number }
     drawRig(p, rig, LK.rest, 1, 0);
     const k = p.box;
     b = { x: k.x0, y: k.y0, w: k.x1 - k.x0, h: k.y1 - k.y0 };
-    boxes.set(rig, b);
+    // the heap standing in for a star prize is not that prize's size: measured again once its pictures are here
+    if (!isStarRig(rig) || starsFor(rig)) boxes.set(rig, b);
     n.destroy({ children: true });
     g.destroy({ children: true });
   }

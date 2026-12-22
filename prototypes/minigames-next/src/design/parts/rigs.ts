@@ -14,7 +14,7 @@ export const rigsLook = {
     tag: ["pt_tag", 84], ringp: ["pt_ring", 46], pct: ["pt_pct", 46], coin: ["pt_coin", 26],
     box: ["ch_box", 126], lid: ["ch_lid", 126], crown: ["ch_crown", 40], lkb: ["lk_body", 22], lks: ["lk_shackle", 15], lkh: ["lk_hole", 9],
     ticket: ["tk_body", 136], arrow: ["tk_arrow", 54], star: ["tk_star", 28], sticket: ["tks_body", 136], bstar: ["rb_star", 92],
-    sheap: ["st_heap", 150], sheap2: ["st_heap2", 150], scoin: ["st_coin", 34],
+    sheap: ["st_heap", 150], scoin: ["st_coin", 34],
     ebox: ["eb_box", 120], elid: ["eb_lid", 112], puff: ["eb_puff", 70], moth: ["eb_moth", 64],
   },
   tables: {
@@ -217,19 +217,10 @@ export const rigsLook = {
     k189: 0.1, // c.put(hp, 0, by - 8 * jump * a, 0, 1 + 0.06 * jump * a, 1 + 0.1 * jump *
     k190: 0.06, // c.put(hp, 0, by - 8 * jump * a, 0, 1 + 0.06 * jump * a, 1 + 0.1 * jump *
     k191: 8, // c.put(hp, 0, by - 8 * jump * a, 0, 1 + 0.06 * jump * a, 1 + 0.1 * jump *
-    k192: 0.62, // const cj = live ? bell(tau / 0.62) : 0;
-    k193: 0.25, // c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t *
-    k194: 0.62, // c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t *
-    k195: 0.25, // c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t *
-    k196: 2.1, // c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t *
-    k197: 30, // c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t *
-    k198: 0.9, // c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t *
-    k199: 34, // c.put(p.crown, 34, by - hp.h * 0.9 - 30 * cj * a - (a ? 2 * Math.sin(t *
     k200: 1.1, // if (live && tau < 1.1)
-    k201: 7, // for (let n = 0; n < (jack ? 7 : 4); n++) {
-    k202: 1.5, // const u = clamp01((tau - n * 0.05) / 0.9), dir = (n - (jack ? 3 : 1.5)) 
-    k203: 0.9, // const u = clamp01((tau - n * 0.05) / 0.9), dir = (n - (jack ? 3 : 1.5)) 
-    k204: 0.05, // const u = clamp01((tau - n * 0.05) / 0.9), dir = (n - (jack ? 3 : 1.5)) 
+    k202: 1.5, // const u = clamp01((tau - n * 0.05) / 0.9), dir = (n - 1.5) 
+    k203: 0.9, // const u = clamp01((tau - n * 0.05) / 0.9), dir = (n - 1.5) 
+    k204: 0.05, // const u = clamp01((tau - n * 0.05) / 0.9), dir = (n - 1.5) 
     k205: 0.05, // c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n,
     k206: 0.95, // c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n,
     k207: 0.95, // c.put(p.scoin, dir * 60 * u, by - 40 - 120 * u + 150 * u * u, u * 8 + n,
@@ -358,9 +349,8 @@ export const rigsLook = {
     k28: 1.05, // bigstar(c, 0, 6, tau, a, t, 1.05);
     k29: 6, // bigstar(c, 0, 6, tau, a, t, 1.05);
     k30: 0.92, // bigstar(c, 0, 16, tau, a, t, 0.92);
-    k31: 0.62, // bigstar(c, 0, by - hp.h * 0.82, tau, a, t, jack ? 0.7 : 0.62);
-    k32: 0.7, // bigstar(c, 0, by - hp.h * 0.82, tau, a, t, jack ? 0.7 : 0.62);
-    k33: 0.82, // bigstar(c, 0, by - hp.h * 0.82, tau, a, t, jack ? 0.7 : 0.62);
+    k31: 0.62, // bigstar(c, 0, by - hp.h * 0.82, tau, a, t, 0.62);
+    k33: 0.82, // bigstar(c, 0, by - hp.h * 0.82, tau, a, t, 0.62);
   },
   starticket: {
     k1: 12, // const live = a && tau < 5, snap = live ? ring(tau, 12, 4) * clamp01(tau 
@@ -373,6 +363,6 @@ export const rigsLook = {
     k1: 9, // const live = a && tau < 5, jump = live ? Math.abs(Math.sin(tau * 7.2)) *
     k2: 7.2, // const live = a && tau < 5, jump = live ? Math.abs(Math.sin(tau * 7.2)) *
     k3: 5, // const live = a && tau < 5, jump = live ? Math.abs(Math.sin(tau * 7.2)) *
-    k4: 62, // const hp = jack ? p.sheap2 : p.sheap, by = 62;
+    k4: 62, // const hp = p.sheap, by = 62;
   },
 } as const;
