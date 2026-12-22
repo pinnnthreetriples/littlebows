@@ -24,9 +24,12 @@ from shop_bot.services.promo import generate, refusal
 HOURS = 24
 
 
-async def grant(uow: Uow, play: GamePlay, percent: int, now: datetime) -> WonDiscount:
+async def grant(
+    uow: Uow, play: GamePlay, percent: int, now: datetime, *, prize: bool = True
+) -> WonDiscount:
     """Gives the player of `play` the discount it won, ending HOURS after `now` (UTC). The caller
-    commits: it is the play's own transaction."""
+    commits: it is the play's own transaction. `prize` False: a gift that came with the play (the
+    daily streak's), not what the game gave, so it is recorded without the play and the game."""
     promo = PromoCode(
         code=await generate(uow),
         percent=percent,
@@ -43,8 +46,8 @@ async def grant(uow: Uow, play: GamePlay, percent: int, now: datetime) -> WonDis
         WonDiscount(
             user_id=play.user_id,
             promo_id=promo.id,
-            play_id=play.id,
-            game_id=play.game_id,
+            play_id=play.id if prize else None,
+            game_id=play.game_id if prize else None,
             percent=percent,
             won_at=now,
         )

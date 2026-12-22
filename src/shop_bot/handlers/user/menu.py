@@ -4,21 +4,16 @@ A key sends its own label as a message, so the label is matched back to the butt
 language: a keyboard stays on screen in the language it was shown in) and its action is run."""
 
 from aiogram import F, Router
-from aiogram.types import Message, ReplyKeyboardMarkup
+from aiogram.types import Message
 
 from shop_bot.handlers.admin.common import finish_input
 from shop_bot.handlers.context import Ctx, make_ctx, run, view
-from shop_bot.handlers.user.start import ADMIN_BUTTON
-from shop_bot.keyboards.builder import LEADING_EMOJI, main_keyboard
+from shop_bot.keyboards.builder import LEADING_EMOJI
 from shop_bot.repos.uow import Uow
-from shop_bot.services.render import Rendered, build_rows
+from shop_bot.services.live_screen import SLOTS
+from shop_bot.services.menu_keys import MAIN, menu_keyboard, opens_screen
+from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
-
-MAIN = "main"
-
-
-def _opens_screen(button: object) -> bool:
-    return getattr(button, "action", "").partition(":")[0] in ("sys", "screen")
 
 
 def _labels(button: object) -> set[str]:
@@ -30,14 +25,6 @@ def _labels(button: object) -> set[str]:
     return found | {LEADING_EMOJI.sub("", label) for label in found}
 
 
-async def menu_keyboard(ctx: Ctx) -> ReplyKeyboardMarkup:
-    """The keys under the chat: one for every button of «main» that opens a screen."""
-    screen = await ctx.uow.screens.get(MAIN)
-    buttons = screen.buttons if screen is not None else []
-    keys = build_rows([b for b in buttons if _opens_screen(b)], 0, {})
-    return main_keyboard(keys, ADMIN_BUTTON if ctx.is_admin else None)
-
-
 @view(MAIN)
 async def main_view(ctx: Ctx) -> Rendered:
     await ctx.state.set_state(None)  # the menu leaves whatever the user was in the middle of
@@ -47,7 +34,7 @@ async def main_view(ctx: Ctx) -> Rendered:
     rendered = await compose(
         ctx.uow, MAIN, admin=ctx.edit_mode, hide=frozenset(b.action for b in buttons)
     )
-    rendered.reply_keyboard = await menu_keyboard(ctx)
+    rendered.reply_keyboard = await menu_keyboard(ctx.uow, ctx.is_admin)
     return rendered
 
 
@@ -57,7 +44,7 @@ async def _tapped(message: Message, uow: Uow) -> dict[str, str] | bool:
     text = (message.text or "").strip()
     screen = await uow.screens.get(MAIN)
     for button in screen.buttons if screen is not None else []:
-        if button.visible and _opens_screen(button) and text in _labels(button):
+        if button.visible and opens_screen(button) and text in _labels(button):
             return {"action": button.action}
     return False
 
@@ -65,6 +52,7 @@ async def _tapped(message: Message, uow: Uow) -> dict[str, str] | bool:
 async def on_menu(message: Message, action: str, **data: object) -> None:
     ctx = make_ctx(message, data)
     await finish_input(ctx)
+    await SLOTS.menu_used(ctx.user_id)
     await run(message, ctx, action.partition(":")[2], fresh=True)
 
 

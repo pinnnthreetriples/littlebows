@@ -141,36 +141,3 @@ async def test_the_main_menu_says_its_one_line_as_plain_text(client: Chatter) ->
     await client.say("/start")
     await client.say("/start")
     assert client.rich() == "<p>Выбери раздел в меню внизу.</p>"
-
-
-def _menu_messages(client: Chatter) -> list[int]:
-    """The ids of the messages that brought the keys under the chat."""
-    calls = client.session.calls
-    return [
-        client.session.sent_ids[id(c)]
-        for c in calls
-        if id(c) in client.session.sent_ids
-        and getattr(c, "reply_markup", None) is not None
-        and type(c.reply_markup).__name__ == "ReplyKeyboardMarkup"
-    ]
-
-
-def _deleted(client: Chatter) -> set[int]:
-    return {c.message_id for c in client.session.calls if type(c).__name__ == "DeleteMessage"}
-
-
-async def test_the_keys_stay_while_sections_open_and_the_chat_holds_one_menu(
-    client: Chatter,
-) -> None:
-    """Telegram takes the keys under the chat away with the message that brought them: that
-    message stays while sections come and go under it, and a new menu replaces it."""
-    await client.say("/start")  # the welcome, with a note that brings the keys
-    await client.say("/start")  # the menu
-    *older, menu = _menu_messages(client)
-    assert set(older) <= _deleted(client)
-    await client.tap("💎 Полный доступ")
-    await client.tap("📂 Мой архив")
-    assert menu not in _deleted(client)
-    await client.press("Назад")
-    *_, again = _menu_messages(client)
-    assert again != menu and menu in _deleted(client) and again not in _deleted(client)

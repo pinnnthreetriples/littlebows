@@ -2,7 +2,7 @@
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { unitOf } from "./offerUnit";
-import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerGift, type ServerGifts, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
@@ -48,15 +48,15 @@ function gain(n: number, to: Account): void {
 }
 /** A server's answer that tells the sum alone (`stars_balance`): the change is spent by the rule, or added to `to`. */
 function setTotal(total: number, to: Account): void {
-  const d = total - wallet.stars;
+  const d = total - hidden.stars - wallet.stars;
   if (d < 0) spend(-d);
   else gain(d, to);
 }
 /** The two accounts as the server will send them; until it does (`/api/state` without `wallet`), the whole balance is `out`:
  * today's server lets the whole balance be taken out. */
 function accountsOf(s: ServerState): void {
-  wallet.play = s.wallet?.play ?? 0;
-  wallet.out = s.wallet?.out ?? s.stars ?? 0;
+  wallet.play = Math.max(0, (s.wallet?.play ?? 0) - (s.wallet ? hidden.stars : 0));
+  wallet.out = s.wallet?.out ?? Math.max(0, (s.stars ?? 0) - hidden.stars);
   wallet.stars = wallet.play + wallet.out;
 }
 /** stars to or from the account that can be taken out, and no other, by the client's own simulation (staking,
@@ -70,6 +70,86 @@ export function moveOut(delta: number): void {
 export function demoKeys(n: number): void {
   if (!DEMO) return;
   wallet.keys = n;
+  emit();
+}
+// ---- «ДНИ ПОДРЯД»: the gift of the daily streak (server: services/games/streak.py), given with a play's answer ----
+export interface StreakGift { days: number; kind: ServerStreakGift["kind"]; n: number;
+  /** a coupon: when it burns, on this page's clock; the percent of a bigger discount the shop would take first (0: none) */
+  end?: number; bigger?: number }
+let streak: StreakGift | null = null;
+let streakOffer: Offer | null = null;
+/** what the server has given already and the numbers do not say yet: it shows once the gift has flown to its place */
+const hidden = { tries: 0, stars: 0, keys: 0 };
+/** The gift of this play waits for its window. `hide`: the window opens right after the play, so the numbers wait for it; a gift of
+ *  another game is shown on the home, and until then the player must be able to use it. */
+function keepStreak(res: Play, hide: boolean): void {
+  const g = res.streak_gift;
+  if (!g || seen(res)) return; // an answer sent again after its gift was shown: the numbers have it
+  presentStreak(res, g);
+  if (hide) Object.assign(hidden, { tries: g.kind === "try" ? g.amount : 0, stars: g.kind === "stars" ? g.amount : 0, keys: g.kind === "key" ? g.amount : 0 });
+  else if (g.kind === "stars") gain(g.amount, "play"); // to play with only: the total after it must not take them for won ones
+}
+/** the last play whose gift had its window: after a reload it is not shown again */
+const SHOWN = "lbStreakShown";
+let streakPlay = 0;
+function seen(res: Play): boolean {
+  try {
+    return res.play_id === streakPlay || localStorage.getItem(SHOWN) === String(res.play_id);
+  } catch {
+    return false; // storage off
+  }
+}
+function presentStreak(res: Play, g: ServerStreakGift): void {
+  streak = { days: res.streak_days ?? 0, kind: g.kind, n: g.amount };
+  streakOffer = g.kind === "coupon" ? offerOf(res.offer) : null;
+  if (streakOffer && streakOffer.pct > g.amount) streak.bigger = streakOffer.pct;
+  else if (g.left) streak.end = clock() + g.left;
+  streakPlay = res.play_id;
+}
+/** a gift whose window the player never saw (the app was closed before it): the numbers have it already */
+function unseenStreak(res: Play | null): void {
+  if (res?.streak_gift && !streak && !seen(res)) presentStreak(res, res.streak_gift);
+}
+/** a gift try is on its way to the counter: the next spin will be free */
+export const tryComing = (): boolean => hidden.tries > 0;
+/** The next spin will cost stars, those of a gift on their way counted: the button must say so. */
+export const spinForStars = (): boolean => nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
+/** The gift waiting for its window (null: none). */
+export const streakGift = (): StreakGift | null => streak;
+/** Its window opens: it is shown once. */
+export function takeStreakGift(): StreakGift | null {
+  const g = streak;
+  streak = null;
+  try {
+    if (g) localStorage.setItem(SHOWN, String(streakPlay));
+  } catch {
+    /* storage off: it may show again after a reload */
+  }
+  return g;
+}
+/** The coupon among the gifts is the player's discount from now on (the home puts its plate in place before it lands). */
+export function streakCoupon(): void {
+  if (streakOffer) offer = better(getOffer(), streakOffer);
+  streakOffer = null;
+}
+/** The gift is in its place: the numbers say it. */
+export function streakLanded(): void {
+  wallet.tries += hidden.tries;
+  wallet.keys += hidden.keys;
+  gain(hidden.stars, "play");
+  // stars spent while these were on their way: which of them went, only the server knows
+  if (hidden.stars && !DEMO) void refresh().catch(() => undefined);
+  hidden.tries = hidden.stars = hidden.keys = 0;
+  streakCoupon();
+  emit();
+}
+/** the demo's own gift */
+export function demoGift(kind: string, n: number): void {
+  if (!DEMO) return;
+  if (kind === "try") wallet.tries += n;
+  else if (kind === "stars") gain(n, "play");
+  else if (kind === "key") wallet.keys += n;
+  else if (kind === "coupon") offer = better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: DEMO_VIDEO_STARS });
   emit();
 }
 export const getSectors = (): Sector[] => sectors;
@@ -88,7 +168,9 @@ export const methods = () => state?.tries.methods ?? ["stars"];
 /** The discount the player's next purchase of videos gets, as the server chose it (game_discount_offer.offer_json): its
  * percent, its end on this page's clock (performance.now() in seconds) and what it is for (`scope`, "video": the regular
  * videos; null when the server did not say). One source for the home's plate and the «ЛИЧНАЯ СКИДКА» sheet. */
-export interface Offer { pct: number; end: number; scope: string | null; unit: number | null }
+export interface Offer { pct: number; end: number; scope: string | null; unit: number | null;
+  /** the bot's screen where the videos are bought ("" or none: not known) */
+  url?: string }
 /** The shop's price of one video in stars for the discount window: the offer's, else in the owner's practice the shop's own
  * (a practice win reaches no server and brings no offer: the window had no price row and no struck-out price, owner
  * 2026-12-21), else the price the wheel's own video prizes carry (an offer without counts: the bot's name was not known
@@ -103,9 +185,11 @@ export function videoUnit(): number {
 let offer: Offer | null = null;
 const clock = (): number => performance.now() / 1000;
 const offerOf = (o: ServerOffer | null | undefined): Offer | null =>
-  o && o.percent > 0 && o.left > 0 ? { pct: o.percent, end: clock() + o.left, scope: o.scope ?? null, unit: unitOf(o) } : null;
+  o && o.percent > 0 && o.left > 0 ? { pct: o.percent, end: clock() + o.left, scope: o.scope ?? null, unit: unitOf(o), url: o.videos_url } : null;
 /** The discount while it lasts (null: none, or its time ran out). */
 export const getOffer = (): Offer | null => (offer && offer.end > clock() ? { ...offer } : null);
+/** Seconds to `end`, a moment of this page's clock. */
+export const couponLeft = (end: number): number => Math.max(0, Math.ceil(end - clock()));
 /** Seconds the discount has left (0: none). */
 export const offerLeft = (o: Offer): number => Math.max(0, Math.ceil(o.end - clock()));
 /** The demo's own copy of the server's rule (services/game_discount.py `best`): the bigger discount, of equal ones the one
@@ -250,6 +334,7 @@ export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> 
   }
   const p = await (asked ?? askLast());
   if (p) past.played = true;
+  unseenStreak(p);
   held = p?.held && (p.cards?.length || p.chests) ? p : null;
   // the deck of a play whose answer was lost opens from here: its request is over (sent again after the deck is decided,
   // it would bring the finished play back as a new one)
@@ -383,9 +468,9 @@ function fromState(s: ServerState, free: boolean): void {
   const resets = s.games.find((x) => x.kind === "wheel")?.free_resets_in;
   freeEnd = !free && resets && resets > 0 ? clock() + resets : null;
   wallet.free = !!free;
-  wallet.tries = s.tries.balance + (wallet.free ? 1 : 0);
+  wallet.tries = s.tries.balance - hidden.tries + (wallet.free ? 1 : 0);
   accountsOf(s);
-  wallet.keys = s.keys ?? 0;
+  wallet.keys = (s.keys ?? 0) - hidden.keys;
   wallet.won = s.won_total ?? 0;
   wallet.price = s.tries.price_stars ?? s.spin_price ?? 25;
   emit();
@@ -512,10 +597,12 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
     writes++;
     lastPlay = res;
+    keepStreak(res, game === gameId);
     if (res.free) wallet.free = false;
     // the try is spent now; won tries arrive with the win window (applyWin)
-    wallet.tries = res.tries - res.won_tries + (wallet.free ? 1 : 0);
+    wallet.tries = res.tries - res.won_tries - hidden.tries + (wallet.free ? 1 : 0);
     setTotal(res.stars_balance, "out");
+    if (res.keys !== undefined) wallet.keys = res.keys - hidden.keys;
     // a bought try counts too, by what its pack cost: only the server knows
     if (res.gifts_spent !== undefined) countSpent(res.gifts_spent - gifts.spent);
     emit();
@@ -550,7 +637,7 @@ export async function spin(): Promise<SpinResult> {
  * prize was shown. */
 export function applyWin(r: SpinResult): void {
   if (practice && !r.play) return; // the practice gives nothing: the win window shows the prize, the numbers stay
-  if (r.play) wallet.tries = r.play.tries + (wallet.free ? 1 : 0);
+  if (r.play) wallet.tries = r.play.tries - hidden.tries + (wallet.free ? 1 : 0);
   else if (r.prize.kind === "ticket") wallet.tries += r.prize.n;
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play?.offer) offer = offerOf(r.play.offer);
@@ -575,7 +662,7 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
   }
   const res = await paid<RoomSpin>("/api/room/spin", () => ({ request_id: requestId() }));
   writes++;
-  wallet.keys = res.keys;
+  wallet.keys = res.keys - hidden.keys;
   setTotal(res.stars_balance, "out");
   emit();
   // the prize is the server's amount, never the sector's of a wheel drawn before the owner edited the room: the wheel
@@ -644,12 +731,12 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
   }
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
   writes++;
-  wallet.keys = r.keys;
+  wallet.keys = r.keys - hidden.keys;
   setTotal(r.stars_balance, "out");
   // the scenario's offer comes with the choice: the lobby's badge is there on the way back
   if (r.offer) offer = offerOf(r.offer);
   emit();
-  return r;
+  return { ...r, keys: wallet.keys, stars_balance: wallet.stars };
 }
 
 // ---- the chests of a «Скидка» sector (server: services/games/sale.py) ----
@@ -734,9 +821,9 @@ export async function choose(sell: number[]): Promise<number> {
   }
   writes++;
   dropDeck(playId);
-  wallet.keys = r.keys;
+  wallet.keys = r.keys - hidden.keys;
   emit();
-  return r.keys;
+  return wallet.keys;
 }
 
 // demo: ?fail=<text> makes purchases refuse with that text, as the server would (to see the refusal in the sheets)

@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
@@ -22,7 +23,7 @@ import { payTap } from "./payChoice";
 import { check, note, smallButton, type SmallButton } from "./parts";
 import { ownField, type Cell } from "./topupOwn";
 
-const K = sheetsLook, U = K.topup, B = K.layout.border;
+const K = sheetsLook, U = sheetsLateLook.topup, B = K.layout.border;
 
 /** `need`: what the player was buying when the stars ran short: the sheet stands on the smallest amount that covers the missing
  *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). */

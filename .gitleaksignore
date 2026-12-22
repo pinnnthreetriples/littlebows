@@ -5,3 +5,6 @@
 dd3be74f3f11c27a05fad30190546f5b7f967017:tests/unit/test_secrets.py:generic-api-key:137
 d4422f45e3cddfa1201ec75ed351498f389f749b:tests/unit/test_secrets.py:generic-api-key:137
 ddc346116babd84e57a500b78e9ef94dd20135b2:tests/unit/test_payments.py:generic-api-key:100
+# Not values at all: a call that passes a keyboard and a flag, and a comment here that quoted it.
+eb8434eee76fb6fb35c5132f3ad914213fc0291d:src/shop_bot/services/menu_keys.py:generic-api-key:70
+167c715c2f9ec1d1d57be28248bc05149a9ddfe0:.gitleaksignore:generic-api-key:8

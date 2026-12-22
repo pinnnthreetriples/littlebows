@@ -5,7 +5,7 @@ naive UTC, as the database keeps them."""
 
 from dataclasses import dataclass
 
-from sqlalchemy import case, distinct, func, literal, select
+from sqlalchemy import case, distinct, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import WonDiscount
@@ -110,14 +110,28 @@ class EconomyRepo:
         held, out = (await self.session.execute(stmt)).one()
         return int(held), int(out)
 
-    async def discounts(self, span: Span) -> tuple[int, int]:
-        """The discounts won in the span, and how many of them a paid purchase used."""
+    async def gifts(self, span: Span) -> dict[str, int]:
+        """What the daily streak gave (services/games/streak.py), by kind: the sum of its amounts,
+        for coupons their number."""
+        kind = GamePlay.streak_gift
+        given = case((kind == "coupon", 1), else_=GamePlay.streak_amount)
+        stmt = (
+            select(kind, func.sum(given))
+            .where(kind != "", *span.bounds(GamePlay.created_at))
+            .group_by(kind)
+        )
+        return {str(name): int(total) for name, total in (await self.session.execute(stmt)).all()}
+
+    async def discounts(self, span: Span, gift: bool = False) -> tuple[int, int]:
+        """The discounts the games gave in the span (`gift`: the daily streak's coupons, which are
+        recorded without a game), and how many of them a paid purchase used."""
+        of_game = or_(WonDiscount.game_id.is_not(None), WonDiscount.play_id.is_not(None))
         used = func.coalesce(func.sum(func.min(func.coalesce(PromoCode.uses, 0), 1)), 0)
         stmt = (
             select(func.count(), used)
             .select_from(WonDiscount)
             .outerjoin(PromoCode, PromoCode.id == WonDiscount.promo_id)
-            .where(*span.bounds(WonDiscount.won_at))
+            .where(~of_game if gift else of_game, *span.bounds(WonDiscount.won_at))
         )
         won, spent = (await self.session.execute(stmt)).one()
         return int(won), int(spent)

@@ -6,7 +6,7 @@ that spent it takes a won try (`users.bonus_tries`, any game), then a bought one
 spent (`source`). A free play is told apart by its `day`; a user's plays go one by one (the
 locks of `play`), so a double tap, a second tab or another game cannot take a second one. A prize that is a try is added
 to `users.bonus_tries` in the same transaction: no order, no message in the chat. The day's first
-free play may also give the daily streak's bonus try (streak.py), in the same transaction too.
+free play may also give the daily streak's gift (streak.py), in the same transaction too.
 A prize that is a discount gives, in the new game's page, three chests with its percent off
 (sale.py); a coupon sector, or chests that cannot be made, give the personal 24-hour code instead
 (game_discount.py). Either is made in the same transaction too.
@@ -41,7 +41,8 @@ from shop_bot.services.games.prize import prize_value_cents
 from shop_bot.services.games.roll import animation, pick_prize
 from shop_bot.services.games.scenarios import Scripted, played, scripted
 from shop_bot.services.games.spend import NO_STARS, NO_TRIES, NoStars, NoTries, source_of
-from shop_bot.services.games.streak import award
+from shop_bot.services.games.streak import Gift, columns, gift_for
+from shop_bot.services.games.streak import give as give_streak
 from shop_bot.services.i18n import t
 from shop_bot.services.locks import buy_lock
 
@@ -68,6 +69,7 @@ class PlayResult:
     # The videos wait for the player's choice to sell or keep them (deck.py).
     held: bool = field(default=False, compare=False)
     coupon: bool = False  # the discount came as the 24-hour coupon, not as the chests (sale.py)
+    gift: Gift | None = None  # what the daily streak gave with this play, a try too
 
 
 @dataclass(frozen=True)
@@ -123,6 +125,7 @@ async def result_of(uow: Uow, play: GamePlay) -> PlayResult:
         play.streak_tries,
         play.discount_pct,
         coupon=play.coupon,
+        gift=Gift(play.streak_gift, play.streak_amount) if play.streak_gift else None,
     )
 
 
@@ -250,7 +253,7 @@ async def _settle(
     order, first_video = await give_videos(
         uow, user, draw.prize.videos_count, step is not None, hold, trio
     )
-    streak = await award(uow, user.id, spent.free_day) if spent.free_day else 0
+    gift = await gift_for(uow, user.id, spent.free_day) if spent.free_day else None
     if draw.prize.tries_count > 0:
         await uow.users.add_tries(user.id, draw.prize.tries_count, bonus=spent.source != BOUGHT)
     row = GamePlay(
@@ -264,7 +267,7 @@ async def _settle(
         coupon=draw.prize.coupon and draw.prize.discount_pct > 0,
         prize_title=draw.prize.title,  # the name as won: a later edit of the prize keeps it
         prize_titles=dict(draw.prize.titles or {}),
-        streak_tries=streak,
+        **columns(gift),
         order_id=order.id if order else None,
         free=spent.free_day is not None,
         source=spent.source,
@@ -279,6 +282,8 @@ async def _settle(
     await uow.flush()
     if spent.paid is not None:
         spent.paid.ref = row.id
+    if gift is not None:
+        await give_streak(uow, row, gift, spent.at)
     if trio:
         await chests.hold(uow, row)
     if row.discount_pct > 0:

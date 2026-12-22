@@ -6,6 +6,7 @@
 // stopwatch and the live clock (it follows `freeLeft()` every frame and changes once a second). No video here.
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { freeLeft } from "../../services/game";
 import { num, time as hms } from "../../services/i18n";
 import { DigitClock } from "../../ui/pixi/clock";
@@ -21,7 +22,7 @@ import type { Sheet } from "./base";
 import { tk } from "./flows";
 import { pill, RigIcon, roundRays } from "./parts";
 
-const K = sheetsLook, A = K.almost, H = A.hero, B = K.layout.border;
+const K = sheetsLook, A = sheetsLateLook.almost, H = A.hero, B = K.layout.border;
 
 /** one thing to buy on the sheet */
 export interface Buy { id: "try5" | "try1"; rig: Rig; name: string; short?: string; price: number; hot?: boolean; count: number }

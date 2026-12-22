@@ -1,5 +1,5 @@
 // The tab «НАСТРОЙКИ», three groups: the games (the owner's practice, the wheel and «Сапёр» for the players, what the wheel's free tries really gave),
-// the tries (the price of one in cents, the reminder and its hour, the bonus for days in a row) and the hidden limits of the free
+// the tries (the price of one in cents, the reminder and its hour, the gifts for days in a row) and the hidden limits of the free
 // game. Every setting saves itself; a refusal of the server stands under its group.
 import {
   admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, wording,
