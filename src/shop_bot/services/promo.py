@@ -22,6 +22,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import throttle
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.web_scope import GUEST_NETWORK
 
 logger = logging.getLogger(__name__)
 SCOPES: dict[str, str] = {
@@ -33,6 +34,7 @@ CODE = re.compile(r"[\w-]{3,32}")
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O and 1/I to mix up
 GENERATED_LENGTH = 8
 MAX_WRONG = 5
+MAX_WRONG_NETWORK = 20  # of all the site's guests of one network together
 LOCK_SECONDS = 600
 
 NOT_FOUND = mark("Такого промокода нет.")
@@ -92,11 +94,19 @@ async def refusal(
     return None
 
 
+def _tries(user_id: int) -> list[tuple[str, int, int]]:
+    """What counts the wrong codes: (action, whose, limit) for throttle.py."""
+    network = GUEST_NETWORK.get()
+    shared = [(f"promo {network}", 0, MAX_WRONG_NETWORK)] if network else []
+    return [("promo", user_id, MAX_WRONG), *shared]
+
+
 async def apply(uow: Uow, user_id: int, raw: str, scope: str, now: datetime) -> PromoCode:
     """The buyer typed `raw` on the payment screen of goods of kind `scope`: remembers the code or
-    raises a Notice with the reason. Wrong codes in a row lock the input for a while, so codes
-    cannot be guessed."""
-    left = throttle.locked_for("promo", user_id, MAX_WRONG, LOCK_SECONDS)
+    raises a Notice with the reason. Wrong codes lock the input for a while, so codes cannot be
+    guessed; a right one between them forgives nothing, or a known code would buy more tries."""
+    tries = _tries(user_id)
+    left = max(throttle.locked_for(*counted, LOCK_SECONDS) for counted in tries)
     if left:
         raise Notice(
             t(
@@ -107,12 +117,12 @@ async def apply(uow: Uow, user_id: int, raw: str, scope: str, now: datetime) -> 
     promo = await uow.promos.by_code(raw)
     why = await refusal(uow, promo, user_id, scope, now)
     if why is not None or promo is None:
-        throttle.failed("promo", user_id)
+        for action, whose, _limit in tries:
+            throttle.failed(action, whose)
         raise Notice(t(why or NOT_FOUND))
     user = await uow.users.get(user_id)
     if user is None:
         raise Notice(t("Нажми /start, чтобы начать."))
-    throttle.succeeded("promo", user_id)
     user.promo_code = promo.code
     await uow.commit()
     return promo
