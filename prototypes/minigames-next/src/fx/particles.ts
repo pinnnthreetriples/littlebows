@@ -107,12 +107,12 @@ export const scaled = many;
  *  without `aMin`, `aMax`). `exact`: this many whatever the quality level (a trail of four must not become one). */
 export interface Flight {
   readonly arts: readonly ArtName[]; readonly vMin: number; readonly vMax: number; readonly sizeMin: number; readonly sizeMax: number; readonly lifeMin: number; readonly lifeMax: number;
-  readonly fade: number; readonly g: number; readonly drag: number; readonly aMin?: number; readonly aMax?: number;
+  readonly fade: number; readonly g: number; readonly drag: number; readonly aMin?: number; readonly aMax?: number; readonly align?: boolean;
 }
 export function fly(e: Emitter, C: Flight, x: number, y: number, n: number, o: { exact?: boolean; delay?: number } = {}): void {
   for (let i = 0, m = o.exact ? n : many(n); i < m; i++) {
     const a = rnd(C.aMin ?? 0, C.aMax ?? Math.PI * 2), v = rnd(C.vMin, C.vMax);
-    e.add({ art: C.arts[i % C.arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: rnd(C.sizeMin, C.sizeMax), life: rnd(C.lifeMin, C.lifeMax), fade: C.fade, delay: o.delay ?? 0 });
+    e.add({ art: C.arts[i % C.arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: rnd(C.sizeMin, C.sizeMax), life: rnd(C.lifeMin, C.lifeMax), fade: C.fade, delay: o.delay ?? 0, align: C.align });
   }
 }
 /** Sparks from a point: glints and stars thrown in all directions. */

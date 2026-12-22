@@ -2,7 +2,7 @@
 // a sum it can say a gift («−20%», a video, a key).
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
-import { clamp01, outBack, outQuad } from "../../fx/curves";
+import { bell, clamp01, lerp, outBack, outQuad } from "../../fx/curves";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { spr } from "./parts";
 
@@ -22,6 +22,7 @@ export class Counter extends Container {
   private turn = 0;
   private said = false;
   private dirty = true;
+  private hit: number = C.punch.s;
   private readonly at = { d: 0, f: 0, whole: 0 };
   /** a new cell opens at the row's left end: x of that end */
   onOpen: ((x: number) => void) | null = null;
@@ -98,7 +99,15 @@ export class Counter extends Container {
     });
     this.fit(glyphs.length);
   }
+  /** something has flown into it: it leaps */
+  punch(): void {
+    this.hit = 0;
+  }
   step(dt: number): void {
+    if (this.hit < C.punch.s) {
+      this.hit += dt;
+      this.scale.set(lerp(1, C.punch.k, bell(Math.sqrt(clamp01(this.hit / C.punch.s))) ** 2));
+    }
     if (this.roll.moving) {
       this.roll.step(dt);
       this.turn += dt * C.spin;

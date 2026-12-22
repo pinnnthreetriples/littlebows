@@ -444,14 +444,16 @@ export class Machine {
   private landed(f: "keep" | "sell"): void {
     if (f === "sell") this.h.fate(f);
     this.stage.counter.say([f === "sell" ? "key" : "video", "×", "1"]);
+    this.stage.counter.punch();
   }
   private async video(line: ReelsLine): Promise<void> {
     const { film, desk, reels, wind } = this.stage;
     await wind.handsOff();
     desk.sleep(true);
     this.settle();
-    const beside = [reels[MIDDLE - 1], reels[MIDDLE + 1]].map((r) => r.row(line.path[MIDDLE]));
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), beside, this.stage.deskY + R.field.floor);
+    const beside = [reels[MIDDLE - 1], reels[MIDDLE + 1]].map((r) => r.row(line.path[MIDDLE])), around = reels.flatMap((r) => r.cells);
+    this.pace = B.win;
+    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), beside, around, this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
     if (fate === "gone") this.stage.counter.set(0);

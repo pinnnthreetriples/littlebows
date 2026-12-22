@@ -2,7 +2,7 @@
 // colour of the choice that floods it, the clapper or the key on it. The lamps are the time: they go out one by one round the frame.
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { bell, clamp01, lerp, mixTint, outCubic, smooth } from "../../../fx/curves";
+import { bell, clamp01, flash, lerp, mixTint, outCubic, smooth } from "../../../fx/curves";
 import { bake, middle, part, spr, whiteLight } from "../parts";
 import type { Pose } from "./pose";
 
@@ -86,11 +86,12 @@ export class Window extends Container {
     this.glint.alpha = G.glint.a * bell(glint);
     this.glint.lay(p, lerp(-1, 1, smooth(0, 1, glint)) * (T.open - G.glint.w), G.glint.lean);
   }
-  /** `left`: the share of the time left; `on`: how many of the lamps have been lit, 0..1; `heat`: 0 calm .. 1 the last second */
-  lamps(p: Pose, left: number, on: number, heat: number, beat: number, a: number): void {
-    const all = L.at.length, flat = Math.abs(Math.cos(p.ry)), tint = heat < 0.5 ? mixTint(L.calm, L.warm, heat * 2) : mixTint(L.warm, L.hot, heat * 2 - 1); // not-look: halves
+  /** `left`: the share of the time left; `on`: how many of the lamps have been lit, 0..1; `heat`: 0 calm .. 1 the last second;
+   *  `run`: how much of a light runs round them, 0..1, `clock` its time */
+  lamps(p: Pose, left: number, on: number, heat: number, beat: number, a: number, run = 0, clock = 0): void {
+    const Q = L.chase, all = L.at.length, flat = Math.abs(Math.cos(p.ry)), tint = heat < 0.5 ? mixTint(L.calm, L.warm, heat * 2) : mixTint(L.warm, L.hot, heat * 2 - 1); // not-look: halves
     for (let i = 0; i < all; i++) {
-      const [x, y] = L.at[i], h = this.halos[i], s = this.lit[i], out = clamp01((left * all - i) / L.soft), k = Math.min(out, clamp01((on * all - i) / L.soft)) * a;
+      const [x, y] = L.at[i], h = this.halos[i], s = this.lit[i], out = clamp01((left * all - i) / L.soft), k = Math.min(out, clamp01((on * all - i) / L.soft)) * a * lerp(1, lerp(Q.dim, 1, flash(clock * Q.hz - i * Q.step, Q.pow)), run);
       h.visible = s.visible = k > 0;
       if (k <= 0) continue;
       p.put(x, y);

@@ -29,7 +29,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_beam: [128, 256], rl_sc_video: [570, 560],
   rl_fm_frame: [1002, 1341], rl_fm_timer: [310, 310],
   rl_fm_clap: [440, 531], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
-  rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
+  rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
@@ -157,7 +157,7 @@ export const reelsLook = {
     hand: { k: 1.36, x: 700, y: 150, toX: 610, toY: 60, inS: 0.2, press: 0.82, pressS: 0.07, upS: 0.14, awayX: 660, awayY: 110, awayS: 0.16, pokeX: 600 },
   },
   arch: {
-    counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.45, dropGap: 0.1, minOpen: 0.02 },
+    counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.45, dropGap: 0.1, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
     openSparks: { n: 4, size: 0.45, v: 110 }, doneSparks: { n: 14, size: 0.8, v: 230 }, doneW: 610,
     bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
   },
@@ -205,7 +205,7 @@ export const reelsLook = {
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
     say: 1.25, bigLine: 1.7, offS: 0.2,
     /** how dark the reels behind a won video are */
-    behind: 0.3 },
+    behind: 0.85 },
   win: {
     glow: { tint: 0xff9d1c, w: 3.1, h: 3.4, cell: 420, high: 0.95, low: 0.5, inS: 0.3, breath: 0.5 },
     lines: 3, most: 16, sparks: { n: 9, size: 0.75, v: 330 }, shown: { n: 7, size: 0.6, v: 240 }, dusk: 0x1a0618, paper: 0x5a4886, duskS: 0.3,

@@ -241,7 +241,7 @@ export class Stage {
     this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
-    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s) });
+    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
@@ -303,6 +303,12 @@ export class Stage {
   }
   shake(y: number, s: number): void {
     this.acts.fromTo(this.field, { y }, { y: 0, duration: s, overwrite: true });
+  }
+  /** the eye comes `k` nearer to a place on the reels: it stays where it is, the rest moves away from it */
+  private nearer(k: number, x: number, y: number): void {
+    const s = 1 + k, d = k / s;
+    this.field.scale.set(s);
+    this.field.pivot.set(x * d, y * d);
   }
   /** where the wallet's star stands */
   get wallet(): { x: number; y: number } {

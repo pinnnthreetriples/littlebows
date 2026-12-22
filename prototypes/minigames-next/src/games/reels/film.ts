@@ -46,9 +46,9 @@ export class Film extends Container {
   private led = 0;
   private lesson: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; shake: (y: number, s: number) => void }) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void }) {
     super({ label: "film" });
-    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, landed: h.landed, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
+    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, camera: h.camera, landed: h.landed, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
     this.scene = new Show(this.kit);
     this.hand = spr("hd_hand", 0, 0, F.hand.k);
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
@@ -74,8 +74,9 @@ export class Film extends Container {
     return [() => void tapRing(), () => void whiteLight()];
   }
 
-  /** The show, then the choice; `cells`: the winning ones; `beside`: what stands to the left and right of the middle one; `floor`: where the console begins. Resolves with what became of the video. */
-  show(cells: readonly Cell[], beside: readonly Cell[], floor: number): Promise<Fate> {
+  /** The show, then the choice; `cells`: the winning ones; `beside`: what stands to the left and right of the middle one; `around`: all
+   *  that stand on the reels; `floor`: where the console begins. Resolves with what became of the video. */
+  show(cells: readonly Cell[], beside: readonly Cell[], around: readonly Cell[], floor: number): Promise<Fate> {
     const { top } = reelsLook, c = this.choice;
     this.hitArea = new Rectangle(0, top, reelsLook.stage.w, floor - top);
     c.left = V.think;
@@ -85,7 +86,7 @@ export class Film extends Container {
     this.shown = this.led = 0;
     this.hand.visible = false;
     this.visible = true;
-    this.kit.begin(top, floor, cells[MID].x, cells[MID].y);
+    this.kit.begin(top, floor, cells[MID].x, cells[MID].y, around);
     this.second(V.think);
     this.scene.begin(cells, beside, this.pieces[this.turn++ % this.pieces.length] ?? null);
     haptic("press");
