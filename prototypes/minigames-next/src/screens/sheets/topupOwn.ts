@@ -4,13 +4,14 @@
 // left); left empty, the pack picked before comes back. The keyboard covers the bottom of the screen: the sheet rises over it.
 import { Graphics, Point, type Container, type Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { palette } from "../../design/tokens";
 import { topupMax, topupMin } from "../../services/game";
 import { ui } from "../../ui/dom/sheet";
 import type { Sheet } from "./base";
 import type { SmallButton } from "./parts";
 
-const U = sheetsLook.topup, O = U.own, C = O.caret, LIFT = sheetsLook.motion.lift;
+const U = sheetsLateLook.topup, O = U.own, C = O.caret, LIFT = sheetsLook.motion.lift;
 
 /** one amount on the sheet: its violet pill at rest, the green one when picked, the tick and the light under it */
 export interface Cell { node: Container; rest: SmallButton; on: Container; tick: Sprite; halo: Sprite }

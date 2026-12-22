@@ -102,7 +102,8 @@ async def test_the_message_goes_on_the_next_message_of_the_person(
     assert _deleted(bot) == [(NEWBIE, ping)]
     assert await _kept(uow) == [("no_luck", GONE)]  # the row stays: they had it
     await _write(dp, bot)
-    assert _deleted(bot) == [(NEWBIE, ping)]  # once
+    # Once; the answer's menu (services/menu_keys.py) also replaces the one before it.
+    assert _deleted(bot).count((NEWBIE, ping)) == 1
 
 
 async def test_the_next_message_deletes_the_one_before(

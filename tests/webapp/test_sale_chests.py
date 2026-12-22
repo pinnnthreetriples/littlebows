@@ -34,6 +34,7 @@ async def _game(
         uow = Uow(session)
         prize = await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=25)
         prize.coupon = coupon
+        await uow.settings.set("game_streak_bonus_enabled", "0")  # its stars are not counted here
         await uow.commit()
     return game_id, tier_id
 

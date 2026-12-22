@@ -4,7 +4,8 @@ wallet (wallet.py) and what the plays won, newest first, a page at a time.
 An item is {id, kind, amount, at} (`at`: ISO UTC with "Z"). A star move keeps its kind («topup»,
 «spin», «win»; `amount` in stars, negative when spent). A play gives an item per thing it won:
 «won_video» (the videos the player kept: the cards of a deck he sold are not his), «won_key» (the
-keys those sold cards gave), «won_tries» (the tries of the prize) and «won_discount» (the percent).
+keys those sold cards gave), «won_tries» (the tries of the prize) and «won_discount» (the percent). The daily streak's gift
+(streak.py) counts in the same items; its stars are a star move of their own («streak»).
 `id` is a string unique in the history: "m<move id>" or "p<play id>:<kind>".
 
 `next` is the cursor of the next page, an opaque string the page sends back as `?before=`; null
@@ -24,6 +25,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import t
 
 PAGE = 30
+GIFT_COUPON = "gift_discount"  # its item's id alone: a play may win a discount and bring one more
 CURSOR = re.compile(r"(\d{1,18})\.(\d{1,18})")  # an id fits SQLite's 64-bit integer
 
 
@@ -40,11 +42,13 @@ def parse_cursor(raw: str | None, bad: str) -> tuple[int | None, int | None]:
 
 def _won(play: GamePlay) -> list[tuple[str, int]]:
     kept = play.videos_count if play.deck_sold is None else (play.deck_kept or 0)
+    gift = {play.streak_gift: play.streak_amount}
     found = [
         ("won_video", kept),
-        ("won_key", play.deck_sold or 0),
-        ("won_tries", play.tries_count),
+        ("won_key", (play.deck_sold or 0) + gift.get("key", 0)),
+        ("won_tries", play.tries_count + gift.get("try", 0)),
         ("won_discount", play.discount_pct),
+        (GIFT_COUPON, gift.get("coupon", 0)),
     ]
     return [(kind, amount) for kind, amount in found if amount > 0]
 
@@ -54,7 +58,12 @@ def _items(row: StarMove | GamePlay) -> list[dict[str, Any]]:
     if isinstance(row, StarMove):
         return [{"id": f"m{row.id}", "kind": row.kind, "amount": row.amount, "at": at}]
     return [
-        {"id": f"p{row.id}:{kind}", "kind": kind, "amount": amount, "at": at}
+        {
+            "id": f"p{row.id}:{kind}",
+            "kind": "won_discount" if kind == GIFT_COUPON else kind,
+            "amount": amount,
+            "at": at,
+        }
         for kind, amount in _won(row)
     ]
 

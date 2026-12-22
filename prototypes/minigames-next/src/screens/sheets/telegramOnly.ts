@@ -2,6 +2,7 @@
 // Uses the native PixiJS design system (Sheet + LampButton) and opens the Telegram bot synchronously on tap (Safari iOS safe).
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { haloNight } from "../../fx/textures";
 import { telegramOnly } from "../../services/game";
 import { label, pic, pressable } from "../../ui/pixi/kit";
@@ -12,7 +13,7 @@ import { glintMark, note } from "./parts";
 
 export type TgReason = "spin" | "room" | "wallet";
 
-const K = sheetsLook, T = K.telegram, B = K.layout.border;
+const K = sheetsLook, T = sheetsLateLook.telegram, B = K.layout.border;
 const wave = (t: number, period: number): number => 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2);
 
 function openExternal(url: string): void {

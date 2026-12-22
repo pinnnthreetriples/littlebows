@@ -46,7 +46,7 @@ import { Stopwatch } from "../ui/pixi/stopwatch";
 import { MoreCards } from "../scenes/homeMore";
 import { DiscountRows } from "../games/wheel/discount";
 import { homeLook } from "../design/parts/home";
-import { sheetsLook } from "../design/parts/sheets";
+import { sheetsLateLook } from "../design/parts/sheetsLate";
 import { uiLook } from "../design/parts/ui";
 import { spotlightLook } from "../design/parts/spotlight";
 import { spotPool } from "../fx/textures";
@@ -225,7 +225,7 @@ async function main(): Promise<void> {
   const pr = new Price(num(150));
   const pricePlate = new Container();
   const ppw = uiLook.tag.pad * 2 + pr.textWidth;
-  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: sheetsLook.shop.pack.pillAlpha });
+  const ppb = plate(ppw, uiLook.tag.h, { fill: "ink5", alpha: sheetsLateLook.shop.pack.pillAlpha });
   ppb.position.set(-ppw / 2, -uiLook.tag.h / 2);
   pricePlate.addChild(ppb, pr);
   const pocket = plate(84, 30, { fill: "ink5", alpha: 0.6, rim: "gold5", rimW: 1.5 });
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
   y = row(board, y, "Прогресс: карточки дома (СУПЕР-ПРИЗ · ПОЛНЫЙ ДОСТУП)", [more], 0, 300);
 
   // the countdown: the one stopwatch (ui/pixi/stopwatch.ts) at the home plate's and the sheet's sizes, the digits in cells
-  const watches = [new Stopwatch(homeLook.offerPlate.watch), new Stopwatch(sheetsLook.offer.cap.watch)];
+  const watches = [new Stopwatch(homeLook.offerPlate.watch), new Stopwatch(sheetsLateLook.offer.cap.watch)];
   const clockS = new DigitClock("numS"), clockN = new DigitClock("num");
   clockS.text = clockN.text = "23:59:59";
   anims.push((t) => {

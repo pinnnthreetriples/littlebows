@@ -12,6 +12,7 @@ import { probeHook } from "../../core/probe";
 import { layout } from "../../core/viewport";
 import { homeLook } from "../../design/parts/home";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { D2R } from "../../fx/curves";
 import { haloNight, rays } from "../../fx/textures";
 import { ChestRig } from "../../games/chest/rig";
@@ -28,7 +29,7 @@ import { tk } from "./flows";
 import { glintMark, richLine } from "./parts";
 import { openTelegramOnly } from "./telegramOnly";
 
-const K = sheetsLook, Y = K.prize, B = K.layout.border;
+const K = sheetsLook, Y = sheetsLateLook.prize, B = K.layout.border;
 const KINDS = ["super", "full"] as const;
 const TAU = Math.PI * 2; // not-look: a full turn
 const wave = (t: number, period: number, lag = 0): number => Math.sin(((t + lag) / period) * TAU);

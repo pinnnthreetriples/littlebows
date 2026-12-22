@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import User
+from shop_bot.services.identity import GUEST_MIN
 
 
 class UserRepo:
@@ -160,6 +161,20 @@ class UserRepo:
             )
             .order_by(User.id)
             .limit(limit)
+        )
+        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
+
+    async def with_language(self) -> list[tuple[int, str | None]]:
+        """The Telegram users the bot can write to who have picked a language: (id, language)."""
+        stmt = (
+            select(User.id, User.lang)
+            .where(
+                User.blocked.is_(False),
+                User.banned.is_(False),
+                User.lang.is_not(None),
+                User.id < GUEST_MIN,
+            )
+            .order_by(User.id)
         )
         return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
 

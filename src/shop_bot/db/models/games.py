@@ -93,6 +93,8 @@ class GamePlay(Base):
     took prizes out of its draw (services/games/policy.py), comma-separated; only the owner sees
     it. `streak_tries` are the bonus tries the daily streak gave with this free play
     (services/games/streak.py); they are not a prize, so `tries_count` does not hold them.
+    `streak_gift` is what the streak gave («try», «key», «coupon», «stars»; empty: nothing),
+    `streak_amount` how much of it.
     What was won is kept as it was then: `videos_count`, `tries_count`, `discount_pct` (with
     `coupon`) and the prize's own name (`prize_title`, `prize_titles`), so editing or deleting the
     prize later never renames it."""
@@ -117,6 +119,8 @@ class GamePlay(Base):
     discount_pct: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     coupon: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     streak_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    streak_gift: Mapped[str] = mapped_column(String(8), default="", server_default="")
+    streak_amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     prize_title: Mapped[str | None] = mapped_column(String(64), default=None)
     prize_titles: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
