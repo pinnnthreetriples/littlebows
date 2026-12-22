@@ -20,7 +20,7 @@ from shop_bot.handlers.admin.game_limits import ask_cap, limits_block
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.repos.games import GameStats
+from shop_bot.repos.list_rows import GameStats
 from shop_bot.services.games import editor, new_game, streak
 from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.economics import check_live_rtp, economics

@@ -9,9 +9,10 @@ from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.stats import refunded
 
-# Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
-# a withdrawal takes from them and never from the stars to play with.
-OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
+# Moves of the stars that can be taken out, alone: a win (the room's or «Барабаны»'s) or a
+# refunded withdrawal adds to them, a withdrawal takes from them and never from the stars to play
+# with.
+OUT_KINDS = frozenset({"win", "reelwin", "withdraw", "wd_back"})
 
 
 class WalletRepo:
@@ -161,8 +162,9 @@ class WalletRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def won_total(self, user_id: int) -> int:
+        """The stars the player has won: in the room and in «Барабаны»."""
         stmt = select(func.coalesce(func.sum(StarMove.amount), 0)).where(
-            StarMove.user_id == user_id, StarMove.kind == "win"
+            StarMove.user_id == user_id, StarMove.kind.in_(("win", "reelwin"))
         )
         return int(await self.session.scalar(stmt) or 0)
 

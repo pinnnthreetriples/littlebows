@@ -1,0 +1,70 @@
+"""A shop with «Барабаны» set up, for the tests of its spins and givers."""
+
+from datetime import UTC, datetime
+from random import Random
+
+from sqlalchemy import func, select
+
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.reels import ReelPrize, ReelSpin
+from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.shop import Order, User
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games.reels.spin import SpinResult, spin
+
+NEARLY_SURE = 10**9  # against a win of weight 1
+NOW = datetime(2026, 11, 6, 12, 0)
+USER = 91
+LINKS = [f"https://mega.nz/{n}" for n in range(1, 11)]
+
+
+def prize(kind: str, amount: int = 1, weight: int = 1, paid_weight: int = 1) -> ReelPrize:
+    symbol = None if kind == "empty" else "horse"
+    return ReelPrize(
+        kind=kind, amount=amount, symbol=symbol, weight=weight, paid_weight=paid_weight
+    )
+
+
+async def setup(uow: Uow, *prizes: ReelPrize, links: int = 10, **user: int) -> None:
+    """A player (`user`: columns such as game_tries), `links` videos and exactly these prizes.
+    With only empty ones a win that all but never comes joins them: a spin nobody can win is
+    refused."""
+    if prizes and all(one.kind == "empty" for one in prizes):
+        for one in prizes:
+            one.weight = one.paid_weight = NEARLY_SURE
+        prizes = (*prizes, prize("stars", 1))
+    uow.add(User(id=USER, **user))
+    if links:
+        await uow.videos.add_links(LINKS[:links])
+    for one in prizes:
+        uow.add(one)
+    await uow.commit()
+
+
+async def run(uow: Uow, request_id: str, **kwargs: object) -> SpinResult:
+    """A spin of USER at NOW; admin unless said otherwise, so the switches do not matter."""
+    args: dict = {"tz": UTC, "admin": True} | kwargs
+    user_id = args.pop("user_id", USER)
+    now = args.pop("now", NOW)
+    return await spin(uow, user_id, request_id, now, Random(5), **args)  # noqa: S311
+
+
+async def player(uow: Uow) -> User:
+    user = await uow.users.get(USER)
+    assert user is not None
+    await uow.refresh(user)
+    return user
+
+
+async def count(uow: Uow, model: type) -> int:
+    return int(await uow.session.scalar(select(func.count()).select_from(model)) or 0)
+
+
+async def written(uow: Uow) -> tuple[int, int, int, int]:
+    """Plays, spins, orders and ledger rows: what a refused spin must not leave."""
+    return (
+        await count(uow, GamePlay),
+        await count(uow, ReelSpin),
+        await count(uow, Order),
+        await count(uow, StarMove),
+    )

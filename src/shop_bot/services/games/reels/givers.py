@@ -1,0 +1,77 @@
+"""How each kind of prize of «Барабаны» reaches the player: one `Giver` per `ReelPrize.kind`.
+
+A giver records what it gave on the spin's `game_plays` row, in the fields the other games use, so
+the decks (deck.py), the chests (sale.py) and the history (history.py) work with a spin as with
+any play. A new kind of prize is one more entry of GIVERS and nothing else. A giver runs inside
+the spin's transaction: it never commits, and what it cannot give it raises, which undoes the
+whole spin. «empty» (no win) has no giver."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime
+
+from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.shop import User
+from shop_bot.repos.uow import Uow
+from shop_bot.services.game_discount import grant
+from shop_bot.services.games import sale
+from shop_bot.services.games.award import give_videos
+from shop_bot.services.games.hold import HOLD_TIMEOUT
+from shop_bot.services.games.policy import BOUGHT
+
+
+@dataclass(frozen=True)
+class Win:
+    """What a giver gets: the prize's `amount` for `user`, won by `play` (flushed: it has an id)
+    `at` that moment (naive UTC)."""
+
+    uow: Uow
+    user: User
+    play: GamePlay
+    amount: int
+    at: datetime
+
+
+@dataclass(frozen=True)
+class Giver:
+    give: Callable[[Win], Awaitable[None]]
+    videos: bool = False  # it needs videos of the archive: not drawn when there are too few
+
+
+async def _stars(win: Win) -> None:
+    """Stars that can be taken out. No ledger row means no stars: never let that pass."""
+    if await win.uow.wallet.change(win.user.id, win.amount, "reelwin", win.play.id) is None:
+        raise RuntimeError(f"Play {win.play.id}: {win.amount} stars were not credited")
+
+
+async def _videos(win: Win) -> None:
+    """Held for the player's choice to sell or keep them, exactly as a deck play (deck.py)."""
+    hold_until = win.at + HOLD_TIMEOUT
+    order, _ = await give_videos(win.uow, win.user, win.amount, hold_until=hold_until)
+    if order is not None:
+        win.play.order_id, win.play.videos_count = order.id, win.amount
+        win.play.held_at = win.at
+
+
+async def _tries(win: Win) -> None:
+    """A bought try wins bought tries; the free and the won ones win won tries."""
+    win.play.tries_count = win.amount
+    bonus = win.play.source != BOUGHT
+    await win.uow.users.add_tries(win.user.id, win.amount, bonus=bonus)
+
+
+async def _discount(win: Win) -> None:
+    """The three chests with the percent off, or the 24-hour coupon when they cannot be made."""
+    win.play.discount_pct = win.amount
+    if await sale.start(win.uow, win.user, win.play, win.at):
+        return
+    win.play.coupon = True
+    await grant(win.uow, win.play, win.amount, win.at)
+
+
+GIVERS: dict[str, Giver] = {
+    "stars": Giver(_stars),
+    "videos": Giver(_videos, videos=True),
+    "tries": Giver(_tries),
+    "discount": Giver(_discount),
+}

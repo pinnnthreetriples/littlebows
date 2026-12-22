@@ -2,13 +2,15 @@
 N days, counted from what really happened (repos/economy.py), next to the plan the editor shows
 on its other tabs (economics.py).
 
-- `money`: the stars the players bought, spent on plays and on the three chests, won in the
-  room and took out; `return` is won / spent on plays (the return by turnover: the stars a
-  player wins and plays again are counted every time), `cash_out` is taken out / bought (what
+- `money`: the stars the players bought, spent on plays and on the three chests, won (in the
+  room and in «Барабаны», every game together) and took out; `return` is won / spent on plays
+  (the return by turnover: the stars a player wins and plays again are counted every time), `cash_out` is taken out / bought (what
   really left). Both are None while there is nothing to divide by. `held` and `held_out` are the
   stars on the players' balances now, `waiting` the payouts that wait for the owner now.
-- `paid` and `free`: the plays on bought tries, and on free and won ones: how many, by how
-  many players, what they gave, and `hit`: the share that gave anything.
+- `paid` and `free`: the pool games' plays on bought tries, and on free and won ones: how many,
+  by how many players, what they gave, and `hit`: the share that gave anything.
+- `reels`: «Барабаны» apart: its plays (`paid_plays`: on bought tries), players, the game stars
+  its plays cost (`spent`), the stars it gave (`won`) and `return`, won / spent (None: nothing).
 - `room`: the keys spent and what a key gave on average.
 - `discounts`: the 24-hour coupons won in the period, and used by a paid purchase.
 - `sale`: the chests of a «Скидка» sector (sale.py): offered, those that sold anything, the videos
@@ -43,12 +45,27 @@ def _plays_json(found: Plays) -> dict[str, Any]:
     }
 
 
+async def _reels_json(uow: Uow, span: Span, moves: dict[str, int]) -> dict[str, Any]:
+    plays, paid, players = await uow.economy.reel_plays(span)
+    spent = -moves.get("spin", 0) - await uow.economy.pool_spent(span)
+    won = moves.get("reelwin", 0)
+    return {
+        "plays": plays,
+        "paid_plays": paid,
+        "players": players,
+        "spent": spent,
+        "won": won,
+        "return": _share(won, spent),
+    }
+
+
 async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
     """The report of the `days` days before `now` (naive UTC)."""
     span = Span(now - timedelta(days=days), now)
     eco = uow.economy
     moves = await eco.moves(span)
-    bought, spent, won = moves.get("topup", 0), -moves.get("spin", 0), moves.get("win", 0)
+    bought, spent = moves.get("topup", 0), -moves.get("spin", 0)
+    won = moves.get("win", 0) + moves.get("reelwin", 0)
     taken = await eco.paid_out(span)
     held, held_out = await eco.balances()
     payers = await eco.payers(span)
@@ -74,6 +91,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
         },
         "paid": _plays_json(await eco.plays(span, paid=True)),
         "free": _plays_json(await eco.plays(span, paid=False)),
+        "reels": await _reels_json(uow, span, moves),
         "room": {"spins": spins, "stars": stars, "average": _share(stars, spins)},
         "discounts": {"won": discounts_won, "used": discounts_used},
         "sale": {

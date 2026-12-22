@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Button, Screen, Setting
 from shop_bot.db.models.games import Game, GamePrize, GameTier
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.room import RoomSector
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.db.models.tariffs import FullAccessTariff
@@ -61,6 +62,8 @@ async def _seed_games(session: AsyncSession) -> None:
         await session.flush()
         if kind == POOL_GAME:
             await _seed_pool(session, game)
+    if REELS not in existing:  # closed: it waits for its prizes (services/games/reels/)
+        session.add(Game(kind=REELS, title="Барабаны", enabled=False, sort=len(data.GAMES) + 1))
     await session.flush()
 
 

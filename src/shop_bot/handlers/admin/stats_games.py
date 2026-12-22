@@ -7,6 +7,7 @@ that open a choice (the kind of play, the game, the period)."""
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.handlers.admin.admin_lists import (
     PER_PAGE,
     numbered,
@@ -29,6 +30,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import PlayRow, Totals
+from shop_bot.repos.span import ALL_TIME
 from shop_bot.services.cards.model import Card
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
@@ -144,10 +146,20 @@ async def _period_choice(found: Listing) -> Rendered:
 CHOICES = {"kind": _kind_choice, "game": _game_choice, "per": _period_choice}
 
 
+async def _titles(ctx: Ctx) -> dict[int, str]:
+    """The games the list can be narrowed to: the pool's, and «Барабаны» once it has plays (its
+    plays are counted here as any other's)."""
+    games = {game.id: game.title for game in await ctx.uow.games.games()}
+    reels = await ctx.uow.games.game_by_kind(REELS)
+    if reels and (await ctx.uow.stat_lists.plays_totals(ALL_TIME, None, reels.id)).rows:
+        games[reels.id] = reels.title
+    return games
+
+
 @section(SECTION)
 async def games_section(ctx: Ctx, data: AdmCb) -> Rendered:
     """A choice of a filter, or the list with its picture (stats_games_card.py)."""
-    games = {game.id: game.title for game in await ctx.uow.games.games()}
+    games = await _titles(ctx)
     found = Listing(ctx, data, games)
     if data.action in CHOICES:
         return await CHOICES[data.action](found)

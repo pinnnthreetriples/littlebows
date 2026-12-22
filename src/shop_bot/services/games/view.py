@@ -22,7 +22,7 @@ The body of `state` (the contract of GET /api/state):
     reminder: on (the player wants it), enabled (the owner has it on)
     recent_wins[]: who, product_name (only while the new game is closed: its page has wins_feed)
     The new game's fields, only while it is open to the player (new_game.is_open):
-    keys, stars: the player's keys and game stars; won_total: the stars won in the room so far
+    keys, stars: the player's keys and game stars; won_total: the stars won so far
     wallet: play, out (the two accounts of `stars`: bought, only to play with; won, can be taken out)
     wins_feed[]: who, kind, n (the latest real wins of everybody for the running line on top: who is
                  the first letter of the name and «***», "" when it has none; kind is videos / tries /

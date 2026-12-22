@@ -25,6 +25,7 @@ from datetime import datetime, tzinfo
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
@@ -199,12 +200,17 @@ async def play(
 async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayResult:
     known = await uow.games.play_by_request(request.request_id)
     if known is not None:
-        if known.user_id != request.user_id:
+        if (known.user_id, known.game_id) != (request.user_id, request.game_id):
             raise _unavailable()
         return replace(await result_of(uow, known), replayed=True)
     game = await uow.games.game(request.game_id)
     user = await uow.users.get(request.user_id)
-    if game is None or user is None or not await sapper.playable(uow, game, request.admin):
+    if (
+        game is None
+        or game.kind == REELS
+        or user is None
+        or not await sapper.playable(uow, game, request.admin)
+    ):
         raise _unavailable()
     await uow.refresh(user)
     tier, pool = await _tier(uow, request.tier_id, request.user_id)
