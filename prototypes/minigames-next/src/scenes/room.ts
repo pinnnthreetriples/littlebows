@@ -14,11 +14,11 @@ import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
-import { acquire, isLoaded, release, tex } from "../core/assets";
+import { acquire, isLoaded, release, tex, warm } from "../core/assets";
 import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
 import { playLook } from "../design/parts/play";
-import { haloNight, rays as raysTex, vignette } from "../fx/textures";
+import { haloNight, ring, rays as raysTex, vignette } from "../fx/textures";
 import { homeLook as HL } from "../design/parts/home";
 import { backHome, roomSide } from "../fx/portal";
 import { Emitter, sparks } from "../fx/particles";
@@ -47,7 +47,7 @@ import { HELP, helpButton } from "../ui/pixi/help";
 import { uiLook } from "../design/parts/ui";
 import { openNoKey, openTelegramOnly } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { openRoomRules } from "../screens/sheets/roomRules";
+import { dropRoomRules, openRoomRules, roomRulesAhead } from "../screens/sheets/roomRules";
 import { markRoomIntroDone, roomIntroWanted } from "../services/intro";
 import { toast } from "../ui/dom/toast";
 import { onCancel } from "../core/pointer";
@@ -117,6 +117,8 @@ class Room implements Scene {
   /** its making, a few steps a frame while the portal lets the player in (core/ahead.ts) */
   private openSteps: Step[] = [];
   private openReady: WindowOpened | null = null;
+  /** «?» in small steps, made the same way; it opens by itself only when they have run */
+  private rulesQ: Step[] = [];
 
   async prepare(): Promise<void> {
     await acquire("room", "room");
@@ -199,6 +201,9 @@ class Room implements Scene {
     this.vig.anchor.set(0.5);
     this.vig.alpha = 0;
     skipWhenClear(this.vig);
+    // the tap hint's ring is first drawn a moment later, in the frames in which «?» may be opening
+    this.rulesQ.push(() => warm([ring().source]));
+    roomRulesAhead(this.rulesQ);
     this.root.addChild(this.sky, this.clouds[0], this.burst, this.turbo.back, this.wheel.root, this.clouds[1], this.clouds[2], this.vig, this.turbo.edges, this.ui, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer);
     wireTurbo(this.turbo, this.wheel);
     this.stops.push(onLayout((l) => this.place(l)));
@@ -294,7 +299,7 @@ class Room implements Scene {
     // the checks: where the sapphire is (its tap radius)
     probeHook("roomHub", () => ({ x: this.wheel.root.x, y: this.wheel.root.y, r: Math.max(R.hub.tap * this.st.s, R.hub.tapMin) }));
     probeHook("roomSpinShow", () => ({
-      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: this.turbo.state.visible, meterAlive: !this.turbo.state.spent, asked: this.asked,
+      made: !this.rulesQ.length && !this.openSteps.length, camSettled: camera.settled, z: this.wheel.S.z, meterVisible: this.turbo.state.visible, meterAlive: !this.turbo.state.spent, asked: this.asked,
       hands: [this.swipeHint, this.tapHint].some((h) => h.visible && h.alpha > playLook.swipe.shown),
       wheel: { x: this.wheel.root.x, y: this.wheel.root.y },
     }));
@@ -383,7 +388,10 @@ class Room implements Scene {
     // «ОКНО ОТКРЫТО» once the room is shown (the portal's light gone, the UI in) and nothing covers it
     if (this.openSteps.length) runAhead(this.openSteps);
     else if (this.openNow && this.openReady && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
-    else if (this.helpNow && this.canHelp()) {
+    else if (this.rulesQ.length) {
+      // not under a spin or a window's own motion
+      if (!this.busy && !S.spinning && !this.win && (!this.opening || this.opening.resting)) runAhead(this.rulesQ);
+    } else if (this.helpNow && this.canHelp()) {
       this.helpNow = false;
       markRoomIntroDone();
       void openRoomRules();
@@ -555,6 +563,8 @@ class Room implements Scene {
     this.wheel.dispose();
     release("night", "room");
     release("room", "room");
+    this.rulesQ.length = 0;
+    dropRoomRules();
     this.root.destroy({ children: true, context: true });
   }
 }

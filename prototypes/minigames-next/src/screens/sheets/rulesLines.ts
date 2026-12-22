@@ -1,15 +1,18 @@
 // The lines of a rules window: a picture that lives beside each text, a small line under them, the main button. «КАК ИГРАТЬ» of «Сапёр»
 // (sapperRules.ts) and the secret room's «?» (roomRules.ts) are made of it. Its look: design/parts/sapper.ts `rules`.
 import { Container, type TextureSource } from "pixi.js";
-import { drawAhead } from "../../core/ahead";
+import { drawAhead, type Step } from "../../core/ahead";
+import { warm } from "../../core/assets";
 import { openStarsRules } from "../../core/telegram";
 import { layout } from "../../core/viewport";
+import type { RibbonTone } from "../../design/catalog";
+import { homeLook } from "../../design/parts/home";
 import { sapperLook } from "../../design/parts/sapper";
 import { sheetsLook } from "../../design/parts/sheets";
 import { t as tr } from "../../services/i18n";
-import { Words } from "../../ui/intro/words";
-import { sourcesOf } from "../../ui/pixi/kit";
-import { LampButton } from "../../ui/pixi/lampButton";
+import { Words, wordsOf } from "../../ui/intro/words";
+import { sharpPic, sourcesOf, warmWord } from "../../ui/pixi/kit";
+import { lampBakes, LampButton } from "../../ui/pixi/lampButton";
 import { Sheet } from "./base";
 
 const R = sapperLook.rules;
@@ -125,5 +128,79 @@ export class Rules {
     this.stand.destroy();
     this.rows.length = this.made.length = 0;
     this.cost = this.cta = null;
+  }
+}
+
+export interface RulesOpts {
+  title: () => string;
+  tone: RibbonTone;
+  lines: () => readonly RuleLine[];
+  /** the main button's words */
+  go: () => string;
+  /** the small line under the rules */
+  cost?: () => string;
+  /** what else the window shows later (a second page), made ahead in steps; `inner`: the panel's inside */
+  more?: (inner: number) => Step[];
+}
+/** A rules window that is made ahead, in small steps, and kept for all its openings while its scene stands. */
+export class RulesWindow {
+  private kept: Rules | null = null;
+  /** the pictures the sheet's frame draws (its ribbon, panel and cross), as the last dry sheet had them */
+  private frame: TextureSource[] = [];
+  constructor(private o: RulesOpts) {}
+
+  private make(): Rules {
+    return new Rules(this.o.lines(), this.o.go(), this.o.cost?.());
+  }
+  /** The letters of the window's words and its baked pictures, a small step each, put at the end of the queue `q`: they need no picture
+   *  of the game itself, so the home can make them while it rests (screens/atRest.ts), and the scene only what is still missing (the
+   *  scene's own «?» button is one of the pictures). */
+  letters(q: Step[]): void {
+    const { title, tone, lines, cost, more } = this.o, texts = lines().map(([, key, vars]) => tr(key, vars));
+    if (cost) texts.push(cost());
+    for (const text of texts) for (const w of wordsOf(text)) for (const p of w.pieces) q.push(() => warmWord(p.gold || p.link ? "hot" : "text", p.text));
+    // a sheet that is never shown: its ribbon's letters are drawn with it, its frame's pictures a step each, then the button's
+    q.push(() => {
+      const dry = Sheet.dry({ title: title(), tone });
+      q.unshift(...dry.frameSteps(), ...lampBakes(ctaW()), () => void sharpPic("cx_base", homeLook.starsChip.h).destroy(), ...(more?.(dry.inner) ?? []), () => {
+        this.frame = dry.frameSources();
+        dry.drop();
+      });
+    });
+  }
+  /** The whole window in steps, put at the end of the queue `q` (the scene runs them as it comes in): the letters and the baked pictures
+   *  the home has not made, then the lines one by one, each drawn once unseen. */
+  ahead(q: Step[]): void {
+    this.kept?.destroy();
+    const r = (this.kept = this.make()), n = this.o.lines().length;
+    this.letters(q);
+    for (let i = 0; i < n; i++) q.push(() => r.line(i), () => r.draw(i));
+    if (this.o.cost) q.push(() => r.note(), () => r.draw(n));
+    q.push(() => r.button(), () => r.draw(r.rows.length - 1));
+    // what the lines draw is on the graphics card before the sheet shows them, a picture a step
+    q.push(() => q.unshift(...this.sources().map((s) => () => warm([s]))));
+  }
+  /** the pictures the made window draws: the scene keeps them on the graphics card (core/assets.ts park) */
+  sources(): TextureSource[] {
+    return [...(this.kept?.sources() ?? []), ...this.frame];
+  }
+  /** The scene goes: the lines go with it (their pictures are the scene's). */
+  drop(): void {
+    this.kept?.destroy();
+    this.kept = null;
+  }
+  /** `go`: what the main button does */
+  async open(bundles: string[], go: (s: Sheet) => void): Promise<void> {
+    const s = await Sheet.open({ title: this.o.title(), tone: this.o.tone, bundles });
+    // the scene made the lines ahead; opened without it (or before it had the time), they are made here, in one go
+    const r = (this.kept ??= this.make());
+    r.finish();
+    r.onGo = () => go(s);
+    const h = r.lay(s);
+    s.content.addChild(...r.rows);
+    s.keep(...r.rows);
+    s.tick(r.tick);
+    s.present(h, r.rows);
+    await s.done;
   }
 }

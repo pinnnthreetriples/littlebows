@@ -4,22 +4,17 @@
 // design/parts/sapper.ts `rules`.
 // Nothing of it is made in the frame it opens (core/ahead.ts): the scene runs `rulesAhead`'s steps a few a frame as it comes in —
 // the letters a word at a time, the baked pictures one by one, a line at a time, each line drawn once unseen — and keeps the lines
-// (`Rules`) for all its openings. Made in one go at the opening, the window took 476 ms of work in two frames at a processor 4 times
+// (rulesLines.ts `RulesWindow`) for all its openings. Made in one go at the opening, the window took 476 ms of work in two frames at a processor 4 times
 // slower (2026-12-21), and 68 ms again at every later opening.
 import { Container, Sprite, type TextureSource } from "pixi.js";
 import type { Step } from "../../core/ahead";
-import { tex, warm } from "../../core/assets";
-import { homeLook } from "../../design/parts/home";
+import { tex } from "../../core/assets";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
 import { D2R } from "../../fx/curves";
 import { Rig } from "../../games/sapper/parts";
 import { t as tr } from "../../services/i18n";
-import { wordsOf } from "../../ui/intro/words";
-import { sharpPic, warmWord } from "../../ui/pixi/kit";
-import { lampBakes } from "../../ui/pixi/lampButton";
-import { Sheet } from "./base";
-import { ctaW, Rules, wave, type Icon } from "./rulesLines";
+import { RulesWindow, wave, type Icon } from "./rulesLines";
 
 const R = sapperLook.rules, A = sapperArt;
 const HALF = [0.5, 0.5] as const; // not-look: the middle of a drawing
@@ -85,59 +80,15 @@ function bombIcon(): Icon {
   };
 }
 
-const TITLE = (): string => tr("sapper.rules.title");
-const LINES = [[hatIcon, "sapper.rules.hats"], [clapsIcon, "sapper.rules.three"], [bombIcon, "sapper.rules.bomb"]] as const;
-
-const make = (): Rules => new Rules(LINES, tr("sapper.rules.go"), tr("sapper.rules.cost"));
-let kept: Rules | null = null;
-/** the pictures the sheet's frame draws (its ribbon, panel and cross), as the last dry sheet had them */
-let frame: TextureSource[] = [];
-/** The letters of the window's words and its baked pictures, a small step each, put at the end of the queue `q`: they need no picture of the game itself, so the home
- *  makes them while it rests (main.ts), and the scene only what is still missing (the scene's own «?» button is one of the pictures). */
-export function rulesLetters(q: Step[]): void {
-  for (const key of ["sapper.rules.hats", "sapper.rules.three", "sapper.rules.bomb", "sapper.rules.cost"] as const)
-    for (const w of wordsOf(tr(key))) for (const p of w.pieces) q.push(() => warmWord(p.gold || p.link ? "hot" : "text", p.text));
-  // a sheet that is never shown: its ribbon's letters are drawn with it, its frame's pictures a step each, then the button's
-  q.push(() => {
-    const dry = Sheet.dry({ title: TITLE(), tone: "legend" });
-    q.unshift(...dry.frameSteps(), ...lampBakes(ctaW()), () => void sharpPic("cx_base", homeLook.starsChip.h).destroy(), () => {
-      frame = dry.frameSources();
-      dry.drop();
-    });
-  });
-}
-
-/** The whole window in steps, put at the end of the queue `q` (the scene runs them as it comes in): the letters and the baked pictures
- *  the home has not made, then the lines one by one, each drawn once unseen. `rulesReady` says when the last has run. */
-export function rulesAhead(q: Step[]): void {
-  kept?.destroy();
-  const r = (kept = make());
-  rulesLetters(q);
-  LINES.forEach((_, i) => q.push(() => r.line(i), () => r.draw(i)));
-  q.push(() => r.note(), () => r.draw(LINES.length), () => r.button(), () => r.draw(LINES.length + 1));
-  // what the lines draw is on the graphics card before the sheet shows them, a picture a step
-  q.push(() => q.unshift(...rulesSources().map((s) => () => warm([s]))));
-}
-/** the window is made: opening it makes nothing but the sheet's own frame */
-export const rulesReady = (): boolean => !!kept?.whole;
-/** the pictures the made window draws: the scene keeps them on the graphics card (core/assets.ts park) */
-export const rulesSources = (): TextureSource[] => [...(kept?.sources() ?? []), ...frame];
-/** The scene goes: the lines go with it (their pictures are the scene's). */
-export function dropRules(): void {
-  kept?.destroy();
-  kept = null;
-}
-
-export async function openSapperRules(): Promise<void> {
-  const s = await Sheet.open({ title: TITLE(), tone: "legend", bundles: ["sapper"] });
-  // the scene made the lines ahead; opened without it (or before it had the time), they are made here, in one go
-  const r = (kept ??= make());
-  r.finish();
-  r.onGo = () => s.close();
-  const h = r.lay(s);
-  s.content.addChild(...r.rows);
-  s.keep(...r.rows);
-  s.tick(r.tick);
-  s.present(h, r.rows);
-  await s.done;
-}
+const rules = new RulesWindow({
+  title: () => tr("sapper.rules.title"),
+  tone: "legend",
+  lines: () => [[hatIcon, "sapper.rules.hats"], [clapsIcon, "sapper.rules.three"], [bombIcon, "sapper.rules.bomb"]],
+  go: () => tr("sapper.rules.go"),
+  cost: () => tr("sapper.rules.cost"),
+});
+export const rulesLetters = (q: Step[]): void => rules.letters(q);
+export const rulesAhead = (q: Step[]): void => rules.ahead(q);
+export const rulesSources = (): TextureSource[] => rules.sources();
+export const dropRules = (): void => rules.drop();
+export const openSapperRules = (): Promise<void> => rules.open(["sapper"], (s) => s.close());

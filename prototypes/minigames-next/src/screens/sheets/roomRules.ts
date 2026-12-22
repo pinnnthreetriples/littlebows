@@ -2,17 +2,19 @@
 // sapphire, the star), then on a second page taking the stars out in short numbered lines (drawn as the terms of
 // withdraw.ts; the days and the least withdrawal are the server's). One button leads through both. Its look: design/parts/room.ts `scene.rules`.
 import { Container } from "pixi.js";
+import { drawAhead, type Step } from "../../core/ahead";
 import { roomLook } from "../../design/parts/room";
 import { sheetsLook } from "../../design/parts/sheets";
 import { D2R } from "../../fx/curves";
 import { getWithdraw } from "../../services/game";
 import { num } from "../../services/i18n";
-import { pic } from "../../ui/pixi/kit";
+import { pic, warmWord } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
+import { Ribbon } from "../../ui/pixi/ribbon";
 import { sapperLook } from "../../design/parts/sapper";
-import { Sheet } from "./base";
+import type { Sheet } from "./base";
 import { tk } from "./flows";
-import { ctaW, Rules, wave, type Icon } from "./rulesLines";
+import { ctaW, RulesWindow, wave, type Icon } from "./rulesLines";
 import { terms } from "./withdraw";
 
 const R = roomLook.scene.rules, C = sapperLook.rules.cta, B = sheetsLook.layout.border;
@@ -67,31 +69,48 @@ function starIcon(): Icon {
   };
 }
 
-export async function openRoomRules(): Promise<void> {
-  const s = await Sheet.open({ title: tk("room.title"), tone: "epic", bundles: ["room", "night"] });
-  const r = new Rules([[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, "room.rules.stars", { d: getWithdraw().days }]], tk("intro.next"));
-  r.finish();
-  let ok: LampButton | null = null;
-  r.onGo = () => {
-    const w = getWithdraw(), page = new Container({ label: "terms" });
-    const t = terms(s.inner, [tk("room.rules.wait", { d: w.days }), tk("room.rules.out", { min: num(w.min) }), tk("wd.term5"), tk("room.rules.bought"), tk("room.rules.check"), tk("room.rules.again")]);
-    t.node.position.set(B, s.top);
-    page.addChild(t.node);
-    const bare = s.top + t.h + sheetsLook.layout.padTop + B;
-    const b = (ok = new LampButton(tk("intro.ok"), ctaW(), { onTap: () => s.close() })), at = s.top + t.h + C.top;
-    const h = at + b.h + C.bottom + B;
-    b.position.set(s.bw / 2, at + b.h / 2);
-    // a screen too low for the button (a phone on its side): the cross is enough there
-    b.visible = h <= s.maxH;
-    page.addChild(b);
-    s.page(page, b.visible ? h : bare, tk("wd.title"));
-  };
-  const h = r.lay(s);
-  s.content.addChild(...r.rows);
-  s.tick((t) => {
-    r.tick(t);
-    if (ok && s.onPage) ok.update(t);
-  });
-  s.present(h, r.rows);
-  await s.done;
+const stand = new Container({ label: "roomRulesStand" });
+/** the second page's lines */
+function pageTexts(): string[] {
+  const w = getWithdraw();
+  return [tk("room.rules.wait", { d: w.days }), tk("room.rules.out", { min: num(w.min) }), tk("wd.term5"), tk("room.rules.bought"), tk("room.rules.check"), tk("room.rules.again")];
 }
+/** a piece of the second page is made, drawn once unseen and taken apart: its letters and pictures stay made */
+const once = (make: () => Container): Step => () => {
+  const c = make();
+  drawAhead(c, stand);
+  c.destroy({ children: true, context: true });
+};
+const rules = new RulesWindow({
+  title: () => tk("room.title"),
+  tone: "epic",
+  lines: () => [[keyIcon, "room.rules.key"], [hubIcon, "room.rules.spin"], [starIcon, "room.rules.stars", { d: getWithdraw().days }]],
+  go: () => tk("intro.next"),
+  more: (inner) => [
+    ...pageTexts().flatMap((text, i) => [() => warmWord("hot", `${i + 1}.`), once(() => terms(inner, [text]).node)]),
+    // all of them on their plate: the letters are made, the plate is drawn at its height
+    once(() => terms(inner, pageTexts()).node),
+    once(() => new LampButton(tk("intro.ok"), ctaW())),
+    once(() => new Ribbon(tk("wd.title"), "epic")),
+  ],
+});
+
+/** taking the stars out, on the window's second page */
+function outPage(s: Sheet): void {
+  const page = new Container({ label: "terms" }), t = terms(s.inner, pageTexts());
+  t.node.position.set(B, s.top);
+  const b = new LampButton(tk("intro.ok"), ctaW(), { onTap: () => s.close() }), at = s.top + t.h + C.top, h = at + b.h + C.bottom + B;
+  b.position.set(s.bw / 2, at + b.h / 2);
+  // a screen too low for the button (a phone on its side): the cross is enough there
+  b.visible = h <= s.maxH;
+  page.addChild(t.node, b);
+  s.tick((time) => {
+    if (!b.destroyed) b.update(time);
+  });
+  s.page(page, b.visible ? h : s.top + t.h + sheetsLook.layout.padTop + B, tk("wd.title"));
+}
+
+/** the window in small steps (core/ahead.ts): the room runs them as it comes in */
+export const roomRulesAhead = (q: Step[]): void => rules.ahead(q);
+export const dropRoomRules = (): void => rules.drop();
+export const openRoomRules = (): Promise<void> => rules.open(["room", "night"], outPage);

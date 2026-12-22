@@ -32,6 +32,10 @@ export const OPENINGS = [
     ceiling: "2026-12-21: the first frame of its first rise is 19–25 ms at a processor 4 times slower (the sheet's own frame is built in it). To cut, then zero." },
   { id: "sapper-rules-help", what: "«Сапёр»: «КАК ИГРАТЬ» по кнопке «?»", src: ["screens/sheets/sapperRules.ts"], budget: { ...ZERO, draws: 12 } },
   { id: "sapper-almost", what: "«Сапёр»: «не хватает звёзд»", src: ["screens/sheets/almost.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "room-window", what: "Секретная комната: «ОКНО ОТКРЫТО · 21 ДЕНЬ»", src: ["scenes/roomWindow.ts"], budget: { ...ZERO, draws: 40 } },
+  { id: "room-rules-entry", what: "Секретная комната: «?» при первом входе", src: ["screens/sheets/roomRules.ts", "screens/sheets/rulesLines.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "room-rules-help", what: "Секретная комната: «?» по кнопке", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
+  { id: "room-rules-page", what: "Секретная комната: «?», вторая страница — вывод звёзд", src: ["screens/sheets/roomRules.ts"], budget: { ...ZERO, draws: 20 } },
 ] as const satisfies readonly Opening[];
 export type OpeningId = (typeof OPENINGS)[number]["id"];
 
