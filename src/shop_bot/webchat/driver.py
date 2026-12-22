@@ -8,7 +8,7 @@ from aiogram import Dispatcher
 from aiogram.types import Update, User
 
 from shop_bot.services.i18n import guess, mark, t, using
-from shop_bot.services.web_scope import WEB_USER
+from shop_bot.services.web_scope import GUEST_NETWORK, WEB_USER
 from shop_bot.webchat import bodies, updates
 from shop_bot.webchat.bot import WebBot
 from shop_bot.webchat.chat import WebChat
@@ -20,25 +20,27 @@ MAX_TEXT = 4096
 
 
 @contextmanager
-def scoped(user_id: int) -> Generator[None]:
-    token = WEB_USER.set(user_id)
+def scoped(user_id: int, network: str | None = None) -> Generator[None]:
+    user, guest_network = WEB_USER.set(user_id), GUEST_NETWORK.set(network)
     try:
         yield
     finally:
-        WEB_USER.reset(token)
+        WEB_USER.reset(user)
+        GUEST_NETWORK.reset(guest_network)
 
 
 class Driver:
     def __init__(self, dp: Dispatcher, bot: WebBot, chat: WebChat) -> None:
         self.dp, self.bot, self.chat = dp, bot, chat
 
-    async def say(self, person: User, text: str) -> list[Op]:
-        """The user typed `text` (or tapped a key of the keyboard under the input)."""
+    async def say(self, person: User, text: str, network: str | None = None) -> list[Op]:
+        """The user typed `text` (or tapped a key of the keyboard under the input); `network` is
+        where a guest types from (web_scope.py)."""
         text = text.strip()[:MAX_TEXT]
         if not text:
             return []
         async with self.chat.hub.lock(person.id):
-            with scoped(person.id), self.chat.hub.collect(person.id) as ops:
+            with scoped(person.id, network), self.chat.hub.collect(person.id) as ops:
                 message_id = await self.chat.send(person.id, bodies.typed(text))
                 await self._feed(person, updates.typed(person, message_id, text))
             return ops

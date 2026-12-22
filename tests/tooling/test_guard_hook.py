@@ -15,7 +15,7 @@ assert _SPEC and _SPEC.loader
 guard = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(guard)
 
-SSH = "ssh -i ~/.ssh/id_ed25519 root@144.31.102.56"
+SSH = "ssh -i ~/.ssh/id_ed25519 root@203.0.113.7"
 
 
 @pytest.fixture
@@ -33,8 +33,12 @@ def on_branch(monkeypatch: pytest.MonkeyPatch):
         "git push origin HEAD:main",
         "git push -f origin +main",
         "git push origin feature/x:refs/heads/main",
-        "scp app.py root@144.31.102.56:/opt/shopbot/app/",
-        "rsync -a src/ root@144.31.102.56:/opt/shopbot/app/src/",
+        "scp app.py root@203.0.113.7:/opt/shopbot/app/",
+        "rsync -a src/ root@203.0.113.7:/opt/shopbot/app/src/",
+        "ssh -l root 203.0.113.7 'rm /opt/shopbot/app/.env'",
+        "ssh root@vps.example 'rm /opt/shopbot/app/.env'",
+        "ssh $(git config littlebows.host) 'systemctl restart littlebows'",
+        'scp app.py "$SHOPBOT_HOST:/opt/littlebows/app/"',
         f"{SSH} 'cd /opt/shopbot/app && tar xzf -'",
         f"{SSH} 'systemctl restart shopbot'",
         f"{SSH} \"sed -i 's/a/b/' /opt/shopbot/app/.env\"",
@@ -58,6 +62,8 @@ def test_blocks(command: str, on_branch) -> None:
         f"{SSH} 'cat /opt/shopbot/app/DEPLOYED; ls /opt/shopbot/backups'",
         f"{SSH} 'systemctl status shopbot 2>&1 | head'",
         f"{SSH} 'grep -c Traceback /var/log/syslog > /dev/null'",
+        "ssh $(git config littlebows.host) 'journalctl -u littlebows -n 50 --no-pager'",
+        "cp a.txt b.txt && curl http://127.0.0.1:8081/",
         "bash scripts/deploy.sh",
         "docker run --rm image",
     ],

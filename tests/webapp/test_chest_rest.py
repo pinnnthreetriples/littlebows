@@ -124,6 +124,11 @@ async def test_after_the_free_chest_the_two_others_wait_and_can_be_bought(
         (rest_id, 1),
     }
     assert all(r.next_attempt_at == chest_rest.NEVER for r in rows if r.order_id == rest_id)
+    # The page saying they were shown does not send what is only offered.
+    await web.post("/api/play/shown", headers=auth(), json={"order_id": rest_id})
+    async with sessionmaker() as session:
+        held = select(VideoDelivery.next_attempt_at).where(VideoDelivery.order_id == rest_id)
+        assert set(await session.scalars(held)) == {chest_rest.NEVER}
     resp = await pick(web, body["play_id"], "rest")
     assert resp.status == 400 and (await resp.json())["error"] == "no_stars"
     await give(sessionmaker, stars=200)

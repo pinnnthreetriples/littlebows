@@ -111,7 +111,9 @@ def guest_of(bot_token: str, start: str, now: float | None = None) -> int | None
     guest_id, issued = _number(parts[0], 12), _number(parts[1], 8)
     if guest_id is None or issued is None or not GUEST_MIN <= guest_id < GUEST_MAX:
         return None
-    if not secrets.compare_digest(parts[2], _signature(bot_token, guest_id, issued)):
+    if not parts[2].isascii() or not secrets.compare_digest(
+        parts[2], _signature(bot_token, guest_id, issued)
+    ):
         return None
     age = (time.time() if now is None else now) - issued
     return guest_id if 0 <= age <= LINK_SECONDS else None
