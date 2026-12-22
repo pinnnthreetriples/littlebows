@@ -452,11 +452,14 @@ export class Machine {
     this.pace = B.calm;
   }
   private async discount(percent: number): Promise<void> {
-    const { sale, desk, wind } = this.stage;
+    const { sale, desk, wind, counter } = this.stage;
     await wind.handsOff();
     desk.sleep(true);
     this.h.staged(true);
+    // the sign says the percent: the counter folds, so that it is not said twice
+    counter.say([]);
     await sale.open(percent, this.h.price());
+    counter.set(0);
     this.h.staged(false);
     desk.sleep(false);
     this.clear();
