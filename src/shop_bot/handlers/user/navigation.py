@@ -9,7 +9,7 @@ from shop_bot.handlers.context import Ctx, make_ctx, open_view, run, view
 from shop_bot.handlers.ui import reply_hint
 from shop_bot.keyboards.callbacks import NavCb, NoopCb, SysCb
 from shop_bot.services.i18n import mark, t
-from shop_bot.services.menu_keys import menu_keyboard
+from shop_bot.services.menu_keys import has_language, menu_keyboard
 from shop_bot.services.render import Rendered
 from shop_bot.services.web_scope import in_web
 
@@ -63,8 +63,10 @@ async def on_unknown_message(message: Message, state: FSMContext, **data: Any) -
         await reply_hint(message, ADMIN_HINT)
         return
     # Someone who types instead of pressing may have lost the menu: the answer brings it.
-    private = message.chat.type == "private" and not in_web()
-    keys = await menu_keyboard(data["uow"]) if private else None
+    uow, chat = data["uow"], message.chat
+    keys = None
+    if chat.type == "private" and not in_web() and await has_language(uow, chat.id):
+        keys = await menu_keyboard(uow)
     await reply_hint(message, t(CLIENT_HINT), keys=keys)
 
 

@@ -102,7 +102,7 @@ async def bring_back(event: Message | CallbackQuery, ctx: Ctx, key: str, screen:
         return
     if isinstance(event, Message) and event.chat.id != ctx.user_id:  # a group
         return
-    if await missing(ctx.user_id, pressed=isinstance(event, CallbackQuery)):
+    if await missing(ctx.uow, ctx.user_id):
         screen.reply_keyboard = await menu_keyboard(ctx.uow)
 
 

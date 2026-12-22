@@ -5,14 +5,21 @@ Telegram takes the keys away together with the message that brought them, and te
 nothing about it. They come back in three ways:
 - `restore`, in the background: a client's chat with no message known to hold them (the bot used
   to delete it) gets a silent note with the keys, without waiting for a press;
-- `bring_back`, with the next screen: the same, and also when a button is pressed under a message
-  and the keys have shown no sign of life for `STALE` (a cleared chat looks no different to the bot);
-- a typed text the bot does not know is answered with the keys (handlers/user/navigation.py)."""
+- `bring_back` (handlers/context.py), with the next screen: the same, and also when the keys have
+  shown no sign of life for `STALE` (a cleared chat looks no different to the bot);
+- a typed text the bot does not know is answered with the keys (handlers/user/navigation.py).
+Nobody gets them before picking a language: the answer to the picker brings the first ones."""
 
 import logging
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramRetryAfter,
+    TelegramServerError,
+)
 from aiogram.types import ReplyKeyboardMarkup
 
 from shop_bot.config import Settings
@@ -45,11 +52,16 @@ async def menu_keyboard(uow: Uow, is_admin: bool = False) -> ReplyKeyboardMarkup
     return main_keyboard(keys, ADMIN_BUTTON if is_admin else None)
 
 
-async def missing(chat_id: int, pressed: bool) -> bool:
-    """Whether the chat should get the keys again. `pressed`: a button under a message was
-    pressed, not a key, so the keys may be gone if nobody has used them for long."""
-    age = await SLOTS.menu_age(chat_id)
-    return age is None or (pressed and age > STALE)
+async def has_language(uow: Uow, user_id: int) -> bool:
+    user = await uow.users.get(user_id)
+    return user is not None and user.lang is not None
+
+
+async def missing(uow: Uow, user_id: int) -> bool:
+    """Whether the client should get the keys again. A pressed key has just proved they are there
+    (SLOTS.menu_used), so only other ways to a screen find them stale."""
+    age = await SLOTS.menu_age(user_id)
+    return (age is None or age > STALE) and await has_language(uow, user_id)
 
 
 async def restore(uow: Uow, bot: Bot, config: Settings) -> None:
@@ -69,8 +81,11 @@ async def restore(uow: Uow, bot: Bot, config: Settings) -> None:
                 note = await bot.send_message(
                     user_id, text, reply_markup=keys, disable_notification=True
                 )
-            except TelegramRetryAfter:
-                return  # the rest wait for the next tick
+            except (TelegramRetryAfter, TelegramNetworkError, TelegramServerError):
+                return  # this one and the rest wait for the next tick
+            except TelegramForbiddenError:
+                await uow.users.mark_blocked([user_id])
+                await uow.commit()
             except TelegramAPIError as error:
                 logger.info("Menu for %s not sent: %s", user_id, error)
             else:

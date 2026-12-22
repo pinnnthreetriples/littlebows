@@ -3,10 +3,12 @@
 Each chat remembers the ids of its current screen and of the messages that belong to it (a hint
 under it, a copy of the text being edited). Whatever shows next removes them."""
 
+import asyncio
 import logging
 from contextlib import suppress
 from time import time
 from typing import Any
+from weakref import WeakValueDictionary
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -71,6 +73,8 @@ class ScreenSlots:
     async def pinned(self, chat_id: int, message_id: int) -> bool:
         """A message that is not a screen: it stays in the chat whatever shows next, and a
         button under it opens its screen as a new message instead of editing it away."""
+        if message_id == await self.menu(chat_id):  # however many were pinned after it
+            return True
         return message_id in (await self.storage.get_data(self._pins(chat_id))).get("ids", [])
 
     async def pin(self, chat_id: int, message_id: int, on: bool = True) -> None:
@@ -108,6 +112,8 @@ class ScreenSlots:
 
 
 SLOTS = ScreenSlots()
+# One change of the keys at a time in a chat; a lock lives while someone holds or waits for it.
+_carrying: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
 
 
 async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
@@ -122,14 +128,18 @@ async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
 async def carry_menu(bot: Bot, chat_id: int, message_id: int) -> None:
     """`message_id` brought the keys under the chat. Telegram takes the keys away together with
     the message that brought them, so it stays (pinned: never deleted, never edited into another
-    screen) until the next one brings them; then the older one goes, and the chat has one."""
-    old = await SLOTS.menu(chat_id)
-    await SLOTS.pin(chat_id, message_id)
-    await SLOTS.set_menu(chat_id, message_id)
-    if old is not None and old != message_id:
-        await SLOTS.pin(chat_id, old, on=False)
-        with suppress(TelegramAPIError):
-            await bot.delete_message(chat_id, old)
+    screen) until the next one brings them; then the older one goes, and the chat has one. Two may be sent
+    at once (the background job and /start): the later message has the keys, whoever ends first."""
+    async with _carrying.setdefault(chat_id, asyncio.Lock()):
+        old = await SLOTS.menu(chat_id)
+        if old is not None and old > message_id and not in_web():
+            message_id, old = old, message_id
+        await SLOTS.pin(chat_id, message_id)
+        await SLOTS.set_menu(chat_id, message_id)
+        if old is not None and old != message_id:
+            await SLOTS.pin(chat_id, old, on=False)
+            with suppress(TelegramAPIError):
+                await bot.delete_message(chat_id, old)
 
 
 async def take_over(bot: Bot, chat_id: int, message_id: int, tag: str | None = None) -> None:
