@@ -219,9 +219,15 @@ export const reelsLook = {
   flock: { n: 10, s: 0.55, lag: 0.045, k: 0.95, end: 0.55, spread: 150, bow: 260, turn: 5, sparks: { n: 2, size: 0.5, v: 130 } },
   /** «Лови шестерёнки»: eight gears jump out of the machine, three seconds to tap them; each makes a prize of the next spin more likely */
   catch: {
-    n: 8, percent: 5, ready: 1, time: 3, every: 0.245, k: 0.93, touch: 135, clockK: 12, veilA: 0.66, inS: 0.25,
-    cols: [165, 585, 1005], topGap: 150, footGap: 140, over: 60, jitter: 25,
-    jump: { s: 0.24, side: 160, up: 60, upMid: 260, over: 2.6, from: 0.5, growS: 0.3, growOver: 2.4 }, bob: { y: 7, w: 8, lag: 1.7 }, spin: 3.2, spinFast: 14,
+    n: 8, percent: 5, ready: 1, time: 3, every: 0.2, k: 0.93, touch: 150, clockK: 12, veilA: 0.66, inS: 0.25,
+    topGap: 150, footGap: 140, over: 60, jitter: 25,
+    jump: { side: 160, from: 0.5, growS: 0.3, growOver: 2.4 }, spin: 1.6, spinFast: 14,
+    /** how the loose gears run (units a second): how near an edge they turn, how far outside they start, how much their pace differs */
+    run: {
+      wall: 105, out: 130, vary: 0.15, rim: 130,
+      hop: { v: 430, g: 3400, high: [380, 700] }, roll: { v: 760, hop: 34, w: 9 }, wave: { v: 520, h: 190, w: 5.2, k: 14 },
+      dart: { first: 260, every: [0.5, 0.75], k: 6.5, climb: 420 },
+    },
     fly: { x: 585, y: 262, popS: 0.07, pop: 1.25, s: 0.33, end: 0.32 }, fall: { hopS: 0.16, hop: 50, g: 5200, vx: 130 },
     halo: { k: 3.4, tint: 0xffa52c, low: 0.5, amp: 0.25, w: 9 }, hub: { r: 30, rim: "#5a2508", glass: "#c4142e", glassR: 25, shine: "rgba(255,176,176,.9)", at: -8, shineR: 9 },
     plus: { edge: 130, up: 60, rise: 130, s: 0.6, fade: 0.2 }, sparks: { n: 9, size: 0.8, v: 330 }, arrive: { n: 6, size: 0.7, v: 220 }, arriveW: 260, all: { n: 30, size: 0.9, v: 420 },
