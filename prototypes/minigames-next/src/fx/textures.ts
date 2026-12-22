@@ -114,20 +114,6 @@ export function rays(key: string, color: ColorName, alpha: number, on: number = 
   });
 }
 
-/** A light band to sweep over buttons and capsules (white, soft edges, already slanted). */
-export const band = () => make("band", T.band.w, T.band.h, (c) => {
-  const { w, h } = T.band;
-  const g = c.createLinearGradient(0, 0, w, 0);
-  for (const [o, a] of T.band.across) g.addColorStop(o, rgba("white", a));
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
-  c.globalCompositeOperation = "destination-in";
-  const v = c.createLinearGradient(0, 0, 0, h);
-  fadeStops(v, T.band.along);
-  c.fillStyle = v;
-  c.fillRect(0, 0, w, h);
-});
-
 /** A band `w` wide that fades in from both ends (alpha 0 for `inset`, then up to 1 over `len`): the ticker's soft edges,
  *  as a mask read by its alpha. One per width. */
 export const edgeFade = (w: number, h: number, inset: number, len: number) => make(`edgeFade:${w}:${h}`, w, h, (c) => {

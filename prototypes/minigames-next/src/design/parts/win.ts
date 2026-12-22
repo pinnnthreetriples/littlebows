@@ -161,8 +161,8 @@ export const winLook = {
       done: { flash: 0.1, flashOut: time.long1 },
       /** the lines wait for the count: at + count + tail - drop */
       wait: { tail: 0.12, drop: 0.5 },
-      /** the glint lifts each letter by `lift` px: at 6 px a long word read as capital + small letters (owner 2026-12-16), so 2.5 */
-      shine: { delay: 0.9, rest: 1.3, each: 0.06, lift: 2.5, at: 0.6 },
+      /** the word stands: the running light takes its letters */
+      lightAt: 0.6,
     },
     lines: {
       at: 0.62,
@@ -228,7 +228,7 @@ export const winLook = {
     /** the count chips (owner 2026-12-17: «кнопки переработай»): the game's one button body (sheets/parts.ts pill, glass in the
      *  gold rim), violet at rest and green when picked; the number alone (owner 2026-12-17: no video icon); the picked one lifts,
      *  grows and a light band passes over it (no glow under it, no dimmed rest) */
-    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, up: { scale: 1.1, y: -3 }, move: { duration: time.medium4, ease: ease.popStrong }, sheen: { period: 3, delay: 1, alpha: 0.5 } },
+    chip: { values: [1, 3, 5, 10], pick: 3, w: 80, h: 46, pitch: 90, up: { scale: 1.1, y: -3 }, move: { duration: time.medium4, ease: ease.popStrong } },
     /** prices in stars (the shop's, as the pay button's tag): the gap from the struck one to the new one, the strike line */
     price: {
       /** the struck line (owner 2026-12-17: the blurred red gradient looked awful; no red; then «сделай чёткой красивой
@@ -244,7 +244,6 @@ export const winLook = {
       line: { at: 0.55, duration: time.medium3, ease: ease.inOut },
       hop: { at: 0.87, scale: 1.08, duration: time.short3 },
       land: { at: 1.1, move: { duration: time.long1, ease: ease.outStrong }, flash: 0.14, flashOut: time.medium4 },
-      shine: { delay: 1, rest: 2, each: 0.05, lift: 3.5 },
     },
     /** how the rows come in, relative to the lines' start: the divider, the line, the fade of the question/chips/price */
     enter: { orn: { at: 0.5, lines: { duration: time.long3, ease: ease.outStrong }, star: { duration: time.xlong1, ease: ease.popStrong }, turn: -3.14 }, fade: { at: 0.7, duration: 0.35, step: 0.06 }, price: { at: 1.05 } },

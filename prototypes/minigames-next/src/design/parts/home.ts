@@ -4,10 +4,6 @@
 import { time } from "../tokens";
 
 export const homeLook = {
-  /** the letter glint of the offer plate's title: start delay, rest, per-letter step, lift */
-  shine: {
-    offer: { delay: 1.6, rest: 4.2, each: 0.05, lift: 2 },
-  },
   top: {
     avStar: { x: 18, y: 18 },
     avHit: { x: -25, y: -25, w: 50, h: 50 },
@@ -22,8 +18,6 @@ export const homeLook = {
   },
   hero: {
     badgeStar: { x: -72, y: -44 },
-    /** the shine band sweeping across the badge */
-    band: { w: 44, h: 104, alpha: 0.5 },
   },
   /** the discount plate (owner 2026-12-15: it had gone crooked, two cramped lines; 2026-12-17: the title alone): the tag, the
    *  title on the left axis `textX` and the plate's middle, the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
@@ -194,11 +188,6 @@ export const homeLook = {
     w: 124, ticketSize: 44, starSize: 15, crossShare: 0.53, period: 2.8, starBase: 0.95, starAmp: 0.175,
     starSwing: 0.17, plusBase: 1.04, plusAmp: 0.04, plusPeriod: 2.2, crossPeriod: 5, crossRest: 0.7, crossTurn: 0.3,
   },
-  /** the sheen bands on the chips, the ticker and the offer bar: period, first delay, alpha */
-  sheens: {
-    chipPeriod: 6.4, chipDelay: 2.2, chipAlpha: 0.35, tickerPeriod: 7.8, tickerDelay: 0.4, tickerAlpha: 0.3,
-    offerPeriod: 3.8, offerDelay: 1.4, offerAlpha: 0.3,
-  },
   /** the home's main button, a ticket in the corner under the wheel's rim (owner 2026-12-15): «КРУТИТЬ» big on its glass,
    *  what the spin costs («БЕСПЛАТНО», «×3», «ЗА 20») on a small green tag hanging on its lower edge
    *  (inside the ticket's own outline: it covers nothing more of the wheel); with nothing to spin with the word is «КУПИТЬ». Sizes and the hop cycle */
@@ -206,8 +195,8 @@ export const homeLook = {
     /** the whole ticket (picture, word, tag) at this share of the hero's scale (owner 2026-12-18: «сделай билет меньше»); the word never
      *  shows under 16 px and the tag's words never under `legible.px`, so on a small wheel it stands at its floor */
     k: 0.85, wordMin: 16,
-    bodyW: 158, wordY: -5, textFit: 126, starSize: 32, hopPeriod: 3.6, bandFrom: 0.62, bandTo: 0.9, bandX: 100,
-    bandLen: 0.28, pivotX: 0.3, bodyH: 96, pivotY: 0.6,
+    bodyW: 158, wordY: -5, textFit: 126, starSize: 32, hopPeriod: 3.6,
+    pivotX: 0.3, bodyH: 96, pivotY: 0.6,
     /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
     tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24 },
     /** the body's outline for the layout and the checks, measured on tk_body.png (w × h px): where it is drawn (`box`:
