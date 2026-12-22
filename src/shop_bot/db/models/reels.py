@@ -53,5 +53,7 @@ class ReelSpin(Base):
     # The game stars the player really paid for this spin: 0 for a free or won try, and for a bought
     # one that was itself won. What the big prizes may be paid from (reels/fund.py).
     cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Its videos nobody chose about in time: neither the player's nor sold (games/deck.py).
+    burned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     grid: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

@@ -24,7 +24,14 @@ logger = logging.getLogger(__name__)
 SCHEME = "tma "
 ADMIN_PATH = "/api/admin/"
 SIGNAL_PATHS = frozenset(
-    {"/api/state", "/api/play", "/api/room/enter", "/api/room/spin", "/api/withdraw"}
+    {
+        "/api/state",
+        "/api/play",
+        "/api/reels/spin",
+        "/api/room/enter",
+        "/api/room/spin",
+        "/api/withdraw",
+    }
 )
 SIGNAL_TTL = 3600.0  # refresh one (user, ip, ua) signal in SQLite at most once an hour
 SIGNAL_CACHE_MAX = 10_000

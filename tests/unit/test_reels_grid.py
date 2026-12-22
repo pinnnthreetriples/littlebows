@@ -1,33 +1,49 @@
+"""The picture of a spin shows exactly the lines its prize pays for."""
+
 import random
 from collections import Counter
+from itertools import product
 
 import pytest
 
-from shop_bot.services.games.reels.grid import SIZE, SYMBOLS, Grid, grid, lines
+from shop_bot.services.games.reels import grid as grid_module
+from shop_bot.services.games.reels.grid import (
+    PATHS,
+    SIZE,
+    STRAIGHT,
+    SYMBOLS,
+    Grid,
+    Line,
+    grid,
+    lines,
+)
 
 SEEDS = 150
+# (first cell, step) of every three in a line across, down and diagonally
+THREES = [
+    [(row + i * down, col + i * right) for i in range(3)]
+    for down, right in ((0, 1), (1, 0), (1, 1), (1, -1))
+    for row, col in product(range(SIZE), repeat=2)
+    if row + 2 * down < SIZE and 0 <= col + 2 * right < SIZE
+]
 
 
 def seeded(seed: int) -> random.Random:
     return random.Random(seed)  # noqa: S311 - a fixed seed makes the draws repeatable in tests
 
 
-def _runs(picture: Grid) -> list[tuple[str, str, int, int]]:
-    """Every maximal run of 3+ in all four directions, as (direction, symbol, length, row). Written
-    apart from the code under test."""
+def _paid(picture: Grid) -> list[tuple[tuple[int, ...], int]]:
+    """Every paying line. Written apart from the code under test."""
     found = []
-    steps = {"across": (0, 1), "down": (1, 0), "falling": (1, 1), "rising": (1, -1)}
-    cells = {(r, c): picture[r][c] for r in range(SIZE) for c in range(SIZE)}
-    for name, (down, right) in steps.items():
-        for (row, col), symbol in cells.items():
-            if cells.get((row - down, col - right)) == symbol:
-                continue  # not the start of the run
-            length = 1
-            while cells.get((row + length * down, col + length * right)) == symbol:
-                length += 1
-            if length >= 3:
-                found.append((name, symbol, length, row))
+    for path in PATHS:
+        shown = "|".join(picture[path[col]][col] for col in range(SIZE)).split("|")
+        if shown[0] == shown[1] == shown[2]:
+            found.append((path, 4 if shown[3] == shown[0] else 3))
     return found
+
+
+def _threes(picture: Grid) -> list[set[tuple[int, int]]]:
+    return [set(t) for t in THREES if len({picture[row][col] for row, col in t}) == 1]
 
 
 def _check_shape(picture: Grid) -> None:
@@ -42,29 +58,46 @@ def test_a_winning_picture_shows_exactly_the_prize(symbol: str, length: int, row
     for seed in range(SEEDS):
         picture = grid(symbol, length, rows, seeded(seed))
         _check_shape(picture)
-        runs = _runs(picture)
-        assert [run[:3] for run in runs] == [("across", symbol, length)] * rows, picture
-        assert len({run[3] for run in runs}) == rows
-        assert lines(picture) == [(symbol, length)] * rows
+        paid = _paid(picture)
+        assert [n for _, n in paid] == [length] * rows, picture
+        assert {picture[path[0]][0] for path, _ in paid} == {symbol}
+        assert lines(picture) == [Line(path, n) for path, n in paid]
+        assert rows == 1 or all(path in STRAIGHT for path, _ in paid)
+        won = {(path[col], col) for path, n in paid for col in range(n)}
+        assert all(three <= won for three in _threes(picture)), picture  # nothing that looks won
 
 
 def test_a_losing_picture_has_no_line_at_all() -> None:
     for seed in range(SEEDS * 20):
         picture = grid(None, 3, 1, seeded(seed))
         _check_shape(picture)
-        assert _runs(picture) == [], picture
-        assert lines(picture) == []
+        assert (_paid(picture), _threes(picture), lines(picture)) == ([], [], []), picture
 
 
-def test_the_winning_lines_land_everywhere() -> None:
+def test_the_winning_lines_land_on_every_path() -> None:
     rng = seeded(11)
-    places = Counter()
+    one, two = Counter(), Counter()
     for _ in range(600):
-        picture = grid("key", 3, 1, rng)
-        row = next(r for r in range(SIZE) if picture[r].count("key") >= 3)
-        start = 0 if picture[row][:3] == ["key"] * 3 else 1
-        places[row, start] += 1
-    assert set(places) == {(row, start) for row in range(SIZE) for start in (0, 1)}
+        one.update(path for path, _ in _paid(grid("key", 3, 1, rng)))
+        two[tuple(path[0] for path, _ in _paid(grid("key", 4, 2, rng)))] += 1
+    assert set(one) == set(PATHS) and len(PATHS) == 10
+    assert set(two) == {(0, 2), (0, 3), (1, 3)}
+
+
+def test_a_free_symbol_is_left_for_every_cell() -> None:
+    """The bound the docstring of grid.py promises, whatever the randomness: the sets of three a
+    cell completes, over every place of the winning cells, are fewer than the symbols."""
+    places = [((path,), n) for path in PATHS for n in (3, 4)]
+    places += [(pair, n) for pair in grid_module._APART for n in (3, 4)]
+    worst = 0
+    for paths, length in [*places, ((), 3)]:
+        known = {(path[col], col) for path in paths for col in range(length)}
+        ends = {(path[3], 3) for path in paths if length == 3}  # not the line's symbol there
+        for cell, sets in grid_module._THROUGH.items():
+            if cell not in known:
+                worst = max(worst, sum(others <= known for others in sets) + (cell in ends))
+                known.add(cell)
+    assert worst < len(SYMBOLS)
 
 
 @pytest.mark.parametrize(
@@ -76,11 +109,11 @@ def test_a_line_outside_the_bounds_is_refused(symbol: str, length: int, rows: in
         grid(symbol, length, rows, seeded(1))
 
 
-def test_lines_reads_maximal_runs_from_the_top() -> None:
+def test_lines_start_only_at_the_first_reel() -> None:
     picture = [
         ["key", "key", "key", "key"],
         ["fan", "fan", "rose", "rose"],
-        ["rose", "bird", "bird", "bird"],
+        ["rose", "bird", "bird", "bird"],  # three, but not from the first reel
         ["key", "fan", "rose", "bird"],
     ]
-    assert lines(picture) == [("key", 4), ("bird", 3)]
+    assert lines(picture) == [Line((0, 0, 0, 0), 4)]

@@ -33,13 +33,14 @@ The body of `state` (the contract of GET /api/state):
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
     topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)
     withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
-    gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]"""
+    gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]
+    reels: whether «Барабаны» are open to the player (webapp/api_reels.py)"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from shop_bot.db.models.games import Game, GamePrize, GameTier
+from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
@@ -52,6 +53,8 @@ from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.play import PlayResult, result_of
 from shop_bot.services.games.pool import Pool, pool_of
 from shop_bot.services.games.prize import label_of, prize_name, prize_value_stars
+from shop_bot.services.games.reels.grid import lines
+from shop_bot.services.games.reels.terms import SWITCH as REELS
 from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
@@ -83,6 +86,7 @@ SETTINGS = (
     PACKS_KEY,
     *gifts.SETTINGS,
     *sapper.SWITCHES,  # with the new game's
+    REELS,
 )
 
 
@@ -208,10 +212,27 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     }
     if new_game:
         body |= await _new_game_json(uow, user, user_id, prices[1], cfg)
+        body["reels"] = is_admin or cfg[REELS] == "1"
     else:
         wins = await uow.games.recent_wins(RECENT_WINS)
         body["recent_wins"] = [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins]
     return body
+
+
+async def _held_json(uow: Uow, play: GamePlay, now: datetime) -> dict[str, Any]:
+    chest = await uow.chests.of_play(play.id)
+    if chest is not None:  # the newbie's chests: what they hold stays unknown to the page
+        return {"held": True, "chests": await chests_json(uow, chest, play, now)}
+    return {"held": True, "cards": await cards_json(uow, play)}
+
+
+async def _reels_json(uow: Uow, play_id: int) -> dict[str, Any]:
+    """What a spin of «Барабаны» showed; nothing for a play of another game."""
+    spun = await uow.reels.spin(play_id)
+    if spun is None:
+        return {}
+    shown = [{"path": line.path, "n": line.length} for line in lines(spun.grid)]
+    return {"reels": {"grid": spun.grid, "lines": shown, "kind": spun.kind, "amount": spun.amount}}
 
 
 async def play_json(
@@ -221,7 +242,8 @@ async def play_json(
     the new game is open to the player (`new_game`) it adds `sector`, `stars_balance`,
     `gifts_spent` and `price_stars`, and a deck still waiting for the player's choice (`now` is UTC) adds `held`
     and its `cards` — or, for the newbie's chests (chests.py), `chests` (count, price, left) and
-    no cards. A discount's chests while they are offered add `sale` (sale.py `sale_json`)."""
+    no cards. A discount's chests while they are offered add `sale` (sale.py `sale_json`). A spin of
+    «Барабаны» adds `reels`: grid, lines, kind, amount (webapp/api_reels.py)."""
     play = await uow.games.play_by_id(result.play_id)
     if play is None:
         raise LookupError(f"play {result.play_id} is gone")
@@ -255,15 +277,9 @@ async def play_json(
     body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)
     body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars
     now = now or utc_now()
+    body |= await _reels_json(uow, play.id)
     body |= await sale_json(uow, play, now)  # a discount's chests while they are offered
-    if waiting(play, now):
-        chest = await uow.chests.of_play(play.id)
-        body["held"] = True
-        if chest is not None:  # the newbie's chests: what they hold stays unknown to the page
-            body["chests"] = await chests_json(uow, chest, play, now)
-        else:
-            body["cards"] = await cards_json(uow, play)
-    return body
+    return body | (await _held_json(uow, play, now) if waiting(play, now) else {})
 
 
 async def last_play_json(

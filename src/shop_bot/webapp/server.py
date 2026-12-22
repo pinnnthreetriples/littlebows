@@ -19,6 +19,7 @@ from shop_bot.webapp import (
     admin_scenarios,
     api,
     api_gifts,
+    api_reels,
     api_room,
     api_withdraw,
     events,
@@ -69,6 +70,7 @@ def build_app(
     api_room.add_routes(app)
     api_withdraw.add_routes(app)
     api_gifts.add_routes(app)
+    api_reels.add_routes(app)
     admin_api.add_routes(app)
     admin_room.add_routes(app)
     admin_economy.add_routes(app)

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.reels import KIND, ReelPrize, ReelSpin
+from shop_bot.db.models.shop import User
 
 
 def pool_plays() -> ColumnElement[bool]:
@@ -24,6 +25,19 @@ class ReelRepo:
 
     async def spin(self, play_id: int) -> ReelSpin | None:
         return await self.session.get(ReelSpin, play_id)
+
+    async def star_wins_since(
+        self, since: datetime, limit: int
+    ) -> list[tuple[str, int, int, datetime]]:
+        """(first name, stars, play id, when) of the latest spins that won stars."""
+        stmt = (
+            select(User.first_name, ReelSpin.amount, ReelSpin.play_id, ReelSpin.created_at)
+            .join(User, User.id == ReelSpin.user_id)
+            .where(ReelSpin.created_at >= since, ReelSpin.kind == "stars")
+            .order_by(ReelSpin.created_at.desc(), ReelSpin.play_id.desc())
+            .limit(limit)
+        )
+        return [(str(n), int(s), int(i), at) for n, s, i, at in await self.session.execute(stmt)]
 
     async def money(self) -> tuple[int, int]:
         """(stars really paid for all the spins, stars all the spins won)."""

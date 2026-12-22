@@ -24,7 +24,7 @@ async def test_stars_over_100000_are_stars_to_take_out_with_one_ledger_row(uow: 
     await setup(uow, prize("stars", 250_000))
     result = await run(uow, "a")
     assert (result.kind, result.amount, result.held) == ("stars", 250_000, False)
-    assert lines(result.grid) == [("horse", 3)]
+    assert [line.length for line in lines(result.grid)] == [3]
     user = await player(uow)
     assert (user.game_stars, user.game_stars_out) == (250_000, 250_000)
     moves = list(await uow.session.scalars(select(StarMove)))

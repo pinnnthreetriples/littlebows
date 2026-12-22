@@ -38,16 +38,18 @@ def _report(task: asyncio.Task[None]) -> None:
 
 
 async def post_choose(request: web.Request) -> web.Response:
-    """The player's choice for a deck: the cards to sell (the rest are kept)."""
+    """The player's choice for a deck: the cards to sell and, in «Барабаны», those that
+    `burn`ed with no choice (the rest are kept)."""
     await _open(request)
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     play_id, sell = _int(body.get("play_id")), body.get("sell")
-    if play_id is None or not isinstance(sell, list):
+    burn = body.get("burn", [])
+    if play_id is None or not isinstance(sell, list) or not isinstance(burn, list):
         raise Notice(t(BAD_REQUEST))
-    cards = [_int(card) for card in sell]
-    answer, fresh = await choose(
-        uow, user_id, play_id, [c for c in cards if c is not None], utc_now()
+    sold, burned = (
+        [c for card in cards if (c := _int(card)) is not None] for cards in (sell, burn)
     )
+    answer, fresh = await choose(uow, user_id, play_id, sold, utc_now(), burned)
     if fresh:  # the kept videos go to the chat, away from the answer
         app = request.app
         task = asyncio.create_task(deliver(app[BOT], app[MAKER], app[CONFIG].tz, user_id, play_id))

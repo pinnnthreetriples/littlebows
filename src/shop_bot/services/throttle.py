@@ -12,11 +12,13 @@ _last_call: dict[tuple[str, int], float] = {}
 _failures: dict[tuple[str, int], tuple[int, float]] = {}
 
 
-def cooldown(action: str, user_id: int) -> None:
-    """Raises Notice when the same user repeats `action` within COOLDOWN_SECONDS."""
+def cooldown(action: str, user_id: int, seconds: float | None = None) -> None:
+    """Raises Notice when the same user repeats `action` within `seconds` (COOLDOWN_SECONDS
+    when None)."""
+    pause = COOLDOWN_SECONDS if seconds is None else seconds
     now = time.monotonic()
     last = _last_call.get((action, user_id))
-    if last is not None and now - last < COOLDOWN_SECONDS:
+    if last is not None and now - last < pause:
         raise Notice(t(TOO_OFTEN))
     _last_call[(action, user_id)] = now
 

@@ -27,7 +27,9 @@ def prize(kind: str, amount: int = 1, weight: int = 1, paid_weight: int = 1) -> 
     )
 
 
-async def setup(uow: Uow, *prizes: ReelPrize, links: int = 10, **user: int) -> None:
+async def setup(
+    uow: Uow, *prizes: ReelPrize, links: int = 10, user_id: int = USER, **user: int
+) -> None:
     """A player (`user`: columns such as game_tries), `links` videos and exactly these prizes.
     With only empty ones a win that all but never comes joins them: a spin nobody can win is
     refused. The game's caps and the fuse of the big prizes are off (`no_limits`): their own
@@ -36,7 +38,7 @@ async def setup(uow: Uow, *prizes: ReelPrize, links: int = 10, **user: int) -> N
         for one in prizes:
             one.weight = one.paid_weight = NEARLY_SURE
         prizes = (*prizes, prize("stars", 1))
-    uow.add(User(id=USER, **user))
+    uow.add(User(id=user_id, **user))
     for key in (*LIMIT_KEYS.values(), BIG_STARS):
         await uow.settings.set(key, "0")
     if links:
