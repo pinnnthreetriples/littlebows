@@ -18,6 +18,10 @@ export interface TgOptions {
   throwOnHexHeader?: boolean;
   /** leave the first-visit tutorial's «done» flag unset (a newcomer); every other test opens the game as someone who saw it */
   intro?: boolean;
+  /** Telegram.WebApp.platform (default "android") */
+  platform?: string;
+  /** the client opens the page over the whole screen when asked: what it then keeps for the phone's bar and its own buttons */
+  fullscreen?: { safe: number; content: number };
   /** the player's first name in initDataUnsafe (default "Test"); null: Telegram gives none */
   firstName?: string | null;
 }
@@ -28,7 +32,7 @@ export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
-function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean }): void {
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean; platform: string; fullscreen: { safe: number; content: number } | null }): void {
   const w = window as unknown as Record<string, unknown>;
   // The game's animations keep the wall clock however slow the drawing is. For a player a frame over 250 ms is a hiccup
   // and the game's clock waits for it (core/loop.ts, lagSmoothing). Without a GPU (CI) every frame can be that long:
@@ -59,7 +63,7 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
     initData: `query_id=AA&user=%7B%22id%22%3A1%7D&auth_date=${o.authDate}&hash=x`,
     initDataUnsafe: { user: { id: 1, language_code: "ru", ...(o.firstName === null ? {} : { first_name: o.firstName }) }, auth_date: o.authDate },
     version: o.version,
-    platform: "android",
+    platform: o.platform,
     colorScheme: "dark",
     viewportHeight: innerHeight,
     viewportStableHeight: innerHeight,
@@ -73,6 +77,14 @@ function fakeTelegram(o: { version: string; invoice: string | null; authDate: nu
       w.__tgReadyAt ??= { scene: !!document.querySelector("#lb-boot .pic"), call: calls.length };
     },
     expand: fn("expand"),
+    isFullscreen: false,
+    requestFullscreen: () => {
+      rec("requestFullscreen");
+      if (!o.fullscreen) return;
+      webApp.isFullscreen = true;
+      webApp.safeAreaInset = { top: o.fullscreen.safe, bottom: 0, left: 0, right: 0 };
+      webApp.contentSafeAreaInset = { top: o.fullscreen.content, bottom: 0, left: 0, right: 0 };
+    },
     setHeaderColor: (c: string) => {
       rec("setHeaderColor", c);
       if (o.throwOnHexHeader && /^#/.test(c)) throw new Error("WebAppHeaderColorKeyInvalid");
@@ -124,7 +136,7 @@ const FRAMES_APART = 2;
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   await page.addInitScript(countFrames);
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
-  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, platform: opts.platform ?? "android", fullscreen: opts.fullscreen ?? null, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }
