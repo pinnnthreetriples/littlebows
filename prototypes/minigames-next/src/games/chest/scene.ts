@@ -13,7 +13,8 @@ import { ease, palette, rgba, time } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
 import { deckLook } from "../../design/parts/deck";
 import type { Step } from "../../core/ahead";
-import { onFrame } from "../../core/loop";
+import { warm } from "../../core/assets";
+import { onFrame, setWaiting } from "../../core/loop";
 import { settings } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { D2R } from "../../fx/curves";
@@ -22,6 +23,7 @@ import { beam, glow, rays, ring as ringTex } from "../../fx/textures";
 import { deckChoices, inPractice, last, practiceCards, saveDeckChoice } from "../../services/game";
 import { dev } from "../../services/api";
 import { blit, Painter } from "../../ui/pixi/painter";
+import { skipWhenClear } from "../../ui/pixi/clear";
 import { pic } from "../../ui/pixi/kit";
 import { hintPlate } from "../../ui/pixi/hintPlate";
 import { Sticker } from "../../ui/pixi/sticker";
@@ -147,6 +149,10 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   world.addChild(red, ry, beams, lite, pillar, shadow, dust, ringA, ringB);
   ui.addChild(deck.pui, deck.buttons);
   host.addChild(dark, world, ui, fx, flash);
+  // the big layers of light and shade stand clear most of the scene: not drawn then (ui/pixi/clear.ts). Their pictures go
+  // to the GPU now, as their first draw sent them, not in the frame they light up. Not `dark`: it takes the tap
+  warm([red, ry, beams, lite, pillar, shadow, ringA, ringB, flash].map((s) => s.texture.source));
+  for (const c of [red, ry, beams, lite, pillar, shadow, dust, ringA, ringB, veil, flash]) skipWhenClear(c);
 
   // ---- the frame loop ----
   const cam = { s: 1 }, shake = { x: 0, y: 0 };
@@ -245,7 +251,10 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     let tapped!: () => void;
     const tapP = new Promise<void>((r) => (tapped = r));
     call(A.tapIn, () => void dark.on("pointertap", () => tapped()));
+    // while it waits, only its own loops move (the rest are tweens, or the landing's coins): the pace may rest
+    const stopWaiting = setWaiting(() => fx.count === 0);
     await Promise.race([tapP, leave]);
+    stopWaiting();
     dark.removeAllListeners();
     run(() => gsap.to(tap, { alpha: 0, duration: time.medium1, onComplete: () => void pulse.kill() }));
 

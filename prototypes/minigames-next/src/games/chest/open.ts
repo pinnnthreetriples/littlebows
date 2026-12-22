@@ -49,7 +49,31 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   const host = new Container({ label: "chestHost" });
   host.y = L.safe.top;
   root.addChild(shade, host);
-  gsap.from(shade, { alpha: 0, duration: homeLook.timing.deckShade, onComplete: covered });
+  // Once the shade covers the screen, what lies under it is not drawn (nobody sees it); it is drawn again before the
+  // shade goes, or the way into the room begins. `uncovered`: a shade whose tween ends after that hides nothing.
+  const under: Container[] = [];
+  let uncovered = false;
+  const uncover = (): void => {
+    uncovered = true;
+    for (const c of under) {
+      c.renderable = true;
+      // a picture that skips itself while clear (ui/pixi/clear.ts) says again whether it is drawn
+      c.alpha = c.alpha;
+    }
+    under.length = 0;
+  };
+  gsap.from(shade, {
+    alpha: 0, duration: homeLook.timing.deckShade,
+    onComplete: () => {
+      covered();
+      if (uncovered) return;
+      for (const c of root.children.slice(0, root.getChildIndex(shade))) {
+        if (!c.renderable) continue;
+        c.renderable = false;
+        under.push(c);
+      }
+    },
+  });
   try {
     // the chest draws with the win pictures too (after a reload they are not loaded yet)
     await Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
@@ -77,6 +101,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     // (old deck-end.js → room/reveal.js); later the blue of the way through the door is born at the key nest and covers
     // the chest, with no door (owner 2026-12-15). Either way the room is taken by the same blue, under it.
     if (r?.room) {
+      uncover();
       await acquire("room", "home", undefined, true);
       void ready("room", { portal: true });
       // the first key's scene takes the chest down first; the blue lets the summary stand under it, and takes it down once it covers the screen
@@ -90,6 +115,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     }
     return entered;
   } finally {
+    uncover();
     stopFit?.();
     popOverlay("deck");
     end?.dispose();

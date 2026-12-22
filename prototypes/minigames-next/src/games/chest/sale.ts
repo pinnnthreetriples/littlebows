@@ -9,7 +9,7 @@
 // Stage, column, buttons and moves: the newbie's trio (trioLayout.ts, trioParts.ts, moves.ts); the rest: saleParts.ts.
 import gsap from "gsap";
 import { Container } from "pixi.js";
-import { onFrame } from "../../core/loop";
+import { onFrame, setWaiting } from "../../core/loop";
 import { popOverlay, pushOverlay } from "../../core/nav";
 import { probeHook } from "../../core/probe";
 import { haptic } from "../../core/telegram";
@@ -124,6 +124,8 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
     let state: Sale = { ...sale, taken: [], bought: 0 }, shown: Bar | null = start, result: Sticker | null = null;
     let busy = false, closed = false, asking = false, armed = false;
     const looked = new Set<number>(), opened = new Set<number>();
+    // until a chest is bought they only wait (loops and tweens; an opening chest moves by its own clock)
+    const stopWaiting = setWaiting(() => opened.size === 0 && fx.count === 0);
 
     // Back asks as the cross does: the screen keeps its own entry on the overlays while it can ask
     const arm = () => void (armed || ((armed = true), pushOverlay("modal", "sale", () => ((armed = false), ask()))));
@@ -293,6 +295,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       popOverlay("saleAsk");
       disarm();
       offFrame();
+      stopWaiting();
       probeHook("sale", null);
       x.flip.kill();
       killDeep(root, gsap);

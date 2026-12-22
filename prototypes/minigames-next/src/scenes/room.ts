@@ -66,6 +66,8 @@ class Room implements Scene {
   private burst = new Container({ label: "burst" });
   private burstGlow = new Sprite();
   private burstRays: Sprite[] = [];
+  /** how much of that light shows: none under the win window */
+  private under = { v: 1 };
   private vig = new Sprite();
   private backBtn = backArrow(() => back());
   private hud = new Container({ label: "hud" });
@@ -123,6 +125,8 @@ class Room implements Scene {
     }
     // the star wheel, with turbo's hot light on its glass (over the stand and the turning disc) and the swipe hint on top
     this.wheel = new WheelView(getRoom(), { night: true, pedestal: 1, onTick: (sp) => tickFast(sp) && haptic("tick") });
+    // isolate the wheel's per-frame rig/light visibility toggles from the room's render list (as at home)
+    this.wheel.root.isRenderGroup = true;
     this.wheel.root.addChildAt(this.turbo.streaks, 2);
     this.swipeHint = new SwipeHint("nw_cuff");
     this.wheel.root.addChild(this.swipeHint);
@@ -312,7 +316,9 @@ class Room implements Scene {
     this.burst.position.set(W / 2, this.wheel.root.y);
     this.burstRays[0].rotation = (t / HL.life2.rays1S) * Math.PI * 2;
     this.burstRays[1].rotation = HL.life.ray2Phase - (t / HL.life2.rays2S) * Math.PI * 2;
-    this.burst.alpha = this.arrive.k;
+    // under an open win window the dark cover hides it anyway: switched off, as at home
+    this.burst.alpha = this.arrive.k * this.under.v;
+    this.burst.visible = this.burst.alpha > HL.life2.minAlpha;
     // the camera's lunge: the shade at the edges, the light behind the wheel swells, the sky grows, the UI steps away
     const CL = HL.camera.lunge, lg = S.lunge, sp = clamp01(z);
     this.vig.alpha = Math.min(1, S.tense * HL.life2.vigTense + lg * CL.vig);
@@ -449,6 +455,7 @@ class Room implements Scene {
       pushOverlay("modal", "roomWin", () => win.close("close"));
       this.winLayer.addChild(win.dark, win.root);
       gsap.to(this.wheel.root, Sp.wheelDim);
+      gsap.to(this.under, { v: 0, duration: HL.prize.underOut.duration, delay: HL.prize.underOut.delay, overwrite: true });
       const act = await win.result;
       popOverlay("roomWin");
       win.dispose();
@@ -456,6 +463,7 @@ class Room implements Scene {
       giveBack(this.wheel);
       // overwrite: a window closed at once must not let its dim (it starts late) come after this
       gsap.to(this.wheel.root, { ...Sp.wheelBack, overwrite: true });
+      gsap.to(this.under, { v: 1, duration: HL.prize.back, overwrite: true });
       await settleBack(S, this.wheel.g.n);
       again = act === "again";
     } catch (e) {
@@ -488,6 +496,7 @@ class Room implements Scene {
   dispose(): void {
     for (const s of this.stops) s();
     this.stops = [];
+    gsap.killTweensOf(this.under);
     this.swipeHint.dispose();
     this.tapHint.dispose();
     this.turbo.dispose();
