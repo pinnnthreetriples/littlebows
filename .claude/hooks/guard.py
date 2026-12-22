@@ -5,7 +5,10 @@ import re
 import subprocess
 import sys
 
-SERVER = "144.31.102.56"
+# The server's address is not in the repository (git config littlebows.host), so ssh, scp or rsync
+# to any IP address, to root@ or to that setting counts as the server.
+REMOTE = re.compile(r"(?<!\.)\b(ssh|scp|rsync)\b")
+SERVER = re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b|\broot@|littlebows\.host|SHOPBOT_HOST")
 PROTECTED = ("main", "master")
 # The folder the command runs in, from the hook event. The hook itself is started from the main
 # checkout, so without this it would read that checkout's branch, not the worktree's.
@@ -27,8 +30,10 @@ def git(*args: str) -> str:
 
 def blocked(command: str) -> str | None:
     # The remote command after ssh has its own && and ;, so the server is checked as a whole.
-    if SERVER in command and (
-        re.search(r"\b(scp|rsync)\b", command) or SERVER_WRITES.search(command)
+    if (
+        REMOTE.search(command)
+        and SERVER.search(command)
+        and (re.search(r"\b(scp|rsync)\b", command) or SERVER_WRITES.search(command))
     ):
         return (
             "Changing the server by hand is not allowed. Merge to main and run "
