@@ -14,6 +14,7 @@ import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic } from "../core/telegram";
+import { runAhead, type Step } from "../core/ahead";
 import { acquire, isLoaded, release, tex } from "../core/assets";
 import { clamp01 } from "../fx/curves";
 import { roomLook } from "../design/parts/room";
@@ -28,7 +29,7 @@ import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
 import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWallet, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
-import { WindowOpened } from "./roomWindow";
+import { windowAhead, WindowOpened } from "./roomWindow";
 import { withdrawLook } from "../design/parts/withdraw";
 import { glow } from "../fx/textures";
 import { ApiError, dev, wording } from "../services/api";
@@ -107,6 +108,9 @@ class Room implements Scene {
   /** «ОКНО ОТКРЫТО»: the window of the withdrawal has just started (asked of the server on the way in); it plays once
    *  the room is shown, and no spin or hint while it plays */
   private openNow = false;
+  /** its pieces still to be made, one every few frames while the portal carries the player in (roomWindow.ts windowAhead) */
+  private openQ: Step[] = [];
+  private openN = 0;
   private opening: WindowOpened | null = null;
 
   async prepare(): Promise<void> {
@@ -279,10 +283,14 @@ class Room implements Scene {
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
     // the server is told the room was opened: the first time with a key it starts the window of the withdrawal
     let gone = false;
-    void enterRoom().then((now) => void (this.openNow = now && !gone));
+    void enterRoom().then((now) => {
+      this.openNow = now && !gone;
+      this.openQ = this.openNow && isLoaded("win") ? windowAhead(getWithdraw().days) : [];
+    });
     this.stops.push(() => {
       gone = true;
       this.openNow = false;
+      this.openQ = [];
       this.opening?.dispose();
       this.opening = null;
     });
@@ -345,7 +353,8 @@ class Room implements Scene {
     this.turbo.update(S, t, dt, W, this.L.height);
     this.backBtn.renderable = !this.turbo.plaqueUp;
     // «ОКНО ОТКРЫТО» once the room is shown (the portal's light gone, the UI in) and nothing covers it
-    if (this.openNow && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
+    if (this.openQ.length && ++this.openN % 6 /* not-look: frames between two pieces */ === 0) runAhead(this.openQ, 0);
+    if (this.openNow && !this.openQ.length && this.ui.alpha >= 1 && !this.win && !overlayOpen()) this.openWindow();
     this.opening?.update(t);
     const waiting = !this.opening && !this.openNow && !this.busy && !S.spinning && !this.win && !this.grab.held && z < playLook.swipe.zMax && this.ui.alpha > playLook.swipe.fadeIn;
     // no hint over a sheet, the win window or a scene change

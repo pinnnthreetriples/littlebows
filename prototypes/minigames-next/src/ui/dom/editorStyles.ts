@@ -25,7 +25,6 @@ const css = `
 .ed-seg.ed-two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ed-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(${C.flowMin}px,1fr));gap:var(--sp-2)}
 .ed-ask{display:grid;gap:var(--sp-3)}
-@media (prefers-reduced-motion:reduce){.ed-so{transition-duration:${C.reducedMs}ms}}
 `;
 
 let done = false;

@@ -122,7 +122,6 @@ export class Hat extends Container {
     this.opened = opened;
     opened.clear();
     this.turn.addChild(pose, opened);
-    if (this.field.still) return this.swap(tl, at + F.still.at, opened);
     const launch = at + W.crouch, top = launch + W.up, land = top + W.down, flight = land - launch;
     this.crouch(tl, at, W);
     this.pushOff(tl, launch, W);
@@ -142,16 +141,6 @@ export class Hat extends Container {
     this.touchDown(tl, land, W);
     tl.call(() => this.stars(launch, top, land, W), [], launch);
     return land;
-  }
-  /** without motion: one hat fades, the other is there */
-  private swap(tl: gsap.core.Timeline, at: number, opened: Opened): number {
-    tl.call(() => {
-      this.up.visible = false;
-      opened.visible = true;
-      opened.alpha = 0;
-    }, [], at);
-    tl.to(opened, { alpha: 1, duration: F.still.time }, at);
-    return at + F.still.time;
   }
   private crouch(tl: gsap.core.Timeline, at: number, W: Weight): void {
     const T = W.crouch, P = F.podium;

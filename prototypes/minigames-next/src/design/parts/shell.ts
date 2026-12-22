@@ -42,8 +42,6 @@ export const shellLook = {
   styles: {
     iconStroke: 3,
     starStroke: 1.5,
-    /** transition length under prefers-reduced-motion (ms) */
-    reducedMs: 1,
   },
   /** numbers inside the DOM styles (ui/dom/styles.ts: stops in %, alphas, scales; sizes in px) */
   css: {

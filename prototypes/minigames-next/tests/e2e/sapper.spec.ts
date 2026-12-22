@@ -109,40 +109,36 @@ async function lit(page: Page, where: string): Promise<void> {
 }
 
 // two of a kind used to dim the room under words over it; the words went, the dim stayed till the end of the game (2026-12-19)
-for (const rm of [false, true])
-  test(`two of a kind and a different third leave the room lit${rm ? " (less motion)" : ""}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: rm ? "reduce" : "no-preference" });
-    await page.setViewportSize({ width: 390, height: 844 });
-    const errors = await open(page, "q=low&sapper=win"); // a, b, a, c, a
-    await enter(page);
-    await lit(page, "start");
-    for (const [i, where] of [[4, "first"], [0, "second"], [8, "the pair"], [2, "a different third"]] as const) {
-      await tap(page, i);
-      await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.quiet, null, { timeout: 30_000 });
-      await page.waitForTimeout(2500); // longer than the old dim took to settle
-      await lit(page, where);
-    }
-    expect(errors).toEqual([]);
-  });
+test("two of a kind and a different third leave the room lit", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=low&sapper=win"); // a, b, a, c, a
+  await enter(page);
+  await lit(page, "start");
+  for (const [i, where] of [[4, "first"], [0, "second"], [8, "the pair"], [2, "a different third"]] as const) {
+    await tap(page, i);
+    await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.quiet, null, { timeout: 30_000 });
+    await page.waitForTimeout(2500); // longer than the old dim took to settle
+    await lit(page, where);
+  }
+  expect(errors).toEqual([]);
+});
 
-for (const rm of [false, true])
-  test(`the bomb ends the game, the next one starts at once${rm ? " (less motion)" : ""}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: rm ? "reduce" : "no-preference" });
-    await page.setViewportSize({ width: 360, height: 640 });
-    const errors = await open(page, "q=low&sapper=0.3&tr=1&bal=30");
-    await enter(page);
-    await tap(page, 1);
-    const s = await tap(page, 5);
-    expect(s.win).toBe(true);
-    // the stars pay for the next game: the window says its price
-    await press(page, "ЕЩЁ ЗА 25");
-    await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
-    await readable(page, "after the window");
-    await lit(page, "after the bomb");
-    await tap(page, 3);
-    expect((await state(page))!.playing).toBe(true);
-    expect(errors).toEqual([]);
-  });
+test("the bomb ends the game, the next one starts at once", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const errors = await open(page, "q=low&sapper=0.3&tr=1&bal=30");
+  await enter(page);
+  await tap(page, 1);
+  const s = await tap(page, 5);
+  expect(s.win).toBe(true);
+  // the stars pay for the next game: the window says its price
+  await press(page, "ЕЩЁ ЗА 25");
+  await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
+  await readable(page, "after the window");
+  await lit(page, "after the bomb");
+  await tap(page, 3);
+  expect((await state(page))!.playing).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test("nothing to pay with: the sheet opens, the hats stay", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
