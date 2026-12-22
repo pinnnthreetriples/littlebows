@@ -89,7 +89,7 @@ class StarsPayment(Base):
 
     status: "new" (to be settled; the background job retries it), "credited" (settled: invoice_id
     is the invoice it paid), "manual" (could not be matched to an invoice: the admins deal with
-    it), "refunded" (Telegram took it back)."""
+    it), "refunded" (Telegram took it back; without a payer when the refund came first)."""
 
     __tablename__ = "stars_payments"
     __table_args__ = (Index("ix_stars_payments_status", "status"),)

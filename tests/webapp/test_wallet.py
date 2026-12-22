@@ -1,11 +1,9 @@
 """The star wallet: plays paid with stars and topping up (the history: test_history.py)."""
 
-import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
 from aiogram import Bot
-from aiohttp import ClientResponse
 from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -14,12 +12,10 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.repos.uow import Uow
 from shop_bot.services.stars_bot import StarsBot
-from shop_bot.webapp.keys import TASKS
 from shop_bot.webapp.server import build_app
 from tests.handlers.harness import INVOICE_LINK, TEST_TOKEN, RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
-from tests.webapp.deck_helpers import give, moves, user_row
-from tests.webapp.deck_helpers import play as post_play
+from tests.webapp.deck_helpers import give, moves, play, user_row
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -33,17 +29,6 @@ async def paying(
     async with TestClient(TestServer(app)) as client:
         yield client
     await stars_bot.session.close()
-
-
-async def play(
-    web: TestClient, game_id: int, tier_id: int, *args: str, **extra: object
-) -> ClientResponse:
-    """A play whose background work (the prize's delivery: api._after_reveal) is over. That work
-    shares the test engine's one connection (StaticPool): a session of it ending while the test
-    writes rolls the test's write back, and `give` loses its stars."""
-    resp = await post_play(web, game_id, tier_id, *args, **extra)
-    await asyncio.gather(*web.app[TASKS])
-    return resp
 
 
 async def _spent_free_try(web: TestClient, game_id: int, tier_id: int) -> None:

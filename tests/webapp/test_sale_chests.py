@@ -122,11 +122,8 @@ async def test_any_chest_in_any_order_one_by_one(
     assert (one["state"], one["taken"], one["stars_balance"]) == ("rest", [2], 240)
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     assert last["sale"]["peeks"] == [peeks[0], peeks[1], ""]  # each chest keeps its own piece
-    # each purchase sends its video in the background: the test's one connection waits for it
-    await asyncio.gather(*web.app[TASKS])
     two = await (await _act(web, play_id, "one", 0)).json()
     assert (two["state"], two["taken"], two["bought"]) == ("rest", [0, 2], 2)
-    await asyncio.gather(*web.app[TASKS])
     three = await (await _act(web, play_id, "one", 1)).json()
     assert (three["state"], three["taken"], three["bought"], three["stars_balance"]) == (
         "done",

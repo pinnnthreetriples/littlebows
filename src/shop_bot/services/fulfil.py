@@ -107,7 +107,7 @@ async def _announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     if invoice is None:
         return
     await uow.refresh(invoice)  # loaded before another send ended, it would look untold
-    if invoice.notified_at is not None:
+    if invoice.notified_at is not None or await uow.invoices.is_refunded(invoice_id):
         return
     user = await uow.users.get(invoice.user_id)
     lang = user.lang if user is not None and user.lang else BASE
