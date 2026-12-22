@@ -22,10 +22,16 @@ const UNDRAWN = 1;
 
 const has = (page: Page, text: string) => async () => (await texts(page)).some((t) => t.text === text);
 const quiet = (page: Page) => page.evaluate(() => !(window as unknown as { __probe: Probe }).__probe.busy());
-/** Draw calls of a frame as the screen stands now (the most over a third of a second: a resting scene skips frames). */
+/** Draw calls of a frame as the screen stands now (the most over a third of a second: a resting scene skips frames). On a slow runner
+ *  a resting scene can draw nothing in all that time: zero is no answer, the look is taken again (CI 2026-12-22: the field alone
+ *  counted 0, and the window over it got the field's 55 draw calls as its own). */
 async function draws(page: Page): Promise<number> {
-  await mark(page);
-  return (await take(page, 350)).drawsMax;
+  let most = 0;
+  await expect.poll(async () => {
+    await mark(page);
+    return (most = (await take(page, 350)).drawsMax);
+  }, { timeout: 20_000, message: "a frame of the screen as it stands was drawn" }).toBeGreaterThan(0);
+  return most;
 }
 /** From now on the recorder's mark is put at the last frame before something opens over the screen: the stack (core/nav.ts) grows
  *  by `by` (2 from the home: the screen, then the window that opens by itself). */
