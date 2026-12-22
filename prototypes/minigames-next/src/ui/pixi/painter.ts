@@ -163,6 +163,12 @@ const IDENTITY = [1, 0, 0, 1, 0, 0];
 /** the picture alone, cut out of its atlas page, before it is drawn smaller */
 const cut = document.createElement("canvas");
 
+/** how many pixels wide a loaded picture is */
+export function pixelsOf(name: ArtName): number {
+  const t = tex(name);
+  return Math.round(t.frame.width * t.source.resolution);
+}
+
 /** Draws a picture from a loaded atlas onto a 2D canvas (for one-time bakes). The picture is first copied out of its page
  *  as it is, pixel for pixel, and only then drawn at its new size: drawn smaller straight from the page, a phone's browser
  *  (WebKit) mixes in the pixels of the pictures packed next to it, which gave dark lines along a picture's edges (owner

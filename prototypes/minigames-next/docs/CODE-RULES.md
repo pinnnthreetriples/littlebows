@@ -81,6 +81,8 @@ taking one out: `UPDATE_FRAME_BASELINE=1 npx vitest run tests/unit/frame-guard.t
 
 ## Quality levels
 - The quality level only changes resolution and effect counts, through tokens in `src/design/` (`quality`, `budget`).
+  It never switches an animation off (owner 2026-12-22): a weak phone gets fewer particles, not a still picture
+  (`tests/unit/motion.test.ts`, `tests/bot/everywhere.spec.ts`).
   Low stays sharp (resolution 2). Lite is only for phones without WebGL2 or with 2 GB or less. Never make the picture
   blurry to gain speed.
 

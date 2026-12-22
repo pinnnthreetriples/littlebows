@@ -225,9 +225,14 @@ export function startLoop(a: Application): void {
   }
   gsap.ticker.lagSmoothing(250, 33);
   gsap.ticker.add(tick);
-  // any touch, drag, wheel or key: the full pace in the same frame
+  // any touch, drag, wheel or key: the full pace in the same frame. A finger on the page also means that the page is seen: a
+  // Telegram that said «deactivated» and never «activated» would leave the picture standing
   const opts = { passive: true, capture: true };
-  for (const ev of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) addEventListener(ev, stir, opts);
+  const touched = (): void => {
+    if (!document.hidden) wake();
+    stir();
+  };
+  for (const ev of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) addEventListener(ev, touched, opts);
 }
 
 /** The app went to the background or a scene covers everything: no frames at all. */

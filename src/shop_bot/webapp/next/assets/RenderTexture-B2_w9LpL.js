@@ -1,0 +1,1 @@
+import{Yo as e,_s as t}from"./main-Bw9-O5dD.js";var n=class n extends e{static create(e){let{dynamic:r,textureOptions:i,...a}=e;return new n({...i,source:new t(a),dynamic:r!=null&&r})}resize(e,t,n){return this.source.resize(e,t,n),this}};export{n as t};

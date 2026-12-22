@@ -14,7 +14,7 @@ import { label, narrowest, pic, pressable, type Label } from "../../ui/pixi/kit"
 import { LampButton, violetGlass } from "../../ui/pixi/lampButton";
 import { smooth } from "../../ui/pixi/smooth";
 import { uiLook } from "../../design/parts/ui";
-import { blit, Painter } from "../../ui/pixi/painter";
+import { blit, Painter, pixelsOf } from "../../ui/pixi/painter";
 import { measure, Sticker } from "../../ui/pixi/sticker";
 import { canvasSource } from "../../ui/pixi/canvasSource";
 
@@ -306,7 +306,8 @@ const rayCache = new Map<string, Texture>();
 export function roundRays(name: ArtName): Texture {
   let t = rayCache.get(name);
   if (t) return t;
-  const S = K.rays.tex, R = K.rays;
+  // never finer than the picture itself (Low and Lite load it at 1x): the pixels over that were only memory
+  const S = Math.min(K.rays.tex, pixelsOf(name)), R = K.rays;
   const cv = document.createElement("canvas");
   cv.width = cv.height = S;
   const c = cv.getContext("2d")!;

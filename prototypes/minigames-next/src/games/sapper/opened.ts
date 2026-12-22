@@ -2,7 +2,6 @@
 // light of its depth behind it; after the blast it is sooty. The field keeps a few of them and gives one to each hat that opens.
 import { Container } from "pixi.js";
 import { beam, glow } from "../../fx/textures";
-import { settings } from "../../core/quality";
 import { ease, palette } from "../../design/tokens";
 import { sapperLook } from "../../design/parts/sapper";
 import { sapperArt } from "../../design/parts/sapperArt";
@@ -72,7 +71,7 @@ export class Opened extends Container {
     z.alpha = 0;
     if (z.plate) z.plate.alpha = 0;
     play(tl, this.glow, R.glow.track, at);
-    if (settings().rays > 0.5) play(tl, this.rays, R.rays.track, at);
+    play(tl, this.rays, R.rays.track, at);
     z.stand(OVER.x, OVER.y);
     z.dx = MOUTH.x - OVER.x;
     z.dy = MOUTH.y + L.prize.below - OVER.y;
