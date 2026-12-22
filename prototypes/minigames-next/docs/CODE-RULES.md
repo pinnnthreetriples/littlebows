@@ -60,7 +60,7 @@ window or screen is not done until both know about it.
    in the frames of a screen's own way in (`navBusy()`).
    A scene that lets its picture stand (`setRest`) knows only its own movement: whatever stands over it holds the
    picture drawn with `keepDrawn` (`core/loop.ts`; `Sheet` does it for every sheet). Without it the window shows 4 frames
-   a second while every time measured in the frame looks perfect: count the frames **drawn** (`undrawn` in
+   a second while every time measured in the frame looks perfect: count the frames **drawn** (`stoodMs` in
    `tests/perf/recorder.ts`), not the ticks.
 4. **It rests when hidden**: its tick is taken off, its tweens die with it (`Sheet.keep`, `stopTree`).
 5. **Register it** in `tests/perf/openings.ts` with a driver in `tests/bot/open-budget.spec.ts`. The budget of a new
@@ -81,6 +81,8 @@ taking one out: `UPDATE_FRAME_BASELINE=1 npx vitest run tests/unit/frame-guard.t
 
 ## Quality levels
 - The quality level only changes resolution and effect counts, through tokens in `src/design/` (`quality`, `budget`).
+  It never switches an animation off (owner 2026-12-22): a weak phone gets fewer particles, not a still picture
+  (`tests/unit/motion.test.ts`, `tests/bot/everywhere.spec.ts`).
   Low stays sharp (resolution 2). Lite is only for phones without WebGL2 or with 2 GB or less. Never make the picture
   blurry to gain speed.
 
