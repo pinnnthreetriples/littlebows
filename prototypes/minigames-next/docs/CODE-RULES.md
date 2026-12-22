@@ -60,7 +60,7 @@ window or screen is not done until both know about it.
    in the frames of a screen's own way in (`navBusy()`).
    A scene that lets its picture stand (`setRest`) knows only its own movement: whatever stands over it holds the
    picture drawn with `keepDrawn` (`core/loop.ts`; `Sheet` does it for every sheet). Without it the window shows 4 frames
-   a second while every time measured in the frame looks perfect: count the frames **drawn** (`undrawn` in
+   a second while every time measured in the frame looks perfect: count the frames **drawn** (`stoodMs` in
    `tests/perf/recorder.ts`), not the ticks.
 4. **It rests when hidden**: its tick is taken off, its tweens die with it (`Sheet.keep`, `stopTree`).
 5. **Register it** in `tests/perf/openings.ts` with a driver in `tests/bot/open-budget.spec.ts`. The budget of a new
