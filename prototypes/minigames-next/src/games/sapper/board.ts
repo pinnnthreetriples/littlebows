@@ -16,7 +16,7 @@ import { Frame } from "./lamps";
 import { Nests } from "./nests";
 import { Opened, OVER } from "./opened";
 import { Body, glint, move, Part, play } from "./parts";
-import { flatOf } from "./prize";
+import { flatOf, warmPlate } from "./prize";
 import type { Opening } from "./round";
 import { Show } from "./show";
 import { Wand } from "./wand";
@@ -95,7 +95,10 @@ export class Board {
   }
   /** The lights of the prize's flight are made (a step of the scene's work ahead; at the latest when the first prize comes up). */
   ready(): Show {
-    if (!this.show) this.showLayer.addChild((this.show = new Show(this.f)));
+    if (!this.show) {
+      this.showLayer.addChild((this.show = new Show(this.f)));
+      warmPlate();
+    }
     return this.show;
   }
   /** nothing on the field moves */

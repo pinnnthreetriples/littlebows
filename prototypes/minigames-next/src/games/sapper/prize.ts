@@ -1,5 +1,6 @@
 // What comes out of a hat: the prize's icon with its number on a small plate. The same pair stands in the nests; over a hat the
 // icon is alive (figure.ts).
+import { Container } from "pixi.js";
 import { capsule } from "../../ui/pixi/frames";
 import { Sticker } from "../../ui/pixi/sticker";
 import { tex } from "../../core/assets";
@@ -10,19 +11,25 @@ import { sapperLook } from "../../design/parts/sapper";
 import { Figure, figureOf, type FigureKind } from "./figure";
 import { Body, Part } from "./parts";
 
-const P = sapperLook.prize;
+const P = sapperLook.prize, S = sapperLook.show;
+/** the plate of a prize that flies to the player is drawn as big as it stands in the middle of the screen: grown there, a small one was soft */
+const BIG = S.center.k * S.foot.k;
 
-/** The plate with the prize's number («×3», «20%»); null for a prize without one. Origin: its middle. */
-function plateOf(p: Prize, shown: number): Body | null {
+/** The plate with the prize's number («×3», «20%»); null for a prize without one. Origin: its middle. `z`: it is drawn this much bigger than it stands. */
+function plateOf(p: Prize, shown: number, z: number): Body | null {
   const l = sectorLabel(p);
   if (!l) return null;
-  const word = new Sticker({ text: l.unitFirst ? l.unit + l.main : l.main + l.unit, role: "btnS", shown });
-  const w = Math.max(P.plate.minW, Math.ceil(word.textWidth) + P.plate.pad * 2), cap = capsule(w, P.plate.h);
-  cap.position.set(-w / 2, -P.plate.h / 2);
-  const c = new Body({ label: "plate" });
-  c.addChild(cap, word);
+  const word = new Sticker({ text: l.unitFirst ? l.unit + l.main : l.main + l.unit, role: "btnS", shown, zoom: z });
+  const h = P.plate.h * z, w = Math.max(P.plate.minW * z, Math.ceil(word.textWidth) + P.plate.pad * 2 * z), cap = capsule(w, h);
+  cap.position.set(-w / 2, -h / 2);
+  const face = new Container({ label: "plateFace", scale: 1 / z }), c = new Body({ label: "plate" });
+  face.addChild(cap, word);
+  c.addChild(face);
   return c;
 }
+
+/** The big plate's picture is drawn into the atlas ahead (a step of `Board.ready`), not as the first prize comes up. */
+export const warmPlate = (): void => capsule(P.plate.minW * BIG, P.plate.h * BIG).destroy({ children: true });
 
 /** the flat picture of a prize in this game: as it stands when its motion is over */
 export const flatOf = (p: Prize): ArtName => (figureOf(p) === "fan" ? sapperArt.prizes.fan.icon : iconOf(p));
@@ -56,7 +63,7 @@ export class PrizeView extends Body {
     }
     this.icon.visible = kind === "flat" || !kind;
     if (this.icon.visible) this.icon.show(tex(flatOf(p)), this.size);
-    this.plate = plateOf(p, shown);
+    this.plate = plateOf(p, shown, this.alive ? BIG : 1);
     if (this.plate) this.addChild(this.plate.stand(this.at.x, this.at.y));
   }
   /** Its own motion as it comes out: a clap, a spin, a swing. */
