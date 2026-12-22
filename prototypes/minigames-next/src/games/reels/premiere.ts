@@ -273,6 +273,10 @@ export class Premiere {
       this.seam.position.set(x, y);
       this.seam.scale.set(k * lerp(L.seam.from, L.seam.to, charge) * (1 + open * L.seam.beat));
       this.seam.alpha = clamp01(charge * L.seam.a + open * 2) * (1 - past);
+      // light gathers behind it, blow by blow
+      this.fan.visible = charge > 0;
+      this.fan.position.set(x, y);
+      this.fan.alpha = P.rays.a * P.rays.charge * charge * (1 - open);
     } else this.seam.visible = false;
     for (let i = 0; i < B.n; i++) if (this.gone(C.beat + i * B.every)) this.thump(x, y, i);
     if (this.gone(C.bang)) this.premiere(x, y);
@@ -285,7 +289,7 @@ export class Premiere {
     screen.scale.set(lerp(big, 1, go) * (1 + H.dip * bell(go)));
     screen.position.set(lerp(x, this.home.x, go), lerp(y, this.home.y, go) - H.up * bell(go));
     screen.rotation = H.sway * Math.sin(Math.max(0, live) * H.swayHz) * (1 - go);
-    const light = smooth(0, H.lightS, s) * (1 - go);
+    const light = lerp(P.rays.charge, 1, smooth(0, H.lightS, s)) * (1 - go);
     this.fan.visible = this.burstBack.visible = light > 0;
     this.fan.position.set(x, y);
     this.burstBack.position.set(x, y);
@@ -309,6 +313,9 @@ export class Premiere {
     this.stream(x, y, 0, k);
     this.fan.visible = this.burstBack.visible = false;
     if (w) w.visible = false;
+    burst(this.h.sparks, this.home.x, this.home.y, H.land.sparks, H.land.w);
+    this.h.shake(H.land.shake, H.land.s);
+    haptic("land");
     this.h.settled();
   }
   private arrive(x: number, y: number): void {
@@ -374,7 +381,7 @@ export class Premiere {
     screen.rotation = at.turn * (1 - e);
     const born = clamp01((t - K.reelAt) / K.reelS), out = clamp01((t - K.goAt) / K.goS), pull = bell(clamp01((t - K.goAt + K.pullS) / (K.pullS * 2)));
     // the film runs out of the light on both sides into the reel
-    const band = smooth(0, K.ribbonAt, t) * (1 - smooth(K.ribbonAt, K.goAt - K.pullS, t));
+    const band = smooth(K.ribbonFrom, K.ribbonAt, t) * (1 - smooth(K.ribbonAt, K.goAt - K.pullS, t));
     this.stream(x, y, band * K.band, K.bandK);
     this.reel.visible = born > 0 && out < 1;
     const q = out * out;

@@ -64,7 +64,12 @@ class Reels implements Scene {
       acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: () => void openShop(), topup: () => void openTopup(), free: () => !document.hidden && !navBusy() && top()?.id === ID,
-      staged: (on) => (on ? this.staged() : popOverlay(STAGED)),
+      staged: (on) => {
+        // the cross is the way out of the discount: no arrow beside it
+        this.arrow.visible = !on;
+        if (on) this.staged();
+        else popOverlay(STAGED);
+      },
     });
     this.arrow = backArrow(() => back());
     this.root.addChild(this.ground, this.machine.stage.root, this.arrow);
@@ -72,7 +77,7 @@ class Reels implements Scene {
   /** Everything the theatre can show is drawn once where nobody sees it: its pictures and letters are on the graphics card. */
   private async warm(): Promise<void> {
     const { sale, film, wind, big, gears } = this.machine.stage, stand = new Container();
-    for (const c of [sale.root, sale.curtain, film, wind.words, big, gears.veil, gears.root]) {
+    for (const c of [sale.root, sale.curtain, sale.crown, film, wind.words, big, gears.veil, gears.root]) {
       const p = c.parent!, at = p.getChildIndex(c);
       const hid: Container[] = [];
       const show = (n: Container): void => {
@@ -127,6 +132,7 @@ class Reels implements Scene {
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s);
     this.ground.setSize(l.width, l.height);
     this.arrow.position.set(l.rtl ? l.width - l.margin - BK.edge : l.margin + BK.edge, y + homeLook.comp.topInset + homeLook.starsChip.h / 2);
+    this.machine.stage.sale.seat((l.width - this.arrow.x - x) / this.s, (this.arrow.y - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }
 

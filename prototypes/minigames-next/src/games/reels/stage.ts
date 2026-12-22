@@ -1,6 +1,7 @@
 // The theatre of «Барабаны» put together: the paper reels, the arch with the counter, the console, and one layer of light over them all.
 // The pictures lie on one or two pages, so what stands under the lights is a draw call or two and the lights another. Placed once a layout.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
+import { ease } from "../../design/tokens";
 import { haptic } from "../../core/telegram";
 import { reelsLook, type Sym } from "../../design/parts/reels";
 import { Emitter } from "../../fx/particles";
@@ -143,6 +144,11 @@ export class Stage {
   private readonly roof = plain(R.stage.back);
   private readonly foot = plain(R.stage.footColor);
   private readonly low = new Container({ label: "low" });
+  private readonly word = new Container({ label: "archWord" });
+  private readonly bare = spr("rl_sc_arch");
+  /** the console stands (0) or has sunk under the screen (1); how far that is */
+  private down = 0;
+  private depth = 0;
   private readonly archLights = new Container({ label: "archLights" });
   cell = 1;
   /** where the console begins (its box) */
@@ -208,7 +214,10 @@ export class Stage {
     const top = spr("rl_top");
     top.anchor.set(0);
     this.roof.width = W;
-    arch.addChild(this.roof, top, this.counter, covers);
+    this.bare.anchor.set(0);
+    this.bare.visible = false;
+    this.word.addChild(top, this.counter, covers);
+    arch.addChild(this.roof, this.word, this.bare);
     for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_glow", x, y, R.arch.bulb));
     this.desk = new Desk(acts, on);
     this.foot.width = W;
@@ -221,18 +230,18 @@ export class Stage {
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, bulbs: this.bulbs, arch: covers, over, lights,
       shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
     });
+    this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price), arch: (bare) => this.strip(bare) });
     this.beam = spr("rl_glow", R.cols[ROWS - 1]);
     this.beam.tint = R.wind.tense.beam.tint;
     this.beam.blendMode = "add";
     this.beam.alpha = 0;
-    lights.addChild(this.beam, this.sparks);
+    lights.addChild(this.sale.crownLights, this.beam, this.sparks);
     this.flock = new Flock(this.sparks);
     this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, key: on.key, shake: (y, s) => this.shake(y, s) });
-    this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price) });
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.low, this.gears.root, this.coins, lights, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
   }
@@ -260,16 +269,36 @@ export class Stage {
     }
     this.roof.y = -over;
     this.roof.height = over + 1;
-    this.low.y = this.desk.lights.y = this.deskY;
+    this.depth = h + foot - this.deskY + R.sink.more;
+    this.sunk = this.down;
     this.foot.y = C.h * C.k - 1;
     this.foot.height = foot + 1;
     this.wind.place(top, this.deskY + C.over - top);
-    this.sale.place(top, this.deskY);
+    this.sale.place(top, h, foot);
     this.big.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);
     const B = R.wind.tense.beam;
     this.beam.y = (top + this.deskY) / 2;
     this.beam.scale.set(B.w, (this.deskY - top) * B.h);
+  }
+  /** the arch without its word and counter: the discount's sign stands over it; with them the console comes back */
+  private strip(bare: boolean): void {
+    this.bare.visible = bare;
+    this.word.visible = !bare;
+    if (!bare) this.sink(false);
+    this.archLights.children.forEach((l, i) => (l.visible = !bare || (R.sale.sign.arch as readonly number[]).includes(i)));
+  }
+  /** the console goes down out of sight, or comes back */
+  sink(on: boolean): void {
+    this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
+  }
+  get sunk(): number {
+    return this.down;
+  }
+  set sunk(v: number) {
+    this.down = v;
+    this.low.y = this.desk.lights.y = this.deskY + v * this.depth;
+    this.low.visible = this.desk.lights.visible = v < 1;
   }
   shake(y: number, s: number): void {
     this.acts.fromTo(this.field, { y }, { y: 0, duration: s, overwrite: true });
