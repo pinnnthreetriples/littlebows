@@ -197,7 +197,7 @@ export const ru = {
   "trio.toChat": "Видео придёт в чат",
   "trio.toChatAll": "3 видео придут в чат",
   "trio.sold": "+1 ключ для секретной комнаты",
-  "trio.needStars": "Не хватает {n} ★ — пополни счёт",
+  "trio.needStars": "Не хватает {n} ★",
   "trio.doneOne": "ТВОЁ ВИДЕО",
   "trio.doneAll": "ВСЕ ТВОИ",
   "trio.doneKey": "КЛЮЧ ТВОЙ",

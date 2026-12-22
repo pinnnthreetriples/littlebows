@@ -65,8 +65,8 @@ export class DiscountRows {
   private chips: Chip[] = [];
   private pick: number = D.chip.pick;
   private tot = new Container({ label: "prices" });
-  private oldP = new Price(" ", "num", { live: true });
-  private newP = new Price(" ", "big", { live: true });
+  private oldP: Price;
+  private newP: Price;
   /** the shop's price of one video in stars (0: the server stated none: there is no price row, never dollars) */
   private unit = videoUnit();
   private strike!: Sprite;
@@ -91,6 +91,8 @@ export class DiscountRows {
    *  one's, and the row over the counts says so; the won one stays for the purchase after it.
    *  `stage`: the 390 × 700 stage's scale on the screen (the small lines grow back to legible.px under 1) */
   constructor(won: number, private stage = 1, held: Offer | null = null) {
+    this.oldP = new Price(" ", "num", { live: true, shown: stage });
+    this.newP = new Price(" ", "big", { live: true, shown: stage });
     this.own = held && held.pct > won ? held.pct : 0;
     this.pct = this.own || won;
     if (held) this.left = offerLeft(held);
@@ -187,7 +189,7 @@ export class DiscountRows {
       btn.addChild(rest, on);
       btn.position.set(-C.w / 2, -C.h / 2);
       pressable(holder, () => this.setQty(n, 1), { hit: { x: -C.pitch / 2, y: -hitH / 2, w: C.pitch, h: hitH } });
-      holder.addChild(btn, new Sticker({ text: String(n), role: "num" }));
+      holder.addChild(btn, new Sticker({ text: String(n), role: "num", shown: this.stage }));
       this.chips.push({ n, holder, rest, on, sheen });
       this.later.push(holder);
     });

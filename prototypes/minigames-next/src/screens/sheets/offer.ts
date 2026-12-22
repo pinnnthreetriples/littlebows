@@ -1,7 +1,7 @@
 // «ЛИЧНАЯ СКИДКА» (old shell/v3.html #offerSheet, home.js, home/sheets.css): turning rays, a swinging price tag with the
 // percent, the timer capsule (stopwatch and countdown; no flame: owner 2026-12-17), the note and the green «КУПИТЬ ВИДЕО»
 // lamp button with the percent on its corner. The button
-// is the placeholder it was: a toast and the sheet closes. The percent and the time are the player's own discount
+// is the placeholder it was: a message and the sheet closes. The percent and the time are the player's own discount
 // (services/game.ts `getOffer`, the same the home's plate shows).
 import { Container, Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -9,7 +9,7 @@ import { D2R } from "../../fx/curves";
 import { getOffer, offerLeft } from "../../services/game";
 import { time } from "../../services/i18n";
 import { DigitClock } from "../../ui/pixi/clock";
-import { toast } from "../../ui/dom/toast";
+import { notice } from "../../ui/notice";
 import { capsule } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
 import { Stopwatch } from "../../ui/pixi/stopwatch";
@@ -36,7 +36,7 @@ export async function openOffer(): Promise<void> {
     short: tk("offer.cta.short"),
     tag: `\u2212${o.pct}%`,
     onTap: () => {
-      toast(tk("offer.soon"));
+      notice("soon", tk("offer.soon"));
       s.close();
     },
   });

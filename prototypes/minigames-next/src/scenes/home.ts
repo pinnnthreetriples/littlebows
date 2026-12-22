@@ -38,7 +38,7 @@ import { applyWin, chooseSale, demoKeys, getOffer, playerPhoto, getSectors, getW
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
-import { ApiError, dev, wording } from "../services/api";
+import { ApiError, dev } from "../services/api";
 import { reloadOnce } from "../services/reload";
 import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
@@ -64,7 +64,7 @@ import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
 import { OfferPlate } from "./offerPlate";
-import { toast } from "../ui/dom/toast";
+import { notice, noticeError } from "../ui/notice";
 import type { Intro } from "../ui/intro/intro";
 import type { Spot } from "../ui/intro/lit";
 import { withdrawLook } from "../design/parts/withdraw";
@@ -629,7 +629,7 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ game cards
   /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
-   *  tap says so in a toast off the tile. A game that is open to this player is bright and opens. */
+   *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. */
   private buildGames(): void {
     const GC = H.gameCard, SN = GC.soon;
     const mk = (art: "dice_sq" | "mines_sq", name: string, k: number, open?: () => void) => {
@@ -650,7 +650,7 @@ class Home implements Scene {
       soon.visible = !open;
       c.addChild(fr, pic0, shade, nm, soon);
       (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon };
-      pressable(c, open ?? (() => toast(tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
+      pressable(c, open ?? (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
       this.homeAnims.push({ el: c, fn: (t) => {
         c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
       } });
@@ -667,7 +667,7 @@ class Home implements Scene {
       await (await import("./sapper")).goSapper();
     } catch (e) {
       console.error(e);
-      toast(wording(e));
+      noticeError(e);
     } finally {
       this.busy = false;
     }
@@ -1572,7 +1572,7 @@ class Home implements Scene {
         else this.openShop();
       } else if (!(e instanceof ApiError && e.code === "busy")) {
         if (!(e instanceof ApiError)) console.error(e);
-        toast(wording(e));
+        noticeError(e);
       }
       // the server may have spun and only the answer was lost: the numbers are read again, and a deck it holds opens
       if (e instanceof ApiError && e.code !== "busy") void this.afterFail();
@@ -1601,7 +1601,7 @@ class Home implements Scene {
   private deckRetried = false;
   private deckFailed(e: unknown): void {
     console.error(e);
-    toast(wording(e));
+    noticeError(e);
     if (this.deckRetried) return;
     this.deckRetried = true;
     void this.afterFail();

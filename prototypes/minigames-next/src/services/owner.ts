@@ -2,8 +2,8 @@
 // must not see, so the bot's build keeps it in a file of its own that only an admin is given: the server signs an address
 // for him first (webapp/owner_js.py), and tools/owner-chunk.ts puts the key into the import below.
 import { lostPiece } from "../ui/dom/down";
-import { toast } from "../ui/dom/toast";
-import { call, wording } from "./api";
+import { noticeError } from "../ui/notice";
+import { call } from "./api";
 
 export type Owner = typeof import("../screens/owner");
 
@@ -12,7 +12,7 @@ export async function ownerTools(): Promise<Owner | null> {
   try {
     if (import.meta.env.MODE === "bot") (globalThis as { lbOwnerKey?: string }).lbOwnerKey = (await call<{ key: string }>("/api/admin/module")).key;
   } catch (e) {
-    toast(wording(e));
+    noticeError(e);
     return null;
   }
   try {

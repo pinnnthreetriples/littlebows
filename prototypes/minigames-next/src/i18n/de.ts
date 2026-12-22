@@ -197,7 +197,7 @@ const de: Messages = {
   "trio.toChat": "Das Video kommt in den Chat",
   "trio.toChatAll": "3 Videos kommen in den Chat",
   "trio.sold": "+1 Schlüssel für den geheimen Raum",
-  "trio.needStars": "Es fehlen {n} ★ — lade auf",
+  "trio.needStars": "Es fehlen {n} ★",
   "trio.doneOne": "DEIN VIDEO",
   "trio.doneAll": "ALLE DEINE",
   "trio.doneKey": "DER SCHLÜSSEL IST DEIN",

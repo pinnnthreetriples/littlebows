@@ -6,7 +6,7 @@ import {
   type EditorState, type GameInfo, type Settings,
 } from "../../services/admin";
 import { inPractice, setPractice } from "../../services/game";
-import { toast } from "../../ui/dom/toast";
+import { notice } from "../../ui/notice";
 import { dollars } from "./fmt";
 import { infoRow, noteBlock, tk } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
@@ -25,7 +25,7 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
     err = null;
     try {
       await job();
-      toast(tk("editor.saved"));
+      notice("done", tk("editor.saved"));
     } catch (e) {
       err = { at, text: wording(e) };
     } finally {
@@ -42,7 +42,7 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
       page.toggle(c, rw, {
         id: "practice", title: tk("editor.setPractice"), hint: tk("editor.hintPractice"), value: inPractice(),
         set: (on) => void setPractice(on).then(() => {
-          toast(tk(on ? "editor.practiceOn" : "editor.practiceOff"));
+          notice("done", tk(on ? "editor.practiceOn" : "editor.practiceOff"));
           page.render();
         }),
       });

@@ -5,7 +5,7 @@ import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { admin, SCENARIOS_PATH, wording, type Method } from "../../services/admin";
 import { GIFTS, goodTitle, NEW_STEPS, noTriesAt, SCENARIO_TITLE_MAX, STEPS, type Gift, type Scenario, type Step } from "../../services/scenarios";
-import { toast } from "../../ui/dom/toast";
+import { notice } from "../../ui/notice";
 import { plate } from "../../ui/pixi/frames";
 import { label, pressable } from "../../ui/pixi/kit";
 import { askSure, askText } from "./ask";
@@ -43,7 +43,7 @@ export function buildNewbies(first: Scenario[], width: number, host: Host): Tab 
     try {
       all = (await admin<Answer>(method, SCENARIOS_PATH + path, body)).scenarios;
       after?.();
-      toast(tk(done));
+      notice("done", tk(done));
       return true;
     } catch (e) {
       err = wording(e);

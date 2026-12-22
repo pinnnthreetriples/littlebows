@@ -32,7 +32,7 @@ export const uiLook = {
   },
   kit: {
     /** the text shadow sits this far below the text (px) */
-    shadowDy: 1,
+    shadowDy: 1, /** the middle of a label's capitals stands this share of its size under the label's own middle */ capDrop: 0.18,
     /** padding of a letter page in the shared bitmap font */
     fontPadding: 6,
   },

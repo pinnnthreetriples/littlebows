@@ -12,6 +12,7 @@ import { atlasStats } from "../ui/pixi/atlas";
 import { Sticker } from "../ui/pixi/sticker";
 import { Label, sharpness } from "../ui/pixi/kit";
 import { StarLine } from "../ui/pixi/starLine";
+import { uiLook } from "../design/parts/ui";
 
 interface TextReport { text: string; x: number; y: number; w: number; h: number; squeeze: number; px: number; off: boolean;
   /** CSS px the letters stick out of the width they were given (0: they stand in it); the letters' own box; the part of the stage it is in */
@@ -30,13 +31,15 @@ function texts(): TextReport[] {
       const b = c.getBounds();
       const text = c instanceof StarLine ? c.drawn : String((c as { text?: string }).text ?? "");
       if (text.trim() && b.width > 0) {
-        const off = b.x < -2 || b.x + b.width > W + 2 || (!scrolled && (b.y < -2 || b.y + b.height > H + 2));
         // letters' size on the screen in CSS px: own size × the world scale
         const k = Math.hypot(c.worldTransform.a, c.worldTransform.b);
         const own = c instanceof Sticker ? c.style.size : c.fontPx;
         const own0 = c instanceof Sticker ? c.letters : c.getLocalBounds().rectangle;
         const m = c.worldTransform, p = m.apply({ x: own0.x, y: own0.y }), q = m.apply({ x: own0.right, y: own0.bottom });
         const box = new Rectangle(Math.min(p.x, q.x), Math.min(p.y, q.y), Math.abs(q.x - p.x), Math.abs(q.y - p.y));
+        // what is seen of it: a sticker's picture without the clear edge it keeps around the outline and the shadow
+        const see = c instanceof Sticker ? b.rectangle.clone().pad(-uiLook.sticker.padExtra * k) : b;
+        const off = see.x < -2 || see.x + see.width > W + 2 || (!scrolled && (see.y < -2 || see.y + see.height > H + 2));
         out.push({ text, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), squeeze: c instanceof Sticker ? +c.squeeze.toFixed(2) : 1, px: +(own * k).toFixed(1), off, over: c instanceof Sticker ? +(c.over * k).toFixed(1) : 0, box: { x: box.x, y: box.y, w: box.width, h: box.height }, layer });
       }
       return;
