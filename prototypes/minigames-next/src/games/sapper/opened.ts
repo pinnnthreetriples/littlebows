@@ -65,19 +65,12 @@ export class Opened extends Container {
     play(tl, this.front.one("crown"), L.flip.crown, land);
   }
 
-  /** The prize comes up; `still`: without flashes and flights. Returns when it stands. */
-  rise(tl: gsap.core.Timeline, at: number, p: Prize, shown: number, still: boolean): void {
+  /** The prize comes up. Returns when it stands. */
+  rise(tl: gsap.core.Timeline, at: number, p: Prize, shown: number): void {
     const z = this.prize, O = R.out;
     z.show(p, shown);
     z.alpha = 0;
     if (z.plate) z.plate.alpha = 0;
-    if (still) {
-      z.stand(OVER.x, OVER.y);
-      z.dy = R.still.from;
-      move(tl, z, at + R.still.at, R.still.time, { alpha: 1, dy: 0 }, ease.out);
-      if (z.plate) move(tl, z.plate, at + R.still.plate, R.still.time, { alpha: 1 }, ease.out);
-      return;
-    }
     play(tl, this.glow, R.glow.track, at);
     if (settings().rays > 0.5) play(tl, this.rays, R.rays.track, at);
     z.stand(OVER.x, OVER.y);

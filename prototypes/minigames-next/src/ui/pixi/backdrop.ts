@@ -3,7 +3,7 @@
 // midnight-blue big top (the far tent, the frame of poles, valance and ring band). Over them the wheel's shadow, a soft
 // gold glow round the wheel, the bulbs' glows and a few gold motes. They
 // loop forever as functions of time (no timers to restart) and move a little against each other: with the camera
-// (setCamera) and the scroll (setScroll). Still on the lite quality / with reduced motion: the pictures stay, the motion
+// (setCamera) and the scroll (setScroll). Still on the lite quality: the pictures stay, the motion
 // goes (the twinkle and the motes only on high and ultra).
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
@@ -57,7 +57,7 @@ export class Backdrop extends Container {
   private cam = 0;
   private scroll = 0;
   private now = 0;
-  private still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private still = false;
   private offFrame: () => void = () => undefined;
   /** the scene that owns it is covered by another one: nothing is laid out again until it is back */
   private asleep = false;
@@ -228,7 +228,7 @@ export class Backdrop extends Container {
     });
   }
 
-  /** Gold motes on slow loops of the scene's clock (hidden below the high quality and with reduced motion). */
+  /** Gold motes on slow loops of the scene's clock (hidden below the high quality). */
   update(t: number): void {
     const lvl = current();
     const on = !this.still && (lvl === "high" || lvl === "ultra");

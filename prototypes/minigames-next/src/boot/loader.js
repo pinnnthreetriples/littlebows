@@ -58,12 +58,12 @@
   // them going while the game's script holds the page, seconds on a phone, when no timer of ours can run). The chase is laid
   // out for a usual loading of chaseMs: the bulbs up to the share cap come on in turn, the room brightens with them; the rest wait
   // for the game. When the page is free the loading steers it: ahead of the chase, it runs faster; at the end the rest runs on.
-  var slow = +q.get("slow") || 1, T = D.chaseMs * slow, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var slow = +q.get("slow") || 1, T = D.chaseMs * slow;
   var dark = root.querySelector(".dark"), anims = [], ended = 0, endMs = 0;
   var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; });
   var pop = [{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: "scale(" + D.halo + ")" }];
   function popAt(el, delay) {
-    return el.animate(pop, { duration: reduce ? 1 : D.popMs, delay: delay, fill: "both", easing: "ease-out" });
+    return el.animate(pop, { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
   }
   var chase = []; // [bulb, its animation, its delay]
   bulbs.forEach(function (el) {
