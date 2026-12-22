@@ -56,6 +56,10 @@ window or screen is not done until both know about it.
    sources to it (`sourcesOf` finds the letter pages too, which have no `.texture`), or its opening sends them again.
 3. **Nothing else works under it.** Another queue of steps waits while a window rises or falls; a window does not rise
    in the frames of a screen's own way in (`navBusy()`).
+   A scene that lets its picture stand (`setRest`) knows only its own movement: whatever stands over it holds the
+   picture drawn with `keepDrawn` (`core/loop.ts`; `Sheet` does it for every sheet). Without it the window shows 4 frames
+   a second while every time measured in the frame looks perfect: count the frames **drawn** (`undrawn` in
+   `tests/perf/recorder.ts`), not the ticks.
 4. **It rests when hidden**: its tick is taken off, its tweens die with it (`Sheet.keep`, `stopTree`).
 5. **Register it** in `tests/perf/openings.ts` with a driver in `tests/bot/open-budget.spec.ts`. The budget of a new
    opening is zero canvases and not a pixel sent while it opens; `tests/unit/openings.test.ts` fails when a file
