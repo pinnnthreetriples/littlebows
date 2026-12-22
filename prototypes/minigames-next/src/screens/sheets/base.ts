@@ -40,6 +40,8 @@ export interface SheetOpts {
   tone: RibbonTone;
   /** a home sheet (gap 12, dim .72) rather than a funnel one (gap 10, dim .74) */
   home?: boolean;
+  /** how dark the screen behind is, instead of the two above */
+  dim?: number;
   /** picture bundles the sheet needs besides the ribbon's (released when it closes) */
   bundles?: string[];
 }
@@ -106,7 +108,7 @@ export class Sheet {
     const tight = l.height < LY.tight.under;
     this.gap = tight ? LY.tight.gap : o.home ? LY.gap.home : LY.gap.funnel;
     this.top = LY.border + (tight ? LY.tight.padTop : LY.padTop);
-    this.dimA = o.home ? LY.dim.home : LY.dim.funnel;
+    this.dimA = o.dim ?? (o.home ? LY.dim.home : LY.dim.funnel);
     this.bundles = ["win", ...(o.bundles ?? [])];
     this.done = new Promise<void>((r) => (this.finish = r));
     this.ribbon = new Ribbon(o.title, o.tone);
@@ -184,6 +186,11 @@ export class Sheet {
     this.content.destroy({ children: true, context: true });
   }
 
+  /** it falls or is gone: nothing more is said in it */
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
   /** the tallest the panel can be on this screen with its ribbon and cross still in view */
   get maxH(): number {
     const l = layout();
@@ -246,6 +253,15 @@ export class Sheet {
     this.errShift = shift;
     for (const c of this.errBelow) c.y += d;
     if (d && this.h) this.resize(this.h + d);
+  }
+
+  /** Other lines in the place of the ones shown (`keep`: they outlive the sheet as those did); the panel becomes `h` tall. */
+  swap(h: number, rows: Container[]): void {
+    if (this.closed) return;
+    this.content.removeChildren();
+    this.content.addChild(...rows);
+    this.keep(...rows);
+    this.resize(h);
   }
 
   /** The panel becomes `h` tall (its top moves, the bottom stays on the safe edge). */

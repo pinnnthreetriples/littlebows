@@ -6,17 +6,19 @@ import { sapperOpen } from "../services/sapper";
 import { lampBakes, violetGlassSteps } from "../ui/pixi/lampButton";
 import { warmLetters } from "../ui/pixi/kit";
 import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";
-import { fetchSheets } from "./sheets";
+import { fetchSheets, prizesAtRest } from "./sheets";
 
 export function homeRests(): void {
   // the pieces the home opens: the win window, the chest and its deck, the withdrawal's sheet, the way into the room
   void import("../games/wheel/win").catch(() => undefined);
   void import("../games/chest/open").catch(() => undefined);
   void import("../fx/portal").catch(() => undefined);
+  void import("../ui/noticeShow").catch(() => undefined);
   fetchSheets();
   // the violet glass of the pay buttons is made pixel by pixel: in one go it stopped the first such window for 110–150 ms on a slow phone
   aheadAtRest((q) => void q.push(...violetGlassSteps()));
   const sheets = sheetsAhead().catch(() => undefined);
+  prizesAtRest();
   // «Сапёр» shows «КАК ИГРАТЬ» at every entry: its letters and baked pictures are made while the home rests, a step a frame
   const rules = sapperOpen() ? import("./sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined) : undefined;
   // the plates of the short messages, the last: before the rules they kept a quick player's «КАК ИГРАТЬ» from being made in time (CI 2026-12-22)

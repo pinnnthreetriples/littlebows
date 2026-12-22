@@ -63,6 +63,7 @@ async def test_a_play_without_deck_is_what_it_was(
     body = await (await play(web, game_id, tier_id)).json()
     assert set(body) == OLD_KEYS | {
         "stars_balance",
+        "gifts_spent",
         "sector",
         "price_stars",
         "coupon",
@@ -77,7 +78,7 @@ async def test_deck_true_on_a_prize_without_videos_holds_nothing(
     game_id, tier_id = await open_game(sessionmaker, prizes=((0, 10**9), (1, 1)))
     body = await (await play(web, game_id, tier_id, deck=True)).json()
     assert (
-        set(body) == OLD_KEYS | {"stars_balance", "sector", "price_stars", "coupon"}
+        set(body) == OLD_KEYS | {"stars_balance", "gifts_spent", "sector", "price_stars", "coupon"}
         and body["order_id"] is None
     )
 

@@ -50,7 +50,7 @@ import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openFreeVideo, openNoKey, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openFreeVideo, openNoKey, openPrize, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
@@ -62,7 +62,7 @@ import { hopAt } from "./homeHop";
 import { EdgeTab } from "./homeNightCta";
 import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
-import { MoreCards } from "./homeMore";
+import { MoreCards, type PrizeKind } from "./homeMore";
 import { OfferPlate } from "./offerPlate";
 import { notice, noticeError } from "../ui/notice";
 import type { Intro } from "../ui/intro/intro";
@@ -272,7 +272,7 @@ class Home implements Scene {
 
   private build(): void {
     this.built = true;
-    this.more = new MoreCards();
+    this.more = new MoreCards((kind) => void this.openPrize(kind));
     const sectors = getSectors();
     this.wheel = new WheelView(sectors.map((s) => s.prize), { pedestal: 0, onTick: (sp) => tickFast(sp) && haptic("tick") });
     // isolate the wheel's per-frame rig/light visibility toggles from the surrounding home UI batcher & index buffer
@@ -306,7 +306,7 @@ class Home implements Scene {
     this.edgeTab = new EdgeTab(1, () => void this.tapEdgeTab());
     this.edgeLayer.addChild(this.edgeTab);
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
-    this.more.setStars(getWallet().stars);
+    this.more.sync();
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
@@ -380,7 +380,7 @@ class Home implements Scene {
       }
       this.syncOffer();
       this.syncNumbers(true);
-      this.more.setStars(getWallet().stars);
+      this.syncMore();
       if (this.nightDue) this.maybeNight();
     });
     // the night slide comes a moment after the home shows: its pictures must not hold up the home's own (the demo's
@@ -1097,7 +1097,7 @@ class Home implements Scene {
       this.stale = false;
       this.syncOffer();
       this.syncNumbers(false);
-      this.more.setStars(getWallet().stars);
+      this.syncMore();
       this.maybeNight();
     }
     this.bd.sleeping = false;
@@ -1306,6 +1306,17 @@ class Home implements Scene {
       performance.mark("lb-entrance");
       tl.resume();
     });
+  }
+
+  // ------------------------------------------------------------------ the two saving cards
+  private async openPrize(kind: PrizeKind): Promise<void> {
+    if (this.mode !== "home" || this.busy || this.intro) return;
+    if (await openPrize(kind)) await this.enterGame();
+  }
+  /** the cards count the stars spent in the games; their windows say how many are left, so they are made again while the home rests */
+  private syncMore(): void {
+    if (this.more.sync()) this.layoutAll(layout());
+    prizesAtRest();
   }
 
   // ------------------------------------------------------------------ the page's scroll (touch drag, wheel, glide)

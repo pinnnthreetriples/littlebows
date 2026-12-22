@@ -190,6 +190,8 @@ def _paid(purchase: TariffPurchase) -> str:
         return f"⭐ {purchase.stars}"
     if purchase.method == "promo":
         return f"бесплатно ({purchase.promo_code})"
+    if purchase.method == "gift":
+        return "🎁 подарок за игру"
     return usd(purchase.cents)
 
 

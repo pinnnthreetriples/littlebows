@@ -32,7 +32,8 @@ The body of `state` (the contract of GET /api/state):
     room: prizes[]: id, stars (the star wheel's sectors in order, room.py; the owner edits them)
     spin_price: what a play costs in game stars (the try's price in Telegram Stars)
     topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)
-    withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask"""
+    withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
+    gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -42,8 +43,8 @@ from shop_bot.db.models.games import Game, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games import gifts, sapper
 from shop_bot.services.games import new_game as switch
-from shop_bot.services.games import sapper
 from shop_bot.services.games.chests import chests_json
 from shop_bot.services.games.daily import day_of, resets_in
 from shop_bot.services.games.deck import cards_json
@@ -80,6 +81,7 @@ SETTINGS = (
     "game_try_price_stars",
     "luck_reminder_enabled",
     PACKS_KEY,
+    *gifts.SETTINGS,
     *sapper.SWITCHES,  # with the new game's
 )
 
@@ -155,7 +157,7 @@ def mask(first_name: str) -> str:
 
 
 async def _new_game_json(
-    uow: Uow, user: User | None, user_id: int, spin_price: int, packs: str
+    uow: Uow, user: User | None, user_id: int, spin_price: int, cfg: dict[str, str]
 ) -> dict[str, Any]:
     """The state's fields of the new game (the room, the star wallet)."""
     stars, out = (user.game_stars, user.game_stars_out) if user else (0, 0)
@@ -167,9 +169,10 @@ async def _new_game_json(
         "won_total": await uow.wallet.won_total(user_id),
         "room": await room_json(uow),
         "spin_price": spin_price,
-        "topup": {"packs": packs_of(packs), "min": CUSTOM_MIN, "max": CUSTOM_MAX},
+        "topup": {"packs": packs_of(cfg[PACKS_KEY]), "min": CUSTOM_MIN, "max": CUSTOM_MAX},
         "wins_feed": await wins_feed(uow),
         "withdraw": await withdraw_json(uow, user, utc_now()),
+        "gifts": await gifts.gifts_json(uow, user_id, cfg),
     }
 
 
@@ -204,7 +207,7 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
         },
     }
     if new_game:
-        body |= await _new_game_json(uow, user, user_id, prices[1], cfg[PACKS_KEY])
+        body |= await _new_game_json(uow, user, user_id, prices[1], cfg)
     else:
         wins = await uow.games.recent_wins(RECENT_WINS)
         body["recent_wins"] = [{"who": mask(who), "product_name": prize_name(n)} for who, n in wins]
@@ -215,8 +218,8 @@ async def play_json(
     uow: Uow, result: PlayResult, now: datetime | None = None, new_game: bool = False
 ) -> dict[str, Any]:
     """The API body of a play; the same for the play itself and for every replay of it. Only while
-    the new game is open to the player (`new_game`) it adds `sector`, `stars_balance` and
-    `price_stars`, and a deck still waiting for the player's choice (`now` is UTC) adds `held`
+    the new game is open to the player (`new_game`) it adds `sector`, `stars_balance`,
+    `gifts_spent` and `price_stars`, and a deck still waiting for the player's choice (`now` is UTC) adds `held`
     and its `cards` — or, for the newbie's chests (chests.py), `chests` (count, price, left) and
     no cards. A discount's chests while they are offered add `sale` (sale.py `sale_json`)."""
     play = await uow.games.play_by_id(result.play_id)
@@ -249,6 +252,7 @@ async def play_json(
         return body
     body["sector"] = await sector_index(uow, play)  # won.SECTOR_GAMES; null: the dice
     body["stars_balance"] = user.game_stars if user else 0
+    body["gifts_spent"] = await uow.gifts.spent(play.user_id)  # this play too (gifts.py)
     body["price_stars"] = await prize_value_stars(uow, result.videos)  # 0: the page shows dollars
     now = now or utc_now()
     body |= await sale_json(uow, play, now)  # a discount's chests while they are offered

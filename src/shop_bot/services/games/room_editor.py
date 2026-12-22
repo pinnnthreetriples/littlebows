@@ -18,6 +18,8 @@ The body of `room_wheel_json` (and of the save's answer):
                chance (percent, 2 decimals: weight / sum of weights)
     spin_price, packs[] (ascending), withdraw_days, withdraw_min (the stars withdrawal's window and
     its least balance, withdraw.py)
+    gift_super_stars, gift_super_videos, gift_full_stars, gift_full_tariff (gifts.py; 0: none)
+    gift_tariffs[]: id, name (the tariffs «Полный доступ» with a link, to choose from)
     limits: sectors_min, sectors_max, stars_max, weight_max, price_max, pack_max, packs_max, withdraw_days_max, withdraw_min_max (what a save accepts)"""
 
 from typing import Any
@@ -25,6 +27,7 @@ from typing import Any
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import check_live_rtp
+from shop_bot.services.games.gifts import SETTINGS as GIFTS
 from shop_bot.services.games.room import FREE_CAP, TOP_DEPOSIT, wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
 from shop_bot.services.games.withdraw import DAYS_KEY, DAYS_MAX, MIN_KEY, MIN_MAX, limits
@@ -36,6 +39,7 @@ WEIGHT_MAX = 100_000
 PRICE_MAX = 100_000  # as the main editor's price of a try (admin_api.STARS)
 PACK_MAX = 10_000  # the most Telegram Stars one invoice may ask for
 PACKS_MAX = 8
+GIFT_VIDEOS_MAX = 500
 PRICE_KEY = "game_try_price_stars"
 
 COUNT = mark("У колеса комнаты от {min} до {max} секторов.")
@@ -46,6 +50,7 @@ BAD_PRICE = mark("Цена прокрута — целое число звёзд
 BAD_DAYS = mark("Окно вывода — целое число дней от 1 до {max}.")
 BAD_MIN = mark("Минимум для вывода — целое число звёзд от 1 до {max}.")
 BAD_GATE = mark("Порог пополнений и потолок без пополнения — целые числа звёзд от 0 до {max}.")
+BAD_GIFTS = mark("Подарки: цели от 0 до {max} звёзд, видео от 1 до {videos}.")
 BAD_PACKS = mark("Пакеты звёзд: от 1 до {count} целых чисел от 1 до {max}, по возрастанию.")
 
 
@@ -112,6 +117,22 @@ def check_packs(value: object) -> list[int]:
     return whole
 
 
+def check_gifts(values: list[object]) -> list[int]:
+    """The gifts (gifts.py SETTINGS order): the goal and the videos of «super», the goal and the
+    tariff of «full»; 0 in a goal or the tariff: no such gift. Or a Notice."""
+    found = [_whole(value, 0, STARS_MAX) for value in values]
+    whole = [n for n in found if n is not None]
+    if len(whole) != len(found) or not 1 <= whole[1] <= GIFT_VIDEOS_MAX:
+        raise Notice(t(BAD_GIFTS, max=STARS_MAX, videos=GIFT_VIDEOS_MAX))
+    return whole
+
+
+async def _gifts(uow: Uow) -> dict[str, Any]:
+    """The gifts' settings and the tariffs «full» can give (the ones with a link)."""
+    tariffs = [{"id": x.id, "name": x.name} for x in await uow.tariffs.all() if x.url]
+    return {key: await uow.settings.get_int(key) for key in GIFTS} | {"gift_tariffs": tariffs}
+
+
 async def room_wheel_json(uow: Uow) -> dict[str, Any]:
     sectors = await wheel(uow)
     days, least = await limits(uow)
@@ -132,6 +153,7 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
         "withdraw_min": least,
         "top_deposit": await uow.settings.get_int(TOP_DEPOSIT),
         "free_cap": await uow.settings.get_int(FREE_CAP),
+        **await _gifts(uow),
         "limits": {
             "sectors_min": SECTORS_MIN,
             "sectors_max": SECTORS_MAX,
@@ -153,10 +175,11 @@ async def save_room_wheel(
     pack_list: list[int],
     window: tuple[int, int] | None = None,
     gate: tuple[int, int] | None = None,
+    gifts: list[int] | None = None,
 ) -> None:
     """Writes checked values (check_*): the sectors in order (ids 1..N: rows past N go, missing
     ones come), the price when it is given and changed, the packs and, when it is given, the
-    withdrawal's (days, min) and the big sectors' gate (check_gate)."""
+    withdrawal's (days, min), the big sectors' gate (check_gate) and the gifts (check_gifts)."""
     await check_live_rtp(uow, sectors=sectors, spin_price=price)
     await uow.wallet.set_sectors(sectors)
     if price is not None and price != await uow.settings.get_int(PRICE_KEY):
@@ -168,4 +191,6 @@ async def save_room_wheel(
     if gate is not None:
         await uow.settings.set(TOP_DEPOSIT, str(gate[0]))
         await uow.settings.set(FREE_CAP, str(gate[1]))
+    for key, value in zip(GIFTS, gifts, strict=True) if gifts else ():
+        await uow.settings.set(key, str(value))
     await uow.flush()
