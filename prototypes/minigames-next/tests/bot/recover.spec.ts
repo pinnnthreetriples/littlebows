@@ -43,8 +43,8 @@ test("the list of pictures comes in the script: no manifest.json is asked", asyn
 });
 
 test("an atlas's sheet does not load: «no connection» screen, its button reloads via /next/", async ({ page }) => {
-  // asked again on the way (Pixi's retries) before the start gives up
-  expect(await brokenPiece(page, "core/core*.json")).toBeGreaterThanOrEqual(2);
+  // asked again on the way (Pixi's retries) before the start gives up; the first ask is the page's early one (boot/loader.js)
+  expect(await brokenPiece(page, "core/core*.json")).toBeGreaterThanOrEqual(3);
 });
 
 test("an atlas does not load: «no connection» screen, its button reloads via /next/", async ({ page }) => {

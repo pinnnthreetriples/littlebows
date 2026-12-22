@@ -24,6 +24,25 @@ export function picFiles(list: AssetList, name: string): [string, string] {
   throw new Error(`no 1x and 2x WebP of ${name} in ${FILE}`);
 }
 
+const PUBLIC = path.resolve(import.meta.dirname, "../public/assets");
+/** Every file the bundles make the game fetch, as [1x, 2x] under assets/: the single pictures, and of each spritesheet
+ * its WebP's JSON, the picture that JSON names and the same of its other pages. */
+export function bundleFiles(list: AssetList, names: string[]): [string, string][] {
+  const sheet = (file: string): string[] => {
+    const { meta } = JSON.parse(readFileSync(path.join(PUBLIC, file), "utf8")) as { meta: { image: string; related_multi_packs?: string[] } };
+    const beside = (name: string): string => path.posix.join(path.posix.dirname(file), name);
+    return [file, beside(meta.image), ...(meta.related_multi_packs ?? []).flatMap((p) => sheet(beside(p)))];
+  };
+  const files = (src: string): string[] => (src.endsWith(".json") ? sheet(src) : [src]);
+  return list.bundles.filter((b) => names.includes(b.name)).flatMap((b) => b.assets).flatMap((a) => {
+    const src = (Array.isArray(a.src) ? a.src : [a.src]).filter((s) => s.includes(".webp"));
+    const x2 = src.find((s) => s.includes("@2x")), x1 = src.find((s) => !s.includes("@2x"));
+    if (!x1 || !x2) throw new Error(`no 1x and 2x WebP of ${[a.alias].flat()[0]} in ${FILE}`);
+    const big = files(x2);
+    return files(x1).map((f, i): [string, string] => [f, big[i]]);
+  });
+}
+
 export function assetListPlugin(): Plugin {
   return {
     name: "lb-asset-list",

@@ -6,6 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="__PAGE_BG__" />
     <title>Игры</title>
+    <!-- the faces every start draws with (design/css.ts loadFonts): not left until the game's script runs -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin fetchpriority="low" href="./src/assets/fonts/unbounded-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin fetchpriority="low" href="./src/assets/fonts/unbounded-cyrillic-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin fetchpriority="low" href="./src/assets/fonts/manrope-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin fetchpriority="low" href="./src/assets/fonts/manrope-cyrillic-wght-normal.woff2" />
     <style>
       html, body { margin: 0; height: 100%; background: __PAGE_BG__; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       #app { position: fixed; inset: 0; }
