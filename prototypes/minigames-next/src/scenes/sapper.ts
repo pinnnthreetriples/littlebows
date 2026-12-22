@@ -140,9 +140,9 @@ class Sapper implements Scene {
     this.tearDown(); // he came back before the last visit was cleared (a deck stood open then)
     this.build();
     almostLetters(getWallet().price);
-    this.rulesQ = [];
+    // the prizes' plates first: drawn in the queue's last step, they went to the graphics card in the frame «КАК ИГРАТЬ» rises in (CI 2026-12-22)
+    this.rulesQ = [() => void this.board.ready()];
     rulesAhead(this.rulesQ);
-    this.rulesQ.push(() => void this.board.ready());
   }
 
   private build(): void {

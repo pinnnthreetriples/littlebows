@@ -8,7 +8,7 @@ import { ease, rgba } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { atlasPiece } from "./atlas";
 import { Frame } from "./frames";
-import { label, pic, sharpPic, warmLetters } from "./kit";
+import { label, pic, sharpPic } from "./kit";
 import { Price } from "./starLine";
 import { isRtlText, Sticker } from "./sticker";
 import { Stopwatch } from "./stopwatch";
@@ -39,16 +39,6 @@ function netSign(): Texture {
       }
     }
   }));
-}
-
-const KINDS: readonly NoticeKind[] = ["short", "stars", "tries", "done", "wait", "net", "alert", "soon"];
-/** The pictures and the letters of every plate, made ahead a kind a step (core/ahead.ts): the first one shown makes nothing. */
-export function plateSteps(): (() => void)[] {
-  return [
-    () => warmLetters("row"),
-    () => warmLetters("name"),
-    ...KINDS.map((k) => () => new PlateLine(k, k === "short" ? { before: "", stars: "0", after: "" } : "").destroy({ children: true })),
-  ];
 }
 
 export class PlateLine extends Container {

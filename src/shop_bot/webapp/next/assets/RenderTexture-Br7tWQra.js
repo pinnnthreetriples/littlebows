@@ -1,0 +1,1 @@
+import{Ss as e,es as t}from"./main-C-NTzIDN.js";var n=class n extends t{static create(t){let{dynamic:r,textureOptions:i,...a}=t;return new n({...i,source:new e(a),dynamic:r!=null&&r})}resize(e,t,n){return this.source.resize(e,t,n),this}};export{n as t};
