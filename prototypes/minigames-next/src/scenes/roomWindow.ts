@@ -2,11 +2,12 @@
 // says when). The room darkens with the wheel behind; the ribbon falls in from above, the big «21» is stamped together with
 // «ДЕНЬ» under it in its light and slow rays; the ring of the window's days lights star by star, the first one green
 // (today), and the phone says «success»; two lines rise in (when the stars can be taken out); then it all shrinks into the
-// stars chip of the room's header, which flashes once. A tap after `skip` ends it at once. Weak phones (`lite`) get only
-// the words coming and going. Every value is withdrawLook.open; nothing of it is kept after it ends.
+// stars chip of the room's header, which flashes once. A tap after `skip` ends it at once. The same on every phone (owner
+// 2026-12-22; the quality level only thins the sparks). Every value is withdrawLook.open; nothing of it is kept after it ends.
 import gsap from "gsap";
 import { Container, Graphics, Sprite } from "pixi.js";
-import { current } from "../core/quality";
+import type { Step } from "../core/ahead";
+import { warm } from "../core/assets";
 import { haptic } from "../core/telegram";
 import { sheetsLook } from "../design/parts/sheets";
 import { lettersLook } from "../design/parts/letters";
@@ -25,6 +26,22 @@ import { Sticker } from "../ui/pixi/sticker";
 
 const O = withdrawLook.open, RB = sheetsLook.layout.ribbon;
 const wave = (t: number, period: number): number => 0.5 - 0.5 * Math.cos((t / period) * Math.PI * 2);
+
+const titled = (): Ribbon => new Ribbon(t("wd.opened"), "legend");
+const dayWord = (n: number): Sticker => new Sticker({ text: t("wd.day", { n }), role: "head" });
+const afterLine = (n: number): ReturnType<typeof label> => label(t("wd.after", { n }), "text", { align: "center", wrap: O.box.w });
+const fromLine = (n: number): Sticker => new Sticker({ text: t("wd.from", { date: dayMonth(new Date(Date.now() + n * DAY * 1000)) }), role: "head", fit: O.box.w });
+const moreButton = (): SmallButton => smallButton(t("wd.more"), { kind: "gold", fit: O.box.w });
+
+/** The costly pieces of the moment, each drawn once and kept (as games/wheel/win.ts winAhead): the room makes them one by one while the
+ *  portal still carries the player in. Needs the win bundle. */
+export function windowAhead(days: number): Step[] {
+  const gone = (c: Container): void => c.destroy({ children: true, context: true });
+  return [
+    () => warm([roundRays("winrays").source]), () => gone(titled()), () => gone(dayWord(days)),
+    () => gone(afterLine(days)), () => gone(fromLine(days)), () => gone(moreButton()),
+  ];
+}
 
 export interface WindowOpenedOpts {
   /** the window's days (the owner's setting) */
@@ -50,9 +67,8 @@ export class WindowOpened extends Container {
   private core = new Container({ label: "core" });
   private ribbon: Ribbon;
   private halo = new Sprite(haloNight());
-  private rays: Sprite | null = null;
+  private rays = new Sprite(roundRays("winrays"));
   private stars: Sprite[] = [];
-  private lite = (O.lite as readonly string[]).includes(current());
   private tl = gsap.timeline({ paused: true });
   private k: number;
   private haloK = 1;
@@ -80,57 +96,53 @@ export class WindowOpened extends Container {
     this.halo.y = O.num.y;
     this.haloK = this.halo.scale.x;
     this.halo.alpha = 0;
-    if (!this.lite) {
-      const r = (this.rays = new Sprite(roundRays("winrays")));
-      r.anchor.set(0.5);
-      r.blendMode = "add";
-      r.width = r.height = O.rays.size;
-      r.y = O.num.y;
-      r.alpha = 0;
-      this.core.addChild(r);
-    }
-    this.core.addChild(this.halo);
+    const r = this.rays;
+    r.anchor.set(0.5);
+    r.blendMode = "add";
+    r.width = r.height = O.rays.size;
+    r.y = O.num.y;
+    r.alpha = 0;
+    this.core.addChild(r, this.halo);
 
     // the ring of the window's days, round the number: the first (today) green in its own light
-    if (!this.lite)
-      for (let i = 0; i < o.days; i++) {
-        const a = -Math.PI / 2 + (i / o.days) * Math.PI * 2;
-        const s = pic("fx_star", O.ring.star);
-        s.position.set(Math.cos(a) * O.ring.r, O.num.y + Math.sin(a) * O.ring.r);
-        s.scale.set(0);
-        if (i === 0) {
-          const g = new Sprite(glow());
-          g.anchor.set(0.5);
-          g.blendMode = "add";
-          g.tint = palette[O.ring.glow.tint];
-          g.width = g.height = O.ring.glow.size;
-          g.position.copyFrom(s.position);
-          g.alpha = 0;
-          this.core.addChild(g);
-          this.tl.to(g, { alpha: O.ring.glow.alpha, duration: O.ring.duration }, O.ring.at);
-          s.tint = palette[O.ring.first];
-        }
-        this.core.addChild(s);
-        this.stars.push(s);
-        const k = O.ring.star / s.texture.width;
-        const at = O.ring.at + (i / o.days) * O.ring.span;
-        this.tl.fromTo(s.scale, { x: k * O.ring.pop, y: k * O.ring.pop }, { x: k, y: k, duration: O.ring.duration, ease: O.ring.ease, immediateRender: false }, at);
-        this.tl.fromTo(s, { alpha: 0 }, { alpha: 1, duration: O.ring.duration }, at);
+    for (let i = 0; i < o.days; i++) {
+      const a = -Math.PI / 2 + (i / o.days) * Math.PI * 2;
+      const s = pic("fx_star", O.ring.star);
+      s.position.set(Math.cos(a) * O.ring.r, O.num.y + Math.sin(a) * O.ring.r);
+      s.scale.set(0);
+      if (i === 0) {
+        const g = new Sprite(glow());
+        g.anchor.set(0.5);
+        g.blendMode = "add";
+        g.tint = palette[O.ring.glow.tint];
+        g.width = g.height = O.ring.glow.size;
+        g.position.copyFrom(s.position);
+        g.alpha = 0;
+        this.core.addChild(g);
+        this.tl.to(g, { alpha: O.ring.glow.alpha, duration: O.ring.duration }, O.ring.at);
+        s.tint = palette[O.ring.first];
       }
+      this.core.addChild(s);
+      this.stars.push(s);
+      const k = O.ring.star / s.texture.width;
+      const at = O.ring.at + (i / o.days) * O.ring.span;
+      this.tl.fromTo(s.scale, { x: k * O.ring.pop, y: k * O.ring.pop }, { x: k, y: k, duration: O.ring.duration, ease: O.ring.ease, immediateRender: false }, at);
+      this.tl.fromTo(s, { alpha: 0 }, { alpha: 1, duration: O.ring.duration }, at);
+    }
 
     // the number, «ДЕНЬ» under it
     const num = new Sticker({ text: String(o.days), role: "win", zoom: O.num.zoom, letters: true, hot: true, own: true });
     num.y = O.num.y;
-    const day = new Sticker({ text: t("wd.day", { n: o.days }), role: "head" });
+    const day = dayWord(o.days);
     day.y = O.day.y;
     this.core.addChild(num, day);
     // the two lines
-    const after = label(t("wd.after", { n: o.days }), "text", { align: "center", wrap: O.box.w });
-    const from = new Sticker({ text: t("wd.from", { date: dayMonth(new Date(Date.now() + o.days * DAY * 1000)) }), role: "head", fit: O.box.w });
+    const after = afterLine(o.days);
+    const from = fromLine(o.days);
     after.y = O.lines.y;
     from.y = O.lines.y + O.lines.gap;
     // «ПОДРОБНЕЕ»: the sheet of the withdrawal with its terms, once all of this has flown into the chip
-    const more = (this.moreBtn = smallButton(t("wd.more"), { kind: "gold", fit: O.box.w }));
+    const more = (this.moreBtn = moreButton());
     more.pivot.set(more.w / 2, more.h / 2);
     more.y = O.more.y;
     more.alpha = 0;
@@ -141,7 +153,7 @@ export class WindowOpened extends Container {
     this.core.addChild(after, from, more);
 
     // the ribbon over it all
-    this.ribbon = new Ribbon(t("wd.opened"), "legend");
+    this.ribbon = titled();
     this.ribbon.pivot.set(RB.pivotX, RB.pivotY);
     this.ribbon.scale.set(O.ribbon.scale * this.k);
     const ry = cy + O.ribbon.y * this.k;
@@ -153,7 +165,7 @@ export class WindowOpened extends Container {
     T.to(this.dim, { alpha: O.dim.alpha, duration: O.dim.duration }, 0);
     T.fromTo(this.ribbon, { y: cy + O.ribbon.from * this.k, rotation: O.ribbon.turn * D2R }, { y: ry, rotation: 0, duration: O.ribbon.duration, ease: O.ribbon.ease }, O.ribbon.at);
     T.to(this.halo, { alpha: 1, duration: O.halo.duration }, O.halo.at);
-    if (this.rays) T.to(this.rays, { alpha: O.rays.alpha, duration: O.halo.duration }, O.halo.at);
+    T.to(this.rays, { alpha: O.rays.alpha, duration: O.halo.duration }, O.halo.at);
     num.alpha = 0;
     T.set(num, { alpha: 1 }, O.num.at);
     T.add(stamp(num, { each: O.num.each, from: O.num.from }), O.num.at);
@@ -163,7 +175,6 @@ export class WindowOpened extends Container {
     const whole = O.ring.at + O.ring.span;
     T.call(() => {
       haptic("win");
-      if (this.lite) return;
       T.add(glint(num), T.time());
       const c = this.core.toGlobal({ x: 0, y: O.num.y });
       sparks(o.fx, c.x, c.y, O.sparks.n, O.sparks.power * this.k);
@@ -221,7 +232,7 @@ export class WindowOpened extends Container {
     if (this.tl.time() > O.ribbon.at + O.ribbon.duration) this.ribbon.rotation = Math.sin((time / O.ribbon.sway.period) * Math.PI * 2) * O.ribbon.sway.deg * D2R;
     this.ribbon.update(time);
     this.halo.scale.set(this.haloK * (O.halo.lo + (O.halo.hi - O.halo.lo) * wave(time, O.halo.period)));
-    if (this.rays) this.rays.rotation = (time / O.rays.period) * Math.PI * 2;
+    this.rays.rotation = (time / O.rays.period) * Math.PI * 2;
     tickSmall(this.moreBtn, time);
   }
 

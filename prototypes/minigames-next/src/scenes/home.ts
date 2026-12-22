@@ -1105,7 +1105,7 @@ class Home implements Scene {
     this.stops.push(setIdle(this.quiet));
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
-    preload("win", 3, ["rays_common"]);
+    preload("win", 3);
     // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)

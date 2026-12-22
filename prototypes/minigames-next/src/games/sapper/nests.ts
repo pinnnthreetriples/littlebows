@@ -43,11 +43,6 @@ export class Nests extends Container {
   /** The prize's copy leaves (x, y) and lands in nest `i`. Returns when it is there. */
   take(tl: gsap.core.Timeline, at: number, p: Prize | null, i: number, from: { x: number; y: number }): number {
     const n = this.list[i], f = this.flier, end = at + T.time, peak = Math.min(from.y, n.y) - T.lift;
-    if (this.field.still) {
-      tl.call(() => this.fill(i, p), [], at);
-      tl.fromTo(n.prize, { alpha: 0 }, { alpha: 1, duration: T.up, immediateRender: false }, at);
-      return at + T.up;
-    }
     tl.call(() => {
       f.show(tex(p ? flatOf(p) : sapperArt.smoke[i % sapperArt.smoke.length]), L.prize.size);
       f.rest();
@@ -80,7 +75,7 @@ export class Nests extends Container {
     for (const [t, k] of L.pair.beats) {
       const n = this.list[same[k]];
       if (!n) continue;
-      if (!this.field.still) play(tl, n, L.pair.nest, at + t);
+      play(tl, n, L.pair.nest, at + t);
       play(tl, n.ringS, L.pair.ring, at + t);
     }
   }

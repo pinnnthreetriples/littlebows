@@ -114,7 +114,8 @@ function flush(pg: Page): void {
   r.texture._setBoundTexture(0, pg.source);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   r.texture._premultiplyAlpha = true;
-  if ((gl as unknown) instanceof WebGL2RenderingContext) {
+  // (a browser without WebGL2 has no such name at all: asking for it threw here, and the piece never reached the card)
+  if (typeof WebGL2RenderingContext !== "undefined" && (gl as unknown) instanceof WebGL2RenderingContext) {
     // WebGL2 copies the rectangle straight out of the page canvas: reading it back first (getImageData) stalled the
     // frame for 200 ms when the secret room drew its pieces at the door's tap
     for (const q of rects) {

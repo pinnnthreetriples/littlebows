@@ -161,8 +161,6 @@ export const sapperLook = {
     ring: [[0, 0, { alpha: 0.9, k: 0.7 }], [0, 0.38, { alpha: 0, k: 1.45 }, out]] as Track,
     /** stars thrown off at these views of the somersault */
     stars: { at: [0.23, 0.41, 0.59], n: 4 },
-    /** without motion: the two hats change over */
-    still: { at: 0.05, time: 0.2 },
   },
   /** the pair waits for its third: all but the picked hat go dim, its light widens, the nests breathe */
   hush: {
@@ -178,7 +176,6 @@ export const sapperLook = {
     /** out of the mouth, over its place and down to it */
     out: { at: 0.14, from: { k: 0.42, deg: -12 }, show: 0.06, over: 17, k: 1.14, deg: 7, time: 0.3, settle: 0.28 },
     plate: [[0.6, 0, { alpha: 1, sx: 0.2 }], [0.6, 0.24, { sx: 1 }, "back.out(1.8)"]] as Track,
-    still: { at: 0.05, from: 14, time: 0.28, plate: 0.3 },
     sparks: { at: 0.17, n: 8 },
     /** the copy leaves for its nest */
     leave: 0.9,
@@ -219,7 +216,7 @@ export const sapperLook = {
   win: {
     /** the lamps run round the frame twice */
     lamps: { step: 0.02, k: 1.7, in: 0.09, out: 0.25, again: 0.9, againStep: 0.016, rest: 0.75 },
-    hats: { at: 0.12, step: 0.15, track: [[0, 0.15, { dy: -24, sx: 0.96, sy: 1.07 }, out], [0.15, 0.22, { dy: 0, sx: 1, sy: 1 }, into], [0.37, 0.05, { sx: 1.1, sy: 0.9 }, out], [0.42, 0.18, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, land: 0.37, still: [[0, 0.14, { dy: -8 }, out], [0.14, 0.2, { dy: 0 }, into]] as Track },
+    hats: { at: 0.12, step: 0.15, track: [[0, 0.15, { dy: -24, sx: 0.96, sy: 1.07 }, out], [0.15, 0.22, { dy: 0, sx: 1, sy: 1 }, into], [0.37, 0.05, { sx: 1.1, sy: 0.9 }, out], [0.42, 0.18, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, land: 0.37 },
     confetti: 46,
     /** the three prizes fly into one, which the win window takes over */
     meet: { x: 195, y: 338, at: 0.6, step: 0.07, time: 0.5, k: 1.5, deg: 40 }, sparks: 16,
@@ -236,7 +233,7 @@ export const sapperLook = {
     /** out of the mouth, down in front of the hat, two bounces, a whole turn */
     out: { at: 0.16, from: 0.4, over: 60, up: 0.24, fall: 0.3, rest: -4, turn: 0.9, bounces: [[0.54, 0.12, { dy: -14 }, out], [0.66, 0.11, { dy: 0 }, into], [0.77, 0.07, { dy: -5 }, out], [0.84, 0.07, { dy: 0 }, into]] as Track, squash: [[0.54, 0.04, { sx: 1.1, sy: 0.9 }, out], [0.58, 0.2, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, front: 0.2 },
     /** the fuse burns from its tip to its root; the flame flickers, the bomb swells with each beat */
-    fuse: { at: 0.22, time: 1.25, still: 0.5, flicker: 0.07, tall: 1.2, low: 0.8, linkOut: 0.3, beat: 0.3, beatK: 0.03, sparks: 9, sparksEach: 3 },
+    fuse: { at: 0.22, time: 1.25, flicker: 0.07, tall: 1.2, low: 0.8, linkOut: 0.3, beat: 0.3, beatK: 0.03, sparks: 9, sparksEach: 3 },
     hush: { time: 0.38, swell: 1.08, lamps: 0.2 },
     blast: {
       /** the drawn frames of the fire change at these moments (one more than the frames: the last one is their end), its turn */
@@ -254,7 +251,7 @@ export const sapperLook = {
       lightBack: 0.5, sneezeAt: 1, sneeze: [[0, 0.16, { sx: 1.03, sy: 0.96 }, out], [0.16, 0.08, { sx: 0.98, sy: 1.04, dy: -4 }, out], [0.24, 0.3, { sx: 1.02, sy: 0.95, dy: 2 }, ease.inOut]] as Track, sneezePuff: 0.17,
       nestAt: 0.5,
       /** the window «не повезло» comes */
-      end: 1.75, stillEnd: 1.1,
+      end: 1.75,
     },
   },
 

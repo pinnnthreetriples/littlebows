@@ -22,8 +22,8 @@ import { Wand } from "./wand";
 
 const L = sapperLook, I = L.idle;
 
-/** What the scene does for the field: its shade over everything (0 … 1); `still`: less motion. */
-export interface BoardHost { shown(): number; shade(tl: gsap.core.Timeline, at: number, to: number, time: number): void; still: boolean }
+/** What the scene does for the field: its shade over everything (0 … 1). */
+export interface BoardHost { shown(): number; shade(tl: gsap.core.Timeline, at: number, to: number, time: number): void }
 
 export class Board {
   /** the frame with the hats, and over the room's shade: the nests, the wand, the lights */
@@ -53,7 +53,7 @@ export class Board {
 
   constructor(private host: BoardHost, onHat: (h: Hat) => void, look?: FrameLook) {
     this.frame = new Frame(look);
-    this.f = { lights: this.lights, mist: this.mist, still: host.still, shown: host.shown, timeline: () => this.timeline() };
+    this.f = { lights: this.lights, mist: this.mist, shown: host.shown, timeline: () => this.timeline() };
     for (let i = 0; i < L.grid.n; i++) {
       const h = new Hat(i, this.f);
       h.on("pointerdown", () => onHat(h));
@@ -99,7 +99,7 @@ export class Board {
     h.state = "busy";
     const tl = this.timeline();
     h.press(tl);
-    if (!this.f.still) this.wand.touch(tl, 0, h);
+    this.wand.touch(tl, 0, h);
     await new Promise<void>((r) => void tl.call(() => {
       haptic("tap");
       r();
@@ -107,7 +107,6 @@ export class Board {
   }
   /** The answer is on its way: the touched hat trembles. */
   tremble(h: Hat): void {
-    if (this.f.still) return;
     this.trembling = gsap.fromTo(h.turn, { deg: -L.tremble.deg }, { deg: L.tremble.deg, duration: L.tremble.period, ease: ease.wave, repeat: -1, yoyo: true, delay: L.tremble.rest });
   }
   private settle(h: Hat): void {
@@ -131,7 +130,7 @@ export class Board {
     this.settle(h);
     const tl = this.timeline(), F = L.flip, opened = this.spare.pop()!;
     if (o.bomb) return this.blow(tl, h, opened, o.nest);
-    if (hush && !this.f.still) this.hush(tl, 0, h);
+    if (hush) this.hush(tl, 0, h);
     const land = h.flip(tl, F.after + (hush ? F.hold : 0), this.pose, opened);
     this.jolt(tl, land, h, false);
     tl.call(() => haptic("tap"), [], land);
@@ -139,7 +138,7 @@ export class Board {
     await new Promise<void>((r) => void tl.call(r, [], land));
     h.state = "open";
     const up = this.timeline(), from = { x: h.x + OVER.x, y: h.y + OVER.y };
-    opened.rise(up, 0, o.prize, this.host.shown(), this.f.still);
+    opened.rise(up, 0, o.prize, this.host.shown());
     up.call(() => stars(this.f, h.x, h.y + OVER.y / 2, L.rise.sparks.n, "up"), [], L.rise.sparks.at);
     const there = this.nests.take(up, L.rise.leave, o.prize, o.nest, from);
     if (o.same.length === 2) this.pair(up, there, o.same);
@@ -149,7 +148,6 @@ export class Board {
   private pair(tl: gsap.core.Timeline, at: number, same: readonly number[]): void {
     const P = L.pair;
     this.nests.call(tl, at, same);
-    if (this.f.still) return;
     const closed = this.hats.filter((h) => h.state === "closed").sort(() => Math.random() - 0.5).slice(0, P.hats);
     // a hat the player has already picked does not hop under his finger
     closed.forEach((h, i) => tl.call(() => h.state === "closed" && play(this.timeline(), h.body, P.hat), [], at + P.hatAt + i * P.hatStep));
@@ -165,7 +163,7 @@ export class Board {
   }
   private async blow(tl: gsap.core.Timeline, h: Hat, opened: Opened, nest: number): Promise<void> {
     this.bomb.simmer(tl, 0, h);
-    const land = h.flip(tl, L.flip.after + (this.f.still ? 0 : L.bomb.wait), this.pose, opened, true);
+    const land = h.flip(tl, L.flip.after + L.bomb.wait, this.pose, opened, true);
     this.jolt(tl, land, h, true);
     tl.call(() => {
       h.state = "open";
@@ -180,7 +178,6 @@ export class Board {
     return this.hats.filter((x) => x !== h && x.state === "closed" && Math.abs(x.row - h.row) <= 1 && Math.abs(x.col - h.col) <= 1);
   }
   private jolt(tl: gsap.core.Timeline, at: number, h: Hat, heavy: boolean): void {
-    if (this.f.still) return;
     for (const x of this.near(h)) x.nudge(tl, at + L.nudge.lag * (Math.abs(x.row - h.row) + Math.abs(x.col - h.col)), heavy);
   }
 
@@ -191,15 +188,12 @@ export class Board {
     const Q = L.win, M = Q.meet, tl = this.timeline(), won = this.hats.filter((h) => h.opened?.prize.prize && samePrize(h.opened.prize.prize, p));
     haptic("win");
     this.host.shade(tl, 0, L.room.shade.win, L.room.shadeIn);
-    if (this.f.still) this.room.lamps(tl, 0, 1, L.room.shadeIn);
-    else {
-      this.frame.wave(tl, 0);
-      confetti(this.paper, L.stage.w, L.stage.h / 2, Q.confetti);
-    }
+    this.frame.wave(tl, 0);
+    confetti(this.paper, L.stage.w, L.stage.h / 2, Q.confetti);
     won.forEach((h, i) => {
       const at = Q.hats.at + i * Q.hats.step;
-      play(tl, h.body, this.f.still ? Q.hats.still : Q.hats.track, at);
-      if (!this.f.still) h.flash(tl, at + Q.hats.land);
+      play(tl, h.body, Q.hats.track, at);
+      h.flash(tl, at + Q.hats.land);
       const c = this.three[i], t = M.at + i * M.step, view = h.opened!.prize;
       if (!c) return;
       tl.call(() => {
@@ -240,13 +234,11 @@ export class Board {
   }
   /** The field arrives with the scene. */
   enter(): void {
-    if (!this.f.still) {
-      const tl = this.timeline(), E = L.enter;
-      this.hats.forEach((h) => {
-        h.body.dy = E.drop;
-        play(tl, h.body, E.hat, (h.row + h.col / 2) * E.step * 2);
-      });
-    }
+    const tl = this.timeline(), E = L.enter;
+    this.hats.forEach((h) => {
+      h.body.dy = E.drop;
+      play(tl, h.body, E.hat, (h.row + h.col / 2) * E.step * 2);
+    });
     this.wake();
   }
 
@@ -266,7 +258,7 @@ export class Board {
     if (h && this.quiet) {
       this.lately = [...this.lately.slice(1 - I.keep), h.i];
       const dir = Math.random() < 0.5 ? 1 : -1;
-      if (Math.random() < 0.5 && !this.f.still) h.flutter(this.timeline(), dir);
+      if (Math.random() < 0.5) h.flutter(this.timeline(), dir);
       else this.shine(h, dir);
     }
     this.rest = gsap.delayedCall(I.min + Math.random() * (I.max - I.min), () => this.life());
@@ -278,7 +270,6 @@ export class Board {
     this.ruby.rest();
     this.ruby.alpha = this.edge.alpha = 0;
     play(tl, this.ruby, I.ruby.track);
-    if (this.f.still) return;
     [this.edge.dx, this.edge.dy] = pts[0];
     pts.slice(1).forEach(([dx, dy], i) => move(tl, this.edge, E.at + i * E.leg, E.leg, { dx, dy }, ease.wave));
     const end = E.at + (pts.length - 1) * E.leg;
