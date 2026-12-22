@@ -13,6 +13,7 @@ import { tex } from "../../core/assets";
 import { haptic } from "../../core/telegram";
 import { onCancel } from "../../core/pointer";
 import { uiLook } from "../../design/parts/ui";
+import { measureOnlyUsedPairs, type LetterPage } from "./letterPairs";
 import { smooth } from "./smooth";
 
 // Words on the pixel grid. A word is sharp only when its letters start on a whole device pixel; half a pixel off smears
@@ -112,7 +113,8 @@ type LabelOpts = { align?: "left" | "center" | "right"; wrap?: number; shown?: n
 // line. Arabic needs joined letters: it stays canvas text.
 const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 const fontNames = new Set<string>();
-/** the letter pages by name: a page draws a letter (and measures it against every letter it has) the first time a word asks for it */
+/** the letter pages by name: a page draws a letter the first time a word asks for it. It starts with a space alone: by default Pixi draws
+ *  the Latin alphabet and the digits on every new page, 63 letters no Russian word uses, for each size of each face */
 const pages = new Map<string, { ensureCharacters?: (c: string) => void }>();
 /** Pixi's letter layout breaks lines at every `\s`, the no-break space too («60 | дней»): a letter label shows it as this
  *  sign instead, which each letter page holds as a copy of its space (as wide, drawn as nothing) and never breaks at. */
@@ -121,11 +123,12 @@ function letterFont(family: string[], weight: string, size: number): string {
   const name = `lb ${family[0]} ${weight} ${size} @${textRes}`;
   if (!fontNames.has(name)) {
     fontNames.add(name);
-    const font = BitmapFontManager.install({ name, style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding });
+    const font = BitmapFontManager.install({ name, style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding, chars: " " });
     const dyn = font as unknown as { ensureCharacters?: (c: string) => void; _currentChars?: string[] };
     dyn.ensureCharacters?.(" ");
     font.chars[GLUE] = font.chars[" "];
     dyn._currentChars?.push(GLUE);
+    measureOnlyUsedPairs(font as unknown as LetterPage, { [GLUE]: " " });
     pages.set(name, dyn);
   }
   return name;
