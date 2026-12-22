@@ -35,7 +35,7 @@ def test_the_last_messages_are_drawn_first_and_the_rest_when_idle() -> None:
 
 
 def test_the_chat_is_laid_out_unseen_while_the_server_is_asked() -> None:
-    enter = CHAT[CHAT.index("export async function enter()") :]
+    enter = CHAT[CHAT.index("export async function enter(") :]
     assert enter.index("veil();") < enter.index("await refresh()")
     assert "pointer-events: none" in re.search(r"^\.app\.veiled \{([^}]*)\}", CSS, re.M).group(1)
 

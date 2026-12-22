@@ -168,8 +168,12 @@ async def test_start_makes_a_guest_who_can_move_to_telegram(
 ) -> None:
     resp = await site.post("/w/api/guest", json={})
     assert resp.status == 200
-    guest = {"Authorization": f"wcs {(await resp.json())['session']}"}
+    answer = await resp.json()
+    guest = {"Authorization": f"wcs {answer['session']}"}
     me = await (await site.get("/w/api/me", headers=guest)).json()
+    assert me["messages"], "the bot is started with the account"
+    for part in ("messages", "keyboard", "lang", "guest"):  # the page need not ask for it again
+        assert answer["me"][part] == me[part]
     assert me["guest"] is True and me["name"] == ""
     assert me["telegram"].startswith("https://t.me/shop_test_bot?start=web_")
     start = me["telegram"].split("?start=", 1)[1]

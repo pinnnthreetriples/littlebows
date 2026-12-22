@@ -169,7 +169,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .gate .err { min-height: 0; margin: 0; }
 .gate .err:empty { display: none; }
 .gate .check { align-self: center; }
-.gate .check:empty { display: none; }
+/* The check works unseen, taking no room, until it has something for the visitor to tick. */
+.gate .check:not(.asks) { position: absolute; }
 .gate .link { margin-top: 4px; align-self: center; }
 .gate .btn.start { margin-top: 0; }
 .sub { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.4; }
@@ -187,6 +188,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 a.btn { display: grid; place-items: center; text-decoration: none; }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn[disabled] { opacity: 0.6; pointer-events: none; }
+/* Signing in takes longer than a moment: the button says it is at work (gate.js). */
+.btn.busy { position: relative; overflow: hidden; }
 .btn.flat { color: var(--accent); height: 42px; }
 .btn.secondary { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .btn.secondary:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -283,7 +286,7 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 .ib .go { position: absolute; top: 4px; right: 5px; width: 11px; height: 11px; stroke-width: 2.4; opacity: 0.85; }
 /* A pressed button or key dims at once and takes no second press until the answer (chat.js). */
 .ib.pressed, .key.pressed { pointer-events: none; opacity: 0.72; }
-.ib.busy::after, .key.busy::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff40, transparent); opacity: 0.5;
+.ib.busy::after, .key.busy::after, .btn.busy::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff40, transparent); opacity: 0.5;
   @media (prefers-reduced-motion: no-preference) { opacity: 1; animation: shimmer 0.9s linear infinite; } }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .rows .row-b:last-child .ib:first-child { border-bottom-left-radius: 15px; }

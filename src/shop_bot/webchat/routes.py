@@ -7,6 +7,7 @@ the bot's answer in the reply; later messages come through the websocket (socket
 
 from typing import Any
 
+from aiogram.types import User
 from aiohttp import web
 
 from shop_bot.repos.uow import Uow
@@ -17,8 +18,8 @@ from shop_bot.services.throttle import TOO_OFTEN
 from shop_bot.services.web_access import LINK, BadToken
 from shop_bot.webapp import next_game, web_session
 from shop_bot.webapp.keys import BOT, CONFIG, MAKER
-from shop_bot.webchat import files, human
-from shop_bot.webchat.auth import WHO, Attempts, address, refusal, signed_in
+from shop_bot.webchat import files, human, page
+from shop_bot.webchat.auth import WHO, Attempts, address, identify, refusal, signed_in
 from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 
 STALE = mark("Эта кнопка устарела. Нажми /start.")
@@ -43,7 +44,19 @@ async def _session_for(request: web.Request, user_id: int) -> web.Response:
         uow = Uow(session)
         token = await web_access.session_for(uow, _token(request), user_id)
         await uow.commit()
-    return web.json_response({"session": token})
+    return await _welcome(request, token)
+
+
+async def _welcome(request: web.Request, token: str, *, start: bool = False) -> web.Response:
+    """A new session with its chat in the same answer: the page draws it without asking /me.
+    `start`: the bot is started first (a new guest), so its greeting is in that chat too. A
+    session that is refused (a banned account) goes alone: the page hears why from /me."""
+    who = await identify(request.app[MAKER], _token(request), token)
+    if isinstance(who, web.Response):
+        return web.json_response({"session": token})
+    if start:
+        await request.app[DRIVER].say(who, "/start")
+    return web.json_response({"session": token, "me": await _page_of(request, who)})
 
 
 async def _human(request: web.Request, body: dict[str, Any]) -> bool:
@@ -88,7 +101,7 @@ async def guest(request: web.Request) -> web.Response:
         guest_id = await web_guests.new_guest(uow)
         token = await web_access.session_for(uow, _token(request), guest_id)
         await uow.commit()
-    return web.json_response({"session": token})
+    return await _welcome(request, token, start=True)
 
 
 async def link(request: web.Request) -> web.Response:
@@ -105,18 +118,16 @@ async def link(request: web.Request) -> web.Response:
 
 
 async def hello(request: web.Request) -> web.Response:
-    """The bot's name for the sign-in page: where to get a code. The page asks it whenever it
-    loads, so it is also where the site's openings are counted (services/site_visits.py)."""
+    """The sign-in page's greeting again: the page has it from its HTML (page.py), but asks
+    whenever it loads, so this is where the site's openings are counted (site_visits.py)."""
     agent = request.headers.get("User-Agent", "")
     await site_visits.opened(request.app[MAKER], address(request), agent, request.app[CONFIG].tz)
-    bot = await request.app[BOT].me()
-    check = human.site_key(request.app[CONFIG])
-    return web.json_response({"bot": bot.username or "", "title": bot.first_name, "check": check})
+    return web.json_response(await page.greeting(request.app))
 
 
-@signed_in
-async def me(request: web.Request) -> web.Response:
-    who, chat = request[WHO], request.app[CHAT]
+async def _page_of(request: web.Request, who: User) -> dict[str, Any]:
+    """The whole page of a user: who it is, the chat's messages and the bot's keyboard."""
+    chat = request.app[CHAT]
     bot = await request.app[BOT].me()
     guest = is_web_guest(who.id)
     telegram = (
@@ -124,18 +135,21 @@ async def me(request: web.Request) -> web.Response:
         if guest
         else f"https://t.me/{bot.username or ''}"
     )
-    return web.json_response(
-        {
-            "guest": guest,
-            "telegram": telegram,
-            "name": "" if guest else who.first_name,
-            "lang": who.language_code,
-            "bot": bot.username or "",
-            "title": bot.first_name,
-            "messages": await chat.history(who.id),
-            "keyboard": await chat.store.keyboard(who.id),
-        }
-    )
+    return {
+        "guest": guest,
+        "telegram": telegram,
+        "name": "" if guest else who.first_name,
+        "lang": who.language_code,
+        "bot": bot.username or "",
+        "title": bot.first_name,
+        "messages": await chat.history(who.id),
+        "keyboard": await chat.store.keyboard(who.id),
+    }
+
+
+@signed_in
+async def me(request: web.Request) -> web.Response:
+    return web.json_response(await _page_of(request, request[WHO]))
 
 
 async def _answered(request: web.Request, ops: list) -> web.Response:
@@ -213,8 +227,8 @@ async def play(request: web.Request) -> web.Response:
         return refusal(401, "session")
     seconds = web_session.SESSION_SECONDS
     games = web_session.issue(_token(request), request[WHO].id, seconds, access.version)
-    page = next_game.page_url(base, url)
-    return web.json_response({"url": f"{page}#{web_session.SESSION_FRAGMENT}={games}"})
+    games_page = next_game.page_url(base, url)
+    return web.json_response({"url": f"{games_page}#{web_session.SESSION_FRAGMENT}={games}"})
 
 
 async def file(request: web.Request) -> web.StreamResponse:
