@@ -2,7 +2,7 @@
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { unitOf } from "./offerUnit";
-import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerGift, type ServerGifts, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
 import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
@@ -174,6 +174,7 @@ export async function load(): Promise<void> {
     freeEnd = dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null;
     offer = demoOffer();
     wd = demoWithdraw();
+    gifts = demoGifts();
     practiceRestore(dev("owner") !== null);
     emit();
     await checkHeld();
@@ -378,6 +379,7 @@ export const freeLeft = (): number | null => (freeEnd === null ? null : Math.max
 function fromState(s: ServerState, free: boolean): void {
   offer = offerOf(s.offer);
   if (s.withdraw) wd = wdOf(s.withdraw);
+  gifts = s.gifts ?? NO_GIFTS;
   const resets = s.games.find((x) => x.kind === "wheel")?.free_resets_in;
   freeEnd = !free && resets && resets > 0 ? clock() + resets : null;
   wallet.free = !!free;
@@ -499,7 +501,10 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
       if (mode === "try") {
         wallet.tries -= 1;
         wallet.free = false;
-      } else spend(wallet.price);
+      } else {
+        spend(wallet.price);
+        countSpent(wallet.price);
+      }
       lastPlay = null;
       emit();
       return { play: null, prize: null, paid: mode === "stars" };
@@ -511,6 +516,8 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     // the try is spent now; won tries arrive with the win window (applyWin)
     wallet.tries = res.tries - res.won_tries + (wallet.free ? 1 : 0);
     setTotal(res.stars_balance, "out");
+    // a bought try counts too, by what its pack cost: only the server knows
+    if (res.gifts_spent !== undefined) countSpent(res.gifts_spent - gifts.spent);
     emit();
     return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
   } finally {
@@ -755,6 +762,46 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
     return {};
   }
   return call<{ url: string }>("/api/wallet/topup", { stars, method });
+}
+
+// ---- the gifts for the stars spent (server: /api/state `gifts`, /api/gift) ----
+const NO_GIFTS: ServerGifts = { spent: 0, items: [] };
+let gifts: ServerGifts = NO_GIFTS;
+/** a paid play moves the counter at once */
+function countSpent(n: number): void {
+  const spent = gifts.spent + n;
+  gifts = { spent, items: gifts.items.map((g) => (g.state === "save" && spent >= g.goal ? { ...g, state: "ready" } : g)) };
+}
+/** The demo's gifts: &gift=<stars spent>, &gifttaken=super,full, &gifthide=super,full (not set up by the owner),
+ *  &gifterr=1 (the hand-out is refused), &giftslow=1 (its answer comes late) */
+const DEMO_GIFTS = { super: 1000, full: 3000, count: 50, url: "https://example.com/", slow: 2500 };
+function demoGifts(): ServerGifts {
+  const spent = Number(dev("gift") ?? 0), has = (key: string, k: GiftKind): boolean => (dev(key) ?? "").split(",").includes(k);
+  const items = (["super", "full"] as const).filter((k) => !has("gifthide", k)).map((kind): ServerGift => {
+    const goal = DEMO_GIFTS[kind], taken = has("gifttaken", kind);
+    return { kind, goal, count: kind === "super" ? DEMO_GIFTS.count : 0, state: taken ? "taken" : spent >= goal ? "ready" : "save", url: taken && kind === "full" ? DEMO_GIFTS.url : null };
+  });
+  return { spent, items };
+}
+export const giftsSpent = (): number => gifts.spent;
+/** The gift as it is now; null: the owner has not set it up (its card is not shown). */
+export const giftOf = (kind: GiftKind): ServerGift | null => gifts.items.find((g) => g.kind === kind) ?? null;
+/** Takes the gift: the videos go to the chat, the archive's link comes back. The server gives it once, a repeat answers the
+ *  same. Throws ApiError with the server's words. */
+export async function takeGift(kind: GiftKind): Promise<ServerGift> {
+  if (DEMO) {
+    if (dev("giftslow") === "1") await new Promise((r) => setTimeout(r, DEMO_GIFTS.slow));
+    if (dev("gifterr") === "1") throw new ApiError(t("net.error"), "net");
+    gifts = { ...gifts, items: gifts.items.map((g) => (g.kind === kind ? { ...g, state: "taken", url: kind === "full" ? DEMO_GIFTS.url : null } : g)) };
+  } else {
+    const r = await paid<{ gifts: ServerGifts }>("/api/gift", () => ({ kind }), `/api/gift:${kind}`);
+    writes++;
+    gifts = r.gifts;
+  }
+  emit();
+  const got = giftOf(kind);
+  if (!got) throw new ApiError(t("net.error"), "net");
+  return got;
 }
 
 // ---- the withdrawal of stars (server: /api/state `withdraw`, /api/withdraw) ----

@@ -76,6 +76,27 @@ async function play(page: Page): Promise<void> {
   await settle(page);
 }
 
+/** The home's card is tapped once its window is made: the page is scrolled down to the cards first. */
+async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cost> {
+  await install(page);
+  await installTelegram(page);
+  const item = { count: 0, state: "save" as const, url: null };
+  await mockServer(page, stateBody({ gifts: { spent: 640, items: [{ ...item, kind: "super", goal: 1000, count: 50 }, { ...item, kind: "full", goal: 3000 }] } }));
+  await openGame(page);
+  await home(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("prizes")?.made === true), { timeout: 60_000, message: "the windows are made ahead" }).toBe(true);
+  if (CPU) await slowCpu(page, CPU);
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 2000);
+  await settle(page);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapLabel(page, card);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN);
+  return { open, over: (await draws(page)) - alone };
+}
+
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -124,6 +145,8 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, SPAN);
     return { open, over: (await draws(page)) - alone };
   },
+  "prize-super": (page) => prize(page, "superPrize"),
+  "prize-full": (page) => prize(page, "fullAccess"),
 };
 
 // The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a

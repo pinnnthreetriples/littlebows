@@ -3,7 +3,7 @@
 // saves everything at once with «СОХРАНИТЬ» (PUT /api/admin/room). Until then the changes live in the tab only.
 import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
-import { admin, NEW_SECTOR, ROOM_PATH, wording, type RoomState } from "../../services/admin";
+import { admin, GIFT_VIDEOS_MAX, NEW_SECTOR, ROOM_PATH, wording, type RoomState } from "../../services/admin";
 import { toast } from "../../ui/dom/toast";
 import { label } from "../../ui/pixi/kit";
 import { askNumber, askSure } from "./ask";
@@ -21,10 +21,15 @@ interface Draft {
   withdraw_min: number;
   top_deposit: number;
   free_cap: number;
+  gift_super_stars: number;
+  gift_super_videos: number;
+  gift_full_stars: number;
+  gift_full_tariff: number;
 }
 const draftOf = (r: RoomState): Draft => ({
   sectors: r.sectors.map((s) => ({ stars: s.stars, weight: s.weight })), spin_price: r.spin_price, packs: [...r.packs], withdraw_days: r.withdraw_days, withdraw_min: r.withdraw_min,
   top_deposit: r.top_deposit, free_cap: r.free_cap,
+  gift_super_stars: r.gift_super_stars, gift_super_videos: r.gift_super_videos, gift_full_stars: r.gift_full_stars, gift_full_tariff: r.gift_full_tariff,
 });
 
 /** Builds the tab from the server's answer ({ sectors, spin_price, packs, withdraw_days, withdraw_min, limits }). */
@@ -153,6 +158,21 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
       page.number(c, rw, { id: "days", title: tk("editor.withdrawDays"), sheet: tk("editor.withdrawDaysShort"), hint: tk("editor.hintDays"), value: d.withdraw_days, min: 1, max: L.withdraw_days_max, set: (n) => ((d.withdraw_days = n), render()) });
       page.number(c, rw, { id: "least", title: tk("editor.withdrawMin"), sheet: tk("editor.withdrawMinShort"), hint: tk("editor.hintLeast"), value: d.withdraw_min, min: 1, max: L.withdraw_min_max, mid: true, set: (n) => ((d.withdraw_min = n), render()) });
     });
+
+    page.group(col, tk("editor.gifts"), (c, rw) => {
+      const goal = (id: "gift_super_stars" | "gift_full_stars", title: string): void =>
+        page.number(c, rw, { id, title, sheet: tk("editor.giftGoalShort"), hint: tk("editor.hintGiftGoal"), value: d[id], min: 0, max: L.stars_max, mid: true, set: (n) => ((d[id] = n), render()) });
+      goal("gift_super_stars", tk("editor.giftSuper"));
+      page.number(c, rw, { id: "giftVideos", title: tk("editor.giftVideos"), sheet: tk("editor.giftVideosShort"), hint: tk("editor.hintGiftVideos"), value: d.gift_super_videos, min: 1, max: GIFT_VIDEOS_MAX, set: (n) => ((d.gift_super_videos = n), render()) });
+      goal("gift_full_stars", tk("editor.giftFull"));
+      // a tap goes on to the next tariff with a link, then to «none»
+      const all = [{ id: 0, name: tk("editor.giftNoTariff") }, ...state.gift_tariffs], at = Math.max(0, all.findIndex((x) => x.id === d.gift_full_tariff));
+      c.put(infoRow(rw, tk("editor.giftTariff"), ""));
+      c.put(centred(rw, textButton(all[at].name, "cap", tap(() => {
+        d.gift_full_tariff = all[(at + 1) % all.length].id;
+        render();
+      }), { h: E.act.addH, w: rw, rowH: E.act.addH, off: all.length < 2 }), E.act.addH));
+    }, { hint: tk("editor.hintGifts") });
 
     // saving: everything at once; nothing to save, or weights that sum to nothing: the button is pale
     if (!sum) col.put(errorBlock(w, tk("editor.noWeight")));

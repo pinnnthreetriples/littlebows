@@ -56,7 +56,9 @@ class TariffPurchase(Base):
     )
     tariff_name: Mapped[str] = mapped_column(String(64))
     url: Mapped[str] = mapped_column(String(512))
-    method: Mapped[str] = mapped_column(String(16))  # "stars", "cryptobot" or "promo" (free)
+    method: Mapped[str] = mapped_column(
+        String(16)
+    )  # "stars", "cryptobot", "promo" or "gift" (free)
     cents: Mapped[int] = mapped_column(Integer)
     stars: Mapped[int] = mapped_column(Integer)
     promo_code: Mapped[str | None] = mapped_column(String(32))
