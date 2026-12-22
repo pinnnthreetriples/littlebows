@@ -24,6 +24,7 @@ export const words = {
   boughtAll: "Все 3 видео твои",
   inChat: "ВИДЕО В ЧАТЕ",
   takeAll: "ЗАБРАТЬ ВСЕ 3",
+  takeOne: "ВЗЯТЬ ЭТО",
   more: "ЕЩЁ",
   back: "К БАРАБАНАМ",
   stay: "ОСТАТЬСЯ",

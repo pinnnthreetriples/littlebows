@@ -11,7 +11,10 @@ export type Sym = (typeof SYMBOLS)[number];
 type Keys = readonly (readonly [number, number])[];
 
 /** How big each picture stands on the stage at scale 1, units. */
-const size: Partial<Record<ArtName, readonly [number, number]>> = {
+/** of the pieces whose size the scene counts with */
+const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 666], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
+const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
+  ...counted,
   rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_paper: [292, 32], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_base: [2000, 797], rl_gem: [450, 450], rl_ring: [580, 580], rl_arrow: [240, 255], rl_plate: [302, 146], rl_star: [114, 116], rl_ticket: [124, 112], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_btn_minus: [186, 186], rl_btn_plus: [186, 186], rl_btn_fast: [344, 191], rl_btn_auto: [287, 191],
@@ -22,8 +25,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> = {
   rl_big_g: [220, 220], rl_big_c: [220, 220],
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
-  rl_curtain: [221, 820], rl_podium: [700, 146], rl_lamp: [130, 180], rl_beam: [128, 256], rl_rim: [400, 201],
-  ch_box: [400, 272], ch_lid: [400, 179], ch_crown: [120, 108], lk_body: [79, 80], lk_shackle: [40, 52], lk_hole: [31, 32],
+  rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
+  rl_beam: [128, 256],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -112,17 +115,41 @@ export const reelsLook = {
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 0.95, seven: 1.35, quick: 0.35, v: 14, rate: 5, others: 0.62, beam: { w: 2.5, h: 0.011, tint: 0xffb347, low: 0.35, high: 0.6, hz: 15, fade: 6 }, pulse: 0.07, tickFrom: 0.17, tickTo: 0.07 },
     keep: 1, latest: 5, show: 0.85, hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.25, end: 0.15,
-    tick: 0.25, follow: 12, ringRate: 22, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
+    tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
     cover: { archR: 13, deskR: 21, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
     emerald: { k: 5, tint: 0x5dff9a }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
     ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
-    tap: { sparks: { n: 4, size: 0.6, v: 190 }, y: 4, s: 0.12 }, stageSparks: { n: 5, size: 0.6, v: 170 }, fullSparks: { n: 8, size: 0.9, v: 340 },
-    hit: { back: 2, backS: 0.15, press: 0.92, pressS: 0.13, up: ease.spring, upS: 0.5, y: 9, s: 0.3, turns: 2, turnS: 1.2, flash: 1, flashS: 0.8 },
-    plates: { hint: [760, 124, -150], more: [320, 116, 0], go: [400, 116, 0], peak: [1000, 176, 0], lasts: [900, 108, 170] }, pad: 110,
-    showS: 0.25, from: 0.5, peakFrom: 0.3, hideS: 0.15, stageHold: 0.5, peakHold: 0.72, rowHold: 1.05, blink: 0.08,
+    /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
+    tap: { y: 12, s: 0.18, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
+    hit: { back: 5, backS: 0.24, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 2, turnS: 1.2, flash: 1, flashS: 0.8 },
+    /** a plate: width, height, how far from the middle of the field it stands (a share of the field's height) */
+    plates: { hint: [760, 124, 0.02], more: [380, 130, 0.3], go: [460, 130, 0.3], peak: [1010, 196, -0.02], lasts: [900, 108, 0.2] }, pad: 110,
+    showS: 0.3, from: 0.4, peakFrom: 1.6, hideS: 0.15, stageHold: 0.5, peakHold: 0.72, rowHold: 1.05, blink: 0.08,
+    /** what a tap and the winding look like (games/reels/windFx.ts) */
+    fx: {
+      /** under the finger: a cog stamped into the paper, the winding key twisting on it, a gold ring running out, small gears and stars thrown */
+      stamp: { n: 5, s: 0.3, k: 1.05, small: 0.55, from: 0.45, over: 1.22, inS: 0.1, turn: 1.5, keyK: 0.95, keyTwist: 16, shadow: 0x3a1208, shadowA: 0.42, shadowDy: 16, out: 0.45 },
+      shock: { r: 100, line: 16, edge: 6, pad: 10, gold: "#ffd34d", rim: "#7a1226", from: 0.55, to: 1.75, s: 0.26 },
+      shard: { arts: ["rl_star", "rl_gear_g", "rl_star", "rl_gear_c"], n: 6, vMin: 480, vMax: 920, sizeMin: 66, sizeMax: 108, lifeMin: 0.34, lifeMax: 0.55, g: 2300, drag: 1.4, spin: 9, fade: 4, lift: 320 },
+      /** a star flies from the finger to each of the two lamps the tap lights: its arc, its trail; the lamp bursts when it lands */
+      fly: { n: 8, s: 0.22, arc: 240, k: 0.7, spin: 9, trail: 2.2, trailA: 0.85, tint: 0xffb52e },
+      pop: { n: 8, s: 0.3, glow: 2.6, star: 1.15, tint: 0xffc445 },
+      /** the crown round the emerald: a jewel a tap, gold, then amber, then ruby; the 4th, 8th and 12th are bigger (console units) */
+      crown: { r: 322, from: 194, to: 346, size: 68, big: 1.32, pop: 1.1, popS: 0.3, rate: 10, beat: 0.1, beatHz: 3.2, rim: "#6b3306", gold: "#ffd873",
+        off: ["#4a1c22", "#22070d"], on: [["#fffbd0", "#ffcc22", "#c77a00"], ["#fff0c0", "#ff8a1e", "#b43c00"], ["#ffd9d0", "#ff2f4e", "#8a0420"]] },
+      /** two pairs of cogs rise from behind the console, higher and faster with each stage (none, a tap, 4, 8, full), and sink as the reels brake */
+      cogs: { rise: [-200, 30, 80, 125, 170], speed: [0.6, 1.4, 2.4, 3.8, 9], x: 66, y: 70, k: 1.25, smallX: 222, smallY: 96, smallK: 0.78, kick: 7, damp: 4.5, stiff: 210, ease: 16, shadow: 0x2a0c14, shadowA: 0.5, dx: 10, dy: 14 },
+      /** at a stage a band of light runs up the reels */
+      sweep: { s: 0.42, h: 2.4, w: 12, a: 0.85, tint: 0xfff0b0 },
+      /** the climax: the reels dim while the theatre draws breath, then a flash, a ring from the emerald, a fountain, rays behind the words */
+      veil: { color: 0x1a0612, a: 0.5, inS: 0.2, outS: 0.14 }, flash: { color: 0xfff2c8, a: 0.45, s: 0.22 }, blast: { from: 1, to: 5.2, s: 0.36, a: 0.85 },
+      fountain: { n: 26, vMin: 900, vMax: 1900, spread: 1.05, sizeMin: 70, sizeMax: 130, life: 0.85, g: 2600 },
+      rays: { r: 360, n: 14, k: 1.55, turn: 0.9, color: "rgba(255,206,84,.95)", edge: "rgba(255,150,40,0)" },
+      peak: { cogX: 470, cogK: 1.05, keyY: -168, keyK: 1.15, twist: 9, spin: 3.4 },
+    },
     hand: { k: 1.36, x: 700, y: 150, toX: 610, toY: 60, inS: 0.2, press: 0.82, pressS: 0.07, upS: 0.14, awayX: 660, awayY: 110, awayS: 0.16, pokeX: 600 },
   },
   arch: {
@@ -249,25 +276,40 @@ export const reelsLook = {
     },
     bangs: { open: { n: 9, size: 0.7, v: 240 }, into: { n: 14, size: 0.8, v: 280 } }, backS: 0.25,
   },
-  /** the discount: a curtain closes over the reels, behind it three chests with videos at the won price */
+  /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {
-    n: 3, floor: 40, low: 150, back: [[0, "#12061f"], [0.5, "#3a1024"], [1, "#1a0712"]] as Stops, base: 0.665, tallAt: 1330,
-    rays: { r: 1500, turnS: 60, a: 0.5 }, light: { k: 15, tint: 0xff8a4a, a: 0.6 }, dim: 0.12, dimS: 0.4,
-    drape: { over: 140, h: 820, w: 0.62, x: 24, up: 40 }, lamp: { x: 470, y: 250, k: 0.95, beamA: 0.32, beamDx: 26, beamDy: 60, turn: 0.42, w: 3.4, h: 261 },
-    podium: { k: 1.58, dy: 34 }, bulbs: { n: 13, x: 520, y: 48, dy: 60, from: 0.06, span: 0.88, k: 1 },
-    chest: { dx: 372, mid: 0.94, side: 0.84, midY: 14, sideY: -6, least: 0.86, hit: [-190, -430, 380, 430], drop: 60, shade: [3.1, 0.55, -4] },
-    /** the lid shut lies on the box and hides its inside; lifted over `behind` it goes behind the box */
-    parts: { lid: -178, behind: -262, crown: -340, film: -270, filmK: 0.95, lock: -250, shackle: -26, body: 10, hole: 36, glowY: -230, glow: 6.4 },
-    look: { lid: -282, lidTurn: -0.05, s: 0.3, glow: 0.9, w: 300, h: 204, screenW: 276, screenH: 180, r: 26, hole: 18, y: -470, from: -260, inS: 0.42, outS: 0.22 },
-    take: { lid: -262, lidY: 0.72, crown: -520, filmFrom: -230, film: -400, rest: -360, k0: 0.6, k: 1.15, s: 0.5, lagS: 0.18, glow: 0.45, wait: 0.9 },
-    sign: { y: 118, w: 770, h: 144, r: 34, glass: [[0, "#b3172e"], [0.5, "#7c0c22"], [1, "#450613"]] as Stops, rimW: 396, rimH: 168, digit: 1.02, step: 78, gap: 22, from: 420, inS: 0.7 },
-    now: { y: 256, only: 82, w: 560, h: 84, beat: 1.045, beatS: 0.6 }, cross: { x: 1098, y: 88, base: 0.95, x0: 0.48, hit: 130, flipS: 0.5, flipEvery: 2.6 },
-    tag: { y: 124, mid: 24, w: 280, h: 104, hit: 124 }, bar: { y: 128, h: 126, gap: 26, most: 1110, all: 860, more: 500, back: 520, alone: 640, stay: 520, close: 480, from: 50, inS: 0.35, outS: 0.15 },
-    price: { digit: 0.62, big: 0.62, step: 44, star: 0.58, gap: 8, bar: "#ff3348", barH: 10, turn: -0.07, strikeS: 0.3, fadeS: 0.2, old: 0.5, fall: 26, fallAt: 0.62, nowAt: 0.78, nowS: 0.34, from: 1.9, wordGap: 26 },
+    n: 3, floor: 40, low: 150,
+    /** the height it was laid out for; how much of a shorter phone the things give (the rest the gaps); how big they get at most */
+    tallAt: 1741, give: 0.8, most: 1.06,
+    /** the chests' feet under the arch; the floor's far edge over them */
+    base: 1085, horizon: 120, back: { w: 964, h: 855, over: 40 }, dim: 0.15, dimS: 0.4,
+    light: { k: 9, tint: 0x8a5cff, a: 0.75, breath: 0.25, w0: 1.6 },
+    wheel: { y: 190, k: 0.64, pivot: [0.4995, 0.4879], tint: 0xa58ae0, turnS: 40 },
+    beam: { x: 430, up: 60, w: 3.4, h: 256, a: 0.24, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
+    /** the round podium, in the pixels of its drawing: where the chests stand on it, its window (the video's picture and the price), its lamps */
+    podium: { k: 0.84, surface: 97, window: 334, icon: [-232, 0.5], price: 62, priceK: 1.35, mirror: 0.45, mirrorA: 0.2, lampK: 0.75,
+      lamps: [[25, 121], [54, 141], [120, 158], [207, 172], [305, 183], [420, 190], [934, 189], [1048, 181], [1147, 171], [1233, 157], [1300, 138], [1329, 120]] as readonly (readonly [number, number])[] },
+    /** a chest, in the pixels of its drawing, its foot at 0 */
+    chest: { dx: 366, mid: 0.6, side: 0.53, midY: 26, sideY: -14, hit: [-340, -560, 680, 570], drop: 620, dustW: 260, wideK: 1.12, flatK: 0.82, shade: [5.4, 0.7, -8] },
+    /** the lid turns by `swing`, rad: over a quarter its lining is seen */
+    parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
+    look: { s: 0.42, lag: 0.1, glow: 0.85, k: 1.75, w: 300, h: 204, screenW: 276, screenH: 180, r: 26, hole: 18, y: -560, from: -300, inS: 0.42, outS: 0.2 },
+    take: { lockS: 0.3, turn: 6.283, press: 0.8, filmFrom: -300, film: -700, rest: -610, k0: 0.4, k: 1.05, s: 0.55, lagS: 0.16, restAt: 0.75, glow: 0.6, wait: 1.25 },
+    /** the sign, in the pixels of its drawing, hung by the top of its chains: the glass and what is written on it, its lamps, how it swings */
+    sign: { k: 0.64, up: 14, from: 640, inS: 0.7, y: 526, glass: 940, titleK: 1.5, digit: 1.95, step: 146, gap: 36, lampK: 0.85, swing: 0.075, idle: 0.006, calm: 1.1, w0: 3.1,
+      lamps: [[59, 458], [129, 408], [198, 383], [269, 371], [467, 368], [560, 354], [954, 355], [1046, 368], [1239, 371], [1313, 383], [1387, 411], [1453, 458]] as readonly (readonly [number, number])[] },
+    now: { y: 486, only: 84, wide: 900, plateK: 0.46, plate: 380, beat: 1.045, beatS: 0.6 }, cross: { x: 1098, y: 88, base: 0.95, x0: 0.48, hit: 130 },
+    /** the buttons: the picture, how big, whether a price stands on it */
+    btns: {
+      all: { art: "rl_sc_btn", k: 0.66, priced: true }, one: { art: "rl_sc_btn", k: 0.66, priced: true }, more: { art: "rl_sc_btn", k: 0.5, priced: true }, alone: { art: "rl_sc_btn", k: 0.5, priced: false },
+      stay: { art: "rl_sc_btn", k: 0.42, priced: false }, back: { art: "rl_sc_btn2", k: 0.4, priced: false }, closeSale: { art: "rl_sc_btn2", k: 0.48, priced: false },
+    } as const satisfies Record<string, { art: ArtName; k: number; priced: boolean }>,
+    bar: { y: 196, gap: 22, most: 1120, inner: 0.74, share: 0.62, from: 50, inS: 0.35, outS: 0.15 },
+    price: { digit: 0.72, big: 0.72, step: 51, star: 0.67, gap: 16, bar: "#ff3348", barH: 10, turn: -0.07, strikeS: 0.3, fadeS: 0.2, old: 0.5, fall: 26, fallAt: 0.62, nowAt: 0.78, nowS: 0.34, from: 1.9, wordGap: 26, keepK: 0.66, keepA: 0.75, keepGap: 26 },
     /** the curtain's net; how the hem hangs after the rail (a spring); the waves on its folds */
     curtain: { over: 18, net: [25, 13], hang: 1.4, half: 0.96, folds: 21, slant: 3.2, hz: 5.5, waveMost: 34, wave: 15, idle: 3, scallop: 14, lift: 34, liftMost: 90, hemMost: 1.03, pull: 95, drag: 9, tick: 0.008, most: 0.05, gone: 0.004,
       shade: { a: 0.6, w: 190, h: 1.5 }, dust: { rows: 7, burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.85, openS: 1.15, endS: 0.75, awayS: 1.05, pause: 0.32 },
-    enter: { chest: 0.3, chestGap: 0.14, chestS: 0.4, now: 0.55, bar: 1, tag: 0.95, tagGap: 0.08, tagS: 0.2, strike: 1.2, strikeGap: 0.12, all: 1.3, ready: 2.1 },
-    burn: { turn: 0.16, turnS: 0.25, fall: 2400, fallTurn: 0.6, fallS: 0.75, at: 0.6 }, bangs: { n: 9, size: 0.8, v: 290 }, bangY: 220,
+    enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, chestGap: 0.16, chestS: 0.3, settleS: 0.6, strike: 1.45, bar: 1.35, all: 1.6, ready: 2.3 },
+    burn: { turn: 0.16, turnS: 0.25, fall: 2400, fallTurn: 0.6, fallS: 0.75 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const;

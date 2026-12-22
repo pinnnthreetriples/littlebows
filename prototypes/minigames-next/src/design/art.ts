@@ -10,6 +10,8 @@ export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: bool
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
+/** the discount's stage: a sheet of its own, so that the reels stay on one page */
+const STAGED = { sheet: "sale" };
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -293,9 +295,11 @@ export const art = {
   rl_velvet: a("rl_velvet.png", "reels", 330), rl_smoke: a("rl_smoke.png", "reels", 110),
   rl_frag0: a("rl_frag0.png", "reels", 148), rl_frag1: a("rl_frag1.png", "reels", 148), rl_frag2: a("rl_frag2.png", "reels", 148),
   rl_frag3: a("rl_frag3.png", "reels", 148), rl_frag4: a("rl_frag4.png", "reels", 148),
-  rl_curtain: a("sc_curtain.webp", "reels", 210), rl_podium: a("sc_podium.webp", "reels", 320), rl_lamp: a("sc_spot_lamp.webp", "reels", 64), rl_beam: a("boot_beam.webp", "reels", 128),
+  rl_sc_box: a("rl_sc_box.png", "reels", 134, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 134, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 134, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 48, STAGED),
+  rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, STAGED), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
+  rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
+  rl_beam: a("boot_beam.webp", "reels", 128),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
-  rl_rim: a("bt_rim_box.webp", "reels", 200),
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 } satisfies Record<string, ArtDef>;
 

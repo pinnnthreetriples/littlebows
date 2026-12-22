@@ -498,7 +498,7 @@ export class Machine {
     s.gears.step(dt);
     for (const b of s.birds) b.step(dt);
     if (s.film.visible) s.film.step(dt);
-    if (s.sale.on) s.sale.step(dt);
+    s.sale.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
     if (!this.busy) this.idle(dt);

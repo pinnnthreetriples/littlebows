@@ -10,8 +10,9 @@ import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
-import { bake, burst, middle, pill, round, spr, tapRing, word } from "./parts";
+import { bake, middle, pill, round, spr, word } from "./parts";
 import type { Reel } from "./reel";
+import { WindFx } from "./windFx";
 
 const W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w;
 const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
@@ -91,12 +92,14 @@ export class Wind {
   private readonly covers: Sprite[];
   private readonly glow: Sprite;
   private readonly streaks: Sprite[];
-  private readonly rings: Sprite[];
   private readonly plates = {} as Record<Plate, Container>;
   private readonly hand: Sprite;
   private mid = 0;
   private tall = 0;
   private pokes: gsap.core.Timeline | null = null;
+  private readonly fx: WindFx;
+  /** how fast the gear ring is turning towards its place */
+  private spin = 0;
 
   constructor(private readonly h: WindHost) {
     // the lamps are painted lit: a dark glass over each says it is out
@@ -118,16 +121,11 @@ export class Wind {
       s.blendMode = "add";
       return s;
     });
-    this.rings = Array.from({ length: W.ring.n }, () => {
-      const s = middle(tapRing());
-      s.visible = false;
-      s.blendMode = "add";
-      return s;
-    });
-    h.lights.addChild(...this.streaks, ...this.rings);
+    h.lights.addChild(...this.streaks);
     this.hand = spr("hd_hand", 0, 0, W.hand.k);
     this.hand.anchor.set(reelsLook.film.hand.ax, reelsLook.film.hand.ay);
     this.hand.visible = false;
+    this.fx = new WindFx(h);
     h.over.addChild(this.words);
     this.words.eventMode = "none";
     this.zone.eventMode = "none";
@@ -145,6 +143,7 @@ export class Wind {
       this.words.addChild(c);
       this.plates[k] = c;
       this.seat(k);
+      if (k === "peak") this.fx.dress(c);
     };
     return [
       make("hint", words.windHint, "ribbon"), make("more", words.windMore, "ribbon"), make("go", words.windGo, "ribbon"), make("peak", words.windFull, "big"), make("lasts", words.windRow, "head"),
@@ -152,7 +151,7 @@ export class Wind {
     ];
   }
   private seat(k: Plate): void {
-    this.plates[k]?.position.set(STAGE / 2, this.mid + W.plates[k][2]);
+    this.plates[k]?.position.set(STAGE / 2, this.mid + this.tall * W.plates[k][2]);
   }
   /** the reels' field: its top and height, units */
   place(top: number, tall: number): void {
@@ -164,6 +163,7 @@ export class Wind {
       s.scale.set(W.streak.w, tall * W.streak.h);
     }
     for (const k of Object.keys(W.plates) as Plate[]) this.seat(k);
+    this.fx.place(top, tall);
   }
 
   // ---- fingers that still drum ----
@@ -234,40 +234,40 @@ export class Wind {
   tap(x: number, y: number): void {
     if (!this.on || this.since < W.minTap) return;
     haptic("tap");
-    this.ripple(x, y);
-    burst(this.h.sparks, x, y, W.tap.sparks);
+    this.fx.tap(x, y, this.full || this.quick || this.locked);
     if (this.quick || this.locked) return;
     this.since = 0;
     this.taps++;
     this.hintOff();
     this.h.shake(W.tap.y, W.tap.s);
     if (this.full) return;
-    this.gear += TOOTH;
+    this.gear += TOOTH * W.tap.teeth;
     if (!this.wound) {
       this.boost = Math.min(W.top - W.base, this.boost + W.perTap);
+      // the reels leap at the touch and settle on their new speed
+      this.v = Math.min(W.peak, this.v + W.tap.surge);
       this.brake = Math.max(this.brake, Math.min(W.latest, this.t + W.keep));
     }
     this.level = Math.min(W.full, Math.floor(this.level) + 1);
+    const pair = PAIRS[this.level - 1];
+    this.fx.wound(x, y, pair[0], pair[1]);
     if (this.wound) return;
     const at = (W.stages as readonly number[]).indexOf(this.level);
     if (at >= 0 && this.seen <= at) this.stage(at);
     if (this.level === W.full) this.top();
   }
   private stage(i: number): void {
-    const { acts, sparks } = this.h, S = W.streak;
+    const { acts } = this.h, S = W.streak;
     this.seen = i + 1;
     haptic("spinStart");
+    this.fx.stage();
     acts.fromTo(this, { wave: 1 }, { wave: 0, duration: W.wave.s });
     this.show(i ? "go" : "more", W.stageHold);
     for (const s of this.streaks) {
       acts.fromTo(s, { alpha: S.stage }, { alpha: S.rest * (i + 1), duration: S.stageS, overwrite: true });
-      this.shower(s.x, sparks, W.stageSparks);
     }
   }
-  private shower(x: number, e: Emitter, B: { n: number; size: number; v: number }): void {
-    for (let k = 0; k < B.n; k++) burst(e, x, this.mid + (Math.random() - 0.5) * this.tall, { n: 1, size: B.size, v: B.v });
-  }
-  /** the twelfth tap: the emerald draws in, the gear goes back a tooth or two, and all of it strikes */
+  /** the twelfth tap: the reels dim, the emerald draws in, the gear goes back a few teeth, and all of it strikes */
   private top(): void {
     const { acts, desk } = this.h, H = W.hit, row = this.h.rowGoes();
     this.full = this.back = this.dimmed = true;
@@ -276,26 +276,28 @@ export class Wind {
     this.hide("more");
     this.hide("go");
     this.gear -= TOOTH * H.back;
+    this.fx.breath();
+    haptic("press");
     acts.to(desk.gem.scale, { x: H.press, y: H.press, duration: H.pressS, ease: ease.out, overwrite: true });
-    acts.to(desk.arrow.scale, { x: H.press, y: H.press, duration: H.pressS, ease: ease.out, overwrite: true });
+    acts.to(desk.arrow.scale, { x: H.press * DESK.arrow.k, y: H.press * DESK.arrow.k, duration: H.pressS, ease: ease.out, overwrite: true });
     acts.call(H.backS, () => {
-      const S = W.streak, k = DESK.arrow.k;
+      const S = W.streak, k = DESK.arrow.k, up = 1 + H.upK;
       this.back = this.dimmed = false;
       haptic("big");
       if (row) this.wound = true;
+      this.fx.strike();
       this.show("peak", row && this.fulls === 1 ? W.rowHold : W.peakHold, W.peakFrom);
       if (row && !this.told) {
         this.told = true;
         this.show("lasts", W.rowHold);
       }
-      acts.to(desk.gem.scale, { ...ONE, duration: H.upS, ease: H.up, overwrite: true });
-      acts.to(desk.arrow.scale, { x: k, y: k, duration: H.upS, ease: H.up, overwrite: true });
+      acts.fromTo(desk.gem.scale, { x: up, y: up }, { ...ONE, duration: H.upS, ease: ease.popStrong, overwrite: true });
+      acts.fromTo(desk.arrow.scale, { x: k * up, y: k * up }, { x: k, y: k, duration: H.upS, ease: ease.popStrong, overwrite: true });
       acts.to(this, { gear: this.gear + Math.PI * 2 * H.turns, duration: H.turnS, ease: ease.out });
       acts.fromTo(desk.flash, { alpha: H.flash }, { alpha: 0, duration: H.flashS, overwrite: true });
       this.h.shake(H.y, H.s);
       for (const s of this.streaks) {
         acts.fromTo(s, { alpha: 1 }, { alpha: S.full, duration: S.fullS, overwrite: true });
-        this.shower(s.x, this.h.sparks, W.fullSparks);
       }
     });
   }
@@ -305,7 +307,9 @@ export class Wind {
     this.clock += dt;
     this.dark += ((this.gauge ? 1 : 0) - this.dark) * Math.min(1, dt * W.darkRate);
     if (this.on) this.turn(dt);
+    this.wheel(dt);
     this.light(dt);
+    this.fx.step(dt, this.level, this.on && !this.quick, this.on && !this.quick && !this.locked, this.on && this.full);
   }
   private turn(dt: number): void {
     this.t += dt;
@@ -313,7 +317,7 @@ export class Wind {
     this.beat += dt;
     if (this.beat > W.tick) {
       this.beat = 0;
-      if (!this.full) this.gear += TOOTH;
+      if (!this.full) this.gear += TOOTH * W.tickTeeth;
     }
     if (!this.full && !this.wound && !this.locked && this.since > W.quiet) this.level = Math.max(0, this.level - W.drain * dt);
     if (this.since > W.fadeAfter && !this.locked) this.boost = Math.max(0, this.boost - W.fade * dt);
@@ -326,7 +330,7 @@ export class Wind {
       this.lit = Math.floor(this.level);
       this.hintOff();
     }
-    const reels = this.h.reels, ring = this.h.desk.ring;
+    const reels = this.h.reels;
     const last = reels.length - 1, held = this.tense > 0 && this.stopped === last;
     this.lastV = held ? approach(this.lastV, W.tense.v, W.tense.rate, dt) : this.v;
     let still = true;
@@ -335,8 +339,14 @@ export class Wind {
       reels[i].step(dt, this.t, end ? this.lastV : this.v, this.brake + i * this.gap + (end ? this.tense : 0));
       still &&= reels[i].still;
     }
-    ring.rotation += (this.gear - ring.rotation) * Math.min(1, dt * W.ringRate);
     if (still) this.over();
+  }
+  /** the gear ring follows on a spring: it jumps past its place and back */
+  private wheel(dt: number): void {
+    const S = W.spring, ring = this.h.desk.ring, h = Math.min(dt, 0.033), off = this.gear - ring.rotation; // not-look: a long frame does not throw the spring
+    if (Math.abs(off) + Math.abs(this.spin) < 0.001) return; // not-look: it stands
+    this.spin += (off * S.stiff - this.spin * S.damp) * h;
+    ring.rotation += this.spin * h;
   }
   private light(dt: number): void {
     const lit = Math.floor(this.level), glow = this.gauge ? (this.level / W.full) * W.glow : 0, dark = this.dark, B = this.h.bulbs;
@@ -401,7 +411,7 @@ export class Wind {
     this.pokes = this.h.acts.line({ repeat: -1 })
       .to(c, { x: H.toX, y: this.mid + H.toY, duration: H.inS, ease: ease.out })
       .to(c.scale, { x: H.k * H.press, y: H.k * H.press, duration: H.pressS })
-      .add(() => this.ripple(H.pokeX, this.mid + H.toY))
+      .add(() => this.fx.tap(H.pokeX, this.mid + H.toY))
       .to(c.scale, { x: H.k, y: H.k, duration: H.upS })
       .to(c, { x: H.awayX, y: this.mid + H.awayY, duration: H.awayS, ease: ease.inOut });
   }
@@ -411,13 +421,5 @@ export class Wind {
     this.hide("hint");
     this.pokes?.kill();
     this.hand.visible = false;
-  }
-  private ringAt = 0;
-  private ripple(x: number, y: number): void {
-    const R = W.ring, g = this.rings[this.ringAt++ % R.n], A = this.h.acts;
-    g.visible = true;
-    g.position.set(x, y);
-    A.fromTo(g.scale, { x: R.from, y: R.from }, { x: R.to, y: R.to, duration: R.s, ease: ease.out, overwrite: true });
-    A.fromTo(g, { alpha: R.a }, { alpha: 0, duration: R.s, overwrite: true, onComplete: () => void (g.visible = false) });
   }
 }
