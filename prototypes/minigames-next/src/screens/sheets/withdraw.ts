@@ -280,6 +280,16 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
   return s.done;
 }
 
+/** The sheet's costly words, a step each (core/ahead.ts): the terms' small letters, the buttons'. `inner`: the panel's inside. */
+export function withdrawAhead(inner: number): (() => void)[] {
+  const gone = (c: Container): void => c.destroy({ children: true, context: true }), bw = Math.min(W.cta.w, inner);
+  return [
+    () => gone(terms(inner, getWithdraw().days, getWithdraw().min).node),
+    () => gone(new LampButton(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
+    () => gone(new LampButton(tk("wd.play"), bw, { short: tk("wd.play.short"), violet: true })),
+  ];
+}
+
 /** The bar of the window's days: the sheets' bar (a dark capsule, the gold jelly with its running stripes) filled up to
  *  today, thin notches between the days, a glint twinkling on the fill's end (today). Right to left it fills from the right. */
 function dayBar(w: number, days: number, gone: number): { node: Container; tick: (t: number) => void } {

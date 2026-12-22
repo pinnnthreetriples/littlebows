@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
-import { assetList, picFiles } from "./asset-list";
+import { assetList, bundleFiles, picFiles } from "./asset-list";
 import { bootCss, bootHtml } from "../src/design/boot-css";
 import { bootLook as B } from "../src/design/parts/boot";
 import { backdropLook } from "../src/design/parts/backdrop";
@@ -26,7 +26,8 @@ export function bootPage(): Plugin {
     const list = assetList();
     const pics = Object.fromEntries([...bootHtml().matchAll(/data-p="([^"]+)"/g)].map((m) => [m[1], picFiles(list, m[1])]));
     const data = {
-      art: "./assets/", pics, soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
+      // what src/main.ts loads before the home: asked at once (loader.js)
+      art: "./assets/", ahead: bundleFiles(list, ["core", "wheel", "home"]), pics, soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
       steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, key: B.keep.key, near: B.keep.near, far: B.keep.far, v: look(), fadeMs: B.end.fadeS * 1000,
     };
     return code("loader.js").replace("__BOOT__", () => JSON.stringify(data));

@@ -14,6 +14,13 @@
   cls = cls && cls.toUpperCase();
   var want = q.get("q"), weak = cls === "LOW" || cls === "AVERAGE" || mem <= 4, lite = want ? want === "lite" : mem <= 2;
   var sharp = want ? want === "high" || want === "ultra" : !weak && (/iPhone|iPad|Macintosh/.test(ua) || cls === "HIGH" || !/Android/.test(ua));
+  // The start's pictures are asked here, before Telegram's script below lets the game run: the game asks for the same files
+  // again and the browser answers from its cache (or joins the download). Which of the two files depends on Lite alone
+  // (core/quality.ts, told here without making a drawing context). Low priority: the game's script goes first.
+  var one = want && /^(lite|low|high|ultra)$/.test(want) ? want === "lite" : mem <= 2 || !window.WebGL2RenderingContext;
+  if (!(q.get("p") === "samples" && q.has("edit"))) D.ahead.forEach(function (f) {
+    fetch(D.art + f[one ? 0 : 1], { priority: "low" }).then(function (r) { return r.blob(); }).catch(function () { /* the game asks again */ });
+  });
   var left = 2; // the curtain and the portal show together
   [].forEach.call(root.querySelectorAll(".full"), function (im) {
     im.onload = function () { if (--left) return; root.classList.add("art"); go(); };

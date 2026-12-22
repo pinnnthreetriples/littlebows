@@ -5,6 +5,7 @@
 // Taps keep the old behaviour: a buy the stars do not cover opens the invoice of the smallest top-up that covers it, a pack of
 // tries is an invoice, one try the stars cover just closes the sheet (the spin is the player's next tap).
 import type { Container } from "pixi.js";
+import { warm } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
 import { DEMO } from "../../services/api";
 import { buyTries, freeLeft, getWallet, packs, topupPacks } from "../../services/game";
@@ -58,7 +59,7 @@ export function almostAhead(need: number, q: (() => void)[]): void {
     const next = (): void => {
       if (!lay.next().done) q.unshift(next);
       // all lines are laid: now the letters of their words
-      else q.unshift(...(dry?.glyphSteps() ?? []), ...(dry?.uploadSteps() ?? []));
+      else q.unshift(...(dry?.glyphSteps() ?? []), ...(dry?.uploadSteps() ?? []), ...(dry?.frameSources() ?? []).map((s) => () => warm([s])));
     };
     next();
   });

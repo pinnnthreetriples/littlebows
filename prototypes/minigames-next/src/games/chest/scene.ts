@@ -12,7 +12,9 @@ import type { Prize } from "../../design/catalog";
 import { ease, palette, rgba, time } from "../../design/tokens";
 import { chestLook } from "../../design/parts/chest";
 import { deckLook } from "../../design/parts/deck";
-import { onFrame } from "../../core/loop";
+import type { Step } from "../../core/ahead";
+import { warm } from "../../core/assets";
+import { onFrame, setWaiting } from "../../core/loop";
 import { settings } from "../../core/quality";
 import { haptic } from "../../core/telegram";
 import { D2R } from "../../fx/curves";
@@ -21,13 +23,14 @@ import { beam, glow, rays, ring as ringTex } from "../../fx/textures";
 import { deckChoices, inPractice, last, practiceCards, saveDeckChoice } from "../../services/game";
 import { dev } from "../../services/api";
 import { blit, Painter } from "../../ui/pixi/painter";
+import { skipWhenClear } from "../../ui/pixi/clear";
 import { pic } from "../../ui/pixi/kit";
 import { hintPlate } from "../../ui/pixi/hintPlate";
 import { Sticker } from "../../ui/pixi/sticker";
 import { slam } from "../../ui/pixi/letters";
 import { drawRig, rigBox } from "../wheel/rigs";
 import { killDeep, rnd, tk, type Env } from "./common";
-import { Deck } from "./deck";
+import { Deck, deckAhead } from "./deck";
 import { ChestRig } from "./rig";
 import { summary, type SummaryResult } from "./summary";
 import { dropPieces, piecesOf } from "./peek";
@@ -68,8 +71,16 @@ export interface ChestEnd { result: SummaryResult | null; dispose(): void }
 
 /** `leave`: resolves when the player goes Back: the chest closes at once (choices made so far stay stored, the server
  *  still holds the deck, it opens again later); the result is then null. */
+const chestSide = (h: number): number => Math.min(L.chestMax, h * L.chestFrac);
+const beamsTex = (): Texture => rays("chest-beams", "gold3", L.beamsTex.alpha, L.beamsTex.n, L.beamsTex.rot, L.beamsTex.size);
+/** What the chest for `n` videos on a w × h stage is made of, one piece a step (deck.ts deckAhead) */
+export function chestAhead(n: number, w: number, h: number): Step[] {
+  const rig = n < deckLook.motion.fan.max ? [] : [() => new ChestRig(chestSide(h)).destroy({ children: true })];
+  return [() => void beamsTex(), ...rig, ...deckAhead(w, h)];
+}
+
 export async function openChest(host: Container, prize: Prize, size: { w: number; h: number }, leave: Promise<void> = new Promise(() => {})): Promise<ChestEnd> {
-  const W = size.w, H = size.h, cx = W / 2, X = cx, Y = H / 2, chestSize = Math.min(L.chestMax, H * L.chestFrac);
+  const W = size.w, H = size.h, cx = W / 2, X = cx, Y = H / 2, chestSize = chestSide(H);
   const ctx = gsap.context(() => undefined);
   const run = <T,>(fn: () => T): T => {
     let r!: T;
@@ -105,7 +116,7 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   const rayTex = roundRays();
   const ry = add(new Sprite(rayTex), L.rays);
   ry.position.set(X, Y);
-  const beams = add(new Sprite(rays("chest-beams", "gold3", L.beamsTex.alpha, L.beamsTex.n, L.beamsTex.rot, L.beamsTex.size)), L.rays);
+  const beams = add(new Sprite(beamsTex()), L.rays);
   beams.position.set(X, Y);
   const lite = add(new Sprite(glow()), L.lite);
   lite.position.set(X, Y);
@@ -138,6 +149,10 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   world.addChild(red, ry, beams, lite, pillar, shadow, dust, ringA, ringB);
   ui.addChild(deck.pui, deck.buttons);
   host.addChild(dark, world, ui, fx, flash);
+  // the big layers of light and shade stand clear most of the scene: not drawn then (ui/pixi/clear.ts). Their pictures go
+  // to the GPU now, as their first draw sent them, not in the frame they light up. Not `dark`: it takes the tap
+  warm([red, ry, beams, lite, pillar, shadow, ringA, ringB, flash].map((s) => s.texture.source));
+  for (const c of [red, ry, beams, lite, pillar, shadow, dust, ringA, ringB, veil, flash]) skipWhenClear(c);
 
   // ---- the frame loop ----
   const cam = { s: 1 }, shake = { x: 0, y: 0 };
@@ -236,7 +251,10 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
     let tapped!: () => void;
     const tapP = new Promise<void>((r) => (tapped = r));
     call(A.tapIn, () => void dark.on("pointertap", () => tapped()));
+    // while it waits, only its own loops move (the rest are tweens, or the landing's coins): the pace may rest
+    const stopWaiting = setWaiting(() => fx.count === 0);
     await Promise.race([tapP, leave]);
+    stopWaiting();
     dark.removeAllListeners();
     run(() => gsap.to(tap, { alpha: 0, duration: time.medium1, onComplete: () => void pulse.kill() }));
 

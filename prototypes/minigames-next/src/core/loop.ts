@@ -40,6 +40,8 @@ let lastAt = 0;
 let stirredAt = -Infinity;
 let holds = 0;
 let idleOk: (() => boolean) | null = null;
+/** what only waits for a tap over the scene (setWaiting) */
+let waitOk: (() => boolean) | null = null;
 let tweenAt = -Infinity;
 let tweenBusy = false;
 /** tests: a frozen clock (every system sees the same moment, no time passes) for keyframe snapshots */
@@ -90,6 +92,17 @@ export function setIdle(quiet: () => boolean): () => void {
   stir();
   return () => {
     if (idleOk === quiet) idleOk = null;
+  };
+}
+/** Something over the scene only waits for a tap (a closed chest): while it stands, its check speaks for the screen in
+ *  place of the scene's (setIdle), so that it is drawn at 30 frames a second like any resting screen. `quiet` must say no
+ *  while anything moves that is not a tween (a tween is seen by itself). Returns the release. */
+export function setWaiting(quiet: () => boolean): () => void {
+  waitOk = quiet;
+  return () => {
+    if (waitOk !== quiet) return;
+    waitOk = null;
+    stir();
   };
 }
 let idleWaiters: (() => void)[] = [];
@@ -144,7 +157,8 @@ export function paceWhy(): { fps: number; holds: number; sinceTouchMs: number; s
     const targets = ((t as gsap.core.Tween).targets?.() ?? []) as { label?: string; constructor?: { name?: string } }[];
     tweens.push(`${t.duration().toFixed(2)}s ${targets.map((x) => x?.label || x?.constructor?.name || typeof x).join(",") || "timeline"} ${Object.keys(t.vars).join(",")}`);
   }
-  return { fps, holds, sinceTouchMs: Math.round(performance.now() - stirredAt), sceneQuiet: idleOk ? idleOk() : null, tweens };
+  const quiet = waitOk ?? idleOk;
+  return { fps, holds, sinceTouchMs: Math.round(performance.now() - stirredAt), sceneQuiet: quiet ? quiet() : null, tweens };
 }
 
 /** The scene's picture may stand: it says so itself, and no window is over it (a scene knows only its own movement). */
@@ -154,7 +168,7 @@ function paceFor(now: number): number {
   if (frozen !== null) return ACTIVE_FPS;
   if (renderPaused || atRest()) return REST_FPS;
   // a window over a scene that would rest: only the window's own loops move
-  const quiet = idleOk ?? (windows ? resting : null);
+  const quiet = waitOk ?? idleOk ?? (windows ? resting : null);
   if (holds === 0 && quiet && now - stirredAt > IDLE_AFTER_MS && quiet() && !tweening(now)) return IDLE_FPS;
   return ACTIVE_FPS;
 }

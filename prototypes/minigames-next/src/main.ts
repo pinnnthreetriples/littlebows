@@ -10,13 +10,10 @@ import { boot as tgBoot, initData, ready as tgReady, tg, userLanguage } from "./
 import { initViewport, setRtl } from "./core/viewport";
 import { current, initialQuality, settings, startAdaptive } from "./core/quality";
 import { app, createApp, onGpuGone } from "./core/app";
-import { aheadAtRest } from "./core/ahead";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
-import { installProbe } from "./core/probe";
 import { acquire, initAssets, onBundleLost } from "./core/assets";
 import { go, lazy, onSceneShown, register, root } from "./core/nav";
-import { fetchSheets } from "./screens/sheets";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
 import { initDataStale } from "./services/retry";
@@ -28,7 +25,6 @@ import { session } from "./services/session";
 import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
-import { sapperOpen } from "./services/sapper";
 import { stakingOn } from "./services/staking";
 import { startReports } from "./services/errors";
 import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
@@ -121,14 +117,8 @@ async function main(): Promise<void> {
     // once the home rests (its entrance over, no finger on it): what the home has not opened yet comes then
     void untilIdle().then(() => {
       for (const s of later) void s.fetch().catch(() => undefined);
-      // and the pieces the home opens: the win window, the chest and its deck, the withdrawal's sheet, the way into the room
-      void import("./games/wheel/win").catch(() => undefined);
-      void import("./games/chest/open").catch(() => undefined);
-      void import("./screens/sheets/withdraw").catch(() => undefined);
-      void import("./fx/portal").catch(() => undefined);
-      fetchSheets();
-      // «Сапёр» shows «КАК ИГРАТЬ» at every entry: its letters and baked pictures are made while the home rests, a step a frame
-      if (sapperOpen()) void import("./screens/sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined);
+      // and the pieces the home opens, with what they are made of
+      void import("./screens/atRest").then((m) => m.homeRests(), () => undefined);
       startReports();
     });
     // the demo opens the staking screen at once with ?open=staking, the profile with ?open=profile
@@ -143,7 +133,7 @@ async function main(): Promise<void> {
     lostPiece();
   });
   // the hooks of the checks: in the bot's build only for its own tests (they set the flag before the page loads)
-  if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) installProbe();
+  if (!BOT || (globalThis as { __lbProbe?: unknown }).__lbProbe === true) (await import("./core/probePage")).installProbe();
   document.documentElement.classList.add("ready");
   // the loading screen (it took over from Telegram's one as the page opened) fades onto the same scene
   bootDone(samples ? undefined : foyerAt());
