@@ -444,6 +444,12 @@ export async function starsCome(need: number): Promise<boolean> {
   return wallet.stars >= need;
 }
 
+/** The server refused a purchase for want of `need` stars: when the page counted enough (they were spent on another device),
+ * the wallet is read again. Else the purchase would be asked again after the top-up sheet, and refused, without end. */
+export async function recount(need: number): Promise<void> {
+  if (wallet.stars >= need) await refresh().catch(() => undefined);
+}
+
 /** Back from the background, back on the home, or every 45 s there: the confirmed numbers are read again (another
  * device or the bot may have changed them), and an undecided deck is looked up. Nothing happens while a spin is being
  * asked or shown (`busy`), nor twice within 3 s. */

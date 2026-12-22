@@ -15,7 +15,7 @@ import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, type ChestAnswer, type Chests } from "../../services/api";
-import { chooseChests, getWallet, onWallet, starsCome } from "../../services/game";
+import { chooseChests, getWallet, onWallet, recount, starsCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
@@ -113,18 +113,23 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     });
 
     async function act(action: Action, chest: number | null): Promise<void> {
-      if (busy || decided) return;
+      if (busy || decided || closed) return;
       busy = true;
       haptic("press");
       try {
         // the pieces are waited for while the server answers (at most a moment more): without them the chest would open
         // with no preview and no «ЗАБРАТЬ ВСЕ»
         const [r] = await Promise.all([chooseChests(action, chest), peek?.settled()]);
+        // gone Back before the answer: the choice stands on the server, there is nothing left to show it on
+        if (closed) return;
         last = r;
         decided = true;
         run(() => reveal(r));
       } catch (e) {
+        if (closed) return;
         if (e instanceof ApiError && e.code === "no_stars") {
+          await recount(info.price);
+          if (closed) return;
           wantAll = true;
           busy = false;
           await openTopup(info.price);
@@ -225,11 +230,15 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       haptic("press");
       try {
         const r = await chooseChests("rest", null);
+        if (closed) return;
         restState = r.rest ?? "gone";
         if (restState === "taken") run(() => takeShow());
         else run(() => restGone());
       } catch (e) {
+        if (closed) return;
         if (e instanceof ApiError && e.code === "no_stars") {
+          await recount(info.price);
+          if (closed) return;
           await openTopup(info.price);
           if (closed) return;
           // the paid stars are on their way: a second tap waits with them (the button is dim)

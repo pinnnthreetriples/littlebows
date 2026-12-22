@@ -172,10 +172,16 @@ export const install = (page: Page): Promise<void> => page.addInitScript(recorde
 export const mark = (page: Page): Promise<void> => page.evaluate(() => void ((window as unknown as { __rec: Rec }).__rec.mark = performance.now()));
 /** The window of time starts `ms` after the last mark. */
 export const markAt = (page: Page, ms: number): Promise<void> => page.evaluate((d) => void ((window as unknown as { __rec: Rec }).__rec.mark += d), ms);
-/** What happened in the `span` ms after the mark (waits for them to pass). */
-export async function take(page: Page, span: number): Promise<Opening> {
-  await page.waitForFunction((s) => performance.now() - (window as unknown as { __rec: Rec }).__rec.mark >= s + 50, span, { timeout: span + 30_000 });
-  return page.evaluate(collect, span);
+/** What happened in the `span` ms after the mark (waits for them to pass). `least`: the window goes on until that many frames were
+ *  drawn: a runner whose software drawing stalls drew 4 in 1.5 s (CI 2026-12-22), and so few say nothing about an opening. */
+export async function take(page: Page, span: number, least = 0): Promise<Opening> {
+  const end = await page.waitForFunction(([s, n]) => {
+    const rec = (window as unknown as { __rec: Rec }).__rec, last = n ? rec.frames.filter((x) => x.t >= rec.mark)[n - 1]?.t : rec.mark;
+    if (last === undefined) return false;
+    const to = Math.max(s, last - rec.mark);
+    return performance.now() - rec.mark >= to + 50 && to;
+  }, [span, least] as const, { timeout: span + 30_000 });
+  return page.evaluate(collect, (await end.jsonValue()) as number);
 }
 /** The processor `rate` times slower (Chrome's own throttle: a laptop at 4 is about a cheap Android phone). */
 export async function slowCpu(page: Page, rate: number): Promise<CDPSession> {

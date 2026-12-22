@@ -20,7 +20,7 @@ import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, type Sale, type SaleAction } from "../../services/api";
-import { chooseSale, starsCome } from "../../services/game";
+import { chooseSale, recount, starsCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
@@ -167,8 +167,10 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
         const r = await chooseSale(action, chest);
         if (!closed) run(() => land(r));
       } catch (e) {
-        if (e instanceof ApiError && e.code === "no_stars") short = sale.unit * (action === "one" ? 1 : count - state.bought);
-        else {
+        if (e instanceof ApiError && e.code === "no_stars") {
+          short = sale.unit * (action === "one" ? 1 : count - state.bought);
+          await recount(short);
+        } else {
           noticeError(e);
           // a refusal (the chests are gone): the way on
           if (!isRetryable(e) && !closed) run(() => over());

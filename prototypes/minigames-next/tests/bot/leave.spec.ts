@@ -1,0 +1,199 @@
+// The player leaves in the middle: Back while the server still answers, or while the wheel turns. The answer that comes after
+// it acts on nothing that is gone (no sheet over another screen, no error), and the room holds Back until its spin is over, as
+// the wheel does. The chests also believe the server when the stars were spent on another device.
+import { test, expect, type Page } from "@playwright/test";
+import sharp from "sharp";
+import { peekLook } from "../../src/design/parts/peek";
+import { errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
+
+type Probe = { hook(n: string): unknown; back(): void; depth(): number };
+type Spot = { x: number; y: number };
+const hook = <T,>(page: Page, name: string) => page.evaluate((n) => (window as unknown as { __probe: Probe }).__probe.hook(n), name) as Promise<T | undefined>;
+const back = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.back());
+const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.depth());
+const has = async (page: Page, word: string) => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ") === word && !t.off);
+const NO_STARS = { error: "no_stars", message: "Не хватает звёзд. Пополните счёт." };
+
+/** An answer kept back until `send`: the test leaves the screen before it. */
+function late() {
+  let send!: () => void;
+  const sent = new Promise<void>((r) => (send = r));
+  return { sent, send };
+}
+/** the late answer has come and its work is done: measures that nothing follows, a fixed wait on purpose */
+const quiet = (page: Page) => page.waitForTimeout(2500);
+
+async function toTrio(page: Page, stars = 30, peeks?: string[]) {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ stars }));
+  await page.route("**/api/plays/last", (r) => json(r, playBody({ videos: 1, product_name: "1 видео", cards: undefined, chests: { count: 3, price: 120, left: 840, peeks } })));
+  await openGame(page);
+  await home(page);
+  await expect.poll(() => has(page, "ОТКРЫТЬ ВСЕ"), { timeout: 40_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  return w;
+}
+const tapChest = async (page: Page) => {
+  const c = (await hook<{ chests: Spot[] }>(page, "trio"))!.chests[0];
+  await page.mouse.click(c.x, c.y);
+};
+const trioGone = (page: Page) => expect.poll(async () => !!(await hook(page, "trio")), { timeout: 10_000 }).toBe(false);
+
+test("the newbie's chests: Back before a chest's answer, and the answer opens nothing and says nothing", async ({ page }) => {
+  const errs = errors(page), answer = late();
+  const w = await toTrio(page);
+  await page.route("**/api/play/chest", async (r) => (await answer.sent, json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 30, rest: null })));
+  await tapChest(page);
+  await expect.poll(() => w.count("/api/play/chest")).toBe(1);
+  await back(page);
+  await trioGone(page);
+  answer.send();
+  await quiet(page);
+  expect(await toasts(page)).toEqual([]);
+  expect(errs).toEqual([]);
+});
+
+test("the newbie's chests: Back before «ОТКРЫТЬ ВСЕ» is refused, and no top-up sheet comes over the wheel", async ({ page }) => {
+  const answer = late();
+  const w = await toTrio(page);
+  await page.route("**/api/play/chest", async (r) => (await answer.sent, json(r, NO_STARS, 400)));
+  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await expect.poll(() => w.count("/api/play/chest")).toBe(1);
+  await back(page);
+  await trioGone(page);
+  answer.send();
+  await quiet(page);
+  expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+});
+
+for (const [name, body, status] of [["taken", { outcome: "one", chest: 0, keys: 0, stars_balance: 180, rest: "taken" }, 200], ["refused", NO_STARS, 400]] as const)
+  test(`the newbie's two others: Back before «ЗАБРАТЬ ВСЕ» is ${name}, and nothing follows`, async ({ page }) => {
+    const S = peekLook.sheet, answer = late(), errs = errors(page);
+    const sheet = await sharp({ create: { width: S.cell * S.cols, height: S.cell * Math.ceil(S.frames / S.cols), channels: 3, background: "#777" } }).webp().toBuffer();
+    await page.route("**/next/peek/**", (r) => r.fulfill({ status: 200, contentType: "image/webp", body: sheet }));
+    const w = await toTrio(page, 300, [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`));
+    await page.route("**/api/play/chest", async (r) => {
+      const { action } = r.request().postDataJSON() as { action: string };
+      if (action === "one") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 300, rest: "held" });
+      if (action === "skip") return json(r, { outcome: "one", chest: 0, keys: 0, stars_balance: 300, rest: "gone" });
+      await answer.sent;
+      return json(r, body, status);
+    });
+    await tapChest(page);
+    await tapText(page, /^ЗАБРАТЬ ВСЕ$/, 30_000);
+    await expect.poll(() => w.of("/api/play/chest").map((h) => h.body?.action)).toEqual(["one", "rest"]);
+    await back(page);
+    await trioGone(page);
+    answer.send();
+    await quiet(page);
+    expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+    expect(await toasts(page)).toEqual([]);
+    // the browser's own line about the 400 is not the game's
+    expect(errs.filter((e) => !/400/.test(e))).toEqual([]);
+  });
+
+/** Closes the top-up sheet and waits: how many times the purchase was asked for by then. */
+async function closeTopup(page: Page): Promise<void> {
+  await expect.poll(() => has(page, "ПОПОЛНИТЬ"), { timeout: 10_000 }).toBe(true);
+  await page.waitForTimeout(800);
+  await back(page);
+  await quiet(page);
+}
+
+test("the newbie's chests, the stars spent on another device: the closed top-up sheet does not come back", async ({ page }) => {
+  const w = await toTrio(page, 300);
+  await page.route("**/api/state", (r) => json(r, stateBody({ stars: 0 })));
+  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
+  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await closeTopup(page);
+  expect(w.count("/api/play/chest")).toBe(1);
+  expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+});
+
+test("the sale's chests, the stars spent on another device: the closed top-up sheet does not come back", async ({ page }) => {
+  const w = watch(page);
+  const state = (stars: number) => {
+    const s = stateBody({ stars }), tier = s.games[0].tiers[0];
+    s.games[0].tiers = [{ ...tier, sectors: tier.sectors.map((x) => (x.index === 2 ? { ...x, videos: 0, discount: 20 } : x)) }];
+    return s;
+  };
+  const sale = { percent: 20, price: 80, unit: 64, state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: ["", "", ""] };
+  await installTelegram(page);
+  await mockServer(page, state(300));
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, discount: 20, coupon: false, held: false, cards: undefined, product_name: "", stars_balance: 300, sale })));
+  await page.route("**/api/play/sale", (r) => json(r, NO_STARS, 400));
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  await tapText(page, /^ОТКРЫТЬ СУНДУКИ$/, 60_000);
+  await expect.poll(() => has(page, "ЗАБРАТЬ ВСЕ 3"), { timeout: 30_000 }).toBe(true);
+  await page.waitForTimeout(3000);
+  await page.route("**/api/state", (r) => json(r, state(0)));
+  await tapText(page, /^ЗАБРАТЬ ВСЕ 3$/);
+  await closeTopup(page);
+  expect(w.count("/api/play/sale")).toBe(1);
+  expect(await has(page, "ПОПОЛНИТЬ")).toBe(false);
+});
+
+test("the room: Back waits for the spin to end; its window closes with Back, and the next Back goes home", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ keys: 2 }));
+  await page.route("**/api/room/spin", (r) => json(r, { ...roomSpinBody, keys: 1 }));
+  await openGame(page);
+  await home(page);
+  await go(page, "room");
+  await page.waitForTimeout(2500);
+  const hub = (await hook<Spot>(page, "roomHub"))!;
+  await page.mouse.click(hub.x, hub.y);
+  await expect.poll(() => w.count("/api/room/spin"), { timeout: 10_000 }).toBe(1);
+  await page.waitForTimeout(1500);
+  await back(page);
+  // the browser's own Back is held too
+  await page.goBack().catch(() => undefined);
+  await page.waitForTimeout(1500);
+  expect(await depth(page), "still in the room").toBe(2);
+  await expect.poll(() => depth(page), { timeout: 40_000, message: "the win window" }).toBe(3);
+  await page.waitForTimeout(1500);
+  await back(page);
+  await expect.poll(() => depth(page)).toBe(2);
+  // the wheel settles back, then the room lets go
+  await expect.poll(async () => (await back(page), depth(page)), { timeout: 10_000 }).toBe(1);
+  await expect.poll(() => has(page, "КОСТИ"), { timeout: 20_000 }).toBe(true);
+  await quiet(page);
+  expect(await depth(page), "nothing of the room is left over the home").toBe(1);
+});
+
+test("«ВЫВЕСТИ» and Back before the answer: the stars are taken out once, no error", async ({ page }) => {
+  const errs = errors(page), w = watch(page), answer = late();
+  await installTelegram(page);
+  await page.route("**/api/withdraw/seen", (r) => json(r, { ok: true }));
+  await mockServer(page, stateBody({ stars: 600, withdraw: { ...withdrawBody({ state: "ready", available: 600 }), ask: true } }));
+  await page.route("**/api/withdraw", async (r) => (await answer.sent, json(r, { amount: 600, stars_balance: 0, withdraw: withdrawBody() })));
+  await openGame(page);
+  await home(page);
+  await tapText(page, /^ВЫВЕСТИ 600/, 30_000);
+  await expect.poll(() => w.count("/api/withdraw")).toBe(1);
+  await back(page);
+  await page.waitForTimeout(1000);
+  answer.send();
+  await quiet(page);
+  expect(w.count("/api/withdraw")).toBe(1);
+  expect(errs).toEqual([]);
+});
+
+test("a top-up refused after its sheet was closed: no error", async ({ page }) => {
+  const errs = errors(page), w = watch(page), answer = late();
+  await toTrio(page);
+  await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
+  await page.route("**/api/wallet/topup", async (r) => (await answer.sent, json(r, { error: "notice", message: "Попробуйте позже." }, 400)));
+  await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
+  await tapText(page, /^ОПЛАТИТЬ$/);
+  await expect.poll(() => w.count("/api/wallet/topup"), { timeout: 10_000 }).toBe(1);
+  await back(page);
+  await page.waitForTimeout(1000);
+  answer.send();
+  await quiet(page);
+  expect(errs).toEqual([]);
+});
