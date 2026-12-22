@@ -72,7 +72,11 @@ async def _seed(maker: async_sessionmaker) -> None:
         uow.add(kept)
         await uow.flush()
         for promo in (used, kept):
-            uow.add(WonDiscount(user_id=PLAYER, promo_id=promo.id, percent=25, won_at=week))
+            uow.add(
+                WonDiscount(
+                    user_id=PLAYER, promo_id=promo.id, game_id=game.id, percent=25, won_at=week
+                )
+            )
         await uow.commit()
 
 
@@ -117,6 +121,29 @@ async def test_the_week_is_counted_from_what_happened(
     }
     assert body["room"] == {"spins": 1, "stars": 150, "average": 150.0}
     assert body["discounts"] == {"won": 2, "used": 1}
+
+
+async def test_the_gifts_for_days_in_a_row_are_counted_apart(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await _seed(sessionmaker)
+    week, old = utc_now() - timedelta(days=2), utc_now() - timedelta(days=10)
+    given = [("stars", 10, week), ("stars", 15, week), ("stars", 25, old)]
+    given += [("try", 1, week), ("key", 1, week), ("coupon", 25, week)]
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        game = await uow.games.game_by_kind("wheel")
+        assert game is not None
+        for n, (kind, amount, at) in enumerate(given, start=20):
+            uow.add(_play(game.id, n, at, source="free", streak_gift=kind, streak_amount=amount))
+        promo = PromoCode(code="GIFT", percent=25, uses=1, owner_id=PLAYER)
+        uow.add(promo)
+        await uow.flush()
+        uow.add(WonDiscount(user_id=PLAYER, promo_id=promo.id, percent=25, won_at=week))
+        await uow.commit()
+    body = await _send(web, "GET", PATH)
+    assert body["gifts"] == {"stars": 25, "tries": 1, "keys": 1, "coupons": 1, "used": 1}
+    assert body["discounts"] == {"won": 2, "used": 1}  # the wheel's alone, as before
 
 
 async def test_a_longer_period_takes_the_older_moves_in(

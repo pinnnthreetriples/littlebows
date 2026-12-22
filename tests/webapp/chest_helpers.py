@@ -24,6 +24,7 @@ async def newbie(maker: async_sessionmaker, gifts: int = 3) -> tuple[int, int]:
     async with maker() as session:
         uow = Uow(session)
         await uow.games.add_prize(tier_id, 0, 1, tries_count=1)
+        await uow.settings.set("game_streak_bonus_enabled", "0")  # its stars are not counted here
         for scenario in await uow.scenarios.scenarios():
             await set_enabled(uow, scenario.id, scenario.title == "Сценарий В")
         for link in await uow.video_starter.resolve(STARTER[:gifts]):

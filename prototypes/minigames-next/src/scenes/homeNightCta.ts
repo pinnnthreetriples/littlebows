@@ -103,6 +103,10 @@ export class EdgeTab extends Container {
     this.side = side;
   }
 
+  /** its key: a won one flies there */
+  get mark(): Container {
+    return this.icon;
+  }
   get side(): 1 | -1 {
     return this.at;
   }

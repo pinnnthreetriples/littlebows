@@ -3,7 +3,7 @@
 // inside, and the big key of a sale (the «НУЖЕН КЛЮЧ» sheet's key in its light, drifting, its gem pulsing, with glints).
 import { Container, Sprite } from "pixi.js";
 import { has } from "../../core/assets";
-import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { trioLook } from "../../design/parts/trio";
 import { deckLook } from "../../design/parts/deck";
 import { palette } from "../../design/tokens";
@@ -23,7 +23,7 @@ import { Scenery } from "./scenery";
 import type { Box, TrioLayout } from "./trioLayout";
 import { backWords } from "./from";
 
-const L = trioLook.layout, C = L.chest, Y = sheetsLook.key;
+const L = trioLook.layout, C = L.chest, Y = sheetsLateLook.key;
 type Tick = (t: number) => void;
 
 /** the deck's stage: arch, curtains, spotlights and the podium under the row (no counter plaque); the rays behind */

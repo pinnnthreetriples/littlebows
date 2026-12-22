@@ -67,6 +67,10 @@ export class OfferPlate extends Container {
     }
     return !!o !== !!was || o?.pct !== was?.pct;
   }
+  /** its tag: a won coupon flies there */
+  get mark(): Container {
+    return this.tag;
+  }
   get has(): boolean {
     return !!this.shown;
   }
