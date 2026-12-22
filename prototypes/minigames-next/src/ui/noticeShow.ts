@@ -11,7 +11,7 @@ import { layout } from "../core/viewport";
 import { noticeLook as N } from "../design/parts/notice";
 import { shellLook } from "../design/parts/shell";
 import { ease, z } from "../design/tokens";
-import { PlateLine, type NoticeKind, type NoticeText } from "./pixi/plateLine";
+import { PlateLine, type NoticeKind } from "./pixi/plateLine";
 
 const host = new Container({ label: "notices" });
 host.eventMode = "none";
@@ -22,7 +22,7 @@ let shown: PlateLine | null = null;
 export const noticeRoom = (): number => Math.min(N.plate.maxW, layout().width - N.plate.side * 2);
 
 /** `avoid`: a box on the screen (the tapped tile) it stands off */
-export function showNotice(kind: NoticeKind, text: NoticeText, avoid?: { y: number; height: number }): void {
+export function showNotice(kind: NoticeKind, text: string, avoid?: { y: number; height: number }): void {
   close?.();
   const l = layout(), p = new PlateLine(kind, text, noticeRoom()), half = p.h / 2;
   let y = l.safe.top + N.top + half;
@@ -31,7 +31,7 @@ export function showNotice(kind: NoticeKind, text: NoticeText, avoid?: { y: numb
   host.addChild(p);
   app.stage.addChild(host); // over a sheet opened since
   shown = p;
-  aloud(typeof text === "string" ? text : `${text.before} ${text.stars} ★ ${text.after}`);
+  aloud(text);
   probeHook("notice", () => {
     if (!shown) return null;
     const b = shown.getBounds();

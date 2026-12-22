@@ -1,5 +1,5 @@
 // The plate of a short message (ui/pixi/plateLine.ts, ui/notice.ts): the gold-framed violet capsule, a live medal that stands out
-// of its left end, one line (or a few) of words. Used over any screen for a moment, and as a line of a sheet («Не хватает 177 ★»).
+// of its left end, one line (or a few) of words. Used over any screen for a moment.
 import { time } from "../tokens";
 
 export const noticeLook = {
@@ -8,8 +8,6 @@ export const noticeLook = {
   plate: { h: 48, padY: 13, padX: 22, maxW: 358, side: 14 },
   /** the medal: its middle from the capsule's near end, half of its width, the words' distance from it */
   medal: { x: 25, r: 28, gap: 9 },
-  /** «Не хватает 177 ★»: from the words to the number */
-  priceGap: 7,
   /** the medals' pictures: widths, and the small tick of what has come (its middle off the medal's) */
   star: 60, ticket: 62, disc: 50,
   tick: { size: 24, x: 17, y: 15 },
@@ -29,7 +27,7 @@ export const noticeLook = {
   top: 118, gap: 14, minTop: 56,
   /** seconds on the screen, from its start until it is gone (owner 2026-12-15: 2.5 s) */
   life: 2.5,
-  /** it drops from `y` over its place, growing from `k`; the medal pops `at` later from `medalK`, turned; a refusal and a shortage shake their
+  /** it drops from `y` over its place, growing from `k`; the medal pops `at` later from `medalK`, turned; a refusal shakes its
    *  medal: degrees, times, seconds */
   in: { y: -34, k: 0.72, duration: time.long2, alpha: time.short4, at: 0.1, medalK: 0.2, turn: -70, medal: time.xlong1 },
   shake: { deg: 15, times: 5, step: 0.07, at: 0.5 },

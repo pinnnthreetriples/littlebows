@@ -1,7 +1,8 @@
 // The withdrawal of stars: the sheet «ВЫВОД ЗВЁЗД» (screens/sheets/withdraw.ts) — its state on top (the days left with a
 // bar of the window's days, or the stars that can be taken out), the terms under it, the buttons — and its result. Every
 // value of their look lives here; the window's days and the least withdrawal are the owner's settings (the server's).
-import { cta, ease, space, time } from "../tokens";
+import { cta, ease, legible, space, time } from "../tokens";
+import { typeSet } from "../type-set";
 
 export const withdrawLook = {
   /** the last day's sheet on the home: while the home is busy (the tutorial, a spin, a deck, the chests) it looks again every `retry` s */
@@ -71,6 +72,8 @@ export const withdrawLook = {
       top: space[4], pad: space[3], gap: space[2], num: 18,
       /** on the second page of a low screen: room under the plate before the panel's border */
       page: space[4],
+      /** where even that is too tall, the plate is set smaller by `step`, its letters never under `legible.px` */
+      low: { step: 0.05, min: legible.px / typeSet.text.size },
       plate: { r: 16, fill: "violet13", alpha: 0.6, rim: "gold5", rimAlpha: 0.55, rimW: 1.5 },
     },
     /** the buttons: the main one (green, «ВЫВЕСТИ 600 ★») and the violet one under it, `gap` apart */

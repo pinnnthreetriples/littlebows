@@ -1,6 +1,6 @@
 // The plate of a short message: a violet capsule in gold, a live medal standing out of its near end, the words after it. One look for
-// everything the game says in a line: what is missing, what has come, what is awaited, what went wrong. Origin: its middle.
-// Shown over a screen by ui/notice.ts; the sheets lay it as a line of theirs.
+// everything the game says in a line: what has come, what is awaited, what went wrong. Origin: its middle.
+// Shown over a screen by ui/notice.ts.
 import gsap from "gsap";
 import { Container, Sprite, type Texture } from "pixi.js";
 import { noticeLook as N } from "../../design/parts/notice";
@@ -9,15 +9,12 @@ import { D2R } from "../../fx/curves";
 import { atlasPiece } from "./atlas";
 import { Frame } from "./frames";
 import { label, pic, sharpPic } from "./kit";
-import { Price } from "./starLine";
 import { isRtlText, Sticker } from "./sticker";
 import { Stopwatch } from "./stopwatch";
 
-/** short: not enough stars; stars, tries: they have come; done: saved; wait: they come after the payment; net: no connection;
+/** stars, tries: they have come; done: saved; wait: they come after the payment; net: no connection;
  *  alert: a refusal; soon: not open yet */
-export type NoticeKind = "short" | "stars" | "tries" | "done" | "wait" | "net" | "alert" | "soon";
-/** words, or words around a number of stars (`before` and `after` as the language puts them) */
-export type NoticeText = string | { before: string; stars: string; after: string };
+export type NoticeKind = "stars" | "tries" | "done" | "wait" | "net" | "alert" | "soon";
 
 let netTex: Texture | null = null;
 /** the network's sign: a dot and arcs over it, painted once */
@@ -51,39 +48,16 @@ export class PlateLine extends Container {
   private watch: Stopwatch | null = null;
   private sign: Sprite | null = null;
 
-  constructor(private kind: NoticeKind, text: NoticeText, maxW: number = N.plate.maxW) {
+  constructor(private kind: NoticeKind, text: string, maxW: number = N.plate.maxW) {
     super({ label: "notice" });
     const P = N.plate, start = N.medal.x + N.medal.r + N.medal.gap, room = maxW - start - P.padX;
     const words = new Container({ label: "words" });
-    const plain = typeof text === "string", rtl = isRtlText(plain ? text : text.before + text.after);
-    let tw = 0, th = 0;
-    if (plain) {
-      const l = label(text, "row", { wrap: room, align: rtl ? "right" : "left" });
-      l.position.set(rtl ? l.textWidth : 0, -l.drop);
-      tw = l.textWidth;
-      th = l.height;
-      words.addChild(l);
-    } else {
-      const price = new Price(text.stars, "num");
-      const row: { node: Container; w: number; mid: boolean; y: number }[] = [{ node: price, w: price.textWidth, mid: true, y: 0 }];
-      for (const [s, first] of [[text.before.trim(), true], [text.after.trim(), false]] as const) {
-        if (!s) continue;
-        const l = label(s, "name");
-        row[first ? "unshift" : "push"]({ node: l, w: l.textWidth, mid: false, y: -l.drop });
-      }
-      if (rtl) row.reverse();
-      for (const { node, w, mid, y } of row) {
-        if (tw) tw += N.priceGap;
-        node.position.set(tw + (mid ? w / 2 : 0), y);
-        tw += w;
-        words.addChild(node);
-      }
-      const k = Math.min(1, room / tw);
-      words.scale.set(k);
-      tw *= k;
-    }
+    const rtl = isRtlText(text), l = label(text, "row", { wrap: room, align: rtl ? "right" : "left" });
+    const tw = l.textWidth;
+    l.position.set(rtl ? tw : 0, -l.drop);
+    words.addChild(l);
     this.w = Math.ceil(start + tw + P.padX);
-    this.h = Math.ceil(Math.max(P.h, th + P.padY * 2));
+    this.h = Math.ceil(Math.max(P.h, l.height + P.padY * 2));
     const plate = new Frame("button2", this.w, this.h, P.h / 2);
     plate.position.set(-this.w / 2, -this.h / 2);
     // right to left: the medal at the other end
@@ -107,11 +81,10 @@ export class PlateLine extends Container {
       this.medal.addChild(t);
     };
     switch (this.kind) {
-      case "short":
       case "stars":
         b.addChild(sharpPic("rb_star", N.star));
         shine();
-        if (this.kind === "stars") tick();
+        tick();
         break;
       case "tries":
         b.addChild(sharpPic("ic_ticket", N.ticket));
@@ -150,7 +123,7 @@ export class PlateLine extends Container {
     const I = N.in, S = N.shake, m = this.medal;
     tl.fromTo(m.scale, { x: I.medalK, y: I.medalK }, { ...N.rest, duration: I.medal, ease: ease.popStrong }, at);
     tl.fromTo(m, { rotation: I.turn * D2R }, { rotation: 0, duration: I.medal, ease: ease.pop }, at);
-    if (this.kind !== "short" && this.kind !== "alert" && this.kind !== "soon") return;
+    if (this.kind !== "alert" && this.kind !== "soon") return;
     for (let i = 0; i < S.times; i++) {
       const left = 1 - i / S.times;
       tl.to(m, { rotation: (i % 2 ? -1 : 1) * S.deg * left * D2R, duration: S.step, ease: ease.wave }, at + S.at + i * S.step);

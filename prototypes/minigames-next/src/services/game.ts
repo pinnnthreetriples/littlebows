@@ -129,11 +129,11 @@ function demoSectors(): Sector[] {
   const set: Parameters<typeof prizeOf>[0][] = [
     { videos: 1 }, { tries: 3 }, { discount: 20 }, {}, { videos: 5 }, { tries: 1 }, { discount: 50 }, { videos: 10 },
   ];
-  const n = Math.max(4, Math.min(12, Number(dev("n")) || 8));
+  const n = Math.max(4, Math.min(12, Number(dev("n")) || 8)), coupon = dev("coupon") !== null;
   const out: Sector[] = [];
   for (let i = 0; i < n; i++) {
     const p = set[i % set.length];
-    out.push({ prize: { ...prizeOf({ ...p, rarity: p.discount ? (p.discount >= 50 ? 2 : 1) : p.tries ? (p.tries >= 3 ? 1 : 0) : 0 }), priceCents: (p.videos ?? 0) * 399 }, ids: [i + 1] });
+    out.push({ prize: { ...prizeOf({ ...p, coupon, rarity: p.discount ? (p.discount >= 50 ? 2 : 1) : p.tries ? (p.tries >= 3 ? 1 : 0) : 0 }), priceCents: (p.videos ?? 0) * 399 }, ids: [i + 1] });
   }
   return out;
 }

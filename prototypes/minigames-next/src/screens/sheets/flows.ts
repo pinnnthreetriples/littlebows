@@ -2,9 +2,8 @@
 import { openInvoice, openLink, tg } from "../../core/telegram";
 import { wording } from "../../services/api";
 import { getWallet, refresh, topup, watchWallet as watch } from "../../services/game";
-import { num, t, type Key } from "../../services/i18n";
+import { t, type Key } from "../../services/i18n";
 import { notice } from "../../ui/notice";
-import type { NoticeText } from "../../ui/pixi/plateLine";
 import type { Sheet } from "./base";
 
 export const tk = (k: Key, v?: Record<string, string | number>): string => t(k, v);
@@ -17,12 +16,6 @@ export const refuse = (e: unknown, sheet: Sheet): void => sheet.showError(msg(e)
 export type Bought = "stars" | "tries";
 export const paid = (what: Bought): void => notice(what, tk(what === "stars" ? "topup.paid" : "shop.paid"));
 const later = (what: Bought): void => notice("wait", tk(what === "stars" ? "topup.cryptoLater" : "shop.cryptoLater"));
-
-/** «Не хватает 177 ★» with the number apart from the words (each language puts it where it stands). */
-export function shortText(n: number): NoticeText {
-  const [before = "", after = ""] = tk("trio.needStars", { n: "|" }).replace("★", "").split("|");
-  return { before, stars: num(n), after };
-}
 
 /** The payment made outside the page (the invoice opened in the chat): watched now and each time the page is back. */
 let outside: (() => void) | null = null;
