@@ -27,7 +27,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_beam: [128, 256],
-  rl_vd_frame: [520, 400], rl_vd_iris: [900, 900], rl_vd_blade: [380, 460], rl_vd_reel: [330, 330], rl_vd_strip: [96, 128], rl_vd_burst: [560, 560], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
+  rl_vd_frame: [489, 498], rl_vd_iris: [900, 900], rl_vd_blade: [380, 460], rl_vd_reel: [330, 330], rl_vd_strip: [96, 128], rl_vd_burst: [560, 560], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -253,7 +253,7 @@ export const reelsLook = {
   film: {
     think: 6, w: 400, h: 264, rim: 26, reach: 62, side: 112, topGap: 48, floorGap: 20, foot: 70,
     frame: { gold: [[0, "#fff0a8"], [0.25, "#f4b838"], [0.7, "#b5680f"], [1, "#f2bd48"]] as Stops, r: 40, band: "#7a1226", bandIn: 6, bandR: 34, line: "#f0b43a", lineIn: 20, lineR: 24, holeR: 18, lamps: 20, lampR: 6, lampOff: 13, lamp: "#fff0b8", lampGlow: "rgba(255,190,80,.55)", glowR: 13 },
-    clock: { r: 44, pad: 8, dy: 4, shadow: "rgba(26,5,8,.5)", gold: [[0, "#fff0a8"], [0.4, "#f0b034"], [1, "#a85c0c"]] as Stops, hole: 35, face: "#5a0c1e", digit: 0.52, tick: 1.18, hot: 1.4, hotAt: 2, hotTint: 0xff8a6a, tickS: 0.3 },
+    clock: { y: 184, r: 44, pad: 8, dy: 4, shadow: "rgba(26,5,8,.5)", gold: [[0, "#fff0a8"], [0.4, "#f0b034"], [1, "#a85c0c"]] as Stops, hole: 35, face: "#5a0c1e", digit: 0.52, tick: 1.18, hot: 1.4, hotAt: 2, hotTint: 0xff8a6a, tickS: 0.3 },
     halo: { tint: 0xffb040, a: 0.7, w: 8, h: 6.2 }, sideS: 0.36, ready: 0.34,
     /** the pieces of the video, cut one after another: how long each is on, how much bigger than the screen it is and grows, how far it slides, the flash of a cut */
     cut: { n: 5, s: 0.95, zoom: 1.12, grow: 0.22, slide: 0.03, flash: 0.5, flashS: 0.22 },
@@ -267,7 +267,7 @@ export const reelsLook = {
     /** the card's back */
     back: { velvet: [[0, "#6a3fd0"], [0.5, "#3a1690"], [1, "#1c0854"]] as Stops, line: 5, r: 92, ring: "#f0b43a", star: 1.15, edge: 0.04, over: 10, corner: 24, inset: 22 },
     /** the ring the light runs round the frame by: its half width and height, how many lights, rounds a second */
-    runner: { x: 226, y: 158, n: 4, k: 0.55, speed: 0.16, tint: 0xffe2a0 },
+    runner: { x: 220, y: 150, n: 4, k: 0.5, speed: 0.16, tint: 0xffe2a0 },
     /** the rare moment (games/reels/premiere.ts): the way in, by the moments of `at`, and the three ways out, s */
     premiere: {
       tall: 1120, down: 10, least: 0.01, hurry: 3,

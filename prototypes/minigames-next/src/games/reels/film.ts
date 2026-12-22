@@ -98,7 +98,7 @@ export class Film extends Container {
     this.halo.tint = F.halo.tint;
     this.sides = { [-1]: this.medal(-1), 1: this.medal(1) } as Record<Side, Medal>;
     this.clock.addChild(middle(clockTex()), this.digit);
-    this.clock.y = -H / 2 + 4;
+    this.clock.y = -F.clock.y;
     this.screen.addChild(this.card, this.clock);
     this.hand = spr("hd_hand", 0, 0, F.hand.k);
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
