@@ -1,5 +1,5 @@
 """GET /healthz for the outside uptime check (.github/workflows/uptime.yml): the bot's process answers,
-its database reads and its Telegram polling runs. It tells no more than that (ok or not, which part),
+its database reads, its Telegram polling runs and so does the Stars bot's. It tells no more than that (ok or not, which part),
 asks Telegram nothing and is never cached."""
 
 from dataclasses import dataclass
@@ -9,7 +9,7 @@ from aiohttp import web
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from shop_bot.webapp.keys import MAKER
+from shop_bot.webapp.keys import MAKER, STARS
 
 PATH = "/healthz"
 
@@ -43,9 +43,11 @@ async def health(request: web.Request) -> web.Response:
     except (SQLAlchemyError, OSError):
         db = False
     bot = request.app[POLLING].on
-    ok = db and bot
+    stars = request.app[STARS].listening
+    ok = db and bot and stars
     # never cached: static_files.add_headers marks it no-store
-    return web.json_response({"ok": ok, "db": db, "bot": bot}, status=200 if ok else 503)
+    parts = {"ok": ok, "db": db, "bot": bot, "stars": stars}
+    return web.json_response(parts, status=200 if ok else 503)
 
 
 def add_routes(app: web.Application, dp: Dispatcher | None) -> None:
