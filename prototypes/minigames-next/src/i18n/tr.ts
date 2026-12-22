@@ -187,6 +187,7 @@ const tr: Messages = {
   "intro.go": "HADİ BAŞLA",
   "intro.wheel": "Çarkı çevir, video kazan. Videoyu sat, *yıldızların* çekildiği odanın *anahtarını* al.",
   "intro.next": "İLERİ",
+  "intro.tap": "_Yıldız_ kazanabileceğin *gizli oda*. Buraya dokun!",
   "intro.room": "Gizli oda. Tehlikede yalnızca *yıldızlar* var. Giriş *anahtarla*: satılan bir video için verilir.",
   "intro.ok": "ANLADIM",
   "trio.title": "BİR SANDIK SEÇ",

@@ -63,8 +63,14 @@ test.describe("tutorial", () => {
   test("room step", async ({ page }) => {
     test.skip(!OUT);
     await open(page, "lang=ru&intro=1&keys=0");
+    // the welcome's list is read by the arrow in its button's place, point by point
+    const a = await page.evaluate(() => {
+      const p = (window as unknown as { __probe: { stage(): { getChildByLabel(l: string, deep: boolean): { getGlobalPosition(): { x: number; y: number } } } } }).__probe.stage().getChildByLabel("introArrow", true).getGlobalPosition();
+      return { x: p.x, y: p.y };
+    });
+    for (let i = 0; i < 3; i++) await page.mouse.click(a.x, a.y);
     for (const re of ["ПОЕХАЛИ", "ДАЛЬШЕ"]) await tapWord(page, re);
-    await expect.poll(async () => (await texts(page)).some((t) => norm(t.text) === "ПОНЯТНО")).toBe(true);
+    await expect.poll(async () => (await texts(page)).some((t) => norm(t.text).startsWith("СЕКРЕТНАЯ"))).toBe(true);
     await page.waitForTimeout(1200);
     await settle(page);
     await snap(page, "intro-room");

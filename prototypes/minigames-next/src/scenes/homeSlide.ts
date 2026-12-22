@@ -16,7 +16,7 @@ import { roomLook } from "../design/parts/room";
 import { portalLook } from "../design/parts/portal";
 import { pedestalLook } from "../design/parts/pedestal";
 import { wheelLook } from "../design/parts/wheel";
-import { clamp01, D2R, lerp, outBack, smooth, TAU } from "../fx/curves";
+import { clamp01, D2R, grey, lerp, mixTint, outBack, smooth, TAU } from "../fx/curves";
 import { sparks, type Emitter } from "../fx/particles";
 import { haloNight, rays as raysTex, ring as ringTex } from "../fx/textures";
 import type { DoorSpot } from "../fx/portal";
@@ -30,18 +30,6 @@ import { getWallet, keysShown } from "../services/game";
 import { skipWhenClear } from "../ui/pixi/clear";
 
 const S = slideLook;
-// colours as 0xRRGGBB numbers, mixed by channel in plain arithmetic: these run every frame of the slide (a Color object
-// per call made garbage the collector then stopped the frames for)
-const BYTE = 255;
-const chan = (k: number): number => Math.round(Math.min(1, Math.max(0, k)) * BYTE);
-const grey = (k: number): number => {
-  const v = chan(k);
-  return (v << 16) | (v << 8) | v; // not-look: channel shifts
-};
-const mixTint = (a: number, b: number, u: number): number => {
-  const ch = (sh: number): number => Math.round(lerp((a >> sh) & BYTE, (b >> sh) & BYTE, u));
-  return (ch(16) << 16) | (ch(8) << 8) | ch(0); // not-look: channel shifts
-};
 
 /** What the home tells the slide about its hero (page coordinates; the sky and the sweep are on the screen). */
 export interface SlideFrame {
@@ -505,7 +493,7 @@ export class NightSlide {
     if (this.f && this.rest === 1) this.greet();
   }
 
-  /** the way to the night (the edge tab) on the screen: the tutorial's last step lights it */
+  /** the way to the night (the edge tab) on the screen: the tutorial's third step lights it */
   spots(): { x: number; y: number; w: number; h: number }[] {
     const t = this.tab, f = this.f;
     if (!f) return [];
@@ -513,6 +501,14 @@ export class NightSlide {
     // only the part of the capsule in sight
     const x = Math.max(0, Math.min(b.x, edge)), r = Math.min(f.W, Math.max(b.right, edge));
     return [{ x, y: b.y, w: Math.max(0, r - x), h: b.height }];
+  }
+
+  /** the door on the screen, where it stands on its slide: the tutorial's last step lights it */
+  doorSpot(): { x: number; y: number; w: number; h: number } {
+    const f = this.f;
+    if (!f) return { x: 0, y: 0, w: 0, h: 0 };
+    const B = this.doorBox(f), L = portalLook.door.frame, w = (B.tall * L.w) / L.h;
+    return { x: f.cx - w / 2, y: f.wy - B.up + this.host.pageY(), w, h: B.tall };
   }
 
   /** the checks: the key tag and the edge tab on the screen (null while the tab is out of sight), the door's lock */

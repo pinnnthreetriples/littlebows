@@ -32,7 +32,27 @@ export class Card extends Container {
   /** the card's natural height at its width */
   private ch = 0;
 
-  constructor(text: string, button?: string, onTap?: () => void) {
+  /** the window's box the card was last placed by */
+  private at = { x: NaN, y: NaN, w: NaN, h: NaN };
+
+  /** Whether the window has really moved since the card was placed: its object's own sway does not count, or the card
+   *  would jump after it. Remembers the new box when it has. */
+  moved(b: Rect): boolean {
+    const a = this.at, H = C.hold;
+    if (Math.abs(b.x - a.x) <= H && Math.abs(b.y - a.y) <= H && Math.abs(b.x + b.w - a.x - a.w) <= H && Math.abs(b.y + b.h - a.y - a.h) <= H) return false;
+    a.x = b.x;
+    a.y = b.y;
+    a.w = b.w;
+    a.h = b.h;
+    return true;
+  }
+  /** the screen's size changed: the next frame places the card anew */
+  loose(): void {
+    this.at.x = NaN;
+  }
+
+  /** `slim`: the small panel at the side of the lit object (it has no button) */
+  constructor(text: string, button?: string, onTap?: () => void, private slim = false) {
     super({ label: "introCard" });
     this.words = new Words(text);
     this.button = button ? new LampButton(button, C.button.w, { onTap }) : null;
@@ -45,6 +65,7 @@ export class Card extends Container {
     if (w === this.cw && this.tight === this.laid) return;
     this.cw = w;
     this.laid = this.tight;
+    if (this.slim) return this.buildSlim(w);
     const P = this.tight ? C.tight : C;
     const text = this.words.layout(w - P.padX * 2);
     const b = this.button;
@@ -54,6 +75,28 @@ export class Card extends Container {
     this.body.addChildAt(this.frame, 0);
     this.words.position.set(w / 2, P.padTop);
     b?.position.set(w / 2, P.padTop + text.h + P.gap + b.h / 2);
+  }
+
+  /** the slim panel, no wider than its words */
+  private buildSlim(w: number): void {
+    const S = C.slim, text = this.words.layout(w - S.padX * 2);
+    this.cw = Math.ceil(text.w) + S.padX * 2;
+    this.ch = Math.ceil(text.h) + S.padY * 2;
+    this.frame?.destroy({ children: true });
+    this.frame = panel(this.cw, this.ch, S.border);
+    this.body.addChildAt(this.frame, 0);
+    this.words.position.set(this.cw / 2, S.padY);
+  }
+
+  /** the slim panel stands at the side of the window that has more room, its tail at the window's middle */
+  private placeSlim(spot: Rect, W: number, top: number, bottom: number, m: number): void {
+    const S = C.slim, left = spot.x - m, right = W - m - spot.x - spot.w, side: Side = left > right ? "left" : "right";
+    this.build(Math.min(S.maxW, Math.max(left, right) - S.away));
+    const x = side === "left" ? spot.x - S.away - this.cw : spot.x + spot.w + S.away, cy = spot.y + spot.h / 2;
+    const y = Math.max(top, Math.min(bottom - this.ch, cy - this.ch / 2));
+    this.scale.set(1); // not-look: its own size, never shrunk
+    this.position.set(Math.round(x), Math.round(y));
+    this.drawTail(side, 0, cy - y);
   }
 
   /** the panel's box on the screen (without the tail, which points into the window on purpose) */
@@ -66,6 +109,7 @@ export class Card extends Container {
    *  margin at the sides. With no room beside the spot it goes over the screen where it covers the lit shapes least, and not
    *  at all the boxes among them (the ticket, the night's peek). */
   place(spot: Rect, shapes: Spot, W: number, top: number, bottom: number, m: number): void {
+    if (this.slim) return this.placeSlim(spot, W, top, bottom, m);
     // a card shrunk under its size above or below the window grows as wide as the screen lets it, so its words take fewer lines
     let side: Side = "below", s = 1;
     for (const tight of [false, true]) {
@@ -141,14 +185,14 @@ export class Card extends Container {
 
   /** the tail on the card's edge that faces the window, aimed at the window's middle (card px) */
   private drawTail(side: Side, ax: number, ay: number): void {
-    const T = C.tail, { cw, ch } = this;
+    const T = this.slim ? C.slim.tail : C.tail, { cw, ch } = this;
     const g = this.tail.clear();
     const px = Math.max(T.margin, Math.min(cw - T.margin, ax)), py = Math.max(T.margin, Math.min(ch - T.margin, ay));
     if (side === "below") g.moveTo(px - T.w / 2, T.up).lineTo(px + T.w / 2, T.up).lineTo(px, -T.h);
     else if (side === "above") g.moveTo(px - T.w / 2, ch - T.up).lineTo(px + T.w / 2, ch - T.up).lineTo(px, ch + T.h);
     else if (side === "right") g.moveTo(T.up, py - T.w / 2).lineTo(T.up, py + T.w / 2).lineTo(-T.h, py);
     else g.moveTo(cw - T.up, py - T.w / 2).lineTo(cw - T.up, py + T.w / 2).lineTo(cw + T.h, py);
-    g.closePath().fill({ color: palette[T.color] });
+    g.closePath().fill({ color: palette[C.tail.color] });
   }
 
   update(t: number): void {
