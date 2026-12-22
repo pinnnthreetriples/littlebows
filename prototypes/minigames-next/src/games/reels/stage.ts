@@ -30,7 +30,7 @@ export interface StageHost {
   /** a tap on the big win */
   hurry: () => void;
   /** always this show of a won video (1..4), 0: one after another */
-  video: number;
+  video: () => number;
   key: () => void; buy: (price: number) => Promise<boolean>; balance: () => number;
 }
 

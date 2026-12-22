@@ -46,7 +46,7 @@ export class Film extends Container {
   private lesson: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
   /** `only`: always this one of the shows (1..4); none: one after another */
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; key: () => void; shake: (y: number, s: number) => void; only: number }) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; key: () => void; shake: (y: number, s: number) => void; only: () => number }) {
     super({ label: "film" });
     this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, key: h.key, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
     this.shows = [new Mosaic(this.kit), new Carousel(this.kit), new Cards(this.kit), new Egg(this.kit)];
@@ -73,7 +73,8 @@ export class Film extends Container {
   show(cells: readonly Cell[], reels: readonly Reel[], floor: number): Promise<Fate> {
     const { top } = reelsLook, c = this.choice;
     this.hitArea = new Rectangle(0, top, reelsLook.stage.w, floor - top);
-    this.show_ = this.shows[(this.h.only ? this.h.only - 1 : this.turn++) % this.shows.length];
+    const only = this.h.only();
+    this.show_ = this.shows[(only ? only - 1 : this.turn++) % this.shows.length];
     c.left = F.think;
     c.dx = c.near = c.since = c.ding = this.moved = this.shift = this.caught = 0;
     c.beat = 1;

@@ -21,7 +21,7 @@ export interface MachineHost {
   start: ReelsPlay["grid"];
   wallet: () => { stars: number; tries: number };
   /** always this show of a won video (1..4), 0: one after another */
-  video: number;
+  video: () => number;
   play: () => Promise<ReelsPlay>;
   failed: (e: unknown) => void;
   paid: (stars: number) => void;

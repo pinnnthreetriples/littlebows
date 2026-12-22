@@ -19,9 +19,9 @@ import { lineAhead } from "../games/reels/line";
 import { Machine } from "../games/reels/machine";
 import { dropParts, setUnit } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
-import { ApiError } from "../services/api";
+import { ApiError, DEMO } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
-import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsShow, reelsSold, reelsVideo } from "../services/reels";
+import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsShow, reelsSold, reelsVideo, reelsWant } from "../services/reels";
 import { noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
@@ -62,7 +62,7 @@ class Reels implements Scene {
     this.ground.tint = S.back;
     this.machine = new Machine({
       acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
-      wallet: getWallet, video: reelsShow(), fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
+      wallet: getWallet, video: reelsShow, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: () => void openShop(), topup: () => void openTopup(), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       staged: (on) => {
         // the cross is the way out of the discount: no arrow beside it
@@ -98,6 +98,16 @@ class Reels implements Scene {
     const touch = (): void => this.machine.stage.wind.touch();
     addEventListener("pointerdown", touch, true);
     this.stops.push(() => removeEventListener("pointerdown", touch, true), onFrame(this.frame), onLayout((l) => this.place(l)), onWallet(() => this.machine.sync()), setIdle(this.quiet));
+    if (DEMO) {
+      // the demo page's own buttons: `lbVideo` with the number of the show
+      const want = (e: Event): void => {
+        if (this.machine.busy) return;
+        reelsWant((e as CustomEvent<number>).detail);
+        this.machine.press();
+      };
+      addEventListener("lbVideo", want);
+      this.stops.push(() => removeEventListener("lbVideo", want));
+    }
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();

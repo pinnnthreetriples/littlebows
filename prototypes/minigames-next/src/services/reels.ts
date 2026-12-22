@@ -53,8 +53,15 @@ function gears(show: ReelsPlay): boolean {
   return true;
 }
 
+/** The demo's buttons ask for one of the shows of a won video (1..4): the next spin wins it, for no ticket. */
+let wanted = 0, showing = 0;
+export const reelsWant = (show: number): void => void (wanted = show);
+
 /** One spin: a try is spent. Throws ApiError no_tries. */
 export async function reelsPlay(): Promise<ReelsPlay> {
+  showing = wanted;
+  wanted = 0;
+  if (showing) return SHOWS.find((s) => s.video) ?? SHOWS[0];
   if (!demoTry()) throw new ApiError("no tries", "no_tries", 400);
   const more = caught > 0, show = more ? boosted() : SHOWS[turn++ % SHOWS.length];
   return { ...show, catch: !more && gears(show) };
@@ -72,4 +79,4 @@ export async function reelsBuy(price: number): Promise<boolean> {
   return true;
 }
 /** `?video=2` in the demo: a won video always comes with its second show; else the four come one after another */
-export const reelsShow = (): number => Number(dev("video")) || 0;
+export const reelsShow = (): number => showing || Number(dev("video")) || 0;
