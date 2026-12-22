@@ -10,6 +10,8 @@ from shop_bot.db.models.reels import ReelPrize, ReelSpin
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.reels.fund import BIG_STARS
+from shop_bot.services.games.reels.limits import KEYS as LIMIT_KEYS
 from shop_bot.services.games.reels.spin import SpinResult, spin
 
 NEARLY_SURE = 10**9  # against a win of weight 1
@@ -28,16 +30,50 @@ def prize(kind: str, amount: int = 1, weight: int = 1, paid_weight: int = 1) -> 
 async def setup(uow: Uow, *prizes: ReelPrize, links: int = 10, **user: int) -> None:
     """A player (`user`: columns such as game_tries), `links` videos and exactly these prizes.
     With only empty ones a win that all but never comes joins them: a spin nobody can win is
-    refused."""
+    refused. The game's caps and the fuse of the big prizes are off (`no_limits`): their own
+    tests set what they check."""
     if prizes and all(one.kind == "empty" for one in prizes):
         for one in prizes:
             one.weight = one.paid_weight = NEARLY_SURE
         prizes = (*prizes, prize("stars", 1))
     uow.add(User(id=USER, **user))
+    for key in (*LIMIT_KEYS.values(), BIG_STARS):
+        await uow.settings.set(key, "0")
     if links:
         await uow.videos.add_links(LINKS[:links])
     for one in prizes:
         uow.add(one)
+    await uow.commit()
+
+
+async def past(
+    uow: Uow,
+    kind: str = "empty",
+    amount: int = 0,
+    *,
+    cost: int = 0,
+    source: str = "bought",
+    at: datetime = NOW,
+    user_id: int = USER,
+) -> None:
+    """A spin made before, as the fund and the caps read it: its play and what it drew (UTC)."""
+    game = await uow.games.game_by_kind("reels")
+    assert game is not None
+    number = await count(uow, GamePlay)
+    play = GamePlay(
+        user_id=user_id,
+        game_id=game.id,
+        free=False,
+        source=source,
+        request_id=f"past-{number}",
+        result={},
+        created_at=at,
+    )
+    uow.add(play)
+    await uow.flush()
+    spin_row = ReelSpin(play_id=play.id, user_id=user_id, kind=kind, amount=amount, cost=cost)
+    spin_row.grid, spin_row.created_at = [], at
+    uow.add(spin_row)
     await uow.commit()
 
 

@@ -11,6 +11,7 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import admins
 from shop_bot.services.games.pay_out import SECTION, notify_refunded
+from shop_bot.services.games.withdraw import start_window
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
 
@@ -61,12 +62,24 @@ async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
     return panel(f"💸 Выплаты звёзд\n{heading}\n\n{body}", rows)
 
 
+async def _reopen(ctx: Ctx, user_id: int, now: datetime) -> None:
+    """The stars of a refused withdrawal are back, but its window was cleared with it. A player
+    without a key could not start another one and would never take them out: one starts now."""
+    user = await ctx.uow.users.get(user_id)
+    if user is not None:
+        await ctx.uow.refresh(user)
+        start_window(user, now)
+
+
 async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
-    payout = await ctx.uow.wallet.reject_payout(payout_id, utc_now(), refund=not ban)
+    now = utc_now()
+    payout = await ctx.uow.wallet.reject_payout(payout_id, now, refund=not ban)
     if payout is None:
         return "Эта выплата уже обработана другим админом."
     if ban and not await admins.is_admin(ctx.uow, ctx.config, payout.user_id):
         await ctx.uow.users.set_banned(payout.user_id, True)
+    if not ban:
+        await _reopen(ctx, payout.user_id, now)
     await ctx.uow.commit()
     if not ban:
         await notify_refunded(ctx.uow, ctx.bot, payout.user_id, payout.amount)

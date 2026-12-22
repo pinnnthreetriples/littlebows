@@ -44,12 +44,20 @@ DEFAULTS: dict[str, str] = {
     "first_paid_boost_pct": "180",  # their weights × this / 100
     "new_games_enabled": "0",  # the games Mini App for the players (games/new_game.py)
     "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
-    "reels_enabled": "0",  # «Барабаны» for the players (games/reels/spin.py)
+    "reels_enabled": "0",  # «Барабаны» for the players (games/reels/terms.py)
+    # its own limits (games/reels/limits.py), apart from the wheel's; 0 is no limit
+    "reels_week_stars_cap": "100",  # stars a player wins with free and won tries in 7 days
+    "reels_week_video_cap": "3",  # videos, the same
+    "reels_day_tries_cap": "3",  # tries, in a shop day
+    # its big prizes (games/reels/fund.py)
+    "reels_big_stars": "500",  # from this many stars a prize is big; 0: none is
+    "reels_fund_pct": "50",  # the share of the game's paid income its stars may come from
     "newbie_chests_price": "120",  # «open all» of the chests, in game stars
     "withdraw_days": "21",  # the stars withdrawal's window, in days (services/games/withdraw.py)
     "withdraw_min": "500",  # the least balance that can be withdrawn, in game stars
     "withdraw_require_deposit": "1",  # require at least one deposit/try purchase before withdrawal
     "withdraw_wager_x": "2",  # wagering multiplier (0: off, N: wager >= N * withdrawal)
+    "withdraw_wager_max": "0",  # the most stars that ever have to be played (0: no such bound)
     # the gifts for the stars spent in the games (services/games/gifts.py); a goal of 0: no such gift
     "gift_super_stars": "1000",
     "gift_super_videos": "50",

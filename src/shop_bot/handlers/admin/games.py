@@ -64,6 +64,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
+    rows.append([cb("🎰 Барабаны", adm("reels"))])  # it has prizes of its own (reels.py)
     waiting = await ctx.uow.wallet.payouts_waiting()
     rows.append([cb(f"💸 Выплаты звёзд: ждут {waiting}", adm("payouts"))])
     chest_line, chest_rows = await chests_block(ctx)

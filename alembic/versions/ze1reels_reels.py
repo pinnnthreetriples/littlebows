@@ -35,6 +35,7 @@ def upgrade() -> None:
         sa.Column("prize_id", sa.Integer(), nullable=True),
         sa.Column("kind", sa.String(length=16), nullable=False),
         sa.Column("amount", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("cost", sa.Integer(), server_default="0", nullable=False),
         sa.Column("grid", sa.JSON(), nullable=False),
         sa.Column(
             "created_at", sa.DateTime(), server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=False

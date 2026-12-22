@@ -28,6 +28,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.gifts import SETTINGS as GIFTS
+from shop_bot.services.games.reels.terms import check_terms
 from shop_bot.services.games.room import FREE_CAP, TOP_DEPOSIT, wheel
 from shop_bot.services.games.wallet import PACKS_KEY, packs
 from shop_bot.services.games.withdraw import DAYS_KEY, DAYS_MAX, MIN_KEY, MIN_MAX, limits
@@ -181,6 +182,7 @@ async def save_room_wheel(
     ones come), the price when it is given and changed, the packs and, when it is given, the
     withdrawal's (days, min), the big sectors' gate (check_gate) and the gifts (check_gifts)."""
     await check_live_rtp(uow, sectors=sectors, spin_price=price)
+    await check_terms(uow, sectors=sectors, price=price)
     await uow.wallet.set_sectors(sectors)
     if price is not None and price != await uow.settings.get_int(PRICE_KEY):
         await uow.settings.set(PRICE_KEY, str(price))

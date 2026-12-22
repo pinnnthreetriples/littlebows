@@ -46,10 +46,47 @@ def weight_of(prize: ReelPrize, source: str) -> int:
     return max((prize.paid_weight if source == BOUGHT else prize.weight) or 0, 0)
 
 
-def pick(prizes: Sequence[ReelPrize], source: str, rng: random.Random) -> ReelPrize | None:
-    """One prize, with probability weight / sum of weights. None when no win can come out for a
-    try of this `source`: the caller refuses the spin, so no try is spent on a certain loss."""
+def without(weights: Sequence[int], blocked: Collection[int], empty: int | None) -> list[int]:
+    """The weights with the prizes at the `blocked` positions taken out of the draw. What they
+    weighed goes to the prize at `empty`, so every other prize keeps exactly its chance: a limit
+    never makes anything else likelier. With no empty prize the others share it."""
+    drawn = [0 if i in blocked else weight for i, weight in enumerate(weights)]
+    if empty is not None:
+        drawn[empty] += sum(weights) - sum(drawn)
+    return drawn
+
+
+def _empty(prizes: Sequence[ReelPrize], weights: Sequence[int]) -> int | None:
+    """The position of an empty prize, one with a chance of its own if there is such."""
+    empty = [i for i, prize in enumerate(prizes) if prize.kind == EMPTY]
+    return next((i for i in empty if weights[i]), empty[0] if empty else None)
+
+
+def pick(
+    prizes: Sequence[ReelPrize],
+    source: str,
+    rng: random.Random,
+    *,
+    gone: Collection[ReelPrize] = (),
+    held: Collection[ReelPrize] = (),
+) -> ReelPrize | None:
+    """One prize, with probability weight / sum of weights; the chance of a blocked one goes to
+    the empty prize (`without`). `gone`: what cannot be honoured at all (sold out, nobody gives
+    it). `held`: what this player may not get now (limits.py, fund.py).
+
+    None means the caller refuses the spin and nothing is spent. That is when no win is left
+    that is not `gone`; when a bought try has every such win `held`, as a paid try is never
+    spent on a certain loss; and when there is nothing at all to draw. A free or won try whose
+    wins are all `held` still spins, onto the empty prize: as with the wheel, a player at a cap
+    plays on and the refusal does not tell what the limits are."""
     weights = [weight_of(prize, source) for prize in prizes]
-    if not any(w for w, prize in zip(weights, prizes, strict=True) if prize.kind != EMPTY):
+    wins = [
+        prize
+        for weight, prize in zip(weights, prizes, strict=True)
+        if weight and prize.kind != EMPTY and prize not in gone
+    ]
+    if not wins or (source == BOUGHT and all(prize in held for prize in wins)):
         return None
-    return rng.choices(prizes, weights)[0]
+    blocked = {i for i, prize in enumerate(prizes) if prize in gone or prize in held}
+    drawn = without(weights, blocked, _empty(prizes, weights))
+    return rng.choices(prizes, drawn)[0] if any(drawn) else None

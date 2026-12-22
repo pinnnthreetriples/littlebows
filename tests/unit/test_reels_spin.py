@@ -8,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.games import GamePlay
-from shop_bot.db.models.reels import ReelPrize
+from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.reels import ReelPrize, ReelSpin
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -235,3 +236,55 @@ async def test_the_wheel_does_not_answer_for_a_spin_of_the_reels(uow: Uow) -> No
     for game_id, request_id in ((wheel.id, "reels-request"), (reels.id, "another-request")):
         with pytest.raises(Notice, match="недоступна"):
             await play_module.play(uow, USER, game_id, request_id, NOW, tz=UTC, admin=True)
+
+
+async def _costs(uow: Uow) -> list[int]:
+    return list(await uow.session.scalars(select(ReelSpin.cost).order_by(ReelSpin.play_id)))
+
+
+def _pack(tries: int, stars: int) -> Invoice:
+    return Invoice(
+        user_id=USER,
+        kind="game_tries",
+        item=tries,
+        method="stars",
+        status="delivered",
+        cents=0,
+        stars=stars,
+    )
+
+
+async def test_the_cost_is_the_stars_paid_for_the_spin(uow: Uow) -> None:
+    await setup(uow, prize("empty", 0), game_stars=20, bonus_tries=1)
+    await uow.settings.set("game_try_price_stars", "7")
+    await uow.commit()
+    for request_id in "abc":
+        await run(uow, request_id, pay="stars")
+    assert await _costs(uow) == [0, 0, 7]
+
+
+async def test_a_bought_try_won_again_costs_nothing(uow: Uow) -> None:
+    await setup(uow, prize("tries", 1), game_tries=1)
+    uow.add(_pack(1, 10))
+    await uow.commit()
+    await run(uow, "free")  # wins a won try
+    await run(uow, "bonus")  # and that one another
+    await uow.users.take_try(USER, "bonus")
+    await uow.commit()
+    await run(uow, "bought")  # wins the bought try again
+    assert (await run(uow, "again")).source == "bought"
+    assert await _costs(uow) == [0, 0, 10, 0]
+
+
+async def test_the_costs_never_add_up_to_more_than_was_paid(uow: Uow) -> None:
+    """A pack's tries are not told apart: a try won while some are left takes one's price, and
+    the last one played then costs nothing."""
+    await setup(uow, prize("tries", 1), game_tries=2)
+    uow.add(_pack(2, 21))
+    await uow.commit()
+    await run(uow, "free")
+    await uow.users.take_try(USER, "bonus")
+    await uow.commit()
+    sources = [(await run(uow, request_id)).source for request_id in "abc"]
+    assert sources == ["bought"] * 3
+    assert await _costs(uow) == [0, 10, 11, 0]

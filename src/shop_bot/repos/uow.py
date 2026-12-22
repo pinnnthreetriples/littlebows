@@ -24,6 +24,7 @@ from shop_bot.repos.order_lists import OrderListRepo
 from shop_bot.repos.orders import OrderRepo
 from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
+from shop_bot.repos.reel_prizes import ReelPrizeRepo
 from shop_bot.repos.reels import ReelRepo
 from shop_bot.repos.repeat import RepeatRepo
 from shop_bot.repos.sale import SaleRepo
@@ -74,6 +75,7 @@ class Uow:
         self.one_off = OneOffRepo(session)
         self.games = GameRepo(session)
         self.reels = ReelRepo(session)
+        self.reel_prizes = ReelPrizeRepo(session)
         self.game_limits = GameLimitsRepo(session)
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)

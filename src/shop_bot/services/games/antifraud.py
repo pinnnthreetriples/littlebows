@@ -13,6 +13,8 @@ from shop_bot.services.i18n import mark, t
 DEPOSIT_KEY = "withdraw_require_deposit"
 WAGER_KEY = "withdraw_wager_x"
 WAGER_MAX = 20
+CAP_KEY = "withdraw_wager_max"  # not WAGER_MAX, which bounds the multiplier
+CAP_LIMIT = 10_000_000
 HIGH_RATIO = 5  # flag payouts larger than 5x lifetime deposits for manual review
 DEPOSIT_REQUIRED = mark("Для вывода нужно хотя бы одно пополнение или покупка попыток.")
 WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
@@ -58,6 +60,22 @@ async def gate_settings(uow: Uow) -> tuple[bool, int]:
     return require_deposit, wager_x
 
 
+async def wager_cap(uow: Uow) -> int:
+    """The most stars one payout ever asks to play (0: no bound); a broken value reads as the default."""
+    cap = int_of(CAP_KEY, await uow.settings.get(CAP_KEY))
+    return cap if 0 <= cap <= CAP_LIMIT else int(DEFAULTS[CAP_KEY])
+
+
+def required_wager(payouts: tuple[int, ...], amount: int, wager_x: int, cap: int) -> int:
+    """The stars a player must have played in all to take out `amount` after the `payouts` made.
+    Each payout asks `wager_x` times itself, at most `cap`, the earlier ones too: bounding only this
+    one would ask for a big payout in full at the next one, after it was let go for less. Splitting
+    a sum never asks for less, so the bound gives nothing to gain by it. The `cap` set now counts
+    for the earlier payouts too. Without a bound: (all taken out + amount) * wager_x."""
+    needs = (stars * wager_x for stars in (*payouts, amount))
+    return sum(min(need, cap) if cap else need for need in needs)
+
+
 async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     """Returns (need_deposit, wager_left) for a player planning to withdraw `amount` stars."""
     require_deposit, wager_x = await gate_settings(uow)
@@ -68,7 +86,7 @@ async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     wager_left = 0
     if wager_x > 0 and amount > 0:
         spin_price = await uow.settings.get_int("game_try_price_stars")
-        required = (act.withdrawn_stars + amount) * wager_x
+        required = required_wager(act.payouts, amount, wager_x, await wager_cap(uow))
         wager_left = max(required - act.wagered_stars(spin_price), 0)
     return need_deposit, wager_left
 

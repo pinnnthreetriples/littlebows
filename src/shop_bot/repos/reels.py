@@ -1,7 +1,9 @@
 """The prizes and the spins of «Барабаны» (db/models/reels.py), and what tells its plays from those
 of the games that share the common pool."""
 
-from sqlalchemy import ColumnElement, select
+from datetime import datetime
+
+from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
@@ -22,3 +24,36 @@ class ReelRepo:
 
     async def spin(self, play_id: int) -> ReelSpin | None:
         return await self.session.get(ReelSpin, play_id)
+
+    async def money(self) -> tuple[int, int]:
+        """(stars really paid for all the spins, stars all the spins won)."""
+        won = case((ReelSpin.kind == "stars", ReelSpin.amount), else_=0)
+        stmt = select(func.coalesce(func.sum(ReelSpin.cost), 0), func.coalesce(func.sum(won), 0))
+        paid, paid_out = (await self.session.execute(stmt)).one()
+        return int(paid), int(paid_out)
+
+    async def won(
+        self,
+        user_id: int,
+        sources: tuple[str, ...],
+        week_from: datetime,
+        day_from: datetime,
+    ) -> tuple[int, int, int]:
+        """(stars and videos won since `week_from`, tries won since `day_from`) by the user's
+        spins whose try was of one of `sources`."""
+
+        def total(kind: str, since: datetime) -> ColumnElement[int]:
+            counted = (ReelSpin.kind == kind) & (ReelSpin.created_at >= since)
+            return func.coalesce(func.sum(case((counted, ReelSpin.amount), else_=0)), 0)
+
+        stmt = (
+            select(total("stars", week_from), total("videos", week_from), total("tries", day_from))
+            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
+            .where(
+                ReelSpin.user_id == user_id,
+                ReelSpin.created_at >= min(week_from, day_from),
+                GamePlay.source.in_(sources),
+            )
+        )
+        stars, videos, tries = (await self.session.execute(stmt)).one()
+        return int(stars), int(videos), int(tries)
