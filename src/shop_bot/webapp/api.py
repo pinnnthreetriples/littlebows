@@ -40,6 +40,8 @@ from shop_bot.webapp.keys import (
     UOW,
     USER_ID,
 )
+from shop_bot.webapp.refusals import refusal
+from shop_bot.webapp.refused import counted
 from shop_bot.webapp.site_gate import telegram_only
 
 logger = logging.getLogger(__name__)
@@ -80,8 +82,7 @@ async def get_state(request: web.Request) -> web.Response:
     payload: dict[str, Any] = {**body, "admin": admin, "lang": current()}
     # the game's error reports are taken (webapp/tunnel.py): the page then starts Sentry once its home rests
     payload["reports"] = bool(config.sentry_game_dsn.strip())
-    # the game sends its analytics events (webapp/events.py) only when the server takes them
-    payload["events"] = analytics.on()
+    payload["events"] = True  # the game sends its events: webapp/events.py
     tg_only = await telegram_only(request)
     if tg_only is not None:
         payload["telegram_only"] = tg_only
@@ -207,6 +208,7 @@ async def _after_play(request: web.Request, game_id: int, result: PlayResult) ->
     await _prize_event(uow, user_id, game_id, result)
 
 
+@counted()
 async def post_play(request: web.Request) -> web.Response:
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
     game_id, tier_id = _int(body.get("game_id")), _int(body.get("tier_id"), nullable=True)
@@ -237,12 +239,8 @@ async def post_play(request: web.Request) -> web.Response:
             admin=request[IS_ADMIN],
             price=price,
         )
-    except PriceChanged as notice:  # the page reads the price again
-        return web.json_response({"error": "price_changed", "message": str(notice)}, status=409)
-    except NoTries as notice:  # the page offers to buy tries
-        return web.json_response({"error": "no_tries", "message": str(notice)}, status=400)
-    except NoStars as notice:  # the page offers to top up the stars
-        return web.json_response({"error": "no_stars", "message": str(notice)}, status=400)
+    except (PriceChanged, NoTries, NoStars) as notice:
+        return refusal(notice)
     if not result.replayed:
         await _after_play(request, game_id, result)
     body = await play_json(uow, result, new_game=new)

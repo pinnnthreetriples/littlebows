@@ -2,10 +2,11 @@
 N days, counted from what really happened (repos/economy.py), next to the plan the editor shows
 on its other tabs (economics.py).
 
-- `money`: the stars the players bought, spent on plays and on the three chests, won in the
-  room and took out; `return` is won / spent on plays (the return by turnover: the stars a
-  player wins and plays again are counted every time), `cash_out` is taken out / bought (what
-  really left). Both are None while there is nothing to divide by. `held` and `held_out` are the
+- `money`: the stars the players bought, spent on plays from the wallet and on the three chests,
+  won in the room and took out; `return` is `worth` / `paid`: what the bought tries gave back,
+  each video at what a key was to give then, by what was paid for those very tries, in a pack
+  too (repos/economy.py `bought`); `cash_out` is taken out / bought (what really left). Both are
+  None while there is nothing to divide by. `held` and `held_out` are the
   stars on the players' balances now, `waiting` the payouts that wait for the owner now.
 - `paid` and `free`: the plays on bought tries, and on free and won ones: how many, by how
   many players, what they gave, and `hit`: the share that gave anything.
@@ -49,6 +50,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
     eco = uow.economy
     moves = await eco.moves(span)
     bought, spent, won = moves.get("topup", 0), -moves.get("spin", 0), moves.get("win", 0)
+    back = await eco.bought(span)
     taken = await eco.paid_out(span)
     held, held_out = await eco.balances()
     payers = await eco.payers(span)
@@ -65,7 +67,9 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
             "spent": spent,
             "chests": -moves.get("chests", 0),
             "won": won,
-            "return": _share(won, spent),
+            "paid": back.paid,
+            "worth": back.worth,
+            "return": _share(back.worth, back.paid),
             "taken": taken,
             "cash_out": _share(taken, bought),
             "waiting": await eco.waiting(),

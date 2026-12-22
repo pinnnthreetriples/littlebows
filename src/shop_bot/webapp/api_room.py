@@ -22,6 +22,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
 from shop_bot.webapp.api import BAD_REQUEST, PAY_METHODS, REQUEST_ID, _int, _offer, body_of
 from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS, TASKS, UOW, USER_ID
+from shop_bot.webapp.refused import ROOM, counted
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +118,7 @@ def _later(request: web.Request, job: Coroutine[Any, Any, None]) -> None:
     task.add_done_callback(_report)
 
 
+@counted(ROOM)
 async def post_spin(request: web.Request) -> web.Response:
     """One spin of the star wheel for a key."""
     await _open(request)
@@ -128,7 +130,7 @@ async def post_spin(request: web.Request) -> web.Response:
     if known is None or known.user_id != user_id:  # a replay is answered, never throttled
         cooldown("web_room", user_id)
     try:
-        return web.json_response(await spin(uow, user_id, request_id))
+        return web.json_response(await spin(uow, user_id, request_id, admin=request[IS_ADMIN]))
     except NoKeys as notice:  # the page tells to sell a video for a key
         return web.json_response({"error": "no_keys", "message": str(notice)}, status=400)
 

@@ -1,15 +1,17 @@
-"""POST /api/events: the game's analytics events, checked here and sent on to PostHog (shop_bot/analytics.py).
+"""POST /api/events: the game's analytics events, checked here, sent on to PostHog (shop_bot/analytics.py)
+and, those of `STORED`, kept in our own database for the owner's report (services/games/report.py).
 
 The page sends batches: {"events": [{"name": "scene_view", "props": {"scene": "home"}, "ago": 1200}, ...]}.
 Only the events of SCHEMA pass, each with only its listed properties, each value checked (a word from a list,
 a whole number in a range, a yes/no, Telegram's version number): no value can carry text a person typed;
-anything else is dropped, never stored. `ago`
+anything else is dropped, never stored. `play` (`sapper_round`) is the play's number: it only finds the
+player's own play here and goes nowhere else. `ago`
 says how many ms before the batch the event happened (at most 10 min): the server's clock dates it, not the
 phone's. The player is the one the request signs in (api_guard: Telegram's sign-in; a site's session may not
 post, so the site's players send none), sent as his anonymous ID; the language is his.
 At most 25 events a batch and 8 KiB, 120 events a minute per player, 6 000 a minute in all: the rest is dropped
 (a batch with nothing left to take is answered 429).
-Off (404) while analytics is off: the page then sends nothing (/api/state says `events`)."""
+Without a PostHog key the events are only kept here. An admin's own are not kept."""
 
 import json
 import re
@@ -22,8 +24,10 @@ from typing import Any
 from aiohttp import web
 
 from shop_bot import analytics
+from shop_bot.db.models.play_stats import GameEvent
+from shop_bot.repos.uow import Uow
 from shop_bot.services.i18n import current
-from shop_bot.webapp.keys import USER_ID
+from shop_bot.webapp.keys import IS_ADMIN, UOW, USER_ID
 
 PATH = "/api/events"
 MAX_BYTES = 8 * 1024
@@ -66,6 +70,13 @@ def tg_version(v: Any) -> str | None:
     return v if isinstance(v, str) and TG_VERSION.fullmatch(v) else None
 
 
+HATS = re.compile(r"(?!.*(.).*\1)[0-8]{1,9}")  # the hats opened, in order: each once
+
+
+def hats(v: Any) -> str | None:
+    return v if isinstance(v, str) and HATS.fullmatch(v) else None
+
+
 QUALITY = one_of("ultra", "high", "low", "lite")
 PLATFORM = one_of(
     "android", "ios", "tdesktop", "macos", "weba", "webk", "web", "unigram", "unknown"
@@ -83,7 +94,12 @@ SCHEMA: dict[str, dict[str, Check]] = {
     "game_start": {"game": GAME, "paid": yes_no},
     "game_finish": {"game": GAME, "ms": MS, "prize": PRIZE},
     "game_abort": {"game": GAME, "ms": MS},
-    "short_open": {"what": one_of("stars", "tries", "keys"), "need": whole(0, 1_000_000)},
+    "sapper_round": {"hats": hats, "play": whole(1, 2**31), "done": yes_no},
+    "short_open": {
+        "what": one_of("stars", "tries", "keys"),
+        "need": whole(0, 1_000_000),
+        "scene": SCENE,
+    },
     "webgl_context_lost": {"scene": SCENE, "restored": yes_no},
     "perf_summary": {
         "scene": SCENE,
@@ -93,6 +109,11 @@ SCHEMA: dict[str, dict[str, Check]] = {
     },
     "dead_tap": {"scene": SCENE, "x": PERCENT, "y": PERCENT},
 }
+
+# What the owner's report counts: visits, the screens, the games finished and left, what was missing.
+STORED = frozenset(
+    {"game_ready", "scene_view", "game_start", "game_finish", "game_abort", "short_open"}
+)
 
 
 def clean(raw: Any) -> tuple[str, dict[str, analytics.Value], int] | None:
@@ -139,12 +160,23 @@ class Budget:
         return granted
 
 
+async def _keep(
+    uow: Uow, user_id: int, events: list[tuple[str, dict[str, analytics.Value], int]], now: datetime
+) -> None:
+    at = now.replace(tzinfo=None)  # as the database keeps it
+    for event, props, ago in events:
+        if event in STORED:
+            made = at - timedelta(milliseconds=ago)
+            uow.add(GameEvent(user_id=user_id, name=event, props=dict(props), created_at=made))
+        play, opened = props.get("play"), props.get("hats")
+        if isinstance(play, int) and isinstance(opened, str):
+            await uow.play_stats.hats(user_id, play, opened)
+
+
 BUDGET = web.AppKey("events_budget", Budget)
 
 
 async def post_events(request: web.Request) -> web.Response:
-    if not analytics.on():
-        raise web.HTTPNotFound
     if request.content_length is not None and request.content_length > MAX_BYTES:
         raise web.HTTPRequestEntityTooLarge(max_size=MAX_BYTES, actual_size=request.content_length)
     # the whole body (a chunked one too: aiohttp caps it at the app's client_max_size, 1 MiB)
@@ -165,12 +197,15 @@ async def post_events(request: web.Request) -> web.Response:
         raise web.HTTPTooManyRequests  # the page waits for its next batch
     now, lang = datetime.now(UTC), current()
     for event, props, ago in events[:granted]:
+        sent = {key: value for key, value in props.items() if key != "play"}
         analytics.capture(
             user_id,
             event,
-            {**props, "source": "game", "lang": lang},
+            {**sent, "source": "game", "lang": lang},
             at=now - timedelta(milliseconds=ago),
         )
+    if not request[IS_ADMIN]:
+        await _keep(request[UOW], user_id, events[:granted], now)
     return web.Response(status=204)
 
 

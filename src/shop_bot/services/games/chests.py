@@ -28,7 +28,7 @@ from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import chest_rest
+from shop_bot.services.games import chest_rest, journal
 from shop_bot.services.games.chest_rest import NO_STARS, NoStars
 from shop_bot.services.games.hold import HOLD_TIMEOUT, waiting
 from shop_bot.services.games.peek import addresses, on
@@ -136,6 +136,7 @@ async def _settle(
     sold = KEYS_FOR_SELL if outcome == SELL else 0
     play.deck_sold, play.deck_kept = sold, len(kept)
     chest.outcome, chest.chest, chest.settled_at = outcome, opened, now
+    await journal.chosen(uow, play.id, now, late=outcome == LATE)
     props = {"outcome": outcome, "kept": len(kept), "sold": sold}
     analytics.on_commit(uow, play.user_id, "chests_choice", props)  # sent once the caller commits
 
@@ -166,7 +167,7 @@ async def choose(
                 raise NoStars(t(NO_STARS))
             chest.paid = chest.price
         if action == SELL:
-            await uow.wallet.add_keys(user_id, KEYS_FOR_SELL)
+            await uow.wallet.add_keys(user_id, KEYS_FOR_SELL, play.id)
         await _settle(uow, play, chest, action, opened, now)
         await uow.commit()
         await uow.refresh(user)

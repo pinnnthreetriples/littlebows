@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.payout import PayoutCorrection
-from shop_bot.db.models.room import StarMove
+from shop_bot.db.models.play_stats import PlayStat
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
@@ -28,7 +28,7 @@ async def _week(
 ) -> tuple[int, int]:
     """A wheel that gives back half (a video of 5 plays in 10 % of them: the room pays 125 for a
     key, a play costs 25), and a week in which another player spent `spent` stars on `plays`
-    bought plays and won `won`. The player has stars for a play and no free try left."""
+    bought plays that gave back `won`: one video, a key then gave `won` stars. The player has stars for a play and no free try left."""
     game_id, tier_id = await open_game(maker, prizes=((0, 90), (1, 10)), links=10)
     at = utc_now() - timedelta(days=2)
     async with maker() as session:
@@ -39,22 +39,23 @@ async def _week(
         assert user is not None
         user.game_stars = 100
         uow.add(User(id=OTHER, first_name="Борис"))
-        uow.add(StarMove(user_id=OTHER, amount=-spent, kind="spin", created_at=at))
-        uow.add(StarMove(user_id=OTHER, amount=won, kind="win", created_at=at))
+        config = await uow.play_stats.config("pool", "the-week", {"plan": {"key": won}})
         for n in range(plays):
-            uow.add(
-                GamePlay(
-                    user_id=OTHER,
-                    game_id=game_id,
-                    free=False,
-                    request_id=f"week-play-{n}",
-                    source="bought",
-                    videos_count=0,
-                    tries_count=0,
-                    discount_pct=0,
-                    created_at=at,
-                )
+            row = GamePlay(
+                user_id=OTHER,
+                game_id=game_id,
+                free=False,
+                request_id=f"week-play-{n}",
+                source="bought",
+                videos_count=1 if n == 0 else 0,
+                tries_count=0,
+                discount_pct=0,
+                created_at=at,
             )
+            uow.add(row)
+            await uow.flush()
+            cost = spent // plays
+            uow.add(PlayStat(play_id=row.id, config_id=config, weights={}, cost=cost))
         await uow.settings.set("stoploss_min_plays", "4")
         await uow.commit()
     assert (await play(web, game_id, tier_id, "free-play-0001")).status == 200

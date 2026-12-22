@@ -7,9 +7,11 @@ from typing import Any
 
 import pytest
 from aiohttp.test_utils import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.anon import anon_id
+from shop_bot.db.models.play_stats import GameEvent
 from shop_bot.webapp import events
 from tests.analytics_capture import SALT, Recorder
 from tests.webapp.conftest import PLAYER, auth, open_game
@@ -25,8 +27,15 @@ async def post(web: TestClient, body: Any, headers: dict[str, str] | None = None
     return answer.status
 
 
-async def test_off_without_analytics(web: TestClient) -> None:
-    assert await post(web, batch({"name": "game_ready"})) == 404
+async def test_without_analytics_the_events_are_still_taken(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+    told = {"name": "short_open", "props": {"what": "keys", "need": 1, "scene": "room"}}
+    assert await post(web, batch(told, {"name": "dead_tap"})) == 204
+    async with sessionmaker() as session:
+        [kept] = await session.scalars(select(GameEvent))  # a dead tap is for PostHog only
+    assert (kept.user_id, kept.name, kept.props) == (PLAYER, "short_open", told["props"])
 
 
 async def test_a_listed_event_reaches_analytics_cleaned(
@@ -165,14 +174,12 @@ def test_the_budget_resets_every_minute_and_caps_the_total() -> None:
     assert budget.take(2, 1, now=62) == 0
 
 
-async def test_the_state_says_whether_events_are_taken(
-    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+async def test_the_state_says_the_events_are_taken(
+    web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await open_game(sessionmaker)
-    off = await (await web.get("/api/state", headers=auth())).json()
-    monkeypatch.setattr(events.analytics, "on", lambda: True)
-    on = await (await web.get("/api/state", headers=auth())).json()
-    assert (off["events"], on["events"]) == (False, True)
+    state = await (await web.get("/api/state", headers=auth())).json()
+    assert state["events"] is True  # with or without PostHog: our own report counts them
 
 
 async def test_telegrams_version_is_kept_as_a_number(

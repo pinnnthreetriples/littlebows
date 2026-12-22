@@ -94,5 +94,5 @@ test("not enough stars for a spin: the sheet's opening is counted with what is m
     await hide(page);
     return names(sent);
   }, { timeout: 15_000 }).toContain("short_open");
-  expect(find(sent, "short_open")!.props.what).toBe("stars");
+  expect(find(sent, "short_open")!.props).toMatchObject({ what: "stars", scene: "wheel" });
 });

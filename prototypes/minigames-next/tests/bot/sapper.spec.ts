@@ -52,6 +52,24 @@ test("a won game: one request, the hats in the server's order, the window with t
   expect(errs).toEqual([]);
 });
 
+test("the hats opened are told to the owner's statistics: at the end, and when the page goes away half-way", async ({ page }) => {
+  const told: unknown[] = [];
+  await start(page);
+  await mockServer(page, stateBody({ sapper: true, events: true }));
+  await page.route("**/api/events", async (r) => {
+    for (const e of JSON.parse(r.request().postData() ?? "{}").events) if (e.name === "sapper_round") told.push(e.props);
+    await r.fulfill({ status: 204 });
+  });
+  await page.route("**/api/play", (r) => json(r, mines([1, 3], { play_id: 77, videos: 0, held: false, cards: [], product_name: "Пусто", order_id: null })));
+  await enter(page);
+  await open(page, 4);
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  await expect.poll(() => told).toEqual([{ hats: "4", play: 77, done: false }]);
+  expect((await open(page, 8)).win).toBe(true);
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  await expect.poll(() => told).toEqual([{ hats: "4", play: 77, done: false }, { hats: "48", play: 77, done: true }]);
+});
+
 test("the bomb: the window «не повезло», the server learns it was shown", async ({ page }) => {
   const w = await start(page);
   await page.route("**/api/play", (r) => json(r, mines([1, 3], { videos: 0, held: false, cards: [], product_name: "Пусто", order_id: null })));

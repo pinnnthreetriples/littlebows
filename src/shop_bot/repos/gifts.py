@@ -23,10 +23,9 @@ class GiftRepo:
         await self.session.flush()
         return gift
 
-    async def spent(self, user_id: int) -> int:
-        """The stars the player's plays cost: the plays paid from the wallet, and the bought tries
-        already played, each at what it was bought for, the oldest first. Won tries are free: no
-        more tries count than were bought."""
+    async def _paid(self, user_id: int) -> tuple[int, list[tuple[int, int]], int]:
+        """(the stars of the plays paid from the wallet, the packs bought as (tries, stars), how
+        many plays were made on tries of packs or won ones)."""
         moves = await self.session.execute(
             select(func.coalesce(func.sum(-StarMove.amount), 0), func.count(StarMove.id)).where(
                 StarMove.user_id == user_id, StarMove.kind == "spin"
@@ -46,13 +45,29 @@ class GiftRepo:
         )
         bought = [(int(tries), int(cost)) for tries, cost in packs.all() if tries > 0]
         if not bought:
-            return int(stars)
+            return int(stars), [], 0
         plays = await self.session.scalar(
             select(func.count(GamePlay.id)).where(
                 GamePlay.user_id == user_id, GamePlay.source == "bought"
             )
         )
-        left, total = max(int(plays or 0) - int(paid_with_stars), 0), int(stars)
+        return int(stars), bought, max(int(plays or 0) - int(paid_with_stars), 0)
+
+    async def last_try(self, user_id: int) -> int:
+        """The stars paid for the pack's try the player's latest play took, by the same count as
+        `spent`; 0 when more tries were played than bought: it was a won one."""
+        _, bought, left = await self._paid(user_id)
+        for tries, cost in bought:
+            if 0 < left <= tries:
+                return cost * left // tries - cost * (left - 1) // tries
+            left -= tries
+        return 0
+
+    async def spent(self, user_id: int) -> int:
+        """The stars the player's plays cost: the plays paid from the wallet, and the bought tries
+        already played, each at what it was bought for, the oldest first. Won tries are free: no
+        more tries count than were bought."""
+        total, bought, left = await self._paid(user_id)
         for tries, cost in bought:
             used = min(tries, left)
             total += cost * used // tries

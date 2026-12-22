@@ -26,6 +26,8 @@ export interface TurnHost {
   afford(): boolean;
   ask(): Promise<SapperPlay>;
   say(line: Line): void;
+  /** the hat has been opened (the owner's statistics) */
+  opened?(h: Spot): void;
   /** nothing to pay with; the server did not give a game */
   broke(): void;
   failed(e: unknown): void;
@@ -88,6 +90,7 @@ export class Turns<H extends Spot> {
     const hush = this.round.pair;
     if (hush) this.host.say("last");
     const o = this.round.open();
+    this.host.opened?.(h);
     await this.field.open(h, o, hush);
     if (!o.last) return this.host.say(this.round.pair ? "pair" : "start");
     if (!o.bomb) this.host.say("won");

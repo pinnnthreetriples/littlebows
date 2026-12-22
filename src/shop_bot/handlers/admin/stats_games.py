@@ -102,6 +102,7 @@ async def _list(found: Listing, look: BtnSpec) -> Rendered:
     buttons: Rows = [
         *pager(lambda n: found.call("list", n), where),
         *pairs(filters),
+        [cb("📈 Отчёт по игре", adm("st_rep"))],
         [cb("⬅️ Назад", adm("stats", value=found.period))],
     ]
     return panel(text, buttons)

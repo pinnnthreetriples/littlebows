@@ -68,6 +68,8 @@ export function buildMoney(width: number, host: Host): Tab {
       c.put(infoRow(rw, tk("editor.moneySpent"), num(m.spent)));
       c.put(infoRow(rw, tk("editor.moneyChests"), num(m.chests)));
       c.put(infoRow(rw, tk("editor.moneyWon"), num(m.won)));
+      c.put(infoRow(rw, tk("editor.moneyCost"), num(m.paid)));
+      c.put(infoRow(rw, tk("editor.moneyWorth"), num(m.worth)));
       c.put(infoRow(rw, tk("editor.moneyReturn"), share(m.return)));
     }, { hint: tk("editor.hintMoneyStars") });
     page.group(col, tk("editor.moneyOut"), (c, rw) => {

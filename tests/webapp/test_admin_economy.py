@@ -90,7 +90,9 @@ async def test_the_week_is_counted_from_what_happened(
         "spent": 100,
         "chests": 40,
         "won": 150,
-        "return": 1.5,
+        "paid": 0,
+        "worth": 0,
+        "return": None,  # these plays were made before their records
         "taken": 500,
         "cash_out": 500 / 300,
         "waiting": 700,

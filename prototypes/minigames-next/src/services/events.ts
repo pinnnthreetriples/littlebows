@@ -126,13 +126,19 @@ export function gameEnded(game: Game, prize: string): void {
   }
 }
 
+/** «Сапёр»: the hats opened, in order («481»: places 0…8), of the server's play; `done`: the last one was among them. The
+ *  server keeps the longest story of a play, so it may be told twice (the page hidden, then the end). */
+export function hatsOpened(hats: string, play: number | undefined, done: boolean): void {
+  if (hats && play !== undefined) track("sapper_round", { hats, play, done });
+}
+
 const shortAt: Record<string, number> = {};
-/** «не хватает» opened: what is missing and how many of it (the same one again at once counts once). */
+/** «не хватает» opened: what is missing, how many of it and on which screen (the same one again at once counts once). */
 export function shortOpened(what: "stars" | "tries" | "keys", need: number): void {
   const now = performance.now();
   if (now - (shortAt[what] ?? -Infinity) < SHORT_GAP_MS) return;
   shortAt[what] = now;
-  track("short_open", { what, need });
+  track("short_open", { what, need, scene: here });
 }
 
 /** A play begun and left unfinished (the player went away from it). */

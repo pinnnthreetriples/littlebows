@@ -12,6 +12,7 @@ from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.economy import EconomyRepo
 from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
+from shop_bot.repos.game_report import GameReportRepo
 from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.gifts import GiftRepo
@@ -22,9 +23,11 @@ from shop_bot.repos.one_off import OneOffRepo
 from shop_bot.repos.order_card import OrderCardRepo
 from shop_bot.repos.order_lists import OrderListRepo
 from shop_bot.repos.orders import OrderRepo
+from shop_bot.repos.play_stats import PlayStatsRepo
 from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.repeat import RepeatRepo
+from shop_bot.repos.room_report import RoomReportRepo
 from shop_bot.repos.sale import SaleRepo
 from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
@@ -76,6 +79,9 @@ class Uow:
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)
         self.sale = SaleRepo(session)
+        self.game_report = GameReportRepo(session)
+        self.room_report = RoomReportRepo(session)
+        self.play_stats = PlayStatsRepo(session)
         self.wallet = WalletRepo(session, on_move=self._star_moved)
         self.gifts = GiftRepo(session)
         self.game_streak = GameStreakRepo(session)

@@ -5,12 +5,13 @@ naive UTC, as the database keeps them."""
 
 from dataclasses import dataclass
 
-from sqlalchemy import case, distinct, func, literal, select
+from sqlalchemy import Float, case, cast, distinct, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.payout import PayoutCorrection
+from shop_bot.db.models.play_stats import GameConfig, PlayStat
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.span import Span
@@ -39,6 +40,15 @@ class Payers:
     all: int = 0
     new: int = 0
     repeat: int = 0
+
+
+@dataclass(frozen=True)
+class Bought:
+    """The plays on bought tries: how many, the stars paid for them, what they gave back in stars."""
+
+    plays: int = 0
+    paid: int = 0
+    worth: int = 0
 
 
 class EconomyRepo:
@@ -77,6 +87,29 @@ class EconomyRepo:
             select(func.count(distinct(GamePlay.user_id))).where(*where)
         )
         return Plays(sum(found.values()), int(players or 0), *(found.get(p, 0) for p in PRIZES))
+
+    async def bought(self, span: Span) -> Bought:
+        """What the bought tries cost and gave back, by the records of the plays (journal.py): each
+        try at what was paid for it, each video at what a key was to give then. The admins' plays and
+        those made before the records are not in it."""
+        key = cast(func.json_extract(GameConfig.data, "$.plan.key"), Float)
+        stmt = (
+            select(
+                func.count(),
+                func.coalesce(func.sum(PlayStat.cost), 0),
+                func.coalesce(func.sum(GamePlay.videos_count * key), 0),
+            )
+            .select_from(GamePlay)
+            .join(PlayStat, PlayStat.play_id == GamePlay.id)
+            .join(GameConfig, GameConfig.id == PlayStat.config_id)
+            .where(
+                GamePlay.source == BOUGHT,
+                PlayStat.admin.is_(False),
+                *span.bounds(GamePlay.created_at),
+            )
+        )
+        plays, cost, worth = (await self.session.execute(stmt)).one()
+        return Bought(int(plays), int(cost), round(worth))
 
     async def room(self, span: Span) -> tuple[int, int]:
         """The room's spins and the stars they gave."""

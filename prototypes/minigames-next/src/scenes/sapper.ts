@@ -28,7 +28,7 @@ import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
-import { gameEnded, gameLeft, gameStarted } from "../services/events";
+import { flush, gameEnded, gameLeft, gameStarted, hatsOpened } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant } from "../services/api";
 import { applyWin, chooseSale, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
@@ -112,6 +112,8 @@ class Sapper implements Scene {
   private rulesMade: (() => void) | null = null;
   /** the «не хватает звёзд» sheet's steps are still to be put in `warm` (its pictures are on their way) */
   private warmDue = false;
+  /** the hats of the game under way, by their places, in the order they were opened */
+  private hats = "";
   /** the prize of the game under way is counted in and its window was shown */
   private settled = false;
   private built = false;
@@ -158,6 +160,7 @@ class Sapper implements Scene {
     this.turns = new Turns<Hat>(this.board, {
       can: () => !this.win && !this.deck && !this.rulesDue && !this.coach?.holds && !navBusy() && top()?.id === ID,
       afford: () => nextSpin() !== "none", ask: this.ask, say: (l) => this.said(l),
+      opened: (h) => void (this.hats += this.board.hats.indexOf(h as Hat)),
       broke: () => void openAlmost(getWallet().price), failed: (e) => this.failed(e),
       over: (p) => this.finish(p), late: (p) => {
         // the answer came after the player left: the play was begun and left
@@ -188,6 +191,8 @@ class Sapper implements Scene {
     this.stops.push(() => document.removeEventListener("visibilitychange", back), () => removeEventListener("pointerdown", this.stir), tgOn("activated", back));
     setRest(this.still);
     this.stops.push(() => setRest(null));
+    addEventListener("pagehide", this.gone);
+    this.stops.push(() => removeEventListener("pagehide", this.gone));
     probeHook("sapper", () => this.report());
     this.stops.push(() => probeHook("sapper", null));
     this.stir();
@@ -243,6 +248,7 @@ class Sapper implements Scene {
     const p = this.turns.play;
     if (p && !this.settled) {
       gameLeft("sapper");
+      this.tell(p, false);
       this.settle(p);
     }
     return null;
@@ -346,12 +352,24 @@ class Sapper implements Scene {
   private ask = async (): Promise<SapperPlay> => {
     this.settled = false;
     const p = await sapperPlay();
+    this.hats = "";
     if (p.result.play) gameStarted("sapper", p.result.paid);
     markIntroDone(); // whoever has played does not need the tutorial
     void acquire("win", ID, undefined, true).then(() => {
       if (!this.left) this.ahead = winAhead(this.winInfo(p), this.winFit().s);
     }, () => undefined); // the window asks for it again and says what is wrong
     return p;
+  };
+  /** The owner's statistics learn which hats were opened. */
+  private tell(p: SapperPlay, done: boolean): void {
+    hatsOpened(this.hats, p.result.play?.play_id, done);
+  }
+  /** The page goes away in the middle of a game: what was opened so far. */
+  private gone = (): void => {
+    const p = this.turns.play;
+    if (!p || this.settled) return;
+    this.tell(p, false);
+    flush();
   };
   /** The prize is counted in, the server learns it was shown. */
   private settle(p: SapperPlay): void {
@@ -412,6 +430,7 @@ class Sapper implements Scene {
     await acquire("win", ID, undefined, true);
     applyWin(p.result);
     this.settled = true;
+    this.tell(p, true);
     gameEnded("sapper", p.bomb ? "bomb" : p.result.prize.kind);
     this.ahead = [];
     const f = this.winFit();

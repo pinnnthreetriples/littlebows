@@ -117,6 +117,8 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
         await expire_sales(uow, utc_now())
         await send_reminders(uow, bot, config)
         await send_withdraw_notices(uow, bot, config)
+        await uow.play_stats.forget_events(utc_now())
+        await uow.commit()
         await start_repeats(uow, bot, maker, config)
 
 

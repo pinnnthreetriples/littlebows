@@ -30,7 +30,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount import grant
-from shop_bot.services.games import chests, first_paid, sale, sapper, stoploss
+from shop_bot.services.games import chests, first_paid, journal, sale, sapper, stoploss
 from shop_bot.services.games.award import give_videos, sold_out
 from shop_bot.services.games.daily import day_of
 from shop_bot.services.games.hold import HOLD_TIMEOUT
@@ -90,6 +90,7 @@ class _Spent:
     at: datetime  # UTC, as created_at is stored
     paid: StarMove | None = None  # the game stars the play cost: its ledger row, ref set at settle
     deck: bool = False  # the videos are held for the player's choice
+    drawn: journal.Drawn | None = None  # the odds of this very draw, for the owner's statistics
 
 
 @dataclass(frozen=True)
@@ -228,7 +229,8 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
     elif not free and await uow.users.take_try(user.id, source) != source:
         raise NoTries(t(NO_TRIES))
     spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc, paid)
-    spent = replace(spent, deck=request.deck)
+    drawn = journal.Drawn(pool.drawable, odds.weights, tier.id, request.admin)
+    spent = replace(spent, deck=request.deck, drawn=drawn)
     return await _settle(uow, user, draw, request.request_id, spent, step)
 
 
@@ -279,6 +281,8 @@ async def _settle(
     await uow.flush()
     if spent.paid is not None:
         spent.paid.ref = row.id
+    if spent.drawn is not None:
+        await journal.played(uow, row, spent.drawn)
     if trio:
         await chests.hold(uow, row)
     if row.discount_pct > 0:

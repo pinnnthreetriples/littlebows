@@ -5,6 +5,7 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
+from shop_bot.db.models.play_stats import GameKey
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.stats import refunded
@@ -80,7 +81,9 @@ class WalletRepo:
             return 0, amount
         return taken, amount - taken
 
-    async def add_keys(self, user_id: int, count: int) -> None:
+    async def add_keys(self, user_id: int, count: int, play_id: int | None = None) -> None:
+        """`play_id`: the play whose videos were sold for them, kept with each key."""
+        self.session.add_all(GameKey(user_id=user_id, play_id=play_id) for _ in range(count))
         await self.session.execute(
             update(User)
             .where(User.id == user_id)

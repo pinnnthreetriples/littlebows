@@ -18,6 +18,7 @@ from shop_bot import analytics
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.games import journal
 from shop_bot.services.i18n import mark, t
 
 _RNG = secrets.SystemRandom()
@@ -72,10 +73,15 @@ async def _body(uow: Uow, spin: RoomSpin) -> dict[str, int]:
 
 
 async def spin(
-    uow: Uow, user_id: int, request_id: str, rng: random.Random | None = None
+    uow: Uow,
+    user_id: int,
+    request_id: str,
+    rng: random.Random | None = None,
+    *,
+    admin: bool = False,
 ) -> dict[str, int]:
     """One spin for one key; a repeated `request_id` returns the spin it made and charges
-    nothing. Commits."""
+    nothing. `admin`: the owner's own spin, left out of the statistics. Commits."""
     try:
         await uow.video_starter.lock(user_id)
         known = await uow.wallet.spin_by_request(request_id)
@@ -91,6 +97,8 @@ async def spin(
         made = await uow.wallet.add_spin(
             RoomSpin(user_id=user_id, request_id=request_id, prize_id=prize_id, stars=stars)
         )
+        limited = weights != [weight for *_, weight in sectors]
+        await journal.room_spun(uow, made, limited=limited, admin=admin)
         if stars > 0:
             await uow.wallet.change(user_id, stars, "win", made.id)
         analytics.on_commit(uow, user_id, "room_spin", {"stars": stars})  # one key spent

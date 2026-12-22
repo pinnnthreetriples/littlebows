@@ -67,8 +67,10 @@ describe("the turns", () => {
     return { log, hs, host, o, turns: new Turns(field, host), release: () => open?.() };
   }
   it("asks once a game, holds the breath over a pair, ends with the window", async () => {
-    const t = table([video, video, tries, video]);
+    const opened: number[] = [];
+    const t = table([video, video, tries, video], { opened: (h) => void opened.push(t.hs.indexOf(h)) });
     for (const i of [4, 0, 8, 2]) await t.turns.tap(t.hs[i]);
+    expect(opened).toEqual([4, 0, 8, 2]);
     expect(t.host.ask).toHaveBeenCalledTimes(1);
     expect(t.log).toEqual(["pick 4", "open 4", "say start", "pick 0", "open 0", "say pair", "pick 8", "say last", "open 8 hush", "say pair", "pick 2", "say last", "open 2 hush", "say won", "over"]);
     expect(t.turns.play).toBeNull();

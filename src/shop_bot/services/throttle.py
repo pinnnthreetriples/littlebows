@@ -8,6 +8,11 @@ from shop_bot.services.i18n import mark, t
 COOLDOWN_SECONDS = 3.0
 TOO_OFTEN = mark("Слишком часто. Подожди пару секунд и нажми ещё раз.")
 
+
+class TooOften(Notice):
+    """The same action again too soon."""
+
+
 _last_call: dict[tuple[str, int], float] = {}
 _failures: dict[tuple[str, int], tuple[int, float]] = {}
 
@@ -17,7 +22,7 @@ def cooldown(action: str, user_id: int) -> None:
     now = time.monotonic()
     last = _last_call.get((action, user_id))
     if last is not None and now - last < COOLDOWN_SECONDS:
-        raise Notice(t(TOO_OFTEN))
+        raise TooOften(t(TOO_OFTEN))
     _last_call[(action, user_id)] = now
 
 
