@@ -78,6 +78,7 @@ test("the room tells the server it was opened; «ОКНО ОТКРЫТО» only 
   await home(page);
   await go(page, "room");
   await expect.poll(() => shows(page, /^ОКНО ОТКРЫТО$/), { timeout: 20_000 }).toBe(true);
+  await tapText(page, /^ПОЕХАЛИ$/);
   await expect.poll(() => shows(page, /^ОКНО ОТКРЫТО$/), { timeout: 20_000 }).toBe(false);
   expect(w.count("/api/room/enter")).toBe(1);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
