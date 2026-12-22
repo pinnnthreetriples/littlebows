@@ -45,7 +45,7 @@ export const homeLook = {
   layout: {
     barMidY: 24, avX: 25, avW: 50,
     ticker: { midY: 18, lampX: 3 },
-    offer: { tag: { x: 30, y: 9 } },
+    offer: { tag: { x: 30, y: 9.5 } },
     haloRef: 390, haloK: 1.3,
     burstSize: 1040,
   },

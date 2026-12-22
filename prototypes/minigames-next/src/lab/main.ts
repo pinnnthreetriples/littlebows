@@ -38,8 +38,7 @@ import { WheelView } from "../games/wheel/view";
 import { chipIcon, ValueChip } from "../ui/pixi/chip";
 import { Bar, glintMark, pill, PriceTag, smallButton, taggedLamp, tickSmall } from "../screens/sheets/parts";
 import { Price, StarLine } from "../ui/pixi/starLine";
-import { PlateLine, type NoticeKind, type NoticeText } from "../ui/pixi/plateLine";
-import { shortText } from "../screens/sheets/flows";
+import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";
 import { notice } from "../ui/notice";
 import { DigitClock } from "../ui/pixi/clock";
 import { Stopwatch } from "../ui/pixi/stopwatch";
@@ -478,8 +477,8 @@ async function main(): Promise<void> {
     card.rotation = -v * 0.12;
   });
   // the plates of the short messages: a tap drops one from the top as in the game
-  const said: [NoticeKind, NoticeText][] = [
-    ["short", shortText(177)], ["stars", tr("topup.paid")], ["tries", tr("shop.paid")], ["wait", tr("topup.cryptoLater")],
+  const said: [NoticeKind, string][] = [
+    ["stars", tr("topup.paid")], ["tries", tr("shop.paid")], ["wait", tr("topup.cryptoLater")],
     ["net", tr("net.error")], ["alert", tr("trio.restGone")], ["soon", tr("home.soon")], ["done", "Сохранено"],
   ];
   const plates = said.map(([kind, text]) => {

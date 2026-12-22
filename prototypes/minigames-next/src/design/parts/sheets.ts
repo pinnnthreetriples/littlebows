@@ -221,9 +221,10 @@ export const sheetsLook = {
     /** the note (`top`: clear of the ribbon's ends, which hang over a wide first line) and, `between` under it, the line
      *  of what bought stars are for */
     note: { top: 12, gap: 16, between: 6 },
-    /** the plate «Не хватает 177 ★» in place of the notes: over it, under it, when its star pops */
-    short: { top: 14, gap: 22, at: 0.3 },
     packs: { cols: 2, gapX: 6, gapY: 14, padX: 4, padBottom: 6, h: 40, star: 22 },
+    /** a screen too low for the whole sheet (its ribbon and cross stood over the top at 320 × 480): the first note goes, the
+     *  honest line stays; the room over it and under it, and the rows closer (40 + 8: each still 48 to the finger) */
+    low: { top: 0, gap: 10, gapY: 8 },
     /** the picked amount: it pops from this size back to its own; the soft light under it */
     on: { pop: 1.07, glow: "green5", glowAlpha: 0.55, glowK: 1.3, duration: time.medium2 },
     tick: { size: 22, right: 8, y: 4, duration: time.medium3 },
