@@ -22,8 +22,8 @@ class Ribbon extends Mesh<MeshGeometry> {
   constructor(private readonly phase: number, private readonly side: 1 | -1) {
     const n = V.tiles, uvs = new Float32Array(n * 8), idx = new Uint32Array(n * 6); // not-look: four corners, two triangles a tile
     for (let i = 0, k = 0; i < n; i++) {
-      const v = i * 4;
-      uvs.set([0, 0, 1, 0, 1, 1, 0, 1], v * 2);
+      const v = i * 4, l = (i % V.cut) / V.cut, r = l + 1 / V.cut; // not-look: a tile shows one `cut` of the picture's length
+      uvs.set([l, 0, r, 0, r, 1, l, 1], v * 2);
       for (const c of [v, v + 1, v + 2, v, v + 2, v + 3]) idx[k++] = c;
     }
     const geometry = new MeshGeometry({ positions: new Float32Array(n * 8), uvs, indices: idx }); // not-look: as above
@@ -323,17 +323,17 @@ export class Premiere {
   private premiere(x: number, y: number): void {
     this.bang(x, y, 1);
     this.h.card.peek.play();
-    this.smoke(x, y, O.smoke.n, O.smoke.v);
+    this.smoke(x, y, O.smoke);
     this.glitter(x, y, O.stars);
     burst(this.h.sparks, x, y, O.sparks);
   }
   /** thick puffs thrown out in a ring */
-  private smoke(x: number, y: number, n: number, speed: number): void {
+  private smoke(x: number, y: number, { n, v: speed, r }: { n: number; v: number; r: number }): void {
     const M = P.smoke, e = this.h.flakes;
     for (let i = 0, all = scaled(n); i < all; i++) {
       const a = ((i + Math.random()) / all) * TAU, v = speed * (0.35 + Math.random()); // not-look: a share of the look's speed
       e.add({
-        art: `rl_vd_smoke${i % 4}` as ArtName, x: x + Math.cos(a) * M.r, y: y + Math.sin(a) * M.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vr: (Math.random() - 0.5) * M.turn,
+        art: `rl_vd_smoke${i % 4}` as ArtName, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - M.up, g: M.g, drag: M.drag, vr: (Math.random() - 0.5) * M.turn,
         size: lerp(M.size, M.sizeMax, Math.random()) * this.fit, life: M.life * (0.5 + Math.random() / 2), grow: M.grow, alpha: M.alpha, fade: M.fade, tint: M.colors[i % M.colors.length],
       });
     }
@@ -461,7 +461,7 @@ export class Premiere {
     this.seam.alpha = whirl;
     if (this.gone(G.poof)) {
       this.bang(x, y, 1);
-      this.smoke(x, y, G.smoke.n, G.smoke.v);
+      this.smoke(x, y, G.smoke);
       this.glitter(x, y, G.stars);
       burst(this.h.sparks, x, y, G.sparks);
     }

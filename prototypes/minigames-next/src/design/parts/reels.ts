@@ -27,7 +27,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_beam: [128, 256],
-  rl_vd_frame: [489, 498], rl_vd_iris: [900, 900], rl_vd_blade: [380, 460], rl_vd_reel: [330, 330], rl_vd_strip: [96, 128], rl_vd_burst: [560, 560], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
+  rl_vd_frame: [489, 498], rl_vd_iris: [900, 900], rl_vd_blade: [380, 460], rl_vd_reel: [330, 330], rl_vd_strip: [277, 128], rl_vd_burst: [560, 560], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -286,13 +286,13 @@ export const reelsLook = {
       lens: { n: 8, k: 1, from: 0.2, riseS: 0.62, turn: 3.6, charge: 2.2, fling: 1.4, blade: { ox: 30, oy: 60, px: 97, py: 284, swing: 1.05, small: 0.5, out: 0.06 }, seam: { tint: 0xffc860, from: 0.8, to: 3.4, a: 0.7, beat: 5 } },
       /** it strains against its blades, harder each time */
       beat: { n: 3, every: 0.26, s: 0.24, open: 0.13, more: 0.07, swell: 0.35, shiver: 7, hz: 70, sparks: { n: 9, size: 0.7, v: 620 } },
-      open: { s: 0.42, blades: 0.5, grow: 3, breath: 0.14, breathS: 0.1, smoke: { n: 14, v: 1150 }, stars: 34, sparks: { n: 40, size: 1.1, v: 1000 } },
+      open: { s: 0.42, blades: 0.5, grow: 3, breath: 0.14, breathS: 0.1, smoke: { n: 14, v: 1000, r: 330 }, stars: 34, sparks: { n: 40, size: 1.1, v: 1000 } },
       /** the video in its full glory */
       hero: { from: 0.12, k: 2, s: 0.5, over: 2.1, turns: 1, turnS: 0.62, breath: 0.018, hz: 6, sway: 0.022, swayHz: 2.6, dip: -0.16, up: 40, lightS: 0.2,
         title: { w: 900, k: 1.5, y: 575, at: 0.36, s: 0.3, from: 2.2, over: 2.4, sparks: { n: 16, size: 0.8, v: 380 } } },
-      ribbon: { tiles: 26, reach: 980, h: 128, amp: 250, slope: 330, waves: 5.2, flow: 2.2, twists: 3.4, turn: 1.5, thin: 0.3, calm: 0.25, shift: 2.4, s: 0.7 },
+      ribbon: { tiles: 40, cut: 4, reach: 980, h: 128, amp: 200, slope: 720, waves: 5.2, flow: 2.2, twists: 3.4, turn: 1.5, thin: 0.3, calm: 0.25, shift: 2.4, s: 0.7 },
       flash: { tint: 0xffd890, a: 0.6, s: 0.26 }, flare: { from: 0.6, to: 4.6, s: 0.5, turn: 0.5 }, hoop: { from: 0.3, to: 4.6, s: 0.5, lag: 0.12, a: 0.95 }, shake: { y: 30, s: 0.5, beat: 9 },
-      smoke: { r: 50, up: 60, g: -70, drag: 3.2, turn: 1.6, size: 300, sizeMax: 560, life: 1.7, grow: 0.8, alpha: 0.8, fade: 1.3, colors: [0xffffff, 0xe2d2ff, 0xfff0d6] },
+      smoke: { up: 60, g: -70, drag: 3.2, turn: 1.6, size: 300, sizeMax: 560, life: 1.7, grow: 0.8, alpha: 0.8, fade: 1.3, colors: [0xffffff, 0xe2d2ff, 0xfff0d6] },
       glitter: { arts: ["rl_star", "rl_star", "rl_gear_g"], v: 1100, up: 420, g: 620, drag: 1.7, flip: 5, flipMax: 13, sway: 60, size: 26, sizeMax: 62, life: 2.3, fade: 2 },
       keep: { rollS: 0.5, x: 430, up: 60, turns: 2, k: 0.25, reelAt: 0.3, reelS: 0.34, reelK: 1.1, over: 2.2, ribbonAt: 0.34, band: 0.62, bandK: 0.75, beat: 0.04, beatHz: 40, spin: 7, pullS: 0.16, pull: 110, goAt: 1.02, goS: 0.44, toX: -260, arc: 240, bow: 1.1, drop: -160, end: 0.7, end2: 1.65,
         power: 0.4, stars: 12, sparks: { n: 16, size: 0.9, v: 460 }, trail: { n: 3, size: 0.9, v: 160, r: 40 } },
@@ -300,7 +300,7 @@ export const reelsLook = {
         shards: { n: 14, arts: ["rl_star", "rl_gear_g", "rl_star", "rl_gear_c", "rb_star"], r: 330, near: 0.62, outS: 0.3, hold: 0.08, inS: 0.36, turn: 2.4, swirl: 2.6, flat: 0.8, k: 1, spin: 7 },
         key: 1.75, bornS: 0.36, over: 2.6, tilt: -2.4, sway: 0.09, swayHz: 9, light: 1.5, flyAt: 2, flyS: 0.44, toX: 583, toY: 280, arc: 170, end: 0.3, whirl: 6.283, stay: 0.55, trail: { n: 2, size: 0.8, v: 130, r: 24 }, land: { n: 18, size: 0.9, v: 380 } },
       gone: { comeS: 0.4, from: 2.6, k: 0.78, turn: 2.6, breath: 0.08, small: 0.72, turns: 1, shutAt: 0.36, shutS: 0.2, clack: { n: 14, size: 0.7, v: 420 }, whirlAt: 0.68, spin: 9.4, last: 0.04, point: 1.2, seam: 1, seamEnd: 2.4, poof: 1.3,
-        smoke: { n: 34, v: 1000 }, stars: 30, sparks: { n: 26, size: 0.9, v: 700 }, stay: 0.5, liftS: 0.7 },
+        smoke: { n: 24, v: 1050, r: 50 }, stars: 30, sparks: { n: 26, size: 0.9, v: 700 }, stay: 0.5, liftS: 0.7 },
     },
     bang: { n: 14, size: 0.8, v: 280 },
   },
