@@ -7,7 +7,7 @@
 // when it is an earlier choice than the tap (a repeat). Places: trioLayout.ts; pieces: trioParts.ts; look: parts/trio.ts.
 import gsap from "gsap";
 import { Container } from "pixi.js";
-import { onFrame } from "../../core/loop";
+import { onFrame, setWaiting } from "../../core/loop";
 import { probeHook } from "../../core/probe";
 import { haptic } from "../../core/telegram";
 import { trioLook } from "../../design/parts/trio";
@@ -100,6 +100,8 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
 
     // ---- the choice ----
     let busy = false, decided = false, wantAll = false, last: ChestAnswer | null = null;
+    // until the choice is made the chests only wait (loops and tweens; an opening chest moves by its own clock)
+    const stopWaiting = setWaiting(() => !decided && fx.count === 0);
     const offWallet = onWallet((w) => {
       // the stars of a top-up arrived while «open all» waited for them: the purchase goes on
       if (wantAll && !decided && w.stars >= info.price) void act("all", null);
@@ -304,6 +306,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       if (closed) return;
       closed = true;
       offFrame();
+      stopWaiting();
       offWallet();
       probeHook("trio", null);
       skipRest();

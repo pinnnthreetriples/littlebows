@@ -3,15 +3,16 @@
 // and the podium under the card with its own bulbs and light. `back` goes behind the cards, `floor` right under them.
 // Time based: update(t) each frame (the bulbs' chase, the beams' sway, the podium's light), no tweens of its own.
 import gsap from "gsap";
-import { Container, Graphics, Sprite } from "pixi.js";
+import { Container, Graphics, Sprite, type TextureSource } from "pixi.js";
 import { ease, palette } from "../../design/tokens";
 import { deckLook } from "../../design/parts/deck";
 import { D2R, TAU } from "../../fx/curves";
 import { glow, fadeFoot, spotPool } from "../../fx/textures";
 import { spotlightLook as SL } from "../../design/parts/spotlight";
-import { tex } from "../../core/assets";
+import { tex, warm } from "../../core/assets";
 import { Frame } from "../../ui/pixi/frames";
-import { pic } from "../../ui/pixi/kit";
+import { skipWhenClear } from "../../ui/pixi/clear";
+import { pic, sourcesOf } from "../../ui/pixi/kit";
 import { Sticker } from "../../ui/pixi/sticker";
 
 const S = deckLook.stage, B = S.bulbs, U = deckLook.motion.unit;
@@ -157,6 +158,12 @@ export class Scenery {
     order(archBulbs, B.arch.step, B.arch.period);
     order(podBulbs, B.podium.step, B.podium.period);
     this.back.alpha = this.floor.alpha = 0;
+    // the whole stage waits clear until the deal: not drawn then, its pictures on the GPU from the start all the same
+    const sources = new Set<TextureSource>();
+    for (const c of [this.back, this.floor]) sourcesOf(c, sources);
+    warm([...sources]);
+    skipWhenClear(this.back);
+    skipWhenClear(this.floor);
   }
 
   /** a bulb at (x, y), socket size d; `key` orders the chase */

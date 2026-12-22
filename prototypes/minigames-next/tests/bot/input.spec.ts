@@ -1,6 +1,6 @@
 // Fingers and tiles (contract C6, rows "pointercancel … during a deck swipe" and "«Кости» / «Сапёр» tiles").
 import { test, expect, type Page } from "@playwright/test";
-import { home, installTelegram, json, mockServer, openGame, playBody, stateBody, tapText, texts, toasts } from "./tg";
+import { home, installTelegram, json, mockServer, openGame, playBody, settle, stateBody, tapText, texts, toasts } from "./tg";
 
 /** the facing card of the deck on a 390×844 screen (as tests/e2e/deck.spec.ts) */
 const CARD = { x: 195, y: 425 };
@@ -57,6 +57,9 @@ for (const side of ["free", "spent", "off"] as const) {
     await mockServer(page, stateBody({ sideGames: side }));
     await openGame(page);
     await home(page);
+    // the tiles come in after the top of the home: between the two the page holds still with no tile on it (CI 2026-12-22)
+    await expect.poll(async () => (await texts(page)).filter((t) => ["КОСТИ", "САПЁР"].includes(t.text)).length, { timeout: 15_000, message: "both tiles are on the stage" }).toBe(2);
+    await settle(page);
     const all = await texts(page);
     for (const name of ["КОСТИ", "САПЁР"]) {
       const title = all.find((t) => t.text === name);

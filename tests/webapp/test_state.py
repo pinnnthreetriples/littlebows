@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 
 import pytest
@@ -198,3 +199,10 @@ async def test_an_empty_prize_is_listed_as_empty_and_worth_nothing(
     assert (empty["videos"], empty["name"], empty["price_cents"]) == (0, "Пусто", 0)
     assert (two["videos"], two["name"], two["price_cents"]) == (2, "2 видео", 200)
     assert empty["rarity"] == 0 and two["rarity"] == 3
+
+
+@pytest.mark.usefixtures("new_game_on")
+async def test_a_new_players_first_requests_may_come_together(web: TestClient) -> None:
+    paths = ("/api/state", "/api/wallet/history", "/api/plays/last")
+    answers = await asyncio.gather(*(web.get(path, headers=auth(777_001)) for path in paths))
+    assert [a.status for a in answers] == [200, 200, 200]
