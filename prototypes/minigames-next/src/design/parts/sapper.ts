@@ -105,8 +105,8 @@ export const sapperLook = {
     /** the finger's place: the whole cell; a hat taken already shakes its head, not oftener than this */
     again: 0.14,
   },
-  /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number */
-  prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 11, minW: 40 } },
+  /** the prize over the hat: its icon, how high over the mouth it stands, the plate with its number (`letters`: how much bigger than a tag's) */
+  prize: { size: 60, over: 56, below: 10, plate: { x: 27, y: -30, h: 26, pad: 8, minW: 40, letters: 1.14 } },
   /** the nests under the field: one for every hat a play may open */
   nests: { n: 5, y: 781, step: 66, size: 58, hole: { r: 18, color: "ink6", alpha: 0.82 }, icon: 34, up: 5, ring: 66, plate: { y: 24 } },
 
@@ -189,9 +189,11 @@ export const sapperLook = {
    * the nest shows it. The next hat may be picked when it leaves the middle; `hurry`: a tap made before that plays the rest faster.
    */
   show: {
-    make: 0.25, at: 0.6, center: { x: 195, y: 408, k: 3 }, foot: { y: 33, k: 0.8 }, shade: 0.7, shadeIn: 0.32, shadeOut: 0.42, hurry: 1.7,
-    come: { time: 0.4, up: 0.16, lift: 16, over: 1.16, settle: 0.12, lean: 13, motes: 7 },
-    hit: 1.12, hold: [0.42, 0.42, 0.55], stars: [20, 24, 40], out: 0.2,
+    make: 0.25, at: 0.6, center: { x: 195, y: 408, k: 3 }, foot: { y: 33, k: 0.8 }, shade: 0.7, shadeIn: 0.55, shadeOut: 0.6, hurry: 1.7,
+    come: { time: 0.62, up: 0.24, lift: 14, over: 1.07, settle: 0.18, lean: 9, motes: 9 },
+    hit: 1.36, hold: [0.95, 0.95, 1.1], stars: [20, 24, 40], out: 0.3,
+    /** while it stands there it still comes nearer, slowly: never a stopped picture */
+    near: { at: 0.05, k: 1.07 },
     core: { size: 340, color: "gold6", before: 0.06, end: 0.5, track: [[0, 0, { alpha: 0, k: 0.3 }], [0, 0.12, { alpha: 1, k: 1.15 }, out], [0.12, 0.3, { alpha: 0.7, k: 1 }, wave]] as Track },
     /** two fans of light turning against each other; `both`: the quality's ray level over which the second is drawn */
     fans: {
@@ -200,34 +202,34 @@ export const sapperLook = {
     },
     rings: { size: 175, step: 0.07, track: [[0, 0, { alpha: 1, k: 0.5 }], [0, 0.4, { alpha: 0, k: 2.1 }, out]] as Track },
     /** the hit: the prize gives and springs back, its plate jumps */
-    punch: [[0, 0.05, { sx: 1.13, sy: 0.88 }, out], [0.05, 0.34, { sx: 1, sy: 1 }, ease.spring]] as Track,
-    plate: [[0.04, 0.08, { k: 1.1 }, out], [0.12, 0.28, { k: 0.8 }, "back.out(2.6)"]] as Track,
-    wind: { time: 0.1, lift: 16, k: 1.06, deg: 5 }, dive: { time: 0.36, deg: 20, motes: 7 },
+    punch: [[0, 0.09, { sx: 1.08, sy: 0.93 }, out], [0.09, 0.55, { sx: 1, sy: 1 }, ease.spring]] as Track,
+    plate: [[0.04, 0.12, { k: 0.98 }, out], [0.16, 0.4, { k: 0.8 }, "back.out(1.8)"]] as Track,
+    wind: { time: 0.22, lift: 14, k: 1.1, deg: 4 }, dive: { time: 0.56, deg: 14, motes: 9 },
     still: { at: 0.55, time: 0.15, hold: 0.45 },
   },
   /** the prizes' own motions, from the moment they leave the hat (games/sapper/figure.ts); each ends as its flat icon */
   figure: {
     /** the clapper opens wide and claps: at these moments */
     clap: {
-      wide: [[0, 0.3, { deg: -34 }, out]] as Track, at: [0.56, 0.98],
+      wide: [[0, 0.3, { deg: -34 }, out]] as Track, at: [0.56, 1.22],
       stick: [[-0.16, 0.12, { deg: -46 }, out], [0, 0.04, { deg: 19 }, "power4.in"], [0.075, 0.07, { deg: -15 }, out], [0.145, 0.4, { deg: 0 }, "elastic.out(1,.35)"]] as Track,
       body: [[0, 0.04, { sx: 1.03, sy: 0.92 }, out], [0.075, 0.3, { sx: 1, sy: 1 }, "back.out(3)"]] as Track,
       flash: { size: 44, at: 0.03, track: [[0, 0, { alpha: 0.4, k: 0.4, deg: 0 }], [0, 0.07, { alpha: 1, k: 1.1, deg: 30 }, out], [0.07, 0.13, { alpha: 0, k: 0.5, deg: 60 }, "power1.in"]] as Track },
     },
     /** three of them open like a fan, then clap one after another in the middle of the screen */
-    fan: { from: { deg: 0.12, x: 0.1, y: 0.1 }, open: 0.46, ease: "back.out(1.5)", wide: [[0, 0.3, { deg: -14 }, out]] as Track, at: [0.98, 1.12, 1.05] },
+    fan: { from: { deg: 0.12, x: 0.1, y: 0.1 }, open: 0.46, ease: "back.out(1.5)", wide: [[0, 0.3, { deg: -14 }, out]] as Track, at: [1.22, 1.4, 1.31] },
     /** the ticket spins round, its arrow with it, and once more in the middle of the screen */
     ticket: {
-      spin: [[0.02, 0, { roll: 0 }], [0.02, 0.9, { roll: 720 }, sharp], [0.96, 0.5, { roll: 1080 }, out]] as Track, arrow: [[0.02, 0.9, { deg: -1080 }, sharp], [0.96, 0.5, { deg: -1440 }, out]] as Track,
+      spin: [[0.02, 0, { roll: 0 }], [0.02, 0.9, { roll: 720 }, sharp], [1.16, 0.75, { roll: 1080 }, out]] as Track, arrow: [[0.02, 0.9, { deg: -1080 }, sharp], [1.16, 0.75, { deg: -1440 }, out]] as Track,
       size: [[0.02, 0, { k: 0.92 }], [0.02, 0.4, { k: 1.06 }, wave], [0.42, 0.5, { k: 1 }, ease.inOut]] as Track,
     },
     /** the tag swings on its cord, is kicked once more in the middle of the screen and comes to rest; the cord goes */
     tag: {
-      swing: [[0, 0.04, { deg: 28 }, out], [0.04, 0.2, { deg: 28 }], [0.24, 0.24, { deg: -19 }, wave], [0.48, 0.24, { deg: 12 }, wave], [0.72, 0.22, { deg: -7 }, wave], [0.96, 0.1, { deg: 11 }, out], [1.06, 0.18, { deg: -8 }, wave], [1.24, 0.14, { deg: 3.5 }, wave], [1.38, 0.12, { deg: 0 }, wave]] as Track,
-      number: [[0.24, 0.24, { deg: 4.2 }, wave], [0.48, 0.24, { deg: -2.6 }, wave], [0.72, 0.22, { deg: 1.5 }, wave], [0.96, 0.1, { deg: -5 }, out], [1.06, 0.18, { deg: 3 }, wave], [1.24, 0.26, { deg: 0 }, wave]] as Track,
+      swing: [[0, 0.04, { deg: 28 }, out], [0.04, 0.2, { deg: 28 }], [0.24, 0.24, { deg: -19 }, wave], [0.48, 0.24, { deg: 12 }, wave], [0.72, 0.24, { deg: -7 }, wave], [0.96, 0.24, { deg: 4 }, wave], [1.2, 0.16, { deg: 10 }, out], [1.36, 0.26, { deg: -7 }, wave], [1.62, 0.24, { deg: 3.5 }, wave], [1.86, 0.22, { deg: 0 }, wave]] as Track,
+      number: [[0.24, 0.24, { deg: 4.2 }, wave], [0.48, 0.24, { deg: -2.6 }, wave], [0.72, 0.24, { deg: 1.5 }, wave], [0.96, 0.24, { deg: -1 }, wave], [1.2, 0.16, { deg: -4 }, out], [1.36, 0.26, { deg: 2.4 }, wave], [1.62, 0.4, { deg: 0 }, wave]] as Track,
       cord: [[0.46, 0.3, { alpha: 0 }, into]] as Track,
     },
-    glint: { size: 22, x: { ticket: -8, tag: 6, flat: -8 }, y: { ticket: -12, tag: -4, flat: -10 }, at: { ticket: [0.9], tag: [0.5, 1.02], flat: [0.45, 1, 1.24] }, track: [[0, 0, { alpha: 0, k: 0.3, deg: 0 }], [0, 0.14, { alpha: 1, k: 1.1, deg: 40 }, out], [0.14, 0.2, { alpha: 0, k: 0.3, deg: 90 }, "power1.in"]] as Track },
+    glint: { size: 22, x: { ticket: -8, tag: 6, flat: -8 }, y: { ticket: -12, tag: -4, flat: -10 }, at: { ticket: [0.9, 1.75], tag: [0.5, 1.3, 1.75], flat: [0.45, 1.24, 1.6] }, track: [[0, 0, { alpha: 0, k: 0.3, deg: 0 }], [0, 0.14, { alpha: 1, k: 1.1, deg: 40 }, out], [0.14, 0.2, { alpha: 0, k: 0.3, deg: 90 }, "power1.in"]] as Track },
   },
   /** the smoke of a bomb flies to its nest: up by `lift`, then down into it; `land`: a prize comes down into its nest */
   toNest: { time: 0.55, up: 0.2, down: 0.35, lift: 48, k: 0.62, deg: 22, trail: 4, pop: [[0, 0, { k: 0.1, deg: -18, alpha: 1 }], [0, 0.34, { k: 1, deg: 0 }, "back.out(2.6)"]] as Track, land: [[0, 0, { alpha: 1, sx: 1.32, sy: 0.7 }], [0, 0.32, { sx: 1, sy: 1 }, "back.out(3)"]] as Track, ring: [[0, 0, { alpha: 1 }], [0, 0.45, { alpha: 0 }, out]] as Track, nest: [[0, 0.1, { k: 1.18 }, out], [0.1, 0.3, { k: 1 }, "back.out(3)"]] as Track, sparks: 5 },

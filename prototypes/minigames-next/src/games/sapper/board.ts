@@ -16,7 +16,7 @@ import { Frame } from "./lamps";
 import { Nests } from "./nests";
 import { Opened, OVER } from "./opened";
 import { Body, glint, move, Part, play } from "./parts";
-import { flatOf, warmPlate } from "./prize";
+import { flatOf, warmPlates } from "./prize";
 import type { Opening } from "./round";
 import { Show } from "./show";
 import { Wand } from "./wand";
@@ -97,7 +97,7 @@ export class Board {
   ready(): Show {
     if (!this.show) {
       this.showLayer.addChild((this.show = new Show(this.f)));
-      warmPlate();
+      warmPlates(this.host.shown());
     }
     return this.show;
   }

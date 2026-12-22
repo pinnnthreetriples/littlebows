@@ -57,17 +57,17 @@ export class Show extends Container {
     move(tl, h, at, F.time, { dx }, ease.wave);
     move(tl, h, at, F.up, { dy: up }, ease.out);
     move(tl, h, at + F.up, F.time - F.up, { dy }, ease.wave);
-    move(tl, h, at, F.time, { k: C.k * F.over }, ease.inOut);
+    move(tl, h, at, F.time, { k: C.k * F.over }, ease.wave);
     move(tl, h, at + F.time, F.settle, { k: C.k }, ease.wave);
     move(tl, h, at, F.time / 2, { deg: side * F.lean }, ease.wave);
-    move(tl, h, at + F.time / 2, F.time / 2 + F.settle, { deg: 0 }, ease.pop);
+    move(tl, h, at + F.time / 2, F.time / 2 + F.settle, { deg: 0 }, ease.wave);
     move(tl, z.plate ?? undefined, at + F.up, F.time - F.up, { dx: -L.prize.plate.x, dy: S.foot.y - L.prize.plate.y, k: S.foot.k }, ease.wave);
     this.trail(tl, at, F.time, F.motes);
   }
 
   /** the middle: the burst behind it, stars, its plate jumps */
   private moment(tl: gsap.core.Timeline, z: PrizeView, f: Flight, leave: number): void {
-    const at = S.hit, end = leave + S.wind.time, n = Math.min(f.same, S.stars.length) - 1;
+    const at = S.hit, near = at + S.near.at, end = leave + S.wind.time, n = Math.min(f.same, S.stars.length) - 1;
     tl.call(() => {
       this.back.visible = true;
       // the weak phones draw one fan, the others two that turn against each other
@@ -83,6 +83,7 @@ export class Show extends Container {
     });
     this.rings.forEach((r, i) => play(tl, r, S.rings.track, at + i * S.rings.step));
     play(tl, z, S.punch, at);
+    move(tl, this.hero, near, leave - near, { k: C.k * S.near.k }, ease.wave);
     play(tl, z.plate ?? undefined, S.plate, at);
     tl.call(() => {
       haptic(n === S.stars.length - 1 ? "big" : "tap");
@@ -95,13 +96,13 @@ export class Show extends Container {
   private dive(tl: gsap.core.Timeline, z: PrizeView, f: Flight, leave: number): void {
     const h = this.hero, W = S.wind, D = S.dive, at = leave + W.time, k = L.nests.icon / L.prize.size, dx = f.to.x - f.from.x, dy = f.to.y - f.from.y;
     const side = Math.sign(f.to.x - C.x) || 1, mid = C.y - f.from.y;
-    move(tl, h, leave, W.time, { dy: mid - W.lift, k: C.k * W.k, deg: -side * W.deg }, ease.out);
+    move(tl, h, leave, W.time, { dy: mid - W.lift, k: C.k * W.k, deg: -side * W.deg }, ease.wave);
     move(tl, h, at, D.time, { dx }, ease.wave);
-    move(tl, h, at, D.time, { dy, k }, ease.in);
+    move(tl, h, at, D.time, { dy, k }, ease.inOut);
     move(tl, h, at, D.time / 2, { deg: side * D.deg }, ease.wave);
     move(tl, h, at + D.time / 2, D.time / 2, { deg: 0 }, ease.wave);
     const P = L.nests.plate, O = L.prize.plate;
-    move(tl, z.plate ?? undefined, at, D.time, { dy: P.y / k - O.y, k: 1 / k }, ease.in);
+    move(tl, z.plate ?? undefined, at, D.time, { dy: P.y / k - O.y, k: 1 / k }, ease.inOut);
     this.trail(tl, at, D.time, D.motes);
   }
   private trail(tl: gsap.core.Timeline, at: number, time: number, n: number): void {
