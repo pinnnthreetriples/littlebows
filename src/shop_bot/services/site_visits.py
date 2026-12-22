@@ -11,9 +11,11 @@ Now on the site: the accounts with the page open (its websocket) or whose page a
 the last NOW_SECONDS, in memory only."""
 
 import hashlib
+import ipaddress
 import logging
 import secrets
 import time
+from collections import Counter
 from datetime import date, datetime, tzinfo
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -23,7 +25,17 @@ from shop_bot.repos.uow import Uow
 
 logger = logging.getLogger(__name__)
 MAX_VISITORS = 200_000  # hashes a day: past it a flood of made-up browsers is not counted
+MAX_PER_NETWORK = 1_000  # browsers a day from one address: a carrier's is shared by many people
 NOW_SECONDS = 15 * 60
+
+
+def _network(address: str) -> str:
+    """An IPv4 address, or the /64 of an IPv6 one, which one machine has all of."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    return address if ip.version == 4 else str(ipaddress.ip_network(f"{ip}/64", strict=False))
 
 
 class Visitors:
@@ -33,16 +45,22 @@ class Visitors:
         self._day: date | None = None
         self._salt = b""
         self._seen: set[bytes] = set()
+        self._networks: Counter[bytes] = Counter()
+
+    def _hash(self, text: str) -> bytes:
+        return hashlib.sha256(self._salt + text.encode("utf-8", "replace")).digest()[:16]
 
     def first_today(self, day: date, address: str, agent: str) -> bool:
         """True the first time this browser comes on this day."""
         if day != self._day:
             self._day, self._salt, self._seen = day, secrets.token_bytes(32), set()
+            self._networks.clear()
         if len(self._seen) >= MAX_VISITORS:
             return False
-        key = hashlib.sha256(self._salt + f"{address}\n{agent}".encode()).digest()[:16]
-        if key in self._seen:
+        key, network = self._hash(f"{address}\n{agent}"), self._hash(_network(address))
+        if key in self._seen or self._networks[network] >= MAX_PER_NETWORK:
             return False
+        self._networks[network] += 1
         self._seen.add(key)
         return True
 
