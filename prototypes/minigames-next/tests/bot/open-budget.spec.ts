@@ -96,6 +96,9 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await tapText(page, /^САПЁР$/);
     await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
     await play(page);
+    // the field goes on making its next window («не хватает звёзд»), a small piece a frame: one made in the frame before the tap is sent in
+    // the frame of the opening, and it is not this window's
+    await madeAhead(page);
     const alone = await draws(page);
     await markAtOpening(page);
     await tapLabel(page, "help");

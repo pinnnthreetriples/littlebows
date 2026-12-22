@@ -2,7 +2,7 @@
 // "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h",
 // "setHeaderColor on a client < 6.9").
 import { test, expect } from "@playwright/test";
-import { UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
@@ -40,6 +40,25 @@ test("normal start: Telegram's loader gives way to the loading screen, only our 
   expect.soft([...scene], "one file of the curtain and one of the portal").toHaveLength(2);
   await expect(page.locator("#lb-boot")).toHaveCount(0);
 });
+
+// The page's first script asks for the start's pictures before the game runs (src/boot/loader.js). A file it names and the
+// game does not ask, or the other way round, is downloaded for nothing: every file must be asked by both (the routes
+// here switch the browser's cache off, so both show).
+for (const q of ["high", "lite"])
+  test(`the pictures asked before the game runs are the ones the game asks (${q})`, async ({ page }) => {
+    const w = watch(page);
+    await installTelegram(page);
+    await mockServer(page);
+    await page.goto(`next/${QUERY}&q=${q}${HASH}`);
+    await home(page);
+    const asked = new Map<string, number>();
+    for (const r of w.all) {
+      const file = /\/assets\/((?:core|home|wheel)\/.+)$/.exec(new URL(r.url()).pathname)?.[1];
+      if (file) asked.set(file, (asked.get(file) ?? 0) + 1);
+    }
+    expect(asked.size).toBeGreaterThan(10);
+    expect([...asked].filter(([, n]) => n < 2)).toEqual([]);
+  });
 
 test("/api/state unreachable: «no connection» screen, then it recovers by itself when the server answers", async ({ page }) => {
   let down = true;

@@ -6,6 +6,7 @@
 import { RenderTexture, type Container } from "pixi.js";
 import { app } from "./app";
 import { fullPace, onFrame } from "./loop";
+import { activeScene, navBusy } from "./nav";
 
 export type Step = () => void;
 /** what one frame gives to work ahead, ms: a step that began is finished, so the steps themselves must be small */
@@ -29,14 +30,15 @@ export function runAhead(q: Step[], ms = SLICE): boolean {
 
 const resting: Step[] = [];
 let hooked = false;
-/** Steps for the frames in which the screen rests (drawn at the idle pace: nobody touches it and nothing decisive moves): `fill` puts
- *  them into the queue it is given (a step may put its next ones there too). */
+/** Steps for the frames in which the home rests (drawn at the idle pace: nobody touches it and nothing decisive moves): `fill` puts
+ *  them into the queue it is given (a step may put its next ones there too). On another screen they wait: a player quick to enter
+ *  «Сапёр» had the rest of them made under its «КАК ИГРАТЬ» (CI 2026-12-22). */
 export function aheadAtRest(fill: (q: Step[]) => void): void {
   fill(resting);
   if (hooked) return;
   hooked = true;
   onFrame(() => {
-    if (resting.length && !fullPace()) runAhead(resting);
+    if (resting.length && !fullPace() && !navBusy() && activeScene()?.id === "home") runAhead(resting);
   });
 }
 
