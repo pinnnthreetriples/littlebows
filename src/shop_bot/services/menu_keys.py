@@ -38,6 +38,7 @@ MENU_NOTE = mark("⌨️ Меню — кнопками внизу.")
 STALE = 24 * 60 * 60  # seconds
 PER_TICK = 20
 _checked: set[int] = set()  # chats `restore` is done with until the next start of the bot
+_failed: set[int] = set()  # chats a passing failure stopped `restore` at once already
 
 
 def opens_screen(button: object) -> bool:
@@ -64,6 +65,29 @@ async def missing(uow: Uow, user_id: int) -> bool:
     return (age is None or age > STALE) and await has_language(uow, user_id)
 
 
+async def _give(uow: Uow, bot: Bot, user_id: int, lang: str | None) -> bool:
+    """Sends one client the keys. False when Telegram failed in passing: stop for this tick."""
+    with using(lang or BASE):
+        text, keys = t(MENU_NOTE), await menu_keyboard(uow)
+    try:
+        note = await bot.send_message(user_id, text, reply_markup=keys, disable_notification=True)
+    except TelegramRetryAfter:
+        return False
+    except (TelegramNetworkError, TelegramServerError):
+        if user_id in _failed:  # its second time: it must not hold up the rest for good
+            _checked.add(user_id)
+        _failed.add(user_id)
+        return False
+    except TelegramForbiddenError:
+        await uow.users.mark_blocked([user_id])
+        await uow.commit()
+    except TelegramAPIError as error:
+        logger.info("Menu for %s not sent: %s", user_id, error)
+    else:
+        await carry_menu(bot, user_id, note.message_id)
+    return True
+
+
 async def restore(uow: Uow, bot: Bot, config: Settings) -> None:
     """The keys for clients who have none, at most PER_TICK a tick, without a sound."""
     skip = {*await admins.all_ids(uow, config), *_checked}
@@ -75,19 +99,6 @@ async def restore(uow: Uow, bot: Bot, config: Settings) -> None:
             return
         if await SLOTS.menu(user_id) is None:
             sent += 1
-            with using(lang or BASE):
-                text, keys = t(MENU_NOTE), await menu_keyboard(uow)
-            try:
-                note = await bot.send_message(
-                    user_id, text, reply_markup=keys, disable_notification=True
-                )
-            except (TelegramRetryAfter, TelegramNetworkError, TelegramServerError):
-                return  # this one and the rest wait for the next tick
-            except TelegramForbiddenError:
-                await uow.users.mark_blocked([user_id])
-                await uow.commit()
-            except TelegramAPIError as error:
-                logger.info("Menu for %s not sent: %s", user_id, error)
-            else:
-                await carry_menu(bot, user_id, note.message_id)
+            if not await _give(uow, bot, user_id, lang):
+                return
         _checked.add(user_id)

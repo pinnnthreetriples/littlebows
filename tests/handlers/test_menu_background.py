@@ -25,8 +25,10 @@ from tests.handlers.menu_helpers import KEYS, lose_menu, menu_messages
 @pytest.fixture(autouse=True)
 def _nobody_checked() -> Iterator[None]:
     menu_keys._checked.clear()
+    menu_keys._failed.clear()
     yield
     menu_keys._checked.clear()
+    menu_keys._failed.clear()
 
 
 async def _restore(maker: async_sessionmaker, bot: Bot, config: Settings) -> None:
@@ -115,6 +117,9 @@ async def test_a_passing_failure_stops_the_tick_and_is_tried_again(
     assert tried == [USER_ID]
     await _restore(sessionmaker, bot, config)
     assert tried == [USER_ID, USER_ID]
+    await _restore(sessionmaker, bot, config)
+    slowed = isinstance(error, TelegramRetryAfter)  # says nothing about the chat itself
+    assert tried[-1] == (USER_ID if slowed else USER_ID + 1)  # the next one gets its turn
 
 
 async def test_the_tick_writes_only_to_clients_in_their_language(
