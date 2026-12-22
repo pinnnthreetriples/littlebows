@@ -121,7 +121,9 @@ function letterFont(family: string[], weight: string, size: number): string {
   const name = `lb ${family[0]} ${weight} ${size} @${textRes}`;
   if (!fontNames.has(name)) {
     fontNames.add(name);
-    const font = BitmapFontManager.install({ name, style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding });
+    // only the digits ahead (a counter shows them all in turn): Pixi's default is the whole Latin alphabet too, every pair of it
+    // measured (8000 measurements a page), and most pages never show a letter of it
+    const font = BitmapFontManager.install({ name, chars: "0123456789 ", style: { fontFamily: family, fontWeight: weight as "800", fontSize: size, fill: palette.white }, resolution: textRes, padding: uiLook.kit.fontPadding });
     const dyn = font as unknown as { ensureCharacters?: (c: string) => void; _currentChars?: string[] };
     dyn.ensureCharacters?.(" ");
     font.chars[GLUE] = font.chars[" "];
