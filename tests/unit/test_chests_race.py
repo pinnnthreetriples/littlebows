@@ -1,5 +1,5 @@
-"""The newbie's chests settle once however many taps arrive at the same moment (a file database:
-the in-memory one shares one connection and cannot show a race)."""
+"""The newbie's chests settle once however many taps arrive at the same moment (`filedb`:
+the production engine with the demo catalog)."""
 
 import asyncio
 from datetime import UTC
