@@ -239,8 +239,11 @@ async function main(): Promise<void> {
   anims.push((t) => pbar.tick(t));
   y = row(board, y, "Прогресс: Bar листов", [pbar], 12, 30);
   const more = new MoreCards();
+  more.cards.forEach((c, i) => {
+    c.there = true;
+    c.show({ kind: c.kind, goal: [1000, 3000][i], count: 50, state: "save", url: null }, 640);
+  });
   more.layout(W - 32);
-  more.setStars(40);
   anims.push((t) => more.cards.forEach((c) => c.update(t)));
   y = row(board, y, "Прогресс: карточки дома (СУПЕР-ПРИЗ · ПОЛНЫЙ ДОСТУП)", [more], 0, 300);
 
