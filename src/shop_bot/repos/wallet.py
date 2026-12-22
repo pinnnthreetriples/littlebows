@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.stats import refunded
 
 # Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
 # a withdrawal takes from them and never from the stars to play with.
@@ -155,6 +156,7 @@ class WalletRepo:
             Invoice.user_id == user_id,
             Invoice.status == "delivered",
             Invoice.method.in_(("stars", "cryptobot")),
+            ~refunded(),
         )
         return int(await self.session.scalar(stmt) or 0)
 

@@ -9,14 +9,16 @@ import { grid, palette, rgba } from "../../design/tokens";
 import { homeLook } from "../../design/parts/home";
 import { haptic } from "../../core/telegram";
 import { flare as flareTex, glow } from "../../fx/textures";
-import { tex } from "../../core/assets";
+import { acquire, tex } from "../../core/assets";
 import { cannon, confetti, Emitter, firework, fountain, popper, puff, salvo, scaled, sparks } from "../../fx/particles";
 import { blit, Painter } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { StarLine } from "../../ui/pixi/starLine";
 import { isRtlText, letterSize, Sticker, warmStickers } from "../../ui/pixi/sticker";
 import { plate } from "../../ui/pixi/frames";
+import { runAhead, type Step } from "../../core/ahead";
 import { onFrame } from "../../core/loop";
+import { layout } from "../../core/viewport";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
 import { shine, slam, stamp } from "../../ui/pixi/letters";
@@ -87,6 +89,8 @@ export class WinWindow {
   private t0 = 0;
   private callT = 0;
   private done = false;
+  /** what «ОТКРЫТЬ» shows next, in pieces: made while the window waits for the tap */
+  private next: Step[] = [];
   private resolve!: (a: WinAction) => void;
   readonly result: Promise<WinAction>;
   private tier: number;
@@ -99,6 +103,7 @@ export class WinWindow {
   /** `stage`: the scale the 390 × 700 stage is drawn at (under 1 on a small window: the small lines grow back to
    *  legible.px on the screen) */
   constructor(private info: WinInfo, private screenW: number, private screenH: number, from: HeroFrom, private stage = 1) {
+    stopDuring?.();
     this.result = new Promise((r) => (this.resolve = r));
     const p = info.prize;
     this.miss = p.kind === "empty";
@@ -176,6 +181,7 @@ export class WinWindow {
       this.H.s = from.s;
     }
     this.entrance();
+    if (p.kind === "video" || isSale(p)) void import("../chest/open").then((m) => m.openAhead(layout(), p)).then((q) => (this.next = q), () => undefined);
   }
 
   private buildBody(): void {
@@ -190,14 +196,13 @@ export class WinWindow {
     };
     // value
     if (!this.miss) {
-      const text = this.valueText(p.kind === "discount" ? p.n : stepOf(p.n, 0));
-      const vo = { role: "win", fit: W.layout.valueFit, letters: true, hot: true } as const;
-      this.value = add(new Sticker({ text, ...vo }), W.layout.valueH);
+      const text = valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0));
+      this.value = add(new Sticker({ text, ...VALUE }), W.layout.valueH);
       this.value.alpha = 0;
       // the count-up's numbers are drawn ahead, one per frame, while the window charges
       if (p.kind !== "discount") {
         const ks = [...new Set(countSteps(p.n))];
-        this.stops.push(warmStickers(vo, ks.map((k) => this.valueText(k)), onFrame));
+        this.stops.push(warmStickers(VALUE, ks.map((k) => valueText(p, k)), onFrame));
       }
     }
     const lines: Container[] = [];
@@ -209,9 +214,9 @@ export class WinWindow {
       }
       lines.push(add(this.pill(tr("win.videosWait")), W.layout.pillH));
     } else if (p.kind === "ticket") {
-      lines.push(add(this.totalRow("win.triesTotal", "tk_body", this.info.total ?? p.n), W.layout.lineH));
+      lines.push(add(totalRow(this.info, this.stage), W.layout.lineH));
     } else if (p.kind === "stars") {
-      lines.push(add(this.totalRow("win.starsTotal", "rb_star", this.info.total ?? p.n), W.layout.lineH));
+      lines.push(add(totalRow(this.info, this.stage), W.layout.lineH));
     } else if (isSale(p)) {
       // the chests of a «Скидка» sector wait (games/chest/sale.ts): the button opens them
       lines.push(add(this.pill(tr("win.saleWait")), W.layout.pillH));
@@ -291,43 +296,6 @@ export class WinWindow {
     l.y = P.textDy;
     c.addChild(bg, ck, l);
     return c;
-  }
-
-  /** «Всего звёзд: 45» as one centred row: the words, the number in gold, the prize's icon after it (plain words right to left) */
-  private totalRow(key: "win.starsTotal" | "win.triesTotal", icon: ArtName, n: number): Container {
-    const T = W.layout.total;
-    const c = new Container({ label: "total" });
-    const value = num(n), text = tr(key, { n: value });
-    const at = text.lastIndexOf(value);
-    if (isRtlText(text) || at < 0) {
-      c.addChild(label(text, "text", { align: "center", shown: this.stage }));
-      return c;
-    }
-    const before = label(text.slice(0, at).trim(), "text", { shown: this.stage });
-    const ic = pic(icon, T.icon);
-    const big = new Sticker({ text: value, role: "numS", shown: this.stage });
-    const after = text.slice(at + value.length).trim();
-    const tail = after ? label(after, "text", { shown: this.stage }) : null;
-    const parts: [Container, number][] = [[before, before.textWidth], [big, big.textWidth], [ic, T.icon], ...(tail ? [[tail, tail.textWidth] as [Container, number]] : [])];
-    let x = -(parts.reduce((a, [, w]) => a + w, 0) + T.gap * (parts.length - 1)) / 2;
-    for (const [p, w] of parts) {
-      // the icon and the sticker are centred on their own middle (a sticker's picture has room for its outline)
-      p.x = p === ic || p === big ? x + w / 2 : x;
-      x += w + T.gap;
-      c.addChild(p);
-    }
-    return c;
-  }
-
-  private valueText(n: number): string {
-    const p = this.info.prize;
-    switch (p.kind) {
-      case "video": return tr("win.valueVideos", { n });
-      case "ticket": return tr("win.valueTries", { n });
-      case "stars": return tr("win.valueStars", { n });
-      case "discount": return tr("win.valueDiscount", { n: p.n });
-      default: return "";
-    }
   }
 
   private entrance(): void {
@@ -509,12 +477,12 @@ export class WinWindow {
             const k = stepOf(p.n, c.n);
             if (k !== last) {
               last = k;
-              v.text = this.valueText(k);
+              v.text = valueText(p, k);
               gsap.fromTo(v.scale, { x: V.step.from, y: V.step.from }, { ...W.rest, duration: V.step.duration });
             }
           },
           onComplete: () => {
-            v.text = this.valueText(n);
+            v.text = valueText(p, n);
             slam(v, Lay.slamMax);
             haptic("press");
             A.flash = Math.max(A.flash, V.done.flash);
@@ -587,6 +555,7 @@ export class WinWindow {
     const tt = this.t0;
     const A = this.A, H = this.H;
     const F = W.fx;
+    if (this.next.length && this.tl.progress() === 1) runAhead(this.next);
     const size = F.raySize * A.raysS * (1 + F.raySway.amp * Math.sin(tt * F.raySway.speed));
     this.raysA.rotation = F.rayRotA * tt;
     this.raysB.rotation = F.rayRotB * tt;
@@ -618,7 +587,8 @@ export class WinWindow {
     P.restore();
     P.end();
     const TR = W.motion.hit.trail;
-    this.trailN = this.trail ? this.trailN + dt * scaled(TR.perSecond) : 0;
+    // `perSecond` counts seconds, `dt` is in ms: taken as it was, the trails filled the emitter to its limit and the coins found no room
+    this.trailN = this.trail ? this.trailN + (dt / 1000) * scaled(TR.perSecond) : 0;
     for (; this.trailN >= 1; this.trailN--)
       this.back.add({ art: this.frames % 4 ? "fx_glint" : "fx_star", x: H.x, y: H.y, vx: (Math.random() - 0.5) * TR.drift, vy: (Math.random() - 0.5) * TR.drift, g: TR.g, size: TR.size[0] + Math.random() * (TR.size[1] - TR.size[0]), life: TR.life });
     // the charge: the star of light behind the prize, the stars spiralling in
@@ -628,7 +598,7 @@ export class WinWindow {
     this.flare.rotation = tt * FL.speed;
     this.flare.width = this.flare.height = FL.size * A.charge * (1 + FL.kick * A.pulse);
     this.flare.alpha = Math.min(1, A.charge * FL.early) * FL.alpha;
-    this.cometN += dt * scaled(CO.trail.perSecond);
+    this.cometN += (dt / 1000) * scaled(CO.trail.perSecond);
     const cometN = Math.floor(this.cometN);
     this.cometN -= cometN;
     for (const c of this.comets) {
@@ -698,6 +668,43 @@ function mainButton(info: WinInfo, stage: number, onTap: () => void): LampButton
   const word = p.kind === "video" ? tr("win.open") : isSale(p) ? tr("win.saleOpen") : p.kind === "discount" ? tr("win.buy") : info.againPrice ? tr("win.againFor", { price: num(info.againPrice) }) : info.words?.again ?? tr("win.again");
   return new LampButton(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : isSale(p) ? tr("win.saleOpen.short") : undefined, shown: stage });
 }
+/** how the prize's value is drawn */
+const VALUE = { role: "win", fit: W.layout.valueFit, letters: true, hot: true } as const;
+function valueText(p: Prize, n: number): string {
+  switch (p.kind) {
+    case "video": return tr("win.valueVideos", { n });
+    case "ticket": return tr("win.valueTries", { n });
+    case "stars": return tr("win.valueStars", { n });
+    case "discount": return tr("win.valueDiscount", { n: p.n });
+    default: return "";
+  }
+}
+/** «Всего звёзд: 45» as one centred row: the words, the number in gold, the prize's icon after it (plain words right to left) */
+function totalRow(info: WinInfo, shown: number): Container {
+  const tries = info.prize.kind === "ticket", key = tries ? "win.triesTotal" : "win.starsTotal", icon = tries ? "tk_body" : "rb_star", n = info.total ?? info.prize.n;
+  const T = W.layout.total;
+  const c = new Container({ label: "total" });
+  const value = num(n), text = tr(key, { n: value });
+  const at = text.lastIndexOf(value);
+  if (isRtlText(text) || at < 0) {
+    c.addChild(label(text, "text", { align: "center", shown }));
+    return c;
+  }
+  const before = label(text.slice(0, at).trim(), "text", { shown });
+  const ic = pic(icon, T.icon);
+  const big = new Sticker({ text: value, role: "numS", shown });
+  const after = text.slice(at + value.length).trim();
+  const tail = after ? label(after, "text", { shown }) : null;
+  const parts: [Container, number][] = [[before, before.textWidth], [big, big.textWidth], [ic, T.icon], ...(tail ? [[tail, tail.textWidth] as [Container, number]] : [])];
+  let x = -(parts.reduce((a, [, w]) => a + w, 0) + T.gap * (parts.length - 1)) / 2;
+  for (const [p, w] of parts) {
+    // the icon and the sticker are centred on their own middle (a sticker's picture has room for its outline)
+    p.x = p === ic || p === big ? x + w / 2 : x;
+    x += w + T.gap;
+    c.addChild(p);
+  }
+  return c;
+}
 /** The window's costly pieces (its letters, its glass, its rays), each drawn once and kept: a game that knows its end early
  *  makes them one by one while nothing moves, so the window itself opens without a pause. Needs the win bundle. */
 export function winAhead(info: WinInfo, stage: number): (() => void)[] {
@@ -706,10 +713,27 @@ export function winAhead(info: WinInfo, stage: number): (() => void)[] {
     () => void roundRays(raysArt[toneOf(p)]), () => void roundRays("winrays"),
     ...fineSteps(rigOf(p), heroFine(p, stage)),
     () => gone(new Ribbon(titleOf(p), toneOf(p))),
-    ...(p.kind === "video" ? [() => gone(label(tr("win.videosWait"), "good", { shown: stage }))] : []),
+    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ text: valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0)), ...VALUE }))]),
+    ...(p.kind === "video" || isSale(p) ? [() => gone(label(tr(p.kind === "video" ? "win.videosWait" : "win.saleWait"), "good", { shown: stage }))] : [() => gone(sharpPic("cx_base", W.layout.close.base)), () => gone(sharpPic("cx_x", W.layout.close.cross))]),
+    ...(p.kind === "ticket" || p.kind === "stars" ? [() => gone(totalRow(info, stage))] : []),
     ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),
     () => gone(mainButton(info, stage, () => {})),
   ];
+}
+
+let stopDuring: (() => void) | null = null;
+/** The pieces of the window that ends this spin, made while the wheel turns: made all at once they stopped the picture at the best
+ *  moment, the wheel's stop (250 ms on a slow phone). One now and then: a turning wheel hides one late frame, not a row of them. */
+export async function winDuring(info: WinInfo, stage: number, owner: string): Promise<void> {
+  await acquire("win", owner, undefined, true);
+  stopDuring?.();
+  const q = winAhead(info, stage);
+  let n = 0;
+  stopDuring = onFrame(() => {
+    if (++n % 12 /* not-look: frames between two pieces */) return;
+    runAhead(q, 0);
+    if (!q.length) stopDuring?.();
+  });
 }
 
 /** The numbers a count-up to n shows: every one up to 12, then 12 even steps (so a big prize counts as fast). */

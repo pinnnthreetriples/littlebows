@@ -37,7 +37,8 @@ import { K0 } from "../games/wheel/geometry";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { wheelLook } from "../design/parts/wheel";
-import { WinWindow } from "../games/wheel/win";
+import type { Prize } from "../design/catalog";
+import { winDuring, WinWindow, type WinInfo } from "../games/wheel/win";
 import { TurboFx } from "../games/wheel/turbo";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
@@ -417,11 +418,12 @@ class Room implements Scene {
     }
     this.busy = true;
     let again = false;
-    const s = this.st.s, Sp = R.spin;
+    const s = this.st.s, Sp = R.spin, info = (prize: Prize): WinInfo => ({ prize, total: getWallet().stars, room: true });
     try {
       this.asked++;
       const r = await roomSpin();
       if (r.res) gameStarted("room", false);
+      void winDuring(info(r.prize), s, "room").catch(() => undefined);
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       // the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
@@ -447,7 +449,7 @@ class Room implements Scene {
       const at = this.wheel.prizeAt(r.index);
       const from = { x: (root.x + at.x * root.scale.x - st.x) / st.s, y: (root.y + at.y * root.scale.y - st.y) / st.s, s: (at.k * root.scale.x) / st.s, rot: at.rot, rig: true };
       gameEnded("room", r.prize.kind);
-      const win = new WinWindow({ prize: r.prize, total: getWallet().stars, room: true }, this.L.width, this.L.height, from, st.s);
+      const win = new WinWindow(info(r.prize), this.L.width, this.L.height, from, st.s);
       this.win = win;
       // Back closes the window (as its cross does), it does not leave the room
       pushOverlay("modal", "roomWin", () => win.close("close"));

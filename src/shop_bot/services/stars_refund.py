@@ -3,13 +3,14 @@
 The admins always get the details. An invoice that was paid but not given yet is closed, so its
 goods are never handed out for stars that are gone; goods already given cannot be taken back, and
 the report says so. A redelivered refund changes nothing: the payment row moves to "refunded"
-with one conditional UPDATE, exactly once."""
+with one conditional UPDATE, exactly once. A refund that comes before its payment is saved as a
+row that is "refunded" already, so the payment finds it (stars_paid.save) and credits nothing."""
 
 import logging
 
 from aiogram import Bot
 from aiogram.types import RefundedPayment
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
@@ -47,7 +48,12 @@ async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> str:
         await uow.rollback()
         payment = await uow.stars_payments.by_charge(refund.telegram_payment_charge_id)
         if payment is None:
-            return f"⚠️ {_head(refund)}. Такого платежа нет в базе — проверьте вручную."
+            if not await _remember(uow, refund):
+                continue
+            return (
+                f"⚠️ {_head(refund)}. Такого платежа нет в базе — проверьте вручную. "
+                "Если он ещё придёт, бот его не зачислит."
+            )
         if payment.status == "refunded":
             return ""
         if await uow.stars_payments.mark_refunded(payment.id, payment.status):
@@ -55,6 +61,23 @@ async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> str:
             await uow.commit()
             return report
     return f"⚠️ {_head(refund)}. Не удалось применить возврат — проверьте вручную."
+
+
+async def _remember(uow: Uow, refund: RefundedPayment) -> bool:
+    """Saves the refund of a payment not seen yet; False when the payment was saved meanwhile."""
+    row = StarsPayment(
+        charge_id=refund.telegram_payment_charge_id,
+        payload=refund.invoice_payload,
+        currency=refund.currency,
+        total_amount=refund.total_amount,
+        status="refunded",
+    )
+    try:
+        await uow.stars_payments.add(row)
+        await uow.commit()
+    except IntegrityError:
+        return False
+    return True
 
 
 async def _clawback_delivered(

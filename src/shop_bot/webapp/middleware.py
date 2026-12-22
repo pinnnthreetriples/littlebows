@@ -5,8 +5,10 @@ import logging
 import time
 
 from aiohttp import web
+from sqlalchemy.exc import IntegrityError
 
 from shop_bot import sentry
+from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
@@ -107,6 +109,19 @@ async def _record_signal(request: web.Request, uow: Uow, user_id: int, secret: s
     _SIGNAL_SEEN[key] = now_mono
 
 
+async def _newcomer(uow: Uow, who: WebUser) -> User:
+    """The game's first requests come together: each finds no record, and only one can add it."""
+    try:
+        record, _ = await uow.users.touch(who.id, who.username, who.first_name, "webapp")
+        await uow.commit()
+    except IntegrityError:
+        await uow.rollback()
+        record = await uow.users.get(who.id)
+        if record is None:
+            raise
+    return record
+
+
 @web.middleware
 async def api_guard(request: web.Request, handler) -> web.StreamResponse:
     if not request.path.startswith("/api/"):
@@ -128,10 +143,7 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
         sentry.set_user(app[CONFIG], web_user.id)
         record = await uow.users.get(web_user.id)
         if record is None:
-            record, _ = await uow.users.touch(
-                web_user.id, web_user.username, web_user.first_name, "webapp"
-            )
-            await uow.commit()
+            record = await _newcomer(uow, web_user)
         with using(record.lang or guess(web_user.language_code)):
             if record.blocked or (record.banned and not is_admin):
                 message = t(admins.BLOCKED)

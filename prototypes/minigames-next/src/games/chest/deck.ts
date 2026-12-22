@@ -16,6 +16,7 @@ import { uiLook } from "../../design/parts/ui";
 import { release, type SwipeKind } from "./swipe";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
+import type { Step } from "../../core/ahead";
 import { haptic } from "../../core/telegram";
 import { settings } from "../../core/quality";
 import { probeHook } from "../../core/probe";
@@ -53,6 +54,27 @@ export function fit(w: number, h: number): Geo {
 }
 
 type Kind = SwipeKind;
+
+/** a choice button's width: the 390 phone's, narrower on a narrower screen (`w`) so that both stand inside the margins */
+const buttonW = (w: number): number => Math.min(L.choice.w, (w - L.choice.side * 2 - L.choice.gutter) / 2);
+/** ПРОДАТЬ (violet, a key) or ОСТАВИТЬ (blue, the video goes to the chat) */
+const choiceButton = (k: Kind, bw: number, onTap?: () => void): LampButton => k === "s"
+  ? new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key", short: tk("deck.sell.short") }, onTap })
+  : new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video" }, onTap });
+/** the nest, as wide as the buttons' row; its two lines before the first sale say what a sale gives */
+const keyNest = (w: number, sold: number, run: Env["run"]): KeyNest =>
+  new KeyNest(2 * buttonW(w) + L.choice.gutter, sold ? null : { l1: tk("deck.hintSell"), l2: tk("deck.hintRoom") }, sold, run);
+/** What a deck on a w × h stage is made of (its letters, its glasses, its frames: drawn once and kept), one piece a step: made while the
+ *  win window waits for its tap (core/ahead.ts), the deck finds them. Needs the chest's pictures. */
+export function deckAhead(w: number, h: number): Step[] {
+  const gone = (c: Container): void => c.destroy({ children: true, context: true }), bw = buttonW(w);
+  return [
+    () => gone(new VideoCard(0, "", fit(w, h).face)),
+    () => gone(keyNest(w, 0, (fn) => fn())),
+    () => gone(choiceButton("s", bw)),
+    () => gone(choiceButton("g", bw)),
+  ];
+}
 
 export class Deck {
   readonly geo: Geo;
@@ -111,10 +133,10 @@ export class Deck {
     // when the buttons do)
     const sold = this.early.filter(([, k]) => k === "s").length;
     // on the buttons' grid: as wide as their row, `gap` above their tops (owner 2026-12-18: «отступы проверь»)
-    const C = L.choice, CR = uiLook.lampButton.choice.ratio, btnTop = env.h - C.bottom - (this.buttonW() * CR.h) / CR.w / 2;
+    const C = L.choice, CR = uiLook.lampButton.choice.ratio, btnTop = env.h - C.bottom - (buttonW(env.w) * CR.h) / CR.w / 2;
     // exactly the row's width: on a screen wider than the phone the buttons stop growing, and the hint stood out past them
     // (owner 2026-12-18: «плашка слишком широкая по отношению к кнопкам»)
-    this.nest = new KeyNest(2 * this.buttonW() + C.gutter, sold ? null : this.hintWords(), sold, env.run);
+    this.nest = keyNest(env.w, sold, env.run);
     this.nest.position.set(this.geo.cx, btnTop - L.nest.gap - this.nest.frame.h / 2);
     const P = deckLook.stage.plaque;
     this.scenery = new Scenery(this.geo.cx, this.geo.foc, this.geo.s, Math.min(this.nest.frame.y - L.nest.pad.gap, P.y + P.h - this.geo.lift));
@@ -196,19 +218,13 @@ export class Deck {
     this.turning = c.turnOver(peekLook.card.show, peekLook.card.delay);
   }
 
-  /** a choice button's width: the 390 phone's, narrower on a narrower screen so that both stand inside the margins */
-  private buttonW(): number {
-    const C = L.choice;
-    return Math.min(C.w, (this.env.w - C.side * 2 - C.gutter) / 2);
-  }
-
   /** the two choice buttons: ПРОДАТЬ (violet, a key) and ОСТАВИТЬ (blue, the video goes to the chat) */
   private buildButtons(): void {
     const C = L.choice, R = M.ready, y = this.env.h - C.bottom;
-    const bw = this.buttonW(), dx = (bw + C.gutter) / 2;
+    const bw = buttonW(this.env.w), dx = (bw + C.gutter) / 2;
     this.choice = {
-      s: new LampButton(tk("deck.sell"), bw, { choice: { glass: "violet", icon: "nt_key", iconSize: "key", short: tk("deck.sell.short") }, onTap: () => this.env.run(() => this.tapSide("s")) }),
-      g: new LampButton(tk("deck.keep"), bw, { choice: { glass: "blue", icon: "ic_video", iconSize: "video" }, onTap: () => this.env.run(() => this.tapSide("g")) }),
+      s: choiceButton("s", bw, () => this.env.run(() => this.tapSide("s"))),
+      g: choiceButton("g", bw, () => this.env.run(() => this.tapSide("g"))),
     };
     // one row, one size of letters
     sameSize([this.choice.s.word, this.choice.g.word]);
@@ -218,11 +234,6 @@ export class Deck {
       this.buttons.addChild(b);
       gsap.fromTo(b, { y: y + R.buttonsRise, alpha: 0 }, { y, alpha: 1, duration: time.long1, ease: ease.pop, delay: i * R.gap });
     });
-  }
-
-  /** the nest's two lines before the first sale: what a sale gives */
-  private hintWords(): { l1: string; l2: string } {
-    return { l1: tk("deck.hintSell"), l2: tk("deck.hintRoom") };
   }
 
   /** the nest comes in with the buttons: empty (its hint on), or with the keys already won */
@@ -337,9 +348,9 @@ export class Deck {
   }
   /** the card back to its place, its lean undone */
   private goBack(d: NonNullable<Deck["drag"]>): void {
-    const D = M.drag, c = d.card, f = { dx: d.dx };
-    gsap.to(c, { x: d.home.x, y: d.home.y, rotation: 0, duration: D.back.duration, ease: D.back.ease });
-    gsap.to(f, { dx: 0, duration: D.back.duration, ease: D.back.ease, onUpdate: () => this.lean(c, f.dx) });
+    const D = M.drag, c = d.card;
+    // the lean follows the card itself: whoever takes the card on its way back (a finger, a choice) stops both with one kill
+    gsap.to(c, { x: d.home.x, y: d.home.y, rotation: 0, duration: D.back.duration, ease: D.back.ease, onUpdate: () => this.lean(c, c.x - d.home.x) });
     this.rest();
   }
 

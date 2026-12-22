@@ -179,6 +179,8 @@ export async function load(): Promise<void> {
     await checkHeld();
     return;
   }
+  // the last play is asked beside them: its answer is applied below, once the practice is known (checkHeld)
+  const lastAsked = askLast();
   // the owner's switch is asked at once too: its gated endpoint answers 404 while the new game is off for this player
   const [s, hist] = await Promise.all([
     call<ServerState>("/api/state"),
@@ -202,7 +204,7 @@ export async function load(): Promise<void> {
   remember(s.admin === true);
   practiceRestore(s.admin === true);
   lastWake = Date.now();
-  await checkHeld();
+  await checkHeld(lastAsked);
 }
 
 /** Never played: no spin, no key, no stars won, an empty wallet history (so no paid spin or top-up either). The demo has
@@ -231,8 +233,10 @@ export const telegramOnly = (): TelegramOnly | null => state?.telegram_only ?? n
 let held: Play | null = null;
 const prizeOfPlay = (res: Play): Prize =>
   prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, coupon: res.coupon, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents, price_stars: res.price_stars });
-/** Asks the server whether the last play still waits for the deck's choice. Never throws. */
-export async function checkHeld(): Promise<boolean> {
+const askLast = (): Promise<Play | null> => call<Play | null>("/api/plays/last").catch(() => null);
+/** Asks the server whether the last play still waits for the deck's choice. Never throws. `asked`: the question
+ * already on its way (load). */
+export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> {
   // the practice keeps its own made-up deck and never opens a real one (its choice would not reach the server)
   if (practice) return !!held;
   if (DEMO) {
@@ -243,7 +247,7 @@ export async function checkHeld(): Promise<boolean> {
     if (!held && demoTrio()) held = { ...demoHeld(1), cards: [], chests: DEMO_CHESTS };
     return !!held;
   }
-  const p = await call<Play | null>("/api/plays/last").catch(() => null);
+  const p = await (asked ?? askLast());
   if (p) past.played = true;
   held = p?.held && (p.cards?.length || p.chests) ? p : null;
   // the deck of a play whose answer was lost opens from here: its request is over (sent again after the deck is decided,

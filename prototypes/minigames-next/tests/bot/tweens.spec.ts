@@ -1,4 +1,4 @@
-// No GSAP tween outlives the Pixi objects it moves (core/probe.ts deadTweens): after the home, the profile, the room and
+// No GSAP tween outlives the Pixi objects it moves (core/probePage.ts deadTweens): after the home, the profile, the room and
 // back, and a spin with its win window, every tween left running moves something still on the stage. A leftover runs on
 // every frame against a destroyed object, and a scene's leftovers pile up with each visit.
 import { test, expect, type Page } from "@playwright/test";

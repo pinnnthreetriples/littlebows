@@ -42,12 +42,16 @@ export async function initAssets(): Promise<void> {
 
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
+function own(bundle: string, owner: string): Set<string> {
+  let set = owners.get(bundle);
+  if (!set) owners.set(bundle, (set = new Set()));
+  return set.add(owner);
+}
+
 /** `spread`: the bundle's pictures go to the GPU one per frame before this resolves (for bundles that arrive while the
  * player is already playing; a bundle fetched ahead or taken off the GPU goes back up the same way). */
 export async function acquire(bundle: string, owner: string, onProgress?: (p: number) => void, spread = false): Promise<void> {
-  let set = owners.get(bundle);
-  if (!set) owners.set(bundle, (set = new Set()));
-  set.add(owner);
+  const set = own(bundle, owner);
   const i = order.indexOf(bundle);
   if (i >= 0) order.splice(i, 1);
   await going.get(bundle);
@@ -61,11 +65,18 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
       offGpu.delete(bundle);
       await spreadUpload((await Assets.loadBundle(bundle)) as Record<string, unknown>);
     }
+    if (set.size) stay(bundle, true);
   } catch (e) {
     set.delete(owner);
     onLost?.(e);
     throw e;
   }
+}
+
+/** Pixi takes a picture off the GPU once it was not drawn for a minute, and its next drawing sends it again in that very frame (the
+ *  prize window's sheet, the night slide's sky): what somebody owns stays there. */
+function stay(bundle: string, on: boolean): void {
+  for (const src of sourcesOf(Assets.get(bundleAliases(bundle)) as Record<string, unknown>)) src.autoGarbageCollect = !on;
 }
 
 /** `offGpu`: once nobody owns it, the bundle leaves the GPU at once (its decoded pictures stay, for the next
@@ -75,6 +86,7 @@ export function release(bundle: string, owner: string, offGpuNow = false): void 
   if (!set) return;
   set.delete(owner);
   if (set.size > 0) return;
+  if (loaded.has(bundle)) stay(bundle, false);
   if (!order.includes(bundle)) order.push(bundle);
   if (offGpuNow && loaded.has(bundle)) {
     for (const src of sourcesOf(Assets.get(bundleAliases(bundle)) as Record<string, unknown>)) src.unload();
@@ -105,13 +117,15 @@ export async function trim(keep = 2): Promise<void> {
 }
 
 /** Fetches a bundle in the background after `delayS` and puts its pictures on the GPU one per frame, so neither the
- * decoding nor the upload lands in one long frame while the player watches or taps. */
+ * decoding nor the upload lands in one long frame while the player watches or taps. It is owned from then on. */
 export function preload(bundle: string, delayS = 0, also: string[] = []): void {
   if (loaded.has(bundle)) return;
   const go = async () => {
     if (loaded.has(bundle)) return;
     const res = (await Assets.loadBundle(bundle)) as Record<string, unknown>;
     loaded.add(bundle);
+    own(bundle, "preload");
+    stay(bundle, true);
     await spreadUpload(res, also);
   };
   if (delayS > 0) setTimeout(() => void go().catch(() => undefined), delayS * 1000);
