@@ -3,7 +3,7 @@
 // small textures, so the renderer keeps them in one batch (a batch holds at most 16 texture sources).
 // Pages are uploaded once per frame at most, only when something new was drawn into them.
 import { CanvasSource, Rectangle, Texture } from "pixi.js";
-import { onFrame } from "../../core/loop";
+import { beforeDraw } from "../../core/loop";
 import { app } from "../../core/app";
 import { canvasSource } from "./canvasSource";
 
@@ -39,7 +39,7 @@ function newPage(res: number, size: number): Page {
   pages.push(p);
   if (!hooked) {
     hooked = true;
-    onFrame(() => {
+    beforeDraw(() => {
       for (const pg of pages)
         if (pg.dirty) {
           pg.dirty = false;

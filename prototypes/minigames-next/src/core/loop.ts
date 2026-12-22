@@ -64,6 +64,11 @@ export function setProbe(p: Probe | null): void {
   probe = p;
 }
 
+let lastly: (() => void) | null = null;
+/** Runs after everything of the frame and right before it is drawn (ui/pixi/atlas.ts: the pieces painted in a frame go to the
+ *  graphics card in that same frame; sent in the next one, they fell into the first frame of a window opened there, CI 2026-12-22). */
+export const beforeDraw = (fn: () => void): void => void (lastly = fn);
+
 /** A finger touched the screen (or something asked for the full pace): 60 frames a second from this frame on. */
 export function stir(): void {
   stirredAt = performance.now();
@@ -199,6 +204,7 @@ function tick(): void {
   Ticker.system.update(now);
   Ticker.shared.update(now);
   for (let i = 0; i < systems.length; i++) systems[i](dt, now);
+  lastly?.();
   if (!renderPaused && !(atRest() && now - drawnAt < REST_MS)) {
     drawnAt = now;
     app.render();

@@ -212,6 +212,8 @@ export const json = (route: Route, body: unknown, status = 200) => route.fulfill
 /** The usual server (the owner's switch on): state, no last play, an empty history, plays, the room. A test overrides
  * one endpoint by routing it again AFTER this (Playwright asks the newest route first). */
 export async function mockServer(page: Page, state: ReturnType<typeof stateBody> = stateBody()): Promise<void> {
+  // the player has been in the room: its «?» does not open by itself (a test of the first entry takes the mark away)
+  await page.addInitScript(() => localStorage.setItem("lbRoomIntro.done", "1"));
   await page.route("**/api/state", (r) => json(r, state));
   await page.route("**/api/plays/last", (r) => json(r, null));
   await page.route("**/api/wallet/history**", (r) => json(r, { items: [], next: null }));

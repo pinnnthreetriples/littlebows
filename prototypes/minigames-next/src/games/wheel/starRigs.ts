@@ -94,9 +94,11 @@ function drawStar(c: Painter, rig: StarRig, spark: Part, tau: number, a: number,
     const l = def.layers[i];
     layer(c, l, part(l.part, k), tau, a, t);
   }
-  const b = def.burst;
-  if (b && live && tau < M.burst.time) {
-    const U = M.burst, p = part(b.part, k);
+  // the burst's piece is taken with the rest at the very first draw (the room measures its prizes while it is built): made at the
+  // first burst, it went to the graphics card while a window was opening
+  const b = def.burst, p = b && part(b.part, k);
+  if (b && p && live && tau < M.burst.time) {
+    const U = M.burst;
     for (let n = 0; n < b.count; n++) {
       const u = clamp01((tau - n * U.stagger) / U.fly), dir = (n - (b.count - 1) / 2) / b.count * 2;
       if (u <= 0 || u >= 1) continue;
