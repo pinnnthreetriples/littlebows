@@ -18,6 +18,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games.deck import settle_expired
 from shop_bot.services.games.reels import spin as spin_module
 from shop_bot.webapp import api_reels
+from tests.analytics_capture import Recorder
 from tests.reels_setup import prize
 from tests.webapp.conftest import auth
 from tests.webapp.reels_helpers import shop, spin
@@ -71,13 +72,18 @@ async def test_burned_videos_are_neither_kept_nor_sold(
 
 
 async def test_one_video_is_sold_and_the_other_burns(
-    web: TestClient, sessionmaker: async_sessionmaker, new_game_on: None
+    web: TestClient,
+    sessionmaker: async_sessionmaker,
+    new_game_on: None,
+    analytics_events: Recorder,
 ) -> None:
     body = await _held(web, sessionmaker, 7)
     first, second = (card["id"] for card in body["cards"])
     assert (await _choose(web, body, [first], [first]))[0] == 400
     assert await _choose(web, body, [first], [second]) == (200, {"keys": 1, "sold": 1, "kept": 0})
     assert await _left(sessionmaker, body) == ("cancelled", 0, 1)
+    chosen = [e["properties"] for e in analytics_events.events if e["event"] == "deck_choice"]
+    assert chosen == [{"kept": 0, "sold": 1, "late": False, "game": "reels", "burned": 1}]
 
 
 async def test_a_video_does_not_burn_before_its_time(

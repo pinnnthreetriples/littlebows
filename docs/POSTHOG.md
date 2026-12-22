@@ -26,7 +26,7 @@
 | `assets_ready` | картинки загружены | `ms` |
 | `game_ready` | главный экран показан | `load_ms`, `quality`, `platform` |
 | `scene_view` | открылся экран | `scene`, `from` |
-| `game_start` / `game_finish` / `game_abort` | колесо, сапёр, комната | `game`, `paid`, `ms`, `prize` |
+| `game_start` / `game_finish` / `game_abort` | колесо, сапёр, комната, «Барабаны» | `game`, `paid`, `ms`, `prize` |
 | `reels_round` | «Барабаны»: одна прокрутка | `taps` (тапы по полю), `run` (сколько выбрано подряд), `fast`, `auto` |
 | `reels_bonus` | «Барабаны»: мини-игра | `step` (offered/started/done/left), `caught` |
 | `short_open` | открылось «не хватает» | `what` (stars/keys), `need` |
@@ -36,10 +36,11 @@
 | `invoice_created` / `invoice_paid` | сервер: счёт создан или оплачен | `kind`, `method`, `stars`, `cents`, `discount_pct` |
 | `bot_start` | бот: /start (и слова «старт», «меню») | `came_from` (откуда пришёл, см. ниже), `new` (первый раз) |
 | `screen_view` | бот: /start, выбор языка или кнопка открыли экран | `screen` (ключ экрана из «🎨 Тексты и кнопки») |
-| `prize_won` | сервер: что выпало в игре | `game`, `prize` (video/discount/coupon/ticket/empty, у «Барабанов» ещё stars), `videos`, `tries`, `discount`, `stars` (только «Барабаны»), `free` (бесплатная попытка дня), `held` (видео ждут выбора) |
-| `stars_move` | сервер: изменились игровые звёзды | `kind` (topup/spin/win/chests/withdraw/wd_back/refund), `amount` (± звёзды) |
+| `prize_won` | сервер: что выпало в игре | `game`, `prize` (video/discount/coupon/ticket/empty, у «Барабанов» ещё stars), `videos`, `tries`, `discount`, `stars` (только «Барабаны»), `ticket` (только «Барабаны»: free/bonus/bought), `cost` (только «Барабаны»: сколько звёзд заплачено за билет), `free` (бесплатная попытка дня), `held` (видео ждут выбора) |
+| `stars_move` | сервер: изменились игровые звёзды | `kind` (topup/spin/win/reelwin/chests/withdraw/wd_back/refund), `amount` (± звёзды) |
 | `room_spin` | сервер: прокрутка колеса тайной комнаты за ключ | `stars` (выигрыш, 0 — пусто) |
-| `deck_choice` | сервер: игрок решил, какие видео из колоды оставить | `kept`, `sold` (продано за ключи), `burned` (сгорели без выбора, только «Барабаны»), `late` (не ответил вовремя) |
+| `deck_choice` | сервер: игрок решил, какие видео из колоды оставить | `kept`, `sold` (продано за ключи), `game` и `burned` (только «Барабаны»: `reels` и сколько сгорело без выбора), `late` (не ответил вовремя) |
+| `reels_refused` | сервер: «Барабаны» не дали прокрутить | `reason` (nothing_to_win/price_changed/refused/failed). Нехватку билетов и звёзд показывает `short_open` |
 | `chests_choice` | сервер: новичок выбрал в трёх сундуках | `outcome` (one/all/sell/late), `kept` (видео), `sold` (ключей) |
 
 Админы бота этих событий не шлют. На сайте (`/w/`) админ виден как покупатель и шлёт их как гость. `screen_view` считает и
@@ -118,13 +119,23 @@
   - `refund` — забрали после возврата покупки в Telegram (минус);
   - `spin` — игра за звёзды, `chests` — «открыть все» сундуки (минус);
   - `win` — выиграли в колесе тайной комнаты (плюс);
-  - `withdraw` — вывели (минус). Вывести можно только выигранные звёзды, поэтому `withdraw` не больше `win`;
+  - `reelwin` — выиграли в «Барабанах» (плюс);
+  - `withdraw` — вывели (минус). Вывести можно только выигранные звёзды, поэтому `withdraw` не больше `win` и `reelwin` вместе;
   - `wd_back` — вы отказали в выплате кнопкой «↩️ Вернуть ⭐», звёзды вернулись игроку (плюс).
 
   Это игровые звёзды. Звёзды Telegram в `invoice_paid` — другие деньги, не складывайте их. Звёзды гостя сайта, который
   потом вошёл через Telegram, переходят к нему без записи и здесь не видны (такое бывает редко);
 - **Колода и сундуки** (Trends, суммы `kept` и `sold`): `deck_choice` (колода из нескольких видео) и `chests_choice`
   (одно видео новичка в трёх сундуках).
+
+«Барабаны» (графики ещё не собраны: соберите, когда игра откроется):
+- **Начали крутить** (Funnel, окно 1 день): `game_ready` → `scene_view` (`scene = reels`) → `game_start` (`game = reels`);
+- **Отдача** (Trends): две серии по `prize_won` с фильтром `game = reels`: сумма `cost` и сумма `stars`. Видео сюда не входят,
+  точная отдача есть в боте: «🎰 Барабаны → 📊 Статистика»;
+- **Призы** (Trends): `prize_won`, `game = reels`, разбивка по `prize`, вторая копия с разбивкой по `ticket`;
+- **Видео** (Trends, суммы `kept`, `sold`, `burned`): `deck_choice`, `game = reels`;
+- **Как крутят** (Trends): `reels_round`, среднее `taps`, разбивка по `run`, `fast` и `auto`;
+- **Вернулись** (Retention): старт и возврат `game_start` с `game = reels`.
 
 События экономики считают и игры админа: иначе суммы звёзд и призов не сойдутся. Пока игра закрыта для игроков, все эти
 цифры — ваши проверки.

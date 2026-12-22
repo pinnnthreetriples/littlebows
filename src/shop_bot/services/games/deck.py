@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot import analytics
 from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -83,11 +84,18 @@ async def _open_order(uow: Uow, play: GamePlay, now: datetime) -> Order:
     return order
 
 
-def _chosen(uow: Uow, play: GamePlay, *, late: bool, burned: int = 0) -> None:
-    """The deck's videos kept, sold for keys and `burned`, once committed; `late`: nobody answered
-    in time."""
-    props = {"kept": play.deck_kept or 0, "sold": play.deck_sold or 0, "late": late}
-    props |= {"burned": burned} if burned else {}
+async def _chosen(uow: Uow, play: GamePlay, *, late: bool) -> None:
+    """The deck's videos kept, sold for keys and, in «Барабаны», burned, once committed; `late`:
+    nobody answered in time."""
+    props: dict[str, analytics.Value] = {
+        "kept": play.deck_kept or 0,
+        "sold": play.deck_sold or 0,
+        "late": late,
+    }
+    spun = await uow.reels.spin(play.id)
+    if spun is not None:
+        spun.late = late
+        props |= {"game": REELS, "burned": spun.burned}
     analytics.on_commit(uow, play.user_id, "deck_choice", props)
 
 
@@ -152,7 +160,7 @@ async def choose(
             await _take_out(uow, order, play, gone)
         if play.deck_kept:
             await _release(uow, order, now)
-        _chosen(uow, play, late=False, burned=len(burned))
+        await _chosen(uow, play, late=False)
         await uow.commit()
         await uow.refresh(user)
         return _answer(user.game_keys, play), True
@@ -197,10 +205,7 @@ async def _settle_one(uow: Uow, play_id: int, now: datetime) -> int | None:
     play.deck_sold, play.deck_kept = 0, play.videos_count if order is not None else 0
     if order is not None:
         await _release(uow, order, now)
-    spun = await uow.reels.spin(play_id)
-    if spun is not None:
-        spun.late = True
-    _chosen(uow, play, late=True)
+    await _chosen(uow, play, late=True)
     await uow.commit()
     return user_id
 

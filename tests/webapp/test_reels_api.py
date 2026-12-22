@@ -82,7 +82,20 @@ async def test_a_star_win_shows_its_line_and_a_repeat_is_the_same_spin(
     )
     assert await spin(web, "reel-0001") == (200, body)
     won = [e for e in analytics_events.events if e["event"] == "prize_won"]
-    assert len(won) == 1
+    assert [e["properties"] for e in won] == [
+        {
+            "game": "reels",
+            "prize": "stars",
+            "free": True,
+            "ticket": "free",
+            "cost": 0,
+            "held": False,
+            "videos": 0,
+            "tries": 0,
+            "discount": 0,
+            "stars": 7,
+        }
+    ]
     assert shown["paid"] is False
     paid = (await spin(web, "reel-0002"))[1]  # the free try is gone: a bought one
     assert (paid["tries"], paid["reels"]["paid"]) == (4, True)
@@ -184,6 +197,7 @@ async def test_refusals_are_counted_by_their_reason(
     sessionmaker: async_sessionmaker,
     new_game_on: None,
     monkeypatch: pytest.MonkeyPatch,
+    analytics_events: Recorder,
 ) -> None:
     await shop(sessionmaker, prize("stars", 1), game_tries=0)
     assert (await spin(web, "reel-0001"))[0] == 200
@@ -200,6 +214,8 @@ async def test_refusals_are_counted_by_their_reason(
     assert (await spin(web, "reel-0003"))[0] == 500
     assert (await spin(web, "reel-0004", user_id=ADMIN))[0] == 500  # an admin's check: not counted
     assert (await _refused(sessionmaker))["failed"] == 1
+    told = [e["properties"] for e in analytics_events.events if e["event"] == "reels_refused"]
+    assert told == [{"reason": "price_changed"}, {"reason": "failed"}]
 
 
 async def test_nothing_to_win_is_a_refusal_of_its_own(

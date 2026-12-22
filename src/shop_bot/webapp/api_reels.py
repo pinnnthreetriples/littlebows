@@ -54,6 +54,7 @@ REASONS: tuple[tuple[type[Exception], str], ...] = (  # the first that fits
     (NothingToWin, "nothing_to_win"),
     (Notice, "refused"),
 )
+PAGE_TELLS = ("no_tries", "no_stars")  # the page itself sends `short_open` for these
 SPIN_PAUSE = 0.5  # seconds between spins: a run of them comes faster than plays of the wheel
 EVENT_KINDS = {"videos": "video", "tries": "ticket"}  # the names `prize_won` already uses
 
@@ -72,6 +73,8 @@ async def _count_refusal(request: web.Request, now: datetime, reason: str) -> No
     spin has rolled everything back, so only the counter is written here."""
     if request[IS_ADMIN]:
         return
+    if reason not in PAGE_TELLS:
+        analytics.capture(request[USER_ID], "reels_refused", {"reason": reason})
     try:
         await request[UOW].reels.refused(day_of(now), reason)
         await request[UOW].commit()
@@ -96,12 +99,15 @@ async def get_reels(request: web.Request) -> web.Response:
     return web.json_response({"prizes": prizes, "choice_seconds": int(BURN_AFTER.total_seconds())})
 
 
-def _prize_event(user_id: int, result: SpinResult) -> None:
-    """The same event as a play's (api._prize_event), with the stars won."""
+def _prize_event(user_id: int, result: SpinResult, cost: int) -> None:
+    """The same event as a play's (api._prize_event), with the stars won, the try spent and the
+    stars really paid for it (`cost`)."""
     props: dict[str, analytics.Value] = {
         "game": "reels",
         "prize": EVENT_KINDS.get(result.kind, result.kind),
         "free": result.source == "free",
+        "ticket": result.source,
+        "cost": cost,
         "held": result.held,
     }
     for name, kinds in (
@@ -155,7 +161,8 @@ async def _answer(request: web.Request, result: SpinResult) -> dict[str, Any]:
     if not result.replayed:
         if coupon:
             _announce_later(request, user_id, play.id)
-        _prize_event(user_id, result)
+        spun = await uow.reels.spin(play.id)
+        _prize_event(user_id, result, spun.cost if spun else 0)
     body = await play_json(uow, await result_of(uow, play), new_game=True)
     body["offer"] = await _offer(request, play.id, coupon) if coupon else None
     return body
