@@ -1664,18 +1664,26 @@ class Home implements Scene {
     }
     // the gift for days in a row comes after all of the play, before the next spin
     await this.showGift();
+    if (this.shopLink !== null) {
+      toChat(this.shopLink);
+      this.shopLink = null;
+    }
     if (this.againNext) {
       this.againNext = false;
       void this.spin();
     }
   }
 
+  /** the coupon's «КУПИТЬ»: the bot opens on the payment of so many videos (its /start videos_<count>; "": just the chat) once the play is
+   *  over, the day's gift too; the owner's practice and the demo have none */
+  private shopLink: string | null = null;
+
   /** After a failed spin or chest: the wallet and the last play are read again; a deck still waiting opens. */
   private async afterFail(): Promise<void> {
-    if (!(await resync())) return;
-    const h = takeHeld();
-    if (h) gsap.delayedCall(H.timing.resumeDelay, () => void this.resumeDeck(h.prize));
+    const deck = await resync();
     if (streakGift()) this.askGift();
+    const h = deck ? takeHeld() : null;
+    if (h) gsap.delayedCall(H.timing.resumeDelay, () => void this.resumeDeck(h.prize));
   }
   /** The chest could not open (its pictures, the deck): the deck still waits on the server and comes back once by
    * itself; after that the return check (back to the page, every 45 s) brings it. */
@@ -1742,9 +1750,10 @@ class Home implements Scene {
     if (act === "open" && (p.kind === "video" || sale)) await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
     else if (sale) void chooseSale("skip", null).catch(() => undefined);
     drop();
-    // the coupon's «КУПИТЬ»: the bot, on the payment of so many videos (its /start videos_<count>); the owner's practice and the demo have none
-    const shop = act === "buy" && r?.play ? getOffer()?.url : "";
-    if (shop) toChat(`${shop}_${count}`);
+    if (act === "buy" && r?.play) {
+      const url = getOffer()?.url;
+      this.shopLink = url ? `${url}_${count}` : "";
+    }
     // overwrite: a window closed at once must not let its dim (it starts late) come after this
     gsap.to(this.wheel.root, { alpha: 1, duration: P.back, overwrite: true });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
