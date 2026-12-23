@@ -6,6 +6,7 @@ from shop_bot.handlers.admin.video_starter_view import route
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.video_starter_scan import post_number
@@ -24,6 +25,7 @@ async def gifts_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "toggle":
         if await repo.toggle_gift(data.item_id) is None:
             raise Notice("Видео нет в порядке. Обновите список.")
+        admin_journal.note(ctx.uow, ctx.user_id, "starter", "изменены призовые видео")
         await ctx.uow.commit()
     order = await repo.sequence()
     marked = await repo.gift_ids()

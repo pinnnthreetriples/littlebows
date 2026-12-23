@@ -14,6 +14,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.invoices import CRYPTO_METHODS
 from shop_bot.repos.premium_alerts import Alert, Striker
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notify import to_admins
 from shop_bot.services.pricing import usd
@@ -138,5 +139,7 @@ async def announce(uow: Uow, bot: Bot, config: Settings) -> int:
 async def mark_handled(uow: Uow, purchase_id: int) -> bool:
     """The money of a copy that was owed back is returned: the reminders stop."""
     done = await uow.premium.mark_handled(purchase_id)
+    if done:
+        admin_journal.note(uow, uow.actor, "premium_refund", f"покупка №{purchase_id}")
     await uow.commit()
     return done

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from shop_bot.services.promo import SCOPES, localize
@@ -33,6 +34,19 @@ def expiry_text(expires_at: datetime | None, now: datetime, tz: ZoneInfo) -> str
         return f"истёк {date}"
     days = (ends.date() - today.date()).days
     return f"до {date} (осталось {days} дн.)" if days else f"до {date} (сегодня)"
+
+
+def field_text(field: str, value: Any, tz: ZoneInfo) -> tuple[str, str]:
+    """(what it is, its value) of one term of a code, for the admins' journal."""
+    if field == "percent":
+        return "скидка", f"{value}%"
+    if field == "scopes":
+        return "действует на", scopes_text(value)
+    if field == "max_uses":
+        return "всего использований", total_text(value)
+    if field == "per_user":
+        return "на одного человека", per_user_text(value)
+    return "срок", f"до {localize(value, tz):%d.%m.%Y %H:%M}" if value else "без срока"
 
 
 @dataclass(frozen=True)

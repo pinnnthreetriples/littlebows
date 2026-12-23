@@ -19,6 +19,7 @@ from typing import Any
 
 from shop_bot.db.models.games import GamePrize
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import MAX_RTP, check_rtp, paid_rtp, room_average
 from shop_bot.services.games.policy import paid_weight
@@ -139,6 +140,16 @@ async def apply(uow: Uow, rtp_pct: int, hit_pct: int) -> None:
         for p, w in zip(prizes, weights, strict=True)
     ]
     check_rtp(after, sectors, price)  # refused before anything is written
+    now = await state(uow, prizes)
+    before = f"отдача {now['rtp'] * 100:.0f}%" if now["rtp"] is not None else "отдача без предела"
+    admin_journal.changed(
+        uow,
+        uow.actor,
+        "wheel",
+        "платное колесо",
+        f"{before}, выигрышных {now['hit'] * 100:.0f}%",
+        f"отдача {rtp_pct}%, выигрышных {hit_pct}%",
+    )
     for prize, weight in zip(prizes, weights, strict=True):
         prize.paid_weight = weight
     await uow.flush()

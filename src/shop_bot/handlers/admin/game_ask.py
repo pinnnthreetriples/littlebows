@@ -17,6 +17,7 @@ from shop_bot.services.games.editor import (
     WEIGHT_MIN,
 )
 from shop_bot.services.games.pool import drawable_prizes
+from shop_bot.services.games.prize import COUPON_WORD, videos_word
 from shop_bot.services.games.prize_rules import DISCOUNT_MAX, DISCOUNT_MIN, DISCOUNT_RANGE
 from shop_bot.services.render import Rendered
 
@@ -97,7 +98,6 @@ def parse_videos(raw: str, minimum: int = 0) -> int:
 TRY_WORDS = ("попытка", "п", "try", "🎟")
 # «скидка 25», «скидка 25%», «25%», «купон 25»
 DISCOUNT_RE = re.compile(r"(?:(?:скидка|купон)\s*)?(\d{1,3})\s*%|(?:скидка|купон)\s*(\d{1,3})")
-COUPON_WORD = "купон"
 PRIZE_HOW = (
     "Пришлите число видео (0 — пустой приз), «попытка» — приз 🎟 одна дополнительная попытка, "
     f"«скидка 25» — три сундука с видео со скидкой в процентах (от {DISCOUNT_MIN} до "
@@ -136,18 +136,6 @@ def plural(n: int, one: str, few: str, many: str) -> str:
 
 def prizes_word(n: int) -> str:
     return f"{n} {plural(n, 'приз', 'приза', 'призов')}"
-
-
-def videos_word(n: int, tries: int = 0, discount: int = 0, coupon: bool = False) -> str:
-    """The prize as the admin reads it: «3 видео», «🎟 попытка», «🎟 попыток: 3», «скидка 25%»,
-    «купон 25%» or «пусто»."""
-    if n > 0:
-        return f"{n} видео"
-    if discount > 0:
-        return f"{COUPON_WORD if coupon else 'скидка'} {discount}%"
-    if tries > 1:
-        return f"🎟 попыток: {tries}"
-    return "🎟 попытка" if tries > 0 else "пусто"
 
 
 async def ask(ctx: Ctx, kind: str, text: str, cancel: str, **payload: object) -> Rendered:

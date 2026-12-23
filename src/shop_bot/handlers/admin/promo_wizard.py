@@ -21,13 +21,13 @@ from shop_bot.handlers.admin.promo_steps import (
     typed,
     value_of,
 )
-from shop_bot.handlers.admin.promo_text import Terms, terms_lines
+from shop_bot.handlers.admin.promo_text import Terms, field_text, terms_lines
 from shop_bot.handlers.admin.promos import card_panel, main_panel, promo_cb, wizard_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import main_only
+from shop_bot.services import admin_journal, main_only
 from shop_bot.services import promo as codes
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
@@ -72,7 +72,11 @@ async def _store(ctx: Ctx, item_id: int, **changes: Any) -> None:
         return
     promo = await _promo(ctx, item_id)
     for field, value in changes.items():
+        label, before = field_text(field, getattr(promo, field), ctx.config.tz)
         setattr(promo, field, _stamp(value) if field == "expires_at" else value)
+        _, after = field_text(field, getattr(promo, field), ctx.config.tz)
+        target = f"{promo.code}: {label}"
+        admin_journal.changed(ctx.uow, ctx.user_id, "promo_edit", target, before, after)
 
 
 def _summary(values: dict[str, Any], ctx: Ctx) -> str:
@@ -191,6 +195,7 @@ async def _create(ctx: Ctx, _data: AdmCb) -> Rendered:
     )
     ctx.uow.add(promo)
     await ctx.uow.flush()
+    admin_journal.note(ctx.uow, ctx.user_id, "promo_add", f"{promo.code}, {promo.percent}%")
     await ctx.put(**{DRAFT: None})
     return await card_panel(ctx, promo)
 
