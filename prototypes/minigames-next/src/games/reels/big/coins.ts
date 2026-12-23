@@ -65,11 +65,11 @@ export class Coins {
     c.s.alpha = c.near ? C.close.a : 1;
   }
   /** a handful thrown out of a point */
-  burst(x: number, y: number, n: number): void {
+  burst(x: number, y: number, n: number, behind = false): void {
     const B = C.burst;
     for (let i = 0, m = scaled(n); i < m; i++) {
       const a = rnd(-B.spread, B.spread) - HALF, v = rnd(B.v, B.vMax);
-      this.put(this.take(i % 3 === 0), x + Math.cos(a) * B.r, y + Math.sin(a) * B.r, Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
+      this.put(this.take(behind || i % 2 === 0), x + Math.cos(a) * B.r, y + Math.sin(a) * B.r, Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
     }
   }
   /** they come all the time; `tier`: how many */
@@ -80,11 +80,12 @@ export class Coins {
     owed.close += dt * N.rate[tier] * k;
     for (; owed.jet >= 1; owed.jet--) {
       this.side = -this.side;
-      this.put(this.take(Math.random() < C.back.share), this.side * J.x, this.half + J.y * Math.random(), -this.side * rnd(J.vx, J.vxMax), -rnd(J.vy, J.vyMax), rnd(J.size, J.sizeMax), C.g);
+      const behind = Math.random() < C.back.share;
+      this.put(this.take(behind), this.side * J.x, this.half + J.y * Math.random(), -this.side * rnd(J.vx, behind ? J.vxMax : J.side), -rnd(J.vy, J.vyMax), rnd(J.size, J.sizeMax), C.g);
     }
     for (; owed.rain >= 1; owed.rain--) {
-      const u = Math.random();
-      this.put(this.take(Math.random() < C.back.share), rnd(-W / 2, W / 2), -this.half - C.over, rnd(-R.vx, R.vx), lerp(R.vy, R.vyMax, u), lerp(R.size, R.sizeMax, u), C.g / 4);
+      const u = Math.random(), x = rnd(-W / 2, W / 2);
+      this.put(this.take(Math.abs(x) < C.clear), x, -this.half - C.over, rnd(-R.vx, R.vx), lerp(R.vy, R.vyMax, u), lerp(R.size, R.sizeMax, u), C.g / 4);
     }
     for (; owed.close >= 1; owed.close--) {
       const d = Math.random() < 0.5 ? -1 : 1;

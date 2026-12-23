@@ -1,6 +1,6 @@
 // What lies behind a big win and over it: dark velvet, rays that turn against each other, the glow, a great cog wheel; the flash and the
 // hoops of a blow. The light only is told which step it is and comes there softly; a blow starts at once and fades.
-import { Container, type Sprite, Texture } from "pixi.js";
+import { Container, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, lerp, mixTint, outCubic } from "../../../fx/curves";
@@ -29,7 +29,9 @@ export class Light {
   private readonly glow = middle(whiteLight());
   /** the light all goes into before the blow */
   private readonly point = middle(whiteLight());
-  private readonly flash = middle(Texture.WHITE);
+  private readonly flash = middle(whiteLight(), 0, 0, B.flash.k);
+  /** what turns in the point as it gathers light */
+  private readonly spark = spr("rl_vd_burst");
   private readonly burst = spr("rl_vd_burst");
   private readonly hoops: Sprite[];
   private readonly a = L.rays.map(() => 0);
@@ -52,21 +54,20 @@ export class Light {
     });
     this.hoops = Array.from({ length: B.hoop.n }, () => spr("rl_bw_hoop"));
     this.wheel = spr("rl_sc_wheel", 0, C.y);
-    this.heart.y = this.glow.y = this.point.y = this.burst.y = L.y;
+    this.heart.y = this.glow.y = this.point.y = this.spark.y = this.burst.y = L.y;
     this.heart.tint = L.heart.tint;
     this.glow.tint = L.glow.tint;
     this.point.tint = L.heart.tint;
     this.flash.tint = B.flash.tint;
     for (const h of this.hoops) h.tint = B.hoop.tint;
-    for (const s of [...this.fans, this.heart, this.glow, this.point, this.flash, this.burst, ...this.hoops]) s.blendMode = "add";
+    for (const s of [...this.fans, this.heart, this.glow, this.point, this.spark, this.flash, this.burst, ...this.hoops]) s.blendMode = "add";
     this.dark.addChild(...this.folds, this.edge);
     this.rays.addChild(this.glow, ...this.fans, this.heart);
-    this.over.addChild(this.point, this.burst, ...this.hoops, this.flash);
+    this.over.addChild(this.point, this.spark, this.burst, ...this.hoops, this.flash);
     this.hide();
   }
   place(tall: number): void {
     const h = tall + 2 * V.over;
-    this.flash.setSize(W, 2 * tall);
     this.edge.setSize(W * Q.wide, h * Q.tall);
     this.folds.forEach((s, i) => {
       s.setSize(V.w, h);
@@ -95,7 +96,7 @@ export class Light {
     this.kick = 1;
     this.spin = C.kick;
     this.rays.visible = true;
-    this.burst.y = y;
+    this.burst.y = this.flash.y = y;
     for (const h of this.hoops) h.y = y;
   }
   /** a lesser swell: a hundred, the sum that stands */
@@ -131,10 +132,14 @@ export class Light {
       this.rays.visible = left > 0;
     }
     this.cog(dt, u, out);
-    this.point.visible = charge > 0;
+    this.point.visible = this.spark.visible = charge > 0;
     if (this.point.visible) {
       this.point.alpha = charge * charge;
-      this.point.scale.set(bigLook.suck.point * charge * charge * (1 + L.glow.breath * Math.sin(clock * 60))); // not-look: it flickers every few frames
+const P = bigLook.suck;
+      this.point.scale.set(P.point * charge * charge * (1 + L.glow.breath * Math.sin(clock * P.flicker)));
+      this.spark.alpha = charge;
+      this.spark.scale.set(P.star * charge * charge);
+      this.spark.rotation = clock * P.starTurn;
     }
     this.bow(dt);
   }

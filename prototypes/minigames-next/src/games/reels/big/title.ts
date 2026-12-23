@@ -115,7 +115,7 @@ class Shards extends Mesh<MeshGeometry> {
     }
     this.geometry.getBuffer("aPosition").update();
     const u = clamp01(t / X.s);
-    this.alpha = 1 - u * u * u;
+    this.alpha = clamp01((1 - u) * 4);
     this.visible = u < 1;
   }
   override destroy(): void {

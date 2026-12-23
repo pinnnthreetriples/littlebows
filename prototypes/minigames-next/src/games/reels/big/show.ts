@@ -186,7 +186,7 @@ export class Big extends Container {
     this.light.swell(H.camera.k * 4);
     const { x, y } = this.at;
     fly(this.h.sparks, B.streak, x, y, B.hundred.streaks);
-    this.coins.burst(0, this.low + B.plate.y, B.hundred.coins);
+    this.coins.burst(0, this.low + B.plate.y, B.hundred.coins, true);
   }
 
   // ---- every frame ----
@@ -206,8 +206,8 @@ export class Big extends Container {
       if (this.thrown >= K.hit) this.strike();
     }
     const { act } = this, tier = Math.max(0, this.tier), out = act === "gather" ? this.closing : act === "stood" || act === "back" ? 1 : 0;
-    const dark = act === "suck" ? smooth(0, 1, this.t / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / K.away) : 1;
-    this.light.step(dt, dark, act === "suck" ? clamp01(this.t / K.suck) : 0, out);
+    const dark = act === "suck" ? smooth(0, 1, (this.t - B.velvet.lag) / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / K.away) : 1;
+    this.light.step(dt, dark, this.charge, out);
     this.sum.step(dt, tier, this.heat, out);
     for (let i = 0; i < this.titles.length; i++) this.titles[i].step(dt, out, B.plate.y);
     this.crowning(dt, out);
@@ -216,6 +216,10 @@ export class Big extends Container {
     this.lens(dt, tier, out);
     // the reels rest while they are not seen
     this.h.field.visible = dark < 1;
+  }
+  /** how much light the point has drawn in: it waits for the first title to strike */
+  private get charge(): number {
+    return this.act === "suck" ? clamp01(this.t / K.suck) : this.act === "count" && this.tier <= 0 && this.thrown >= 0 ? 1 : 0;
   }
   /** it gathers: a breath out first, then in */
   private get closing(): number {
