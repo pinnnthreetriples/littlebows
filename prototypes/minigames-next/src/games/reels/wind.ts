@@ -295,7 +295,7 @@ export class Wind {
       this.fx.strike(row && this.fulls === 1 ? W.rowHold : W.peakHold);
       if (row && !this.told) {
         this.told = true;
-        this.show("lasts", W.rowHold);
+        acts.call(gearsLook.wind.lastsAt, () => this.show("lasts", W.rowHold - gearsLook.wind.lastsAt));
       }
       acts.fromTo(desk.gem.scale, { x: up, y: up }, { ...ONE, duration: H.upS, ease: ease.popStrong, overwrite: true });
       acts.fromTo(desk.arrow.scale, { x: k * up, y: k * up }, { x: k, y: k, duration: H.upS, ease: ease.popStrong, overwrite: true });

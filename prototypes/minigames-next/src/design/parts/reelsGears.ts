@@ -86,7 +86,9 @@ export const gearsLook = {
   wind: {
     art: "rl_sc_btn2",
     /** a plate: how big, how far from the middle of the field it stands (a share of its height), the room for the word */
-    plates: { hint: { k: 0.56, y: 0.27, w: 480 }, more: { k: 0.54, y: 0.29, w: 330 }, go: { k: 0.6, y: 0.29, w: 400 }, peak: { k: 1, y: -0.04, w: 830 }, lasts: { k: 0.86, y: 0.1, w: 780 } },
+    plates: { hint: { k: 0.56, y: 0.27, w: 480 }, more: { k: 0.54, y: 0.29, w: 330 }, go: { k: 0.6, y: 0.29, w: 400 }, peak: { k: 1, y: -0.04, w: 780 }, lasts: { k: 0.86, y: 0.1, w: 740 } },
+    /** in a row the ribbon drops out from under the plate once it has landed, s */
+    lastsAt: 0.26,
     /** under the finger: a jewelled gear bites a tooth further, a flash, a hoop, small gears and stars thrown, lights with tails */
     stamp: { n: 5, s: 0.42, k: [0.74, 0.86, 1] as readonly number[], small: 0.42, from: 0.55, over: 1.2, inS: 0.09, bite: 0.62, biteS: 0.17, biteOver: 2.6, shadow: 0x14032c, shadowA: 0.55, shadowDy: 20, shadowK: 1.04, out: 0.4,
       flash: 0.62, hoop: 1.05, streaks: 5, flashSmall: 0.32 },
