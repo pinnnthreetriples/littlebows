@@ -12,10 +12,10 @@ export const videoLook = {
   place: { k: 0.43, over: 340, under: 255 },
   /** the reels go dark only a little; darker as the time runs out */
   veil: { color: 0x14043c, a: 0.3, hot: 0.5 },
-  edge: { from: 0.6, to: 1.3, stops: [[0, "rgba(255,140,30,0)"], [1, "rgba(255,140,30,.34)"]] as Stops },
+  edge: { from: 0.78, to: 1.36, stops: [[0, "rgba(255,120,20,0)"], [0.45, "rgba(255,120,20,.07)"], [1, "rgba(255,120,20,.42)"]] as Stops },
   back: { a: 0.75, k: 18, rays: { r: 640, a: 0.26, turn: 0.35 }, beams: { k: 3.1, a: 0.85, turn: 0.22, breath: 0.07, hz: 5 } },
-  /** a blow: the flash over the field, the flare, the rings, how the reels jump */
-  blow: { flash: { a: 0.34, s: 0.26 }, flare: { from: 0.6, to: 3.4, s: 0.6, turn: 0.6 }, hoop: { from: 0.3, to: 7, s: 0.6, lag: 0.1, a: 0.75 }, shake: { y: 16, s: 0.5 }, streaks: 20 },
+  /** a blow: the round light out of its point, the flare, the rings, how the reels jump */
+  blow: { flash: { a: 0.8, s: 0.3, from: 4, k: 11 }, flare: { from: 0.6, to: 3.4, s: 0.6, turn: 0.6 }, hoop: { from: 0.3, to: 7, s: 0.6, lag: 0.1, a: 0.75 }, shake: { y: 16, s: 0.5 }, streaks: 20 },
   coin: { r: 190, spread: 1.5, v: 700, vMax: 1750, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 54, sizeMax: 118, life: 1.7, fade: 4 },
   /** what a blow does to the symbols round it: a wave runs through them, each is thrown away from it and swings back */
   wave: { push: 62, turn: 0.0028, speed: 2600, hz: 15, damp: 5.2 },
@@ -72,10 +72,12 @@ export const videoLook = {
     /** what it turns into */
     video: { k: 0.72, rest: -0.08, arc: -190, back: 200 }, key: { k: 0.62, rest: -0.5, arc: 190, back: 190 },
   },
+  /** the symbols the clappers came from step back into their places: from how small, in s; how long after the puff */
+  revive: { from: 0.72, s: 0.25, at: 0.8 },
   /** nobody chose: the tremble grows a little more, then smoke; a puff: x, y, size, how much later, which way it turns */
   gone: {
-    at: 0.6, homeS: 0.4, shake: 13, nip: 0.12, swell: 0.22, fadeS: 0.42, paleA: 0.45, darkAt: 0.2, power: 0.6, pull: 12, dust: 20, dustV: 0.7, veilAt: 0.4, end: 1.75,
-    life: 1.7, inS: 0.2, a: 1, thin: 1.5, from: 0.74, grow: 0.45, up: 620, spread: 0.6, swirl: 0.8, start: 1.6, roll: 0.9, tints: [0xffffff, 0xe2ccff, 0xf4e8ff, 0xcaa8f0],
+    at: 0.6, homeS: 0.4, shake: 13, nip: 0.12, swell: 0.22, fadeS: 0.42, paleA: 0.45, darkAt: 0.2, power: 0.6, pull: 12, dust: 20, dustV: 0.7, veilAt: 0.4, end: 1.45,
+    life: 1.32, inS: 0.2, a: 1, thin: 1.5, from: 0.74, grow: 0.45, up: 620, spread: 0.6, swirl: 0.8, start: 1.6, roll: 0.9, tints: [0xffffff, 0xe2ccff, 0xf4e8ff, 0xcaa8f0],
     puffs: [[-335, -326, 2.0, 0.07, -0.92], [-93, -365, 1.63, 0.01, 0.73], [95, -341, 1.89, 0.0, -0.7], [320, -316, 1.79, 0.05, -0.57], [-336, -145, 1.6, 0.06, -0.89], [-78, -142, 1.68, 0.02, -0.77], [129, -139, 2.07, 0.05, 0.65], [334, -142, 1.67, 0.0, 0.91], [-338, 123, 1.95, 0.0, 0.91], [-117, 100, 1.84, 0.05, -0.63], [150, 151, 1.78, 0.03, 0.68], [351, 76, 1.62, 0.01, -0.56], [-365, 371, 1.83, 0.04, 0.89], [-146, 365, 2.0, 0.06, -0.72], [153, 322, 1.86, 0.03, -0.67], [379, 349, 1.76, 0.02, -0.9], [0, 0, 2.28, 0.13, 0.9], [-180, 120, 2.0, 0.06, 0.42], [200, -140, 2.34, 0.09, 0.63], [120, 240, 2.15, 0.06, -0.8], [-220, -200, 2.1, 0.07, -0.72], [20, -260, 2.37, 0.06, 0.59]] as readonly (readonly [number, number, number, number, number])[],
   },
 } as const;

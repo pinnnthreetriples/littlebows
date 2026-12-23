@@ -17,7 +17,7 @@ export type Fate = "keep" | "sell" | "gone";
 export type Side = -1 | 1;
 const SIDES = [-1, 1] as const;
 
-export interface KitHost { sparks: Emitter; flakes: Emitter; shake: (y: number, s: number) => void; landed: (f: "keep" | "sell") => void; choose: (f: Fate) => void; camera: (k: number, x: number, y: number) => void }
+export interface KitHost { sparks: Emitter; flakes: Emitter; shake: (y: number, s: number) => void; landed: (f: "keep" | "sell") => void; /** the video is smoke */ gone: () => void; choose: (f: Fate) => void; camera: (k: number, x: number, y: number) => void }
 
 /** a red light that comes in from the edges */
 const redEdge = (): Texture => bake("rl:fmEdge", 160, 160, (c) => { // not-look: a small picture to be stretched
@@ -37,7 +37,7 @@ export class Kit {
   /** a finer burst of light that turns the other way in front of the rays */
   private readonly beams = spr("rl_vd_burst");
   private readonly bloom = middle(whiteLight());
-  private readonly flash = middle(Texture.WHITE);
+  private readonly flash = middle(whiteLight());
   private readonly flare = spr("rl_vs_flare");
   private readonly hoops = [middle(tapRing()), middle(tapRing())];
   /** the red of the last seconds: it lies with the lamps too */
@@ -120,7 +120,7 @@ export class Kit {
     this.mid.x = x;
     this.mid.y = Math.max(top + P.over, Math.min(floor - P.under, y));
     this.back.visible = this.front.visible = this.over.visible = this.veil.visible = true;
-    for (const s of [this.veil, this.flash, this.edge]) {
+    for (const s of [this.veil, this.edge]) {
       s.position.set(W / 2, (top + floor) / 2);
       s.setSize(W, h + 2 * reelsLook.paper.above);
     }
@@ -228,6 +228,7 @@ export class Kit {
     this.power = power;
     this.flare.position.set(x, y);
     this.flash.tint = color;
+    this.flash.position.set(x, y);
     this.flare.texture = part(color === N.gold ? "rl_vd_burst" : "rl_vs_flare");
     for (const s of this.hoops) {
       s.position.set(x, y);
@@ -248,6 +249,7 @@ export class Kit {
     if (this.blow < 0) return;
     this.blow += dt;
     const u = clamp01(this.blow / B.flash.s), f = clamp01(this.blow / B.flare.s);
+    this.flash.scale.set(lerp(B.flash.from, B.flash.k * this.power, outCubic(u)));
     this.flash.alpha = B.flash.a * this.power * (1 - u) * (1 - u);
     this.flare.scale.set(lerp(B.flare.from, B.flare.to * this.power, outCubic(f)));
     this.flare.alpha = (1 - f) * (1 - f);

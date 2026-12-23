@@ -53,6 +53,7 @@ export class Chest extends Container {
     this.lock = spr("rl_sc_lock", 0, P.lock, P.lockK);
     this.leak = spr("rl_glow", 0, Q.leak.y);
     this.leak.scale.set(Q.leak.kx, Q.leak.ky);
+    this.peek.tint = prizeLook.film;
     this.card.addChild(this.peek, spr("rl_sc_card"));
     this.body.addChild(this.lining, this.glow, this.film, foot(spr("rl_sc_box"), 0), this.leak, this.lid, this.lock);
     this.addChild(shade, this.body, this.card);

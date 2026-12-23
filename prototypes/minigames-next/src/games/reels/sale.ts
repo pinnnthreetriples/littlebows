@@ -59,13 +59,19 @@ export class Sale {
   private readonly glows = new Container({ label: "glows" });
   private readonly back = spr("rl_sc_back");
   private readonly floor = spr("rl_sc_floor");
-  private readonly wheel = spr("rl_sc_wheel");
+  private readonly wheel = spr("rl_sl_wheel");
   private readonly light = spr("rl_glow");
+  /** a slow wheel of light behind the chests */
+  private readonly rays = spr("rl_bw_rays");
+  /** the light on the floor before the podium */
+  private readonly pool = spr("rl_glow");
+  /** the mist over the floor: where each cloud is on its way, 0..1 */
+  private readonly mist: { s: Sprite; d: number; y: number }[] = [];
   private readonly beams: { s: Sprite; d: number }[] = [];
   /** how the podium gives under what falls on it: units, units a second */
   private readonly dip = { y: 0, v: 0 };
   /** s to the next knock out of a chest and whose it is; to the next glitter of the gold, of the plate */
-  private readonly next = { knock: 0, who: 0, gold: 0, plate: 0 };
+  private readonly next = { knock: 0, who: 0, gold: 0, plate: 0, ember: 0 };
   /** the button's aura */
   private readonly halo = spr("rl_glow");
   private readonly motes: { s: Sprite; x: number; d: number }[] = [];
@@ -73,7 +79,6 @@ export class Sale {
   private readonly podiumLamps = new Container();
   /** what the button takes costs so much */
   private readonly sum = new Price();
-  private icon!: Sprite;
   /** what the stage turns into after a purchase */
   private readonly bought: Bought;
   private counting: gsap.core.Timeline | null = null;
@@ -94,6 +99,8 @@ export class Sale {
   private readonly got = [false, false, false];
   /** the middle of the percent on the sign */
   private percentX = 0;
+  /** where the word stands beside it */
+  private titleX = 0;
   private unit = 0;
   private full = 0;
   private busy = true;
@@ -105,6 +112,8 @@ export class Sale {
   private t = 0;
   private swung = 0;
   private top = 0;
+  /** the screen's foot */
+  private low = 0;
   private tall = 1;
   private done: ((bought: number) => void) | null = null;
   on = false;
@@ -118,9 +127,14 @@ export class Sale {
     this.wheel.tint = G.wheel;
     this.light.tint = G.light.tint;
     this.light.alpha = G.light.a;
-    this.far.addChild(this.back, this.floor, this.light, this.wheel);
+    this.light.blendMode = this.pool.blendMode = "add";
+    this.pool.tint = G.pool.tint;
+    // the lights lie last: with the wheel of light of a purchase they are one draw call
+    this.rays.tint = G.rays.tint;
+    this.rays.blendMode = "add";
+    this.far.addChild(this.back, this.floor, this.wheel, this.light, this.rays, this.pool);
     this.glows.eventMode = "none";
-    this.bought = new Bought(h);
+    this.bought = new Bought(h, (y) => this.press(y));
     this.root.addChild(this.far, this.bought.rays, this.show, this.glows);
     this.root.visible = this.crown.visible = this.crownLights.visible = false;
   }
@@ -190,10 +204,9 @@ export class Sale {
     const D = C.podium, [w, h] = reelsLook.size.rl_sc_podium, mirror = spr("rl_sc_podium", 0, h + (h * D.mirror) / 2);
     mirror.scale.y = -D.mirror;
     mirror.alpha = D.mirrorA;
-    this.icon = spr("rl_video", D.icon[0], D.window, D.icon[1]);
-    this.podium.addChild(mirror, spr("rl_sc_podium", 0, h / 2), this.icon, this.sum, this.bought.purse);
+    this.podium.addChild(mirror, spr("rl_sc_podium", 0, h / 2), spr("rl_sl_plaque", 0, D.window, D.plaque), this.sum, this.bought.purse);
     this.bought.purse.position.set(C.bought.purse.x, D.window);
-    this.sum.position.set(D.price, D.window);
+    this.sum.position.set(0, D.window);
     this.show.addChild(this.podium);
     this.lamps(D.lamps.map(([x, y]) => [x - w / 2, y] as const), D.lampK, this.podiumLamps);
     for (const d of [-1, 1]) {
@@ -211,6 +224,13 @@ export class Sale {
       s.blendMode = "add";
       this.motes.push({ s, x: Math.random() * STAGE, d: Math.random() });
       this.glows.addChild(s);
+    }
+    for (let i = 0, W = G.mist; i < W.n; i++) {
+      const s = spr("rl_smoke");
+      s.tint = W.tint;
+      s.blendMode = "add";
+      this.mist.push({ s, d: i / W.n, y: ((i * 2) % W.n) / W.n }); // not-look: neighbours are not at one height
+      this.glows.addChildAt(s, 0);
     }
     this.glows.addChild(this.podiumLamps, this.air.under, this.bought.flash, this.bought.hoop);
   }
@@ -270,7 +290,7 @@ export class Sale {
   place(top: number, bottom: number, foot: number): void {
     const low = bottom + foot + C.low, tall = bottom - top, f = tall / C.tallAt, k = Math.min(C.most, f * C.give + 1 - C.give);
     this.curtain.fit(top - reelsLook.paper.above, low);
-    this.reveal.place(top, bottom, foot);
+    this.reveal.place(top, bottom);
     this.air.place(top, low, bottom + foot);
     if (!this.cross) return;
     const base = top + C.base * f, B = C.back, wall = B.h * (STAGE / B.w);
@@ -284,8 +304,13 @@ export class Sale {
     this.floor.setSize(STAGE, low - edge + 1);
     this.wheel.position.set(MID, base - C.wheel.y * k);
     this.wheel.scale.set(C.wheel.k * k);
-    this.light.position.copyFrom(this.wheel.position);
-    this.light.scale.set(G.light.k * k);
+    this.light.position.set(MID, base - G.light.y * k);
+    this.light.scale.set(G.light.k * k, G.light.ky * k);
+    this.rays.position.set(MID, base - G.rays.y * k);
+    this.rays.scale.set(G.rays.k * k);
+    this.pool.position.set(MID, base + G.pool.y * k);
+    this.pool.scale.set(G.pool.kx * k, G.pool.ky * k);
+    this.low = bottom + foot;
     for (const { s, d } of this.beams) {
       s.position.set(MID + d * C.beam.x, top - C.beam.up);
       s.scale.set(G.beams.w, (base - top + C.beam.up) / reelsLook.size.rl_haze![1]);
@@ -332,6 +357,7 @@ export class Sale {
     this.title.alpha = 1;
     // the sum itself is still in the air
     this.percent.alpha = this.reveal.on ? 0 : 1;
+    if (this.reveal.on) this.title.x = 0;
     this.air.still();
     this.dip.y = this.dip.v = 0;
     this.next.knock = Infinity;
@@ -347,11 +373,14 @@ export class Sale {
     this.drop();
     await this.close(V.shutS);
     this.reveal.struck();
-    await acts.wait(Z.curtain.settleS);
-    this.root.visible = true;
+    // the stage is there once the hems have met too
+    acts.call(Z.curtain.settleS, () => void (this.root.visible = true));
+    await acts.wait(Z.curtain.throwS);
     await this.reveal.fly(...this.inSign);
+    // the sum strikes in beside the word, which gives way
     this.percent.alpha = 1;
     this.swung = 0;
+    acts.to(this.title, { x: this.titleX, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     void this.draw(0, V.openS, ease.inOut);
     const result = new Promise<number>((done) => (this.done = done));
@@ -395,7 +424,7 @@ export class Sale {
     const S = C.sign, D = reelsLook.digit, glyphs = [Math.floor(percent / TEN), percent % TEN, TEN + SIGNS.indexOf("%")], num = glyphs.length * S.step;
     const wide = this.title.wide * S.titleK, all = wide + S.gap + num, k = Math.min(1, S.glass / all);
     this.title.scale.set(S.titleK * k);
-    this.title.x = (-all / 2 + wide / 2) * k;
+    this.title.x = this.titleX = (-all / 2 + wide / 2) * k;
     this.percentX = ((all - num) / 2) * k;
     this.percent.begin();
     glyphs.forEach((g, i) => this.percent.put(g, (all / 2 - num + (i + 0.5) * S.step) * k, 0, S.digit * k, S.digit * k, -D.h, D.h));
@@ -542,7 +571,7 @@ export class Sale {
     const { acts } = this.h, T = C.take, X = C.gone, L = C.bought, chests = want.map((i) => this.chests[i]);
     acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.counting?.kill();
-    this.icon.visible = this.sum.visible = false;
+    this.sum.visible = false;
     this.bought.pay(had, price);
     this.h.stars(MID, this.podium.y + C.podium.window * this.podium.scale.y, MID, this.chests[1].home.y - C.bangY * this.chests[1].home.k);
     want.forEach((i, n) => {
@@ -593,7 +622,7 @@ export class Sale {
   /** the stage as it is with the videos bought, or as it was before */
   private page(bought: boolean): void {
     this.name(bought);
-    this.icon.visible = this.sum.visible = !bought;
+    this.sum.visible = !bought;
     this.light.tint = bought ? C.bought.tint : G.light.tint;
     this.wheel.tint = bought ? C.bought.wheel : G.wheel;
     this.cross.visible = !bought;
@@ -677,11 +706,31 @@ export class Sale {
       m.s.alpha = M.a * Math.sin(u * Math.PI);
     }
     this.light.alpha = G.light.a * this.glows.alpha * (1 - C.light.breath * clamp01(flash(this.t * C.light.w0, 1)));
+    this.pool.alpha = G.pool.a * this.glows.alpha * (1 - C.light.breath * 0.5 * (1 + Math.sin(this.t * C.light.w0))); // not-look: a slow wave
+    this.rays.rotation = this.t * G.rays.turn;
+    this.rays.alpha = G.rays.a * this.glows.alpha;
+    this.rays.visible = !this.bought.rays.visible;
+    this.floorAir(dt);
     this.bought.step(dt);
     this.sum.step(dt);
     for (const c of this.chests) if (c.step(dt)) this.kicked(c);
     this.give(dt);
     this.alive(dt);
+  }
+  /** the mist creeps over the floor, embers rise from it */
+  private floorAir(dt: number): void {
+    const W = G.mist, E = G.embers, wide = STAGE + 2 * W.y;
+    for (let i = 0; i < this.mist.length; i++) {
+      const m = this.mist[i], side = i % 2 ? 1 : -1, u = (m.d + (this.t * W.v) / wide) % 1, k = W.size + W.more * m.y;
+      m.s.position.set((side > 0 ? u : 1 - u) * wide - W.y, this.low - W.high * m.y);
+      m.s.scale.set(k, k * W.breath);
+      m.s.rotation = side * u;
+      m.s.alpha = W.a * Math.sin(u * Math.PI);
+    }
+    if (this.curtain.shut === 1 || (this.next.ember -= dt) > 0) return;
+    this.next.ember = E.every;
+    const a = Math.random(), b = Math.random();
+    this.h.sparks.add({ art: "rl_glow", x: a * STAGE, y: this.low, vx: (b - 0.5) * E.v, vy: -E.up * (0.5 + b), g: 0, size: E.size + E.more * a * b, life: E.life * (0.6 + 0.4 * b), fade: E.fade, sway: E.sway, tint: E.tint }); // not-look: they differ
   }
   /** the podium and all on it give under a blow and swing back */
   private give(dt: number): void {

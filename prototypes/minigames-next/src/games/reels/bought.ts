@@ -3,7 +3,8 @@
 // what was taken from it. Built ahead with the stage, its clock is one timeline.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
-import { ONE, reelsLook } from "../../design/parts/reels";
+import type { ArtName } from "../../design/art";
+import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
@@ -12,12 +13,12 @@ import { type Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Chest } from "./chest";
-import { Digits, Roll } from "./digits";
-import { burst, middle, spr, word } from "./parts";
+import { Roll } from "./digits";
+import { burst, middle, part, spr, word } from "./parts";
 import { Sum } from "./price";
 import { shock } from "./win/ring";
 
-const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors, SIGNS = reelsLook.digit.signs, SIGN0 = 10, D = reelsLook.digit;
+const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors;
 const even = (u: number): number => smooth(0, 1, u);
 
 /** a word and a sum in stars beside it, their middle at 0 */
@@ -31,15 +32,16 @@ class Line extends Container {
     this.addChild(this.sum);
   }
   write(text: string): void {
-    this.word = this.addChild(word(text, "head"));
+    this.word = this.addChild(word(text, "head", undefined, B.word));
+    this.word.scale.set(B.word);
   }
   /** the size of the biggest sum it will show keeps it from jumping about */
   fit(v: number): void {
     const w = this.word;
     this.sum.set(v);
     if (!w) return;
-    const sum = this.sum.wide * this.sumK, all = w.wide + B.gap + sum;
-    w.x = (w.wide - all) / 2;
+    const sum = this.sum.wide * this.sumK, wide = w.wide * B.word, all = wide + B.gap + sum;
+    w.x = (wide - all) / 2;
     this.sum.x = (all - sum) / 2;
     this.scale.set(Math.min(1, this.room / all));
   }
@@ -52,7 +54,8 @@ export class Bought extends Container {
   readonly purse = new Line(B.purse.most, B.purse.k, B.purse.room);
   private readonly paid = new Line(B.paid.most, B.paid.k, B.paid.room);
   private readonly prize = new Container({ label: "prize" });
-  private readonly count = new Digits("rl_dw", 2);
+  private readonly count = new Container({ label: "count" });
+  private readonly figure = spr("rl_tag_d3");
   private readonly halo: Sprite;
   private readonly star = spr("rl_vd_burst");
   private readonly fan = spr("rl_bw_rays");
@@ -66,7 +69,7 @@ export class Bought extends Container {
   private readonly roll = new Roll();
   private k = 1;
   private t = 0;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; coins: Emitter; lamps: (k: number) => void }) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; coins: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void) {
     super({ label: "bought" });
     this.eventMode = this.rays.eventMode = "none";
     this.halo = spr("rl_glow", 0, 0, B.halo.k);
@@ -81,6 +84,8 @@ export class Bought extends Container {
     this.flash.blendMode = this.hoop.blendMode = "add";
     this.hoop.tint = J.warm;
     this.count.position.set(B.count.x, B.count.y);
+    this.count.addChild(spr("rl_sl_x", -B.count.step / 2), this.figure);
+    this.figure.x = B.count.step / 2;
     const shade = spr("rl_shade", B.count.x, B.count.y, B.count.shade);
     this.prize.addChild(spr("rl_sc_video"), shade, this.count);
     this.shade = shade;
@@ -169,17 +174,43 @@ export class Bought extends Container {
     acts.fromTo(this.rays.scale, { x: r * B.rays.from, y: r * B.rays.from }, { x: r, y: r, duration: B.rays.inS, ease: ease.outStrong, overwrite: true });
     acts.fromTo(this.prize, { rotation: P.turn }, { rotation: 0, duration: P.inS, ease: ease.spring, overwrite: true });
     acts.fromTo(this.prize.scale, { x: k * P.from, y: k * P.from }, { x: k, y: k, duration: P.inS, ease: ease.spring, overwrite: true });
-    acts.fromTo(this.count.scale, { x: 0, y: 0 }, { ...ONE, duration: B.count.inS, delay: B.count.at, ease: ease.popStrong, overwrite: true });
+    if (n > 1) this.slam();
+    Y.wells.at.forEach((s) => acts.call(s, () => this.wells()));
     acts.fromTo(this.paid, { alpha: 0 }, { alpha: 1, duration: B.paid.inS, delay: B.paid.at, overwrite: true });
     await acts.wait(B.ready);
   }
+  /** «×3» comes down on the clapper with a blow of its own */
+  private slam(): void {
+    const { acts, sparks } = this.h, C = B.count, { count, prize } = this, k = C.k;
+    count.alpha = 0;
+    acts.line({ delay: C.at }).set(count, { alpha: 1 })
+      .fromTo(count.scale, { x: k * C.from, y: k * C.from }, { x: k, y: k, duration: C.inS, ease: ease.in })
+      .add(() => {
+        const x = prize.x + C.x * prize.scale.x, y = prize.y + C.y * prize.scale.y;
+        haptic("big");
+        fly(sparks, winLook.streak, x, y, Y.slam.streaks);
+        burst(sparks, x, y, reelsLook.sale.bangs);
+        this.press(Y.slam.press);
+        this.h.lamps(1);
+        this.since = 0;
+      })
+      .fromTo(count.scale, { x: k / C.squash, y: k * C.squash }, { x: k, y: k, duration: C.restS, ease: ease.spring, immediateRender: false });
+  }
+  /** coins are thrown up from both ends of the podium */
+  private wells(): void {
+    const W = Y.wells;
+    if (!this.visible) return;
+    haptic("tick");
+    for (let i = -1; i < 2; i += 2) {
+      const x = this.prize.x + i * W.x * this.k, y = this.prize.y + W.y * this.k;
+      this.fountain(x, y, W.coins);
+      fly(this.h.sparks, winLook.streak, x, y, W.streaks);
+    }
+  }
   /** «×3»; one video needs no number */
   private write(n: number): void {
-    const C = B.count, one = n < 2;
-    this.shade.visible = !one;
-    this.count.begin();
-    [SIGN0 + SIGNS.indexOf("×"), n].forEach((g, i) => one || this.count.put(g, (i - 1 / 2) * C.step, 0, C.k, C.k, -D.h, D.h));
-    this.count.end();
+    this.shade.visible = this.count.visible = n > 1;
+    this.figure.texture = part(`rl_tag_d${n}` as ArtName);
   }
   step(dt: number): void {
     if (this.roll.moving) {
