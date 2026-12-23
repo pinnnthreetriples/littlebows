@@ -31,7 +31,7 @@ async function fakeFetch(url: string, init?: { body?: string }): Promise<unknown
   const a: Answer = answers[path]?.shift() ?? (path === "/api/state" ? { body: stateOf() } : path === "/api/wallet/history" ? { body: { items: [], next: null } } : { body: null });
   if (a.wait) await a.wait;
   const status = a.status ?? 200;
-  return { ok: status < 400, status, json: async () => (a.raw !== undefined ? JSON.parse(a.raw) : a.body ?? null) };
+  return { ok: status < 400, status, headers: new Headers(), json: async () => (a.raw !== undefined ? JSON.parse(a.raw) : a.body ?? null) };
 }
 
 const store = new Map<string, string>();
@@ -106,6 +106,34 @@ describe("a paid play", () => {
     await game.askPlay(1, 1);
     const ids = plays().map((b) => b.request_id);
     expect(ids[3]).not.toBe(ids[0]);
+  });
+});
+
+describe("what only this page knows of (a new build waits for it)", () => {
+  it("a play without its answer, until the answer", async () => {
+    expect(game.unsettled()).toBe(false);
+    answers["/api/play"] = [{ status: 500 }, { body: playOf(7, 75) }];
+    await expect(game.askPlay(1, 1)).rejects.toMatchObject({ status: 500 });
+    expect(game.unsettled(), "the next tap must send the same request").toBe(true);
+    await game.askPlay(1, 1);
+    expect(game.unsettled()).toBe(false);
+  });
+
+  it("a payment, from its invoice to its stars", async () => {
+    const ends = [game.payBegun(), game.payBegun()];
+    ends[0]();
+    ends[0]();
+    expect(game.unsettled(), "an end told twice is one end").toBe(true);
+    ends[1]();
+    expect(game.unsettled()).toBe(false);
+    vi.useFakeTimers();
+    const seen = game.watchWallet(() => game.getWallet().stars > 100);
+    expect(game.unsettled(), "the wallet is watched for it").toBe(true);
+    stars = 150;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await seen).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(game.unsettled()).toBe(false);
   });
 });
 
