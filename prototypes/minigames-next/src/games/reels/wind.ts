@@ -141,8 +141,11 @@ export class Wind {
   steps(): (() => void)[] {
     const make = (k: Exclude<Plate, "peak">, text: string) => () => {
       const c = new Container({ label: k });
-      if (k === "lasts") c.addChild(spr(gearsLook.wind.art as ArtName, 0, 0, PLATES[k].k), word(text, "head", PLATES[k].w));
-      else c.addChild(plaque(text, PLATES[k].k));
+      if (k === "lasts") {
+        const P = PLATES[k], w = word(text, "head", 0, P.grown);
+        w.scale.set(Math.min(P.grown, P.w / w.wide));
+        c.addChild(spr(gearsLook.wind.art as ArtName, 0, 0, P.k), w);
+      } else c.addChild(plaque(text, PLATES[k].k));
       c.visible = false;
       this.words.addChild(c);
       this.plates[k] = c;
@@ -276,7 +279,9 @@ export class Wind {
     const { acts, desk } = this.h, H = W.hit, row = this.h.rowGoes();
     this.full = this.back = this.dimmed = true;
     this.fulls++;
-    this.brake = this.t + W.show;
+    // the first reel strikes once the plate has gone (in a row it stands longer the first time)
+    const hold = row && this.fulls === 1 ? W.rowHold : W.peakHold;
+    this.brake = this.t + W.show + hold - W.peakHold;
     this.hide("more");
     this.hide("go");
     this.gear -= TOOTH * H.back;
@@ -289,7 +294,7 @@ export class Wind {
       this.back = this.dimmed = false;
       haptic("big");
       if (row) this.wound = true;
-      this.fx.strike(row && this.fulls === 1 ? W.rowHold : W.peakHold);
+      this.fx.strike(hold);
       if (row && !this.told) {
         this.told = true;
         acts.call(gearsLook.wind.lastsAt, () => this.show("lasts", W.rowHold - gearsLook.wind.lastsAt, gearsLook.wind.lastsFrom));
@@ -313,7 +318,11 @@ export class Wind {
     this.wheel(dt);
     this.light(dt);
     this.point(dt);
-    this.fx.step(dt, this.level, this.on && !this.quick, this.on && !this.quick && !this.locked, this.on && this.full);
+    this.fx.step(dt, this.level, this.on && !this.quick, this.turns, this.on && this.full);
+  }
+  /** the great wheels are up: while the reels do not brake; wound to the top until the last of them strikes (or is waited for) */
+  private get turns(): boolean {
+    return this.on && !this.quick && (!this.locked || (this.full && this.hits < this.h.reels.length - (this.tense > 0 ? 1 : 0)));
   }
   private turn(dt: number): void {
     this.t += dt;

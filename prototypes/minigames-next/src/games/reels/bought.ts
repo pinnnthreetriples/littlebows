@@ -67,6 +67,8 @@ export class Bought extends Container {
   private readonly shade: Sprite;
   private readonly roll = new Roll();
   private k = 1;
+  /** there is no room for the line and the buttons at once */
+  private tight = false;
   private t = 0;
   constructor(private readonly h: { acts: Acts; sparks: Emitter; coins: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void) {
     super({ label: "bought" });
@@ -94,9 +96,10 @@ export class Bought extends Container {
   steps(): (() => void)[] {
     return [() => this.purse.write(words.balance), () => this.paid.write(words.paid)];
   }
-  /** where the videos meet, and how much smaller than laid out all of it is */
-  place(x: number, y: number, k: number, foot: number): void {
+  /** where the videos meet, and how much smaller than laid out all of it is; `foot`: the line under the podium; `free`: the buttons begin there */
+  place(x: number, y: number, k: number, foot: number, free: number): void {
     this.k = k;
+    this.tight = foot > free;
     for (const c of [this.rays, this.flash, this.hoop]) c.position.set(x, y);
     this.prize.position.set(x, y);
     this.paid.position.set(x, foot);
@@ -177,6 +180,10 @@ export class Bought extends Container {
     Y.wells.at.forEach((s) => acts.call(s, () => this.wells()));
     acts.fromTo(this.paid, { alpha: 0 }, { alpha: 1, duration: B.paid.inS, delay: B.paid.at, overwrite: true });
     await acts.wait(B.ready);
+  }
+  /** the buttons come: on a short field what was paid gives them its place */
+  yield(): void {
+    if (this.tight) this.h.acts.to(this.paid, { alpha: 0, duration: B.paid.inS, overwrite: true });
   }
   /** «×3» comes down on the clapper with a blow of its own */
   private slam(): void {

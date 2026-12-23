@@ -42,6 +42,11 @@ export class Reveal {
   private readonly glow = spr("rl_glow");
   private readonly rays = spr("rl_bw_rays");
   private readonly burst = spr("rl_vd_burst");
+  /** the sum's tail on its way up; how far it has flown since its last spark, where it was */
+  private readonly tail = spr("rl_fm_streak");
+  private way = 0;
+  private lx = 0;
+  private ly = 0;
   private readonly core = spr("rl_glow");
   private readonly spark = spr("rl_vd_burst");
   private readonly flash = spr("rl_glow");
@@ -62,13 +67,14 @@ export class Reveal {
   x = STAGE / 2;
   y = 0;
   constructor(private readonly h: RevealHost) {
-    const adds = [this.glow, this.rays, this.burst, this.core, this.spark, this.flash, ...this.hoops];
+    const adds = [this.glow, this.rays, this.burst, this.tail, this.core, this.spark, this.flash, ...this.hoops];
     for (const s of adds) s.blendMode = "add";
     this.glow.tint = this.flash.tint = N.amber;
     this.rays.tint = N.gold;
-    this.core.tint = this.burst.tint = this.spark.tint = N.warm;
+    this.core.tint = this.burst.tint = this.spark.tint = this.tail.tint = N.warm;
+    this.tail.anchor.x = R.tail.ax;
     for (const s of this.hoops) s.tint = N.gold;
-    this.back.addChild(this.glow, this.rays, this.burst);
+    this.back.addChild(this.glow, this.rays, this.burst, this.tail);
     this.tag.anchor.set(...H.ring);
     this.cord.anchor.set(...H.cord);
     this.tassel.anchor.set(...H.knob);
@@ -117,6 +123,9 @@ export class Reveal {
     this.swing.fill(0);
     this.speed.fill(0);
     this.blown = false;
+    // nothing of the sum is seen before the blow
+    for (let i = 0; i < MOST; i++) this.signs[i].visible = this.hot[i].visible = false;
+    this.tail.visible = false;
     this.show(true);
     this.step(0);
     return U.s + S.at + this.used * S.lag + B.hold;
@@ -162,7 +171,9 @@ export class Reveal {
     if (!this.on) return Promise.resolve();
     this.to.x = x;
     this.to.y = y;
-    this.up = 0;
+    this.up = this.way = 0;
+    this.lx = this.x;
+    this.ly = this.y + S.y;
     return new Promise((done) => (this.taken = done));
   }
   stop(): void {
@@ -192,6 +203,7 @@ export class Reveal {
     this.dangle(Math.min(dt, dtMost / 3)); // not-look: a spring's longest step
     this.hang(b, x, u);
     this.sum(b, x, y, u, crouch);
+    if (this.up >= 0) this.trail(u);
     this.gleams(b, dt, u);
     if (u >= 1) this.land();
   }
@@ -261,7 +273,7 @@ export class Reveal {
     }
     glow.visible = star.visible = rays.visible = b >= 0 && go > 0;
     if (glow.visible) {
-      for (const s of this.back.children) s.position.set(x, y + S.y / 2 - S.y);
+      for (const s of this.back.children) s.position.set(x, y - S.y / 2);
       glow.scale.set(B.glow.k * (1 + B.burst.breath * Math.sin(t * B.burst.hz)));
       glow.alpha = B.glow.a * on * go;
       star.scale.set(B.burst.k * (1 + B.burst.pop * Math.exp(-b * B.burst.popOut)) * lerp(B.burst.from, 1, outBack(on)) * (1 + B.burst.breath * Math.sin(t * B.burst.hz)) * lerp(0.6, 1, go)); // not-look: it shrinks as it goes out
@@ -321,6 +333,30 @@ export class Reveal {
       fly(h.sparks, winLook.streak, x + this.at[i] * k, row.y, last ? S.last : S.streaks);
       if (last) h.lamps(0.6); // not-look: a weaker blow
     }
+  }
+  /** on the way up its light goes with it: the glow and the star shrink to it, the tail grows with its speed, sparks are left along the way */
+  private trail(u: number): void {
+    const { row, glow, burst: star, tail, h } = this, F = R.tail, D = U.tail, q = smooth(0, R.tagS, this.up), dx = row.x - this.lx, dy = row.y - this.ly, way = Math.hypot(dx, dy);
+    glow.visible = star.visible = true;
+    glow.position.set(row.x, row.y);
+    star.position.set(row.x, row.y);
+    glow.scale.set(lerp(B.glow.k, R.glow.k, q));
+    glow.alpha = lerp(B.glow.a, R.glow.a, q);
+    star.scale.set(lerp(B.burst.k, R.star, q));
+    star.alpha = B.burst.a;
+    tail.visible = u > 0 && way > 0;
+    this.lx = row.x;
+    this.ly = row.y;
+    if (!tail.visible) return;
+    tail.position.set(row.x, row.y);
+    tail.rotation = Math.atan2(dy, dx);
+    tail.scale.set(F.long * smooth(0, 0.7, u), F.wide * (1 - u / 2)); // not-look: it is thinner as the sum gets smaller
+    tail.alpha = F.a * smooth(0, 0.3, u); // not-look: it comes softly
+    this.way += way;
+    if (this.way < D.step * 2) return; // not-look: a spark at every second place of the tags' tails
+    this.way = 0;
+    burst(h.sparks, row.x, row.y, D.dust);
+    h.sparks.add({ art: "rl_fm_streak", x: row.x - dx, y: row.y - dy, vx: (dx / way) * D.v, vy: (dy / way) * D.v, g: 0, size: D.size, life: D.life, fade: D.fade, alpha: D.a, align: true });
   }
   /** the light of each strike on its sign; then a light that runs over all of them; the gold glitters */
   private gleams(b: number, dt: number, u: number): void {

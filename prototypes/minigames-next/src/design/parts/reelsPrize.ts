@@ -15,7 +15,7 @@ export const prizeLook = {
     shade: { a: 0.75, w: 240, h: 1.5 }, dusk: { tint: 0x14002c, a: 0.95, w: 1.7, h: [760, 520] },
     dust: { rows: 9, n: 2, wide: 40, lag: 0.028 },
     /** the hem has come to rest after the rail; the sum springs up from the blow of the halves */
-    settleS: 0.24, throwS: 0.05,
+    settleS: 0.2, throwS: 0.05,
   },
 
   /** three become one */
@@ -47,7 +47,11 @@ export const prizeLook = {
     twinkle: { every: 0.07, x: 430, y: 170 },
   },
   /** up into the sign: it crouches, stretches, flies; what the sign does as it takes it */
-  rise: { s: 0.44, crouch: 0.15, down: 60, end: 0.42, arc: 150, pow: 2, tagS: 0.26, tagDrop: 260, stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
+  rise: { s: 0.36, crouch: 0.12, down: 60, end: 0.42, arc: 150, pow: 2, tagS: 0.22,
+    /** its light goes with it: the glow and the star behind it (how big they get, how bright), a comet's tail that grows with its speed, sparks along the way */
+    glow: { k: 5.6, a: 0.85 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.95 },
+    /** the velvet begins to open so long before it strikes the sign, s */ lead: 0.16,
+     tagDrop: 260, stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
 
   /** light of the stage: the ramp at the foot, the light that pours out between the halves */
   ramp: { n: 6, k: [4.4, 6.4], a: 0.5, y: 30, tint: 0xffa040, breath: 0.22, hz: 1.7, shut: 0.75, few: 0.01 },
@@ -74,22 +78,24 @@ export const prizeLook = {
     poofY: 120,
     twinkle: { every: 0.24, at: [[-250, -400], [248, -400], [0, -440], [-180, -250], [190, -250], [0, -150], [-270, -90], [270, -90], [-300, -300], [300, -300]] as P2 },
   },
+  /** the discount burns: embers fly up from the words of the sign and from the price */
+  scorch: { n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xff8a2a, sway: 26 },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.18, cutW: 40, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 1.95, great: 1.45, wide: 1.16, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.56, keepGap: 30, keepY: 4, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 1.95, great: 1.45, wide: 1.16, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 26, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
-    digits: { most: 5, step: 158, star: 1.5, gap: 6 }, dull: 0xcbb6ea,
+    digits: { most: 5, step: 158, star: 1.5, gap: 6 }, dull: 0xe0d2f6,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 }, hoop: { k: 3.4 } },
   /** the button and the plate breathe, a light runs over them */
   button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.6 }, sheen: { every: 1.9, s: 0.85, a: 0.5 } },
-  plate: { line: { k: 0.9, room: 760 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.3, s: 0.8, a: 0.7 }, twinkle: { every: 0.5, x: 262, y: 26 } },
+  plate: { line: { k: 0.9, room: 850, grown: 1.2 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.3, s: 0.8, a: 0.7 }, twinkle: { every: 0.5, x: 262, y: 26 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
   /** a purchase: a column of light and a fountain of coins out of each chest; the blow where the videos meet; coins go on falling */
   joy: {
     /** the light the videos fly into */
     core: { from: 2, k: 9, streaks: 12 },
-    /** the paid stars leap out of the price, each into one of the chests, one after another */
-    paid: { n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
+    /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
+    paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
     column: { kx: 4.4, ky: 3.6, s: 1.25, a: 1, inS: 0.12, tint: 0xffcf80 }, coins: 9, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
     rays: { pop: 0.6, popOut: 5, tint: 0xffc85a, k: 2.7, k2: 3.5, a: 0.75, a2: 0.95, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },

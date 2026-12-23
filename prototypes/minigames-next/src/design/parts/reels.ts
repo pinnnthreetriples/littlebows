@@ -115,7 +115,7 @@ export const reelsLook = {
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 1, latest: 5, show: 0.85, hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.25, end: 0.06,
+    keep: 1, latest: 5, show: 0.96, hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.25, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
@@ -126,7 +126,7 @@ export const reelsLook = {
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
     tap: { y: 12, s: 0.18, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
     hit: { back: 5, backS: 0.24, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 2, turnS: 1.2, flash: 1, flashS: 0.8 },
-    showS: 0.3, from: 0.4, hideS: 0.15, stageHold: 0.5, peakHold: 0.72, rowHold: 1.05, blink: 0.08,
+    showS: 0.3, from: 0.4, hideS: 0.15, stageHold: 0.5, peakHold: 0.46, rowHold: 1.05, blink: 0.08,
   },
   arch: {
     counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
@@ -233,7 +233,7 @@ export const reelsLook = {
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
       gap: 34, y: 480, foot: 430, word: 1.35, tint: 0xffa63a, wheel: 0x40347c, signS: 0.16, sayS: 0.3, ready: 0.75,
-      pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.35, popS: 0.4 },
+      pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.14, popS: 0.4 },
       purse: { most: 6, x: 0, k: 1.5, room: 740 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.44, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
       prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 215, y: 205, k: 1.12, step: 158, shade: 4.4, at: 0.3, inS: 0.16, from: 1.65, squash: 0.86, restS: 0.6 },
@@ -242,22 +242,22 @@ export const reelsLook = {
     },
     /** the sign that covers the arch's word, in the pixels of its drawing: where it stands in the arch, the glass and what is written on it, its
      *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */
-    sign: { k: 0.64, x: 585, y: 183, from: 620, /** how far over the screen's top it waits at least */ clear: 230, at: 0.6, inS: 0.34, upS: 0.32, glassY: 344, glass: 960, titleK: 1.55, digit: 2, step: 150, gap: 44, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
+    sign: { k: 0.64, x: 585, y: 183, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 344, glass: 960, titleK: 1.55, digit: 2, step: 150, gap: 44, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
     now: { y: 138, plateK: 0.64, plate: 535, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
     /** the buttons: the picture, how big */
     btns: {
-      all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.44 }, alone: { art: "rl_sc_btn", k: 0.54 },
-      stay: { art: "rl_sc_btn", k: 0.44 }, back: { art: "rl_sc_btn2", k: 0.42 }, closeSale: { art: "rl_sc_btn2", k: 0.4 },
+      all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.4 }, alone: { art: "rl_sc_btn", k: 0.54 },
+      stay: { art: "rl_sc_btn", k: 0.39 }, back: { art: "rl_sc_btn2", k: 0.48 }, closeSale: { art: "rl_sc_btn2", k: 0.48 },
     } as const satisfies Record<string, { art: ArtName; k: number }>,
-    bar: { y: 196, gap: 40, most: 1090, inner: 0.76, from: 50, inS: 0.35, outS: 0.15 },
+    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 30, most: 1110, inner: 0.76, /** the plain one has no rubies at its ends */ plain: 0.86, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
     price: { digit: 0.72, step: 51, star: 0.67, gap: 16, turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** how many, after a button's word */
     count: { k: 0.86, step: 62, gap: 22 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
-    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.88, endS: 0.62, awayS: 0.95 },
+    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.84, endS: 0.46, awayS: 0.8 },
     enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
-    /** the sign is not empty while the velvet closes: its words go dark */ burn: { goS: 0.24, waitS: 0.14, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
+    /** the sign is not empty while the velvet closes: its words go dark */ burn: { goS: 0.24, waitS: 0.02, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const;

@@ -113,6 +113,8 @@ export class Sale {
   private top = 0;
   /** the screen's foot */
   private low = 0;
+  /** how far over its place the sign hangs before it falls */
+  private lifted: number = C.sign.from;
   private tall = 1;
   private done: ((bought: number) => void) | null = null;
   on = false;
@@ -150,7 +152,9 @@ export class Sale {
   steps(): (() => void)[] {
     const N = C.now, text = (key: string, s: string) => () => {
       const c = new Container({ label: "line" });
-      c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), word(s, "head", PL.line.room));
+      const w = word(s, "head", 0, PL.line.grown);
+      w.scale.set(Math.min(PL.line.grown, PL.line.room / w.wide));
+      c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), w);
       c.visible = false;
       this.now.addChild(c);
       this.lines[key] = c;
@@ -254,7 +258,7 @@ export class Sale {
   }
   private button(name: BtnName, text: string, act: () => void, counts = false): void {
     const { art, k } = C.btns[name], pic: ArtName = art, face = spr(pic, 0, 0, k), box = new Container({ label: name });
-    const label = word(text, "btn", face.width * C.bar.inner), count = counts ? new Digits("rl_dl", 1) : null;
+    const label = word(text, "btn", face.width * (art === "rl_sc_btn2" ? C.bar.plain : C.bar.inner)), count = counts ? new Digits("rl_dl", 1) : null;
     box.addChild(face, label);
     if (count) box.addChild(count);
     box.visible = false;
@@ -278,21 +282,20 @@ export class Sale {
   }
 
   // ---- its place ----
-  /** where the sign waits, out of sight over the screen */
-  private hung = 0;
   /** where the cross stands: the other corner from the way back */
   seat(x: number, y: number): void {
     this.corner.x = x;
     this.corner.y = y;
     this.cross?.position.set(x, y);
   }
-  /** `top`: the arch's foot; `bottom`: the stage's; `foot`: what the screen has under it; `over`: over the arch */
+  /** `top`: the arch's foot; `bottom`: the stage's; `foot`, `over`: what the screen has under it and over it */
   place(top: number, bottom: number, foot: number, over: number): void {
-    this.hung = Math.min(C.sign.y - C.sign.from, -over - C.sign.clear);
     const low = bottom + foot + C.low, tall = bottom - top, f = tall / C.tallAt, k = Math.min(C.most, f * C.give + 1 - C.give);
     this.curtain.fit(top - reelsLook.paper.above, low);
     this.reveal.place(top, bottom);
     this.air.place(top, low, bottom + foot);
+    // under Telegram's own bar there is room over the arch: the sign waits higher, out of sight
+    this.lifted = Math.max(C.sign.from, C.sign.y + over + reelsLook.size.rl_sc_sign[1] * C.sign.k);
     if (!this.cross) return;
     const base = top + C.base * f, B = C.back, wall = B.h * (STAGE / B.w);
     this.top = top;
@@ -327,7 +330,7 @@ export class Sale {
       c.position.set(c.home.x, c.home.y);
       c.scale.set(c.home.k);
     });
-    this.bought.place(MID, base - C.bought.y * k, k, base + C.bought.foot * k);
+    this.bought.place(MID, base - C.bought.y * k, k, base + C.bought.foot * k, bottom - (C.bar.y + C.bar.clear) * k);
     this.now.position.set(MID, top + C.now.y * k);
     this.now.scale.set(k);
     this.cross.position.copyFrom(this.corner);
@@ -351,7 +354,7 @@ export class Sale {
     this.got.fill(false);
     this.write(percent);
     this.dim(false, 0);
-    this.sign.position.set(C.sign.x, this.hung);
+    this.sign.position.set(C.sign.x, C.sign.y - this.lifted);
     this.sign.rotation = 0;
     this.swung = -1;
     this.page(false);
@@ -376,17 +379,20 @@ export class Sale {
     await this.close(V.shutS);
     this.reveal.struck();
     await acts.wait(Z.curtain.throwS);
+    const up = this.reveal.on ? Z.rise.crouch + Z.rise.s - Z.rise.lead : 0;
+    acts.call(up, () => {
+      // the stage is there only when the velvet begins to open, and that is a little before the sum strikes the sign
+      this.root.visible = true;
+      void this.draw(0, V.openS, ease.inOut);
+    });
     await this.reveal.fly(...this.inSign);
-    // the stage is there only when the velvet begins to open
-    this.root.visible = true;
     // the sum strikes in beside the word, which gives way
     this.percent.alpha = 1;
     this.swung = 0;
     acts.to(this.title, { x: this.titleX, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
-    void this.draw(0, V.openS, ease.inOut);
     const result = new Promise<number>((done) => (this.done = done));
-    this.enter(C.curtain.openS * E.wait);
+    this.enter(Math.max(0, C.curtain.openS * E.wait - Z.rise.lead));
     return result;
   }
   /** the sign falls over the arch's word, which is gone when it strikes */
@@ -592,13 +598,14 @@ export class Sale {
     this.page(true);
     this.say(want.length === C.n ? "all" : "bought");
     acts.fromTo(this.now, { alpha: 0 }, { alpha: 1, duration: L.sayS, overwrite: true });
+    this.bought.yield();
     if (this.left) this.counted("more", this.left);
     this.arrange(this.left ? ["more", "back"] : ["alone"]);
     this.busy = false;
   }
   /** the price goes as stars: each leaps up out of its board in an arc and falls into a chest */
   private payStars(into: readonly Chest[]): void {
-    const P = Z.joy.paid, y0 = this.podium.y + C.podium.window * this.podium.scale.y;
+    const P = Z.joy.paid, y0 = this.podium.y + (C.podium.window - P.lift) * this.podium.scale.y;
     for (let i = 0, n = scaled(P.n); i < n; i++) {
       const { home } = into[i % into.length], a = Math.random(), x = MID + (a - 0.5) * P.wide, y = home.y - C.bangY * home.k;
       this.h.coins.add({ art: "rl_star", x, y: y0, vx: (home.x - x) / P.s, vy: (y - y0) / P.s - (P.g * P.s) / 2, g: P.g, vr: P.flip * (a - 0.5), size: P.size + P.more * Math.random(), life: P.s, fade: 1 / (P.s * 0.2), delay: i * P.every }); // not-look: it goes out in the last fifth of its way
@@ -681,6 +688,8 @@ export class Sale {
       this.counting?.kill();
       this.sum.back(acts);
       burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
+      this.scorch(C.sign.x, C.sign.y, Z.scorch.signW);
+      this.scorch(MID, this.podium.y + C.podium.window * this.podium.scale.y, Z.scorch.priceW);
       acts.to([this.title, this.percent, this.crownLights], { alpha: B.a, duration: B.goS });
       await acts.wait(B.waitS);
     }
@@ -691,14 +700,22 @@ export class Sale {
     // the arch's word is back, the sign flies up off it
     this.h.arch(false);
     burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
-    const away = this.draw(0, V.awayS, ease.inOut);
-    await acts.end(acts.to(this.sign, { y: this.hung, duration: C.sign.upS, ease: ease.in, overwrite: true }));
+    const away = this.draw(0, V.awayS, ease.out);
+    await acts.end(acts.to(this.sign, { y: C.sign.y - this.lifted, duration: C.sign.upS, ease: ease.in, overwrite: true }));
     this.crown.visible = this.crownLights.visible = false;
     acts.to([this.only.scale, this.wheel], { duration: 0, overwrite: true });
     this.sign.rotation = 0;
     this.on = false;
     const bought = C.n - this.left;
     void away.then(() => this.done?.(bought));
+  }
+  /** embers fly up from a line of words `w` wide */
+  private scorch(x: number, y: number, w: number): void {
+    const F = Z.scorch;
+    for (let i = 0, n = scaled(F.n); i < n; i++) {
+      const a = Math.random(), b = Math.random();
+      this.h.sparks.add({ art: "rl_glow", x: x + (a - 0.5) * w, y, vx: (b - 0.5) * F.vx, vy: -F.up - F.more * b, g: F.g, size: lerp(F.size, F.sizeMax, a * b), life: F.life * (0.6 + 0.4 * a), fade: F.fade, sway: F.sway, tint: F.tint }); // not-look: they differ
+    }
   }
   /** its scenery stands before the reels: nothing of them is seen */
   get covers(): boolean {
