@@ -50,7 +50,8 @@ export class Film extends Container {
     super({ label: "film" });
     this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, camera: h.camera, landed: h.landed, gone: h.gone, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
     this.scene = new Show(this.kit);
-    this.hand = spr("hd_hand", 0, 0, F.hand.k);
+    this.hand = spr("rl_ct_glove", 0, 0, F.hand.k);
+    this.hand.rotation = F.hand.turn;
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
     this.hand.eventMode = "none";
     this.stand.visible = false;

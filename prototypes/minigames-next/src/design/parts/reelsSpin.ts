@@ -37,7 +37,9 @@ export const spinLook = {
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
   dusk: { a: 1 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
-  charged: { heat: 0.7, rush: 1.9, lamps: 0.34 },
+  charged: { heat: 1, rush: 2.3, wide: 2.2, lamps: 0.34,
+    /** embers that rise off the counter's plate while the reels run: s between two, half of the plate, how they fly */
+    ember: { every: 0.055, x: 340, y: 46, v: 170, up: 330, size: 44, sizeMax: 96, life: 0.75, fade: 1.8, sway: 40 } },
   rushStops: [[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.92, "rgba(255,255,255,1)"], [1, "rgba(255,255,255,0)"]] as Stops,
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */

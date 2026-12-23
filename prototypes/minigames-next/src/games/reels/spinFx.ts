@@ -96,6 +96,7 @@ export class SpinFx {
   private quick = false;
   /** how much gold rushes by: more on a chance won with the gears */
   private gilt = 1;
+  private emberT = 0;
   private gap = 0;
   private top = 0;
   private foot = 0;
@@ -368,8 +369,18 @@ export class SpinFx {
     l.t = OFF;
     for (let i = 0; i < l.box.length; i++) l.box[i].visible = false;
   }
+  /** the chance that is played for now burns on the counter: embers rise off its plate */
+  private glow(dt: number): void {
+    const E = L.charged.ember, C = reelsLook.arch.counter;
+    this.emberT += dt;
+    if (this.emberT < E.every) return;
+    this.emberT = 0;
+    const u = Math.random() * 2 - 1;
+    this.h.sparks.add({ art: "rl_glow", x: C.x + u * E.x, y: C.y + (Math.random() * 2 - 1) * E.y, vx: u * E.v, vy: -E.up * (0.4 + Math.random()), g: 0, size: lerp(E.size, E.sizeMax, Math.random()), life: E.life, fade: E.fade, sway: E.sway, tint: N.gold }); // frame-ok: an ember is born // not-look: they differ
+  }
   /** the lines of speed: as strong as the reel is quick, they fall past the symbols */
   private rush(dt: number): void {
+    if (this.gilt > 1 && this.h.reels[REELS - 1].speed > U.from) this.glow(dt);
     const low = this.foot + L.foot[0] + U.h;
     for (let i = 0; i < REELS; i++) {
       const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i];
@@ -389,6 +400,7 @@ export class SpinFx {
         d.s.y = d.y;
         d.s.alpha = d.far * this.gilt * k;
         d.s.scale.y = U.wide * k;
+        d.s.scale.x = this.gilt > 1 ? L.charged.wide : ONE.x;
       }
     }
   }

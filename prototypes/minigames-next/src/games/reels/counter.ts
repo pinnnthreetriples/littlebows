@@ -9,6 +9,8 @@ import { middle, spr } from "./parts";
 import { shock } from "./win/ring";
 
 const C = reelsLook.arch.counter, K = winLook.counter, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
+/** the pictures among its glyphs */
+const PICS = { video: -1, key: -2 } as const;
 /** a sign or a digit of the word, or a picture in its cell */
 export type Glyph = string | "video" | "key";
 interface Slot { bg: Sprite; open: number; from: number; goal: number; t: number; x: number; glyph: number; drop: number }
@@ -108,18 +110,17 @@ export class Counter extends Container {
   }
   /** a gift instead of a sum, a glyph a cell; said over another, only what differs falls in, and at once */
   say(glyphs: readonly Glyph[]): void {
-    const over = this.said && !this.icon;
+    const over = this.said;
     this.hush();
     this.roll.set(0);
     this.said = true;
     glyphs.forEach((g, k) => {
       const i = glyphs.length - 1 - k, s = this.slots[i], sign = SIGNS.indexOf(g);
-      const glyph = sign >= 0 ? SIGN0 + sign : Number(g);
+      const glyph = g === "video" || g === "key" ? PICS[g] : sign >= 0 ? SIGN0 + sign : Number(g);
       if (!over || !s.goal || s.glyph !== glyph) s.drop = over ? 0 : -C.dropGap * (k + 1);
       s.glyph = glyph;
       if (g !== "video" && g !== "key") return;
       const pic = this.icons[g], w = pic.texture.width, h = pic.texture.height;
-      s.glyph = -1;
       this.icon = { s: pic, slot: i, t: s.drop, k: C.icon / Math.max(w, h) };
     });
     this.fit(glyphs.length);
