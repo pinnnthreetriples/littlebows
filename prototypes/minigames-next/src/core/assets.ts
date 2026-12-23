@@ -169,18 +169,15 @@ export function preload(bundle: string, delayS = 0, also: string[] = []): void {
   else void go().catch(() => undefined);
 }
 
-/** Fetches and decodes a bundle in the background after `delayS`, without putting it on the GPU: that waits for its
- * owner's `acquire(…, spread)`, so the screen that fetches it carries no texture memory for it. */
-export function fetchAhead(bundle: string, delayS = 0): void {
-  const go = async () => {
-    if (loaded.has(bundle)) return;
-    await loadBundle(bundle);
-    if (loaded.has(bundle)) return;
-    loaded.add(bundle);
-    offGpu.add(bundle);
-  };
-  if (delayS > 0) setTimeout(() => void go().catch(() => undefined), delayS * 1000);
-  else void go().catch(() => undefined);
+/** Fetches and decodes a bundle in the background, without putting it on the GPU: that waits for its owner's
+ * `acquire(…, spread)` or `warm`, so the screen that fetches it carries no texture memory for it. Rejects when it did not come;
+ * nothing is reported then: whoever needs it asks again with `acquire`, which does report. */
+export async function fetchAhead(bundle: string): Promise<void> {
+  if (loaded.has(bundle)) return;
+  await loadBundle(bundle);
+  if (loaded.has(bundle)) return;
+  loaded.add(bundle);
+  offGpu.add(bundle);
 }
 
 /** bundles whose pictures are going to the GPU now, one per frame: who acquires one waits for the frame after the last */

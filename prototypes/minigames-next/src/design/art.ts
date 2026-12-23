@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
+export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -101,26 +101,26 @@ export const art = {
   pp_mount: a("pp_mount.webp", "wheel", 104),
   pp_crown: a("pp_crown.webp", "wheel", 48),
   // the turbo (carnival salute, 2026-12-14): the button's layers, the big word's plaque and wing, the confetti cannon,
-  // the firework streak; in "wheel" but on their own atlas sheet: it goes to the GPU only when the turbo is drawn, the
-  // home's wheel pages (and memory budget) stay as they were
-  tb_frame: a("tb_frame.webp", "wheel", 346, { sheet: "turbo" }), // the turbo button in layers (tools/make-turbo.py)
-  tb_glass: a("tb_glass.webp", "wheel", 224, { sheet: "turbo" }),
-  tb_glitter: a("tb_glitter.webp", "wheel", 320, { sheet: "turbo" }),
-  tb_shine: a("tb_shine.webp", "wheel", 224, { sheet: "turbo" }),
-  tb_front: a("tb_front.webp", "wheel", 50, { sheet: "turbo" }),
-  tb_shard: a("tb_shard.webp", "wheel", 64, { sheet: "turbo" }),
-  tb_disc: a("tb_disc.webp", "wheel", 80, { sheet: "turbo" }),
-  tb_bolt: a("tb_bolt.webp", "wheel", 80, { sheet: "turbo" }),
-  tb_bulb: a("tb_bulb.webp", "wheel", 14, { sheet: "turbo" }),
-  tb_ruby: a("tb_ruby.webp", "wheel", 11, { sheet: "turbo" }),
-  tb_gem: a("tb_gem.webp", "wheel", 24, { sheet: "turbo" }),
-  tb_arc1: a("tb_arc1.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_arc2: a("tb_arc2.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_arc3: a("tb_arc3.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_plate: a("tb_plate.webp", "wheel", 370, { sheet: "turbo" }),
-  tb_wing: a("tb_wing.webp", "wheel", 130, { sheet: "turbo" }),
-  tb_cannon: a("tb_cannon.webp", "wheel", 150, { sheet: "turbo" }),
-  fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
+  // the firework streak. A bundle of their own: nobody sees them before the first spin, so the start does not wait for them (the
+  // home asks for them right after it, scenes/home.ts), and they are on the GPU only around a turbo
+  tb_frame: a("tb_frame.webp", "turbo", 346), // the turbo button in layers (tools/make-turbo.py)
+  tb_glass: a("tb_glass.webp", "turbo", 224),
+  tb_glitter: a("tb_glitter.webp", "turbo", 320),
+  tb_shine: a("tb_shine.webp", "turbo", 224),
+  tb_front: a("tb_front.webp", "turbo", 50),
+  tb_shard: a("tb_shard.webp", "turbo", 64),
+  tb_disc: a("tb_disc.webp", "turbo", 80),
+  tb_bolt: a("tb_bolt.webp", "turbo", 80),
+  tb_bulb: a("tb_bulb.webp", "turbo", 14),
+  tb_ruby: a("tb_ruby.webp", "turbo", 11),
+  tb_gem: a("tb_gem.webp", "turbo", 24),
+  tb_arc1: a("tb_arc1.webp", "turbo", 220),
+  tb_arc2: a("tb_arc2.webp", "turbo", 220),
+  tb_arc3: a("tb_arc3.webp", "turbo", 220),
+  tb_plate: a("tb_plate.webp", "turbo", 370),
+  tb_wing: a("tb_wing.webp", "turbo", 130),
+  tb_cannon: a("tb_cannon.webp", "turbo", 150),
+  fx_streak: a("fx_streak.webp", "turbo", 90),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
   // the backdrop (the midnight-blue big top): the far tent and its frame (poles, valance, ring band; a keyed PNG of the far
@@ -326,11 +326,11 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sc_arch: a("rl_sc_arch.png", "reels", 390, STAGED),
   rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btns: a("rl_sc_btns.png", "reels", 180, STAGED), rl_sc_btnd: a("rl_sc_btnd.png", "reels", 180, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
-  rl_sc_video: a("rl_fm_video.png", "reels", 200, STAGED), // the big one of the bought videos
+  rl_sc_video: a("rl_sc_video.png", "reels", 200, STAGED), // the big one of the bought videos, in honey
   // three alike that give a video or a discount: the violet clapper, the white fan with «%», «−25 %» in gold; the cut through the old price
   rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 163, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 118, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED), rl_sc_card: a("rl_sc_card.png", "reels", 130, STAGED),
   // a blade of the great fan of a discount (tools/make-fan.py), the board of the price, the far wheel of the stage
-  rl_sl_blade: a("rl_sl_blade.png", "reels", 88, STAGED), rl_sl_plaque: a("rl_sl_plaque.png", "reels", 330, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 330, STAGED), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_wheel: a("rl_sl_wheel.png", "reels", 206, STAGED),
+  rl_sl_blade: a("rl_sl_blade.png", "reels", 110, STAGED), rl_sl_plaque: a("rl_sl_plaque.png", "reels", 330, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 330, STAGED), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_drape: a("rl_sl_drape.png", "reels", 114, STAGED), rl_sl_cross: a("rl_sl_cross.png", "reels", 60, STAGED),
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own

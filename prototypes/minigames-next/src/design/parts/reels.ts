@@ -14,7 +14,7 @@ type Keys = readonly (readonly [number, number])[];
 
 /** How big each picture stands on the stage at scale 1, units. */
 /** of the pieces whose size the scene counts with */
-const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 484], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
+const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...fieldSize, ...topSize,
   rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
@@ -38,7 +38,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
   rl_video: [260, 255], rl_tag: [282, 190], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_sl_blade: [176, 560], rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_wheel: [1217, 1197],
+  rl_sl_blade: [176, 560], rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855], rl_sl_cross: [180, 180],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
   rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [181, 181], rl_wd_wheel: [200, 200], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [384, 212], rl_wd_shank: [84, 168], rl_wd_screw: [66, 66], rl_wd_lamp: [40, 40], rl_wd_chip: [34, 18], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
   rl_ct_w0: [700, 166], rl_ct_h0: [941, 407], rl_ct_w1: [1080, 129], rl_ct_h1: [1321, 370], rl_ct_w2: [1070, 175], rl_ct_h2: [1311, 416], rl_ct_w3: [960, 122], rl_ct_h3: [1201, 363], rl_ct_w4: [1060, 94], rl_ct_h4: [1301, 335], rl_ct_w5: [1080, 106], rl_ct_h5: [1321, 347],
@@ -221,7 +221,6 @@ export const reelsLook = {
     /** the chests' feet under the arch; the floor's far edge over them */
     base: 1395, horizon: 130, back: { w: 964, h: 855, over: 40 }, dim: 0.35, dimS: 0.4,
     light: { breath: 0.25, w0: 1.6 },
-    wheel: { y: 560, k: 0.92, pivot: [0.4995, 0.4879], turnS: 40 },
     beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
     /** the round podium, in the pixels of its drawing: where the chests stand on it, its window (the video's picture and the price), its lamps */
     podium: { k: 0.82, surface: 97, window: 352, plaque: 0.98, priceK: 1, room: 760, mirror: 0.45, mirrorA: 0.2, lampK: 0.75,
@@ -231,33 +230,33 @@ export const reelsLook = {
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { s: 0.42, lag: 0.12, glow: 0.85, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { s: 0.42, lag: 0.12, glow: 0.42, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
-    take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.6, lagS: 0.12, wait: 0.74 },
+    take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.35, lagS: 0.12, wait: 0.74 },
     /** the empty chests go before the bought videos have met */
     gone: { at: 0.3, s: 0.32, lag: 0.07, fade: 0.16 },
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
-      y: 480, foot: 430, tint: 0xffa63a, wheel: 0x40347c, signS: 0.16, sayS: 0.3, ready: 0.75,
+      y: 480, foot: 430, tint: 0xffa254, signS: 0.16, sayS: 0.3, ready: 0.75,
       pay: { at: 0.3, s: 0.85, inAt: 0.12, inS: 0.16, pop: 1.14, popS: 0.4 },
       purse: { x: 0, k: 0.9, room: 740 }, paid: { k: 0.66, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.44, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
       prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 215, y: 205, k: 1.12, step: 158, shade: 4.4, at: 0.3, inS: 0.16, from: 1.65, squash: 0.86, restS: 0.6 },
-      rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
+      rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.7, tint: 0xffa04e },
       flash: { from: 8, k: 19, s: 0.6, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
     },
     /** the sign that covers the arch's word, in the pixels of its drawing: where it stands in the arch, the glass and what is written on it, its
      *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */
-    sign: { k: 0.64, x: 585, y: 183, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 344, glass: 960, titleK: 1.16, gap: 40, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
+    sign: { k: 0.64, x: 585, y: 214, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 326, glass: 1010, titleK: 1.3, gap: 40, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
-    now: { y: 138, plateK: 0.64, plate: 535, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
+    now: { y: 150, plateK: 0.7, plate: 560, beat: 1.045, beatS: 0.6 }, cross: { base: 0.75, hit: 150 },
     /** the buttons: the picture, how big. Two that stand side by side are one frame: the first in bright enamel, the second in dark */
     btns: {
       all: { art: "rl_sc_btn", k: 0.7 }, one: { art: "rl_sc_btn", k: 0.7 }, some: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btns", k: 0.48 }, last: { art: "rl_sc_btns", k: 0.48 }, alone: { art: "rl_sc_btn", k: 0.54 },
       stay: { art: "rl_sc_btns", k: 0.48 }, back: { art: "rl_sc_btnd", k: 0.48 }, closeSale: { art: "rl_sc_btnd", k: 0.48 },
       topup: { art: "rl_sc_btn", k: 0.7 },
     } as const satisfies Record<string, { art: ArtName; k: number }>,
-    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 56, most: 1110, /** how much of a button its word may take; the words of a row are of one size */ inner: 0.62, from: 50, inS: 0.35, outS: 0.15 },
+    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 56, most: 1110, /** how much of a button its word may take; the words of a row are of one size */ inner: 0.62, /** its letters at most */ word: 0.86, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
     price: { turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */

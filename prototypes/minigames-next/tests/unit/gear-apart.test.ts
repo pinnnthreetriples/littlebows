@@ -13,7 +13,7 @@ describe("the loose gears together", () => {
     oval(at, reelsLook.stage.w / 2, (TOP + LOW) / 2, TOP, LOW);
     for (let g = 0; g < GAMES; g++) {
       const all = Array.from({ length: C.n }, () => runner()), turn = Math.random() * 7;
-      all.forEach((o, i) => setOff(o, i, C.n, turn, at));
+      all.forEach((o, i) => setOff(o, i, turn, at));
       for (let t = 0; t < C.time; t += DT) {
         all.forEach((o, i) => t >= gearsLook.out[i] && run(o, DT, at));
         let near = 0;

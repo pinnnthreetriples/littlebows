@@ -9,7 +9,7 @@ import { type Emitter, fly } from "../../../fx/particles";
 import { bake, middle, part, round, spr } from "../parts";
 import { throwLights } from "./blow";
 
-const R = gearsLook.ring, L = R.lights, H = R.head, N = R.count, Q = R.quarters, B = R.blades, S = R.seats, E = R.end, T = Q.trail, LAWS = gearsLook.gear.parts.laws, K = gearsLook.colors, UP = -Math.PI / 2, FOUR = 4;
+const R = gearsLook.ring, L = R.lights, H = R.head, N = R.count, Q = R.quarters, B = R.blades, S = R.seats, E = R.end, G = R.behind, T = Q.trail, LAWS = gearsLook.gear.parts.laws, K = gearsLook.colors, UP = -Math.PI / 2, FOUR = 4;
 
 /** what is seen in the open shutter: deep, warm, darker at its edge */
 const wellTex = (): Texture => bake("rl:gearWell", R.well.d, R.well.d, (c) => {
@@ -51,6 +51,8 @@ export class ClockRing {
   private freed = -1;
   /** s since a heartbeat */
   private struck = 1;
+  /** how far it has gone back behind the gears, 0..1 */
+  private back = 0;
   private y = 0;
   private toY = 0;
   private filled = 0;
@@ -97,10 +99,17 @@ export class ClockRing {
   }
   /** where the stone `i` is to be set, on the stage */
   seatX(i: number): number {
-    return reelsLook.stage.w / 2 + Math.cos(this.angle(i)) * S.r;
+    return reelsLook.stage.w / 2 + Math.cos(this.angle(i)) * this.reach;
   }
   seatY(i: number): number {
-    return this.y + Math.sin(this.angle(i)) * S.r;
+    return this.y + Math.sin(this.angle(i)) * this.reach;
+  }
+  /** how big it is now that it stands behind them; how far from its middle the stones are */
+  get grown(): number {
+    return lerp(1, G.k, this.back);
+  }
+  get reach(): number {
+    return S.r * this.grown;
   }
   /** `y`: where it stands, `to`: where the sum is to stand */
   place(y: number, to: number): void {
@@ -111,7 +120,7 @@ export class ClockRing {
     this.trails.position.copyFrom(this.body.position);
   }
   open(): void {
-    this.t = this.second = this.filled = 0;
+    this.t = this.second = this.filled = this.back = 0;
     this.gone = this.freed = -1;
     this.since = this.struck = 1;
     this.set.fill(-1);
@@ -155,11 +164,14 @@ export class ClockRing {
     const was = this.gone, over = was >= 0;
     if (over) this.gone += dt;
     const slam = E.hold + E.shutS, now = over && was < slam && this.gone >= slam;
-    const k = 1 + R.beat.k * (1 - clamp01(this.struck / R.beat.s)) ** 2, sink = over ? E.drop * ring(this.gone - slam, E.hz, E.damp) : 0;
+    if (over) this.back = Math.max(0, this.back - dt / G.foreS);
+    else if (this.freed > G.wait) this.back = outCubic((this.freed - G.wait) / G.backS);
+    const k = (1 + R.beat.k * (1 - clamp01(this.struck / R.beat.s)) ** 2) * this.grown, sink = over ? E.drop * ring(this.gone - slam, E.hz, E.damp) : 0;
     this.body.scale.set(k);
     this.lights.scale.set(k);
     this.body.y = this.lights.y = this.y + sink;
-    this.lights.alpha = clamp01((this.t - R.inS) / R.beat.s) * (over ? 1 - clamp01((this.gone - slam - E.wait) / E.outS) : 1);
+    this.body.alpha = lerp(1, G.a + G.hot * hot, this.back);
+    this.lights.alpha = lerp(1, G.lights, this.back) * clamp01((this.t - R.inS) / R.beat.s) * (over ? 1 - clamp01((this.gone - slam - E.wait) / E.outS) : 1);
     this.frame(dt, hot, over ? clamp01((this.gone - slam - E.wait) / E.apartS) : 0);
     this.shutter(over);
     this.jewels(dt, over ? clamp01((this.gone - slam) / E.stonesS) : 0);

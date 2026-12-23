@@ -123,7 +123,7 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "fx"), acquire("wheel", "fx"), acquire("home", "fx"), acquire("win", "fx"), acquire("night", "fx")]);
+  await Promise.all([acquire("core", "fx"), acquire("wheel", "fx"), acquire("turbo", "fx"), acquire("home", "fx"), acquire("win", "fx"), acquire("night", "fx")]);
   plugStars(starRigs);
   const bd = new Backdrop();
   layers.scene.addChild(bd, stage);

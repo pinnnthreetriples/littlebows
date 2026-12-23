@@ -4,9 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot import analytics
 from shop_bot.db.models.room import StarMove
+from shop_bot.repos.admin_actions import AdminActionRepo
+from shop_bot.repos.admin_alerts import AdminAlertRepo
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.antifraud import AntifraudRepo
 from shop_bot.repos.chests import ChestRepo
+from shop_bot.repos.day_visits import DayVisitRepo
 from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.economy import EconomyRepo
@@ -51,6 +54,10 @@ class Uow:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.screens = ScreenRepo(session)
+        # The admin whose press this is (services/admin_journal.watch); None: a player or the job.
+        self.actor: int | None = None
+        self.admin_actions = AdminActionRepo(session)
+        self.admin_alerts = AdminAlertRepo(session)
         self.admins = AdminRepo(session)
         self.antifraud = AntifraudRepo(session)
         self.users = UserRepo(session)
@@ -89,6 +96,7 @@ class Uow:
         self.tariffs = TariffRepo(session)
         self.premium = PremiumRepo(session)
         self.visits = VisitsRepo(session)
+        self.day_visits = DayVisitRepo(session)
         self.web_chat = WebChatRepo(session)
         self.site = SiteFunnelRepo(session)
         self._after_commit: list[Callable[[], None]] = []

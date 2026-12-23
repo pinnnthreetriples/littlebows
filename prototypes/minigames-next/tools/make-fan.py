@@ -60,8 +60,9 @@ def on(k):
     return np.clip(k * FINE, 0, 1)
 
 
-def gem(a, x, y, r, seed):
-    """a round brilliant in its own gold setting"""
+def gem(a, x, y, r, seed, grid=(X, Y)):
+    """a round brilliant in its own gold setting; `grid`: where each px of the picture is, units, y upwards"""
+    X, Y = grid
     q, f = np.hypot(X - x, Y - y), np.arctan2(Y - y, X - x)
     rng = np.random.default_rng(seed)
     put(a, on(r + r * 0.34 - q), relief(tube(r * 1.34 - q, 0, r * 0.42) * 1.2, 0.4))

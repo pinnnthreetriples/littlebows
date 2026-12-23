@@ -136,7 +136,7 @@ test("the editor: its file comes by the signed address; a scenario and a setting
   await home(page);
   expect(asked.files, "nobody asks for the owner's file before the gear").toEqual([]);
   await openEditor(page);
-  for (const re of [/^КОЛЕСО$/, /^КОМНАТА$/, /^НОВИЧКИ$/, /^0,40$/, /^за попытку$/, /^Не выпадает: мало видео$/]) expect(await shows(page, re), String(re)).toBe(true);
+  for (const re of [/^КОЛЕСО$/, /^КОМНАТА$/, /^НОВИЧКИ$/, /^0,40$/, /^за попытку$/, /^Не выпадает: мало видео$/]) await expect.poll(() => shows(page, re), { timeout: 15_000, message: String(re) }).toBe(true);
   expect(asked.files).toEqual(["?k=test-key"]);
 
   await tapText(page, /^НОВИЧКИ$/);
@@ -202,7 +202,7 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
   await tapControl(page, /^Срок, дней$/);
   await typeNumber(page, "0");
-  expect(await shows(page, /^От 1 до 365$/), "out of bounds: the keys say the range and stay").toBe(true);
+  await expect.poll(() => shows(page, /^От 1 до 365$/), { timeout: 15_000, message: "out of bounds: the keys say the range and stay" }).toBe(true);
   await typeNumber(page, "30");
   await tapControl(page, /^Минимум, звёзд$/);
   await typeNumber(page, "250");

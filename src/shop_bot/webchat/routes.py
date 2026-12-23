@@ -10,8 +10,9 @@ from typing import Any
 from aiogram.types import User
 from aiohttp import web
 
+from shop_bot.repos.day_visits import SITE
 from shop_bot.repos.uow import Uow
-from shop_bot.services import site_visits, web_access, web_guests
+from shop_bot.services import day_visits, site_visits, web_access, web_guests
 from shop_bot.services.i18n import guess, mark, t, using
 from shop_bot.services.identity import is_web_guest
 from shop_bot.services.throttle import TOO_OFTEN
@@ -25,6 +26,7 @@ from shop_bot.webchat.keys import ACTIONS, ATTEMPTS, CHAT, DRIVER, GUESTS, USED
 STALE = mark("Эта кнопка устарела. Нажми /start.")
 MAX_DATA = 64  # Telegram's limit for a button's data
 MAX_ID = 2**63  # a message's number is a signed 64-bit integer in the store
+SEEN = "seen"  # /me?seen: the page is in front of the person (chat.js), not a forgotten tab
 
 
 async def _json(request: web.Request) -> dict[str, Any]:
@@ -54,6 +56,7 @@ async def _welcome(request: web.Request, token: str, *, start: bool = False) -> 
     who = await identify(request.app[MAKER], _token(request), token)
     if isinstance(who, web.Response):
         return web.json_response({"session": token})
+    _came(request, who)
     if start:
         await request.app[DRIVER].say(who, "/start")
     return web.json_response({"session": token, "me": await _page_of(request, who)})
@@ -147,8 +150,17 @@ async def _page_of(request: web.Request, who: User) -> dict[str, Any]:
     }
 
 
+def _came(request: web.Request, who: User) -> None:
+    """The person is on the site (what they type and press there middlewares/context.py counts)."""
+    day_visits.came(request.app[MAKER], request.app[CONFIG].tz, who.id, SITE)
+
+
 @signed_in
 async def me(request: web.Request) -> web.Response:
+    """The page as it opens, and again after each drop of its socket: every restart of the bot
+    makes all the open tabs ask, so only a page that says it is being looked at is a visit."""
+    if SEEN in request.query:
+        _came(request, request[WHO])
     return web.json_response(await _page_of(request, request[WHO]))
 
 

@@ -11,7 +11,7 @@ from shop_bot.handlers.context import Ctx, make_ctx
 from shop_bot.handlers.ui import reply_hint, send, show
 from shop_bot.keyboards.builder import admin_colored, cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins, main_only
+from shop_bot.services import admin_journal, admins, main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.render import BtnSpec, Rendered, Rows
@@ -130,8 +130,10 @@ async def handle_input(message: Message, **data: Any) -> None:
     if handler is None:
         await ctx.state.set_state(None)
         return
+    admin_journal.watch(ctx.uow, ctx.user_id)
     refusal = main_only.of_input(payload)
     if refusal and not admins.is_main(ctx.config, ctx.user_id):
+        logger.info("Admin %s was refused the input %s", ctx.user_id, payload.get("kind"))
         await finish_input(ctx)  # they cannot answer it: the question is over
         await _hint(message, ctx, refusal)
         return

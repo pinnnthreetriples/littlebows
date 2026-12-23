@@ -25,7 +25,7 @@ from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.middlewares.pings import PingCleanup
 from shop_bot.redact import RedactTokens, mask
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admins, bot_api
+from shop_bot.services import admins, bot_api, day_visits
 from shop_bot.services.commands import refresh_menus
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
@@ -247,6 +247,7 @@ async def run() -> None:
         await _stop_tasks(deliveries, [menus, jobs, timers, peeks], bot)
         try:
             await stars.close()
+            await day_visits.drain()
             await stars_engine.dispose()
             await engine.dispose()
         finally:

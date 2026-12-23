@@ -21,7 +21,7 @@ from shop_bot.handlers.ui import refuse, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb
 from shop_bot.repos.video_starter import CHANNEL
-from shop_bot.services import admins, main_only
+from shop_bot.services import admin_journal, admins, main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
 
@@ -88,6 +88,7 @@ async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) ->
     if handler is None:
         await query.answer("Раздел не найден.", show_alert=True)
         return
+    admin_journal.watch(ctx.uow, ctx.user_id)
     try:
         main_only.require(ctx.config, ctx.user_id, main_only.of_press(callback_data))
         screen = await handler(ctx, callback_data)

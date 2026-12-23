@@ -11,7 +11,7 @@ from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins
+from shop_bot.services import admin_journal, admins
 from shop_bot.services.games.pay_out import SECTION, notify_refunded, request
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
@@ -65,12 +65,19 @@ async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
     return panel(f"💸 Выплаты звёзд\n{heading}\n\n{body}", rows)
 
 
+async def _note(ctx: Ctx, action: str, payout: Payout) -> None:
+    person = await admin_journal.person(ctx.uow, payout.user_id)
+    admin_journal.note(ctx.uow, ctx.user_id, action, f"{person}, {payout.amount} ⭐")
+
+
 async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
     payout = await ctx.uow.wallet.reject_payout(payout_id, utc_now(), refund=not ban)
     if payout is None:
         return HANDLED
-    if ban and not await admins.is_admin(ctx.uow, ctx.config, payout.user_id):
+    banned = ban and not await admins.is_admin(ctx.uow, ctx.config, payout.user_id)
+    if banned:
         await ctx.uow.users.set_banned(payout.user_id, True)
+    await _note(ctx, "payout_ban" if banned else "payout_lost" if ban else "payout_back", payout)
     await ctx.uow.commit()
     if not ban:
         await notify_refunded(ctx.uow, ctx.bot, payout.user_id, payout.amount)
@@ -100,6 +107,9 @@ async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "sent":
         done = await ctx.uow.wallet.claim_payout(data.item_id, utc_now())
         if done:
+            payout = await ctx.uow.wallet.payout(data.item_id)
+            if payout is not None:
+                await _note(ctx, "payout_sent", payout)
             await ctx.uow.commit()
         screen = await payouts_panel(ctx, "new")
         screen.toast = "Отмечено: отправлено" if done else HANDLED
