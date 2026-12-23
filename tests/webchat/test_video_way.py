@@ -77,7 +77,8 @@ async def test_what_is_not_protected_keeps_the_plain_note(rig: Rig) -> None:
 async def test_a_guest_gets_the_link_that_moves_them_to_telegram(rig: Rig) -> None:
     body = await rig.send(GUEST, SendVideo(chat_id=GUEST, video="vid", protect_content=True))
     assert not [c for c in rig.telegram.calls if isinstance(c, SendVideo)]
-    assert len(await rig.chat.store.take_waiting(GUEST)) == 1
+    assert await rig.chat.store.take_waiting(GUEST) is not None
+    assert await rig.chat.store.take_waiting(GUEST) is None  # the one video
     opens, manager = _urls(body)
     assert opens.startswith("https://t.me/shop_test_bot?start=") and manager == MANAGER
 

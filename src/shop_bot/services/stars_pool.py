@@ -164,6 +164,7 @@ async def _rotate(uow: Uow, stars: StarsBot, shop: Bot, config: Settings) -> Non
         return
     now = utc_now()
     pool = await spares(uow)
+    await uow.commit()  # no connection is held while Telegram answers about the bots
     old = await username(current) or str(current.id)
     chosen, bot = await _next_free(stars, shop, pool, now)
     if chosen is None or bot is None:

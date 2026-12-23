@@ -123,6 +123,7 @@ async def _announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     try:
         with using(lang):
             screen = await KINDS[invoice.kind].screen(uow, bot, invoice, False)
+            await uow.commit()  # no connection is held while Telegram answers
             await send_screen(bot, invoice.user_id, screen)
     except DeliveryPending:
         return
