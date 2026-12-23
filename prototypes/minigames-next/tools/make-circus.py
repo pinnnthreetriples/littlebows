@@ -1007,13 +1007,20 @@ def seven():
     red = home.binary_fill_holes(home.binary_closing(np.pad(red, 40), structure=home.disc(31))[40:-40, 40:-40])
     parts, _ = home.label(red)
     red = parts == np.bincount(parts.ravel())[1:].argmax() + 1
-    red = blur(red * 1.0, 5) > 0.5
+    red[int(0.889 * red.shape[0]):] = False  # its foot is straight, without the drips of the old stones
+    red = blur(red * 1.0, 7) > 0.5
     out, inn = edt(np.pad(m, 1))[1:-1, 1:-1], edt(~red)
     t = out / np.maximum(out + inn, 1)
     gy, _ = np.gradient(blur(out, 2))
     v = 0.56 + 0.12 * np.clip(gy, -1, 1) + 0.4 * np.exp(-(((t - 0.27) / 0.12) ** 2)) * (0.75 + 0.25 * np.clip(gy, -1, 1)) + 0.18 * np.exp(-(((t - 0.8) / 0.08) ** 2)) - 0.16 * np.exp(-(((t - 0.58) / 0.14) ** 2)) - 0.45 * np.exp(-t / 0.06) - 0.4 * np.exp(-(1 - t) / 0.07)
     k = on(inn / 2) * m
     a[..., :3] = a[..., :3] * (1 - k[..., None]) + ramp(on(v), BRIGHT) * k[..., None]
+    # crumbs of the old stones under the foot of the glass: they take the red beside them
+    from scipy.ndimage import distance_transform_edt
+    glass = red & (r > g * 1.9 + 12) & (r > b * 1.25)
+    crumb = red & (blur(glass * 1.0, 1.5) < 0.8) & (edt(red) < 26)
+    near = distance_transform_edt(~(glass & ~crumb), return_distances=False, return_indices=True)
+    a[crumb, :3] = a[near[0], near[1], :3][crumb]
     dark = np.exp(-edt(red) / 9.0) * red * 0.55
     home.put(a, dark, np.array([70, 0, 26.0]))
     a[..., 3] = np.minimum(a[..., 3], 255 * on(blur(m * 1.0, 1.2) * 1.6 - 0.3))
