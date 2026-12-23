@@ -10,6 +10,13 @@ const stands = async (page: Page, d: number) => {
   await expect.poll(async () => (await depth(page)) >= d && !(await page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy())), { timeout: 20_000 }).toBe(true);
   await settle(page);
 };
+/** The scene is drawn, though its change may still play: from here on the player sees it and its buttons take a tap. Never a
+ *  fixed wait: a change waits for a few drawn frames, and a frame is 8 times longer on the fast clock (fast.ts). Back to the
+ *  drawn home took 0.2 s in real time and 0.5-0.8 s there (2026-12-23), so a tap 0.48 s after Back fell on the cover. */
+const drawn = (page: Page, scene: "home" | "profile") => page.waitForFunction((label) => {
+  const c = (window as unknown as { __probe: { stage(): { getChildByLabel(l: string, d: boolean): { visible: boolean; renderable: boolean } | null } } }).__probe.stage().getChildByLabel(label, true);
+  return !!c && c.visible && c.renderable;
+}, scene, { timeout: 20_000 });
 const tap = async (page: Page, x: number, y: number, wait = 2000) => {
   await page.mouse.click(x, y);
   await page.waitForTimeout(wait);
@@ -129,12 +136,13 @@ test("home & profile use no active stencil masks, profile backdrop sleeps when h
   });
   expect(sleeping, "profile backdrop sleeps after leave()").toBe(true);
 
-  // Rapid Profile <-> Home round-trips interrupting profile.entrance() mid-flight
+  // Rapid Profile <-> Home round-trips interrupting profile.entrance() mid-flight: each tap and Back comes as soon as its
+  // screen is drawn, while the change still plays, and none of them may be lost
   for (let i = 0; i < 5; i++) {
     await page.mouse.click(36, 36);
-    await page.waitForTimeout(480);
+    await drawn(page, "profile");
     await tgBack(page);
-    await page.waitForTimeout(480);
+    await drawn(page, "home");
   }
   await tap(page, 36, 36, 1200);
   await stands(page, 2);
