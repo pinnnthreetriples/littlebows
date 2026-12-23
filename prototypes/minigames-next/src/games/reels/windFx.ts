@@ -325,7 +325,7 @@ export class WindFx {
     this.eyeV += worksLook.land.jolt;
     throwLights(this.h.sparks, this.x, this.y, B.lock.streaks);
     this.h.shake(B.jolt * 2, 0);
-    haptic("big");
+    haptic("spinStart");
   }
   /** the picture stood still on it; now all of it is let go in one beat: the light, the hoop, the fire, the rays, the words */
   private locked(): void {
