@@ -9,9 +9,10 @@ the commit and remembered (`notified_at`); a lost one is sent again by the backg
 one is on its way nobody else sends it (`telling`): the bot is one process."""
 
 import logging
-from collections.abc import Generator
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 
 from aiogram import Bot
 from sqlalchemy.exc import SQLAlchemyError
@@ -157,6 +158,31 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
         )
 
 
+async def _broken(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> None:
+    """Tells the admins, once, that a paid invoice is not given because of a bug. Nothing of the
+    error goes into the message (it may carry a secret): the log has it."""
+    if invoice_id in _alerted:
+        return
+    _alerted.add(invoice_id)
+    told = False
+    try:
+        invoice = await uow.invoices.get(invoice_id)
+        if invoice is not None:
+            told = await to_admins(
+                uow,
+                bot,
+                config,
+                f"⚠️ Оплаченный счёт №{invoice_id} ({invoice.kind}, {invoice.item}) от "
+                f"{await who(uow, invoice.user_id)} не выдан из-за ошибки в боте. Бот повторяет "
+                "попытку каждые полминуты, подробности — в журнале бота; если ошибка не "
+                "пройдёт, выдайте заказ вручную или верните оплату.",
+            )
+    except Exception:  # the alert's own failure stops nothing either
+        logger.exception("Invoice %s: the admins were not told", invoice_id)
+    if not told:
+        _alerted.discard(invoice_id)  # told on a later tick
+
+
 async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> bool:
     """Delivers a paid invoice and tells the buyer. True once the goods are given, by this call
     or an earlier one; False when they could not be given now (the job tries again)."""
@@ -169,18 +195,33 @@ async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> boo
         logger.exception("Invoice %s: delivery hit a database error", invoice_id)
         await uow.rollback()
         return False
+    except Exception:  # a bug in giving this invoice: the others and the job go on
+        logger.exception("Invoice %s: delivery failed", invoice_id)
+        await uow.rollback()
+        await _broken(uow, bot, config, invoice_id)
+        return False
     await announce(uow, bot, invoice_id)
     latest = await uow.invoices.get(invoice_id)
     return latest is not None and latest.status == "delivered"
 
 
+async def _each(uow: Uow, ids: list[int], step: Callable[[int], Awaitable[object]]) -> None:
+    """One invoice that fails is logged and left for the next tick; the others go on."""
+    for invoice_id in ids:
+        try:
+            await step(invoice_id)
+        except Exception:
+            logger.exception("Invoice %s: the background job failed on it", invoice_id)
+            await uow.rollback()
+
+
 async def deliver_paid(uow: Uow, bot: Bot, config: Settings) -> None:
     """The background job: everything paid and not given yet, then every message not sent yet."""
     # The ids first: every step may roll the session back, which expires the loaded rows.
-    for invoice_id in [i.id for i in await uow.invoices.paid_undelivered()]:
-        await complete(uow, bot, config, invoice_id)
-    for invoice_id in [i.id for i in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW)]:
-        await announce(uow, bot, invoice_id)
+    paid = [i.id for i in await uow.invoices.paid_undelivered()]
+    await _each(uow, paid, partial(complete, uow, bot, config))
+    untold = [i.id for i in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW)]
+    await _each(uow, untold, partial(announce, uow, bot))
 
 
 async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> str | None:
