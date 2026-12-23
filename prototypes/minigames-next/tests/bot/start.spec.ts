@@ -1,8 +1,8 @@
 // The bot build's start (contract C6, rows "Normal start", "/api/state network failure", "No wheel / empty wheel",
 // "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h",
 // "setHeaderColor on a client < 6.9").
-import { test, expect } from "@playwright/test";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, tgCalls, watch } from "./tg";
+import { test, expect, type Page } from "@playwright/test";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
@@ -141,6 +141,35 @@ test("Telegram 6.4 whose setHeaderColor throws on a hex colour: the game still s
   await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
   const hex = (await tgCalls(page)).filter((c) => c[0] === "setHeaderColor" && /^#/.test(String(c[1])));
   expect(hex, "setHeaderColor with a hex colour on a client < 6.9").toEqual([]);
+});
+
+const asksFullscreen = async (page: Page) => (await tgCalls(page)).map((c) => c[0]).filter((n) => n === "requestFullscreen" || n === "ready");
+for (const platform of ["android", "android_x", "ios"])
+  test(`a phone (${platform}): the whole screen is asked for once, before Telegram's own loader goes`, async ({ page }) => {
+    await installTelegram(page, { platform });
+    await mockServer(page);
+    await openGame(page);
+    await home(page);
+    const calls = await asksFullscreen(page);
+    expect(calls[0]).toBe("requestFullscreen");
+    expect(calls.filter((n) => n === "requestFullscreen")).toHaveLength(1);
+  });
+for (const [why, o] of [["a computer", { platform: "tdesktop" }], ["a client older than 8.0", { version: "7.10" }]] as const)
+  test(`${why}: the game stays in its window`, async ({ page }) => {
+    await installTelegram(page, o);
+    await mockServer(page);
+    await openGame(page);
+    await home(page);
+    expect(await asksFullscreen(page)).not.toContain("requestFullscreen");
+  });
+
+test("over the whole screen the home's texts stay below the phone's bar and Telegram's buttons", async ({ page }) => {
+  await installTelegram(page, { platform: "ios", fullscreen: { safe: 59, content: 46 } });
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  const tops = (await texts(page)).filter((t) => !t.off).map((t) => t.y);
+  expect(Math.min(...tops)).toBeGreaterThanOrEqual(59 + 46);
 });
 
 test("a slow start (the pictures take long): the loading screen at once, the light comes up as the game loads, no words on it, then the home", async ({ page }) => {
