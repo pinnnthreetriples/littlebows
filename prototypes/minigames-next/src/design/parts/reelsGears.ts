@@ -71,7 +71,7 @@ export const gearsLook = {
   /** the end. Caught: the sum strikes tick by tick on the plate, rays behind it; then all of it dives into the emerald */
   fall: { hopS: 0.16, hop: 60, g: 5200, vx: 150, fadeY: 260 },
   last: {
-    at: 0.42, all: 0.5, stay: 1.75, allStay: 2.05, awayS: 0.42, y: 0.46, from: 1.9, inS: 0.2,
+    at: 0.42, all: 0.5, stay: 1.75, allStay: 1.95, awayS: 0.42, y: 0.46, from: 1.9, inS: 0.2,
     digits: { y: -4, k: 0.98, step: 160, plus: 160, pct: 215, tick: 0.075, wait: 0.16, punch: 0.16, punchS: 0.22, land: 0.42, landS: 0.4, lit: 0.9, breath: 0.02, hz: 5 },
     ribbon: { art: "rl_sc_btn2", y: 232, k: 0.92, w: 850, line1: -28, line2: 34, at: 0.3, s: 0.32, from: 0.3, over: 1.6 },
     rays: { k: 2.5, a: 0.8, turn: 0.28, inS: 0.3 }, glow: { k: 11, a: 0.6 }, burst: { k: 1.7, a: 0.7, turn: 0.4 },
