@@ -16,8 +16,6 @@ from shop_bot.services.videos import CONFIRM
 from shop_bot.services.web_guests import PLAY_PREFIX, PLAY_START, Merged, adopted, guest_of, merge
 from shop_bot.services.web_guests import PREFIX as GUEST_LINK
 
-ADMIN_BUTTON = "⚙️ Админка"
-
 
 async def _register(ctx: Ctx, message: Message, args: str, via: str = "") -> User:
     """The player's row, made at his first /start with the link's tag as his source. `via`: the kind of a

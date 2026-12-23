@@ -51,6 +51,10 @@ export class StarsChip extends WalletChip {
     super("starsChip", new ValueChip({ h: S.h, minW: S.w, role: "num", lead: star, leadW: starD }), tap);
     this.star = star;
   }
+  /** its star: won ones fly there */
+  get mark(): Container {
+    return this.star;
+  }
   live(t: number): void {
     const u = Math.sin((t / S.starS) * Math.PI * 2);
     this.star.rotation = u * S.starDeg * D2R;
@@ -81,6 +85,10 @@ export class TriesChip extends WalletChip {
     ticket.addChild(pic("tk_body", T.ticketSize), this.tkStar);
     plus.addChild(this.plus, this.cross);
     this.y0 = ticket.y + H.top.tries.ticketDy;
+  }
+  /** its ticket: a won one flies there */
+  get mark(): Container {
+    return this.ticket;
   }
   live(t: number): void {
     const u = Math.sin((t / T.period) * Math.PI * 2);

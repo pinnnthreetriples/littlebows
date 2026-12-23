@@ -64,7 +64,8 @@ export class DiscountRows {
   private cells: Cell[] = [];
   private left: number = D.timer.start;
   private chips: Chip[] = [];
-  private pick: number = D.chip.pick;
+  /** how many videos are picked */
+  pick: number = D.chip.pick;
   private tot = new Container({ label: "prices" });
   private oldP: Price;
   private newP: Price;

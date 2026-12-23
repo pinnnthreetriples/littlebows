@@ -54,7 +54,7 @@ async def test_the_streak_is_switched_and_counted(
         await uow.commit()
     await _open_games(admin)
     assert "Серия от 3 дней сейчас у игроков: 1; попыток за серии за 7 дней: 1." in admin.text()
-    await admin.press("🔥 Попытка за дни подряд: вкл")
-    assert "🔥 Попытка за дни подряд: выкл" in admin.buttons()
+    await admin.press("🔥 Подарки за дни подряд: вкл")
+    assert "🔥 Подарки за дни подряд: выкл" in admin.buttons()
     async with sessionmaker() as session:
         assert await Uow(session).settings.get_bool("game_streak_bonus_enabled") is False

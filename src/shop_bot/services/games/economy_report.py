@@ -11,6 +11,7 @@ on its other tabs (economics.py).
   many players, what they gave, and `hit`: the share that gave anything.
 - `room`: the keys spent and what a key gave on average.
 - `discounts`: the 24-hour coupons won in the period, and used by a paid purchase.
+- `gifts`: what the daily streak gave (streak.py): stars, tries, keys, coupons, and the coupons used.
 - `sale`: the chests of a «Скидка» sector (sale.py): offered, those that sold anything, the videos
   and the game stars (part of `money.chests`).
 
@@ -54,6 +55,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
     payers = await eco.payers(span)
     spins, stars = await eco.room(span)
     discounts_won, discounts_used = await eco.discounts(span)
+    gifts = await eco.gifts(span)
     sale = await uow.sale.totals(span)
     return {
         "days": days,
@@ -76,6 +78,13 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
         "free": _plays_json(await eco.plays(span, paid=False)),
         "room": {"spins": spins, "stars": stars, "average": _share(stars, spins)},
         "discounts": {"won": discounts_won, "used": discounts_used},
+        "gifts": {
+            "stars": gifts.get("stars", 0),
+            "tries": gifts.get("try", 0),
+            "keys": gifts.get("key", 0),
+            "coupons": gifts.get("coupon", 0),
+            "used": (await eco.discounts(span, gift=True))[1],
+        },
         "sale": {
             "given": sale.given,
             "sold": sale.sold,

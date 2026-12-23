@@ -16,7 +16,6 @@ import { ease, palette } from "../../design/tokens";
 import { brandInto } from "../../design/brand";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
-import { deckLook } from "../../design/parts/deck";
 import { sheenLook } from "../../design/parts/sheen";
 import { Sheen } from "./sheen";
 import { canvasSource } from "./canvasSource";
@@ -209,15 +208,15 @@ export class LampButton extends Container {
 
   /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light comes up) */
   lean(k: number): void {
-    this.scale.set(deckLook.motion.unit.x + k * CH.leanGrow);
+    this.scale.set(L.unit.x + k * CH.leanGrow);
     if (this.flashSp) this.flashSp.alpha = k * CH.flash.lean;
   }
 
   /** choice variant: its side was chosen (a gold flash and a pop) */
   flash(): void {
-    const P = deckLook.motion.press;
+    const P = L.press;
     if (this.flashSp) gsap.fromTo(this.flashSp, { alpha: P.flash }, { alpha: 0, duration: P.t });
-    gsap.fromTo(this.scale, { x: P.from, y: P.from }, { ...deckLook.motion.unit, duration: P.popT, ease: ease.popStrong });
+    gsap.fromTo(this.scale, { x: P.from, y: P.from }, { ...L.unit, duration: P.popT, ease: ease.popStrong });
   }
 
 

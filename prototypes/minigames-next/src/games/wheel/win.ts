@@ -69,6 +69,10 @@ export class WinWindow {
   private buttons: LampButton[] = [];
   /** the discount window's rows: timer, quantity chips, prices */
   private disc: DiscountRows | null = null;
+  /** the videos picked in the coupon's window (the action «buy») */
+  get count(): number {
+    return this.disc?.pick ?? 0;
+  }
   /** the running light over the prize's word, once it stands */
   private valueLight: Sheen | null = null;
   private tl = gsap.timeline();
