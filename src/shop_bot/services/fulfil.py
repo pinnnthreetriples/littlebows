@@ -140,14 +140,14 @@ async def _announce(uow: Uow, bot: Bot, invoice_id: int) -> None:
     await uow.commit()
 
 
-async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, why: str) -> None:
-    invoice = await uow.invoices.get(invoice_id)
-    if invoice is None:
+async def _tell_buyer(uow: Uow, bot: Bot, invoice_id: int, user_id: int, why: str) -> None:
+    """Tells the buyer, once, that a paid order is not given yet."""
+    if invoice_id in _told:
         return
-    user_id = invoice.user_id
-    if invoice_id not in _told:
-        _told.add(invoice_id)
-        await to_client(
+    _told.add(invoice_id)
+    told = False
+    try:
+        told = await to_client(
             bot,
             uow,
             user_id,
@@ -155,13 +155,26 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
             "Мы выдадим его, как только получится — писать не нужно.",
             reason=why,
         )
+    except Exception:  # the admins hear of the invoice all the same
+        logger.exception("Invoice %s: the buyer was not told", invoice_id)
+        await uow.rollback()
+    if not told:
+        _told.discard(invoice_id)  # told on a later tick
+
+
+async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, why: str) -> None:
+    invoice = await uow.invoices.get(invoice_id)
+    if invoice is None:
+        return
+    user_id, goods = invoice.user_id, f"{invoice.kind}, {invoice.item}"
+    await _tell_buyer(uow, bot, invoice_id, user_id, why)
     if invoice_id not in _alerted:
         _alerted.add(invoice_id)
         told = await to_admins(
             uow,
             bot,
             config,
-            f"⚠️ Оплаченный счёт №{invoice_id} ({invoice.kind}, {invoice.item}) от "
+            f"⚠️ Оплаченный счёт №{invoice_id} ({goods}) от "
             f"{await who(uow, user_id)} не выдан: {why} Бот повторяет попытку каждые полминуты; "
             "если выдать нечем — верните оплату.",
         )
