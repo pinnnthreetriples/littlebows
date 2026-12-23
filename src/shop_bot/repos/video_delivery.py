@@ -4,10 +4,10 @@ from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue
+from shop_bot.repos.invoices import InvoiceRepo
 from shop_bot.repos.video_chests import undecided
 from shop_bot.repos.video_delivery_queue import rows_for
 from shop_bot.repos.video_history import UNKNOWN_OUTCOME, retained
@@ -170,14 +170,7 @@ class VideoDeliveryRepo:
             .where(Order.id == order_id, Order.status != "cancelled")
             .values(status="delivered")
         )
-        await self.session.execute(
-            update(Invoice)
-            .where(
-                Invoice.order_id == order_id,
-                Invoice.status == "delivering",
-            )
-            .values(status="delivered", delivered_at=func.now())
-        )
+        await InvoiceRepo(self.session).videos_sent(order_id)
         return True
 
     async def problems(

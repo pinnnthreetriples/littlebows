@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from shop_bot.db.models.discounts import PersonalDiscount
-from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 from shop_bot.services.promo import generate, refusal
 
@@ -39,18 +38,8 @@ async def grant(uow: Uow, user_id: int, now: datetime, reason: str) -> PersonalD
     discount or a personal promo code before. The caller commits."""
     if await uow.discounts.of(user_id) is not None or await uow.discounts.owns_a_code(user_id):
         return None
-    promo = PromoCode(
-        code=await generate(uow),
-        percent=PERCENT,
-        scopes=[SCOPE],
-        expires_at=now + timedelta(hours=HOURS),
-        max_uses=1,
-        per_user=1,
-        active=True,
-        owner_id=user_id,
-    )
-    uow.add(promo)
-    await uow.flush()
+    ends = now + timedelta(hours=HOURS)
+    promo = await uow.promos.issue(user_id, await generate(uow), PERCENT, [SCOPE], ends)
     given = await uow.discounts.add(user_id, promo.id, reason, now)
     if given is None:
         await uow.promos.remove(promo)

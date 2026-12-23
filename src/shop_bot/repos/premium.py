@@ -4,7 +4,6 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.premium import PremiumOffer, PremiumPurchase
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue, VideoLink
@@ -15,8 +14,6 @@ from shop_bot.repos.premium_alerts import Alert
 from shop_bot.repos.premium_stock import Claim
 from shop_bot.repos.span import others
 from shop_bot.repos.video_roles import premium
-
-OPEN_INVOICES = ("pending",)
 
 
 class PremiumRepo:
@@ -169,17 +166,3 @@ class PremiumRepo:
             VideoIssue.user_id == user_id, VideoIssue.link_id == offer.link_id
         )
         return bool(await self.session.scalar(select(sold.exists() | issued.exists())))
-
-    async def close_rivals(self, user_id: int, offer_id: int, keep: int) -> None:
-        """The buyer's other unpaid invoices for the offer are closed: one copy, one invoice."""
-        await self.session.execute(
-            update(Invoice)
-            .where(
-                Invoice.user_id == user_id,
-                Invoice.kind == "premium",
-                Invoice.item == offer_id,
-                Invoice.id != keep,
-                Invoice.status.in_(OPEN_INVOICES),
-            )
-            .values(status="cancelled")
-        )
