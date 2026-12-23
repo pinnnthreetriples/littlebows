@@ -88,19 +88,8 @@ async def issue_promo(
     uow: Uow, config: Settings, notice: AutoNotice, user_id: int, ends: datetime
 ) -> PromoCode:
     """A one-time code only `user_id` can enter, valid until `ends` (UTC)."""
-    promo = PromoCode(
-        code=await _new_code(uow, notice.promo_prefix),
-        percent=notice.promo_value,
-        scopes=list(SCOPES),
-        expires_at=ends,
-        max_uses=1,
-        per_user=1,
-        active=True,
-        owner_id=user_id,
-    )
-    uow.add(promo)
-    await uow.flush()
-    return promo
+    code = await _new_code(uow, notice.promo_prefix)
+    return await uow.promos.issue(user_id, code, notice.promo_value, list(SCOPES), ends)
 
 
 async def deliver(

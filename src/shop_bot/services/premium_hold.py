@@ -94,7 +94,7 @@ async def reserve(uow: Uow, invoice: Invoice) -> str | None:
         if refusal is None:
             await uow.refresh(invoice)  # the same invoice paid again: its live hold stands as it is
         return refusal
-    await uow.premium.close_rivals(user_id, offer_id, invoice_id)
+    await uow.invoices.close_rivals(user_id, offer_id, invoice_id)
     logger.info("Premium offer %s: copy held for %s by invoice %s", offer_id, user_id, invoice_id)
     await uow.commit()
     await uow.refresh(invoice)
