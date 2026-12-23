@@ -74,7 +74,7 @@ export class Big extends Container {
   private tier = -1;
   private thrown = 0;
   private struck = 0;
-  /** the whole sum stands; s since; the last places will turn over to it */
+  /** the whole sum stands; s since */
   private landed = false;
   private stood = 0;
   /** s since the last blow, how strong it was */
@@ -287,7 +287,7 @@ export class Big extends Container {
     else if (this.last === TOP) this.count.go(this.total - K.three.clicks, K.two.onward[1] + K.two.more * Math.log10(this.total / B.tiers[TOP]), K.pow);
     else this.count.go(this.total * K.two.held, lerp(K.two.onward[0], K.two.onward[1], (this.total - B.tiers[1]) / (B.tiers[TOP] - B.tiers[1])), K.pow);
   }
-  /** the whole sum stands: its last places turn over to it; `alone`: no word has struck with it, the blow is its own */
+  /** the whole sum stands: its digits strike; `alone`: no word has struck with it, the blow is its own */
   private settle(alone: boolean): void {
     if (this.landed) return;
     const { coins, sum, light, air } = this, i = this.level;
@@ -296,7 +296,7 @@ export class Big extends Container {
     this.count.set(this.total);
     sum.write(this.total);
     this.h.follow(this.total);
-    sum.land(true);
+    sum.land();
     coins.jump(B.coins.cannon[i]);
     if (!alone) return;
     light.bang(0, this.plateY(i), H.land);

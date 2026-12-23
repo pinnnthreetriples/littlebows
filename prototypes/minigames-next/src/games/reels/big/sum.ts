@@ -1,5 +1,5 @@
 // The number of a big win: painted digits side by side and a star after them, on a gold plate that springs up out of the hat; the last show opens a grand frame in its place.
-// A place whose digit has changed hops, a whole hundred is a punch, a held breath trembles; the last places turn over to the whole sum. At the end it goes into the hat
+// A place whose digit has changed hops, a whole hundred is a punch, a held breath trembles; the whole sum strikes. At the end it goes into the hat
 // and is spat up into the counter.
 import { Container, type Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../../design/art";
@@ -52,7 +52,7 @@ export class Sum {
   /** how big the row is on its plate, how far under its middle it stands */
   private size = 1;
   private dy = 0;
-  /** s since: the plate sprang up, a blow pressed it, a hundred came, the whole sum stood, the frame opened, the crown landed, the last places turned over, a light ran round */
+  /** s since: the plate sprang up, a blow pressed it, a hundred came, the whole sum stood, the frame opened, the crown landed, its digits struck */
   private t = -1;
   private hit = -1;
   private hundred = -1;
@@ -152,12 +152,14 @@ export class Sum {
   press(): void {
     this.hit = 0;
   }
-  /** the whole of it is here; `over`: its places turn over to it */
-  land(over: boolean): void {
+  /** the whole of it is here: its digits strike */
+  land(): void {
     this.stands = 0;
     this.hundred = -1;
     this.shiver = 0;
-    if (over) this.flip = 0;
+    this.flip = 0;
+    // a new place: the row is in its room at once, the blow may hold the picture still just now
+    this.long = 0;
   }
   /** the light runs round it once more */
   lap(): void {
@@ -263,7 +265,7 @@ export class Sum {
       if (!s.visible) continue;
       s.x = h.x = end - this.places.x[i];
       s.y = h.y = this.hop(i);
-      const late = (this.count - 1 - i) * D.lockLag, own = this.stands < 0 ? -1 : (this.stands - late) / D.lockS, lock = own < 0 || own >= 1 ? 0 : 1 - own, over = this.flip < 0 ? 1 : lerp(D.flip.from, 1, outBack((this.flip - i * D.flip.lag) / D.flip.s, 2)); // not-look: it turns a little too far
+      const late = (this.count - 1 - i) * D.lockLag, own = this.stands < 0 ? -1 : (this.stands - late) / D.lockS, lock = own < 0 || own >= 1 ? 0 : 1 - own, over = this.flip < 0 ? 1 : lerp(D.flip.from, 1, outBack((this.flip - i * D.flip.lag) / D.flip.s, 2)); // not-look: it goes a little too far back
       s.scale.set(D.k * D.narrow * (1 + D.lock * lock * lock), D.k * high * (1 + D.lock * lock * lock) * over);
       h.scale.copyFrom(s.scale);
       const sheen = run < 0 ? 0 : D.sheen.a * bell((run - (D.most - i) * D.sheen.lag) / D.sheen.s);

@@ -40,10 +40,10 @@ export class Glove {
     body.rotation = G.back * back + (G.hit - G.back) * hit;
     body.scale.set(G.k * (1 + 0.06 * back), G.k * (1 - 0.06 * (back - 2 * hit))); // not-look: it is pressed, then drawn up
     const lit = clamp01(t / (G.inS / 2));
-    spot.position.set(0, top);
+    spot.position.set(0, top + G.spot.drop);
     spot.scale.set(G.spot.k, ((y - top) / spot.texture.height) * G.spot.tall * 1.4); // not-look: the light ends under the hand
     spot.alpha = G.spot.a * lit;
-    this.lamp.position.set(0, top);
+    this.lamp.position.set(0, top + G.spot.drop);
     this.lamp.scale.set(G.spot.lamp * 2, G.spot.lamp); // not-look: as flat as the arch's edge
     this.lamp.alpha = G.spot.lampA * lit;
     pool.position.set(G.x, y);
@@ -201,12 +201,16 @@ export class Ribbon {
   hide(): void {
     this.shine.visible = this.body.visible = false;
   }
+  /** a round way made more like a frame's: it keeps off the letters at the corners */
+  private bent(s: number): number {
+    return s * (1 + R.box * (1 - s * s));
+  }
   /** its way at the share `u`: once round the frame from its foot, then once round the title: it crosses neither the number nor a word */
   private x(u: number): number {
-    return lerp(R.rx[0], R.rx[1], smooth(R.climb[0], R.climb[1], u)) * Math.sin(u * R.turns * TAU);
+    return lerp(R.rx[0], R.rx[1], smooth(R.climb[0], R.climb[1], u)) * this.bent(Math.sin(u * R.turns * TAU));
   }
   private y(u: number): number {
-    const c = Math.cos(u * R.turns * TAU), v = smooth(R.climb[0], R.climb[1], u);
+    const c = this.bent(Math.cos(u * R.turns * TAU)), v = smooth(R.climb[0], R.climb[1], u);
     return lerp(R.y[0], R.y[1], v) + c * (c > 0 ? lerp(R.low[0], R.low[1], v) : lerp(R.high[0], R.high[1], v));
   }
   /** `t`: s since it set off */
