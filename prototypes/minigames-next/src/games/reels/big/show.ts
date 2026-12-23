@@ -211,7 +211,7 @@ export class Big extends Container {
     this.sum.step(dt, tier, this.heat, out);
     for (let i = 0; i < this.titles.length; i++) this.titles[i].step(dt, out, B.plate.y);
     this.crowning(dt, out);
-    this.coins.step(dt, act === "gather" ? B.gather.coinPull * out : 0, 0, this.low + B.plate.y);
+    this.coins.step(dt, act === "gather" ? Math.max(0, out) : 0, 0, this.low + B.plate.y);
     if (act === "count" || act === "stand") this.alive(dt, tier);
     this.lens(dt, tier, out);
     // the reels rest while they are not seen
@@ -259,6 +259,7 @@ export class Big extends Container {
     if (this.tier < 0 || (this.thrown >= 0 && !this.tier)) return;
     if (this.sum.write(v) && v < this.total && v > 0) this.tick();
     this.h.value(v);
+    this.light.swell(H.heat.light * this.heat);
     let i = this.tier;
     while (i < this.last && v >= B.tiers[i + 1]) i++;
     this.raise(i);
@@ -304,7 +305,7 @@ export class Big extends Container {
   /** what never stops while it lasts: the coins, the dust, glints on the gold, the fireworks */
   private alive(dt: number, tier: number): void {
     const { owed, h } = this, D = B.dust, F = B.fire, Z = B.twinkle;
-    this.coins.pour(dt, tier, 1);
+    this.coins.pour(dt, tier, 1 + H.heat.coins * this.heat);
     owed.dust += (dt * D.rate[tier] * scaled(100)) / 100;
     for (; owed.dust >= 1; owed.dust--) {
       const u = Math.random();

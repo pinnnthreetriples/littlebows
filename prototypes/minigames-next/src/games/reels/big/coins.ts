@@ -92,19 +92,18 @@ export class Coins {
       this.put(this.take(false, true), d * rnd(N.x, N.xMax), -this.half - C.over - N.size, -d * R.vx, rnd(N.vy, N.vyMax), rnd(N.size, N.sizeMax), C.g / 4);
     }
   }
-  /** `pull`: how strongly they are drawn to a point (the end of it all) */
-  step(dt: number, pull: number, px: number, py: number): void {
-    const low = this.half + C.foot, u = 1 - Math.exp(-pull * dt);
+  /** `out`: how far they have gone into a point, 0..1 (the end of it all) */
+  step(dt: number, out: number, px: number, py: number): void {
+    const low = this.half + C.foot, u = 1 - Math.exp(-bigLook.gather.coinPull * out * dt);
     for (let i = 0; i < this.all.length; i++) {
       const c = this.all[i], { s } = c;
       if (!c.on) continue;
       c.vy += c.g * dt;
       c.x += c.vx * dt;
       c.y += c.vy * dt;
-      if (pull > 0) {
+      if (out > 0) {
         c.x = lerp(c.x, px, u);
         c.y = lerp(c.y, py, u);
-        c.size *= 1 - u / 2;
       }
       if (c.y > low + c.size && c.vy > 0) {
         c.on = s.visible = false;
@@ -115,12 +114,12 @@ export class Coins {
       s.visible = true;
       s.position.set(c.x, c.y);
       s.rotation = c.tilt;
-      this.turn(c);
+      this.turn(c, 1 - out);
     }
   }
   /** the picture of this moment of its turn */
-  private turn(c: Coin): void {
-    const cos = Math.cos(c.spin), flat = Math.abs(cos), { s } = c, k = c.size / C.unit;
+  private turn(c: Coin, left: number): void {
+    const cos = Math.cos(c.spin), flat = Math.abs(cos), { s } = c, k = (c.size * left) / C.unit;
     if (c.star) {
       s.texture = this.star;
       s.scale.set(k * C.starK * cos, k * C.starK);

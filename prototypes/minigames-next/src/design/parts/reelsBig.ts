@@ -38,7 +38,7 @@ export const bigLook = {
   /** the title: thrown in from the player's side; it rings after the blow; how it floats; the light that runs over it */
   title: {
     y: -266, k: 1, from: 3.6, lean: 0.16, pow: 2.2, ring: 0.13, ringHz: 21, ringDamp: 7, fadeS: 0.05, float: 7, floatHz: 1.9, sway: 0.007, swayHz: 1.35, breath: 0.012, breathHz: 3.1, step: [0.94, 0.97, 1.03],
-    hot: 0.95, hotS: 0.45, ghosts: { n: 2, lag: 0.035, a: 0.4 },
+    hot: 0.75, hotS: 0.4, ghosts: { n: 2, lag: 0.035, a: 0.4 },
     sheen: { every: 1.35, s: 0.75, w: 230, lean: 150, a: 0.6, soft: 0.42 },
     /** it breaks: pieces across and down, how they fly */
     shards: { nx: 9, ny: 3, s: 0.75, v: 1500, up: 420, g: 2600, turn: 9, near: 0.9, jitter: 0.3 },
@@ -49,13 +49,15 @@ export const bigLook = {
     lamps: { at: lampsAt, k: 0.5, halo: 1.35, haloA: 0.75, tint: 0xffd27a, hot: 0xfff0c0, hz: [7, 10, 15], step: 0.571, pow: 2, dim: 0.12, blink: 9 },
   },
   /** the numbers: 207x260 each; the star after them; a place that has changed hops; every hundred is a punch */
-  digit: { step: 186, k: 1.12, most: 6, room: 900, star: 0.6, starW: 150, dy: 6, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.42, lastS: 0.5, breath: 0.012, breathHz: 3.4, lit: 0.55, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
+  digit: { step: 186, k: 1.12, most: 6, room: 900, star: 0.6, starW: 150, dy: 6, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.24, lastS: 0.5, breath: 0.012, breathHz: 3.4, lit: 0.55, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
   /** the crown of the last step: it falls on the title */
   crown: { y: -508, from: -760, at: 0.3, s: 0.32, k: 0.8, turn: -0.35, ring: 0.16, ringHz: 18, ringDamp: 6, sway: 0.03, hz: 2.2 },
   /** a blow: one number a step of the sum */
   blow: {
     flash: { a: [0.85, 0.95, 1], s: 0.42, tint: 0xff9218, k: 22 }, burst: { from: 2.4, to: [5, 6, 7.5], s: 0.55, turn: 0.5 }, hoop: { n: 2, from: 0.4, to: [6.5, 7.5, 9], s: 0.62, lag: 0.09, a: 0.9, tint: 0xffd488, flat: 1 },
-    streaks: [26, 34, 46], coins: [22, 34, 52], shake: { y: [16, 20, 26], turn: 0.006, hz: 31, damp: 6.5 }, camera: { k: 0.07, damp: 5 }, creep: 0.045,
+    streaks: [26, 34, 46], coins: [22, 34, 52], shake: { y: [9, 11, 14], turn: 0.004, hz: 31, damp: 6.5 }, camera: { k: 0.07, damp: 5 }, creep: 0.045,
+    /** as a step comes near: how much the light and the coins grow */
+    heat: { light: 0.55, coins: 0.8 },
   },
   streak: { arts: ["rl_fm_streak"], vMin: 1500, vMax: 3600, sizeMin: 200, sizeMax: 520, lifeMin: 0.28, lifeMax: 0.6, fade: 5, g: 0, drag: 2.4, align: true },
   /** at a hundred: sparks from the plate's edge, coins that jump off it */
