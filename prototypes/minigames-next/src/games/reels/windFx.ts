@@ -398,7 +398,7 @@ export class WindFx {
     this.riseV += ((to - this.rise) * C.stiff - this.riseV * C.ease) * h;
     this.rise += this.riseV * h;
     this.kick = approach(this.kick, 0, C.damp, dt);
-    const gone = at === 0 && this.rise < C.rise[0] + 2; // not-look: as good as down
+    const gone = at === 0 && this.rise < C.under;
     if (!gone) this.turn += (C.speed[at] + this.kick) * dt;
     for (let i = 0; i < this.cogs.length; i++) {
       const c = this.cogs[i];

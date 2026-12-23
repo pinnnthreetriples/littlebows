@@ -141,8 +141,11 @@ export class Wind {
   steps(): (() => void)[] {
     const make = (k: Exclude<Plate, "peak">, text: string) => () => {
       const c = new Container({ label: k });
-      if (k === "lasts") c.addChild(spr(gearsLook.wind.art as ArtName, 0, 0, PLATES[k].k), word(text, "head", PLATES[k].w));
-      else c.addChild(plaque(text, PLATES[k].k));
+      if (k === "lasts") {
+        const P = PLATES[k], w = word(text, "head", 0, P.grown);
+        w.scale.set(Math.min(P.grown, P.w / w.wide));
+        c.addChild(spr(gearsLook.wind.art as ArtName, 0, 0, P.k), w);
+      } else c.addChild(plaque(text, PLATES[k].k));
       c.visible = false;
       this.words.addChild(c);
       this.plates[k] = c;

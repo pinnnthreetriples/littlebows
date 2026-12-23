@@ -50,7 +50,7 @@ export const gearsLook = {
   /** the way in: light is drawn into the emerald, the plate slams, flies to the arch, the emerald bursts */
   start: { charge: { n: 5, r: 620, near: 0.5, life: 0.34, size: 150, sizeMax: 290, fade: 6 }, gem: { glow: 5.4, star: 1.15, tint: 0x9dffb8, turn: 3 }, turn: 9, shiver: 5, shiverHz: 60, flash: 3, streaks: 42, coins: 22, small: 16, shake: 16, spread: 1.25 },
   plate: {
-    art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 640, k: 1.56, one: 2.2, oneY: 8, grown: 2, y: [-38, 57] as Pair },
+    art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 640, k: 1.48, one: 2.2, oneY: 8, grown: 2, y: [-41, 50] as Pair },
     /** the ribbon with the rule: it drops out from under the plate */
     rule: { y: 196, wordY: 8, face: 0.84, w: 760, at: 0.05, s: 0.24, over: 1.7 },
     hitAt: 0.32, fallS: 0.2, from: 2.5, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 0.8,
@@ -110,7 +110,7 @@ export const gearsLook = {
     /** where the glove points, from the middle of the field */
     point: { x: 40, y: 40 },
     /** a plate: how big, how far from the middle of the field it stands (a share of its height and units), the room for the word */
-    plates: { hint: { k: 0.72, y: 0.25, dy: 0 }, more: { k: 0.54, y: 0.29, dy: 0 }, go: { k: 0.62, y: 0.29, dy: 0 }, peak: { k: 1, y: -0.04, dy: 0 }, lasts: { k: 0.86, y: -0.04, dy: 236, w: 740 } },
+    plates: { hint: { k: 0.72, y: 0.25, dy: 0 }, more: { k: 0.54, y: 0.29, dy: 0 }, go: { k: 0.62, y: 0.29, dy: 0 }, peak: { k: 1, y: -0.04, dy: 0 }, lasts: { k: 0.86, y: -0.04, dy: 236, w: 800, grown: 1.12 } },
     /** in a row the ribbon drops out from under the plate once it has landed, s */
     lastsAt: 0.26, lastsFrom: 0.82,
     /** under the finger: a jewelled gear bites a tooth further, a flash, a hoop, small gears and stars thrown, lights with tails */
@@ -126,7 +126,7 @@ export const gearsLook = {
     crown: { r: 322, from: 194, to: 346, size: 68, big: 1.32, pop: 1.1, popS: 0.3, rate: 10, beat: 0.1, beatHz: 3.2, rim: "#6b3306", gold: "#ffd873",
       off: ["#4a1c22", "#22070d"], on: [["#fffbd0", "#ffcc22", "#c77a00"], ["#fff0c0", "#ff8a1e", "#b43c00"], ["#ffd9d0", "#ff2f4e", "#8a0420"]] },
     /** two pairs of jewelled wheels rise from behind the console, higher and faster with each stage (none, a tap, 4, 8, full), and sink as the reels brake */
-    cogs: { rise: [-240, 20, 80, 135, 190], speed: [0.6, 1.4, 2.4, 3.8, 9], x: 72, y: 84, k: 1.06, smallX: 262, smallY: 118, smallK: 0.62, kick: 7, damp: 4.5, stiff: 210, ease: 16, shadow: 0x14032c, shadowA: 0.6, dx: 10, dy: 16 },
+    cogs: { rise: [-240, 20, 80, 135, 190], /** so deep they are behind the console and are not drawn (beside a narrow stage they would be seen) */ under: -200, speed: [0.6, 1.4, 2.4, 3.8, 9], x: 72, y: 84, k: 1.06, smallX: 262, smallY: 118, smallK: 0.62, kick: 7, damp: 4.5, stiff: 210, ease: 16, shadow: 0x14032c, shadowA: 0.6, dx: 10, dy: 16 },
     /** the climax: the reels sink into the night while the theatre draws breath, then the emerald bursts, the plate slams, the key turns over it */
     veil: { color: 0x1c0440, a: 0.62, inS: 0.2, outS: 0.24, stay: 0.3 },
     blast: { k: 3.8, hoop: 7, streaks: 30, coins: 16, bits: 12, spread: 1.15 },
