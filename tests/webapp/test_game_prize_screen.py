@@ -2,6 +2,7 @@
 
 import asyncio
 
+import pytest
 from aiogram import Bot
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -9,6 +10,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import PLAYER, auth, open_game
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 async def _sent(web: TestClient, bot: Bot) -> list[str]:

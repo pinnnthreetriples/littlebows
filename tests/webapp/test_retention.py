@@ -45,6 +45,7 @@ async def test_the_streak_switch_takes_only_true_or_false(web: TestClient) -> No
     assert await _error(web, "PATCH", "/api/admin/settings", {"streak_enabled": 1})
 
 
+@pytest.mark.usefixtures("new_game_on")
 async def test_a_play_tells_its_streak_bonus(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:

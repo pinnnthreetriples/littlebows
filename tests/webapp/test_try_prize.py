@@ -3,6 +3,7 @@ owner's editor choosing between videos, a try and empty."""
 
 import asyncio
 
+import pytest
 from aiogram import Bot
 from aiohttp.test_utils import TestClient
 from sqlalchemy import func, select
@@ -27,6 +28,7 @@ async def _game_of_a_try(maker: async_sessionmaker) -> tuple[int, int]:
     return game_id, tier_id
 
 
+@pytest.mark.usefixtures("new_game_on")
 async def test_a_won_try_is_in_the_answer_and_the_balance_and_sends_nothing(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
