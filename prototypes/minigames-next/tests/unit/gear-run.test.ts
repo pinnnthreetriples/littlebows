@@ -1,43 +1,78 @@
 import { describe, expect, it } from "vitest";
 import { reelsLook } from "../../src/design/parts/reels";
-import { GAITS, run, runner, setOff } from "../../src/games/reels/gearRun";
+import { gearsLook } from "../../src/design/parts/reelsGears";
+import { away, leave, type Oval, oval, run, runner, setOff, shove, within } from "../../src/games/reels/gearRun";
 
-const C = reelsLook.catch, W = reelsLook.stage.w, DT = 1 / 60;
+const C = reelsLook.catch, W = reelsLook.stage.w, F = gearsLook.flight, DT = 1 / 60;
 // the field of a short phone and of a tall one
 const FIELDS = [[330, 1500], [330, 2500]] as const;
+const way = (top: number, low: number): Oval => {
+  const o = { x: 0, y: 0, rx: 0, ry: 0 };
+  oval(o, W / 2, (top + low) / 2, top, low);
+  return o;
+};
 
 describe("the loose gears", () => {
-  for (const gait of GAITS)
-    for (const side of [-1, 1])
-      it(`${gait} from ${side < 0 ? "the left" : "the right"}: soon in, never out again, never still, slow enough for a finger`, () => {
-        for (const [top, low] of FIELDS)
-          for (let n = 0; n < 200; n++) {
-            const o = runner();
-            setOff(o, gait, side, top + Math.random() * (low - top), top, low);
-            let way = 0, came = 0;
-            for (let t = 0; t < C.time; t += DT) {
-              const x = o.x, y = o.y;
-              run(o, DT, top, low);
-              way += Math.hypot(o.x - x, o.y - y);
-              const inside = o.x >= 0 && o.x <= W;
-              if (inside && !came) came = t + DT;
-              if (came) expect(inside).toBe(true);
-              expect(o.y).toBeGreaterThan(top);
-              expect(o.y).toBeLessThan(low);
-            }
-            expect(came).toBeGreaterThan(0);
-            expect(came).toBeLessThan(0.4);
-            expect(way / C.time).toBeGreaterThan(350);
-            expect(way / C.time).toBeLessThan(1400);
+  for (let i = 0; i < C.n; i++)
+    it(`the gear ${i}: comes at the glass, hangs in the field, never still, slow enough for a finger`, () => {
+      for (const [top, low] of FIELDS)
+        for (let n = 0; n < 50; n++) {
+          const o = runner(), at = way(top, low);
+          setOff(o, i, C.n, Math.random() * 7, at);
+          let most = 0, slow = Infinity;
+          for (let t = gearsLook.out[i]; t < C.time; t += DT) {
+            const x = o.x, y = o.y, k = o.k;
+            run(o, DT, at);
+            if (!o.lap) most = Math.max(most, o.k);
+            if (o.leg !== "glide" || o.t < DT) continue;
+            const v = Math.hypot(o.x - x, o.y - y) / DT;
+            expect(v).toBeLessThan(650);
+            slow = Math.min(slow, v);
+            expect(o.k).toBeGreaterThan(k);
+            // its middle is where a finger reaches it, all of it on the screen
+            expect(o.x).toBeGreaterThan(95);
+            expect(o.x).toBeLessThan(W - 95);
+            expect(o.y).toBeGreaterThan(top);
+            expect(o.y).toBeLessThan(low);
           }
-      });
-  it("a slow frame does not throw it out", () => {
-    for (const gait of GAITS) {
-      const o = runner();
-      setOff(o, gait, 1, 900, 330, 1500);
-      for (let i = 0; i < 60; i++) run(o, 0.05, 330, 1500);
-      expect(o.x).toBeGreaterThanOrEqual(0);
-      expect(o.x).toBeLessThanOrEqual(W);
+          expect(most).toBeGreaterThan(2);
+          expect(slow).toBeGreaterThan(60);
+        }
+    });
+  it("are to be caught no shorter than when they sprang about the field: 19.6 s of all eight together", () => {
+    let s = 0;
+    for (let i = 0; i < C.n; i++) {
+      const o = runner(), at = way(330, 2091);
+      setOff(o, i, C.n, 0, at);
+      for (let t = gearsLook.out[i]; t < C.time; t += DT) {
+        run(o, DT, at);
+        if (within(o)) s += DT;
+      }
+    }
+    expect(s).toBeGreaterThan(19.6);
+  });
+  it("a slow frame does not lose one, a blow does not throw it out", () => {
+    const o = runner(), at = way(330, 1500);
+    setOff(o, 0, C.n, 0, at);
+    for (let i = 0; i < 60; i++) {
+      if (i % 4 === 0) shove(o, at.x, at.y, 0.9);
+      run(o, 0.05, at);
+      expect(Number.isFinite(o.x + o.y + o.k)).toBe(true);
+      if (o.leg !== "glide") continue;
+      expect(o.x).toBeGreaterThan(0);
+      expect(o.x).toBeLessThan(W);
+    }
+  });
+  it("when the time is over they all go, past the player or home", () => {
+    for (const past of [true, false]) {
+      const o = runner(), at = way(330, 2091);
+      setOff(o, 0, C.n, 0, at);
+      for (let t = 0; t < 1; t += DT) run(o, DT, at);
+      leave(o, past, 0.1);
+      for (let t = 0; t < 0.1 + Math.max(F.fleeS, F.homeS) + DT; t += DT) run(o, DT, at);
+      expect(away(o)).toBe(true);
+      expect(o.alpha).toBe(0);
+      expect(o.k > 3).toBe(past);
     }
   });
 });

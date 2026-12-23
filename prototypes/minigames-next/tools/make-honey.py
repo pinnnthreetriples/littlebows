@@ -1,6 +1,6 @@
-# The light «Барабаны» in one key, after make-champagne.py: python3 tools/make-honey.py [arch] [frames] [clock] [button] [desk] [symbols]   (numpy, Pillow, scipy)
+# The light «Барабаны» in one key, after make-champagne.py: python3 tools/make-honey.py [arch] [frames] [button] [desk] [symbols]   (numpy, Pillow, scipy)
 # arch: the stones of the arch, the crests, the bars and the console wholly honey, the plaque under WIN brown. frames: the rubies of the win's and
-# the fourth reel's frames; clock: of the ring and the plate of the flying gears. button: the cream arrow, the stone's deeper heart. desk: the violet signs, the lamps' slot. symbols: the rose's clear
+# the fourth reel's frames; button: the cream arrow, the stone's deeper heart. desk: the violet signs, the lamps' slot. symbols: the rose's clear
 # glass, the horse's edge. It reads the pictures as they were at the commit WAS, so it can be run again.
 import io
 import pathlib
@@ -98,10 +98,6 @@ def frames():
     rubies("rl_w_frame", "rl_tn_top", "rl_tn_low")
 
 
-def clock():
-    rubies("rl_ct_ring", "rl_ct_plate")
-
-
 def button():
     a = was("rl_arrow")
     r, g, b = rgb(a)
@@ -157,5 +153,5 @@ def symbols():
 
 
 if __name__ == "__main__":
-    for job in sys.argv[1:] or ["arch", "frames", "clock", "button", "desk", "symbols"]:
-        {"arch": arch, "frames": frames, "clock": clock, "button": button, "desk": desk, "symbols": symbols}[job]()
+    for job in sys.argv[1:] or ["arch", "frames", "button", "desk", "symbols"]:
+        {"arch": arch, "frames": frames, "button": button, "desk": desk, "symbols": symbols}[job]()

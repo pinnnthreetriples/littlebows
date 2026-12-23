@@ -11,7 +11,7 @@ import { bake, middle, part, spr, whiteLight } from "../parts";
 const L = bigLook.light, B = bigLook.blow, V = bigLook.velvet, Q = bigLook.shade, C = bigLook.wheel, N = bigLook.pulse.ring, W = reelsLook.stage.w;
 
 /** the dark that closes in from the edges */
-const shade = (): Texture => bake("rl:bigShade", Q.size, Q.size, (c) => {
+export const shade = (): Texture => bake("rl:bigShade", Q.size, Q.size, (c) => {
   const h = Q.size / 2, g = c.createRadialGradient(h, h, 0, h, h, h);
   for (const [o, color] of Q.stops) g.addColorStop(o, color);
   c.fillStyle = g;

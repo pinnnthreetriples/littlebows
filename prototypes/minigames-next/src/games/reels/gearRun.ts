@@ -1,79 +1,134 @@
-// How a loose gear flies: the emerald throws it to a place of its own, then it springs off the console again and again, each in its gait.
-// Two of them push each other away before they meet. A frame only moves numbers: nothing is made, and the walls always turn it back.
-import { reelsLook } from "../../design/parts/reels";
+// How a loose gear flies: out of the dial's depth right at the player's face, back to its working size, then it glides nearer round the dial and at last
+// goes past the glass and comes out of the depth again. All of them go round one way, each in a place of its own, so they never lie in a heap. It only
+// moves numbers: nothing is made in a frame.
 import { gearsLook } from "../../design/parts/reelsGears";
-import { clamp01 } from "../../fx/curves";
+import { bell, clamp01, inCubic, inQuad, lerp, outBack, outCubic, outQuad } from "../../fx/curves";
 
-const R = gearsLook.run, W = reelsLook.stage.w;
-/** lob: high and slow; toss: quicker; skip: low bounds across the field; float: hangs as if it weighed nothing */
-export type Gait = "lob" | "toss" | "skip" | "float";
-export const GAITS: readonly Gait[] = ["lob", "toss", "skip", "float"];
+const F = gearsLook.flight, S = F.spring;
+/** rush: out of the depth; glide: the time to catch it; pass: past the glass; gap: behind the player; flee: all of them go past the glass; home: back into the depth */
+export type Leg = "rush" | "glide" | "pass" | "gap" | "flee" | "home";
 export interface Runner {
-  gait: Gait; x: number; y: number; vx: number; vy: number;
-  /** its own quickness; s since it was thrown; it has just sprung off the ground */
-  pace: number; age: number; sprang: boolean;
+  leg: Leg; /** s in this leg, how long it lasts */ t: number; s: number; lap: number;
+  /** its place round the dial, rad; how far out it goes, a share of the oval */
+  a: number; reach: number;
+  /** where it is, how big (1: its working size), how much of it is seen, how fast it goes */
+  x: number; y: number; k: number; alpha: number; vx: number; vy: number;
+  /** how near: 0 deep in the dial, 1 at its working place */
+  near: number;
+  /** a blow has thrown it aside: how far, how fast; how much quicker it turns */
+  ox: number; oy: number; ovx: number; ovy: number; whirl: number;
+  /** its glide's own length; where it set off from when they fled */
+  own: number; k0: number; r0: number; age: number;
 }
+export interface Oval { x: number; y: number; rx: number; ry: number }
 
-export const runner = (): Runner => ({ gait: "lob", x: 0, y: 0, vx: 0, vy: 0, pace: 1, age: 0, sprang: false });
-const between = (a: number, b: number): number => a + (b - a) * Math.random();
-const within = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+export const runner = (): Runner => ({ leg: "gap", t: 0, s: 0, lap: 0, a: 0, reach: 1, x: 0, y: 0, k: 0, alpha: 0, vx: 0, vy: 0, near: 0, ox: 0, oy: 0, ovx: 0, ovy: 0, whirl: 0, own: 1, k0: 1, r0: 1, age: 0 });
 
-/** Throws it out of the console's middle: `side` -1 to 1, how far to that side it goes; `y`: how high it rises; `top` and `low`: the field. */
-export function setOff(o: Runner, gait: Gait, side: number, y: number, top: number, low: number): void {
-  const G = R[gait], ground = low - R.wall, up = within(y, Math.max(top + R.wall, ground - R.rise), ground - G.high[0]);
-  o.gait = gait;
-  o.pace = between(1 - R.vary, 1 + R.vary);
-  o.age = 0;
-  o.sprang = false;
-  o.x = W / 2;
-  o.y = ground;
-  o.vy = -Math.sqrt(2 * G.g * (ground - up));
-  o.vx = within((side * (W / 2 - R.wall) * G.g) / -o.vy, -R.most, R.most);
+/** The oval round the dial's middle that a field from `top` to `low` has room for. */
+export function oval(out: Oval, x: number, y: number, top: number, low: number): void {
+  out.x = x;
+  out.y = y;
+  out.rx = F.rx;
+  out.ry = Math.min(F.ry, (Math.min(y - top, low - y) - F.wall) / F.far);
+}
+function begin(o: Runner, leg: Leg, s: number): void {
+  o.leg = leg;
+  o.t = 0;
+  o.s = s;
+}
+/** It sets off out of the depth for the first time: the `i`th of `n`, `turn`: how far the whole ring of places is turned. */
+export function setOff(o: Runner, i: number, n: number, turn: number, o2: Oval): void {
+  // one after another they go to opposite sides
+  const seat = F.seats[i % F.seats.length];
+  // the ring of places has turned on while it waited
+  o.a = turn + (seat / n) * Math.PI * 2 + F.drift * gearsLook.out[i];
+  o.reach = seat % 2 ? 1 : F.inner;
+  o.own = F.glideS[0] + (F.glideS[1] - F.glideS[0]) * ((i * F.vary) % 1);
+  o.ox = o.oy = o.ovx = o.ovy = o.whirl = o.age = o.lap = 0;
+  o.near = o.alpha = 0;
+  o.x = o2.x;
+  o.y = o2.y;
+  begin(o, "rush", F.faceS);
+}
+/** The time is over. `past`: they all fly past the player, else they go back into the dial; `wait` s before it does. */
+export function leave(o: Runner, past: boolean, wait: number): void {
+  o.k0 = o.k;
+  o.r0 = o.near;
+  begin(o, past ? "flee" : "home", past ? F.fleeS : F.homeS);
+  o.t = -wait;
+}
+/** A blow at `x`, `y` throws it aside, the nearer the farther. */
+export function shove(o: Runner, x: number, y: number, k: number): void {
+  const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy) || 1, v = S.v * k * clamp01(1 - d / S.far);
+  o.ovx += (dx / d) * v;
+  o.ovy += (dy / d) * v;
+  o.whirl = Math.max(o.whirl, S.whirl * k * clamp01(1 - d / S.far));
+}
+/** It can be caught: all the while it is seen, and a moment after it has gone past. */
+export const within = (o: Runner): boolean => o.leg === "rush" || o.leg === "glide" || o.leg === "pass" || (o.leg === "gap" && o.t < F.graceS);
+/** It has gone for good: past the player, or home. */
+export const away = (o: Runner): boolean => (o.leg === "flee" || o.leg === "home") && o.t >= o.s;
+
+function next(o: Runner): void {
+  const more = o.t - o.s;
+  if (o.leg === "rush") begin(o, "glide", o.own);
+  else if (o.leg === "glide") begin(o, "pass", F.passS);
+  else if (o.leg === "pass") begin(o, "gap", F.gapS);
+  else {
+    o.lap++;
+    o.own = F.glideS[1];
+    begin(o, "rush", F.rushS);
+  }
+  o.t = more;
 }
 
 /** One frame. */
-export function run(o: Runner, dt: number, top: number, low: number): void {
-  const G = R[o.gait], left = R.wall, right = W - R.wall, roof = top + R.wall, ground = low - R.wall, cruise = (o.vx < 0 ? -1 : 1) * G.v * o.pace;
+export function run(o: Runner, dt: number, at: Oval): void {
+  const x0 = o.x, y0 = o.y;
   o.age += dt;
-  o.sprang = false;
-  o.vy += G.g * dt;
-  // the first throw keeps its own speed, then it comes to its gait's
-  if (o.age > R.young) o.vx += (cruise - o.vx) * Math.min(1, R.settle * dt);
-  o.vx = within(o.vx, -R.most, R.most);
-  o.x += o.vx * dt;
-  o.y += o.vy * dt;
-  if ((o.x < left && o.vx < 0) || (o.x > right && o.vx > 0)) o.vx = -o.vx * R.turnBack;
-  o.x = within(o.x, left, right);
-  if (o.y < roof) {
-    o.y = roof;
-    o.vy = Math.abs(o.vy) * R.roofK;
+  o.t += dt;
+  while (o.t >= o.s && o.leg !== "flee" && o.leg !== "home") next(o);
+  o.a += F.drift * dt;
+  if (o.leg === "gap") {
+    o.alpha = 0;
+    return;
   }
-  if (o.y < ground) return;
-  o.y = ground;
-  o.sprang = true;
-  o.vy = -Math.sqrt(2 * G.g * Math.min(ground - roof, between(G.high[0], G.high[1])));
-}
-
-/** The loose ones keep out of each other's way: the nearer, the harder they push. `loose`: does it still fly. */
-export function keepApart(all: readonly Runner[], loose: readonly boolean[], dt: number): void {
-  for (let i = 0; i < all.length; i++) {
-    if (!loose[i]) continue;
-    for (let j = i + 1; j < all.length; j++) {
-      if (!loose[j]) continue;
-      const a = all[i], b = all[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-      if (d >= R.apart) continue;
-      // they all come out of one place: a young one is let through
-      const k = clamp01(Math.min(a.age, b.age) / R.young), nx = d > 1 ? dx / d : 1, ny = d > 1 ? dy / d : 0, push = R.push * k * (1 - d / R.apart) * dt;
-      a.vx -= nx * push;
-      b.vx += nx * push;
-      a.vy -= ny * push;
-      b.vy += ny * push;
-      if (d >= R.core) continue;
-      const off = ((R.core - d) / 2) * k * Math.min(1, R.coreK * dt);
-      a.x -= nx * off;
-      b.x += nx * off;
-      a.y -= ny * off;
-      b.y += ny * off;
-    }
+  const u = clamp01(o.t / o.s);
+  let swirl = 0;
+  o.alpha = 1;
+  if (o.leg === "rush") {
+    swirl = F.swirl * (1 - outCubic(u));
+    o.near = lerp(0, F.near, outQuad(u));
+    // the first time it comes right up to the glass and springs back from it
+    if (!o.lap) o.k = u < F.face.at ? lerp(F.deep, F.face.k, inQuad(u / F.face.at)) : lerp(F.face.k, F.from, outBack((u - F.face.at) / (1 - F.face.at), F.face.over));
+    else o.k = lerp(F.deep, F.from, outCubic(u)) + F.leap * bell(u);
+  } else if (o.leg === "glide") {
+    o.k = lerp(F.from, F.out, u);
+    o.near = lerp(F.near, F.far, u);
+  } else if (o.leg === "pass") {
+    o.k = lerp(F.out, F.past, inQuad(u));
+    o.near = lerp(F.far, F.wide, inQuad(u));
+    o.alpha = clamp01((1 - u) / F.fade);
+  } else if (o.leg === "flee") {
+    o.k = lerp(o.k0, F.past, inQuad(u));
+    o.near = lerp(o.r0, F.fleeWide, inQuad(u));
+    o.alpha = o.t >= o.s ? 0 : clamp01((1 - u) / F.fade);
+  } else {
+    o.k = lerp(o.k0, F.deep, inCubic(u));
+    o.near = lerp(o.r0, 0, inCubic(u));
+    swirl = -F.swirl * inCubic(u);
+    o.alpha = o.t >= o.s ? 0 : 1;
   }
+  // a spring draws it back after a blow
+  o.ovx += (-S.k * o.ox - S.damp * o.ovx) * dt;
+  o.ovy += (-S.k * o.oy - S.damp * o.ovy) * dt;
+  o.ox += o.ovx * dt;
+  o.oy += o.ovy * dt;
+  o.whirl *= Math.exp(-S.calm * dt);
+  const a = o.a + swirl, r = o.near * o.reach, bob = F.bob * Math.min(1, o.near);
+  o.x = at.x + Math.cos(a) * r * at.rx + o.ox + bob * Math.sin(o.age * F.bobHz + o.a);
+  o.y = at.y + Math.sin(a) * r * at.ry + o.oy + bob * Math.cos(o.age * F.bobHz * F.bobY + o.a);
+  if (dt <= 0) return;
+  o.vx = (o.x - x0) / dt;
+  o.vy = (o.y - y0) / dt;
 }

@@ -151,9 +151,9 @@ export class Stage {
     this.flock = new Flock(this.sparks);
     this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
-this.gears = new Catch({
+    this.gears = new Catch({
       sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y),
-      turn: (by) => void (this.wind.gear += by), gem: () => this.desk.go(), cells: () => this.reels.flatMap((r) => r.cells),
+      turn: (by) => void (this.wind.gear += by), gem: () => this.desk.go(),
     });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });

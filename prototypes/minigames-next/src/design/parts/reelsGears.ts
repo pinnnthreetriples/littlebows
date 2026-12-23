@@ -1,45 +1,57 @@
-// The look of «Лови шестерёнки» (games/reels/catch.ts, games/reels/gears/): the clockwork bursts out of the emerald, eight jewelled gears fly
-// about, a fuse burns round a great ring, each catch is a blow, the sum of the percents stands in light. Units of the stage 1170 wide, times in s, turns in rad.
+// The look of «Лови шестерёнки» (games/reels/catch.ts, games/reels/gears/): eight jewelled gears fly out of the depth of a dial at the
+// player's face, glide by and come again; a fuse burns round the dial, each catch is a blow, the sum of the percents stands in light. Units of the stage 1170 wide, times in s, turns in rad.
+import type { BigWord } from "./reelsBig";
+
 type Pair = readonly [number, number];
+type Words = readonly BigWord[];
+const bare = { x: 0, hit: 0.15, cut: [6, 2], grow: [1, 1], wave: 0, trims: [] } as const;
 
 export const gearsLook = {
-  colors: { gold: 0xffb43c, warm: 0xffd98a, white: 0xffffff, ember: 0xff8a2a, night: 0x1c0440, lilac: 0xc79bff },
+  colors: { gold: 0xffb43c, warm: 0xffd98a, white: 0xffffff, ember: 0xff8a2a, deep: 0x2a1203 },
   few: 0.01,
-  /** when a gear leaves the emerald, s from the start: in three volleys */
-  out: [0, 0.09, 0.18, 0.5, 0.6, 0.7, 1.1, 1.2],
-  /** where it is thrown first: how far from the middle (-1 to 1), how high (0 the ground, 1 the roof), its gait */
-  lanes: [[-0.62, 0.86, 0], [0.1, 0.97, 1], [0.78, 0.76, 0], [-0.9, 0.5, 2], [0.42, 0.62, 1], [-0.28, 0.66, 2], [0.92, 0.42, 3], [-0.66, 0.36, 3]] as readonly (readonly [number, number, number])[],
-  /** how the gears fly (units a second): each its own gait, light ones hang long, heavy ones spring; how near an edge they turn */
-  run: {
-    wall: 150, vary: 0.12, turnBack: 0.9, settle: 1.1, roofK: 0.25, rise: 1620, most: 900,
-    lob: { g: 1500, v: 330, high: [800, 1400] as Pair }, toss: { g: 1750, v: 400, high: [700, 1250] as Pair },
-    skip: { g: 1900, v: 470, high: [380, 760] as Pair }, float: { g: 1000, v: 380, high: [620, 1150] as Pair },
-    /** two that come nearer than `apart` push each other away; under `core` they cannot get */
-    apart: 460, push: 11000, core: 310, coreK: 14, young: 0.35,
+  /** when each gear comes out of the dial, s from the start */
+  out: [0, 0.08, 0.16, 0.34, 0.42, 0.5, 0.7, 0.78],
+  /** how a gear flies (gearRun.ts); sizes are shares of its working size, ways are shares of the oval round the dial (`rx`, `ry` units, `wall`: how near the field's edge) */
+  flight: {
+    rx: 372, ry: 570, wall: 130, /** every second one goes nearer the dial */ inner: 0.78, /** who sets off where: the eight places round the dial, one after another on opposite sides */ seats: [1, 4, 7, 2, 5, 0, 3, 6],
+    /** out of the depth: how small, how long; the first time right at the player's face: how big, when, how it springs back */
+    deep: 0.1, rushS: 0.4, leap: 0.3, faceS: 0.62, face: { k: 2.5, at: 0.52, over: 1.1 },
+    /** the time to catch it: how long (each its own), how it grows as it comes nearer */
+    glideS: [0.85, 1.35] as Pair, vary: 0.618, from: 0.84, out: 1.12, /** where it hangs then: from here to there it goes outward */ near: 0.95, far: 1.06,
+    /** past the glass: how big, how far out, over which share it goes clear; so long behind the player; still caught after it has gone */
+    passS: 0.26, past: 3.3, wide: 1.4, fade: 0.32, gapS: 0.06, graceS: 0.06,
+    /** they all go round one way, rad a second; how they whirl out of the dial, how they bob */
+    drift: 0.72, swirl: 1.5, bob: 16, bobHz: 3.1, bobY: 0.8,
+    /** a blow throws them aside: how hard, how far it is felt, the spring that brings them back; how much quicker they turn, how soon that is over */
+    spring: { v: 620, far: 900, k: 90, damp: 9, whirl: 9, calm: 3 },
+    /** the time is over: past the player one after another, or home into the dial */
+    fleeS: 0.3, fleeLag: 0.045, fleeWide: 1.75, homeS: 0.3, homeLag: 0.02,
   },
-  /** a gear: the pictures, its size (the near ones are bigger), how it sways about an axis that turns, how thick it is */
+  /** a gear: the pictures, how wide its wheel stands, units, `k` of that at its working size, how it sways about an axis that turns, how thick it is */
   gear: {
-    art: ["rl_ct_gear0", "rl_ct_gear1"] as const, royalEvery: 4, far: 0.96, near: 1.2, /** on a short field they are smaller */ short: { tall: 1500, least: 0.8 }, grow: { from: 0.2, s: 0.32, over: 1.9 }, touch: 235,
-    tilt: 0.85, tiltHz: [2.1, 3.1] as Pair, axisHz: 0.45, spin: 1.7, flips: 1, flipS: 0.85, flat: 0.2, run: 700,
+    art: ["rl_wd_gear", "rl_ct_gear1"] as const, royalEvery: 4, d: 285, k: 0.62, /** on a short field they are smaller */ short: { tall: 1500, least: 0.82 }, /** a finger takes the nearest one within so much */ touch: 235, thick: 1.1,
+    tilt: 0.5, tiltHz: [2.1, 3.1] as Pair, axisHz: 0.45, spin: 2.6, flat: 0.2, run: 700, /** how much quicker it turns as it comes at the glass */ rush: 3,
     /** its side: the plain edge laid so many times through its depth, a little darker at the back */
-    rim: { n: 6, depth: 40, tint: 0xffffff, dark: 0xc08a78 },
+    rim: { n: 4, depth: 46, tint: 0xffffff, dark: 0xb07a48, /** the farthest is its dark outline: how much wider, its colour */ line: 1.13, ink: 0x1c0a02 },
     /** the crowned ones: the middle of their wheel in the picture, how they rock and lean the way they fly */
-    royal: { ax: 0.5007, ay: 0.5586, near: 1.12, rock: 0.2, hz: 4.2, lean: 0.16 },
-    /** the lamp up on the left: the face as it looks away from it and at it; the flash on the way */
-    light: { x: -0.6, y: -0.8, dark: 0x8a5a6e, full: 0xffffff, rest: 0.72, amp: 0.62, at: 0.52, w: 0.13, a: 0.7 },
-    halo: { k: 3.9, a: 0.62, amp: 0.2, hz: 7, tints: [0xffa52c, 0xb46bff] },
-    tail: { ax: 0.93, k: 0.95, wide: 2.3, from: 420, full: 1300, a: 0.85 },
-    /** «tap me»: a swell and a ring that runs out of it, one after another */
-    call: { every: 0.95, s: 0.62, from: 0.55, to: 1.22, a: 0.75, swell: 0.07 },
-    born: { streaks: 7, flash: 0.75 }, bounce: { streaks: 4 },
+    royal: { ax: 0.5007, ay: 0.5586, rock: 0.2, hz: 4.2, lean: 0.16 },
+    /** the lamp up on the left: the face as it looks away from it and at it; the flash on the way; deep in the dial it is dark */
+    light: { x: -0.6, y: -0.8, dark: 0x9a6e40, full: 0xffffff, rest: 0.82, amp: 0.5, at: 0.3, w: 0.1, a: 0.5, deep: 0x6e4420 },
+    halo: { k: 3.4, a: 0.55, amp: 0.16, hz: 7, tints: [0xffa52c, 0xffe2a0] },
+    /** the light it draws behind it: only a quick one has it */
+    tail: { ax: 0.93, k: 0.95, wide: 2.3, from: 620, full: 1700, a: 0.8 },
+    /** «tap me», until the first is caught: a swell and a ring that runs out of it */
+    call: { every: 0.95, s: 0.62, from: 0.55, to: 1.22, a: 0.6, swell: 0.07 },
   },
-  /** the dark over the reels; the ring with its fuse; the numbers in it */
-  night: { a: 0.86, inS: 0.38, outS: 0.32 },
+  /** what the reels go behind: the honey cloth, the dark at its edges, rays out of the dial (how bright in the game, as the sum stands, as nobody caught any) */
+  hall: { inS: 0.3, tint: 0x94683e, rays: { k: [4.1, 4.7], a: 0.17, hot: 0.14, sum: 0.2, none: 0.12, turn: [0.16, -0.11], rate: 5 }, glow: { k: 8, tint: 0xe09a3c, a: 0.26 },
+    /** dust that flies at the player out of the dial */ dust: { every: 0.035, from: 190, v: 700, vMax: 1700, size: 60, sizeMax: 190, life: 0.62, fade: 3, a: 0.5 } },
+  /** the dial they come out of, its fuse; the numbers in it */
   ring: {
-    art: "rl_ct_ring", d: 1130, y: 0.5, from: 0.35, inS: 0.5, over: 1.2, turnIn: -1.6, tint: 0xdccbe6, bright: 0xffffff, a: 0.9,
-    lights: { n: 48, r: 0.428, k: 0.8, a: 1, off: 0.05, blow: 5, waveHz: 6, step: 0.5, hotK: 0.75 },
-    head: { k: 0.46, beat: 0.18, hz: 23, glow: 2.4, every: 0.045 }, end: { s: 0.4 }, beat: { k: 0.07, s: 0.24 },
-    count: { k: 1.55, from: 2.1, inS: 0.2, a: 0.8, rest: 0.18, /** while a «+5 %» is read: what is left of it, how fast */ under: 0.12, underRate: 18, fadeS: 0.7, tint: 0xf0d8ff, hot: 0xffffff },
+    art: "rl_wd_dial", d: 470, y: 0.5, from: 0.2, inS: 0.42, over: 1.5, turnIn: -2.4, tint: 0xc9a672, bright: 0xffffff, a: 0.96,
+    lights: { n: 24, r: 0.428, k: 0.46, a: 0.9, off: 0.04, waveHz: 6, step: 0.5, hotK: 0.75 },
+    head: { k: 0.34, beat: 0.18, hz: 23, glow: 1.7, every: 0.045 }, end: { s: 0.34 }, beat: { k: 0.12, s: 0.24 },
+    count: { k: 0.86, from: 1.9, inS: 0.18, a: 1, rest: 0.5, fadeS: 0.7, tint: 0xf4dcae, hot: 0xffffff },
   },
   fuse: { arts: ["rl_glow", "rl_fm_streak"], vMin: 120, vMax: 620, sizeMin: 34, sizeMax: 110, lifeMin: 0.18, lifeMax: 0.42, fade: 5, g: 700, drag: 1.5, align: true },
   /** the last second: everything runs quicker, the heart beats */
@@ -48,20 +60,32 @@ export const gearsLook = {
 
   /** the way in: light is drawn into the emerald, the plate slams, flies to the arch, the emerald bursts */
   start: { charge: { n: 5, r: 620, near: 0.5, life: 0.34, size: 150, sizeMax: 290, fade: 6 }, gem: { glow: 5.4, star: 1.15, tint: 0x9e6d2b, turn: 3 }, turn: 9, shiver: 5, shiverHz: 60, flash: 3, streaks: 42, coins: 22, small: 16, shake: 16, spread: 1.25 },
+  /** the words that are thrown on the stage (big/title.ts), where from the field's middle; the rule under the first ones, in the small gold letters */
+  title: {
+    intro: [
+      { ...bare, art: "rl_ct_w0", halo: "rl_ct_h0", y: -150, at: 0, k: 0.7, from: 2.3, lean: 0.12, high: 90 },
+      { ...bare, art: "rl_ct_w1", halo: "rl_ct_h1", y: 26, at: 0.17, k: 1, from: 1.7, lean: -0.05, high: 70 },
+    ] as Words,
+    none: [
+      { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -92, at: 0, k: 0.6, from: 1.7, lean: 0.05, high: 90 },
+      { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 78, at: 0.2, k: 0.7, from: 1.6, lean: -0.05, high: 70 },
+    ] as Words,
+    chance: [{ ...bare, art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 0.6, from: 1.5, lean: 0.04, high: 60 }] as Words,
+    all: [{ ...bare, art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 0.8, from: 1.7, lean: 0.05, high: 60 }] as Words,
+    /** when the first ones are thrown, when the rule comes, when all of it is drawn into the dial and how long that takes */
+    at: 0.08, y: 0.5, flash: 1.1, streaks: 16, shake: 10, rule: { y: [190, 282] as Pair, k: 0.56, gap: 14, /** the plus is as high as the letters */ plus: 0.52, at: 0.5, s: 0.26, from: 0.4, over: 1.8 }, leaveAt: 1.12, leaveS: 0.24,
+    /** the emerald's light flies up to the dial */ beam: 0.2,
+  },
+  /** the white frame with lamps under the sum (reelsBig.ts), gold wheels turn behind it */
   plate: {
-    art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 640, k: 1.48, one: 2.2, oneY: 8, grown: 2, y: [-41, 50] as Pair },
-    /** the ribbon with the rule: it drops out from under the plate */
-    rule: { y: 196, wordY: 8, face: 0.84, w: 760, at: 0.05, s: 0.24, over: 1.7 },
-    hitAt: 0.32, fallS: 0.2, from: 1.7, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 0.8,
-    leaveAt: 1.1, backS: 0.12, back: 0.06, flyS: 0.26, end: 0.08, spin: 0.35,
-    cogs: { x: 392, y: -96, k: 0.94, spin: 1.5 },
-    /** a light runs round its gold rim and through the two stones */
-    lamps: { at: [[0, -127], [130, -127], [260, -126], [372, -108], [451, -5], [372, 108], [260, 126], [130, 127], [0, 127], [-130, 127], [-260, 126], [-372, 108], [-451, -5], [-372, -108], [-260, -126], [-130, -127]] as readonly Pair[],
-      k: 0.42, halo: 1.25, haloA: 0.7, hz: 9, step: 0.785, pow: 6, dim: 0 },
+    art: "rl_bw_plate", ax: 0.4995, ay: 0.5166, k: 0.94, turn: -0.09, squash: 0.09, damp: 9, hz: 24,
+    cogs: { x: 330, y: -190, k: 0.62, spin: 1.5 },
+    /** a light runs round its lamps */
+    lamps: { k: 0.5, halo: 1.35, haloA: 0.7, hz: 9, step: 0.571, pow: 3, dim: 0.14 },
   },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {
-    swellS: 0.1, swell: 1.45, /** a finger that finds nothing: a small spark */ miss: { streaks: 3, flash: 0.2 }, flash: [1.2, 2] as Pair, hoop: [1.8, 3.3] as Pair, streaks: [14, 26] as Pair, coins: [7, 14] as Pair, small: [5, 9] as Pair, wave: [0.35, 0.9] as Pair, lamps: [0.35, 1] as Pair,
+    swellS: 0.1, swell: 1.45, /** a finger that finds nothing: a small spark */ miss: { streaks: 4, flash: 0.3, hoop: 0.7, whirl: 0.5 }, flash: [1, 1.6] as Pair, hoop: [1.6, 3] as Pair, streaks: [14, 26] as Pair, coins: [6, 12] as Pair, small: [3, 6] as Pair, /** how hard it throws the others aside */ shove: [0.5, 0.9] as Pair, lamps: [0.35, 1] as Pair,
     /** it goes up along the near edge and turns in at the top: past the number, not over it; the farther the longer */
     comet: { s: [0.24, 0.36] as Pair, far: 1700, edge: 40, bow: 0.2, pow: 1.45, head: 0.42, headEnd: 0.24, long: 1.25, wide: 2.6, spark: 0.022 },
     land: { flash: 0.42, streaks: 6, coins: 3, k: 0.7 },
@@ -69,37 +93,34 @@ export const gearsLook = {
   /** «+5 %» that leaps up from it: the later the bigger */
   score: { gap: -34, plus: 0.8, pct: 0.78, k: [0.62, 0.88] as Pair, from: 0.3, inS: 0.16, over: 2.6, up: 110, aside: 150, rise: 90, s: 0.8, fade: 0.2, last: 0.1, edge: 215, tilt: 0.07, roof: 130,
     /** one that stands where a new one leaps up is pushed over it (how near they may come, how fast it goes) or, under the roof, goes out */
-    w: 360, h: 206, push: 16, most: 3 },
+    w: 360, h: 206, push: 16, most: 2 },
   comet: { arts: ["rl_glow"], vMin: 0, vMax: 90, sizeMin: 60, sizeMax: 130, lifeMin: 0.16, lifeMax: 0.3, fade: 4, g: 0, drag: 0 },
   streak: { arts: ["rl_fm_streak"], vMin: 700, vMax: 2300, sizeMin: 120, sizeMax: 330, lifeMin: 0.2, lifeMax: 0.46, fade: 5.5, g: 0, drag: 3, align: true },
   coin: { v: 520, vMax: 1500, g: 2400, drag: 0.5, flip: 7, flipMax: 16, size: 48, sizeMax: 100, life: 1.25, fade: 4 },
   small: { arts: ["rl_gear_g", "rl_star", "rl_gear_c"], v: 520, vMax: 1500, g: 2600, drag: 0.6, spin: 14, size: 40, sizeMax: 84, life: 0.95, fade: 4 },
   /** a blow: the burst, the hoop, the soft light under them */
-  blow: { n: 6, s: 0.5, turn: 0.7, from: 0.35, hoopS: 0.46, hoopFrom: 0.3, hoopA: 0.95, glow: 4.6, glowA: 0.85 },
-  wave: { push: 58, turn: 0.0028, speed: 2600, hz: 15, damp: 5.6, s: 1.1 },
+  blow: { n: 10, s: 0.5, turn: 0.7, from: 0.35, hoopS: 0.46, hoopFrom: 0.3, hoopA: 0.95, glow: 4.6, glowA: 0.85 },
 
-  /** the end. Caught: the sum strikes tick by tick on the plate, rays behind it; then all of it dives into the emerald */
-  fall: { hopS: 0.16, hop: 60, g: 5200, vx: 150, fadeY: 260 },
+  /** the end. Caught: the sum strikes on the frame, rays behind it, the words under it; then all of it dives into the emerald */
   last: {
     at: 0.36, all: 0.36, stay: 1.7, allStay: 2.45, awayS: 0.42, y: 0.46, from: 1.45, inS: 0.2,
-    digits: { y: 0, k: 0.82, gap: 24, plus: 160, pct: 245, land: 0.42, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
+    digits: { y: 0, k: 1, gap: 24, plus: 160, pct: 245, land: 0.42, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
     /** all eight: «+40 %» stands, trembles hotter and hotter, and leaps to «100 %», here and on the arch at once */
     leap: { at: 0.56, from: 0.22, shiver: 7, hz: 70, swell: 0.1, hot: 0.55 },
-    ribbon: { art: "rl_sc_btn2", y: 236, k: 0.92, w: 850, line1: -29, line2: 36, grown: [1.1, 1.2] as Pair, at: 0.3, s: 0.32, from: 0.3, over: 1.6 },
-    rays: { k: 2.5, a: 0.8, turn: 0.28, inS: 0.07 }, glow: { k: 11, a: 0.6 }, burst: { k: 1.7, a: 0.7, turn: 0.4 },
+    /** the words under the frame and the line under them */
+    words: { y: 326, at: 0.2, line: 440, lineK: 0.56, w: 980, lineAt: 0.42, s: 0.3, from: 0.3, over: 1.6 },
+    rays: { k: 2.5, a: 0.56, turn: 0.28, inS: 0.07 }, glow: { k: 11, a: 0.6 }, burst: { k: 1.7, a: 0.7, turn: 0.4 },
     /** a blow on it: all its light bursts out from behind the plate, so much bigger, and settles (a s); before it only the hoop. The sum stays clean: sparks and coins fly from the plate's two ends */
-    blow: { pop: 1.15, out: 6.5, hoop: 4, side: 470 },
-    crown: { y: -212, k: 0.95, from: -760, at: 0.66, s: 0.24, ring: 0.1, ringHz: 26, ringDamp: 8 },
+    blow: { pop: 1.15, out: 6.5, hoop: 4, side: 500 },
+    crown: { y: -322, k: 1, from: -760, at: 0.66, s: 0.24, ring: 0.1, ringHz: 26, ringDamp: 8 },
     twinkle: { every: 0.11, w: 520, h: 230, size: 60, sizeMax: 130, life: 0.45, fade: 4, turn: 2.4 },
     streaks: 28, coins: 20, rain: 1.6, fire: { every: 0.24, x: 430, y: 620, k: 0.95, hoop: 1.5, streaks: 8 }, dive: { back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.7, streaks: 16, turn: 6 },
   },
   /** the glove: where its finger tip is in the picture; a poke lasts `every` s and its shares: it hangs, drops, presses, lifts off */
   hand: { k: 1, ax: 0.012, ay: 0.985, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, inS: 0.14, outS: 0.1,
-    shadow: { color: 0x14032c, dx: 52, dy: 70, least: 0.14, a: 0.55, far: 0.25 },
+    shadow: { color: 0x1c0a02, dx: 52, dy: 70, least: 0.14, a: 0.55, far: 0.25 },
     /** «Лови шестерёнки»: nobody has caught any so long after the burst: it shows how; how quickly it follows its gear */
-    late: 0.7, follow: 22, home: [0.5, 0.55] as Pair, turn: 0.52 },
-  /** nobody caught any: a small plate that sinks a little with a sigh, the last gear rolls away along the console */
-  sigh: { at: 0.16, stay: 1.26, art: "rl_sc_btn2", k: 1.04, w: 860, y: 0.5, drop: 40, inS: 0.3, outS: 0.24, 
-    /** it falls like the others, a little smaller, strikes the console's rim, springs off it and rolls to the farther side, `s` for the width of the stage */
-    roll: { s: 0.86, y: -92, bow: 78, k: 0.72, smallS: 0.4, hop: 74, hops: 3, damp: 0.75, slow: 0.4, r: 96, calmS: 0.25, flash: 0.35, streaks: 7 } },
+    late: 0.95, again: 0.75, small: 0.72, follow: 22, turn: 0.52 },
+  /** nobody caught any: they fly past the player, the words are thrown after them, hang and lean back into the dark */
+  sigh: { at: 0.5, stay: 1.42, outS: 0.34, y: 0.47, streaks: 8, shake: 7, drop: 16, small: 0.86, sink: 40 },
 } as const;
