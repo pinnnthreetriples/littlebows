@@ -349,6 +349,7 @@ export class Machine {
   private clear(): void {
     const { stage } = this;
     stage.life.hush();
+    stage.big.rest();
     stage.win.leave();
     this.fade(0, F.offS);
     for (const r of stage.reels)
@@ -391,7 +392,7 @@ export class Machine {
       this.skip = null;
       this.pay(show.stars, stage.big.at);
       this.cheer(1);
-      await stage.big.away();
+      await stage.big.away([...this.won]);
       await this.hold(F.bigHold);
     } else {
       const s = lerp(K.least, K.full, win.share), P = winLook.pour;
