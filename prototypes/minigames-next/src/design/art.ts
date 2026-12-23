@@ -307,7 +307,10 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
   // the theatre's dark top behind the arch, its left half, and the same cloth under the arch's lamps (games/reels/sky.ts)
   rl_sky: a("rl_sky.png", "reels", 221, DRUMS), rl_sky_lit: a("rl_sky_lit.png", "reels", 195, DRUMS),
-  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_dw: a("rl_dw.png", "reels", 518),
+  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_cell_glass: a("rl_cell_glass.png", "reels", 40), rl_axle: a("rl_axle.png", "reels", 44), rl_lamp: a("rl_lamp.png", "reels", 48), rl_back: a("rl_back.png", "reels", 40),
+  // the columns between the drums (tools/home_theatre.py): three links of the shaft, the ruby at a row's joint, the capital, the base
+  rl_col: a("rl_col.png", "reels", 42), rl_col_joint: a("rl_col_joint.png", "reels", 23), rl_col_cap: a("rl_col_cap.png", "reels", 29), rl_col_base: a("rl_col_base.png", "reels", 26),
+  rl_dw: a("rl_dw.png", "reels", 518),
   rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
   rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 68), rl_plate: a("rl_plate.png", "reels", 65),
   rl_star: a("rl_star.png", "reels", 72), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
@@ -348,6 +351,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own
   rl_dr_v: a("rl_dr_v.png", "reels", 180, DRUMS), rl_dr_i: a("rl_dr_i.png", "reels", 180, DRUMS), rl_dr_r: a("rl_dr_r.png", "reels", 180, DRUMS), rl_paper_v: a("rl_paper_v.png", "reels", 60, DRUMS), rl_paper_i: a("rl_paper_i.png", "reels", 60, DRUMS),
   rl_row_v: a("rl_row_v.png", "reels", 130, DRUMS), rl_row_i: a("rl_row_i.png", "reels", 130, DRUMS), rl_crest: a("rl_crest.png", "reels", 84, DRUMS),
+  rl_dr_light: a("rl_dr_light.png", "reels", 192, DRUMS), rl_top_sh: a("rl_top_sh.png", "reels", 146, DRUMS), // the light on a drum, what the arch throws under itself
   rl_twinkle: a("rl_twinkle.png", "reels", 60, DRUMS), rl_haze: a("rl_haze.png", "reels", 110, DRUMS),
   rl_sh_hat: a("rl_sh_hat.png", "reels", 50, DRUMS), rl_lit_hat: a("rl_lit_hat.png", "reels", 93, DRUMS),
   rl_sh_seven: a("rl_sh_seven.png", "reels", 50, DRUMS), rl_lit_seven: a("rl_lit_seven.png", "reels", 94, DRUMS),

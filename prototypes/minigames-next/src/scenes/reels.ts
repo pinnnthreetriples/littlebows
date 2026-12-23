@@ -12,8 +12,6 @@ import { probeHook } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS } from "../design/art";
 import { ease, time } from "../design/tokens";
-import { homeLook } from "../design/parts/home";
-import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
 import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
@@ -22,7 +20,7 @@ import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
 import { lineAhead } from "../games/reels/line";
 import { Machine } from "../games/reels/machine";
-import { dropParts, setUnit } from "../games/reels/parts";
+import { dropParts, setUnit, spr } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
@@ -50,6 +48,7 @@ class Reels implements Scene {
   /** the page's colour round the reels: over them, under them, at both sides */
   private ground!: Sprite[];
   private arrow!: ReturnType<typeof backArrow>;
+  private face!: Sprite;
   private built = false;
   /** the home under the game has given the GPU back */
   private alone = false;
@@ -144,7 +143,8 @@ class Reels implements Scene {
         this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
       },
     });
-    this.arrow = backArrow(() => back());
+    this.face = spr("rl_back");
+    this.arrow = backArrow(() => back(), this.face);
     this.root.addChild(...this.ground, this.machine.stage.root, this.arrow);
   }
   /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
@@ -244,7 +244,7 @@ class Reels implements Scene {
     return { x: (l.width - S.w * this.s) / 2, y: top, h };
   }
   private place(l: Layout): void {
-    const { x, y, h } = this.fit(l), BK = playLook.back;
+    const { x, y, h } = this.fit(l), BK = topLook.back, one = (S.w * this.s) / BK.of;
     this.machine.stage.quake.seat(x, y, this.s);
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
@@ -258,7 +258,9 @@ class Reels implements Scene {
         g.setSize(Math.max(0, x), y1 - y0);
       }
     });
-    this.arrow.position.set(l.rtl ? l.width - l.margin - BK.edge : l.margin + BK.edge, y + (l.safe.top > 0 ? topLook.back : homeLook.comp.topInset + homeLook.starsChip.h / 2));
+    this.face.setSize(Math.min(BK.most, Math.max(BK.least, BK.size * one)));
+    const side = Math.max(BK.x * one, this.face.width / 2 + BK.air);
+    this.arrow.position.set(l.rtl ? l.width - side : side, y + (l.safe.top > 0 ? BK.under : Math.max(BK.y * one, side)));
     this.machine.stage.sale.seat((l.width - this.arrow.x - x) / this.s, (this.arrow.y - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }

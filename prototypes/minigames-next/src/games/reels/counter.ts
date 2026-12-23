@@ -1,5 +1,6 @@
-// The arch's counter: as many cells as the sum has digits, the row always in the middle between two gears, the digits on drums. In place of
-// a sum it can say a gift («−20%», a video, a key).
+// The arch's counter: digits on drums that hang on one shaft, a gear at each end of it, glass over them. At least four drums are always there, the row always in the
+// middle; a place the sum has no digit for shows a dim nought. The drums have weight: they come after the number and swing as they stop. In place of a sum it can
+// say a gift («−20%», a video, a key).
 import { Container, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
@@ -9,13 +10,18 @@ import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, spr } from "./parts";
 import { shock } from "./win/ring";
 
-const C = reelsLook.arch.counter, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
+const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
 /** the pictures among its glyphs (-1: nothing) */
 const PICS = { video: -2, key: -3 } as const;
 /** a sign or a digit of the word, or a picture in its cell */
 export type Glyph = string | "video" | "key";
-/** `old`: what stood in it before and rolls out as the new one rolls in (also out of a cell that folds); -1: nothing */
-interface Slot { bg: Sprite; open: number; from: number; goal: number; t: number; x: number; glyph: number; drop: number; old: number }
+/** `old`: what stood in it before and rolls out as the new one rolls in (also out of a cell that folds), `lit`: whether it was bright; -1: nothing. `rot`: how far the drum has
+ *  turned (12.4: the 2 is 0.4 of its way to the 3), `v`: how fast it turns, digits a s; `swing`: s since it stopped with a jerk */
+interface Slot { bg: Sprite; glass: Sprite; open: number; from: number; goal: number; t: number; x: number; glyph: number; drop: number; old: number; lit: boolean; rot: number; v: number; swing: number }
+/** how many drums a sum has */
+const places = (v: number): number => Math.min(C.most, Math.max(C.least, long(v)));
+/** how many cells so many signs stand in: no fewer than the least, with as much air on both sides */
+const cells = (n: number): number => (n >= C.least ? n : n && (C.least - n) % 2 ? C.least + 1 : C.least);
 
 /** the edge of its plate as a line of light, to be tinted */
 const edge = (): Texture => {
@@ -34,14 +40,20 @@ const edge = (): Texture => {
 
 export class Counter extends Container {
   private readonly digits = new Digits("rl_dw", C.most * 2);
+  /** the noughts before the sum, and the whole of it at rest */
+  private readonly dim = new Digits("rl_dw", C.most * 2);
   private readonly roll = new Roll();
   private readonly slots: Slot[] = [];
+  /** a gear at each end of the shaft, a small one that bites into it */
   private readonly gears: Sprite[];
+  private readonly pinions: Sprite[];
   private readonly icons: Record<"video" | "key", Sprite>;
   private icon: { s: Sprite; slot: number; t: number; k: number } | null = null;
   private count = 0;
   private turn = 0;
   private said = false;
+  /** it says nothing: the sum stands somewhere else */
+  private mute = false;
   private dirty = true;
   private hit: number = C.punch.s;
   private top: number = C.punch.k;
@@ -69,17 +81,27 @@ export class Counter extends Container {
   constructor() {
     super({ label: "counter" });
     this.position.set(C.x, C.y);
-    this.gears = [spr("rl_gear_g", 0, C.gearY, C.gear), spr("rl_gear_g", 0, C.gearY, C.gear)];
-    this.addChild(...this.gears);
+    const shafts = [-1, 1].map((side) => {
+      const a = spr("rl_axle", side * C.axle.x);
+      a.scale.x = -side;
+      return a;
+    });
+    this.gears = [0, 1].map(() => spr("rl_gear_g", 0, 0, C.gear));
+    this.pinions = [0, 1].map(() => spr("rl_gear_c", 0, C.pinion.y, C.pinion.k));
+    this.addChild(...shafts, ...this.pinions, ...this.gears);
+    const glass = new Container();
     for (let i = 0; i < C.most; i++) {
-      const bg = spr("rl_cell");
+      const bg = spr("rl_cell"), g = spr("rl_cell_glass"), open = i < C.least ? 1 : 0;
       this.addChild(bg);
-      this.slots.push({ bg, open: i ? 0 : 1, from: 0, goal: i ? 0 : 1, t: 1, x: 0, glyph: 0, drop: 1, old: -1 });
+      glass.addChild(g);
+      this.slots.push({ bg, glass: g, open, from: open, goal: open, t: 1, x: 0, glyph: BLANK, drop: 1, old: BLANK, lit: false, rot: 0, v: 0, swing: C.settle.s });
     }
     this.icons = { video: spr("rl_fm_video"), key: spr("nt_key") };
-    this.addChild(this.digits, this.icons.video, this.icons.key);
+    this.dim.alpha = C.idle;
+    this.dim.tint = C.idleTint;
+    this.addChild(this.dim, this.digits, this.icons.video, this.icons.key, glass);
     this.icons.video.visible = this.icons.key.visible = false;
-    this.count = 1;
+    this.count = C.least;
     this.glow.tint = K.heat.color;
     this.hoop.tint = this.burst.tint = this.edge.tint = this.runner.tint = winLook.colors.warm;
     this.runner.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
@@ -97,6 +119,7 @@ export class Counter extends Container {
   get speaks(): boolean {
     return this.said;
   }
+  /** `n`: how many cells stand open */
   private fit(n: number): void {
     if (n === this.count) return;
     this.count = n;
@@ -104,15 +127,30 @@ export class Counter extends Container {
       const s = this.slots[i], goal = i < n ? 1 : 0;
       if (s.goal === goal) continue;
       s.goal = goal;
-      if (goal) s.old = -1;
+      if (goal) {
+        s.old = BLANK;
+        s.rot = 0;
+      }
       s.from = s.open;
       s.t = 0;
     }
   }
+  /** where the drum `i` is to be for the number `v` */
+  private spot(v: number, i: number): number {
+    digitAt(v, i, this.at);
+    return this.at.whole + this.at.f;
+  }
   set(v: number): void {
+    const swings = v > 0 && v !== this.roll.v;
     this.leave(v);
     this.roll.set(v);
-    this.fit(Math.min(C.most, long(v)));
+    this.fit(places(v));
+    for (let i = 0; i < C.most; i++) {
+      const s = this.slots[i];
+      s.rot = this.spot(v, i);
+      s.v = 0;
+      if (swings) s.swing = 0;
+    }
     // at once: whoever sets it shows the same sum in this very frame
     this.place();
   }
@@ -126,9 +164,13 @@ export class Counter extends Container {
   }
   /** what stood in the cell `i` */
   private keep(i: number): void {
-    const s = this.slots[i];
-    digitAt(this.roll.v, i, this.at);
-    s.old = s.open > C.minOpen && s.goal ? (this.said ? s.glyph : this.at.d) : -1;
+    const s = this.slots[i], whole = Math.round(s.rot);
+    s.old = s.open > C.minOpen && s.goal ? (this.said ? s.glyph : whole % SIGN0) : BLANK;
+    s.lit = this.said || this.bright(i, whole);
+  }
+  /** a place of the sum, not a nought before it */
+  private bright(i: number, whole: number): boolean {
+    return whole > 0 || (!i && this.roll.moving && this.roll.goal > 0);
   }
   /** a sum in place of a word: its signs roll out of the cells, the sum's digits roll in */
   private leave(v: number): void {
@@ -136,40 +178,43 @@ export class Counter extends Container {
       for (let i = 0; i < C.most; i++) {
         const s = this.slots[i];
         this.keep(i);
-        digitAt(v, i, this.at);
-        // into the empty counter the whole sum has flown: nothing rolls in
-        s.drop = !this.count || (i < long(v) && s.old === this.at.d) ? C.dropS : 0;
+        s.rot = this.spot(v, i);
+        s.v = 0;
+        // into the counter that said nothing the whole sum has flown: nothing rolls in
+        s.drop = this.mute ? C.dropS : 0;
       }
+      this.fit(places(v));
     }
     this.hush();
   }
   private hush(): void {
-    this.said = false;
+    this.said = this.mute = false;
     this.icon = null;
     this.icons.video.visible = this.icons.key.visible = false;
     this.dirty = true;
   }
-  /** a gift instead of a sum, a glyph a cell; said over another, only what differs falls in, and at once */
+  /** A gift instead of a sum, a glyph a cell; said over another, only what differs falls in, and at once. Nothing: the sum stands somewhere else, here are only the dim noughts. */
   say(glyphs: readonly Glyph[]): void {
-    const over = this.said;
+    const over = this.said, all = cells(glyphs.length), pad = glyphs.length ? (all - glyphs.length) / 2 : 0;
     for (let i = 0; i < C.most; i++) {
       this.keep(i);
       // what folds rolls out too: the rest of the old word is not read together with the new one
-      if (i >= glyphs.length) this.slots[i].drop = 0;
+      if (i >= all) this.slots[i].drop = 0;
     }
     this.hush();
     this.roll.set(0);
     this.said = true;
-    glyphs.forEach((g, k) => {
-      const i = glyphs.length - 1 - k, s = this.slots[i], sign = SIGNS.indexOf(g);
-      const glyph = g === "video" || g === "key" ? PICS[g] : sign >= 0 ? SIGN0 + sign : Number(g);
-      s.drop = s.old === glyph ? C.dropS : over ? 0 : -C.dropGap * (k + 1);
+    this.mute = !glyphs.length;
+    for (let i = 0; i < all; i++) {
+      const s = this.slots[i], k = glyphs.length - 1 - (i - pad), g = glyphs[k], sign = SIGNS.indexOf(g);
+      const glyph = this.mute ? 0 : g === undefined ? BLANK : g === "video" || g === "key" ? PICS[g] : sign >= 0 ? SIGN0 + sign : Number(g);
+      s.drop = s.old === glyph ? C.dropS : over || this.mute ? 0 : -C.dropGap * (k + 1);
       s.glyph = glyph;
-      if (g !== "video" && g !== "key") return;
+      if (g !== "video" && g !== "key") continue;
       const pic = this.icons[g], w = pic.texture.width, h = pic.texture.height;
       this.icon = { s: pic, slot: i, t: s.drop, k: C.icon / Math.max(w, h) };
-    });
-    this.fit(glyphs.length);
+    }
+    this.fit(all);
   }
   /** something has flown into it: it leaps */
   punch(): void {
@@ -245,17 +290,18 @@ export class Counter extends Container {
       this.scale.set(lerp(1, this.top, bell(Math.sqrt(clamp01(this.hit / C.punch.s))) ** 2) * (1 + K.knock.k * bell(this.knock / K.knock.s)));
     }
     this.shine(dt);
-    // the sum stands somewhere else: nothing is read here, only the two wheels turn
-    if (this.said && !this.count) {
+    // the sum stands somewhere else: nothing is read here, only the wheels turn
+    if (this.mute) {
       this.turn += dt * C.spin * K.idle;
       this.dirty = true;
     }
     if (this.roll.moving) {
       this.roll.step(dt);
       this.turn += dt * C.spin;
-      this.fit(Math.min(C.most, long(this.roll.v)));
+      this.fit(places(this.roll.v));
       this.dirty = true;
     }
+    if (!this.said) this.follow(dt);
     for (const s of this.slots) {
       if (s.open !== s.goal) {
         s.t += dt;
@@ -271,45 +317,72 @@ export class Counter extends Container {
     }
     if (this.dirty) this.place();
   }
+  /** the drums come after the number; the one that has come swings on its shaft */
+  private follow(dt: number): void {
+    const S = C.settle, near = Math.min(1, dt * S.rate);
+    for (let i = 0; i < C.most; i++) {
+      const s = this.slots[i], to = this.spot(this.roll.v, i), off = to - s.rot;
+      if (s.swing < S.s) {
+        s.swing += dt;
+        this.dirty = true;
+      }
+      if (!off && !s.v) continue;
+      const was = s.rot, behind = Math.max(-S.lead, Math.min(S.lead, off));
+      s.rot = Math.abs(off) < S.near && !this.roll.moving ? to : to - behind * (1 - near);
+      s.v = dt > 0 ? (s.rot - was) / dt : 0;
+      if (s.rot === to && !this.roll.moving) {
+        // it strikes its place, the harder the faster it came
+        s.v = 0;
+        s.swing = 0;
+      }
+      this.dirty = true;
+    }
+  }
   private place(): void {
     this.dirty = false;
     let wide = 0;
     for (const s of this.slots) wide += s.open * C.step;
     let right = wide / 2;
-    const D = this.digits, h = C.h / 2;
-    D.begin();
+    const { digits, dim } = this, S = C.settle, h = C.h / 2;
+    digits.begin();
+    dim.begin();
     for (let i = 0; i < C.most; i++) {
       const s = this.slots[i], open = s.open;
-      s.bg.visible = open > C.minOpen;
+      s.bg.visible = s.glass.visible = open > C.minOpen;
       s.x = right - (open * C.step) / 2;
       right -= open * C.step;
       if (!s.bg.visible) continue;
-      s.bg.x = s.x;
-      s.bg.scale.x = open;
+      s.bg.x = s.glass.x = s.x;
+      s.bg.scale.x = s.glass.scale.x = open;
       const k = C.digit * open, u = outBack(clamp01(s.drop / C.dropS)), y = C.dy - (s.goal ? C.roll * (1 - u) : 0);
-      if (s.old >= 0) D.put(s.old, s.x, C.dy + C.roll * u, k, C.digit, -h, h);
+      if (s.old >= 0 && u < 1) (s.lit ? digits : dim).put(s.old, s.x, C.dy + C.roll * u, k, C.digit, -h, h);
       if (!s.goal && (this.said || s.old >= 0)) continue;
       if (this.said) {
-        if (s.glyph >= 0) D.put(s.glyph, s.x, y, k, C.digit, -h, h);
+        if (s.glyph >= 0) (this.mute ? dim : digits).put(s.glyph, s.x, y, k, C.digit, -h, h);
         continue;
       }
-      digitAt(this.roll.v, i, this.at);
-      const { d, f } = this.at;
+      const whole = Math.floor(s.rot + S.near), f = Math.max(0, s.rot - whole), d = whole % SIGN0, fast = Math.min(1, Math.abs(s.v) / S.blurAt), q = s.swing - i * S.lag;
       // a cell that shuts takes its needless nought with it
-      if (!s.goal && !d && !f) continue;
-      D.put(d, s.x, y - f * C.roll, k, C.digit, -h, h);
-      if (f > 0) D.put((d + 1) % SIGN0, s.x, y + (1 - f) * C.roll, k, C.digit, -h, h);
+      if (!s.goal && !whole && !f) continue;
+      const swing = q > 0 && q < S.s ? S.far * Math.exp(-q * S.damp) * Math.sin(q * S.w) : 0, ky = C.digit * (1 + S.blur * fast), at = y + swing;
+      (this.bright(i, whole) ? digits : dim).put(d, s.x, at - f * C.roll, k, ky, -h, h);
+      if (f > 0) digits.put((d + 1) % SIGN0, s.x, at + (1 - f) * C.roll, k, ky, -h, h);
     }
-    D.end();
+    digits.end();
+    dim.end();
     if (this.icon) {
       const { s, slot, k } = this.icon, u = outQuad(clamp01(this.slots[slot].drop / C.dropS));
       s.visible = u > 0;
       s.x = this.slots[slot].x;
       s.scale.set(k * u);
     }
-    this.gears[0].x = -wide / 2 - C.gearX;
-    this.gears[1].x = wide / 2 + C.gearX;
-    this.gears[0].rotation = (this.turn - wide) / C.gearR;
-    this.gears[1].rotation = (wide - this.turn) / C.gearR;
+    const P = C.pinion, at = Math.min(wide / 2 + C.gearX, C.gearMost), turn = (this.turn - wide) / C.gearR;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      this.gears[i].x = side * at;
+      this.gears[i].rotation = -side * turn;
+      this.pinions[i].x = side * (at + P.x);
+      this.pinions[i].rotation = side * turn * P.ratio + P.turn;
+    }
   }
 }

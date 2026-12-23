@@ -1,10 +1,11 @@
-// What the symbols stand on: four drums of cloth with gold hoops, a medallion and a ruby crest a cell. All of it is pictures of the reels'
-// own page under one blend, so the whole field is one draw call with the symbols; the cloth, the bars and the crests go round with the
+// What the symbols stand on: four drums of cloth with gold hoops, a medallion and a ruby crest a cell, between the columns (columns.ts). All of it is pictures of the
+// reels' own page under one blend, so the whole field is one draw call with the symbols; the cloth, the bars and the crests go round with the
 // strip, the light on them stays.
-import { Container, type Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import { fieldLook } from "../../design/parts/reelsField";
 import { reelsLook } from "../../design/parts/reels";
 import { clamp01, lerp } from "../../fx/curves";
+import { Columns } from "./columns";
 import { bake, down, middle, spr } from "./parts";
 import { theme } from "./theme";
 
@@ -82,7 +83,8 @@ export class Drum {
       }
       r.y = at + F.row.down * c;
       r.scale.y = this.wide * long;
-      r.alpha = lerp(1, S.row, smear);
+      // under the arch there is none: its ends would look out beside the counter
+      r.alpha = lerp(clamp01((ROWS / 2 + v) / F.row.in), S.row, smear);
       j.y = r.y + C.up * c;
       j.scale.set(size, size * long);
       // at rest the crests stand back, and those the arch and the console would cut are not there
@@ -115,41 +117,9 @@ export class Drum {
   }
 }
 
-/** between two drums: the dark slit, and on the hoops beside it the light that stays when they turn; `side`: only what lies right (1) or left (-1) of the slit */
-const hoops = (side: number): Texture => {
-  const H = F.hoop, m = H.w / 2;
-  return bake(`rl:hoops:${side}`, H.w, H.h, (c) => {
-    if (side) {
-      c.beginPath();
-      c.rect(side > 0 ? m : 0, 0, m, H.h);
-      c.clip();
-    }
-    for (let y = 0; y < H.h; y += 1) {
-      const u = y / H.h, lit = Math.exp(-(((u - H.at) / H.spread) ** 2)), low = Math.min(1, Math.abs(u - H.at) / H.at) ** 2;
-      for (const x of H.mid) {
-        const g = c.createLinearGradient(x - H.r, 0, x + H.r, 0);
-        g.addColorStop(0, `rgba(${H.color},0)`);
-        g.addColorStop(0.5, `rgba(${H.color},${H.a * lit})`);
-        g.addColorStop(1, `rgba(${H.color},0)`);
-        c.fillStyle = `rgba(${H.low},${H.lowA * low})`;
-        c.fillRect(x - H.r - 1, y, 2 * H.r + 2, 1);
-        c.fillStyle = g;
-        c.fillRect(x - H.r, y, 2 * H.r, 1);
-      }
-    }
-    const g = c.createLinearGradient(m - H.near, 0, m + H.near, 0);
-    g.addColorStop(0, `rgba(${H.nearColor},0)`);
-    g.addColorStop(0.5, `rgba(${H.nearColor},${H.nearA})`);
-    g.addColorStop(1, `rgba(${H.nearColor},0)`);
-    c.fillStyle = g;
-    c.fillRect(m - H.near, 0, 2 * H.near, H.h);
-    c.fillStyle = H.slitColor;
-    c.fillRect(m - H.slit / 2, 0, H.slit, H.h);
-  }, 1); // not-look: units left off the picture's clear edge
-};
-/** `a`, `b`: which part of the fall it is, shares of the whole */
-const fall = (key: string, stops: typeof theme.round, a = 0, b = 1): Sprite => {
-  const h = F.roundH, s = middle(bake(key, 4, h * (b - a), (c) => {
+/** `a`: from which share of its height on */
+const fall = (key: string, stops: typeof theme.round, a = 0): Sprite => {
+  const h = F.roundH, s = middle(bake(key, 4, h * (1 - a), (c) => {
     c.translate(0, -h * a);
     c.fillStyle = down(c, 0, h, stops);
     c.fillRect(0, 0, 4, h);
@@ -157,22 +127,23 @@ const fall = (key: string, stops: typeof theme.round, a = 0, b = 1): Sprite => {
   s.anchor.set(0);
   return s;
 };
-/** the clear middle of a fall: between its first and its last stop with nothing in it */
-const clear = (stops: typeof theme.round): [number, number] => {
-  const none = stops.filter(([, c]) => c.endsWith(",0)")).map(([o]) => o);
-  return [none[0], none[none.length - 1]];
-};
+/** where the shadow of the console begins: at the last stop with nothing in it */
+const clear = (stops: typeof theme.round): number => Math.max(...stops.filter(([, c]) => c.endsWith(",0)")).map(([o]) => o));
 
-/** The four drums, the light on them and the shadow of the theatre that lies over the symbols too. */
+/** The four drums, the columns between them, the light on them and the shadow of the theatre that lies over the symbols too. */
 export class Field {
   readonly drums: Drum[];
+  readonly columns = new Columns();
   private readonly papers: Sprite[];
-  private readonly rails: Sprite[];
-  private readonly round = fall("rl:round", theme.round);
+  /** the light on each drum: it stays while the drum turns */
+  private readonly lights: Sprite[];
   /** over the symbols: what the arch and the console throw (nothing is drawn between them) */
   readonly shade = new Container({ label: "shade" });
   private readonly gap = clear(theme.shade);
-  private readonly shades = [fall("rl:shadeTop", theme.shade, 0, this.gap[0]), fall("rl:shadeLow", theme.shade, this.gap[1])];
+  private readonly under = fall("rl:shadeLow", theme.shade, this.gap);
+  private readonly arch = spr("rl_top_sh");
+  /** the joints of the rows, from the top */
+  private readonly seams: number[] = [];
   constructor(under: Container, cloths: Container, bars: Container, crests: Container) {
     this.papers = R.cols.map((_, i) => {
       const s = spr(theme.paper, R.edges[i]);
@@ -181,31 +152,33 @@ export class Field {
       return s;
     });
     this.drums = R.cols.map((_, i) => new Drum(i, cloths, bars, crests, this.papers[i]));
-    this.shade.addChild(...this.shades);
-    this.rails = R.edges.map((x, i) => {
-      const s = middle(hoops(i === 0 ? 1 : i === R.cols.length ? -1 : 0), x);
-      s.anchor.set(0.5, 0);
+    this.lights = R.cols.map((_, i) => {
+      const s = theme.light ? spr(theme.light) : fall("rl:round", theme.round);
+      s.anchor.set(0);
+      s.x = R.edges[i];
       return s;
     });
-    under.addChild(...this.papers, cloths, this.round, ...this.rails, bars, crests);
+    this.arch.anchor.set(0);
+    this.shade.addChild(this.arch, this.under);
+    under.addChild(...this.papers, cloths, ...this.lights, bars, crests, this.columns.body);
   }
-  /** the drums are seen from `top` down to `low`; the shade ends at the console's edge */
-  place(top: number, low: number, desk: number): void {
+  /** the drums are seen from `top` down to `low`, a cell of them so high; the shade ends at the console's edge */
+  place(top: number, low: number, desk: number, cell: number): void {
     for (let i = 0; i < this.papers.length; i++) {
       const s = this.papers[i];
       s.y = top - R.paper.above;
       s.height = low - s.y;
     }
-    for (const s of this.rails) {
-      s.y = top - R.paper.above;
-      s.height = low - s.y;
+    const y = top - F.shadeUp, tall = desk + F.shadeDown - y;
+    for (let i = 0; i < this.lights.length; i++) {
+      this.lights[i].y = y;
+      this.lights[i].setSize(R.edges[i + 1] - R.edges[i], tall);
     }
-    this.round.y = this.shade.y = top - F.shadeUp;
-    const tall = desk + F.shadeDown - this.round.y, [a, b] = this.gap;
-    this.round.setSize(R.stage.w, tall);
-    this.shades[0].setSize(R.stage.w, tall * a);
-    this.shades[1].setSize(R.stage.w, tall * (1 - b));
-    this.shades[1].y = tall * b;
+    this.arch.y = top - F.archUp;
+    this.under.y = y + tall * this.gap;
+    this.under.setSize(R.stage.w, tall * (1 - this.gap));
+    for (let i = 1; i < ROWS; i++) this.seams[i - 1] = top + (ROWS / 2 + seen(i - ROWS / 2)) * cell + F.row.down;
+    this.columns.place(this.seams, top, desk);
   }
   /** s the reels have stood */
   private stood = 0;
@@ -218,12 +191,13 @@ export class Field {
   set tint(t: number) {
     for (const s of this.papers) s.tint = t;
     // the light on their round goes out with them
-    this.round.tint = t;
+    for (const s of this.lights) s.tint = t;
     for (const d of this.drums) d.tint = t;
+    this.columns.tint = t;
   }
   /** the last one alone */
   set last(t: number) {
     const i = this.drums.length - 1;
-    this.papers[i].tint = this.drums[i].tint = t;
+    this.papers[i].tint = this.lights[i].tint = this.drums[i].tint = t;
   }
 }

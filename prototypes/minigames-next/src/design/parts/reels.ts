@@ -18,7 +18,7 @@ export type Sym = (typeof SYMBOLS)[number];
 const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...symbolSize, ...fieldSize, ...topSize,
-  rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
+  rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_axle: [120, 40], rl_lamp: [144, 144], rl_back: [76, 76], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_base: [2000, 797], rl_gem: [450, 450], rl_ring: [580, 580], rl_arrow: [240, 255], rl_plate: [302, 146], rl_star: [116, 116], rl_ticket: [124, 112], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_btn_minus: [186, 186], rl_btn_plus: [186, 186], rl_btn_fast: [344, 191], rl_btn_auto: [287, 191],
   rl_i_minus: [106, 34], rl_i_plus: [103, 102], rl_i_fast: [89, 125], rl_i_auto: [149, 147], rl_dl: [1000, 130],
@@ -73,7 +73,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** big lights are drawn without their empty corners (games/reels/cut.ts): a round one on so many sides; the stage's beam, shares of its picture */
   cut: { sides: 8, beam: [[0.27, 0.03], [0.73, 0.03], [0.85, 0.5], [0.85, 0.78], [0.72, 0.98], [0.28, 0.98], [0.15, 0.78], [0.15, 0.5]] as readonly (readonly [number, number])[], /** the faint middle of a hoop nobody sees */ hoop: 0.4 },
   /** the middles of the reels, their edges */
-  cols: [146, 441, 731, 1024], edges: [0, 291, 586, 876, 1170],
+  cols: [146.25, 438.75, 731.25, 1023.75], edges: [0, 292.5, 585, 877.5, 1170],
   top: 330,
   paper: { above: 60 },
   reel: {
@@ -108,12 +108,26 @@ export const reelsLook = /* @__PURE__ */ skinned({
     blink: 0.08,
   },
   arch: {
-    counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
-    bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
+    counter: {
+      x: 584.5, y: 269, most: 6, /** so many drums are always there */ least: 4, step: 103, digit: 1, roll: 116, dy: 1, h: 110, open: 0.42, shut: 0.22, spin: 110, openEase: ease.pop, icon: 92, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.12, s: 0.55 },
+      /** a nought before the sum: how bright, its colour */ idle: 0.62, idleTint: 0xa88a6a,
+      /** the gears on the shaft: how far from the drums and never farther than the bearing; the small one that bites into each; the shaft's pieces */
+      gear: 0.82, gearX: 44, gearMost: 320, gearR: 30, pinion: { x: -33, y: -34, k: 0.62, ratio: 1.95, turn: 0.2 }, axle: { x: 264 },
+      /** a drum comes after its number so quickly, `near`: it is there; at `blurAt` digits a s its digit is drawn out by `blur`; as it stops it swings `far` units, drum after drum */
+      settle: { rate: 22, near: 0.012, /** never more digits behind it */ lead: 2, blurAt: 40, blur: 0.55, far: -24, w: 26, damp: 9, s: 0.5, lag: 0.045 },
+    },
+    bulbs: [[48.5, 224.5], [125, 191], [208, 167], [295.5, 148], [868, 148.5], [956.5, 168], [1043.5, 191], [1120, 225]], bulb: 1,
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
   digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [95, 56, 87, 88, 91, 85, 88, 83, 92, 88], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
-  bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
+  bulbs: {
+    base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9, /** the arch's lamps are painted out: how bright each burns at the least, how much the figure adds */ arch: { base: 0.34, amp: 0.66 },
+    /** what they play at rest: so many figures (games/reels/marquee.ts), s of its clock a figure, how long one melts into the next; rad a s, rad from the crown to the ends */
+    marquee: {
+      figures: 5, every: 5.6, melt: 0.9, own: 0.618, fall: { w: 3, step: 2.6 }, pairs: { w: 3.1, hard: 2.6 }, wave: { w: 1.5, wide: 0.75 }, twinkle: { w: 1.7, low: 0.12 },
+      /** how often a second; shares of it: lit up to the crown, they stand till then, how long they go out */ fill: { hz: 0.36, up: 0.55, stand: 0.78, out: 0.16 }, /** s of its clock the light takes over the arch, over one lamp */ sweep: { s: 1.7, one: 0.9 },
+    },
+  },
   /** The way in: under the veil that goes off the arch comes down to its place, the console up to its own (never farther than the drums go under them).
    *  The drums hang so far over theirs and drop into them one after another: the first `at` s after the arch sets off, how long they fall, the spring they
    *  hang on then; the jolt of the last one. The way out: both go apart again while the veil comes */

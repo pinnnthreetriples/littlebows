@@ -18,6 +18,7 @@ import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
 import { Life } from "./life";
+import { Marquee } from "./marquee";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
 import { middle, spr } from "./parts";
@@ -84,8 +85,9 @@ export class Stage {
   readonly life: Life;
   readonly sparks = new Emitter(true);
   readonly coins = new Emitter();
-  /** the arch's eight lamps, then the console's sixteen */
+  /** the arch's eight lamps, then the console's sixteen; what they play at rest */
   readonly bulbs: Sprite[];
+  readonly marquee: Marquee;
   /** the drums' colour: they go dark round a win */
   set ground(tint: number) {
     this.dusk = tint;
@@ -127,7 +129,7 @@ export class Stage {
     this.bare.anchor.set(0);
     this.bare.visible = false;
     this.word.addChild(top, this.counter, covers);
-    for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_glow", x, y, R.arch.bulb));
+    for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_lamp", x, y, R.arch.bulb));
     this.sky = new Sky(this.archLights.children as Sprite[]);
     this.field.addChildAt(this.sky.wings, 0);
     arch.addChild(this.sky.body, this.word, this.bare);
@@ -135,6 +137,7 @@ export class Stage {
     this.foot.width = W;
     this.low.addChild(this.foot, this.desk);
     this.bulbs = [...(this.archLights.children as Sprite[]), ...this.desk.bulbs];
+    this.marquee = new Marquee(R.arch.bulbs.length, this.bulbs.length);
 
     lights.eventMode = "none";
     lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
@@ -162,7 +165,7 @@ export class Stage {
     });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
+    this.life = new Life({ reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
@@ -183,7 +186,7 @@ export class Stage {
     this.deskY = h - C.h * C.k;
     this.cell = (this.deskY + C.over - top) / ROWS;
     const low = this.deskY + F.down;
-    this.drums.place(top, low, this.deskY);
+    this.drums.place(top, low, this.deskY, this.cell);
     this.life.place(top, low, this.deskY);
     for (const r of this.reels) r.place(top, this.cell);
     this.sky.place(over, wide);

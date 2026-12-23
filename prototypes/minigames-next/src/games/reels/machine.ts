@@ -842,10 +842,14 @@ export class Machine {
   }
   private lamps(dt: number): void {
     this.clock += dt * this.pace;
+    this.stage.marquee.step(dt * this.pace);
     this.blaze = Math.max(this.stage.counter.burns ? spinLook.charged.lamps : 0, this.blaze - dt * winLook.lamps.fade);
     const b = this.stage.bulbs, d = this.stage.sale.bulbs;
     this.sigh += dt;
-    for (let i = 0; i < b.length; i++) b[i].alpha = Math.min(1, B.base + this.blaze + this.sighs(i) + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
+    for (let i = 0; i < b.length; i++) {
+      const L = i < R.arch.bulbs.length ? B.arch : B;
+      b[i].alpha = Math.min(1, L.base + this.blaze + this.sighs(i) + L.amp * this.stage.marquee.at(i));
+    }
     if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = prizeLook.stage.bulbs * Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
   }
   /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */
