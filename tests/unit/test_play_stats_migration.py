@@ -10,7 +10,7 @@ from alembic.config import Config
 
 from shop_bot.db.migrate import ALEMBIC_INI
 
-BEFORE, THIS = "zh1moneyguards", "ze2playstats"
+BEFORE, THIS = "zi1refundtold", "ze2playstats"
 TABLES = {
     "game_configs",
     "game_events",

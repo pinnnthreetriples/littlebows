@@ -222,7 +222,11 @@ class WalletRepo:
         result = await self.session.execute(
             update(Payout)
             .where(Payout.id == payout_id, Payout.status == "new")
-            .values(status="rejected", sent_at=rejected_at)
+            .values(
+                status="rejected",
+                sent_at=rejected_at,
+                notified_at=None if refund else rejected_at,  # no stars back: nothing to tell
+            )
             .execution_options(synchronize_session=False)
         )
         if getattr(result, "rowcount", 0) != 1:
@@ -231,6 +235,13 @@ class WalletRepo:
             await self.change(payout.user_id, payout.amount, "wd_back", payout.id)
         await self.session.refresh(payout)
         return payout
+
+    async def untold_refunds(self, since: datetime) -> list[int]:
+        """The payouts returned since `since` whose player may not know it yet, oldest first."""
+        stmt = select(Payout.id).where(
+            Payout.status == "rejected", Payout.notified_at.is_(None), Payout.sent_at >= since
+        )
+        return list(await self.session.scalars(stmt.order_by(Payout.id)))
 
     async def payouts(
         self, status: str, limit: int, offset: int = 0

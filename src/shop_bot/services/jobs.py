@@ -16,6 +16,7 @@ from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
 from shop_bot.services.games.deck import settle_expired as settle_decks
+from shop_bot.services.games.pay_out import tell_refunded
 from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.games.sale import expire as expire_sales
 from shop_bot.services.games.withdraw_notice import send_notices as send_withdraw_notices
@@ -134,6 +135,7 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("send_videos", lambda uow: send_videos(uow, bot)),
         ("alert_deliveries", lambda uow: alert_deliveries(uow, bot, config)),
         ("send_admin_alerts", lambda uow: send_admin_alerts(uow, bot, config)),
+        ("tell_refunded", lambda uow: tell_refunded(uow, bot)),
         ("run_notices", lambda uow: run_notices(uow, bot, config)),
         ("run_pings", lambda uow: run_pings(uow, bot, config)),
         ("settle_decks", lambda uow: settle_decks(uow, bot, maker, config)),

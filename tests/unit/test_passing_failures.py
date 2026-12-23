@@ -6,7 +6,7 @@ from datetime import timedelta
 import httpx
 import pytest
 import respx
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from sqlalchemy import select
 
 from shop_bot.db.models.newbie_pings import GONE, NewbiePing
@@ -21,7 +21,7 @@ from tests.flaky_telegram import flaky, lost, server, wait
 from tests.handlers.harness import ADMIN_ID
 from tests.handlers.harness_calls import as_plain
 from tests.unit.pings_fakes import NEWBIE, T0, newbie
-from tests.unit.stars_fakes import CONFIG, invoice
+from tests.unit.stars_fakes import CONFIG, OWNER, invoice, sent
 from tests.unit.test_jobs import CONFIG as CRYPTO_CONFIG
 from tests.unit.test_jobs import EMPTY, FakeCryptoBot, _crypto
 from tests.unit.test_stars_pool import _setup
@@ -90,6 +90,50 @@ async def test_the_admins_hear_of_a_paid_invoice_not_given_once_telegram_is_back
         async with sessionmaker() as session:
             await fulfil.deliver_paid(Uow(session), bot, CONFIG)
     assert _alerts(bot, "не выдан") == 1
+
+
+@pytest.mark.parametrize("failure", [lost, server, wait])
+async def test_the_buyer_hears_of_a_paid_invoice_not_given_once_telegram_is_back(
+    sessionmaker, failure
+) -> None:
+    await invoice(sessionmaker, status="paid", count=99)  # more than there are
+    bot, telegram = flaky()
+    telegram.fail("Send", failure)
+    for now in (failure, failure, None, None):
+        telegram.failure = now
+        async with sessionmaker() as session:
+            await fulfil.deliver_paid(Uow(session), bot, CONFIG)
+    assert telegram.failed.count(OWNER) == 2
+    [text] = sent(bot, OWNER)
+    assert text.startswith("Оплата получена, но выдать заказ сейчас не получилось")
+
+
+async def test_a_buyer_who_blocked_the_bot_is_told_of_it_once(sessionmaker) -> None:
+    await invoice(sessionmaker, status="paid", count=99)
+    bot, telegram = flaky()
+    telegram.fail("Send", lambda method: TelegramForbiddenError(method, "bot was blocked"))
+    for _ in range(3):
+        async with sessionmaker() as session:
+            await fulfil.deliver_paid(Uow(session), bot, CONFIG)
+    assert telegram.failed.count(OWNER) == 1
+
+
+async def test_a_message_to_the_buyer_that_breaks_does_not_keep_the_admins_waiting(
+    sessionmaker, monkeypatch
+) -> None:
+    async def broken(*_args: object, **_values: object) -> bool:
+        raise RuntimeError("a bug")
+
+    await invoice(sessionmaker, status="paid", count=99)
+    bot, _ = flaky()
+    with monkeypatch.context() as patch:
+        patch.setattr(fulfil, "to_client", broken)
+        async with sessionmaker() as session:
+            await fulfil.deliver_paid(Uow(session), bot, CONFIG)
+    assert _alerts(bot, "не выдан") == 1 and sent(bot, OWNER) == []
+    async with sessionmaker() as session:  # the bug is fixed
+        await fulfil.deliver_paid(Uow(session), bot, CONFIG)
+    assert _alerts(bot, "не выдан") == 1 and len(sent(bot, OWNER)) == 1
 
 
 @respx.mock
