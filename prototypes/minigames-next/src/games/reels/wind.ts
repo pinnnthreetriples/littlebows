@@ -129,6 +129,10 @@ export class Wind {
       this.tap(p.x, p.y);
     });
   }
+  /** drawn once ahead: its shader is made then, not in the frame the clockwork comes */
+  get fire(): Container {
+    return this.fx.fire;
+  }
   /** its words, made ahead one a step */
   steps(): (() => void)[] {
     const { words: say } = this.fx;
@@ -300,6 +304,8 @@ export class Wind {
     this.light(dt);
     const H = windLook.heat, share = this.level / W.full;
     this.fx.step(dt, share, !this.on || this.quick || this.locked ? 0 : this.wound ? H.wound : H.rest + (H.top - H.rest) * share);
+    // the console's gear takes the turn of the clockwork that fell into it
+    if (this.fx.landed) this.gear += windLook.dive.turn;
   }
   private turn(dt: number): void {
     this.t += dt;
