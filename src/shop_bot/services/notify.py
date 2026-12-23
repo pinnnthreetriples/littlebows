@@ -46,7 +46,15 @@ async def to_admins(
     """Commits before it sends, so call it with nothing of yours unfinished: the admins are told
     in turn, and no connection waits for Telegram's answers. With `others` the buttons are the
     main admin's: the rest read that line instead (a group of admins gets both, and a press of
-    anybody else is refused there)."""
+    anybody else is refused there). False: nobody was told. What is said once and must not be lost
+    goes through services/admin_alerts.py."""
+    return (await attempt(uow, bot, config, text, rows, others))[0]
+
+
+async def attempt(
+    uow: Uow, bot: Bot, config: Settings, text: str, rows: Rows | None, others: str | None
+) -> tuple[bool, list[TelegramAPIError]]:
+    """`to_admins`, and why some of them were not told."""
     targets = await admin_targets(uow, config)
     try:
         await uow.commit()
@@ -55,6 +63,7 @@ async def to_admins(
         with suppress(SQLAlchemyError):
             await uow.rollback()
     delivered = False
+    failures: list[TelegramAPIError] = []
     for chat_id in targets:
         body, buttons = text, rows or []
         if others and chat_id != config.main_admin_id:
@@ -65,7 +74,8 @@ async def to_admins(
             delivered = True
         except TelegramAPIError as error:
             logger.warning("Admin notification to %s failed: %s", chat_id, error)
-    return delivered
+            failures.append(error)
+    return delivered, failures
 
 
 async def to_client(bot: Bot, uow: Uow, user_id: int, text: str, /, **values: object) -> bool:

@@ -6,6 +6,7 @@ from shop_bot.handlers.admin.repeat_common import Handler, go
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
@@ -82,13 +83,20 @@ async def _stats(ctx: Ctx, broadcast: RepeatBroadcast, _data: AdmCb) -> Rendered
     return panel(text, [[cb("⬅️ Назад", go("item", broadcast.id))]])
 
 
+def note_switch(ctx: Ctx, broadcast: RepeatBroadcast) -> None:
+    states = ("на паузе", "включена") if broadcast.enabled else ("включена", "на паузе")
+    admin_journal.note(ctx.uow, ctx.user_id, "repeat_edit", f"«{broadcast.title}»", *states)
+
+
 async def switch(ctx: Ctx, broadcast: RepeatBroadcast) -> str:
     """Pauses a running broadcast or switches a paused one on; returns the toast."""
     now, tz = utc_now(), ctx.config.tz
     if broadcast.enabled:
         await manage.switch_off(ctx.uow, broadcast, now, tz)
+        note_switch(ctx, broadcast)
         return "Рассылка на паузе"
     await manage.switch_on(ctx.uow, broadcast, now, tz)
+    note_switch(ctx, broadcast)
     if broadcast.mode == "interval" and ctx.maker is not None:
         maker, bot, config = ctx.maker, ctx.bot, ctx.config
         ctx.uow.after_commit(lambda: runner.kick(maker, bot, config))  # the first send is at once
@@ -118,6 +126,7 @@ async def _now_ask(ctx: Ctx, broadcast: RepeatBroadcast, _data: AdmCb) -> Render
 
 async def _now(ctx: Ctx, broadcast: RepeatBroadcast, _data: AdmCb) -> Rendered:
     await runner.send_now(ctx.uow, ctx.bot, ctx.maker, broadcast, ctx.config.webapp_url)
+    admin_journal.note(ctx.uow, ctx.user_id, "broadcast", f"«{broadcast.title}», вне расписания")
     screen = await card_panel(ctx, broadcast)
     screen.toast = "Отправка началась. Расписание не изменилось"
     return screen
@@ -135,6 +144,7 @@ async def _delete_ask(_ctx: Ctx, broadcast: RepeatBroadcast, _data: AdmCb) -> Re
 async def _delete(ctx: Ctx, broadcast: RepeatBroadcast, _data: AdmCb) -> Rendered:
     if runner.busy(broadcast.id):
         raise Notice("Рассылка сейчас отправляется. Удалить её можно, когда отправка закончится.")
+    admin_journal.note(ctx.uow, ctx.user_id, "repeat_delete", f"«{broadcast.title}»")
     await ctx.uow.repeat.remove(broadcast)
     return await list_panel(ctx)
 

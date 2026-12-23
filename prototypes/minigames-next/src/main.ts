@@ -12,7 +12,7 @@ import { current, initialQuality, settings, startAdaptive } from "./core/quality
 import { app, createApp, onGpuGone } from "./core/app";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
-import { acquire, addLazyBundles, initAssets, onBundleLost } from "./core/assets";
+import { acquire, addLazyBundles, fetchAhead, initAssets, onBundleLost } from "./core/assets";
 import { activeScene, go, lazy, navBusy, onSceneShown, register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
@@ -111,7 +111,8 @@ async function main(): Promise<void> {
     const later = [
       lazy("profile", async () => (await import("./screens/profile")).profileScene()),
       lazy("staking", async () => (await import("./screens/staking")).stakingScene()),
-      lazy("room", async () => (await import("./scenes/room")).roomScene()),
+      // (the room makes its night turbo with itself: the turbo's pictures come first)
+      lazy("room", async () => (await Promise.all([import("./scenes/room"), acquire("turbo", "app")]))[0].roomScene()),
     ];
     later.forEach(register);
     await root("home");
@@ -119,7 +120,8 @@ async function main(): Promise<void> {
     void untilIdle().then(startReports);
     // (the home itself: a resting window of «Сапёр» over it is a rest too, and the room built under it stopped its picture for 0.6 s
     // on a slow phone, 2026-12-22)
-    void untilIdle(() => activeScene()?.id === "home" && !navBusy()).then(() => {
+    // (behind the turbo's pictures: the first press needs those, scenes/home.ts `turboCame`)
+    void fetchAhead("turbo").catch(() => undefined).then(() => untilIdle(() => activeScene()?.id === "home" && !navBusy())).then(() => {
       for (const s of later) void s.fetch().catch(() => undefined);
       // and the pieces the home opens, with what they are made of
       void import("./screens/atRest").then((m) => m.homeRests(), () => undefined);

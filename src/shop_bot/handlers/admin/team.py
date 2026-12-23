@@ -10,6 +10,7 @@ from aiogram.types import Message, MessageOriginUser
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
+from shop_bot.handlers.admin.journal import journal_cb, journal_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -48,7 +49,10 @@ async def list_panel(ctx: Ctx, note: str = "") -> Rendered:
         lines.append("Из настроек сервера (.env): " + ", ".join(str(i) for i in others))
     added = await ctx.uow.admins.ids()
     lines.append(f"Добавлены в боте: {len(added)}" if added else "Добавленных в боте пока нет.")
-    rows: Rows = [[cb("➕ Добавить админа", team_cb("add"), "success")]]
+    rows: Rows = [
+        [cb("➕ Добавить админа", team_cb("add"), "success")],
+        [cb("📒 Журнал", journal_cb())],
+    ]
     for user_id in added:
         label = f"🗑 {_name(await users.get(user_id), user_id)}"
         rows.append([cb(label, team_cb("del", user_id))])
@@ -72,6 +76,8 @@ async def _confirm(ctx: Ctx, user_id: int) -> Rendered:
 async def team_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "add":
         return await ask(ctx, "admin_add", ADD_PROMPT, team_cb())
+    if data.action == "journal":
+        return await journal_panel(ctx, data.page)
     if data.action == "del":
         return await _confirm(ctx, data.item_id)
     if data.action == "delok":

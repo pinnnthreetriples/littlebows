@@ -4,6 +4,7 @@ from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admin_journal
 from shop_bot.services.backup import build_archive
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered
@@ -45,6 +46,7 @@ async def backup_section(ctx: Ctx, data: AdmCb) -> Rendered:
     ]
     if data.action == "make":
         await send_backup(ctx, ctx.user_id)
+        admin_journal.note(ctx.uow, ctx.user_id, "backup", "")
         done = panel("Готово, архив выше.\n\n" + HELP, rows)
         done.fresh = True  # below the archive file, which stays in the chat
         return done
