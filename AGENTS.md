@@ -24,7 +24,8 @@ There is no other way in.
 
 `.claude/hooks/guard.py` enforces rules 1, 3 and 5 for Claude Code. The `via-pull-request`
 CI job turns `main` red if a commit lands without a merged pull request.
-`.claude/hooks/memory.py` reminds a session to update the mex memory right after `gh pr create`.
+`.claude/hooks/memory.py` reminds a session to update the mex memory right after `gh pr create`, and again
+after each later push, merge and deploy, a failed one too.
 
 ## Parts of the bot
 
