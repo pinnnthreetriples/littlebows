@@ -83,7 +83,8 @@ class WalletRepo:
         return taken, amount - taken
 
     async def add_keys(self, user_id: int, count: int, play_id: int | None = None) -> None:
-        """`play_id`: the play whose videos were sold for them, kept with each key."""
+        """`play_id`: the play whose videos were sold for them, kept with each key; None: the daily
+        streak gave them (services/games/streak.py)."""
         self.session.add_all(GameKey(user_id=user_id, play_id=play_id) for _ in range(count))
         await self.session.execute(
             update(User)

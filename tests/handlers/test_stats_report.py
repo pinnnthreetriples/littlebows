@@ -66,6 +66,31 @@ async def test_the_wheel_and_the_room_in_words(
     assert "• Колесо удачи, купленные: ключей 1, выиграно 100 ⭐" in text
 
 
+async def test_a_key_given_for_days_in_a_row_is_told_apart(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    await _seed(sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.wallet.add_keys(1, 1)  # as the daily streak gives it: no video was sold for it
+        config = await uow.play_stats.config("room", "b", ROOM)
+        for request, stars in (("gift", 500), ("old", 100)):
+            spin = RoomSpin(user_id=1, request_id=request, prize_id=1, stars=stars)
+            spin.created_at = utc_now() - timedelta(hours=1)
+            uow.add(spin)
+            await uow.flush()
+            uow.add(RoomStat(spin_id=spin.id, config_id=config, limited=False))
+            if request == "gift":
+                assert await uow.wallet.take_key(1)
+                await uow.play_stats.spend_key(1, spin.id)
+        await uow.commit()
+    await _open(admin)
+    await admin.press("Секретное колесо")
+    text = admin.text()
+    assert "• подарок за дни подряд: ключей 1, выиграно 500 ⭐" in text
+    assert "• старые ключи: ключей 1, выиграно 100 ⭐" in text
+
+
 async def test_nothing_yet_and_another_period(admin: Chatter) -> None:
     await _open(admin)
     assert "Игр пока не было." in admin.text()

@@ -37,7 +37,7 @@
 | `bot_start` | бот: /start (и слова «старт», «меню») | `came_from` (откуда пришёл, см. ниже), `new` (первый раз) |
 | `screen_view` | бот: /start, выбор языка или кнопка открыли экран | `screen` (ключ экрана из «🎨 Тексты и кнопки») |
 | `prize_won` | сервер: что выпало в игре | `game`, `prize` (video/discount/ticket/empty), `videos`, `tries`, `discount`, `free` (бесплатная попытка дня), `held` (видео ждут выбора) |
-| `stars_move` | сервер: изменились игровые звёзды | `kind` (topup/spin/win/chests/withdraw/wd_back/refund), `amount` (± звёзды) |
+| `stars_move` | сервер: изменились игровые звёзды | `kind` (topup/spin/win/chests/withdraw/wd_back/refund/streak), `amount` (± звёзды) |
 | `room_spin` | сервер: прокрутка колеса тайной комнаты за ключ | `stars` (выигрыш, 0 — пусто) |
 | `deck_choice` | сервер: игрок решил, какие видео из колоды оставить | `kept`, `sold` (продано за ключи), `late` (не ответил вовремя) |
 | `chests_choice` | сервер: новичок выбрал в трёх сундуках | `outcome` (one/all/sell/late), `kept` (видео), `sold` (ключей) |

@@ -1,7 +1,7 @@
 // The home's discount plate in the bot build: it shows the player's own discount from /api/state (its percent, its
 // time, the title alone), none without one, and the one a play won once the player is home.
 import { test, expect, type Page } from "@playwright/test";
-import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, texts, watch } from "./tg";
+import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, tgCalls, watch } from "./tg";
 
 /** a discount won in a game, as services/game_discount_offer.py sends it to the new game */
 const won = (percent: number, left = 3600) => ({ percent, left, scope: "video", won: true, options: [], tip: null, videos_url: "" });
@@ -63,4 +63,36 @@ test("a discount won on the wheel shows on the plate once the player is back hom
   await home(page);
   // the home comes back with its camera keys: the plate shows once that return has played (trio.spec.ts waits the same way)
   await expect.poll(() => plate(page), { timeout: 20_000 }).toEqual(["СКИДКА −30%"]);
+});
+
+test("«КУПИТЬ ВИДЕО» opens the bot on its videos and closes the game", async ({ page }) => {
+  const url = "https://t.me/shop_test_bot?start=videos";
+  await installTelegram(page);
+  await mockServer(page, stateBody({ offer: { ...won(25), videos_url: url } }));
+  await openGame(page);
+  await home(page);
+  await expect.poll(() => plate(page), PLATE).toEqual(["СКИДКА −25%"]);
+  await tapText(page, /^СКИДКА −25%$/);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КУПИТЬ ВИДЕО" && !t.off), PLATE).toBe(true);
+  await tapText(page, /^КУПИТЬ ВИДЕО$/);
+  const left = async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
+  await expect.poll(left, PLATE).toEqual([["openTelegramLink", url], ["close"]]);
+});
+
+test("a coupon won on the wheel: «КУПИТЬ» opens the bot on the payment of the picked count", async ({ page }) => {
+  const w = watch(page), url = "https://t.me/shop_test_bot?start=videos", offer = { ...won(30, 86400), videos_url: url };
+  await installTelegram(page);
+  const state = structuredClone(stateBody());
+  for (const list of [state.games[0].tiers[0].sectors, state.games[0].tiers[0].prizes]) Object.assign(list[2], { videos: 0, discount: 30, coupon: true, name: "Купон 30%" });
+  await mockServer(page, state);
+  await page.route("**/api/play", (r) => json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], discount: 30, coupon: true, product_name: "Купон 30%", offer })));
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  await expect.poll(async () => (await texts(page)).some((t) => t.text === "КУПИТЬ" && !t.off), { timeout: 40_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  await tapText(page, /^10$/);
+  await tapText(page, /^КУПИТЬ$/);
+  const left = async () => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
+  await expect.poll(left, PLATE).toEqual([["openTelegramLink", `${url}_10`], ["close"]]);
 });

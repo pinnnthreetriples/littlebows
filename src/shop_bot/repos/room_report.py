@@ -4,13 +4,15 @@ are naive UTC."""
 
 from dataclasses import dataclass
 
-from sqlalchemy import case, distinct, func, select
+from sqlalchemy import and_, case, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.play_stats import GameKey, PlayStat, RoomStat
 from shop_bot.db.models.room import RoomSpin
 from shop_bot.repos.span import Span
+
+STREAK = "streak"
 
 
 @dataclass(frozen=True)
@@ -52,20 +54,22 @@ class RoomReportRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def origins(self, span: Span) -> dict[tuple[str | None, str | None], tuple[int, int]]:
-        """(the game's title, the kind of try) that gave the key → (spins, stars); None: a key
-        older than its record."""
+        """(the game's title, the kind of try) that gave the key → (spins, stars); (None, STREAK): a
+        gift for days in a row; (None, None): a key older than its record."""
+        gift = and_(GameKey.id.is_not(None), GameKey.play_id.is_(None))
+        source = case((gift, STREAK), else_=GamePlay.source)
         stmt = (
-            select(Game.title, GamePlay.source, func.count(), func.sum(RoomSpin.stars))
+            select(Game.title, source, func.count(), func.sum(RoomSpin.stars))
             .select_from(RoomSpin)
             .join(RoomStat, RoomStat.spin_id == RoomSpin.id)
             .outerjoin(GameKey, GameKey.spin_id == RoomSpin.id)
             .outerjoin(GamePlay, GamePlay.id == GameKey.play_id)
             .outerjoin(Game, Game.id == GamePlay.game_id)
             .where(*self._spins(span))
-            .group_by(Game.title, GamePlay.source)
+            .group_by(Game.title, source)
         )
         rows = (await self.session.execute(stmt)).all()
-        return {(title, source): (int(n), int(stars)) for title, source, n, stars in rows}
+        return {(title, kind): (int(n), int(stars)) for title, kind, n, stars in rows}
 
     async def hats(self, game_id: int, span: Span) -> tuple[int, int, dict[str, int]]:
         """(the games whose hats the page told, the hats opened in them, the first hats by place)."""

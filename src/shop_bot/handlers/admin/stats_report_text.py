@@ -3,6 +3,7 @@
 from datetime import UTC, tzinfo
 
 from shop_bot.repos.game_report import Returned, Visits
+from shop_bot.repos.room_report import STREAK
 from shop_bot.services.games.policy import BONUS_DAY, BUDGET, VIDEO_WEEK
 from shop_bot.services.games.prize import prize_name
 from shop_bot.services.games.report import DRY, Drawn, Edit, Hats, Report
@@ -11,6 +12,7 @@ from shop_bot.services.games.room_report import RoomReport
 DAY_NAMES = {1: "сутки", 7: "7 дней", 30: "30 дней"}
 SOURCES = {"bought": "Купленные", "free": "Бесплатные", "bonus": "Выигранные"}
 ORIGINS = {"bought": "купленные", "free": "бесплатные", "bonus": "выигранные"}
+GIFTED = {STREAK: "подарок за дни подряд"}
 CAPS = {VIDEO_WEEK: "видео за неделю", BONUS_DAY: "попытки за день", BUDGET: "общий запас видео"}
 REFUSALS = {
     "no_tries": "нет попыток",
@@ -163,7 +165,9 @@ def game_text(r: Report, title: str, days: int, tz: tzinfo) -> str:
 
 def _origin(key: tuple[str | None, str | None], spins: int, stars: int) -> str:
     title, source = key
-    name = f"{title}, {ORIGINS.get(source or '', '')}" if title else "старые ключи"
+    name = (
+        f"{title}, {ORIGINS.get(source or '', '')}" if title else GIFTED.get(source, "старые ключи")
+    )
     return f"• {name}: ключей {spins}, выиграно {stars} ⭐"
 
 

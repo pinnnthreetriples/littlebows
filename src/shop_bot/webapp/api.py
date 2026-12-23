@@ -21,6 +21,7 @@ from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.play import NoStars, NoTries, PlayResult, play
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.spend import PriceChanged
+from shop_bot.services.games.streak import coupon_of
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.lifetime import utc_now
@@ -68,8 +69,7 @@ def _int(value: object, *, nullable: bool = False) -> int | None:
 
 
 async def get_state(request: web.Request) -> web.Response:
-    config = request.app[CONFIG]
-    uow = request[UOW]
+    config, uow = request.app[CONFIG], request[UOW]
     await uow.visits.mark(request[USER_ID], "games")
     body = await state(uow, request[USER_ID], local_now(config), request[IS_ADMIN])
     stars_bot = request.app[STARS].bot
@@ -92,10 +92,8 @@ async def _offer(
     request: web.Request, play_id: int | None = None, discount: int = 0
 ) -> dict[str, Any] | None:
     """The player's own discount while it lasts: the newbie's offer or a discount won in a game
-    (services/game_discount_offer.py). With `play_id`, only if that play made it — it ended the
-    newbie's scenario or won a `discount`: the page shows it with that win. The new game also gets
-    its `scope`: `own` counts only discounts on regular videos, so its plate says «на любое
-    видео»."""
+    (services/game_discount_offer.py). With `play_id`, only if that play made it: it ended the
+    newbie's scenario or brought a `discount`. The new game also gets its `scope`: regular videos."""
     uow, user_id = request[UOW], request[USER_ID]
     if play_id is not None and not discount and not await made_by(uow, play_id, user_id):
         return None
@@ -115,7 +113,8 @@ async def get_last_play(request: web.Request) -> web.Response:
     new = await new_game.is_open(request[UOW], request[IS_ADMIN])
     body = await last_play_json(request[UOW], request[USER_ID], now, new)
     if body is not None:
-        coupon = body["discount"] if body["coupon"] else 0
+        gift = body.get("streak_gift") or {}  # the daily streak's may be a coupon too
+        coupon = body["discount"] if body["coupon"] else gift.get("left", 0)
         body["offer"] = await _offer(request, body["play_id"], coupon)
     return web.json_response(body)
 
@@ -243,7 +242,8 @@ async def post_play(request: web.Request) -> web.Response:
     if not result.replayed:
         await _after_play(request, game_id, result)
     body = await play_json(uow, result, new_game=new)
-    coupon = result.discount if body["coupon"] else 0  # a discount's chests offer no coupon
+    # a discount's chests offer no coupon; the daily streak's gift may be one
+    coupon = (result.discount if body["coupon"] else 0) or coupon_of(result.gift)
     won = result.videos or coupon
     body["offer"] = await _offer(request, result.play_id, coupon) if won else None
     return web.json_response(body)

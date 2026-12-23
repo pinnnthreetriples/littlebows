@@ -58,8 +58,9 @@ class RoomStat(Base):
 
 
 class GameKey(Base):
-    """A key of the room: the play whose video was sold for it and the spin that spent it. Keys
-    given before this table have no row, and their spins no origin."""
+    """A key of the room: the play whose video was sold for it (None: a gift of the daily streak)
+    and the spin that spent it. Keys given before this table have no row, and their spins no
+    origin."""
 
     __tablename__ = "game_keys"
     __table_args__ = (Index("ix_game_keys_user_spin", "user_id", "spin_id"),)
