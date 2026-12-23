@@ -1,7 +1,7 @@
 // The hall of the discount's stage (sale.ts): a honey wall with clockwork, a floor that shines, white silk drapes at the sides, and behind the chests a great
 // white fan (saleFan.ts): it opens blade by blade as the velvet parts, feels every chest that falls and every purchase as a wave through its blades.
 // The drapes swing after the velvet and after the blows. The lights lie last: with the wheel of light of a purchase they are one draw call.
-import { Container } from "pixi.js";
+import { Container, Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { clamp01, flash, mixTint, outBack } from "../../fx/curves";
@@ -16,6 +16,8 @@ export class Hall {
   private readonly floor = spr("rl_sc_floor");
   private readonly fan = new Fan(F, () => {});
   private readonly drapes = [spr("rl_sl_drape"), spr("rl_sl_drape")] as const;
+  /** The dark beside the stage: a wide screen would show the fan's ends there. It lies over the hall and its lights, with the podium's pictures (one draw call). */
+  readonly wings = new Container({ label: "wings" });
   readonly light = spr("rl_glow");
   /** a slow wheel of light behind the chests */
   private readonly rays = spr("rl_bw_rays");
@@ -35,6 +37,12 @@ export class Hall {
       s.anchor.set(1, 0);
       s.x = i ? STAGE : 0;
     });
+    for (let i = 0; i < 2; i++) {
+      const s = new Sprite(Texture.WHITE);
+      s.tint = reelsLook.stage.back;
+      s.x = i ? STAGE : -H.wing;
+      this.wings.addChild(s);
+    }
     this.fan.body.tint = F.tint;
     this.light.tint = G.light.tint;
     this.pool.tint = G.pool.tint;
@@ -66,6 +74,10 @@ export class Hall {
       s.y = this.back.y;
       s.scale.set(((i ? 1 : -1) * kx * w) / s.texture.orig.width, (ky * h) / s.texture.orig.height);
     });
+    for (const s of this.wings.children) {
+      s.y = top;
+      (s as Sprite).setSize(H.wing, low - top);
+    }
     this.fan.body.position.set(MID, base - F.y * k);
     this.light.position.set(MID, base - G.light.y * k);
     this.light.scale.set(G.light.k * k, G.light.ky * k);
