@@ -60,7 +60,7 @@ the bot answers with the screen `game_soon`.
 ## Before you push
 
 ```bash
-uv lock --check && uv run ruff format --check src tests .claude/hooks && uv run ruff check src tests .claude/hooks && uv run ty check --error-on-warning && uv run deptry . && uv run pytest -n auto --cov=shop_bot --cov-fail-under=79
+uv lock --check && uv run ruff format --check src tests .claude/hooks && uv run ruff check src tests .claude/hooks && uv run ty check --error-on-warning && uv run deptry . && uv run pytest -n auto --cov=shop_bot --cov-fail-under=97
 ```
 
 ```bash

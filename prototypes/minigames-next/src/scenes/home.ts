@@ -1084,7 +1084,7 @@ class Home implements Scene {
     if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
     this.wheel.update(dt, t);
     // home life
-    this.heroHalo.alpha = (1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2))) * (nt?.dayShare ?? 1);
+    this.heroHalo.alpha = (1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2))) * (nt?.dayShare ?? 1) * this.bd.aura;
     this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : H.life.haloFallback) * 1);
     if (nt) {
       // the day's backdrop goes under the night's sky; only the day slide answers a tap on the hero
@@ -1235,6 +1235,7 @@ class Home implements Scene {
     // the checks open the last video prize's chest again (memory over several chests in a row)
     probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
+    probeHook("homeEntrance", () => ({ wheel: this.wheelHolder.scale.x, aura: this.bd.aura }));
     probeHook("spinShow", () => this.spinShow());
     // the checks: the slide's place; `homeSlideTo(1)` goes to the night, `({ hold: 0.5 })` stops half way, `({ hold: null })` lets go
     probeHook("homeSlide", () => this.night?.state() ?? { p: 0, slide: 0, locked: true });
@@ -1245,7 +1246,7 @@ class Home implements Scene {
       if (typeof a === "number") void n.goTo(a ? 1 : 0);
       else n.hold((a as { hold: number | null }).hold);
     });
-    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null), () => probeHook("spinShow", null), () => probeHook("homeSlide", null), () => probeHook("homeKeys", null), () => probeHook("homeSlideTo", null));
+    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null), () => probeHook("homeEntrance", null), () => probeHook("spinShow", null), () => probeHook("homeSlide", null), () => probeHook("homeKeys", null), () => probeHook("homeSlideTo", null));
     // back on the home from the profile or the room; the first time the numbers have only just come with the start
     if (this.visited) {
       back();
@@ -1379,6 +1380,8 @@ class Home implements Scene {
     };
     grow();
     tl.to(pop, { k: 1, duration: time.xlong2, ease: ease.pop, onUpdate: grow }, E.wheel.at);
+    this.bd.aura = 0;
+    tl.to(this.bd, { aura: 1, duration: time.long2, ease: ease.out }, E.aura.at);
     tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.badge.at);
     if (dev("slide") !== "night") {
       this.tabEnter.k = 0;
