@@ -9,11 +9,11 @@ type Spots = readonly (readonly [number, number])[];
 export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number] }
 type Titles = readonly (readonly BigWord[])[];
 const titles: Titles = [
-  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -272, at: 0, k: 0.9, lean: 0.14, cut: [9, 3], grow: [1.05, 1.42] }],
+  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -272, at: 0, k: 0.9, lean: 0.14, cut: [9, 3], grow: [1.03, 1.03] }],
   [
-    { art: "rl_bw_t1a", halo: "rl_bw_h1a", x: -239, y: -424, at: 0, k: 0.5, lean: 0.24, cut: [5, 3], grow: [1.06, 1.2] },
-    { art: "rl_bw_t1b", halo: "rl_bw_h1b", x: 247, y: -424, at: 0.22, k: 0.62, lean: -0.24, cut: [5, 3], grow: [1.06, 1.2] },
-    { art: "rl_bw_t1c", halo: "rl_bw_h1c", x: 0, y: -136, at: 0.54, k: 1, lean: 0.1, cut: [9, 3], grow: [1.08, 1.2] },
+    { art: "rl_bw_t1a", halo: "rl_bw_h1a", x: -262, y: -424, at: 0, k: 0.5, lean: 0.24, cut: [5, 3], grow: [1, 1] },
+    { art: "rl_bw_t1b", halo: "rl_bw_h1b", x: 262, y: -424, at: 0.22, k: 0.62, lean: -0.24, cut: [5, 3], grow: [1, 1] },
+    { art: "rl_bw_t1c", halo: "rl_bw_h1c", x: 0, y: -136, at: 0.54, k: 1, lean: 0.1, cut: [9, 3], grow: [1.12, 1.12] },
   ],
   [{ art: "rl_bw_t2", halo: "rl_bw_h2", x: 0, y: -248, at: 0, k: 1.25, lean: -0.1, cut: [9, 3], grow: [1, 1] }],
 ];

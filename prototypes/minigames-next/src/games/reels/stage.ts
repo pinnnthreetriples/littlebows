@@ -44,7 +44,7 @@ export interface StageHost {
   /** the won video, or the key it was sold for, has flown into the counter */
   landed: (f: "keep" | "sell") => void;
   /** nobody chose: it goes up in smoke */
-  gone: () => void; buy: (price: number) => Promise<boolean>; balance: () => number;
+  gone: () => void; topup: (need: number) => void; buy: (price: number) => Promise<boolean>; balance: () => number;
 }
 
 /** a flat rectangle: one white pixel stretched */
@@ -144,7 +144,7 @@ export class Stage {
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights,
       shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
     });
-    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), balance: on.balance, arch: (bare) => this.strip(bare) });
+    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, camera: (k, x, y) => this.nearer(k, x, y), jolt: (y) => this.spin.shake(y, 0) });
     this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);

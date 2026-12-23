@@ -115,9 +115,9 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
+      acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: reelsBuy,
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
-      shop: () => void openShop(), topup: () => void openTopup(), free: () => !document.hidden && !navBusy() && top()?.id === ID,
+      shop: () => void openShop(), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {
         this.hurry?.();
         return this.made ? null : this.scenery;
@@ -223,11 +223,6 @@ class Reels implements Scene {
   }
 
   // ---- what the machine asks for ----
-  private async buy(price: number): Promise<boolean> {
-    if (await reelsBuy(price)) return true;
-    void openTopup(price - getWallet().stars);
-    return false;
-  }
   private failed(e: unknown): void {
     if (e instanceof ApiError && e.code === "no_tries") return void openShop();
     console.error(e);

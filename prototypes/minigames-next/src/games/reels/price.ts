@@ -8,30 +8,11 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
 import { bell } from "../../fx/curves";
 import type { Acts } from "./acts";
-import { Digits, long } from "./digits";
+import { long } from "./digits";
 import { part, spr } from "./parts";
 
-const P = reelsLook.sale.price, Q = prizeLook.price, G = Q.glow, TEN = 10, MOST = Q.digits.most;
+const P = reelsLook.sale.price, Q = prizeLook.price, G = Q.glow, TEN = 10, MOST = Q.digits.most, WIDE = reelsLook.digit.wide;
 const BIG = { x: Q.nowK, y: Q.nowK };
-
-export class Sum extends Container {
-  private readonly digits: Digits;
-  private readonly star: Sprite = spr("rl_star", 0, 0, P.star);
-  wide = 0;
-  constructor(most = 4) {
-    super();
-    this.digits = new Digits("rl_dw", most);
-    this.addChild(this.digits, this.star);
-  }
-  set(v: number): void {
-    const n = long(v), D = reelsLook.digit, star = this.star.width, all = n * P.step + P.gap + star;
-    this.digits.begin();
-    for (let i = 0, x = v; i < n; i++, x = Math.floor(x / TEN)) this.digits.put(x % TEN, -all / 2 + (n - i - 0.5) * P.step, 0, P.digit, P.digit, -D.h, D.h);
-    this.digits.end();
-    this.star.x = all / 2 - star / 2;
-    this.wide = all;
-  }
-}
 
 /** a price in painted digits, its star beside it */
 class Gold extends Container {
@@ -39,16 +20,21 @@ class Gold extends Container {
   readonly star = this.addChild(spr("rl_star", 0, 0, Q.digits.star));
   wide = 0;
   set(v: number): void {
-    const F = Q.digits, n = long(v), star = this.star.width, all = n * F.step + F.gap + star;
-    for (let i = 0, x = v; i < MOST; i++, x = Math.floor(x / TEN)) {
-      const s = this.digits[i];
+    const F = Q.digits, n = long(v), star = this.star.width;
+    let bare = -F.between;
+    for (let i = 0, x = v; i < n; i++, x = Math.floor(x / TEN)) bare += WIDE[x % TEN] + F.between;
+    const all = bare + F.gap + star;
+    // from the last digit to the first, each as wide as it is drawn
+    for (let i = 0, x = v, right = bare - all / 2; i < MOST; i++, x = Math.floor(x / TEN)) {
+      const s = this.digits[i], d = x % TEN;
       s.visible = i < n;
-      s.texture = part(`rl_tag_d${x % TEN}` as ArtName);
-      s.x = -all / 2 + (n - i - 0.5) * F.step;
+      s.texture = part(`rl_tag_d${d}` as ArtName);
+      s.x = right - WIDE[d] / 2;
+      right -= WIDE[d] + F.between;
     }
     this.star.x = (all - star) / 2;
     this.wide = all;
-    this.bare = n * F.step;
+    this.bare = bare;
   }
   /** the digits alone, without the star */
   bare = 0;

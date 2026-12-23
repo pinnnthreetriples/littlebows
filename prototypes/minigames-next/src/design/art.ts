@@ -309,7 +309,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_dw: a("rl_dw.png", "reels", 518),
   rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
   rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 55), rl_plate: a("rl_plate.png", "reels", 65),
-  rl_star: a("rl_star.png", "reels", 43), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
+  rl_star: a("rl_star.png", "reels", 72), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
   rl_btn_fast: a("rl_btn_fast.png", "reels", 74), rl_btn_auto: a("rl_btn_auto.png", "reels", 62), rl_i_minus: a("rl_i_minus.png", "reels", 23), rl_i_plus: a("rl_i_plus.png", "reels", 22),
   rl_i_fast: a("rl_i_fast.png", "reels", 27), rl_i_auto: a("rl_i_auto.png", "reels", 32), rl_dl: a("rl_dl.png", "reels", 216),
   rl_s_bird: a("rl_s_bird.png", "reels", 202), rl_s_bird_b: a("rl_s_bird_b.png", "reels", 140), rl_s_seven: a("rl_s_seven.png", "reels", 150), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 98),
@@ -330,7 +330,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // three alike that give a video or a discount: the violet clapper, the violet tag, «−25 %» in gold; the cut through the old price
   rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 124, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 118, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED), rl_sc_card: a("rl_sc_card.png", "reels", 130, STAGED),
   // the great tag of a discount in three parts (its cord and its tassel swing), the board of the price, the far wheel of the stage
-  rl_sl_tag: a("rl_sl_tag.png", "reels", 250, STAGED), rl_sl_cord: a("rl_sl_cord.png", "reels", 125, STAGED), rl_sl_tassel: a("rl_sl_tassel.png", "reels", 99, STAGED), rl_sl_plaque: a("rl_sl_plaque.png", "reels", 330, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_sl_wheel: a("rl_sl_wheel.png", "reels", 206, STAGED),
+  rl_sl_tag: a("rl_sl_tag.png", "reels", 250, STAGED), rl_sl_cord: a("rl_sl_cord.png", "reels", 125, STAGED), rl_sl_tassel: a("rl_sl_tassel.png", "reels", 99, STAGED), rl_sl_plaque: a("rl_sl_plaque.png", "reels", 330, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_abc: a("rl_abc.png", "reels", 330, STAGED), rl_sl_tube: a("rl_sl_tube.png", "reels", 208, STAGED), rl_sl_fill: a("rl_sl_fill.png", "reels", 208, STAGED), rl_sl_wheel: a("rl_sl_wheel.png", "reels", 206, STAGED),
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own

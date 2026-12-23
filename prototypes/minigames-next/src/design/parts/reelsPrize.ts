@@ -41,7 +41,7 @@ export const prizeLook = {
      *  swing, the cord's, the tassel's: [pull, drag]; what a strike and the velvet's blow give them, rad a s; how much of the turning before it each is dragged */
     hang: { ring: [0.5108, 0.0688], cord: [0.0622, 0.4538], knob: [0.414, 0.01], at: [330.5, 192], swing: [[90, 5], [70, 4.5], [46, 2.6]] as P2, strike: [0.5, -1.1, 2.6], velvet: [1.5, 2.6, -5], born: [2.2, -3.4, 7], drag: 0.6, most: 0.9 },
     /** «−25 %»: when after the blow the first one strikes, the next one's lag; the middles' advance; how it comes down; what each strike does to the tag */
-    sum: { at: 0.3, lag: 0.1, s: 0.13, from: 1.75, inU: 0.2, side: 0.7, k: 1.2, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, w: { minus: 146, digit: 166, pct: 250 }, over: 0.16, overS: 0.3, knock: 0.05, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
+    sum: { at: 0.3, lag: 0.1, s: 0.13, from: 1.75, inU: 0.2, side: 0.7, k: 1.2, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, w: { minus: 124, digit: 172, pct: 250 }, over: 0.16, overS: 0.3, knock: 0.05, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
     /** it stands so long before the velvet starts */
     hold: 0.06,
     twinkle: { every: 0.07, x: 430, y: 170 },
@@ -80,10 +80,18 @@ export const prizeLook = {
   /** the discount burns: embers fly up from the words of the sign and from the price */
   scorch: { n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xff8a2a, sway: 26 },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 1.95, great: 1.45, wide: 1.16, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 26, keepY: 4, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 1.95, great: 1.45, wide: 1.16, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 40, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
-    digits: { most: 5, step: 158, star: 1.5, gap: 6 }, dull: 0xe0d2f6,
+    digits: { most: 5, between: 14, star: 1.5, gap: 22 }, dull: 0xe0d2f6,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 }, hoop: { k: 3.4 } },
+  /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go, stops short with a knock, and what is missing is
+   *  struck over it. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
+   *  the tube, a s); the star at its head, the dull one that waits at the end; when a top-up has come: the wait for the sheet to go, the run, the stand */
+  lack: {
+    line: { y: -40, k: 0.86, room: 780, at: 0.03, from: 1.6, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
+    knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.56, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.5, dull: 0x6a5a98, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
+    back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
+  },
   /** the button and the plate breathe, a light runs over them */
   button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.6 }, sheen: { every: 1.9, s: 0.85, a: 0.5 } },
   plate: { line: { k: 0.9, room: 850, grown: 1.2 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.3, s: 0.8, a: 0.7 }, twinkle: { every: 0.5, x: 372, y: 30 } },

@@ -32,7 +32,7 @@ export interface MachineHost {
   fate: (f: Fate) => void;
   /** a video's price without the discount, a purchase */
   price: () => number; buy: (price: number) => Promise<boolean>;
-  shop: () => void; topup: () => void;
+  shop: () => void; /** `need`: the stars of what was being bought */ topup: (need?: number) => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
   /** the pictures of the rare shows: nothing if they are here, else when they will be */
@@ -80,7 +80,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => this.clear(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, topup: (need) => h.topup(need), balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => this.clear(),
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
@@ -107,6 +107,7 @@ export class Machine {
     }
     if (!this.flying) this.stars = w.stars;
     this.tries = w.tries;
+    void this.stage.sale.funds();
     if (!this.busy && !this.left) this.showPack();
   }
 

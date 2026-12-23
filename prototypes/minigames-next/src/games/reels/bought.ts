@@ -4,7 +4,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
-import { reelsLook } from "../../design/parts/reels";
+import { ONE, reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
@@ -14,44 +14,18 @@ import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Chest } from "./chest";
 import { Roll } from "./digits";
-import { burst, part, spr, word } from "./parts";
-import { Sum } from "./price";
+import { Money } from "./lettering";
+import { burst, part, spr } from "./parts";
 
 const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors;
 const even = (u: number): number => smooth(0, 1, u);
-
-/** a word and a sum in stars beside it, their middle at 0 */
-class Line extends Container {
-  readonly sum: Sum;
-  private word: ReturnType<typeof word> | null = null;
-  constructor(most: number, private readonly sumK: number, private readonly room: number) {
-    super({ label: "line" });
-    this.sum = new Sum(most);
-    this.sum.scale.set(sumK);
-    this.addChild(this.sum);
-  }
-  write(text: string): void {
-    this.word = this.addChild(word(text, "head", undefined, B.word));
-    this.word.scale.set(B.word);
-  }
-  /** the size of the biggest sum it will show keeps it from jumping about */
-  fit(v: number): void {
-    const w = this.word;
-    this.sum.set(v);
-    if (!w) return;
-    const sum = this.sum.wide * this.sumK, wide = w.wide * B.word, all = wide + B.gap + sum;
-    w.x = (wide - all) / 2;
-    this.sum.x = (all - sum) / 2;
-    this.scale.set(Math.min(1, this.room / all));
-  }
-}
 
 export class Bought extends Container {
   /** behind the podium: the wheel of light */
   readonly rays = new Container({ label: "rays" });
   /** in the podium's window */
-  readonly purse = new Line(B.purse.most, B.purse.k, B.purse.room);
-  private readonly paid = new Line(B.paid.most, B.paid.k, B.paid.room);
+  readonly purse = new Money(words.balance, B.purse.k, B.purse.room);
+  private readonly paid = new Money(words.paid, B.paid.k, B.paid.room);
   private readonly prize = new Container({ label: "prize" });
   private readonly count = new Container({ label: "count" });
   private readonly figure = spr("rl_tag_d3");
@@ -94,9 +68,6 @@ export class Bought extends Container {
     this.shade = shade;
     this.addChild(this.paid, this.prize);
     this.hide();
-  }
-  steps(): (() => void)[] {
-    return [() => this.purse.write(words.balance), () => this.paid.write(words.paid)];
   }
   /** where the videos meet, and how much smaller than laid out all of it is; `foot`: the line under the podium; `free`: the buttons begin there */
   place(x: number, y: number, k: number, foot: number, free: number): void {
@@ -141,15 +112,15 @@ export class Bought extends Container {
     this.fall.clear();
     const { acts } = this.h, P = B.pay;
     this.purse.visible = true;
-    this.purse.fit(had);
+    this.purse.set(had);
     this.roll.set(had);
     acts.fromTo(this.purse, { alpha: 0 }, { alpha: 1, duration: P.inS, delay: P.inAt, overwrite: true });
     acts.call(P.at, () => void this.roll.go(had - price, P.s, even).then(() => {
       haptic("land");
-      this.purse.fit(had - price);
-      acts.fromTo(this.purse.sum.scale, { x: B.purse.k * P.pop, y: B.purse.k * P.pop }, { x: B.purse.k, y: B.purse.k, duration: P.popS, ease: ease.popStrong, overwrite: true });
+      this.purse.set(had - price);
+      acts.fromTo(this.purse.body.scale, { x: P.pop, y: P.pop }, { ...ONE, duration: P.popS, ease: ease.popStrong, overwrite: true });
     }));
-    this.paid.fit(price);
+    this.paid.set(price);
   }
   /** The videos of these chests rise in a row, come together and are one; resolves when it stands. */
   async join(from: readonly Chest[]): Promise<void> {
@@ -224,7 +195,7 @@ export class Bought extends Container {
   step(dt: number): void {
     if (this.roll.moving) {
       this.roll.step(dt);
-      this.purse.sum.set(Math.round(this.roll.v));
+      this.purse.set(Math.round(this.roll.v));
     }
     if (!this.visible) return;
     this.t += dt;

@@ -1,9 +1,9 @@
 // Three alike stand and the fourth reel still runs: the rest sinks into violet night, a gold frame with rubies slams on round the reel and burns,
-// light runs up its sides, sparks rise, the lamps race, the eye comes nearer. Then the blow: the frame bursts outwards, or its fire sinks softly.
+// light runs up its sides, sparks rise, the lamps race, the eye is thrown nearer on a spring. Then the blow: the frame bursts outwards, or its fire sinks softly.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { approach, bell, clamp01, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
+import { bell, clamp01, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { Fire } from "./fire";
 import { bake, middle, round, spr, whiteLight } from "./parts";
@@ -52,9 +52,9 @@ export class TenseFx {
   private tickT = 0;
   private spark = 0;
   private race = 0;
-  private near = 0;
+  /** how near the eye is, how quickly it goes (a s) */
   private lens = 0;
-  private half = 0;
+  private drift = 0;
   private phase = 0;
   private readonly at = { x: 0, y: 0 };
   /** how much what stands on the line swells now, 0..1 */
@@ -154,7 +154,8 @@ export class TenseFx {
     if (e < T.tail) return;
     this.t = OFF;
     this.veil.visible = this.frame.visible = this.glare.visible = false;
-    this.near = this.half = this.lens = 0;
+    if (!this.lens) return;
+    this.lens = this.drift = 0;
     this.cam();
   }
   /** every symbol that goes by the middle is felt; the beat of what stands on the line grows quicker */
@@ -210,18 +211,39 @@ export class TenseFx {
   }
   /** the eye; the lamps that race */
   private look(dt: number, u: number, e: number): void {
-    const push = e === OFF ? 0 : this.won ? C.win * bell(clamp01(e * 4)) : 0; // not-look: a quarter of a second
-    this.near = e === OFF ? C.k * smooth(0, 1, u) + C.tick * Math.max(0, 1 - this.tickT / E.tickS) : push;
-    const rate = e === OFF ? C.rate : C.back;
-    this.half = approach(this.half, this.near, rate * 2, dt);
-    this.lens = approach(this.lens, this.half, rate * 2, dt);
-    this.cam();
+    this.eye(dt, u, e);
     const L = T.lamps, b = this.h.bulbs, k = L.a * (e === OFF ? smooth(0, F.inS, this.t) : 1 - smooth(0, F.outS, e));
     this.race += dt * (L.hz + L.faster * u);
     if (k <= 0) return;
     for (let i = 0; i < b.length; i++) b[i].alpha = Math.max(b[i].alpha, k * Math.max(0, Math.sin(this.race - (i * TAU) / L.waves / 2)) ** 2);
   }
+  /** Where the eye is drawn to, and the spring that takes it there: worked out, not summed up, so a long frame only lands further along the same way. */
+  private eye(dt: number, u: number, e: number): void {
+    let to = 0, S: { w: number; damp: number } = C.back, s = dt;
+    if (e === OFF) {
+      S = C.push;
+      if (this.t > C.lag) to = C.k + C.more * u * u + lerp(C.tick[0], C.tick[1], u) * Math.max(0, 1 - this.tickT / C.tickS);
+    } else {
+      s *= this.pace;
+      to = this.won && e < C.winS ? C.win : C.rest * (1 - smooth(0, C.restS, e - (this.won ? C.winS : 0)));
+      // it is home: from here on the eye is not ours
+      if (to === 0 && this.lens < 1e-4) { // not-look: a tenth of a unit
+        if (!this.lens) return;
+        this.lens = this.drift = 0;
+        return this.cam();
+      }
+    }
+    const k = S.w * S.damp, w = S.w * Math.sqrt(1 - S.damp * S.damp), off = this.lens - to, b = (this.drift + k * off) / w;
+    const fade = Math.exp(-k * s), c = Math.cos(w * s), n = Math.sin(w * s);
+    this.lens = Math.max(0, to + fade * (off * c + b * n));
+    this.drift = fade * (this.drift * c - (k * b + w * off) * n);
+    this.cam();
+  }
   private cam(): void {
+    // the frame's right side stays where it is: the reel slips under it, not the frame off the screen
+    const off = ((F.x[1] - C.x) * this.lens) / (1 + this.lens);
+    this.frame.x = this.mid.x - off;
+    this.fire.x = -off;
     this.h.camera(this.lens, C.x, this.mid.y + (C.y - 0.5) * this.tall); // not-look: from its middle
   }
   private blow(e: number): void {
