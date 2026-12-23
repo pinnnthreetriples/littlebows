@@ -71,13 +71,13 @@ export class Actor {
   private off = -1;
   private readonly stood = { x: 0, y: 0, fit: 1, kx: 1, ky: 1 };
   private gave: number = J.giveS;
-  /** its line is shown; how much of it is seen, s until it hops, since then */
+  /** its line is shown; how much of it is seen; when (by `t`) its own dance began anew */
   private shown = true;
   private ringed = true;
   /** it has stood there before: it comes back out of the light, not out of the dark */
   private fresh = false;
   private seen = 1;
-  private hops = Infinity;
+  private since = 0;
   private dx = 0;
   private dy = 0;
   constructor(private readonly h: ActorHost) {
@@ -121,7 +121,7 @@ export class Actor {
     this.shown = true;
     this.fresh = false;
     this.seen = 1;
-    this.hops = Infinity;
+    this.since = 0;
     this.body.tint = N.white;
     this.sheet.texture = this.gleam.texture = part(face(id));
     this.sheet.visible = id !== "bird";
@@ -185,10 +185,12 @@ export class Actor {
     this.seen = 0;
     this.fresh = true;
   }
-  /** While the lines are shown one by one: is one of its own shown? If not it lies in the dark like those that have not won. `lag`: s until it hops, none: it does not. */
+  /** While the lines are shown one by one: is one of its own shown? If not it lies in the dark like those that have not won. `lag`: s until its dance begins anew, none: it goes on. */
   show(on: boolean, lag = -1): void {
     this.shown = on;
-    if (lag >= 0) this.hops = -lag;
+    if (lag < 0) return;
+    this.since = this.t + lag;
+    this.beats = -1;
   }
   /** a star has left it */
   give(): void {
@@ -219,8 +221,7 @@ export class Actor {
       if (this.seen === 1) this.fresh = false;
       this.body.tint = this.fresh ? N.white : mixTint(NIGHT, N.white, this.seen);
     }
-    this.hops += dt;
-    const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, life = t - this.all - this.order * winLook.prize.lag, live = this.at < Infinity ? 0 : smooth(0, J.liveS, life) * lit;
+    const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, life = t - Math.max(this.all + this.order * V.prize.lag, this.since), live = this.at < Infinity ? 0 : smooth(0, J.liveS, life) * lit;
     pose.set(this.id, life, live);
     this.count(life);
     this.place(t, stay, cell, dt);
@@ -235,14 +236,15 @@ export class Actor {
   /** the act's blow: once a beat */
   private count(life: number): void {
     const a = A[this.id], n = Math.floor(life / a.s - a.at + 1);
-    if (life <= 0 || this.at < Infinity || n === this.beats || !this.shown) return;
+    if (life <= 0 || this.at < Infinity || n === this.beats) return;
     const first = this.beats < 0;
     this.beats = n;
-    if (!first || a.at === 0) this.h.beat(this);
+    // nothing flies off one that is in the dark, or on its way out of it
+    if (this.seen === 1 && (!first || a.at === 0)) this.h.beat(this);
   }
   private place(t: number, stay: number, cell: Cell, dt: number): void {
     const { pose, body } = this, up = clamp01(t / J.upS), after = Math.max(0, t - J.upS), ring = Math.exp(-after * J.damp) * Math.cos(after * J.hz);
-    const all = hump((t - this.all) / J.allS) * this.power + V.tour.hop * hump(this.hops / J.allS), lit = stay * this.seen;
+    const all = hump((t - this.all) / J.allS) * this.power, lit = stay * this.seen;
     this.gave = Math.min(J.giveS, this.gave + dt);
     const u = clamp01((t - this.at) / P.s), turning = u > 0;
     let k = lerp(J.draw, J.near + (lerp(J.near, J.top, this.power) - J.near) * ring, up) + J.all * all + J.give * bell(this.gave / J.giveS);

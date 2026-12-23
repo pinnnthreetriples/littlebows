@@ -7,8 +7,8 @@ export const winLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffd98a, amber: 0xff8f2a, rose: 0xff9a78, white: 0xffffff },
   /** the losers and their paper as the win stands; the dark over them, under the winners: from the middle of the winners out */
   dusk: { veil: 0x12032e, a: 0.3, s: 0.28, outS: 0.2 },
-  /** several lines on a board nobody spins: they stand together so long, then each of them alone, then together again; how quickly the others go into the dark; its winners hop one after another */
-  tour: { all: 0.4, each: 1.25, last: 0.7, s: 0.2, lag: 0.07, hop: 0.6 },
+  /** several lines on a board nobody spins: they stand together so long, then each of them alone, then together again; how quickly the others go into the dark; its winners begin their dance anew, one after another */
+  tour: { all: 0.4, each: 1.3, last: 0.7, s: 0.2, lag: 0.06 },
   /** after a big win the winners come back to stand in their frames, all together and without a blow: when their own small dance begins, s; past which moment of a strike they stand */
   recall: { still: 1.7, past: 1.2 },
   /** how strong a win is: `least` for the smallest, 1 from `full` stars on; a prize that is not stars */
