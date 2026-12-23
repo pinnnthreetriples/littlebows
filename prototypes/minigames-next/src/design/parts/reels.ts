@@ -289,7 +289,7 @@ export const reelsLook = {
     /** the curtain's net; how the hem hangs after the rail (a spring); the waves on its folds */
     curtain: { over: 18, net: [25, 13], hang: 1.4, half: 0.96, folds: 21, slant: 3.2, hz: 5.5, waveMost: 34, wave: 15, idle: 3, scallop: 14, lift: 34, liftMost: 90, hemMost: 1.03, pull: 95, drag: 9, tick: 0.008, most: 0.05, gone: 0.004,
       shade: { a: 0.6, w: 190, h: 1.5 }, dust: { rows: 7, burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 1, endS: 0.62, awayS: 0.95 },
-    enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, chestGap: 0.16, chestS: 0.3, settleS: 0.6, strike: 1.45, bar: 1.35, ready: 2.3 },
+    enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
     burn: { goS: 0.24, waitS: 0.26 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const;

@@ -136,7 +136,7 @@ export class Sale {
   // ---- made ahead, a piece a step ----
   steps(): (() => void)[] {
     const N = C.now, text = (key: string, s: string) => () => {
-      const c = new Container({ label: key });
+      const c = new Container({ label: "line" });
       c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), word(s, "head", PL.line.room));
       c.visible = false;
       this.now.addChild(c);
@@ -404,6 +404,8 @@ export class Sale {
   /** `wait`: s until its first move */
   private enter(wait: number): void {
     const tl = this.h.acts.line({ delay: wait });
+    // whoever takes a chest before the new price has struck stops it
+    this.counting = tl;
     tl.to(this.now, { alpha: 1, duration: E.fadeS }, E.now).to(this.cross, { alpha: 1, duration: E.fadeS }, E.now);
     this.chests.forEach((c, i) => {
       const F = G.fall, at = E.chest + i * F.gap, k = c.home.k;
