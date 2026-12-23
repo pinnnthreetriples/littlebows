@@ -201,7 +201,7 @@ export class TenseFx {
     } else {
       const o = clamp01(e / F.outS);
       this.frame.scale.set(lerp(1, this.won ? F.out : 1, outCubic(o)), lerp(1, this.won ? F.outY : 1, outCubic(o)));
-      this.frame.alpha = 1 - smooth(0, 1, this.won ? o : o / 1.5); // not-look: softer when nothing came
+      this.frame.alpha = 1 - smooth(0, 1, o);
       this.frame.visible = this.frame.alpha > 0;
     }
   }

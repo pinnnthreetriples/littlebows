@@ -72,7 +72,7 @@ export const spinLook = {
       x: [867, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.3, outY: 1.07, outS: 0.32,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
-    fire: { pad: 170, inner: 130, reach: 58, low: 0.7, more: 1.35, beat: 0.22, climb: 1.5, faster: 1.8, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.3, tickS: 0.22, winS: 0.5, winK: 0.9, missS: 0.7, pulse: 0.0052, run: 9, bolt: 7 },
+    fire: { pad: 170, inner: 130, reach: 58, low: 0.7, more: 1.35, beat: 0.22, climb: 1.5, faster: 1.8, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.3, tickS: 0.22, winS: 0.5, winK: 0.9, missS: 0.5, pulse: 0.0052, run: 9, bolt: 7 },
     /** the eye comes nearer: the point that stays, how much, by the end; a tick of the reel; the push at a win; how it goes back */
     camera: { x: 1720, y: 0.36, k: 0.062, tick: 0.004, win: 0.035, rate: 5, back: 11 },
     sparks: { every: 0.06, more: 2.2, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },

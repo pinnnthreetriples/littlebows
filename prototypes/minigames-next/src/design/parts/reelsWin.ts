@@ -9,7 +9,7 @@ export const winLook = {
   power: { least: 0.45, from: 5, full: 250, prize: 0.8, bend: 1.5 },
   /** when the beam strikes the 1st, 2nd .. symbol: quicker and quicker; the next line's start after the last strike and how much quicker it runs;
    *  the blow of all of them together after the last strike; the count after that */
-  beat: { hits: [0.14, 0.42, 0.62, 0.76], next: 0.1, nextK: 0.62, big: 0.15, all: 0.24, count: 0.2, small: 0.8, offS: 0.12 },
+  beat: { hits: [0.14, 0.42, 0.62, 0.76], next: 0.1, nextK: 0.62, big: 0.15, all: 0.24, count: 0.2, small: 0.8, offS: 0.2 },
   /** how long the sum counts: the smallest and the full win; how long it stands then */
   count: { least: 0.95, full: 1.5, hold: 0.62 },
   /** the eye comes a little nearer at the blow of all */
@@ -76,7 +76,7 @@ export const winLook = {
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
   pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 1.02, end: 0.3, born: 0.3, thin: 2, spin: 4, flip: 11, coin: 88, coins: 2, from: 60, lead: 0.62, tail: 0.62, tailH: 0.8, tailA: 0.8, spreadX: 170, fast: 3 },
-  home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 190, n: 14, least: 7, s: 0.58, lag: 0.036, /** down to the wallet they go round the symbols: over the arch, along the field's edge */ edge: -190, vary: 120, over: 110, bow: 330, k: 0.95, end: 0.5, born: 0.16, thin: 1, spread: 150, rush: 1.7, sparks: { n: 2, size: 0.55, v: 170 } },
+  home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 190, n: 14, least: 7, s: 0.58, lag: 0.036, /** down to the wallet they go round the symbols: over the arch, along the field's edge */ edge: -190, vary: 120, over: 110, bow: 330, k: 0.95, end: 0.5, born: 0.16, thin: 1, spread: 150, rush: 1.7, sparks: { n: 2, size: 0.34, v: 190 } },
   flock: { pool: 44 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */
   counter: {
@@ -86,5 +86,5 @@ export const winLook = {
   /** the arch's lamps blaze at the blows and go out softly */
   lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9 },
   coin: { spread: 1.35, v: 620, vMax: 1450, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 46, sizeMax: 92, life: 1.4, fade: 4 },
-  wallet: { glow: { size: 230, grow: 0.7, life: 0.26, fade: 4, alpha: 0.4 }, leap: 0.34, leapS: 0.34 },
+  wallet: { glow: { size: 230, grow: 0.7, life: 0.26, fade: 4, alpha: 0.07 }, leap: 0.34, leapS: 0.34 },
 } as const;
