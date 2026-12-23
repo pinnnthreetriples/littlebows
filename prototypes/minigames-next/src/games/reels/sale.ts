@@ -102,6 +102,7 @@ export class Sale {
   private cross!: Container;
   private readonly bar = new Container({ label: "bar" });
   private readonly btns = {} as Record<BtnName, Container>;
+  private readonly labels = {} as Record<BtnName, ReturnType<typeof word>>;
   private readonly got = [false, false, false];
   /** the middle of the percent on the sign */
   private percentX = 0;
@@ -197,7 +198,7 @@ export class Sale {
       () => this.button("more", words.more, () => this.again()),
       () => this.button("last", words.last, () => this.again()),
       () => this.button("back", words.back, () => void this.leave(false)),
-      () => this.button("alone", words.back, () => void this.leave(false)),
+      () => this.button("alone", words.alone, () => void this.leave(false)),
       () => this.button("stay", words.stay, () => this.stay()),
       () => this.button("closeSale", words.close, () => void this.leave(true)),
     ];
@@ -270,12 +271,13 @@ export class Sale {
   }
   private button(name: BtnName, text: string, act: () => void): void {
     const { art, k } = C.btns[name], pic: ArtName = art, face = spr(pic, 0, 0, k), box = new Container({ label: name });
-    const label = word(text, "btn", face.width * (art === "rl_sc_btn2" ? C.bar.plain : C.bar.inner));
+    const label = word(text, "btn");
     box.addChild(face, label);
     box.visible = false;
     this.tap(box, face.width, face.height, act);
     this.bar.addChild(box);
     this.btns[name] = box;
+    this.labels[name] = label;
   }
   private tap(c: Container, w: number, h: number, act: () => void): void {
     const B = reelsLook.console.button, A = this.h.acts;
@@ -538,8 +540,10 @@ export class Sale {
     for (const b of Object.values(this.btns)) b.visible = false;
     let x = -all / 2;
     this.great = names[0] ?? this.great;
+    const size = names.reduce((k, n) => Math.min(k, (wide(n) * C.bar.inner) / this.labels[n].wide), 1);
     for (const n of names) {
       const box = this.btns[n], w = wide(n);
+      this.labels[n].scale.set(size);
       box.visible = true;
       box.x = x + w / 2;
       x += w + gap;

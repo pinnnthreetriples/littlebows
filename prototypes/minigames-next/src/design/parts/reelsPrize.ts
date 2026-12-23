@@ -94,7 +94,7 @@ export const prizeLook = {
   },
   /** the button and the plate breathe, a light runs over them */
   button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.6 }, sheen: { every: 1.9, s: 0.85, a: 0.5 } },
-  plate: { line: { k: 0.9, room: 850, grown: 1.2 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.3, s: 0.8, a: 0.7 }, twinkle: { every: 0.5, x: 372, y: 30 } },
+  plate: { line: { k: 0.94, room: 740, grown: 1.2 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.3, s: 0.8, a: 0.7 }, twinkle: { every: 0.5, x: 372, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
   /** a purchase: a column of light and a fountain of coins out of each chest; the blow where the videos meet; coins go on falling */
