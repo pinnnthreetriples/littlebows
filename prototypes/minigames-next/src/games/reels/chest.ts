@@ -30,6 +30,8 @@ export class Chest extends Container {
   /** s since the knocking began */
   private knock = Infinity;
   private raised = false;
+  /** it goes off the stage */
+  private away = false;
   private t = Math.random() * Math.PI * 2;
   open = false;
   looks = false;
@@ -76,7 +78,7 @@ export class Chest extends Container {
   shut(): void {
     for (const p of this.children) p.alpha = 1;
     this.card.x = 0;
-    this.open = this.looks = false;
+    this.open = this.looks = this.away = false;
     this.lift = 0;
     this.lock.rotation = this.glow.alpha = this.leak.alpha = 0;
     this.still();
@@ -143,9 +145,13 @@ export class Chest extends Container {
         this.peek.stop();
       });
   }
-  /** it has given all it had, or is not wanted now: it is gone; its video may still be in the air */
-  go(wait: number): void {
-    for (const p of this.children) if (p !== this.card) this.acts.to(p, { alpha: 0, duration: G.s, delay: wait, ease: ease.in, overwrite: "auto" });
+  /** It has given all it had, or is not wanted now: it draws itself in and is gone; its video may still be in the air. False: it was gone already. */
+  go(wait: number): boolean {
+    const { body, acts: A } = this, was = body.alpha > 0;
+    this.away = true;
+    for (const p of this.children) if (p !== this.card) A.to(p, { alpha: 0, duration: G.s / 3, delay: wait + (G.s * 2) / 3, overwrite: "auto" });
+    A.to(body.scale, { x: 0, y: 0, duration: G.s, delay: wait, ease: ease.windup, overwrite: true });
+    return was;
   }
   /** it stands open and empty but for the sign of what was bought */
   spent(): void {
@@ -158,7 +164,7 @@ export class Chest extends Container {
   }
   /** what is in it wants out */
   rattle(): void {
-    if (!this.open && !this.looks && !this.turned) this.knock = 0;
+    if (!this.away && !this.open && !this.looks && !this.turned) this.knock = 0;
   }
   private still(): void {
     this.knock = Infinity;
@@ -193,7 +199,7 @@ export class Chest extends Container {
   /** True in the frame when something in it throws its lid up. */
   step(dt: number): boolean {
     this.t += dt;
-    const idle = !this.open && !this.looks && !this.turned;
+    const idle = !this.away && !this.open && !this.looks && !this.turned;
     if (idle) this.raised = true;
     else if (this.raised) this.still();
     const kick = idle && this.thump(dt);

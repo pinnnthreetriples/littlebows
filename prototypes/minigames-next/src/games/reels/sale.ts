@@ -86,7 +86,7 @@ export class Sale {
   private soldWord!: Word;
   private readonly percent = new Digits("rl_dw", 3);
   private readonly now = new Container();
-  private readonly lines: Record<string, Word> = {};
+  private readonly lines: Record<string, Container> = {};
   private readonly only = new Container();
   private cross!: Container;
   private readonly bar = new Container({ label: "bar" });
@@ -136,10 +136,11 @@ export class Sale {
   // ---- made ahead, a piece a step ----
   steps(): (() => void)[] {
     const N = C.now, text = (key: string, s: string) => () => {
-      const w = word(s, "head", N.wide);
-      w.visible = false;
-      this.now.addChild(w);
-      this.lines[key] = w;
+      const c = new Container({ label: key });
+      c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), word(s, "head", PL.line.room));
+      c.visible = false;
+      this.now.addChild(c);
+      this.lines[key] = c;
     };
     return [
       () => this.scenery(),
@@ -354,7 +355,7 @@ export class Sale {
     acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     void this.draw(0, V.openS, ease.inOut);
     const result = new Promise<number>((done) => (this.done = done));
-    this.enter();
+    this.enter(C.curtain.openS * E.wait);
     return result;
   }
   /** the sign falls over the arch's word, which is gone when it strikes */
@@ -400,8 +401,9 @@ export class Sale {
     glyphs.forEach((g, i) => this.percent.put(g, (all / 2 - num + (i + 0.5) * S.step) * k, 0, S.digit * k, S.digit * k, -D.h, D.h));
     this.percent.end();
   }
-  private enter(): void {
-    const tl = this.h.acts.line({ delay: C.curtain.openS * E.wait });
+  /** `wait`: s until its first move */
+  private enter(wait: number): void {
+    const tl = this.h.acts.line({ delay: wait });
     tl.to(this.now, { alpha: 1, duration: E.fadeS }, E.now).to(this.cross, { alpha: 1, duration: E.fadeS }, E.now);
     this.chests.forEach((c, i) => {
       const F = G.fall, at = E.chest + i * F.gap, k = c.home.k;
@@ -422,17 +424,22 @@ export class Sale {
   }
   /** the chest `i` has come down: the podium gives, dust and sparks fly, a ring of light runs out from under it */
   private thud(i: number): void {
-    const { h } = this, c = this.chests[i], D = G.dust, { x, y, k } = c.home;
+    const { h } = this, { x, y, k } = this.chests[i].home;
     haptic("land");
     this.press(i === 1 ? G.dip.mid : G.dip.chest);
     this.air.ring(i, x, y, k);
     burst(h.sparks, x, y, C.bangs, C.chest.dustW);
-    for (let j = 0; j < 2; j++) fly(h.sparks, winLook.streak, x + (j ? 1 : -1) * D.wide, y, G.streaks / 2);
+    for (let j = -1; j < 2; j += 2) fly(h.sparks, winLook.streak, x + j * G.dust.wide, y, G.streaks / 2);
+    this.dust(x, y);
+    h.lamps(G.lamps);
+  }
+  /** a cloud of dust to both sides */
+  private dust(x: number, y: number): void {
+    const D = G.dust;
     for (let j = 0, n = scaled(D.n); j < n; j++) {
       const side = j % 2 ? 1 : -1, a = Math.random();
-      h.coins.add({ art: "rl_smoke", x: x + side * D.wide * a, y: y - D.up * a, vx: side * D.v * (1 + a), vy: -D.up * a, g: 0, drag: D.drag, size: lerp(D.size, D.sizeMax, a), grow: D.grow, life: D.life, fade: D.fade, alpha: D.a, tint: D.tint, vr: side * a });
+      this.h.coins.add({ art: "rl_smoke", x: x + side * D.wide * a, y: y - D.up * a, vx: side * D.v * (1 + a), vy: -D.up * a, g: 0, drag: D.drag, size: lerp(D.size, D.sizeMax, a), grow: D.grow, life: D.life, fade: D.fade, alpha: D.a, tint: D.tint, vr: side * a });
     }
-    h.lamps(G.lamps);
   }
   /** the podium gives, `y` units a blow */
   private press(y: number): void {
@@ -525,7 +532,12 @@ export class Sale {
     }
     this.sold = true;
     haptic("win");
-    const { acts } = this.h, T = C.take, G = C.gone, L = C.bought, chests = want.map((i) => this.chests[i]);
+    // the button strikes too
+    fly(this.h.sparks, winLook.streak, MID, this.barY, Z.joy.streaks, { exact: true });
+    burst(this.h.sparks, MID, this.barY, C.bangs, C.sign.thudW);
+    this.press(G.dip.mid);
+    this.h.lamps(1);
+    const { acts } = this.h, T = C.take, X = C.gone, L = C.bought, chests = want.map((i) => this.chests[i]);
     acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.counting?.kill();
     this.icon.visible = this.sum.visible = false;
@@ -539,7 +551,9 @@ export class Sale {
       acts.call(at + T.lockS, () => this.opened(c));
     });
     await acts.wait(T.wait);
-    this.chests.forEach((c, i) => c.go(G.at + i * G.lag));
+    this.chests.forEach((c, i) => {
+      if (c.go(X.at + i * X.lag)) acts.call(X.at + i * X.lag + X.s, () => this.dust(c.home.x, c.home.y - K.poofY * c.home.k));
+    });
     this.flip();
     await this.bought.join(chests);
     this.page(true);
@@ -583,19 +597,20 @@ export class Sale {
     this.cross.visible = !bought;
     if (bought) return;
     this.sold = false;
-    this.bought.hide();
+    this.bought.hide(true);
   }
   /** «ЕЩЁ 2»: back to the chests that are left, at the same price */
   private again(): void {
     if (this.busy) return;
     this.busy = true;
     haptic("press");
+    this.bought.away();
     this.page(false);
     this.say();
     this.total();
     this.chests.forEach((c, i) => (this.got[i] ? c.spent() : c.shut()));
     this.arrange([]);
-    this.enter();
+    this.enter(0);
   }
   /** the cross, Telegram's Back: a discount nobody used asks once */
   ask(): void {
@@ -635,13 +650,14 @@ export class Sale {
     // the arch's word is back, the sign flies up off it
     this.h.arch(false);
     burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
+    const away = this.draw(0, V.awayS, ease.inOut);
     await acts.end(acts.to(this.sign, { y: C.sign.y - C.sign.from, duration: C.sign.upS, ease: ease.in, overwrite: true }));
     this.crown.visible = this.crownLights.visible = false;
     acts.to([this.only.scale, this.wheel], { duration: 0, overwrite: true });
     this.sign.rotation = 0;
     this.on = false;
     const bought = C.n - this.left;
-    void this.draw(0, V.awayS, ease.inOut).then(() => this.done?.(bought));
+    void away.then(() => this.done?.(bought));
   }
   step(dt: number): void {
     this.reveal.step(dt);

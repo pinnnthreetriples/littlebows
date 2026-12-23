@@ -237,6 +237,8 @@ export class Show extends Container {
     c.rotation = C.lean * (lift - smooth(0, 1, snap)) + C.shiver * smooth(C.fly, C.snap, t) * (1 - snap) * Math.sin(t * C.shiverHz);
     this.arm.rotation = lerp(lerp(C.arm.open, C.arm.up, lift), 0, snap);
     for (const at of C.charge) if (this.at(at)) kit.gather(x, y, C.pull);
+    // each of them strikes the middle one: lights fly
+    for (let i = 0; i < all; i++) if (i !== MID && this.at(C.fly + i * C.lag)) fly(kit.h.sparks, V.streak, x, y, C.gotStreaks);
     if (this.at(C.fly)) haptic("press");
     if (this.at(C.at)) {
       kit.bang(x, y, C.power, N.gold, C.coins);

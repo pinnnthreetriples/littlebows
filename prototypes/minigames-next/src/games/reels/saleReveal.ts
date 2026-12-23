@@ -176,12 +176,14 @@ export class Reveal {
       s.scale.set(k * (1 - U.squeeze * go), k * (1 + U.squeeze * go));
       s.rotation = q.turn + U.spin * go;
       s.alpha = 1;
-      q.way += Math.hypot(x - q.lx, y - q.ly);
+      const mx = x - q.lx, my = y - q.ly, way = Math.hypot(mx, my) || 1;
+      q.way += way;
       q.lx = x;
       q.ly = y;
       if (q.way < D.step) continue;
       q.way = 0;
-      fly(h.sparks, D.streak, x, y, 1);
+      // a comet's tail: its lights lie along the way, a little behind
+      h.sparks.add({ art: "rl_fm_streak", x: x - (mx / way) * D.size * 0.3, y: y - (my / way) * D.size * 0.3, vx: (mx / way) * D.v, vy: (my / way) * D.v, g: 0, size: D.size, life: D.life, fade: D.fade, alpha: D.a, align: true }); // not-look: a third of it behind
       burst(h.sparks, x, y, D.dust);
     }
     this.pull -= dt;

@@ -97,11 +97,21 @@ export class Bought extends Container {
     this.prize.position.set(x, y);
     this.paid.position.set(x, foot);
   }
-  hide(): void {
+  /** `glow`: the light of the last blow may go out by itself */
+  hide(glow = false): void {
     this.visible = this.rays.visible = this.purse.visible = false;
-    this.flash.alpha = 0;
+    if (!glow) this.flash.alpha = 0;
     this.hoop.visible = false;
     this.since = Infinity;
+  }
+  /** it bursts into light: the chests come back */
+  away(): void {
+    const { acts, sparks } = this.h, { x, y } = this.prize, F = B.flash;
+    burst(sparks, x, y, B.bangs);
+    fly(sparks, winLook.streak, x, y, Y.meet.streaks);
+    this.hide(true);
+    acts.fromTo(this.flash, { alpha: 1 }, { alpha: 0, duration: F.s, overwrite: true });
+    acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
   }
   /** a coin of the fountain, or one that falls from above */
   private coin(x: number, y: number, vx: number, vy: number, rain: boolean): void {
@@ -135,6 +145,10 @@ export class Bought extends Container {
   async join(from: readonly Chest[]): Promise<void> {
     const { acts, sparks } = this.h, { x, y } = this.prize, U = B.up, M = B.merge, n = from.length;
     from.forEach((c, i) => c.fly({ x: x + (i - (n - 1) / 2) * U.dx * this.k, y: y + U.dy * this.k }, { x, y }, this.k, i * U.lag));
+    // the light they fly into
+    const C = Y.core, { flash } = this;
+    acts.fromTo(flash, { alpha: 0 }, { alpha: 1, duration: M.s + (n - 1) * U.lag, delay: U.s + M.at, ease: ease.in, overwrite: true });
+    acts.fromTo(flash.scale, { x: 0, y: 0 }, { x: C.k, y: C.k, duration: M.s + (n - 1) * U.lag, delay: U.s + M.at, ease: ease.in, overwrite: true });
     await acts.wait(U.s + M.at + M.s + (n - 1) * U.lag);
     this.write(n);
     this.visible = this.rays.visible = true;
