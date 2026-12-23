@@ -20,6 +20,11 @@ describe("the parts of services/game.ts", () => {
     expect(files.filter((f) => f !== DOOR && !parts.includes(f) && from(f).some((x) => x.startsWith(PARTS))), "import it from services/game").toEqual([]);
   });
 
+  it("hold all of it: the door has nothing of its own", () => {
+    const own = stripComments(readFileSync(join(SRC, DOOR), "utf8")).split("\n").filter((l) => l.trim() && !/^export \{ [^}]+ \} from "\.\/game\/\w+";$/.test(l.trim()));
+    expect(own, "put it into a part of services/game/").toEqual([]);
+  });
+
   it("import one another one way", () => {
     const circles: string[] = [], done = new Set<string>();
     const visit = (f: string, path: string[]): void => {
