@@ -15,7 +15,7 @@ export const winLook = {
   /** the eye comes a little nearer at the blow of all */
   camera: { k: 0.024, s: 0.6 }, jolt: { y: 9, s: 0.34 },
   /** the way of a symbol out to the player: drawn in before the strike, thrown out, how near it stays; the hop of all of them; the shadow it leaves */
-  jump: { /** the ones at the field's edges step in, those under the arch step down */ in: { x: 24, y: 26 }, drawS: 0.12, draw: 0.88, upS: 0.075, top: 1.5, near: 1.2, hz: 15, damp: 7.5, hop: 34, all: 0.17, allS: 0.42, liveS: 0.35, give: 0.07, giveS: 0.16,
+  jump: { /** the ones at the field's edges step in, those under the arch step down */ in: { x: 24, y: 34 }, drawS: 0.12, draw: 0.88, upS: 0.075, top: 1.5, near: 1.2, hz: 15, damp: 7.5, hop: 34, all: 0.17, allS: 0.42, liveS: 0.35, give: 0.07, giveS: 0.16,
     shadow: { k: 2.3, flat: 0.52, y: 0.4, a: 0.75, tint: 0x0c0220, up: 24 } },
   /** the light behind a winner and the turning burst in it */
   halo: { glow: { k: 3, a: 0.16, breath: 0.14, hz: 5.2 }, burst: { from: 0.35, k: 0.72, over: 0.5, a: 0.8, inS: 0.16, turn: 0.55, breath: 0.06, hz: 6.6 }, fadeS: 0.18 },
@@ -47,13 +47,13 @@ export const winLook = {
     /** its horn swells with the beat, the box gives under it, sound runs out of it */
     gram: { s: 0.5, at: 0, horn: [-39, -52], r: 84, soft: 0.62, swell: 0.21, weak: 0.55, damp: 5.2, squash: 0.09, floor: 146, tilt: 0.05, twist: 0.1, hoop: { from: 0.3, to: 1.15, s: 0.5, a: 0.8 } },
     /** gallops up and down its pole */
-    horse: { s: 0.8, at: 0.75, rise: 42, rock: 0.125, legs: 26, legY: 40, tail: 28, tailX: -60, head: 11, pole: 1.5, low: 0.76, hoof: [-20, 150] },
+    horse: { s: 0.8, at: 0.75, rise: 29, rock: 0.12, legs: 16, legY: 40, tail: 28, tailX: -60, head: 11, pole: 1.5, low: 0.76, hoof: [-20, 150] },
     /** turns about its own shaft like in a lock, clicks, its star flashes */
     key: { s: 1.25, at: 0.62, from: 0.12, axis: [0.617, -0.787], off: -10.7, thin: 0.2, back: 0.14, kick: 0.13, damp: 7, hz: 19, star: [50, -81], bob: 10 },
     /** opens and closes under the glass in its own light, petals of light fall */
     rose: { s: 1.5, at: 0.3, mid: [0, -63], r: 62, soft: 34, swell: 0.17, swirl: 0.17, breath: 0.02, bob: 7, petals: 5 },
     /** the merry one comes forward, then the sad one */
-    masks: { s: 1.3, at: 0.12, merry: [-63.7, -10.2], sad: [54, 6], r: 92, soft: 60, grow: 0.27, tilt: 0.2, out: 20, up: 16, ribbon: 9, ribbonK: 0.03, ribbonHz: 7, sway: 0.06 },
+    masks: { s: 1.3, at: 0.12, merry: [-63.7, -10.2], sad: [54, 6], r: 92, soft: 60, grow: 0.24, tilt: 0.16, out: 17, up: 9, ribbon: 8, ribbonK: 0.03, ribbonHz: 7, sway: 0.06 },
     /** sings: the beak trills, the wing beats, the tail keeps time */
     bird: { s: 1.15, at: 0.16, trill: 6, sing: 0.7, beak: 0.58, neck: 0.32, nod: 0.13, wing: -1.25, flaps: 5, tail: -0.3, hop: 62, tilt: 0.14, gears: 1.1, mouth: [-128, -100] },
   },
@@ -68,7 +68,7 @@ export const winLook = {
     points: 120, past: 20, bend: 62, w: 160, runOff: 0.12,
     strand: { w: 58, amp: 27, k: 0.21, k2: 0.37, hz: 15, hz2: 11, swell: 0.5 },
     /** how thin it gets where it goes into a symbol, how far from it */
-    neck: { k: 0, from: 165, to: 245 },
+    neck: { k: 0, from: 196, to: 250 },
     beat: { low: 0.82, amp: 0.18, w: 9 }, swell: { k: 0.9, s: 0.35 }, calm: 0.4, calmS: 0.16,
     runners: { n: 3, s: 1.05, sx: 1.9, sy: 0.36, core: 0.5, a: 0.8 }, head: { k: 2.5, burst: 0.5, spin: 9, offS: 0.22, tail: 0.95, tailH: 1.5 },
     /** lightning that jumps from a strike */
