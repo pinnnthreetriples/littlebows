@@ -173,10 +173,13 @@ async def test_a_ban_for_spent_stars_is_told_once_telegram_is_back(
     assert _heard(telegram, "уже потрачено 200") == 1
 
 
+@pytest.mark.parametrize("known", [True, False])  # its payment is in the database, or not
 async def test_a_stop_between_the_refund_and_its_message_loses_nothing(
-    sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+    sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch, known: bool
 ) -> None:
     bot, telegram = flaky()
+    if known:
+        await _pay(sessionmaker, bot, None)
     with monkeypatch.context() as patch, pytest.raises(asyncio.CancelledError):
         patch.setattr(admin_alerts, "send", _stopped)
         await _refund(sessionmaker, bot)
