@@ -1,0 +1,265 @@
+// The end of «Лови шестерёнки». Caught: the plate slams down in front of turning rays, the sum strikes on it tick by tick, a ribbon says what it
+// is good for, all eight are crowned; then all of it is drawn into the emerald, which flashes: the next spin has it. Nobody caught any: a small
+// plate sinks with a sigh and the last gear rolls away along the console.
+import { Container, type Sprite } from "pixi.js";
+import { haptic } from "../../../core/telegram";
+import type { ArtName } from "../../../design/art";
+import { reelsLook } from "../../../design/parts/reels";
+import { gearsLook } from "../../../design/parts/reelsGears";
+import { bell, clamp01, inCubic, lerp, outBack, outCubic, ring, smooth } from "../../../fx/curves";
+import type { Emitter } from "../../../fx/particles";
+import { words } from "../../../i18n/reels/ru";
+import { spr, word } from "../parts";
+import { type Blows, throwBits, throwCoins, throwLights } from "./blow";
+import { Plate } from "./plate";
+import { SumRow } from "./score";
+
+const L = gearsLook.last, D = L.digits, B = L.ribbon, X = L.crown, Y = gearsLook.sigh, K = gearsLook.colors, W = reelsLook.stage.w, FULL = 100;
+type Say = "chance" | "all" | "none";
+
+export interface LastHost {
+  sparks: Emitter; coins: Emitter; blows: Blows;
+  shake: (y: number, s: number) => void; lamps: (k: number) => void; wave: (x: number, y: number, k: number) => void;
+  /** the emerald takes it */
+  gem: () => void;
+}
+
+export class Last {
+  /** behind the plates (light); the plates; what shines on them */
+  readonly rays = new Container({ label: "lastRays" });
+  readonly body = new Container({ label: "last" });
+  readonly shine = new Container({ label: "lastShine" });
+  private readonly fans: Sprite[];
+  private readonly glow = spr("rl_glow");
+  private readonly star = spr("rl_vd_burst");
+  private plate!: Plate;
+  private readonly group = new Container({ label: "lastGroup" });
+  private readonly sum = new SumRow();
+  private readonly crown = spr("rl_bw_crown");
+  private readonly says = {} as Record<Say, Container>;
+  private n = 0;
+  private all = false;
+  private percent = 0;
+  private shown = 0;
+  private t = -1;
+  private struck = false;
+  private crowned = false;
+  private since = 1;
+  private landed = 1;
+  private rain = 0;
+  private fires = 0;
+  private glint = 0;
+  private bright = 0;
+  private x = W / 2;
+  private y = 0;
+  private gemX = 0;
+  private gemY = 0;
+  constructor(private readonly h: LastHost) {
+    this.fans = [spr("rl_bw_rays"), spr("rl_bw_rays")];
+    for (const f of this.fans) f.tint = K.gold;
+    this.glow.tint = K.gold;
+    for (const s of [this.glow, ...this.fans, this.star]) s.blendMode = "add";
+    this.rays.addChild(this.glow, ...this.fans, this.star);
+    this.shine.addChild(this.sum.hot);
+    this.sum.hot.visible = false;
+    this.hide();
+  }
+  /** what it is made of, a piece a step */
+  steps(): (() => void)[] {
+    const say = (k: Say, first: string, second: string) => () => {
+      const c = new Container({ label: k }), face = spr((second ? B.art : Y.art) as ArtName), a = word(first, second ? "big" : "btn", second ? B.w * 0.8 : Y.w); // not-look: the first line is a little shorter
+      c.addChild(face, a);
+      if (second) {
+        const b = word(second, "head", B.w * 0.8); // not-look: as above
+        a.y = B.line1;
+        b.y = B.line2;
+        c.addChild(b);
+      }
+      c.visible = false;
+      this.says[k] = c;
+      (second ? this.group : this.body).addChild(c);
+    };
+    return [
+      () => {
+        this.plate = new Plate("lastPlate");
+        this.shine.addChildAt(this.plate.lights, 0);
+        this.sum.y = D.y;
+        this.plate.addChild(this.sum);
+        this.group.addChild(this.crown);
+        this.body.addChild(this.plate, this.group);
+      },
+      say("chance", words.catchChance, words.catchNext), say("all", words.catchAll, words.catchSure), say("none", words.catchNone, ""),
+    ];
+  }
+  hide(): void {
+    this.t = -1;
+    this.rays.visible = this.body.visible = this.shine.visible = false;
+  }
+  place(y: number, gemX: number, gemY: number): void {
+    this.y = y;
+    this.gemX = gemX;
+    this.gemY = gemY;
+  }
+  /** `n` caught of `of`, each worth `percent` */
+  open(n: number, of: number, percent: number): void {
+    this.n = n;
+    this.all = n === of;
+    this.percent = percent;
+    this.shown = this.t = this.fires = this.rain = 0;
+    this.struck = this.crowned = false;
+    this.since = this.landed = 1;
+    this.body.visible = true;
+    this.rays.visible = this.shine.visible = n > 0;
+    this.plate.visible = this.crown.visible = false;
+    this.group.visible = n > 0;
+    this.sum.write(n ? percent : 0, true);
+    for (const k of Object.keys(this.says) as Say[]) this.says[k].visible = false;
+    this.step(0);
+  }
+  /** how long it lasts, s; when it begins to go */
+  get whole(): number {
+    return this.leave + (this.n ? L.awayS : Y.outS);
+  }
+  get leave(): number {
+    return this.n ? (this.all ? L.all + L.allStay : L.at + L.stay) : Y.at + Y.stay;
+  }
+  step(dt: number): void {
+    if (this.t < 0) return;
+    const was = this.t;
+    this.t += dt;
+    if (!this.n) return this.sigh();
+    const t = this.t - (this.all ? L.all : L.at), out = clamp01((this.t - this.leave) / L.awayS);
+    this.plate.slam(t, L.from, L.inS, dt);
+    if (t >= L.inS && !this.struck) this.strike();
+    if (this.struck && !out) this.count(t - L.inS);
+    this.since += dt;
+    this.landed += dt;
+    this.light(t - L.inS, dt, out);
+    this.ribbon(t - L.inS);
+    this.dive(out, dt);
+    if (out >= 1 && was < this.whole) this.h.gem();
+  }
+  private strike(): void {
+    const { h } = this;
+    this.struck = true;
+    haptic("big");
+    h.blows.hit(this.x, this.y, this.all ? 3 : 2, 4);
+    throwLights(h.sparks, this.x, this.y, L.streaks);
+    throwCoins(h.coins, this.x, this.y, L.coins);
+    throwBits(h.coins, this.x, this.y, L.coins / 2);
+    h.shake(gearsLook.start.shake, 0.4); // not-look: as long as its own rings
+    h.wave(this.x, this.y, 1);
+    h.lamps(1);
+  }
+  /** the percents of the caught ones strike one after another; the last blow is the whole */
+  private count(t: number): void {
+    const ticks = Math.min(this.n, Math.floor((t - D.wait) / D.tick) + 1);
+    if (ticks > this.shown && this.shown < this.n) {
+      this.shown = Math.max(1, ticks);
+      this.since = 0;
+      this.sum.write(this.shown * this.percent, true);
+      haptic("tick");
+      if (this.shown === this.n) this.land();
+    }
+    if (!this.all) return;
+    this.festive(t);
+  }
+  /** all eight: coins rain and small fireworks go off round the plate while it stands */
+  private festive(t: number): void {
+    const F = L.fire, { h } = this, at = Math.floor((t - X.at) / F.every);
+    if (t > X.at) this.rain += L.rain / 10;
+    if (this.rain >= 1) {
+      this.rain = 0;
+      throwCoins(h.coins, Math.random() * W, this.y - W / 2, 1, 0.3); // not-look: they only fall
+    }
+    if (at <= this.fires) return;
+    this.fires = at;
+    const x = this.x + (at % 2 ? 1 : -1) * F.x * lerp(0.5, 1, Math.random()), y = this.y - F.y * lerp(0.6, 1, Math.random()); // not-look: a share of the way
+    h.blows.hit(x, y, F.k, F.hoop);
+    throwLights(h.sparks, x, y, F.streaks);
+  }
+  private land(): void {
+    const { h } = this;
+    this.landed = 0;
+    if (this.all) this.sum.write(FULL, false);
+    haptic(this.all ? "big" : "win");
+    h.blows.hit(this.x, this.y, this.all ? 2 : 1, 3);
+    throwLights(h.sparks, this.x, this.y, this.all ? L.streaks : L.streaks / 2);
+    if (this.all) throwCoins(h.coins, this.x, this.y, L.coins * 2);
+    h.lamps(1);
+  }
+  private light(t: number, dt: number, out: number): void {
+    const a = clamp01(t / L.rays.inS) * (1 - out), swell = 1 + D.punch * (1 - clamp01(this.landed / D.landS));
+    this.rays.alpha = a;
+    this.rays.visible = a > 0;
+    for (let i = 0; i < 2; i++) {
+      const f = this.fans[i];
+      f.scale.set(L.rays.k * swell * (i ? 0.8 : 1)); // not-look: the second fan is smaller
+      f.rotation += dt * L.rays.turn * (i ? -1 : 1);
+      f.alpha = L.rays.a;
+    }
+    this.glow.scale.set(L.glow.k * swell);
+    this.glow.alpha = L.glow.a;
+    this.star.scale.set(L.burst.k * swell);
+    this.star.alpha = L.burst.a;
+    this.star.rotation -= dt * L.burst.turn;
+    const tick = 1 - clamp01(this.since / D.punchS), last = 1 - clamp01(this.landed / D.landS), k = D.k * (1 + D.punch * tick * tick + D.land * last * last * last + D.breath * Math.sin(t * D.hz)), hot = Math.max(tick * tick / 2, last * last) * D.lit;
+    this.sum.scale.set(k);
+    this.sum.hot.visible = hot > gearsLook.few;
+    this.sum.hot.alpha = hot;
+    this.bright = Math.max(tick, last);
+    this.twinkle(dt, out);
+  }
+  /** the gold catches the light, now here, now there */
+  private twinkle(dt: number, out: number): void {
+    const Z = L.twinkle;
+    this.glint += dt;
+    if (!this.struck || out > 0 || this.glint < Z.every) return;
+    this.glint = 0;
+    this.h.sparks.add({ art: "fx_glint", x: this.x + lerp(-Z.w, Z.w, Math.random()), y: this.y + lerp(-Z.h, Z.h, Math.random()), g: 0, size: lerp(Z.size, Z.sizeMax, Math.random()), life: Z.life, fade: Z.fade, vr: Z.turn });
+  }
+  private ribbon(t: number): void {
+    const c = this.says[this.all ? "all" : "chance"], u = (t - B.at) / B.s, { crown } = this;
+    c.visible = u > 0;
+    c.y = B.y;
+    c.scale.set(B.k * lerp(B.from, 1, outBack(u, B.over)));
+    c.alpha = clamp01(u * 3);
+    if (!this.all) return;
+    const v = clamp01((t - X.at) / X.s), q = X.ring * ring(t - X.at - X.s, X.ringHz, X.ringDamp);
+    crown.visible = t > X.at;
+    crown.y = lerp(X.from, X.y, inCubic(v));
+    crown.scale.set(X.k * (1 + q), X.k * (1 - q));
+    if (v < 1 || this.crowned) return;
+    this.crowned = true;
+    haptic("land");
+    this.h.blows.hit(this.x, this.y + X.y, 1, 2);
+    throwLights(this.h.sparks, this.x, this.y + X.y, L.streaks / 2);
+    this.h.shake(gearsLook.start.shake / 2, 0.3); // not-look: a lesser blow
+  }
+  /** it goes into the emerald: a breath out, then in and down */
+  private dive(out: number, dt: number): void {
+    const V = L.dive, u = out * out * out, k = lerp(1 + V.back * bell(out * 2), V.end, u), { plate, group, rays } = this, { hot } = this.sum;
+    const x = lerp(this.x, this.gemX, u), y = lerp(this.y, this.gemY, u);
+    plate.position.set(x, y);
+    group.position.set(x, y);
+    group.scale.set(k);
+    group.rotation = V.spin * u;
+    rays.position.set(x, y);
+    rays.scale.set(lerp(1, V.end, u));
+    if (out > 0) {
+      plate.scale.set(plate.k * k);
+      plate.rotation = V.spin * u;
+    }
+    plate.glow(dt, this.bright);
+    hot.position.set(x + D.y * Math.sin(plate.rotation) * -plate.scale.x, y + D.y * plate.scale.y);
+    hot.rotation = plate.rotation;
+    hot.scale.set(plate.scale.x * this.sum.scale.x, plate.scale.y * this.sum.scale.y);
+  }
+  private sigh(): void {
+    const c = this.says.none, t = this.t - Y.at, u = clamp01(t / Y.inS), out = clamp01((this.t - this.leave) / Y.outS);
+    c.visible = t > 0 && out < 1;
+    c.position.set(this.x, this.y + Y.drop * (smooth(0, 1, t / Y.stay) - (1 - outCubic(u))));
+    c.scale.set(Y.k * lerp(0.86, 1, outCubic(u))); // not-look: it comes softly
+    c.alpha = u * (1 - out);
+  }
+}

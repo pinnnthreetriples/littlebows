@@ -1,0 +1,94 @@
+// «+5 %» that leaps out of a caught gear, in the painted gold numbers of the big win; and the same numbers in a row, for the sum on the plate.
+import { Container, type Sprite, Texture } from "pixi.js";
+import type { ArtName } from "../../../design/art";
+import { reelsLook } from "../../../design/parts/reels";
+import { gearsLook } from "../../../design/parts/reelsGears";
+import { clamp01, lerp, outBack, outCubic } from "../../../fx/curves";
+import { middle, part, spr } from "../parts";
+
+const S = gearsLook.score, D = gearsLook.last.digits, W = reelsLook.stage.w, TEN = 10;
+interface Pop { box: Container; t: number; x: number; y: number; k: number; turn: number }
+
+export class Scores extends Container {
+  private readonly pops: Pop[] = [];
+  constructor(n: number, value: number) {
+    super({ label: "scores" });
+    for (let i = 0; i < n; i++) {
+      const box = new Container(), plus = spr("rl_ct_plus", 0, 0, S.plus), num = spr(`rl_bw_d${value}` as ArtName), pct = spr("rl_ct_pct", 0, 0, S.pct);
+      const a = plus.width, b = num.width, c = pct.width, all = a + b + c + 2 * S.gap;
+      plus.x = -all / 2 + a / 2;
+      num.x = -all / 2 + a + S.gap + b / 2;
+      pct.x = all / 2 - c / 2;
+      box.addChild(plus, pct, num);
+      box.visible = false;
+      this.pops.push({ box, t: -1, x: 0, y: 0, k: 1, turn: 0 });
+      this.addChild(box);
+    }
+  }
+  clear(): void {
+    for (const p of this.pops) {
+      p.t = -1;
+      p.box.visible = false;
+    }
+  }
+  /** `u` 0 to 1: how late a catch it is, the later the bigger; `roof`: no higher than this */
+  leap(i: number, x: number, y: number, u: number, roof: number): void {
+    const p = this.pops[i % this.pops.length];
+    p.t = 0;
+    p.x = Math.max(S.edge, Math.min(W - S.edge, x));
+    p.y = Math.max(roof + S.roof + S.rise, y - S.up);
+    p.k = lerp(S.k[0], S.k[1], u);
+    p.turn = (i % 2 ? 1 : -1) * S.tilt;
+  }
+  step(dt: number): void {
+    for (let i = 0; i < this.pops.length; i++) {
+      const p = this.pops[i];
+      if (p.t < 0) continue;
+      p.t += dt;
+      const { box } = p, out = clamp01((S.s - p.t) / S.fade);
+      box.visible = p.t < S.s;
+      if (!box.visible) p.t = -1;
+      box.position.set(p.x, p.y - S.rise * outCubic(p.t / S.s));
+      box.scale.set(p.k * lerp(S.from, 1, outBack(p.t / S.inS, S.over)) * lerp(0.6, 1, out)); // not-look: it shrinks a little as it goes
+      box.rotation = p.turn * outCubic(p.t / S.inS);
+      box.alpha = out;
+    }
+  }
+}
+
+/** The sum in a row: «+15 %», «100 %». */
+export class SumRow extends Container {
+  /** the same, added over it when it is struck */
+  readonly hot = new Container({ label: "sumHot" });
+  private readonly nums: Texture[] = Array.from({ length: TEN }, (_, i) => part(`rl_bw_d${i}` as ArtName));
+  private readonly rows: Sprite[][] = [this as Container, this.hot].map((c) => {
+    const set: Sprite[] = [spr("rl_ct_plus"), middle(Texture.EMPTY), middle(Texture.EMPTY), middle(Texture.EMPTY), spr("rl_ct_pct")];
+    c.addChild(...set);
+    return set;
+  });
+  constructor() {
+    super({ label: "sum" });
+    for (const s of this.rows[1]) s.blendMode = "add";
+  }
+  write(v: number, plus: boolean): void {
+    const n = v >= 100 ? 3 : v >= TEN ? 2 : 1, all = (plus ? D.plus : 0) + n * D.step + D.pct;
+    for (let r = 0; r < 2; r++) {
+      const row = this.rows[r];
+      let x = -all / 2, left = v;
+      row[0].visible = plus;
+      row[0].x = x + D.plus / 2;
+      if (plus) x += D.plus;
+      for (let i = 0; i < 3; i++) {
+        const s = row[1 + i];
+        s.visible = i < n;
+        if (!s.visible) continue;
+        // from the right to the left
+        const at = n - 1 - i;
+        row[1 + at].texture = this.nums[left % TEN];
+        row[1 + at].x = x + (at + 0.5) * D.step;
+        left = Math.floor(left / TEN);
+      }
+      row[4].x = all / 2 - D.pct / 2;
+    }
+  }
+}
