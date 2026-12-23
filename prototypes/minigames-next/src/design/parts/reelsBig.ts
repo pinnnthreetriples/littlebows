@@ -20,7 +20,7 @@ export const bigLook = {
   /** how the reels go into the point of light: how far (a share), the whirl, when each begins (by how far it is), how the lights are drawn in */
   suck: { far: 0.94, whirl: 1.1, late: 0.35, pow: 1.9, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
-  velvet: { lag: 0.16, inS: 0.42, tints: [0x46307c, 0x5a3078, 0x6c3454], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
+  velvet: { lag: 0.16, inS: 0.42, leastS: 0.14, tints: [0x46307c, 0x5a3078, 0x6c3454], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
   shade: { stops: [[0, "rgba(16,2,40,0)"], [0.35, "rgba(16,2,40,.16)"], [0.7, "rgba(12,1,30,.72)"], [1, "rgba(7,0,18,.96)"]] as Stops, size: 128, wide: 1.25, tall: 1.2 },
   /** the light behind it all: rays that turn against each other, a burst at their heart, a glow that breathes; one number a step of the sum */
   light: {

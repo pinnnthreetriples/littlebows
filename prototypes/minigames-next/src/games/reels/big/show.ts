@@ -47,6 +47,9 @@ export class Big extends Container {
   private jolt = -1;
   private crowned = -1;
   private power = 0;
+  /** the first title has struck; how dark it is */
+  private struck = false;
+  private gloom = 0;
   private clock = 0;
   /** what comes by the time */
   private readonly owed = { dust: 0, fire: 0, glint: 0, suck: 0 };
@@ -106,7 +109,8 @@ export class Big extends Container {
     while (B.tiers[this.last + 1] <= sum) this.last++;
     this.tier = this.thrown = this.jolt = this.crowned = -1;
     this.n = -K.wait;
-    this.power = 0;
+    this.power = this.gloom = 0;
+    this.struck = false;
     this.cells = this.h.cells();
     this.coins.clear();
     this.light.open();
@@ -165,7 +169,8 @@ export class Big extends Container {
     this.thrown = -1;
     for (let i = 0; i < tier; i++) this.titles[i].break();
     light.bang(tier, this.low + y / 2);
-    if (tier === 0) sum.open();
+    if (!this.struck) sum.open();
+    this.struck = true;
     sum.press();
     this.shock(1);
     fly(this.h.sparks, B.streak, this.x, this.y + this.low + y / 2, H.streaks[tier]);
@@ -206,7 +211,9 @@ export class Big extends Container {
       if (this.thrown >= K.hit) this.strike();
     }
     const { act } = this, tier = Math.max(0, this.tier), out = act === "gather" ? this.closing : act === "stood" || act === "back" ? 1 : 0;
-    const dark = act === "suck" ? smooth(0, 1, (this.t - B.velvet.lag) / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / K.away) : 1;
+    const to = act === "suck" ? smooth(0, 1, (this.t - B.velvet.lag) / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / K.away) : 1;
+    // a tap that cuts the way in short does not make it jump
+    const dark = (this.gloom = Math.min(to, this.gloom + dt / B.velvet.leastS));
     this.light.step(dt, dark, this.charge, out);
     this.sum.step(dt, tier, this.heat, out);
     for (let i = 0; i < this.titles.length; i++) this.titles[i].step(dt, out, B.plate.y);
@@ -219,7 +226,7 @@ export class Big extends Container {
   }
   /** how much light the point has drawn in: it waits for the first title to strike */
   private get charge(): number {
-    return this.act === "suck" ? clamp01(this.t / K.suck) : this.act === "count" && this.tier <= 0 && this.thrown >= 0 ? 1 : 0;
+    return this.act === "suck" ? clamp01(this.t / K.suck) : this.act !== "back" && !this.struck ? 1 : 0;
   }
   /** it gathers: a breath out first, then in */
   private get closing(): number {
