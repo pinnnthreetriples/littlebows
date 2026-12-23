@@ -116,8 +116,9 @@ async def poll_stars(dp: Dispatcher, bot: Bot) -> None:
         logger.exception("Stars bot stopped, the shop keeps working without Stars: %s", error)
 
 
-def build_stars(config: Settings, sessionmaker, shop_bot: Bot) -> StarsBot:
-    """The holder of the Stars bot; each bot it gets listens through a dispatcher of its own."""
+def build_stars(config: Settings, sessionmaker, stars_sessionmaker, shop_bot: Bot) -> StarsBot:
+    """The holder of the Stars bot; each bot it gets listens through a dispatcher of its own, on
+    the connections of `stars_sessionmaker`."""
 
     async def tell(text: str) -> None:
         async with sessionmaker() as session:
@@ -128,7 +129,8 @@ def build_stars(config: Settings, sessionmaker, shop_bot: Bot) -> StarsBot:
         try:
             await reach_stars(bot, tell)
             stars.silent.discard(bot.id)
-            await poll_stars(build_stars_dispatcher(config, sessionmaker, shop_bot, stars), bot)
+            dp = build_stars_dispatcher(config, stars_sessionmaker, shop_bot, stars)
+            await poll_stars(dp, bot)
         finally:
             stars.silent.discard(bot.id)
             await bot.session.close()  # the polling closes it, a stop before the polling did not
@@ -215,7 +217,9 @@ async def run() -> None:
     clock = Clock()
     engine, sessionmaker = await open_database(config, clock)
     bot = await make_bot(config, sessionmaker)
-    stars = build_stars(config, sessionmaker, bot)
+    # Telegram waits 10 s for a payment check: a crowd holding the shop's connections must not delay it.
+    stars_engine = make_engine(config.database_url)
+    stars = build_stars(config, sessionmaker, make_sessionmaker(stars_engine), bot)
     dp = build_dispatcher(config, sessionmaker, stars, DbStorage())
     await attach_stars(config, sessionmaker, stars)
     clock.lap("dispatcher and Stars bot")
@@ -242,6 +246,7 @@ async def run() -> None:
         await _stop_tasks(deliveries, [menus, jobs, timers, peeks], bot)
         try:
             await stars.close()
+            await stars_engine.dispose()
             await engine.dispose()
         finally:
             # whatever failed above, the queued reports (often of why it stops) and events still go out
