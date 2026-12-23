@@ -360,6 +360,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // «Лови шестерёнки» (games/reels/gears/): the gold gear, its side and the crowned one, the clock's ring, the wide plate, the glove, the signs beside the big win's numbers
   rl_ct_gear0: a("rl_ct_gear0.png", "reels", 112, GEARS), rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS), rl_ct_rim: a("rl_ct_rim.png", "reels", 100, GEARS), rl_ct_ring: a("rl_ct_ring.png", "reels", 240, GEARS), rl_ct_plate: a("rl_ct_plate.png", "reels", 360, GEARS),
   rl_ct_plus: a("rl_ct_plus.png", "reels", 76, GEARS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),
+  rl_wd_dial: a("rl_wd_dial.png", "reels", 240, GEARS), rl_wd_gear: a("rl_wd_gear.png", "reels", 160, GEARS), // the clockwork of «Тапай, заводи»: white enamel, honey stones
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 

@@ -1,4 +1,4 @@
-// The clockwork of «Завод»: a painted dial with a jewelled gear in it, fire round it, a light for every pair of lamps. It is thrown in from the glass, every tap
+// The clockwork of «Завод»: a white enamel dial with a jewelled gear in it, fire round it, a light for every pair of lamps. It is thrown in from the glass, every tap
 // throws the gear a tooth further on its spring, it draws breath, runs wild in the storm and dives into the console's stone. Every move is written here
 // as a function of the time or a spring; nothing is made after the constructor.
 import { Container, type Sprite, type Texture } from "pixi.js";
@@ -22,8 +22,8 @@ export class Dial {
   /** what shines on it, for the layer of the lights */
   readonly lights = new Container({ label: "windDialLights" });
   readonly fire = new WindFire();
-  private readonly ring = spr("rl_ct_ring");
-  private readonly gear = spr("rl_ct_gear0");
+  private readonly ring = spr("rl_wd_dial");
+  private readonly gear = spr("rl_wd_gear");
   private readonly heart = spr("rl_glow");
   private readonly dots: Sprite[] = [];
   private readonly lit = new Float32Array(FULL);
@@ -58,7 +58,7 @@ export class Dial {
     this.ring.scale.set(D.ring / this.ring.texture.width);
     this.gear.scale.set(D.gear / this.gear.texture.width);
     this.body.addChild(pit, this.ring, this.gear);
-    this.heart.tint = N.ember;
+    this.heart.tint = N.honey;
     for (let i = 0; i < FULL; i++) {
       const a = -Math.PI / 2 + ((i + 0.5) / FULL) * TAU, s = spr("rl_glow", Math.cos(a) * D.dots.r * D.ring, Math.sin(a) * D.dots.r * D.ring);
       s.tint = N.warm;

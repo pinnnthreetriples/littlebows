@@ -17,7 +17,7 @@ import { WindFx } from "./windFx";
 
 const CREEP = spinLook.reel.creep, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w;
 const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
-/** the two lamps of pair `n`: the console's from the emerald to its ends, then the arch's from its ends to the ruby */
+/** the two lamps of pair `n`: the console's from its stone to its ends, then the arch's from its ends to its stone */
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
   n < SIDE ? [ARCH + SIDE - 1 - n, ARCH + SIDE + n] : [n - SIDE, ARCH - 1 - (n - SIDE)]);
 

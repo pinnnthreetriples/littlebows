@@ -179,7 +179,7 @@ export class WindFx {
       this.h.sparks.add({ art: S.arts[0], x: this.x + Math.cos(a) * S.r * k, y: this.y + Math.sin(a) * S.r * k, vx: (Math.cos(a) * out - Math.sin(a)) * v, vy: (Math.sin(a) * out + Math.cos(a)) * v, g: S.g, drag: S.drag, size: between(S.size), life: between(S.life), fade: S.fade, align: true });
     }
   }
-  /** a comet from the finger into the ruby, or a star to a lamp */
+  /** a comet from the finger into the stone, or a star to a lamp */
   private launch(x0: number, y0: number, x1: number, y1: number, lamp: boolean): void {
     const f = this.flyers[this.flyAt++ % this.flyers.length], K = lamp ? L.fly : T.comet, side = x1 < x0 ? -1 : 1;
     f.t = 0;
