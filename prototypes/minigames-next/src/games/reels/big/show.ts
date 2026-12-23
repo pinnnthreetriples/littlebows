@@ -157,7 +157,7 @@ export class Big extends Container {
   }
 
   // ---- blows ----
-  /** the title of the step `i` is thrown in, the one before it breaks when it strikes */
+  /** the title of the step `i` is thrown in, the one before it breaks as it comes down on it */
   private raise(i: number): void {
     if (i === this.tier) return;
     this.tier = i;
@@ -167,7 +167,6 @@ export class Big extends Container {
   private strike(): void {
     const { tier, sum, light, coins } = this, y = B.title.y;
     this.thrown = -1;
-    for (let i = 0; i < tier; i++) this.titles[i].break();
     light.bang(tier, this.low + y / 2);
     if (!this.struck) sum.open();
     this.struck = true;
@@ -208,6 +207,7 @@ export class Big extends Container {
     else if (this.act === "back" && this.give()) return;
     if (this.thrown >= 0) {
       this.thrown += dt;
+      if (this.thrown >= K.part) for (let i = 0; i < this.tier; i++) this.titles[i].break();
       if (this.thrown >= K.hit) this.strike();
     }
     const { act } = this, tier = Math.max(0, this.tier), out = act === "gather" ? this.closing : act === "stood" || act === "back" ? 1 : 0;

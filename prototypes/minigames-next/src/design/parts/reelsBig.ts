@@ -15,8 +15,8 @@ export const bigLook = {
   titles: ["rl_bw_t0", "rl_bw_t1", "rl_bw_t2"] as const satisfies readonly ArtName[],
   /** the field it was laid out for: in a taller one it stands lower by this share of the difference */
   fit: { tall: 1320, low: 0.16 },
-  /** the show's course: the reels are drawn in; the title is thrown (it strikes `hit` later); the count to a step, the breath on it; how long the whole sum stands; it gathers; the reels come back */
-  course: { suck: 0.6, hit: 0.15, wait: 0.3, count: 1.75, breath: 0.5, stand: 2.5, gather: 0.42, away: 0.5 },
+  /** the show's course: the reels are drawn in; the title is thrown (it strikes `hit` later, the one before it breaks `part` after the throw); the count to a step, the breath on it; how long the whole sum stands; it gathers; the reels come back */
+  course: { suck: 0.6, hit: 0.15, part: 0.07, wait: 0.3, count: 1.75, breath: 0.5, stand: 2.5, gather: 0.42, away: 0.5 },
   /** how the reels go into the point of light: how far (a share), the whirl, when each begins (by how far it is), how the lights are drawn in */
   suck: { far: 0.94, whirl: 1.1, late: 0.35, pow: 1.9, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
