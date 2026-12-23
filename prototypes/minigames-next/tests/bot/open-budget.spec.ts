@@ -135,7 +135,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; film: boolean; catch: boolean; big: boolean }
+interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number): Promise<void> {
@@ -405,6 +405,8 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
   // its stage stands: the cross asks, asked again by Back it stays; then it is closed
   await page.waitForTimeout(4000);
+  // on a slow machine the curtain and the chests take longer than that
+  await expect.poll(async () => (await reels(page))!.answers, { timeout: 60_000, message: "the discount's buttons answer" }).toBe(true);
   for (const button of ["close", "closeSale"]) {
     await tapLabel(page, button);
     await page.waitForTimeout(700);

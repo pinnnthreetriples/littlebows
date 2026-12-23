@@ -663,13 +663,17 @@ export class Sale {
   }
   /** the cross, Telegram's Back: a discount nobody used asks once */
   ask(): void {
-    if (this.busy) return;
+    if (!this.answers) return;
     if (this.left < C.n) return void this.leave(false);
     if (this.asking) return this.stay();
     this.asking = true;
     this.say("sure");
     this.dim(true);
     this.arrange(["stay", "closeSale"]);
+  }
+  /** its stage stands and the buttons answer */
+  get answers(): boolean {
+    return this.on && !this.busy;
   }
   private stay(): void {
     this.asking = false;
