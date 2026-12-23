@@ -104,7 +104,6 @@ export class Sale {
   private readonly percent = new Lettering(3, true);
   private readonly now = new Container();
   private readonly lines: Record<string, Container> = {};
-  private readonly told: Lettering[] = [];
   private readonly only = new Container();
   private cross!: Container;
   private readonly bar = new Container({ label: "bar" });
@@ -176,7 +175,7 @@ export class Sale {
       const w = new Lettering(s.length, true);
       w.text(s);
       w.y = PL.line.y;
-      this.told.push(w);
+      w.scale.set(Math.min(PL.line.word, PL.line.room / w.wide));
       c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), w);
       c.visible = false;
       this.now.addChild(c);
@@ -203,11 +202,6 @@ export class Sale {
       () => this.shine(),
       text("sure", words.sure), text("wait", words.wait),
       text("bought", words.bought), text("all", words.boughtAll),
-      () => {
-        // the plate speaks in letters of one size, whatever it says
-        const most = this.told.reduce<number>((k, w) => Math.min(k, PL.line.room / w.wide), PL.line.word);
-        for (const w of this.told) w.scale.set(most);
-      },
       () => {
         const w = new Lettering(words.only.length, true);
         w.text(words.only);
