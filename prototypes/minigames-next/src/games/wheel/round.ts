@@ -9,7 +9,6 @@ import type { Container } from "pixi.js";
 import type { Prize } from "../../design/catalog";
 import { ease } from "../../design/tokens";
 import { playLook } from "../../design/parts/play";
-import { turboLook } from "../../design/parts/turbo";
 import { sparks, type Emitter } from "../../fx/particles";
 import { runSpin, type Spin } from "./spin";
 import type { TapHint } from "./play";
@@ -25,14 +24,6 @@ export interface RoundStage {
   burst(): { x: number; y: number };
   width(): number;
   ui: Container;
-}
-
-/** The turbo of this wheel: the wheel springs at its hit and when it cools. Its `back` (rays and fireworks) goes under
- *  the wheel, its `edges` under the UI, its `streaks` into the wheel's root, its `screen` over everything: the scene
- *  puts them where they belong. */
-export function wireTurbo(turbo: TurboFx, wheel: WheelView): void {
-  turbo.onHit = () => wheel.press(turboLook.salute.press);
-  turbo.onCool = () => wheel.press(turboLook.salute.cool.press);
 }
 
 /** Starts the spin to `index` (the prize is decided already): `flick` is the speed of a throw that started it. */
