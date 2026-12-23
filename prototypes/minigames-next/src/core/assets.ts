@@ -66,7 +66,7 @@ export async function addLazyBundles(): Promise<void> {
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
 /** a picture of the sheet that is drawn at very different sizes: the gifts of «ДНИ ПОДРЯД» fly from far away up to the eyes */
-const MIPS: Readonly<Record<string, string>> = { win: "sk_ticket" };
+const MIPS: Readonly<Record<string, string>> = { streak: "sk_ticket" };
 // the numbers, the star and the ticket of «Барабаны» stand at half their size and less (the bot's build has not got them)
 if (import.meta.env.MODE !== "bot") (MIPS as Record<string, string>).reels = "rl_star";
 /** Loads a bundle; the sheet named in MIPS gets its smaller copies on the graphics card: shrunk three times and more without them

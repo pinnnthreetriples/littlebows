@@ -16,9 +16,9 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.deck import settle_expired
-from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_dispatch import dispatch
+from tests.limits_off import set_enabled
 from tests.unit.starter_fakes import STARTER, setup
 from tests.webapp.chest_helpers import chest_row, owned, pick, to_the_video
 from tests.webapp.conftest import auth, open_game
