@@ -6,6 +6,7 @@ move to an order of their own that waits (`hold`). The page then offers them whi
 screen is open: «rest» buys them (the order goes to the chat), «skip» gives them back. Nobody
 answered within REST_TIMEOUT: the background tick gives them back (`expire`)."""
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -19,6 +20,7 @@ from shop_bot.services.games.award import SOURCE
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.videos import order_name
 
+logger = logging.getLogger(__name__)
 REST, SKIP = "rest", "skip"
 ACTIONS = (REST, SKIP)
 HELD, TAKEN, GONE = "held", "taken", "gone"
@@ -123,11 +125,15 @@ async def choose(
 async def expire(uow: Uow, now: datetime) -> None:
     """The offers nobody answered in REST_TIMEOUT give their videos back to the archive."""
     for play_id in await uow.chests.rests_over(now - REST_TIMEOUT):
-        chest = await uow.chests.of_play(play_id)
-        if chest is None:
-            continue
-        await uow.video_starter.lock(chest.user_id)  # as `choose`: a tap at this moment waits
-        chest = await uow.chests.of_play(play_id)
-        if chest is not None and chest.rest == HELD:
-            await _give_back(uow, chest)
-        await uow.commit()
+        try:
+            chest = await uow.chests.of_play(play_id)
+            if chest is None:
+                continue
+            await uow.video_starter.lock(chest.user_id)  # as `choose`: a tap at this moment waits
+            chest = await uow.chests.of_play(play_id)
+            if chest is not None and chest.rest == HELD:
+                await _give_back(uow, chest)
+            await uow.commit()
+        except Exception:  # one broken offer never stops the others
+            logger.exception("The rest offer of play %s did not expire", play_id)
+            await uow.rollback()
