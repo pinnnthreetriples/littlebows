@@ -1,5 +1,6 @@
 """«💸 Выплаты звёзд» in «🍀 Зона удачи»: the stars players withdrew (services/games/withdraw.py): who waits
-for them to be sent, who got them, and which were rejected. The owner's message about a withdrawal
+for them to be sent, who got them, and which were rejected. Only the main admin gets here
+(services/main_only.py). The owner's message about a withdrawal
 offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban)."""
 
 from datetime import UTC, datetime

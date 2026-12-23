@@ -1,10 +1,10 @@
-"""The questions of the premium offer's card (name, description, prices, edition, media) and the
-checks every change goes through: only the main admin changes an offer."""
+"""The questions of the premium offer's card (name, description, prices, edition, media) and
+their checks. Only the main admin gets here (services/main_only.py)."""
 
 from shop_bot.db.models.premium import PremiumOffer
 from shop_bot.handlers.admin.common import AdminInput, panel, send_copy
 from shop_bot.handlers.admin.game_ask import ask
-from shop_bot.handlers.admin.premium_offer_card import KIND_NAMES, is_main, premium_cb
+from shop_bot.handlers.admin.premium_offer_card import KIND_NAMES, premium_cb
 from shop_bot.handlers.admin.tariff_ask import NAME_MAX, with_note
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -18,11 +18,6 @@ from shop_bot.services.render import Rendered, Rows
 DESCRIPTION_MAX = 700  # the card shows it under the name and the prices, within one caption
 STOCK_MAX = 10_000
 UNSET = "не задана"
-
-
-def main_only(ctx: Ctx) -> None:
-    if not is_main(ctx):
-        raise Notice("Выпуски меняет только главный админ.")
 
 
 async def get_offer(ctx: Ctx, offer_id: int) -> PremiumOffer:
@@ -59,14 +54,12 @@ def _prompts(offer: PremiumOffer) -> dict[str, str]:
 
 async def ask_value(ctx: Ctx, action: str, offer: PremiumOffer) -> Rendered:
     """The question of the card button `action`; the next message is the answer."""
-    main_only(ctx)
     cancel = premium_cb("item", offer.id)
     return await ask(ctx, f"premium_{action}", _prompts(offer)[action], cancel, offer_id=offer.id)
 
 
 async def ask_description(ctx: Ctx, offer: PremiumOffer) -> Rendered:
     """The description is asked with its current text sent above, to copy and correct."""
-    main_only(ctx)
     text, raw = description_of(offer)
     prompt = with_note(
         "Описание выпуска: его увидит покупатель на карточке под названием и ценой. Пришлите "
@@ -103,7 +96,6 @@ def _media_rows(offer: PremiumOffer) -> Rows:
 
 async def ask_media(ctx: Ctx, offer: PremiumOffer) -> Rendered:
     """The media panel: the next photo, GIF or video becomes the picture of the card."""
-    main_only(ctx)
     cancel = premium_cb("item", offer.id)
     await ctx.state.set_state(AdminInput.value)
     await ctx.put(admin_input={"kind": "premium_media", "cancel": cancel, "offer_id": offer.id})

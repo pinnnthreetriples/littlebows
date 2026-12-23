@@ -1,7 +1,8 @@
 """The owner's editor of the secret room's star wheel: /api/admin/room.
 
 Only admins get here: api_guard answers 403 to anyone else before a handler runs (every
-/api/admin/* path). The rules and the body are in services/games/room_editor.py.
+/api/admin/* path); a save that changes the price or the packs is only the main admin's
+(services/main_only.py). The rules and the body are in services/games/room_editor.py.
 
     GET /api/admin/room  -> room_wheel_json
     PUT /api/admin/room  {sectors: [{stars, weight}] × 4..12 in order (an `id` may come along
@@ -18,12 +19,13 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
 
 from aiohttp import web
 
+from shop_bot.services import main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import room_editor
 from shop_bot.services.games.gifts import SETTINGS as GIFTS
 from shop_bot.services.i18n import t
 from shop_bot.webapp.api import BAD_REQUEST, body_of
-from shop_bot.webapp.keys import UOW
+from shop_bot.webapp.keys import CONFIG, UOW, USER_ID
 
 FIELDS = {"sectors", "packs"}
 PRICE = "spin_price"
@@ -49,6 +51,8 @@ async def put_room(request: web.Request) -> web.Response:
     window = room_editor.check_withdraw(*(body[key] for key in WITHDRAW)) if given else None
     gate = room_editor.check_gate(*(body[key] for key in GATE)) if gated else None
     gifts = room_editor.check_gifts([body[key] for key in GIFTS]) if gifted else None
+    if await room_editor.new_prices(uow, price, packs):
+        main_only.require(request.app[CONFIG], request[USER_ID], main_only.PRICES)
     await room_editor.save_room_wheel(uow, sectors, price, packs, window, gate, gifts)
     return web.json_response(await room_editor.room_wheel_json(uow))
 

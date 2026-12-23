@@ -194,3 +194,26 @@ async def test_admins_are_told_when_the_last_day_is_over(sessionmaker, bot) -> N
     assert not (await row(sessionmaker, bid)).enabled
     assert any("Закончилась" in t for t in texts_to(bot, ADMIN_ID))
     assert all(s.next_run_at is None for s in (await slots(sessionmaker, bid)).values())
+
+
+async def test_a_lost_word_about_the_last_day_stops_neither_the_others_nor_the_sends(
+    sessionmaker, bot, monkeypatch
+) -> None:
+    await users(sessionmaker, {ONE: "ru"})
+    going = await make(sessionmaker, "Идёт", interval_minutes=60)
+    await switch_on(sessionmaker, going)
+    told = []
+
+    async def expire(*_args) -> list[str]:
+        return ["Первая", "Вторая"]
+
+    async def to_admins(_uow, _bot, _config, text: str) -> bool:
+        told.append(text)
+        if "Первая" in text:
+            raise RuntimeError("a bug")
+        return True
+
+    monkeypatch.setattr(runner.manage, "expire", expire)
+    monkeypatch.setattr(runner, "to_admins", to_admins)
+    assert await tick(sessionmaker, bot) == 1
+    assert len(told) == 2 and texts_to(bot, ONE) == ["Идёт"]

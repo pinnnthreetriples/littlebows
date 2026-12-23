@@ -75,6 +75,7 @@ class ContextMiddleware(BaseMiddleware):
             with using(lang or guess(user.language_code if user is not None else None)):
                 if record is not None and record.banned and not is_admin:
                     if not _settles_payment(event):
+                        await uow.commit()  # no connection is held while Telegram answers
                         await _refuse(event)
                         return code_answer(FORBIDDEN) if isinstance(event, WidgetQuery) else None
                 result = await handler(event, data)

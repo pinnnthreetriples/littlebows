@@ -169,6 +169,12 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
     }
 
 
+async def new_prices(uow: Uow, price: int | None, pack_list: list[int]) -> bool:
+    """Whether a save changes what the players pay: the page always sends the packs back."""
+    now = await uow.settings.get_int(PRICE_KEY)
+    return price not in (None, now) or pack_list != await packs(uow)
+
+
 async def save_room_wheel(
     uow: Uow,
     sectors: list[tuple[int, int]],

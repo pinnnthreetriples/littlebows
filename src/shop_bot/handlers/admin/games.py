@@ -37,10 +37,9 @@ OPEN_NEW = "🎮 Открыть игру (проверка)"
 LOOK = "?intro=1"
 
 
-async def list_panel(ctx: Ctx) -> Rendered:
+async def _game_rows(ctx: Ctx) -> Rows:
     own = await admins.own(ctx.uow, ctx.config)
     stats = await ctx.uow.games.stats(own)
-    cents, stars = await price(ctx.uow)
     rows: Rows = []
     for game in await ctx.uow.games.games():
         mark = "✅" if game.enabled else "⛔"
@@ -52,13 +51,21 @@ async def list_panel(ctx: Ctx) -> Rendered:
                 )
             ]
         )
+    return rows
+
+
+async def list_panel(ctx: Ctx) -> Rendered:
+    cents, stars = await price(ctx.uow)
+    rows = await _game_rows(ctx)
     on = await ctx.uow.settings.get_bool(editor.REMINDER)
     hour = await reminder_hour(ctx.uow)
     bonus = await ctx.uow.settings.get_bool(editor.STREAK)
     fresh = await ctx.uow.settings.get_bool(new_game.SWITCH)
+    main = admins.is_main(ctx.config, ctx.user_id)
+    if main:  # another admin reads the prices in the text
+        rows.append([cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))])
+        rows.append([cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))])
     rows += [
-        [cb(f"⭐ Цена попытки: {stars}", game_cb("price_stars"))],
-        [cb(f"💲 Цена попытки: {usd(cents)}", game_cb("price_usd"))],
         [cb(f"🔔 Напоминание о бесплатной попытке: {'вкл' if on else 'выкл'}", game_cb("remind"))],
         [cb(f"🕚 Время напоминания: с {hour}:00", game_cb("remind_hour"))],
         [cb(f"🔥 Подарки за дни подряд: {'вкл' if bonus else 'выкл'}", game_cb("streak"))],
@@ -67,9 +74,12 @@ async def list_panel(ctx: Ctx) -> Rendered:
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
     rows.append([cb("🎰 Барабаны", adm("reels"))])  # it has prizes of its own (reels.py)
-    waiting = await ctx.uow.wallet.payouts_waiting()
-    rows.append([cb(f"💸 Выплаты звёзд: ждут {waiting}", adm("payouts"))])
+    waiting = f"💸 Выплаты звёзд: ждут {await ctx.uow.wallet.payouts_waiting()}"
+    if main:
+        rows.append([cb(waiting, adm("payouts"))])
     chest_line, chest_rows = await chests_block(ctx)
+    if not main:
+        chest_line += f"\n{waiting} — их отправляет главный админ."
     limit_lines, limit_rows = await limits_block(ctx)
     rows += chest_rows + limit_rows
     text = (

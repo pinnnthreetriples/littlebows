@@ -1,8 +1,9 @@
 """Who is an admin.
 
 An admin is anyone in ADMIN_IDS (.env) or in the table `admins` (added in the bot). The FIRST id of
-ADMIN_IDS is the main admin (`Settings.main_admin_id`): only they add and remove the others, and
-only they see «👮 Админы». Everybody else has all the other rights.
+ADMIN_IDS is the main admin (`Settings.main_admin_id`): only they add and remove the others, see
+«👮 Админы» and do what is listed in services/main_only.py (the money, the copy of the database).
+Everybody else has all the other rights.
 
 `is_admin` is the ONE check: the bot's context middleware, the menu's admin key, the notification
 targets and the Mini App's admin API all call it. The admins from the table are remembered on the

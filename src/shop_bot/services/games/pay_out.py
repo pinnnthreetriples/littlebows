@@ -1,8 +1,8 @@
 """Sending the withdrawn stars to the player.
 
 `pay_out` writes the payout (status «new»), commits, and then notifies admins with an antifraud
-dossier (best-effort, so a dossier failure never blocks the withdrawal). Admins can mark it
-«sent», reject & refund back to `game_stars_out`, or reject & ban in one click."""
+dossier (best-effort, so a dossier failure never blocks the withdrawal). The main admin can mark
+it «sent», reject & refund back to `game_stars_out`, or reject & ban in one click."""
 
 import logging
 
@@ -21,6 +21,7 @@ from shop_bot.services.render import Rendered
 
 logger = logging.getLogger(__name__)
 SECTION = "payouts"
+OTHERS = "Звёзды отправляет главный админ."  # what the other admins read instead of the buttons
 REFUNDED_NOTICE = mark("Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.")
 
 
@@ -40,6 +41,7 @@ async def notify_refunded(uow: Uow, bot: Bot, user_id: int, amount: int) -> None
     """Informs the player that a rejected withdrawal was returned to their balance."""
     user = await uow.users.get(user_id)
     lang = user.lang if user is not None and user.lang else BASE
+    await uow.commit()  # no connection is held while Telegram answers
     try:
         with using(lang):
             await send_screen(bot, user_id, Rendered(text=t(REFUNDED_NOTICE, amount=amount)))
@@ -67,7 +69,7 @@ async def pay_out(
         ],
     ]
     try:
-        await to_admins(uow, bot, config, text, buttons)
+        await to_admins(uow, bot, config, text, buttons, others=OTHERS)
     except Exception as error:
         logger.exception("Failed to notify admins about payout %s: %s", payout.id, error)
     return payout
