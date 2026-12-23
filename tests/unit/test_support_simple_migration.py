@@ -61,7 +61,7 @@ async def test_the_support_tables_stay_until_the_next_change(tmp_path: Path) -> 
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("INSERT INTO users (id, first_name, blocked) VALUES (1, 'Client', 0)")
         db.execute("INSERT INTO support_threads (user_id) VALUES (1)")
-    await upgrade(url)
+    await _up(url, "zj1prizetold")  # the next one drops them
     with closing(sqlite3.connect(path)) as db:
         assert _rows(db, "SELECT user_id FROM support_threads") == [(1,)]
         assert "support" in {row[0] for row in _rows(db, "SELECT key FROM screens")}

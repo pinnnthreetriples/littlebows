@@ -80,7 +80,7 @@ async def attempt(
 
 async def to_client(bot: Bot, uow: Uow, user_id: int, text: str, /, **values: object) -> bool:
     """`text` (Russian, with {values}) in the client's language, whoever caused the message.
-    Commits before it sends, like `to_admins`."""
+    Commits before it sends, like `to_admins`. False: worth another try (live_screen.notify)."""
     user = await uow.users.get(user_id)
     await uow.commit()
     with using(user.lang if user is not None and user.lang else BASE):

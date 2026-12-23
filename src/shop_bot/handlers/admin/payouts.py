@@ -80,7 +80,7 @@ async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
     await _note(ctx, "payout_ban" if banned else "payout_lost" if ban else "payout_back", payout)
     await ctx.uow.commit()
     if not ban:
-        await notify_refunded(ctx.uow, ctx.bot, payout.user_id, payout.amount)
+        await notify_refunded(ctx.uow, ctx.bot, payout.id)
         return "Выплата отклонена, звёзды возвращены"
     return "Выплата отклонена, аккаунт заблокирован"
 
