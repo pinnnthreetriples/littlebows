@@ -1,23 +1,29 @@
-// THE PRIZE OF A SPIN on the home, in its one order: the wheel lands, the window of the win, the chest (or a sale's chests), and what the
-// player chose there: the shop, the next spin. Broken off in the middle, the deck waits on the server and comes back by itself.
+// ONE PLAY OF THE WHEEL, from the press to its end, in its one order: the server's answer, the spin, the window of the win, the chest (or
+// a sale's chests), the gift of the day, and what the player chose: the shop, the next spin. Broken off in the middle, the deck waits on
+// the server and comes back by itself.
 import gsap from "gsap";
-import { Container } from "pixi.js";
+import { Container, Rectangle } from "pixi.js";
 import { acquire } from "../core/assets";
 import type { Layout } from "../core/layout";
-import { popOverlay, pushOverlay } from "../core/nav";
+import { navBusy, popOverlay, pushOverlay } from "../core/nav";
+import { haptic } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { type Prize, samePrize } from "../design/catalog";
 import { homeLook as H } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { ease } from "../design/tokens";
 import type { Emitter } from "../fx/particles";
-import { giveBack, land, take } from "../games/wheel/round";
-import { settleBack } from "../games/wheel/spin";
+import type { Grab } from "../games/wheel/play";
+import { giveBack, land, startSpin, take } from "../games/wheel/round";
+import { settleBack, type Spin } from "../games/wheel/spin";
 import type { WheelView } from "../games/wheel/view";
 import type { WinInfo } from "../games/wheel/win";
-import { DEMO, dev } from "../services/api";
-import { gameEnded } from "../services/events";
-import { applyWin, chooseSale, getOffer, getSectors, getWallet, resync, saleOf, type spin as askSpin, spinForStars, streakGift, takeHeld } from "../services/game";
+import { giftAhead, openAlmost, openTelegramOnly } from "../screens/sheets";
+import { ApiError, DEMO, dev } from "../services/api";
+import { gameEnded, gameLeft, gameStarted } from "../services/events";
+import { applyWin, chooseSale, getOffer, getSectors, getWallet, nextSpin, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, telegramOnly } from "../services/game";
+import { markIntroDone } from "../services/intro";
+import { toChat } from "../services/session";
 import { noticeError } from "../ui/notice";
 import type { HomeGifts } from "./homeGifts";
 import type { HomeNow } from "./homeNow";
@@ -30,6 +36,7 @@ export interface PlayHost {
   late: HomeTurbo;
   days: HomeGifts;
   fx: Emitter;
+  front: Emitter;
   /** the whole home (the chest stands over it), its scrolling page and the parts of the wheel's game */
   root: Container;
   page: Container;
@@ -40,20 +47,105 @@ export interface PlayHost {
   /** where the game's stage stands in the window now */
   fit(): { x: number; y: number; s: number };
   enterGame(): Promise<void>;
-  spin(): Promise<void>;
+  openShop(): void;
+  /** the finger on the wheel: a spin takes the speed of its throw */
+  grab(): Grab;
 }
 
 export class HomePlay {
   /** the light behind the wheel goes out under an open window */
   under = { v: 1 };
   winLayer = new Container({ label: "winLayer" });
-  againNext = false;
+  private againNext = false;
+  spinCtl: Spin | null = null;
+  /** the spins the server was asked for (the checks) */
+  asked = 0;
   private now: HomeNow;
   private wheel: WheelView;
 
   constructor(private host: PlayHost) {
     this.now = host.now;
     this.wheel = host.wheel;
+  }
+
+  /** `flick`: the speed of a throw when the finger started the spin */
+  async spin(flick = 0): Promise<void> {
+    if (this.now.busy || this.wheel.S.spinning || this.now.win) return;
+    if (telegramOnly()) {
+      if (this.host.grab().release()) this.host.grab().settle();
+      void openTelegramOnly("spin");
+      return;
+    }
+    this.now.busy = true;
+    try {
+      await this.host.late.turboReady();
+      // the result first (server or demo); nothing moves before it is decided
+      this.asked++;
+      const r = await askSpin();
+      if (r.play) gameStarted("wheel", r.paid);
+      void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.host.fit().s, "wheelGame")).catch(() => undefined);
+      const gift = streakGift();
+      if (gift) void giftAhead(gift);
+      // whoever has spun does not need the tutorial
+      markIntroDone();
+      // a throw glided on while the server answered: the spin goes on from the speed it has now
+      flick = this.host.grab().release() || flick;
+      setTeleScene("spin");
+      // the wallet and the arrow step aside while the wheel turns and over the win window (owner 2026-12-16: «убери когда
+      // идёт прокрутка»); the window has its own cross, and Telegram's Back still closes it
+      gsap.to([this.host.hud, this.host.gameBack], { alpha: 0, ...playLook.hud });
+      this.host.gameBack.eventMode = "none";
+      const gs = this.host.fit().s;
+      this.host.root.eventMode = "static";
+      this.host.root.hitArea = new Rectangle(0, 0, this.host.layout().width, this.host.layout().height);
+      const sp = startSpin(this.wheel, this.host.late.turbo, this.host.late.tapHint, this.host.fx, this.host.front, {
+        hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.host.page.y }),
+        burst: () => ({ x: this.host.fit().x + H.comp.stageMidX * gs, y: this.host.fit().y + H.comp.turboBurstY * gs }),
+        width: () => this.host.layout().width,
+        ui: this.host.gameUI,
+      }, r.index, flick);
+      this.spinCtl = sp;
+      await sp.done;
+      this.spinCtl = null;
+      this.host.root.eventMode = "passive";
+      this.host.root.hitArea = null;
+      await this.landed(r.index, r);
+    } catch (e) {
+      gameLeft("wheel"); // a play the server took that did not reach its prize
+      if (this.host.grab().release()) this.host.grab().settle();
+      this.host.late.turboMade?.show(false);
+      if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
+        haptic("error");
+        // no try left and the stars do not cover a spin → «almost enough» with what is missing (old wheel/wallet.js);
+        // the server out of step with the wallet (it says no tries, the wallet still shows one) → the pack shop
+        if (e.code === "no_stars" || nextSpin() === "none") void openAlmost(getWallet().price);
+        else this.host.openShop();
+      } else if (!(e instanceof ApiError && e.code === "busy")) {
+        if (!(e instanceof ApiError)) console.error(e);
+        noticeError(e);
+      }
+      // the server may have spun and only the answer was lost: the numbers are read again, and a deck it holds opens
+      if (e instanceof ApiError && e.code !== "busy") void this.afterFail();
+    } finally {
+      gsap.to([this.host.hud, this.host.gameBack], { alpha: 1, ...playLook.hud });
+      this.host.gameBack.eventMode = "static";
+      this.now.busy = false;
+      this.spinCtl = null;
+      this.host.root.eventMode = "passive";
+      this.host.root.hitArea = null;
+    }
+    // the gift for days in a row comes after all of the play, before the next spin. A deck that led on into the room keeps it for the
+    // way back (`askGift`): until its window the player can use it, as another game's
+    if (this.now.here() && !navBusy()) await this.host.days.showGift();
+    else if (streakGift()) streakLanded();
+    if (this.shopLink !== null) {
+      toChat(this.shopLink);
+      this.shopLink = null;
+    }
+    if (this.againNext) {
+      this.againNext = false;
+      void this.spin();
+    }
   }
 
   /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
@@ -93,10 +185,10 @@ export class HomePlay {
 
   /** the coupon's «КУПИТЬ»: the bot opens on the payment of so many videos (its /start videos_<count>; "": just the chat) once the play is
    *  over, the day's gift too; the owner's practice and the demo have none */
-  shopLink: string | null = null;
+  private shopLink: string | null = null;
 
   /** After a failed spin or chest: the wallet and the last play are read again; a deck still waiting opens. */
-  async afterFail(): Promise<void> {
+  private async afterFail(): Promise<void> {
     const deck = await resync();
     if (streakGift()) this.host.days.askGift();
     const h = deck ? takeHeld() : null;
@@ -113,7 +205,7 @@ export class HomePlay {
     void this.afterFail();
   }
 
-  async landed(index: number, r: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
+  private async landed(index: number, r: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
     await land(this.wheel, index, r.prize, this.host.fx, this.prizeScreen(index));
     gameEnded("wheel", r.prize.kind);
     await this.showWin(index, r);
@@ -126,7 +218,7 @@ export class HomePlay {
   }
 
   /** what the window says, by the wallet as it is now (`more`: tries it does not have yet) */
-  winInfo(p: Prize, more = 0): WinInfo {
+  private winInfo(p: Prize, more = 0): WinInfo {
     const w = getWallet();
     return { prize: p, total: p.kind === "ticket" ? w.tries + more : w.stars, againPrice: spinForStars() ? w.price : undefined };
   }
@@ -179,7 +271,7 @@ export class HomePlay {
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
     if (act === "again" || (DEMO && dev("auto") !== null && dev("auto") !== "room")) {
       if (this.now.busy) this.againNext = true;
-      else void this.host.spin();
+      else void this.spin();
     }
   }
 
@@ -202,6 +294,6 @@ export class HomePlay {
     }
     if (!this.againNext) return;
     this.againNext = false;
-    void this.host.spin();
+    void this.spin();
   }
 }
