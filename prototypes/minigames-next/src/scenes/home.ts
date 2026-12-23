@@ -7,7 +7,6 @@ import gsap from "gsap";
 import { Container, type Point, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, navBusy, pushOverlay, popOverlay } from "../core/nav";
-import { app } from "../core/app";
 import { onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
@@ -15,7 +14,6 @@ import type { Layout } from "../core/layout";
 import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, fetchAhead, preload } from "../core/assets";
-import type { Way } from "../fx/portal";
 import { ease, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { pedestalLook } from "../design/parts/pedestal";
@@ -30,7 +28,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, getSectors, getWallet, getWithdraw, inPractice, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, getSectors, getWallet, getWithdraw, inPractice, spinsForNothing, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
@@ -47,24 +45,21 @@ import { land, startSpin, giveBack, take, tickFast } from "../games/wheel/round"
 import type { TurboFx } from "../games/wheel/turbo";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest, runAhead, type Step } from "../core/ahead";
-import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, giftAway, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openFreeVideo, openPrize, openGift, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
-import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
 import type { WinInfo } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
-import { roomKnown } from "../games/chest/known";
 import { Avatar } from "./homeAvatar";
 import { buildGames, layoutGames, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
-import { EdgeTab } from "./homeNightCta";
-import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
 import { Ticker } from "./homeTicker";
 import { Ticket } from "./homeTicket";
 import { HomeNow, type Mode } from "./homeNow";
+import { HomeRoom } from "./homeRoom";
 import { PageScroll } from "./homeScroll";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
@@ -82,16 +77,6 @@ export function homeScene(): Scene {
   return new Home();
 }
 
-/** the room is found with the first key (written as it always was: once the wallet has one, or the room is known) */
-function markFound(): void {
-  if (pretending() || (getWallet().keys <= 0 && !roomKnown())) return;
-  try {
-    localStorage.setItem("lbRoom.found", "1");
-  } catch {
-    /* fine */
-  }
-}
-
 class Home implements Scene {
   id = "home";
   root = new Container({ label: "home" });
@@ -102,7 +87,7 @@ class Home implements Scene {
   /** the page's scroll: where, how fast it glides (px/s), how far it can go */
   private scroll = new PageScroll(this.page, {
     can: () => this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible,
-    claimed: () => !!this.night?.claimed,
+    claimed: () => !!this.room.night?.claimed,
   });
   // game background (burst behind the wheel)
   private burst = new Container({ label: "burst" });
@@ -195,31 +180,9 @@ class Home implements Scene {
   }
   private stageFit = { x: 0, y: 0, s: 1 };
   private lastSec = 0;
-  /** the second slide: the secret room's night wheel (built once the room's pictures are in); the day is slide 0 */
-  private night: NightSlide | null = null;
-  /** the right-edge tab to the secret room: shown from the first frame using core assets; handed to NightSlide once built */
-  private edgeLayer = new Container({ label: "nightTab" });
-  private edgeTab!: EdgeTab;
-  private tabEnter = { k: 1 };
-  private tabPending = false;
-  /** true while returning from the secret room (so afterRoom greets only after the room, never after the profile) */
-  private fromRoom = false;
-  /** skip the post-load build delay when the player tapped the tab before NightSlide was ready */
-  private nightUrgent = false;
-  private nightBuildWake: (() => void) | null = null;
+  private room!: HomeRoom;
   /** the slide the swipe hands the home's hero to: the first one is the day */
   private heroTapOn = true;
-  private slideFrame: SlideFrame | null = null;
-  private nightStop: (() => void) | null = null;
-  private nightLoading = false;
-  private nightLoad: Promise<NightSlide | null> | null = null;
-  /** the home has stood long enough: the night slide may be fetched (maybeNight) */
-  private nightDue = false;
-  private dueNight(): void {
-    if (this.nightDue) return;
-    this.nightDue = true;
-    void this.maybeNight();
-  }
   private layoutStop: (() => void) | null = null;
   private stopPractice: (() => void) | null = null;
   private introTried = false;
@@ -261,12 +224,30 @@ class Home implements Scene {
     this.buildOffer();
     buildGames(this.games, this.uiGlow, this.homeAnims, () => void this.openSapper());
     this.buildGame();
-    this.edgeTab = new EdgeTab(1, () => void this.tapEdgeTab());
-    this.edgeLayer.addChild(this.edgeTab);
+    this.room = new HomeRoom({
+      now: this.now,
+      slide: {
+        day: { wheel: this.wheel, ticket: this.badge.badgeBox, lamps: this.tick.tickLampsOn },
+        fx: this.fx,
+        pageY: () => this.page.y,
+        scrolled: () => this.scroll.dragging,
+        can: () => this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible && !this.now.win && !this.now.chestOpen && !this.now.resuming && !navBusy(),
+        lit: () => !!this.now.intro,
+        hold: (on) => (this.page.interactiveChildren = !on),
+      },
+      put: (n) => {
+        this.root.addChildAt(n.sky, this.root.getChildIndex(this.bd) + 1);
+        this.page.addChildAt(n.below, this.page.getChildIndex(this.wheelHolder) + 1);
+        this.page.addChildAt(n.above, this.page.getChildIndex(this.badge) + 1);
+      },
+      shown: () => this.entered && !this.covered,
+      layout: () => this.L,
+      enterGame: () => this.enterGame(),
+    });
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
     this.more.sync();
     this.uiGlow.attach(...this.sheens, ...this.tick.tickLampsOn);
-    this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.edgeLayer, this.ui, this.uiGlow);
+    this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.room.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
     this.turboTop.eventMode = "none";
@@ -315,7 +296,7 @@ class Home implements Scene {
       this.wheel.pick = -1;
       this.introTried = false; // another player may look at the home now: a newcomer has the lesson
       this.layoutAll(layout());
-      this.night?.syncKeys();
+      this.room.night?.syncKeys();
     });
     // during cruise a tap anywhere drives the wheel (the result is already decided; taps only change the show)
     this.root.on("pointerdown", (e) => {
@@ -337,12 +318,12 @@ class Home implements Scene {
       this.syncOffer();
       this.syncNumbers(true);
       this.syncMore();
-      if (this.nightDue) this.maybeNight();
+      if (this.room.nightDue) this.room.maybeNight();
     });
     // the night slide comes a moment after the home shows: its pictures must not hold up the home's own (the demo's
     // ?slide=night and ?auto=room, and the checks, ask for it at once)
-    if (dev("slide") === "night") this.dueNight();
-    else gsap.delayedCall(H.timing.nightAfter, () => void this.turboCame.then(() => this.dueNight()));
+    if (dev("slide") === "night") this.room.dueNight();
+    else gsap.delayedCall(H.timing.nightAfter, () => void this.turboCame.then(() => this.room.dueNight()));
     this.syncNumbers(false);
     stage.home = {
       free: () => !this.now.taken() && !navBusy(),
@@ -350,7 +331,7 @@ class Home implements Scene {
       deck: (p) => this.resumeDeck(p),
       play: () => this.enterGame(),
       lesson: () => ((this.introTried = false), this.maybeIntro()),
-      door: async () => void (await this.maybeNight(true))?.goTo(1),
+      door: async () => void (await this.room.maybeNight(true))?.goTo(1),
       gifts: () => void (this.scroll.y = this.scroll.max),
       land: this.gifts,
     };
@@ -510,13 +491,7 @@ class Home implements Scene {
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * k;
     this.badge.position.set(bp.x, bp.y);
     this.badge.scale.set(badgeK(k, words));
-    this.slideFrame = { W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, land, rtl: l.rtl, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } };
-    if (this.night) this.night.layout(this.slideFrame);
-    else {
-      this.edgeTab.side = l.rtl ? -1 : 1;
-      this.edgeTab.edge = l.rtl ? 0 : W;
-      this.edgeTab.y = wc.y;
-    }
+    this.room.layout({ W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, land, rtl: l.rtl, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } });
     this.badge.badgeTag.scale.set(tagK(k, words));
     this.badge.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
@@ -552,7 +527,7 @@ class Home implements Scene {
     if (kind === "try") return row.tries.mark;
     if (kind === "stars") return row.stars.mark;
     if (away) return this.gameBack;
-    return kind === "key" ? this.edgeTab.mark : this.offer.mark;
+    return kind === "key" ? this.room.edgeTab.mark : this.offer.mark;
   }
   private readonly gifts = {
     at: (g: { kind: string; n: number }): Point => {
@@ -629,7 +604,7 @@ class Home implements Scene {
   // ------------------------------------------------------------------ frame
   private frame = (dt: number, now: number): void => {
     const t = now / 1000;
-    const nt = this.night;
+    const nt = this.room.night;
     if (this.bd.visible) this.bd.update(t);
     const S = this.wheel.S;
     // the camera's move in draws back first (k < 0 for a moment): the wheel's place follows it, everything else stays in 0..1
@@ -648,11 +623,11 @@ class Home implements Scene {
     nt?.update(dt, t, qm);
     if (!nt) {
       const ui = 1 - smooth(0, slideLook.game.fade, qm);
-      this.edgeLayer.alpha = ui;
-      this.edgeLayer.visible = ui > slideLook.snap.eps;
-      this.edgeTab.live(this.tabEnter.k * ui, t, !!this.now.intro);
+      this.room.edgeLayer.alpha = ui;
+      this.room.edgeLayer.visible = ui > slideLook.snap.eps;
+      this.room.edgeTab.live(this.room.tabEnter.k * ui, t, !!this.now.intro);
       const can = this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible && !this.now.win && !this.now.chestOpen && !this.now.resuming && !navBusy();
-      this.edgeTab.eventMode = can && qm <= 0 && this.tabEnter.k >= 1 ? "static" : "none";
+      this.room.edgeTab.eventMode = can && qm <= 0 && this.room.tabEnter.k >= 1 ? "static" : "none";
     }
     // the wheel lives in the scrolling page: home place in the page's own space, game place on the screen
     this.wheel.root.position.set(lerp(hp.x, gx, qm) + shX, lerp(hp.y, camY - this.page.y, qm) + shY);
@@ -746,7 +721,7 @@ class Home implements Scene {
   private quiet = (): boolean => {
     const S = this.wheel.S;
     return !this.now.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.now.win && !this.now.chestOpen && !this.scroll.dragging && !this.grab.held
-      && this.scroll.v === 0 && !navBusy() && this.fx.count === 0 && this.front.count === 0 && !(this.night?.moving ?? false);
+      && this.scroll.v === 0 && !navBusy() && this.fx.count === 0 && this.front.count === 0 && !(this.room.night?.moving ?? false);
   };
 
   /** another scene stands over the home; its numbers wait */
@@ -759,12 +734,12 @@ class Home implements Scene {
       this.syncOffer();
       this.syncNumbers(false);
       this.syncMore();
-      this.maybeNight();
+      this.room.maybeNight();
     }
     this.bd.sleeping = false;
     this.stops.push(onFrame(this.frame), this.scroll.listenScroll());
     this.stops.push(setIdle(this.quiet));
-    this.listenNight();
+    this.room.listenNight();
     // the win pictures come in the background while the player looks at the home
     void this.turboCame.then(() => {
       preload("win", 3);
@@ -780,7 +755,7 @@ class Home implements Scene {
       // the day's wheel from the top, and nothing opens by itself
       this.introTried = this.visited = true;
       this.scroll.y = this.scroll.v = 0;
-      this.night?.jump(0);
+      this.room.night?.jump(0);
       return;
     }
     // the last day of the withdrawal window: after the tutorial, a deck or the three chests, never over a spin
@@ -801,8 +776,8 @@ class Home implements Scene {
       // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
       // (?auto=room: through the door into the secret room, which spins by itself the same way)
       const auto = dev("auto");
-      const toRoom = (): void => void (this.now.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
-      if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
+      const toRoom = (): void => void (this.now.busy || !this.room.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.room.openRoom());
+      if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.room.maybeNight().then(toRoom));
       else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
     }
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
@@ -822,7 +797,7 @@ class Home implements Scene {
         if (streakGift()) this.askGift();
         if (h) void this.resumeDeck(h.prize);
         // (at the room's door too it waits: the new page stands at the day's wheel)
-        else if (!this.now.taken() && this.quiet() && (!this.night || this.night.atDay)) startOver(cameBack);
+        else if (!this.now.taken() && this.quiet() && (!this.room.night || this.room.night.atDay)) startOver(cameBack);
       });
     };
     let cameBack = -Infinity;
@@ -839,10 +814,10 @@ class Home implements Scene {
     probeHook("homeEntrance", () => ({ wheel: this.wheelHolder.scale.x, aura: this.bd.aura }));
     probeHook("spinShow", () => this.spinShow());
     // the checks: the slide's place; `homeSlideTo(1)` goes to the night, `({ hold: 0.5 })` stops half way, `({ hold: null })` lets go
-    probeHook("homeSlide", () => this.night?.state() ?? { p: 0, slide: 0, locked: true });
+    probeHook("homeSlide", () => this.room.night?.state() ?? { p: 0, slide: 0, locked: true });
     probeHook("homeKeys", (n: number) => demoKeys(n));
     probeHook("homeSlideTo", (a: unknown) => {
-      const n = this.night;
+      const n = this.room.night;
       if (!n) return;
       if (typeof a === "number") void n.goTo(a ? 1 : 0);
       else n.hold((a as { hold: number | null }).hold);
@@ -852,18 +827,12 @@ class Home implements Scene {
     if (this.visited) {
       back();
       // back from the room: the door stands on its slide and greets the player (never on return from the profile)
-      if (this.fromRoom) {
-        this.fromRoom = false;
-        this.night?.afterRoom();
+      if (this.room.fromRoom) {
+        this.room.fromRoom = false;
+        this.room.night?.afterRoom();
       }
     }
     this.visited = true;
-  }
-
-  /** the swipe's listener on the canvas (it is made when the night is built, or at once if it is already) */
-  private listenNight(): void {
-    this.nightStop?.();
-    this.nightStop = this.night ? this.night.listen(app.canvas as HTMLCanvasElement) : null;
   }
 
   /** The checks (tests/e2e/discount.spec.ts): where the home's parts are on the screen, as rectangles round what is drawn
@@ -878,7 +847,7 @@ class Home implements Scene {
       return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
     };
     const r = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
-    const n = this.night ? this.night.rects() : null;
+    const n = this.room.night ? this.room.night.rects() : null;
     const rim = RO * this.wheel.root.scale.x;
     const tag = tagEnds(this.badge.badgeTag.scale.x, this.badge.tagW), wt = this.badge.badgeInner.worldTransform;
     // the round ends: circles under the ticket's turn and squash (half extents r·|(a, c)| and r·|(b, d)|)
@@ -889,7 +858,7 @@ class Home implements Scene {
       ticket: box(bodyOutline().map((p) => this.badge.badgeInner.toGlobal(p))),
       tag: box(ends.flatMap((p) => [{ x: p.x - rx, y: p.y - ry }, { x: p.x + rx, y: p.y + ry }])),
       keyTag: n && r(n.keyTag),
-      tab: this.edgeTab.visible ? r(this.edgeTab.body()) : null,
+      tab: this.room.edgeTab.visible ? r(this.room.edgeTab.body()) : null,
       doorLock: n ? n.lock : null,
       wheel: { x: this.wheel.root.x - rim, y: this.wheel.root.y + this.page.y - rim, w: rim * 2, h: rim * 2 },
       cards: box(this.games.children.flatMap((c) => {
@@ -983,8 +952,8 @@ class Home implements Scene {
     tl.to(this.bd, { aura: 1, duration: time.long2, ease: ease.out }, E.aura.at);
     tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.badge.at);
     if (dev("slide") !== "night") {
-      this.tabEnter.k = 0;
-      tl.to(this.tabEnter, { k: 1, duration: time.long2, ease: ease.pop }, E.wheel.at);
+      this.room.tabEnter.k = 0;
+      tl.to(this.room.tabEnter, { k: 1, duration: time.long2, ease: ease.pop }, E.wheel.at);
     }
     tl.from(this.offer, { y: this.offer.y + E.offer.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.offer.at);
     this.games.children.forEach((c, i) => tl.from(c, { y: c.y + E.cards.rise, alpha: 0, duration: time.long2, ease: ease.pop }, E.cards.at + i * E.cards.step));
@@ -1013,7 +982,7 @@ class Home implements Scene {
   async enterGame(): Promise<void> {
     if (this.now.mode === "game" || this.now.busy) return;
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
-    if (this.night && !this.night.atDay) await this.night.goTo(0);
+    if (this.room.night && !this.room.night.atDay) await this.room.night.goTo(0);
     if ((this.now.mode as Mode) === "game" || this.now.busy) return;
     // the camera never waits for the turbo: while it is not in, the first press makes it (`turboReady`)
     if (turboPiece()) this.readyGame();
@@ -1331,80 +1300,6 @@ class Home implements Scene {
     void this.spin();
   }
 
-  // ------------------------------------------------------------------ the secret room: the second slide
-  /** Tap on the right-edge tab: slides straight to the door, or loads NightSlide immediately if tapped before it finished. */
-  private async tapEdgeTab(): Promise<void> {
-    if (this.night) {
-      void this.night.goTo(1);
-      return;
-    }
-    if (this.tabPending) return;
-    this.tabPending = true;
-    try {
-      const n = await this.maybeNight(true);
-      if (n && this.now.here() && this.now.mode === "home" && !this.now.busy && !this.now.intro) void n.goTo(1);
-    } finally {
-      this.tabPending = false;
-    }
-  }
-
-  /** The night slide (the secret room's door, a swipe from the day wheel; owner 2026-12-19) is there from the start, locked for
-   *  a newbie (owner 2026-12-15: two newbies took a room that came only with the first key for a fault). The «room found» mark
-   *  is written as before: once there is a key. Its promise is the slide's arrival (the tutorial's last step lights it). */
-  private maybeNight(urgent = false): Promise<NightSlide | null> {
-    this.nightDue = true;
-    if (urgent) {
-      this.nightUrgent = true;
-      this.nightBuildWake?.();
-    }
-    if (this.night) {
-      this.night.syncKeys();
-      markFound();
-      return Promise.resolve(this.night);
-    }
-    if (this.nightLoading) return this.nightLoad ?? Promise.resolve(null);
-    this.nightLoading = true;
-    this.nightLoad = Promise.all([acquire("room", "home", undefined, true), acquire("night", "home"), acquire("portal", "home")]).then(async () => {
-      markFound();
-      // built a moment after the home, not on its first frames: the wheel's pictures are baked then (skipped on an explicit tap); and never
-      // under another scene: a player quick to enter «Сапёр» had it built under its «КАК ИГРАТЬ» (CI 2026-12-23)
-      if (!this.nightUrgent) {
-        await new Promise<void>((r) => {
-          const call = gsap.delayedCall(slideLook.swipe.build, () => {
-            if (this.now.here() && !navBusy()) this.nightBuildWake?.();
-            else call.restart(true);
-          });
-          this.nightBuildWake = () => {
-            call.kill();
-            this.nightBuildWake = null;
-            r();
-          };
-        });
-      }
-      const n = new NightSlide({
-        day: { wheel: this.wheel, ticket: this.badge.badgeBox, lamps: this.tick.tickLampsOn },
-        fx: this.fx,
-        pageY: () => this.page.y,
-        scrolled: () => this.scroll.dragging,
-        can: () => this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible && !this.now.win && !this.now.chestOpen && !this.now.resuming && !navBusy(),
-        lit: () => !!this.now.intro,
-        hold: (on) => (this.page.interactiveChildren = !on),
-        enter: () => void this.openRoom(),
-        noKey: () => this.noKey(),
-      }, this.edgeTab);
-      this.night = n;
-      this.edgeLayer.visible = false;
-      this.root.addChildAt(n.sky, this.root.getChildIndex(this.bd) + 1);
-      this.page.addChildAt(n.below, this.page.getChildIndex(this.wheelHolder) + 1);
-      this.page.addChildAt(n.above, this.page.getChildIndex(this.badge) + 1);
-      if (this.slideFrame) n.layout(this.slideFrame);
-      if (dev("slide") === "night") n.jump(1);
-      if (this.entered && !this.covered) this.listenNight();
-      return n;
-    });
-    return this.nightLoad;
-  }
-
   // ------------------------------------------------------------------ the last day of the withdrawal window
   private askCall: gsap.core.Tween | null = null;
   /** The window's days are over and its sheet was not shown yet: «21 ДЕНЬ ПРОШЁЛ» opens once the home is free (no tutorial,
@@ -1448,34 +1343,25 @@ class Home implements Scene {
     this.now.intro = new Intro({
       parent: this.root,
       wheel: () => this.wheelSpot(lit, W.padWheel, W.pad),
-      night: async () => (void this.maybeNight(), true),
+      night: async () => (void this.room.maybeNight(), true),
       nightSpot: () => {
-        const spots = this.night ? this.night.spots() : this.tabSpots();
+        const spots = this.room.night ? this.room.night.spots() : this.room.tabSpots();
         return spots.length ? spots.map((r) => lit.box(r, W.padTab)) : null;
       },
       toDoor: async () => {
-        const n = await this.maybeNight(true);
+        const n = await this.room.maybeNight(true);
         if (!n || !this.now.here()) return false;
         await n.goTo(1);
         return true;
       },
-      doorSpot: () => (this.night ? [lit.arch(this.night.doorSpot(), W.padDoor)] : null),
+      doorSpot: () => (this.room.night ? [lit.arch(this.room.night.doorSpot(), W.padDoor)] : null),
       closed: () => {
         this.now.intro = null;
         // the player starts at the wheel
-        if (this.night && !this.night.atDay) void this.night.goTo(0);
+        if (this.room.night && !this.room.night.atDay) void this.room.night.goTo(0);
       },
     });
     this.now.intro.open();
-  }
-
-  /** the visible part of the edge tab on screen before NightSlide takes it over */
-  private tabSpots(): { x: number; y: number; w: number; h: number }[] {
-    const f = this.slideFrame, t = this.edgeTab;
-    if (!f || !t.visible) return [];
-    const b = t.body(), edge = t.edge;
-    const x = Math.max(0, Math.min(b.x, edge)), r = Math.min(f.W, Math.max(b.right, edge));
-    return [{ x, y: b.y, w: Math.max(0, r - x), h: b.height }];
   }
 
   /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled) */
@@ -1485,46 +1371,10 @@ class Home implements Scene {
     return [lit.ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), lit.box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
   }
 
-  /** The way into the room, the tap on the door with a key: the
-   *  key flies to its lock, the lock opens, the leaves open, the blue tunnel carries the player in (fx/portal.ts). */
-  private async openRoom(): Promise<void> {
-    const n = this.night;
-    if (!n || this.now.busy || this.now.mode !== "home") return;
-    this.now.busy = true;
-    let way: Way | null = null;
-    try {
-      void ready("room", { portal: true });
-      const spot = n.openDoor();
-      try {
-        way = await (await import("../fx/portal")).enterRoom(spot, this.L);
-      } catch (e) {
-        // the way's pictures did not come: the door stands again
-        n.closeDoor();
-        throw e;
-      }
-      this.fromRoom = true;
-      await go("room", { portal: true }, way);
-    } finally {
-      // the room failed to build, or the navigation refused: the door stands again, nothing is left hanging
-      if (this.now.here()) this.fromRoom = false;
-      way?.cancel();
-      this.now.busy = false;
-    }
-  }
-
-  /** The tap on the locked door (it has knocked): «НУЖЕН КЛЮЧ» says how a key is got (a video sold in the chest);
-   *  once the room is known, it shows what it gives, and the way there leads through the game's wheel. */
-  private async noKey(): Promise<void> {
-    if (this.now.busy || this.now.mode !== "home") return;
-    if (!roomKnown()) return openNoKey();
-    if (await openRoomLure()) await this.enterGame();
-  }
-
   leave(): void {
     for (const s of this.stops) s();
     this.stops = [];
-    this.nightStop?.();
-    this.nightStop = null;
+    this.room.leave();
     this.bd.sleeping = true; // the game over the home does not pay for its lights
     this.covered = true;
     if (streakGift()) giftAway();
@@ -1535,9 +1385,7 @@ class Home implements Scene {
     this.layoutStop?.();
     this.stopPractice?.();
     this.loops.forEach((l) => l.kill());
-    gsap.killTweensOf(this.tabEnter);
-    this.nightBuildWake?.();
-    this.night?.dispose();
+    this.room.dispose();
     this.now.intro?.dispose();
     this.swipeHint.dispose();
     this.tapMade?.dispose();
