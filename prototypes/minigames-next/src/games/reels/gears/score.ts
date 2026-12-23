@@ -3,11 +3,11 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { clamp01, lerp, outBack, outCubic } from "../../../fx/curves";
+import { approach, clamp01, lerp, outBack, outCubic } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
 
 const S = gearsLook.score, D = gearsLook.last.digits, W = reelsLook.stage.w, TEN = 10;
-interface Pop { box: Container; t: number; x: number; y: number; k: number; turn: number }
+interface Pop { box: Container; t: number; x: number; y: number; k: number; turn: number; push: number; up: number }
 
 export class Scores extends Container {
   private readonly pops: Pop[] = [];
@@ -21,7 +21,7 @@ export class Scores extends Container {
       pct.x = all / 2 - c / 2;
       box.addChild(plus, pct, num);
       box.visible = false;
-      this.pops.push({ box, t: -1, x: 0, y: 0, k: 1, turn: 0 });
+      this.pops.push({ box, t: -1, x: 0, y: 0, k: 1, turn: 0, push: 0, up: 0 });
       this.addChild(box);
     }
   }
@@ -35,10 +35,30 @@ export class Scores extends Container {
   leap(i: number, x: number, y: number, u: number, roof: number): void {
     const p = this.pops[i % this.pops.length];
     p.t = 0;
-    p.x = Math.max(S.edge, Math.min(W - S.edge, x));
+    p.x = Math.max(S.edge, Math.min(W - S.edge, x + (x < W / 2 ? S.aside : -S.aside)));
     p.y = Math.max(roof + S.roof + S.rise, y - S.up);
+    p.push = p.up = 0;
     p.k = lerp(S.k[0], S.k[1], u);
     p.turn = (i % 2 ? 1 : -1) * S.tilt;
+    this.part(i, roof);
+  }
+  /** those that stand in the way of the new one go up over it, the newest first */
+  private part(i: number, roof: number): void {
+    for (let a = i - 1; a >= 0; a--) {
+      const old = this.pops[a];
+      if (old.t < 0) continue;
+      for (let b = i; b > a; b--) {
+        const n = this.pops[b], tall = S.h * Math.max(n.k, S.k[0]) * 1.2; // not-look: with the air between two of them
+        if (n.t < 0 || Math.abs(n.x - old.x) > S.w || Math.abs(n.y - n.push - (old.y - old.push)) > tall) continue;
+        old.push = old.y - (n.y - n.push - tall);
+      }
+      // there is no more room over it
+      if (old.y - old.push < roof + S.roof + S.rise) old.t = Math.max(old.t, S.s - S.fade);
+    }
+  }
+  /** the plate is coming: they make room for it */
+  hurry(): void {
+    for (const p of this.pops) if (p.t >= 0) p.t = Math.max(p.t, S.s - S.fade - S.last);
   }
   step(dt: number): void {
     for (let i = 0; i < this.pops.length; i++) {
@@ -48,7 +68,8 @@ export class Scores extends Container {
       const { box } = p, out = clamp01((S.s - p.t) / S.fade);
       box.visible = p.t < S.s;
       if (!box.visible) p.t = -1;
-      box.position.set(p.x, p.y - S.rise * outCubic(p.t / S.s));
+      p.up = approach(p.up, p.push, S.push, dt);
+      box.position.set(p.x, p.y - p.up - S.rise * outCubic(p.t / S.s));
       box.scale.set(p.k * lerp(S.from, 1, outBack(p.t / S.inS, S.over)) * lerp(0.6, 1, out)); // not-look: it shrinks a little as it goes
       box.rotation = p.turn * outCubic(p.t / S.inS);
       box.alpha = out;

@@ -37,7 +37,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
   rl_video: [260, 255], rl_tag: [251, 260], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_ct_gear0: [285, 285], rl_ct_gear1: [285, 285], rl_ct_ring: [1010, 1010], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [185, 243],
+  rl_ct_gear0: [285, 285], rl_ct_gear1: [283, 326], rl_ct_ring: [1010, 1010], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300], rl_ct_plate: [1100, 306],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -123,7 +123,6 @@ export const reelsLook = {
     tap: { y: 12, s: 0.18, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
     hit: { back: 5, backS: 0.24, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 2, turnS: 1.2, flash: 1, flashS: 0.8 },
     showS: 0.3, from: 0.4, hideS: 0.15, stageHold: 0.5, peakHold: 0.72, rowHold: 1.05, blink: 0.08,
-    hand: { k: 1, ax: 0.09, ay: 0.06, x: 740, y: 260, toX: 620, toY: 120, inS: 0.2, press: 0.82, pressS: 0.07, upS: 0.14, awayX: 680, awayY: 190, awayS: 0.16, pokeX: 612 },
   },
   arch: {
     counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.45, dropGap: 0.1, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
@@ -180,7 +179,7 @@ export const reelsLook = {
   },
   /** «Лови шестерёнки»: eight gears jump out of the machine, three seconds to tap them; each makes a prize of the next spin more likely (how it
    *  looks: design/parts/reelsGears.ts). `fly`: the counter, where a caught one goes */
-  catch: { n: 8, percent: 5, ready: 1.3, time: 3, clockK: 12, over: 60, fly: { x: 585, y: 270 } },
+  catch: { n: 8, percent: 5, ready: 1.5, time: 3, clockK: 12, over: 60, fly: { x: 585, y: 270 } },
   /** sparks: the glow thrown about (units a second), the coins of a big win */
   spark: { art: "rl_glow", unit: 128, sizeMin: 0.6, sizeMax: 1.3, lifeMin: 0.4, lifeMax: 0.8, g: 160, lift: 0.6, fade: 3, drag: 1.6 },
   coins: { n: 46, k: 114, sizeMin: 0.5, sizeMax: 1.25, side: 60, vxMin: 80, vxMax: 560, vyMin: 1500, vyMax: 2500, g: 2100, flipMin: 9, flipMax: 16, life: 2.6, up: 330, fade: 4 },

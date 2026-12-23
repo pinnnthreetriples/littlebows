@@ -1,17 +1,35 @@
-// The painted plate of «Лови шестерёнки»: jewelled wheels turn behind it, it is thrown at the glass from above, squashes and rings out. The
+// The painted plate of «Лови шестерёнки»: gold wheels turn behind it, a light runs round its rim, it is thrown at the glass from above, squashes and rings out. The
 // first one says the rule and flies away into the arch; the last one carries the sum (last.ts). Every move is a function of its time.
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, flash, inCubic, lerp, ring } from "../../../fx/curves";
-import { middle, spr, whiteLight } from "../parts";
+import { middle, spr, whiteLight, word } from "../parts";
 
 const P = gearsLook.plate, M = P.lamps, G = gearsLook.gear;
 
+/** a word or two on the enamel, one over the other: as big as it lets them (a dash does not end a line) */
+function engrave(c: Container, text: string): void {
+  const T = P.title, cut = text.lastIndexOf(" "), lines = cut < 0 ? [text] : [text.slice(0, cut).replace(/ —$/, ""), text.slice(cut + 1)];
+  lines.forEach((line, i) => {
+    const w = word(line, "big", 0, T.grown);
+    w.scale.set(Math.min(lines.length > 1 ? T.k : T.one, T.w / w.wide));
+    w.y = lines.length > 1 ? T.y[i] : T.oneY;
+    c.addChild(w);
+  });
+}
+/** the plate alone with its words, `k` of its size */
+export function plaque(text: string, k: number): Container {
+  const c = new Container({ label: "plaque" });
+  c.addChild(spr(P.art as ArtName));
+  engrave(c, text);
+  c.scale.set(k);
+  return c;
+}
+
 export class Plate extends Container {
   private readonly wheels: Sprite[] = [];
-  /** the lamps on its rim, for the layer of the lights */
+  /** the light on its rim, for the layer of the lights */
   readonly lights = new Container({ label: "plateLights" });
   private readonly lamps: Sprite[] = [];
   private clock = 0;
@@ -25,9 +43,8 @@ export class Plate extends Container {
       this.addChild(w);
     }
     const face = spr(P.art as ArtName);
-    face.anchor.y = P.ay;
     this.addChild(face);
-    for (const [x, y] of bigLook.plate.lamps.at)
+    for (const [x, y] of M.at)
       for (const k of [M.halo, M.k]) {
         const s = middle(whiteLight(), x, y, k);
         s.tint = k === M.k ? gearsLook.colors.warm : gearsLook.colors.gold;
@@ -37,7 +54,11 @@ export class Plate extends Container {
       }
     this.visible = this.lights.visible = false;
   }
-  /** its lamps run round it and follow it wherever it goes; called when it stands where it is to stand */
+  /** its two words, one over the other: as big as the enamel lets them */
+  title(text: string): void {
+    engrave(this, text);
+  }
+  /** its light runs round it and follows it wherever it goes; called when it stands where it is to stand */
   glow(dt: number, bright: number): void {
     const { lights } = this;
     this.clock += dt * M.hz;

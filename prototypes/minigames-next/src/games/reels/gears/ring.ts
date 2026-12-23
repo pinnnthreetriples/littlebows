@@ -76,8 +76,8 @@ export class ClockRing {
     this.body.scale.set(k);
     this.lights.scale.set(k);
     this.rim.scale.set(this.k);
-    this.rim.rotation += dt * (R.turn + R.hot * hot);
-    if (this.t < R.inS) this.rim.rotation = R.turnIn * (1 - outCubic(this.t / R.inS));
+    // it turns in to its place as a dial does and stands there
+    this.rim.rotation = R.turnIn * (1 - outCubic(this.t / R.inS));
     this.rim.tint = mixTint(R.tint, R.bright, Math.max(hot, this.gone >= 0 ? 1 : 0));
     this.body.alpha = R.a * a;
     this.lights.alpha = a;

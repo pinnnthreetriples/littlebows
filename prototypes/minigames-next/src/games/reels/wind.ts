@@ -8,11 +8,12 @@ import type { ArtName } from "../../design/art";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { ease } from "../../design/tokens";
 import { approach } from "../../fx/curves";
-import type { TextRole } from "../../design/type-set";
 import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
+import { Hand } from "./gears/hand";
+import { plaque } from "./gears/plate";
 import { bake, middle, round, spr, word } from "./parts";
 import type { Reel } from "./reel";
 import { WindFx } from "./windFx";
@@ -99,10 +100,9 @@ export class Wind {
   private readonly glow: Sprite;
   private readonly streaks: Sprite[];
   private readonly plates = {} as Record<Plate, Container>;
-  private readonly hand: Sprite;
+  private readonly hand = new Hand();
   private mid = 0;
   private tall = 0;
-  private pokes: gsap.core.Timeline | null = null;
   private readonly fx: WindFx;
   /** how fast the gear ring is turning towards its place */
   private spin = 0;
@@ -128,9 +128,6 @@ export class Wind {
       return s;
     });
     h.lights.addChild(...this.streaks);
-    this.hand = spr("rl_ct_glove", 0, 0, W.hand.k);
-    this.hand.anchor.set(W.hand.ax, W.hand.ay);
-    this.hand.visible = false;
     this.fx = new WindFx(h);
     h.over.addChild(this.words);
     this.words.eventMode = "none";
@@ -142,23 +139,23 @@ export class Wind {
   }
   /** its words, made ahead one a step */
   steps(): (() => void)[] {
-    const make = (k: Plate, text: string, role: TextRole) => () => {
-      const P = PLATES[k], c = new Container({ label: k }), face = spr(gearsLook.wind.art as ArtName, 0, 0, P.k), t = word(text, role, P.w);
-      if (k === "peak") return this.fx.dress(t);
-      c.addChild(face, t);
+    const make = (k: Exclude<Plate, "peak">, text: string) => () => {
+      const c = new Container({ label: k });
+      if (k === "lasts") c.addChild(spr(gearsLook.wind.art as ArtName, 0, 0, PLATES[k].k), word(text, "head", PLATES[k].w));
+      else c.addChild(plaque(text, PLATES[k].k));
       c.visible = false;
       this.words.addChild(c);
       this.plates[k] = c;
       this.seat(k);
     };
     return [
-      make("hint", words.windHint, "head"), make("more", words.windMore, "btn"), make("go", words.windGo, "btn"), make("peak", words.windFull, "big"),
-      () => void this.words.addChild(this.fx.peak), make("lasts", words.windRow, "head"),
+      make("hint", words.windHint), make("more", words.windMore), make("go", words.windGo), () => this.fx.dress(words.windFull),
+      () => void this.words.addChild(this.fx.peak), make("lasts", words.windRow),
       () => void this.words.addChild(this.hand),
     ];
   }
   private seat(k: Plate): void {
-    this.plates[k]?.position.set(STAGE / 2, this.mid + this.tall * PLATES[k].y);
+    this.plates[k]?.position.set(STAGE / 2, this.mid + this.tall * PLATES[k].y + PLATES[k].dy);
   }
   /** the reels' field: its top and height, units */
   place(top: number, tall: number): void {
@@ -295,7 +292,7 @@ export class Wind {
       this.fx.strike(row && this.fulls === 1 ? W.rowHold : W.peakHold);
       if (row && !this.told) {
         this.told = true;
-        acts.call(gearsLook.wind.lastsAt, () => this.show("lasts", W.rowHold - gearsLook.wind.lastsAt));
+        acts.call(gearsLook.wind.lastsAt, () => this.show("lasts", W.rowHold - gearsLook.wind.lastsAt, gearsLook.wind.lastsFrom));
       }
       acts.fromTo(desk.gem.scale, { x: up, y: up }, { ...ONE, duration: H.upS, ease: ease.popStrong, overwrite: true });
       acts.fromTo(desk.arrow.scale, { x: k * up, y: k * up }, { x: k, y: k, duration: H.upS, ease: ease.popStrong, overwrite: true });
@@ -315,6 +312,7 @@ export class Wind {
     if (this.on) this.turn(dt);
     this.wheel(dt);
     this.light(dt);
+    this.point(dt);
     this.fx.step(dt, this.level, this.on && !this.quick, this.on && !this.quick && !this.locked, this.on && this.full);
   }
   private turn(dt: number): void {
@@ -423,22 +421,17 @@ export class Wind {
     this.hinting = true;
     this.hints++;
     this.show("hint");
-    const H = W.hand, c = this.hand;
-    c.visible = true;
-    c.position.set(H.x, this.mid + H.y);
-    c.scale.set(H.k);
-    this.pokes = this.h.acts.line({ repeat: -1 })
-      .to(c, { x: H.toX, y: this.mid + H.toY, duration: H.inS, ease: ease.out })
-      .to(c.scale, { x: H.k * H.press, y: H.k * H.press, duration: H.pressS })
-      .add(() => this.fx.tap(H.pokeX, this.mid + H.toY, true))
-      .to(c.scale, { x: H.k, y: H.k, duration: H.upS })
-      .to(c, { x: H.awayX, y: this.mid + H.awayY, duration: H.awayS, ease: ease.inOut });
+    this.hand.show();
+  }
+  /** the glove pokes at the reels: a gear bites under its finger as it will under the player's */
+  private point(dt: number): void {
+    const P = gearsLook.wind.point, x = STAGE / 2 + P.x, y = this.mid + P.y;
+    if (this.hand.step(dt, x, y)) this.fx.tap(x, y, true);
   }
   private hintOff(): void {
     if (!this.hinting) return;
     this.hinting = false;
     this.hide("hint");
-    this.pokes?.kill();
-    this.hand.visible = false;
+    this.hand.hide();
   }
 }

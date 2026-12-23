@@ -3,6 +3,7 @@
 // second is quicker and hotter; then the sum stands in light and goes into the emerald. All of it is built ahead (gears/).
 import { Container, type FederatedPointerEvent, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
+import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { bell, clamp01, inCubic, lerp, outBack, outQuad, smooth } from "../../fx/curves";
@@ -12,6 +13,7 @@ import type { Glyph } from "./counter";
 import { GAITS, keepApart, type Runner, run, runner, setOff } from "./gearRun";
 import { Blows, drawIn, throwBits, throwCoins, throwLights } from "./gears/blow";
 import { Cog } from "./gears/cog";
+import { Hand } from "./gears/hand";
 import { Last } from "./gears/last";
 import { Plate, Wave, type Waved } from "./gears/plate";
 import { ClockRing } from "./gears/ring";
@@ -20,8 +22,8 @@ import { middle, spr, word } from "./parts";
 
 const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.plate, H = L.hot, W = reelsLook.stage.w, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
 type Phase = "off" | "start" | "go" | "end";
-/** a gear: in the machine, out, caught, its light on the way to the counter, fallen, the last one rolling away */
-type Where = "in" | "out" | "caught" | "comet" | "fallen" | "rolls" | "gone";
+/** a gear: in the machine, out, caught (its light is on the way to the counter), fallen, the last one rolling away */
+type Where = "in" | "out" | "comet" | "fallen" | "rolls" | "gone";
 interface Gear { cog: Cog; streak: Sprite; head: Sprite; run: Runner; sx: number; sy: number; at: number; t: number; where: Where; way: number; nth: number; owed: number }
 
 export interface CatchHost {
@@ -46,11 +48,18 @@ export class Catch {
   private readonly gleams = new Container({ label: "catchGleams" });
   private readonly blows = new Blows();
   private readonly wave = new Wave();
+  /** how big the gears are on this field */
+  private size = 1;
   /** the light the emerald draws in before it bursts */
   private readonly gem = [spr("rl_glow"), spr("rl_vd_burst")] as const;
   private ring!: ClockRing;
   private scores!: Scores;
+  /** the glove shows how, if nobody has caught any for a while; the gear it follows */
+  private readonly hand = new Hand();
+  private aim: Gear | null = null;
   private intro!: Plate;
+  /** the ribbon with the rule under it */
+  private readonly rule = new Container({ label: "rule" });
   private readonly last: Last;
   private readonly gears: Gear[] = [];
   private readonly runs: Runner[] = [];
@@ -76,7 +85,7 @@ export class Catch {
     this.night.anchor.set(0);
     this.night.tint = L.colors.night;
     this.night.eventMode = "static";
-    this.last = new Last({ sparks: h.sparks, coins: h.coins, blows: this.blows, shake: h.shake, lamps: h.blaze, wave: (x, y, k) => this.wave.hit(h.cells(), x, y, k), gem: () => this.taken() });
+    this.last = new Last({ sparks: h.sparks, coins: h.coins, blows: this.blows, shake: h.shake, lamps: h.blaze, wave: (x, y, k) => this.wave.hit(h.cells(), x, y, k), gem: () => this.taken(), whole: () => this.whole() });
     this.veil.addChild(this.night);
     this.glows.eventMode = this.over.eventMode = this.last.body.eventMode = "none";
     this.glows.addChild(this.last.rays);
@@ -106,13 +115,15 @@ export class Catch {
       () => {
         this.scores = new Scores(C.n, C.percent);
         this.scores.eventMode = "none";
-        this.root.addChild(this.scores, this.last.body);
+        this.root.addChild(this.scores, this.hand, this.last.body);
       },
       () => {
-        const c = (this.intro = new Plate("intro")), a = word(words.catchTitle, "big", P.w), b = word(words.catchRule, "head", P.w);
-        a.y = P.titleY;
-        b.y = P.ruleY;
-        c.addChild(a, b);
+        const c = (this.intro = new Plate("intro")), R = this.rule, b = word(words.catchRule, "head", P.rule.w);
+        b.y = P.rule.wordY;
+        R.addChild(spr(L.last.ribbon.art as ArtName, 0, 0, P.rule.face), b);
+        // the rule drops out from behind the plate
+        c.addChildAt(R, 0);
+        c.title(words.catchTitle);
         c.eventMode = "none";
         this.root.addChild(c);
         this.over.addChildAt(c.lights, 0);
@@ -140,6 +151,7 @@ export class Catch {
     this.low = desk + C.over;
     this.bottom = end;
     this.gemY = desk + GEM.y * DK;
+    this.size = lerp(G.short.least, 1, clamp01((this.low - top) / G.short.tall));
     for (const s of this.gem) s.position.set(GEM.x * DK, this.gemY);
     this.night.position.set(0, top - up);
     this.night.setSize(W, end - top + up);
@@ -160,6 +172,8 @@ export class Catch {
     this.said = this.slammed = false;
     this.lit = C.clockK;
     this.last.hide();
+    this.hand.drop();
+    this.aim = null;
     this.scores.clear();
     this.blows.clear();
     this.ring.hide();
@@ -187,7 +201,13 @@ export class Catch {
   }
   /** the promise in the counter */
   private tell(n: number): void {
-    this.h.say(n === C.n ? ["1", "0", "0", "%"] : ["+", ...String(n * C.percent), "%"]);
+    this.h.say(["+", ...String(n * C.percent), "%"]);
+  }
+  /** all eight: the plate and the counter leap to the whole together */
+  private whole(): void {
+    this.h.say(["1", "0", "0", "%"]);
+    this.h.punch();
+    this.blows.hit(C.fly.x, C.fly.y, T.land.flash, T.land.flash * 2);
   }
   private touch(e: FederatedPointerEvent): void {
     if (this.phase !== "go") return;
@@ -199,23 +219,22 @@ export class Catch {
       if (d < near) [best, near] = [o, d];
     }
     if (best) this.take(best);
-    else throwLights(this.h.sparks, p.x, p.y, 2);
+    else throwLights(this.h.sparks, p.x, p.y, T.miss);
   }
+  /** it bursts under the finger, in the same frame; its light leaves at once and the wheel goes out white in the blow */
   private take(o: Gear): void {
-    o.where = "caught";
     o.nth = ++this.caught;
     o.sx = o.run.x;
     o.sy = o.run.y;
     o.t = 0;
     this.loose[this.gears.indexOf(o)] = false;
-    haptic("land");
+    this.hand.hide();
+    this.pop(o);
   }
-  /** it bursts: the later a catch, the stronger */
+  /** the later a catch, the stronger */
   private pop(o: Gear): void {
     const { sparks, coins } = this.h, u = (o.nth - 1) / (C.n - 1), x = o.sx, y = o.sy;
     o.where = "comet";
-    o.t = 0;
-    o.cog.hide();
     this.blows.hit(x, y, lerp(T.flash[0], T.flash[1], u), lerp(T.hoop[0], T.hoop[1], u));
     throwLights(sparks, x, y, lerp(T.streaks[0], T.streaks[1], u));
     throwCoins(coins, x, y, lerp(T.coins[0], T.coins[1], u));
@@ -260,6 +279,7 @@ export class Catch {
     });
     if (!n) this.gears[C.n - 1].where = "rolls";
     this.ring.close();
+    this.scores.hurry();
     this.h.lamps(n === C.n ? C.clockK : 0);
     if (n) this.h.blaze(1);
     else haptic("error");
@@ -314,6 +334,7 @@ export class Catch {
     }
     if (t > from) this.intro.slam(t - from, P.from, P.fallS, dt);
     this.intro.position.set(W / 2, y);
+    this.rule.y = P.rule.y * outBack((t - P.hitAt - P.rule.at) / P.rule.s, P.rule.over);
     if (t >= P.hitAt && !this.slammed) {
       this.slammed = true;
       this.blows.hit(W / 2, y, P.flash, P.flash * 3);
@@ -375,11 +396,36 @@ export class Catch {
       haptic("tick");
     }
     keepApart(this.runs, this.loose, dt);
+    this.show(dt);
     if (t >= C.time) this.stop();
+  }
+  /** nobody has caught any yet: the glove comes over the nearest gear, goes with it and pokes at it */
+  private show(dt: number): void {
+    const { hand } = this, H = L.hand;
+    // a poke at one gear, the next at another
+    if (hand.poked) hand.hide();
+    if (!this.caught && this.t > H.late && !hand.shown && !hand.visible) {
+      let best = Infinity;
+      this.aim = null;
+      for (let i = 0; i < this.gears.length; i++) {
+        const o = this.gears[i], d = Math.hypot(o.run.x - W * H.home[0], o.run.y - lerp(this.top, this.low, H.home[1]));
+        if (o.where === "out" && d < best) [this.aim, best] = [o, d];
+      }
+      if (!this.aim) return;
+      hand.position.set(this.aim.run.x, this.aim.run.y);
+      hand.turn(this.aim.run.x > W * H.turn);
+      hand.show();
+    }
+    const { aim } = this;
+    if (!aim || !hand.visible && !hand.shown) return;
+    const k = 1 - Math.exp(-dt * H.follow), x = aim.where === "out" ? lerp(hand.x, aim.run.x, k) : hand.x, y = aim.where === "out" ? lerp(hand.y, aim.run.y, k) : hand.y;
+    if (hand.step(dt, x, y) && this.t > 0) throwLights(this.h.sparks, x, y, T.miss);
   }
   private close(dt: number): void {
     const { last, t } = this, out = clamp01((t - last.leave) / (last.whole - last.leave));
     this.ring.step(dt, 0, 0, 1);
+    this.hand.hide();
+    this.hand.step(dt, this.hand.x, this.hand.y);
     last.step(dt);
     this.night.alpha = L.night.a * (1 - smooth(0, 1, out));
     if (out < 1) return;
@@ -396,11 +442,7 @@ export class Catch {
     if (o.where === "in" || o.where === "gone") return;
     o.t += dt;
     if (o.where === "out") this.loosely(o, dt);
-    else if (o.where === "caught") {
-      const u = clamp01(o.t / T.swellS);
-      o.cog.pose(o.sx, o.sy, o.cog.near * lerp(1, T.swell, u), 0, 0, o.run.age, dt, u, false);
-      if (u >= 1) this.pop(o);
-    } else if (o.where === "comet") this.comet(o, dt);
+    else if (o.where === "comet") this.comet(o, dt);
     else if (o.where === "rolls" && o.t > L.sigh.roll.at) this.roll(o, dt);
     else this.fall(o, dt);
   }
@@ -411,14 +453,18 @@ export class Catch {
       throwLights(this.h.sparks, r.x, r.y + L.run.wall / 2, G.bounce.streaks);
       haptic("tick");
     }
-    cog.pose(r.x, r.y, cog.near * lerp(G.grow.from, 1, outBack(o.t / G.grow.s, G.grow.over)), r.vx, r.vy, o.t, dt * pace, 0, true);
+    cog.pose(r.x, r.y, cog.near * this.size * lerp(G.grow.from, 1, outBack(o.t / G.grow.s, G.grow.over)), r.vx, r.vy, o.t, dt * pace, 0, true);
   }
   /** its light flies to the counter on a bow, faster and faster */
   private comet(o: Gear, dt: number): void {
-    const M = T.comet, { streak, head } = o, u = clamp01((o.t - M.wait) / M.s), q = Math.pow(u, M.pow), a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q, on = o.t > M.wait;
-    const cx = o.sx + (o.sx < W / 2 ? -1 : 1) * M.side, cy = o.sy + M.down, x = a * o.sx + b * cx + c * C.fly.x, y = a * o.sy + b * cy + c * C.fly.y;
+    const M = T.comet, { streak, head } = o, long = Math.hypot(o.sx - C.fly.x, o.sy - C.fly.y), u = clamp01(o.t / lerp(M.s[0], M.s[1], long / M.far)), q = Math.pow(u, M.pow), a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q, fresh = clamp01(o.t / T.swellS);
+    if (fresh < 1) {
+      o.cog.pose(o.sx, o.sy, o.cog.near * this.size * lerp(1, T.swell, fresh), 0, 0, o.run.age, dt, 1, false);
+      o.cog.fade(1 - fresh * fresh);
+    } else o.cog.hide();
+    const cx = o.sx < W / 2 ? M.edge : W - M.edge, cy = lerp(o.sy, C.fly.y, M.bow), x = a * o.sx + b * cx + c * C.fly.x, y = a * o.sy + b * cy + c * C.fly.y;
     const vx = 2 * ((1 - q) * (cx - o.sx) + q * (C.fly.x - cx)), vy = 2 * ((1 - q) * (cy - o.sy) + q * (C.fly.y - cy));
-    head.visible = streak.visible = on;
+    head.visible = streak.visible = true;
     head.position.set(x, y);
     head.scale.set(lerp(M.head, M.headEnd, q));
     head.rotation += dt * 4;
@@ -426,7 +472,7 @@ export class Catch {
     streak.rotation = Math.atan2(vy, vx);
     streak.scale.set(M.long * clamp01(u * 3) * lerp(1, 0.6, q), M.wide * lerp(1, 0.6, q)); // not-look: a little less at its end
     o.owed += dt;
-    if (on && o.owed > M.spark) {
+    if (o.owed > M.spark) {
       o.owed = 0;
       fly(this.h.sparks, L.comet, x, y, 1);
     }
@@ -447,7 +493,7 @@ export class Catch {
   }
   /** nobody caught any: the last one hops away along the console */
   private roll(o: Gear, dt: number): void {
-    const F = L.sigh.roll, u = (o.t - F.at) / F.s, x = lerp(-L.run.wall, W + L.run.wall, u), off = (x - W / 2) / (W / 2), k = o.cog.near * F.k;
+    const F = L.sigh.roll, u = (o.t - F.at) / F.s, x = lerp(-L.run.wall, W + L.run.wall, u), off = (x - W / 2) / (W / 2), k = o.cog.near * this.size * F.k;
     o.cog.fade(1);
     o.cog.pose(x, this.low + F.y + F.bow * off * off - F.hop * Math.abs(Math.sin(u * Math.PI * F.hops)), k, 0, 0, 0, dt, 0, false);
     o.cog.box.rotation = u * W * 2 / (L.run.wall * F.k); // it turns as it rolls
@@ -457,8 +503,10 @@ export class Catch {
   }
   private fall(o: Gear, dt: number): void {
     const F = L.fall, up = clamp01(o.t / F.hopS), down = Math.max(0, o.t - F.hopS), y = o.sy - F.hop * outQuad(up) + (F.g * down * down) / 2;
-    o.cog.pose(o.sx + o.way * F.vx * o.t, y, o.cog.near, 0, F.g * down, o.run.age + o.t, dt, 0, false);
+    o.cog.pose(o.sx + o.way * F.vx * o.t, y, o.cog.near * this.size, 0, F.g * down, o.run.age + o.t, dt, 0, false);
     o.cog.fade(clamp01((this.bottom - y) / F.fadeY));
+    // its gleam lies with the lights: over the plate it falls behind
+    o.cog.over.visible = false;
     if (y < this.bottom || o.where === "rolls") return;
     o.where = "gone";
     o.cog.hide();

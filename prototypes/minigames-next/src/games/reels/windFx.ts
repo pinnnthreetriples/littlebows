@@ -32,7 +32,7 @@ const jewelTex = (tone: number): Texture => {
     round(c, r, r, r * 0.62, g); // not-look: the stone in its seat
   });
 };
-interface Stamp { box: Container; shades: Sprite[]; faces: Sprite[]; t: number; k: number; from: number }
+interface Stamp { box: Container; shade: Sprite; face: Sprite; t: number; k: number; from: number }
 interface Flyer { head: Sprite; trail: Sprite; x0: number; y0: number; cx: number; cy: number; x1: number; y1: number; t: number }
 interface Pop { glow: Sprite; star: Sprite; t: number }
 interface Cog { box: Container; wheel: Sprite; shade: Sprite; side: number; small: boolean }
@@ -96,8 +96,8 @@ export class WindFx {
     h.over.addChild(this.veil);
     // two cogs a side that mesh: a big gold one and a small copper one, each with its shadow
     for (let i = 0; i < 4; i++) { // not-look: two sides, two cogs
-      const side = i < 2 ? 1 : -1, small = i % 2 === 1, art = small ? "rl_ct_gear1" : "rl_ct_gear0", box = new Container({ label: "windCog" });
-      const shade = spr(art, F.cogs.dx, F.cogs.dy), wheel = spr(art);
+      const side = i < 2 ? 1 : -1, small = i % 2 === 1, box = new Container({ label: "windCog" });
+      const shade = spr("rl_ct_gear0", F.cogs.dx, F.cogs.dy), wheel = spr("rl_ct_gear0");
       shade.tint = F.cogs.shadow;
       shade.alpha = F.cogs.shadowA;
       box.addChild(shade, wheel);
@@ -123,18 +123,13 @@ export class WindFx {
     h.desk.addChild(this.crown);
     const stamps = new Container({ label: "windStamps" }), glows = new Container({ label: "windGlows" });
     for (let i = 0; i < S.n; i++) {
-      const box = new Container({ label: "windStamp" }), shades: Sprite[] = [], faces: Sprite[] = [];
-      for (const art of gearsLook.gear.art) {
-        const shade = spr(art, 0, S.shadowDy, S.shadowK), face = spr(art);
-        shade.tint = S.shadow;
-        shade.alpha = S.shadowA;
-        shades.push(shade);
-        faces.push(face);
-        box.addChild(shade, face);
-      }
+      const box = new Container({ label: "windStamp" }), shade = spr("rl_ct_gear0", 0, S.shadowDy, S.shadowK), face = spr("rl_ct_gear0");
+      shade.tint = S.shadow;
+      shade.alpha = S.shadowA;
+      box.addChild(shade, face);
       box.visible = false;
       stamps.addChild(box);
-      this.stamps.push({ box, shades, faces, t: -1, k: 1, from: 0 });
+      this.stamps.push({ box, shade, face, t: -1, k: 1, from: 0 });
     }
     for (let i = 0; i < F.fly.n; i++) {
       const trail = spr("rl_fm_streak"), head = spr("rl_vd_burst");
@@ -159,10 +154,10 @@ export class WindFx {
     this.peak.visible = false;
   }
   /** the plate of the full wind with its word */
-  dress(title: Container): void {
+  dress(title: string): void {
     const P = F.peak;
     this.plate = new Plate("peak");
-    this.plate.addChild(title);
+    this.plate.title(title);
     for (const r of this.rays) r.tint = P.raysTint;
     this.peak.addChild(...this.rays, this.plate, this.key);
     this.h.lights.addChild(this.plate.lights);
@@ -187,13 +182,12 @@ export class WindFx {
   // ---- what happens ----
   /** a finger: at (x, y) of the stage; `calm`: the theatre is wound to the top, only a small mark so the words stay readable */
   tap(x: number, y: number, calm = false, level = 0): void {
-    const S = F.stamp, s = this.stamps[this.stampAt++ % S.n], H = F.shard, tier = level >= W.stages[1] ? 2 : level >= W.stages[0] ? 1 : 0, royal = this.stampAt % 2;
+    const S = F.stamp, s = this.stamps[this.stampAt++ % S.n], H = F.shard, tier = level >= W.stages[1] ? 2 : level >= W.stages[0] ? 1 : 0;
     s.t = 0;
     s.k = calm ? S.small : S.k[tier];
     s.from = this.stampAt;
     s.box.position.set(x, y);
     s.box.visible = this.hot = true;
-    for (let i = 0; i < 2; i++) s.shades[i].visible = s.faces[i].visible = i === royal;
     this.blows.hit(x, y, calm ? S.flashSmall : S.flash * S.k[tier], calm ? S.flashSmall : S.hoop * S.k[tier]);
     if (!calm) throwLights(this.h.sparks, x, y, S.streaks);
     for (let i = 0, n = calm ? 0 : scaled(H.n); i < n; i++) {
@@ -300,7 +294,7 @@ export class WindFx {
       s.box.alpha = clamp((1 - u) / S.out);
       // a tooth further: it jumps past its place and catches
       const turn = s.from + S.bite * outBack(s.t / S.biteS, S.biteOver);
-      for (let k = 0; k < 2; k++) s.shades[k].rotation = s.faces[k].rotation = turn;
+      s.shade.rotation = s.face.rotation = turn;
     }
     return on;
   }
