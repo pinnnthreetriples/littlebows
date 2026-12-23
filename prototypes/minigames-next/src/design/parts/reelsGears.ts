@@ -1,6 +1,5 @@
 // The look of «Лови шестерёнки» (games/reels/catch.ts, games/reels/gears/): the clockwork bursts out of the emerald, eight jewelled gears fly
-// about, a fuse burns round a great ring, each catch is a blow, the sum of the percents stands in light. And the plates and the glove of
-// «Завод» (wind.ts, windFx.ts). Units of the stage 1170 wide, times in s, turns in rad.
+// about, a fuse burns round a great ring, each catch is a blow, the sum of the percents stands in light. Units of the stage 1170 wide, times in s, turns in rad.
 type Pair = readonly [number, number];
 
 export const gearsLook = {
@@ -103,33 +102,4 @@ export const gearsLook = {
   sigh: { at: 0.16, stay: 1.26, art: "rl_sc_btn2", k: 1.04, w: 860, y: 0.5, drop: 40, inS: 0.3, outS: 0.24, 
     /** it falls like the others, a little smaller, strikes the console's rim, springs off it and rolls to the farther side, `s` for the width of the stage */
     roll: { s: 0.86, y: -92, bow: 78, k: 0.72, smallS: 0.4, hop: 74, hops: 3, damp: 0.75, slow: 0.4, r: 96, calmS: 0.25, flash: 0.35, streaks: 7 } },
-
-  /** «Завод»: its words on violet enamel, the glove, what a tap does (windFx.ts) */
-  wind: {
-    art: "rl_sc_btn2",
-    /** where the glove points, from the middle of the field */
-    point: { x: 40, y: 40 },
-    /** a plate: how big, how far from the middle of the field it stands (a share of its height and units), the room for the word */
-    plates: { hint: { k: 0.72, y: 0.25, dy: 0 }, more: { k: 0.54, y: 0.29, dy: 0 }, go: { k: 0.62, y: 0.29, dy: 0 }, peak: { k: 1, y: -0.04, dy: 0 }, lasts: { k: 0.86, y: -0.04, dy: 236, w: 800, grown: 1.12 } },
-    /** in a row the ribbon drops out from under the plate once it has landed, s */
-    lastsAt: 0.26, lastsFrom: 0.82,
-    /** under the finger: a jewelled gear bites a tooth further, a flash, a hoop, small gears and stars thrown, lights with tails */
-    stamp: { n: 5, s: 0.42, k: [0.74, 0.86, 1] as readonly number[], small: 0.42, from: 0.55, over: 1.2, inS: 0.09, bite: 0.62, biteS: 0.17, biteOver: 2.6, shadow: 0x14032c, shadowA: 0.55, shadowDy: 20, shadowK: 1.04, out: 0.4,
-      flash: 0.62, hoop: 1.05, streaks: 5, flashSmall: 0.32 },
-    shard: { arts: ["rl_star", "rl_gear_g", "rl_star", "rl_gear_c"], n: 4, vMin: 480, vMax: 1050, sizeMin: 46, sizeMax: 84, lifeMin: 0.34, lifeMax: 0.6, g: 2500, drag: 1.4, spin: 9, fade: 4, lift: 320 },
-    /** a light flies from the finger to each of the two lamps the tap lights: its bow, its tail; the lamp bursts when it lands */
-    fly: { n: 8, s: 0.26, arc: 260, k: 0.24, spin: 9, trail: 0.62, wide: 1.9, a: 1, tint: 0xffe0a0 },
-    pop: { n: 8, s: 0.34, glow: 2.6, star: 0.42, tint: 0xffc445 },
-    /** light runs up the bars between the reels: at a tap, at a stage, at the full wind */
-    run: { x: [8, 291, 586, 876, 1162], s: 0.4, lag: 0.035, long: 1.5, wide: 1.5, a: [0.55, 0.8, 1] as readonly number[], grow: [0.75, 1.15, 1.35] as readonly number[] },
-    /** the crown round the emerald: a jewel a tap, gold, then amber, then ruby; the 4th, 8th and 12th are bigger (console units) */
-    crown: { r: 322, from: 194, to: 346, size: 68, big: 1.32, pop: 1.1, popS: 0.3, rate: 10, beat: 0.1, beatHz: 3.2, rim: "#6b3306", gold: "#ffd873",
-      off: ["#4a1c22", "#22070d"], on: [["#fffbd0", "#ffcc22", "#c77a00"], ["#fff0c0", "#ff8a1e", "#b43c00"], ["#ffd9d0", "#ff2f4e", "#8a0420"]] },
-    /** two pairs of jewelled wheels rise from behind the console, higher and faster with each stage (none, a tap, 4, 8, full), and sink as the reels brake */
-    cogs: { rise: [-240, 20, 80, 135, 190], /** so deep they are behind the console and are not drawn (beside a narrow stage they would be seen) */ under: -200, speed: [0.6, 1.4, 2.4, 3.8, 9], x: 72, y: 84, k: 1.06, smallX: 262, smallY: 118, smallK: 0.62, kick: 7, damp: 4.5, stiff: 210, ease: 16, shadow: 0x14032c, shadowA: 0.6, dx: 10, dy: 16 },
-    /** the climax: the reels sink into the night while the theatre draws breath, then the emerald bursts, the plate slams, the key turns over it */
-    veil: { color: 0x1c0440, a: 0.62, inS: 0.2, outS: 0.24, stay: 0.3 },
-    blast: { k: 3.8, hoop: 7, streaks: 30, coins: 16, bits: 12, spread: 1.15 },
-    peak: { at: 0.06, from: 2.4, fallS: 0.15, outS: 0.16, away: 0.7, flash: 0.8, hoop: 4.2, streaks: 24, coins: 14, keyY: -246, keyK: 1.6, twist: 7, rays: 2.5, raysTint: 0xffc04a, raysA: 0.95, raysTurn: 0.5, raysS: 0.22 },
-  },
 } as const;

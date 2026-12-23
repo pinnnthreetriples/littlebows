@@ -96,6 +96,8 @@ export class SpinFx {
   private quick = false;
   /** how much gold rushes by: more on a chance won with the gears */
   private gilt = 1;
+  /** how hard the reels are driven («Завод»): more and wider lines */
+  heat = 0;
   private emberT = 0;
   private gap = 0;
   private top = 0;
@@ -398,9 +400,9 @@ export class SpinFx {
         }
         d.y += v * U.v * d.v * dt * 3; // not-look: three to a CSS px
         d.s.y = d.y;
-        d.s.alpha = d.far * this.gilt * k;
+        d.s.alpha = Math.min(1, d.far * (this.gilt + U.heat * this.heat) * k);
         d.s.scale.y = U.wide * k;
-        d.s.scale.x = this.gilt > 1 ? L.charged.wide : ONE.x;
+        d.s.scale.x = (this.gilt > 1 ? L.charged.wide : ONE.x) + this.heat;
       }
     }
   }

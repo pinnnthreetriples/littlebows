@@ -1,374 +1,405 @@
-// What «Завод» looks like: the jewelled gear that bites under a finger, the lights that fly from it to the lamps and run up the bars between the
-// reels, the jewels round the emerald, the wheels that rise from behind the console, the climax with its plate. Everything is made once; a tap
-// only writes where a piece starts and how old it is, and `step` moves it: no tween and no new sprite for a touch of the page.
+// What «Тапай, заводи» looks like, put together: the night over the reels, the clockwork in its fire (windDial.ts), the wind round it (windGale.ts), the words
+// (windWords.ts), and what a tap, a stage and the climax throw. Everything is made once; a tap only writes where a piece starts and how old it is, and
+// `step` moves it: no tween and no new sprite for a touch of the page.
 import { Container, type Sprite, Texture } from "pixi.js";
-import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
-import { approach, inCubic, lerp, outBack } from "../../fx/curves";
-import { Emitter, scaled } from "../../fx/particles";
+import { windLook } from "../../design/parts/reelsWind";
+import { approach, clamp01, lerp, TAU } from "../../fx/curves";
+import { type Emitter, scaled } from "../../fx/particles";
 import type { Desk } from "./desk";
 import { Blows, throwBits, throwCoins, throwLights } from "./gears/blow";
-import { Plate } from "./gears/plate";
-import { bake, middle, round, spr } from "./parts";
+import { Hand } from "./gears/hand";
+import { middle, spr } from "./parts";
+import { Dial, type Mood } from "./windDial";
+import { Gale } from "./windGale";
+import { WindWords } from "./windWords";
 
-const W = reelsLook.wind, F = gearsLook.wind, DESK = reelsLook.console, ARCH = reelsLook.arch.bulbs.length;
-const STAGE = reelsLook.stage.w, TURN = Math.PI * 2;
+const L = windLook, W = reelsLook.wind, DESK = reelsLook.console, ARCH = reelsLook.arch.bulbs.length, STAGE = reelsLook.stage.w, MID = STAGE / 2;
+const C = L.camera, B = L.blast, T = L.touch;
+/** a piece that is not on: its age */
+const OFF = -1;
+const between = (p: readonly [number, number]): number => lerp(p[0], p[1], Math.random());
 
-const clamp = (u: number): number => (u < 0 ? 0 : u > 1 ? 1 : u);
-const outCubic = (u: number): number => 1 - (1 - u) ** 3;
-/** up to `over` and back to 1 */
-const pop = (u: number, from: number, over: number): number => (u < 0.6 ? from + (over - from) * outCubic(u / 0.6) : over + (1 - over) * ((u - 0.6) / 0.4)); // not-look: the top of the leap at three fifths of the way
-
-/** a jewel of the crown in its gold seat; `tone` -1: out */
-const jewelTex = (tone: number): Texture => {
-  const C = F.crown, r = C.size / 2;
-  return bake(`rl:windJewel:${tone}`, C.size, C.size, (c) => {
-    round(c, r, r, r, C.rim);
-    round(c, r, r, r * 0.86, C.gold); // not-look: the seat's ring
-    round(c, r, r, r * 0.68, C.rim); // not-look: as above
-    const colors = tone < 0 ? C.off : C.on[tone], g = c.createRadialGradient(r * 0.78, r * 0.7, 0, r, r, r * 0.62); // not-look: where the light sits in the stone
-    for (let i = 0; i < colors.length; i++) g.addColorStop(i / (colors.length - 1), colors[i]);
-    round(c, r, r, r * 0.62, g); // not-look: the stone in its seat
-  });
-};
-interface Stamp { box: Container; shade: Sprite; face: Sprite; t: number; k: number; from: number }
-interface Flyer { head: Sprite; trail: Sprite; x0: number; y0: number; cx: number; cy: number; x1: number; y1: number; t: number }
+interface Flyer { head: Sprite; trail: Sprite; x0: number; y0: number; cx: number; cy: number; x1: number; y1: number; t: number; s: number; k: number; long: number; wide: number; lamp: boolean }
 interface Pop { glow: Sprite; star: Sprite; t: number }
-interface Cog { box: Container; wheel: Sprite; shade: Sprite; side: number; small: boolean }
 
-export interface FxHost { sparks: Emitter; coins: Emitter; over: Container; lights: Container; desk: Desk; bulbs: readonly Sprite[] }
+export interface FxHost {
+  sparks: Emitter; coins: Emitter; over: Container; lights: Container; desk: Desk; bulbs: readonly Sprite[];
+  /** the eye: `k` nearer to a place on the reels; the field gives by `y` units */
+  camera: (k: number, x: number, y: number) => void; shake: (y: number, s: number) => void;
+}
 
 export class WindFx {
-  private readonly stamps: Stamp[] = [];
+  readonly words: WindWords;
+  /** how hard the spin is driven now, for the lines of speed on the reels (spinFx.ts) */
+  heat = 0;
+  private mood: Mood = "wind";
+  private readonly dial = new Dial();
+  private readonly gale = new Gale();
+  private readonly hand = new Hand();
+  private readonly blows = new Blows();
+  private readonly veil = middle(Texture.WHITE);
+  private readonly flash = middle(Texture.WHITE);
+  private readonly rays = [spr("rl_bw_rays"), spr("rl_bw_rays")] as const;
   private readonly flyers: Flyer[] = [];
   private readonly pops: Pop[] = [];
-  private readonly cogs: Cog[] = [];
-  private readonly jewels: { box: Container; on: Sprite; t: number; lit: boolean; k: number }[] = [];
-  private readonly crown = new Container({ label: "windCrown" });
-  private readonly shards = new Emitter();
-  private readonly veil = middle(Texture.WHITE);
-  private readonly blows = new Blows();
   private readonly runs: Sprite[];
   private readonly lampX = new Float32Array(2 * W.full);
   private readonly lampY = new Float32Array(2 * W.full);
-  /** the plate of the full wind: behind it the rays, over it the key, under it the line about the row */
-  readonly peak = new Container({ label: "windPeak" });
-  private plate: Plate | null = null;
-  private readonly rays = [spr("rl_bw_rays"), spr("rl_bw_rays")] as const;
-  private readonly key = spr("rl_wkey", 0, F.peak.keyY, F.peak.keyK);
-  private peakT = -1;
-  private hold = 0;
-  /** how far the plate has gone, 0..1 */
-  private going = 0;
-  private struckIt = false;
-  private stampAt = 0;
-  private flyAt = 0;
-  private popAt = 0;
-  private top = 0;
-  private tall = 0;
-  private deskY = 0;
-  private punch = -1;
-  private runT = -1;
-  private runK = 0;
   private x = 0;
   private y = 0;
-  private drawn = -1;
-  private rise: number = F.cogs.rise[0];
-  private riseV = 0;
-  private kick = 0;
-  private turn = 0;
+  private gemX = 0;
+  private gemY = 0;
+  private top = 0;
+  private tall = 0;
+  private flyAt = 0;
+  private popAt = 0;
+  private punch = OFF;
+  private runT = OFF;
+  private runK = 0;
+  private emberT = 0;
+  private stormT = OFF;
+  private hoops = 0;
+  private beatT = 0;
+  private flashT = OFF;
+  /** the eye: how near, its speed; it is not at home */
+  private eye = 0;
+  private eyeV = 0;
+  private away = false;
+  private leaving = false;
   private clock = 0;
-  /** anything of its own still moves */
-  private hot = false;
 
-  constructor(private readonly h: FxHost) {
-    const S = F.stamp;
-    this.veil.tint = F.veil.color;
-    this.runs = F.run.x.map((x) => {
+  constructor(private readonly h: FxHost, texts: Container) {
+    this.words = new WindWords(texts);
+    this.veil.tint = L.veil.color;
+    this.flash.tint = L.colors.warm;
+    for (const s of [this.veil, this.flash]) {
+      s.anchor.set(0);
+      s.alpha = 0;
+      s.visible = false;
+    }
+    this.rays[0].tint = L.rays.tint;
+    this.rays[1].tint = L.rays.back;
+    this.runs = L.run.x.map((x) => {
       const r = spr("rl_fm_streak", x);
       r.anchor.x = gearsLook.gear.tail.ax;
       r.rotation = -Math.PI / 2;
-      r.visible = false;
       return r;
     });
-    this.veil.alpha = 0;
-    this.veil.visible = false;
-    this.veil.anchor.set(0);
-    h.over.addChild(this.veil);
-    // two cogs a side that mesh: a big gold one and a small copper one, each with its shadow
-    for (let i = 0; i < 4; i++) { // not-look: two sides, two cogs
-      const side = i < 2 ? 1 : -1, small = i % 2 === 1, box = new Container({ label: "windCog" });
-      const shade = spr("rl_ct_gear0", F.cogs.dx, F.cogs.dy), wheel = spr("rl_ct_gear0");
-      shade.tint = F.cogs.shadow;
-      shade.alpha = F.cogs.shadowA;
-      box.addChild(shade, wheel);
-      box.scale.set(small ? F.cogs.smallK : F.cogs.k);
-      box.visible = false;
-      h.over.addChild(box);
-      this.cogs.push({ box, wheel, shade, side, small });
-    }
-    const C = F.crown;
-    for (let n = 0; n < W.full; n++) {
-      const a = ((C.from + ((C.to - C.from) * n) / (W.full - 1)) * Math.PI) / 180, box = new Container(); // not-look: degrees
-      box.position.set(DESK.gem.x + Math.cos(a) * C.r, DESK.gem.y + Math.sin(a) * C.r);
-      const big = n + 1 === W.full || (W.stages as readonly number[]).includes(n + 1), tone = n < W.stages[0] ? 0 : n < W.stages[1] ? 1 : 2;
-      const on = middle(jewelTex(tone)), k = big ? C.big : 1;
-      on.alpha = 0;
-      box.addChild(middle(jewelTex(-1)), on);
-      box.scale.set(k);
-      this.crown.addChild(box);
-      this.jewels.push({ box, on, t: 1, lit: false, k });
-    }
-    this.crown.visible = false;
-    this.crown.eventMode = "none";
-    h.desk.addChild(this.crown);
-    const stamps = new Container({ label: "windStamps" }), glows = new Container({ label: "windGlows" });
-    for (let i = 0; i < S.n; i++) {
-      const box = new Container({ label: "windStamp" }), shade = spr("rl_ct_gear0", 0, S.shadowDy, S.shadowK), face = spr("rl_ct_gear0");
-      shade.tint = S.shadow;
-      shade.alpha = S.shadowA;
-      box.addChild(shade, face);
-      box.visible = false;
-      stamps.addChild(box);
-      this.stamps.push({ box, shade, face, t: -1, k: 1, from: 0 });
-    }
-    for (let i = 0; i < F.fly.n; i++) {
+    const glows = new Container({ label: "windGlows" });
+    glows.addChild(...this.rays, ...this.runs);
+    for (let i = 0; i < T.comet.n + L.fly.n; i++) {
       const trail = spr("rl_fm_streak"), head = spr("rl_vd_burst");
       trail.anchor.x = gearsLook.gear.tail.ax;
-      trail.tint = F.fly.tint;
-      trail.visible = head.visible = false;
+      trail.tint = L.colors.warm;
       glows.addChild(trail, head);
-      this.flyers.push({ head, trail, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, t: -1 });
+      this.flyers.push({ head, trail, x0: 0, y0: 0, cx: 0, cy: 0, x1: 0, y1: 0, t: OFF, s: 1, k: 1, long: 1, wide: 1, lamp: false });
     }
-    for (let i = 0; i < F.pop.n; i++) {
+    for (let i = 0; i < L.pop.n; i++) {
       const glow = spr("rl_glow"), star = spr("rl_vd_burst");
-      glow.tint = F.pop.tint;
-      glow.visible = star.visible = false;
+      glow.tint = L.colors.gold;
       glows.addChild(glow, star);
-      this.pops.push({ glow, star, t: -1 });
+      this.pops.push({ glow, star, t: OFF });
     }
-    glows.addChild(...this.runs);
-    for (const l of glows.children) l.blendMode = "add";
-    // the stamps lie on the reels; all that shines goes with the lamps
-    h.over.addChild(stamps, this.shards);
-    h.lights.addChild(glows, this.blows);
-    this.peak.visible = false;
-  }
-  /** the plate of the full wind with its word */
-  dress(title: string): void {
-    const P = F.peak;
-    this.plate = new Plate("peak");
-    this.plate.title(title);
-    for (const r of this.rays) r.tint = P.raysTint;
-    this.peak.addChild(...this.rays, this.plate, this.key);
-    this.h.lights.addChild(this.plate.lights);
+    for (const s of glows.children) {
+      s.blendMode = "add";
+      s.visible = false;
+    }
+    this.flash.blendMode = "add";
+    h.over.addChild(this.veil, this.dial.fire, this.dial.body);
+    h.lights.addChild(this.flash, this.gale, glows, this.dial.lights, this.blows);
+    texts.addChild(this.hand);
   }
   place(top: number, tall: number): void {
+    const S = L.seat, fit = clamp01(Math.max(S.least, tall / S.tall)), desk = top + tall - DESK.over;
     this.top = top;
     this.tall = tall;
-    this.deskY = top + tall - DESK.over;
-    this.veil.position.set(0, top);
-    this.veil.setSize(STAGE, tall);
-    this.peak.position.set(STAGE / 2, top + tall * (0.5 + F.plates.peak.y));
+    this.x = MID;
+    this.y = top + tall * S.y;
+    this.gemX = DESK.gem.x * DESK.k;
+    this.gemY = desk + DESK.gem.y * DESK.k;
+    this.dial.place(this.x, this.y, fit, this.gemX, this.gemY);
+    this.gale.place(this.x, this.y, fit, top, desk);
+    this.words.place(this.x, this.y, fit);
+    for (const s of [this.veil, this.flash]) {
+      s.position.set(0, top);
+      s.setSize(STAGE, tall + reelsLook.field.down);
+    }
+    for (const r of this.rays) r.position.set(this.x, this.y);
     const bulbs = this.h.bulbs;
     for (let i = 0; i < bulbs.length; i++) {
-      const b = bulbs[i], k = i < ARCH ? 1 : DESK.k;
-      this.lampX[i] = b.x * k;
-      this.lampY[i] = b.y * k + (i < ARCH ? 0 : this.deskY);
+      const k = i < ARCH ? 1 : DESK.k;
+      this.lampX[i] = bulbs[i].x * k;
+      this.lampY[i] = bulbs[i].y * k + (i < ARCH ? 0 : desk);
     }
-    this.x = DESK.gem.x * DESK.k;
-    this.y = this.deskY + DESK.gem.y * DESK.k;
   }
 
   // ---- what happens ----
-  /** a finger: at (x, y) of the stage; `calm`: the theatre is wound to the top, only a small mark so the words stay readable */
-  tap(x: number, y: number, calm = false, level = 0): void {
-    const S = F.stamp, s = this.stamps[this.stampAt++ % S.n], H = F.shard, tier = level >= W.stages[1] ? 2 : level >= W.stages[0] ? 1 : 0;
-    s.t = 0;
-    s.k = calm ? S.small : S.k[tier];
-    s.from = this.stampAt;
-    s.box.position.set(x, y);
-    s.box.visible = this.hot = true;
-    this.blows.hit(x, y, calm ? S.flashSmall : S.flash * S.k[tier], calm ? S.flashSmall : S.hoop * S.k[tier]);
-    if (!calm) throwLights(this.h.sparks, x, y, S.streaks);
-    for (let i = 0, n = calm ? 0 : scaled(H.n); i < n; i++) {
-      const a = (i / n) * TURN + Math.random(), v = H.vMin + Math.random() * (H.vMax - H.vMin);
-      this.shards.add({
-        art: H.arts[i % H.arts.length] as ArtName, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - H.lift, g: H.g, drag: H.drag, vr: H.spin * (Math.random() - 0.5) * 2,
-        size: H.sizeMin + Math.random() * (H.sizeMax - H.sizeMin), life: H.lifeMin + Math.random() * (H.lifeMax - H.lifeMin), fade: H.fade,
-      });
+  /** a new spin: nothing of the last one is left */
+  fresh(): void {
+    this.mood = "wind";
+    this.stormT = OFF;
+    this.leaving = false;
+  }
+  /** the clockwork comes; `hint`: it says what to do, and the glove shows it */
+  open(hint: boolean): void {
+    if (this.leaving) return;
+    this.dial.open();
+    if (!hint) return;
+    this.words.say("hint");
+    this.hand.show();
+  }
+  /** a finger at (x, y) of the stage; `calm`: it winds nothing */
+  tap(x: number, y: number, calm: boolean): void {
+    this.blows.hit(x, y, calm ? T.calm : T.burst, calm ? T.calmHoop : T.hoop);
+    throwLights(this.h.sparks, x, y, calm ? 2 : T.streaks);
+    if (!this.dial.stands) return;
+    this.dial.hit(x, y);
+    this.words.hop();
+    this.eyeV += C.tap;
+    this.shed();
+    this.launch(x, y, this.x, this.y, false);
+  }
+  /** a tap that counts: the stone is punched, light runs up the bars */
+  wound(): void {
+    this.hand.hide();
+    this.punch = 0;
+    this.race(0);
+  }
+  /** a pair of lamps more: a star flies to each */
+  lamps(a: number, b: number): void {
+    for (const lamp of [a, b]) this.launch(this.x, this.y, this.lampX[lamp], this.lampY[lamp], true);
+  }
+  /** sparks off the dial's rim, the way it turns */
+  private shed(): void {
+    const S = L.shed, k = this.dial.size;
+    for (let i = 0, n = scaled(S.n * (1 + this.heat)); i < n; i++) {
+      const a = Math.random() * TAU, v = between(S.v), out = 0.35; // not-look: a little outwards
+      this.h.sparks.add({ art: S.arts[0], x: this.x + Math.cos(a) * S.r * k, y: this.y + Math.sin(a) * S.r * k, vx: (Math.cos(a) * out - Math.sin(a)) * v, vy: (Math.sin(a) * out + Math.cos(a)) * v, g: S.g, drag: S.drag, size: between(S.size), life: between(S.life), fade: S.fade, align: true });
     }
   }
-  /** a tap that counts: the emerald is punched, the cogs are kicked, two stars leave for the lamps `a` and `b` */
-  wound(x: number, y: number, a: number, b: number): void {
-    this.punch = 0;
-    this.kick = F.cogs.kick;
-    this.race(0);
-    this.launch(x, y, a);
-    this.launch(x, y, b);
-  }
-  private launch(x: number, y: number, lamp: number): void {
-    const f = this.flyers[this.flyAt++ % F.fly.n];
+  /** a comet from the finger into the ruby, or a star to a lamp */
+  private launch(x0: number, y0: number, x1: number, y1: number, lamp: boolean): void {
+    const f = this.flyers[this.flyAt++ % this.flyers.length], K = lamp ? L.fly : T.comet, side = x1 < x0 ? -1 : 1;
     f.t = 0;
-    f.x0 = x;
-    f.y0 = y;
-    f.x1 = this.lampX[lamp];
-    f.y1 = this.lampY[lamp];
-    f.cx = (x + f.x1) / 2 + (f.x1 < STAGE / 2 ? -F.fly.arc : F.fly.arc);
-    f.cy = (y + f.y1) / 2;
-    f.head.visible = f.trail.visible = this.hot = true;
+    f.lamp = lamp;
+    f.s = K.s;
+    f.k = K.k;
+    f.long = K.trail;
+    f.wide = K.wide;
+    f.x0 = x0;
+    f.y0 = y0;
+    f.x1 = x1;
+    f.y1 = y1;
+    f.cx = (x0 + x1) / 2 + (lamp ? side * L.fly.arc : 0);
+    f.cy = (y0 + y1) / 2;
+    f.head.visible = f.trail.visible = true;
   }
-  private land(x: number, y: number): void {
-    const p = this.pops[this.popAt++ % F.pop.n];
+  private land(f: Flyer): void {
+    if (!f.lamp) return this.blows.hit(f.x1, f.y1, T.land, 0);
+    const p = this.pops[this.popAt++ % this.pops.length];
     p.t = 0;
-    p.glow.position.set(x, y);
-    p.star.position.set(x, y);
+    p.glow.position.set(f.x1, f.y1);
+    p.star.position.set(f.x1, f.y1);
     p.glow.visible = p.star.visible = true;
   }
-  /** light runs up the bars; `k`: 0 a tap, 1 a stage, 2 the full wind */
+  /** light runs up the bars; `k`: 0 a tap, 1 a stage, 2 the storm; a lesser run does not cut a greater one short */
   private race(k: number): void {
-    // a lesser run does not cut a greater one short
     if (this.runT >= 0 && k < this.runK) return;
     this.runT = 0;
     this.runK = k;
-    this.hot = true;
   }
-  /** the 4th or the 8th tap */
-  stage(): void {
+  /** the 4th or the 8th pair of lamps */
+  stage(i: number): void {
+    const S = L.stage;
+    this.dial.stage();
+    this.words.say(i ? "go" : "more");
     this.race(1);
+    this.eyeV += C.stage;
+    this.blows.hit(this.x, this.y, S.burst, S.hoop);
+    throwLights(this.h.sparks, this.x, this.y, S.streaks);
   }
-  /** the 12th: the reels dim while the theatre draws breath */
+  /** wound to the top: it draws breath */
   breath(): void {
-    this.veil.visible = this.hot = true;
-    this.drawn = 0;
+    this.mood = "breath";
+    this.words.hush();
+    this.hand.hide();
+    this.dial.open();
   }
-  /** and strikes; the plate stands for `hold` s */
-  strike(hold: number): void {
-    const B = F.blast, { x, y } = this, { sparks, coins } = this.h;
-    this.drawn = -1;
-    this.punch = -1;
-    this.peakT = 0;
-    this.hold = hold;
-    this.going = 0;
-    this.struckIt = false;
-    this.hot = true;
+  /** and bursts: the storm begins */
+  strike(): void {
+    const { x, y, h } = this;
+    this.mood = "storm";
+    this.stormT = this.beatT = this.flashT = 0;
+    this.hoops = 0;
+    this.dial.burst();
+    this.gale.turn();
+    this.words.say("peak");
     this.race(2);
-    this.blows.hit(x, y, B.k, B.hoop);
-    throwLights(sparks, x, y, B.streaks);
-    throwCoins(coins, x, y, B.coins, 1.4, B.spread); // not-look: they fly higher than out of a gear
-    throwBits(coins, x, y, B.bits, 1.4, B.spread); // not-look: as above
+    this.eyeV += C.blow;
+    throwLights(h.sparks, x, y, B.streaks);
+    throwCoins(h.coins, x, y, B.coins, 1.3); // not-look: they fly farther than out of a gear
+    throwBits(h.coins, x, y, B.bits, 1.3); // not-look: as above
+    this.blows.hit(this.gemX, this.gemY, L.dive.burst, L.dive.hoop);
+  }
+  /** the reels are to brake: the night goes, the clockwork dives into the stone */
+  close(): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.words.hush();
+    this.hand.hide();
+    this.dial.close();
   }
 
   // ---- every frame ----
-  /** `level`: pairs alight; `on`: the reels turn and the winding is shown; `live`: the great wheels are up; `full`: wound to the top */
-  step(dt: number, level: number, on: boolean, live: boolean, full: boolean): void {
+  /** `level`: how far it is wound, 0..1; `drive`: how hot the spin is, 0 when the reels do not run */
+  step(dt: number, level: number, drive: number): void {
+    const storm = this.mood === "storm" && !this.leaving, stands = this.dial.stands, dove = this.dial.on;
     this.clock += dt;
-    const lit = Math.floor(level);
-    this.gears(dt, live ? (full ? 4 : lit >= W.stages[1] ? 3 : lit >= W.stages[0] ? 2 : lit > 0 ? 1 : 0) : 0); // not-look: the steps of `rise`
-    this.jewelled(dt, on, lit, full);
-    if (this.punch >= 0) this.punched(dt);
-    if (this.peakT >= 0) this.peaked(dt);
+    this.heat = approach(this.heat, storm ? L.heat.storm : drive, L.heat.rate, dt);
+    if (this.heat < 0.004) this.heat = 0; // not-look: as good as out
+    if (this.dial.step(dt, this.mood, Math.min(1, level), level)) this.struck();
+    if (dove && !this.dial.on) this.home();
+    this.gale.step(dt, this.leaving || !this.dial.on || this.mood === "breath" ? 0 : this.heat, storm);
+    if (stands && !this.leaving) this.embers(dt);
+    if (storm) this.storm(dt);
+    this.night(dt);
+    this.ray(dt, storm);
+    this.look(dt, storm);
+    this.point(dt);
+    this.words.step(dt);
     this.blows.step(dt);
-    if (!this.hot) return;
-    let busy = this.shards.count > 0;
-    this.shards.step(dt * 1000); // not-look: the sparks count in ms
-    busy = this.stamped(dt) || busy;
-    busy = this.flown(dt) || busy;
-    busy = this.popped(dt) || busy;
-    busy = this.struck(dt) || busy;
-    this.hot = busy;
+    this.fly(dt);
+    this.pop(dt);
+    this.raced(dt);
+    if (this.punch >= 0) this.punched(dt);
   }
-  private stamped(dt: number): boolean {
-    const S = F.stamp;
-    let on = false;
-    for (let i = 0; i < this.stamps.length; i++) {
-      const s = this.stamps[i];
-      if (s.t < 0) continue;
-      s.t += dt;
-      const u = s.t / S.s;
-      if (u >= 1) {
-        s.t = -1;
-        s.box.visible = false;
-        continue;
-      }
-      on = true;
-      s.box.scale.set(s.k * (s.t < S.inS ? pop(s.t / S.inS, S.from, S.over) : 1));
-      s.box.alpha = clamp((1 - u) / S.out);
-      // a tooth further: it jumps past its place and catches
-      const turn = s.from + S.bite * outBack(s.t / S.biteS, S.biteOver);
-      s.shade.rotation = s.face.rotation = turn;
+  /** the clockwork has struck its place */
+  private struck(): void {
+    if (this.leaving) return;
+    this.blows.hit(this.x, this.y, L.stage.burst, L.stage.hoop);
+    this.shed();
+    this.h.shake(W.tap.y, W.tap.s);
+  }
+  /** it is in the stone */
+  private home(): void {
+    this.blows.hit(this.gemX, this.gemY, L.dive.burst, L.dive.hoop);
+    throwLights(this.h.sparks, this.gemX, this.gemY, L.dive.streaks);
+    this.punch = 0;
+  }
+  private embers(dt: number): void {
+    const E = L.ember, hot = Math.min(1, this.heat);
+    this.emberT += dt;
+    if (this.emberT < lerp(E.every[0], E.every[1], hot)) return;
+    this.emberT = 0;
+    const a = Math.random() * TAU, r = between(E.r) * this.dial.size, v = lerp(E.v[0], E.v[1], hot) * (0.5 + Math.random()); // not-look: not one like another
+    this.h.sparks.add({ art: "rl_glow", x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - E.up, g: 0, drag: E.drag, size: between(E.size), life: E.life, fade: E.fade, sway: E.sway, tint: L.colors.gold }); // frame-ok: an ember is born
+  }
+  /** blow after blow while the reels are driven */
+  private storm(dt: number): void {
+    const { x, y, h } = this, A = B.beat;
+    this.stormT += dt;
+    this.beatT += dt;
+    if (this.hoops < B.hoops.length && this.stormT >= this.hoops * B.gap) this.blows.hit(x, y, this.hoops ? 0 : B.burst, B.hoops[this.hoops++]);
+    if (this.runT < 0 || this.runT > L.run.again) this.race(2);
+    if (this.beatT < B.again) return;
+    this.beatT = 0;
+    this.blows.hit(x, y, A.burst, A.hoop);
+    throwLights(h.sparks, x, y, A.streaks);
+    throwCoins(h.coins, x, y, A.coins, 1.2); // not-look: as at the blow
+    this.eyeV += C.stage;
+    h.shake(B.jolt, 0);
+  }
+  private night(dt: number): void {
+    const V = L.veil, { veil, flash } = this, on = this.dial.on && !this.leaving, to = !on ? 0 : this.mood === "breath" ? V.breath : this.mood === "storm" ? V.storm : lerp(V.a[0], V.a[1], Math.min(1, this.heat));
+    if (on || veil.visible) {
+      veil.alpha = on ? approach(veil.alpha, to, V.rate, dt) : Math.max(0, veil.alpha - dt / V.outS);
+      veil.visible = veil.alpha > 0;
     }
-    return on;
+    if (this.flashT < 0) return;
+    this.flashT += dt;
+    const u = this.flashT / B.flashS;
+    flash.alpha = B.flash * clamp01(1 - u) ** 2;
+    flash.visible = u < 1;
+    if (u >= 1) this.flashT = OFF;
   }
-  private flown(dt: number): boolean {
-    const Y = F.fly;
-    let on = false;
+  private ray(dt: number, storm: boolean): void {
+    const R = L.rays, all = this.rays, a = approach(all[0].alpha, storm ? R.a : 0, 1 / R.inS, dt), k = this.dial.size;
+    for (let i = 0; i < 2; i++) {
+      const r = all[i];
+      r.visible = storm || a > 0.01; // not-look: as good as out
+      r.alpha = r.visible ? a : 0;
+      if (!r.visible) continue;
+      r.scale.set(k * R.k * (i ? 0.8 : 1) * (0.5 + a / 2)); // not-look: the second fan is smaller; they open as they light up
+      r.rotation += dt * R.turn * (i ? -1.4 : 1); // not-look: one against the other
+    }
+  }
+  /** the eye on its spring; at home it is let go, so that what comes after may lead it */
+  private look(dt: number, storm: boolean): void {
+    const on = this.dial.on && !this.leaving;
+    if (!on && !this.away) return;
+    this.away = true;
+    if (on) {
+      const h = Math.min(dt, 0.033), to = this.mood === "breath" ? C.breath : storm ? C.storm : C.k * Math.min(1, this.heat); // not-look: a long frame does not throw the spring
+      this.eyeV += ((to - this.eye) * C.stiff - this.eyeV * C.damp) * h;
+      this.eye += this.eyeV * h;
+    } else {
+      this.eyeV = 0;
+      this.eye = Math.max(0, this.eye - (dt * C.breath) / C.outS);
+      this.away = this.eye > 0;
+    }
+    // never farther than home: the edge of the paper would be seen
+    this.h.camera(Math.max(0, this.eye + (storm ? C.tremble * Math.sin(this.clock * C.hz) : 0)), this.x, this.y);
+  }
+  /** the glove pokes at the gear: it is thrown as it will be under the player's finger */
+  private point(dt: number): void {
+    const G = L.glove, x = this.x + G.x * this.dial.size, y = this.y + G.y * this.dial.size;
+    if (this.hand.step(dt, x, y) && this.dial.stands) this.tap(x, y, true);
+  }
+  private fly(dt: number): void {
     for (let i = 0; i < this.flyers.length; i++) {
       const f = this.flyers[i];
       if (f.t < 0) continue;
       f.t += dt;
-      const u = f.t / Y.s;
+      const u = f.t / f.s;
       if (u >= 1) {
-        f.t = -1;
+        f.t = OFF;
         f.head.visible = f.trail.visible = false;
-        this.land(f.x1, f.y1);
-        on = true;
+        this.land(f);
         continue;
       }
-      on = true;
       const q = u * u * (2 - u), a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q; // not-look: a curve that gathers speed
       const x = a * f.x0 + b * f.cx + c * f.x1, y = a * f.y0 + b * f.cy + c * f.y1;
-      const vx = 2 * ((1 - q) * (f.cx - f.x0) + q * (f.x1 - f.cx)), vy = 2 * ((1 - q) * (f.cy - f.y0) + q * (f.y1 - f.cy));
       f.head.position.set(x, y);
-      f.head.rotation = u * Y.spin;
-      f.head.scale.set(Y.k * (1 - u / 3)); // not-look: a third smaller at the lamp
+      f.head.rotation = u * 4;
+      f.head.scale.set(f.k);
       f.trail.position.set(x, y);
-      f.trail.rotation = Math.atan2(vy, vx);
-      f.trail.scale.set(Y.trail * Math.min(1, u * 3), Y.wide); // not-look: it grows out of the finger
-      f.trail.alpha = Y.a;
+      f.trail.rotation = Math.atan2((1 - q) * (f.cy - f.y0) + q * (f.y1 - f.cy), (1 - q) * (f.cx - f.x0) + q * (f.x1 - f.cx));
+      f.trail.scale.set(f.long * Math.min(1, u * 3), f.wide); // not-look: it grows out of the finger
     }
-    return on;
   }
-  private popped(dt: number): boolean {
-    const P = F.pop;
-    let on = false;
+  private pop(dt: number): void {
+    const P = L.pop;
     for (let i = 0; i < this.pops.length; i++) {
       const p = this.pops[i];
       if (p.t < 0) continue;
       p.t += dt;
       const u = p.t / P.s;
       if (u >= 1) {
-        p.t = -1;
+        p.t = OFF;
         p.glow.visible = p.star.visible = false;
         continue;
       }
-      on = true;
-      p.glow.scale.set(P.glow * (0.4 + 0.6 * outCubic(u))); // not-look: from the lamp outwards
-      p.glow.alpha = 1 - u * u;
+      p.glow.scale.set(P.glow * lerp(0.5, 1, u));
       p.star.scale.set(P.star * (1 - u));
-      p.star.rotation = u * F.fly.spin;
-      p.star.alpha = 1 - u * u;
+      p.star.rotation = u * 3;
+      p.glow.alpha = p.star.alpha = 1 - u * u;
     }
-    return on;
   }
-  private struck(dt: number): boolean {
-    let on = false;
-    if (this.drawn >= 0) {
-      this.drawn += dt;
-      this.veil.alpha = F.veil.a * clamp(this.drawn / F.veil.inS);
-      on = true;
-    } else if (this.veil.visible) {
-      // a part of the night stays behind the plate
-      this.veil.alpha = Math.max(this.peakT >= 0 ? F.veil.stay * (1 - this.going) : 0, this.veil.alpha - (F.veil.a * dt) / F.veil.outS);
-      this.veil.visible = this.veil.alpha > 0;
-      on = true;
-    }
-    return this.raced(dt) || on;
-  }
-  private raced(dt: number): boolean {
-    const R = F.run, runs = this.runs;
-    if (this.runT < 0) return false;
+  private raced(dt: number): void {
+    const R = L.run, { runs, runK } = this;
+    if (this.runT < 0) return;
     this.runT += dt;
     let on = false;
     for (let i = 0; i < runs.length; i++) {
@@ -378,82 +409,17 @@ export class WindFx {
       on ||= u < 1;
       if (!s.visible) continue;
       s.y = this.top + this.tall * (1 - u * u * (2 - u));
-      s.scale.set(R.long * R.grow[this.runK] * Math.min(1, u * 3), R.wide * R.grow[this.runK]);
-      s.alpha = R.a[this.runK] * Math.min(1, (1 - u) * 3);
+      s.scale.set(R.long * R.grow[runK] * Math.min(1, u * 3), R.wide * R.grow[runK]);
+      s.alpha = R.a[runK] * Math.min(1, (1 - u) * 3);
     }
-    if (!on) this.runT = -1;
-    return on;
+    if (!on) this.runT = OFF;
   }
   private punched(dt: number): void {
-    const T = W.tap, g = this.h.desk.gem, a = this.h.desk.arrow;
+    const P = W.tap, { gem, arrow } = this.h.desk;
     this.punch += dt;
-    const u = clamp(this.punch / T.punchS), k = 1 - T.punch * Math.sin(u * Math.PI * 2) * (1 - u) * 1.6; // not-look: pressed, then a little over
-    g.scale.set(k);
-    a.scale.set(DESK.arrow.k * k);
-    if (u >= 1) this.punch = -1;
-  }
-  /** the cogs rise on a spring (they go past their place and settle) and turn, faster after a tap */
-  private gears(dt: number, at: number): void {
-    const C = F.cogs, to = C.rise[at], h = Math.min(dt, 0.033); // not-look: a long frame does not throw the spring
-    this.riseV += ((to - this.rise) * C.stiff - this.riseV * C.ease) * h;
-    this.rise += this.riseV * h;
-    this.kick = approach(this.kick, 0, C.damp, dt);
-    const gone = at === 0 && this.rise < C.under;
-    if (!gone) this.turn += (C.speed[at] + this.kick) * dt;
-    for (let i = 0; i < this.cogs.length; i++) {
-      const c = this.cogs[i];
-      c.box.visible = !gone;
-      if (gone) continue;
-      c.box.x = STAGE / 2 - c.side * (STAGE / 2 - (c.small ? C.smallX : C.x));
-      c.box.y = this.deskY + (c.small ? C.smallY : C.y) - this.rise;
-      c.wheel.rotation = c.shade.rotation = c.side * (c.small ? -this.turn * (C.k / C.smallK) : this.turn);
-    }
-  }
-  private jewelled(dt: number, shown: boolean, lit: number, full: boolean): void {
-    const C = F.crown, c = this.crown;
-    if (!shown && !c.visible) return;
-    c.visible = true;
-    c.alpha = approach(c.alpha, shown ? 1 : 0, C.rate, dt);
-    if (!shown && c.alpha < 0.02) c.visible = false; // not-look: as good as out
-    for (let n = 0; n < this.jewels.length; n++) {
-      const j = this.jewels[n], on = n < lit;
-      if (on && !j.lit) j.t = 0;
-      j.lit = on;
-      j.t = Math.min(1, j.t + dt / C.popS);
-      j.on.alpha = approach(j.on.alpha, on ? 1 : 0, C.rate * 2, dt);
-      const beat = full ? C.beat * Math.sin(this.clock * C.beatHz * TURN - n / 2) : 0; // not-look: a wave along the crown
-      j.box.scale.set(j.k * (1 + C.pop * Math.sin(j.t * Math.PI) * (1 - j.t) + beat));
-    }
-  }
-  /** the plate of the full wind: thrown at the glass, it stands in its rays, the key winds over it, and it goes off with a breath */
-  private peaked(dt: number): void {
-    const P = F.peak, { peak, plate, h } = this;
-    if (!plate) return;
-    this.peakT += dt;
-    const t = this.peakT - P.at, out = clamp((t - P.fallS - this.hold) / P.outS), lit = clamp((t - P.fallS) / P.raysS);
-    this.going = out;
-    peak.visible = t > 0 && out < 1;
-    plate.slam(t, P.from, P.fallS, dt);
-    peak.alpha = (1 - out) * (1 - out);
-    peak.scale.set(lerp(1, P.away, inCubic(out)));
-    for (let i = 0; i < 2; i++) {
-      this.rays[i].scale.set(P.rays * lit * (i ? 0.8 : 1)); // not-look: the second fan is smaller
-      this.rays[i].alpha = P.raysA * lit;
-      this.rays[i].rotation += dt * P.raysTurn * (i ? -1 : 1);
-    }
-    this.key.visible = lit > 0;
-    this.key.scale.set(P.keyK * outBack(lit) * Math.cos(t * P.twist), P.keyK * outBack(lit));
-    plate.glow(dt, 1 - lit);
-    plate.lights.position.set(peak.x, peak.y);
-    plate.lights.scale.set(plate.scale.x * peak.scale.x, plate.scale.y * peak.scale.y);
-    plate.lights.alpha = peak.alpha * plate.alpha;
-    plate.lights.visible = peak.visible;
-    if (t >= P.fallS && !this.struckIt) {
-      this.struckIt = true;
-      this.blows.hit(peak.x, peak.y, P.flash, P.hoop);
-      throwLights(h.sparks, peak.x, peak.y, P.streaks);
-      throwCoins(h.coins, peak.x, peak.y, P.coins);
-    }
-    if (out >= 1) this.peakT = -1;
+    const u = clamp01(this.punch / P.punchS), k = 1 + P.punch * Math.sin(u * TAU) * (1 - u) * (u < 0.5 ? 1 : 0.2); // not-look: it swells, then gives a little
+    gem.scale.set(k);
+    arrow.scale.set(DESK.arrow.k * k);
+    if (u >= 1) this.punch = OFF;
   }
 }

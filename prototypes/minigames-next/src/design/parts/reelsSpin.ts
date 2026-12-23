@@ -33,7 +33,7 @@ export const spinLook = {
   /** light that runs up a gold hoop: its size, how long, its tail */
   rail: { w: 0.62, h: 3.4, s: 0.42, a: 1, heart: 0.42 },
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
-  rush: { n: 7, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.3, gold: 0.42, from: 13, to: 26, edge: 30, up: 220 },
+  rush: { n: 7, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.3, gold: 0.42, from: 13, to: 26, edge: 30, up: 220 },
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
   dusk: { a: 1 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
