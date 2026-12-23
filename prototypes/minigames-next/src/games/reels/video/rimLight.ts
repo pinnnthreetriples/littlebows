@@ -25,9 +25,9 @@ const spot = { x: 0, y: 0, nx: 0, ny: 0 };
 function find(share: number): void {
   const s = (share - Math.floor(share)) * N, i = Math.floor(s) * 4, u = s - Math.floor(s); // not-look: four numbers a point
   spot.x = lerp(path[i], path[i + 4], u);
-  spot.y = lerp(path[i + 1], path[i + 5], u);
-  spot.nx = lerp(path[i + 2], path[i + 6], u);
-  spot.ny = lerp(path[i + 3], path[i + 7], u);
+  spot.y = lerp(path[i + 1], path[i + 5], u); // not-look: as above
+  spot.nx = lerp(path[i + 2], path[i + 6], u); // not-look: as above
+  spot.ny = lerp(path[i + 3], path[i + 7], u); // not-look: as above
 }
 
 /** light across the ribbon; `along`: it also grows from nothing to its head */
