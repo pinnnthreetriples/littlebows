@@ -15,6 +15,7 @@ export function chestsOf(play: Play | null, prize: Prize): Chests | null {
   if (DEMO) return demoChests(prize);
   return play?.chests ?? null;
 }
+
 /** The newbie's choice of the chests; after «one», «rest» (buy the two others) or «skip». Throws ApiError no_stars when
  * «all» or «rest» costs more than the balance (the page offers
  * a top-up and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
@@ -40,6 +41,7 @@ export function saleOf(play: Play | null, prize: Prize): Sale | null {
   noSaleHere();
   return play.sale && play.sale.state !== "done" ? play.sale : null;
 }
+
 /** The player's choice of the sale's chests: «one» buys `chest`, «all» the three, «rest» the other two after «one», «skip»
  * gives them up (the page closes them). Throws ApiError no_stars when it costs more than the balance (the page offers a
  * top-up and asks again); a repeat is answered with the state as it is. The practice pays nothing. */

@@ -21,6 +21,7 @@ export function nextSpin(): "try" | "stars" | "none" {
 }
 /** The next spin will cost stars, those of a gift on their way counted: the button must say so. */
 export const spinForStars = (): boolean => nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
+
 /** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
  *  ApiError no_tries/no_stars. */
@@ -49,6 +50,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     setAsking(false);
   }
 }
+
 /** Asks for a spin. Resolves with the decided sector BEFORE any animation. Throws ApiError no_tries/no_stars. */
 export async function spin(): Promise<SpinResult> {
   const { play: res, prize, paid } = await askPlay(wheelGame(), wheelTier());
@@ -66,6 +68,7 @@ export async function spin(): Promise<SpinResult> {
   }
   return { index, prize, play: res, paid, wallet: { ...wallet } };
 }
+
 /** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the
  * prize was shown. */
 export function applyWin(r: SpinResult): void {
@@ -76,6 +79,7 @@ export function applyWin(r: SpinResult): void {
   emit();
   if (!r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
 }
+
 export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null }> {
   if (spinsForNothing()) return roomForNothing();
   if (wallet.keys <= 0) throw new ApiError("no keys", "no_keys", 400);

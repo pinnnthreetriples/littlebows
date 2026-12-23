@@ -114,6 +114,7 @@ const demoMoves: HistoryItem[] = [];
 export function demoMoved(n: number): void {
   demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
 }
+
 const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
 /** A page of the ledger. */
 export function demoHistory(): { items: HistoryItem[]; next: null } {

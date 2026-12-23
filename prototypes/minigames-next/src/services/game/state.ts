@@ -14,6 +14,7 @@ export const serverState = (): ServerState | null => state;
 export const setState = (s: ServerState): void => void (state = s);
 
 let reads = 0;
+
 export async function refresh(): Promise<void> {
   if (DEMO) return emit();
   const mine = ++reads, before = writesSoFar();
@@ -46,8 +47,10 @@ export function isNewcomer(demoAsNew = false): boolean {
 /** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
  * server, the new game off for the player) — the ticker is then not shown. */
 export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
+
 /** The player's first name in the bot (the server's), if it said one. */
 export const playerName = (): string | undefined => state?.name || undefined;
+
 /** The player's language in the bot (the server's), if it said one. */
 export const serverLang = (): string | undefined => state?.lang || undefined;
 export const telegramOnly = (): TelegramOnly | null => state?.telegram_only ?? null;

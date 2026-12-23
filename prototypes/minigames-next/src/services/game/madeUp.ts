@@ -25,6 +25,7 @@ export function demoGift(kind: string, n: number): void {
 
 /** what the play costs (play.ts `nextSpin`) */
 type Mode = "try" | "stars" | "none";
+
 /** A play of the demo or of a made-up player: its price is taken here, on the page. */
 function payHere(mode: Mode): void {
   if (mode === "none") throw new ApiError("no tries", "no_tries", 400);
@@ -86,6 +87,7 @@ export const practiceChests = (prize: Prize): Chests | null =>
   prize.kind === "video" && prize.n === 1 ? { count: 3, price: practiceNow().chest_price || DEMO_CHESTS.price, left: DEMO_CHESTS.left, peeks: practicePeeks(3) } : null;
 // demo: `&cards=N` asks for a deck of N cards instead
 export const demoChests = (prize: Prize): Chests | null => (prize.kind === "video" && prize.n === 1 && dev("cards") === null ? DEMO_CHESTS : null);
+
 /** What the choice costs or brings, counted on the page (the demo, a made-up player). */
 function chestsHere(action: string, price: number): void {
   if (action === "all" || action === "rest") {
