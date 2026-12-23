@@ -1,5 +1,6 @@
 // How «Барабаны» is played: the emerald, rows of spins, the quick and the automatic ones, what a spin gave and how it is shown. The
 // result is known before the reels start; everything here only shows it.
+import { prizeLook } from "../../design/parts/reelsPrize";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
@@ -626,7 +627,7 @@ export class Machine {
     const b = this.stage.bulbs, d = this.stage.sale.bulbs;
     this.sigh += dt;
     for (let i = 0; i < b.length; i++) b[i].alpha = Math.min(1, B.base + this.blaze + this.sighs(i) + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
-    if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
+    if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = prizeLook.stage.bulbs * Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
   }
   /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */
   private sighs(i: number): number {
