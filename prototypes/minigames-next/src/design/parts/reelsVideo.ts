@@ -58,7 +58,7 @@ export const videoLook = /* @__PURE__ */ skinned({
     stamp: { from: 0.15, clap: 0.78, key: 0.68, small: 0.7, ding: 0.1, clapTilt: -0.08, keyTilt: -0.6 },
   },
   /** the round on the window's upper side: `y` over its middle; its light, the number */
-  clock: { n: 6, k: 1, y: 486, /** it goes in the moment of the choice, s */ outS: 0.18, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 4.6, strike: 1.25, dim: 0.35, strikeS: 0.3 },
+  clock: { k: 1, y: 486, /** it goes in the moment of the choice, s */ outS: 0.18, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 1.5, strike: 1.25, dim: 0.35, strikeS: 0.3 },
   /** the medals beside the window */
   sign: { x: 314, from: 0.3, over: 2, k: 0.7, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.2, ding: 0.12, beat: 0.05, shrink: 0.25, away: 0.6, low: 0.35 },
 
@@ -70,7 +70,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** chosen: it turns like a coin, quicker and quicker, and on its edge it is the clapper or the key; that hangs in the light and flies to the counter,
    *  where it goes out from `outAt` of the way */
   trade: {
-    homeS: 0.4, spinAt: 0.2, at: 1.25, lift: 60, small: 0.8, turns: 1, pow: 1.7, goldAt: 0.6, power: 0.95, dust: 24, pull: 12, pullAt: 0.75,
+    homeS: 0.4, spinAt: 0.2, at: 1.25, lift: 60, small: 0.8, turns: 1, pow: 1.7, goldAt: 0.6, /** the gold on its glass at most; how much brighter its rim is; how much the thing on it grows meanwhile, in the swells of `ding` */ flood: 0.15, rim: 1.2, grow: 3.5, power: 0.95, dust: 24, pull: 12, pullAt: 0.75,
     bornS: 0.5, bornK: 0.6, over: 2, hold: 0.7, windS: 0.4, flyS: 0.7, /** the light it leaves has gone by this share of the way */ lightOut: 0.5, end: 0.3, outAt: 0.86, sway: 0.05, breath: 5, breathHz: 4, wind: 60, trail: { n: 3, size: 0.45, v: 200, r: 40 }, comet: { arts: ["rl_glow"], vMin: 0, vMax: 60, sizeMin: 130, sizeMax: 200, lifeMin: 0.26, lifeMax: 0.36, fade: 3, g: 0, drag: 0 }, restS: 0.4,
     /** what it turns into */
     video: { k: 0.72, rest: -0.08, arc: -190, back: 200 }, key: { k: 0.62, rest: -0.5, arc: 190, back: 190 },
@@ -79,7 +79,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   revive: { from: 0.8, s: 0.25, at: 0.42, /** while the choice stands those that nothing stands on are there in so much light, s after the window has stopped */ faint: 0.4, faintS: 0.5 },
   /** nobody chose: the tremble grows a little more, then smoke; a puff: x, y, size, how much later, which way it turns */
   gone: {
-    at: 0.6, homeS: 0.4, shake: 13, nip: 0.12, swell: 0.22, fadeS: 0.42, paleA: 0.45, darkAt: 0.2, power: 0.6, pull: 12, dust: 20, dustV: 0.7, veilAt: 0.26, end: 1.02,
+    at: 0.6, homeS: 0.4, shake: 13, nip: 0.12, swell: 0.22, fadeS: 0.42, paleA: 0.25, darkAt: 0.2, power: 0.6, pull: 12, dust: 20, dustV: 0.7, veilAt: 0.26, end: 1.02,
     life: 1.02, inS: 0.2, a: 1, thin: 1.5, from: 0.74, grow: 0.45, up: 560, spread: 0.4, swirl: 0.25, start: 1.6, roll: 0.9, tints: [0xffffff, 0xe2ccff, 0xf4e8ff, 0xcaa8f0],
     puffs: [[-335, -326, 2.0, 0.07, -0.92], [-93, -365, 1.63, 0.01, 0.73], [95, -341, 1.89, 0.0, -0.7], [320, -316, 1.79, 0.05, -0.57], [-336, -145, 1.6, 0.06, -0.89], [-78, -142, 1.68, 0.02, -0.77], [129, -139, 2.07, 0.05, 0.65], [334, -142, 1.67, 0.0, 0.91], [-338, 123, 1.95, 0.0, 0.91], [-117, 100, 1.84, 0.05, -0.63], [150, 151, 1.78, 0.03, 0.68], [351, 76, 1.62, 0.01, -0.56], [-365, 371, 1.83, 0.04, 0.89], [-146, 365, 2.0, 0.06, -0.72], [153, 322, 1.86, 0.03, -0.67], [379, 349, 1.76, 0.02, -0.9], [0, 0, 2.28, 0.13, 0.9], [-180, 120, 2.0, 0.06, 0.42], [200, -140, 2.34, 0.09, 0.63], [120, 240, 2.15, 0.06, -0.8], [-220, -200, 2.1, 0.07, -0.72], [20, -260, 2.37, 0.06, 0.59]] as readonly (readonly [number, number, number, number, number])[],
   },

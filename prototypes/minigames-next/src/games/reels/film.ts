@@ -63,8 +63,9 @@ export class Film extends Container {
     this.on("pointerupoutside", this.lift);
     this.visible = false;
   }
+  /** nothing is left to be made ahead: the stage asks every part */
   steps(): (() => void)[] {
-    return this.scene.steps();
+    return [];
   }
   /** The videos' moments, before the first show: they are drawn once with everything else (the scene's `warm`). */
   load(pieces: readonly Piece[]): void {
