@@ -230,7 +230,7 @@ export class Machine {
     this.again = false;
   }
   private next(): void {
-    const { acts } = this, { wind } = this.stage, out = this.tries < 1 && (this.auto || this.again || (this.total > 1 && !this.ended));
+    const { acts } = this, { wind } = this.stage, out = this.tries < 1 && (this.auto || this.again || this.left > 0);
     if (this.tries < 1) this.setAuto(false);
     if (this.auto && !this.left) this.left = this.total = this.chosen();
     if (this.again && !this.left) this.left = this.total = this.chosen();
@@ -285,7 +285,7 @@ export class Machine {
     this.ended = this.stands = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
     // the reels start under the finger; what they will stand on comes while they run
-    const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised;
+    const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised, { chance } = kept;
     this.pace = B.spin;
     this.clear();
     this.promised = false;
@@ -332,6 +332,9 @@ export class Machine {
     this.pace = B.calm;
     counter.burns = 0;
     if (!show) {
+      // it was not spent: it is for the next one
+      this.promised = charged;
+      kept.chance = chance;
       this.busy = false;
       this.left = 0;
       this.setAuto(false);
@@ -369,7 +372,7 @@ export class Machine {
     // light, light, light, then heavier; the heaviest is for a line that is whole
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
     if (i === last) return this.relax();
-    if (!show || !i || this.quick) return;
+    if (!show || !i || this.stage.wind.brisk) return;
     const up = (c: number, r: number, more: number, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, false, wait);
     if (i === 1) {
       // two alike side by side: the lines that are coming, else any pair
@@ -388,7 +391,7 @@ export class Machine {
   }
   /** what stands on a line burns and beats, the rest sinks into the night, the last reel is framed in fire */
   private strain(): void {
-    const { reels, spin, tense } = this.stage, last = reels.length - 1, L = spinLook.tense;
+    const { reels, spin, tense, wind } = this.stage, last = reels.length - 1, L = spinLook.tense, quick = wind.brisk;
     this.tense.on = true;
     this.tense.tick = 0;
     this.pace = B.win;
@@ -402,8 +405,8 @@ export class Machine {
       }
     this.stage.spot = 1;
     this.fade(L.others, L.dimS);
-    tense.begin(this.strained + (this.quick ? L.lead.quick : L.lead.s), this.quick);
-    this.acts.call(this.quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
+    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick);
+    this.acts.call(quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
   }
   private relax(): void {
     const { tense, reels, spin } = this.stage, last = reels.length - 1;
@@ -453,7 +456,8 @@ export class Machine {
   }
   /** nobody spins on: the winners step back into their places, the light comes back, the theatre lives again */
   private afterglow(): void {
-    const { win, spare } = this.stage;
+    const { win, spare, tally } = this.stage;
+    tally.stop();
     win.leave();
     for (const c of this.won) c.calm(spare);
     this.fade(0, F.dawn);
@@ -569,7 +573,7 @@ export class Machine {
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
     await this.hold(T.stand);
     // the next spin is asked for, or it is on the way up: nobody waits for it
-    if (!this.again) {
+    if (!this.again || this.tries < 1) {
       this.skip = () => {
         this.again = true;
         tally.stop();
@@ -759,7 +763,7 @@ export class Machine {
     s.sale.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
-    const calm = this.quiet && this.dark === 0 && !s.wind.drumming;
+    const calm = this.quiet && this.dark === 0;
     s.drums.rest(dt, calm);
     s.life.step(dt, calm);
     // after the emerald's call: an arrow on its way home is not pulled upright by it

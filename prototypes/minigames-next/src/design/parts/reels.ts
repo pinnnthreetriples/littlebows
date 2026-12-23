@@ -134,7 +134,6 @@ export const reelsLook = /* @__PURE__ */ skinned({
   },
   arch: {
     counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
-    openSparks: { n: 4, size: 0.45, v: 110 },
     bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
@@ -216,7 +215,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.05, s: 0.3 }, glowS: 2.6, bigGlowS: 0.3, big: 500, bigHold: 0.5, video: 0.25,
+  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.05, s: 0.3 }, glowS: 2.6, big: 500, bigHold: 0.5, video: 0.25,
     /** the prize is in the counter, or the video is smoke: the light comes back to the reels */
     dawn: 0.55,
     /** the back arrow goes for the discount and comes again */
