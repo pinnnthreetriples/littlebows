@@ -163,7 +163,7 @@ export interface ServerState {
   /** The two accounts (owner 2026-12-19; an older server does not send them): `play` — topped up and free stars (they
    *  play, never staked or taken out); `out` — won in the games, the staking's income and a stake come back (taken out
    *  by the withdrawal's window). `stars` stays their sum. An answer that tells `stars_balance` alone is split by the
-   *  same rule the server keeps (services/game.ts `setTotal`). */
+   *  same rule the server keeps (services/game/wallet.ts `setTotal`). */
   wallet?: { play: number; out: number };
   room: { prizes: { id: number; stars: number }[] };
   spin_price?: number;
