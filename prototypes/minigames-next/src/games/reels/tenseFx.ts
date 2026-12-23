@@ -185,7 +185,7 @@ export class TenseFx {
     const S = T.sparks;
     if (this.spark < S.every) return;
     this.spark = 0;
-    this.rise(Math.random() < 0.5 ? F.x[0] : F.x[1], this.mid.y + this.tall * (0.5 - Math.random() * 0.9), S.v + (S.vMax - S.v) * Math.random()); // not-look: all the way up
+    this.rise(Math.random() < S.wide * u ? Math.random() * F.x[0] : Math.random() < 0.5 ? F.x[0] : F.x[1], this.mid.y + this.tall * (0.5 - Math.random() * 0.9), S.v + (S.vMax - S.v) * Math.random()); // not-look: all the way up
   }
   private rise(x: number, y: number, v: number): void {
     const S = T.sparks;
@@ -196,7 +196,9 @@ export class TenseFx {
     const v = this.veil, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
     v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span)) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
     if (e === OFF) {
-      this.frame.scale.set(k, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
+      const beat = 1 + F.beat * this.beat * clamp01(this.t / this.span);
+      this.frame.scale.set(k * beat, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
+      this.fire.scale.x = beat;
       this.frame.alpha = a;
     } else {
       const o = clamp01(e / F.outS);

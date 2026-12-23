@@ -75,7 +75,7 @@ export const winLook = {
     fork: { n: 6, points: 9, len: [110, 235], w: 46, s: 0.34, jag: 26, hz: 26, most: 4 },
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
-  pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 1.02, end: 0.3, born: 0.3, thin: 2, spin: 4, flip: 11, coin: 88, coins: 2, from: 60, lead: 0.62, tail: 0.62, tailH: 0.8, tailA: 0.8, spreadX: 170, fast: 3 },
+  pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 1.02, end: 0.3, born: 0.3, thin: 2, spin: 4, flip: 11, coin: 88, coins: 2, from: 128, lead: 0.62, tail: 0.62, tailH: 0.8, tailA: 0.8, spreadX: 170, fast: 3 },
   home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 190, n: 14, least: 7, s: 0.58, lag: 0.036, /** down to the wallet they go round the symbols: over the arch, along the field's edge */ edge: -190, vary: 120, over: 110, bow: 330, k: 0.95, end: 0.5, born: 0.16, thin: 1, spread: 150, rush: 1.7, sparks: { n: 2, size: 0.34, v: 190 } },
   flock: { pool: 44 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */

@@ -31,7 +31,7 @@ export interface FieldTheme {
 
 /** The new drums: dark violet velvet. */
 const velvet: FieldTheme = {
-  cloth: "rl_dr_v", paper: "rl_paper_v", row: "rl_row_v", dusk: 0x6f5aa0, dim: 0x5d4a86, bar: 0xc4aec0, crest: 0xc0a4b4,
+  cloth: "rl_dr_v", paper: "rl_paper_v", row: "rl_row_v", dusk: 0x6f5aa0, dim: 0x5d4a86, bar: 0xae98b2, crest: 0xa88ca4,
   run: [[0, "rgba(24,4,48,.96)"], [0.2, "rgba(50,12,92,.9)"], [0.5, "rgba(84,28,140,.8)"], [0.8, "rgba(50,12,92,.9)"], [1, "rgba(24,4,48,.96)"]],
   round: [[0, "rgba(7,0,20,.95)"], [0.09, "rgba(9,1,26,.72)"], [0.18, "rgba(14,2,38,.34)"], [0.3, "rgba(20,4,50,.05)"], [0.37, "rgba(214,96,255,.08)"], [0.46, "rgba(226,120,255,.17)"], [0.55, "rgba(214,96,255,.08)"], [0.64, "rgba(20,4,50,.05)"], [0.8, "rgba(14,2,38,.32)"], [0.92, "rgba(9,1,26,.7)"], [1, "rgba(7,0,20,.94)"]],
   shade: [[0, "rgba(8,0,18,.8)"], [0.03, "rgba(10,0,24,.42)"], [0.08, "rgba(14,2,32,.12)"], [0.2, "rgba(14,2,32,0)"], [0.84, "rgba(14,2,32,0)"], [0.92, "rgba(12,1,26,.26)"], [1, "rgba(8,0,16,.8)"]],
@@ -40,7 +40,7 @@ const velvet: FieldTheme = {
 };
 /** The cream silk made dear. */
 const ivory: FieldTheme = {
-  cloth: "rl_dr_i", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, bar: 0xe0ccbc, crest: 0xe2cabc,
+  cloth: "rl_dr_i", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, bar: 0xd2bcae, crest: 0xd2b8ac,
   run: [[0, "rgba(48,6,22,.95)"], [0.2, "rgba(98,18,38,.88)"], [0.5, "rgba(158,54,56,.66)"], [0.8, "rgba(98,18,38,.88)"], [1, "rgba(48,6,22,.95)"]],
   round: [[0, "rgba(40,6,14,.95)"], [0.09, "rgba(104,40,6,.66)"], [0.18, "rgba(156,82,8,.28)"], [0.3, "rgba(170,96,20,.08)"], [0.37, "rgba(255,246,216,.14)"], [0.46, "rgba(255,252,236,.34)"], [0.55, "rgba(255,246,216,.14)"], [0.64, "rgba(170,96,20,.07)"], [0.8, "rgba(156,82,8,.28)"], [0.92, "rgba(104,40,6,.66)"], [1, "rgba(40,6,14,.93)"]],
   shade: [[0, "rgba(30,2,14,.78)"], [0.03, "rgba(44,8,12,.38)"], [0.08, "rgba(70,24,8,.1)"], [0.2, "rgba(70,24,8,0)"], [0.84, "rgba(70,24,8,0)"], [0.92, "rgba(50,10,10,.22)"], [1, "rgba(28,2,10,.74)"]],
