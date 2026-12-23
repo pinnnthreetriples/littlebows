@@ -1,6 +1,6 @@
-// A won discount: the three tags wind into one place and strike together, one great tag spins out of the blow in a burst of light and «−25 %»
-// is hammered on to it in gold, sign by sign. It hangs there while the velvet closes behind it, then crouches and flies up into the sign over
-// the arch. Every value is a function of the time since the tags set off; built once with the stage of the discount.
+// A won discount: the three small fans wind into one place and strike together, a great white fan leaps out of the blow in a burst of light and opens
+// blade by blade (saleFan.ts), «−25 %» is hammered before it in gold, sign by sign, with no plate under it. They stand there while the velvet closes
+// behind them, then the fan shuts and the sum flies up into the sign over the arch. Every value is a function of the time since the fans set off.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
@@ -9,10 +9,11 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { bell, clamp01, hump, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly, scaled } from "../../fx/particles";
 import { burst, part, spr } from "./parts";
+import { Fan } from "./saleFan";
 import type { WinShow } from "./win/show";
 import { winLook } from "../../design/parts/reelsWin";
 
-const L = prizeLook, U = L.unite, B = L.born, S = B.sum, T = B.tag, H = B.hang, R = L.rise, N = L.colors, STAGE = reelsLook.stage.w, MOST = 4, TAGS = reelsLook.cols.length;
+const L = prizeLook, U = L.unite, B = L.born, S = B.sum, F = B.fan, R = L.rise, N = L.colors, STAGE = reelsLook.stage.w, MOST = 4, TAGS = reelsLook.cols.length;
 const OFF = -1;
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -23,18 +24,15 @@ export interface RevealHost {
 interface Tag { s: Sprite; x: number; y: number; k: number; turn: number; lx: number; ly: number; way: number }
 
 export class Reveal {
-  /** the light behind, the tag and its sum; the light over all lies with the other lights */
+  /** the light behind, the fan and its sum; the light over all lies with the other lights */
   readonly back = new Container({ label: "revealBack" });
   readonly body = new Container({ label: "reveal" });
   readonly lights = new Container({ label: "revealLights" });
   private readonly tags: Tag[] = Array.from({ length: TAGS }, () => ({ s: spr("rl_tag"), x: 0, y: 0, k: 1, turn: 0, lx: 0, ly: 0, way: 0 }));
-  private readonly great = new Container({ label: "greatTag" });
-  private readonly tag = spr("rl_sl_tag");
-  private readonly cord = new Container({ label: "cord" });
-  private readonly tassel = spr("rl_sl_tassel");
-  /** the swing of the tag, of its cord, of its tassel: rad, rad a s */
-  private readonly swing = [0, 0, 0];
-  private readonly speed = [0, 0, 0];
+  private readonly fan = new Fan((i) => this.click(i));
+  /** the dark that the reels go down in; the soft dark between the fan and the sum */
+  private readonly dusk = spr("rl_glow");
+  private readonly shade = spr("rl_glow");
   private readonly row = new Container({ label: "greatSum" });
   private readonly signs: Sprite[] = [];
   private readonly hot: Sprite[] = [];
@@ -56,6 +54,7 @@ export class Reveal {
   private t = OFF;
   private was = OFF;
   private blown = false;
+  private folded = false;
   /** s since it was told to fly up; what takes it there */
   private up = OFF;
   private readonly to = { x: 0, y: 0 };
@@ -69,20 +68,17 @@ export class Reveal {
   constructor(private readonly h: RevealHost) {
     const adds = [this.glow, this.rays, this.burst, this.tail, this.core, this.spark, this.flash, ...this.hoops];
     for (const s of adds) s.blendMode = "add";
-    this.glow.tint = this.flash.tint = N.amber;
+    this.glow.tint = N.amber;
+    this.flash.tint = N.cream;
     this.rays.tint = N.gold;
     this.core.tint = this.burst.tint = this.spark.tint = this.tail.tint = N.warm;
     this.tail.anchor.x = R.tail.ax;
     for (const s of this.hoops) s.tint = N.gold;
-    this.back.addChild(this.glow, this.rays, this.burst, this.tail);
-    this.tag.anchor.set(...H.ring);
-    const rope = spr("rl_sl_cord");
-    rope.anchor.set(...H.cord);
-    this.tassel.anchor.set(...H.knob);
-    this.tassel.position.set(...H.at);
-    this.cord.addChild(rope, this.tassel);
-    this.great.addChild(this.tag, this.cord);
-    this.body.addChild(...this.tags.map((q) => q.s), this.great, this.row);
+    this.dusk.tint = B.dusk.tint;
+    this.back.addChild(this.dusk, this.glow, this.rays, this.burst, this.tail);
+    this.shade.tint = F.shade.tint;
+    this.body.addChild(...this.tags.map((q) => q.s), this.fan.body, this.shade, this.row);
+    this.lights.addChild(this.fan.shine);
     this.lights.addChild(this.core, this.spark, ...this.hoops, this.flash);
     for (let i = 0; i < MOST; i++) {
       const s = spr("rl_tag_minus"), g = spr("rl_tag_minus");
@@ -121,9 +117,8 @@ export class Reveal {
     this.t = this.was = 0;
     this.up = this.hit = OFF;
     this.pull = this.glint = 0;
-    this.swing.fill(0);
-    this.speed.fill(0);
-    this.blown = false;
+    this.fan.start();
+    this.blown = this.folded = false;
     // nothing of the sum is seen before the blow
     for (let i = 0; i < MOST; i++) this.signs[i].visible = this.hot[i].visible = false;
     this.tail.visible = false;
@@ -148,25 +143,10 @@ export class Reveal {
   struck(): void {
     if (!this.on) return;
     this.hit = 0;
-    this.push(H.velvet);
+    this.fan.strike(0, F.velvet.turn, F.velvet.long, F.spread);
   }
-  /** the tag, its cord and its tassel are set swinging */
-  private push(by: readonly number[]): void {
-    for (let i = 0; i < by.length; i++) this.speed[i] += by[i];
-  }
-  /** Three springs, one hung on another: what the one above turns, the one below is dragged against. */
-  private dangle(dt: number): void {
-    const { swing, speed } = this;
-    let above = 0;
-    for (let i = 0; i < H.swing.length; i++) {
-      const [pull, drag] = H.swing[i];
-      speed[i] += (-(swing[i] + above * H.drag) * pull - speed[i] * drag) * dt;
-      swing[i] = Math.max(-H.most, Math.min(H.most, swing[i] + speed[i] * dt));
-      above += swing[i];
-    }
-    this.cord.rotation = swing[1];
-    this.tassel.rotation = swing[2];
-  }
+  /** s from the call of `fly` to the blow on the sign */
+  readonly flight = R.crouch + R.s;
   /** Up into the sign at x, y; resolves as it goes in. */
   fly(x: number, y: number): Promise<void> {
     if (!this.on) return Promise.resolve();
@@ -197,13 +177,12 @@ export class Reveal {
     else if (!this.blown) this.blow();
     const on = b >= 0, u = this.up < 0 ? 0 : clamp01((this.up - R.crouch) / R.s);
     for (let i = 0; i < TAGS; i++) this.tags[i].s.visible = !on && i < this.n;
-    this.great.visible = this.row.visible = on;
+    this.fan.visible = this.shade.visible = this.row.visible = on;
     this.light(t, b, u);
     if (!on) return;
     const x = lerp(this.x, this.to.x, u) + R.arc * hump(u) * (this.to.x > this.x ? -1 : 0), crouch = this.up < 0 ? 0 : bell(clamp01(this.up / R.crouch)), y = lerp(this.y, this.to.y, u ** R.pow) + R.down * crouch;
-    this.dangle(Math.min(dt, dtMost / 3)); // not-look: a spring's longest step
-    this.hang(b, x, u);
     this.sum(b, x, y, u, crouch);
+    this.spread(b, dt);
     if (this.up >= 0) this.trail(u);
     this.gleams(b, dt, u);
     if (u >= 1) this.land();
@@ -238,7 +217,6 @@ export class Reveal {
   private blow(): void {
     const { h, x, y } = this;
     this.blown = true;
-    this.push(H.born);
     haptic("big");
     fly(h.sparks, winLook.streak, x, y, B.streaks);
     this.coins(x, y, B.coins);
@@ -254,14 +232,14 @@ export class Reveal {
   }
   /** the light it gathers in, the burst it hangs before, the rings, the eye */
   private light(t: number, b: number, u: number): void {
-    const { glow, burst: star, rays, core, spark, flash, x, y } = this, C = U.core, on = clamp01(b / B.burst.inS), go = 1 - smooth(0, R.tagS, this.up), w = b < 0 ? (t / U.s) ** 2 : 0, beat = 1 + 0.2 * Math.sin(t * C.hz) * w; // not-look: it trembles a fifth
+    const { glow, burst: star, rays, core, spark, flash, x, y } = this, C = U.core, on = clamp01(b / B.burst.inS), go = 1 - smooth(0, R.lightS, this.up), w = b < 0 ? (t / U.s) ** 2 * lerp(1, C.least, smooth(-C.breath[0], -C.breath[1], b)) : 0, beat = 1 + 0.2 * Math.sin(t * C.hz) * w; // not-look: it trembles a fifth
     const F = B.flare, f = clamp01(b / F.s);
     core.visible = b < 0;
     spark.visible = f < 1;
     if (b >= 0 && f < 1) {
       spark.scale.set(lerp(F.from, F.k, outCubic(f)));
       spark.rotation = f * F.turn;
-      spark.alpha = (1 - f) ** 2;
+      spark.alpha = F.a * (1 - f) ** 2;
     }
     if (b < 0) {
       core.position.set(x, y);
@@ -272,6 +250,11 @@ export class Reveal {
       spark.alpha = 1; // not-look: all of it
       spark.rotation = -t * C.hz * w * 0.1; // not-look: slowly
     }
+    const { dusk } = this, V = B.dusk;
+    dusk.visible = go > 0;
+    dusk.alpha = V.a * smooth(-U.s, V.inS, b) * go;
+    dusk.scale.set(V.kx, V.ky);
+    dusk.position.set(x, y);
     glow.visible = star.visible = rays.visible = b >= 0 && go > 0;
     if (glow.visible) {
       for (const s of this.back.children) s.position.set(x, y - S.y / 2);
@@ -303,21 +286,32 @@ export class Reveal {
     if (b >= 0 && b < B.camera.s + dtMost) this.h.camera(B.camera.k * bell(Math.sqrt(clamp01(b / B.camera.s))), x, y);
     this.lights.visible = u < 1;
   }
-  /** the great tag: it spins out of the blow, rings, sways; every sign that strikes it makes it jump; it turns on to its edge and is gone as the sum leaves it */
-  private hang(b: number, x: number, u: number): void {
-    const { great } = this, q = clamp01(b / T.s), a = (1 - outCubic(q)) * T.turns * Math.PI, ringing = T.amp * Math.exp(-b * T.damp) * Math.cos(b * T.hz), gone = this.up < 0 ? 0 : clamp01((this.up - R.crouch / 2) / R.tagS);
-    let knock = 0;
-    for (let i = 0; i < this.used; i++) knock += bell((b - S.at - i * S.lag - S.s) / (2 * S.s)) * (b > S.at + i * S.lag + S.s ? 1 : 0);
-    if (this.hit >= 0) knock += 2 * Math.exp(-this.hit * T.damp) * Math.cos(this.hit * T.hz);
-    const k = T.k * lerp(T.from, 1, outBack(q * 2)) * (1 + ringing - S.knock * knock), wide = Math.cos(a);
-    great.visible = gone < 1 && u < 1;
-    great.position.set(this.up < 0 ? x : this.x, this.y + T.y + T.bob * Math.sin(b * T.swayHz) + R.tagDrop * gone * gone);
-    great.scale.set(k * (Math.abs(wide) < T.edge ? T.edge : wide) * (1 - gone / 2) * Math.cos((gone * Math.PI) / 2), k * (1 - gone / 2));
-    great.rotation = T.sway * Math.sin(b * T.swayHz) + this.swing[0] - gone / 2;
+  /** the fan under the sum: it leaps out of the blow shut and half turned, opens; as the sum is to go it shuts, sinks behind it and bursts into sparks */
+  private spread(b: number, dt: number): void {
+    const { fan, shade, row } = this, N = F.born, Q = F.shade, D = F.shut, { body } = fan, q = clamp01(b / N.s), w = this.up < 0 ? 0 : clamp01(this.up / R.crouch), k = F.k * lerp(N.from, 1, outBack(q, N.over)) * lerp(1, D.end, w * w);
+    body.position.set(row.x, this.y + S.y + F.y);
+    body.scale.set(k);
+    body.rotation = N.turn * (1 - outCubic(q));
+    body.alpha = 1 - smooth(D.gone[0], D.gone[1], w);
+    fan.step(b, dt, this.up);
+    if (w >= 1 && !this.folded) {
+      this.folded = true;
+      fly(this.h.sparks, winLook.streak, row.x, row.y, D.sparks);
+    }
+    const on = smooth(S.at - S.s, S.at + this.used * S.lag, b);
+    shade.alpha = Q.a * on * (1 - w);
+    shade.position.set(row.x, row.y);
+    shade.scale.set(Q.kx * lerp(0.4, 1, on), Q.ky); // not-look: it widens with the signs
+  }
+  /** a blade has clicked into its place: a spark flies off its stone */
+  private click(i: number): void {
+    const a = this.fan.at(i), r = F.tip * F.k;
+    haptic("tick");
+    fly(this.h.sparks, winLook.streak, this.x + Math.sin(a) * r, this.y + S.y + F.y - Math.cos(a) * r, F.sparks);
   }
   /** the signs of the sum come down one after another, stand, breathe */
   private sum(b: number, x: number, y: number, u: number, crouch: number): void {
-    const { row, h } = this, k = S.k * lerp(1, R.end, smooth(0, 1, u)) * (1 + S.breath * Math.sin(b * S.breathHz)) * (1 + S.near * smooth(0, S.nearS, b - S.at - this.used * S.lag)) * (this.hit < 0 ? 1 : 1 + S.jolt * Math.exp(-this.hit * T.damp) * Math.cos(this.hit * T.hz));
+    const { row, h } = this, k = S.k * lerp(1, R.end, smooth(0, 1, u)) * (1 + S.breath * Math.sin(b * S.breathHz)) * (1 + S.near * smooth(0, S.nearS, b - S.at - this.used * S.lag)) * (this.hit < 0 ? 1 : 1 + S.jolt * Math.exp(-this.hit * S.damp) * Math.cos(this.hit * S.hz));
     row.position.set(x, y + S.y * (1 - u));
     row.scale.set(k * (1 + R.stretch * crouch - R.stretch * bell(u)), k * (1 - R.stretch * crouch + R.stretch * bell(u)));
     for (let i = 0; i < MOST; i++) {
@@ -330,14 +324,14 @@ export class Reveal {
       if (q < 1 || v - S.s >= this.t - this.was) continue;
       const last = i === this.used - 1;
       haptic(last ? "land" : "tick");
-      this.push(H.strike);
+      this.fan.strike(Math.atan2(this.at[i], F.tip), F.strike.turn, F.strike.long, F.strike.wide); // the blades over it bend away and spring back
       fly(h.sparks, winLook.streak, x + this.at[i] * k, row.y, last ? S.last : S.streaks);
       if (last) h.lamps(0.6); // not-look: a weaker blow
     }
   }
   /** on the way up its light goes with it: the glow and the star shrink to it, the tail grows with its speed, sparks are left along the way */
   private trail(u: number): void {
-    const { row, glow, burst: star, tail, h } = this, F = R.tail, D = U.tail, q = smooth(0, R.tagS, this.up), dx = row.x - this.lx, dy = row.y - this.ly, way = Math.hypot(dx, dy);
+    const { row, glow, burst: star, tail, h } = this, F = R.tail, D = U.tail, q = smooth(0, R.lightS, this.up), dx = row.x - this.lx, dy = row.y - this.ly, way = Math.hypot(dx, dy);
     glow.visible = star.visible = true;
     glow.position.set(row.x, row.y);
     star.position.set(row.x, row.y);
@@ -375,6 +369,9 @@ export class Reveal {
     const W = B.twinkle, Q = winLook.glint;
     this.glint = W.every;
     h.sparks.add({ art: "fx_glint", x: this.x + between(-W.x, W.x), y: this.y + S.y + between(-W.y, W.y), vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow * between(0.4, 1), life: Q.life, fade: Q.fade, vr: Q.turn }); // not-look: they differ
+    // and a stone of the fan
+    const a = this.fan.at(Math.floor(Math.random() * F.n)), r = F.tip * F.k;
+    h.sparks.add({ art: "fx_glint", x: this.x + Math.sin(a) * r, y: this.y + S.y + F.y - Math.cos(a) * r, vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow, life: Q.life, fade: Q.fade, vr: Q.turn });
   }
   private land(): void {
     const { h, to } = this, H = R.hit;
