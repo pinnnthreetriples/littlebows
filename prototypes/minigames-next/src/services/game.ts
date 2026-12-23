@@ -1,18 +1,20 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type GiftState, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState, writesDone } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type GiftState, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState, writesDone } from "./api";
 import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
 import { muteEvents, setEventsTaken } from "./events";
 import { countSpent, DAY, fromState, getWithdraw, giftOf, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, wdOf, type Withdraw } from "./game/numbers";
 import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
+import { forgetPlays, paid, requestsOpen, writesSoFar, wrote } from "./game/requests";
 import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet, type Wallet } from "./game/wallet";
 import { buildWheels, compareWheels, getRoom, getSectors, noteEditedWheel, setWheels, wheelGame, wheelTier, type Sector } from "./game/wheel";
 
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
+export { payBegun } from "./game/requests";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 
@@ -252,7 +254,7 @@ export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> 
   held = p?.held && (p.cards?.length || p.chests) ? p : null;
   // the deck of a play whose answer was lost opens from here: its request is over (sent again after the deck is decided,
   // it would bring the finished play back as a new one)
-  if (held) for (const key of pending.keys()) if (key.startsWith("/api/play:")) pending.delete(key);
+  if (held) forgetPlays();
   return !!held;
 }
 function demoHeld(n: number): Play {
@@ -462,12 +464,12 @@ export const wasOwner = (): boolean => {
 
 export async function refresh(): Promise<void> {
   if (DEMO) return emit();
-  const mine = ++reads, before = writes;
+  const mine = ++reads, before = writesSoFar();
   const s = await call<ServerState>("/api/state");
   // an answer older than what the page already knows never comes back over it: a later read is on its way (it will
   // tell), or an action's answer wrote the numbers since this was asked (the state is read once more)
   if (mine !== reads) return;
-  if (before !== writes) return refresh();
+  if (before !== writesSoFar()) return refresh();
   state = s;
   if (practice && s.admin !== true) {
     practice = false;
@@ -503,20 +505,9 @@ export function watchWallet(changed: () => boolean): Promise<boolean> {
   return (watching = mine);
 }
 let watching: Promise<boolean> | null = null;
-/** payments begun on this page whose end it has not seen (screens/sheets/flows.ts) */
-let payments = 0;
-/** A payment begins; the call it returns is its end. */
-export function payBegun(): () => void {
-  let on = true;
-  payments++;
-  return () => {
-    if (on) payments--;
-    on = false;
-  };
-}
 /** Only this page knows of it: a paid request without its answer (the next tap sends the same one, a new page would pay again), a
  *  payment on its way, a gift not shown yet. */
-export const unsettled = (): boolean => asking || pending.size > 0 || payments > 0 || watching !== null || streak !== null;
+export const unsettled = (): boolean => asking || requestsOpen() || watching !== null || streak !== null;
 /** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
  * gone, so the payment's watch is waited for. */
 export async function starsCome(need: number): Promise<boolean> {
@@ -548,24 +539,6 @@ export function nextSpin(): "try" | "stars" | "none" {
 }
 
 let asking = false;
-/** A paid request whose answer never came, or came as a server failure (5xx: the play may be written all the same):
- * the next tap sends it again as it was (same request_id, so the server answers a repeat with what it already decided),
- * until an answer or a refusal ends it. */
-const pending = new Map<string, Record<string, unknown>>();
-async function paid<T>(path: string, fresh: () => Record<string, unknown>, key = path): Promise<T> {
-  const body = pending.get(key) ?? fresh();
-  pending.set(key, body);
-  try {
-    const res = await once<T>(path, body);
-    pending.delete(key);
-    return res;
-  } catch (e) {
-    if (!isUndecided(e)) pending.delete(key);
-    throw e;
-  }
-}
-/** The server's numbers were written by an action's answer: a read of the state asked before it is older (refresh). */
-let writes = 0;
 let reads = 0;
 /** The stored choices of a deck go; a storage that refuses must not break the answer being handled. */
 function dropDeck(playId: number): void {
@@ -612,7 +585,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
       return { play: null, prize: null, paid: mode === "stars" };
     }
     const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
-    writes++;
+    wrote();
     lastPlay = res;
     keepStreak(res, game === wheelGame());
     if (res.free) setCounts({ free: false });
@@ -681,7 +654,7 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
     return { index, prize: roomSectors[index], res: null };
   }
   const res = await paid<RoomSpin>("/api/room/spin", () => ({ request_id: requestId() }));
-  writes++;
+  wrote();
   setCounts({ keys: res.keys - hidden.keys });
   setTotal(res.stars_balance, "out");
   emit();
@@ -758,7 +731,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
     return { outcome, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
   }
   const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
-  writes++;
+  wrote();
   setCounts({ keys: r.keys - hidden.keys });
   setTotal(r.stars_balance, "out");
   // the scenario's offer comes with the choice: the lobby's badge is there on the way back
@@ -790,7 +763,7 @@ export function saleOf(play: Play | null, prize: Prize): Sale | null {
 export async function chooseSale(action: SaleAction, chest: number | null): Promise<Sale> {
   if (fakeSale || !lastPlay) return fakeChoice(action, chest);
   const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest });
-  writes++;
+  wrote();
   if (r.stars_balance !== undefined) setTotal(r.stars_balance, "out");
   emit();
   return r;
@@ -849,7 +822,7 @@ export async function choose(sell: number[]): Promise<number> {
     }
     throw e;
   }
-  writes++;
+  wrote();
   dropDeck(playId);
   setCounts({ keys: r.keys - hidden.keys });
   emit();
@@ -902,7 +875,7 @@ export async function takeGift(kind: GiftKind): Promise<ServerGift> {
     setGifts({ ...gifts, items: gifts.items.map((g) => (g.kind === kind ? { ...g, state: "taken", url: DEMO && kind === "full" ? DEMO_GIFTS.url : null } : g)) });
   } else {
     const r = await paid<{ gifts: ServerGifts }>("/api/gift", () => ({ kind }), `/api/gift:${kind}`);
-    writes++;
+    wrote();
     setGifts(r.gifts);
   }
   emit();
@@ -937,7 +910,7 @@ export async function withdraw(): Promise<number> {
     return n;
   }
   const r = await paid<{ amount: number; stars_balance: number; withdraw: ServerWithdraw }>("/api/withdraw", () => ({ request_id: requestId() }));
-  writes++;
+  wrote();
   // only `out` is taken out
   setOut(Math.max(0, r.stars_balance - wallet.play));
   setWithdraw(wdOf(r.withdraw));
