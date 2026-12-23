@@ -59,7 +59,7 @@ export const videoLook = /* @__PURE__ */ skinned({
     stamp: { from: 0.15, clap: 0.78, key: 0.68, small: 0.7, ding: 0.1, clapTilt: -0.08, keyTilt: -0.6 },
   },
   /** the round on the window's upper side: `y` over its middle; its light, the number */
-  clock: { n: 6, k: 1, y: 486, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 4.6, strike: 1.25, dim: 0.35, strikeS: 0.3 },
+  clock: { n: 6, k: 1, y: 486, /** it goes in the moment of the choice, s */ outS: 0.18, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 4.6, strike: 1.25, dim: 0.35, strikeS: 0.3 },
   /** the medals beside the window */
   sign: { x: 318, from: 0.3, over: 2, k: 0.74, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.2, ding: 0.12, beat: 0.05, shrink: 0.25, away: 0.6, low: 0.35 },
 
