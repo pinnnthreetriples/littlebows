@@ -1,9 +1,11 @@
 // The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windGale.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
 // takes it further apart and winds it (its parts: reelsWorks.ts), fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
 // reels in a storm. Units of the stage 1170 wide, times in s, turns in rad. When things happen and how fast the reels run: `wind` in reels.ts.
+import { dyed, skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 type Pair = readonly [number, number];
 
-export const windLook = {
+export const windLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffe2a0, white: 0xffffff, ember: 0xff7a24, honey: 0xffb84a, cream: 0xfff3d2 },
   /** where the clockwork stands: a share of the field's height; the field's height it was drawn for, how small it gets on a lower one */
   seat: { y: 0.42, tall: 1560, least: 0.62 },
@@ -57,11 +59,11 @@ export const windLook = {
     /** it slams in the middle, stands there so long, then goes under the clockwork, smaller, and lets the parts be seen */
     peak: { w: 930, k: 3.1, line: 205, y: 0, from: 1.14, inS: 0.11, wait: 0.17, beat: 0.03, stands: 0.26, goS: 0.22, low: 600, lowK: 0.72 }, lasts: { y: 800, w: 760, k: 1.35, line: 88, at: 1.1 } },
   /** where the glove touches the gear, from its middle */ glove: { x: 60, y: 70 },
-} as const;
+} as const, home.wind);
 
 // uRing: the radius it stands on, how far it reaches, how much of the ring is alight (0..1 from the top, clockwise), its power;
 // uFlow: how far the flames have climbed, how far they have swirled, how hot they are (0 honey, 1 milky white at the tips), all of it (alpha)
-export const windShader = `
+export const windShader = /* @__PURE__ */ dyed(`
 precision highp float;
 in highp vec2 vAt;
 out vec4 finalColor;
@@ -108,4 +110,4 @@ void main() {
   float fade = uFlow.w * smoothstep(OUTER, OUTER * 0.86, r);
   // it hides a part of what is behind it: on the light paper a light that is only added is not seen
   finalColor = vec4(c, clamp(heat * 1.1 + halo * 0.4, 0.0, 0.95)) * fade;
-}`.replaceAll("OUTER", windLook.fire.outer.toFixed(1));
+}`.replaceAll("OUTER", windLook.fire.outer.toFixed(1)), home.windFire);

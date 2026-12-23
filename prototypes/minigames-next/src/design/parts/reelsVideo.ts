@@ -1,9 +1,11 @@
 // The show of a won video in «Барабаны» (games/reels/video/), small, at its place on the reels: the clapper that turns over into a little
 // gold window with a piece of the video, the six seconds, the three ways out. Units of the stage 1170 wide, times in s, turns in rad, shares
 // of the window 0..1. The window and its dial are laid out big and shown `place.k` of that.
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 type Stops = readonly (readonly [number, string])[];
 
-export const videoLook = {
+export const videoLook = /* @__PURE__ */ skinned({
   /** the eye's distance from the picture's plane; s to choose; how what flies to the counter gathers speed, how close the lights of its tail lie; from how many s left the phone taps harder; how much quicker a tap makes the way in;
    *  how quickly the light, the dark and the red come to where they are told to go, a s; under what they are not seen */
   eye: 2400, think: 6, rush: 2.1, tailStep: 36, hot: 3.5, quick: 1.8, ease: 15, few: 0.004,
@@ -82,4 +84,4 @@ export const videoLook = {
     life: 1.02, inS: 0.2, a: 1, thin: 1.5, from: 0.74, grow: 0.45, up: 560, spread: 0.4, swirl: 0.25, start: 1.6, roll: 0.9, tints: [0xffffff, 0xe2ccff, 0xf4e8ff, 0xcaa8f0],
     puffs: [[-335, -326, 2.0, 0.07, -0.92], [-93, -365, 1.63, 0.01, 0.73], [95, -341, 1.89, 0.0, -0.7], [320, -316, 1.79, 0.05, -0.57], [-336, -145, 1.6, 0.06, -0.89], [-78, -142, 1.68, 0.02, -0.77], [129, -139, 2.07, 0.05, 0.65], [334, -142, 1.67, 0.0, 0.91], [-338, 123, 1.95, 0.0, 0.91], [-117, 100, 1.84, 0.05, -0.63], [150, 151, 1.78, 0.03, 0.68], [351, 76, 1.62, 0.01, -0.56], [-365, 371, 1.83, 0.04, 0.89], [-146, 365, 2.0, 0.06, -0.72], [153, 322, 1.86, 0.03, -0.67], [379, 349, 1.76, 0.02, -0.9], [0, 0, 2.28, 0.13, 0.9], [-180, 120, 2.0, 0.06, 0.42], [200, -140, 2.34, 0.09, 0.63], [120, 240, 2.15, 0.06, -0.8], [-220, -200, 2.1, 0.07, -0.72], [20, -260, 2.37, 0.06, 0.59]] as readonly (readonly [number, number, number, number, number])[],
   },
-} as const;
+} as const, home.video);

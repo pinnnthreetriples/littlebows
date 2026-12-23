@@ -2,6 +2,8 @@
 // side, the sum runs up on a gold plate while coins rain; each step of the sum breaks the title and throws in a bigger one. Units of the
 // stage 1170 wide, the middle of the reels' field is 0, 0; times in s, turns in rad.
 import type { ArtName } from "../art";
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 type Stops = readonly (readonly [number, string])[];
 type Spots = readonly (readonly [number, number])[];
 
@@ -31,7 +33,7 @@ const titles: Titles = [
 const lampsX = [160, 247, 334, 421, 508, 595, 682, 769, 856] as const;
 const lampsAt: Spots = [...lampsX.map((x) => [x, 130]), [965, 237], [965, 322], ...[...lampsX].reverse().map((x) => [x, 428]), [53, 322], [53, 237]].map(([x, y]) => [(x - 508) * 1.042, (y - 280) * 1.042] as const);
 
-export const bigLook = {
+export const bigLook = /* @__PURE__ */ skinned({
   /** the sums at which the next title comes */
   tiers: [0, 500, 1000],
   titles,
@@ -140,4 +142,4 @@ export const bigLook = {
   few: 0.004,
   /** a hoop that runs out over the whole field is not drawn any more when it is as faint as this */
   faint: 0.02,
-} as const;
+} as const, home.big);

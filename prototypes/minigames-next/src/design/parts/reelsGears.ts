@@ -1,6 +1,8 @@
 // The look of «Лови шестерёнки» (games/reels/catch.ts, games/reels/gears/): eight jewelled gears fly out of the depth of a dial at the
 // player's face, glide by and come again; a fuse burns round the dial, each catch is a blow, the sum of the percents stands in light. Units of the stage 1170 wide, times in s, turns in rad.
 import type { BigWord } from "./reelsBig";
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 
 type Pair = readonly [number, number];
 type Words = readonly BigWord[];
@@ -9,7 +11,7 @@ export interface LetterWord extends Pick<BigWord, "art" | "halo" | "y" | "at" | 
 type Stops = readonly (readonly [number, string])[];
 const bare = { x: 0, hit: 0.15, cut: [6, 2], grow: [1, 1], wave: 0, haste: 1.6, trims: [] } as const;
 
-export const gearsLook = {
+export const gearsLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffd98a, white: 0xffffff, ember: 0xff8a2a, deep: 0x2a1203 },
   few: 0.01,
   /** when each gear comes out of the dial, s from the start */
@@ -165,4 +167,4 @@ export const gearsLook = {
   /** nobody caught any: they fly past the player, the words are thrown after them, hang and lean back into the dark */
   sigh: { at: 0.5, stay: 0.98, outS: 0.42, y: 0.47, streaks: 8, shake: 7, drop: 16, small: 0.86, sink: 40,
     /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.62, s: 0.56, from: -120, to: 1090, y: -168, arch: 46, k: 0.8, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },
-} as const;
+} as const, home.gears);

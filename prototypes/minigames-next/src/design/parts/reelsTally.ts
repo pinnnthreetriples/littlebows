@@ -1,6 +1,8 @@
 // The sum of a good win as it grows in the middle of the field of «Барабаны» (games/reels/win/tally.ts): great gold numbers in a warm light, no
 // plate; what the winners give pours into them, and at the end they fly up into the counter. Units of the stage 1170 wide, times in s, turns in rad.
-export const tallyLook = {
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
+export const tallyLook = /* @__PURE__ */ skinned({
   /** it comes for a win of so many stars; how long the smallest of them and the full win count, how long the sum stands, how long the counter has it then */
   from: 100, count: [1.05, 1.4], stand: 0.42, hold: 0.4,
   /** where it stands in the free rows: how near to the winners (0: in the row beside them, 1: in the middle of what is free) */
@@ -18,4 +20,4 @@ export const tallyLook = {
   fly: { s: 0.44, crouch: 0.26, dip: 34, swell: 0.07, end: 0.3, pow: 2.1, tail: [1.5, 5.5], tailA: 0.9 },
   /** the winners' stars fall in at its two ends, never over the numbers: how far from its middle; s between two of them */
   pour: 455, every: 0.085,
-} as const;
+} as const, home.tally);

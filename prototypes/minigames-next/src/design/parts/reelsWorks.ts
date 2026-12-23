@@ -1,9 +1,11 @@
 // The works of «Тапай, заводи» (games/reels/windWorks.ts): the clockwork in its parts, where each stands, what every tap does to them, how they fly apart and
 // come home. Units of the stage from the clockwork's middle, angles in rad (0 to the right, clockwise), times in s. The pictures: tools/make-clockwork.py.
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 type Pair = readonly [number, number];
 const TURN = Math.PI * 2;
 
-export const worksLook = {
+export const worksLook = /* @__PURE__ */ skinned({
   /** the most strikes in a frame that are told of */ hits: 12,
   /** the great gear: its teeth, its pitch circle. The small ones bite into it: teeth, picture, where round it they stand */
   gear: { teeth: 24, pitch: 215, /** rad a second: quicker than this its teeth would seem to stand */ fastest: 7.2 },
@@ -74,4 +76,4 @@ export const worksLook = {
   glint: { every: [0.5, 0.16] as Pair, s: 0.34, k: 1.5, turn: 1.6 },
   /** it comes in with its parts still apart; */
   enter: { quarter: 150, screw: 560 },
-} as const;
+} as const, home.works);

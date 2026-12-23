@@ -1,8 +1,10 @@
 // The spin itself in «Барабаны» (games/reels/reel.ts, spinFx.ts, tenseFx.ts, fire.ts): the emerald's charge, the kick, the run, the four blows,
 // the symbols that may make a line, the wait for the fourth reel. Units of the stage 1170 wide, cells for the way of a reel, times in s, turns in rad.
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 type Stops = readonly (readonly [number, string])[];
 
-export const spinLook = {
+export const spinLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb52e, ember: 0xff7a1e, white: 0xfff4d6, emerald: 0xffc45e, mint: 0xffeec4, night: 0x14043c },
 
   /** how a reel moves */
@@ -89,4 +91,4 @@ export const spinLook = {
       streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.28, lifeMax: 0.55, fade: 5, g: 600, drag: 2.6, align: true },
       coin: { arts: ["fx_coin", "rl_star"], vMin: 1100, vMax: 3000, sizeMin: 64, sizeMax: 130, lifeMin: 0.6, lifeMax: 1, fade: 5, g: 4600, drag: 0.6, aMin: -3.3, aMax: -2.1 } },
   },
-} as const;
+} as const, home.spin);

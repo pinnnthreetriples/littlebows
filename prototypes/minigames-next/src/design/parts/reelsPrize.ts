@@ -1,9 +1,11 @@
 // The look of a won discount in «Барабаны» (games/reels/saleReveal.ts, sale.ts, saleLight.ts, curtain.ts, chest.ts): three fans gather into
 // a great one that opens blade by blade, «−25 %» is struck before it, the velvet closes behind them, the fan shuts and the sum flies up into the sign; then the stage of chests: how they land, knock and
 // glitter, how the price is cut, what a purchase looks like. Units of the stage 1170 wide, times in s, turns in rad.
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 type P2 = readonly (readonly [number, number])[];
 
-export const prizeLook = {
+export const prizeLook = /* @__PURE__ */ skinned({
   /** Lights over honey cloth: there is blue in them, or red and green burn out first and the light turns lemon. */
   colors: { gold: 0xffbc78, warm: 0xffdcb8, amber: 0xffa25c, cream: 0xfff0e0 },
 
@@ -142,4 +144,4 @@ export const prizeLook = {
     slam: { streaks: 18, press: 30 }, wells: { at: [0.42, 0.8], x: 430, y: 470, coins: 12, streaks: 6 },
     rain: { every: 0.12, s: 3.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
   },
-} as const;
+} as const, home.prize);

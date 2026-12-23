@@ -3,6 +3,8 @@
 // The pictures are painted by tools/make-drums.py (cloth, damask, embroidery, hoops; the crest is off the discount's chest); the
 // light cloths and the champagne stones by tools/make-champagne.py.
 import type { ArtName } from "../art";
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 
 type Stops = readonly (readonly [number, string])[];
 
@@ -40,14 +42,14 @@ const velvet: FieldTheme = {
   haze: { tints: [0xe89cff, 0xffd9a0, 0xe89cff], a: 0.17 }, mote: { tint: 0xffdc9a, a: 0.85 },
 };
 /** The light drums, white and gold (owner 2026-12-23): at rest the chased cloth, in play the one with rays. */
-const ivory: FieldTheme = {
+const ivory: FieldTheme = /* @__PURE__ */ skinned<FieldTheme>({
   cloth: "rl_dr_i", play: "rl_dr_r", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, grand: { dusk: 0x5a3614, dim: 0x84603a }, bar: 0xffffff, crest: 0xffffff,
   run: [[0, "rgba(150,112,60,0.42)"], [0.2, "rgba(150,112,60,0.192)"], [0.5, "rgba(150,112,60,0.024)"], [0.8, "rgba(150,112,60,0.192)"], [1, "rgba(150,112,60,0.42)"]],
   round: [[0, "rgba(150,112,60,0.469)"], [0.09, "rgba(150,112,60,0.228)"], [0.18, "rgba(150,112,60,0.08)"], [0.3, "rgba(150,112,60,0.027)"], [0.37, "rgba(255,240,200,.05)"], [0.46, "rgba(255,244,210,.16)"], [0.55, "rgba(255,240,200,.05)"], [0.64, "rgba(150,112,60,0.027)"], [0.8, "rgba(150,112,60,0.067)"], [0.92, "rgba(150,112,60,0.214)"], [1, "rgba(150,112,60,0.576)"]],
   shade: [[0, "rgba(150,112,60,0.496)"], [0.03, "rgba(150,112,60,0.214)"], [0.08, "rgba(150,112,60,0.054)"], [0.2, "rgba(150,112,60,0)"], [0.84, "rgba(150,112,60,0)"], [0.92, "rgba(150,112,60,0.134)"], [1, "rgba(150,112,60,0.482)"]],
   cast: { tint: 0x2e1020, a: 0.8, dx: 5, dy: 13 },
   haze: { tints: [0xffd9a0, 0xffe9c4, 0xffd9a0], a: 0.13 }, mote: { tint: 0xffe2a0, a: 0.6 },
-};
+}, home.theme);
 export const fieldThemes = { velvet, ivory } as const;
 export type ThemeName = keyof typeof fieldThemes;
 
@@ -69,7 +71,7 @@ export const fieldLook = {
 
 /** a place on a symbol's picture, shares of its size from the middle: where a gem or a rim of gold catches the light */
 type Spot = readonly [number, number];
-export const lifeLook = {
+export const lifeLook = /* @__PURE__ */ skinned({
   /** a band of light runs over the gold and the gems: over the arch, then symbol after symbol along the diagonal, last over the emerald. When it
    *  starts after the reels have stood still, how often; seconds a thing takes, between two neighbours; how wide the band is (a share of the thing),
    *  its slant, how much brighter it makes the picture and how much of its own light falls on what is bright already */
@@ -114,4 +116,4 @@ export const lifeLook = {
   gem: { k: 5.4, tint: 0x9e6d2b, low: 0.2, high: 1, s: 2.4, beat: [0.09, 0.26], second: 0.7, soft: 0.13, swell: 0.045, ring: { every: 2, at: 0.1, s: 1, from: 1.05, to: 3, a: 0.9, tint: 0xffe6a8 }, /** the arrow twitches with it: it wants to go round */ nudge: { turn: 0.5, waves: 1.25 } },
   /** the gear ring round the emerald creeps, radians a second */
   ring: 0.05,
-} as const;
+} as const, home.life);

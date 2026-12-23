@@ -1,7 +1,9 @@
 // The look of an ordinary win on the lines of «Барабаны» (games/reels/win/, line.ts, counter.ts, flock.ts): the beam that strikes the winners
 // one after another, how each of the eight symbols lives while the sum counts, the frame of a winning place, what pours into the counter.
 // Units of the stage 1170 wide, times in s, turns in rad.
-export const winLook = {
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
+export const winLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffd98a, amber: 0xff8f2a, rose: 0xff9a78, white: 0xffffff },
   /** the losers and their paper as the win stands; the dark over them, under the winners: from the middle of the winners out */
   dusk: { veil: 0x12032e, a: 0.3, s: 0.28, outS: 0.2 },
@@ -87,4 +89,4 @@ export const winLook = {
   lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9 },
   coin: { spread: 1.35, v: 620, vMax: 1450, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 46, sizeMax: 92, life: 1.4, fade: 4 },
   wallet: { glow: { size: 230, grow: 0.7, life: 0.26, fade: 4, alpha: 0.07 }, leap: 0.34, leapS: 0.34 },
-} as const;
+} as const, home.win);
