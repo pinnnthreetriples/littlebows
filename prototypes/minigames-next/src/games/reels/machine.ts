@@ -94,7 +94,10 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, topup: (need) => h.topup(need), balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => this.clear(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, topup: (need) => h.topup(need), balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
+        this.clear();
+        this.stage.desk.sleep(false);
+      },
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && (wind.brisk || !this.rowGoes())) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
@@ -623,11 +626,13 @@ export class Machine {
     this.stage.counter.say([f === "sell" ? "key" : "video", "×", "1"]);
     this.stage.counter.punch();
     this.fade(0, F.dawn);
+    this.stage.desk.sleep(false);
   }
   /** it is smoke: the counter is empty, and the light comes back under the smoke */
   private gone(): void {
     this.stage.counter.set(0);
     this.fade(0, F.dawn);
+    this.stage.desk.sleep(false);
   }
   private async video(line: ReelsLine): Promise<void> {
     const { film, desk, reels, wind } = this.stage;
