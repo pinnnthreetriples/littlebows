@@ -195,6 +195,7 @@ export class TenseFx {
   private shape(e: number): void {
     const v = this.veil, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
     v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span)) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
+    v.visible = v.alpha > 0;
     if (e === OFF) {
       const beat = 1 + F.beat * this.beat * clamp01(this.t / this.span);
       this.frame.scale.set(k * beat, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides

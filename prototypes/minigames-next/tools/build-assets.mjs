@@ -12,7 +12,7 @@ import fs from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import sharp from "sharp";
-import { art, reelsArt, starArt, SOURCE_DIR } from "../src/design/art.ts";
+import { art, LATER_SHEETS, reelsArt, starArt, SOURCE_DIR } from "../src/design/art.ts";
 import { brandPixel } from "../src/design/brand.ts";
 
 register("./glob-hook.mjs", import.meta.url);
@@ -105,6 +105,8 @@ while (queue.length) {
   if (s.endsWith(".json")) {
     const j = JSON.parse(fs.readFileSync(path.join(out, s), "utf8"));
     const dir = path.posix.dirname(s);
+    // a sheet that comes after the scene (core/later.ts) has one picture; a second page would be waited for at the way in
+    if (j.meta?.related_multi_packs?.length && LATER_SHEETS.some((n) => path.posix.basename(s).startsWith(`${n}-`))) throw new Error(`${s} does not fit one page: give some of its pictures another sheet (src/design/art.ts)`);
     if (j.meta?.image) queue.push(path.posix.join(dir, j.meta.image));
     for (const r of j.meta?.related_multi_packs ?? []) queue.push(path.posix.join(dir, r));
   }

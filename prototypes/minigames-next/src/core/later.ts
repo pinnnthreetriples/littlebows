@@ -5,8 +5,10 @@ import { Assets, ImageSource, Texture, type Spritesheet, type TextureSource, typ
 
 /** the blank a sheet's frames lie on, by the sheet's name: made once, filled at every visit */
 const blanks = new Map<string, Texture>();
-/** the files their pixels were taken from, while they are here */
-const files = new Map<string, string>();
+/** the files their pixels are taken from, on their way or here */
+const files = new Map<string, { src: string; come: Promise<unknown> }>();
+/** pixels of the last visit on their way out: who asks for the same files waits, or gets a picture that is being let go */
+let leaving: Promise<unknown> = Promise.resolve();
 
 function blankOf(sheet: string): Texture {
   let t = blanks.get(sheet);
@@ -34,15 +36,16 @@ export function sizeLater(sheets: readonly string[]): void {
 }
 /** The pictures themselves, all at once, decoded off the main thread. Rejects when one did not come. */
 export async function fetchLater(sheets: readonly string[]): Promise<void> {
+  await leaving;
   await Promise.all(sheets.map(async (name) => {
-    const at = new URL(Assets.resolver.resolve(name).src!, document.baseURI), file = new URL(Assets.get<Spritesheet>(name).data.meta.image!, at).href;
-    files.set(name, file);
-    await Assets.load<Texture>(file);
+    const at = new URL(Assets.resolver.resolve(name).src!, document.baseURI), src = new URL(Assets.get<Spritesheet>(name).data.meta.image!, at).href, come = Assets.load<Texture>(src);
+    files.set(name, { src, come });
+    await come;
   }));
 }
 /** A sheet's frames get their pixels: the source to put on the graphics card. */
 export function putLater(sheet: string): TextureSource {
-  const from = Assets.get<Texture>(files.get(sheet)!).source, to: TextureSource = blankOf(sheet).source;
+  const from = Assets.get<Texture>(files.get(sheet)!.src).source, to: TextureSource = blankOf(sheet).source;
   to.resource = from.resource;
   to.alphaMode = from.alphaMode;
   to.uploadMethodId = from.uploadMethodId;
@@ -51,12 +54,15 @@ export function putLater(sheet: string): TextureSource {
 }
 /** The scene goes: the pixels leave the graphics card and the memory. */
 export function dropLater(sheets: readonly string[]): void {
+  const old: Promise<unknown>[] = [leaving];
   for (const name of sheets) {
     const { source } = blankOf(name), file = files.get(name);
     source.unload();
     source.resource = null;
     source.uploadMethodId = "unknown";
     files.delete(name);
-    if (file) void Assets.unload(file).catch(() => undefined);
+    // not before it has come: the loader would keep what comes after it was told to let go
+    if (file) old.push(file.come.then(() => Assets.unload(file.src)).catch(() => undefined));
   }
+  leaving = Promise.all(old);
 }

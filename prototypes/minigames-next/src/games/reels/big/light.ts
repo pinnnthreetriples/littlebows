@@ -1,6 +1,7 @@
 // What lies behind a big win and over it: dark velvet, rays that turn against each other, the glow, a great cog wheel; the flash and the
 // hoops of a blow. The light only is told which step it is and comes there softly; a blow starts at once and fades.
 import { Container, type Sprite, type Texture } from "pixi.js";
+import { settings } from "../../../core/quality";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, lerp, mixTint, outCubic } from "../../../fx/curves";
@@ -45,6 +46,8 @@ export class Light {
   private readonly heats: number[] = [];
   private next = 0;
   private readonly a = L.rays.map(() => 0);
+  /** how many fans and hoops this phone draws one over another: without the last fan the one before it shines as it would */
+  private many: number = L.rays.length;
   private hot = 0;
   private lit = 0;
   /** what a blow has added */
@@ -105,6 +108,7 @@ export class Light {
   open(): void {
     this.hide();
     this.tier = 0;
+    this.many = settings().rays;
     this.hue = V.tints[0];
     this.steel = C.tints[0];
     this.warm.alpha = 0;
@@ -147,6 +151,7 @@ export class Light {
     this.clock += dt;
     const { tier } = this, u = 1 - Math.exp(-dt * L.rate);
     this.dark.alpha = dark;
+    this.dark.visible = dark > 0;
     this.left = lerp(this.left, hush ? L.hush.left : 1, 1 - Math.exp(-dt * (hush ? L.hush.rate : L.hush.back)));
     this.kick *= Math.exp(-dt * L.damp);
     this.hue = mixTint(this.hue, V.tints[tier], u);
@@ -159,9 +164,9 @@ export class Light {
   }
   private shine(dt: number, u: number, out: number): void {
     const { tier, clock } = this, beat = Math.sin(clock * L.glow.hz), swell = 1 + L.kick * this.kick, left = Math.max(0, 1 - out) * this.left, K = L.warm;
-    for (let i = 0; i < this.fans.length; i++) {
-      const r = L.rays[i], s = this.fans[i];
-      this.a[i] = lerp(this.a[i], r.a[tier], u);
+    for (let i = 0; i < Math.min(this.many, this.fans.length); i++) {
+      const r = L.rays[i], s = this.fans[i], full = i === this.many - 1 && i < this.fans.length - 1 ? Math.max(r.a[tier], L.rays[i + 1].a[tier]) : r.a[tier];
+      this.a[i] = lerp(this.a[i], full, u);
       s.alpha = Math.min(1, this.a[i] * swell * left);
       s.visible = s.alpha > bigLook.few;
       s.rotation += dt * r.turn * (1 + this.spin);
@@ -174,8 +179,10 @@ export class Light {
     this.heart.scale.set(L.heart.k * swell);
     this.glow.alpha = Math.min(1, this.lit * swell * (1 + L.glow.breath * beat) * left);
     this.glow.scale.set(L.glow.k * (1 + L.glow.breath * beat));
-    this.warm.visible = true;
     this.warm.alpha = lerp(this.warm.alpha, K.a[tier] * Math.max(0, 1 - out), Math.min(1, u * K.rate));
+    this.warm.visible = this.warm.alpha > bigLook.few;
+    this.heart.renderable = this.heart.alpha > bigLook.few; // `visible` says that the light burns at all
+    this.glow.renderable = this.glow.alpha > bigLook.few;
     this.warm.scale.set(lerp(this.warm.scale.x, K.k[tier], u), lerp(this.warm.scale.y, K.k[tier] * K.tall, u));
   }
   /** the point that draws the light in */
@@ -222,7 +229,7 @@ export class Light {
     for (let i = 0; i < this.hoops.length; i++) {
       const h = this.hoops[i], r = clamp01((blow - i * H.lag) / H.s);
       h.alpha = H.a * Math.min(1, power) * (1 - r) * (1 - r);
-      h.visible = r > 0 && h.alpha > bigLook.faint && i < (power >= 1 ? H.n : 1);
+      h.visible = r > 0 && h.alpha > bigLook.faint && i < (power >= 1 ? Math.min(H.n, this.many) : 1);
       h.scale.set(lerp(H.from, H.to[tier], outCubic(r)));
       if (r < 1) live = true;
     }
