@@ -24,6 +24,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_s_bird_b: [255, 378], rl_s_seven_b: [267, 393], rl_s_fan_b: [281, 386], rl_s_gram_b: [259, 409], rl_s_horse_b: [271, 441], rl_s_key_b: [255, 403], rl_s_rose_b: [244, 497], rl_s_masks_b: [283, 375],
   rl_tail: [205, 241], rl_leg_b: [144, 184], rl_leg_f: [155, 197], rl_wkey: [167, 199], rl_body: [365, 395], rl_gear_g: [83, 83], rl_gear_c: [52, 52], rl_wing: [232, 195],
   rl_big_g: [220, 220], rl_big_c: [220, 220],
+  rl_w_frame: [300, 451], rl_w_horse: [271, 331], rl_w_pole: [61, 331], rl_w_masks: [283, 265], rl_w_merry: [156, 184], rl_w_petal: [44, 52],
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
@@ -87,8 +88,6 @@ export const reelsLook = {
   cols: [146, 441, 731, 1024], edges: [0, 291, 586, 876, 1170],
   top: 330,
   paper: { above: 60 },
-  /** the prize on a symbol's back: how much room it has; its round shadow */
-  symbol: { w: 268, h: 0.84, shadeX: 6, shadeY: 0.43, shadeW: 118 },
   reel: {
     /** the least way of the brake, cells (how it moves: design/parts/reelsSpin.ts) */
     least: 0.4,
@@ -147,7 +146,7 @@ export const reelsLook = {
   },
   arch: {
     counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.45, dropGap: 0.1, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
-    openSparks: { n: 4, size: 0.45, v: 110 }, doneSparks: { n: 14, size: 0.8, v: 230 }, doneW: 610,
+    openSparks: { n: 4, size: 0.45, v: 110 },
     bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
@@ -190,19 +189,13 @@ export const reelsLook = {
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, winS: 1.7, bigS: 3.6, big: 500, hold: 0.7, bigHold: 1.3, sale: 1.4, video: 0.5,
+  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, bigS: 3.6, big: 500, bigHold: 1.3, sale: 1.4, video: 0.5,
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
-    say: 1.25, bigLine: 1.7, offS: 0.2,
+    say: 1.25, offS: 0.2,
     /** how dark the reels behind a won video are */
     behind: 0.85 },
   win: {
-    glow: { tint: 0xff9d1c, w: 3.1, h: 3.4, cell: 420, high: 0.95, low: 0.5, inS: 0.3, breath: 0.5 },
-    lines: 3, most: 16, sparks: { n: 9, size: 0.75, v: 330 }, shown: { n: 7, size: 0.6, v: 240 }, dusk: 0x1a0618, duskS: 0.3,
-    /** a winning symbol turns over (an odd number of half turns) and shows what was won, as big as `k` of its place; then it breathes */
-    flip: { s: 0.85, turns: 5, k: 0.92, grow: 0.22, up: 34, edge: 0.05, beat: 0.035, sway: 0.07, w: 5 },
-    prize: { stars: "rb_star", video: "ic_video", sale: "ic_discount" } satisfies Record<string, ArtName>,
-    /** the gold frame round a winning place */
-    frame: { w: 256, h: 360, r: 40, pad: 22, lines: [[20, "rgba(255,170,40,.28)"], [11, "#7a3d08"], [7, "#ffd35e"], [2.5, "#fffbe0"]] as readonly (readonly [number, string])[], k: 1, from: 1.4, s: 0.35, low: 0.65, high: 0.35, w0: 6 },
+    lines: 3, dusk: 0x22093f, duskS: 0.3,
   },
   /** a big win has the screen to itself: a dark veil, rays, a title that slams in at each step of the sum, big digits, salvos from the sides */
   big: {
@@ -212,8 +205,6 @@ export const reelsLook = {
     rays: { r: 1150, a: 0.55, turn: 0.35 }, light: { k: 11, tint: 0xff9a2c, a: 0.75 }, flash: { tint: 0xffc860, a: 0.3, s: 0.25 }, shake: { y: 18, s: 0.4 },
     salvo: { n: 16, side: 60, up: 480, vx: 900, vy: 1750, g: 1900, k: 105, life: 1.7 }, bangs: { n: 22, size: 1.1, v: 620 },
   },
-  /** the won stars fly to the wallet */
-  flock: { n: 10, s: 0.55, lag: 0.045, k: 0.95, end: 0.55, spread: 150, bow: 260, turn: 5, sparks: { n: 2, size: 0.5, v: 130 } },
   /** «Лови шестерёнки»: eight gears jump out of the machine, three seconds to tap them; each makes a prize of the next spin more likely */
   catch: {
     n: 8, percent: 5, ready: 1, time: 3, every: 0.2, k: 0.93, touch: 150, clockK: 12, veilA: 0.66, inS: 0.25,
@@ -230,19 +221,6 @@ export const reelsLook = {
     plus: { edge: 130, up: 60, rise: 130, s: 0.6, fade: 0.2 }, sparks: { n: 9, size: 0.8, v: 330 }, arrive: { n: 6, size: 0.7, v: 220 }, arriveW: 260, all: { n: 30, size: 0.9, v: 420 },
     plates: { intro: [1060, 236, "ruby"], chance: [1060, 236, "ruby"], all: [1060, 236, "green"], none: [900, 150, "ruby"] }, line1: -30, line2: 52, pad: 110, digit: 0.62, step: 58, gap: 20,
     popS: 0.35, popFrom: 0.4, outS: 0.15, sayAt: { some: 0.45, none: 0.2 }, stay: { all: 1.9, some: 1.7, none: 1 }, awayS: 0.25,
-  },
-  /** the winning line: a ray of light with a white-hot heart; it whips through the symbols, then lights run along it */
-  line: {
-    /** the outer light, the tube, its heart */
-    rays: [["255,150,20", "255,206,84", "255,252,226"], ["40,140,255", "120,214,255", "240,252,255"], ["214,60,255", "240,150,255", "255,240,255"]],
-    tints: [0xffb52e, 0x5fb8ff, 0xe07bff],
-    /** how the light falls off from the heart: [distance, share] */
-    fall: { h: 128, w: 16, glow: 0.8, power: 2, tube: 0.17, heart: 0.08 },
-    /** points along it; how far it comes past the edges; the bends' radius; its width; a line's run and the wait before the next one's */
-    points: 96, past: 20, bend: 56, w: 150, run: 0.5, gap: 0.42,
-    beat: { low: 0.78, amp: 0.22, w: 9 }, swell: { k: 1.1, s: 0.35 },
-    runners: { n: 4, s: 1.15, sx: 1.7, sy: 0.34, core: 0.5, a: 0.95 }, head: 3.4, headS: 0.25,
-    trail: { every: 0.016, burst: { n: 2, size: 0.6, v: 170 } },
   },
   /** sparks: the glow thrown about (units a second), the coins of a big win */
   spark: { art: "rl_glow", unit: 128, sizeMin: 0.6, sizeMax: 1.3, lifeMin: 0.4, lifeMax: 0.8, g: 160, lift: 0.6, fade: 3, drag: 1.6 },

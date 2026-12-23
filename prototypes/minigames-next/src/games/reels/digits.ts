@@ -63,6 +63,10 @@ export class Roll {
   get goal(): number {
     return this.to;
   }
+  /** how much of its time has gone, 0..1 */
+  get share(): number {
+    return this.s > 0 ? Math.min(1, this.t / this.s) : 1;
+  }
   get moving(): boolean {
     return this.s > 0;
   }

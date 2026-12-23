@@ -3,7 +3,8 @@
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
-import { keyed, smooth } from "../../fx/curves";
+import { winLook } from "../../design/parts/reelsWin";
+import { keyed, smooth, TAU } from "../../fx/curves";
 import { spr } from "./parts";
 
 const B = reelsLook.bird, T = B.twitch, SIZE = reelsLook.size;
@@ -59,6 +60,7 @@ export class Bird extends Container {
   }
   rest(): void {
     this.mode = "still";
+    this.rotation = this.y = 0;
     this.gears(0);
     this.wing.rotation = this.neck.rotation = this.tail.rotation = 0;
     this.wing.scale.y = ONE.y;
@@ -75,6 +77,19 @@ export class Bird extends Container {
     this.g1.rotation = turn;
     this.g2.rotation = -turn * B.gearK;
     this.stem.scale.x = Math.cos(turn);
+  }
+  /** It sings for a win, `t` s since it began, `live`: how much of it there is: the beak trills, the wing beats, then it takes breath. */
+  sing(t: number, live: number): void {
+    const S = winLook.acts.bird, q = (t / S.s) % 1, on = live * smooth(0, S.at, q) * smooth(1, S.sing, q), trill = Math.sin(t * S.trill * Math.PI) ** 2;
+    this.gears(t * S.gears * TAU * Math.min(1, live));
+    this.low.rotation = B.shut.low - S.beak * on * trill;
+    this.up.rotation = B.shut.up + S.beak * on * trill;
+    this.neck.rotation = live * (S.neck * on + S.nod * trill * on);
+    this.wing.rotation = S.wing * on * Math.sin(q * S.flaps * Math.PI) ** 2;
+    this.wing.scale.y = ONE.y;
+    this.tail.rotation = live * S.tail * Math.sin((t / S.s) * 2 * TAU);
+    this.rotation = live * S.tilt * on;
+    this.y = -S.hop * on * Math.abs(Math.sin(q * 2 * Math.PI));
   }
   step(dt: number): void {
     if (this.mode === "still") return;

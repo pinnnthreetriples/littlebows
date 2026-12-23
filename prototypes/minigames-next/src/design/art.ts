@@ -331,6 +331,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, FILMED),
   rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
+  // a win on the lines: the frame of a winning place, the horse without its pole, the merry mask and what lies under it, a petal
+  rl_w_frame: a("rl_w_frame.png", "reels", 158), rl_w_horse: a("rl_w_horse.png", "reels", 143), rl_w_pole: a("rl_w_pole.png", "reels", 143),
+  rl_w_masks: a("rl_w_masks.png", "reels", 123), rl_w_merry: a("rl_w_merry.png", "reels", 80), rl_w_petal: a("rl_w_petal.png", "reels", 22),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();

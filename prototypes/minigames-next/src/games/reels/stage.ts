@@ -19,8 +19,8 @@ import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
 import { Life } from "./life";
-import { WinLine } from "./line";
-import { burst, middle, spr, winFrame } from "./parts";
+import { WinShow } from "./win/show";
+import { burst, middle, spr } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Wind } from "./wind";
@@ -33,6 +33,8 @@ export interface StageHost {
   rowGoes: () => boolean;
   /** the reel `i` has struck its place; three alike stand and the last one still runs */
   hit: (i: number) => void; tense: () => void;
+  /** a blow of a win: the lamps blaze, how much */
+  lamps: (k: number) => void;
   /** a tap on the big win */
   hurry: () => void;
   /** the won video, or the key it was sold for, has flown into the counter */
@@ -51,10 +53,8 @@ export class Stage {
   readonly root = new Container({ label: "reelsStage" });
   /** everything on the paper: it jumps when a reel lands */
   readonly field = new Container({ label: "field" });
-  readonly shines: Sprite[];
-  /** the frames of the winning places, one a glow */
-  readonly frames: Sprite[];
-  readonly lines: WinLine[];
+  /** a win on the lines: the beam, the winners in their light */
+  readonly win: WinShow;
   readonly reels: Reel[];
   readonly birds: Bird[];
   /** nightingales not on the reels now */
@@ -106,19 +106,6 @@ export class Stage {
     const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
     const arch = new Container({ label: "arch" }), covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
-    this.shines = Array.from({ length: R.win.most }, () => {
-      const s = spr("rl_glow");
-      s.tint = R.win.glow.tint;
-      s.blendMode = "add";
-      s.visible = false;
-      return s;
-    });
-    this.frames = this.shines.map(() => {
-      const s = middle(winFrame());
-      s.visible = false;
-      return s;
-    });
-    this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
     this.birds = Array.from({ length: R.bird.most }, () => new Bird());
     this.spare = [...this.birds];
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
@@ -126,7 +113,7 @@ export class Stage {
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    ground.addChild(...this.lines, ...this.shines, ...this.frames);
+    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k) });
 
     const top = spr("rl_top");
     top.anchor.set(0);
@@ -142,7 +129,7 @@ export class Stage {
     this.bulbs = [...(this.archLights.children as Sprite[]), ...this.desk.bulbs];
 
     lights.eventMode = "none";
-    lights.addChild(this.archLights, this.desk.lights, ...this.lines.map((l) => l.head));
+    lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, bulbs: this.bulbs, arch: covers, over, lights,
       shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
@@ -150,9 +137,10 @@ export class Stage {
     this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price), balance: on.balance, stars: (x, y, toX, toY) => this.flock.fly(x, y, toX, toY, () => undefined), arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, camera: (k, x, y) => this.nearer(k, x, y), jolt: (y) => this.spin.shake(y, 0) });
-    this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.tense.frame, this.tense.glare, this.spin.glare);
+    this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     lights.addChild(this.sale.crownLights, this.spin.air, this.sparks);
     this.flock = new Flock(this.sparks);
+    lights.addChildAt(this.flock.tails, lights.getChildIndex(this.sparks));
     this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
@@ -186,6 +174,7 @@ export class Stage {
     this.wind.place(top, this.deskY + C.over - top);
     this.sale.place(top, h, foot);
     this.big.place(top, this.deskY + C.over);
+    this.win.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);
     this.spin.place(top, this.deskY);
     this.tense.place(top, this.deskY, low);

@@ -6,14 +6,14 @@ import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
 import { fieldLook } from "../../design/parts/reelsField";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { clamp01, lerp, outCubic, outQuad, smooth } from "../../fx/curves";
+import { clamp01, lerp, outQuad, smooth } from "../../fx/curves";
 import type { Bird } from "./bird";
 import { type Drum, seen, turned } from "./field";
 import { part, spr } from "./parts";
 import type { Puppet } from "./puppet";
 import { theme } from "./theme";
 
-const W = reelsLook.win, L = reelsLook.symbol, FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
+const FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
 const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): ArtName => `rl_s_${s}_b` as ArtName, thrown = (s: Sym): ArtName => `rl_sh_${s}` as ArtName;
 
@@ -23,11 +23,8 @@ export class Cell extends Container {
   readonly pic: Sprite = spr("rl_s_bird");
   /** the smeared picture: the sharp one gives way to it as the reel gathers speed */
   private readonly smear: Sprite = spr("rl_s_bird_b");
-  /** the prize on the symbol's back */
-  readonly prize: Sprite = spr("rl_star");
   /** carries the drum's curve; the cell's own scale is for its leaps */
   private readonly round = new Container();
-  private coin = 1;
   id: Sym = "bird";
   bird: Bird | null = null;
   private k = 1;
@@ -35,8 +32,8 @@ export class Cell extends Container {
   private size = 0;
   constructor() {
     super({ label: "cell" });
-    this.prize.visible = this.smear.visible = false;
-    this.round.addChild(this.shade, this.smear, this.pic, this.prize);
+    this.smear.visible = false;
+    this.round.addChild(this.shade, this.smear, this.pic);
     this.addChild(this.round);
   }
   show(id: Sym, size: number): void {
@@ -59,15 +56,6 @@ export class Cell extends Container {
     this.shade.scale.set(this.k);
     this.shade.tint = S.tint;
     this.shade.alpha = S.a;
-  }
-  /** a round one, under what turns about and stands there as another thing */
-  private spot(): void {
-    const t = this.pic.texture;
-    this.shade.texture = part("rl_shade");
-    this.shade.position.set(L.shadeX, t.height * this.k * L.shadeY);
-    this.shade.scale.set((t.width * this.k) / L.shadeW, 0.5);
-    this.shade.tint = 0xffffff; // not-look: no tint
-    this.shade.alpha = 1;
   }
   /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out */
   rush(m: number, long: number): void {
@@ -107,13 +95,6 @@ export class Cell extends Container {
   throws(k: number): void {
     this.shade.alpha = theme.cast.a * k;
   }
-  /** how much the drum's round leaves of its width and height */
-  get wide(): number {
-    return this.round.scale.x;
-  }
-  get high(): number {
-    return this.round.scale.y;
-  }
   /** the nightingale has looked round: its picture is back, so that the light finds it */
   perch(pool: Bird[]): void {
     if (!this.bird || this.bird.busy) return;
@@ -131,7 +112,7 @@ export class Cell extends Container {
   }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {
-    this.pic.tint = this.prize.tint = tint;
+    this.pic.tint = tint;
     if (this.bird) this.bird.tint = tint;
   }
   /** `v`: cells from the middle of the window; the farther from it, the more the drum turns the symbol away */
@@ -139,37 +120,31 @@ export class Cell extends Container {
     const c = turned(v);
     this.round.scale.set(lerp(1, c, R.drum.narrow), c);
   }
-  /** the picture it will turn over to */
-  back(art: ArtName): void {
-    this.spot();
-    this.prize.texture = part(art);
-    this.coin = (Math.min(L.w, this.size * L.h) * W.flip.k) / Math.max(this.prize.texture.width, this.prize.texture.height);
+  /** how big its picture stands; how the drum has turned it away: what leaps out of it begins so */
+  get fit(): number {
+    return this.k;
   }
-  /** `t` s since the light came to it: it turns over and over about its upright axis and stops on the prize */
-  flip(t: number): void {
-    const P = W.flip, u = clamp01(t / P.s), a = outCubic(u) * P.turns * Math.PI, c = Math.cos(a), front = c > 0, hop = Math.sin(u * Math.PI), rest = Math.max(0, t - P.s);
-    const live = Math.min(1, rest / P.s), k = 1 + P.grow * hop + P.beat * live * Math.sin(rest * P.w), wide = Math.max(P.edge, Math.abs(c));
-    this.pic.visible = front;
-    this.prize.visible = !front;
-    this.pic.scale.set(this.k * k * wide, this.k * k);
-    this.prize.scale.set(this.coin * k * wide, this.coin * k);
-    this.pic.y = this.prize.y = -P.up * hop;
-    this.prize.rotation = P.sway * live * Math.sin((rest * P.w) / 2);
+  get curve(): { x: number; y: number } {
+    return this.round.scale;
   }
-  /** nothing stands on the paper here */
+  /** nothing stands on the paper here: its symbol is somewhere over the reels */
+  away = false;
   hide(): void {
-    this.pic.visible = this.shade.visible = this.prize.visible = false;
+    this.away = true;
+    this.pic.visible = this.shade.visible = false;
   }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
+    this.away = false;
     this.free(pool);
     this.pic.visible = this.shade.visible = true;
-    this.prize.visible = false;
     this.cast();
     this.pic.position.set(0);
     this.pic.rotation = 0;
     this.pic.scale.set(this.k);
     this.scale.set(ONE.x);
+    this.pivot.set(0);
+    this.rotation = 0;
     this.alpha = 1;
   }
 }

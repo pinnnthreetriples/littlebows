@@ -1,64 +1,130 @@
-// The won stars on their way to the wallet: a few pooled sprites on bowed paths, each a function of the time since the start.
-import { Container, type Sprite } from "pixi.js";
-import { reelsLook } from "../../design/parts/reels";
+// What was won in flight: stars and coins that pour out of the winning symbols into the arch's counter while it counts, then the stars from
+// the counter to the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
+import { Container, type Sprite, Texture } from "pixi.js";
+import { tex } from "../../core/assets";
+import { ONE, reelsLook } from "../../design/parts/reels";
+import { winLook } from "../../design/parts/reelsWin";
 import { clamp01, lerp, smooth } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
-import { burst, spr } from "./parts";
+import { burst, middle, part, spr } from "./parts";
 
-const F = reelsLook.flock;
+const P = winLook.pour, H = winLook.home, C = reelsLook.arch.counter;
+interface Point { readonly x: number; readonly y: number }
+type Kind = "none" | "pour" | "home";
+/** `t`: s since it left (below 0: it waits); its way is a bow through `mx`, `my` */
+interface Item { s: Sprite; tail: Sprite; kind: Kind; t: number; n: number; coin: boolean; k: number; x0: number; y0: number; mx: number; my: number; x1: number; y1: number }
 
 export class Flock extends Container {
-  private readonly stars: { s: Sprite; x: number; bow: number; home: boolean }[] = [];
-  private t = 0;
-  private from = { x: 0, y: 0 };
-  private to = { x: 0, y: 0 };
+  private readonly items: Item[] = [];
+  /** their tails, for the layer of light under them */
+  readonly tails = new Container({ label: "flockTails" });
   private first: (() => void) | null = null;
+  private from: ((n: number) => Point) | null = null;
+  private came: (() => void) | null = null;
+  private fast = 1;
+  private busy = false;
   constructor(private readonly sparks: Emitter) {
     super({ label: "flock" });
-    this.eventMode = "none";
-    for (let i = 0; i < F.n; i++) {
-      const s = spr("rl_star");
-      this.stars.push({ s, x: 0, bow: 0, home: true });
+    this.eventMode = this.tails.eventMode = "none";
+    for (let i = 0; i < winLook.flock.pool; i++) {
+      const s = middle(Texture.EMPTY), tail = spr("rl_fm_streak");
+      tail.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
+      tail.blendMode = "add";
+      s.visible = tail.visible = false;
+      this.items.push({ s, tail, kind: "none", t: 0, n: 0, coin: false, k: 1, x0: 0, y0: 0, mx: 0, my: 0, x1: 0, y1: 0 });
+      this.tails.addChild(tail);
       this.addChild(s);
     }
-    this.visible = false;
   }
-  /** `first`: called when the first of them has come */
-  fly(x: number, y: number, toX: number, toY: number, first: () => void): void {
+  private take(kind: Kind, t: number, n: number, coin: boolean): Item | null {
+    for (const o of this.items) {
+      if (o.kind !== "none") continue;
+      o.kind = kind;
+      o.t = t;
+      o.n = n;
+      o.coin = coin;
+      o.s.texture = coin ? tex("fx_coin") : part("rl_star");
+      o.k = coin ? P.coin / o.s.texture.orig.width : ONE.x;
+      this.busy = this.visible = this.tails.visible = true;
+      return o;
+    }
+    return null;
+  }
+  /** `first`: called when the first of them has come; `each`: at every one that comes */
+  fly(x: number, y: number, toX: number, toY: number, first: () => void, k = 1): void {
     this.first?.();
     this.first = first;
-    this.from.x = x;
-    this.from.y = y;
-    this.to.x = toX;
-    this.to.y = toY;
-    this.t = 0;
-    this.visible = true;
-    this.stars.forEach((o, i) => {
-      o.x = (Math.random() - 0.5) * 2 * F.spread;
-      o.bow = (i % 2 ? 1 : -1) * F.bow * Math.random();
-      o.home = false;
-    });
+    for (let i = 0, n = Math.round(lerp(H.least, H.n, k)); i < n; i++) {
+      const o = this.take("home", -i * H.lag, i, false);
+      if (!o) break;
+      o.x0 = x + (Math.random() - 0.5) * 2 * H.spread;
+      o.y0 = y;
+      o.x1 = toX;
+      o.y1 = toY;
+      o.mx = lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
+      o.my = lerp(y, toY, 0.5) - H.bow / 2;
+    }
+  }
+  /** `n` of them leave the winners over `s` seconds; `from`: where the next one is; `came`: one has fallen into the counter */
+  pour(n: number, s: number, from: (n: number) => Point, came: () => void): void {
+    this.from = from;
+    this.came = came;
+    this.fast = 1;
+    for (let i = 0; i < n; i++) this.take("pour", (-i * s) / n, i, i % 2 === 1);
+  }
+  /** the counter is hurried: what has not left stays, what flies comes sooner */
+  rush(): void {
+    this.fast = P.fast;
+    for (const o of this.items) if (o.kind === "pour" && o.t < 0) o.kind = "none";
   }
   step(dt: number): void {
-    if (!this.visible) return;
-    this.t += dt;
-    let going = false;
-    for (let i = 0; i < this.stars.length; i++) {
-      const o = this.stars[i], u = clamp01((this.t - i * F.lag) / F.s);
-      o.s.visible = u > 0 && u < 1;
-      if (u < 1) going = true;
-      else if (!o.home) {
-        o.home = true;
-        burst(this.sparks, this.to.x, this.to.y, F.sparks);
-        this.first?.();
-        this.first = null;
-      }
-      if (!o.s.visible) continue;
-      const e = smooth(0, 1, u), bow = Math.sin(e * Math.PI) * o.bow;
-      o.s.position.set(lerp(this.from.x + o.x, this.to.x, e) + bow, lerp(this.from.y, this.to.y, e * e));
-      o.s.scale.set(F.k * lerp(1, F.end, e));
-      o.s.rotation = F.turn * e;
+    if (!this.busy) return;
+    this.busy = false;
+    for (let i = 0; i < this.items.length; i++) {
+      const o = this.items[i];
+      if (o.kind === "none") continue;
+      this.busy = true;
+      const was = o.t;
+      o.t += dt * (o.kind === "pour" ? this.fast : 1);
+      if (o.t < 0) continue;
+      if (was < 0 && o.kind === "pour") this.leave(o);
+      this.move(o);
     }
-    this.visible = going;
+    this.visible = this.tails.visible = this.busy;
   }
+  private leave(o: Item): void {
+    const at = this.from!(o.n), side = o.n % 2 ? 1 : -1;
+    o.x0 = at.x;
+    o.y0 = at.y - P.from;
+    o.x1 = C.x + (Math.random() - 0.5) * P.spreadX;
+    o.y1 = C.y;
+    o.mx = lerp(o.x0, o.x1, 0.3) + side * P.side * (0.4 + Math.random()); // not-look: they differ
+    o.my = o.y0 + lerp(P.lift[0], P.lift[1], Math.random()) * (o.y0 - o.y1 > P.lift[1] ? 1 : -1);
+  }
+  private move(o: Item): void {
+    const pour = o.kind === "pour", Q = pour ? P : H, u = clamp01(o.t / Q.s), { s, tail } = o;
+    if (u >= 1) return this.come(o);
+    const e = Math.pow(u, Q.rush), a = (1 - e) * (1 - e), b = 2 * e * (1 - e), c = e * e;
+    s.visible = tail.visible = true;
+    s.position.set(a * o.x0 + b * o.mx + c * o.x1, a * o.y0 + b * o.my + c * o.y1);
+    const vx = (1 - e) * (o.mx - o.x0) + e * (o.x1 - o.mx), vy = (1 - e) * (o.my - o.y0) + e * (o.y1 - o.my), born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born, go = Math.min(1, 2 * e); // not-look: the first moments
+    s.scale.set(o.coin ? k * Math.cos(o.t * P.flip + o.n) : k, k);
+    s.rotation = o.coin ? 0 : o.n + P.spin * o.t;
+    tail.position.copyFrom(s.position);
+    tail.rotation = Math.atan2(vy, vx);
+    tail.scale.set(P.tail * go, P.tailH * (0.5 + go / 2));
+    tail.alpha = P.tailA * go;
+  }
+  private come(o: Item): void {
+    const pour = o.kind === "pour";
+    o.kind = "none";
+    o.s.visible = o.tail.visible = false;
+    if (pour) return this.came?.();
+    burst(this.sparks, o.x1, o.y1, H.sparks);
+    this.first?.();
+    this.first = null;
+    this.landed?.();
+  }
+  /** a star has come to the wallet */
+  landed: (() => void) | null = null;
 }

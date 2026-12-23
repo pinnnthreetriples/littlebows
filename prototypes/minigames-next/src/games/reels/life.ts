@@ -149,7 +149,7 @@ export class Life {
     for (let i = 0; i < PLACES; i++) {
       const col = i % ROWS, row = Math.floor(i / ROWS), c = this.host.reels[col].row(row);
       c.perch(this.host.birds);
-      if (c.pic.visible) g.add(c.pic.texture, c.x, c.y, c.wide * c.pic.scale.x, c.high * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
+      if (c.pic.visible) g.add(c.pic.texture, c.x, c.y, c.curve.x * c.pic.scale.x, c.curve.y * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
     }
     const arch = part("rl_top");
     g.add(arch, arch.width / 2, arch.height / 2, ONE.x, ONE.y, 0, S.archS);
@@ -225,7 +225,7 @@ export class Life {
     const at = L.star.on[c.id];
     if (!at) return;
     const p = at[first ? 0 : Math.floor(Math.random() * at.length)], t = c.pic.texture, k = c.pic.scale.x;
-    this.flash(c.x + p[0] * t.width * k * c.wide, c.y + p[1] * t.height * k * c.high);
+    this.flash(c.x + p[0] * t.width * k * c.curve.x, c.y + p[1] * t.height * k * c.curve.y);
   }
   private crest(): void {
     const i = Math.floor(Math.random() * ROWS);
