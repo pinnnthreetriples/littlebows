@@ -69,7 +69,7 @@ export class Counter extends Container {
   constructor() {
     super({ label: "counter" });
     this.position.set(C.x, C.y);
-    this.gears = [spr(C.mark, 0, C.gearY, C.gear), spr(C.mark, 0, C.gearY, C.gear)];
+    this.gears = [spr("rl_gear_g", 0, C.gearY, C.gear), spr("rl_gear_g", 0, C.gearY, C.gear)];
     this.addChild(...this.gears);
     for (let i = 0; i < C.most; i++) {
       const bg = spr("rl_cell");
@@ -307,7 +307,6 @@ export class Counter extends Container {
       s.x = this.slots[slot].x;
       s.scale.set(k * u);
     }
-    if (!C.alone) this.gears[0].alpha = this.gears[1].alpha = clamp01(wide / C.step);
     this.gears[0].x = -wide / 2 - C.gearX;
     this.gears[1].x = wide / 2 + C.gearX;
     this.gears[0].rotation = (this.turn - wide) / C.gearR;

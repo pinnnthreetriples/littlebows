@@ -13,8 +13,7 @@ let leaving: Promise<unknown> = Promise.resolve();
 function blankOf(sheet: string): Texture {
   let t = blanks.get(sheet);
   if (!t) {
-    // with its smaller copies: letters and frames of these sheets are drawn at many sizes, without them their edges come out in steps
-    blanks.set(sheet, (t = new Texture({ source: new ImageSource({ autoGenerateMipmaps: true }) })));
+    blanks.set(sheet, (t = new Texture({ source: new ImageSource({}) })));
     t.source._sourceOrigin = ""; // the loader has no picture of its own to let go with the sheet
   }
   return t;
