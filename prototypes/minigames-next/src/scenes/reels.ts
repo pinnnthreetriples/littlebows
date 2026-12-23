@@ -3,12 +3,14 @@
 // is games/reels/stage.ts, how it is played games/reels/machine.ts, every number of the look design/parts/reels.ts.
 import { Container, Sprite, Texture } from "pixi.js";
 import { drawAhead, runAhead } from "../core/ahead";
-import { acquire, addLazyBundles, drop, park } from "../core/assets";
+import { acquire, addLazyBundles, drop, park, warm } from "../core/assets";
+import { dropLater, fetchLater, putLater, sizeLater } from "../core/later";
 import type { Layout } from "../core/layout";
 import { nextFrame, onFrame, quietFor, setIdle } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene } from "../core/nav";
 import { probeHook } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
+import { LATER_SHEETS } from "../design/art";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
@@ -32,6 +34,8 @@ const PIECES = 3;
 const DULL = 1;
 /** what one frame of the making gives to it, ms: the home still moves under it */
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
+/** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
+const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
 
 class Reels implements Scene {
   id = ID;
@@ -46,11 +50,17 @@ class Reels implements Scene {
   private alone = false;
   private s = 1;
   private stops: (() => void)[] = [];
+  /** the pictures of the rare shows are here and drawn once */
+  private made = false;
+  /** a spin already waits for them */
+  private hurry: (() => void) | null = null;
+  private scenery: Promise<void> = Promise.resolve();
 
   async prepare(): Promise<void> {
     await addLazyBundles();
     await acquire("reels", ID, undefined, true);
     this.tearDown();
+    sizeLater(LATER_SHEETS);
     this.fit(layout());
     // the window's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
     const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
@@ -60,7 +70,39 @@ class Reels implements Scene {
     const more = this.machine.stage.steps();
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
-    await this.warm();
+    const { wind, spin, tense, win, life, root } = this.machine.stage;
+    await this.warm([wind.words, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, life.shine]);
+    // and what stands there from the first frame: that frame sends nothing
+    const stand = new Container();
+    for (const c of [root, this.arrow]) {
+      const at = this.root.getChildIndex(c);
+      drawAhead(c, stand);
+      this.root.addChildAt(c, at);
+      await nextFrame();
+    }
+    stand.destroy();
+  }
+  /** The pictures of the big win, the video, the discount and the gears come once the reels stand: the way in does not wait for them.
+   *  A spin that needs them runs its reels until they are here (`Machine`). */
+  private async bring(): Promise<void> {
+    const { machine } = this, gone = (): boolean => !this.built || this.machine !== machine;
+    const rest = new Promise<void>((done) => {
+      this.hurry = done;
+      setTimeout(done, LATER.rest * 1000);
+    });
+    while (!(await fetchLater(LATER_SHEETS).then(() => true, () => false))) {
+      await new Promise((done) => setTimeout(done, LATER.again * 1000));
+      if (gone()) return;
+    }
+    await rest;
+    for (const name of LATER_SHEETS) {
+      await nextFrame();
+      if (gone()) return;
+      warm([putLater(name)]);
+    }
+    const { sale, film, big, gears } = machine.stage;
+    await this.warm([sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, big, big.over, big.near, gears.veil, gears.root, gears.over], gone);
+    if (!gone()) this.made = true;
   }
   private build(): void {
     this.built = true;
@@ -75,6 +117,10 @@ class Reels implements Scene {
       acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
       shop: () => void openShop(), topup: () => void openTopup(), free: () => !document.hidden && !navBusy() && top()?.id === ID,
+      scenery: () => {
+        this.hurry?.();
+        return this.made ? null : this.scenery;
+      },
       staged: (on) => {
         // the cross is the way out of the discount: no arrow beside it
         this.arrow.visible = !on;
@@ -85,10 +131,10 @@ class Reels implements Scene {
     this.arrow = backArrow(() => back());
     this.root.addChild(...this.ground, this.machine.stage.root, this.arrow);
   }
-  /** Everything the theatre can show is drawn once where nobody sees it: its pictures and letters are on the graphics card. */
-  private async warm(): Promise<void> {
-    const { sale, film, wind, big, gears, spin, tense, win, life } = this.machine.stage, stand = new Container();
-    for (const c of [sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, wind.words, big, big.over, big.near, gears.veil, gears.root, gears.over, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, life.shine]) {
+  /** What the theatre can show is drawn once where nobody sees it, one a frame: its pictures and letters are on the graphics card. */
+  private async warm(all: Container[], gone = (): boolean => false): Promise<void> {
+    const stand = new Container();
+    for (const c of all) {
       const p = c.parent!, at = p.getChildIndex(c);
       const hid: Container[] = [];
       const show = (n: Container): void => {
@@ -101,13 +147,7 @@ class Reels implements Scene {
       for (const n of hid) n.visible = false;
       p.addChildAt(c, at);
       await nextFrame();
-    }
-    // and what stands there from the first frame: that frame sends nothing
-    for (const c of [this.machine.stage.root, this.arrow]) {
-      const at = this.root.getChildIndex(c);
-      drawAhead(c, stand);
-      this.root.addChildAt(c, at);
-      await nextFrame();
+      if (gone()) break;
     }
     stand.destroy();
   }
@@ -129,6 +169,7 @@ class Reels implements Scene {
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
+    this.scenery = this.bring();
   }
   leave(): void {
     for (const s of this.stops) s();
@@ -144,6 +185,8 @@ class Reels implements Scene {
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
     dropParts();
     dropPieces();
+    this.made = false;
+    dropLater(LATER_SHEETS);
     drop("reels", ID);
   }
 
@@ -207,7 +250,7 @@ class Reels implements Scene {
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, bought: stage.sale.sold, film: stage.film.visible, catch: stage.gears.on, big: stage.big.visible, still: stage.reels.every((r) => r.still),
+      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, bought: stage.sale.sold, film: stage.film.visible, catch: stage.gears.on, big: stage.big.visible, still: stage.reels.every((r) => r.still),
       grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, wallet: getWallet().stars,
     };
   }

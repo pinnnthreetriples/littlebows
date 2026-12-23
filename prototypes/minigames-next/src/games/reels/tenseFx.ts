@@ -231,10 +231,13 @@ export class TenseFx {
     this.burst.alpha = X.burstA * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
     this.flash.scale.set(X.burst[1] * 4); // not-look: over the whole field
     this.flash.alpha = X.flash * (1 - f) ** 2;
+    this.burst.visible = b < 1;
+    this.flash.visible = f < 1;
     for (let i = 0; i < this.rings.length; i++) {
       const r = clamp01((e - i * X.lag) / X.ringS), s = this.rings[i];
       s.scale.set(lerp(X.ring[0], X.ring[1], outCubic(r)));
       s.alpha = r > 0 ? (1 - r) ** 2 : 0;
+      s.visible = s.alpha > 0;
     }
     if (b >= 1 && f >= 1) this.hush();
   }

@@ -34,6 +34,8 @@ export interface MachineHost {
   shop: () => void; topup: () => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
+  /** the pictures of the rare shows: nothing if they are here, else when they will be */
+  scenery: () => Promise<void> | null;
   /** the discount's stage came up or went */
   staged: (on: boolean) => void;
 }
@@ -223,6 +225,9 @@ export class Machine {
     let show: ReelsPlay | null = null, wrong: unknown = null;
     try {
       show = await asked;
+      // on a slow net the rare show's pictures may still be on their way: the reels run until they are here
+      const late = show.video || show.sale || show.catch || show.stars >= F.big ? this.h.scenery() : null;
+      if (late) await Promise.race([late, this.acts.wait(F.patience)]);
     } catch (e) {
       wrong = e;
     }

@@ -4,7 +4,9 @@
 import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
+import { markLater } from "./later";
 import { nextFrame } from "./loop";
+import { LATER_SHEETS } from "../design/art";
 import { quality as Q } from "../design/tokens";
 import list from "virtual:lb-assets";
 
@@ -51,6 +53,7 @@ export async function addLazyBundles(): Promise<void> {
   for (const b of more.bundles) {
     if (manifest.bundles.some((x) => x.name === b.name)) continue;
     manifest.bundles.push(b);
+    markLater(b.assets, LATER_SHEETS);
     Assets.addBundle(b.name, b.assets);
   }
 }
@@ -190,6 +193,7 @@ function spreadOf(bundle: string, res: Record<string, unknown>, also?: string[])
  * those named in `also` (a big picture the scene may never show, the room's sky, stays off the GPU until it is). */
 async function spreadUpload(res: Record<string, unknown> | undefined, also: string[] = []): Promise<void> {
   for (const src of sourcesOf(res, also)) {
+    if (!src.resource) continue; // a sheet that comes later (core/later.ts)
     await nextFrame();
     putOnGpu(src);
   }

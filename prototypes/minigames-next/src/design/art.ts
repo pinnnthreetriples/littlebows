@@ -10,16 +10,20 @@ export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: bool
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
-/** the drums of the reels: a sheet of their own */
+/** the drums of the reels, and the lights any spin may need: a sheet of their own */
 const DRUMS = { sheet: "drums" };
 /** the discount's stage: a sheet of its own, so that the reels stay on one page */
 const STAGED = { sheet: "sale" };
+/** its velvet, as big as the stage: alone, or it takes a second page as big as the whole of the discount */
+const CLOTH = { sheet: "cloth" };
 /** the rare video of «Барабаны»: its film, window, clapper and key on a sheet of their own */
 const FILMED = { sheet: "film" };
 /** «Лови шестерёнки» and «Завод»: the jewelled gears, the clock's ring, the signs, the glove */
 const GEARS = { sheet: "gears" };
 /** the big win of «Барабаны»: its titles, numbers, plate, coin and light on a sheet of their own */
 const GRAND = { sheet: "grand" };
+/** the sheets of «Барабаны» that no first spin waits for: they come when the reels already stand (core/later.ts) */
+export const LATER_SHEETS = [STAGED.sheet, CLOTH.sheet, FILMED.sheet, GRAND.sheet] as const;
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -313,9 +317,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_tail: a("rl_tail.png", "reels", 89), rl_leg_b: a("rl_leg_b.png", "reels", 68), rl_leg_f: a("rl_leg_f.png", "reels", 73), rl_wkey: a("rl_wkey.png", "reels", 74),
   rl_body: a("rl_body.png", "reels", 146), rl_gear_g: a("rl_gear_g.png", "reels", 44), rl_gear_c: a("rl_gear_c.png", "reels", 19), rl_wing: a("rl_wing.png", "reels", 86),
   rl_head: a("rl_head.png", "reels", 65), rl_beak_l: a("rl_beak_l.png", "reels", 33), rl_beak_u: a("rl_beak_u.png", "reels", 32),
-  rl_velvet: a("rl_velvet.png", "reels", 600, STAGED), rl_smoke: a("rl_smoke.png", "reels", 110),
-  rl_frag0: a("rl_frag0.png", "reels", 148), rl_frag1: a("rl_frag1.png", "reels", 148), rl_frag2: a("rl_frag2.png", "reels", 148),
-  rl_frag3: a("rl_frag3.png", "reels", 148), rl_frag4: a("rl_frag4.png", "reels", 148),
+  rl_velvet: a("rl_velvet.png", "reels", 600, CLOTH), rl_smoke: a("rl_smoke.png", "reels", 110),
+  rl_frag0: a("rl_frag0.png", "reels", 148, FILMED), rl_frag1: a("rl_frag1.png", "reels", 148, FILMED), rl_frag2: a("rl_frag2.png", "reels", 148, FILMED),
+  rl_frag3: a("rl_frag3.png", "reels", 148, FILMED), rl_frag4: a("rl_frag4.png", "reels", 148, FILMED),
   rl_sc_box: a("rl_sc_box.png", "reels", 134, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 134, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 134, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 48, STAGED),
   rl_sc_arch: a("rl_sc_arch.png", "reels", 390, STAGED),
   rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, STAGED), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
@@ -332,12 +336,11 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_bird: a("rl_sh_bird.png", "reels", 40, DRUMS),  rl_sh_seven: a("rl_sh_seven.png", "reels", 40, DRUMS),  rl_sh_fan: a("rl_sh_fan.png", "reels", 40, DRUMS),
   rl_sh_gram: a("rl_sh_gram.png", "reels", 40, DRUMS),  rl_sh_horse: a("rl_sh_horse.png", "reels", 40, DRUMS),  rl_sh_key: a("rl_sh_key.png", "reels", 40, DRUMS),
   rl_sh_rose: a("rl_sh_rose.png", "reels", 40, DRUMS),  rl_sh_masks: a("rl_sh_masks.png", "reels", 40, DRUMS),
-  rl_beam: a("boot_beam.webp", "reels", 128),
   rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 135, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
-  rl_fm_streak: a("rl_fm_streak.png", "reels", 170, FILMED),
-  rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),
+  rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),
+  rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, DRUMS),
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   // a win on the lines: the frame of a winning place, the horse without its pole, the merry mask and what lies under it, a petal
   rl_w_frame: a("rl_w_frame.png", "reels", 150), rl_w_horse: a("rl_w_horse.png", "reels", 143), rl_w_pole: a("rl_w_pole.png", "reels", 143),
@@ -349,7 +352,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_bw_d0: a("rl_bw_d0.png", "reels", 76, GRAND), rl_bw_d1: a("rl_bw_d1.png", "reels", 76, GRAND), rl_bw_d2: a("rl_bw_d2.png", "reels", 76, GRAND), rl_bw_d3: a("rl_bw_d3.png", "reels", 76, GRAND), rl_bw_d4: a("rl_bw_d4.png", "reels", 76, GRAND),
   rl_bw_d5: a("rl_bw_d5.png", "reels", 76, GRAND), rl_bw_d6: a("rl_bw_d6.png", "reels", 76, GRAND), rl_bw_d7: a("rl_bw_d7.png", "reels", 76, GRAND), rl_bw_d8: a("rl_bw_d8.png", "reels", 76, GRAND), rl_bw_d9: a("rl_bw_d9.png", "reels", 76, GRAND),
   rl_bw_c0: a("rl_bw_c0.png", "reels", 60, GRAND), rl_bw_c1: a("rl_bw_c1.png", "reels", 60, GRAND), rl_bw_c2: a("rl_bw_c2.png", "reels", 60, GRAND), rl_bw_c3: a("rl_bw_c3.png", "reels", 60, GRAND), rl_bw_c4: a("rl_bw_c4.png", "reels", 60, GRAND), rl_bw_c5: a("rl_bw_c5.png", "reels", 60, GRAND), rl_bw_c6: a("rl_bw_c6.png", "reels", 60, GRAND), rl_bw_c7: a("rl_bw_c7.png", "reels", 60, GRAND),
-  rl_bw_plate: a("rl_bw_plate.png", "reels", 320, GRAND), rl_bw_rays: a("rl_bw_rays.png", "reels", 180, GRAND), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, GRAND),
+  rl_bw_plate: a("rl_bw_plate.png", "reels", 320, GRAND), rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, GRAND),
   // «Лови шестерёнки» (games/reels/gears/): the two gears, the ring the fuse burns round, the signs beside the big win's numbers
   rl_ct_gear0: a("rl_ct_gear0.png", "reels", 112, GEARS), rl_ct_gear1: a("rl_ct_gear1.png", "reels", 112, GEARS), rl_ct_ring: a("rl_ct_ring.png", "reels", 250, GEARS),
   rl_ct_plus: a("rl_ct_plus.png", "reels", 76, GEARS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 86, GEARS),
