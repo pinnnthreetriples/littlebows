@@ -24,6 +24,7 @@ import { Tally } from "./win/tally";
 import { burst, middle, spr } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
+import { Sky } from "./sky";
 import { Wind } from "./wind";
 
 const R = reelsLook, W = R.stage.w, ROWS = 4;
@@ -96,7 +97,8 @@ export class Stage {
     this.drums.last = mixTint(this.dusk, 0xffffff, this.spot); // not-look: no tint
   }
   private readonly drums: Field;
-  private readonly roof = plain(R.stage.back);
+  /** the theatre's dark top behind the arch, up to the screen's edge */
+  private readonly sky: Sky;
   private readonly foot = plain(R.stage.footColor);
   private readonly low = new Container({ label: "low" });
   private readonly word = new Container({ label: "archWord" });
@@ -125,12 +127,12 @@ export class Stage {
 
     const top = spr("rl_top");
     top.anchor.set(0);
-    this.roof.width = W;
     this.bare.anchor.set(0);
     this.bare.visible = false;
     this.word.addChild(top, this.counter, covers);
-    arch.addChild(this.roof, this.word, this.bare);
     for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_glow", x, y, R.arch.bulb));
+    this.sky = new Sky(this.archLights.children as Sprite[]);
+    arch.addChild(this.sky.body, this.word, this.bare);
     this.desk = new Desk(acts, on);
     this.foot.width = W;
     this.low.addChild(this.foot, this.desk);
@@ -157,6 +159,7 @@ this.gears = new Catch({
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
     this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, birds: this.spare, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     lights.addChildAt(this.life.air, 0);
+    lights.addChildAt(this.sky.dust, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.gears.root, this.coins, this.big.near, this.tally.body, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
@@ -170,8 +173,8 @@ this.gears = new Catch({
   get solid(): { from: number; to: number } {
     return { from: R.top, to: this.deskY };
   }
-  /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch */
-  place(h: number, foot: number, over: number): void {
+  /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch; `wide`: the screen's width */
+  place(h: number, foot: number, over: number, wide: number): void {
     const C = R.console, F = R.field, top = R.top;
     this.deskY = h - C.h * C.k;
     this.cell = (this.deskY + C.over - top) / ROWS;
@@ -179,14 +182,13 @@ this.gears = new Catch({
     this.drums.place(top, low, this.deskY);
     this.life.place(top, low, this.deskY);
     for (const r of this.reels) r.place(top, this.cell);
-    this.roof.y = -over;
-    this.roof.height = over + 1;
+    this.sky.place(over, wide);
     this.depth = h + foot - this.deskY + R.sink.more;
     this.sunk = this.down;
     this.foot.y = C.h * C.k - 1;
     this.foot.height = foot + 1;
     this.wind.place(top, this.deskY + C.over - top);
-    this.sale.place(top, h, foot);
+    this.sale.place(top, h, foot, over);
     this.big.place(top, this.deskY + C.over);
     this.win.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);
@@ -220,6 +222,7 @@ this.gears = new Catch({
     this.tense.step(dt);
     this.spin.step(dt, this.tense.beat, this.tense.on);
     this.wind.glass();
+    this.sky.step(dt);
     this.field.y = this.spin.sag;
     // the reels rest while the discount's scenery stands before them
     if (this.sale.covers !== this.hidden) this.field.visible = !(this.hidden = this.sale.covers);

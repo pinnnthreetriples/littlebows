@@ -109,6 +109,8 @@ export class Reveal {
       q.way = 0;
     });
     this.write(percent);
+    // the signs' light waits for the signs: it stood in the stage's corner while the tags wound in
+    for (const g of this.hot) g.visible = false;
     this.t = this.was = 0;
     this.up = this.hit = OFF;
     this.pull = this.glint = 0;
