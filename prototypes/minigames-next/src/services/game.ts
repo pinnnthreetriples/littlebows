@@ -1,24 +1,24 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
-import { ApiError, call, DEMO, dev, photo, requestId, type HistoryItem, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
+import { ApiError, call, DEMO, dev, photo, type HistoryItem, type ServerGift, type ServerState, writesDone } from "./api";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
 import { askLast, checkHeld, dropHeld } from "./game/deck";
 import { DEMO_GIFTS, DEMO_HOURS, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
-import { demoRoom, giftHere, giftSlow, pretendRoom, withdrawHere } from "./game/madeUp";
-import { DAY, fromState, giftsNow, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
-import { clock, setOffer,  } from "./game/offer";
-import { isAsking, setLast, setPast,  } from "./game/plays";
-import { asNewcomer, dropPicks, inPractice, practiceLoad, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
-import { paid, requestsOpen, wrote } from "./game/requests";
-import { isOwner, refresh, remember, serverState, setState, telegramOnly } from "./game/state";
-import { dropStreak, streakGift,  } from "./game/streak";
-import { emit, NOTHING, setHidden, setOut, setWallet, wallet } from "./game/wallet";
-import { buildWheels,  } from "./game/wheel";
+import { DAY, fromState, giftsNow, setFreeEnd, setGifts, setWithdraw } from "./game/numbers";
+import { clock, setOffer } from "./game/offer";
+import { isAsking, setLast, setPast } from "./game/plays";
+import { asNewcomer, dropPicks, inPractice, practiceLoad, setPlayer, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
+import { requestsOpen } from "./game/requests";
+import { isOwner, refresh, remember, serverState, setState } from "./game/state";
+import { dropStreak, streakGift } from "./game/streak";
+import { emit, NOTHING, setHidden, setWallet, wallet } from "./game/wallet";
+import { buildWheels } from "./game/wheel";
 
 export { chestsOf, chooseChests, chooseSale, saleOf } from "./game/chests";
 export { checkHeld, choose, keepHeld, takeHeld } from "./game/deck";
 export { demoKeys } from "./game/demo";
+export { takeGift } from "./game/gifts";
 export { demoGift } from "./game/madeUp";
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
@@ -31,6 +31,7 @@ export { gameOf, isNewcomer, isOwner, playerName, refresh, sapperOpen, serverLan
 export { streakCoupon, streakGift, streakLanded, takeStreakGift, type StreakGift } from "./game/streak";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
+export { enterRoom, withdraw, withdrawSeen } from "./game/withdraw";
 
 let lastWake = 0;
 
@@ -213,43 +214,6 @@ export async function onReturn(busy: () => boolean): Promise<boolean> {
   return checkHeld();
 }
 
-/** Takes the gift: the videos go to the chat, the archive's link comes back. The server gives it once, a repeat answers the
- *  same. Throws ApiError with the server's words. */
-export async function takeGift(kind: GiftKind): Promise<ServerGift> {
-  if (DEMO || inPractice()) {
-    if (DEMO && dev("giftslow") === "1") await giftSlow();
-    return giftHere(kind);
-  }
-  const r = await paid<{ gifts: ServerGifts }>("/api/gift", () => ({ kind }), `/api/gift:${kind}`);
-  wrote();
-  setGifts(r.gifts);
-  return tookGift(kind);
-}
-
-/** Takes the whole balance out. Throws ApiError not_ready / below_min (the server's words). A second tap while the first
- *  is on its way waits for the same answer: one request_id, the server answers a repeat with what it already did. */
-export async function withdraw(): Promise<number> {
-  if (DEMO || inPractice()) return withdrawHere();
-  const r = await paid<{ amount: number; stars_balance: number; withdraw: ServerWithdraw }>("/api/withdraw", () => ({ request_id: requestId() }));
-  wrote();
-  // only `out` is taken out
-  setOut(Math.max(0, r.stars_balance - wallet.play));
-  setWithdraw(wdOf(r.withdraw));
-  emit();
-  return r.amount;
-}
-/** The room was opened: the server starts a window when the player has a key and none runs. True only at that moment
- *  (the room shows «ОКНО ОТКРЫТО» once a window). Never throws. Demo: &wdnew=1, once a page. */
-export async function enterRoom(): Promise<boolean> {
-  if (spinsForNothing() || telegramOnly()) return false; // never start a withdrawal window in practice or site preview
-  if (pretending()) return pretendRoom();
-  if (DEMO) return demoRoom();
-  const r = await call<{ withdraw: ServerWithdraw; opened_now: boolean }>("/api/room/enter", {}).catch(() => null);
-  if (!r) return false;
-  setWithdraw(wdOf(r.withdraw));
-  emit();
-  return r.opened_now;
-}
 /** The bot's «Вывести» (its profile, the message of the last day) opens the game at the withdrawal: `?open=withdraw`
  *  asks the home for the sheet, once a page. */
 let withdrawLink = typeof location !== "undefined" && new URLSearchParams(location.search).get("open") === "withdraw";
@@ -264,11 +228,6 @@ let videoLink = linkParams.get("open") === "video" || (linkParams.get("p") === "
 export const wantsFreeVideo = (): boolean => videoLink;
 export function freeVideoOpened(): void {
   videoLink = false;
-}
-/** The last day's window was shown: once a window (the server remembers it). */
-export function withdrawSeen(): void {
-  setWithdraw({ ask: false });
-  if (!DEMO && !inPractice() && !telegramOnly()) call("/api/withdraw/seen", {}).catch(() => undefined);
 }
 
 let shot: Promise<ImageBitmap | null> | null = null;
