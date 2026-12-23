@@ -35,7 +35,7 @@ export class Hall {
     this.floor.anchor.set(0);
     this.drapes.forEach((s, i) => {
       s.anchor.set(1, 0);
-      s.x = i ? STAGE : 0;
+      s.x = i ? STAGE + D.out : -D.out;
     });
     for (let i = 0; i < 2; i++) {
       const s = new Sprite(Texture.WHITE);

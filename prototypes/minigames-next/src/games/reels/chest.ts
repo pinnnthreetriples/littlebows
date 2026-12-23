@@ -31,6 +31,8 @@ export class Chest extends Container {
   private knock = Infinity;
   private raised = false;
   private pressed = false;
+  /** how much higher than its place its video hangs */
+  private high = 0;
   /** it goes off the stage */
   private away = false;
   private t = Math.random() * Math.PI * 2;
@@ -79,7 +81,7 @@ export class Chest extends Container {
   }
   shut(): void {
     for (const p of this.children) p.alpha = 1;
-    this.card.x = 0;
+    this.card.x = this.high = 0;
     this.open = this.looks = this.away = false;
     this.lift = 0;
     this.lock.rotation = this.glow.alpha = this.leak.alpha = 0;
@@ -108,6 +110,10 @@ export class Chest extends Container {
       A.to(this.glow, { alpha: 0, duration: L.s, overwrite: true });
       this.sink(L.from);
     }
+  }
+  /** its video hangs `units` higher, over what stands beside it */
+  raise(units: number): void {
+    this.acts.to(this, { high: units / this.home.k, duration: C.chest.upS, ease: ease.pop, overwrite: "auto" });
   }
   /** the lid flies back, the video leaps out */
   private leap(side: number, wait: number): void {
@@ -143,6 +149,7 @@ export class Chest extends Container {
   fly(row: At, to: At, k: number, wait: number): void {
     const c = this.card, h = this.home, U = B.up, M = B.merge, lean = Math.sign(row.x - to.x), big = (U.k * k) / h.k, small = big * M.k, at = U.s + M.at;
     this.acts.line({ delay: wait })
+      .to(this, { high: 0, duration: U.s, ease: ease.inOut, overwrite: "auto" }, 0)
       .to(c, { x: (row.x - h.x) / h.k, duration: U.s, ease: ease.inOut }, 0)
       .to(c, { y: (row.y - h.y) / h.k, rotation: lean * U.turn, duration: U.s, ease: ease.pop }, 0)
       .to(c.scale, { x: big, y: big, duration: U.s, ease: ease.out }, 0)
@@ -221,6 +228,7 @@ export class Chest extends Container {
   private swing(dt: number): void {
     if (!this.card.visible) return;
     this.peek.step(dt);
-    this.card.pivot.y = L.bob * Math.sin(this.t * L.bobW);
+    // (a pivot moves the other way and grows with the video: from the chest it comes straight to that height)
+    this.card.pivot.y = L.bob * Math.sin(this.t * L.bobW) + this.high / L.k;
   }
 }
