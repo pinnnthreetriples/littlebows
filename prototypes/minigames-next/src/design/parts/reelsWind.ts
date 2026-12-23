@@ -14,14 +14,14 @@ export const windLook = {
     /** the dial, across */
     ring: 700,
     /** it is thrown in from the glass and strikes; it dives into the stone */
-    from: 2.7, inS: 0.24, turnIn: -3.4, slam: -2.6, outS: 0.5, /** a little up and nearer first */ liftS: 0.18, lift: 0.1, away: 0.12, spinOut: 7,
+    from: 2.3, inS: 0.17, turnIn: -3.4, slam: -2.6, outS: 0.33, /** a little up, nearer and turned back first */ liftS: 0.08, lift: 0.12, crouch: -0.26, away: 0.26, spinOut: 6.3, /** drawn out along its way */ long: 0.3,
     /** the whole of it is pushed in by a tap: the speed it takes, the spring; a stage */
-    push: -1.7, /** and gives a turn against the gear */ twist: 1.5, stage: 2.6, spring: { stiff: 560, damp: 17 }, swell: 0.1, lean: 0.045,
-    /** breath: drawn in, it trembles and runs back */ breath: { k: 0.8, shiver: 11, hz: 74 },
-    /** the storm: how big, how fast it runs, its heartbeat */ storm: { k: 1.06, pop: 7.5, beat: 0.035, hz: 5.2 },
+    push: -2.6, /** and gives a turn against the gear */ twist: 2.2, stage: 3.4, spring: { stiff: 900, damp: 34 }, swell: 0.1, lean: 0.045,
+    /** breath: drawn in */ breath: { k: 0.78 },
+    /** the storm: how big, how it is thrown at the eye */ storm: { k: 1.06, pop: 9.5 },
     /** a light a pair of lamps, on the dial's rim */
     dots: { r: 0.428, k: 0.95, off: 0.1, pop: 1.5, popS: 0.3, rate: 14 },
-    /** the light in the stone */ heart: { k: 2.4, a: 0.05, more: 0.1 },
+    /** the light in the stone */ heart: { k: 2.4, a: 0.05, more: 0.06 },
   },
   /** the fire round the dial (its shader: below): where it stands, how far its shape goes, how far it reaches; a tap and a stage throw more on it */
   fire: { r: 338, inner: 0.78, outer: 760, sides: 28, reach: 150, power: [0.3, 0.8] as Pair, tap: 0.3, stage: 0.75, storm: 0.85, /** while the parts are out */ flung: 0.42, breath: 0.12, damp: 5, climb: [1.6, 4.4] as Pair, swirl: [0.5, 2.1] as Pair, stormK: 1.7, rate: 11 },
@@ -48,14 +48,14 @@ export const windLook = {
   camera: { k: 0.028, tap: 0.16, stage: 0.4, blow: 1.35, breath: 0.075, storm: 0.03, tremble: 0.006, hz: 47, stiff: 300, damp: 15, outS: 0.2 },
 
   /** it bursts: the flash over the field, the hoops one after another, what flies; and once more in the storm, every `again` s */
-  blast: { flash: 0.75, flashS: 0.3, flashK: 26, burst: 3.4, hoops: [4, 6.6, 9] as readonly number[], gap: 0.09, streaks: 46, coins: 26, bits: 14, again: 0.42, beat: { burst: 1.1, hoop: 5, streaks: 12, coins: 5 }, jolt: 9 },
+  blast: { flash: 0.6, flashS: 0.1, flashK: 26, burst: 1.9, hoops: [4, 9] as readonly number[], gap: 0.05, streaks: 46, coins: 26, bits: 14, again: 0.42, beat: { burst: 1.1, hoop: 5, streaks: 12, coins: 5 }, jolt: 9 },
   rays: { k: 3.4, a: 0.17, turn: 0.9, inS: 0.16, tint: 0xffc04a, back: 0xfff0c8 },
-  /** the stone it dives into */ dive: { burst: 2.2, hoop: 4.4, streaks: 18, bow: 160, turn: Math.PI * 2 / 3 },
+  /** the stone it dives into */ dive: { burst: 2.2, hoop: 4.4, streaks: 18, bow: 75, turn: Math.PI * 2 / 3 },
 
   /** the words: under the clockwork (from its middle, in its own units), how wide, how big at most; the climax over it, line over line */
   words: { ink: { stroke: "orange8", under: "orange9" }, y: 545, w: 900, k: 2, line: 122, from: 1.25, inS: 0.16, turn: -0.07, hop: 0.13, hopS: 0.2, breath: 0.035, hz: 2.6, outS: 0.07, small: 0.85,
     /** it slams in the middle, stands there so long, then goes under the clockwork, smaller, and lets the parts be seen */
-    peak: { w: 930, k: 3.1, line: 205, y: 0, from: 1.14, inS: 0.11, beat: 0.03, stands: 0.26, goS: 0.22, low: 600, lowK: 0.72 }, lasts: { y: 800, w: 760, k: 1.35, line: 88, at: 0.95 } },
+    peak: { w: 930, k: 3.1, line: 205, y: 0, from: 1.14, inS: 0.11, wait: 0.17, beat: 0.03, stands: 0.26, goS: 0.22, low: 600, lowK: 0.72 }, lasts: { y: 800, w: 760, k: 1.35, line: 88, at: 1.1 } },
   /** where the glove touches the gear, from its middle */ glove: { x: 60, y: 70 },
 } as const;
 

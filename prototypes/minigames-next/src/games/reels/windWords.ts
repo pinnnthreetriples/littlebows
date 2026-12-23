@@ -38,13 +38,13 @@ export class WindWords {
     this.y = y;
     this.fit = fit;
   }
-  /** what stood there goes; the ribbon about the row stands with the climax */
-  say(k: Say): void {
+  /** what stood there goes; the ribbon about the row stands with the climax; `wait`: it comes so much later */
+  say(k: Say, wait = 0): void {
     const o = this.all.get(k);
     if (!o) return;
     const stood = k !== "lasts" && this.hush();
     // what stood there goes first: two words never lie over one another
-    o.t = stood ? -W.outS : 0;
+    o.t = -Math.max(wait, stood ? W.outS : 0);
     o.on = true;
     o.out = -1;
     this.hopT = 1;

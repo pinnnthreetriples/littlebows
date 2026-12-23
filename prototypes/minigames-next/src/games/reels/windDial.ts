@@ -8,9 +8,9 @@ import { worksLook } from "../../design/parts/reelsWorks";
 import { approach, bell, clamp01, inCubic, lerp, outCubic, TAU } from "../../fx/curves";
 import { spr } from "./parts";
 import { WindFire } from "./windFire";
-import { type Mood, Works } from "./windWorks";
+import { type Mood, smear, Works } from "./windWorks";
 
-const L = windLook, D = L.dial, F = L.fire, N = L.colors, FULL = reelsLook.wind.full;
+const L = windLook, D = L.dial, F = L.fire, LAND = worksLook.land, N = L.colors, FULL = reelsLook.wind.full;
 export type { Mood };
 
 export class Dial {
@@ -46,6 +46,9 @@ export class Dial {
   private fill = 0;
   private clock = 0;
   private struck = false;
+  /** it draws breath: since when, how big it was then */
+  private breathT = -1;
+  private breathK = 1;
 
   constructor() {
     this.body.addChild(this.works);
@@ -87,6 +90,7 @@ export class Dial {
     this.mood = 1;
     this.lit.fill(0);
     this.struck = false;
+    this.breathT = -1;
     this.works.fresh();
     this.show(true);
   }
@@ -98,6 +102,8 @@ export class Dial {
   }
   /** a tap from (x, y): the gear is thrown a tooth further, the dial is pushed in and leans to the finger */
   hit(x: number, y: number, poke: boolean): void {
+    // it holds its breath: nothing moves it
+    if (this.breathT >= 0) return;
     this.kv += D.push;
     this.twistV -= D.twist;
     this.fuel = Math.max(this.fuel, F.tap);
@@ -113,9 +119,29 @@ export class Dial {
   }
   /** it bursts out of its breath */
   burst(): void {
+    this.breathT = -1;
     this.kv = D.storm.pop;
     this.fuel = F.storm;
     this.works.burst();
+  }
+  /** a blow of the storm: all of it is thrown open and slams shut */
+  pulse(): void {
+    this.fuel = Math.max(this.fuel, F.tap);
+    this.works.clap(worksLook.clap.beat);
+  }
+  /** what its parts have struck in this frame it feels: thrown the way of the blow, a little bigger with each */
+  private felt(): void {
+    const { works } = this;
+    if (works.clapped) this.kv += LAND.clap;
+    for (let i = 0; i < works.hits; i++) {
+      const k = works.hitK[i];
+      if (!k) continue;
+      const x = works.hitX[i], y = works.hitY[i], r = Math.hypot(x, y) || 1;
+      this.leanX = (-x / r) * LAND.lean * k;
+      this.leanY = (-y / r) * LAND.lean * k;
+      if (k === 1) this.kv = -D.storm.pop / 2;
+      else this.kv += LAND.push;
+    }
   }
   /** `heat`: how far it is wound, 0..1 (the taps it holds, of all); `fill`: how much of the ring is alight. True in the frame it strikes its place, or the stone. */
   step(dt: number, mood: Mood, heat: number, fill: number): boolean {
@@ -130,35 +156,48 @@ export class Dial {
     this.k += this.kv * h;
     this.leanX = approach(this.leanX, 0, S.damp / 2, dt);
     this.leanY = approach(this.leanY, 0, S.damp / 2, dt);
-    this.mood = approach(this.mood, storm ? D.storm.k : breath ? D.breath.k : 1 + D.swell * heat, F.rate, dt);
+    if (breath && this.breathT < 0) {
+      this.breathT = this.k = this.kv = this.twist = this.twistV = 0;
+      this.breathK = this.mood;
+    }
+    if (breath) {
+      // it jams, is drawn in quicker and quicker, and is still
+      this.breathT += dt;
+      this.mood = lerp(this.breathK, D.breath.k, inCubic((this.breathT - worksLook.jam) / worksLook.move.suck.s));
+    } else this.mood = approach(this.mood, storm ? D.storm.k : 1 + D.swell * heat, F.rate, dt);
     const now = !this.struck && this.t >= D.inS;
     if (now) {
       this.struck = true;
       this.kv += D.slam;
     }
     this.works.step(dt, mood, heat * worksLook.taps.all, heat);
-    this.draw(storm, breath, heat);
+    this.felt();
+    this.draw(heat);
     this.burn(dt, storm, breath, heat, fill);
     if (this.out < D.outS) return now;
     this.t = this.out = -1;
     this.show(false);
     return true;
   }
-  private draw(storm: boolean, breath: boolean, heat: number): void {
-    const u = clamp01(this.t / D.inS), q = clamp01((this.out - D.liftS) / (D.outS - D.liftS)), go = inCubic(q), up = D.lift * bell(this.out / D.outS), { body, lights, fire } = this;
-    const beat = storm ? D.storm.beat * Math.sin(this.clock * D.storm.hz * TAU) : 0, k = this.fit * lerp(D.from, 1, inCubic(u)) * (this.mood + this.k + beat) * lerp(1, D.away, go) * (1 + up);
-    const shake = breath ? D.breath.shiver * Math.sin(this.clock * D.breath.hz) : 0;
-    // it leaps up a little before it dives
-    const x = lerp(this.x, this.toX, go) + shake + this.leanX * D.lean * D.ring, y = lerp(this.y, this.toY, go) - L.dive.bow * bell(q) * (1 - q) + this.leanY * D.lean * D.ring;
+  private draw(heat: number): void {
+    const u = clamp01(this.t / D.inS), q = clamp01((this.out - D.liftS) / (D.outS - D.liftS)), go = inCubic(q), up = D.lift * bell(this.out / (2 * D.liftS)), { body, lights, fire } = this;
+    const k = this.fit * lerp(D.from, 1, inCubic(u)) * (this.mood + this.k) * lerp(1, D.away, go) * (1 + up);
+    // it crouches back and up a little before it dives
+    const x = lerp(this.x, this.toX, go) + this.leanX * D.lean * D.ring, y = lerp(this.y, this.toY, go) - L.dive.bow * outCubic(this.out / D.liftS) * (1 - go) + this.leanY * D.lean * D.ring;
     body.position.set(x, y);
     body.scale.set(k);
-    body.rotation = D.turnIn * (1 - outCubic(u)) + D.spinOut * go + this.twist;
+    body.rotation = D.turnIn * (1 - outCubic(u)) + D.spinOut * go + D.crouch * outCubic(this.out / D.liftS) * (1 - go) + this.twist;
     body.alpha = clamp01(u * 12); // not-look: solid at once; it goes into the stone as solid
     lights.position.copyFrom(body.position);
-    lights.scale.copyFrom(body.scale);
+    lights.scale.set(k);
     lights.alpha = body.alpha;
     fire.position.copyFrom(body.position);
-    fire.scale.copyFrom(body.scale);
+    fire.scale.set(k);
+    // drawn out along its way down
+    if (q > 0) {
+      const dx = this.toX - this.x, dy = this.toY - this.y, r = Math.hypot(dx, dy) || 1;
+      smear(body, x, y, body.rotation, k, dx / r, dy / r, 1 + D.long * go, 1 - (D.long / 2) * go);
+    }
     this.heart.scale.set(D.heart.k * (1 + this.fuel / 2));
     this.heart.alpha = Math.min(1, D.heart.a + D.heart.more * (heat + this.fuel));
   }

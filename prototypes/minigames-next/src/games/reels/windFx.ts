@@ -2,6 +2,7 @@
 // (windWords.ts), and what a tap, a stage and the climax throw. Everything is made once; a tap only writes where a piece starts and how old it is, and
 // `step` moves it: no tween and no new sprite for a touch of the page.
 import { Container, type Sprite, Texture } from "pixi.js";
+import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { windLook } from "../../design/parts/reelsWind";
@@ -110,8 +111,9 @@ export class WindFx {
       s.visible = false;
     }
     this.flash.blendMode = "add";
-    h.over.addChild(this.veil, this.dial.fire, this.dial.body);
-    h.lights.addChild(this.flash, this.gale, glows, this.dial.lights, this.blows);
+    // the flash is behind the parts: they are to be seen as they fly
+    h.over.addChild(this.veil, this.flash, this.dial.fire, this.dial.body);
+    h.lights.addChild(this.gale, glows, this.dial.lights, this.blows);
     texts.addChild(this.hand);
   }
   get fire(): Container {
@@ -241,7 +243,6 @@ export class WindFx {
     this.hoops = 0;
     this.dial.burst();
     this.gale.turn();
-    this.words.say("peak");
     this.race(2);
     this.eyeV += C.blow;
     throwLights(h.sparks, x, y, B.streaks);
@@ -295,11 +296,21 @@ export class WindFx {
     const { works, size, body } = this.dial, D = worksLook.land;
     for (let i = 0; i < works.hits; i++) {
       const k = works.hitK[i], last = k === 1, x = body.x + works.hitX[i] * size, y = body.y + works.hitY[i] * size;
-      this.blows.hit(x, y, last ? D.last : k, last ? D.hoop : 0);
+      if (k) this.blows.hit(x, y, last ? D.last : k, last ? D.hoop : 0);
       throwLights(this.h.sparks, x, y, last ? L.stage.streaks : D.sparks);
-      if (last) this.eyeV += D.jolt;
-      else this.eyeV += C.tap;
+      if (last) this.clicked();
+      else if (k) this.eyeV += C.tap;
     }
+  }
+  /** the key is in: it is whole, and says so */
+  private clicked(): void {
+    this.eyeV += worksLook.land.jolt;
+    this.h.shake(B.jolt * 2, 0);
+    // first the key is seen to turn
+    this.words.say("peak", L.words.peak.wait);
+    this.race(2);
+    this.beatT = 0;
+    haptic("big");
   }
   /** it is in the stone */
   private home(): void {
@@ -322,9 +333,10 @@ export class WindFx {
     this.beatT += dt;
     if (this.hoops < B.hoops.length && this.stormT >= this.hoops * B.gap) this.blows.hit(x, y, this.hoops ? 0 : B.burst, B.hoops[this.hoops++]);
     // while the parts are out and come home, they lead; the blows go on once it runs again
-    if (this.stormT < worksLook.fling.at.key || this.beatT < B.again) return;
+    if (!this.dial.works.whole || this.beatT < B.again) return;
     this.beatT = 0;
     this.race(1);
+    this.dial.pulse();
     this.blows.hit(x, y, A.burst, A.hoop);
     throwLights(h.sparks, x, y, A.streaks);
     throwCoins(h.coins, x, y, A.coins, 1.2); // not-look: as at the blow
