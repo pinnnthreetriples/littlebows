@@ -133,15 +133,37 @@ async def test_the_job_leaves_alone_what_is_being_sent(
 
 
 async def test_two_jobs_at_once_send_it_once(
-    sessionmaker: async_sessionmaker, later: Clock
+    sessionmaker: async_sessionmaker, later: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bot, telegram = flaky()
     telegram.fail("Send", lost)
     await say(sessionmaker, bot, "money")
     telegram.failure = None
     later(MINUTE * 2)
-    await asyncio.gather(job(sessionmaker, bot), job(sessionmaker, bot))
-    assert texts(telegram) == ["money"]
+    both, tried, taken = asyncio.Barrier(2), asyncio.Event(), []
+    due, claim, attempt = AdminAlertRepo.due, AdminAlertRepo.claim, admin_alerts.attempt
+
+    async def seen_by_both(*args) -> list[int]:
+        found = await due(*args)
+        await both.wait()
+        return found
+
+    async def noted(*args) -> bool:
+        taken.append(await claim(*args))
+        if len(taken) == 2:
+            tried.set()
+        return taken[-1]
+
+    async def slow(*args) -> tuple[bool, list]:
+        await tried.wait()  # Telegram answers the first one while the second one tries
+        return await attempt(*args)
+
+    monkeypatch.setattr(AdminAlertRepo, "due", seen_by_both)
+    monkeypatch.setattr(AdminAlertRepo, "claim", noted)
+    monkeypatch.setattr(admin_alerts, "attempt", slow)
+    async with asyncio.timeout(20):
+        await asyncio.gather(job(sessionmaker, bot), job(sessionmaker, bot))
+    assert sorted(taken) == [False, True] and texts(telegram) == ["money"]
 
 
 async def test_no_connection_is_held_while_telegram_answers(
