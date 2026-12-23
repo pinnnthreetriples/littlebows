@@ -125,6 +125,12 @@ export class WinLine extends Container {
   hurry(): void {
     if (this.going) this.t = Math.max(this.t, this.times[this.times.length - 1]);
   }
+  /** it is there already, and only its light comes up */
+  stand(): void {
+    this.hurry();
+    this.t += L.head.offS + L.swell.s;
+    this.level = 0;
+  }
   /** it swells once */
   swell(): void {
     this.beat = 0;

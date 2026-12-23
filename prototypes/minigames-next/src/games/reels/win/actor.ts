@@ -26,7 +26,7 @@ function poleFoot(): Texture {
   return (foot = new Texture({ source: t.source, frame: new Rectangle(f.x, f.y + f.height * u, f.width, f.height * (1 - u)), orig: new Rectangle(0, 0, w, h * (1 - u)) }));
 }
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void }
 
 export class Actor {
@@ -73,6 +73,9 @@ export class Actor {
   private gave: number = J.giveS;
   /** its line is shown; how much of it is seen, s until it hops, since then */
   private shown = true;
+  private ringed = true;
+  /** it has stood there before: it comes back out of the light, not out of the dark */
+  private fresh = false;
   private seen = 1;
   private hops = Infinity;
   private dx = 0;
@@ -109,12 +112,14 @@ export class Actor {
     this.order = o.order;
     this.dx = o.dx;
     this.dy = o.dy;
+    this.ringed = o.hoop;
     this.on = true;
     this.up = this.turned = this.handed = false;
     this.beats = -1;
     this.off = -1;
     this.gave = J.giveS;
     this.shown = true;
+    this.fresh = false;
     this.seen = 1;
     this.hops = Infinity;
     this.body.tint = N.white;
@@ -173,6 +178,13 @@ export class Actor {
     this.all = this.t + s;
     this.at += this.all - was;
   }
+  /** it stands in its frame as if it had been struck long ago: only its light comes up */
+  stand(): void {
+    this.t = V.recall.past;
+    this.all = this.t + V.recall.still;
+    this.seen = 0;
+    this.fresh = true;
+  }
   /** While the lines are shown one by one: is one of its own shown? If not it lies in the dark like those that have not won. `lag`: s until it hops, none: it does not. */
   show(on: boolean, lag = -1): void {
     this.shown = on;
@@ -204,7 +216,8 @@ export class Actor {
     if (this.off >= 1) return this.stop();
     if (this.seen !== +this.shown) {
       this.seen = clamp01(this.seen + (this.shown ? dt : -dt) / V.tour.s);
-      this.body.tint = mixTint(NIGHT, N.white, this.seen);
+      if (this.seen === 1) this.fresh = false;
+      this.body.tint = this.fresh ? N.white : mixTint(NIGHT, N.white, this.seen);
     }
     this.hops += dt;
     const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, life = t - this.all - this.order * winLook.prize.lag, live = this.at < Infinity ? 0 : smooth(0, J.liveS, life) * lit;
@@ -274,7 +287,7 @@ export class Actor {
     burst.scale.set(B.k * p * lerp(B.from, 1, outBack(on, 2)) * (1 + B.breath * Math.sin(t * B.hz) + B.over * (all + 1 - smooth(0, H.burst.over, t)) / 2));
     burst.alpha = B.a * stay * p;
     burst.rotation = B.turn * t + this.order;
-    this.wave(hoop, t / V.hoop.s, V.hoop.from, V.hoop.to * p, V.hoop.a * stay, this.x, this.y);
+    this.wave(hoop, this.ringed ? t / V.hoop.s : 1, V.hoop.from, V.hoop.to * p, V.hoop.a * stay, this.x, this.y);
     this.lit(stay);
   }
   private wave(s: Sprite, u: number, from: number, to: number, a: number, x: number, y: number): void {
