@@ -1,6 +1,6 @@
 // What the page makes up by itself (services/game.ts): the demo, the owner's practice and the made-up player he puts on. None of it
 // may ask the server to change anything, and the owner's own numbers come back as they were.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bodies, changing, fresh, open, playBody, server, store, WITHDRAW, type Game } from "./game-server";
 
 const VIDEO = { kind: "video", n: 1 } as never, SALE = { kind: "discount", n: 20 } as never;
@@ -8,6 +8,8 @@ let game: Game;
 /** what the events were told: true, nothing of the owner's looking around is a player's */
 const muted = vi.hoisted(() => [] as boolean[]);
 vi.mock("../../src/services/events", async (real) => ({ ...(await real<object>()), muteEvents: (on: boolean) => void muted.push(on) }));
+// the first page compiles the whole game: on a busy machine that took longer than one test may last
+beforeAll(async () => void (await open()), 60_000);
 beforeEach(() => {
   fresh();
   muted.length = 0;

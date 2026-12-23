@@ -1,7 +1,7 @@
 // The player's real money and prizes on the page (services/game.ts against a made-up server): the two accounts of stars, a refused
 // top-up, a read of the state older than a change, the chests, the sale, the withdrawal, the gifts. The repeats of a paid play are in
 // paid-requests.test.ts.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bodies, changing, fresh, GIFTS, open, playBody, server, store, WITHDRAW, type Game } from "./game-server";
 
 let game: Game;
@@ -16,6 +16,8 @@ const play = async (over: Record<string, unknown> = {}, id = 1): Promise<Awaited
   (server.answers["/api/play"] ??= []).push({ body: playBody(over) });
   return game.askPlay(id, 1);
 };
+// the first page compiles the whole game: on a busy machine that took longer than one test may last
+beforeAll(async () => void (await open()), 60_000);
 beforeEach(async () => {
   fresh();
   await start();
