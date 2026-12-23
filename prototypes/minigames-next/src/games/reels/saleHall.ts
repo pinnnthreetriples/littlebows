@@ -84,9 +84,11 @@ export class Hall {
       s.y = this.back.y;
       s.scale.set(((i % 2 === i >> 1 ? -1 : 1) * kx * w) / s.texture.orig.width, (ky * h) / s.texture.orig.height);
     });
+    // from the silk's own top on: beside the stage none of it is seen over the arch's foot either
+    const from = Math.min(top, this.back.y);
     for (const s of this.wings.children as Sprite[]) {
-      s.y = top;
-      s.setSize(H.wing, low - top);
+      s.y = from;
+      s.setSize(H.wing, low - from);
     }
     for (const s of this.edges) {
       s.visible = wide > STAGE + H.edge.w;
