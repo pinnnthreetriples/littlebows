@@ -128,7 +128,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     land: { flash: 0.42, streaks: 6, k: 0.7 },
   },
   /** «+5 %» that leaps up from it: the later the bigger */
-  score: { gap: -34, plus: 0.8, pct: 0.78, /** two digits fit between the number of the dial and the field's edge */ k: [0.62, 0.76] as Pair, from: 0.3, inS: 0.16, over: 2.6, up: 110, aside: 150, /** never over the number of the dial: at least so far from its middle */ clear: 290, rise: 90, s: 0.5, fade: 0.16, last: 0.1, edge: 215, /** the air between it and the field's edge */ air: 24, tilt: 0.07, roof: 130,
+  score: { gap: -34, plus: 0.8, pct: 0.78, /** two digits fit between the number of the dial and the field's edge */ k: [0.62, 0.76] as Pair, from: 0.3, inS: 0.16, over: 2.6, up: 110, aside: 150, /** never over the number of the dial: at least so far from its middle */ clear: 325, rise: 90, s: 0.5, fade: 0.16, last: 0.1, edge: 170, /** the air between it and the field's edge */ air: 18, tilt: 0.07, roof: 130,
     /** one that stands where a new one leaps up is pushed over it (how near they may come, how fast it goes) or, under the roof, goes out */
     w: 360, h: 206, push: 16, most: 1, /** one caught so soon after another is added to its number */ join: 0.42, joined: 0.04 },
   comet: { arts: ["rl_glow"], vMin: 0, vMax: 90, sizeMin: 60, sizeMax: 130, lifeMin: 0.16, lifeMax: 0.3, fade: 4, g: 0, drag: 0 },
