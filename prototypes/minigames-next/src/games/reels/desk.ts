@@ -200,6 +200,7 @@ export class Desk extends Container {
     if (this.leapT < winLook.wallet.leapS) {
       this.leapT += dt;
       this.dirty = true;
+      if (this.leapT >= winLook.wallet.leapS) this.icons.star.scale.set(D.icons.star[1]);
     }
     if (!this.dirty) return;
     this.dirty = false;
@@ -239,7 +240,10 @@ export class Desk extends Container {
       sum += W[i];
     }
     const icon = this.icons[N.icon], pic = icon.texture.width * D.icons[N.icon][1], head = (pic + G.gap) * u, k = Math.min(N.digit, (N.right - N.left - 2 * G.pad - head) / sum);
-    const roll = (D.roll * k) / N.digit, big = name === "stars" ? 1 + winLook.wallet.leap * bell(this.leapT / winLook.wallet.leapS) : 1, size = k * big;
+    // a star that comes throws up the icon; the number swells only as far as its neighbours let it
+    const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? bell(this.leapT / winLook.wallet.leapS) : 0, roll = (D.roll * k) / N.digit;
+    const size = throwing ? Math.min(k * (1 + winLook.wallet.leap * throwing), (N.right - N.left - G.pad - head) / sum) : k;
+    if (throwing) icon.scale.set(D.icons[N.icon][1] * (1 + G.leap * throwing));
     const to = (N.left + N.right - head - sum * k) / 2, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
     if (lead !== to) this.dirty = true;
     icon.x = lead + pic / 2;

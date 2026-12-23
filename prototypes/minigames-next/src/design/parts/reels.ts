@@ -152,7 +152,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
       bet: { icon: "bet", left: 244, right: 497, y: 696, n: 3, digit: 0.74, from: 594, to: 794 },
       tickets: { icon: "ticket", left: 1350, right: 1770, y: 443, n: 4, digit: 0.8, from: 342, to: 540 },
     },
-    group: { pad: 18, gap: 20, bare: 6 },
+    group: { pad: 18, gap: 20, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
     gap: 8, follow: 0.07,
     roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
