@@ -9,8 +9,7 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.handlers.admin import stats_picture
-from shop_bot.handlers.admin.stats import ALL_TIME
-from shop_bot.repos.span import Span
+from shop_bot.repos.span import ALL_TIME, Span
 from shop_bot.repos.uow import Uow
 from shop_bot.services.cards.model import Card
 from tests.handlers.harness import Chatter

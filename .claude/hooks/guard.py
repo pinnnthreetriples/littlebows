@@ -105,7 +105,8 @@ def check_part(part: str) -> str | None:
 
 
 def main() -> None:
-    event = json.load(sys.stdin)
+    # Bytes: json takes them as UTF-8, while Python on a Russian Windows reads stdin as cp1251
+    event = json.load(sys.stdin.buffer)
     RUN_IN[0] = event.get("cwd")
     command = event.get("tool_input", {}).get("command", "")
     if reason := blocked(command):

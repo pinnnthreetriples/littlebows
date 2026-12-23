@@ -45,14 +45,14 @@ class StatsRepo:
         return int(await self.session.scalar(stmt) or 0)
 
     async def users_in(self, span: Span) -> int:
-        """People who joined in the span; `ALL_TIME` counts every user."""
-        stmt = select(func.count()).select_from(User).where(*span.bounds(User.created_at))
+        """People who joined in the span; `ALL_TIME` counts every user, the admins too."""
+        stmt = select(func.count()).select_from(User).where(*span.bounds(User.created_at, User.id))
         return await self._count(stmt)
 
     async def active_users(self, span: Span) -> int:
         """People who played or paid in the period: the bot keeps no other trace of activity."""
-        played = select(GamePlay.user_id).where(*span.bounds(GamePlay.created_at))
-        paid = select(Invoice.user_id).where(*kept(), *span.bounds(PAID_AT))
+        played = select(GamePlay.user_id).where(*span.bounds(GamePlay.created_at, GamePlay.user_id))
+        paid = select(Invoice.user_id).where(*kept(), *span.bounds(PAID_AT, Invoice.user_id))
         both = union(played, paid).subquery()
         return await self._count(select(func.count()).select_from(both))
 
@@ -63,7 +63,11 @@ class StatsRepo:
             func.coalesce(func.sum(Invoice.stars), 0),
             func.coalesce(func.sum(Invoice.cents), 0),
             Invoice.method,
-        ).where(*kept(), Invoice.method.in_(("stars", *CRYPTO_METHODS)), *span.bounds(PAID_AT))
+        ).where(
+            *kept(),
+            Invoice.method.in_(("stars", *CRYPTO_METHODS)),
+            *span.bounds(PAID_AT, Invoice.user_id),
+        )
         found: dict[str, Money] = {}
         for kind, stars, cents, method in (
             await self.session.execute(stmt.group_by(Invoice.kind, Invoice.method))
@@ -79,7 +83,7 @@ class StatsRepo:
             *kept(),
             Invoice.kind == "game_tries",
             Invoice.method.in_(("stars", *CRYPTO_METHODS)),
-            *span.bounds(PAID_AT),
+            *span.bounds(PAID_AT, Invoice.user_id),
         )
         return await self._count(stmt)
 
@@ -87,7 +91,7 @@ class StatsRepo:
         """Stars Telegram took back (before or after the goods were given), by payment date;
         `kind` narrows it to one kind of goods."""
         stmt = select(func.coalesce(func.sum(Invoice.stars), 0)).where(
-            refunded(), Invoice.method == "stars", *span.bounds(PAID_AT)
+            refunded(), Invoice.method == "stars", *span.bounds(PAID_AT, Invoice.user_id)
         )
         if kind is not None:
             stmt = stmt.where(Invoice.kind == kind)
@@ -95,13 +99,15 @@ class StatsRepo:
 
     async def videos_issued(self, span: Span) -> int:
         stmt = select(func.count()).select_from(VideoIssue)
-        return await self._count(stmt.where(*span.bounds(VideoIssue.created_at)))
+        return await self._count(
+            stmt.where(*span.bounds(VideoIssue.created_at, VideoIssue.user_id))
+        )
 
     async def plays(self, span: Span, game_id: int | None = None) -> tuple[int, int]:
         """(free plays, paid plays) of the games, or of one game."""
         stmt = (
             select(GamePlay.free, func.count())
-            .where(*span.bounds(GamePlay.created_at))
+            .where(*span.bounds(GamePlay.created_at, GamePlay.user_id))
             .group_by(GamePlay.free)
         )
         if game_id is not None:
@@ -111,7 +117,7 @@ class StatsRepo:
 
     async def promo_uses(self, span: Span) -> int:
         stmt = select(func.count()).select_from(PromoUse)
-        return await self._count(stmt.where(*span.bounds(PromoUse.used_at)))
+        return await self._count(stmt.where(*span.bounds(PromoUse.used_at, PromoUse.user_id)))
 
     async def purchases_of(self, user_id: int) -> tuple[int, Money]:
         """(paid purchases, what the user paid) of one user."""
@@ -127,21 +133,11 @@ class StatsRepo:
         )
         return len(rows), total
 
-    async def sources(self, limit: int = 10) -> list[tuple[str, int]]:
-        stmt = (
-            select(User.source, func.count())
-            .where(User.source.is_not(None))
-            .group_by(User.source)
-            .order_by(func.count().desc())
-            .limit(limit)
-        )
-        return [(str(row[0]), int(row[1])) for row in await self.session.execute(stmt)]
-
     async def sources_in(self, span: Span, limit: int | None = None) -> list[tuple[str, int]]:
         """The ?start= tags of the people who joined in the span, the most common first."""
         stmt = (
             select(User.source, func.count())
-            .where(User.source.is_not(None), *span.bounds(User.created_at))
+            .where(User.source.is_not(None), *span.bounds(User.created_at, User.id))
             .group_by(User.source)
             .order_by(func.count().desc(), User.source)
             .limit(limit)
@@ -150,7 +146,8 @@ class StatsRepo:
 
     async def active_split(self, span: Span) -> tuple[int, int, int]:
         """(played, paid, joined in the span) of the people `active_users` counts."""
-        played_at, paid_at = span.bounds(GamePlay.created_at), (*kept(), *span.bounds(PAID_AT))
+        played_at = span.bounds(GamePlay.created_at, GamePlay.user_id)
+        paid_at = (*kept(), *span.bounds(PAID_AT, Invoice.user_id))
         played = select(GamePlay.user_id).where(*played_at)
         paid = select(Invoice.user_id).where(*paid_at)
         both = union(played, paid).subquery()
@@ -158,13 +155,13 @@ class StatsRepo:
         return (
             await self._count(select(func.count(distinct(GamePlay.user_id))).where(*played_at)),
             await self._count(select(func.count(distinct(Invoice.user_id))).where(*paid_at)),
-            await self._count(joined.where(*span.bounds(User.created_at))),
+            await self._count(joined.where(*span.bounds(User.created_at, User.id))),
         )
 
     async def promo_codes(self, span: Span) -> tuple[int, list[tuple[str | None, int]]]:
         """(people, uses by code, the most used first) of the uses `promo_uses` counts; a deleted
         code is None."""
-        where = span.bounds(PromoUse.used_at)
+        where = span.bounds(PromoUse.used_at, PromoUse.user_id)
         people = select(func.count(distinct(PromoUse.user_id))).where(*where)
         by_code = (
             select(PromoCode.code, func.count())

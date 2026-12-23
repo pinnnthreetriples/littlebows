@@ -66,7 +66,9 @@ async def send_offer(bot: Bot, maker: async_sessionmaker, user_id: int, tz: Zone
             uow = Uow(session)
             user = await uow.users.get(user_id)
             with using(user.lang if user is not None and user.lang else BASE):
-                await send_screen(bot, user_id, await offer_screen(uow, user_id, tz))
+                screen = await offer_screen(uow, user_id, tz)
+                await uow.commit()  # no connection is held while Telegram answers
+                await send_screen(bot, user_id, screen)
     except (MessengerError, OSError) as error:
         logger.warning("The newbie's offer did not reach %s: %s", user_id, error)
 

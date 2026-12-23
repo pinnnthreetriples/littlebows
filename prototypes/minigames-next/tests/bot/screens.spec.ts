@@ -203,9 +203,11 @@ test("screens: a real game still unanswered is waited for: its answer does not c
   test.slow();
   const w = watch(page);
   await start(page, {}, stateBody({ admin: true, tries: 7, stars: 30, free: false, sapper: true }));
-  let answered = false;
+  // the server answers once the wait is said: with a set time a slow machine had the answer before the button was reached
+  let answered = false, answer!: () => void;
+  const asked = new Promise<void>((x) => (answer = x));
   await page.route("**/api/play", async (r) => {
-    await new Promise((x) => setTimeout(x, 8000));
+    await asked;
     await json(r, playBody({ game_id: 3, tier_id: 3, params: { reveal: [0, 0, 0] }, sector: 0, tries: 6, stars_balance: 30 }));
     answered = true;
   });
@@ -228,9 +230,11 @@ test("screens: a real game still unanswered is waited for: its answer does not c
   await settle(page);
   expect(answered, "the server has not answered yet").toBe(false);
   await open(page, /^Ничего нет$/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), { ...LONG, message: "the wait is said" }).toContain("Жду ответа сервера, это до полминуты…");
+  expect(await shows(page, /^0 ПОПЫТОК$/), "the made-up player waits for the answer").toBe(false);
+  answer();
   await sees(page, /^0 ПОПЫТОК$/, "the made-up player");
   expect(answered, "the answer came before him").toBe(true);
-  expect(await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), "the wait is said").toContain("Жду ответа сервера, это до полминуты…");
   const before = w.api.filter((h) => h.method !== "GET").length;
   await page.waitForTimeout(3000);
   expect(await shows(page, /^0 ПОПЫТОК$/), "he keeps his numbers").toBe(true);

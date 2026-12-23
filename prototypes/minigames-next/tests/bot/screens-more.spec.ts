@@ -104,6 +104,6 @@ test("screens: the made-up sums follow the owner's prices and limits", async ({ 
   await list(page);
   await open(page, /^Можно вывести$/);
   await sees(page, /^ВЫВЕСТИ$/);
-  // the sum is drawn after the button: on a slow machine the button is seen first
+  // (the window's parts come in one after another: the sum a moment after the button)
   await sees(page, /^6.?000$/, "not less than the least withdrawal");
 });

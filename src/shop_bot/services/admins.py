@@ -1,8 +1,9 @@
 """Who is an admin.
 
 An admin is anyone in ADMIN_IDS (.env) or in the table `admins` (added in the bot). The FIRST id of
-ADMIN_IDS is the main admin (`Settings.main_admin_id`): only they add and remove the others, and
-only they see «👮 Админы». Everybody else has all the other rights.
+ADMIN_IDS is the main admin (`Settings.main_admin_id`): only they add and remove the others, see
+«👮 Админы» and do what is listed in services/main_only.py (the money, the copy of the database).
+Everybody else has all the other rights.
 
 `is_admin` is the ONE check: the bot's context middleware, the menu's admin key, the notification
 targets and the Mini App's admin API all call it. The admins from the table are remembered on the
@@ -43,6 +44,11 @@ async def all_ids(uow: Uow, config: Settings) -> list[int]:
     """Every admin, the ones from ADMIN_IDS first (in their order)."""
     extra = sorted(await db_ids(uow, config) - set(config.admin_ids))
     return [*config.admin_ids, *extra]
+
+
+async def own(uow: Uow, config: Settings) -> frozenset[int]:
+    """Whom the owner's numbers leave out: the admins only check the shop (repos/span.py)."""
+    return frozenset(await all_ids(uow, config))
 
 
 def is_main(config: Settings, user_id: int) -> bool:

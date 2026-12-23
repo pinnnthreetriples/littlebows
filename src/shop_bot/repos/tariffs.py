@@ -2,6 +2,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.tariffs import FullAccessTariff, TariffPurchase
+from shop_bot.repos.span import others
 
 
 class TariffRepo:
@@ -67,19 +68,23 @@ class TariffRepo:
         )
         return await self.session.scalar(stmt)
 
-    async def purchases_for(self, tariff_id: int, limit: int) -> list[TariffPurchase]:
+    async def purchases_for(
+        self, tariff_id: int, limit: int, without: frozenset[int] = frozenset()
+    ) -> list[TariffPurchase]:
+        """The last purchases of the tariff; `without`: whose to leave out."""
         stmt = (
             select(TariffPurchase)
-            .where(TariffPurchase.tariff_id == tariff_id)
+            .where(TariffPurchase.tariff_id == tariff_id, *others(TariffPurchase.user_id, without))
             .order_by(TariffPurchase.id.desc())
             .limit(limit)
         )
         return list((await self.session.scalars(stmt)).all())
 
-    async def purchase_counts(self) -> dict[int, int]:
+    async def purchase_counts(self, without: frozenset[int] = frozenset()) -> dict[int, int]:
+        """Per tariff id: the purchases `purchases_for` lists."""
         stmt = (
             select(TariffPurchase.tariff_id, func.count())
-            .where(TariffPurchase.tariff_id.is_not(None))
+            .where(TariffPurchase.tariff_id.is_not(None), *others(TariffPurchase.user_id, without))
             .group_by(TariffPurchase.tariff_id)
         )
         rows = (await self.session.execute(stmt)).all()

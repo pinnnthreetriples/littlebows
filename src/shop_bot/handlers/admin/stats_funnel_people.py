@@ -19,7 +19,7 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS, period_rows, span_of
+from shop_bot.handlers.admin.stats import PERIODS, counted, period_rows
 from shop_bot.handlers.admin.stats_funnel import FUNNEL, PEOPLE, SIGNS, TITLES, people_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -137,7 +137,7 @@ async def _page_lines(ctx: Ctx, page: list[Joined], sets: Sets) -> list[str]:
 async def people_section(ctx: Ctx, data: AdmCb) -> Rendered:
     at = where_of(data.value)
     now = datetime.now(UTC)
-    cohort = await ctx.uow.funnel.cohort(span_of(at.period, now, ctx.config.tz))
+    cohort = await ctx.uow.funnel.cohort(await counted(ctx, at.period, now))
     sets = step_people(cohort, ctx.config.tz, now.astimezone(ctx.config.tz).date())
     counts = {key: len(chosen(sets, at.step, key)) for key in filters_of(at.step)}
     people = newest_first(cohort.people, chosen(sets, at.step, at.code))

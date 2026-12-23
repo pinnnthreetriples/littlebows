@@ -88,7 +88,8 @@ async def test_a_forged_expired_or_player_key_gets_nothing(web: TestClient) -> N
     forged = good[:-1] + ("0" if good[-1] != "0" else "1")
     expired = owner_js.sign(TEST_TOKEN, ADMIN, now=time.time() - 2 * owner_js.TTL)
     player = owner_js.sign(TEST_TOKEN, PLAYER)  # signed, but the user is not an admin
-    for bad in (forged, expired, player, "x", f"{ADMIN}.1.2", ""):
+    long = "9" * 4400  # more digits than Python converts to a number
+    for bad in (forged, expired, player, "x", f"{ADMIN}.1.2", "", f"{long}.1.2", f"1.{long}.2"):
         answer = await web.get(f"{HOME}owner/{_name()}", params={"k": bad})
         assert answer.status == 404, bad
         await _no_secret(answer)
