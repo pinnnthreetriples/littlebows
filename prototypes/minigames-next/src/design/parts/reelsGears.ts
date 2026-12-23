@@ -120,7 +120,7 @@ export const gearsLook = {
 
   /** the end. Caught: the gears come back and mesh over the sum, each strikes more into it, rays behind it, the words under it; then all of it dives into the emerald */
   last: {
-    at: 0.06, most: 8, stay: 1.75, allStay: 3.5, awayS: 0.5, y: 0.5,
+    at: 0.12, most: 8, stay: 1.75, allStay: 3.5, awayS: 0.5, y: 0.5,
     /** the caught gears over the sum (gears/train.ts), units from its middle: how wide one is at the most, the room of them all, the round of the arch, where the
      *  lowest tooth is; the teeth, how near two middles are (a share of the width); one comes in `s`, the next so much later: quicker and quicker, the last one is waited for */
     train: { d: 215, room: 1050, r: 860, foot: -128, teeth: 14, mesh: 0.925, /** how much higher every second one stands, half of it, a share of its width */ zig: 0.17, s: 0.34, lag: [0.18, 0.09] as Pair, wait: 0.13, counter: 270, from: 0.2, near: 0.5, sag: 190, wide: 1.4, turns: 5,
