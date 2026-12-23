@@ -1,29 +1,24 @@
-// The clockwork of «Завод»: a white enamel dial with a jewelled gear in it, fire round it, a light for every pair of lamps. It is thrown in from the glass, every tap
-// throws the gear a tooth further on its spring, it draws breath, runs wild in the storm and dives into the console's stone. Every move is written here
+// The clockwork of «Завод» as a whole: its works (windWorks.ts: every part on springs of its own), fire round it, a light for every pair of lamps. It is thrown in
+// from the glass, pushed by every tap, draws breath, bursts and dives into the console's stone. Every move is written here
 // as a function of the time or a spring; nothing is made after the constructor.
-import { Container, type Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { windLook } from "../../design/parts/reelsWind";
+import { worksLook } from "../../design/parts/reelsWorks";
 import { approach, bell, clamp01, inCubic, lerp, outCubic, TAU } from "../../fx/curves";
-import { bake, middle, round, spr } from "./parts";
+import { spr } from "./parts";
 import { WindFire } from "./windFire";
+import { type Mood, Works } from "./windWorks";
 
 const L = windLook, D = L.dial, F = L.fire, N = L.colors, FULL = reelsLook.wind.full;
-export type Mood = "wind" | "breath" | "storm";
-
-const pitTex = (): Texture => bake("rl:windPit", D.pit, D.pit, (c) => {
-  const r = D.pit / 2, g = c.createRadialGradient(r, r, 0, r, r, r);
-  for (const [o, color] of D.pitStops) g.addColorStop(o, color);
-  round(c, r, r, r, g);
-});
+export type { Mood };
 
 export class Dial {
   readonly body = new Container({ label: "windDial" });
+  readonly works = new Works();
   /** what shines on it, for the layer of the lights */
   readonly lights = new Container({ label: "windDialLights" });
   readonly fire = new WindFire();
-  private readonly ring = spr("rl_wd_dial");
-  private readonly gear = spr("rl_wd_gear");
   private readonly heart = spr("rl_glow");
   private readonly dots: Sprite[] = [];
   private readonly lit = new Float32Array(FULL);
@@ -36,13 +31,12 @@ export class Dial {
   private toY = 0;
   private t = -1;
   private out = -1;
-  /** the gear: where it is to be thrown to, where it is, its speed */
-  private goal = 0;
-  private at = 0;
-  private v = 0;
   /** the push of a blow, on a spring */
   private k = 0;
   private kv = 0;
+  /** what a tap turns all of it by, against the gear */
+  private twist = 0;
+  private twistV = 0;
   private leanX = 0;
   private leanY = 0;
   /** its size in this mood; the fire thrown on it */
@@ -54,17 +48,14 @@ export class Dial {
   private struck = false;
 
   constructor() {
-    const pit = middle(pitTex());
-    this.ring.scale.set(D.ring / this.ring.texture.width);
-    this.gear.scale.set(D.gear / this.gear.texture.width);
-    this.body.addChild(pit, this.ring, this.gear);
+    this.body.addChild(this.works);
     this.heart.tint = N.honey;
     for (let i = 0; i < FULL; i++) {
-      const a = -Math.PI / 2 + ((i + 0.5) / FULL) * TAU, s = spr("rl_glow", Math.cos(a) * D.dots.r * D.ring, Math.sin(a) * D.dots.r * D.ring);
+      const s = spr("rl_glow");
       s.tint = N.warm;
       this.dots.push(s);
     }
-    this.lights.addChild(this.heart, ...this.dots);
+    this.lights.addChild(this.heart, ...this.dots, this.works.glint);
     for (const s of this.lights.children) s.blendMode = "add";
     this.show(false);
   }
@@ -92,24 +83,29 @@ export class Dial {
     if (this.on && this.out < 0) return;
     this.t = 0;
     this.out = -1;
-    this.goal = this.at = this.v = this.k = this.kv = this.fuel = this.power = this.fill = this.leanX = this.leanY = 0;
+    this.twist = this.twistV = this.k = this.kv = this.fuel = this.power = this.fill = this.leanX = this.leanY = 0;
     this.mood = 1;
     this.lit.fill(0);
     this.struck = false;
+    this.works.fresh();
     this.show(true);
   }
   /** it dives into the stone */
   close(): void {
-    if (this.on && this.out < 0) this.out = 0;
+    if (!this.on || this.out >= 0) return;
+    this.out = 0;
+    this.works.shut();
   }
   /** a tap from (x, y): the gear is thrown a tooth further, the dial is pushed in and leans to the finger */
-  hit(x: number, y: number): void {
-    this.goal += D.bite;
+  hit(x: number, y: number, poke: boolean): void {
     this.kv += D.push;
+    this.twistV -= D.twist;
     this.fuel = Math.max(this.fuel, F.tap);
     const dx = x - this.x, dy = y - this.y, r = Math.hypot(dx, dy) || 1;
     this.leanX = dx / r;
     this.leanY = dy / r;
+    if (poke) this.works.poke();
+    else this.works.tap(this.leanX, this.leanY);
   }
   stage(): void {
     this.kv += D.stage;
@@ -119,17 +115,17 @@ export class Dial {
   burst(): void {
     this.kv = D.storm.pop;
     this.fuel = F.storm;
+    this.works.burst();
   }
-  /** `heat`: how far it is wound, 0..1; `fill`: how much of the ring is alight. True in the frame it strikes its place, or the stone. */
+  /** `heat`: how far it is wound, 0..1 (the taps it holds, of all); `fill`: how much of the ring is alight. True in the frame it strikes its place, or the stone. */
   step(dt: number, mood: Mood, heat: number, fill: number): boolean {
     if (!this.on) return false;
     this.t += dt;
     this.clock += dt;
     if (this.out >= 0) this.out += dt;
     const h = Math.min(dt, 0.033), S = D.spring, storm = mood === "storm", breath = mood === "breath"; // not-look: a long frame does not throw the spring
-    this.goal += (storm ? D.storm.spin : breath ? D.breath.back : lerp(D.idle[0], D.idle[1], heat)) * dt;
-    this.v += ((this.goal - this.at) * D.stiff - this.v * D.damp) * h;
-    this.at += this.v * h;
+    this.twistV += (-this.twist * S.stiff - this.twistV * S.damp) * h;
+    this.twist += this.twistV * h;
     this.kv += (-this.k * S.stiff - this.kv * S.damp) * h;
     this.k += this.kv * h;
     this.leanX = approach(this.leanX, 0, S.damp / 2, dt);
@@ -140,6 +136,7 @@ export class Dial {
       this.struck = true;
       this.kv += D.slam;
     }
+    this.works.step(dt, mood, heat * worksLook.taps.all, heat);
     this.draw(storm, breath, heat);
     this.burn(dt, storm, breath, heat, fill);
     if (this.out < D.outS) return now;
@@ -148,20 +145,18 @@ export class Dial {
     return true;
   }
   private draw(storm: boolean, breath: boolean, heat: number): void {
-    const u = clamp01(this.t / D.inS), q = clamp01(this.out / D.outS), go = inCubic(q), { body, lights, fire } = this;
-    const beat = storm ? D.storm.beat * Math.sin(this.clock * D.storm.hz * TAU) : 0, k = this.fit * lerp(D.from, 1, inCubic(u)) * (this.mood + this.k + beat) * lerp(1, D.away, go);
+    const u = clamp01(this.t / D.inS), q = clamp01((this.out - D.liftS) / (D.outS - D.liftS)), go = inCubic(q), up = D.lift * bell(this.out / D.outS), { body, lights, fire } = this;
+    const beat = storm ? D.storm.beat * Math.sin(this.clock * D.storm.hz * TAU) : 0, k = this.fit * lerp(D.from, 1, inCubic(u)) * (this.mood + this.k + beat) * lerp(1, D.away, go) * (1 + up);
     const shake = breath ? D.breath.shiver * Math.sin(this.clock * D.breath.hz) : 0;
     // it leaps up a little before it dives
     const x = lerp(this.x, this.toX, go) + shake + this.leanX * D.lean * D.ring, y = lerp(this.y, this.toY, go) - L.dive.bow * bell(q) * (1 - q) + this.leanY * D.lean * D.ring;
     body.position.set(x, y);
     body.scale.set(k);
-    body.rotation = D.turnIn * (1 - outCubic(u)) + D.spinOut * go;
-    body.alpha = clamp01(u * 2) * (1 - clamp01(q * 4 - 3)); // not-look: it is gone in the last quarter of its way
+    body.rotation = D.turnIn * (1 - outCubic(u)) + D.spinOut * go + this.twist;
+    body.alpha = clamp01(u * 12); // not-look: solid at once; it goes into the stone as solid
     lights.position.copyFrom(body.position);
     lights.scale.copyFrom(body.scale);
     lights.alpha = body.alpha;
-    this.gear.rotation = this.at;
-    this.ring.rotation = -this.at * D.ringTurn;
     fire.position.copyFrom(body.position);
     fire.scale.copyFrom(body.scale);
     this.heart.scale.set(D.heart.k * (1 + this.fuel / 2));
@@ -170,8 +165,9 @@ export class Dial {
   private burn(dt: number, storm: boolean, breath: boolean, heat: number, fill: number): void {
     const { ring, flow } = this.fire, P = D.dots;
     this.fuel = approach(this.fuel, 0, F.damp, dt);
-    this.power = approach(this.power, breath ? F.breath : storm ? F.storm : lerp(F.power[0], F.power[1], heat), F.rate, dt);
+    this.power = approach(this.power, breath ? F.breath : storm ? (this.works.whole ? F.storm : F.flung) : lerp(F.power[0], F.power[1], heat), F.rate, dt);
     this.fill = approach(this.fill, storm || breath ? 1 : fill, F.rate * 2, dt);
+    ring[0] = F.r + this.works.open;
     ring[2] = this.fill > 0.995 ? 1 : this.fill; // not-look: as good as closed
     ring[3] = this.power + this.fuel; // not-look: the fourth number, the power
     const fast = storm ? F.stormK : 1;
@@ -185,7 +181,8 @@ export class Dial {
       if (on && !this.lit[i]) this.born[i] = 0;
       this.lit[i] = on ? 1 : 0;
       this.born[i] = Math.min(1, this.born[i] + dt / P.popS);
-      const s = this.dots[i];
+      const s = this.dots[i], a = -Math.PI / 2 + ((i + 0.5) / FULL) * TAU, r = P.r * D.ring + this.works.open;
+      s.position.set(Math.cos(a) * r, Math.sin(a) * r);
       s.alpha = approach(s.alpha, on ? 1 : P.off, P.rate, dt);
       s.scale.set(P.k * (1 + P.pop * bell(this.born[i]) * (1 - this.born[i])));
     }

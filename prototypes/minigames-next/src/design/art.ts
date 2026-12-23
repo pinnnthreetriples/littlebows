@@ -361,7 +361,10 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS), rl_ct_rim: a("rl_ct_rim.png", "reels", 100, GEARS),
   rl_ct_plus: a("rl_ct_plus.png", "reels", 76, GEARS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),
   rl_ct_w0: a("rl_ct_w0.png", "reels", 237, GEARS), rl_ct_h0: a("rl_ct_h0.png", "reels", 45, GEARS), rl_ct_w1: a("rl_ct_w1.png", "reels", 365, GEARS), rl_ct_h1: a("rl_ct_h1.png", "reels", 45, GEARS), rl_ct_w2: a("rl_ct_w2.png", "reels", 362, GEARS), rl_ct_h2: a("rl_ct_h2.png", "reels", 45, GEARS), rl_ct_w3: a("rl_ct_w3.png", "reels", 325, GEARS), rl_ct_h3: a("rl_ct_h3.png", "reels", 45, GEARS), rl_ct_w4: a("rl_ct_w4.png", "reels", 358, GEARS), rl_ct_h4: a("rl_ct_h4.png", "reels", 45, GEARS), rl_ct_w5: a("rl_ct_w5.png", "reels", 365, GEARS), rl_ct_h5: a("rl_ct_h5.png", "reels", 45, GEARS), // its words on the stage, the light in their shape (tools/make-gears.py)
-  rl_wd_dial: a("rl_wd_dial.png", "reels", 240, GEARS), rl_wd_gear: a("rl_wd_gear.png", "reels", 160, GEARS), // the clockwork of «Тапай, заводи»: white enamel, honey stones
+  rl_wd_dial: a("rl_wd_dial.png", "reels", 240, GEARS), rl_wd_gear: a("rl_wd_gear.png", "reels", 160, GEARS), // of «Лови шестерёнки»: white enamel, honey stones
+  // the clockwork of «Тапай, заводи» in its parts (tools/make-clockwork.py): the plate, a quarter of the dial, the gears, the spring, the pawl, the stone, the key, a screw
+  rl_wd_plate: a("rl_wd_plate.png", "reels", 230, GEARS), rl_wd_quarter: a("rl_wd_quarter.png", "reels", 180, GEARS), rl_wd_cog: a("rl_wd_cog.png", "reels", 164, GEARS), rl_wd_pinion: a("rl_wd_pinion.png", "reels", 73, GEARS), rl_wd_wheel: a("rl_wd_wheel.png", "reels", 91, GEARS),
+  rl_wd_spring: a("rl_wd_spring.png", "reels", 102, GEARS), rl_wd_pawl: a("rl_wd_pawl.png", "reels", 66, GEARS), rl_wd_stone: a("rl_wd_stone.png", "reels", 72, GEARS), rl_wd_key: a("rl_wd_key.png", "reels", 124, GEARS), rl_wd_screw: a("rl_wd_screw.png", "reels", 22, GEARS),
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 
