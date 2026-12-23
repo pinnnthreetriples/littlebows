@@ -16,6 +16,7 @@ import type { Acts } from "./acts";
 import { Bought } from "./bought";
 import { Chest } from "./chest";
 import { Curtain } from "./curtain";
+import { beam, type Cut } from "./cut";
 import { Digits } from "./digits";
 import { burst, part, spr, word } from "./parts";
 import { Price } from "./price";
@@ -65,7 +66,7 @@ export class Sale {
   private readonly pool = spr("rl_glow");
   /** the mist over the floor: where each cloud is on its way, 0..1 */
   private readonly mist: { s: Sprite; d: number; y: number }[] = [];
-  private readonly beams: { s: Sprite; d: number }[] = [];
+  private readonly beams: { s: Cut; d: number }[] = [];
   /** how the podium gives under what falls on it: units, units a second */
   private readonly dip = { y: 0, v: 0 };
   /** s to the next knock out of a chest and whose it is; to the next glitter of the gold, of the plate */
@@ -208,8 +209,7 @@ export class Sale {
     this.show.addChild(this.podium);
     this.lamps(D.lamps.map(([x, y]) => [x - w / 2, y] as const), D.lampK, this.podiumLamps);
     for (const d of [-1, 1]) {
-      const s = spr("rl_haze");
-      s.anchor.set(0.5, 0);
+      const s = beam();
       s.alpha = G.beams.a;
       s.tint = C.beam.tint;
       s.blendMode = "add";
@@ -696,6 +696,10 @@ export class Sale {
     this.on = false;
     const bought = C.n - this.left;
     void away.then(() => this.done?.(bought));
+  }
+  /** its scenery stands before the reels: nothing of them is seen */
+  get covers(): boolean {
+    return this.root.visible;
   }
   step(dt: number): void {
     this.reveal.step(dt);

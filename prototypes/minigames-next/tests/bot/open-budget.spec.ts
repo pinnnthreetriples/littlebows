@@ -135,7 +135,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-interface ReelsReport { quiet: boolean; sale: boolean; film: boolean; catch: boolean; big: boolean }
+interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; film: boolean; catch: boolean; big: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number): Promise<void> {
@@ -147,11 +147,16 @@ async function reelsHome(page: Page, first: number): Promise<void> {
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
 }
+/** The scene stands, and what comes after the way in (the rare shows' pictures) is there. */
+async function reelsReady(page: Page): Promise<void> {
+  await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.made, { timeout: 60_000, message: "the pictures of the rare shows have come" }).toBe(true);
+  await settle(page);
+}
 async function reelsScene(page: Page, first: number): Promise<void> {
   await reelsHome(page, first);
   await tapLabel(page, "reels_sq");
-  await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
-  await settle(page);
+  await reelsReady(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
 async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film", spans: number): Promise<Cost> {
@@ -249,8 +254,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await tapLabel(page, "reels_sq");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, SPAN);
-    await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
-    await settle(page);
+    await reelsReady(page);
     return { open, over: await draws(page) };
   },
   "reels-sale": async (page) => {
@@ -367,6 +371,26 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
   const open = await take(page, 4000);
   expect.soft(open.uploads, `pictures sent under the window: ${open.uploadList.join(" ")}`).toBe(0);
   expect.soft(open.canvases, "canvases made under the window").toBe(0);
+});
+
+// The big win's own sheet is held back: the reels run until it comes, and only then stop on what they give.
+test("«Барабаны»: a rare show that comes before its pictures waits for them", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/assets\/reels\/grand-[^/]*\.webp$/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  await reelsHome(page, 5);
+  await tapLabel(page, "reels_sq");
+  await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
+  await tapLabel(page, "gem");
+  await page.waitForTimeout(6000);
+  const early = (await reels(page))!;
+  expect(early, "the reels still run").toMatchObject({ made: false, still: false, big: false });
+  release();
+  await expect.poll(async () => (await reels(page))!.big, { timeout: 60_000, message: "the big win came with its pictures" }).toBe(true);
+  expect((await reels(page))!.made).toBe(true);
 });
 
 // Every result one after another by themselves: a win and the gears after it, a video that goes up in smoke, the discount's stage, the big win.

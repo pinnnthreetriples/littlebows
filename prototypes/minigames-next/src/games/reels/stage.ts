@@ -102,6 +102,7 @@ export class Stage {
   /** the console stands (0) or has sunk under the screen (1); how far that is */
   private down = 0;
   private depth = 0;
+  private hidden = false;
   private readonly archLights = new Container({ label: "archLights" });
   cell = 1;
   /** where the console begins (its box) */
@@ -163,6 +164,10 @@ this.gears = new Catch({
   steps(): (() => void)[] {
     return [...this.wind.steps(), ...this.film.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
   }
+  /** where the reels stand from edge to edge and nothing behind them is seen: from the arch's foot to the console, units */
+  get solid(): { from: number; to: number } {
+    return { from: R.top, to: this.deskY };
+  }
   /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch */
   place(h: number, foot: number, over: number): void {
     const C = R.console, F = R.field, top = R.top;
@@ -214,6 +219,8 @@ this.gears = new Catch({
     this.spin.step(dt, this.tense.beat, this.tense.on);
     this.wind.glass();
     this.field.y = this.spin.sag;
+    // the reels rest while the discount's scenery stands before them
+    if (this.sale.covers !== this.hidden) this.field.visible = !(this.hidden = this.sale.covers);
     if (!this.spot || this.tense.on) return;
     this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);
     this.lastPaper();

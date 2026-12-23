@@ -27,7 +27,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
-  rl_beam: [128, 256], rl_sc_video: [513, 570],
+  rl_sc_video: [513, 570],
   rl_fm_frame: [1002, 1341], rl_fm_timer: [310, 310],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
@@ -90,6 +90,8 @@ export const reelsLook = {
     /** the pictures drawn by code are this fine: units to a CSS px of the bake */
     bake: 3,
   },
+  /** big lights are drawn without their empty corners (games/reels/cut.ts): a round one on so many sides; the stage's beam, shares of its picture */
+  cut: { sides: 8, beam: [[0.27, 0.03], [0.73, 0.03], [0.85, 0.5], [0.85, 0.78], [0.72, 0.98], [0.28, 0.98], [0.15, 0.78], [0.15, 0.5]] as readonly (readonly [number, number])[], /** the faint middle of a hoop nobody sees */ hoop: 0.4 },
   /** the middles of the reels, their edges */
   cols: [146, 441, 731, 1024], edges: [0, 291, 586, 876, 1170],
   top: 330,
@@ -174,7 +176,9 @@ export const reelsLook = {
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
     say: 1.25, offS: 0.2,
     /** how dark the reels behind a won video are */
-    behind: 0.85 },
+    behind: 0.85,
+    /** how long the reels run for the pictures of a rare show on a slow net, s */
+    patience: 15 },
   win: {
     lines: 3, dusk: 0x22093f, duskS: 0.3,
   },

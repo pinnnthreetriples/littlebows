@@ -193,6 +193,9 @@ export class Chest extends Container {
     body.y = -Q.hop * up;
     lock.rotation = up ? Q.lock * up * Math.sin(this.knock * Q.lockHz) : 0;
     leak.alpha = Math.max(up * Q.leak.a, leak.alpha - dt / Q.leak.out);
+    // a light that is out is not drawn
+    leak.visible = leak.alpha > 0;
+    this.glow.visible = this.glow.alpha > 0;
     const b = 1 + Q.breath * Math.sin(this.t * Q.breathHz);
     body.scale.set((2 - b) * (1 - Q.squash * up), b * (1 + Q.squash * up));
     return kick;

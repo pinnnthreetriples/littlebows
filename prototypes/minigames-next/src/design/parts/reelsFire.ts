@@ -28,18 +28,26 @@ void main() {
   float a = mix(d, max(-d - uBar.z, 0.0), on), bar = on * step(-d, uBar.z), reach = uBox.w * mix(power, min(power, 1.3) * 0.5, on);
   // tongues: the farther from the edge, the higher they have been blown
   float y = vAt.y + a * 1.5 + uFlow.x, side = sign(vAt.x) * 37.0 + 11.0 * on;
-  float wide = noise(vec2(a * 0.018 + side, y * 0.011));
-  float fine = noise(vec2(a * 0.04 - side, y * 0.031 + uFlow.x * 0.012));
-  float n = wide * 0.68 + fine * 0.42;
   float stream = 0.5 + 0.5 * sin(vAt.y * PULSE + uFlow.y + (vAt.x > 0.0 ? 1.7 : 0.0));
   stream *= stream * stream;
-  float len = reach * (0.35 + 1.15 * n * n + 0.55 * stream);
-  float f = clamp(1.0 - a / max(len, 1.0), 0.0, 1.0);
-  f = f * f * (0.55 + 0.9 * n) * (1.0 - bar) * smoothstep(uBox.z, uBox.z * 0.7, d);
+  float f = 0.0;
+  // the noise is the dear part: it is counted only where the longest tongue can reach (n is 1.1 at most) and not on the gold
+  if (bar < 0.5 && a < reach * (1.75 + 0.55 * stream)) {
+    float wide = noise(vec2(a * 0.018 + side, y * 0.011));
+    float fine = noise(vec2(a * 0.04 - side, y * 0.031 + uFlow.x * 0.012));
+    float n = wide * 0.68 + fine * 0.42;
+    float len = reach * (0.35 + 1.15 * n * n + 0.55 * stream);
+    f = clamp(1.0 - a / max(len, 1.0), 0.0, 1.0);
+    f = f * f * (0.55 + 0.9 * n) * smoothstep(uBox.z, uBox.z * 0.7, d);
+  }
   // the thread along the edge and the bolt that jumps about it
   float thread = exp(-a * a / (8.0 + 40.0 * stream)) * (0.35 + 0.9 * stream) * mix(1.0, 0.07, on) * (1.0 - bar * 0.8);
-  float jag = 14.0 + (noise(vec2(vAt.y * 0.02 + side, uFlow.z)) - 0.5) * 80.0 + (noise(vec2(vAt.y * 0.075, uFlow.z + side)) - 0.5) * 34.0;
-  float bolt = exp(-abs(d - jag) * 0.45) * step(0.5, hash(vec2(floor(uFlow.z), side)));
+  float bolt = 0.0;
+  // it is there half of the time, and in its own band only
+  if (abs(d - 14.0) < 70.0 && hash(vec2(floor(uFlow.z), side)) >= 0.5) {
+    float jag = 14.0 + (noise(vec2(vAt.y * 0.02 + side, uFlow.z)) - 0.5) * 80.0 + (noise(vec2(vAt.y * 0.075, uFlow.z + side)) - 0.5) * 34.0;
+    bolt = exp(-abs(d - jag) * 0.45);
+  }
   float halo = exp(-a / (uBox.w * mix(1.1 * SPREAD, 0.5, on))) * mix(0.42, 0.3, on) * (1.0 - bar * 0.88) * smoothstep(1.0, 0.45, abs(d) / mix(uBox.z, uBar.z + uBox.z * 0.55, on));
   // the frame's own lamps: a wave runs up them
   float at = (vAt.y + uBar.x) / uBar.y, lamp = floor(at);

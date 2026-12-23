@@ -4,7 +4,9 @@
 import { Assets, Texture, type Container, type TextureSource, type UnresolvedAsset } from "pixi.js";
 import { app } from "./app";
 import { current as currentQuality } from "./quality";
+import { markLater } from "./later";
 import { nextFrame } from "./loop";
+import { LATER_SHEETS } from "../design/art";
 import { quality as Q } from "../design/tokens";
 import list from "virtual:lb-assets";
 
@@ -25,6 +27,7 @@ export async function initAssets(): Promise<void> {
   // the list is in the script (tools/asset-list.ts); a copy (Chrome 79 has no structuredClone), `soften` changes it
   manifest = JSON.parse(JSON.stringify(list)) as Manifest;
   soften(manifest);
+  for (const b of manifest.bundles) later(b);
   await Assets.init({
     basePath: base,
     manifest,
@@ -43,6 +46,8 @@ function soften(m: Manifest): void {
       if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
     }
 }
+/** «Барабаны» do not wait for the sheets of their rare shows */
+const later = (b: Manifest["bundles"][number]): void => void (b.name === "reels" && markLater(b.assets, LATER_SHEETS));
 /** The bundles of the scenes the bot's build has not got yet (tools/asset-list.ts LAZY) join the list; the bot's build has neither. */
 export async function addLazyBundles(): Promise<void> {
   if (import.meta.env.MODE === "bot") return;
@@ -51,6 +56,7 @@ export async function addLazyBundles(): Promise<void> {
   for (const b of more.bundles) {
     if (manifest.bundles.some((x) => x.name === b.name)) continue;
     manifest.bundles.push(b);
+    later(b);
     Assets.addBundle(b.name, b.assets);
   }
 }
@@ -190,6 +196,7 @@ function spreadOf(bundle: string, res: Record<string, unknown>, also?: string[])
  * those named in `also` (a big picture the scene may never show, the room's sky, stays off the GPU until it is). */
 async function spreadUpload(res: Record<string, unknown> | undefined, also: string[] = []): Promise<void> {
   for (const src of sourcesOf(res, also)) {
+    if (!src.resource) continue; // a sheet that comes later (core/later.ts)
     await nextFrame();
     putOnGpu(src);
   }

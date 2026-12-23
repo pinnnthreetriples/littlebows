@@ -51,4 +51,11 @@ export class Fire extends Mesh<MeshGeometry, Shader> {
     }
     this.geometry.getBuffer("aPosition").update();
   }
+  /** its corners and its numbers leave the graphics card with it */
+  override destroy(): void {
+    const { geometry, shader } = this;
+    super.destroy({ children: true });
+    geometry.destroy(true);
+    shader?.destroy();
+  }
 }

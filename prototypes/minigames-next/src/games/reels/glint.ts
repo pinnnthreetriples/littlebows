@@ -15,9 +15,16 @@ out highp vec4 vLight;
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
+uniform float uTime;
 void main() {
   vUV = aUV;
   vLight = aLight;
+  // a picture the band is not on now is not drawn at all: its corners fall into one point off the screen
+  float u = (uTime - aLight.z) / aLight.w;
+  if (u < 0.0 || u > 1.0) {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+    return;
+  }
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
 }`;
 // vLight: the place in the picture (0 to 1, across and down), when the band comes to it, how long it runs
@@ -124,5 +131,12 @@ export class Glint extends Mesh<Geometry, Shader> {
     this.t += dt;
     this.time.uTime = this.t;
     if (this.t > this.end) this.visible = false;
+  }
+  /** the reels' page goes when the scene does: the shader lets it go first */
+  override destroy(): void {
+    const { geometry, shader } = this;
+    super.destroy({ children: true });
+    geometry.destroy(true);
+    shader?.destroy();
   }
 }

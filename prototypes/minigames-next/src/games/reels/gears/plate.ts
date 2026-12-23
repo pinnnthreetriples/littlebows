@@ -92,6 +92,10 @@ export class Wave {
   private y = 0;
   private k = 0;
   private t = -1;
+  /** it still runs */
+  get on(): boolean {
+    return this.t >= 0;
+  }
   private cells: readonly Waved[] = [];
   hit(cells: readonly Waved[], x: number, y: number, k: number): void {
     this.cells = cells;

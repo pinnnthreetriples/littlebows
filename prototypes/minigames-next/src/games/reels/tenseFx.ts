@@ -195,6 +195,7 @@ export class TenseFx {
   private shape(e: number): void {
     const v = this.veil, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
     v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span)) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
+    v.visible = v.alpha > 0;
     if (e === OFF) {
       const beat = 1 + F.beat * this.beat * clamp01(this.t / this.span);
       this.frame.scale.set(k * beat, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
@@ -231,10 +232,13 @@ export class TenseFx {
     this.burst.alpha = X.burstA * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
     this.flash.scale.set(X.burst[1] * 4); // not-look: over the whole field
     this.flash.alpha = X.flash * (1 - f) ** 2;
+    this.burst.visible = b < 1;
+    this.flash.visible = f < 1;
     for (let i = 0; i < this.rings.length; i++) {
       const r = clamp01((e - i * X.lag) / X.ringS), s = this.rings[i];
       s.scale.set(lerp(X.ring[0], X.ring[1], outCubic(r)));
       s.alpha = r > 0 ? (1 - r) ** 2 : 0;
+      s.visible = s.alpha > 0;
     }
     if (b >= 1 && f >= 1) this.hush();
   }
