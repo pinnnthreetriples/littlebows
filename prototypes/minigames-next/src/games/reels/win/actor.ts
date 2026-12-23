@@ -64,6 +64,7 @@ export class Actor {
   private few = false;
   private up = false;
   private turned = false;
+  private handed = false;
   private beats = 0;
   private off = -1;
   private gave: number = J.giveS;
@@ -98,7 +99,7 @@ export class Actor {
     this.few = o.few;
     this.order = o.order;
     this.on = true;
-    this.up = this.turned = false;
+    this.up = this.turned = this.handed = false;
     this.beats = -1;
     this.off = -1;
     this.gave = J.giveS;
@@ -127,6 +128,12 @@ export class Actor {
   leave(): void {
     if (!this.up) this.stop();
     else if (this.off < 0) this.off = 0;
+  }
+  /** what it has become goes on without it: its light and its frame go out */
+  hand(): void {
+    this.leave();
+    this.handed = true;
+    this.body.visible = this.gleam.visible = this.shadow.visible = false;
   }
   /** a star has left it */
   give(): void {
@@ -157,11 +164,12 @@ export class Actor {
     this.count(life);
     this.place(t, stay, cell, dt);
     this.light(t, stay);
+    this.ring.show(t, stay, this.few);
+    if (this.handed) return;
     if (this.id === "bird") this.bird.sing(Math.max(0, life), live);
     else this.sheet.bend(pose);
     if (this.id === "masks") this.pair();
     this.shimmer(t, stay);
-    this.ring.show(t, stay, this.few);
   }
   /** the act's blow: once a beat */
   private count(life: number): void {
@@ -178,6 +186,10 @@ export class Actor {
     const u = clamp01((t - this.at) / P.s), turning = u > 0;
     let k = lerp(J.draw, J.near + (lerp(J.near, J.top, this.power) - J.near) * ring, up) + J.all * all + J.give * bell(this.gave / J.giveS);
     k = lerp(k, 1, turning ? smooth(0, 1, u) : 1 - stay) + (turning ? P.grow * hump(u) : 0);
+    // what it has won breathes and sways, from nothing
+    const won = Math.max(0, t - this.at - P.s), alive = smooth(0, P.liveS, won) * stay;
+    k += alive * P.beat * Math.sin(won * P.hz);
+    this.prize.rotation = alive * P.sway * Math.sin((won * P.hz) / 2);
     const fit = cell.fit, near = smooth(0, J.upS * 2, t) * stay, sx = lerp(cell.curve.x, 1, near) * k * fit, sy = lerp(cell.curve.y, 1, near) * k * fit;
     this.x = cell.x + pose.mx * fit;
     this.y = cell.y + pose.my * fit - J.hop * all;
@@ -191,9 +203,9 @@ export class Actor {
       this.act.visible = c > 0;
       this.prize.visible = c <= 0;
       this.prize.scale.set(ONE.x / fit);
-      this.prize.rotation = 0;
       if (c <= 0 && !this.turned) {
         this.turned = true;
+        this.gleam.texture = this.prize.texture;
         this.h.born(this);
       }
     }
@@ -246,20 +258,21 @@ export class Actor {
       lamp.alpha = V.keyGlow.a * on * (1 - pose.lead) ** 2;
     }
   }
-  /** the light that runs over it; the white of the strike */
+  /** the light that runs over it, or over its prize; the white of the strike */
   private shimmer(t: number, stay: number): void {
-    const { gleam, body } = this, flash = 1 - clamp01(t / G.flashS), again = 1 - clamp01((t - this.all) / G.flashS), hot = t < this.all ? flash : again, run = ((t - this.all) % G.every) / G.s;
-    const white = hot > 0, still = this.id === "bird" || !this.act.visible;
-    gleam.visible = this.act.visible && (white || (!still && t > this.all && run < 1));
-    this.shine.visible = this.id === "masks" && white && this.act.visible;
+    const { gleam, body, act, prize } = this, flash = 1 - clamp01(t / G.flashS), again = 1 - clamp01((t - this.all) / G.flashS), born = this.turned ? 1 - clamp01((t - this.at - P.s / 2) / G.flashS) : 0;
+    const hot = this.turned ? born : t < this.all ? flash : again, run = ((t - this.all) % G.every) / G.s, white = hot > 0, seen = this.turned ? prize.visible : act.visible;
+    gleam.visible = seen && (white || ((this.turned || this.id !== "bird") && t > this.all && run < 1));
+    this.shine.visible = this.id === "masks" && white && act.visible && !this.turned;
     if (this.shine.visible) {
       this.stick(this.shine);
       this.shine.alpha = hot;
     }
     if (!gleam.visible) return;
+    const k = this.turned ? prize.scale.x : ONE.x;
     gleam.position.copyFrom(body.position);
-    gleam.scale.copyFrom(body.scale);
-    gleam.rotation = body.rotation;
+    gleam.scale.set(body.scale.x * k, body.scale.y * k);
+    gleam.rotation = body.rotation + (this.turned ? prize.rotation : 0);
     gleam.alpha = (white ? G.flash * hot : G.a) * stay;
     gleam.run(this.pose, run, white);
   }

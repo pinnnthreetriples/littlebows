@@ -37,6 +37,7 @@ export class Counter extends Container {
   private knock: number = K.knock.s;
   private last = Infinity;
   private force = 1;
+  private dyed = 0;
   private readonly at = { d: 0, f: 0, whole: 0 };
   /** a new cell opens at the row's left end: x of that end */
   onOpen: ((x: number) => void) | null = null;
@@ -155,7 +156,12 @@ export class Counter extends Container {
     hoop.visible = v < 1;
     hoop.scale.set(lerp(L.hoop.from, L.hoop.to * this.force, outCubic(v)));
     hoop.alpha = (1 - v) ** 2;
-    this.digits.tint = mixTint(winLook.colors.white, H.tint, Math.min(1, this.warm));
+    const hotter = Math.min(1, this.warm);
+    if (hotter === this.dyed) return;
+    this.dyed = hotter;
+    this.digits.tint = mixTint(winLook.colors.white, H.tint, hotter);
+    const tile = mixTint(winLook.colors.white, H.tile, hotter);
+    for (const s of this.slots) s.bg.tint = tile;
   }
   step(dt: number): void {
     if (this.hit < C.punch.s || this.knock < K.knock.s) {

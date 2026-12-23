@@ -343,7 +343,7 @@ export class Machine {
     const { acts, stage } = this, { counter, win } = stage, big = show.stars >= F.big, K = winLook.count, ready = this.lay(show);
     this.pace = B.win;
     haptic(big ? "big" : "win");
-    await acts.wait(big ? F.bigLine : show.stars ? ready : F.say);
+    await acts.wait(big ? ready + winLook.beat.big : show.stars ? ready : F.say);
     if (show.sale) {
       counter.say([..."−", ...String(show.sale), "%"]);
       this.cheer(winLook.power.prize);
@@ -354,15 +354,17 @@ export class Machine {
       return acts.wait(F.video);
     }
     if (big) {
+      win.dim(true);
       const sum = stage.big.show(show.stars);
       this.skip = () => stage.big.hurry();
       await sum;
       this.pay(show.stars, stage.big.at);
       this.cheer(1);
       await this.hold(F.bigHold);
+      win.dim(false);
       await stage.big.away();
     } else {
-      const s = lerp(K.least, K.full, win.strength), P = winLook.pour;
+      const s = lerp(K.least, K.full, win.share), P = winLook.pour;
       this.skip = () => {
         counter.hurry();
         stage.flock.rush();
@@ -423,7 +425,7 @@ export class Machine {
   private arrive(): void {
     const { desk, sparks, wallet } = this.stage, G = winLook.wallet.glow;
     desk.leap();
-    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, tint: winLook.colors.gold });
+    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
   /** the line goes and all the symbols step back a little: the video is alone in the light */
   private settle(): void {
@@ -538,7 +540,7 @@ export class Machine {
     const rows = R.cols.length, from = Math.floor(Math.random() * rows * rows);
     for (let k = 0; k < rows * rows; k++) {
       const i = (from + k) % (rows * rows), c = this.stage.reels[i % rows].row(Math.floor(i / rows));
-      if (c.id !== "bird" || c.bird?.busy) continue;
+      if (c.id !== "bird" || c.away || c.bird?.busy) continue;
       c.wake(this.stage.spare)?.twitch();
       return;
     }

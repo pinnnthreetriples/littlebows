@@ -93,7 +93,7 @@ export const reelsLook = {
     /** the silk's woven pattern, one square of it a row; a gold thread with a bead parts the rows */
     silk: { h: 290, ink: "rgba(150,88,30,.2)", fill: "rgba(170,104,40,.1)", light: "rgba(255,250,232,.5)", line: 3, waist: 0.2, inner: 0.72, leaf: 0.2,
       thread: [[0, "rgba(178,112,34,0)"], [0.2, "rgba(178,112,34,.55)"], [0.5, "rgba(214,150,52,.9)"], [0.8, "rgba(178,112,34,.55)"], [1, "rgba(178,112,34,0)"]] as Stops, threadH: 3, bead: 9, beadRim: "#8a4f12", beadGold: "#ffd873", studs: 4, studX: 30, stud: 5 } },
-  symbol: { w: 268, h: 0.84, k: 0.94, shadeX: 6, shadeY: 0.43, shadeW: 118, dim: 0x625a80 },
+  symbol: { w: 268, h: 0.84, k: 0.94, shadeX: 6, shadeY: 0.43, shadeW: 118 },
   reel: {
     /** seconds between the starts of neighbours; the pull back, cells and s; the run up; the way the brake takes (s of the run's speed), its overshoot */
     gap: { normal: 0.08, quick: 0.03 }, pull: 0.34, pullS: 0.17, upS: 0.22, smearFrom: 0.8, brakeS: 0.52, brakeK: 4.7, over: 1.7, least: 0.4,
@@ -159,7 +159,7 @@ export const reelsLook = {
   },
   arch: {
     counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.45, dropGap: 0.1, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
-    openSparks: { n: 4, size: 0.45, v: 110 }, doneSparks: { n: 14, size: 0.8, v: 230 }, doneW: 610,
+    openSparks: { n: 4, size: 0.45, v: 110 },
     bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
@@ -202,14 +202,14 @@ export const reelsLook = {
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, winS: 1.7, bigS: 3.6, big: 500, hold: 0.7, bigHold: 1.3, sale: 1.4, video: 0.5,
+  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, bigS: 3.6, big: 500, bigHold: 1.3, sale: 1.4, video: 0.5,
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
-    say: 1.25, bigLine: 1.7, offS: 0.2,
+    say: 1.25, offS: 0.2,
     /** how dark the reels behind a won video are */
     behind: 0.85 },
   win: {
     glow: { tint: 0xff9d1c, w: 3.1, h: 3.4, cell: 420, high: 0.95, low: 0.5, inS: 0.3, breath: 0.5 },
-    lines: 3, most: 16, dusk: 0x1a0618, duskS: 0.3,
+    lines: 3, most: 16, dusk: 0x22093f, duskS: 0.3,
   },
   /** a big win has the screen to itself: a dark veil, rays, a title that slams in at each step of the sum, big digits, salvos from the sides */
   big: {

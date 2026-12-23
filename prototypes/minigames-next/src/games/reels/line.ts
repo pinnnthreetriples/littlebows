@@ -38,6 +38,8 @@ export class WinLine extends Container {
   private mesh: Mesh<MeshGeometry>;
   private pos: Float32Array;
   private readonly runners: Sprite[] = [];
+  /** they run over the symbols: the light passes through them */
+  readonly pulse = new Container({ label: "linePulse" });
   /** the blazing head, for the layer over the symbols */
   readonly head = new Container({ label: "lineHead" });
   private readonly core: Sprite;
@@ -70,7 +72,7 @@ export class WinLine extends Container {
       s.blendMode = "add";
       if (i < L.runners.n) s.tint = tint;
       this.runners.push(s);
-      this.addChild(s);
+      this.pulse.addChild(s);
     }
     this.core = spr("rl_glow", 0, 0, L.head.k);
     this.core.tint = tint;
@@ -81,7 +83,7 @@ export class WinLine extends Container {
       s.blendMode = "add";
       this.head.addChild(s);
     }
-    this.head.visible = this.visible = false;
+    this.pulse.visible = this.head.visible = this.visible = false;
     this.eventMode = "none";
   }
   /** `px`, `py`: where the four symbols of the line stand; `won`: how many of them are alike; `hits`: when each is struck; the light starts after `wait` s. */
@@ -103,7 +105,7 @@ export class WinLine extends Container {
     this.t = -wait;
     this.level = this.want = this.gone = 1;
     this.beat = Infinity;
-    this.going = true;
+    this.going = this.pulse.visible = true;
     this.visible = false;
   }
   private point(x: number): number {
@@ -125,7 +127,7 @@ export class WinLine extends Container {
   }
   /** gone at once */
   stop(): void {
-    this.going = this.visible = this.head.visible = false;
+    this.going = this.visible = this.head.visible = this.pulse.visible = false;
   }
   /** at which of its points the head is now: from strike to strike it leaps, slower just at them */
   private reach(): number {
@@ -145,7 +147,7 @@ export class WinLine extends Container {
     this.beat += dt;
     this.level = approach(this.level, this.want, 1 / L.calmS, dt);
     const T = L.beat, S = L.swell, H = L.head, at = this.reach(), after = this.t - this.times[this.times.length - 1], m = Math.min(N - 1, Math.floor(at)), wide = 1 + S.k * (after < 0 ? 0 : Math.max(Math.sin(Math.PI * clamp01(after / S.s)), Math.sin(Math.PI * clamp01(this.beat / S.s))));
-    this.unroll(at, wide);
+    this.unroll(at, wide * this.gone);
     this.mesh.alpha = (T.low + T.amp * Math.sin(this.t * T.w)) * this.level * this.gone;
     const h = this.head;
     h.alpha = (1 - clamp01(after / H.offS)) * this.gone;

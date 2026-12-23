@@ -107,7 +107,7 @@ export class Flock extends Container {
     const e = Math.pow(u, Q.rush), a = (1 - e) * (1 - e), b = 2 * e * (1 - e), c = e * e;
     s.visible = tail.visible = true;
     s.position.set(a * o.x0 + b * o.mx + c * o.x1, a * o.y0 + b * o.my + c * o.y1);
-    const vx = (1 - e) * (o.mx - o.x0) + e * (o.x1 - o.mx), vy = (1 - e) * (o.my - o.y0) + e * (o.y1 - o.my), born = smooth(0, 0.16, u), k = Q.k * o.k * lerp(1, Q.end, e) * born, go = Math.min(1, 2 * e); // not-look: the first moments
+    const vx = (1 - e) * (o.mx - o.x0) + e * (o.x1 - o.mx), vy = (1 - e) * (o.my - o.y0) + e * (o.y1 - o.my), born = smooth(0, Q.born, u), k = Q.k * o.k * lerp(1, Q.end, Math.pow(e, Q.thin)) * born, go = Math.min(1, 2 * e); // not-look: the first moments
     s.scale.set(o.coin ? k * Math.cos(o.t * P.flip + o.n) : k, k);
     s.rotation = o.coin ? 0 : o.n + P.spin * o.t;
     tail.position.copyFrom(s.position);

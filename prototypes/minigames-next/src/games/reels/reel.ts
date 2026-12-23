@@ -74,12 +74,15 @@ export class Cell extends Container {
   get curve(): { x: number; y: number } {
     return this.round.scale;
   }
-  /** nothing stands on the paper here */
+  /** nothing stands on the paper here: its symbol is somewhere over the reels */
+  away = false;
   hide(): void {
+    this.away = true;
     this.pic.visible = this.shade.visible = false;
   }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
+    this.away = false;
     if (this.bird) {
       this.bird.rest();
       this.bird.visible = false;

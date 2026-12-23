@@ -6,7 +6,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import { reelsLook } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
-import { clamp01, hump, lerp } from "../../../fx/curves";
+import { approach, clamp01, hump, lerp } from "../../../fx/curves";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
 import type { ReelsLine } from "../../../services/reels";
 import { WinLine } from "../line";
@@ -46,6 +46,8 @@ export class WinShow {
   private many = 0;
   private readonly starts: number[] = [];
   private power = 1;
+  /** how big the win is, 0..1; `power` is what is made of it */
+  share = 1;
   private struckAll = false;
   private going = false;
   private readonly heart = { x: 0, y: 0 };
@@ -64,7 +66,7 @@ export class WinShow {
     this.dark.addChild(this.veil, ...this.actors.map((a) => a.ring.back));
     this.under.addChild(...this.actors.map((a) => a.under), ...this.lines, this.forks);
     this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
-    this.over.addChild(...this.actors.map((a) => a.over), ...this.lines.map((l) => l.head));
+    this.over.addChild(...this.actors.map((a) => a.over), ...this.lines.map((l) => l.pulse), ...this.lines.map((l) => l.head));
     for (const c of [this.dark, this.under, this.mid, this.over]) {
       c.eventMode = "none";
       c.visible = false;
@@ -76,9 +78,10 @@ export class WinShow {
   }
   /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
   begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number): number {
-    const P = V.power, some = lines.slice(0, R.win.lines), small = prize === "stars" ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) : P.prize;
+    const P = V.power, some = lines.slice(0, R.win.lines), small = prize === "stars" ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) ** P.bend : P.prize;
     this.rest();
     this.power = lerp(P.least, 1, small);
+    this.share = small;
     const pace = lerp(B.small, 1, small);
     this.many = some.length;
     this.starts.length = this.live = 0;
@@ -110,6 +113,7 @@ export class WinShow {
     this.t = 0;
     this.on = this.going = true;
     this.struckAll = false;
+    this.over.alpha = this.lit = 1;
     this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
     return this.all + B.count * pace;
   }
@@ -125,6 +129,11 @@ export class WinShow {
   get strength(): number {
     return this.power;
   }
+  /** the big win's veil lies over it all: the light, which is over the veil, goes out for so long */
+  dim(on: boolean): void {
+    this.lit = on ? 0 : 1;
+  }
+  private lit = 1;
   /** the winners go back into their places, the light goes out */
   leave(): void {
     if (!this.on) return;
@@ -137,7 +146,7 @@ export class WinShow {
   hand(): void {
     this.going = false;
     for (const l of this.lines) l.fade();
-    for (const a of this.actors) a.stop();
+    for (const a of this.actors) if (a.on) a.hand();
     this.calm();
   }
   private rest(): void {
@@ -178,6 +187,7 @@ export class WinShow {
     }
     this.ripple(this.heart.x, this.heart.y, A.all * power);
     h.lamps(V.lamps.all * power);
+    h.shake(V.jolt.y * power, V.jolt.s);
   }
   coins(x: number, y: number, n: number): void {
     const C = V.coin;
@@ -198,6 +208,7 @@ export class WinShow {
   }
   /** the blow of a symbol's own act */
   private beat(a: Actor): void {
+    if (!this.lit) return;
     const { h } = this, X = V.acts, k = a.body.scale.x, at = (p: readonly number[], n = 0): void => {
       const x = a.x + p[0] * k, y = a.y + p[1] * k;
       if (n) fly(h.sparks, V.streak, x, y, n);
@@ -217,7 +228,7 @@ export class WinShow {
   private petals(x: number, y: number): void {
     const P = V.petal;
     for (let i = 0; i < V.acts.rose.petals; i++)
-      this.h.coins.add({ art: "rl_w_petal", x: x + between(-P.size, P.size), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: P.tints[i % P.tints.length] });
+      this.h.sparks.add({ art: "rl_w_petal", x: x + between(-P.size, P.size), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: P.tints[i % P.tints.length] });
   }
   private notes(x: number, y: number): void {
     const Q = V.notes;
@@ -275,6 +286,7 @@ export class WinShow {
     this.sway();
     this.veil.alpha = this.going ? Math.min(D.a, this.veil.alpha + (dt * D.a) / D.s) : Math.max(0, this.veil.alpha - (dt * D.a) / D.outS);
     this.eye();
+    over.alpha = approach(over.alpha, this.lit, 1 / D.outS, 2 * dt);
     over.position.copyFrom(h.field.position);
     over.scale.copyFrom(h.field.scale);
     over.pivot.copyFrom(h.field.pivot);
