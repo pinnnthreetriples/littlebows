@@ -52,10 +52,10 @@ export const fieldLook = {
   /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the crests are drawn out */
   smear: { cloth: 0.35, row: 0.4, crest: 0.3, k: 2.2 },
   /** the light that stays while the drums turn: on the hoops at the sides of every drum, the slit between two of them */
-  hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.3, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,214,90", a: 0.5, low: "50,14,2", lowA: 0.42 },
+  hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.3, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,206,70", a: 0.5, low: "50,14,2", lowA: 0.36 },
   roundH: 256, shadeUp: 10, shadeDown: 185,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
-  fit: { bird: [286, 0.76], seven: [252, 0.68], fan: [284, 0.7], gram: [274, 0.78], horse: [276, 0.86], key: [264, 0.75], rose: [252, 0.93], masks: [288, 0.72] },
+  fit: { bird: [286, 0.8], seven: [256, 0.75], fan: [286, 0.76], gram: [276, 0.83], horse: [278, 0.89], key: [266, 0.8], rose: [252, 0.94], masks: [290, 0.78] },
 } as const;
 
 /** a place on a symbol's picture, shares of its size from the middle: where a gem or a rim of gold catches the light */

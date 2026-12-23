@@ -65,10 +65,15 @@ export class Drum {
   }
 }
 
-/** between two drums: the dark slit, and on the hoops beside it the light that stays when they turn */
-const hoops = (): Texture => {
+/** between two drums: the dark slit, and on the hoops beside it the light that stays when they turn; `side`: only what lies right (1) or left (-1) of the slit */
+const hoops = (side: number): Texture => {
   const H = F.hoop, m = H.w / 2;
-  return bake("rl:hoops", H.w, H.h, (c) => {
+  return bake(`rl:hoops:${side}`, H.w, H.h, (c) => {
+    if (side) {
+      c.beginPath();
+      c.rect(side > 0 ? m : 0, 0, m, H.h);
+      c.clip();
+    }
     for (let y = 0; y < H.h; y += 1) {
       const u = y / H.h, lit = Math.exp(-(((u - H.at) / H.spread) ** 2)), low = Math.min(1, Math.abs(u - H.at) / H.at) ** 2;
       for (const x of H.mid) {
@@ -117,8 +122,8 @@ export class Field {
       return s;
     });
     this.drums = R.cols.map((_, i) => new Drum(i, cloths, bars, crests));
-    this.rails = R.edges.map((x) => {
-      const s = middle(hoops(), x);
+    this.rails = R.edges.map((x, i) => {
+      const s = middle(hoops(i === 0 ? 1 : i === R.cols.length ? -1 : 0), x);
       s.anchor.set(0.5, 0);
       return s;
     });
