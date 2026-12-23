@@ -98,7 +98,9 @@ export const gearsLook = {
     /** «Лови шестерёнки»: nobody has caught any so long after the burst: it shows how; how quickly it follows its gear */
     late: 0.7, follow: 22, home: [0.5, 0.55] as Pair, turn: 0.52 },
   /** nobody caught any: a small plate that sinks a little with a sigh, the last gear rolls away along the console */
-  sigh: { at: 0.16, stay: 1.05, art: "rl_sc_btn2", k: 1.04, w: 860, y: 0.5, drop: 40, inS: 0.3, outS: 0.24, roll: { at: 0.32, s: 1, y: -92, bow: 78, k: 0.72, hop: 46, hops: 3 } },
+  sigh: { at: 0.16, stay: 1.26, art: "rl_sc_btn2", k: 1.04, w: 860, y: 0.5, drop: 40, inS: 0.3, outS: 0.24, 
+    /** it falls like the others, a little smaller, strikes the console's rim, springs off it and rolls to the farther side, `s` for the width of the stage */
+    roll: { s: 0.86, y: -92, bow: 78, k: 0.72, smallS: 0.4, hop: 74, hops: 3, damp: 0.75, slow: 0.4, r: 96, calmS: 0.25, flash: 0.35, streaks: 7 } },
 
   /** «Завод»: its words on violet enamel, the glove, what a tap does (windFx.ts) */
   wind: {

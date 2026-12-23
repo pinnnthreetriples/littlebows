@@ -11,7 +11,8 @@ import { shock } from "./win/ring";
 const C = reelsLook.arch.counter, K = winLook.counter, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
 /** a sign or a digit of the word, or a picture in its cell */
 export type Glyph = string | "video" | "key";
-interface Slot { bg: Sprite; open: number; from: number; goal: number; t: number; x: number; glyph: number; drop: number }
+/** `old`: what stood in it before and rolls out as the new one rolls in (or folds with the cell); -1: nothing */
+interface Slot { bg: Sprite; open: number; from: number; goal: number; t: number; x: number; glyph: number; drop: number; old: number }
 
 export class Counter extends Container {
   private readonly digits = new Digits("rl_dw", C.most * 2);
@@ -49,7 +50,7 @@ export class Counter extends Container {
     for (let i = 0; i < C.most; i++) {
       const bg = spr("rl_cell");
       this.addChild(bg);
-      this.slots.push({ bg, open: i ? 0 : 1, from: 0, goal: i ? 0 : 1, t: 1, x: 0, glyph: 0, drop: 1 });
+      this.slots.push({ bg, open: i ? 0 : 1, from: 0, goal: i ? 0 : 1, t: 1, x: 0, glyph: 0, drop: 1, old: -1 });
     }
     this.icons = { video: spr("rl_fm_video"), key: spr("nt_key") };
     this.addChild(this.digits, this.icons.video, this.icons.key);
@@ -79,24 +80,43 @@ export class Counter extends Container {
       const s = this.slots[i], goal = i < n ? 1 : 0;
       if (s.goal === goal) continue;
       s.goal = goal;
+      if (goal) s.old = -1;
       s.from = s.open;
       s.t = 0;
     }
     if (more) this.onOpen?.(C.x - ((n - 1) * C.step) / 2);
   }
   set(v: number): void {
-    this.hush();
+    this.leave(v);
     this.roll.set(v);
     this.fit(Math.min(C.most, long(v)));
     this.dirty = true;
   }
   /** rolls to a sum; resolves when it stands */
   to(v: number, s: number, ease: (u: number) => number): Promise<void> {
-    this.hush();
+    this.leave(0);
     return this.roll.go(v, s, ease);
   }
   hurry(): void {
     this.roll.hurry();
+  }
+  /** what stood in the cell `i` */
+  private keep(i: number): void {
+    const s = this.slots[i];
+    digitAt(this.roll.v, i, this.at);
+    s.old = s.open > C.minOpen && s.goal ? (this.said ? s.glyph : this.at.d) : -1;
+  }
+  /** a sum in place of a word: its signs roll out of the cells or fold with them, the sum's digits roll in */
+  private leave(v: number): void {
+    if (this.said) {
+      for (let i = 0; i < C.most; i++) {
+        const s = this.slots[i];
+        this.keep(i);
+        digitAt(v, i, this.at);
+        s.drop = i < long(v) && s.old !== this.at.d ? 0 : C.dropS;
+      }
+    }
+    this.hush();
   }
   private hush(): void {
     this.said = false;
@@ -107,13 +127,14 @@ export class Counter extends Container {
   /** a gift instead of a sum, a glyph a cell; said over another, only what differs falls in, and at once */
   say(glyphs: readonly Glyph[]): void {
     const over = this.said && !this.icon;
+    for (let i = 0; i < C.most; i++) this.keep(i);
     this.hush();
     this.roll.set(0);
     this.said = true;
     glyphs.forEach((g, k) => {
       const i = glyphs.length - 1 - k, s = this.slots[i], sign = SIGNS.indexOf(g);
       const glyph = sign >= 0 ? SIGN0 + sign : Number(g);
-      if (!over || !s.goal || s.glyph !== glyph) s.drop = over ? 0 : -C.dropGap * (k + 1);
+      s.drop = s.old === glyph ? C.dropS : over ? 0 : -C.dropGap * (k + 1);
       s.glyph = glyph;
       if (g !== "video" && g !== "key") return;
       const pic = this.icons[g], w = pic.texture.width, h = pic.texture.height;
@@ -183,8 +204,9 @@ export class Counter extends Container {
         s.open = u >= 1 ? s.goal : s.from + (s.goal - s.from) * (s.goal ? outBack(u) : u * u);
         this.dirty = true;
       }
-      if (this.said && s.drop < C.dropS) {
+      if (s.drop < C.dropS) {
         s.drop += dt;
+        if (s.drop >= C.dropS && s.goal) s.old = -1;
         this.dirty = true;
       }
     }
@@ -205,16 +227,17 @@ export class Counter extends Container {
       if (!s.bg.visible) continue;
       s.bg.x = s.x;
       s.bg.scale.x = open;
-      const k = C.digit * open;
+      const k = C.digit * open, u = s.goal ? outBack(clamp01(s.drop / C.dropS)) : 0, y = C.dy - (s.goal ? C.roll * (1 - u) : 0);
+      if (s.old >= 0) D.put(s.old, s.x, C.dy + C.roll * u, k, C.digit, -h, h);
+      if (!s.goal && (this.said || s.old >= 0)) continue;
       if (this.said) {
-        const y = C.dy - C.roll * (1 - outBack(clamp01(s.drop / C.dropS)));
-        if (s.glyph >= 0 && s.goal) D.put(s.glyph, s.x, y, k, C.digit, -h, h);
+        if (s.glyph >= 0) D.put(s.glyph, s.x, y, k, C.digit, -h, h);
         continue;
       }
       digitAt(this.roll.v, i, this.at);
       const { d, f } = this.at;
-      D.put(d, s.x, C.dy - f * C.roll, k, C.digit, -h, h);
-      if (f > 0) D.put((d + 1) % SIGN0, s.x, C.dy + (1 - f) * C.roll, k, C.digit, -h, h);
+      D.put(d, s.x, y - f * C.roll, k, C.digit, -h, h);
+      if (f > 0) D.put((d + 1) % SIGN0, s.x, y + (1 - f) * C.roll, k, C.digit, -h, h);
     }
     D.end();
     if (this.icon) {

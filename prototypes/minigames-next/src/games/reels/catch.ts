@@ -22,8 +22,8 @@ import { middle, spr, word } from "./parts";
 
 const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.plate, H = L.hot, W = reelsLook.stage.w, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
 type Phase = "off" | "start" | "go" | "end";
-/** a gear: in the machine, out, caught (its light is on the way to the counter), fallen, the last one rolling away */
-type Where = "in" | "out" | "comet" | "fallen" | "rolls" | "gone";
+/** a gear: in the machine, out, caught (its light is on the way to the counter), fallen; the last one falls on the console and rolls away */
+type Where = "in" | "out" | "comet" | "fallen" | "last" | "rolls" | "gone";
 interface Gear { cog: Cog; streak: Sprite; head: Sprite; run: Runner; sx: number; sy: number; at: number; t: number; where: Where; way: number; nth: number; owed: number }
 
 export interface CatchHost {
@@ -281,13 +281,19 @@ export class Catch {
       o.sx = o.run.x;
       o.sy = o.run.y;
     });
-    if (!n) this.gears[C.n - 1].where = "rolls";
+    if (!n) this.lastOne().where = "last";
     this.ring.close();
     this.scores.hurry();
     this.h.lamps(n === C.n ? C.clockK : 0);
     if (n) this.h.blaze(1);
     else haptic("error");
     this.last.open(n, C.n, C.percent);
+  }
+  /** the highest of them comes down after all the others (not a crowned one: it does not roll) */
+  private lastOne(): Gear {
+    let last = this.gears[0];
+    for (const o of this.gears) if (!o.cog.royal && o.run.y < last.run.y) last = o;
+    return last;
   }
   /** the sum has gone into the emerald: it waits there for the next spin */
   private taken(): void {
@@ -362,7 +368,8 @@ export class Catch {
     this.gather(dt, clamp01(t / C.ready));
     if (out >= 1 && !this.said) {
       this.said = true;
-      this.tell(0);
+      // nothing is caught yet: a plain nought, not a promise of nothing
+      h.say(["0"]);
       h.punch();
       this.blows.hit(C.fly.x, C.fly.y, F.flash, 0);
       throwLights(h.sparks, C.fly.x, C.fly.y, F.streaks);
@@ -448,7 +455,7 @@ export class Catch {
     o.t += dt;
     if (o.where === "out") this.loosely(o, dt);
     else if (o.where === "comet") this.comet(o, dt);
-    else if (o.where === "rolls" && o.t > L.sigh.roll.at) this.roll(o, dt);
+    else if (o.where === "rolls") this.roll(o, dt);
     else this.fall(o, dt);
   }
   private loosely(o: Gear, dt: number): void {
@@ -496,24 +503,42 @@ export class Catch {
     h.blaze(k);
     haptic("tick");
   }
-  /** nobody caught any: the last one hops away along the console */
+  /** the console's rim under the last gear: a bow */
+  private rim(x: number): number {
+    const F = L.sigh.roll, off = (x - W / 2) / (W / 2);
+    return this.low + F.y + F.bow * off * off;
+  }
+  /** nobody caught any: the last one has struck the console, it springs off and rolls away to the farther side */
   private roll(o: Gear, dt: number): void {
-    const F = L.sigh.roll, u = (o.t - F.at) / F.s, x = lerp(-L.run.wall, W + L.run.wall, u), off = (x - W / 2) / (W / 2), k = o.cog.near * this.size * F.k;
-    o.cog.fade(1);
-    o.cog.pose(x, this.low + F.y + F.bow * off * off - F.hop * Math.abs(Math.sin(u * Math.PI * F.hops)), k, 0, 0, 0, dt, 0, false);
-    o.cog.box.rotation = u * W * 2 / (L.run.wall * F.k); // it turns as it rolls
+    const F = L.sigh.roll, end = o.way < 0 ? -L.run.wall : W + L.run.wall, long = Math.abs(end - o.sx), s = (F.s * long) / W, u = clamp01(o.t / s), x = lerp(o.sx, end, u * (F.slow + (1 - F.slow) * u)), v = (long * (F.slow + 2 * (1 - F.slow) * u)) / s;
+    o.cog.calm = Math.min(1, o.cog.calm + dt / F.calmS);
+    o.cog.roll((o.way * v * dt) / F.r);
+    o.cog.pose(x, this.rim(x) - F.hop * Math.abs(Math.sin(u * Math.PI * F.hops)) * (1 - F.damp * u), o.cog.near * this.size * F.k, 0, 0, o.run.age + o.t, dt, 0, false);
     if (u < 1) return;
     o.where = "gone";
     o.cog.hide();
   }
   private fall(o: Gear, dt: number): void {
-    const F = L.fall, up = clamp01(o.t / F.hopS), down = Math.max(0, o.t - F.hopS), y = o.sy - F.hop * outQuad(up) + (F.g * down * down) / 2;
-    o.cog.pose(o.sx + o.way * F.vx * o.t, y, o.cog.near * this.size, 0, F.g * down, o.run.age + o.t, dt, 0, false);
+    const F = L.fall, R = L.sigh.roll, last = o.where === "last", up = clamp01(o.t / F.hopS), down = Math.max(0, o.t - F.hopS), y = o.sy - F.hop * outQuad(up) + (F.g * down * down) / 2, x = o.sx + o.way * F.vx * o.t;
+    o.cog.pose(x, y, o.cog.near * this.size * (last ? lerp(1, R.k, smooth(0, R.smallS, o.t)) : 1), 0, F.g * down, o.run.age + o.t, dt, 0, false);
     o.cog.fade(clamp01((this.bottom - y) / F.fadeY));
     // its gleam lies with the lights: over the plate it falls behind
     o.cog.over.visible = false;
-    if (y < this.bottom || o.where === "rolls") return;
+    if (last && y >= this.rim(x)) return this.strike(o, x);
+    if (y < this.bottom) return;
     o.where = "gone";
     o.cog.hide();
+  }
+  /** the last gear strikes the console's rim */
+  private strike(o: Gear, x: number): void {
+    const F = L.sigh.roll, y = this.rim(x) + F.r;
+    o.where = "rolls";
+    o.run.age += o.t;
+    o.t = 0;
+    o.sx = x;
+    o.way = x < W / 2 ? 1 : -1;
+    this.blows.hit(x, y, F.flash, 0);
+    throwLights(this.h.sparks, x, y, F.streaks);
+    haptic("land");
   }
 }

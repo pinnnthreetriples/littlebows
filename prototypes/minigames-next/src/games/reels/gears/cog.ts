@@ -23,7 +23,9 @@ export class Cog {
   private spin = 0;
   private readonly way: number;
   private readonly hz: number;
-  private readonly royal: boolean;
+  readonly royal: boolean;
+  /** it stands on its edge and rolls: 1, it does not sway any more */
+  calm = 0;
   readonly near: number;
   constructor(private readonly i: number, n: number) {
     const royal = (this.royal = i % G.royalEvery === G.royalEvery - 1), art = G.art[royal ? 1 : 0];
@@ -53,13 +55,18 @@ export class Cog {
     this.hide();
   }
   hide(): void {
+    this.calm = 0;
     this.box.visible = this.under.visible = this.over.visible = false;
+  }
+  /** it turns so much, rad */
+  roll(by: number): void {
+    this.spin += by;
   }
   /** `x`, `y`: where; `k`: how big; `vx`, `vy`: how fast it goes; `t`: s since it was thrown; `white`: how much it blazes; `asks`: it calls the finger */
   pose(x: number, y: number, k: number, vx: number, vy: number, t: number, dt: number, white: number, asks: boolean): void {
     const { box, under, over, i } = this, flip = 1 - outCubic(t / G.flipS);
     this.spin += dt * this.way * G.spin;
-    const tilt = G.tilt * Math.sin(t * this.hz * 2 + i) + flip * G.flips * TAU, axis = this.royal ? 0 : i + t * G.axisHz * this.way, c = Math.cos(tilt), s = Math.sin(tilt), out = c < 0 ? -s : s, flat = Math.abs(c) < G.flat ? (c < 0 ? -G.flat : G.flat) : c;
+    const tilt = G.tilt * Math.sin(t * this.hz * 2 + i) * (1 - this.calm) + flip * G.flips * TAU, axis = this.royal ? 0 : i + t * G.axisHz * this.way, c = Math.cos(tilt), s = Math.sin(tilt), out = c < 0 ? -s : s, flat = Math.abs(c) < G.flat ? (c < 0 ? -G.flat : G.flat) : c;
     const beat = asks ? ((t + i * 0.37) % C.every) / C.s : 1, size = k * (1 + (asks ? C.swell * bell(beat * 2) : 0)); // not-look: they do not all call at once
     // how much the face looks at the lamp, up on the left: -1 to 1
     const lit = out * (Math.cos(axis) * L.x + Math.sin(axis) * L.y), turn = this.royal ? Q.rock * Math.sin(t * Q.hz + i) + clamp01(Math.abs(vx) / G.run) * Math.sign(vx) * Q.lean : this.spin - axis;
