@@ -238,16 +238,19 @@ class ChatStore:
                 await session.execute(delete(Waiting).where(Waiting.id.in_(stale)))
             await session.commit()
 
-    async def take_waiting(self, user_id: int) -> list[dict[str, Any]]:
+    async def take_waiting(self, user_id: int) -> dict[str, Any] | None:
+        """The oldest waiting call, stored no longer; None when none is left. One at a time, just
+        before it is made: a stop loses none of the rest, and none is ever made twice."""
         async with await self._session() as session:
-            rows = list(
-                await session.scalars(
-                    select(Waiting).where(Waiting.user_id == user_id).order_by(Waiting.id)
-                )
-            )
-            await session.execute(delete(Waiting).where(Waiting.user_id == user_id))
+            first = select(func.min(Waiting.id)).where(Waiting.user_id == user_id)
+            gone = delete(Waiting).where(Waiting.id == first.scalar_subquery())
+            call = await session.scalar(gone.returning(Waiting.call))
             await session.commit()
-            return [dict(row.call) for row in rows]
+            return None if call is None else dict(call)
+
+    async def waiting_users(self) -> list[int]:
+        async with await self._session() as session:
+            return list(await session.scalars(select(Waiting.user_id).distinct()))
 
     async def move(self, old_id: int, new_id: int) -> None:
         """The chat of `old_id` becomes `new_id`'s (a guest who went to Telegram); a keyboard the
