@@ -70,9 +70,8 @@ export class Machine {
   private owed = 0;
   /** the scene has gone: what comes from the server later is nobody's */
   private dead = false;
-  /** the won stars are in the air: the wallet waits for them; from the first that comes to the last, s */
+  /** the won stars are in the air: the wallet waits for them */
   private flying = false;
-  private coming: number | undefined;
   /** the chance the caught gears gave stands in the counter */
   private promised = false;
   private readonly won = new Set<Cell>();
@@ -117,16 +116,12 @@ export class Machine {
     this.stage.desk.show("bet", this.chosen(), true);
     this.showPack();
   }
-  /** The scene comes in, `wait` s from now. Once the reels stand the lamps breathe down to the emerald: it is its turn. */
-  enter(wait: number): void {
-    this.stage.arrive(wait, () => void (this.busy || this.tries < 1 || this.acts.call(R.entry.call, () => void (this.busy || this.breath()))));
-  }
   /** the wallet has changed */
   sync(): void {
     const w = this.h.wallet(), { desk } = this.stage;
     if (w.stars !== this.stars && !this.flying) {
-      // won ones: it runs as long as they come
-      desk.show("stars", w.stars, false, this.coming);
+      // won ones: it runs until the last of them has come
+      desk.show("stars", w.stars, false, this.stage.flock.left || undefined);
       if (w.stars > this.stars) desk.hopIcon("star");
     }
     if (w.tries !== this.tries) {
@@ -153,6 +148,7 @@ export class Machine {
     const { desk, wind, late } = this.stage, idle = !this.busy && !this.left, dry = this.tries < 1, auto = this.auto && !dry, row = auto || this.more > 0;
     desk.mode(row ? (auto ? "auto" : "row") : idle && dry ? "none" : idle || (this.stands && !dry) ? "rest" : !wind.on ? "show" : this.ended ? "last" : late ? "wait" : "run", this.more);
     desk.able("minus", idle && this.chosen(0) < this.chosen());
+    desk.able("auto", !dry || this.auto);
     desk.able("plusB", idle && this.chosen(R.packs.length - 1) > this.chosen());
   }
   /** how many spins the emerald starts: never more than there are tickets */
@@ -273,6 +269,8 @@ export class Machine {
     this.wanting();
     haptic("error");
     this.stage.desk.refuse();
+    // the stone shows a ticket with a plus: that is what a press on it gives
+    this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && this.h.shop()));
   }
   /** nothing that waits for the finger, and no prize, may begin under a window */
   private async clearView(): Promise<void> {
@@ -324,8 +322,9 @@ export class Machine {
       this.owed = show.stars;
       // the row may have been ended before the answer came
       this.left = Math.max(0, this.left - 1);
-      // one by one without an end: the lamp stays lit, the next one is coming
-      desk.row(this.total, this.auto && this.total === 1 && this.tries ? 1 : this.left);
+      // one by one without an end: there is nothing to count
+      if (this.auto && this.total === 1) desk.row(0, 0);
+      else desk.row(this.total, this.left);
       this.mark();
     }
     wind.aim(show ? this.strainS(show, quick) : 0);
@@ -499,7 +498,8 @@ export class Machine {
       return stage.sale.shown();
     }
     if (show.video) {
-      counter.say(["video", "×", "1"]);
+      // it is said once it is his: until he has chosen the counter is folded
+      counter.say([]);
       return acts.wait(F.video);
     }
     if (big) {
@@ -621,17 +621,15 @@ export class Machine {
   }
   /** the stars are the player's at once; the wallet shows them when the first one has flown there */
   private pay(stars: number, from: { x: number; y: number }): void {
-    const { flock, wallet } = this.stage, H = winLook.home, k = this.stage.win.strength;
+    const { flock, wallet } = this.stage;
     this.flying = true;
-    this.coming = Math.round(lerp(H.least, H.n, k)) * H.lag;
     this.owed = 0;
     this.h.paid(stars);
     flock.landed = () => this.arrive();
     flock.fly(from.x, from.y, wallet.x, wallet.y, () => {
       this.flying = false;
       this.sync();
-      this.coming = undefined;
-    }, k);
+    }, this.stage.win.strength);
   }
   /** what was won is in the wallet and seen there before the next thing begins */
   private async savour(): Promise<void> {
@@ -644,7 +642,7 @@ export class Machine {
     const { desk, sparks, wallet } = this.stage, G = winLook.wallet.glow;
     desk.leap();
     haptic("tick");
-    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
+    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size * desk.shine, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
   /** the line goes and all the symbols step back a little: the video is alone in the light */
   private settle(): void {

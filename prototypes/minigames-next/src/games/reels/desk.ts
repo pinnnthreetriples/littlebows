@@ -1,24 +1,26 @@
 // The gold console: the emerald that starts the reels, the three numbers on their drums, the six buttons, the lamps that count a row of
 // spins. Its lights (they are added to the picture) stand in a layer of their own, so the whole console is one draw call and they another.
-import { Container, type FederatedPointerEvent, Rectangle, type Sprite, type Texture } from "pixi.js";
+import { Container, type FederatedPointerEvent, Rectangle, type Sprite, Texture } from "pixi.js";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { bell, mixTint, smooth, TAU } from "../../fx/curves";
+import { bell, lerp, mixTint, smooth as soft, TAU } from "../../fx/curves";
+import { smooth } from "../../ui/pixi/smooth";
 import type { Acts } from "./acts";
 import { Digits, digitAt, long, Roll } from "./digits";
-import { bake, middle, round, spr } from "./parts";
+import { Cut } from "./cut";
+import { bake, middle, part, round, spr } from "./parts";
 
-const D = reelsLook.console, B = D.button, NINE = 10, STILL = 0.05, NEAR = 0.004; // not-look: ten digits; a width that is as good as reached; a share that is
+const D = reelsLook.console, B = D.button, NINE = 10, THREE = 3, STILL = 0.05, NEAR = 0.004; // not-look: ten digits; by thousands; a width that is as good as reached; a share that is
 export type ButtonName = keyof typeof D.buttons;
 /** what the emerald does at a press, as it is seen on it (design/parts/reels.ts `modes`) */
 export type Mode = keyof typeof D.modes;
 type NumName = keyof typeof D.drums;
 const NUMS = Object.keys(D.drums) as NumName[], BUTTONS = Object.keys(D.buttons) as ButtonName[];
-const even = (u: number): number => smooth(0, 1, u);
+const even = (u: number): number => soft(0, 1, u);
 
 const lamp = (lit: boolean): Texture => {
   const P = D.lamps, r = P.size / 2;
@@ -29,6 +31,25 @@ const lamp = (lit: boolean): Texture => {
     P.on.forEach((color, i) => g.addColorStop(i / 2, color));
     round(c, r, r, r * 0.85, g); // not-look: as above
   });
+};
+
+/** a dark bed with a rim: under the emerald, under a star that stands on the frame */
+const bed = (r: number, rim: number): Texture => bake(`rl:bed:${r}`, 2 * r, 2 * r, (c) => {
+  round(c, r, r, r, D.lamps.rim);
+  round(c, r, r, r - rim, D.lamps.off);
+});
+/** the star at the size it stands here: from its big picture at once its edge is all steps */
+let small: Texture | null = null;
+const star = (): Texture => {
+  if (small) return small;
+  const w = reelsLook.size.rl_star![0], px = (w * D.icons.star[1] * D.k) / reelsLook.stage.bake, t = smooth("rl_star", px, px);
+  return (small = new Texture({ source: t.source, frame: t.frame, orig: new Rectangle(0, 0, w, w) }));
+};
+/** the well's own ground over what is left of a bigger button's socket */
+const mend = (M: (typeof D.mend)[number]): Cut => {
+  const t = part("rl_base"), c = new Cut(t, M.at.flatMap(([x, y, w, h]) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => [(a - M.from) / t.width, b / t.height] as const)), M.at.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => 4 * i + k)), 0, 0); // not-look: two triangles a piece
+  c.position.set(M.from, D.baseY);
+  return c;
 };
 
 /** «stop» in the arrow's ring, in the lamps' light */
@@ -58,17 +79,20 @@ export class Desk extends Container {
   /** where each group begins now; how much of the star is seen */
   private readonly lead = { stars: 0, bet: 0, tickets: 0 } satisfies Record<NumName, number>;
   private star = 1;
+  private readonly seal = middle(bed(D.group.seal.r, D.group.seal.rim));
   readonly gem = new Container({ label: "gem" });
   readonly arrow: Sprite;
   readonly ring: Sprite;
   readonly flash: Sprite;
   private readonly lamps: { box: Container; on: Container; lit: boolean }[] = [];
-  private readonly buttons = {} as Record<ButtonName, { box: Container; face: Sprite; sign: Sprite; lamp: Sprite; able: boolean }>;
+  private readonly buttons = {} as Record<ButtonName, { box: Container; face: Sprite; sign: Sprite; lamp: Sprite; mark: Container | null; able: boolean }>;
   readonly icons: Record<"star" | "bet" | "ticket", Sprite>;
   private dirty = true;
   /** the spins still to come, in the arrow's ring */
   private readonly count = new Digits("rl_dl", D.count.most);
   private readonly stop: Sprite;
+  private readonly stone = spr("rl_gem");
+  private readonly want = new Container({ label: "want" });
   private counted = 0;
   private now: Mode = "rest";
   private held = false;
@@ -87,12 +111,18 @@ export class Desk extends Container {
     const base = spr("rl_base");
     base.anchor.set(0);
     base.y = D.baseY;
-    this.icons = { star: spr("rl_star", 0, ...D.icons.star), bet: spr("rl_ticket", 0, ...D.icons.bet), ticket: spr("rl_ticket", 0, ...D.icons.ticket) };
+    this.icons = { star: middle(star(), 0, ...D.icons.star), bet: spr("rl_ticket", 0, ...D.icons.bet), ticket: spr("rl_ticket", 0, ...D.icons.ticket) };
     this.gem.position.set(D.gem.x, D.gem.y);
     this.stop = middle(stopSign());
     this.count.y = this.stop.y = D.arrow.y - D.gem.y;
     this.count.alpha = this.stop.alpha = 0;
-    this.gem.addChild(spr("rl_gem"), this.count, this.stop);
+    const Q = D.want, P = Q.plus, ticket = spr("rl_ticket", Q.x, Q.y, Q.k);
+    ticket.rotation = Q.turn;
+    this.want.y = this.stop.y;
+    this.want.alpha = 0;
+    this.want.addChild(ticket, spr("rl_btn_plus", P.x, P.y, P.k), spr("rl_i_plus", P.x, P.y, P.k));
+    this.gem.addChild(this.stone, this.count, this.stop, this.want);
+    this.seal.visible = false;
     this.ring = spr("rl_ring", D.gem.x, D.gem.y);
     this.arrow = spr("rl_arrow", D.arrow.x, D.arrow.y, D.arrow.k);
     this.arrow.anchor.set(D.arrow.ax, D.arrow.ay);
@@ -102,7 +132,7 @@ export class Desk extends Container {
     const plate = new Container({ label: "plate" });
     plate.position.set(D.plate.x, D.plate.y);
     plate.addChild(spr("rl_plate"));
-    this.addChild(base, this.digits, this.icons.star, this.icons.bet, this.icons.ticket, this.gem, this.ring, this.arrow, plate);
+    this.addChild(base, ...D.mend.map(mend), middle(bed(D.bed.r, D.bed.rim), D.gem.x, D.gem.y), this.digits, this.seal, this.icons.star, this.icons.bet, this.icons.ticket, this.gem, this.ring, this.arrow, plate);
     this.lights.addChild(this.flash);
     for (const side of [1, -1]) {
       const row = side > 0 ? D.bulbs : [...D.bulbs].reverse();
@@ -168,7 +198,16 @@ export class Desk extends Container {
       face.tint = down ? B.tint : 0xffffff; // not-look: no tint
     }, act);
     this.addChild(box, hit);
-    this.buttons[name] = { box, face, sign, lamp: glow, able: true };
+    let mark: Container | null = null;
+    if ("lamp" in L) {
+      const [x, y] = L.lamp, off = middle(lamp(false), x, y, B.mark);
+      mark = new Container();
+      mark.alpha = 0;
+      mark.position.set(x, y);
+      mark.addChild(spr("rl_glow", 0, 0, D.lamps.glow), middle(lamp(true), 0, 0, B.mark));
+      box.addChild(off, mark);
+    }
+    this.buttons[name] = { box, face, sign, lamp: glow, mark, able: true };
   }
 
   // ---- the numbers ----
@@ -201,7 +240,7 @@ export class Desk extends Container {
     if (this.leapT < winLook.wallet.leapS) {
       this.leapT += dt;
       this.dirty = true;
-      if (this.leapT >= winLook.wallet.leapS) this.icons.star.scale.set(D.icons.star[1]);
+      if (this.leapT >= winLook.wallet.leapS) this.icons.star.scale.set(this.starK);
     }
     if (!this.dirty) return;
     this.dirty = false;
@@ -220,12 +259,14 @@ export class Desk extends Container {
   /** Each digit takes the room of its own width: a «1» is half a «0», and in equal places they would stand pressed together or torn apart. */
   private drum(name: NumName, dt: number): void {
     const N = D.drums[name], G = D.group, v = this.rolls[name].v, len = Math.min(N.n, long(v)), W = this.wide[name], T = reelsLook.digit.drum, o = this.at, fresh = !W[0], near = fresh ? 1 : 1 - Math.exp(-dt / D.follow);
-    let sum = D.gap * (len - 1), u = 1;
+    const wide = name === "stars" && len >= G.from ? G.thousand : 0;
+    let sum = D.gap * (len - 1) + wide * Math.floor((len - 1) / THREE), u = 1;
     if (name === "stars") {
       const to = len < G.bare ? 1 : 0;
       this.star = u = Math.abs(to - this.star) < NEAR ? to : this.star + (to - this.star) * near;
       if (u !== to) this.dirty = true;
-      this.icons.star.alpha = u;
+      this.seal.alpha = 1 - u;
+      this.seal.visible = u < 1;
     }
     for (let i = 0; i < N.n; i++) {
       if (i >= len) {
@@ -244,20 +285,34 @@ export class Desk extends Container {
     // a star that comes throws up the icon; the number swells only as far as its neighbours let it
     const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? bell(this.leapT / winLook.wallet.leapS) : 0, roll = (D.roll * k) / N.digit;
     const size = throwing ? Math.min(k * (1 + winLook.wallet.leap * throwing), (N.right - N.left - G.pad - head) / sum) : k;
-    if (throwing) icon.scale.set(D.icons[N.icon][1] * (1 + G.leap * throwing));
+    if (throwing || (name === "stars" && u !== this.sealed)) icon.scale.set((name === "stars" ? this.starK : D.icons[N.icon][1]) * (1 + G.leap * throwing));
     const to = (N.left + N.right - head - sum * k) / 2, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
     if (lead !== to) this.dirty = true;
     icon.x = lead + pic / 2;
+    if (name === "stars") {
+      this.sealed = u;
+      icon.position.set(lerp(G.seal.x, icon.x, u), lerp(G.seal.y, D.icons.star[0], u));
+      this.seal.position.copyFrom(icon.position);
+    }
     let x = lead + head + (sum / 2) * (k + size);
     for (let i = 0; i < len; i++) {
       digitAt(v, i, o);
       const at = x - (W[i] / 2) * size;
-      x -= (W[i] + D.gap) * size;
+      x -= (W[i] + D.gap + (i % THREE === THREE - 1 ? wide : 0)) * size;
       this.digits.put(o.d, at, N.y - o.f * roll, size, size, N.from, N.to);
       if (o.f > 0) this.digits.put((o.d + 1) % NINE, at, N.y + (1 - o.f) * roll, size, size, N.from, N.to);
     }
   }
 
+  /** how much of the star stood beside the number a frame ago; how big it is there, or as a seal */
+  private sealed = 1;
+  private get starK(): number {
+    return D.icons.star[1] * lerp(D.group.seal.k, 1, this.star);
+  }
+  /** how bright the light of a star that comes may be */
+  get shine(): number {
+    return lerp(D.group.sealGlow, 1, this.star);
+  }
   /** the wallet's number leaps: a won star has come */
   leap(): void {
     this.leapT = 0;
@@ -272,7 +327,7 @@ export class Desk extends Container {
   }
   /** the icon beside a number that has changed */
   hopIcon(name: keyof typeof D.icons): void {
-    this.hop(this.icons[name], D.icons[name][1]);
+    this.hop(this.icons[name], name === "star" ? this.starK : D.icons[name][1]);
   }
   /** «look here»: the button hops and its light fades */
   call(name: ButtonName): void {
@@ -330,11 +385,12 @@ export class Desk extends Container {
     const M = D.modes[this.now], A = D.arrow, near = 1 - Math.exp(-dt * D.modeRate), { arrow, count } = this, dull = Math.max(M.dull, this.held ? D.gem.held : 0);
     if (dull !== this.dull) {
       this.dull = Math.abs(dull - this.dull) < NEAR ? dull : this.dull + (dull - this.dull) * near;
-      this.gem.tint = mixTint(0xffffff, D.asleep, this.dull); // not-look: from no tint
+      this.stone.tint = mixTint(0xffffff, D.asleep, this.dull); // not-look: from no tint
     }
     if (arrow.alpha !== M.arrow) arrow.alpha = Math.abs(M.arrow - arrow.alpha) < NEAR ? M.arrow : arrow.alpha + (M.arrow - arrow.alpha) * near;
-    this.see(count, M.count, near);
-    this.see(this.stop, "stop" in M, near);
+    this.see(count, M.count ? 1 : 0, near);
+    this.see(this.stop, "stop" in M ? M.stop : 0, near);
+    this.see(this.want, "want" in M ? 1 : 0, near);
     if (M.turn) this.turned = (this.turned + A.rate * ("quick" in M ? M.quick : 1) * dt) % TAU;
     else if (this.turned) {
       // on round to where it stands upright
@@ -344,8 +400,7 @@ export class Desk extends Container {
     const lean = this.turned + this.whirl;
     if (lean || lean !== this.lean) arrow.rotation = this.lean = lean;
   }
-  private see(o: Container, on: boolean, near: number): void {
-    const to = on ? 1 : 0;
+  private see(o: Container, to: number, near: number): void {
     if (o.alpha !== to) o.alpha = Math.abs(to - o.alpha) < NEAR ? to : o.alpha + (to - o.alpha) * near;
     o.visible = o.alpha > 0;
   }
@@ -365,6 +420,7 @@ export class Desk extends Container {
   }
   toggle(name: "fast" | "auto", on: boolean): void {
     const b = this.buttons[name], A = this.acts;
+    A.to(b.mark, { alpha: on ? 1 : 0, duration: on ? D.gem.downS : B.offS, overwrite: true });
     if (name === "fast") this.hop(b.sign);
     else if (on) A.to(b.sign, { rotation: b.sign.rotation + Math.PI * 2, duration: B.autoTurnS, ease: ease.linear, repeat: -1, overwrite: true });
     else A.to(b.sign, { rotation: Math.ceil(b.sign.rotation / Math.PI) * Math.PI, duration: D.gem.upS, ease: ease.out, overwrite: true, onComplete: () => void (b.sign.rotation = 0) });

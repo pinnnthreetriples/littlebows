@@ -142,10 +142,10 @@ export const reelsLook = /* @__PURE__ */ skinned({
   bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
   /** The way in: under the veil that goes off the arch comes down to its place, the console up to its own (never farther than the drums go under them).
    *  The drums hang so far over theirs and drop into them one after another: the first `at` s after the arch sets off, how long they fall, the spring they
-   *  hang on then; the jolt of the last one. `call`: then the lamps breathe down to the emerald. The way out: both go apart again while the veil comes */
+   *  hang on then; the jolt of the last one. The way out: both go apart again while the veil comes */
   entry: {
     arch: 58, archS: 0.42, archEase: ease.pop, desk: 120, deskS: 0.4, lag: 0.05, deskEase: ease.out,
-    drums: { up: 74, at: 0.05, lag: 0.07, fallS: 0.24, back: 15, w: 30, damp: 11, s: 0.4, jolt: 7, joltS: 0.2 }, call: 0.12,
+    drums: { up: 74, at: 0.05, lag: 0.07, fallS: 0.24, back: 15, w: 30, damp: 11, s: 0.4, jolt: 7, joltS: 0.2 },
     outS: 0.2, outEase: ease.in, /** the console goes down less: under it the drums' dark ends */ outDesk: 0.5, veil: { at: 0.05, s: 0.17 },
   },
   /** The answer is slow to come: after `at` s a light goes to and fro over the arch's lamps, the rest of them low, and the emerald's arrow turns bright
@@ -160,44 +160,54 @@ export const reelsLook = /* @__PURE__ */ skinned({
      *  biggest, its window. `pad`: the least air at the group's sides, `gap`: between the icon and the digits; from `bare` digits on the star gives them its place */
     drums: {
       stars: { icon: "star", left: 68, right: 484, y: 443, n: 7, digit: 0.8, from: 342, to: 540 },
-      bet: { icon: "bet", left: 244, right: 497, y: 696, n: 3, digit: 0.74, from: 594, to: 794 },
+      bet: { icon: "bet", left: 230, right: 486, y: 696, n: 3, digit: 0.74, from: 594, to: 794 },
       tickets: { icon: "ticket", left: 1350, right: 1770, y: 443, n: 4, digit: 0.8, from: 342, to: 540 },
     },
-    group: { pad: 18, gap: 20, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3 },
+    group: { pad: 18, gap: 20, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 26, from: 5,
+      /** a long balance leaves the star no room beside it: there it is a seal on the well's frame */ seal: { x: 84, y: 352, k: 0.66, r: 46, rim: 5 }, /** the light of a star that comes there */ sealGlow: 0.6 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
     gap: 8, follow: 0.07,
     roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
     icons: { star: [442, 0.76], bet: [696, 0.6], ticket: [442, 0.86] },
     gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3, /** how dark it is under the finger */ held: 0.4 },
     arrow: { x: 1000, y: 462, k: 1.34, ax: 0.4917, ay: 0.5098, s: 0.9, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 1.7, home: 7, homeLeast: 0.4 },
+    /** the bed of the stone: seen as it goes down */
+    bed: { r: 236, rim: 14 },
+    /** the painted sockets of bigger buttons, beside the tickets' «+» and the «−»: over them the well's own ground from so far left of them; the pieces: x, y, width, height on the console's picture */
+    mend: [
+      { from: 140, at: [[1854, 289, 58, 29], [1904, 314, 32, 28], [1924, 338, 19, 84], [1908, 418, 28, 22], [1856, 436, 60, 33]] },
+      { from: -130, at: [[88, 540, 56, 32], [70, 568, 30, 26], [57, 590, 20, 88], [64, 676, 32, 27], [87, 700, 57, 24]] },
+    ] as readonly { readonly from: number; readonly at: readonly (readonly [number, number, number, number])[] }[],
     /** What a press does, seen on the emerald: it starts the reels; they run; a win stands; a row or the automatic ones run and a press ends them; what
-     *  comes is not known for long (`quick`: the arrow turns so much faster); this spin is the last; no tickets. `dull`: how dark the stone is, `arrow`: how bright its arrow, `count`: the spins still to come stand in the arrow, `stop`: the sign does */
+     *  comes is not known for long (`quick`: the arrow turns so much faster); this spin is the last; no tickets. `dull`: how dark the stone is, `arrow`: how bright its arrow, `count`: the spins still to come stand in the arrow, `stop`: the sign does, how bright; `want`: a ticket with a plus does */
     modes: {
       rest: { dull: 0, arrow: 1, turn: false, count: false }, run: { dull: 0.3, arrow: 0.6, turn: true, count: false }, show: { dull: 0.3, arrow: 0.6, turn: false, count: false },
-      row: { dull: 0, arrow: 1, turn: true, count: true }, auto: { dull: 0, arrow: 1, turn: true, count: false, stop: true },
+      row: { dull: 0, arrow: 1, turn: true, count: true }, auto: { dull: 0, arrow: 1, turn: true, count: false, stop: 1 },
       wait: { dull: 0.75, arrow: 1, turn: true, count: false, quick: 2.4 },
-      last: { dull: 0.7, arrow: 0.4, turn: false, count: false }, none: { dull: 1, arrow: 0.4, turn: false, count: false },
+      last: { dull: 0.55, arrow: 0, turn: false, count: false, stop: 0.6 }, none: { dull: 0.45, arrow: 0, turn: false, count: false, want: true },
     }, modeRate: 16,
     /** that number: how much room it has, its digits at their biggest */
-    count: { most: 4, room: 124, digit: 0.96 },
+    count: { most: 4, room: 150, digit: 1.15 },
     /** in its place while the automatic spins run: a small «stop» */
     stop: { side: 76, r: 18, rim: 6 },
+    /** no tickets: one with a small plus, the way to them; a press shakes the stone and opens it so soon after */
+    want: { k: 1.5, x: -8, y: -8, turn: -0.12, plus: { k: 0.62, x: 82, y: 58 }, s: 0.3 },
     /** a press that is refused: how far the stone shakes, how often */
     nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
     teeth: 30,
     flash: { x: 1000, y: 440, k: 4.6, tint: 0x9e6d2b, press: 0.75, pressS: 0.5 },
     plate: { x: 1000, y: 749 },
     lamps: { n: 10, row: 5, dx: 46, dy: 44, one: 1.5, size: 34, glow: 0.62, offS: 0.3, popS: 0.35, rim: "#8a4a12", off: "#7a4a18", on: ["#fff6d0", "#ffd45c", "#f0a01e"] },
-    /** picture, sign, the sign's shift, place, the touch zone (x, y to x, y) */
+    /** picture, sign, the sign's shift, the lamp that says it is on, place, the touch zone (x, y to x, y) */
     buttons: {
-      minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, x: 151, y: 695, zone: [0, 574, 300, 857] },
-      plusB: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 590, y: 695, zone: [442, 574, 752, 857] },
+      minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, k: 0.86, x: 143, y: 695, zone: [0, 574, 300, 857] },
+      plusB: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 572, y: 695, zone: [442, 574, 752, 857] },
       plusS: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 564, y: 441, zone: [12, 318, 672, 566] },
       plusT: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 1850, y: 441, zone: [1328, 318, 1988, 566] },
-      fast: { art: "rl_btn_fast", sign: "rl_i_fast", dx: 24, x: 1454, y: 694.5, zone: [1255, 574, 1640, 857] },
-      auto: { art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, x: 1792.5, y: 694.5, zone: [1640, 574, 2000, 857] },
+      fast: { art: "rl_btn_fast", sign: "rl_i_fast", dx: 24, lamp: [128, -50], x: 1454, y: 694.5, zone: [1255, 574, 1640, 857] },
+      auto: { art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, lamp: [102, -50], x: 1792.5, y: 694.5, zone: [1640, 574, 2000, 857] },
     },
-    button: { down: 0.92, downS: 0.06, upS: 0.32, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.95, rest: 0.5, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, autoTurnS: 3, /** the sign of a dull one; the plus that invites */ off: 0.4, invite: 0.6, inviteS: 1.1 },
+    button: { down: 0.92, downS: 0.06, upS: 0.32, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, breath: 0.8, /** its lamp */ mark: 1.2, offS: 0.25, call: 0.9, callS: 1.4, autoTurnS: 3, /** the sign of a dull one; the plus that invites */ off: 0.4, invite: 0.6, inviteS: 1.1 },
     hop: { k: 1.35, s: 0.5, ease: ease.spring },
     /** the console behind a stage or a video */
     asleep: 0x8c8088, asleepS: 0.5, /** under a big win it only stands back */ doze: 0.65,
