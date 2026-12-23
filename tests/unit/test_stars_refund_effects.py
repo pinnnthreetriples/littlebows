@@ -6,10 +6,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.shop import StarsPayment, User
-from shop_bot.payments.stars_settle import settle
 from shop_bot.repos.uow import Uow
 from shop_bot.services import fulfil, stars_paid
 from shop_bot.services.games.antifraud import eligibility
+from shop_bot.services.stars_settle import settle
 from tests.unit.stars_fakes import CONFIG, OWNER, payment, recording_bot, row, saved, sent
 from tests.unit.test_stars_refund_wallet import _make_invoice, _pay, _refund
 

@@ -4,7 +4,7 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.video_channel_info import channel_info, channel_input
 from shop_bot.handlers.admin.video_channels import set_channel
@@ -14,7 +14,7 @@ from shop_bot.handlers.admin.video_premium_view import (
     promotion_confirm,
 )
 from shop_bot.handlers.admin.video_sources_view import route
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_channel_sources import PromotionRequired

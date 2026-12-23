@@ -22,11 +22,11 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from shop_bot.config import Settings
 from shop_bot.db.models.admin_alerts import AdminAlert
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.payments.stars_settle import Settled, keep_manual_alert, settle, settleable
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_alerts
 from shop_bot.services.fulfil import complete
 from shop_bot.services.notify import to_admins
+from shop_bot.services.stars_settle import Settled, keep_manual_alert, settle, settleable
 
 logger = logging.getLogger(__name__)
 PAID_REPLY = "paid"
