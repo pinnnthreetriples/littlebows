@@ -136,7 +136,7 @@ export class Stage {
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), pass: (cell) => this.spin.pass(cell) });
+    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), pass: (cell) => this.spin.pass(cell) });
 
     const top = spr("rl_top");
     top.anchor.set(0);
@@ -166,7 +166,7 @@ export class Stage {
     this.lamps = new Lamps(this.bulbs);
     this.shaft.anchor.set(0);
     this.shaft.visible = false;
-    this.field.addChild(this.shaft, ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
+    this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
@@ -218,7 +218,6 @@ export class Stage {
     this.wind.place(top, this.deskY + C.over - top);
     this.sale.place(top, h, foot, over);
     this.big.place(top, this.deskY + C.over, wide);
-    this.win.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);
     this.spin.place(top, this.deskY);
     this.tense.place(top, this.deskY, low);

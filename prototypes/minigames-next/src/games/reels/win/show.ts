@@ -1,8 +1,8 @@
-// A win on the lines: the reels go down into the dark, a beam of light leaps from one winning symbol to the next, each leaps out to the player
-// under its strike, a blow of all of them together, and they live on while the sum counts. Here is the order of it, what a blow does round
-// itself (lights, lightning, a wave through the neighbours, the lamps, the eye) and the layers it is drawn in: the light under the winners,
-// the winners, the light over them. Built once with the reels.
-import { Container, type Sprite, Texture } from "pixi.js";
+// A win on the lines: a beam of light leaps from one winning symbol to the next, each turns over under its strike like a card and comes back in a gold
+// frame, a blow of all of them together lights the whole room in their colour, and they live on while the sum counts. In a great win they vanish before
+// that blow and fall back with it. Here is the order of it, what a blow does round itself (the room's light, lightning, a wave through the neighbours, the
+// lamps, the quake, the eye) and the layers it is drawn in: the room and the light under the winners, the winners, the light over them. Built once with the reels.
+import { Container } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
@@ -12,13 +12,13 @@ import { clamp01, hump, lerp } from "../../../fx/curves";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
 import type { ReelsLine } from "../../../services/reels";
 import { WinLine } from "../line";
-import { middle } from "../parts";
 import type { Cell, Reel } from "../reel";
 import { Actor } from "./actor";
 import { Forks } from "./forks";
+import { Room } from "./room";
 import { Trace } from "./trace";
 
-const V = winLook, R = reelsLook, B = V.beat, D = V.dusk, A = V.wave, S = V.streaks, J = V.jump, W = R.stage.w;
+const V = winLook, R = reelsLook, B = V.beat, A = V.wave, S = V.streaks, J = V.jump, X = V.trick, W = R.stage.w;
 export type Prize = "stars" | "video" | "sale";
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -26,15 +26,19 @@ export interface WinHost {
   sparks: Emitter; coins: Emitter; reels: readonly Reel[];
   /** the field on which it all stands: the light over the winners moves with it */
   field: Container;
-  shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void; lamps: (k: number) => void;
+  camera: (k: number, x: number, y: number) => void; lamps: (k: number) => void;
+  /** a blow the whole theatre feels, units */
+  quake: (k: number) => void;
   /** the beam has struck this one: what lit it before goes out */
   pass: (cell: Cell) => void;
 }
 
 export class WinShow {
-  /** the dark over all, the dark of the winning places */
+  /** the room's light and what each card throws, on the drums under all the symbols */
+  readonly ground = new Container({ label: "winGround" });
+  /** the velvet of the winning places; the ribbons and the lightning on it; the winners; the light over them */
   readonly dark = new Container({ label: "winDark" });
-  private readonly veil: Sprite = middle(Texture.WHITE);
+  private readonly room = new Room();
   readonly under = new Container({ label: "winLightUnder" });
   readonly mid = new Container({ label: "winners" });
   readonly over = new Container({ label: "winLightOver" });
@@ -47,10 +51,12 @@ export class WinShow {
   private live = 0;
   private on = false;
   private t = 0;
-  /** when all of them are struck together; the lines of the win, when each of them begins */
+  /** when all of them are struck together; the lines of the win, the colour of each */
   private all = 0;
   private many = 0;
-  private readonly starts: number[] = [];
+  private readonly hues: number[] = [];
+  private tier: (typeof V.tiers)[number] = V.tiers[0];
+  private tricky = false;
   /** the lines are shown one by one: s since then (below 0: they stand together); which one is alone, -1 all; the lines each winner is on, a bit a line */
   private touring = -1;
   private lead = 0;
@@ -74,24 +80,19 @@ export class WinShow {
   private near = false;
   constructor(private readonly h: WinHost) {
     this.cells = h.reels.flatMap((r) => r.cells);
-    this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
-    const host = { struck: (a: Actor): void => this.struck(a), beat: (a: Actor): void => this.beat(a), born: (a: Actor): void => this.born(a) };
+    this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(V.line.paler[i]));
+    const host = { struck: (a: Actor): void => this.struck(a), beat: (a: Actor): void => this.beat(a), born: (a: Actor): void => this.born(a), gone: (a: Actor): void => this.gone(a) };
     this.actors = Array.from({ length: R.win.lines * R.cols.length }, () => new Actor(host));
     this.traces = Array.from({ length: R.cols.length }, () => new Trace());
-    this.veil.tint = D.veil;
-    this.veil.alpha = 0;
-    this.dark.addChild(this.veil, ...this.actors.map((a) => a.ring.back), ...this.actors.map((a) => a.burst));
-    this.under.addChild(...this.actors.map((a) => a.under), ...this.lines, this.forks);
-    this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.traces, ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
-    this.over.addChild(...this.actors.map((a) => a.over), ...this.lines.map((l) => l.pulse), ...this.lines.map((l) => l.head));
-    for (const c of [this.dark, this.under, this.mid, this.over]) {
+    this.ground.addChild(this.room.back, ...this.actors.map((a) => a.ring.halo));
+    this.dark.addChild(...this.actors.map((a) => a.ring.back), ...this.actors.map((a) => a.burst));
+    this.under.addChild(...this.lines, this.forks);
+    this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.ring.lights), ...this.traces, ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
+    this.over.addChild(this.room.wave, ...this.actors.map((a) => a.over), ...this.lines.map((l) => l.head));
+    for (const c of [this.ground, this.dark, this.under, this.mid, this.over]) {
       c.eventMode = "none";
       c.visible = false;
     }
-  }
-  place(top: number, bottom: number): void {
-    this.veil.position.set(W / 2, (top + bottom) / 2);
-    this.veil.setSize(W * 1.2, bottom - top + 2 * R.paper.above); // not-look: wider than the eye may come near
   }
   /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
   begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number, quick = false): number {
@@ -99,31 +100,34 @@ export class WinShow {
     this.rest();
     this.power = lerp(P.least, 1, small);
     this.share = small;
-    const pace = lerp(B.small, 1, small) * (quick && prize === "stars" ? B.quick : 1);
+    const paid = prize === "stars", brisk = quick && paid, pace = brisk ? B.quick : 1;
+    this.tier = V.tiers[0];
+    for (const o of V.tiers) if (!paid || stars >= o.from) this.tier = o;
+    this.tricky = this.tier.trick && paid && !quick && stars < R.flow.big;
     this.many = some.length;
-    this.starts.length = this.live = 0;
-    const hits = new Map<Cell, number>(), owns = new Map<Cell, number>();
-    let at = 0, last = 0;
+    this.hues.length = this.live = 0;
+    const hits = new Map<Cell, number>(), owns = new Map<Cell, number>(), rests = new Map<Cell, number>();
+    let last = 0;
     some.forEach((l, i) => {
-      const k = pace * (i ? B.nextK : 1), beats = B.hits.map((s) => s * k), ys = this.h.reels.map((r, c) => r.row(l.path[c]).y);
-      this.starts.push(at);
-      this.lines[i].lay(R.cols, ys, l.n, beats, at);
+      const at = i * B.next * pace, beats = B.hits.map((s) => s * pace), ys = this.h.reels.map((r, c) => r.rest(l.path[c])), hue = V.hues[this.h.reels[0].row(l.path[0]).id].light;
+      this.hues.push(hue);
+      this.lines[i].lay(R.cols, ys, l.n, beats, at, hue);
       for (let c = 0; c < l.n; c++) {
         const cell = this.h.reels[c].row(l.path[c]);
         if (!hits.has(cell)) hits.set(cell, at + beats[c]);
+        rests.set(cell, ys[c]);
         owns.set(cell, (owns.get(cell) ?? 0) | (1 << i));
       }
-      last = at + beats[l.n - 1];
-      at = last + B.next;
+      last = Math.max(last, at + beats[l.n - 1]);
     });
-    this.all = last + B.all * pace;
+    this.all = last + B.all * pace + (this.tricky ? X.outS + X.gapS + X.inS : 0);
     let x = 0, y = 0;
     for (const [cell, s] of hits) {
-      const a = this.actors[this.live], order = this.live++;
+      const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!;
       this.owners[order] = owns.get(cell)!;
       x += cell.x / hits.size;
-      y += cell.y / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: prize !== "stars" || small >= 1 || this.live === hits.size });
+      y += rest / hits.size;
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -134,13 +138,16 @@ export class WinShow {
     this.struckAll = this.hasty = this.again = false;
     this.kept = [lines, stars, prize, size, quick];
     this.over.alpha = 1;
-    this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
+    this.ground.visible = this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
     return this.all + B.count * pace;
   }
   /** A tap while the beam still runs: the line stands at once, all are struck together, and their one blow follows. */
   hurry(): void {
     if (!this.going || this.struckAll) return;
     this.hasty = true;
+    // the trick has begun: it is over in a moment by itself
+    if (this.tricky && this.t >= this.all - X.outS - X.gapS - X.inS) return;
+    this.tricky = false;
     this.all = this.t + B.rush;
     for (const l of this.lines) l.hurry();
     for (const a of this.actors) if (a.on) a.hurry(B.rush);
@@ -153,6 +160,23 @@ export class WinShow {
     this.hasty = this.again = this.struckAll = true;
     for (const l of this.lines) l.stand();
     for (const a of this.actors) if (a.on) a.stand();
+    this.room.open(this.heart.x, this.heart.y, this.hue, this.tier.room, true);
+  }
+  /** the colour of the win: its first line's */
+  get hue(): number {
+    return this.hues[0] ?? V.colors.warm;
+  }
+  /** how much of the room's light there is, 0..1; how low the lamps are in the breath of the trick, 0..1 */
+  get glory(): number {
+    return this.on ? this.room.level : 0;
+  }
+  get hush(): number {
+    const t = this.t - this.all + X.gapS + X.inS;
+    return this.on && this.tricky && t > -X.outS && t < X.gapS + X.inS ? X.lamps * clamp01(1 + t / X.outS) : 0;
+  }
+  /** the middle of the winners */
+  get middle(): { readonly x: number; readonly y: number } {
+    return this.heart;
   }
   /** Nobody spins on and there are several lines: all of them stand, then each alone, then all again. How long that takes, s; 0: there is one line. */
   /** (`late`: s until the won stars are home: they are looked at first) */
@@ -175,10 +199,23 @@ export class WinShow {
     this.alone = n;
     for (let i = 0; i < this.many; i++) this.lines[i].hide(n >= 0 && i !== n);
     if (n >= 0) this.lines[n].swell();
+    this.light(n);
     for (let i = 0, k = 0; i < this.live; i++) {
       const mine = n < 0 || (this.owners[i] & (1 << n)) > 0;
       this.actors[i].show(mine, mine && n >= 0 ? k++ * V.tour.lag : -1);
     }
+  }
+  /** the room's light over the line `n`, or over all of them */
+  private light(n: number): void {
+    let x = 0, y = 0, m = 0;
+    for (let i = 0; i < this.live; i++) {
+      const { cell } = this.actors[i];
+      if (!cell || (n >= 0 && !(this.owners[i] & (1 << n)))) continue;
+      x += cell.x;
+      y += this.actors[i].ring.back.y;
+      m++;
+    }
+    if (m) this.room.move(x / m, y / m, n < 0 ? this.hue : this.hues[n]);
   }
   /** how long the sum counts, s */
   get counts(): number {
@@ -188,6 +225,10 @@ export class WinShow {
   private high(cell: Cell): number {
     for (const r of this.h.reels) if (r.row(0) === cell) return 1;
     return 0;
+  }
+  /** s since the beam has set off */
+  get since(): number {
+    return this.t;
   }
   get winners(): number {
     return this.live;
@@ -201,13 +242,16 @@ export class WinShow {
   get strength(): number {
     return this.power;
   }
-  /** the winners go back into their places, the light goes out */
-  leave(): void {
+  /** The winners go back into their places, the light goes out. `slow`: nobody spins on: it runs out along the line, the cards turn back one after another. */
+  leave(slow = false): void {
     if (!this.on) return;
+    const Q = V.rest, was = this.going;
     this.going = false;
     this.touring = -1;
-    for (const l of this.lines) l.fade();
-    for (const a of this.actors) if (a.on) a.leave();
+    for (const l of this.lines) l.fade(slow ? Q.lineS : 0);
+    let n = 0;
+    for (const a of this.actors) if (a.on) a.leave(slow ? Q.wait + Q.lag * n++ : -1);
+    if (was || !slow) this.room.sink(slow ? V.room.sinkS : V.room.outS);
     this.calm();
   }
   /** where each prize stands now; how many there are */
@@ -220,6 +264,7 @@ export class WinShow {
   hand(): void {
     this.going = false;
     for (const l of this.lines) l.fade();
+    this.room.sink(V.room.sinkS);
     let n = 0;
     for (const a of this.actors) {
       if (!a.on || !a.cell) continue;
@@ -235,6 +280,7 @@ export class WinShow {
     for (const c of this.traces) c.stop();
     this.touring = this.alone = -1;
     this.forks.still();
+    this.room.still();
     this.calm();
   }
   private calm(): void {
@@ -252,34 +298,41 @@ export class WinShow {
     if (this.hasty) return;
     haptic("tick");
     fly(h.sparks, V.streak, x, y, S.hit * power);
-    this.forks.strike(x, y, lerp(0.7, 1, power)); // not-look: the smallest win's share
+    this.forks.strike(x, y, lerp(0.7, 1, power), V.hues[a.id].light); // not-look: the smallest win's share
     this.ripple(x, y, A.push * power);
     h.lamps(V.lamps.hit * power);
   }
   private blow(): void {
-    const { h, power } = this;
+    const { h, power, tier } = this;
     haptic(power < V.power.heavy ? "spinStart" : "big");
     this.struckAll = true;
     for (let i = 0; i < this.live; i++) {
       const a = this.actors[i];
       if (!a.cell) continue;
-      fly(h.sparks, V.streak, a.x, a.y, S.all * power);
-      this.coins(a.x, a.y, V.pour.coins * power);
+      fly(h.sparks, V.streak, a.x, a.y, tier.sparks);
+      this.coins(a.x, a.y, tier.coins);
     }
     for (let i = 0; i < this.many; i++) {
       this.lines[i].dim(false);
       this.lines[i].swell();
     }
+    this.room.open(this.heart.x, this.heart.y, this.hue, tier.room);
     this.ripple(this.heart.x, this.heart.y, A.all * power);
-    h.lamps(V.lamps.all * power);
-    h.shake(V.jolt.y * power, V.jolt.s);
+    h.lamps(V.lamps.all);
+    h.quake(tier.quake);
+  }
+  /** the trick: it is not there any more */
+  private gone(a: Actor): void {
+    fly(this.h.sparks, V.streak, a.x, a.y, X.sparks);
+    this.glint(a.x, a.y);
+    if (a.order === 0) haptic("tick");
   }
   /** `side`: how far from `x` they start, on either side, and then they fly away from it: a number there stays readable */
   coins(x: number, y: number, n: number, side = 0): void {
     const C = V.coin;
     for (let i = 0, m = scaled(n); i < m; i++) {
       const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? d * between(0, C.fan) : between(-C.spread, C.spread)), v = side ? between(C.v, C.vMax) : Math.min(between(C.v, C.vMax), Math.sqrt(2 * C.g * Math.max(C.sizeMax, y - C.ceil)));
-      this.h.coins.add({ art: "fx_coin", x: x + d * side, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
+      this.h.coins.add({ art: "fx_coin", x: x + (side ? d * side : C.ring * Math.cos(a)), y: y + (side ? 0 : C.ring * Math.sin(a)), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
     }
   }
   /** lights that fly away to both sides of a number `side` wide each way: it stays readable */
@@ -322,7 +375,7 @@ export class WinShow {
       case "cards": return some(F.tips);
       case "orb":
         at(X.orb.mid);
-        if (first) for (let i = 0; i < 3; i++) this.forks.strike(a.x + X.orb.mid[0] * k, a.y + X.orb.mid[1] * k, F.fork);
+        if (first) for (let i = 0; i < 3; i++) this.forks.strike(a.x + X.orb.mid[0] * k, a.y + X.orb.mid[1] * k, F.fork, V.hues.orb.light);
         return;
       case "horse": return at(X.horse.hoof, first ? S.hit : 2);
       case "watch": return some(X.watch.gems);
@@ -375,29 +428,31 @@ export class WinShow {
     if (!this.on) return;
     this.t += dt;
     const { t, h, over } = this;
-    if (this.going && t >= this.all && !this.struckAll) this.blow();
+    if (this.going && !this.struckAll) {
+      if (t >= this.all) this.blow();
+      else if (this.tricky && t >= this.all - X.gapS - X.inS - X.outS) for (let i = 0; i < this.many; i++) this.lines[i].dim(true);
+    }
     if (this.touring >= 0) {
       this.touring += dt;
       const n = Math.floor((this.touring - this.lead) / V.tour.each);
       this.single(n < this.many ? n : -1);
     }
-    else if (this.going) for (let i = 0; i < this.many - (this.again ? 0 : 1); i++) this.lines[i].dim(this.again || (!this.struckAll && t > this.starts[i + 1]));
     for (let i = 0; i < this.lines.length; i++) this.lines[i].step(dt);
     for (let i = 0; i < this.actors.length; i++) this.actors[i].step(dt);
     for (let i = 0; i < this.traces.length; i++) this.traces[i].step(dt);
     this.forks.step(dt);
+    this.room.step(dt);
     for (let j = 0; j < A.most; j++) {
       const w = this.waves[j];
       w.t += dt;
       if (w.t > 1) w.t = Infinity;
     }
     this.sway();
-    this.veil.alpha = this.going ? Math.min(D.a, this.veil.alpha + (dt * D.a) / D.s) : Math.max(0, this.veil.alpha - (dt * D.a) / D.outS);
     this.eye();
     over.position.copyFrom(h.field.position);
     over.scale.copyFrom(h.field.scale);
     over.pivot.copyFrom(h.field.pivot);
-    if (!this.going && this.veil.alpha <= 0 && !this.busy()) this.end();
+    if (!this.going && this.room.level <= 0 && !this.busy()) this.end();
   }
   private eye(): void {
     const C = V.camera, u = (this.t - this.all) / C.s;
@@ -413,6 +468,6 @@ export class WinShow {
   }
   private end(): void {
     this.on = false;
-    this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = false;
+    this.ground.visible = this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = false;
   }
 }

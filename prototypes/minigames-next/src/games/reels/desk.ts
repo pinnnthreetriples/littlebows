@@ -210,7 +210,7 @@ export class Desk extends Container {
     }
     const icon = this.icons[N.icon], pic = icon.texture.width * D.icons[N.icon][1], head = (pic + G.gap) * u, k = Math.min(N.digit, (N.right - N.left - 2 * G.pad - head) / sum);
     // a star that comes throws up the icon; the number swells only as far as its neighbours let it
-    const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? bell(this.leapT / winLook.wallet.leapS) : 0, more = winLook.wallet.leap * throwing + L.punch.k * bell(this.grown[name]);
+    const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? (1 - this.leapT / winLook.wallet.leapS) ** 2 : 0, more = winLook.wallet.leap * throwing + L.punch.k * bell(this.grown[name]);
     const size = more ? Math.min(k * (1 + more), Math.max(k, (N.right - N.left - G.pad - head) / sum)) : k;
     if (throwing || (name === "stars" && u !== this.sealed)) icon.scale.set((name === "stars" ? this.starK : D.icons[N.icon][1]) * (1 + G.leap * throwing));
     const to = (N.left + N.right - head - sum * k) / 2, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);

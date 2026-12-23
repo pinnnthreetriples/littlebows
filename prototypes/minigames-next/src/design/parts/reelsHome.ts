@@ -34,12 +34,10 @@ export const home = {
     },
   },
   top: { honey: { tint: 0xd8d0ff } },
-  tally: { dark: { tint: 0x040828 }, glow: { a: [0.22, 0.46] }, rays: { a: [0.16, 0.42] } },
+  tally: { dark: { tint: 0x040828 } },
   win: {
     /** gold is a thread on violet light; a ruby that glows stays ruby */ colors: { warm: 0xffc86a, rose: 0xff6a86, amber: 0xff5a74 },
-    line: { rays: { 0: ["122,92,255", "255,176,44", "255,226,140"] }, fall: { heart: 0.055 } },
-    dusk: { veil: 0x040828 }, jump: { shadow: { tint: 0x02041c } },
-    frame: { panel: { stops: [[0, "rgba(88,52,212,1)"], [0.35, "rgba(58,32,164,1)"], [0.7, "rgba(26,16,98,1)"], [1, "rgba(9,7,50,1)"]] } },
+    jump: { shadow: { tint: 0x02041c } },
   },
   spin: {
     colors: { emerald: 0xff6a8e, mint: 0xffd0da, night: 0x060a34 },
