@@ -9,6 +9,7 @@ import { art, type ArtName } from "../../design/art";
 import { rgba, type ColorName } from "../../design/tokens";
 import { uiLook } from "../../design/parts/ui";
 import { ATLAS_RES, atlasPiece } from "./atlas";
+import { sharpenPixels } from "./sharpen";
 
 export interface SmoothShadow { color: ColorName; alpha: number; blur: number; dy: number; pad: number }
 export interface SmoothOpts {
@@ -21,6 +22,37 @@ const made = new Map<string, Texture>();
 /** The canvases here are only steps on the way to a piece of the atlas, and the last one is read back (sharpen): in the main
  *  memory, not on the graphics card, where a read waits for the card and took 10–35 ms a picture. */
 const READ: CanvasRenderingContext2DSettings = { willReadFrequently: true };
+
+/** The way down of the frames' pictures (the gold capsule, the panel, the glass): each whole, its half, its quarter… One screen asks
+ *  for the same frame at many sizes (the capsule: eight on the home), and each began again from the whole picture. The last few only. */
+const ways = new Map<number, HTMLCanvasElement[]>();
+const WAYS = 4;
+/** the home is made and rests: the few megabytes of them go (screens/atRest.ts) */
+export const forgetWays = (): void => ways.clear();
+/** The picture halved `n` times (0: whole), smoothly. */
+function halved(t: Texture, n: number, kept: boolean): HTMLCanvasElement {
+  const r = t.source.resolution, f = t.frame, sw = Math.round(f.width * r), sh = Math.round(f.height * r);
+  const way = (kept && ways.get(t.uid)) || [];
+  if (kept) {
+    // the one asked for now is the last to go
+    ways.delete(t.uid);
+    ways.set(t.uid, way);
+    if (ways.size > WAYS) ways.delete(ways.keys().next().value!);
+  }
+  for (let i = way.length; i <= n; i++) {
+    const cv = document.createElement("canvas"), k = 0.5 ** i;
+    cv.width = Math.max(1, Math.round(sw * k));
+    cv.height = Math.max(1, Math.round(sh * k));
+    const c = cv.getContext("2d", READ)!;
+    if (i === 0) c.drawImage(t.source.resource as CanvasImageSource, Math.round(f.x * r), Math.round(f.y * r), sw, sh, 0, 0, sw, sh);
+    else {
+      c.imageSmoothingQuality = "high";
+      c.drawImage(way[i - 1], 0, 0, cv.width, cv.height);
+    }
+    way[i] = cv;
+  }
+  return way[n];
+}
 
 /** `src` at w × h CSS px (plus the shadow's pad on every side). */
 export function smooth(src: ArtName | Texture, w0: number, h0: number, o: SmoothOpts = {}): Texture {
@@ -35,22 +67,13 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
   if (had) return had;
   const r = t.source.resolution, f = t.frame;
   const sw = Math.round(f.width * r), sh = Math.round(f.height * r);
-  let cv = document.createElement("canvas");
-  cv.width = sw;
-  cv.height = sh;
-  cv.getContext("2d", READ)!.drawImage(t.source.resource as CanvasImageSource, Math.round(f.x * r), Math.round(f.y * r), sw, sh, 0, 0, sw, sh);
   // halve while it is still at least twice too tall (and, scaled whole, too wide)
-  let k = 1;
+  let k = 1, times = 0;
   while (sh * k * 0.5 >= H && (end > 0 || sw * k * 0.5 >= W)) {
     k *= 0.5;
-    const half = document.createElement("canvas");
-    half.width = Math.max(1, Math.round(sw * k));
-    half.height = Math.max(1, Math.round(sh * k));
-    const hc = half.getContext("2d", READ)!;
-    hc.imageSmoothingQuality = "high";
-    hc.drawImage(cv, 0, 0, half.width, half.height);
-    cv = half;
+    times++;
   }
+  const cv = halved(t, times, typeof src !== "string");
   const one = document.createElement("canvas");
   one.width = W;
   one.height = H;
@@ -91,7 +114,12 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
     oc.drawImage(cv, 0, 0, c0, cv.height, 0, 0, capD, H);
     oc.drawImage(cv, cv.width - c0, 0, c0, cv.height, W - capD, 0, capD, H);
   } else oc.drawImage(cv, 0, 0, cv.width, cv.height, 0, 0, W, H);
-  if (sh > H) sharpen(oc, W, H, uiLook.smooth.sharpen);
+  const back = uiLook.smooth.sharpen;
+  if (sh > H && back > 0 && W > 2 && H > 2) {
+    const img = oc.getImageData(0, 0, W, H);
+    sharpenPixels(img.data, W, H, back);
+    oc.putImageData(img, 0, 0);
+  }
   const piece = atlasPiece(w + pad * 2, h + pad * 2, (c) => {
     c.imageSmoothingQuality = "high";
     if (SH) {
@@ -103,52 +131,4 @@ export function smooth(src: ArtName | Texture, w0: number, h0: number, o: Smooth
   });
   made.set(key, piece);
   return piece;
-}
-
-/** A shrunk picture is a little soft: this brings its edges back (an unsharp mask, on colour already multiplied by alpha
- *  so a see-through edge gets no dark halo). `k`: how much of the lost contrast is put back. */
-function sharpen(c: CanvasRenderingContext2D, W: number, H: number, k: number): void {
-  if (k <= 0 || W < 3 || H < 3) return;
-  const img = c.getImageData(0, 0, W, H), d = img.data, top = 255; // not-look: a channel's top
-  // the picture with a pixel's border round it (the edge pixel repeated), colour already multiplied by alpha: the soft copy
-  // below reads its eight neighbours without a bounds check
-  const PW = W + 2, p = new Float32Array((W + 2) * (H + 2) * 4);
-  for (let y = 0; y < H + 2; y++) {
-    const sy = Math.min(H - 1, Math.max(0, y - 1));
-    for (let x = 0; x < PW; x++) {
-      const si = (sy * W + Math.min(W - 1, Math.max(0, x - 1))) * 4, pi = (y * PW + x) * 4, a = d[si + 3] / top;
-      p[pi] = d[si] * a;
-      p[pi + 1] = d[si + 1] * a;
-      p[pi + 2] = d[si + 2] * a;
-      p[pi + 3] = d[si + 3];
-    }
-  }
-  const row = PW * 4;
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4, q = ((y + 1) * PW + x + 1) * 4;
-      let ak = 0, o0 = 0, o1 = 0, o2 = 0;
-      for (let ch = 3; ch >= 0; ch--) {
-        // the soft copy: the pixel and its eight neighbours, the near ones heavier (1 2 1 / 2 4 2 / 1 2 1)
-        const j = q + ch, mid = p[j];
-        const soft = (p[j - row - 4] + p[j - row + 4] + p[j + row - 4] + p[j + row + 4] + 2 * (p[j - 4] + p[j + 4] + p[j - row] + p[j + row]) + 4 * mid) / 16;
-        const out = mid + k * (mid - soft);
-        if (ch === 3) {
-          const a = out < 0 ? 0 : out > top ? top : out;
-          d[i + 3] = a;
-          ak = a / top;
-        } else {
-          const v = ak > 0 ? out / ak : 0;
-          const m = v < 0 ? 0 : v > top ? top : v;
-          if (ch === 2) o2 = m;
-          else if (ch === 1) o1 = m;
-          else o0 = m;
-        }
-      }
-      d[i] = o0;
-      d[i + 1] = o1;
-      d[i + 2] = o2;
-    }
-  }
-  c.putImageData(img, 0, 0);
 }

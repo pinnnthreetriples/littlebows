@@ -88,7 +88,7 @@ async def test_the_site_listens_before_the_menus_are_sent(
     monkeypatch.setattr(main, "open_database", database)
     monkeypatch.setattr(main, "start_webapp", site)
     monkeypatch.setattr(main, "refresh_menus", menus)
-    for name in ("run_forever", "run_ticker"):
+    for name in ("run_forever", "run_ticker", "run_peeks"):
         monkeypatch.setattr(main, name, idle)
     monkeypatch.setattr(main, "dispatch_videos", lambda *_args: asyncio.sleep(0))
     monkeypatch.setattr(Dispatcher, "start_polling", polling)
