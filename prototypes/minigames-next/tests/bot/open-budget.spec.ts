@@ -6,14 +6,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
-import { backHome, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
+import { backHome, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
 const SPAN = 1500;
 /** and at least this many frames drawn in it, however slow the runner */
 const FRAMES = 6;
-interface Probe { depth(): number; busy(): boolean; hook(n: string): { hats: { x: number; y: number }[]; made: boolean } | undefined; stage(): Node }
+interface Probe { depth(): number; busy(): boolean; textures(): { label: string }[]; hook(n: string): { hats: { x: number; y: number }[]; made: boolean } | undefined; stage(): Node }
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 type Cost = { open: Opening; over: number };
 /** After the way in the window is watched on, past every pause a scene waits for before it lets its picture stand (0.8 s of «Сапёр»,
@@ -131,7 +131,11 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-/** A play that brings the gift of the third day: its window opens by itself once the win is taken. */
+/** the sheet of pictures is on the graphics card */
+const onCard = (page: Page, sheet: string) => page.evaluate((s) => (window as unknown as { __probe: Probe }).__probe.textures().some((t) => t.label.includes(`/${s}-`)), sheet);
+
+/** A play that brings the gift of the third day: its window opens by itself once the win is taken. The gifts' big pictures (10 MiB of the
+ *  graphics card) are there for the window and the flight alone: they lay there all day once, «Сапёр» did not fit its budget with them. */
 async function streakGift(page: Page): Promise<Cost> {
   await install(page);
   await installTelegram(page);
@@ -143,8 +147,13 @@ async function streakGift(page: Page): Promise<Cost> {
   });
   // the home reads the state again every 45 s: on a slow runner that comes in the middle of this, and the server knows the play by then
   await page.route("**/api/state", (r) => json(r, stateBody(asked ? { tries: 5, free: false } : {})));
+  const fetched = page.waitForResponse(/\/streak-[^/]+\.webp$/);
   await openGame(page);
   await home(page);
+  await fetched;
+  await expect.poll(() => onCard(page, "win"), { timeout: 30_000, message: "the win window's pictures are ready" }).toBe(true);
+  await settle(page);
+  expect.soft(await onCard(page, "streak"), "the gifts' pictures on the card while the home rests").toBe(false);
   await spinOnce(page, () => asked);
   // made a piece in every eighth frame (screens/sheets/streak.ts): 5 s on a graphics card, 16 s drawn by software, over 30 s on a slow runner
   await expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made)) , { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
@@ -157,9 +166,11 @@ async function streakGift(page: Page): Promise<Cost> {
   // the whole way of the third day: the medal drops in, the ticket grows in the middle
   const open = await take(page, SPAN * 2, FRAMES);
   const withIt = await draws(page);
+  expect.soft(await onCard(page, "streak"), "the gifts' pictures on the card while the window stands").toBe(true);
   await tapText(page, /^ЗАБРАТЬ$/);
   await expect.poll(has(page, "ДНИ ПОДРЯД"), { timeout: 10_000 }).toBe(false);
   await expect.poll(has(page, "5"), { timeout: 15_000, message: "the try has landed in its counter" }).toBe(true);
+  await expect.poll(() => onCard(page, "streak"), { timeout: 10_000, message: "the gifts' pictures on the card once the gift is in its place" }).toBe(false);
   await settle(page);
   return { open, over: withIt - (await draws(page)) };
 }
@@ -323,6 +334,25 @@ test("the home's second slide whose pictures come late: not built under «КАК
   expect(await slide(), "the slide waits for the home").toBe(false);
   await backHome(page);
   await expect.poll(slide, { timeout: 20_000, message: "the slide is built once the player is home" }).toBe(true);
+});
+
+// A gift of «Сапёр», or of a play before a reload, waits for its window on the home (`onCard` above).
+test("a gift whose window waits: its pictures leave the card with the home, come back with the player, and go once the window is closed", async ({ page }) => {
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/api/plays/last", (r) => json(r, playBody({ held: false, cards: [], streak_days: 3, streak_gift: { kind: "try", amount: 1 } })));
+  const back = () => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  const pictures = (on: boolean, when: string) => expect.poll(() => onCard(page, "streak"), { timeout: 30_000, message: `the gifts' pictures on the card ${when}` }).toBe(on);
+  await openGame(page);
+  await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
+  await pictures(true, "while their window is made");
+  await go(page, "profile");
+  await pictures(false, "over another screen");
+  await back();
+  await expect.poll(has(page, "ЗАБРАТЬ"), { timeout: 60_000, message: "the gift's window" }).toBe(true);
+  expect(await onCard(page, "streak"), "the gifts' pictures on the card in their window").toBe(true);
+  await back();
+  await pictures(false, "once the window is closed");
 });
 
 for (const o of OPENINGS) {
