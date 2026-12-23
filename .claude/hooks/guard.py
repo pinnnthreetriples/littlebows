@@ -21,8 +21,11 @@ SERVER_WRITES = re.compile(
     r"|\s>{1,2}\s*(?!/dev/null)[\w/.$~]"
 )
 COMMIT = re.compile(r"^git(\s+-[cC]\s+\S+)*\s+commit\b")
-# What may stand before a command inside a loop or a condition: «if …; then gh pr merge 7; fi»
-SHELL_WORDS = re.compile(r"^(?:(?:if|then|else|elif|while|until|do|time|!|\{|\()\s+|\()+")
+# What may stand before a command: «if …; then gh pr merge 7; fi», «timeout 40 gh pr merge 7»
+SHELL_WORDS = re.compile(
+    r"^(?:(?:if|then|else|elif|while|until|do|time|!|\{|\(|rtk"
+    r"|timeout(?:\s+(?:-\S+|\d\S*))+)\s+|\()+"
+)
 # Not "cancel": a job stopped by its time limit checked nothing, and `gh pr checks` still exits 0
 GREEN = {"pass", "skipping"}
 
