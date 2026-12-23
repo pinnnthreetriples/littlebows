@@ -1,19 +1,20 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
 import { DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoDeck, demoHeld, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
 import { demoChests, demoChoice, demoPlay, demoRoom, demoSell, fakeChoice, giftHere, giftSlow, noSaleHere, practiceChests, practiceChoice, practicePlay, practiceSell, pretendRoom, roomForNothing, roomHere, saleHere, saleIsHere, spinHere, topupHere, triesHere, winHere, withdrawHere } from "./game/madeUp";
 import { countSpent, DAY, fromState, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
-import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
+import { clock, getOffer, offerOf, setOffer,  } from "./game/offer";
 import { dropDeck, isAsking, last, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./game/plays";
 import { asNewcomer, dropPicks, inPractice, practiceLoad, practiceNow, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
 import { forgetPlays, paid, requestsOpen, wrote } from "./game/requests";
 import { isOwner, refresh, remember, serverState, setState, telegramOnly } from "./game/state";
-import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, tryComing, wallet } from "./game/wallet";
+import { dropStreak, keepStreak, streakGift, unseenStreak } from "./game/streak";
+import { emit, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, tryComing, wallet } from "./game/wallet";
 import { buildWheels, getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./game/wheel";
 
 export { demoKeys } from "./game/demo";
@@ -24,77 +25,14 @@ export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays
 export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, pretending, spinsForNothing, type Pretend } from "./game/practice";
 export { payBegun } from "./game/requests";
 export { gameOf, isNewcomer, isOwner, playerName, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
+export { streakCoupon, streakGift, streakLanded, takeStreakGift, type StreakGift } from "./game/streak";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 
 let lastWake = 0;
 
-// ---- «ДНИ ПОДРЯД»: the gift of the daily streak (server: services/games/streak.py), given with a play's answer ----
-export interface StreakGift { days: number; kind: ServerStreakGift["kind"]; n: number;
-  /** a coupon: when it burns, on this page's clock; the percent of a bigger discount the shop would take first (0: none) */
-  end?: number; bigger?: number }
-let streak: StreakGift | null = null;
-let streakOffer: Offer | null = null;
-/** The gift of this play waits for its window. `hide`: the window opens right after the play, so the numbers wait for it; a gift of
- *  another game is shown on the home, and until then the player must be able to use it. */
-function keepStreak(res: Play, hide: boolean): void {
-  const g = res.streak_gift;
-  if (!g || seen(res)) return; // an answer sent again after its gift was shown: the numbers have it
-  presentStreak(res, g);
-  if (hide) setHidden({ tries: g.kind === "try" ? g.amount : 0, stars: g.kind === "stars" ? g.amount : 0, keys: g.kind === "key" ? g.amount : 0 });
-  else if (g.kind === "stars") gain(g.amount, "play"); // to play with only: the total after it must not take them for won ones
-}
-/** the last play whose gift had its window: after a reload it is not shown again */
-const SHOWN = "lbStreakShown";
-let streakPlay = 0;
-function seen(res: Play): boolean {
-  try {
-    return res.play_id === streakPlay || localStorage.getItem(SHOWN) === String(res.play_id);
-  } catch {
-    return false; // storage off
-  }
-}
-function presentStreak(res: Play, g: ServerStreakGift): void {
-  streak = { days: res.streak_days ?? 0, kind: g.kind, n: g.amount };
-  streakOffer = g.kind === "coupon" ? offerOf(res.offer) : null;
-  if (streakOffer && streakOffer.pct > g.amount) streak.bigger = streakOffer.pct;
-  else if (g.left) streak.end = clock() + g.left;
-  streakPlay = res.play_id;
-}
-/** a gift whose window the player never saw (the app was closed before it): the numbers have it already */
-function unseenStreak(res: Play | null): void {
-  if (res?.streak_gift && !streak && !seen(res)) presentStreak(res, res.streak_gift);
-}
 /** The next spin will cost stars, those of a gift on their way counted: the button must say so. */
 export const spinForStars = (): boolean => nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
-/** The gift waiting for its window (null: none). */
-export const streakGift = (): StreakGift | null => streak;
-/** Its window opens: it is shown once. */
-export function takeStreakGift(): StreakGift | null {
-  const g = streak;
-  streak = null;
-  try {
-    if (g) localStorage.setItem(SHOWN, String(streakPlay));
-  } catch {
-    /* storage off: it may show again after a reload */
-  }
-  return g;
-}
-/** The coupon among the gifts is the player's discount from now on (the home puts its plate in place before it lands). */
-export function streakCoupon(): void {
-  if (streakOffer) setOffer(better(getOffer(), streakOffer));
-  streakOffer = null;
-}
-/** The gift is in its place: the numbers say it. */
-export function streakLanded(): void {
-  setCounts({ tries: wallet.tries + hidden.tries, keys: wallet.keys + hidden.keys });
-  gain(hidden.stars, "play");
-  // stars spent while these were on their way: which of them went, only the server knows
-  if (hidden.stars && !DEMO) void refresh().catch(() => undefined);
-  setHidden(NOTHING);
-  streakCoupon();
-  emit();
-}
 export const packs = () => serverState()?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => serverState()?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
 /** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
@@ -228,7 +166,8 @@ function wear(p: Pretend): void {
   const play = p.play ?? 0, out = p.out ?? 0, w = p.withdraw;
   setWallet({ tries: p.tries ?? 0, free: !!p.free, play, out, stars: play + out, keys: p.keys ?? 0, won: out });
   setHidden(NOTHING);
-  streak = streakOffer = held = null;
+  dropStreak();
+  held = null;
   setLast(null);
   setFreeEnd(p.free ? null : clock() + PRETEND_FREE_IN);
   setOffer(p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null);
@@ -300,7 +239,7 @@ export function watchWallet(changed: () => boolean): Promise<boolean> {
 let watching: Promise<boolean> | null = null;
 /** Only this page knows of it: a paid request without its answer (the next tap sends the same one, a new page would pay again), a
  *  payment on its way, a gift not shown yet. */
-export const unsettled = (): boolean => isAsking() || requestsOpen() || watching !== null || streak !== null;
+export const unsettled = (): boolean => isAsking() || requestsOpen() || watching !== null || streakGift() !== null;
 /** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
  * gone, so the payment's watch is waited for. */
 export async function starsCome(need: number): Promise<boolean> {
