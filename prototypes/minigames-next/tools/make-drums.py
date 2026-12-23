@@ -384,10 +384,29 @@ def bar(theme):
 SYMS = ["bird", "seven", "fan", "gram", "horse", "key", "rose", "masks"]
 
 
+def calm(t):
+    # the gold on the violet cloth a quarter weaker, the heart of the medallion a deep warm plum: the symbols, the violet ones too, stand off it
+    im = np.asarray(t.convert("RGBA")).astype(float) / 255
+    rgb = im[..., :3].copy()
+    h, w = rgb.shape[:2]
+    y, x = np.mgrid[0:h, 0:w]
+    x, y = 2 * x / w - 1, 2 * y / h - 1
+    inn = np.clip((0.86 - np.abs(x)) / 0.03, 0, 1)[..., None]  # not the hoops
+    ground = np.dstack([blur(rgb[..., i], 26) for i in range(3)])
+    line = blur((rgb[..., 2] <= rgb[..., 0]).astype(float), 1)[..., None]
+    rgb += (ground * [0.75, 0.75, 1] - rgb) * inn * line * 0.27
+    heart = np.exp(-(x * x / 0.32 + y * y / 0.3))[..., None] * (1 - line) * inn
+    plum = (rgb * [0.3, 0.59, 0.11]).sum(2, keepdims=True) * np.array([1.4, 0.336, 1.4])
+    rgb += (plum - rgb) * heart * 0.75
+    im[..., :3] = np.clip(rgb, 0, 1)
+    return Image.fromarray(np.uint8(im * 255 + 0.5), "RGBA")
+
+
 def save():
     for th, c in (("velvet", "v"), ("ivory", "i")):
         t = tile(th)
-        t.resize((584, 800), Image.LANCZOS).save(A + f"rl_dr_{c}.png", optimize=True)
+        cell = t.resize((584, 800), Image.LANCZOS)
+        (calm(cell) if c == "v" else cell).save(A + f"rl_dr_{c}.png", optimize=True)
         m = np.asarray(t, float).mean(0, keepdims=True) * (0.76 if c == "v" else 0.9)
         Image.fromarray(np.uint8(np.repeat(m, 32, 0))).resize((292, 32), Image.LANCZOS).save(A + f"rl_paper_{c}.png")
         b = bar(th)

@@ -73,7 +73,7 @@ export const spinLook = {
     /** the painted frame round the reel: the middles of its sides, how far it stands from the arch and the console, how it slams on. In px of its drawing: from side to
      *  side, the bar; the middle of the top bar and of the foot's one, where the sides begin after them; a piece of a side, with how many leaves, how much two of them overlap */
     frame: {
-      x: [884, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.03, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
+      x: [879, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.03, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
     fire: { pad: 170, inner: 130, reach: 34, low: 0.66, more: 1.7, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.3, tickS: 0.22, winS: 0.5, winK: 0.9, missS: 0.5, pulse: 0.0052, run: 9, bolt: 7 },
