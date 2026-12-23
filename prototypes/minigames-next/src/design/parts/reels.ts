@@ -39,8 +39,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_video: [260, 255], rl_tag: [282, 190], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
   rl_sl_blade: [176, 560], rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_wheel: [1217, 1197],
-  rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
+  rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [217, 217], rl_wd_wheel: [271, 271], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [372, 172], rl_wd_screw: [66, 66], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
   rl_ct_w0: [700, 166], rl_ct_h0: [941, 407], rl_ct_w1: [1080, 129], rl_ct_h1: [1321, 370], rl_ct_w2: [1070, 175], rl_ct_h2: [1311, 416], rl_ct_w3: [960, 122], rl_ct_h3: [1201, 363], rl_ct_w4: [1060, 94], rl_ct_h4: [1301, 335], rl_ct_w5: [1080, 106], rl_ct_h5: [1321, 347],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
