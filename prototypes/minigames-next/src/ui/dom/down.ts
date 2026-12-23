@@ -146,6 +146,19 @@ export function fatal(kind: DownKind, e?: unknown): void {
   s.onRetry = () => reloadNow();
 }
 
+/** The owner looks at a failure's screen (his list of screens): the same screen over the page as it is; its button, or a tap
+ *  anywhere on it, takes it away. */
+export function peekDown(kind: DownKind): void {
+  if (fatalKind || screen) return;
+  const s = build();
+  show(s, kind);
+  s.ed.remove(); // the players' screen has no way to the editor
+  s.root.addEventListener("click", () => {
+    s.root.remove();
+    screen = null;
+  });
+}
+
 /** A piece of the page did not arrive (a lazy chunk, a bundle of pictures): the page starts over through /next/, once
  * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. */
 export function lostPiece(e?: unknown): void {

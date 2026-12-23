@@ -41,7 +41,9 @@ export type PrizeKind = "video" | "ticket" | "discount" | "empty" | "stars" | "c
 /** `priceStars`: the videos' price in the shop in stars (the server's `price_stars`, 0 or missing: none); `priceCents` the
  *  same in dollars, shown only without a star price. */
 /** `coupon`: a discount that is the 24-hour coupon; without it a discount is the three chests of the sale. */
-export interface Prize { kind: PrizeKind; n: number; rarity: 0 | 1 | 2 | 3; name?: string; priceCents?: number; priceStars?: number; coupon?: boolean }
+export interface Prize { kind: PrizeKind; n: number; rarity: 0 | 1 | 2 | 3; name?: string; priceCents?: number; priceStars?: number; coupon?: boolean;
+  /** the owner's list of screens: a sale whose chests with these numbers are bought already */
+  had?: number[] }
 export function prizeOf(p: { videos?: number; tries?: number; discount?: number; coupon?: boolean; stars?: number; rarity?: number; name?: string; price_cents?: number; price_stars?: number }): Prize {
   const r = (x?: number) => Math.max(0, Math.min(3, x ?? 0)) as 0 | 1 | 2 | 3;
   if (p.videos) {
