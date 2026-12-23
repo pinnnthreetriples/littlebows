@@ -36,7 +36,7 @@ export const gearsLook = {
   /** the dark over the reels; the ring with its fuse; the numbers in it */
   night: { a: 0.86, inS: 0.38, outS: 0.32 },
   ring: {
-    art: "rl_ct_ring", d: 1130, y: 0.5, from: 0.35, inS: 0.5, over: 1.2, turnIn: -1.6, tint: 0x8f74b4, bright: 0xffffff, a: 0.9,
+    art: "rl_ct_ring", d: 1130, y: 0.5, from: 0.35, inS: 0.5, over: 1.2, turnIn: -1.6, tint: 0xdccbe6, bright: 0xffffff, a: 0.9,
     lights: { n: 48, r: 0.428, k: 0.8, a: 1, off: 0.05, blow: 5, waveHz: 6, step: 0.5, hotK: 0.75 },
     head: { k: 0.46, beat: 0.18, hz: 23, glow: 2.4, every: 0.045 }, end: { s: 0.4 }, beat: { k: 0.07, s: 0.24 },
     count: { k: 1.55, from: 2.1, inS: 0.2, a: 0.8, rest: 0.18, /** while a «+5 %» is read: what is left of it, how fast */ under: 0.12, underRate: 18, fadeS: 0.7, tint: 0xf0d8ff, hot: 0xffffff },
@@ -55,7 +55,7 @@ export const gearsLook = {
     hitAt: 0.32, fallS: 0.2, from: 1.7, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 0.8,
     leaveAt: 1.1, backS: 0.12, back: 0.06, flyS: 0.26, end: 0.08, spin: 0.35,
     cogs: { x: 392, y: -96, k: 0.94, spin: 1.5 },
-    /** a light runs round its gold rim and through the two rubies */
+    /** a light runs round its gold rim and through the two stones */
     lamps: { at: [[0, -127], [130, -127], [260, -126], [372, -108], [451, -5], [372, 108], [260, 126], [130, 127], [0, 127], [-130, 127], [-260, 126], [-372, 108], [-451, -5], [-372, -108], [-260, -126], [-130, -127]] as readonly Pair[],
       k: 0.42, halo: 1.25, haloA: 0.7, hz: 9, step: 0.785, pow: 6, dim: 0 },
   },
