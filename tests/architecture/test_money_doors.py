@@ -40,7 +40,7 @@ ALLOWED: dict[str, dict[str, str]] = {
     "Invoice.stars": {"services/checkout.py": "the door: the price is frozen here"},
     "StarsPayment.status": {
         "repos/stars_payments.py": "the door",
-        "payments/stars_settle.py": "a claimed payment that fits no invoice",
+        "services/stars_settle.py": "a claimed payment that fits no invoice",
         "services/stars_paid.py": "the first status of a payment",
         "services/stars_refund.py": "a refund that came before its payment",
     },

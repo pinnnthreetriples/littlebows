@@ -7,7 +7,7 @@ import { tex } from "../../core/assets";
 import { settings } from "../../core/quality";
 import { palette } from "../../design/tokens";
 import { turboLook } from "../../design/parts/turbo";
-import { repaint } from "../../fx/textures";
+import { repaint } from "../../fx/repaint";
 
 const B = turboLook.salute.blast;
 const rnd = (r: readonly [number, number]): number => r[0] + Math.random() * (r[1] - r[0]);
