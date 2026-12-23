@@ -79,12 +79,12 @@ export class WinShow {
     this.veil.setSize(W * 1.2, bottom - top + 2 * R.paper.above); // not-look: wider than the eye may come near
   }
   /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
-  begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number): number {
+  begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number, quick = false): number {
     const P = V.power, some = lines.slice(0, R.win.lines), small = prize === "stars" ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) ** P.bend : P.prize;
     this.rest();
     this.power = lerp(P.least, 1, small);
     this.share = small;
-    const pace = lerp(B.small, 1, small);
+    const pace = lerp(B.small, 1, small) * (quick && prize === "stars" ? B.quick : 1);
     this.many = some.length;
     this.starts.length = this.live = 0;
     const hits = new Map<Cell, number>();
@@ -198,11 +198,12 @@ export class WinShow {
     h.lamps(V.lamps.all * power);
     h.shake(V.jolt.y * power, V.jolt.s);
   }
-  coins(x: number, y: number, n: number): void {
+  /** `side`: how far from `x` they start, on either side, and then they fly away from it: a number there stays readable */
+  coins(x: number, y: number, n: number, side = 0): void {
     const C = V.coin;
     for (let i = 0, m = scaled(n); i < m; i++) {
-      const a = -Math.PI / 2 + between(-C.spread, C.spread), v = between(C.v, C.vMax);
-      this.h.coins.add({ art: "fx_coin", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
+      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? d * between(0, C.spread) : between(-C.spread, C.spread)), v = between(C.v, C.vMax);
+      this.h.coins.add({ art: "fx_coin", x: x + d * side, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
     }
   }
   /** it has turned over into what was won */

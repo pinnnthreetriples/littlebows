@@ -94,6 +94,8 @@ export class SpinFx {
   private pressT: number = OFF;
   private readonly lamps = new Float32Array(REELS);
   private quick = false;
+  /** how much gold rushes by: more on a chance won with the gears */
+  private gilt = 1;
   private gap = 0;
   private top = 0;
   private foot = 0;
@@ -131,7 +133,7 @@ export class SpinFx {
     this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.dusks, ...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
-      const s = gold(middle(lineTex()), i % 2 ? N.white : N.gold);
+      const s = gold(middle(lineTex()), i % 2 ? N.ember : N.gold);
       s.anchor.set(0.5, 1);
       this.over.addChild(s);
       return { s, y: 0, v: 1, far: i % 2 ? U.a : U.gold };
@@ -174,8 +176,9 @@ export class SpinFx {
 
   // ---- what happens ----
   /** The emerald is pressed: it flares, and a bolt goes to every reel, there as the reel is let go. */
-  launch(quick: boolean, gap: number): void {
+  launch(quick: boolean, gap: number, charged = false): void {
     this.quick = quick;
+    this.gilt = charged ? L.charged.rush : 1;
     this.gap = gap;
     this.used = 0;
     for (const o of this.hopes) this.quit(o);
@@ -324,7 +327,7 @@ export class SpinFx {
         w.t += dt;
         const u = w.t / W.s;
         s.height = W.h * lerp(W.from, 1, outCubic(u)) * Math.min(1, w.k + 0.2); // not-look: a weak one is not a low one
-        s.alpha = Math.min(1, W.a * w.k) * (1 - clamp01(u)) ** 1.6; // not-look: quick at first
+        s.alpha = Math.min(1, W.a * w.k) * clamp01(w.t / W.inS) * (1 - clamp01(u)) ** 1.6; // not-look: quick at first
         if (u >= 1) this.out(w);
       }
       if (f.t === OFF) continue;
@@ -384,7 +387,7 @@ export class SpinFx {
         }
         d.y += v * U.v * d.v * dt * 3; // not-look: three to a CSS px
         d.s.y = d.y;
-        d.s.alpha = d.far * k;
+        d.s.alpha = d.far * this.gilt * k;
         d.s.scale.y = U.wide * k;
       }
     }

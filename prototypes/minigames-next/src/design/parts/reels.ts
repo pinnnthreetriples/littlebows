@@ -172,7 +172,9 @@ export const reelsLook = {
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, big: 500, bigHold: 0.5, video: 0.25,
+  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, big: 500, bigHold: 0.5, video: 0.25,
+    /** the prize is in the counter, or the video is smoke: the light comes back to the reels */
+    dawn: 0.55,
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
     say: 1.25, offS: 0.2,
     /** how dark the reels behind a won video are */

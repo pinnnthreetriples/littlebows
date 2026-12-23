@@ -25,7 +25,7 @@ export const spinLook = {
 
   /** the press: light swells in the stone, a ring leaves it, a bolt goes from it to the foot of every reel and throws it */
   press: {
-    core: { k: 3.4, a: 1, s: 0.42 }, star: { k: 1.7, from: 0.6, a: 0.6, s: 0.36, turn: 0.7 }, ring: { from: 0.9, to: 3.3, a: 0.9, s: 0.4 },
+    core: { k: 2.2, a: 0.6, s: 0.42 }, star: { k: 1.7, from: 0.6, a: 0.34, s: 0.36, turn: 0.7 }, ring: { from: 0.9, to: 3.3, a: 0.45, s: 0.4 },
     bolt: { head: 1.5, tail: [0.62, 1.15], bow: 150, sparks: { n: 2, size: 0.45, v: 130, r: 14 } }, sparks: { n: 14, size: 0.6, v: 760, r: 40 },
   },
   /** the foot of the reels over the console's edge: [x of the stage, units under the console's top] */
@@ -33,15 +33,17 @@ export const spinLook = {
   /** light that runs up a gold hoop: its size, how long, its tail */
   rail: { w: 0.62, h: 3.4, s: 0.42, a: 1, heart: 0.42 },
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
-  rush: { n: 7, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, a: 0.8, gold: 1, from: 13, to: 26, edge: 30, up: 220 },
+  rush: { n: 7, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.3, gold: 0.42, from: 13, to: 26, edge: 30, up: 220 },
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
   dusk: { a: 1 },
+  /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
+  charged: { heat: 0.7, rush: 1.9, lamps: 0.34 },
   rushStops: [[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.92, "rgba(255,255,255,1)"], [1, "rgba(255,255,255,0)"]] as Stops,
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */
   blow: {
     power: [0.7, 0.8, 0.92, 1.25], quick: 0.6,
-    wash: { h: 1700, a: 0.66, s: 0.5, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
+    wash: { h: 1700, a: 0.5, s: 0.5, /** so long it lights up */ inS: 0.05, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.55, s: 0.3, a: 0.9, turn: 0.4 },
     streaks: { n: 10, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.2, lifeMax: 0.42, fade: 6, g: 2600, drag: 2.2, align: true, spread: 0.75, side: 0.3 },
     dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xa478e0 },
@@ -69,16 +71,16 @@ export const spinLook = {
     /** the painted frame round the reel: the middles of its sides, how far it stands from the arch and the console, how it slams on. In px of its drawing: from side to
      *  side, the bar; the middle of the top bar and of the foot's one, where the sides begin after them; a piece of a side, with how many leaves, how much two of them overlap */
     frame: {
-      x: [867, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.03, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
+      x: [884, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.03, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
-    fire: { pad: 170, inner: 130, reach: 58, low: 0.66, more: 1.7, beat: 0.3, climb: 1.5, faster: 1.8, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.3, tickS: 0.22, winS: 0.5, winK: 0.9, missS: 0.5, pulse: 0.0052, run: 9, bolt: 7 },
+    fire: { pad: 170, inner: 130, reach: 34, low: 0.66, more: 1.7, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.3, tickS: 0.22, winS: 0.5, winK: 0.9, missS: 0.5, pulse: 0.0052, run: 9, bolt: 7 },
     /** the eye comes nearer: the point that stays, how much, by the end; a tick of the reel; the push at a win; how it goes back */
     camera: { x: 1720, y: 0.36, k: 0.062, tick: 0.004, win: 0.035, rate: 5, back: 11 },
     sparks: { every: 0.06, more: 2.4, /** by the end so many of them rise out of the dark of the other reels */ wide: 0.6, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 2.2, to: 5.5 }, tail: 1.6,
     /** the blow that ends it well: a burst, two rings, light over the field, sparks, coins */
-    win: { flash: 0.16, flashS: 0.32, burst: [0.7, 4.2], burstA: 0.5, burstS: 0.62, turn: 0.7, ring: [0.3, 4.4], ringS: 0.62, lag: 0.1, jolt: 20, streaks: 30, coins: 22,
+    win: { flash: 0.14, flashS: 0.36, /** so long it lights up */ flashIn: 0.05, burst: [0.7, 4.2], burstA: 0.5, burstS: 0.62, turn: 0.7, ring: [0.3, 4.4], ringS: 0.62, lag: 0.1, jolt: 20, streaks: 30, coins: 22,
       hoop: { r: 220, stops: [[0, "rgba(255,150,30,0)"], [0.55, "rgba(255,130,20,.05)"], [0.8, "rgba(255,160,40,.4)"], [0.9, "rgba(255,240,190,.95)"], [0.94, "rgba(255,190,80,.5)"], [1, "rgba(255,120,20,0)"]] as Stops },
       streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.28, lifeMax: 0.55, fade: 5, g: 600, drag: 2.6, align: true },
       coin: { arts: ["fx_coin", "rl_star"], vMin: 1100, vMax: 3000, sizeMin: 64, sizeMax: 130, lifeMin: 0.6, lifeMax: 1, fade: 5, g: 4600, drag: 0.6, aMin: -3.3, aMax: -2.1 } },

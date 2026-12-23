@@ -280,7 +280,7 @@ export class Kit {
   private coins(x: number, y: number, n: number, power: number): void {
     const M = V.coin, e = this.h.flakes;
     for (let i = 0, all = scaled(n); i < all; i++) {
-      const a = lerp(-M.spread, M.spread, Math.random()) - Math.PI / 2, v = lerp(M.v, M.vMax, Math.random()) * power;
+      const a = (i % 2 ? 1 : -1) * lerp(M.clear, M.spread, Math.random()) - Math.PI / 2, v = lerp(M.v, M.vMax, Math.random()) * power;
       e.add({ art: "fx_coin", x: x + Math.cos(a) * M.r, y: y + Math.sin(a) * M.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: M.g, drag: M.drag, vf: lerp(M.flip, M.flipMax, Math.random()), size: lerp(M.size, M.sizeMax, Math.random()), life: M.life, fade: M.fade });
     }
   }

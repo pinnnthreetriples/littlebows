@@ -231,7 +231,7 @@ export class TenseFx {
     this.burst.rotation = X.turn * outCubic(b);
     this.burst.alpha = X.burstA * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
     this.flash.scale.set(X.burst[1] * 4); // not-look: over the whole field
-    this.flash.alpha = X.flash * (1 - f) ** 2;
+    this.flash.alpha = X.flash * clamp01(e / X.flashIn) * (1 - f) ** 2;
     this.burst.visible = b < 1;
     this.flash.visible = f < 1;
     for (let i = 0; i < this.rings.length; i++) {

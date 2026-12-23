@@ -23,7 +23,7 @@ export class Flock extends Container {
   private came: (() => void) | null = null;
   /** where what the winners give falls, how wide */
   private to: Point = C;
-  private spread: number = P.spreadX;
+  private spread: number = P.endX;
   private fast = 1;
   private busy = false;
   constructor(private readonly sparks: Emitter) {
@@ -69,14 +69,14 @@ export class Flock extends Container {
       o.my = down ? y - H.over * Math.random() : lerp(y, toY, 0.5) - H.bow / 2;
     }
   }
-  /** `n` of them leave the winners over `s` seconds; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so wide */
-  pour(n: number, s: number, from: (n: number) => Point, came: () => void, to: Point = C, spread: number = P.spreadX): void {
+  /** `n` of them leave the winners over `s` seconds; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so far from its middle, on either side; `quick`: how much sooner */
+  pour(n: number, s: number, from: (n: number) => Point, came: () => void, to: Point = C, spread: number = P.endX, quick = 1): void {
     this.from = from;
     this.to = to;
     this.spread = spread;
     this.came = came;
-    this.fast = 1;
-    for (let i = 0; i < n; i++) this.take("pour", (-i * s) / n, i, i % 2 === 1);
+    this.fast = quick;
+    for (let i = 0; i < n; i++) this.take("pour", (-i * s * quick) / n, i, i % 2 === 1);
   }
   /** the counter is hurried: what has not left stays, what flies comes sooner */
   rush(): void {
@@ -102,7 +102,7 @@ export class Flock extends Container {
     const at = this.from!(o.n), side = o.n % 2 ? 1 : -1;
     o.x0 = at.x;
     o.y0 = at.y - P.from;
-    o.x1 = this.to.x + (Math.random() - 0.5) * this.spread;
+    o.x1 = this.to.x + side * (this.spread - P.vary * Math.random());
     o.y1 = this.to.y;
     o.mx = lerp(o.x0, o.x1, 0.3) + side * P.side * (0.4 + Math.random()); // not-look: they differ
     o.my = o.y0 + lerp(P.lift[0], P.lift[1], Math.random()) * (o.y0 - o.y1 > P.lift[1] ? 1 : -1);

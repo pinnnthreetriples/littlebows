@@ -9,9 +9,9 @@ export const winLook = {
   power: { least: 0.45, from: 5, full: 250, prize: 0.8, bend: 1.5 },
   /** when the beam strikes the 1st, 2nd .. symbol: quicker and quicker; the next line's start after the last strike and how much quicker it runs;
    *  the blow of all of them together after the last strike; the count after that */
-  beat: { hits: [0.14, 0.42, 0.62, 0.76], next: 0.1, nextK: 0.62, big: 0.15, all: 0.24, count: 0.2, small: 0.8, offS: 0.2 },
+  beat: { hits: [0.14, 0.42, 0.62, 0.76], next: 0.1, nextK: 0.62, big: 0.15, all: 0.24, count: 0.16, small: 0.52, /** the quick mode: so much of the time */ quick: 0.5, offS: 0.2 },
   /** how long the sum counts: the smallest and the full win; how long it stands then */
-  count: { least: 0.95, full: 1.5, hold: 0.62 },
+  count: { least: 0.85, full: 1.5, hold: 0.62, /** the quick mode: so much of the count, of the stand */ quick: 0.45, quickHold: 0.25 },
   /** the eye comes a little nearer at the blow of all */
   camera: { k: 0.024, s: 0.6 }, jolt: { y: 9, s: 0.34 },
   /** the way of a symbol out to the player: drawn in before the strike, thrown out, how near it stays; the hop of all of them; the shadow it leaves */
@@ -75,13 +75,13 @@ export const winLook = {
     fork: { n: 6, points: 9, len: [110, 235], w: 46, s: 0.34, jag: 26, hz: 26, most: 4 },
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
-  pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 0.86, end: 0.3, born: 0.42, thin: 2, spin: 4, flip: 11, coin: 88, coins: 2, from: 128, lead: 0.62, tail: 0.62, tailH: 0.8, tailA: 0.8, spreadX: 170, fast: 3 },
-  home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 190, n: 14, least: 7, s: 0.58, lag: 0.036, /** down to the wallet they go round the symbols: over the arch, along the field's edge */ edge: -190, vary: 120, over: 110, bow: 330, k: 0.95, end: 0.5, born: 0.16, thin: 1, spread: 150, rush: 1.7, sparks: { n: 2, size: 0.34, v: 190 } },
+  pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 0.86, end: 0.3, born: 0.42, thin: 2, spin: 4, flip: 11, coin: 88, coins: 2, from: 128, lead: 0.62, tail: 0.62, tailH: 0.8, tailA: 0.8, /** they fall in at the plate's two ends, never over its digits: how far from its middle, how far that varies */ endX: 265, vary: 50, fast: 3 },
+  home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 320, n: 12, least: 7, s: 0.58, lag: 0.036, /** down to the wallet they go round the symbols: over the arch, along the field's edge */ edge: -190, vary: 120, over: 110, bow: 330, k: 0.95, end: 0.5, born: 0.16, thin: 1, spread: 60, rush: 1.7, sparks: { n: 2, size: 0.34, v: 190 } },
   flock: { pool: 44 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */
   counter: {
     knock: { k: 0.05, s: 0.13, sparks: { n: 1, size: 0.55, v: 230 } }, heat: { tint: 0xffffff, tile: 0xffd98c, kx: 6.8, ky: 2.7, a: 0.6, low: 0.5, inS: 0.25, outS: 0.7, color: 0xff9a2e },
-    last: { punch: 1.34, burst: { a: 0.55, k: 1.9, s: 0.62, turn: 0.5 }, hoop: { from: 0.5, to: 3, s: 0.55 }, streaks: 14, coins: 12, power: 0.62 },
+    last: { punch: 1.34, /** its coins jump out of the plate's two ends */ side: 270, burst: { a: 0.3, k: 1.9, s: 0.62, turn: 0.5 }, hoop: { from: 0.5, to: 3, s: 0.55 }, streaks: 12, coins: 8, power: 0.62 },
   },
   /** the arch's lamps blaze at the blows and go out softly */
   lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9 },

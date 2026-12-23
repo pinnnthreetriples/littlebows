@@ -36,6 +36,8 @@ export class Counter extends Container {
   private heat = 0;
   private knock: number = K.knock.s;
   private last = Infinity;
+  /** what it says is at stake now: it burns so hot, 0..1 */
+  burns = 0;
   private force = 1;
   private dyed = 0;
   private readonly at = { d: 0, f: 0, whole: 0 };
@@ -141,7 +143,7 @@ export class Counter extends Container {
   /** the light on it: what is left of the heat, the blow */
   private shine(dt: number): void {
     const { glow, burst, hoop } = this, L = K.last, H = K.heat;
-    this.heat = this.roll.moving && this.roll.goal > 0 ? lerp(H.low, 1, this.roll.share) : 0;
+    this.heat = this.roll.moving && this.roll.goal > 0 ? lerp(H.low, 1, this.roll.share) : this.burns;
     this.warm = approach(this.warm, this.heat, 1 / (this.heat ? H.inS : H.outS), dt);
     this.last += dt;
     const blow = 1 - clamp01(this.last / L.burst.s), knock = bell(this.knock / K.knock.s), hot = Math.max(this.warm * (1 + knock / 4), blow * this.force);
@@ -213,6 +215,8 @@ export class Counter extends Container {
       }
       digitAt(this.roll.v, i, this.at);
       const { d, f } = this.at;
+      // a cell that shuts takes its needless nought with it
+      if (!s.goal && !d && !f) continue;
       D.put(d, s.x, C.dy - f * C.roll, k, C.digit, -h, h);
       if (f > 0) D.put((d + 1) % SIGN0, s.x, C.dy + (1 - f) * C.roll, k, C.digit, -h, h);
     }

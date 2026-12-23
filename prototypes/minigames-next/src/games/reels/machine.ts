@@ -78,7 +78,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => this.clear(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => this.clear(),
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
@@ -219,7 +219,8 @@ export class Machine {
     else if (counter.value > 0) void counter.to(0, F.clearS, even);
     haptic("spinStart");
     desk.go();
-    this.stage.spin.launch(quick, gap);
+    this.stage.spin.launch(quick, gap, kept);
+    counter.burns = kept ? spinLook.charged.heat : 0;
     this.shown = null;
     const over = wind.start(quick, next);
     reels.forEach((r, i) => r.start(i * gap));
@@ -243,6 +244,7 @@ export class Machine {
     wind.aim(show ? this.strainS(show, quick) : 0);
     await over;
     this.pace = B.calm;
+    counter.burns = 0;
     if (!show) {
       this.busy = false;
       this.left = 0;
@@ -369,7 +371,7 @@ export class Machine {
   }
   /** The beam sets off along the lines, what has not won goes into the dark. When (s) the counter may begin. */
   private lay(show: ReelsPlay): number {
-    const { stage } = this, ready = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell);
+    const { stage } = this, ready = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell, this.quick);
     this.won.clear();
     for (const l of show.lines) for (let c = 0; c < l.n; c++) this.won.add(stage.reels[c].row(l.path[c]));
     this.fade(1, W.duskS);
@@ -408,19 +410,19 @@ export class Machine {
       await this.hold(F.bigHold);
     } else if (free > 0) await this.grow(show.stars, free);
     else {
-      const s = lerp(K.least, K.full, win.share), P = winLook.pour;
+      const quick = this.quick ? K.quick : 1, s = lerp(K.least, K.full, win.share) * quick, P = winLook.pour;
       this.skip = () => {
         counter.hurry();
         stage.flock.rush();
       };
       // the first star is in the counter as it begins to run
-      stage.flock.pour(Math.round(Math.min(P.most, Math.max(P.least, s / P.every)) * win.strength), s, (n) => win.give(n), () => counter.tap());
-      await acts.wait(P.s * P.lead);
+      stage.flock.pour(Math.round(Math.min(P.most, Math.max(P.least, s / P.every)) * win.strength), s, (n) => win.give(n), () => counter.tap(), R.arch.counter, P.endX, 1 / quick);
+      await acts.wait(P.s * P.lead * quick);
       await counter.to(show.stars, s, outQuad);
       haptic("land");
       this.pay(show.stars, R.arch.counter);
       this.cheer(win.strength);
-      await this.hold(K.hold);
+      await this.hold(this.quick ? K.quickHold : K.hold);
     }
     this.pace = B.calm;
   }
@@ -441,12 +443,12 @@ export class Machine {
       flock.rush();
     };
     const whole = tally.count(stars, y, s, outQuad);
-    flock.pour(Math.round(Math.min(P.most, s / P.every) * win.strength), s - P.s * P.lead, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
+    flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s - P.s * P.lead, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
     await whole;
     haptic("big");
     tally.land();
     fly(stage.sparks, winLook.streak, tally.at.x, y, T.last.streaks);
-    win.coins(tally.at.x, y, T.last.coins);
+    win.coins(tally.at.x, y, T.last.coins, T.last.side);
     stage.shake(T.last.jolt, 0);
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
     await this.hold(T.stand);
@@ -462,7 +464,7 @@ export class Machine {
     const { stage } = this, C = winLook.counter.last, A = R.arch.counter;
     stage.counter.finish(k);
     fly(stage.sparks, winLook.streak, A.x, A.y, C.streaks * k);
-    stage.win.coins(A.x, A.y, C.coins * k);
+    stage.win.coins(A.x, A.y, C.coins * k, C.side);
     this.blaze = Math.max(this.blaze, winLook.lamps.last * k);
   }
   /** the win stands for `s` seconds, or until the emerald asks for the next spin */
@@ -505,6 +507,12 @@ export class Machine {
     if (f === "sell") this.h.fate(f);
     this.stage.counter.say([f === "sell" ? "key" : "video", "×", "1"]);
     this.stage.counter.punch();
+    this.fade(0, F.dawn);
+  }
+  /** it is smoke: the counter is empty, and the light comes back under the smoke */
+  private gone(): void {
+    this.stage.counter.set(0);
+    this.fade(0, F.dawn);
   }
   private async video(line: ReelsLine): Promise<void> {
     const { film, desk, reels, wind } = this.stage;
@@ -516,7 +524,6 @@ export class Machine {
     const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), beside, around, this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
-    if (fate === "gone") this.stage.counter.set(0);
     desk.sleep(false);
     this.clear();
     this.pace = B.calm;
@@ -584,7 +591,7 @@ export class Machine {
   }
   private lamps(dt: number): void {
     this.clock += dt * this.pace;
-    this.blaze = Math.max(0, this.blaze - dt * winLook.lamps.fade);
+    this.blaze = Math.max(this.stage.counter.burns ? spinLook.charged.lamps : 0, this.blaze - dt * winLook.lamps.fade);
     const b = this.stage.bulbs, d = this.stage.sale.bulbs;
     this.sigh += dt;
     for (let i = 0; i < b.length; i++) b[i].alpha = Math.min(1, B.base + this.blaze + this.sighs(i) + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
