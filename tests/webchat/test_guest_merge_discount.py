@@ -198,7 +198,7 @@ async def test_won_discounts_and_notice_codes_come_along(
         if had_one:
             assert await personal_discount.grant(uow, TG, now, "scenario")
         guest_id = await _guest(uow, hours_ago=None)
-        # TG played the same game that day: the guest's play row goes, its discount does not.
+        # TG played the same game that day: the guest's play and its discount come all the same.
         await _play(uow, TG, "tg")
         won = await game_discount.grant(uow, await _play(uow, guest_id, "guest"), 30, now)
         notice = await rules.create(uow)

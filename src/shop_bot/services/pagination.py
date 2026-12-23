@@ -17,7 +17,3 @@ def paginate[T](items: list[T], number: int, per_page: int) -> Page[T]:
     number = min(max(number, 1), total)
     start = (number - 1) * per_page
     return Page(items=items[start : start + per_page], number=number, total=total)
-
-
-def wrap_index(index: int, size: int) -> int:
-    return index % size if size else 0

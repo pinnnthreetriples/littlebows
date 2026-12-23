@@ -12,7 +12,7 @@ import { current, initialQuality, settings, startAdaptive } from "./core/quality
 import { app, createApp, onGpuGone } from "./core/app";
 import { untilIdle } from "./core/loop";
 import { atlasStats, setAtlasRes } from "./ui/pixi/atlas";
-import { acquire, fetchAhead, initAssets, onBundleLost } from "./core/assets";
+import { acquire, initAssets, onBundleLost } from "./core/assets";
 import { activeScene, go, lazy, navBusy, onSceneShown, register, root } from "./core/nav";
 import { currentLang, isRtl, pickLang, setLang } from "./services/i18n";
 import { DEMO, dev, setFatalHandler } from "./services/api";
@@ -25,6 +25,7 @@ import { session } from "./services/session";
 import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
+import { fetchTurbo } from "./games/wheel/turboPiece";
 import { startReports } from "./services/errors";
 import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
 
@@ -118,8 +119,8 @@ async function main(): Promise<void> {
     void untilIdle().then(startReports);
     // (the home itself: a resting window of «Сапёр» over it is a rest too, and the room built under it stopped its picture for 0.6 s
     // on a slow phone, 2026-12-22)
-    // (behind the turbo's pictures: the first press needs those, scenes/home.ts `turboCame`)
-    void fetchAhead("turbo").catch(() => undefined).then(() => untilIdle(() => activeScene()?.id === "home" && !navBusy())).then(() => {
+    // (behind the turbo: the first press needs it, scenes/home.ts `turboCame`)
+    void fetchTurbo().catch(() => undefined).then(() => untilIdle(() => activeScene()?.id === "home" && !navBusy())).then(() => {
       for (const s of later) void s.fetch().catch(() => undefined);
       // and the pieces the home opens, with what they are made of
       void import("./screens/atRest").then((m) => m.homeRests(), () => undefined);

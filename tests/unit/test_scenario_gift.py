@@ -8,8 +8,8 @@ import pytest
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.play import play
-from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.services.video_starter import pick_gift
+from tests.limits_off import set_enabled
 from tests.unit.starter_fakes import BUYER, ORDINARY, STARTER, buy, setup
 from tests.unit.starter_game_fakes import NOW, reset_locks
 from tests.unit.test_games_roll import seeded

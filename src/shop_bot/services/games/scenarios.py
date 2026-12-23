@@ -134,11 +134,3 @@ async def finished(uow: Uow, run: NewbieRun, at: datetime, video_link_id: int | 
         run.offer_at = at
     await uow.flush()
     return run.offer_at is not None
-
-
-async def set_enabled(uow: Uow, scenario_id: int, enabled: bool) -> NewbieScenario | None:
-    scenario = await uow.scenarios.scenario(scenario_id)
-    if scenario is not None:
-        scenario.enabled = enabled
-        await uow.flush()
-    return scenario

@@ -134,10 +134,6 @@ def plural(n: int, one: str, few: str, many: str) -> str:
     return many
 
 
-def prizes_word(n: int) -> str:
-    return f"{n} {plural(n, 'приз', 'приза', 'призов')}"
-
-
 async def ask(ctx: Ctx, kind: str, text: str, cancel: str, **payload: object) -> Rendered:
     """Waits for the admin's next message as `kind`; Cancel goes back to the `cancel` screen."""
     await ctx.state.set_state(AdminInput.value)

@@ -19,10 +19,6 @@ class SampleRepo:
     async def get(self, sample_id: int) -> Sample | None:
         return await self.session.get(Sample, sample_id)
 
-    async def any_visible(self) -> bool:
-        found = await self.session.scalar(select(Sample.id).where(Sample.visible.is_(True)))
-        return found is not None
-
     async def count(self) -> int:
         return await self.session.scalar(select(func.count(Sample.id))) or 0
 

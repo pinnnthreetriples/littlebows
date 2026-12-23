@@ -240,7 +240,7 @@ async def play_json(
         raise LookupError(f"play {result.play_id} is gone")
     name, rarity = await prize_of(uow, play)
     user = await uow.users.get(play.user_id)
-    streak_days = await days_of(uow, play.user_id, play.day) if result.gift and play.day else 0
+    streak_days = await days_of(uow, play.user_id, play.day) if result.gift else 0
     body: dict[str, Any] = {
         "play_id": play.id,
         "prize_id": play.prize_id,
