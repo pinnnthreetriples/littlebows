@@ -41,6 +41,28 @@ async def ready_screen(uow: Uow, url: str, days: int, admin: bool = False) -> Re
     return screen
 
 
+async def _send_one(
+    uow: Uow, bot: Bot, url: str, days: int, user_id: int, lang: str | None
+) -> bool:
+    """Tells one player. False when Telegram asked to slow down: stop for this tick."""
+    await uow.wallet.mark_withdraw_notified(user_id)  # once per window, whatever happens
+    await uow.commit()
+    with using(lang or BASE):
+        screen = await ready_screen(uow, url, days)
+    try:
+        await send_screen(bot, user_id, screen)
+    except RetryLater as error:
+        await uow.wallet.mark_withdraw_notified(user_id, notified=False)  # the next tick
+        await uow.commit()
+        await asyncio.sleep(min(error.retry_after, 30))
+        return False
+    except Unreachable:
+        await uow.users.mark_blocked([user_id])
+    except MessengerError as error:
+        logger.info("Withdrawal notice to %s not sent: %s", user_id, error)
+    return True
+
+
 async def send_notices(uow: Uow, bot: Bot, config: Settings) -> int:
     """Sends the messages that are due now; returns how many players were handled."""
     url = await new_game.games_url(uow, config.webapp_url)
@@ -49,20 +71,11 @@ async def send_notices(uow: Uow, bot: Bot, config: Settings) -> int:
     days, least = await limits(uow)
     due = await uow.wallet.withdraw_ready(utc_now() - timedelta(days=days), least, NOTICES_PER_TICK)
     for user_id, lang in due:
-        await uow.wallet.mark_withdraw_notified(user_id)  # once per window, whatever happens
-        await uow.commit()
-        with using(lang or BASE):
-            screen = await ready_screen(uow, url, days)
         try:
-            await send_screen(bot, user_id, screen)
-        except RetryLater as error:
-            await uow.wallet.mark_withdraw_notified(user_id, notified=False)  # the next tick
-            await uow.commit()
-            await asyncio.sleep(min(error.retry_after, 30))
-            return 0
-        except Unreachable:
-            await uow.users.mark_blocked([user_id])
-        except MessengerError as error:
-            logger.info("Withdrawal notice to %s not sent: %s", user_id, error)
+            if not await _send_one(uow, bot, url, days, user_id, lang):
+                return 0
+        except Exception:  # one broken notice never stops the others
+            logger.exception("Withdrawal notice to %s failed", user_id)
+            await uow.rollback()
         await asyncio.sleep(SEND_DELAY)
     return len(due)

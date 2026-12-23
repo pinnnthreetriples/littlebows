@@ -81,17 +81,54 @@ def test_commit_and_bare_push_on_main_are_blocked(on_branch) -> None:
     assert guard.blocked("git status && git push origin")
 
 
-def test_merge_waits_for_green_checks(monkeypatch: pytest.MonkeyPatch, on_branch) -> None:
+class Checks:
+    """What `gh pr checks --json bucket` prints for checks in these buckets."""
+
+    def __init__(self, *buckets: str) -> None:
+        self.stdout = json.dumps([{"bucket": bucket} for bucket in buckets])
+
+
+@pytest.mark.parametrize(
+    ("buckets", "merges"),
+    [
+        (["pass", "skipping"], True),
+        (["pass", "pending"], False),
+        (["pass", "fail"], False),
+        (["pass", "cancel", "skipping"], False),  # stopped by its time limit: gh itself exits 0
+        ([], False),
+    ],
+)
+def test_merge_waits_for_green_checks(
+    buckets: list[str], merges: bool, monkeypatch: pytest.MonkeyPatch, on_branch
+) -> None:
     on_branch("feature/x")
-    codes = iter([8, 0])
+    monkeypatch.setattr(guard.subprocess, "run", lambda *a, **k: Checks(*buckets))
+    assert (guard.blocked("gh pr merge 7 --squash") is None) == merges
 
-    class Done:
-        def __init__(self) -> None:
-            self.returncode = next(codes)
 
-    monkeypatch.setattr(guard.subprocess, "run", lambda *a, **k: Done())
-    assert guard.blocked("gh pr merge 7 --squash")
-    assert guard.blocked("gh pr merge 7 --squash") is None
+def test_merge_without_an_answer_about_the_checks_is_blocked(
+    monkeypatch: pytest.MonkeyPatch, on_branch
+) -> None:
+    on_branch("feature/x")
+    silent = Checks()
+    silent.stdout = ""  # gh failed: no such pull request, no network, or «$n» instead of a number
+    monkeypatch.setattr(guard.subprocess, "run", lambda *a, **k: silent)
+    assert guard.blocked("gh pr merge $n --merge")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "if gh pr checks 7; then gh pr merge 7 --admin; fi",
+        "for n in 7 8; do gh pr merge 7 --admin; done",
+        "(gh pr merge 7 --admin)",
+        "true || { git push origin main; }",
+        "if ! git push origin main; then echo no; fi",
+    ],
+)
+def test_a_command_inside_a_loop_or_a_condition_is_seen(command: str, on_branch) -> None:
+    on_branch("feature/x")
+    assert guard.blocked(command)
 
 
 @pytest.mark.parametrize(("branch", "blocked"), [("main", True), ("fix/x", False)])
@@ -133,10 +170,8 @@ def test_merge_in_another_repository_checks_that_repository(
 ) -> None:
     on_branch("feature/x")
     asked: list[list[str]] = []
-
-    class Done:
-        returncode = 0
-
-    monkeypatch.setattr(guard.subprocess, "run", lambda cmd, **k: asked.append(cmd) or Done())
+    monkeypatch.setattr(
+        guard.subprocess, "run", lambda cmd, **k: asked.append(cmd) or Checks("pass")
+    )
     assert guard.blocked("gh pr merge 27 --repo me/shopbot --squash") is None
-    assert asked == [["gh", "pr", "checks", "27", "--repo", "me/shopbot"]]
+    assert asked == [["gh", "pr", "checks", "27", "--repo", "me/shopbot", "--json", "bucket"]]

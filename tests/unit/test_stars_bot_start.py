@@ -54,7 +54,7 @@ async def test_one_failed_start_does_not_leave_the_shop_without_stars(
     sessionmaker: async_sessionmaker,
 ) -> None:
     shop, session = recording_bot(), Flaky(failures=1)
-    stars = main.build_stars(CONFIG, sessionmaker, shop)
+    stars = main.build_stars(CONFIG, sessionmaker, sessionmaker, shop)
     await stars.attach(Bot(STARS_TOKEN, session=session))
     await _until(lambda: session.polled > 0)
     assert stars.listening
@@ -66,7 +66,7 @@ async def test_a_long_silence_is_told_to_the_admins_once_and_so_is_its_end(
     sessionmaker: async_sessionmaker,
 ) -> None:
     shop, session = recording_bot(), Flaky(failures=10_000)
-    stars = main.build_stars(CONFIG, sessionmaker, shop)
+    stars = main.build_stars(CONFIG, sessionmaker, sessionmaker, shop)
     await stars.attach(Bot(STARS_TOKEN, session=session))
     await _until(lambda: len(sent(shop, ADMIN_ID)) > 0)
     tries = session.failures
@@ -83,7 +83,7 @@ async def test_a_long_silence_is_told_to_the_admins_once_and_so_is_its_end(
 
 async def test_closing_the_shop_stops_the_tries(sessionmaker: async_sessionmaker) -> None:
     session = Flaky(failures=10_000)
-    stars = main.build_stars(CONFIG, sessionmaker, recording_bot())
+    stars = main.build_stars(CONFIG, sessionmaker, sessionmaker, recording_bot())
     await stars.attach(Bot(STARS_TOKEN, session=session))
     await _until(lambda: session.failures < 10_000)
     await stars.close()
@@ -95,4 +95,4 @@ async def test_closing_the_shop_stops_the_tries(sessionmaker: async_sessionmaker
 async def test_a_shop_without_a_stars_bot_has_nothing_to_listen_to(
     sessionmaker: async_sessionmaker,
 ) -> None:
-    assert main.build_stars(CONFIG, sessionmaker, recording_bot()).listening
+    assert main.build_stars(CONFIG, sessionmaker, sessionmaker, recording_bot()).listening

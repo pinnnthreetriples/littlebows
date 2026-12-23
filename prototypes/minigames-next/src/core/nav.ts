@@ -292,6 +292,34 @@ export async function go(id: string, params?: unknown, show?: Show): Promise<voi
   }
 }
 
+/** Straight to a scene from any other one (the owner's list of screens): the history becomes the first scene and it. False:
+ *  a scene is changing, or there is no first scene to come back to. */
+export async function jump(id: string, params?: unknown): Promise<boolean> {
+  const s = scenes.get(id), first = stack[0];
+  if (!s || busy || !first) return false;
+  busy = true;
+  try {
+    stack.length = 1;
+    if (id !== first.id) stack.push({ kind: "scene", id, close: () => void backTo(first.id) });
+    syncBrowser();
+    syncBack();
+    if (s !== active) await swap(s, params);
+  } finally {
+    busy = false;
+    takePending();
+  }
+  return true;
+}
+
+/** Closes an open window by its id, also under others that stand over it. */
+export function shut(id: string): boolean {
+  const e = stack.find((x) => x.id === id && x.kind !== "scene");
+  if (!e) return false;
+  popOverlay(id);
+  e.close();
+  return true;
+}
+
 /** Replaces the whole history with one scene (the start, a reset). */
 export async function root(id: string, params?: unknown): Promise<void> {
   const s = scenes.get(id);

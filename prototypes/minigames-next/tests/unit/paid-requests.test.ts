@@ -158,3 +158,58 @@ describe("a deck's sale", () => {
     expect(game.getWallet().keys).toBe(2);
   });
 });
+
+describe("the owner's mode switched on in the middle of a paid play", () => {
+  const owner = async (): Promise<void> => {
+    answers["/api/state"] = [{ body: { ...stateOf(), admin: true } }];
+    await game.load();
+  };
+
+  it("waits for its answer through the repeats, sends the play no more often, and takes the answer first", async () => {
+    await owner();
+    vi.useFakeTimers();
+    answers["/api/play"] = [{ status: 503 }, { status: 503 }, { body: playOf(7, 75) }];
+    const played = game.askPlay(1, 1);
+    const on = game.setPractice(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(game.inPractice(), "the play is not answered yet").toBe(false);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect((await played).play?.play_id).toBe(7);
+    await on;
+    expect(game.inPractice()).toBe(true);
+    expect(game.getWallet().stars).toBe(75);
+    const ids = plays().map((b) => b.request_id);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  it("does not hang on a server that never answers, and the lost play is asked again as it was", async () => {
+    await owner();
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", (url: string, init: { body?: string; signal: AbortSignal }) => (url.endsWith("/api/play")
+      ? (void fakeFetch(url, init), new Promise((_, no) => init.signal.addEventListener("abort", () => no(new Error("aborted")))))
+      : fakeFetch(url, init)));
+    const lost = expect(game.askPlay(1, 1)).rejects.toMatchObject({ code: "network" });
+    const on = game.setPractice(true);
+    await vi.advanceTimersByTimeAsync(36_000);
+    await lost;
+    await on;
+    expect(game.inPractice()).toBe(true);
+    const sentTimes = plays().length;
+    await game.askPlay(1, 1);
+    expect(plays(), "a made-up play is not sent").toHaveLength(sentTimes);
+    await game.setPractice(false);
+    vi.stubGlobal("fetch", fakeFetch);
+    answers["/api/play"] = [{ body: playOf(7, 75) }];
+    await game.askPlay(1, 1);
+    expect(new Set(plays().map((b) => b.request_id)).size, "one play however often it was sent").toBe(1);
+  });
+
+  it("is refused to a player", async () => {
+    await game.setPractice(true);
+    await game.setPretend({ stars: 999 } as never);
+    expect(game.inPractice()).toBe(false);
+    expect(game.getWallet().stars).toBe(100);
+    expect(sent.some((x) => x.path.startsWith("/api/admin/"))).toBe(false);
+  });
+});

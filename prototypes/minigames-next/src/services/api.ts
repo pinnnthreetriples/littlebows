@@ -44,7 +44,27 @@ export type Fatal = "off" | "auth";
 let onFatal: ((kind: Fatal) => void) | null = null;
 export const setFatalHandler = (fn: (kind: Fatal) => void): void => void (onFatal = fn);
 
-export async function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
+/** What the server was asked to change and has not answered yet, a paid action with its repeats. */
+const writing = new Set<Promise<unknown>>();
+function written<T>(p: Promise<T>): Promise<T> {
+  const end = (): void => void writing.delete(p);
+  writing.add(p);
+  p.then(end, end);
+  return p;
+}
+/** All of it is answered, and the page has taken the answers. */
+export async function writesDone(): Promise<void> {
+  while (writing.size) {
+    await Promise.allSettled(writing);
+    await new Promise((r) => setTimeout(r));
+  }
+}
+
+export function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
+  const p = ask<T>(path, body, method);
+  return (method ?? (body === undefined ? "GET" : "POST")) === "GET" ? p : written(p);
+}
+async function ask<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 10_000);
   try {
@@ -116,7 +136,7 @@ export function wording(e: unknown): string {
 /** A paid action: the SAME body is sent again after ~1.5 s and ~3.5 s while there is no answer (or 502/503/504);
  * any other answer of the server is final. */
 export function once<T>(path: string, body: unknown): Promise<T> {
-  return withRetry(() => call<T>(path, body), isRetryable);
+  return written(withRetry(() => call<T>(path, body), isRetryable));
 }
 
 export const requestId = (): string =>
