@@ -120,8 +120,8 @@ export class Wind {
       s.blendMode = "add";
       return s;
     });
-    h.lights.addChild(...this.streaks);
     this.fx = new WindFx(h, this.words);
+    this.fx.under.addChild(...this.streaks);
     this.words.eventMode = "none";
     this.zone.eventMode = "none";
     this.zone.on("pointerdown", (e) => {
@@ -244,11 +244,12 @@ export class Wind {
     this.level = Math.min(W.full, this.level + W.perLamp);
     const now = Math.floor(this.level);
     if (now === was) return;
-    const pair = PAIRS[now - 1];
-    this.fx.lamps(pair[0], pair[1]);
     if (this.wound) return;
-    const at = (W.stages as readonly number[]).indexOf(now);
-    if (at >= 0 && this.seen <= at) this.stage(at);
+    const at = (W.stages as readonly number[]).indexOf(now), pair = PAIRS[now - 1];
+    if (at >= 0 && this.seen <= at) {
+      this.stage(at);
+      this.fx.lamps(pair[0], pair[1]);
+    }
     if (now === W.full) this.top();
   }
   private stage(i: number): void {
@@ -305,7 +306,10 @@ export class Wind {
     const H = windLook.heat, share = this.level / W.full;
     this.fx.step(dt, share, !this.on || this.quick || this.locked ? 0 : this.wound ? H.wound : H.rest + (H.top - H.rest) * share);
     // the console's gear takes the turn of the clockwork that fell into it
-    if (this.fx.landed) this.gear += windLook.dive.turn;
+    if (!this.fx.landed) return;
+    this.gear += windLook.dive.turn;
+    // and the reels leap once more before the first of them brakes
+    if (this.full && this.on) this.v += W.hit.leap;
   }
   private turn(dt: number): void {
     this.t += dt;

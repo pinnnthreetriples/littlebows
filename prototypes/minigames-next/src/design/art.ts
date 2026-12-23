@@ -365,9 +365,10 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_pt_rim: a("rl_pt_rim.png", "reels", 80, GEARS), rl_pt_side: a("rl_pt_side.png", "reels", 60, GEARS), rl_pt_band: a("rl_pt_band.png", "reels", 75, GEARS), rl_pt_ring1: a("rl_pt_ring1.png", "reels", 75, GEARS), rl_pt_hub: a("rl_pt_hub.png", "reels", 64, GEARS),
   rl_pt_crown: a("rl_pt_crown.png", "reels", 36, GEARS), rl_pt_screw: a("rl_pt_screw.png", "reels", 22, GEARS), rl_pt_dial: a("rl_pt_dial.png", "reels", 170, GEARS), rl_pt_blade: a("rl_pt_blade.png", "reels", 90, GEARS),
   rl_wd_dial: a("rl_wd_dial.png", "reels", 240, GEARS), rl_wd_gear: a("rl_wd_gear.png", "reels", 160, GEARS), // of «Лови шестерёнки»: white enamel, honey stones
-  // the clockwork of «Тапай, заводи» in its parts (tools/make-clockwork.py): the plate, a quarter of the dial, the gears, the spring, the pawl, the stone, the key, a screw
-  rl_wd_plate: a("rl_wd_plate.png", "reels", 230, GEARS), rl_wd_quarter: a("rl_wd_quarter.png", "reels", 180, GEARS), rl_wd_cog: a("rl_wd_cog.png", "reels", 164, GEARS), rl_wd_pinion: a("rl_wd_pinion.png", "reels", 73, GEARS), rl_wd_wheel: a("rl_wd_wheel.png", "reels", 91, GEARS),
-  rl_wd_spring: a("rl_wd_spring.png", "reels", 102, GEARS), rl_wd_pawl: a("rl_wd_pawl.png", "reels", 66, GEARS), rl_wd_stone: a("rl_wd_stone.png", "reels", 72, GEARS), rl_wd_key: a("rl_wd_key.png", "reels", 124, GEARS), rl_wd_screw: a("rl_wd_screw.png", "reels", 22, GEARS),
+  // the clockwork of «Тапай, заводи» in its parts (tools/make-clockwork.py): the plate, a quarter of the dial, the gears, the spring, the pawl, the stone, the key and its shank, a screw
+  rl_wd_plate: a("rl_wd_plate.png", "reels", 230, GEARS), rl_wd_quarter: a("rl_wd_quarter.png", "reels", 180, GEARS), rl_wd_cog: a("rl_wd_cog.png", "reels", 164, GEARS), rl_wd_pinion: a("rl_wd_pinion.png", "reels", 61, GEARS), rl_wd_wheel: a("rl_wd_wheel.png", "reels", 67, GEARS),
+  rl_wd_spring: a("rl_wd_spring.png", "reels", 102, GEARS), rl_wd_pawl: a("rl_wd_pawl.png", "reels", 66, GEARS), rl_wd_stone: a("rl_wd_stone.png", "reels", 72, GEARS), rl_wd_key: a("rl_wd_key.png", "reels", 128, GEARS), rl_wd_shank: a("rl_wd_shank.png", "reels", 28, GEARS), rl_wd_screw: a("rl_wd_screw.png", "reels", 22, GEARS),
+  rl_wd_lamp: a("rl_wd_lamp.png", "reels", 16, GEARS), rl_wd_chip: a("rl_wd_chip.png", "reels", 12, GEARS), // a lamp of its gauge, a chip of brass off its seams
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 
