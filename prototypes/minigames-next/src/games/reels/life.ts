@@ -20,7 +20,7 @@ import type { Wind } from "./wind";
 
 const R = reelsLook, L = lifeLook, D = R.console, ROWS = 4, PLACES = ROWS * ROWS;
 interface Star { s: Sprite; t: number; size: number; turn: number }
-interface Mote { s: Sprite; x: number; at: number; fall: number; phase: number }
+interface Mote { s: Sprite; /** a small star, not dust */ spark: boolean; size: number; x: number; at: number; fall: number; phase: number }
 
 interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; desk: Desk; wind: Wind; birds: Bird[]; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
 
@@ -72,10 +72,10 @@ export class Life {
       s.tint = theme.haze.tints[i];
       return s;
     });
-    this.motes = Array.from({ length: scaled(M.n) }, () => {
-      const s = spr("rl_glow", 0, 0, lerp(M.sizeMin, M.sizeMax, Math.random()));
-      s.tint = theme.mote.tint;
-      return { s, x: Math.random() * R.stage.w, at: Math.random(), fall: 1 / lerp(M.sMin, M.sMax, Math.random()), phase: Math.random() * TAU };
+    this.motes = Array.from({ length: scaled(M.n) }, (_, i) => {
+      const spark = i % M.spark.each === 0, K = spark ? M.spark : M, size = lerp(K.sizeMin, K.sizeMax, Math.random()), s = spr(spark ? "rl_twinkle" : "rl_glow", 0, 0, size);
+      s.tint = spark ? M.spark.tint : theme.mote.tint;
+      return { s, spark, size, x: Math.random() * R.stage.w, at: Math.random(), fall: 1 / lerp(M.sMin, M.sMax, Math.random()), phase: Math.random() * TAU };
     });
     this.air.addChild(...this.beams, ...this.motes.map((m) => m.s));
     this.stars = Array.from({ length: T.n }, () => {
@@ -196,7 +196,13 @@ export class Life {
       const m = this.motes[i];
       m.at = (m.at + dt * m.fall) % 1;
       m.s.position.set(m.x + M.drift * Math.sin(this.clock * M.driftHz + m.phase), this.top + (M.from + M.fall * m.at) * this.tall);
-      m.s.alpha = theme.mote.a * bell(m.at) * (0.5 + 0.5 * Math.sin(this.clock * M.blink + m.phase));
+      const lit = 0.5 + 0.5 * Math.sin(this.clock * M.blink + m.phase);
+      if (m.spark) {
+        const k = bell(m.at) * lit ** M.spark.sharp;
+        m.s.alpha = M.spark.a * k;
+        m.s.scale.set(m.size * k);
+        m.s.rotation = M.spark.turn * Math.sin(this.clock * M.blink + m.phase);
+      } else m.s.alpha = theme.mote.a * bell(m.at) * lit;
     }
   }
   /** the light runs over the arch, the symbols, the emerald */
