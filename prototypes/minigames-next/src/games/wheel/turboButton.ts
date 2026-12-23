@@ -12,7 +12,8 @@ import { turboLook } from "../../design/parts/turbo";
 import { uiLook } from "../../design/parts/ui";
 import { smooth } from "../../ui/pixi/smooth";
 import { Sticker, type StickerOpts } from "../../ui/pixi/sticker";
-import { glow as glowTex, repaint } from "../../fx/textures";
+import { repaint } from "../../fx/repaint";
+import { glow as glowTex } from "../../fx/textures";
 import { settings } from "../../core/quality";
 import type { ArtName } from "../../design/art";
 
