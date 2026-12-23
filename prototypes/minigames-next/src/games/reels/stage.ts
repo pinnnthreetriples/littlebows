@@ -39,7 +39,7 @@ export interface StageHost {
   lamps: (k: number) => void;
   /** the velvet of the discount is shut over the reels for the last time */
   hidden: () => void;
-  /** a tap on the big win */
+  /** a tap on the reels, or on the big win over them, while a win is shown */
   hurry: () => void;
   /** the won video, or the key it was sold for, has flown into the counter */
   landed: (f: "keep" | "sell") => void;
@@ -119,7 +119,7 @@ export class Stage {
     this.birds = Array.from({ length: R.bird.most }, () => new Bird());
     this.spare = [...this.birds];
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
-      this.thud(i);
+      this.spin.blow(i);
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
@@ -142,7 +142,7 @@ export class Stage {
     lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights,
-      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense,
+      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hurry: on.hurry,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
@@ -153,7 +153,14 @@ export class Stage {
     this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
     this.gears = new Catch({
       sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y),
-      turn: (by) => void (this.wind.gear += by), gem: () => this.desk.go(),
+      turn: (by) => void (this.wind.gear += by),
+      // the light leaves the emerald and the console sleeps under the gears; their sum strikes it awake
+      gem: () => {
+        const { desk } = this;
+        if (desk.dusk) desk.wake();
+        else desk.doze(1);
+        desk.go();
+      },
     });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
@@ -240,11 +247,7 @@ export class Stage {
   }
   /** where the wallet's star stands */
   get wallet(): { x: number; y: number } {
-    const [x, y] = R.console.icons.star, k = R.console.k;
+    const { x, y } = this.desk.icons.star, k = R.console.k;
     return { x: x * k, y: this.deskY + y * k };
-  }
-  private thud(i: number): void {
-    haptic(i === ROWS - 1 ? "land" : "press");
-    this.spin.blow(i);
   }
 }
