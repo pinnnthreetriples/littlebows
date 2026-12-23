@@ -18,9 +18,9 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
     brakeS: 0.17, /** each reel harder than the one before */ strike: [0.33, 0.38, 0.43, 0.52], spring: { w: 38, damp: 17, s: [0.22, 0.22, 0.24, 0.28] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, stretch: 0.92, reach: 46, thin: 0.1, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    smear: { from: 11, to: 22, stretch: 0.78, reach: 40, thin: 0.1, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
     /** what the smear leaves over itself: how far up (cells), how strong, how much longer, how wide */
-    trail: { up: 0.4, a: 0.55, long: 1.2, wide: 0.94 },
+    trail: { up: 0.4, a: 0.5, long: 1.2, wide: 0.94 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
     dent: { x: 0.065, y: 0.12, foot: 0.36, w: 32, damp: 12, /** as deep as this at so many cells a s, at most `most` times it */ at: 12, most: 1.25 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
@@ -41,7 +41,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
   rush: { n: 7, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.3, gold: 0.42, from: 13, to: 26, edge: 30, up: 220 },
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
-  dusk: { a: 0.7 },
+  dusk: { a: 0.76 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
   charged: { heat: 1, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
     /** embers that rise off the counter's plate while the reels run: s between two, half of the plate, how they fly */
