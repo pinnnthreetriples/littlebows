@@ -72,10 +72,6 @@ def parse_post(url: str) -> tuple[int | str, int] | None:
     return None
 
 
-def is_channel_post(url: str) -> bool:
-    return parse_post(url) is not None
-
-
 def is_telegram_url(url: str) -> bool:
     """Recognize Telegram addresses even when they are not supported video post URLs."""
     try:
@@ -105,12 +101,6 @@ def extract_ranges(text: str) -> tuple[list[str], str]:
 
     remaining = RANGE_PATTERN.sub(_replace, text)
     return expanded, remaining
-
-
-def expand_ranges(text: str) -> list[str]:
-    """Expands range specifications like `https://t.me/c/123/ 1-50` into full URLs."""
-    urls, _ = extract_ranges(text)
-    return urls
 
 
 def is_channel_video(message: Message) -> bool:

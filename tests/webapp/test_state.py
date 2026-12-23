@@ -5,6 +5,7 @@ import pytest
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.games import GameTier
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.new_game import SWITCH
@@ -146,7 +147,7 @@ async def test_only_the_pool_is_offered_and_prizes_beyond_the_archive_are_hidden
     assert [p["videos"] for p in prizes] == [1, 2]  # 40 videos are more than the archive holds
     assert [round(p["chance"], 4) for p in prizes] == [0.75, 0.25]
     async with sessionmaker() as session:
-        await Uow(session).games.update_tier(tier_id, enabled=False)
+        (await session.get_one(GameTier, tier_id)).enabled = False
         await session.commit()
     assert all(g["tiers"] == [] for g in (await _state(web))["games"])  # the pool is off
 

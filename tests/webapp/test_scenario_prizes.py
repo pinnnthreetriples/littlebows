@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor
-from shop_bot.services.games.scenarios import set_enabled
+from tests.limits_off import set_enabled
 from tests.webapp.conftest import ADMIN, auth
 
 

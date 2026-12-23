@@ -12,7 +12,6 @@ from shop_bot.repos.span import others
 # Every game draws from one prize pool: this game's first tier (`GameRepo.tiers`). The other
 # games' own tiers stay in the database for the history of their old plays, unused.
 POOL_GAME = "wheel"
-TIER_FIELDS = ("title", "enabled", "level")
 PRIZE_FIELDS = (
     "videos_count",
     "tries_count",
@@ -142,13 +141,6 @@ class GameRepo:
         if game is None:
             raise LookupError(f"no {POOL_GAME} game to keep the prizes")
         return await self.add_tier(game.id, "Призы")
-
-    async def update_tier(self, tier_id: int, **values: object) -> None:
-        values = {k: v for k, v in values.items() if k in TIER_FIELDS}
-        if values:
-            await self.session.execute(
-                update(GameTier).where(GameTier.id == tier_id).values(**values)
-            )
 
     async def add_prize(
         self,
