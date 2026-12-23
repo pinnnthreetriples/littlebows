@@ -59,7 +59,8 @@ async def test_a_failed_insert_is_logged_and_leaves_the_transaction_usable(
     caplog.set_level(logging.WARNING)
     async with sessionmaker() as session:
         uow = Uow(session)
-        await uow.settings.set("probe", "1")  # a write of the caller, pending in the transaction
+        # a write of the caller, pending in the transaction
+        await uow.settings.set("video_min", "7")
         real = session.execute
 
         async def locked(stmt: Any, *args: Any, **kwargs: Any) -> Any:
@@ -73,7 +74,7 @@ async def test_a_failed_insert_is_logged_and_leaves_the_transaction_usable(
         await uow.commit()
     assert "Could not record the visit" in caplog.text
     async with sessionmaker() as session:
-        assert await Uow(session).settings.get("probe", fresh=True) == "1"
+        assert await Uow(session).settings.get("video_min", fresh=True) == "7"
     assert await _rows(sessionmaker) == []
 
 

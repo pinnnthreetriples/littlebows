@@ -5,12 +5,11 @@ from aiogram.types import Message
 from shop_bot.handlers.admin.common import (
     AdminInput,
     adm,
-    finish_input,
     on_input,
     panel,
     section,
 )
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import PLAIN, cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb, NoopCb

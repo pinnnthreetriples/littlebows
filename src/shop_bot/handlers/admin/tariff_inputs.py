@@ -5,7 +5,7 @@ from typing import Any
 from aiogram.types import Message
 
 from shop_bot.db.models.tariffs import FullAccessTariff
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.game_ask import parse_price
 from shop_bot.handlers.admin.tariff_ask import (
     CLEAR,
@@ -15,7 +15,7 @@ from shop_bot.handlers.admin.tariff_ask import (
     parse_url,
 )
 from shop_bot.handlers.admin.tariffs import card_panel, get_tariff
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.services import admin_journal
 from shop_bot.services.entities import dump_entities

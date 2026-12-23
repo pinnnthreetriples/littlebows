@@ -216,9 +216,9 @@ def _settle_wallet(guest: User, user: User) -> None:
 async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     """Moves the guest's account into `user_id`'s: purchases, prizes, history, and the tries as
     `_settle_tries` says. Where both have a row of something one per user, the Telegram account's
-    stays. NOTHING when there is no such guest (or it is already merged), and into itself or
-    another guest: that would only delete the guest's account. FULL when the account took
-    MAX_GUESTS guests already.
+    stays, but never over a paid premium copy (`settle_guest`). NOTHING when there is no such guest
+    (or it is already merged), and into itself or another guest: that would only delete the
+    guest's account. FULL when the account took MAX_GUESTS guests already.
 
     The bot runs updates at once, so links opened together (several guests into one account, one
     guest into two accounts) race: the account's lock is taken first, everything is read after
@@ -247,6 +247,8 @@ async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     uow.session.expunge(guest)
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))
     await move_codes(uow, guest_id, user_id)
+    await uow.premium.settle_guest(guest_id, user_id)
+    await uow.game_streak.give_up_days(guest_id, user_id)
     await _move_all(uow.session, guest_id, user_id)
     await uow.session.execute(delete(User).where(User.id == guest_id))
     return Merged.MOVED

@@ -20,6 +20,7 @@ from shop_bot.services.games import editor, reminder
 from shop_bot.services.games.reminder import send_reminders
 from tests.handlers.harness import TEST_TOKEN, RecordingSession
 from tests.handlers.harness_calls import as_plain
+from tests.stored_setting import stored
 
 DAY_ONE = datetime(2026, 11, 6, 11, 5)  # the default hour is 11:00 shop time
 DAY_TWO = datetime(2026, 11, 7, 11, 5)
@@ -237,7 +238,7 @@ async def test_the_hour_is_0_to_23(uow: Uow, hour: int) -> None:
 
 
 async def test_a_broken_stored_hour_reads_as_the_default(uow: Uow) -> None:
-    await uow.settings.set("luck_reminder_hour", "99")
+    await stored(uow, "luck_reminder_hour", "99")
     assert await reminder.reminder_hour(uow) == 11
 
 

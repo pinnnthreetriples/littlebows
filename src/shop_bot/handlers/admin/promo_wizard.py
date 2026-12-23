@@ -11,7 +11,7 @@ from typing import Any
 from aiogram.types import Message
 
 from shop_bot.db.models.shop import PromoCode
-from shop_bot.handlers.admin.common import AdminInput, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import AdminInput, on_input, panel, section
 from shop_bot.handlers.admin.promo_steps import (
     ASKS,
     FIELD_OF,
@@ -23,7 +23,7 @@ from shop_bot.handlers.admin.promo_steps import (
 )
 from shop_bot.handlers.admin.promo_text import Terms, field_text, terms_lines
 from shop_bot.handlers.admin.promos import card_panel, main_panel, promo_cb, wizard_cb
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb

@@ -108,10 +108,13 @@ async def give(uow: Uow, play: GamePlay, gift: Gift, now: datetime) -> None:
         await grant(uow, play, gift.amount, now, prize=False)
 
 
-async def days_of(uow: Uow, user_id: int, day: str) -> int:
-    """The streak a free play on `day` (recorded already) made."""
-    days = [d for d in await uow.game_streak.free_days(user_id) if d <= day]
-    return length_on(days, day)
+async def days_of(uow: Uow, user_id: int, day: str | None) -> int:
+    """The streak a free play on `day` (recorded already) made. None: a guest's play that gave its
+    day up to the account's own (web_guests.py). The page shows it only while it is fresh, so its
+    day is the last one the account played."""
+    days = await uow.game_streak.free_days(user_id)
+    day = day or next(iter(days), None)
+    return length_on([d for d in days if d <= day], day) if day else 0
 
 
 @dataclass(frozen=True)
