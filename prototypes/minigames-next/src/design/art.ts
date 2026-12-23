@@ -361,6 +361,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS), rl_ct_rim: a("rl_ct_rim.png", "reels", 100, GEARS),
   rl_ct_plus: a("rl_ct_plus.png", "reels", 76, GEARS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),
   rl_ct_w0: a("rl_ct_w0.png", "reels", 237, GEARS), rl_ct_h0: a("rl_ct_h0.png", "reels", 45, GEARS), rl_ct_w1: a("rl_ct_w1.png", "reels", 365, GEARS), rl_ct_h1: a("rl_ct_h1.png", "reels", 45, GEARS), rl_ct_w2: a("rl_ct_w2.png", "reels", 362, GEARS), rl_ct_h2: a("rl_ct_h2.png", "reels", 45, GEARS), rl_ct_w3: a("rl_ct_w3.png", "reels", 325, GEARS), rl_ct_h3: a("rl_ct_h3.png", "reels", 45, GEARS), rl_ct_w4: a("rl_ct_w4.png", "reels", 358, GEARS), rl_ct_h4: a("rl_ct_h4.png", "reels", 45, GEARS), rl_ct_w5: a("rl_ct_w5.png", "reels", 365, GEARS), rl_ct_h5: a("rl_ct_h5.png", "reels", 45, GEARS), // its words on the stage, the light in their shape (tools/make-gears.py)
+  // the clockwork in pieces (tools/make-parts.py): quarters of the toothed rim, of its side and of the dial, the enamel, the stone, the crown, a screw, a leaf of the shutter
+  rl_pt_rim: a("rl_pt_rim.png", "reels", 80, GEARS), rl_pt_side: a("rl_pt_side.png", "reels", 60, GEARS), rl_pt_band: a("rl_pt_band.png", "reels", 75, GEARS), rl_pt_ring1: a("rl_pt_ring1.png", "reels", 75, GEARS), rl_pt_hub: a("rl_pt_hub.png", "reels", 64, GEARS),
+  rl_pt_crown: a("rl_pt_crown.png", "reels", 36, GEARS), rl_pt_screw: a("rl_pt_screw.png", "reels", 22, GEARS), rl_pt_dial: a("rl_pt_dial.png", "reels", 170, GEARS), rl_pt_blade: a("rl_pt_blade.png", "reels", 90, GEARS),
   rl_wd_dial: a("rl_wd_dial.png", "reels", 240, GEARS), rl_wd_gear: a("rl_wd_gear.png", "reels", 160, GEARS), // the clockwork of «Тапай, заводи»: white enamel, honey stones
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
