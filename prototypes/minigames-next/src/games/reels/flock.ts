@@ -63,20 +63,22 @@ export class Flock extends Container {
       const down = toY > y;
       o.x0 = x + (Math.random() - 0.5) * 2 * H.spread - (down ? H.aside : 0);
       o.y0 = y;
+      o.k *= lerp(1 - H.differ, 1 + H.differ, Math.random());
       o.x1 = toX;
       o.y1 = toY;
       o.mx = down ? H.edge + H.vary * Math.random() : lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
-      o.my = down ? y - H.over * Math.random() : lerp(y, toY, 0.5) - H.bow / 2;
+      o.my = down ? y + H.under * Math.random() : lerp(y, toY, 0.5) - H.bow / 2;
     }
   }
-  /** `n` of them leave the winners over `s` seconds; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so far from its middle, on either side; `quick`: how much sooner */
+  /** `n` of them leave the winners; the last one is there in `s` seconds, with the last number of the sum; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so far from its middle, on either side; `quick`: how much sooner */
   pour(n: number, s: number, from: (n: number) => Point, came: () => void, to: Point = C, spread: number = P.endX, quick = 1): void {
     this.from = from;
     this.to = to;
     this.spread = spread;
     this.came = came;
     this.fast = quick;
-    for (let i = 0; i < n; i++) this.take("pour", (-i * s * quick) / n, i, i % 2 === 1);
+    const all = Math.max(P.leaveS, s * quick - P.s);
+    for (let i = 0; i < n; i++) this.take("pour", (-i * all) / n, i, i % 2 === 1);
   }
   /** the counter is hurried: what has not left stays, what flies comes sooner */
   rush(): void {

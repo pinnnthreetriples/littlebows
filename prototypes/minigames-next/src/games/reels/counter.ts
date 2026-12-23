@@ -44,7 +44,7 @@ export class Counter extends Container {
   private force = 1;
   private dyed = 0;
   private readonly at = { d: 0, f: 0, whole: 0 };
-  /** a new cell opens at the row's left end: x of that end */
+  /** nobody calls it any more: the lights at a new cell lay over its digit; it goes with its line in stage.ts */
   onOpen: ((x: number) => void) | null = null;
   constructor() {
     super({ label: "counter" });
@@ -78,7 +78,6 @@ export class Counter extends Container {
   }
   private fit(n: number): void {
     if (n === this.count) return;
-    const more = n > this.count;
     this.count = n;
     for (let i = 0; i < C.most; i++) {
       const s = this.slots[i], goal = i < n ? 1 : 0;
@@ -88,13 +87,13 @@ export class Counter extends Container {
       s.from = s.open;
       s.t = 0;
     }
-    if (more) this.onOpen?.(C.x - ((n - 1) * C.step) / 2);
   }
   set(v: number): void {
     this.leave(v);
     this.roll.set(v);
     this.fit(Math.min(C.most, long(v)));
-    this.dirty = true;
+    // at once: whoever sets it shows the same sum in this very frame
+    this.place();
   }
   /** rolls to a sum; resolves when it stands */
   to(v: number, s: number, ease: (u: number) => number): Promise<void> {
@@ -155,9 +154,9 @@ export class Counter extends Container {
     this.hit = 0;
     this.top = C.punch.k;
   }
-  /** a star has fallen into it while it counts */
+  /** a star has fallen into it while it counts; the whole sum stands still */
   tap(): void {
-    this.knock = 0;
+    if (this.roll.moving) this.knock = 0;
   }
   /** the sum stands: the last blow, `k`: how strong */
   finish(k: number): void {
