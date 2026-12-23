@@ -28,7 +28,7 @@ export const home = {
       /** a little smaller: they stand inside the round frames of the numbers */ buttons: { minus: { k: 0.8 }, plusB: { k: 0.8 }, plusS: { k: 0.8, x: 547 }, plusT: { k: 0.8 } },
       /** no sockets of bigger buttons are painted on this one */ mend: [],
     },
-    /** two stars roll beside the sum, not gears */ arch: { counter: { mark: "rl_star", gear: 0.42 } },
+    /** two stars roll beside the sum, not gears */ arch: { counter: { mark: "rl_star", gear: 0.42, /** two stars with nothing between them would read as a sum */ alone: false } },
     win: { dusk: 0x060a30 },
     tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
     pill: { shadow: "rgba(4,2,26,.55)", groove: "#1d0b5a" },
@@ -62,7 +62,7 @@ export const home = {
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
-    /** the stones of the grand frame as they lie on this one */ frame: { rubies: { at: [[0, 293], [-330, 311], [330, 311]] } },
+    /** the stones of the grand frame as they lie on this one */ frame: { /** the light runs over its two rails only */ sheen: { rows: [[0.205, 0.266], [0.864, 0.924]] }, rubies: { at: [[0, 293], [-330, 311], [330, 311]] } },
     velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },
     light: {

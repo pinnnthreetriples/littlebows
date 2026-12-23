@@ -366,8 +366,19 @@ def diamond():
     for i in range(1, n + 1):
         if (holes == i).sum() < 260 and (r[holes == i] / np.maximum(g[holes == i], 1)).mean() < 3.2:
             m |= holes == i
-    a[..., 3] = 255 * on(blur(m * 1.0, 0.7) * 1.8 - 0.4)
-    return Image.fromarray(np.uint8(a)).crop((104, 52, 312, 182))
+    # no hairs and no corners on its outline; it is even on both sides, and the lid's red does not look out from under its edge
+    from scipy.ndimage import binary_opening, distance_transform_edt
+    m = binary_opening(m, structure=home.disc(5))
+    m = m | np.roll(m[:, ::-1], 1, 1)
+    core = (edt(m) > 2.5) & (gold | (edt(stone) > 9))
+    near = distance_transform_edt(~core, return_distances=False, return_indices=True)
+    rim = (edt(m) < 5) | ~m
+    a[rim, :3] = a[near[0], near[1], :3][rim]
+    n = 4
+    big = np.asarray(Image.fromarray(np.uint8(np.clip(a[..., :3], 0, 255))).resize((im.width * n, im.height * n), Image.LANCZOS)).astype(float)
+    edge = np.asarray(Image.fromarray(np.uint8(255 * blur(m * 1.0, 1.5))).resize((im.width * n, im.height * n), Image.BICUBIC)).astype(float) / 255
+    out = np.dstack([big, 255 * on((blur(edge, 3) - 0.5) * 9 + 0.5)])
+    return Image.fromarray(np.uint8(out)).crop((104 * n, 52 * n, 312 * n, 182 * n))
 
 
 # ---- the drums ----
@@ -567,7 +578,7 @@ def sign():
     s.lay(m * F, ramp(on(v), DEEP))
     s.gold(np.where(off > 10, np.where(m < 19, m, -9), -9), 18, glare=0.06)
     for x in (200, 1311):
-        s.put(tassel(), x, 452, h=190, shade=0.4)
+        s.put(tassel(), x, 446, h=198, shade=0.4)
     ends = 738 - side
     bar = np.minimum(np.minimum(35 - np.abs(off), ends), 330 - s.y)
     s.shadow(bar, 9, 0.7, 8)
@@ -583,15 +594,20 @@ def sign():
 
 
 def tassel():
-    """the gold tassel of the old sign, clean of what stood behind it"""
-    im = home_was("rl_sc_sign").crop((1255, 398, 1341, 575))
-    a = np.asarray(im).astype(float)
-    y, x = grid(a)
-    half = np.interp(y, [0, 34, 44, 60, 74, 90, 176], [9, 11, 20, 23, 17, 27, 39])
-    a[..., 3] *= on(half - np.abs(x - 43) + 0.5)
-    r, g, b = home.rgb(a)
-    a[..., 3] *= on((r - b * 1.1) / 20)
-    return Image.fromarray(np.uint8(a))
+    """a gold tassel: a knob it hangs on, its head, a band and the threads"""
+    s = Sheet(100, 190)
+    q = (s.x - 50) / (24 + 12 * smooth(s.y, 88, 176))
+    foot = 178 - 8 * q ** 2 + 2.5 * np.cos(q * np.pi * 5)
+    d = np.minimum(np.minimum((1 - np.abs(q)) * 30, s.y - 84), foot - s.y)
+    s.shadow(d, 4, 0.5, 3)
+    v = 0.4 + 0.34 * np.cos(q * np.pi * 5) - 0.24 * q ** 2 - 0.4 * np.exp(-np.maximum(s.y - 90, 0) / 7) - 0.12 * smooth(s.y, 140, 178)
+    s.lay(d * F, ramp(on(v), BRIGHT))
+    head = np.minimum(26 - np.hypot(s.x - 50, (s.y - 66) * 0.95), 90 - s.y)
+    s.shadow(head, 3, 0.4, 2)
+    s.lay(head * F, ramp(on(0.42 + 0.55 * np.exp(-(((s.x - 42) / 9) ** 2 + ((s.y - 58) / 11) ** 2)) - 0.34 * np.exp(-np.maximum(head, 0) / 4)), BRIGHT))
+    s.gold(s.box(24, 80, 76, 94, 7), 14, glare=0)
+    s.gold(s.disc(50, 24, 18), 18, glare=0)
+    return Image.fromarray(np.uint8(np.dstack([np.clip(s.c, 0, 255), s.a * 255])))
 
 
 def side_arch():
@@ -858,8 +874,8 @@ def big():
             unlit(s, u, v, 23)
         for v in (130, 428):
             s.put(ruby(), u, v, w=74, shade=0.5)
-    s.put(diamond(), 508, 66, h=128, shade=0.6)
-    s.put("rb_star", 508, 482, w=100, shade=0.6)
+    s.put(diamond(), 508, 57, h=108, shade=0.6)
+    s.put("rb_star", 508, 496, w=86, shade=0.6)
     s.done("rl_bw_plate")
     s = Sheet(1566, 707)
     d = s.box(26, 292, 1540, 566, 92)
@@ -878,19 +894,21 @@ def big():
     s.glass(d - 64, NIGHT, 0.7, 40)
     v = np.exp(-(((s.x - 778) / 520) ** 2 + ((s.y - 560) / 250) ** 2))
     s.lay(smooth(d, 66, 190) * v * 0.8, np.array([52, 34, 160.0]))
-    for i in range(-5, 6):
-        if i and abs(i) != 3:
-            s.lamp(778 + i * 118, 934, 24)
+    for u in (204, 318, 546):
+        for v in (-u, u):
+            s.lamp(778 + v, 934, 24)
     cloth = np.asarray(old).astype(float)
     y, x = grid(cloth)
     k = 1556 / 1100
-    m = home.polygon(cloth.shape[:2], [(u * k, v * k) for u, v in [(0, 90), (324, 90), (324, 196), (300, 226), (262, 243), (228, 240), (196, 232), (180, 244), (150, 300), (126, 345), (130, 400), (146, 470), (163, 512), (163, 546), (128, 560), (108, 590), (88, 630), (80, 660), (60, 676), (0, 676)]], 0.8)
+    m = home.polygon(cloth.shape[:2], [(u * k, v * k) for u, v in [(0, 90), (245, 90), (250, 127), (324, 130), (324, 160), (292, 186), (262, 206), (228, 223), (200, 225), (178, 240), (150, 300), (126, 345), (130, 400), (146, 470), (163, 512), (163, 546), (128, 560), (108, 590), (88, 630), (80, 660), (60, 676), (0, 676)]], 0.8)
     m = np.maximum(m, m[:, ::-1])
     cloth[..., 3] *= m
     s.put(Image.fromarray(np.uint8(cloth)), 778, 522, w=1556, shade=0.5)
     s.put(diamond(), 778, 905, h=196, shade=0.6)
     for u in (346, 1210):
         s.put(ruby(), u, 934, w=104, shade=0.6)
+    for u in (456, 1100):
+        s.put(ruby(), u, 236, w=124, shade=0.6)
     s.done("rl_bw_case")
     fitted("rl_bw_crown", "ch_crown", 492, 302, 298)
 

@@ -307,6 +307,7 @@ export class Counter extends Container {
       s.x = this.slots[slot].x;
       s.scale.set(k * u);
     }
+    if (!C.alone) this.gears[0].alpha = this.gears[1].alpha = clamp01(wide / C.step);
     this.gears[0].x = -wide / 2 - C.gearX;
     this.gears[1].x = wide / 2 + C.gearX;
     this.gears[0].rotation = (this.turn - wide) / C.gearR;
