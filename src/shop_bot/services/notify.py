@@ -1,4 +1,5 @@
 import logging
+from contextlib import suppress
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -36,8 +37,17 @@ async def admin_targets(uow: Uow, config: Settings) -> list[int]:
 async def to_admins(
     uow: Uow, bot: Bot, config: Settings, text: str, rows: Rows | None = None
 ) -> bool:
+    """Commits before it sends, so call it with nothing of yours unfinished: the admins are told
+    in turn, and no connection waits for Telegram's answers."""
+    targets = await admin_targets(uow, config)
+    try:
+        await uow.commit()
+    except SQLAlchemyError as error:  # the alert may be about this very database
+        logger.warning("The database failed before an admin notification: %s", error)
+        with suppress(SQLAlchemyError):
+            await uow.rollback()
     delivered = False
-    for chat_id in await admin_targets(uow, config):
+    for chat_id in targets:
         try:
             await bot.send_message(chat_id, text, reply_markup=to_markup(rows or []))
             delivered = True
@@ -47,7 +57,9 @@ async def to_admins(
 
 
 async def to_client(bot: Bot, uow: Uow, user_id: int, text: str, /, **values: object) -> bool:
-    """`text` (Russian, with {values}) in the client's language, whoever caused the message."""
+    """`text` (Russian, with {values}) in the client's language, whoever caused the message.
+    Commits before it sends, like `to_admins`."""
     user = await uow.users.get(user_id)
+    await uow.commit()
     with using(user.lang if user is not None and user.lang else BASE):
         return await notify(bot, user_id, t(text, **values))
