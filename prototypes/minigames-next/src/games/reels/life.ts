@@ -9,7 +9,7 @@ import { scaled } from "../../fx/particles";
 import type { Bird } from "./bird";
 import { beam, type Cut } from "./cut";
 import type { Desk } from "./desk";
-import type { Drum } from "./field";
+import { type Drum, seen } from "./field";
 import { Glint } from "./glint";
 import { middle, part, spr } from "./parts";
 import { Puppet, stirs } from "./puppet";
@@ -201,12 +201,13 @@ export class Life {
   }
   /** the light runs over the arch, the symbols, the emerald */
   private run(): void {
-    const S = L.sweep, g = this.glint;
+    // where each will stand: on the way in the drums still drop into their places
+    const S = L.sweep, g = this.glint, cell = (this.deskY + D.over - this.top) / ROWS;
     g.begin();
     for (let i = 0; i < PLACES; i++) {
       const col = i % ROWS, row = Math.floor(i / ROWS), c = this.host.reels[col].row(row);
       c.perch(this.host.birds);
-      if (c.pic.visible) g.add(c.pic.texture, c.x, c.y, c.curve.x * c.pic.scale.x, c.curve.y * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
+      if (c.pic.visible) g.add(c.pic.texture, c.x, this.top + (ROWS / 2 + seen(row + 0.5 - ROWS / 2)) * cell, c.curve.x * c.pic.scale.x, c.curve.y * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
     }
     const arch = part("rl_top");
     g.add(arch, arch.width / 2, arch.height / 2, ONE.x, ONE.y, 0, S.archS);
