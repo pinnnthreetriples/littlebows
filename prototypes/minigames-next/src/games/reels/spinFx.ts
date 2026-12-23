@@ -1,5 +1,5 @@
-// The light and the weight of a spin: the emerald's charge and the bolts that throw the reels, the lines of speed, what a blow does (gold up the
-// paper, a flash along the foot, sparks and dust to the sides, light up the hoops, the field gives), the symbols that may make a line. Every piece
+// The light and the weight of a spin: the ruby that bursts, the light that lets each reel go, the lines of speed and the round of a running drum, what a blow does (the whole
+// reel flashes, a bar of light runs up it, gold up the paper, sparks and dust to the sides, light up the hoops, the field gives), the symbols that may make a line. Every piece
 // is made once and stands in one of three layers, so that a blow costs no draw call more: `behind` and `over` are drawn with the symbols, `glare`
 // (added to the picture) lies over them inside the field, `air` with the lamps. What happens only writes how old a piece is; `step` moves it.
 import { Container, type Sprite, type Texture } from "pixi.js";
@@ -9,9 +9,9 @@ import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { ember } from "./ember";
+import { light } from "./lights";
 import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
 import type { Cell, Reel } from "./reel";
-import { theme } from "./theme";
 
 const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, REELS = reelsLook.cols.length;
 const EDGES = reelsLook.edges, SIDES = [-1, 1] as const;
@@ -41,12 +41,15 @@ const lineTex = (): Texture => bake("rl:spinRush", U.w * 2, U.h, (c) => {
   }
 });
 
-/** the dusk over a running drum: deep at its sides, thin along its middle */
-const duskTex = (): Texture => bake("rl:spinDusk", 128, 8, (c) => { // not-look: a strip to be stretched
-  const g = c.createLinearGradient(0, 0, 128, 0); // not-look: all of it
-  for (const [o, color] of theme.run) g.addColorStop(o, color);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 128, 8); // not-look: as above
+/** the round of a running drum: dark where it turns away over the top and under the foot, a little at its sides */
+const duskTex = (): Texture => bake("rl:spinDusk", 128, 384, (c) => { // not-look: a small picture to be stretched
+  const D = L.dusk, w = 128, h = 384; // not-look: all of it
+  for (let x = 0; x < w; x++) {
+    const side = D.side * Math.abs((2 * x + 1) / w - 1) ** 3, g = c.createLinearGradient(0, 0, 0, h);
+    for (const [at, a] of D.stops) g.addColorStop(at, `rgba(${D.color},${1 - (1 - a) * (1 - side)})`);
+    c.fillStyle = g;
+    c.fillRect(x, 0, 1, h);
+  }
 }, 1); // not-look: a unit left off the picture's clear edge
 
 /** the dark box a hopeful symbol shines in: near black inside, a thin gold edge */
@@ -86,11 +89,16 @@ export class SpinFx {
   private readonly rails: Light[];
   private readonly drops: Drop[][];
   private readonly dusks: Sprite[];
+  /** the flash of a whole reel, the bar that runs up it */
+  private readonly sheets: Light[];
+  private readonly bars: Light[];
   private readonly hopes: Hope[];
-  private readonly bolts: { head: Sprite; tail: Sprite; t: number }[];
   private readonly core = middle(whiteLight());
   private readonly star = spr("rl_vd_burst");
-  private readonly ring = middle(tapRing());
+  private readonly rings = [middle(tapRing()), middle(tapRing())];
+  /** s since the press for the reels that are not let go yet; how many have been */
+  private goT: number = OFF;
+  private gone = 0;
   private pressT: number = OFF;
   private readonly lamps = new Float32Array(REELS);
   private quick = false;
@@ -112,8 +120,9 @@ export class SpinFx {
   private used = 0;
   /** how high the lights behind them burn, 0..1 */
   private fuel = 1;
-  /** the fourth reel is waited for */
+  /** the fourth reel is waited for; how much of its own light it turns in, 0..1: there is no dusk on it */
   private waited = false;
+  lone = 0;
   private jolt = 0;
   private joltT: number = OFF;
   private joltS = 1;
@@ -139,26 +148,28 @@ export class SpinFx {
     });
     this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
+    this.sheets = reelsLook.cols.map((x) => ({ box: [gold(light("sheet", x), B.sheet.tint)], t: OFF, k: 1 }));
+    this.bars = reelsLook.cols.map((x) => ({ box: [gold(light("bar", x), B.bar.tint)], t: OFF, k: 1 }));
     this.over.addChild(...this.dusks);
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
-      const s = gold(middle(lineTex()), i % 2 ? N.ember : N.gold);
+      const s = gold(middle(lineTex()), i % 2 ? N.rose : N.gold);
       s.anchor.set(0.5, 1);
       this.over.addChild(s);
       return { s, y: 0, v: 1, far: i % 2 ? U.a : U.gold };
     }));
-    this.over.addChild(this.dust);
+    this.over.addChild(this.dust, ...this.sheets.map((l) => l.box[0]), ...this.bars.map((l) => l.box[0]));
     this.feet = reelsLook.cols.map((x) => ({ box: [gold(spr("rl_glow", x), N.ember), gold(middle(whiteLight(), x), N.white), gold(spr("rl_vd_burst", x), 0xffffff)], t: OFF, k: 1 })); // not-look: no tint
     this.rails = EDGES.map((x) => ({ box: [gold(spr("rl_glow", x), N.gold), gold(middle(whiteLight(), x), N.white)], t: OFF, k: 1 }));
     this.glare.addChild(...this.feet.flatMap((f) => f.box), ...this.rails.flatMap((r) => r.box), ...this.hopes.map((o) => o.glint));
     for (const s of this.glare.children) s.blendMode = "add";
-    this.bolts = reelsLook.cols.map(() => ({ head: gold(middle(whiteLight()), N.mint), tail: gold(spr("rl_fm_streak"), N.emerald), t: OFF }));
     this.core.tint = N.emerald;
     this.star.tint = N.mint;
-    this.ring.tint = N.emerald;
-    this.air.addChild(this.core, this.star, this.ring, ...this.bolts.flatMap((b) => [b.tail, b.head]));
-    for (const s of this.air.children) s.blendMode = "add";
-    for (const s of [this.core, this.star, this.ring]) s.visible = false;
-    for (const b of this.bolts) b.tail.anchor.set(1, 0.5);
+    for (const o of this.rings) o.tint = N.emerald;
+    this.air.addChild(this.core, this.star, ...this.rings);
+    for (const o of this.air.children) {
+      o.blendMode = "add";
+      o.visible = false;
+    }
     for (const c of [this.behind, this.over, this.glare, this.air]) c.eventMode = "none";
   }
   /** `foot`: where the console begins */
@@ -176,14 +187,23 @@ export class SpinFx {
       s.y = top - reelsLook.paper.above;
       s.setSize(EDGES[i + 1] - EDGES[i], foot + reelsLook.field.down - s.y);
     });
+    const from = top - reelsLook.paper.above, tall = foot + reelsLook.field.down - from;
+    this.sheets.forEach((l, i) => {
+      l.box[0].position.set((EDGES[i] + EDGES[i + 1]) / 2, from + tall / 2);
+      l.box[0].setSize(EDGES[i + 1] - EDGES[i], tall);
+    });
+    this.bars.forEach((l, i) => {
+      l.box[0].x = (EDGES[i] + EDGES[i + 1]) / 2;
+      l.box[0].setSize(EDGES[i + 1] - EDGES[i], B.bar.h);
+    });
     this.feet.forEach((f, i) => {
       for (const s of f.box) s.y = foot + L.foot[i];
     });
-    for (const s of [this.core, this.star, this.ring]) s.position.set(this.gemX, this.gemY);
+    for (const s of this.air.children) s.position.set(this.gemX, this.gemY);
   }
 
   // ---- what happens ----
-  /** The emerald is pressed: it flares, and a bolt goes to every reel, there as the reel is let go. */
+  /** The ruby is pressed: it bursts, and the reels are let go one after another. */
   launch(quick: boolean, gap: number, charged = false): void {
     this.quick = quick;
     for (const r of this.h.reels) r.brisk = quick;
@@ -192,36 +212,41 @@ export class SpinFx {
     this.wound = false;
     this.used = 0;
     for (const o of this.hopes) this.quit(o);
-    this.pressT = 0;
-    this.core.visible = this.star.visible = this.ring.visible = true;
-    fly(this.h.sparks, B.streaks, this.gemX, this.gemY, P.sparks.n);
-    for (let i = 0; i < this.bolts.length; i++) this.bolts[i].t = 0;
+    this.pressT = -P.at;
+    this.goT = 0;
+    this.gone = 0;
     for (const reel of this.drops) for (const d of reel) d.y = OFF;
   }
   private flight(): number {
     const M = this.quick ? L.reel.quick : L.reel;
     return M.pullS + M.holdS;
   }
-  /** a bolt has come to the reel `i`: it is let go */
+  /** the magic has come to the reel `i`: it is let go */
   private kick(i: number): void {
     const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.quick;
     this.flare(this.feet[i], k);
-    this.flare(this.washes[i], k * k);
+    this.flash(i, k, N.rose);
     this.flare(this.rails[i], k);
     this.flare(this.rails[i + 1], k);
     this.lamps[i] = 1;
     if (!this.quick) burst(this.h.sparks, x, y, P.sparks);
+  }
+  private flash(i: number, k: number, tint: number): void {
+    this.sheets[i].box[0].tint = tint;
+    this.flare(this.sheets[i], k);
   }
   private flare(l: Light, k: number): void {
     l.t = 0;
     l.k = k;
     for (let i = 0; i < l.box.length; i++) l.box[i].visible = true;
   }
-  /** The reel `i` has struck: each one harder than the one before. */
-  blow(i: number): void {
-    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.power[i] * (this.quick ? B.quick : this.waited ? B.waited : 1), S = B.streaks, D = B.dust, heavy = this.wound;
+  /** The reel `i` has struck: each one harder than the one before; `power`: a share of it (a drum that has only dropped into its place). */
+  blow(i: number, power = 1): void {
+    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = power * B.power[i] * (this.quick ? B.quick : this.waited ? B.waited : 1), S = B.streaks, D = B.dust, E = B.embers, heavy = this.wound;
     this.flare(this.feet[i], k);
     this.flare(this.washes[i], Math.min(1, k));
+    this.flash(i, this.quick ? B.sheet.quick : Math.min(1, k + 0.1), B.sheet.tint); // not-look: the weakest is seen too
+    this.flare(this.bars[i], Math.min(1, k + 0.1)); // not-look: as above
     this.flare(this.rails[i], k);
     this.flare(this.rails[i + 1], k);
     this.lamps[i] = 1;
@@ -231,6 +256,10 @@ export class SpinFx {
       for (let n = 0, m = scaled(S.n * k); n < m; n++) {
         const a = -Math.PI / 2 + side * lerp(S.out[0], S.out[1], Math.random()), v = lerp(S.vMin, S.vMax, Math.random()) * Math.sqrt(k);
         this.h.sparks.add({ art: S.arts[0], x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: lerp(S.sizeMin, S.sizeMax, Math.random()), life: lerp(S.lifeMin, S.lifeMax, Math.random()), fade: S.fade, align: true });
+      }
+      for (let n = 0, m = scaled(E.n * k * (this.quick ? B.quick : 1)); n < m; n++) {
+        const a = -Math.PI / 2 + side * lerp(E.out[0], E.out[1], Math.random()), v = lerp(E.vMin, E.vMax, Math.random()) * Math.sqrt(k);
+        this.h.sparks.add({ art: "rl_glow", x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: E.g, drag: E.drag, vr: 0, size: lerp(E.sizeMin, E.sizeMax, Math.random()), life: lerp(E.lifeMin, E.lifeMax, Math.random()), fade: E.fade, tint: n % 2 ? N.rose : N.gold });
       }
       if (!this.quick) for (let n = 0, m = scaled(D.n * k * (heavy ? B.wound.dust : 1)); n < m; n++)
         this.dust.add({ art: "rl_smoke", x: at, y: y - D.up * Math.random(), vx: side * D.v * (0.3 + Math.random()), vy: -D.up * 2 * Math.random(), g: -D.up, drag: D.drag, size: lerp(D.size, D.sizeMax, Math.random()) * k, life: D.life, fade: D.fade, grow: D.grow, alpha: D.a, tint: D.tint }); // not-look: not one like another
@@ -297,40 +326,33 @@ export class SpinFx {
   }
   private pressed(dt: number): void {
     if (this.pressT !== OFF) {
-      const t = (this.pressT += dt), C = P.core, S = P.star, R = P.ring, u = clamp01(t / C.s), s = clamp01(t / S.s), r = clamp01(t / R.s);
-      this.core.scale.set(C.k * (0.6 + 0.4 * outCubic(u))); // not-look: it swells from its middle
+      const before = this.pressT, t = (this.pressT += dt), C = P.core, S = P.star, R = P.ring, u = clamp01(t / C.s), s = clamp01(t / S.s);
+      if (t >= 0 && before < 0) {
+        for (const o of this.air.children) o.visible = true;
+        fly(this.h.sparks, P.streaks, this.gemX, this.gemY, this.quick ? P.n / 2 : P.n);
+        burst(this.h.sparks, this.gemX, this.gemY, P.sparks);
+      }
+      this.core.scale.set(C.k * (0.5 + 0.5 * outCubic(u))); // not-look: it swells from its middle
       this.core.alpha = C.a * (1 - u) ** 2;
       this.star.scale.set(lerp(S.from, S.k, outCubic(s)));
       this.star.rotation = S.turn * s;
-      this.star.alpha = S.a * (1 - s * s);
-      this.ring.scale.set(lerp(R.from, R.to, outCubic(r)));
-      this.ring.alpha = R.a * (1 - r) ** 2;
-      if (u >= 1 && s >= 1 && r >= 1) {
+      this.star.alpha = S.a * (1 - s) ** 1.5; // not-look: quick at first
+      let on = u < 1 || s < 1;
+      for (let i = 0; i < this.rings.length; i++) {
+        const o = this.rings[i], q = clamp01((t - i * R.lag) / R.s);
+        o.scale.set(lerp(R.from, R.to, outCubic(q)));
+        o.alpha = q > 0 ? R.a * (1 - q) ** 2 : 0;
+        on ||= q < 1;
+      }
+      if (!on) {
         this.pressT = OFF;
-        this.core.visible = this.star.visible = this.ring.visible = false;
+        for (const o of this.air.children) o.visible = false;
       }
     }
-    const T = P.bolt, S = this.flight();
-    for (let i = 0; i < this.bolts.length; i++) {
-      const b = this.bolts[i];
-      if (b.t === OFF) continue;
-      b.t += dt;
-      const u = (b.t - i * this.gap) / S;
-      b.head.visible = b.tail.visible = u > 0 && u < 1;
-      if (u >= 1) {
-        b.t = OFF;
-        this.kick(i);
-        continue;
-      }
-      if (u <= 0) continue;
-      const q = u * u * (3 - 2 * u), w = 1 - q, x1 = reelsLook.cols[i], y1 = this.foot + L.foot[i], cx = (this.gemX + x1) / 2, cy = Math.min(this.gemY, y1) - T.bow;
-      const x = w * w * this.gemX + 2 * w * q * cx + q * q * x1, y = w * w * this.gemY + 2 * w * q * cy + q * q * y1;
-      b.head.position.set(x, y);
-      b.head.scale.set(T.head * (0.6 + 0.4 * bell(u))); // not-look: fullest on its way
-      b.tail.position.set(x, y);
-      b.tail.rotation = Math.atan2(w * (cy - this.gemY) + q * (y1 - cy), w * (cx - this.gemX) + q * (x1 - cx));
-      b.tail.scale.set(T.tail[0] * smooth(0, 0.3, u), T.tail[1]); // not-look: it grows out of the stone
-    }
+    if (this.goT === OFF) return;
+    this.goT += dt;
+    while (this.gone < REELS && this.goT >= this.flight() + this.gone * this.gap) this.kick(this.gone++);
+    if (this.gone === REELS) this.goT = OFF;
   }
   private lit(dt: number): void {
     const W = B.wash, F = B.line, S = B.star, R = L.rail;
@@ -343,6 +365,7 @@ export class SpinFx {
         s.alpha = Math.min(1, W.a * w.k) * clamp01(w.t / W.inS) * (1 - clamp01(u)) ** 1.6; // not-look: quick at first
         if (u >= 1) this.out(w);
       }
+      this.flashed(this.sheets[i], this.bars[i], dt);
       if (f.t === OFF) continue;
       f.t += dt;
       const u = clamp01(f.t / F.s), v = clamp01(f.t / S.s), wide = lerp(0.35, 1, outCubic(u * 1.6)); // not-look: from the middle to the sides
@@ -377,6 +400,21 @@ export class SpinFx {
       }
     }
   }
+  /** a whole reel in light, the bar that runs up it */
+  private flashed(sheet: Light, bar: Light, dt: number): void {
+    const S = B.sheet, U = B.bar;
+    if (sheet.t !== OFF) {
+      sheet.box[0].alpha = S.a * sheet.k * (1 - outQuad(sheet.t / S.s));
+      sheet.t += dt;
+      if (sheet.t > S.s) this.out(sheet);
+    }
+    if (bar.t === OFF) return;
+    bar.t += dt;
+    const u = clamp01((bar.t - U.late) / U.s), s = bar.box[0];
+    s.y = lerp(this.foot, this.top - U.h, 1 - 2 ** (-7 * u)); // not-look: quick at first, it slows at the arch
+    s.alpha = U.a * bar.k * (1 - u ** 3);
+    if (u >= 1) this.out(bar);
+  }
   private out(l: Light): void {
     l.t = OFF;
     for (let i = 0; i < l.box.length; i++) l.box[i].visible = false;
@@ -396,9 +434,9 @@ export class SpinFx {
     if (this.gilt > 1 && this.h.reels[REELS - 1].speed > U.from) this.glow(dt);
     const low = this.foot + L.foot[0] + U.h;
     for (let i = 0; i < REELS; i++) {
-      const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i];
-      dusk.visible = k > 0;
-      dusk.alpha = L.dusk.a * k;
+      const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i], own = i === REELS - 1 ? 1 - this.lone : 1;
+      dusk.visible = k * own > 0;
+      dusk.alpha = L.dusk.a * k * own;
       for (let n = 0; n < all.length; n++) {
         const d = all[n];
         if (d.s.visible !== k > 0) d.s.visible = k > 0;

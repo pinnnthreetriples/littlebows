@@ -1,13 +1,15 @@
 // One reel: a drum with a strip of symbols on six pooled cells, the cloth between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
-// up that throws it past its speed, an even run on smeared pictures, a brake, a blow and the spring it hangs on): a slow frame lands further along
-// the same way, never late, and the speed never jumps but at the blow. The last reel of a wait creeps to its place instead (`creep`).
+// up that throws it past its speed, an even run on smeared pictures with the light of each symbol behind it, a brake, a blow and the spring it hangs on): a
+// slow frame lands further along the same way, never late, and the speed never jumps but at the blow. The last reel of a wait creeps to its place instead
+// (`creep`) and steps out to the player meanwhile (`near`). What stands still gives a hop at a neighbour's blow, a shrug when nothing has come (`hop`, `shrug`).
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
 import { fieldLook } from "../../design/parts/reelsField";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { clamp01, lerp, outQuad, smooth } from "../../fx/curves";
+import { bell, clamp01, hump, lerp, outQuad, smooth } from "../../fx/curves";
 import { type Drum, seen, turned } from "./field";
+import { light } from "./lights";
 import { part, spr } from "./parts";
 import type { Rig } from "./rig";
 import { theme } from "./theme";
@@ -22,8 +24,8 @@ export class Cell extends Container {
   readonly pic: Sprite = spr("rl_s_hat");
   /** the smeared picture: the sharp one gives way to it as the reel gathers speed */
   private readonly smear: Sprite = spr("rl_s_hat_b");
-  /** the same once more, longer and thinner, over it: at speed one symbol runs into the next */
-  private readonly trail: Sprite = spr("rl_s_hat_b");
+  /** the light of the symbol as it rushes by: a comet of its own colour over the smear, one runs into the next */
+  private readonly comet: Sprite = light("comet");
   /** carries the drum's curve; the cell's own scale is for its leaps */
   private readonly round = new Container();
   id: Sym = "hat";
@@ -32,8 +34,9 @@ export class Cell extends Container {
   private size = 0;
   constructor() {
     super({ label: "cell" });
-    this.smear.visible = this.trail.visible = false;
-    this.round.addChild(this.trail, this.shade, this.smear, this.pic);
+    this.smear.visible = this.comet.visible = false;
+    this.comet.anchor.set(0.5, M.comet.head);
+    this.round.addChild(this.shade, this.smear, this.comet, this.pic);
     this.addChild(this.round);
   }
   show(id: Sym, size: number): void {
@@ -44,8 +47,9 @@ export class Cell extends Container {
     this.k = Math.min(FIT[id][0] / t.width, (size * tall) / t.height);
     this.pic.texture = t;
     this.pic.scale.set(this.k);
-    this.smear.texture = this.trail.texture = b;
+    this.smear.texture = b;
     this.smearK = (this.k * t.width) / b.width;
+    this.comet.tint = spinLook.jewel[id];
     this.cast();
   }
   /** the symbol throws its own outline on the cloth */
@@ -57,9 +61,9 @@ export class Cell extends Container {
     this.shade.tint = S.tint;
     this.shade.alpha = S.a;
   }
-  /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out */
-  rush(m: number, long: number): void {
-    this.smear.visible = this.trail.visible = m > 0;
+  /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out; `side`: which way round its light is, so that no two neighbours are alike */
+  rush(m: number, long: number, side: number): void {
+    this.smear.visible = this.comet.visible = m > 0;
     this.pic.renderable = this.shade.renderable = m < 1;
     // both are whole half way: what comes to a stand is never seen through, its smear trails behind it
     this.pic.alpha = Math.min(1, 2 * (1 - m));
@@ -67,10 +71,10 @@ export class Cell extends Container {
     if (m <= 0) return;
     this.smear.alpha = Math.min(1, 2 * m) * (1 - M.smear.thin * m);
     this.smear.scale.set(this.smearK, this.smearK * long);
-    const T = M.trail;
-    this.trail.y = -T.up * this.size * m * long;
-    this.trail.alpha = T.a * m;
-    this.trail.scale.set(this.smearK * T.wide, this.smearK * long * T.long);
+    const C = M.comet, t = this.comet.texture;
+    this.comet.y = C.down * this.size;
+    this.comet.alpha = C.a * m;
+    this.comet.scale.set((side * C.w * lerp(C.from, 1, m)) / t.width, (C.long * this.size * lerp(1, long, C.stretch)) / t.height);
   }
   /** the picture stirs: `rig` stands in for it */
   stir(rig: Rig): void {
@@ -93,9 +97,10 @@ export class Cell extends Container {
     this.pic.tint = tint;
   }
   /** `v`: cells from the middle of the window; the farther from it, the more the drum turns the symbol away */
-  bend(v: number): void {
+  /** `near`: how much bigger the whole reel is seen */
+  bend(v: number, near: number): void {
     const c = turned(v);
-    this.round.scale.set(lerp(1, c, R.drum.narrow), c);
+    this.round.scale.set(lerp(1, c, R.drum.narrow) * near, c * near);
   }
   /** how big its picture stands; how the drum has turned it away: what leaps out of it begins so */
   get fit(): number {
@@ -163,6 +168,13 @@ export class Reel {
   private held = 0;
   /** how far the blow has pressed its symbols on their feet now, cells */
   private give = 0;
+  /** it steps out to the player: how much bigger it is seen, the height that stays where it is; its right side stays too */
+  private near = 1;
+  private nearY = 0;
+  /** s since a neighbour struck, since it has begun to shrug: what stands on it moves a little and comes back; how high the hop is */
+  private hopT = Infinity;
+  private hopK = 0;
+  private shrugT = Infinity;
   /** the quick mode: it is let go sooner */
   brisk = false;
   /** the share of its speed it strikes with, how long it springs: each reel is heavier than the one before */
@@ -174,8 +186,10 @@ export class Reel {
   private target: readonly Sym[] | null = null;
   private top = 0;
   private cell = 1;
+  private readonly side: number;
   constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly drum: Drum, private readonly on: { hit: () => void; stand: () => void }) {
     const i = (reelsLook.cols as readonly number[]).indexOf(x);
+    this.side = reelsLook.edges[i + 1];
     this.strike = M.strike[i];
     this.rings = M.spring.s[i];
     this.own = M.own[i];
@@ -221,15 +235,50 @@ export class Reel {
     const base = this.phase === "ring" ? this.end : Math.floor(this.pos), f = this.pos - base, S = M.smear;
     const m = this.haze, long = this.phase === "ring" ? 1 + (S.stretch * m) / 4 : 1 + S.stretch * clamp01((this.drive - S.from) / (S.reach - S.from));
     this.drum.draw(f, this.top, this.cell, m);
+    const k = this.near;
     for (let i = 0; i < CELLS; i++) {
       const c = this.cells[i];
       const v = ROWS / 2 - i + f + 0.5;
-      c.y = this.top + (ROWS / 2 + seen(v) + this.give) * this.cell;
-      c.bend(v);
+      c.y = lerp(this.nearY, this.top + (ROWS / 2 + seen(v) + this.give) * this.cell, k);
+      c.x = lerp(this.side, this.x, k);
+      c.bend(v, k);
       c.visible = f !== 0 || (i > 0 && i <= ROWS);
       if (!c.visible) continue;
-      c.show(this.tape[Math.max(0, base + i - 1) % RING], this.cell);
-      c.rush(m, long);
+      const n = base + i - 1;
+      c.show(this.tape[back(n)], this.cell);
+      c.rush(m, long, n % 2 ? 1 : -1);
+    }
+  }
+  /** The eye comes nearer to this reel: `k` times as big, the height `y` stays where it is (as its right side does). */
+  nearer(k: number, y: number): void {
+    if (k === this.near && y === this.nearY) return;
+    this.near = k;
+    this.nearY = y;
+    this.draw();
+  }
+  /** a neighbour has struck, `wait` s ago or yet to be felt: what stands here hops, `k` how high */
+  hop(wait: number, k: number): void {
+    if (this.phase !== "still") return;
+    this.hopT = -wait;
+    this.hopK = k;
+  }
+  /** nothing has come: what stands here shrugs its shoulders, one row after another, `wait` s from now */
+  shrug(wait: number): void {
+    if (this.phase === "still") this.shrugT = -wait;
+  }
+  /** Every frame, whether it turns or not: the hop and the shrug of what stands. Nobody's place is lost: a spin that starts takes them off. */
+  stir(dt: number): void {
+    const H = M.hop, S = M.shrug;
+    if (this.hopT >= H.s && this.shrugT >= S.s + ROWS * S.lag) return;
+    this.hopT += dt;
+    this.shrugT += dt;
+    if (this.phase !== "still") return void (this.hopT = this.shrugT = Infinity);
+    const u = clamp01(this.hopT / H.s), up = this.hopK * bell(u), press = u > H.down ? bell((u - H.down) / (1 - H.down)) : 0;
+    for (let r = 0; r < ROWS; r++) {
+      const c = this.row(r), q = hump((this.shrugT - r * S.lag) / S.s);
+      if (c.away) continue;
+      c.y = this.rest(r) - up + S.y * q;
+      c.scale.set(ONE.x + S.x * q + H.squash * press, ONE.y - S.x * q - H.squash * press);
     }
   }
   /** what it will stand on (the column from the top); it runs until it is told */
@@ -395,6 +444,10 @@ export class Reel {
   /** it hangs over its place, about to drop */
   get hung(): boolean {
     return this.phase === "drop";
+  }
+  /** s until it lets go of the edge it hangs on; Infinity while that is not known */
+  get lets(): number {
+    return this.phase === "creep" ? this.long + this.held - this.t : this.phase === "drop" ? Math.max(0, -this.t) : Infinity;
   }
   get still(): boolean {
     return this.phase === "still";

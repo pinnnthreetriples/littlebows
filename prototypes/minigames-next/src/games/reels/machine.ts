@@ -3,6 +3,7 @@
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
+import { quakeLook } from "../../design/parts/reelsQuake";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
@@ -343,7 +344,7 @@ export class Machine {
     else if (counter.value > 0) void counter.to(0, F.clearS, even);
     haptic("spinStart");
     desk.go();
-    this.stage.spin.launch(quick, gap, charged);
+    this.stage.launch(quick, quick || next, gap, charged);
     counter.burns = charged ? spinLook.charged.heat : 0;
     this.shown = null;
     this.asking = 0;
@@ -429,6 +430,7 @@ export class Machine {
     // light, light, light, then heavier; the heaviest is for a line that is whole
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
     if (i === last) {
+      this.stage.lamps.chasing = false;
       this.stage.counter.burns = 0;
       return this.relax();
     }
@@ -465,7 +467,10 @@ export class Machine {
       }
     this.stage.spot = 1;
     this.fade(L.others, L.dimS);
-    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick);
+    // the glove keeps clear of what stands beside the last reel
+    const [first] = this.waits;
+    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick, reels[last].rest(first.path[last]), first.path[last - 1] < reels.length / 2);
+    this.stage.lamps.chasing = false;
     this.acts.call(quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
   }
   private relax(): void {
@@ -479,6 +484,9 @@ export class Machine {
       // a leap runs along the line from the blow
       for (let c = 0; c <= last; c++) spin.hope(reels[c].row(l.path[c]), reels[c].rest(l.path[c]), 1, true, (last - c) * spinLook.hope.leap.lag);
     }
+    // what everybody waited for has come: the picture holds its breath, and the whole theatre feels the blow
+    if (full.length) this.stage.quake.hit(quakeLook.at.tense * (this.stage.wind.brisk ? quakeLook.quick : 1));
+    if (full.length) this.stage.lamps.flare(1);
     // the middle of all that has come
     tense.finish(full.length > 0, full.reduce((y, l) => y + reels[last].rest(l.path[last]) / full.length, 0), Math.min(1, (this.shown?.stars ?? 0) / F.big));
   }
@@ -799,6 +807,7 @@ export class Machine {
   /** nothing has come: the lamps breathe out, the emerald answers; nobody waits for it */
   private breath(): void {
     this.sigh = 0;
+    this.stage.shrug();
     this.stage.desk.breathe(2 * spinLook.sigh.way); // not-look: down the arch, along the console
   }
 
