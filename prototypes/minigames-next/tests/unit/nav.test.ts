@@ -64,6 +64,17 @@ beforeEach(() => {
 });
 afterEach(() => void gsap.globalTimeline.clear());
 
+describe("the first scene", () => {
+  it("stands whole at once, no fade and no settle under the loading screen", async () => {
+    const home = make("home");
+    nav.register(home);
+    // GSAP's clock does not move here: a tween would never end
+    await nav.root("home");
+    const r = home.root;
+    expect([r.visible, r.renderable, r.alpha, r.scale.x, r.x, r.y]).toEqual([true, true, 1, 1, 0, 0]);
+  });
+});
+
 describe("the shared scene change", () => {
   it("never shows two scenes at once; the old one stands still until it is covered", async () => {
     const home = make("home"), profile = make("profile");
