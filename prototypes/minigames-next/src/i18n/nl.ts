@@ -127,7 +127,7 @@ const nl: Messages = {
   "shop.none": "Betalen is nu niet beschikbaar",
   "shop.paid": "Betaald! Spins toegevoegd",
   "shop.cryptoLater": "De spins komen na betaling",
-  "offer.title": "PERSOONLIJKE KORTING",
+  "offer.title": "JOUW KORTING",
   "offer.note": "Korting op één aankoop van gewone video’s. Geldig zolang de timer loopt.",
   "profile.title": "PROFIEL",
   "profile.player": "Speler",

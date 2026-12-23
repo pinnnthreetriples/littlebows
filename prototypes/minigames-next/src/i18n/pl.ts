@@ -200,7 +200,7 @@ const pl: Messages = {
   "intro.ok": "ROZUMIEM",
   "trio.title": "WYBIERZ SKRZYNIĘ",
   "trio.hint": "Jedna skrzynia gratis",
-  "trio.all": "OTWÓRZ WSZYSTKIE",
+  "trio.all": "WSZYSTKIE",
   "trio.sell": "SPRZEDAJ",
   "trio.toChat": "Film przyjdzie na czat",
   "trio.toChatAll": "3 filmy przyjdą na czat",
