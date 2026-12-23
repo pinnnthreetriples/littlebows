@@ -117,6 +117,10 @@ export class WinLine extends Container {
   dim(on: boolean): void {
     this.want = on ? L.calm : 1;
   }
+  /** the light is at its end at once */
+  hurry(): void {
+    if (this.going) this.t = Math.max(this.t, this.times[this.times.length - 1]);
+  }
   /** it swells once */
   swell(): void {
     this.beat = 0;

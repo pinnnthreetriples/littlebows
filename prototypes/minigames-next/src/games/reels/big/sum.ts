@@ -189,12 +189,13 @@ export class Sum {
     else this.blaze(heat, Math.max(last, punch));
   }
   private numbers(dt: number, tier: number, punch: number, last: number): void {
-    const { row, glow } = this, soft = this.long ? 1 - Math.exp(-dt * D.fit) : 1;
+    // the wide room is there once the grand frame has opened
+    const { row, glow } = this, at = this.grand < F.s / 2 ? Math.min(tier, 1) : tier, soft = this.long ? 1 - Math.exp(-dt * D.fit) : 1;
     this.wide = this.places.step(this.shown, soft) + D.starW;
     // a new place makes the row longer: it moves over, it does not jump
     this.long = lerp(this.long, this.wide, soft);
-    this.fit = lerp(this.fit, Math.min(1, D.room[tier] / this.wide), soft);
-    const size = this.fit * (1 + D.punch * punch * punch + D.last * last * last * last + D.breath * Math.sin(this.t * D.breathHz)), end = this.long / 2 - D.starW;
+    this.fit = lerp(this.fit, Math.min(1, D.room[at] / this.wide), soft);
+    const size = Math.min(D.inner[at] / this.long, this.fit * (1 + Math.max(D.punch * punch * punch, D.last * last * last * last) + D.breath * Math.sin(this.t * D.breathHz))), end = this.long / 2 - D.starW;
     row.y = glow.y = lerp(row.y, D.dy[tier], soft);
     row.scale.set(size);
     glow.scale.set(size);
@@ -213,7 +214,7 @@ export class Sum {
       h.visible = h.alpha > bigLook.few;
     }
     this.star.x = end + D.starW / 2; // the gap of the last digit stands before it
-    this.star.scale.set(D.star * (1 + D.punch * (punch + last)));
+    this.star.scale.set(D.star * (1 + D.punch * last)); // a hundred punches the digits alone
     this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch + (this.stands < 0 ? 0 : TAU * outCubic(this.stands / D.spinS));
   }
   /** the grand frame springs open; a light runs over it, its rubies glow with the beats */

@@ -51,6 +51,11 @@ export class WinShow {
   /** how big the win is, 0..1; `power` is what is made of it */
   share = 1;
   private struckAll = false;
+  /** struck without a blow round itself: a tap was in a hurry, or it is only shown once more */
+  private hasty = false;
+  private again = false;
+  /** what the last win was made of */
+  private kept: Parameters<WinShow["begin"]> | null = null;
   private going = false;
   private readonly heart = { x: 0, y: 0 };
   /** the waves that run through the neighbours */
@@ -114,10 +119,30 @@ export class WinShow {
     for (const c of this.cells) if (!hits.has(c)) this.free.push(c);
     this.t = 0;
     this.on = this.going = true;
-    this.struckAll = false;
+    this.struckAll = this.hasty = this.again = false;
+    this.kept = [lines, stars, prize, size, quick];
     this.over.alpha = 1;
     this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
     return this.all + B.count * pace;
+  }
+  /** A tap while the beam still runs: the line stands at once, all are struck together, and their one blow follows. */
+  hurry(): void {
+    if (!this.going || this.struckAll) return;
+    this.hasty = true;
+    this.all = this.t + B.rush;
+    for (const l of this.lines) l.hurry();
+    for (const a of this.actors) if (a.on) a.hurry(B.rush);
+  }
+  /** The reels are back after a big win: the beam runs once more, quietly, and leaves the winners in their frames. */
+  recall(): void {
+    if (!this.kept) return;
+    const [lines, stars, prize, size] = this.kept;
+    this.begin(lines, stars, prize, size, true);
+    this.hasty = this.again = this.struckAll = true;
+  }
+  /** how long the sum counts, s */
+  get counts(): number {
+    return lerp(V.count.least, V.count.full, this.share ** V.count.bend);
   }
   /** 1 in the top row, under the arch's edge, else 0 */
   private high(cell: Cell): number {
@@ -173,16 +198,18 @@ export class WinShow {
   // ---- what a strike does ----
   private struck(a: Actor): void {
     const { h, power } = this, { x, y } = a.cell!;
+    h.pass(a.cell!);
+    // struck all at once: what a blow does round itself is left to the one of them all
+    if (this.hasty) return;
     haptic("tick");
     fly(h.sparks, V.streak, x, y, S.hit * power);
     this.forks.strike(x, y, lerp(0.7, 1, power)); // not-look: the smallest win's share
     this.ripple(x, y, A.push * power);
     h.lamps(V.lamps.hit * power);
-    h.pass(a.cell!);
   }
   private blow(): void {
     const { h, power } = this;
-    haptic("big");
+    haptic(power < V.power.heavy ? "spinStart" : "big");
     this.struckAll = true;
     for (let i = 0; i < this.live; i++) {
       const a = this.actors[i];
@@ -202,8 +229,16 @@ export class WinShow {
   coins(x: number, y: number, n: number, side = 0): void {
     const C = V.coin;
     for (let i = 0, m = scaled(n); i < m; i++) {
-      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? d * between(0, C.spread) : between(-C.spread, C.spread)), v = between(C.v, C.vMax);
+      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? d * between(0, C.fan) : between(-C.spread, C.spread)), v = side ? between(C.v, C.vMax) : Math.min(between(C.v, C.vMax), Math.sqrt(2 * C.g * Math.max(C.sizeMax, y - C.ceil)));
       this.h.coins.add({ art: "fx_coin", x: x + d * side, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
+    }
+  }
+  /** lights that fly away to both sides of a number `side` wide each way: it stays readable */
+  lights(x: number, y: number, n: number, side: number): void {
+    const S = V.streak;
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const d = i % 2 ? 1 : -1, a = between(-V.fan, V.fan), v = between(S.vMin, S.vMax);
+      this.h.sparks.add({ art: S.arts[0], x: x + d * side, y, vx: d * Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: between(S.sizeMin, S.sizeMax), life: between(S.lifeMin, S.lifeMax), fade: S.fade, align: true });
     }
   }
   /** it has turned over into what was won */
@@ -218,6 +253,8 @@ export class WinShow {
   }
   /** the blow of a symbol's own act */
   private beat(a: Actor): void {
+    // shown once more it only lives: the stars on their way to the wallet are the news
+    if (this.again) return;
     const { h } = this, X = V.acts, k = a.body.scale.x, at = (p: readonly number[], n = 0): void => {
       const x = a.x + p[0] * k, y = a.y + p[1] * k;
       if (n) fly(h.sparks, V.streak, x, y, n);
@@ -283,7 +320,7 @@ export class WinShow {
     this.t += dt;
     const { t, h, over } = this;
     if (this.going && t >= this.all && !this.struckAll) this.blow();
-    if (this.going) for (let i = 0; i < this.many - 1; i++) this.lines[i].dim(!this.struckAll && t > this.starts[i + 1]);
+    if (this.going) for (let i = 0; i < this.many - (this.again ? 0 : 1); i++) this.lines[i].dim(this.again || (!this.struckAll && t > this.starts[i + 1]));
     for (let i = 0; i < this.lines.length; i++) this.lines[i].step(dt);
     for (let i = 0; i < this.actors.length; i++) this.actors[i].step(dt);
     this.forks.step(dt);
@@ -302,7 +339,7 @@ export class WinShow {
   }
   private eye(): void {
     const C = V.camera, u = (this.t - this.all) / C.s;
-    if (!this.going || u <= 0 || (u >= 1 && !this.near)) return;
+    if (!this.going || this.again || u <= 0 || (u >= 1 && !this.near)) return;
     this.near = u < 1;
     this.h.camera(C.k * this.power * hump(u), this.heart.x, this.heart.y);
   }

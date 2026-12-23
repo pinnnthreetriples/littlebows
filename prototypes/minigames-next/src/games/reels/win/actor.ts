@@ -68,6 +68,7 @@ export class Actor {
   private handed = false;
   private beats = 0;
   private off = -1;
+  private readonly stood = { x: 0, y: 0, fit: 1, kx: 1, ky: 1 };
   private gave: number = J.giveS;
   private dx = 0;
   private dy = 0;
@@ -132,7 +133,16 @@ export class Actor {
   /** goes back into its place, which is itself again */
   leave(): void {
     if (!this.up) this.stop();
-    else if (this.off < 0) this.off = 0;
+    else if (this.off < 0) {
+      // its reel may turn under it from now on: it goes out where it stood
+      const { cell, stood } = this;
+      this.off = 0;
+      stood.x = cell!.x;
+      stood.y = cell!.y;
+      stood.fit = cell!.fit;
+      stood.kx = cell!.curve.x;
+      stood.ky = cell!.curve.y;
+    }
   }
   /** how big and how turned its prize stands */
   get prizeK(): number {
@@ -146,6 +156,13 @@ export class Actor {
     this.leave();
     this.handed = true;
     this.body.visible = this.gleam.visible = this.shadow.visible = false;
+  }
+  /** the finger is in a hurry: struck now if it was not, and the blow of all comes in `s` s */
+  hurry(s: number): void {
+    const was = this.all;
+    this.t = Math.max(0, this.t);
+    this.all = this.t + s;
+    this.at += this.all - was;
   }
   /** a star has left it */
   give(): void {
@@ -202,9 +219,10 @@ export class Actor {
     const won = Math.max(0, t - this.at - P.s), alive = smooth(0, P.liveS, won) * stay;
     k += alive * P.beat * Math.sin(won * P.hz);
     this.prize.rotation = alive * P.sway * Math.sin((won * P.hz) / 2);
-    const fit = cell.fit, near = smooth(0, J.upS * 2, t) * stay, sx = lerp(cell.curve.x, 1, near) * k * fit, sy = lerp(cell.curve.y, 1, near) * k * fit;
-    this.x = cell.x + pose.mx * fit + this.dx * near;
-    this.y = cell.y + pose.my * fit - J.hop * all + this.dy * near;
+    const gone = this.off >= 0, { stood } = this, cx = gone ? stood.x : cell.x, cy = gone ? stood.y : cell.y, fit = gone ? stood.fit : cell.fit;
+    const near = smooth(0, J.upS * 2, t) * stay, sx = lerp(gone ? stood.kx : cell.curve.x, 1, near) * k * fit, sy = lerp(gone ? stood.ky : cell.curve.y, 1, near) * k * fit;
+    this.x = cx + pose.mx * fit + this.dx * near;
+    this.y = cy + pose.my * fit - J.hop * all + this.dy * near;
     body.position.set(this.x, this.y);
     body.rotation = pose.turn;
     body.alpha = stay;
@@ -223,7 +241,7 @@ export class Actor {
     }
     body.scale.set(sx * pose.kx * wide, sy * pose.ky);
     const D = J.shadow, lift = (k - 1) * D.up;
-    this.shadow.position.set(cell.x, cell.y + (SIZE[`rl_s_${this.id}` as ArtName]![1] * D.y + lift) * fit);
+    this.shadow.position.set(cx, cy + (SIZE[`rl_s_${this.id}` as ArtName]![1] * D.y + lift) * fit);
     this.shadow.scale.set(D.k * fit * wide, D.k * D.flat * fit);
     this.shadow.alpha = D.a * stay;
   }

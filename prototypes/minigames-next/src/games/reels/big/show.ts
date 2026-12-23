@@ -1,25 +1,24 @@
 // A big win: the reels are drawn into a point of light, it bursts, a title is thrown in and the sum runs up on a gold plate under a rain of
 // coins, with a pulse that quickens. At the first step the title breaks and the three words of the next one strike one by one; when the whole
 // sum is there the light goes out for a moment and the last title strikes: the plate opens into a grand frame, a crown falls, rockets go up.
-// Then it all gathers into the point the won stars fly from, and the reels come back. Built ahead; every move is a function of its time.
+// Then it all gathers into a point of light that flies up into the arch's counter, and the reels come back under it. Built ahead; every move is a function of its time.
 import { Container, Rectangle } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import { ONE, reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { clamp01, inCubic, lerp, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
-import { type Emitter, fly, scaled } from "../../../fx/particles";
+import { bell, clamp01, inCubic, lerp, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
+import { type Emitter, scaled } from "../../../fx/particles";
 import { spr } from "../parts";
 import type { Cell } from "../reel";
-import { After } from "./after";
 import { Coins } from "./coins";
 import { Light } from "./light";
 import { Sum } from "./sum";
 import { Word } from "./title";
 
 const B = bigLook, K = B.course, S = B.suck, H = B.blow, X = B.crown, Q = B.pulse, TOP = B.tiers.length - 1, W = reelsLook.stage.w;
-type Act = "none" | "suck" | "count" | "stand" | "gather" | "stood" | "back";
+type Act = "none" | "suck" | "count" | "stand" | "gather" | "back";
 export interface BigHost {
-  sparks: Emitter; tap: () => void; value: (v: number) => void;
+  sparks: Emitter; tap: () => void; /** the whole sum has flown into the counter */ value: (v: number) => void;
   /** the reels under it: all of them, their symbols, how near the eye is */
   field: Container; cells: () => readonly Cell[]; camera: (k: number, x: number, y: number) => void;
 }
@@ -33,7 +32,11 @@ export class Big extends Container {
   private sum!: Sum;
   private readonly coins: Coins;
   private readonly titles: Word[][] = B.titles.map(() => []);
-  private readonly after: After;
+  /** the point of light it has gathered into, on its way up into the counter, and what it leaves behind it */
+  private readonly orb = spr("rl_vd_burst");
+  private readonly tail = spr("rl_fm_streak");
+  private rises = false;
+  private pulled = false;
   private readonly crown = spr("rl_bw_crown");
   /** what jolts under a blow, and its lights */
   private readonly heart = new Container({ label: "bigHeart" });
@@ -65,6 +68,8 @@ export class Big extends Container {
   private gush = 0;
   private salvo = 0;
   private hasty = false;
+  /** how quickly it goes away */
+  private brisk = 1;
   /** the first title has struck; how dark it is */
   private lit = false;
   private gloom = 0;
@@ -81,7 +86,10 @@ export class Big extends Container {
     super({ label: "big" });
     this.coins = new Coins();
     this.near = this.coins.front;
-    this.after = new After(h.sparks);
+    this.tail.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
+    this.tail.rotation = -Math.PI / 2;
+    this.orb.blendMode = this.tail.blendMode = "add";
+    this.orb.visible = this.tail.visible = false;
     this.over.eventMode = "none";
     this.eventMode = "static";
     this.on("pointertap", h.tap);
@@ -109,7 +117,7 @@ export class Big extends Container {
       })),
       () => {
         this.heart.addChild(this.crown);
-        this.over.addChild(this.shine, this.light.over, this.after.over);
+        this.over.addChild(this.shine, this.light.over, this.tail, this.orb);
       },
     ];
   }
@@ -117,7 +125,6 @@ export class Big extends Container {
     const tall = bottom - top;
     this.position.set(W / 2, (top + bottom) / 2);
     this.over.position.copyFrom(this.position);
-    this.after.over.position.set(-this.x, -this.y);
     this.near.position.copyFrom(this.position);
     this.hitArea = new Rectangle(-W / 2, -tall / 2, W, tall);
     this.low = Math.max(0, (tall - B.fit.tall) * B.fit.low);
@@ -127,9 +134,9 @@ export class Big extends Container {
     this.light.place(tall);
     this.coins.half = tall / 2;
   }
-  /** where the sum stands, the stage's units */
+  /** where the sum is at its end: in the counter; the stage's units */
   get at(): { x: number; y: number } {
-    return { x: this.x, y: this.y + this.sumY };
+    return reelsLook.arch.counter;
   }
   /** the middle of the sum on the plate, from the show's middle */
   private get sumY(): number {
@@ -142,7 +149,7 @@ export class Big extends Container {
   private wordY(tier: number, y: number): number {
     return y + this.air * B.fit.title[tier];
   }
-  /** Counts to `sum`, step by step. Resolves when it has stood and gathered into the point `at`; then `away`. */
+  /** Counts to `sum`, step by step. Resolves when it has stood, gathered into a point of light and flown into the counter; then `away`. */
   show(sum: number): Promise<void> {
     this.total = sum;
     this.sum.unit = sum > B.hundred.big ? 1000 : 100; // not-look: whole hundreds or thousands
@@ -151,8 +158,8 @@ export class Big extends Container {
     this.tier = this.jolt = this.crowned = -1;
     this.n = -K.wait;
     this.level = this.struck = this.power = this.gloom = this.beat = this.thump = this.gush = this.salvo = 0;
-    this.falling = this.lit = this.hasty = false;
-    this.after.rest();
+    this.falling = this.lit = this.hasty = this.rises = this.pulled = false;
+    this.brisk = 1;
     this.cells = this.h.cells();
     this.coins.clear();
     this.light.open();
@@ -172,19 +179,14 @@ export class Big extends Container {
     // the last title is on its way: it is seen to strike
     if (this.act !== "stand" || this.falling) return false;
     this.t = K.stand[this.last];
+    this.brisk = K.brisk;
     return true;
   }
-  /** the reels come back, and those who won glow once more */
-  away(won: readonly Cell[]): Promise<void> {
-    this.go("back");
-    this.after.start(won);
-    return new Promise((done) => (this.done = done));
-  }
-  /** the reels turn again: what is left of the glow goes out */
-  rest(): void {
-    if (this.act !== "none") return;
-    this.after.rest();
-    this.over.visible = false;
+  /** nothing of it is left over the next spin; it goes with its line in machine.ts */
+  rest(): void {}
+  /** resolves when the reels are back in their places */
+  away(_won?: readonly Cell[]): Promise<void> {
+    return this.act === "none" ? Promise.resolve() : new Promise((done) => (this.done = done));
   }
   private go(act: Act): void {
     this.act = act;
@@ -197,16 +199,20 @@ export class Big extends Container {
   }
   /** s of the count from the first step on to the whole sum */
   private get onward(): number {
-    return K.count[1] + K.more * Math.max(0, Math.log10(this.total / B.tiers[TOP]));
+    return this.last < TOP ? lerp(K.least, K.count[1], (this.total - B.tiers[1]) / (B.tiers[TOP] - B.tiers[1])) : K.count[1] + K.more * Math.max(0, Math.log10(this.total / B.tiers[TOP]));
+  }
+  /** it goes on from the first step: the second title comes in the middle of the count */
+  private get two(): boolean {
+    return this.total > B.tiers[1];
   }
   private get whole(): number {
-    return this.last < TOP ? K.count[0] : K.count[0] + K.breath + this.onward;
+    return this.two ? K.count[0] + K.breath + this.onward : K.count[0];
   }
   /** what stands on the plate at the moment `n` of the count: to the first step, a breath, on to the whole sum */
   private value(n: number): number {
     if (n >= this.whole) return this.total;
     const from = n - K.count[0] - K.breath;
-    if (this.last < TOP) return lerp(0, this.total, smooth(0, 1, n / K.count[0]));
+    if (!this.two) return lerp(0, this.total, smooth(0, 1, n / K.count[0]));
     return from <= 0 ? lerp(0, B.tiers[1], smooth(0, 1, n / K.count[0])) : lerp(B.tiers[1], this.total, smooth(0, 1, from / this.onward));
   }
   /** how near the next step is, 0..1: the last one stays near until its title is thrown */
@@ -217,7 +223,7 @@ export class Big extends Container {
   private get way(): number {
     if (this.act === "stand") return this.falling && this.thrown < 0 && !this.hasty ? 1 : 0;
     if (this.act !== "count" || this.n <= 0) return 0;
-    const first = this.n < K.count[0] || this.last < TOP;
+    const first = this.n < K.count[0] || !this.two;
     return clamp01(first ? this.n / K.count[0] : (this.n - K.count[0] - K.breath) / this.onward);
   }
   private get hushed(): boolean {
@@ -258,12 +264,15 @@ export class Big extends Container {
     if (whole) coins.close(at, H.close[tier], H.rim.x * fit, H.rim.y * fit);
     haptic(whole ? "big" : "land");
     if (!whole || this.act !== "stand") return;
+    this.settle();
+    if (tier === TOP) this.crowned = -X.at;
+  }
+  /** the whole sum stands */
+  private settle(): void {
     this.t = 0;
-    sum.land();
-    this.salvo = H.salvo.n[tier];
+    this.sum.land();
+    this.salvo = H.salvo.n[this.tier];
     this.owed.fire = 0;
-    if (tier < TOP) return;
-    this.crowned = -X.at;
   }
   /** nothing flies before the title and the sum */
   private guard(words: readonly Word[]): void {
@@ -271,11 +280,11 @@ export class Big extends Container {
     for (const { look } of words) top = Math.min(top, this.wordY(this.tier, look.y) - look.high);
     this.coins.keep(this.low + top * this.fit, this.low + (this.plateY(this.level) + B.twinkle.plateH) * this.fit, this.fit);
   }
-  /** lights that fly from the title's rim, away from its middle: they do not cover its letters */
+  /** lights that fly from the title's rim, up and to the sides: they cover neither its letters nor the sum under it */
   private spray(x: number, y: number, n: number, k: number): void {
     const L = B.streak, R = H.rim;
     for (let i = 0, m = scaled(n); i < m; i++) {
-      const a = ((i + Math.random()) / m) * TAU, c = Math.cos(a), q = Math.sin(a), v = rnd(L.vMin, L.vMax);
+      const a = ((i + Math.random()) / m) * TAU, c = Math.cos(a), s = Math.sin(a), q = s > R.down ? -s : s, v = rnd(L.vMin, L.vMax);
       this.h.sparks.add({ art: "rl_fm_streak", x: this.x + x + c * R.x * k * this.fit, y: this.y + y + q * R.y * this.fit, vx: c * v, vy: q * v * lerp(R.flat, 1, Math.abs(q)), g: L.g, drag: L.drag, size: rnd(L.sizeMin, L.sizeMax), life: rnd(L.lifeMin, L.lifeMax), fade: L.fade, align: true });
     }
   }
@@ -286,8 +295,7 @@ export class Big extends Container {
   /** a whole hundred */
   private tick(): void {
     haptic("tick");
-    const { x, y } = this.at;
-    this.edge(x, y, B.hundred.streaks);
+    this.edge(this.x, this.y + this.sumY, B.hundred.streaks);
   }
   /** a few lights that jump off the plate's two ends */
   private edge(x: number, y: number, n: number): void {
@@ -315,19 +323,23 @@ export class Big extends Container {
 
   // ---- every frame ----
   step(dt: number): void {
-    if (this.after.on) this.after.step(dt);
     if (this.act === "none") return;
-    this.t += dt;
+    const leaves = this.act === "gather" || this.act === "back";
+    this.t += leaves ? dt * this.brisk : dt;
     this.clock += dt;
     if (this.act === "suck") this.draw(dt);
     else if (this.act === "count") this.count(dt);
     else if (this.act === "stand" && this.t >= K.stand[this.last] && !this.falling) {
       this.go("gather");
-      this.pull();
-    } else if (this.act === "gather" && this.t >= K.gather) this.land();
-    else if (this.act === "back" && this.give()) return;
+    } else if (this.act === "gather") {
+      if (this.t >= K.gather) this.land();
+      else if (!this.pulled && this.t >= K.gather * B.gather.late) this.pull();
+    } else if (this.act === "back") {
+      this.rise();
+      if (this.give()) return;
+    }
     if (this.falling) this.fall(dt);
-    const { act, heat, level } = this, out = act === "gather" ? this.closing : act === "stood" || act === "back" ? 1 : 0;
+    const { act, heat, level } = this, out = act === "gather" ? this.closing : act === "back" ? 1 : 0;
     const to = act === "suck" ? smooth(0, 1, (this.t - B.velvet.lag) / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / B.velvet.outS) : 1;
     // a tap that cuts the way in short does not make it jump
     const dark = (this.gloom = Math.min(to, this.gloom + dt / B.velvet.leastS));
@@ -358,10 +370,10 @@ export class Big extends Container {
   private get charge(): number {
     if (this.act === "suck") return clamp01(this.t / K.suck);
     if (this.hushed) return clamp01(1 + this.thrown / K.hush);
-    // the point it all has gathered into is the one the stars fly out of
-    if (this.act === "gather") return smooth(B.gather.from, 1, this.t / K.gather);
-    if (this.act === "back") return 1 - clamp01(this.t / B.gather.out);
-    return this.act !== "stood" && (!this.lit || (this.falling && !this.struck && this.tier === TOP)) ? 1 : 0;
+    // the point it all has gathered into is the one that flies up
+    if (this.act === "gather") return B.gather.point * smooth(B.gather.from, 1, this.t / K.gather);
+    if (this.act === "back") return B.gather.point * (1 - clamp01(this.t / B.gather.out));
+    return !this.lit || (this.falling && !this.struck && this.tier === TOP) ? 1 : 0;
   }
   /** how far the first title has come out of its stone, 0..1 */
   private get birth(): number {
@@ -408,37 +420,56 @@ export class Big extends Container {
     const v = Math.floor(this.value(this.n));
     if (this.tier < 0 || (this.falling && !this.tier)) return;
     if (this.sum.write(v) && v < this.total && v > 0) this.tick();
-    this.h.value(v);
     this.light.swell(H.heat.light * this.heat);
     if (this.n >= this.whole) {
       this.go("stand");
-      this.raise(this.last);
-    } else if (this.last === TOP && this.n >= K.count[0]) this.raise(1);
+      if (this.tier < this.last) this.raise(this.last);
+      else if (!this.falling) {
+        // its title came in the middle of the count: the sum lands by itself
+        this.settle();
+        this.shock(H.land);
+        haptic("big");
+      }
+    } else if (this.two && this.n >= K.count[0]) this.raise(1);
   }
-  /** it begins to gather: the lights fly in with it */
+  /** it is small already: the last lights fly in after it */
   private pull(): void {
-    const { x, y } = this.at, G = B.gather;
+    const { x } = this, y = this.y + this.sumY, G = B.gather, s = (K.gather * (1 - G.late)) / this.brisk;
+    this.pulled = true;
     for (let i = 0, n = scaled(G.streaks); i < n; i++) {
-      const a = Math.random() * TAU, v = S.from / K.gather;
-      this.h.sparks.add({ art: "rl_fm_streak", x: x + Math.cos(a) * S.from, y: y + Math.sin(a) * S.from, vx: -Math.cos(a) * v, vy: -Math.sin(a) * v, g: 0, size: rnd(S.size, S.sizeMax), life: K.gather, fade: S.fade, align: true });
+      const a = Math.random() * TAU, v = S.from / s;
+      this.h.sparks.add({ art: "rl_fm_streak", x: x + Math.cos(a) * S.from, y: y + Math.sin(a) * S.from, vx: -Math.cos(a) * v, vy: -Math.sin(a) * v, g: 0, size: rnd(S.size, S.sizeMax), life: s, fade: S.fade, align: true });
     }
   }
-  /** it is a point: the stars fly out of it */
+  /** it is a point: it flies up, and the reels come back */
   private land(): void {
-    const { x, y } = this.at;
-    fly(this.h.sparks, B.streak, x, y, H.streaks[0]);
+    const { x } = this, y = this.y + this.sumY;
     this.h.sparks.add({ art: "rl_vd_burst", x, y, g: 0, vr: 0, size: B.gather.burst, grow: 1, life: B.gather.flash, fade: 2 });
     this.sum.hide();
     for (const words of this.titles) for (const w of words) w.hide();
     this.crown.visible = this.near.visible = false;
     this.coins.clear();
-    this.go("stood");
+    this.rises = true;
+    this.go("back");
+  }
+  /** the light goes up, quicker and quicker, into the counter, which says the sum then */
+  private rise(): void {
+    if (!this.rises) return;
+    const { orb, tail } = this, F = B.gather.fly, u = clamp01(this.t / F.s), e = Math.pow(u, F.pow), to = this.at;
+    orb.visible = tail.visible = this.rises = u < 1;
+    orb.position.set(e * (to.x - this.x), lerp(this.sumY, to.y - this.y, e));
+    orb.scale.set(lerp(F.k[0], F.k[1], u));
+    orb.rotation = F.turn * u;
+    tail.position.copyFrom(orb.position);
+    tail.scale.set(F.tail[0] * bell(u * 0.75), F.tail[1]); // not-look: it is longest near the end of the way
+    if (u < 1) return;
+    this.h.value(this.total);
     this.finish();
   }
   private give(): boolean {
     const u = clamp01(this.t / K.away);
     this.bend(1 - outBack(u, S.over));
-    if (u < 1) return false;
+    if (u < 1 || this.rises) return false;
     for (const c of this.cells) { // frame-ok: once, at the end
       c.pivot.set(0);
       c.rotation = 0;
@@ -447,8 +478,7 @@ export class Big extends Container {
     this.h.camera(0, 0, 0);
     this.h.field.visible = true;
     this.light.hide();
-    this.visible = this.near.visible = false;
-    this.over.visible = this.after.on;
+    this.visible = this.over.visible = this.near.visible = false;
     this.act = "none";
     this.finish();
     return true;
