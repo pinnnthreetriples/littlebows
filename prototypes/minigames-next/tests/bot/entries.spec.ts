@@ -3,6 +3,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { HASH, QUERY, UNAUTHORIZED, downShown, errors, go, home, installBrowser, installTelegram, isReady, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, watch } from "./tg";
 import { adminServer, openSamples } from "./owner";
+import { open as scrollAndTap } from "./ownerList";
 
 const bought = async (page: Page) => (await tgCalls(page)).filter((c) => c[0] === "openTelegramLink" || c[0] === "close");
 const has = async (page: Page, word: string): Promise<boolean> => (await texts(page)).some((t) => t.text.replace(/\s+/g, " ").toUpperCase() === word && !t.off);
@@ -187,7 +188,7 @@ test("the wheel tab: a prize opens on a tap; a number saves once, a number past 
 
 test("the editor, room: the withdrawal's days and least balance are shown, bounded and saved with the rest", async ({ page }) => {
   const w = watch(page);
-  await adminServer(page);
+  const { room } = await adminServer(page);
   await openGame(page);
   await home(page);
   await openEditor(page);
@@ -210,11 +211,96 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 2000);
   await settle(page);
+  Object.assign(room, { spin_price: 33, packs: [60, 120] }); // changed in the bot since the tab was opened
   await tapText(page, /^СОХРАНИТЬ$/);
   await expect.poll(() => puts().length).toBe(1);
   const sent = puts()[0].body as Record<string, unknown>;
-  expect([sent.withdraw_days, sent.withdraw_min, sent.spin_price, sent.packs]).toEqual([30, 250, 25, [50, 100]]);
+  expect([sent.withdraw_days, sent.withdraw_min]).toEqual([30, 250]);
+  expect(Object.keys(sent).filter((k) => k === "spin_price" || k === "packs"), "prices not touched here are not put back").toEqual([]);
   expect([sent.gift_super_stars, sent.gift_super_videos, sent.gift_full_stars, sent.gift_full_tariff], "the gifts go with the rest").toEqual([1000, 50, 3000, 0]);
+});
+
+/** «СОХРАНИТЬ» of the room: the last thing on the page */
+async function saveRoom(page: Page): Promise<void> {
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 2000);
+  await settle(page);
+  await tapText(page, /^СОХРАНИТЬ$/);
+  await page.waitForTimeout(900);
+}
+const WHY = /^Цены меняет только главный админ\.$/;
+for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (an old one)", {}]] as const) {
+  test(`the editor, prices: the main admin changes them, the server ${server}`, async ({ page }) => {
+    const w = watch(page);
+    await adminServer(page, undefined, who);
+    await openGame(page);
+    await home(page);
+    await openEditor(page);
+    await tapText(page, /^НАСТРОЙКИ$/);
+    await tapControl(page, /^Цена, центов$/);
+    await typeNumber(page, "60");
+    await expect.poll(() => w.of("/api/admin/settings").map((h) => h.body)).toEqual([{ price_cents: 60 }]);
+    expect(await shows(page, WHY)).toBe(false);
+
+    await tapText(page, /^КОМНАТА$/);
+    await tapControl(page, /^Цена вращения, звёзд$/);
+    await typeNumber(page, "30");
+    expect(await shows(page, WHY)).toBe(false);
+    await scrollAndTap(page, /^100$/); // the second pack goes
+    await expect.poll(async () => (await texts(page)).filter((t) => t.text === "100"), { message: "only the least withdrawal is 100 now" }).toHaveLength(1);
+    await settle(page);
+    const last = (await texts(page)).filter((t) => t.text === "50").at(-2)!; // the pack: the videos of «СУПЕР-ПРИЗ» are 50 too
+    await page.mouse.click(last.x + last.w / 2 + 72, last.y + last.h / 2); // «+», the next box
+    await typeNumber(page, "250");
+    await saveRoom(page);
+    const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT").map((h) => [h.body!.spin_price, h.body!.packs]);
+    await expect.poll(puts).toEqual([[30, [50, 250]]]);
+    await page.mouse.wheel(0, -2000); // back to the price: the packs stay as they are
+    await settle(page);
+    await tapControl(page, /^Цена вращения, звёзд$/);
+    await typeNumber(page, "35");
+    await saveRoom(page);
+    await expect.poll(puts, { message: "only what was changed goes" }).toEqual([[30, [50, 250]], [35, undefined]]);
+  });
+}
+
+test("the editor, prices: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
+  const errs = errors(page);
+  const w = watch(page);
+  const { room } = await adminServer(page, undefined, { main_admin: false });
+  await openGame(page);
+  await home(page);
+  await openEditor(page);
+  /** a tap on the value: it is there, and no keys open */
+  const still = async (value: RegExp): Promise<void> => {
+    await scrollAndTap(page, value);
+    await page.waitForTimeout(900);
+    expect(await shows(page, /^ГОТОВО$/), `no keys after a tap on ${value}`).toBe(false);
+    expect(await shows(page, value), `${value} is still there`).toBe(true);
+  };
+  await tapText(page, /^НАСТРОЙКИ$/);
+  await expect.poll(() => shows(page, /^Цена, центов$/)).toBe(true);
+  await still(/^50$/);
+  expect((await texts(page)).filter((t) => WHY.test(t.text)), "why, under the price").toHaveLength(1);
+
+  await tapText(page, /^КОМНАТА$/);
+  await expect.poll(() => shows(page, /^Цена вращения, звёзд$/)).toBe(true);
+  await still(/^25$/);
+  await still(/^50 · 100$/);
+  expect((await texts(page)).filter((t) => WHY.test(t.text)), "why, under the price and under the packs").toHaveLength(2);
+  await saveRoom(page);
+  const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT").map((h) => h.body);
+  expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
+  await scrollAndTap(page, /^40$/); // the first sector's weight
+  await typeNumber(page, "45");
+  Object.assign(room, { spin_price: 33, packs: [60, 120] }); // the main admin changes them meanwhile
+  await saveRoom(page);
+  await expect.poll(() => puts().length).toBe(1);
+  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }], withdraw_days: 21, gift_super_stars: 1000 });
+  expect(Object.keys(puts()[0]!).filter((k) => k === "spin_price" || k === "packs"), "the prices are not his to send").toEqual([]);
+  for (const now of [/^33$/, /^60 · 120$/]) await expect.poll(() => shows(page, now), { message: `the server's ${now} after the save` }).toBe(true);
+  expect(w.of("/api/admin/settings"), "no price was sent").toHaveLength(0);
+  expect(errs).toEqual([]);
 });
 
 test("an empty wheel: the owner opens the editor from the «nothing to win» screen", async ({ page }) => {

@@ -109,8 +109,10 @@ async def _pool_answer(uow: Uow) -> web.Response:
 
 
 async def get_editor(request: web.Request) -> web.Response:
-    own = await admins.own(request[UOW], request.app[CONFIG])
-    return web.json_response(await editor_state(request[UOW], own))
+    """`editor_state` and `main_admin`: whether this admin may change the prices."""
+    config = request.app[CONFIG]
+    state = await editor_state(request[UOW], await admins.own(request[UOW], config))
+    return web.json_response(state | {"main_admin": admins.is_main(config, request[USER_ID])})
 
 
 async def add_prize(request: web.Request) -> web.Response:
