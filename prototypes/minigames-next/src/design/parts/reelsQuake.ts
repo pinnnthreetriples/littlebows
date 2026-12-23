@@ -1,0 +1,11 @@
+// How hard the whole theatre of «Барабаны» jumps at a blow (games/reels/quake.ts). Units of the stage 1170 wide, seconds, radians a second.
+export const quakeLook = {
+  /** the ring: down and up, from side to side; how fast it dies; how much of it goes to the side; under `rest` it is over */
+  w: [88, 114], damp: 11, side: 0.35, rest: 0.4,
+  /** the picture grows by a blow's units over so many, so that no edge comes in */
+  grow: 1250,
+  /** a blow from so strong on holds the picture still first, s */
+  stop: { from: 26, s: 0.066 },
+  /** how strong each blow is: the four reels, the last one after the wait, all the winners at once, the titles of the three big wins, the crown, the sum in the counter */
+  at: { launch: 8, reels: [6, 8, 10, 16], tense: 26, win: 18, titles: [28, 36, 48], crown: 30, sum: 14 },
+} as const;

@@ -244,9 +244,8 @@ class Reels implements Scene {
     return { x: (l.width - S.w * this.s) / 2, y: top, h };
   }
   private place(l: Layout): void {
-    const { x, y, h } = this.fit(l), { root } = this.machine.stage, BK = playLook.back;
-    root.position.set(x, y);
-    root.scale.set(this.s);
+    const { x, y, h } = this.fit(l), BK = playLook.back;
+    this.machine.stage.quake.seat(x, y, this.s);
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
     const { from, to } = this.machine.stage.solid, y0 = y + from * this.s, y1 = y + to * this.s;

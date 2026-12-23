@@ -31,6 +31,16 @@ export class Acts {
   end(a: gsap.core.Animation): Promise<void> {
     return new Promise((done) => void a.eventCallback("onComplete", done));
   }
+  /** The clocks stand for a moment, or go on: only what ran stands, and only that goes on. */
+  hold(on: boolean): void {
+    if (on === this.held) return;
+    this.held = on;
+    if (on) this.stopped = this.live.filter((a) => !a.paused() && a.totalProgress() < 1);
+    for (const a of this.stopped) a.paused(on);
+    if (!on) this.stopped = [];
+  }
+  private held = false;
+  private stopped: gsap.core.Animation[] = [];
   kill(): void {
     for (const a of this.live) a.kill();
     this.live = [];

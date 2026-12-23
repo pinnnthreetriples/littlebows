@@ -815,7 +815,9 @@ export class Machine {
 
   // ---- every frame ----
   step(ms: number): void {
-    const s = this.stage, dt = Math.min(ms, 100) / 1000;
+    const s = this.stage, dt = s.quake.step(Math.min(ms, 100) / 1000);
+    this.acts.hold(s.quake.holds);
+    if (s.quake.holds) return;
     this.patience(dt);
     this.lamps(dt);
     s.wind.step(dt);

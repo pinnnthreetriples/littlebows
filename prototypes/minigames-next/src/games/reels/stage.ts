@@ -22,6 +22,7 @@ import { Life } from "./life";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
 import { middle, spr } from "./parts";
+import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Sky } from "./sky";
@@ -57,6 +58,8 @@ function plain(color: number): Sprite {
 
 export class Stage {
   readonly root = new Container({ label: "reelsStage" });
+  /** a blow the whole theatre feels */
+  readonly quake = new Quake(this.root, W / 2); // not-look: the middle
   /** everything on the paper: it jumps when a reel lands */
   readonly field = new Container({ label: "field" });
   /** a win on the lines: the beam, the winners in their light */

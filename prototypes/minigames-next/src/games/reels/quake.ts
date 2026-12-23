@@ -1,0 +1,54 @@
+// The blow the whole theatre feels: the arch, the reels and the console jump together and ring out, a hair larger while they do, so that no edge
+// shows. A great blow holds the picture still for a moment first (the hit-stop): its clocks stand, and then everything goes on. A pure function of
+// the time since the blow; nothing is made in a frame.
+import type { Container } from "pixi.js";
+import { quakeLook as Q } from "../../design/parts/reelsQuake";
+
+export class Quake {
+  private a = 0;
+  private t = 0;
+  private still = 0;
+  private x = 0;
+  private y = 0;
+  private s = 1;
+  constructor(private readonly root: Container, private readonly midX: number) {}
+  /** where the theatre stands: its corner on the screen, its scale */
+  seat(x: number, y: number, s: number): void {
+    this.x = x;
+    this.y = y;
+    this.s = s;
+    this.put();
+  }
+  /** A blow so strong (units, `quakeLook.at`): a weaker one does not cut into a stronger one that still rings. */
+  hit(a: number): void {
+    if (a <= this.left) return;
+    this.a = a;
+    this.t = 0;
+    if (a >= Q.stop.from) this.still = Q.stop.s;
+  }
+  /** what is left of the last blow, units */
+  private get left(): number {
+    return this.a * Math.exp(-this.t * Q.damp);
+  }
+  /** `dt` s have gone by; gives how many of them the clocks of the show may count */
+  step(dt: number): number {
+    if (this.still > 0) {
+      this.still -= dt;
+      return 0;
+    }
+    if (!this.a) return dt;
+    this.t += dt;
+    if (this.left < Q.rest) this.a = 0;
+    this.put();
+    return dt;
+  }
+  /** the clocks stand */
+  get holds(): boolean {
+    return this.still > 0;
+  }
+  private put(): void {
+    const e = this.a ? this.left : 0, k = 1 + e / Q.grow;
+    this.root.scale.set(this.s * k);
+    this.root.position.set(this.x + (Q.side * e * Math.sin(this.t * Q.w[1]) - this.midX * (k - 1)) * this.s, this.y + (e * Math.cos(this.t * Q.w[0]) - this.midX * (k - 1)) * this.s);
+  }
+}
