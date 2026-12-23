@@ -148,12 +148,14 @@ export class Life {
   }
   /** «press me»: the heart of the emerald, as much of it as the reels are at rest */
   private beckon(dt: number, calm: boolean): void {
-    const G = L.gem, Q = G.ring, { call } = this;
+    const G = L.gem, Q = G.ring, { call } = this, { calls } = this.host.desk;
+    // no tickets: there is nothing to press for
+    if (!calls) calm = false;
     this.eager = clamp01(this.eager + (calm ? dt : -dt * 4)); // not-look: a spin starts, it is calm at once
     // a new heart begins with the rest
     this.pulse = calm ? this.pulse + dt : 0;
     const u = (this.pulse / G.s) % 1, one = Math.exp(-(((u - G.beat[0]) / G.soft) ** 2) * 4), two = G.second * Math.exp(-(((u - G.beat[1]) / G.soft) ** 2) * 4), k = Math.max(one, two) * this.eager;
-    this.breath.alpha = lerp(G.low, G.high, k);
+    this.breath.alpha = calls ? lerp(G.low, G.high, k) : 0;
     this.stone.scale.set(ONE.x + G.swell * k);
     const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), v = r - (turn * G.s) / Q.s;
     call.visible = calm && turn % Q.every === Q.every - 1 && v > 0 && v < 1;

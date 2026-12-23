@@ -21,7 +21,7 @@ import { Flock } from "./flock";
 import { Life } from "./life";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
-import { burst, middle, spr } from "./parts";
+import { middle, spr } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Sky } from "./sky";
@@ -170,7 +170,6 @@ export class Stage {
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.gears.root, this.coins, this.big.near, this.tally.body, lights, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
-    this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
