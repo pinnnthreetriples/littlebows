@@ -16,7 +16,6 @@ from datetime import datetime, timedelta
 
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
-from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.uow import Uow
 from shop_bot.services.personal_discount import SCOPE, Active, active
 from shop_bot.services.promo import generate, refusal
@@ -30,18 +29,8 @@ async def grant(
     """Gives the player of `play` the discount it won, ending HOURS after `now` (UTC). The caller
     commits: it is the play's own transaction. `prize` False: a gift that came with the play (the
     daily streak's), not what the game gave, so it is recorded without the play and the game."""
-    promo = PromoCode(
-        code=await generate(uow),
-        percent=percent,
-        scopes=[SCOPE],
-        expires_at=now + timedelta(hours=HOURS),
-        max_uses=1,
-        per_user=1,
-        active=True,
-        owner_id=play.user_id,
-    )
-    uow.add(promo)
-    await uow.flush()
+    ends = now + timedelta(hours=HOURS)
+    promo = await uow.promos.issue(play.user_id, await generate(uow), percent, [SCOPE], ends)
     return await uow.discounts.win(
         WonDiscount(
             user_id=play.user_id,

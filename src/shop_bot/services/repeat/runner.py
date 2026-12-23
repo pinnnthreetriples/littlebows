@@ -68,9 +68,13 @@ async def start_due(uow: Uow, bot: Bot, maker: async_sessionmaker, config: Setti
     """Starts the runs that are due now; returns how many started."""
     now = utc_now()
     for title in await manage.expire(uow, now, config.tz):
-        await to_admins(
-            uow, bot, config, f"🔁 Рассылка «{title}» дошла до даты окончания и выключилась."
-        )
+        try:
+            await to_admins(
+                uow, bot, config, f"🔁 Рассылка «{title}» дошла до даты окончания и выключилась."
+            )
+        except Exception:  # one lost message stops neither the others nor the sends below
+            logger.exception("The admins were not told that a repeating broadcast is over")
+            await uow.rollback()
     started = 0
     # Ids, not rows: a rollback expires every loaded row.
     for slot_id in [slot.id for slot in await uow.repeat.due_slots(now)]:

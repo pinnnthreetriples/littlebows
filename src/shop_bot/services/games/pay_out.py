@@ -40,6 +40,7 @@ async def notify_refunded(uow: Uow, bot: Bot, user_id: int, amount: int) -> None
     """Informs the player that a rejected withdrawal was returned to their balance."""
     user = await uow.users.get(user_id)
     lang = user.lang if user is not None and user.lang else BASE
+    await uow.commit()  # no connection is held while Telegram answers
     try:
         with using(lang):
             await send_screen(bot, user_id, Rendered(text=t(REFUNDED_NOTICE, amount=amount)))
