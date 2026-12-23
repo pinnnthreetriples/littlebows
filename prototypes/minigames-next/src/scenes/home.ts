@@ -27,11 +27,11 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { demoKeys, streakGift, getOffer, getSectors, getWallet, inPractice, spinsForNothing, onPractice, pickSector, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { demoKeys, streakGift, getOffer, getSectors, getWallet, spinsForNothing, onPractice, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
-import { Grab, overlayOpen, SwipeHint } from "../games/wheel/play";
+import { overlayOpen, SwipeHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
 import { jelly } from "../ui/pixi/frames";
 import { uiLook } from "../design/parts/ui";
@@ -42,10 +42,9 @@ import { tickFast } from "../games/wheel/round";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest } from "../core/ahead";
 import { openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
-import { inertWhen, sceneViewed } from "../services/events";
+import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
-import { onCancel } from "../core/pointer";
 import { Avatar } from "./homeAvatar";
 import { buildGames, layoutGames, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
@@ -58,6 +57,7 @@ import { HomeGifts } from "./homeGifts";
 import { HomeIntro } from "./homeIntro";
 import { HomeNow, type Mode } from "./homeNow";
 import { HomeRoom } from "./homeRoom";
+import { HomePad } from "./homePad";
 import { HomePlay } from "./homePlay";
 import { PageScroll } from "./homeScroll";
 import { HomeTurbo } from "./homeTurbo";
@@ -107,21 +107,13 @@ class Home implements Scene {
   private wheelHolder = new Container({ label: "wheelHolder" });
   // game parts
   private gameUI = new Container({ label: "gameUI" });
-  /** a press on the ruby in the hub (it is the spin button, owner 2026-12-16: no «КРУТИТЬ» over it), and a tap that came while
-   *  the camera was still coming in: it spins once the wheel can */
-  private hubDown: { x: number; y: number } | null = null;
-  /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
-  private glassDown: { x: number; y: number } | null = null;
-  private spinQueued = false;
   private hud = new Container({ label: "hud" });
   private gameWallet!: WalletRow;
   private fx = new Emitter(true);
   private front = new Emitter(false);
   private late!: HomeTurbo;
-  /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
-  private grab!: Grab;
+  /** made with the home, before the wheel: it paints its hand into the atlas first, and what is painted after keeps its place there */
   private swipeHint = new SwipeHint();
-  private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
   /** the ticket's tag, made with the home, before the wheel: what is painted into the atlas after it keeps its place there */
   private badgeTagBg = jelly(H.badge.tag.minW, uiLook.tag.h, "green");
@@ -164,6 +156,7 @@ class Home implements Scene {
   private ask!: HomeAsk;
   private days!: HomeGifts;
   private play!: HomePlay;
+  private pad!: HomePad;
 
   async prepare(): Promise<void> {
     if (!this.built) this.build();
@@ -235,7 +228,7 @@ class Home implements Scene {
       fit: () => this.stageFit,
       enterGame: () => this.enterGame(),
       openShop: () => this.openShop(),
-      grab: () => this.grab,
+      grab: () => this.pad.grab,
     });
     this.ask = new HomeAsk(this.now, () => this.enterGame());
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.room.edgeLayer, this.ui, this.uiGlow);
@@ -244,45 +237,9 @@ class Home implements Scene {
     this.late.turboTop.eventMode = "none";
     // light and particles only: never hit-tested
     for (const c of [this.burst, this.vig, this.fx, this.front]) c.eventMode = "none";
-    this.wheel.root.addChild(this.swipeHint);
-    // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
-    this.grabPad.eventMode = "static";
-    // the pad covers the screen; a tap off the wheel and its hub does nothing (the analytics' dead_tap)
-    inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
-    this.gameUI.addChildAt(this.grabPad, 0);
+    this.pad = new HomePad(this.now, this.wheel, this.page, this.play, this.swipeHint, () => this.stageFit);
+    this.gameUI.addChildAt(this.pad.grabPad, 0);
     this.backLayer.addChild(this.gameBack);
-    this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
-      can: () => this.now.mode === "game" && !this.now.busy && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
-      onThrow: (v) => void this.play.spin(v),
-      onTouch: () => {
-        this.swipeHint.seen(performance.now() / 1000);
-      },
-    });
-    // a press on the wheel springs it (a lighter spring when the finger does not take it: spinning, busy)
-    this.grabPad.on("pointerdown", (e) => {
-      if (this.onHub(e.global.x, e.global.y)) {
-        this.swipeHint.seen(performance.now() / 1000);
-        this.wheel.press();
-        this.hubDown = { x: e.global.x, y: e.global.y };
-      } else if (this.grab.down(e.global.x, e.global.y)) {
-        this.wheel.press();
-        this.glassDown = { x: e.global.x, y: e.global.y };
-        onCancel(e.pointerId, () => this.grab.cancel());
-      } else if (this.grab.over(e.global.x, e.global.y)) this.wheel.press(wheelLook.view.press.light);
-    });
-    this.grabPad.on("globalpointermove", (e) => this.grab.move(e.global.x, e.global.y));
-    this.grabPad.on("pointerup", (e) => {
-      const d = this.hubDown, g = this.glassDown;
-      this.hubDown = this.glassDown = null;
-      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.hubTap();
-      else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
-      this.grab.up();
-    });
-    this.grabPad.on("pointerupoutside", () => {
-      this.hubDown = this.glassDown = null;
-      this.grab.up();
-    });
     this.stopPractice = onPractice(() => {
       this.wheel.pick = -1;
       this.lesson.introTried = false; // another player may look at the home now: a newcomer has the lesson
@@ -453,7 +410,7 @@ class Home implements Scene {
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
     this.hudAt = fit.hudAt;
-    this.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
+    this.pad.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
     this.backAt = fit.backAt;
     this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
@@ -581,7 +538,7 @@ class Home implements Scene {
     this.gameBack.renderable = !this.late.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
     const covered = this.now.chestOpen || !!this.now.win || overlayOpen(["wheelGame"]);
-    const waiting = !covered && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.grab.held && z < playLook.swipe.zMax;
+    const waiting = !covered && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.pad.grab.held && z < playLook.swipe.zMax;
     if (covered) {
       this.swipeHint.hold(t);
       this.late.tapMade?.hold();
@@ -609,7 +566,7 @@ class Home implements Scene {
    *  second once no finger touched the screen for a while; a spin, a win, a chest, the camera, a drag or flying sparks keep 60. */
   private quiet = (): boolean => {
     const S = this.wheel.S;
-    return !this.now.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.now.win && !this.now.chestOpen && !this.scroll.dragging && !this.grab.held
+    return !this.now.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.now.win && !this.now.chestOpen && !this.scroll.dragging && !this.pad.grab.held
       && this.scroll.v === 0 && !navBusy() && this.fx.count === 0 && this.front.count === 0 && !(this.room.night?.moving ?? false);
   };
 
@@ -883,8 +840,8 @@ class Home implements Scene {
     this.ui.visible = false;
     this.now.busy = false;
     // a tap on the ruby while the camera came in
-    if (this.spinQueued) {
-      this.spinQueued = false;
+    if (this.pad.spinQueued) {
+      this.pad.spinQueued = false;
       void this.play.spin();
     }
   }
@@ -934,29 +891,6 @@ class Home implements Scene {
   private openShop(): void {
     if (telegramOnly()) void openTelegramOnly("spin");
     else void openShop();
-  }
-
-  // ------------------------------------------------------------------ spin
-  /** (x, y) of the screen is on the ruby in the hub of the game's wheel (at least a `hub.tapMin` px target) */
-  private onHub(x: number, y: number): boolean {
-    const r = Math.max(H.hub.tapMin, H.hub.tap * this.stageFit.s);
-    return this.now.mode === "game" && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax
-      && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y - this.page.y) <= r;
-  }
-
-  /** a tap on the ruby spins; while the camera is still coming in it waits for it */
-  /** The owner's practice: a tap on a sector of the waiting wheel picks it (another tap on it: chance again). */
-  private pickAt(at: { x: number; y: number }): void {
-    if (this.now.mode !== "game" || this.now.busy || this.wheel.S.spinning || this.now.win || this.now.chestOpen) return;
-    const i = this.wheel.sectorAt(at);
-    if (i === null) return;
-    this.wheel.pick = pickSector("wheel", i) ?? -1;
-    haptic("tick");
-  }
-
-  private hubTap(): void {
-    if (this.now.busy && !this.wheel.S.spinning && !this.now.win && this.now.mode === "game" && !this.play.spinCtl) this.spinQueued = true;
-    else void this.play.spin();
   }
 
   leave(): void {
