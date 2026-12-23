@@ -1,23 +1,24 @@
-# The ornaments of the big win of «Барабаны» in white enamel, honey and champagne stones: python3 tools/make-big.py   (numpy, Pillow, scipy)
+# The ornaments of the big win of «Барабаны» in white enamel, honey and champagne stones: python3 tools/make-big.py   (numpy, Pillow, scipy, fontTools, brotli)
 # It reads the violet and ruby pictures as they were, from the commit WAS, so it can be run again. What it makes, all in art/:
 #   rl_bw_plate, rl_bw_case (the grand frame: silk drapes, no painted crown: the real one falls), rl_bw_crown: white and honey, the numbers' field dark;
 #   rl_bw_board (the panel of «СУПЕРПРИЗ!») and rl_bw_scroll (beside «ДА!»): apart from the letters, they move by themselves;
-#   rl_bw_t*, rl_bw_d*: the letters alone, their enamel chocolate; rl_bw_h*: the light in each word's shape; rl_bw_cloth: the honey cloth behind it all.
+#   rl_bw_t1c, rl_bw_t2: those two words alone, on make-letters.py; rl_bw_h1c, rl_bw_h2: the light in their shape; rl_bw_cloth: the honey cloth behind it all.
 import io
 import pathlib
 import subprocess
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import binary_fill_holes, label
+from scipy.ndimage import label
 from scipy.ndimage import distance_transform_edt as edt
 from scipy.ndimage import gaussian_filter as blur
 
-ART = pathlib.Path(__file__).resolve().parent.parent / "art"
+HERE = pathlib.Path(__file__).resolve().parent
+ART = HERE.parent / "art"
 WAS = "b66e2cfa9"
 HONEY = [(0, "#5e2e06"), (0.3, "#b4701a"), (0.63, "#eab652"), (0.98, "#ffdf92"), (1.38, "#fff8dc")]
 SILK = [(0, "#5f4322"), (0.12, "#93703f"), (0.28, "#cfb37e"), (0.45, "#eddcb6"), (0.65, "#faf1dc"), (1, "#ffffff")]
-CHOCO = [(0, "#140701"), (0.3, "#3a1a07"), (0.6, "#6d3a12"), (1, "#b87a34")]
 NIGHT = [(0, "#120601"), (0.3, "#2f1605"), (0.6, "#52290b"), (1, "#8a4d18")]
 CLOTH = [(0, "#1d0b01"), (0.25, "#5e300a"), (0.5, "#a4621c"), (0.75, "#dc9f45"), (1, "#f8d58c")]
 GOLD = [(0, "#5a2404"), (0.3, "#b9650c"), (0.55, "#f3a81c"), (0.8, "#ffd451"), (1, "#fff4b8")]
@@ -73,10 +74,6 @@ def lay(under, over):
     a, b = over[..., 3:] / 255, under[..., 3:] / 255
     full = a + b * (1 - a)
     return np.dstack([(over[..., :3] * a + under[..., :3] * b * (1 - a)) / np.maximum(full, 1e-4), full * 255])
-
-
-def chocolate(a):
-    put(a, violet(a), ramp(np.clip(light(a) * 1.5, 0, 1), CHOCO))
 
 
 def plate():
@@ -171,48 +168,14 @@ def scroll():
 
 
 def words():
-    for n in ("t0", "t1a", "t1b"):
-        a = was(f"rl_bw_{n}")
-        chocolate(a)
-        stones(a)
-        save(a, f"rl_bw_{n}")
-    for i in range(10):
-        a = was(f"rl_bw_d{i}")
-        chocolate(a)
-        save(a, f"rl_bw_d{i}")
-    # «ДА!»: the word between its two scrolls
-    a = was("rl_bw_t1c")
-    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    chocolate(a)
-    stones(a)
-    left = np.interp(y, [0, 204, 212, 449], [340, 340, 303, 303])
-    ring = 1147 + np.sqrt(np.clip(81.0**2 - (y - 263.0) ** 2, 0, None))
-    a[..., 3] *= (x >= left) & (x <= np.where(y < 212, np.where(y > 160, 1208, 1216), np.where(y < 325, ring, 1240)))
-    save(a[:, 290:1240], "rl_bw_t1c")
-    # «СУПЕРПРИЗ!»: its letters with their beads, off the board
-    a = was("rl_bw_t2")
-    v = violet(a)
-    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    room = (x > 128) & (x < 1438) & (y > 318) & (y < 528) & (x + y > 498) & (x - y < 1062)
-    core = (v < 0.4) & (light(a) > 0.2) & room
-    parts, n = label(core)
-    big = np.isin(parts, [i for i in range(1, n + 1) if (parts == i).sum() > 900])
-    solid = binary_fill_holes(big)
-    far = edt(~solid)
-    chocolate(a)
-    stones(a)
-    a[..., 3] = 255 * np.clip(7 - far, 0, 1)
-    put(a, np.clip(far - 0.5, 0, 1), ramp(np.full(v.shape, 0.3), CHOCO))
-    a = a[300:548, 110:1456]
-    under = np.zeros_like(a)
-    under[..., :3] = (30, 12, 3)
-    under[..., 3] = np.roll(blur(a[..., 3], 5), 8, 0) * 0.8
-    save(lay(under, a), "rl_bw_t2")
+    """the last word of a title without what opens behind it; the other words and the numbers are make-letters.py's own"""
+    for text, name, *how in (("ДА!", "t1c", "--height", "254"), ("СУПЕРПРИЗ!", "t2", "--height", "148", "--gap", ".15")):
+        subprocess.run([sys.executable, HERE / "make-letters.py", text, ART / f"rl_bw_{name}.png", *how], check=True)
 
 
 def halos():
     # as wide as the word and 122 units more, 243 more in height (its size in design/parts/reels.ts)
-    for t, h, size, unit in (("t1c", "h1c", (607, 287), 6.7), ("t2", "h2", (971, 179), 7.8)):
+    for t, h, size, unit in (("t1c", "h1c", (617, 251), 6.7), ("t2", "h2", (908, 104), 7.8)):
         w = np.asarray(Image.open(ART / f"rl_bw_{t}.png").convert("RGBA").resize(tuple(round(s / unit) for s in size), Image.LANCZOS))[..., 3] / 255
         px, py = 18, 18
         p = np.pad(w, ((py, py), (px, px)))

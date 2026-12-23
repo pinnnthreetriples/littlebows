@@ -82,7 +82,7 @@ export const gearsLook = {
   fall: { hopS: 0.16, hop: 60, g: 5200, vx: 150, fadeY: 260 },
   last: {
     at: 0.36, all: 0.36, stay: 1.7, allStay: 2.45, awayS: 0.42, y: 0.46, from: 1.45, inS: 0.2,
-    digits: { y: 0, k: 0.92, step: 160, plus: 160, pct: 215, land: 0.42, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
+    digits: { y: 0, k: 0.82, gap: 24, plus: 160, pct: 245, land: 0.42, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
     /** all eight: «+40 %» stands, trembles hotter and hotter, and leaps to «100 %», here and on the arch at once */
     leap: { at: 0.56, from: 0.22, shiver: 7, hz: 70, swell: 0.1, hot: 0.55 },
     ribbon: { art: "rl_sc_btn2", y: 236, k: 0.92, w: 850, line1: -29, line2: 36, grown: [1.1, 1.2] as Pair, at: 0.3, s: 0.32, from: 0.3, over: 1.6 },
