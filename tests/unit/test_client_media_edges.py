@@ -5,6 +5,7 @@ from collections import OrderedDict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from aiohttp import web
@@ -15,7 +16,7 @@ from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.identity import GUEST_MIN
 from shop_bot.webapp import photo, samples_api, signed
-from shop_bot.webapp.keys import BOT, CONFIG, MAKER, PHOTO_CACHE, USER_ID
+from shop_bot.webapp.keys import BOT, CONFIG, MAKER, PHOTO_CACHE, UOW, USER_ID
 from tests.handlers.harness import TEST_TOKEN
 from tests.webapp.samples_helpers import add_sample
 
@@ -42,7 +43,7 @@ async def _photo(telegram: Telegram, cache: OrderedDict, user_id: int = PLAYER) 
     app = web.Application()
     app[BOT], app[PHOTO_CACHE] = telegram, cache  # type: ignore[assignment]  # fakes in place of the real bot
     request = make_mocked_request("GET", "/api/photo", app=app)
-    request[USER_ID] = user_id
+    request[USER_ID], request[UOW] = user_id, AsyncMock(spec=Uow)
     return await photo.get_photo(request)
 
 
