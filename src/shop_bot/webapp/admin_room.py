@@ -8,7 +8,7 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
     PUT /api/admin/room  {sectors: [{stars, weight}] × 4..12 in order (an `id` may come along
                           and must be the sector's place 1..N), spin_price (the live price of a
                           try, which the main editor sets too) and packs: [...] (each one left
-                          out stays as it is: the page of another admin sends neither),
+                          out stays as it is: the page sends what was changed on it),
                           withdraw_days and withdraw_min (the stars withdrawal's window and least
                           balance: both or none; withdraw.py), top_deposit and free_cap (the
                           stars a player must have bought to win the big sectors, and the

@@ -170,8 +170,8 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
 
 
 async def new_prices(uow: Uow, price: int | None, pack_list: list[int] | None) -> bool:
-    """Whether a save changes what the players pay. None: not in the save, so it stays; the main
-    admin's page sends both back even when they are as they were."""
+    """Whether a save changes what the players pay. None: not in the save, so it stays; a
+    page from before 2026-12-23 sends both back as they were."""
     now = await uow.settings.get_int(PRICE_KEY)
     return price not in (None, now) or pack_list not in (None, await packs(uow))
 

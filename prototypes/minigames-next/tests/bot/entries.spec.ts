@@ -188,7 +188,7 @@ test("the wheel tab: a prize opens on a tap; a number saves once, a number past 
 
 test("the editor, room: the withdrawal's days and least balance are shown, bounded and saved with the rest", async ({ page }) => {
   const w = watch(page);
-  await adminServer(page);
+  const { room } = await adminServer(page);
   await openGame(page);
   await home(page);
   await openEditor(page);
@@ -211,10 +211,12 @@ test("the editor, room: the withdrawal's days and least balance are shown, bound
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 2000);
   await settle(page);
+  Object.assign(room, { spin_price: 33, packs: [60, 120] }); // changed in the bot since the tab was opened
   await tapText(page, /^СОХРАНИТЬ$/);
   await expect.poll(() => puts().length).toBe(1);
   const sent = puts()[0].body as Record<string, unknown>;
-  expect([sent.withdraw_days, sent.withdraw_min, sent.spin_price, sent.packs]).toEqual([30, 250, 25, [50, 100]]);
+  expect([sent.withdraw_days, sent.withdraw_min]).toEqual([30, 250]);
+  expect(Object.keys(sent).filter((k) => k === "spin_price" || k === "packs"), "prices not touched here are not put back").toEqual([]);
   expect([sent.gift_super_stars, sent.gift_super_videos, sent.gift_full_stars, sent.gift_full_tariff], "the gifts go with the rest").toEqual([1000, 50, 3000, 0]);
 });
 
@@ -253,6 +255,12 @@ for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (
     await saveRoom(page);
     const puts = () => w.of("/api/admin/room").filter((h) => h.method === "PUT").map((h) => [h.body!.spin_price, h.body!.packs]);
     await expect.poll(puts).toEqual([[30, [50, 250]]]);
+    await page.mouse.wheel(0, -2000); // back to the price: the packs stay as they are
+    await settle(page);
+    await tapControl(page, /^Цена вращения, звёзд$/);
+    await typeNumber(page, "35");
+    await saveRoom(page);
+    await expect.poll(puts, { message: "only what was changed goes" }).toEqual([[30, [50, 250]], [35, undefined]]);
   });
 }
 

@@ -137,7 +137,7 @@ async def test_a_save_without_prices_keeps_the_ones_changed_meanwhile(
 ) -> None:
     body, packs = await _room(web), (await _saved(sessionmaker)).get("game_star_packs")
     body["sectors"][1]["weight"] += 1
-    wheel = {"sectors": body["sectors"]}  # what the page of another admin sends
+    wheel = {"sectors": body["sectors"]}  # what the page sends when its prices were not touched
     assert (await web.put(ROOM, json=wheel, headers=auth(HELPER))).status == 200
     assert (await _saved(sessionmaker)).get("game_star_packs") == packs
     new = {"spin_price": 33, "packs": [10, 20]}

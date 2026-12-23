@@ -1,7 +1,7 @@
 // The tab «КОМНАТА»: the star wheel of the secret room. The owner edits the sectors (a table: stars, weight, the chance it makes),
 // the price of a spin, the star packs and the stars withdrawal (window in days, least balance), sees the average win of a key, and
 // saves everything at once with «СОХРАНИТЬ» (PUT /api/admin/room). Until then the changes live in the tab only. The price and the
-// packs are the main admin's: another one reads them, and his save leaves them out.
+// packs are the main admin's: another one reads them. A save carries them only when they were changed here.
 import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
 import { admin, GIFT_VIDEOS_MAX, NEW_SECTOR, ROOM_PATH, setsPrices, wording, type RoomState } from "../../services/admin";
@@ -71,8 +71,9 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     page.busy(true);
     err = null;
     try {
-      // another admin's save has no prices (JSON drops what is undefined): the main one may have changed them since the tab was opened
-      const body = main ? d : { ...d, spin_price: undefined, packs: undefined };
+      // prices go only when they were changed here (JSON drops what is undefined): since the tab was opened they may have changed in the bot
+      const was = JSON.parse(saved) as Draft;
+      const body = { ...d, spin_price: d.spin_price === was.spin_price ? undefined : d.spin_price, packs: d.packs.join() === was.packs.join() ? undefined : d.packs };
       // the server's answer is the saved state (it may have normalised something)
       d = draftOf(await admin<RoomState>("PUT", ROOM_PATH, body));
       saved = JSON.stringify(d);
