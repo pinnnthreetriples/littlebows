@@ -30,9 +30,10 @@ from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.sale import DONE
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_sequence import NEVER
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.award import SOURCE, give_videos
-from shop_bot.services.games.chest_rest import NEVER, NO_STARS, NoStars
+from shop_bot.services.games.chest_rest import NO_STARS, NoStars
 from shop_bot.services.games.peek import addresses
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.payables import take_off

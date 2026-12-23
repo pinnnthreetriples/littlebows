@@ -20,7 +20,8 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games import deck
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, open_game
-from tests.webapp.deck_helpers import age_play, play, sent
+from tests.webapp.deck_helpers import age_play, give, play, sent
+from tests.webapp.test_sale_chests import _act, _game, _kept
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 POSTS = ["https://t.me/c/1234567890/42", "https://t.me/c/1234567890/43"]
@@ -68,6 +69,52 @@ async def test_a_held_deck_does_not_hold_back_what_the_player_buys(
         await session.commit()
         later = utc_now() + timedelta(minutes=16)
         assert await Uow(session).deliveries.ids(later) == [rows[0].id]  # in order again
+
+
+async def _due(maker: async_sessionmaker) -> set[int]:
+    """The orders whose videos leave for the chat now."""
+    async with maker() as session:
+        ids = await Uow(session).deliveries.ids(utc_now() + timedelta(minutes=1))
+        rows = select(VideoDelivery.order_id).where(VideoDelivery.id.in_(ids))
+        return set(await session.scalars(rows))
+
+
+async def _offered(web: TestClient, maker: async_sessionmaker) -> int:
+    """A buyer with a starter plan is offered three chests; the play's id."""
+    game_id, tier_id = await _game(maker, links=0)
+    async with maker() as session:  # channel posts: they go through the queue
+        await Uow(session).videos.add_links([*POSTS, "https://t.me/c/1234567890/44"])
+        await session.commit()
+    body = await (await play(web, game_id, tier_id, "sale-queue-0001", deck=True)).json()
+    assert body["sale"]["state"] == "held" and await _kept(maker) == 3
+    await _starter_buyer(maker)
+    return body["play_id"]
+
+
+async def test_a_bought_chest_leaves_while_the_two_others_are_still_offered(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    play_id = await _offered(web, sessionmaker)
+    await give(sessionmaker, stars=300)
+    assert (await (await _act(web, play_id, "one", 0)).json())["state"] == "rest"
+    async with sessionmaker() as session:
+        bought = select(Order.id).where(Order.user_id == PLAYER, Order.status == "delivered")
+        paid = set(await session.scalars(bought))
+    assert len(paid) == 1 and await _due(sessionmaker) == paid and await _kept(sessionmaker) == 2
+
+
+async def test_an_offer_nobody_answered_does_not_hold_back_a_purchase(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await _offered(web, sessionmaker)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        bought = Order(user_id=PLAYER, product_name="1 видео", price_cents=100, total_cents=100)
+        bought.status, bought.source, bought.content = "delivered", "video", POSTS[0]
+        await uow.deliveries.enqueue(await uow.orders.add(bought))
+        await uow.commit()
+        paid = bought.id
+    assert await _due(sessionmaker) == {paid}
 
 
 async def test_a_held_order_with_nothing_queued_is_not_the_players_yet(
