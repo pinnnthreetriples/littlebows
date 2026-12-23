@@ -43,15 +43,15 @@ export class Drum {
   draw(f: number, top: number, cell: number, smear: number): void {
     const C = F.crest, S = F.smear, size = Math.max(C.least, Math.min(1, cell / C.cell)) * C.k;
     for (let i = 0; i < SEAMS; i++) {
-      const v = ROWS / 2 - i + f, y = seen(v), at = top + (ROWS / 2 + y) * cell, c = turned(v), s = this.cloth[i], r = this.rows[i], j = this.crests[i];
+      const v = ROWS / 2 - i + f, y = seen(v), at = top + (ROWS / 2 + y) * cell, c = turned(v), long = c * lerp(1, S.k, smear), s = this.cloth[i], r = this.rows[i], j = this.crests[i];
       s.y = at;
       s.height = Math.max(1, (seen(v + 1) - y) * cell);
       s.alpha = lerp(1, S.cloth, smear);
       r.y = at + F.row.down * c;
-      r.scale.y = this.wide * c;
+      r.scale.y = this.wide * long;
       r.alpha = lerp(1, S.row, smear);
       j.y = r.y + C.up * c;
-      j.scale.set(size, size * c * lerp(1, S.k, smear));
+      j.scale.set(size, size * long);
       j.alpha = lerp(1, S.crest, smear);
     }
   }

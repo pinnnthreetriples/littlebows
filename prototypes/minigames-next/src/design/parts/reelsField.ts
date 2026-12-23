@@ -36,7 +36,7 @@ const velvet: FieldTheme = {
 /** The cream silk made dear. */
 const ivory: FieldTheme = {
   cloth: "rl_dr_i", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x45286e, dim: 0x5d4a86,
-  round: [[0, "rgba(40,6,14,.95)"], [0.09, "rgba(74,20,12,.72)"], [0.18, "rgba(128,58,10,.36)"], [0.3, "rgba(170,96,20,.08)"], [0.37, "rgba(255,246,216,.14)"], [0.46, "rgba(255,252,236,.34)"], [0.55, "rgba(255,246,216,.14)"], [0.64, "rgba(170,96,20,.07)"], [0.8, "rgba(128,58,10,.34)"], [0.92, "rgba(74,20,12,.7)"], [1, "rgba(40,6,14,.93)"]],
+  round: [[0, "rgba(40,6,14,.95)"], [0.09, "rgba(104,40,6,.66)"], [0.18, "rgba(156,82,8,.28)"], [0.3, "rgba(170,96,20,.08)"], [0.37, "rgba(255,246,216,.14)"], [0.46, "rgba(255,252,236,.34)"], [0.55, "rgba(255,246,216,.14)"], [0.64, "rgba(170,96,20,.07)"], [0.8, "rgba(156,82,8,.28)"], [0.92, "rgba(104,40,6,.66)"], [1, "rgba(40,6,14,.93)"]],
   shade: [[0, "rgba(30,2,14,.8)"], [0.05, "rgba(44,8,12,.42)"], [0.12, "rgba(70,24,8,.12)"], [0.2, "rgba(70,24,8,0)"], [0.84, "rgba(70,24,8,0)"], [0.92, "rgba(50,10,10,.22)"], [1, "rgba(28,2,10,.74)"]],
   cast: { tint: 0x3a1206, a: 0.46, dx: 8, dy: 18 },
   haze: { tints: [0xffd9a0, 0xffe9c4, 0xffd9a0], a: 0.13 }, mote: { tint: 0xffe2a0, a: 0.6 },
@@ -49,8 +49,8 @@ export const fieldLook = {
   theme: "velvet" as ThemeName,
   /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
   row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 1, cell: 443, least: 0.62 },
-  /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the crests are drawn out */
-  smear: { cloth: 0.35, row: 0.4, crest: 0.3, k: 2.2 },
+  /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the bars and the crests are drawn out */
+  smear: { cloth: 0.2, row: 0.2, crest: 0.26, k: 2.6 },
   /** the light that stays while the drums turn: on the hoops at the sides of every drum, the slit between two of them */
   hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.3, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,206,70", a: 0.5, low: "50,14,2", lowA: 0.36 },
   roundH: 256, shadeUp: 10, shadeDown: 185,
