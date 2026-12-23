@@ -135,13 +135,18 @@ def test_a_command_inside_a_loop_or_a_condition_is_seen(command: str, on_branch)
 def test_branch_is_read_where_the_command_runs(
     branch: str, blocked: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The hook starts in the main checkout (on main); a worktree on a branch is not on main."""
-    git_dir = tmp_path / ".git"  # the least git accepts as a repository
+    """The hook starts in the main checkout (on main); a worktree on a branch is not on main.
+
+    The event is UTF-8, but Python on a Russian Windows reads stdin as cp1251: a folder named in
+    Russian became one that does not exist, and the crashed hook let the command through."""
+    repo = tmp_path / "Боты"
+    git_dir = repo / ".git"  # the least git accepts as a repository
     (git_dir / "objects").mkdir(parents=True)
     (git_dir / "refs").mkdir()
     (git_dir / "HEAD").write_text(f"ref: refs/heads/{branch}\n")
-    event = {"cwd": str(tmp_path), "tool_input": {"command": "git commit -m x"}}
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(event)))
+    event = {"cwd": str(repo), "tool_input": {"command": "git commit -m x"}}
+    sent = io.BytesIO(json.dumps(event, ensure_ascii=False).encode())
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(sent, encoding="cp1251"))
     monkeypatch.setattr(guard, "RUN_IN", [None])
     if blocked:
         with pytest.raises(SystemExit):
