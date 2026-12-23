@@ -75,7 +75,7 @@ export class Ring {
       s.visible = n === 0 || !few;
       this.at(s, (v % 1) * all, w, h);
       s.scale.set(C.k * (1 - (j / C.parts) * (1 - C.thin)));
-      s.alpha = 1 - j / C.parts;
+      s.alpha = (1 - j / C.parts) * (1 - j / C.parts);
     }
   }
   private at(s: Sprite, d: number, w: number, h: number): void {

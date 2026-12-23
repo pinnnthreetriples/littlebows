@@ -30,7 +30,7 @@ export const winLook = {
   /** light that runs over a symbol's own picture: strips one in another, the way across; the flash of a strike */
   gleam: { strips: 6, rows: 9, half: 46, lean: 0.42, a: 0.3, s: 0.62, every: 1.55, flash: 0.26, flashS: 0.3 },
   /** the painted frame of a winning place, the lights that run round it */
-  frame: { w: 0.985, h: 0.985, from: 1.5, s: 0.32, over: 2.2, delay: 0.03, inset: 26, comet: { n: 2, parts: 9, lag: 0.013, turns: 0.58, k: 0.62, thin: 0.16, a: 1 },
+  frame: { w: 0.985, h: 0.985, from: 1.5, s: 0.32, over: 2.2, delay: 0.03, inset: 26, comet: { n: 2, parts: 14, lag: 0.0125, turns: 0.58, k: 0.52, thin: 0.12, a: 1 },
     /** the dark velvet in it, that the light burns brighter on */
     panel: { w: 292, h: 443, r: 44, a: 0.82, stops: [[0, "rgba(92,20,120,1)"], [0.55, "rgba(48,8,84,1)"], [1, "rgba(22,2,46,1)"]] as readonly (readonly [number, string])[] }, few: 6 },
   /** it turns over into what was won: when after the blow of all, the next one's lag */
