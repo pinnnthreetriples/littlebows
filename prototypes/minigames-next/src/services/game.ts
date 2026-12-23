@@ -6,13 +6,15 @@ import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
 import { muteEvents, setEventsTaken } from "./events";
-import { countSpent, DAY, fromState, getWithdraw, giftOf, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, wdOf, type Withdraw } from "./game/numbers";
+import { DEMO_CHESTS, DEMO_FEED, DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, DEMO_VIDEO_STARS, demoDeck, demoHeld, demoHistory, demoMoved, demoNumbers, demoPhoto, demoRefuse, demoWorld } from "./game/demo";
+import { countSpent, DAY, fromState, getWithdraw, giftOf, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, wdOf } from "./game/numbers";
 import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
 import { dropDeck, isAsking, last, past, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./game/plays";
 import { forgetPlays, paid, requestsOpen, writesSoFar, wrote } from "./game/requests";
 import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet } from "./game/wallet";
-import { buildWheels, compareWheels, getRoom, getSectors, noteEditedWheel, setWheels, wheelGame, wheelTier, type Sector } from "./game/wheel";
+import { buildWheels, compareWheels, getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./game/wheel";
 
+export { demoKeys } from "./game/demo";
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays";
@@ -23,12 +25,6 @@ export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 let state: ServerState | null = null;
 let lastWake = 0;
 
-/** The demo's checks set the keys (the home's slide wakes or falls asleep); nothing outside the demo. */
-export function demoKeys(n: number): void {
-  if (!DEMO) return;
-  setCounts({ keys: n });
-  emit();
-}
 // ---- «ДНИ ПОДРЯД»: the gift of the daily streak (server: services/games/streak.py), given with a play's answer ----
 export interface StreakGift { days: number; kind: ServerStreakGift["kind"]; n: number;
   /** a coupon: when it burns, on this page's clock; the percent of a bigger discount the shop would take first (0: none) */
@@ -127,53 +123,9 @@ export function videoUnit(): number {
   return 0;
 }
 
-// ---- demo world (old game's demo values) ----
-/** the demo's discount: ?disc=25 (any percent), ?disct=5 seconds left (else 23:59:41); without ?disc none, as a player
- * has none until it is won (owner 2026-12-18: «скидка должна появляться только тогда, когда она реально выпала»); a
- * discount won on the demo's wheel lasts DEMO_HOURS */
-const DEMO_OFFER = { pct: 0, left: 86381 };
-/** the demo's price of a video in stars (the server's default `video_price_stars`) */
-const DEMO_VIDEO_STARS = 80;
-const DEMO_HOURS = 24;
-function demoOffer(): Offer | null {
-  const pct = Number(dev("disc") ?? DEMO_OFFER.pct);
-  return pct > 0 ? { pct, end: clock() + Number(dev("disct") ?? DEMO_OFFER.left), scope: "video", unit: DEMO_VIDEO_STARS } : null;
-}
-const DEMO_PACKS = [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }];
-function demoSectors(): Sector[] {
-  const set: Parameters<typeof prizeOf>[0][] = [
-    { videos: 1 }, { tries: 3 }, { discount: 20 }, {}, { videos: 5 }, { tries: 1 }, { discount: 50 }, { videos: 10 },
-  ];
-  const n = Math.max(4, Math.min(12, Number(dev("n")) || 8)), coupon = dev("coupon") !== null;
-  const out: Sector[] = [];
-  for (let i = 0; i < n; i++) {
-    const p = set[i % set.length];
-    out.push({ prize: { ...prizeOf({ ...p, coupon, rarity: p.discount ? (p.discount >= 50 ? 2 : 1) : p.tries ? (p.tries >= 3 ? 1 : 0) : 0 }), priceCents: (p.videos ?? 0) * 399 }, ids: [i + 1] });
-  }
-  return out;
-}
-// the demo's room: 100, 20, 5 and an empty one; `&room=100,500,…` puts other sectors there
-const DEMO_ROOM = [100, 0, 5, 20];
-
-/** the demo player's numbers, as the address asks for them */
-function demoNumbers(): void {
-  // &play= and &out= the two accounts; &bal= alone is all `play`
-  const play = Number(dev("play") ?? dev("bal") ?? 15), out = Number(dev("out") ?? 0);
-  setWallet({
-    tries: Number(dev("tr") ?? 2), stars: play + out, play, out, keys: Number(dev("keys") ?? 0), won: 340,
-    free: dev("free") !== "0", price: 25,
-  });
-  // no free try (?free=0): the next one comes in ?freeIn seconds (3 h 12 min 45 s by default; ?freeIn=tomorrow: the server gave no time)
-  setFreeEnd(dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null);
-  setOffer(demoOffer());
-  setWithdraw(demoWithdraw());
-  setGifts(demoGifts());
-}
-
 export async function load(): Promise<void> {
   if (DEMO) {
-    setWheels(demoSectors(), (dev("room")?.split(",").map(Number) ?? DEMO_ROOM).map((s) => prizeOf({ stars: s })));
-    demoNumbers();
+    demoWorld();
     practiceRestore(dev("owner") !== null);
     emit();
     await checkHeld();
@@ -208,11 +160,6 @@ export function isNewcomer(demoAsNew = false): boolean {
   if (DEMO) return demoAsNew && !past.played;
   return past.historyEmpty && !past.played && wallet.keys === 0 && wallet.won === 0;
 }
-/** The demo's winners feed: the same shape the server sends, so the ticker takes both the same way. */
-const DEMO_FEED: ServerWin[] = [
-  { who: "Д***", kind: "videos", n: 3 }, { who: "Л***", kind: "discount", n: 50 }, { who: "М***", kind: "videos", n: 2 }, { who: "А***", kind: "tries", n: 3 },
-  { who: "", kind: "keys", n: 1 }, { who: "И***", kind: "videos", n: 10 }, { who: "О***", kind: "stars", n: 20 },
-];
 /** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
  * server, the new game off for the player) — the ticker is then not shown. */
 export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
@@ -232,14 +179,7 @@ const askLast = (): Promise<Play | null> => call<Play | null>("/api/plays/last")
 export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> {
   // the practice keeps its own made-up deck and never opens a real one (its choice would not reach the server)
   if (practice) return !!held;
-  if (DEMO) {
-    // ?demo&held=N: a held deck of N videos (to try a reload in the middle of the deck without the server)
-    const n = Number(dev("held") ?? 0);
-    held = n > 0 && localStorage.getItem("lbDemoHeldDone") !== "1" ? demoHeld(n) : null;
-    // ?demo&trio=1: the three chests of a won video wait (they open at the start, as after a reload)
-    if (!held && demoTrio()) held = { ...demoHeld(1), cards: [], chests: DEMO_CHESTS };
-    return !!held;
-  }
+  if (DEMO) return !!(held = demoDeck());
   const p = await (asked ?? askLast());
   if (practice) return !!held; // switched on meanwhile
   if (p) setPast({ played: true });
@@ -249,10 +189,6 @@ export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> 
   // it would bring the finished play back as a new one)
   if (held) forgetPlays();
   return !!held;
-}
-function demoHeld(n: number): Play {
-  const cards = Array.from({ length: n }, (_, i) => ({ id: i + 1, name: t("deck.video", { n: i + 1 }) }));
-  return { play_id: 1, prize_id: 0, order_id: null, videos: n, won_tries: 0, discount: 0, sector: null, stars_balance: wallet.stars, held: true, cards } as unknown as Play;
 }
 /** A game left before its win window: the deck it won waits for the home, which opens it as after a reload. */
 export function keepHeld(r: SpinResult): void {
@@ -653,8 +589,6 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
 }
 
 // ---- the newbie's three chests (server: services/games/chests.py) ----
-const DEMO_CHESTS: Chests = { count: 3, price: 120, left: 900 };
-const demoTrio = (): boolean => dev("trio") !== null && sessionStorage.getItem("lbDemoTrioDone") !== "1";
 /** The chests of this play (a win of one video, every time: owner 2026-12-17), or null: the cards as usual. */
 export function chestsOf(play: Play | null, prize: Prize): Chests | null {
   if (practice) return prize.kind === "video" && prize.n === 1 ? { count: 3, price: practiceInfo.chest_price || DEMO_CHESTS.price, left: DEMO_CHESTS.left, peeks: practicePeeks(3) } : null;
@@ -793,12 +727,6 @@ export async function choose(sell: number[]): Promise<number> {
   return wallet.keys;
 }
 
-// demo: ?fail=<text> makes purchases refuse with that text, as the server would (to see the refusal in the sheets)
-const demoRefuse = () => {
-  const f = dev("fail");
-  if (f !== null) throw new ApiError(f || "refused", "refused", 400);
-};
-
 export async function buyTries(count: number, method: string): Promise<{ url?: string }> {
   if (DEMO || practice) {
     demoRefuse();
@@ -818,17 +746,6 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
   return call<{ url: string }>("/api/wallet/topup", { stars, method });
 }
 
-/** The demo's gifts: &gift=<stars spent>, &gifttaken=super,full, &gifthide=super,full (not set up by the owner),
- *  &gifterr=1 (the hand-out is refused), &giftslow=1 (its answer comes late) */
-const DEMO_GIFTS = { super: 1000, full: 3000, count: 50, url: "https://example.com/", slow: 2500 };
-function demoGifts(): ServerGifts {
-  const spent = Number(dev("gift") ?? 0), has = (key: string, k: GiftKind): boolean => (dev(key) ?? "").split(",").includes(k);
-  const items = (["super", "full"] as const).filter((k) => !has("gifthide", k)).map((kind): ServerGift => {
-    const goal = DEMO_GIFTS[kind], taken = has("gifttaken", kind);
-    return { kind, goal, count: kind === "super" ? DEMO_GIFTS.count : 0, state: taken ? "taken" : spent >= goal ? "ready" : "save", url: taken && kind === "full" ? DEMO_GIFTS.url : null };
-  });
-  return { spent, items };
-}
 /** Takes the gift: the videos go to the chat, the archive's link comes back. The server gives it once, a repeat answers the
  *  same. Throws ApiError with the server's words. */
 export async function takeGift(kind: GiftKind): Promise<ServerGift> {
@@ -848,16 +765,6 @@ export async function takeGift(kind: GiftKind): Promise<ServerGift> {
   return got;
 }
 
-/** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home) */
-const DEMO_WD = { days: 21, min: 500, left: 14 };
-function demoWithdraw(): Withdraw {
-  const st = dev("wd");
-  const state: WithdrawState = st === "run" || st === "ready" ? st : "none";
-  const left = state === "run" ? Number(dev("wdleft") ?? DEMO_WD.left) * DAY : 0;
-  return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1", needDeposit: dev("wddep") === "1", wagerLeft: Math.max(0, Number(dev("wdwag") ?? 0)) };
-}
-/** The demo's moves of this page (a withdrawal), newest first: the history shows them over its own rows. */
-const demoMoves: HistoryItem[] = [];
 /** Takes the whole balance out. Throws ApiError not_ready / below_min (the server's words). A second tap while the first
  *  is on its way waits for the same answer: one request_id, the server answers a repeat with what it already did. */
 export async function withdraw(): Promise<number> {
@@ -869,7 +776,7 @@ export async function withdraw(): Promise<number> {
     const n = wallet.out;
     setOut(0);
     setWithdraw({ state: "none", ask: false });
-    if (DEMO) demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
+    if (DEMO) demoMoved(n);
     emit();
     return n;
   }
@@ -927,21 +834,7 @@ export function withdrawSeen(): void {
   if (!DEMO && !practice && !telegramOnly()) call("/api/withdraw/seen", {}).catch(() => undefined);
 }
 
-const AGO: [string, number, number][] = [["chests", -120, 30], ["topup", 100, 40], ["won_tries", 3, 94], ["spin", -25, 95], ["win", 60, 96], ["won_video", 2, 380], ["won_key", 1, 385], ["spin", -25, 400], ["won_discount", 20, 1290], ["spin", -25, 1300], ["topup", 250, 2900], ["win", 30, 4300], ["spin", -25, 8700]];
 let shot: Promise<ImageBitmap | null> | null = null;
-/** A picture in the photo's place for the demo's checks (`&photo=1`): two colours and a disc. */
-async function demoPhoto(): Promise<ImageBitmap | null> {
-  if (dev("photo") === null) return null;
-  const c = new OffscreenCanvas(DEMO_PHOTO, DEMO_PHOTO), g = c.getContext("2d")!;
-  g.fillStyle = "teal";
-  g.fillRect(0, 0, DEMO_PHOTO, DEMO_PHOTO);
-  g.fillStyle = "gold";
-  g.beginPath();
-  g.arc(DEMO_PHOTO / 2, DEMO_PHOTO / 2, DEMO_PHOTO / 4, 0, Math.PI * 2);
-  g.fill();
-  return createImageBitmap(c);
-}
-const DEMO_PHOTO = 160;
 /** The player's Telegram photo for the home's avatar and the profile, asked for once (asked again after it did not
  *  come); the demo has none: its player shows the silhouette and the initial. */
 export function playerPhoto(): Promise<ImageBitmap | null> {
@@ -957,11 +850,7 @@ export function playerPhoto(): Promise<ImageBitmap | null> {
  * servers give a number). */
 export async function history(before?: string | number): Promise<{ items: HistoryItem[]; next: string | number | null }> {
   if (asNewcomer()) return { items: [], next: null };
-  if (DEMO) {
-    if (dev("empty") !== null) return { items: [], next: null };
-    const now = Date.now();
-    return { items: [...demoMoves, ...AGO.map(([kind, amount, m], i) => ({ id: i + 1, kind, amount, at: new Date(now - m * 60_000).toISOString() }))], next: null };
-  }
+  if (DEMO) return demoHistory();
   const q = before !== undefined && before !== "" ? `?before=${encodeURIComponent(String(before))}` : "";
   return call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`).catch(() => ({ items: [], next: null }));
 }
