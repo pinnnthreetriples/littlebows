@@ -103,7 +103,7 @@ export class Desk extends Container {
   private lean = 0;
   /** no tickets: the plus beside them breathes */
   private inviting = false;
-  constructor(private readonly acts: Acts, on: { touch: () => void; press: () => void; button: (b: ButtonName) => void }) {
+  constructor(private readonly acts: Acts, on: { /** true: it wound the reels and was felt so */ touch: () => boolean; press: () => void; button: (b: ButtonName) => void }) {
     super({ label: "desk" });
     this.scale.set(D.k);
     this.lights.scale.set(D.k);
@@ -147,11 +147,12 @@ export class Desk extends Container {
     hit.hitArea = { contains: (x, y) => Math.hypot(x - D.gem.x, y - D.gem.hitY) < D.gem.r };
     this.pressing(hit, () => true, (down) => {
       this.held = down;
-      if (down) on.touch();
+      const wound = down && on.touch();
       for (const [o, k] of [[this.gem, 1], [this.arrow, D.arrow.k]] as const) {
         const to = k * (down ? D.gem.down : 1);
         acts.to(o.scale, { x: to, y: to, duration: down ? D.gem.downS : D.gem.upS, ease: down ? ease.out : ease.popStrong, overwrite: true });
       }
+      return wound;
     }, on.press);
     this.addChild(hit);
     for (const l of this.lights.children) l.blendMode = "add";
@@ -165,13 +166,12 @@ export class Desk extends Container {
       this.lamps.push({ box, on, lit: false });
     }
   }
-  /** a press answers at the touch, the act comes with the lift */
-  private pressing(c: Container, able: () => boolean, look: (down: boolean) => void, act: () => void): void {
+  /** a press answers at the touch, the act comes with the lift; `look` says true if the hand has felt it already */
+  private pressing(c: Container, able: () => boolean, look: (down: boolean) => boolean | void, act: () => void): void {
     c.on("pointerdown", (e: FederatedPointerEvent) => {
       if (!able()) return haptic("tick");
-      haptic("press");
-      look(true);
-      onCancel(e.pointerId, () => look(false));
+      if (!look(true)) haptic("press");
+      onCancel(e.pointerId, () => void (c.destroyed || look(false)));
     });
     c.on("pointerup", () => look(false));
     c.on("pointerupoutside", () => look(false));

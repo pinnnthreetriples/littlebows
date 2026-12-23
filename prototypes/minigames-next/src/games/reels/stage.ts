@@ -30,7 +30,7 @@ import { Wind } from "./wind";
 const R = reelsLook, W = R.stage.w, ROWS = 4;
 
 export interface StageHost {
-  press: () => void; touch: () => void; button: (b: ButtonName) => void;
+  press: () => void; touch: () => boolean; button: (b: ButtonName) => void;
   /** a row of spins that the emerald would end */
   rowGoes: () => boolean;
   /** the reel `i` has struck its place; three alike stand and the last one still runs */

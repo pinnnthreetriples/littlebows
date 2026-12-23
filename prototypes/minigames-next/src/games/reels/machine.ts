@@ -98,7 +98,7 @@ export class Machine {
       },
       touch: () => {
         const { wind } = this.stage, G = R.console;
-        if (wind.on && (wind.brisk || !this.rowGoes())) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
+        return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
     const w = h.wallet();
