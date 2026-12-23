@@ -28,8 +28,9 @@ const hoop = (): Texture => bake("rl:tenseHoop", 2 * X.hoop.r, 2 * X.hoop.r, (c)
   round(c, r, r, r, g);
 });
 export class TenseFx {
-  /** the dark on the other papers (under the symbols); the frame (over them); what is added to the picture */
-  readonly veil = middle(Texture.WHITE);
+  /** the dark on the other papers and the rays of the blow (under the symbols); the frame (over them); what is added to the picture */
+  readonly veil = new Container({ label: "tenseVeil" });
+  private readonly dark = middle(Texture.WHITE);
   readonly frame = new Container({ label: "tenseFrame" });
   readonly glare = new Container({ label: "tenseGlare" });
   private readonly sides: Sprite[] = [];
@@ -61,14 +62,16 @@ export class TenseFx {
   beat = 0;
 
   constructor(private readonly h: TenseHost) {
-    this.veil.anchor.set(0);
-    this.veil.tint = N.night;
-    this.veil.alpha = 0;
+    this.dark.anchor.set(0);
+    this.dark.tint = N.night;
+    this.dark.alpha = 0;
+    this.burst.blendMode = "add";
+    this.veil.addChild(this.dark, this.burst);
     for (let n = 0; n < 2 * F.rows; n++) this.sides.push(spr("rl_tn_side")); // not-look: the left side, the right one
     this.up.anchor.set(0.5, F.up / this.up.texture.height);
     this.low.anchor.set(0.5, F.low / this.low.texture.height);
     this.frame.addChild(...this.sides, this.up, this.low);
-    this.glare.addChild(this.fire, this.flash, this.burst, ...this.rings);
+    this.glare.addChild(this.fire, this.flash, ...this.rings);
     for (const s of this.glare.children) s.blendMode = "add";
     this.flash.tint = N.gold;
     for (const c of [this.veil, this.frame, this.glare]) {
@@ -85,8 +88,8 @@ export class TenseFx {
   place(top: number, foot: number, deep: number): void {
     const y0 = top + F.top, y1 = foot + F.foot, h = (this.tall = y1 - y0), w = F.x[1] - F.x[0], k = w / F.wide;
     this.mid.y = (y0 + y1) / 2;
-    this.veil.position.set(0, top - reelsLook.paper.above);
-    this.veil.setSize(reelsLook.edges[LAST], deep - this.veil.y);
+    this.dark.y = top - reelsLook.paper.above;
+    this.dark.setSize(reelsLook.edges[LAST], deep - this.dark.y);
     this.frame.position.set(this.mid.x, this.mid.y);
     this.glare.position.copyFrom(this.frame);
     // so many whole pieces as fill the height, each stretched a little
@@ -132,13 +135,14 @@ export class TenseFx {
     this.at.x = x - this.mid.x;
     this.at.y = y - this.mid.y;
     for (const s of [this.flash, this.burst, ...this.rings]) {
-      s.position.set(this.at.x, this.at.y);
+      s.position.copyFrom(this.at);
       s.visible = true;
       s.alpha = 0;
     }
+    this.burst.position.set(x, y);
     this.h.jolt(X.jolt);
     fly(this.h.sparks, X.streak, x, y, X.streaks);
-    fly(this.h.coins, X.coin, x, y, X.coins);
+    fly(this.h.coins, X.coin, x, y - X.over, X.coins);
   }
 
   // ---- every frame ----
@@ -167,7 +171,7 @@ export class TenseFx {
       this.tickT = 0;
     }
     this.phase += dt * lerp(T.beat.from, T.beat.to, u * u);
-    this.beat = e === OFF ? (0.5 - 0.5 * Math.cos(this.phase * TAU)) * clamp01(this.t * 4) : this.beat * Math.max(0, 1 - 10 * dt); // not-look: it comes in a quarter of a second, goes sooner
+    this.beat = e === OFF ? (0.5 - 0.5 * Math.cos(this.phase * TAU)) * lerp(T.beat.low, 1, u) * clamp01(this.t * 4) : this.beat * Math.max(0, 1 - 10 * dt); // not-look: it comes in a quarter of a second, goes sooner
     if (e !== OFF && this.beat < 0.02) this.beat = 0; // not-look: nobody sees it
   }
   private burn(dt: number, u: number, e: number): void {
@@ -194,8 +198,8 @@ export class TenseFx {
   }
   /** the dark and the frame */
   private shape(e: number): void {
-    const v = this.veil, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
-    v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span)) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
+    const v = this.dark, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
+    v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span) ** 2) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
     v.visible = v.alpha > 0;
     if (e === OFF) {
       const beat = 1 + F.beat * this.beat * clamp01(this.t / this.span);
@@ -252,7 +256,7 @@ export class TenseFx {
     this.burst.scale.set(lerp(X.burst[0], X.burst[1], outCubic(b)));
     this.burst.rotation = X.turn * outCubic(b);
     this.burst.alpha = X.burstA * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
-    this.flash.scale.set(X.burst[1] * 4); // not-look: over the whole field
+    this.flash.scale.set(X.flashK);
     this.flash.alpha = X.flash * clamp01(e / X.flashIn) * (1 - f) ** 2;
     this.burst.visible = b < 1;
     this.flash.visible = f < 1;

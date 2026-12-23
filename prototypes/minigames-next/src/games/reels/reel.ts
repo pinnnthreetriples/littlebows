@@ -61,7 +61,8 @@ export class Cell extends Container {
   rush(m: number, long: number): void {
     this.smear.visible = m > 0;
     this.pic.renderable = this.shade.renderable = m < 1;
-    this.pic.alpha = 1 - m;
+    // both are whole half way: what comes to a stand is never seen through, its smear trails behind it
+    this.pic.alpha = Math.min(1, 2 * (1 - m));
     this.shade.alpha = theme.cast.a * (1 - m);
     if (m <= 0) return;
     this.smear.alpha = Math.min(1, 2 * m) * (1 - M.smear.thin * m);
@@ -156,6 +157,8 @@ export class Cell extends Container {
   }
 }
 
+/** How fast the strip goes when it is driven at `v`: over half a cell a frame the eye loses which way it runs, so what is over `M.eye` counts for little there and draws the smear out instead. */
+const paced = (v: number): number => Math.min(v, M.eye + (v - M.eye) * M.over);
 /** the strip is written round and round one buffer: nothing is made while it runs */
 const RING = 32; // not-look: a power of two over the cells on the screen and the result ahead of them
 type Phase = "still" | "wait" | "pull" | "run" | "creep" | "drop" | "brake" | "ring";
@@ -168,6 +171,8 @@ export class Reel {
   private pos = 0;
   /** cells a second now */
   private vel = 0;
+  /** how fast it is driven, whatever its strip shows of it */
+  private drive = 0;
   /** how smeared it is seen now: the blow stops it at once, the smear settles after it */
   private haze = 0;
   private phase: Phase = "still";
@@ -180,6 +185,8 @@ export class Reel {
   private pow = 1;
   private from = 0;
   private v0 = 0;
+  /** how far the blow has pressed its symbols on their feet now, cells */
+  private give = 0;
   private end = -1;
   private target: readonly Sym[] | null = null;
   private top = 0;
@@ -218,12 +225,12 @@ export class Reel {
   /** The strip runs down as `pos` grows; the tape's cell `pos` stands in the bottom row. Once it has struck its cells keep their symbols. */
   private draw(): void {
     const base = this.phase === "ring" ? this.end : Math.floor(this.pos), f = this.pos - base, S = M.smear;
-    const m = this.haze, long = this.phase === "ring" ? 1 + (S.stretch * m) / 2 : 1 + S.stretch * clamp01((this.vel - S.from) / (S.reach - S.from));
+    const m = this.haze, long = this.phase === "ring" ? 1 + (S.stretch * m) / 4 : 1 + S.stretch * clamp01((this.drive - S.from) / (S.reach - S.from));
     this.drum.draw(f, this.top, this.cell, m);
     for (let i = 0; i < CELLS; i++) {
       const c = this.cells[i];
       const v = ROWS / 2 - i + f + 0.5;
-      c.y = this.top + (ROWS / 2 + seen(v)) * this.cell;
+      c.y = this.top + (ROWS / 2 + seen(v) + this.give) * this.cell;
       c.bend(v);
       c.visible = f !== 0 || (i > 0 && i <= ROWS);
       if (!c.visible) continue;
@@ -240,7 +247,7 @@ export class Reel {
     this.target = null;
     this.wait = wait;
     this.end = -1;
-    this.t = this.ramp = this.vel = 0;
+    this.t = this.ramp = this.vel = this.drive = 0;
     this.phase = "wait";
   }
   /** One frame of the spin: `t` s since its start, the speed `v` (cells a second), when to brake; `creep`: how long before that it begins to creep, 0 if it does not. */
@@ -284,6 +291,7 @@ export class Reel {
         this.ring();
     }
     this.vel = this.phase === "pull" || this.phase === "ring" ? 0 : dt > 0 ? (this.pos - was) / dt : 0;
+    if (this.phase !== "run") this.drive = this.vel;
     this.haze = Math.max(smooth(M.smear.from, M.smear.to, this.vel), this.haze - dt / M.smear.outS);
     this.draw();
   }
@@ -299,9 +307,11 @@ export class Reel {
   private ring(): void {
     const S = M.spring, D = M.dent, t = this.t, k = Math.exp(-t * D.damp) * Math.cos(t * D.w) * (1 - clamp01(t / S.s)) * Math.min(1, t * 60);
     this.pos = this.end + (this.hit / S.w) * Math.exp(-t * S.damp) * Math.sin(t * S.w) * (1 - clamp01(t / S.s));
+    this.give = D.foot * D.y * k;
     for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + D.x * k, ONE.y - D.y * k);
     if (t < S.s) return;
     this.phase = "still";
+    this.give = 0;
     this.press(0);
     // the numbers of the cells start over, the picture stays
     const k0 = this.end - (this.end % RING);
@@ -312,11 +322,13 @@ export class Reel {
   private press(k: number): void {
     for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + k / 2, ONE.y - k);
   }
-  private run(dt: number, t: number, v: number, brake: number, creep: number): void {
+  private run(dt: number, t: number, driven: number, brake: number, creep: number): void {
     this.t += dt;
     this.ramp = Math.min(1, this.t / M.upS);
     // thrown past its speed, it comes to it
-    const u = this.ramp, now = v * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((M.upS - this.t) * M.calm));
+    const u = this.ramp, v = paced(driven);
+    this.drive = driven * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((M.upS - this.t) * M.calm));
+    const now = paced(this.drive);
     this.press(M.crouch * (1 - this.ramp));
     this.pos += now * dt;
     this.vel = now;
@@ -375,7 +387,7 @@ export class Reel {
     return Math.floor(this.pos + 0.5);
   }
   get speed(): number {
-    return this.vel;
+    return this.drive;
   }
   get still(): boolean {
     return this.phase === "still";

@@ -10,20 +10,20 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** how a reel moves */
   reel: {
     /** it draws back, trembles as it is charged, and is thrown: the speed goes `surge` past its own and comes to it at `calm` a s */
-    pull: 0.36, pullS: 0.13, holdS: 0.05, shiver: 0.014, shiverHz: 95, upS: 0.13, surge: 0.42, calm: 6.5,
+    pull: 0.36, pullS: 0.13, holdS: 0.05, shiver: 0.014, shiverHz: 95, upS: 0.13, surge: 0.42, calm: 6.5, /** the speed the eye still follows (cells a s: half a cell a frame), how much of what is over it the strip goes faster */ eye: 28, over: 0.12,
     /** the symbols are pressed as it draws back, drawn out as it is thrown */
     crouch: 0.07,
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
-    brakeS: 0.17, strike: 0.5, spring: { w: 34, damp: 13, s: 0.36 },
+    brakeS: 0.17, strike: 0.46, spring: { w: 38, damp: 17, s: 0.24 },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 8, to: 19, stretch: 0.42, reach: 34, thin: 0, /** a blow does not wipe it off: it settles in so long */ outS: 0.075 },
-    /** the blow flattens the symbols on the same spring */
-    dent: { x: 0.1, y: 0.15, w: 27, damp: 9.5 },
+    smear: { from: 8, to: 19, stretch: 0.92, reach: 60, thin: 0, /** a blow does not wipe it off: it settles in so long */ outS: 0.075 },
+    /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
+    dent: { x: 0.065, y: 0.12, foot: 0.36, w: 32, damp: 12 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
     creep: { s: 1.2, quick: 0.45, way: 5, v: 1.15, hang: 0.44, drop: 95, soft: 1 },
   },
   /** seconds between the starts of neighbours */
-  gap: { normal: 0.09, quick: 0.03 },
+  gap: { normal: 0.075, quick: 0.03 },
 
   /** the press: light swells in the stone, a ring leaves it, a bolt goes from it to the foot of every reel and throws it */
   press: {
@@ -46,10 +46,10 @@ export const spinLook = /* @__PURE__ */ skinned({
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */
   blow: {
-    power: [0.7, 0.8, 0.92, 1.25], quick: 0.6,
+    power: [0.72, 0.82, 0.94, 1.12], quick: 0.6, /** the foot of a reel that was waited for: the eye is on the line, not there */ waited: 0.6,
     wash: { h: 1700, a: 0.5, s: 0.5, /** so long it lights up */ inS: 0.05, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
-    line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.55, s: 0.3, a: 0.9, turn: 0.4 },
-    streaks: { n: 10, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.2, lifeMax: 0.42, fade: 6, g: 2600, drag: 2.2, align: true, spread: 0.75, side: 0.3 },
+    line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.3, s: 0.24, a: 0.8, turn: 0.4 },
+    streaks: { n: 7, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.16, lifeMax: 0.34, fade: 6, g: 2600, drag: 2.2, align: true, /** how far from straight up they fly, rad: along the foot, not over the symbols */ out: [0.75, 1.4], side: 0.36 },
     dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xe8cfa0 },
     jolt: { y: 15, s: 0.05 }, lamps: { a: 1, s: 0.55 },
   },
@@ -71,24 +71,24 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** three alike stand and the last reel still runs */
   tense: {
     /** how dark the other reels go; how soon */
-    others: 1, hurry: 2.1, dimS: 0.3, spotS: 0.35, lead: { s: 0.5, quick: 0.16 }, veil: { a: 0.36, more: 0.26, inS: 0.28, outS: 0.3 },
+    others: 1, hurry: 2.1, dimS: 0.3, spotS: 0.35, lead: { s: 0.5, quick: 0.16 }, veil: { a: 0.3, more: 0.4, inS: 0.28, outS: 0.26 },
     /** the painted frame round the reel: the middles of its sides, how far it stands from the arch and the console, how it slams on. In px of its drawing: from side to
      *  side, the bar; the middle of the top bar and of the foot's one, where the sides begin after them; a piece of a side, with how many leaves, how much two of them overlap */
     frame: {
-      x: [879, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.03, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
+      x: [879, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.045, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
-    fire: { pad: 170, inner: 130, reach: 34, low: 0.66, more: 1.7, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.3, tickS: 0.22, winS: 0.5, winK: 0.9, missS: 0.5, pulse: 0.0052, run: 9, bolt: 7 },
+    fire: { pad: 170, inner: 130, reach: 34, low: 0.46, more: 1.9, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 0.9, flareS: 0.3, tick: 0.3, tickS: 0.22, winS: 0.32, winK: 0.6, missS: 0.22, pulse: 0.0052, run: 9, bolt: 7 },
     /** the eye is thrown nearer on a spring (w: rad/s; damp: 1 = it never swings over) and hangs there. The point that stays; `lag` s after the blow it goes `k` near, `more` by
      *  the end; every symbol that goes by pushes it, harder and harder. It ends: held at `win` for `winS` s, then let go: past `rest`, back to it, and home by `restS` s.
      *  `x` times the nearest it comes is cut off the left reel, whose bird has no room to spare: no more than 35 units. Never under 0: the edge of the paper is seen */
-    camera: { x: 760, y: 0.36, lag: 0.04, k: 0.03, more: 0.003, push: { w: 18, damp: 0.38 }, tick: [0.001, 0.01], tickS: 0.2, win: 0.0435, winS: 0.17, back: { w: 19, damp: 0.42 }, rest: 0.009, restS: 0.7 },
+    camera: { x: 760, y: 0.36, lag: 0.04, k: 0.025, more: 0.008, push: { w: 18, damp: 0.38 }, tick: [0.001, 0.01], tickS: 0.2, win: 0.0435, winS: 0.17, back: { w: 19, damp: 0.42 }, rest: 0.009, restS: 0.7 },
     sparks: { every: 0.06, more: 2.4, /** by the end so many of them rise out of the dark of the other reels */ wide: 0.6, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },
-    lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 2.2, to: 5.5 }, tail: 1.6,
+    lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 1.7, to: 4.6, /** how much of its swell it has at first */ low: 0.5 }, tail: 1.6,
     /** the blow that ends it well: a burst, two rings, light over the field, sparks, coins */
-    win: { flash: 0.14, flashS: 0.36, /** so long it lights up */ flashIn: 0.05, burst: [0.7, 4.2], burstA: 0.5, burstS: 0.62, turn: 0.7, ring: [0.3, 4.4], ringS: 0.62, lag: 0.1, jolt: 20, streaks: 30, coins: 22,
+    win: { flash: 0.14, flashS: 0.36, /** so long it lights up */ flashIn: 0.05, /** over the whole field */ flashK: 16.8, /** the rays start as big as the cell, from behind its symbol */ burst: [1, 2.6], burstA: 0.7, burstS: 0.55, turn: 0.5, /** the rings stay round the reel: the field is not cut out of them */ ring: [0.75, 1.7], ringS: 0.4, lag: 0.07, jolt: 20, streaks: 16, coins: 10, /** the coins leave from over the symbol, units */ over: 190,
       hoop: { r: 220, stops: [[0, "rgba(255,150,30,0)"], [0.55, "rgba(255,130,20,.05)"], [0.8, "rgba(255,160,40,.4)"], [0.9, "rgba(255,240,190,.95)"], [0.94, "rgba(255,190,80,.5)"], [1, "rgba(255,120,20,0)"]] as Stops },
       streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.28, lifeMax: 0.55, fade: 5, g: 600, drag: 2.6, align: true },
-      coin: { arts: ["fx_coin", "rl_star"], vMin: 1100, vMax: 3000, sizeMin: 64, sizeMax: 130, lifeMin: 0.6, lifeMax: 1, fade: 5, g: 4600, drag: 0.6, aMin: -3.3, aMax: -2.1 } },
+      /** straight up along the reel, and gone before they would fall over the others that have won */ coin: { arts: ["fx_coin", "rl_star"], vMin: 1700, vMax: 3100, sizeMin: 56, sizeMax: 104, lifeMin: 0.38, lifeMax: 0.62, fade: 5, g: 4600, drag: 0.6, aMin: -1.95, aMax: -1.3 } },
   },
 } as const, home.spin);
