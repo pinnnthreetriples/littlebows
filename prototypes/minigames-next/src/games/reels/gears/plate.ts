@@ -18,14 +18,6 @@ function engrave(c: Container, text: string): void {
     c.addChild(w);
   });
 }
-/** the plate alone with its words, `k` of its size */
-export function plaque(text: string, k: number): Container {
-  const c = new Container({ label: "plaque" });
-  c.addChild(spr(P.art as ArtName));
-  engrave(c, text);
-  c.scale.set(k);
-  return c;
-}
 
 export class Plate extends Container {
   private readonly wheels: Sprite[] = [];
