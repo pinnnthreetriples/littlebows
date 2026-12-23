@@ -10,7 +10,7 @@ from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.scenarios import set_enabled
+from tests.limits_off import set_enabled
 from tests.unit.starter_fakes import STARTER, setup
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import play

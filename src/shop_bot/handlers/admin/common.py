@@ -158,7 +158,3 @@ async def handle_input(message: Message, **data: Any) -> None:
 async def _hint(message: Message, ctx: Ctx, text: str) -> None:
     await ctx.uow.commit()  # before Telegram is asked, as in `show`
     await reply_hint(message, text)
-
-
-async def reply_panel(message: Message, ctx: Ctx, screen: Rendered) -> None:
-    await show(message, screen, ctx)

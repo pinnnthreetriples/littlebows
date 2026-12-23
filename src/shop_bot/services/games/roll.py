@@ -8,7 +8,6 @@ from typing import Any
 
 from shop_bot.db.models.games import GamePrize
 
-KINDS = ("wheel", "dice", "mines")
 GEM_BUCKETS = 4
 
 

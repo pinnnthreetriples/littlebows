@@ -8,10 +8,10 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.handlers.harness_calls import as_plain
+from tests.limits_off import set_enabled
 from tests.webapp.conftest import PLAYER, auth, open_game
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
