@@ -77,11 +77,11 @@ export const lifeLook = /* @__PURE__ */ skinned({
   /** a band of light runs over the gold and the gems: over the arch, then symbol after symbol along the diagonal, last over the emerald. When it
    *  starts after the reels have stood still, how often; seconds a thing takes, between two neighbours; how wide the band is (a share of the thing),
    *  its slant, how much brighter it makes the picture and how much of its own light falls on what is bright already */
-  sweep: { /** a loss is quiet: the word over it does not shine at once */ first: 3.7, /** the first one of a visit */ enter: 0.45, every: 7, archS: 1.5, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, /** the pale stone takes less of it, or its facets burn out */ gemA: 0.34, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.75, glint: 0.9, color: [1, 0.9, 0.66], low: 0.34, high: 0.86,
+  sweep: { /** a loss is quiet: the word over it does not shine at once */ first: 3.7, /** the first one of a visit */ enter: 0.45, every: 8.6, archS: 1.5, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, /** the pale stone takes less of it, or its facets burn out */ gemA: 0.34, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.75, glint: 0.9, color: [1, 0.9, 0.66], low: 0.34, high: 0.86,
     /** how bright a colour is to the eye; the glow round the band's sharp heart */
     eye: [0.42, 0.42, 0.16], soft: 0.35 },
   /** between two runs of the light some of them stir, one at a time: not sooner than so many seconds after its start */
-  act: { at: [2, 4.6] },
+  act: { at: [2.6, 5.9] },
   /** how each stirs; `s`: how long */
   stir: {
     /** the horse rides: it rises and falls on its pole, rocks, nods, its tail comes after */

@@ -51,8 +51,9 @@ export class Life {
   private rest = 0;
   /** how long it is to the first run: the way in is answered at once, a loss is left alone */
   private first: number = L.sweep.enter;
-  /** when the light was last seen; the heart's beat now, the one the last ring left with, whether this one has a ring */
+  /** when the light was last seen, when it last began; the heart's beat now, the one the last ring left with, whether this one has a ring */
   private swept = 0;
+  private ran = 0;
   private turn = 0;
   private rang = -1;
   private rings = false;
@@ -106,7 +107,7 @@ export class Life {
   /** a spin starts, or a win is shown: the symbols stand as they stood, at once */
   hush(): void {
     this.first = L.sweep.first;
-    this.swept = this.rest = this.star = this.runs = this.acts = 0;
+    this.ran = this.swept = this.rest = this.star = this.runs = this.acts = 0;
     this.glint.stop();
     this.home();
     for (const s of this.stars) s.s.visible = false;
@@ -145,10 +146,11 @@ export class Life {
       }
     }
     this.flicker(dt);
-    const since = this.rest - this.first - (this.runs - 1) * L.sweep.every;
-    // the light and the ring of the emerald never run together
-    if (since > L.sweep.every && !this.call.visible) {
+    const since = this.rest - this.ran;
+    // one thing at a time: the light waits for the ring of the emerald and for the symbol that moves
+    if (since > (this.runs ? L.sweep.every : this.first) && !this.call.visible && !this.moves()) {
       this.runs++;
+      this.ran = this.rest;
       this.acts = 0;
       this.run();
     } else if (this.runs && this.acts < L.act.at.length && since > L.act.at[this.acts] && !this.moves()) {
