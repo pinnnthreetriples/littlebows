@@ -2,7 +2,7 @@
 // list back. What it promises: a made-up player is on the page alone, so nothing that changes anything reaches the server.
 import { test, expect, type Page } from "@playwright/test";
 import { adminServer } from "./owner";
-import { backHome, errors, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, watch } from "./tg";
+import { backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, stateBody, tapText, texts, watch } from "./tg";
 
 const LONG = { timeout: 30_000 };
 const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text.replace(/\s+/g, " ")));
@@ -109,4 +109,145 @@ test("screens: a player who writes the switches on his device gets the real game
   await home(page);
   expect(await shows(page, /^7$/), "his own tries").toBe(true);
   expect(w.count("/api/admin/module"), "the owner's file is not asked for").toBe(0);
+});
+
+interface Show { asked: boolean; wheel: { x: number; y: number }; pickAt: { x: number; y: number }; pick: number; under: number }
+const show = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): Show } }).__probe.hook("spinShow"));
+const top = async (page: Page): Promise<void> => {
+  await page.mouse.move(195, 420);
+  await page.mouse.wheel(0, -9000);
+  await settle(page);
+};
+
+test("screens: «ВЕРНУТЬ МОИ ЧИСЛА» gives the owner his own numbers, also from «Всегда как новичок», and no sector stays picked unseen", async ({ page }) => {
+  test.slow();
+  await start(page, { lbPractice: "1" });
+  // a sector picked on the owner's own wheel
+  await tapText(page, /^КРУТИТЬ$/);
+  await expect.poll(async () => {
+    const s = await show(page);
+    if (s.pick < 0) await page.mouse.click(s.pickAt.x, s.pickAt.y);
+    return (await show(page)).pick;
+  }, { ...LONG, intervals: [1500] }).toBeGreaterThanOrEqual(0);
+  const picked = (await show(page)).pick;
+  await list(page);
+  const row = (await texts(page)).find((t) => t.text === "Всегда как новичок")!;
+  await page.mouse.click(303, row.y + row.h / 2);
+  await open(page, /^Крутить за звёзды$/);
+  await sees(page, /^120$/, "the made-up player's stars");
+  await list(page);
+  await top(page);
+  await tapText(page, /^ВЕРНУТЬ МОИ ЧИСЛА$/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("lbNewbie")), LONG).toBe("0");
+  await backHome(page);
+  await sees(page, /^7$/, "the server's tries");
+  expect((await show(page)).pick, "no sector is marked").toBe(-1);
+  // chance is pinned to another sector than the one picked before
+  await page.evaluate((k) => (Math.random = () => k), picked === 4 ? 0.1 : 0.55);
+  await tapText(page, /^КРУТИТЬ$/);
+  await expect.poll(async () => {
+    const s = await show(page);
+    if (!s.asked) await page.mouse.click(s.wheel.x, s.wheel.y);
+    return !!(await show(page)).asked;
+  }, { ...LONG, intervals: [1500] }).toBe(true);
+  await sees(page, /^(ВИДЕО!|ПОПЫТКИ!|СКИДКА|НЕ ПОВЕЗЛО)$/, "the window of the prize");
+  expect((await show(page)).under, "the wheel does not go to the sector picked before").not.toBe(picked);
+});
+
+test("screens: what is not saved in the editor is asked about before a state opens", async ({ page }) => {
+  test.slow();
+  await start(page, { lbPractice: "1" });
+  await list(page);
+  await tapText(page, /^КОМНАТА$/);
+  await sees(page, /^\+ СЕКТОР$/);
+  await settle(page);
+  await tapText(page, /^\+ СЕКТОР$/);
+  await sees(page, /^5 из 8$/, "a change that is not saved");
+  await tapText(page, /^ЭКРАНЫ$/);
+  await settle(page);
+  await open(page, /^Ничего нет$/);
+  await sees(page, /^Изменения не сохранены/, "the question");
+  await tapText(page, /^ОСТАТЬСЯ$/);
+  await expect.poll(() => shows(page, /^Изменения не сохранены/), LONG).toBe(false);
+  await tapText(page, /^КОМНАТА$/);
+  await sees(page, /^5 из 8$/, "the change is still there");
+  await settle(page);
+  await tapText(page, /^ЭКРАНЫ$/);
+  await settle(page);
+  await open(page, /^Ничего нет$/);
+  await tapText(page, /^ВЫЙТИ$/);
+  await sees(page, /^0 ПОПЫТОК$/, "the state itself");
+});
+
+test("screens: a window whose code comes late never lands on the list", async ({ page }) => {
+  test.slow();
+  let come = (): void => undefined;
+  const held = new Promise<void>((r) => (come = r));
+  await page.route(/assets\/withdraw-.*\.js/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  await start(page, { lbPractice: "1" });
+  await list(page);
+  await open(page, /^Осталось 14 дней$/);
+  await page.waitForTimeout(1500);
+  await page.mouse.click(14, 253); // the crown, if it is there already
+  await page.waitForTimeout(2500);
+  come();
+  await sees(page, /^ОСТАЛОСЬ$/, "the window itself");
+  expect(await shows(page, /^ЭКРАНЫ$/), "it stands over the home").toBe(false);
+});
+
+test("screens: a real game still unanswered is waited for: its answer does not change the made-up player", async ({ page }) => {
+  test.slow();
+  const w = watch(page);
+  await start(page, {}, stateBody({ admin: true, tries: 7, stars: 30, free: false, sapper: true }));
+  let answered = false;
+  await page.route("**/api/play", async (r) => {
+    await new Promise((x) => setTimeout(x, 8000));
+    await json(r, playBody({ game_id: 3, tier_id: 3, params: { reveal: [0, 0, 0] }, sector: 0, tries: 6, stars_balance: 30 }));
+    answered = true;
+  });
+  await tapText(page, /^САПЁР$/);
+  await sees(page, /^КАК ИГРАТЬ$/);
+  await tapText(page, /^ИГРАТЬ$/);
+  await expect.poll(async () => {
+    const h = await page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { hats: { x: number; y: number }[] } } }).__probe.hook("sapper").hats[4]);
+    await page.mouse.click(h.x, h.y);
+    return w.count("/api/play");
+  }, { ...LONG, intervals: [700] }).toBe(1);
+  await backHome(page);
+  await go(page, "profile");
+  await expect.poll(async () => {
+    if (!(await shows(page, /^ЭКРАНЫ$/))) await page.mouse.click(353, 41); // the gear
+    return shows(page, /^ЭКРАНЫ$/);
+  }, { ...LONG, intervals: [1500] }).toBe(true);
+  await settle(page);
+  await tapText(page, /^ЭКРАНЫ$/);
+  await settle(page);
+  expect(answered, "the server has not answered yet").toBe(false);
+  await open(page, /^Ничего нет$/);
+  await sees(page, /^0 ПОПЫТОК$/, "the made-up player");
+  expect(answered, "the answer came before him").toBe(true);
+  const before = w.api.filter((h) => h.method !== "GET").length;
+  await page.waitForTimeout(3000);
+  expect(await shows(page, /^0 ПОПЫТОК$/), "he keeps his numbers").toBe(true);
+  expect(w.api.filter((h) => h.method !== "GET").length, "nothing goes to the server while he is on the screen").toBe(before);
+});
+
+test("screens: the owner's practice sends no events, not even the start's own; a coupon counts the shop's price", async ({ page }) => {
+  test.slow();
+  const w = watch(page);
+  await page.route("**/api/events", (r) => r.fulfill({ status: 204 }));
+  await start(page, { lbPractice: "1" }, stateBody({ admin: true, tries: 7, free: false, events: true }));
+  await list(page);
+  await open(page, /^Купон 25/);
+  await sees(page, /^СКОЛЬКО ВИДЕО\?$/);
+  await sees(page, /^180$/, "three videos of 60 stars");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(500);
+  expect(w.count("/api/events")).toBe(0);
 });

@@ -2,7 +2,7 @@
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
 import { unitOf } from "./offerUnit";
-import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type GiftState, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type GiftState, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState, writesDone } from "./api";
 import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
@@ -149,7 +149,7 @@ export function demoGift(kind: string, n: number): void {
   if (kind === "try") wallet.tries += n;
   else if (kind === "stars") gain(n, "play");
   else if (kind === "key") wallet.keys += n;
-  else if (kind === "coupon") offer = better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: DEMO_VIDEO_STARS });
+  else if (kind === "coupon") offer = better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() });
   emit();
 }
 export const getSectors = (): Sector[] => sectors;
@@ -292,9 +292,9 @@ export async function load(): Promise<void> {
   roomSectors = s.room.prizes.map((p) => prizeOf({ stars: p.stars }));
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   setReportsTaken(s.reports === true);
-  setEventsTaken(s.events === true);
   remember(s.admin === true);
   practiceRestore(s.admin === true);
+  setEventsTaken(s.events === true); // after the practice: the owner's start with it on is not sent
   lastWake = Date.now();
   await checkHeld(lastAsked);
 }
@@ -341,6 +341,7 @@ export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> 
     return !!held;
   }
   const p = await (asked ?? askLast());
+  if (practice) return !!held; // switched on meanwhile
   if (p) past.played = true;
   unseenStreak(p);
   held = p?.held && (p.cards?.length || p.chests) ? p : null;
@@ -376,6 +377,8 @@ let practice = false;
 /** what the practice asks the server for: real blurred pieces, the chests' price, the shop's price of one video in stars */
 type PracticeInfo = { peeks: string[]; chest_price: number; video_stars: number };
 let practiceInfo: PracticeInfo = { peeks: [], chest_price: 0, video_stars: 0 };
+/** the price of a video on the page alone: the shop's own in the practice */
+const videoStars = (): number => (practice && practiceInfo.video_stars) || DEMO_VIDEO_STARS;
 const picks = { wheel: null as number | null, room: null as number | null };
 const practiceSubs = new Set<(on: boolean) => void>();
 /** The owner's practice is on. */
@@ -403,6 +406,8 @@ async function practiceLoad(): Promise<void> {
 /** Switches the practice; only for the owner. Off: the server's numbers are read again and a made-up deck is dropped. */
 export async function setPractice(on: boolean): Promise<void> {
   if (on && !(await isOwner())) return;
+  // an answer to his real game still on its way belongs to his own numbers
+  if (on) await writesDone();
   practice = on;
   muteEvents(on);
   picks.wheel = picks.room = null;
@@ -470,7 +475,7 @@ function wear(p: Pretend): void {
   hidden.tries = hidden.stars = hidden.keys = 0;
   streak = streakOffer = held = lastPlay = null;
   freeEnd = p.free ? null : clock() + PRETEND_FREE_IN;
-  offer = p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: practiceInfo.video_stars || DEMO_VIDEO_STARS } : null;
+  offer = p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null;
   wd = { ...wd, state: w?.state ?? "none", end: clock() + (w?.left ?? 0) * DAY, ask: false, needDeposit: !!w?.needDeposit, wagerLeft: w?.wagerLeft ?? 0 };
   const st = p.gifts ?? "save", own = gifts.items;
   // the owner's own goals; a gift he has not set up is shown only when its state is asked for
@@ -481,9 +486,8 @@ function wear(p: Pretend): void {
   const goals = items.map((g) => g.goal);
   gifts = { spent: !items.length || p.newcomer ? 0 : st === "save" ? Math.floor(Math.min(...goals) * PRETEND_SPENT) : Math.max(...goals), items };
 }
-/** the owner's own numbers again */
+/** the owner's own numbers again, as the server said them last */
 function ownNumbers(): void {
-  if (!pretend) return;
   pretend = null;
   if (DEMO) demoNumbers();
   else if (state) fromState(state, state.games.find((x) => x.kind === "wheel")?.free_available ?? false);
@@ -494,8 +498,10 @@ export async function setPretend(p: Pretend | null): Promise<void> {
   if (!practice) return;
   // from the server's numbers, not from the player before
   ownNumbers();
+  picks.wheel = picks.room = null;
   const who = p ?? (newbie ? NEWCOMER : null);
   if (who) wear(who);
+  else void refresh().then(emit, () => undefined);
   practiceSubs.forEach((f) => f(true));
   emit();
 }
@@ -762,7 +768,7 @@ export function applyWin(r: SpinResult): void {
   else if (r.prize.kind === "ticket") wallet.tries += r.prize.n;
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play?.offer) offer = offerOf(r.play.offer);
-  else if (!r.play && r.prize.kind === "discount" && r.prize.coupon) offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: DEMO_VIDEO_STARS });
+  else if (!r.play && r.prize.kind === "discount" && r.prize.coupon) offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() });
   emit();
   if (r.play && !r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
 }
@@ -853,7 +859,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
     chestsHere(action, DEMO_CHESTS.price);
     sessionStorage.setItem("lbDemoTrioDone", "1");
     // the demo keeps the two others for «ЗАБРАТЬ ВСЕ» when it shows the preview (`&peek`)
-    const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && dev("peek") !== null ? "held" : null;
+    const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && DEMO && dev("peek") !== null ? "held" : null;
     const outcome = action === "rest" || action === "skip" ? "one" : action;
     return { outcome, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
   }
@@ -876,7 +882,7 @@ let fakeSale: Sale | null = null;
 export function saleOf(play: Play | null, prize: Prize): Sale | null {
   if (prize.kind !== "discount" || prize.coupon) return null;
   if (practice || DEMO || !play) {
-    const price = (practice && practiceInfo.video_stars) || DEMO_VIDEO_STARS;
+    const price = videoStars();
     fakeSale = { percent: prize.n, price, unit: takeOff(price, prize.n), state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: practice ? practicePeeks(3) : [] };
     return fakeSale;
   }
@@ -1057,7 +1063,7 @@ export async function withdraw(): Promise<number> {
     wallet.out = 0;
     wallet.stars = wallet.play;
     wd = { ...wd, state: "none", ask: false };
-    demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
+    if (DEMO) demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
     emit();
     return n;
   }

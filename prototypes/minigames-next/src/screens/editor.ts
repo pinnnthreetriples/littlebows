@@ -171,7 +171,7 @@ class Editor implements Scene {
     const d = this.data;
     // the list of screens needs nothing of the server: what the others show is asked for with the first of them
     if (!d && id !== "screens") return void this.load(id);
-    const host: Host = { moved: () => this.moved, changed: () => this.changed(), show: (y, h) => this.show(y, h) };
+    const host: Host = { moved: () => this.moved, changed: () => this.changed(), mayLeave: () => this.mayLeave(), show: (y, h) => this.show(y, h) };
     const build: Record<TabId, () => Tab> = {
       wheel: () => buildWheel(d!.editor.pool, this.cw, host),
       room: () => buildRoom(d!.room, this.cw, host),
@@ -205,13 +205,16 @@ class Editor implements Scene {
   /** Back with unsaved changes (it has taken the guard off the history): the owner stays, or leaves without them */
   private asked = (): void => {
     this.guarded = false;
-    void askSure({ title: tk("editor.askLeaveTitle"), text: tk("editor.askLeaveText"), no: tk("editor.stay"), yes: tk("editor.leave") }).then((leave) => {
+    void this.ask().then((leave) => {
       if (top()?.id !== this.id) return;
       if (!leave) return this.changed();
       this.drop();
       this.exit();
     });
   };
+  private ask = (): Promise<boolean> => askSure({ title: tk("editor.askLeaveTitle"), text: tk("editor.askLeaveText"), no: tk("editor.stay"), yes: tk("editor.leave") });
+  /** the same question before the list of screens takes him away (leaving takes the tabs apart) */
+  private mayLeave = async (): Promise<boolean> => !this.guarded || this.ask();
   /** takes the tabs apart, with what was not saved in them */
   private drop(): void {
     this.made = {};

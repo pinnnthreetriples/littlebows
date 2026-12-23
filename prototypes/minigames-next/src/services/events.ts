@@ -40,9 +40,15 @@ const able = BOT && !DEMO && inClient();
 const sampled = able && ((globalThis as { __lbSample?: unknown }).__lbSample === true || Math.random() < SAMPLE);
 const queue: { name: string; props: Record<string, Value>; at: number }[] = [];
 let taken: boolean | null = null;
-/** the owner looks at the screens as somebody else (services/game.ts, his practice): nothing of it is a player's */
+/** the owner looks at the screens as somebody else (services/game.ts, his practice): nothing of it is a player's, nor is his start
+ *  with the practice on (what waits for the server's «yes» is dropped; what he did before it goes) */
 let muted = false;
-export const muteEvents = (on: boolean): void => void (muted = on);
+export function muteEvents(on: boolean): void {
+  muted = on;
+  if (!on) return;
+  flush();
+  queue.length = 0;
+}
 let here = "boot";
 const begun: Partial<Record<Game, number>> = {};
 let frames: (() => { p95: number; frames: number }) | null = null;

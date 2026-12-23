@@ -37,8 +37,11 @@ const failed = (e: unknown): void => {
 };
 /** Puts the player on the screen and goes to the scene; false: there is no game under the editor (an empty wheel stopped it). */
 async function arrive(who: Pretend | null, scene: string): Promise<boolean> {
-  await setPretend(who);
-  if (await jump(scene, { staged: true })) return true;
+  // no home was built: the editor stands over an empty game
+  if (stage.home) {
+    await setPretend(who);
+    if (await jump(scene, { staged: true })) return true;
+  }
   notice("alert", tk("editor.shNoGame"));
   return false;
 }
@@ -59,7 +62,15 @@ const sapper = (who: Pretend, end: "win" | "bomb" | null) => async (): Promise<v
 };
 const profile = (who: Pretend) => async (): Promise<void> => void (await arrive(who, "profile"));
 const down = (kind: DownKind) => home(null, () => peekDown(kind));
-const withdraw = (who: Pretend, festive = false) => home(who, async () => (await import("../sheets/withdraw")).openWithdraw({ festive }));
+/** The window's code comes first: late, it would open over the list the owner has gone back to. */
+const withdraw = (who: Pretend, festive = false) => async (): Promise<void> => {
+  const { openWithdraw } = await import("../sheets/withdraw");
+  await home(who, () => openWithdraw({ festive }))();
+};
+const roomRules = async (): Promise<void> => {
+  const { openRoomRules } = await import("../sheets/roomRules");
+  await room(WHO.key, () => openRoomRules())();
+};
 const streak = (ask: string, who: Pretend = WHO.tries) => home(who, (h) => toWheel(() => openStreak(ask, h.land))(h));
 
 /** The first key: its own scene over the home, then the room, where the window of the withdrawal opens. */
@@ -157,7 +168,7 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
       shot("room.key", "editor.shRoomKey", room(WHO.key)),
       shot("room.none", "editor.shRoomNone", room(WHO.roomEmpty)),
       shot("room.opens", "editor.shRoomOpens", room(WHO.roomOpens)),
-      shot("room.rules", "editor.shRules", room(WHO.key, async () => (await import("../sheets/roomRules")).openRoomRules())),
+      shot("room.rules", "editor.shRules", roomRules),
       ...roomPrizes().map(({ n, at }) => ({ id: `room.${n}`, text: tk("editor.shRoomWin", { n }), open: room(wonInRoom(n), () => stage.room?.win(at)) })),
     ] },
     { title: "editor.shSapper", shots: [
@@ -213,6 +224,7 @@ export function buildScreens(width: number, host: Host): Tab {
   async function open(s: Shot): Promise<void> {
     if (going) return;
     going = true;
+    if (!(await host.mayLeave())) return void (going = false);
     last = s.id;
     page.busy(true);
     sapperEnds(null);
@@ -294,7 +306,8 @@ export function buildScreens(width: number, host: Host): Tab {
         c.space(E.gap);
         c.put(flow(rw, [textButton(tk("editor.shMine"), "cap", page.tap(() => {
           last = null;
-          void setPretend(null).then(again("editor.shMineDone"));
+          // «always a newcomer» would put him back at once
+          void setAlwaysNewcomer(false).then(again("editor.shMineDone"));
         }), { rowH: E.act.rmH + E.gap })]));
       }
     }, { hint: tk("editor.hintScreens") });

@@ -27,7 +27,7 @@ import { probeHook } from "../core/probe";
 import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
-import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, spinsForNothing, keysShown, onWallet, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
+import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, spinsForNothing, keysShown, onWallet, pickOf, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
 import { stage } from "./stage";
 import { WindowOpened } from "./roomWindow";
 import { runAhead, type Step } from "../core/ahead";
@@ -310,6 +310,7 @@ class Room implements Scene {
     }));
     this.stops.push(() => probeHook("roomHub", null), () => probeHook("roomSpinShow", null));
     this.wheel.S.z = 0;
+    this.wheel.pick = pickOf("room") ?? -1;
     // the portal (fx/portal.ts) borrows the wheel and the UI while the room is shown; coming in through it, the room
     // waits under its tunnel, which lets it in
     const incoming = !!(params as { portal?: boolean } | undefined)?.portal;
