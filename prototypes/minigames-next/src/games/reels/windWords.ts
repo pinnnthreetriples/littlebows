@@ -1,12 +1,12 @@
 // The words of «Завод»: bare letters with no plate under them, edged in dark honey, thrown at the glass one after another; each tap makes the one that stands hop.
 import { Container } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
-import { bell, clamp01, inCubic, lerp, ring, TAU } from "../../fx/curves";
+import { bell, clamp01, inCubic, lerp, ring, smooth, TAU } from "../../fx/curves";
 import { word } from "./parts";
 
 const W = windLook.words, P = W.peak, R = W.lasts;
 export type Say = "hint" | "more" | "go" | "peak" | "lasts";
-interface One { box: Container; t: number; out: number }
+interface One { box: Container; on: boolean; t: number; out: number }
 
 export class WindWords {
   private readonly all = new Map<Say, One>();
@@ -29,7 +29,7 @@ export class WindWords {
     });
     box.visible = false;
     this.parent.addChild(box);
-    const one = { box, t: -1, out: -1 };
+    const one = { box, on: false, t: 0, out: -1 };
     this.all.set(k, one);
     this.list.push([k, one]);
   }
@@ -42,13 +42,22 @@ export class WindWords {
   say(k: Say): void {
     const o = this.all.get(k);
     if (!o) return;
-    if (k !== "lasts") this.hush();
-    o.t = 0;
+    const stood = k !== "lasts" && this.hush();
+    // what stood there goes first: two words never lie over one another
+    o.t = stood ? -W.outS : 0;
+    o.on = true;
     o.out = -1;
     this.hopT = 1;
   }
-  hush(): void {
-    for (const [, o] of this.list) if (o.t >= 0 && o.out < 0) o.out = 0;
+  /** true: a word stood there */
+  hush(): boolean {
+    let stood = false;
+    for (const [, o] of this.list) {
+      if (!o.on || o.out >= 0) continue;
+      o.out = 0;
+      stood = true;
+    }
+    return stood;
   }
   hop(): void {
     this.hopT = 0;
@@ -58,22 +67,22 @@ export class WindWords {
     this.hopT = Math.min(1, this.hopT + dt / W.hopS);
     for (let i = 0; i < this.list.length; i++) {
       const [k, o] = this.list[i], { box } = o;
-      if (o.t < 0) continue;
+      if (!o.on) continue;
       o.t += dt;
       if (o.out >= 0) o.out += dt;
       const peak = k === "peak", inS = peak ? P.inS : W.inS, u = clamp01(o.t / inS), q = clamp01(o.out / W.outS);
-      if (q >= 1) {
-        o.t = -1;
+      if (q >= 1 || o.t < 0) {
+        o.on = q < 1;
         box.visible = false;
         continue;
       }
       const hit = o.t < inS ? 0 : ring(o.t - inS, 26, 9), beat = (peak ? P.beat : W.breath) * Math.sin(this.clock * W.hz * TAU); // not-look: how the glass rings
-      const s = this.fit * lerp(peak ? P.from : W.from, 1, inCubic(u)) * (1 + beat + (peak ? W.hop / 3 : W.hop) * bell(this.hopT) + q * W.hop * 2);
+      const low = peak ? smooth(P.stands, P.stands + P.goS, o.t) : 0, s = this.fit * lerp(1, P.lowK, low) * lerp(peak ? P.from : W.from, 1, inCubic(u)) * (1 + beat + (peak ? W.hop / 3 : W.hop) * bell(this.hopT)) * lerp(1, W.small, q);
       box.visible = true;
-      box.position.set(this.x, this.y + this.fit * (peak ? P.y : k === "lasts" ? R.y : W.y));
+      box.position.set(this.x, this.y + this.fit * (peak ? lerp(P.y, P.low, low) : k === "lasts" ? R.y : W.y));
       box.scale.set(s * (1 + W.hop * hit / 2), s * (1 - W.hop * hit / 2));
       box.rotation = W.turn * (1 - u);
-      box.alpha = clamp01(u * 2) * (1 - q);
+      box.alpha = clamp01(u * 3) * (1 - q);
     }
   }
 }

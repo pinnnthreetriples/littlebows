@@ -1,7 +1,6 @@
 // The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windGale.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
-// throws it a tooth further, fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
+// takes it further apart and winds it (its parts: reelsWorks.ts), fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
 // reels in a storm. Units of the stage 1170 wide, times in s, turns in rad. When things happen and how fast the reels run: `wind` in reels.ts.
-type Stops = readonly (readonly [number, string])[];
 type Pair = readonly [number, number];
 
 export const windLook = {
@@ -12,22 +11,20 @@ export const windLook = {
   heat: { rest: 0.12, top: 1, storm: 1.5, wound: 0.55, rate: 9 },
 
   dial: {
-    /** the dial, the gear in it, the lit pit between them (across) */
-    ring: 700, gear: 470, pit: 560, pitStops: [[0, "#8a4c0c"], [0.8, "#5a2c06"], [1, "#321602"]] as Stops,
+    /** the dial, across */
+    ring: 700,
     /** it is thrown in from the glass and strikes; it dives into the stone */
-    from: 2.7, inS: 0.24, turnIn: -3.4, slam: -2.6, outS: 0.27, away: 0.12, spinOut: 7,
-    /** a tap: how far the gear is thrown, the spring it rides on, how fast it turns by itself (unwound, wound), the ring creeps the other way */
-    bite: 0.62, stiff: 420, damp: 15, idle: [0.7, 5.5] as Pair, ringTurn: 0.35,
+    from: 2.7, inS: 0.24, turnIn: -3.4, slam: -2.6, outS: 0.5, /** a little up and nearer first */ liftS: 0.18, lift: 0.1, away: 0.12, spinOut: 7,
     /** the whole of it is pushed in by a tap: the speed it takes, the spring; a stage */
-    push: -1.7, stage: 2.6, spring: { stiff: 560, damp: 17 }, swell: 0.1, lean: 0.045,
-    /** breath: drawn in, it trembles and runs back */ breath: { k: 0.74, back: -9, shiver: 11, hz: 74 },
-    /** the storm: how big, how fast it runs, its heartbeat */ storm: { k: 1.12, spin: 21, pop: 7.5, beat: 0.035, hz: 5.2 },
+    push: -1.7, /** and gives a turn against the gear */ twist: 1.5, stage: 2.6, spring: { stiff: 560, damp: 17 }, swell: 0.1, lean: 0.045,
+    /** breath: drawn in, it trembles and runs back */ breath: { k: 0.8, shiver: 11, hz: 74 },
+    /** the storm: how big, how fast it runs, its heartbeat */ storm: { k: 1.06, pop: 7.5, beat: 0.035, hz: 5.2 },
     /** a light a pair of lamps, on the dial's rim */
     dots: { r: 0.428, k: 0.95, off: 0.1, pop: 1.5, popS: 0.3, rate: 14 },
-    /** the light in the stone */ heart: { k: 2.8, a: 0.12, more: 0.24 },
+    /** the light in the stone */ heart: { k: 2.4, a: 0.05, more: 0.1 },
   },
   /** the fire round the dial (its shader: below): where it stands, how far its shape goes, how far it reaches; a tap and a stage throw more on it */
-  fire: { r: 338, inner: 0.78, outer: 760, sides: 28, reach: 150, power: [0.35, 1.05] as Pair, tap: 0.42, stage: 0.95, storm: 1.6, breath: 0.12, damp: 5, climb: [1.6, 4.4] as Pair, swirl: [0.5, 2.1] as Pair, stormK: 1.7, rate: 11 },
+  fire: { r: 338, inner: 0.78, outer: 760, sides: 28, reach: 150, power: [0.3, 0.8] as Pair, tap: 0.3, stage: 0.75, storm: 0.85, /** while the parts are out */ flung: 0.42, breath: 0.12, damp: 5, climb: [1.6, 4.4] as Pair, swirl: [0.5, 2.1] as Pair, stormK: 1.7, rate: 11 },
   /** the dark honey over the reels: before a tap, wound, while it draws breath, in the storm */
   veil: { color: 0x5e300a, a: [0.4, 0.56] as Pair, breath: 0.82, storm: 0.62, rate: 9, outS: 0.22 },
 
@@ -37,27 +34,28 @@ export const windLook = {
     out: { from: 300, to: 1250, s: [0.26, 0.46] as Pair, long: [1.1, 2.3] as Pair, wide: [0.4, 0.95] as Pair }, /** they go out so near the arch and the console, the stage's sides */ edge: 130, side: 50, tints: [0xffd070, 0xffb84a, 0xfff3d2],
   },
   /** under the finger: a burst with its hoop; a comet goes from it into its stone */
-  touch: { burst: 0.5, hoop: 1.15, calm: 0.36, calmHoop: 0.8, streaks: 6, comet: { n: 8, s: 0.17, k: 0.24, trail: 0.7, wide: 1.5 }, land: 0.3 },
-  /** a tap: sparks thrown off the dial's rim the way it turns; embers that rise off it all the time, more as it is wound */
-  shed: { arts: ["rl_fm_streak"], n: 5, v: [700, 1500] as Pair, size: [90, 210] as Pair, life: [0.22, 0.42] as Pair, fade: 5, g: 900, drag: 1.8, r: 330 },
+  touch: { burst: 0.5, hoop: 1.15, calm: 0.36, calmHoop: 0.8, streaks: 5, comet: { n: 8, s: 0.17, k: 0.24, trail: 0.7, wide: 1.5 }, land: 0.16 },
+  /** a tap: sparks off the teeth under the pawl; embers that rise off it all the time, more as it is wound */
+  shed: { arts: ["rl_fm_streak"], n: 3, /** the place round the gear */ at: [-2.5, -2.1] as Pair, v: [700, 1500] as Pair, size: [90, 210] as Pair, life: [0.22, 0.42] as Pair, fade: 5, g: 900, drag: 1.8, r: 232 },
   ember: { every: [0.07, 0.018] as Pair, v: [90, 420] as Pair, up: 240, size: [22, 64] as Pair, life: 0.8, fade: 2.2, drag: 0.8, r: [300, 400] as Pair, sway: 60 },
   /** a star of light flies from the dial to each lamp it lights, the lamp bursts */
   fly: { n: 8, s: 0.24, arc: 220, k: 0.22, trail: 0.6, wide: 1.8 }, pop: { n: 8, s: 0.32, glow: 2.6, star: 0.4 },
-  /** light up the bars between the reels: a tap, a stage, the storm (one after another) */
+  /** light up the bars between the reels: a stage, the storm */
   run: { x: [8, 291, 586, 876, 1162], s: 0.36, lag: 0.03, long: 1.5, wide: 1.5, a: [0.5, 0.85, 1] as readonly number[], grow: [0.7, 1.15, 1.4] as readonly number[], again: 0.27 },
   /** a stage: a double blow out of the dial */
-  stage: { burst: 1.7, hoop: 3.4, streaks: 14, lamps: 0.7 },
+  stage: { burst: 1.1, hoop: 3.4, streaks: 14, lamps: 0.7 },
   /** the eye: nearer as it is wound; thrown by a tap, a stage, the blow; it trembles in the storm */
   camera: { k: 0.028, tap: 0.16, stage: 0.4, blow: 1.35, breath: 0.075, storm: 0.03, tremble: 0.006, hz: 47, stiff: 300, damp: 15, outS: 0.2 },
 
   /** it bursts: the flash over the field, the hoops one after another, what flies; and once more in the storm, every `again` s */
-  blast: { flash: 0.85, flashS: 0.34, burst: 4.6, hoops: [4, 6.6, 9] as readonly number[], gap: 0.09, streaks: 46, coins: 26, bits: 14, again: 0.42, beat: { burst: 1.1, hoop: 5, streaks: 12, coins: 5 }, jolt: 9 },
-  rays: { k: 3.4, a: 0.5, turn: 0.9, inS: 0.16, tint: 0xffc04a, back: 0xfff0c8 },
-  /** the stone it dives into */ dive: { burst: 2.2, hoop: 4.4, streaks: 18, bow: 160 },
+  blast: { flash: 0.75, flashS: 0.3, flashK: 26, burst: 3.4, hoops: [4, 6.6, 9] as readonly number[], gap: 0.09, streaks: 46, coins: 26, bits: 14, again: 0.42, beat: { burst: 1.1, hoop: 5, streaks: 12, coins: 5 }, jolt: 9 },
+  rays: { k: 3.4, a: 0.17, turn: 0.9, inS: 0.16, tint: 0xffc04a, back: 0xfff0c8 },
+  /** the stone it dives into */ dive: { burst: 2.2, hoop: 4.4, streaks: 18, bow: 160, turn: Math.PI * 2 / 3 },
 
   /** the words: under the clockwork (from its middle, in its own units), how wide, how big at most; the climax over it, line over line */
-  words: { ink: { stroke: "orange8", under: "orange9" }, y: 545, w: 900, k: 2, line: 122, from: 1.8, inS: 0.16, turn: -0.07, hop: 0.13, hopS: 0.2, breath: 0.035, hz: 2.6, outS: 0.12,
-    peak: { w: 1010, k: 3.1, line: 205, y: 0, from: 3.6, inS: 0.17, beat: 0.045 }, lasts: { y: 590, w: 760, k: 1.35, line: 88, at: 0.55 } },
+  words: { ink: { stroke: "orange8", under: "orange9" }, y: 545, w: 900, k: 2, line: 122, from: 1.25, inS: 0.16, turn: -0.07, hop: 0.13, hopS: 0.2, breath: 0.035, hz: 2.6, outS: 0.07, small: 0.85,
+    /** it slams in the middle, stands there so long, then goes under the clockwork, smaller, and lets the parts be seen */
+    peak: { w: 930, k: 3.1, line: 205, y: 0, from: 1.14, inS: 0.11, beat: 0.03, stands: 0.26, goS: 0.22, low: 600, lowK: 0.72 }, lasts: { y: 800, w: 760, k: 1.35, line: 88, at: 0.95 } },
   /** where the glove touches the gear, from its middle */ glove: { x: 60, y: 70 },
 } as const;
 
@@ -105,7 +103,7 @@ void main() {
   float h = heat * 1.15 + thread * 0.75 + head;
   vec3 ember = mix(vec3(0.88, 0.38, 0.05), mix(vec3(0.95, 0.45, 0.09), vec3(1.0, 0.84, 0.62), smoothstep(0.15, 0.8, tip)), uFlow.z);
   vec3 flame = mix(vec3(1.0, 0.6, 0.16), vec3(1.0, 0.8, 0.52), uFlow.z * tip);
-  vec3 c = ember * (min(h, 0.5) * 1.7 + halo) + (flame - ember * 0.5) * smoothstep(0.3, 0.75, h) + vec3(0.1, 0.34, 0.6) * smoothstep(0.72, 1.35, h);
+  vec3 c = ember * (min(h, 0.5) * 1.7 + halo) + (flame - ember * 0.5) * smoothstep(0.3, 0.75, h) + vec3(0.08, 0.28, 0.5) * smoothstep(0.85, 1.5, h);
   c = max(c, 0.0);
   float fade = uFlow.w * smoothstep(OUTER, OUTER * 0.86, r);
   // it hides a part of what is behind it: on the light paper a light that is only added is not seen
