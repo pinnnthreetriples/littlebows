@@ -626,6 +626,20 @@ export function watchWallet(changed: () => boolean): Promise<boolean> {
   return (watching = mine);
 }
 let watching: Promise<boolean> | null = null;
+/** payments begun on this page whose end it has not seen (screens/sheets/flows.ts) */
+let payments = 0;
+/** A payment begins; the call it returns is its end. */
+export function payBegun(): () => void {
+  let on = true;
+  payments++;
+  return () => {
+    if (on) payments--;
+    on = false;
+  };
+}
+/** Only this page knows of it: a paid request without its answer (the next tap sends the same one, a new page would pay again), a
+ *  payment on its way, a gift not shown yet. */
+export const unsettled = (): boolean => asking || pending.size > 0 || payments > 0 || watching !== null || streak !== null;
 /** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
  * gone, so the payment's watch is waited for. */
 export async function starsCome(need: number): Promise<boolean> {

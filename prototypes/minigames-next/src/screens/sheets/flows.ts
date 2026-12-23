@@ -1,7 +1,7 @@
 // What the sheets do with the server (kept from the first sheets): an invoice, the wait for the wallet, the top-up.
 import { openInvoice, openLink, tg } from "../../core/telegram";
 import { wording } from "../../services/api";
-import { getWallet, refresh, topup, watchWallet as watch } from "../../services/game";
+import { getWallet, payBegun, refresh, topup, watchWallet as watch } from "../../services/game";
 import { t, type Key } from "../../services/i18n";
 import { notice } from "../../ui/notice";
 import type { Sheet } from "./base";
@@ -21,6 +21,7 @@ const later = (what: Bought): void => notice("wait", tk(what === "stars" ? "topu
 let outside: (() => void) | null = null;
 function watchOutside(changed: () => boolean, what: Bought): void {
   outside?.();
+  const end = payBegun();
   let running = false;
   const run = async (): Promise<void> => {
     if (running) return;
@@ -39,6 +40,7 @@ function watchOutside(changed: () => boolean, what: Bought): void {
   };
   const stop = (): void => {
     document.removeEventListener("visibilitychange", vis);
+    end();
     if (outside === stop) outside = null;
   };
   outside = stop;
@@ -52,7 +54,7 @@ function watchOutside(changed: () => boolean, what: Bought): void {
  * here ("failed"), or a client without invoices: the link opens in the chat (old startPayment) and the wallet is watched
  * when the player comes back; the plate comes once the payment shows. Closed: false. */
 export async function pay(url: string, changed: () => boolean, what: Bought): Promise<boolean> {
-  const status = await openInvoice(url);
+  const status = await openInvoice(url).finally(payBegun());
   if (status === "paid") {
     paid(what);
     void watch(changed);
@@ -74,6 +76,7 @@ export async function pay(url: string, changed: () => boolean, what: Bought): Pr
 /** CryptoBot: paid out of sight. Its link opens in Telegram, the plate says what comes after the payment, and
  * the numbers are read again when the player is back on the page. */
 export function payCrypto(url: string, what: Bought): void {
+  payBegun(); // nothing tells the page of its end
   if (/^https:\/\/t\.me\//.test(url) && tg?.openTelegramLink) tg.openTelegramLink(url);
   else window.open(url, "_blank", "noopener");
   later(what);
