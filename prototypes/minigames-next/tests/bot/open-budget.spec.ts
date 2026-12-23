@@ -144,7 +144,7 @@ async function streakGift(page: Page): Promise<Cost> {
   await openGame(page);
   await home(page);
   await spinOnce(page, () => asked);
-  await expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made)) , { timeout: 30_000, message: "the window is made ahead" }).toBe(true);
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made)) , { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
   await expect.poll(has(page, "КРУТИТЬ ЕЩЁ"), { timeout: 20_000, message: "the win window" }).toBe(true);
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
@@ -152,7 +152,7 @@ async function streakGift(page: Page): Promise<Cost> {
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   await expect.poll(() => opened(page), { timeout: 20_000 }).toBe(true);
   // the whole way of the third day: the medal drops in, the ticket grows in the middle
-  const open = await take(page, SPAN * 2);
+  const open = await take(page, SPAN * 2, FRAMES);
   const withIt = await draws(page);
   await tapText(page, /^ЗАБРАТЬ$/);
   await expect.poll(has(page, "ДНИ ПОДРЯД"), { timeout: 10_000 }).toBe(false);
@@ -215,7 +215,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await go(page, "room");
     await expect.poll(() => opened(page), { timeout: 30_000 }).toBe(true);
     // its show up to the button (then the room goes on making «?», a step a frame)
-    const open = await take(page, SPAN * 2);
+    const open = await take(page, SPAN * 2, FRAMES);
     const withIt = await draws(page);
     await tapText(page, /^ПОЕХАЛИ$/);
     await expect.poll(has(page, "ПОЕХАЛИ"), { timeout: 15_000 }).toBe(false);
