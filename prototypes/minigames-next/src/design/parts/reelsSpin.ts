@@ -48,7 +48,7 @@ export const spinLook = {
     wash: { h: 1700, a: 0.5, s: 0.5, /** so long it lights up */ inS: 0.05, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.55, s: 0.3, a: 0.9, turn: 0.4 },
     streaks: { n: 10, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.2, lifeMax: 0.42, fade: 6, g: 2600, drag: 2.2, align: true, spread: 0.75, side: 0.3 },
-    dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xa478e0 },
+    dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xe8cfa0 },
     jolt: { y: 15, s: 0.05 }, lamps: { a: 1, s: 0.55 },
   },
   /** symbols that may make a line: each in a dark jewel box with a gold edge, gold light in it, rays that turn, a leap */
