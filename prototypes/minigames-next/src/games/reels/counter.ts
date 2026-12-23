@@ -65,6 +65,8 @@ export class Counter extends Container {
   private edgeA = 0;
   private force = 1;
   private dyed = 0;
+  /** the sum runs on the field: here it is only repeated, dimly */
+  private echo = false;
   private readonly at = { d: 0, f: 0, whole: 0 };
   constructor() {
     super({ label: "counter" });
@@ -116,6 +118,13 @@ export class Counter extends Container {
     // at once: whoever sets it shows the same sum in this very frame
     this.place();
   }
+  /** the sum that runs on the field: it is repeated here, dimly, until `set` says that it has come */
+  follow(v: number): void {
+    if (this.said) this.leave(v);
+    this.roll.set(v);
+    this.fit(Math.min(C.most, long(v)));
+    this.echo = this.dirty = true;
+  }
   /** rolls to a sum; resolves when it stands */
   to(v: number, s: number, ease: (u: number) => number): Promise<void> {
     this.leave(0);
@@ -144,7 +153,7 @@ export class Counter extends Container {
     this.hush();
   }
   private hush(): void {
-    this.said = false;
+    this.said = this.echo = false;
     this.icon = null;
     this.icons.video.visible = this.icons.key.visible = false;
     this.dirty = true;
@@ -206,11 +215,11 @@ export class Counter extends Container {
     hoop.scale.set(lerp(L.hoop.from, L.hoop.to * this.force, outCubic(v)));
     hoop.alpha = (1 - v) ** 2;
     // a word keeps its colours: only a sum grows warm
-    const hotter = this.said ? 0 : Math.min(1, this.warm);
+    const hotter = this.echo ? -1 : this.said ? 0 : Math.min(1, this.warm);
     if (hotter === this.dyed) return;
     this.dyed = hotter;
-    this.digits.tint = mixTint(winLook.colors.white, H.tint, hotter);
-    const tile = mixTint(winLook.colors.white, H.tile, hotter);
+    this.digits.tint = this.echo ? K.echo : mixTint(winLook.colors.white, H.tint, hotter);
+    const tile = this.echo ? K.echo : mixTint(winLook.colors.white, H.tile, hotter);
     for (const s of this.slots) s.bg.tint = tile;
   }
   /** the chance it says is played for in this spin: light runs once round its edge, then the edge beats, the last time as the fourth reel strikes */
