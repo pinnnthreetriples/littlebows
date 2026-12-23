@@ -9,6 +9,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
+from shop_bot.services import heartbeat
 from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
@@ -21,6 +22,7 @@ from shop_bot.services.menu_keys import restore as restore_menus
 from shop_bot.services.newbie_pings import run_pings
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
+from shop_bot.services.payments_check import check_payments
 from shop_bot.services.premium_alerts import announce as announce_premium
 from shop_bot.services.premium_draft import backfill as backfill_drafts
 from shop_bot.services.premium_hold import release_expired
@@ -136,6 +138,7 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("send_withdraw_notices", lambda uow: send_withdraw_notices(uow, bot, config)),
         ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),
         ("restore_menus", lambda uow: restore_menus(uow, bot, config)),
+        ("check_payments", lambda uow: check_payments(uow, bot, config)),
     ]
 
 
@@ -154,6 +157,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
     while True:
+        heartbeat.JOBS.beat()
         try:
             await tick(bot, maker, config)
         except Exception as error:

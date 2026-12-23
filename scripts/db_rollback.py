@@ -1,9 +1,10 @@
 """Puts the database back after a failed deploy, but only when the new code migrated it.
 
 `scripts/deploy.sh` runs this on the server with the bot stopped, before it reinstalls the old code: the old code
-cannot start on a database migrated by newer code (alembic: "Can't locate revision"). If the migration revision did
-not change, the live database stays as it is (nothing is lost). If it did, the live database is first copied next to
-the backup as `<backup>.failed.db`, so orders written in the failed minutes can still be recovered by hand.
+cannot start on a database migrated by newer code (alembic: "Can't locate revision"). If neither the migration
+revision nor the schema changed, the live database stays as it is (nothing is lost). If one did, the live database is
+first copied next to the backup as `<backup>.failed.db`, so orders written in the failed minutes can still be
+recovered by hand.
 
 Usage: python db_rollback.py <live.db> <backup.db>
 """
@@ -23,6 +24,14 @@ def revision(path: Path) -> str | None:
     return row[0] if row else None
 
 
+def schema(path: Path) -> list[tuple]:
+    """The tables, indexes, triggers and views, without those SQLite makes for itself (sqlite_stat1)."""
+    with closing(sqlite3.connect(path)) as db:
+        return db.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' ORDER BY type, name"
+        ).fetchall()
+
+
 def copy(src: Path, dst: Path) -> None:
     with closing(sqlite3.connect(src)) as a, closing(sqlite3.connect(dst)) as b:
         a.backup(b)
@@ -37,7 +46,7 @@ def drop_broadcasts(path: Path) -> None:
 
 def rollback(live: Path, backup: Path) -> bool:
     """True when the live database was replaced by the backup."""
-    if revision(live) == revision(backup):
+    if revision(live) == revision(backup) and schema(live) == schema(backup):
         return False
     copy(live, backup.with_suffix(".failed.db"))
     copy(backup, live)
@@ -53,4 +62,4 @@ if __name__ == "__main__":
             f"{backup.with_suffix('.failed.db')}"
         )
     else:
-        print("Database revision unchanged: kept as it is")
+        print("Database revision and schema unchanged: kept as it is")

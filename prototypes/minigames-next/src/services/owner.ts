@@ -24,4 +24,10 @@ export async function ownerTools(): Promise<Owner | null> {
 }
 
 /** Opens the editor; resolves when it is closed. */
-export const openEditor = async (): Promise<void> => (await ownerTools())?.openEditor();
+export const openEditor = async (): Promise<void> => {
+  const tools = await ownerTools();
+  tools?.showCrown();
+  await tools?.openEditor();
+};
+/** The owner's crown, when the game starts with his practice on. */
+export const showCrown = async (): Promise<void> => (await ownerTools())?.showCrown();

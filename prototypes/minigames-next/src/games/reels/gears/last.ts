@@ -338,7 +338,9 @@ export class Last {
   private sigh(dt: number): void {
     const c = this.none, t = this.t - Y.at, out = clamp01((this.t - this.leave) / Y.outS), u = inCubic(out);
     if (t >= 0 && !c.on) c.say();
-    c.pose(this.x, this.y + Y.drop * smooth(0, Y.stay, t) + Y.sink * u, lerp(1, Y.small, u), 1 - out);
+    // they fall to pieces
+    if (out > 0) c.break();
+    c.pose(this.x, this.y + Y.drop * smooth(0, Y.stay, t) + Y.sink * u, lerp(1, Y.small, u), 1);
     c.step(dt, 0, 0);
   }
 }

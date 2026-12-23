@@ -94,6 +94,7 @@ export function samplesScene(): Scene {
   const hint = el("p", "dm-note sm-hint");
   const list = el("ul", "dm-list sm-list");
   let tools: SampleTools | null = null;
+  let unhead = (): void => undefined;
 
   function draw(): void {
     const { samples } = samplesPage();
@@ -144,8 +145,8 @@ export function samplesScene(): Scene {
       if (admin) void owner();
     },
     enter() {
-      pageHead(rib, back, tk("samples.title"));
+      unhead = pageHead(rib, back, tk("samples.title"));
     },
-    leave() {},
+    leave: () => unhead(),
   };
 }

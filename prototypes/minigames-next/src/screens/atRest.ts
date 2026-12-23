@@ -2,7 +2,7 @@
 import { aheadAtRest } from "../core/ahead";
 import { acquire, release } from "../core/assets";
 import { cta } from "../design/tokens";
-import { sapperOpen } from "../services/sapper";
+import { sapperOpen } from "../services/game";
 import { lampBakes, violetGlassSteps } from "../ui/pixi/lampButton";
 import { warmLetters } from "../ui/pixi/kit";
 import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";

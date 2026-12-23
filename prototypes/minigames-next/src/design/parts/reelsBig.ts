@@ -11,7 +11,7 @@ export interface BigTrim { art: ArtName; flip: 1 | -1; ax: number; ay: number; x
 /** a word of a title: its picture, the light in its shape, where it stands, how many s after the first one it strikes and how hard, how long it flies and how big it sets off (under 1: it grows
  *  out of the point of light), how it leans as it comes, how many pieces it breaks into; `grow`: how much bigger than its drawing it stands, across and up; `high`: how far over its middle it
  *  all reaches; `wave`: from where a wave runs through its letters after the blow (-1 its left end, 0 its middle, 1 its right end) */
-export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; trims: readonly BigTrim[] }
+export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; trims: readonly BigTrim[]; /** it comes in pieces that fly together, so many s before it strikes */ pieces?: number }
 type Titles = readonly (readonly BigWord[])[];
 const leaf = { art: "rl_bw_scroll", ax: 0.85, ay: 0.6, y: 24, at: 0.06, s: 0.42, over: 2.4, turn: 1.5, from: 0.2, sway: 0.035 } as const;
 const titles: Titles = [
@@ -79,7 +79,7 @@ export const bigLook = {
     /** a neighbour's blow, the crown: it is thrown aside and swings back; a trim is gone so soon after its word has broken */
     nudge: { y: 30, turn: 0.035, hz: 15, damp: 6.5 }, fold: 0.12, trimThump: 0.05,
     /** it breaks: pieces across and down, how they fly */
-    shards: { s: 0.5, v: 1700, up: 420, g: 2600, turn: 6, near: 0.9, jitter: 0.3 },
+    shards: { s: 0.5, v: 1700, up: 420, g: 2600, turn: 6, near: 0.9, jitter: 0.3, /** how far back in their flight the pieces of a word that comes together begin, s */ back: 0.3 },
   },
   /** the plate with the sum: it springs up under the title; a blow presses it down; its lamps. A number a step; the last step has the grand frame in its place */
   plate: {
