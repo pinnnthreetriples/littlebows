@@ -20,6 +20,7 @@ be sold for keys. The stars go to the ledger as «chests» (what the newbie's ch
 No Stars price of a video, or fewer than three videos the archive can give the player: the
 sector gives its coupon instead (play.py)."""
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -38,6 +39,7 @@ from shop_bot.services.payables import take_off
 from shop_bot.services.video_starter import available, pick
 from shop_bot.services.videos import order_name
 
+logger = logging.getLogger(__name__)
 COUNT = 3
 SALE_TIMEOUT = timedelta(minutes=30)
 ONE, ALL, REST, SKIP = "one", "all", "rest", "skip"
@@ -220,12 +222,16 @@ async def choose(
 async def expire(uow: Uow, now: datetime) -> None:
     """The offers still open SALE_TIMEOUT after their play give their videos back."""
     for play_id in await uow.sale.open_before(now - SALE_TIMEOUT):
-        sale = await uow.sale.of_play(play_id)
-        if sale is None:
-            continue
-        await uow.video_starter.lock(sale.user_id)  # as `choose`: a tap at this moment waits
-        sale = await uow.sale.of_play(play_id)
-        if sale is not None and sale.state != DONE:
-            held = await uow.orders.get(sale.order_id) if sale.order_id else None
-            await _give_back(uow, sale, held, now)
-        await uow.commit()
+        try:
+            sale = await uow.sale.of_play(play_id)
+            if sale is None:
+                continue
+            await uow.video_starter.lock(sale.user_id)  # as `choose`: a tap at this moment waits
+            sale = await uow.sale.of_play(play_id)
+            if sale is not None and sale.state != DONE:
+                held = await uow.orders.get(sale.order_id) if sale.order_id else None
+                await _give_back(uow, sale, held, now)
+            await uow.commit()
+        except Exception:  # one broken offer never stops the others
+            logger.exception("The sale offer of play %s did not expire", play_id)
+            await uow.rollback()
