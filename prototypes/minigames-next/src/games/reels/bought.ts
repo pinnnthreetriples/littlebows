@@ -123,16 +123,16 @@ export class Bought extends Container {
     acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
   }
   /** a coin of the fountain, or one that falls from above */
-  private coin(x: number, y: number, vx: number, vy: number, rain: boolean): void {
+  private coin(x: number, y: number, vx: number, vy: number, rain: boolean, behind = rain): void {
     const C = winLook.coin, R = Y.rain.coins, a = Math.random(), b = Math.random();
-    (rain ? this.fall : this.h.coins).add({ art: "fx_coin", x, y, vx, vy, g: rain ? R.g : C.g, drag: C.drag, size: rain ? lerp(R.size, R.sizeMax, a * b) : lerp(C.size, C.sizeMax, a), life: rain ? R.life : C.life, fade: C.fade, vf: lerp(C.flip, C.flipMax, b), vr: 0 });
+    (behind ? this.fall : this.h.coins).add({ art: "fx_coin", x, y, vx, vy, g: rain ? R.g : C.g, drag: C.drag, size: rain ? lerp(R.size, R.sizeMax, a * b) : lerp(C.size, C.sizeMax, a), life: rain ? R.life : C.life, fade: C.fade, vf: lerp(C.flip, C.flipMax, b), vr: 0 });
   }
-  /** coins thrown up out of a place */
-  fountain(x: number, y: number, n: number): void {
+  /** coins thrown up out of a place; `behind`: nothing that is read is under them */
+  fountain(x: number, y: number, n: number, behind = false): void {
     const C = winLook.coin;
     for (let i = 0, m = scaled(n); i < m; i++) {
       const a = -Math.PI / 2 + (Math.random() * 2 - 1) * C.spread, v = lerp(C.v, C.vMax, Math.random());
-      this.coin(x, y, Math.cos(a) * v, Math.sin(a) * v, false);
+      this.coin(x, y, Math.cos(a) * v, Math.sin(a) * v, false, behind);
     }
   }
 
@@ -169,7 +169,7 @@ export class Bought extends Container {
     haptic("big");
     burst(sparks, x, y, B.bangs);
     fly(sparks, winLook.streak, x, y, Y.meet.streaks);
-    this.fountain(x, y, Y.meet.coins);
+    this.fountain(x, y, Y.meet.coins, true);
     this.h.lamps(1);
     this.since = this.drop = 0;
     const F = B.flash, P = B.prize, k = P.k * this.k, r = this.k;
@@ -212,7 +212,7 @@ export class Bought extends Container {
     haptic("tick");
     for (let i = -1; i < 2; i += 2) {
       const x = this.prize.x + i * W.x * this.k, y = this.prize.y + W.y * this.k;
-      this.fountain(x, y, W.coins);
+      this.fountain(x, y, W.coins, true);
       fly(this.h.sparks, winLook.streak, x, y, W.streaks);
     }
   }
