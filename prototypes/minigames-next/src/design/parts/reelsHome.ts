@@ -9,18 +9,19 @@ const light = (a: number) => `rgba(96,132,255,${a})`;
 export const home = {
   /** the drums (reelsField.ts) */
   theme: {
+    /** one cloth, in play and at rest: the rays are only in the winning places */ play: undefined, light: "rl_dr_light",
     dusk: 0x646297, dim: 0x74709e, grand: { dusk: 0x4c4c88, dim: 0x666294 }, bar: 0xd8cdea, crest: 0xe2d6ea,
     run: [[0, shade(0.8)], [0.2, shade(0.5)], [0.5, shade(0.2)], [0.8, shade(0.5)], [1, shade(0.8)]],
     round: [[0, shade(0.9)], [0.09, shade(0.6)], [0.18, shade(0.26)], [0.3, shade(0.04)], [0.37, light(0.04)], [0.46, light(0.1)], [0.55, light(0.04)], [0.64, shade(0.04)], [0.8, shade(0.24)], [0.92, shade(0.56)], [1, shade(0.88)]],
     shade: [[0, shade(0.72)], [0.03, shade(0.34)], [0.08, shade(0.08)], [0.2, shade(0)], [0.84, shade(0)], [0.92, shade(0.22)], [1, shade(0.7)]],
     /** on the dark cloth a symbol throws no shadow: a soft blue light stands round it, so that the teal, the green and the violet ones are clear of it */
     cast: { tint: 0xa8a8ff, a: 0.42, dx: 0, dy: 0 },
-    haze: { tints: [0x6f8cff, 0xb294ff, 0x6f8cff], a: 0.12 }, mote: { tint: 0xffdc9a, a: 0.6 },
+    haze: { tints: [0x6a4cff, 0x8a5cf0, 0x8a5cf0, 0x6a4cff], a: 0.3 }, mote: { tint: 0xffdc9a, a: 0.6 },
   },
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
     stage: { back: 0x02061a, footColor: 0x2a1284 },
-    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
+    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { /** the arch's lamps are painted out there */ archR: 0, color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
     console: {
       flash: { tint: 0x8c1c40 }, lamps: { rim: "#2b1580", off: "#1b0f5c" }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
     },

@@ -1,6 +1,6 @@
 // «Завод»: the player's taps on the turning reels. It leads the spin: how fast the reels run, when they brake, which of the 24 lamps are
 // alight, the gear's clicks. The prize is known before the reels start; nothing here reads or changes it.
-import { Container, type Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
@@ -111,9 +111,9 @@ export class Wind {
   private spin = 0;
 
   constructor(private readonly h: WindHost) {
-    // the lamps are painted lit: a dark glass over each says it is out
+    // a lamp that is painted lit has a dark glass over it: it says that it is out
     this.covers = h.bulbs.map((b, i) => {
-      const c = middle(coverTex(i < ARCH ? W.cover.archR : W.cover.deskR), b.x, b.y);
+      const r = i < ARCH ? W.cover.archR : W.cover.deskR, c = middle(r ? coverTex(r) : Texture.EMPTY, b.x, b.y);
       c.alpha = 0;
       (i < ARCH ? h.arch : h.desk).addChild(c);
       return c;

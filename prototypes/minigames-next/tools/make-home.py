@@ -17,6 +17,8 @@ from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, fi
 from scipy.ndimage import distance_transform_edt as edt
 from scipy.ndimage import gaussian_filter as blur
 
+import home_theatre as theatre
+
 HERE = pathlib.Path(__file__).resolve().parent
 ART = HERE.parent / "art"
 HOME = ART / "home"
@@ -152,77 +154,11 @@ def jelly(d, u, x, stops, deep=26.0):
     return ramp(on(v), stops)
 
 
-# ---- the drums ----
+# ---- the drums, the columns between them, their light (home_theatre.py) ----
 def field():
-    d = script("make-drums.py")
-    W, H, HOOP, xx, yy, noise = d.W, d.H, d.HOOP, d.xx, d.yy, d.noise
-    X, Y, half = xx - W / 2, yy - H / 2, W / 2 - HOOP
-
-    # the light of the honey's two cloths (make-champagne.py), before it is given a colour
-    def silk():
-        return 0.006 * np.sin(yy * np.pi / 2) + 0.004 * np.sin(xx * np.pi / 3) + 0.018 * noise(90, 90) + 0.006 * noise(16, 1.4) + 0.008 * noise(0.9, 0.9)
-
-    def relief(h, k, lo, hi):
-        gy, gx = np.gradient(h)
-        return np.clip(-(gx * 0.6 + gy * 0.9) * k, lo, hi)
-
-    def chased():
-        q = d.damask(np.zeros((H, W)))
-        flowers = np.where(X < 0, np.roll(q, -10, 1), np.roll(q, 10, 1))
-        h = d.blur(np.maximum(np.maximum(flowers, d.ogee(-8, 20)[0] * 0.9), d.ogee(26, 7)[0] * 0.6), 3)
-        net = np.abs(np.sin(np.pi * (X / 62 + Y / 84))) * np.abs(np.sin(np.pi * (X / 62 - Y / 84)))
-        b = d.inside(d.ogee(20, 1)[1]) > 0.5
-        heart = d.blur(np.clip((edt(b) - edt(~b)) / 20, 0, 1), 6)
-        glow = np.exp(-((np.hypot(X / half, Y / 600) / 0.62) ** 2))
-        return 0.72 + 0.08 * glow + relief(h, 7, -0.34, 0.26) + relief(d.blur(net, 2), 1.6, -0.25, 0.2) * (1 - heart) * 0.6 + silk() * 0.6
-
-    def rays():
-        s, r = np.cos(np.arctan2(Y * 0.74, X) * 18), np.hypot(X, Y * 0.74) / half
-        return 0.68 + 0.12 * np.exp(-((r / 0.6) ** 2)) + 0.11 * np.clip(s * 4, -1, 1) * np.clip(r * 1.6, 0, 1) + silk()
-
-    cell = [(0, "#02031a"), (0.4, "#050926"), (0.6, "#08103a"), (0.72, "#0e1a50"), (0.84, "#182a6c"), (1, "#4c68c0")]
-
-    def hoop():
-        """a slim gold line on each side of violet enamel, small gold beads in it"""
-        n, w = 18, HOOP
-        yh, xh = np.mgrid[0:H, 0:w].astype(float)
-        per = H / n
-        c = ramp(0.3 + 0.16 * np.cos((xh - w / 2) / 9), ENAMEL)
-        for at, wide, bright in ((w - 9, 7.0, 1.0), (2, 5.0, 0.55)):
-            t = (xh - at) / wide
-            put(c, on((1 - np.abs(t)) * wide), ramp(on(0.72 - 0.32 * t - 0.3 * t * t), GOLD) * bright)
-        y = (yh % per) - per / 2
-        x = xh - (w - 1) / 2 + 2
-        q = np.hypot(x / 7.5, y / 7.5)
-        z = np.sqrt(np.clip(1 - q * q, 0, 1))
-        put(c, on(1.6 - np.hypot(x / 7.5, (y - 3) / 7.5)) * 0.6, INK * 0.6)
-        put(c, on((1 - q) * 7.5), ramp(on(0.24 + 0.5 * z - 0.25 * x / 7.5 - 0.3 * y / 7.5), GOLD))
-        return c
-
-    for name, make, seed in (("rl_dr_i", chased, 171), ("rl_dr_r", rays, 191)):
-        d.rng = np.random.default_rng(seed)
-        v = np.clip(make(), 0, 1)
-        t = ramp(v, cell)
-        # a soft light in the middle of a cell, so that a dark symbol stands clear of it
-        pool = np.exp(-((np.hypot(X / half, Y / 520) / 0.74) ** 2))
-        t = t + pool[..., None] * np.array([20, 30, 62.0])
-        side, seam = np.minimum(xx - HOOP, W - 1 - HOOP - xx), np.minimum(yy, H - 1 - yy)
-        a = 1 - (1 - np.clip(1 - side / 84, 0, 1) ** 2 * 0.74) * (1 - np.clip(1 - seam / 120, 0, 1) ** 2 * 0.62)
-        t = t * (1 - a[..., None]) + np.array([3, 4, 24.0]) * a[..., None]
-        h = hoop()
-        t[:, :HOOP], t[:, W - HOOP:] = h, h[:, ::-1]
-        t = np.clip(t, 0, 255)
-        out = np.asarray(Image.fromarray(np.uint8(t)).resize((584, 800), Image.LANCZOS)).astype(float)
-        save(np.dstack([out, np.full(out.shape[:2], 255.0)]), name)
-        if name == "rl_dr_i":
-            p = np.asarray(Image.fromarray(np.uint8(np.repeat(t.mean(0, keepdims=True) * 0.95, 32, 0))).resize((292, 32), Image.LANCZOS)).astype(float)
-            save(np.dstack([p, np.full(p.shape[:2], 255.0)]), "rl_paper_i")
-    # the bars and the crests with their rubies
+    for part in theatre.PARTS.values():
+        part()
     save(was("rl_crest", RED), "rl_crest")
-    a = was("rl_row_i", RED)
-    y, x = grid(a)
-    put(a, on(5.5 - np.abs(y - 31)) * on((x - 56) / 3) * on((528 - x) / 3), ramp(0.5 - 0.03 * (y - 26), ENAMEL))
-    save(a, "rl_row_i")
 
 
 # ---- the arch over them and the theatre's top ----
@@ -248,10 +184,14 @@ def arch():
     v = on(l * 2.1 + 0.02)
     put(a, window, ramp(v, NIGHT))
     # the drapes in the home's violet, the shade under them indigo
-    put(a, violet(a) * (1 - face) * (1 - window) * (y > 150), ramp(on(l * 2.7), ENAMEL))
+    drape = violet(a) * (1 - face) * (1 - window) * (y > 150)
+    put(a, drape, ramp(on(l * 2.7), ENAMEL))
     k = brown(a) * smooth(a[..., 3], 250, 200) * (y > 250)
     put(a, k, INK)
+    # its lamps, its enamel and its velvet are carved anew
+    a = theatre.arch(a, face, window, drape)
     save(a, "rl_top")
+    save(theatre.bare(a), "rl_sc_arch")
 
 
 def sky():
@@ -262,7 +202,12 @@ def sky():
         gold = blur(on((r - b * 1.15 - 2) / 9) * on((g - b * 0.62 - 1) / 6), 0.8)
         l = blur(0.45 * r + 0.2 * g + 0.35 * b, 1.6) / 255
         put(a, 1 - gold, ramp(on(l * k), NAVY))
-        save(a, name)
+        # the balcony at the side was cut by the screen into scraps of a lantern: the next swag of the cloth hangs there, the mirror of this one
+        w = a.shape[1]
+        seam = round(w * 0.176)
+        b = a.copy()
+        b[:, :seam] = a[:, 2 * seam - 1:seam - 1:-1]
+        save(b, name)
 
 
 # ---- the console ----
@@ -585,7 +530,7 @@ def sale():
     a = m.was("rl_sc_card")
     put(a, violet(a), ramp(on(lum(a) * 2.4 + 0.08), ENAMEL))
     save(a, "rl_sc_card")
-    shoulders()
+    save(theatre.bare(np.asarray(Image.open(HOME / "rl_top.png").convert("RGBA")).astype(float)), "rl_sc_arch")
     a = m.was("rl_sc_lock")
     y, x = grid(a)
     r, g, b = rgb(a)
@@ -602,7 +547,7 @@ def sale():
     # the close button: the home's violet glass with its white cross
     m.GLASS, m.SILK = ENAMEL, [(0, "#a48be6"), (0.5, "#e4daff"), (1, "#ffffff")]
     glass(m)
-    cooled("rl_sc_box", "rl_sc_lid", "rl_sc_open", "rl_sc_podium", "rl_sc_sign", "rl_sc_arch", "rl_sl_plaque", "rl_sc_btn", "rl_sc_btns", "rl_sc_btnd")
+    cooled("rl_sc_box", "rl_sc_lid", "rl_sc_open", "rl_sc_podium", "rl_sc_sign", "rl_sl_plaque", "rl_sc_btn", "rl_sc_btns", "rl_sc_btnd")
     thinned()
 
 
@@ -664,7 +609,6 @@ def thinned():
     slim("rl_sc_podium", 7, rims=drum)
     slim("rl_sl_plaque", 13, lamps=False, rims=lambda a, x, y: [(grey_opening((a[..., 2] > a[..., 0] * 1.2) * 1.0, footprint=disc(31)) > 0.5, 15)])
     slim("rl_sc_sign", 9, rims=lambda a, x, y: [((y > 396) & (np.abs(np.abs(x - 748) - 552) < 40), 1)])
-    slim("rl_sc_arch", 7, rims=lambda a, x, y: [((y > 262) & (y > 302 - 0.9 * (584.5 - np.abs(x - 584.5))) & (np.abs(np.abs(x - 584.5) - 464) < 92), 1)])
     for name in ("rl_sc_box", "rl_sc_lid", "rl_sc_open"):
         slim(name, 9, stops=SHELL, base=0.05, lamps=name == "rl_sc_lid")
 
@@ -695,23 +639,6 @@ def shadowed(name, old):
         k = k * (grid(a)[0] >= 104)
     put(a, k, ramp(on(lum(old) * 2.2), [(0, "#3c0014"), (0.5, "#7a0c2e"), (1, "#a01440")]))
     save(a, name)
-
-
-def shoulders():
-    """the scrolls on the arch's shoulders were cut off in the air where the sign begins: the arch goes on without them, both sides"""
-    a = np.asarray(Image.open(HOME / "rl_sc_arch.png")).astype(float)
-    h, w = a.shape[:2]
-    y, x = grid(a)
-    x = np.minimum(x, w - 1 - x)
-    edge = np.interp(x, [0, 40, 70, 100, 127, 157, 187, 230], [214, 190, 172, 158, 151, 145, 138, 130])
-    here = smooth(x, 88, 96) * (x < 260)
-    over = edge - y
-    put(a, here * on(3.5 - np.abs(over + 1.5)), ramp(on(0.55 + 0.16 * over), GOLD))
-    a[..., 3] *= 1 - here * on(over + 0.5)
-    # crumbs of the rubies that are under the sign
-    r, g, b = rgb(a)
-    put(a, np.minimum(1, blur(((r > 60) & (b > g * 0.8) & (y > 243)) * 1.0, 0.8) * 2.5), INK)
-    save(a, "rl_sc_arch")
 
 
 def hung():

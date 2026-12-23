@@ -3,14 +3,16 @@
 // as they stood (`hush`), only the light of the stage and its dust go on.
 import { Container, type Sprite } from "pixi.js";
 import { ONE, reelsLook } from "../../design/parts/reels";
-import { lifeLook } from "../../design/parts/reelsField";
+import { fieldLook, lifeLook } from "../../design/parts/reelsField";
 import { bell, clamp01, lerp, outCubic, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
 import type { Bird } from "./bird";
+import type { Columns } from "./columns";
 import { beam, type Cut } from "./cut";
 import type { Desk } from "./desk";
 import { type Drum, seen } from "./field";
 import { Glint } from "./glint";
+import type { Marquee } from "./marquee";
 import { middle, part, spr } from "./parts";
 import { Puppet, stirs } from "./puppet";
 import type { Cell, Reel } from "./reel";
@@ -22,13 +24,13 @@ const R = reelsLook, L = lifeLook, D = R.console, ROWS = 4, PLACES = ROWS * ROWS
 interface Star { s: Sprite; t: number; size: number; turn: number }
 interface Mote { s: Sprite; /** a small star, not dust */ spark: boolean; size: number; x: number; at: number; fall: number; phase: number }
 
-interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; desk: Desk; wind: Wind; birds: Bird[]; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
+interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; birds: Bird[]; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
 
 export class Life {
   /** the stage's light and its dust, under the arch; the light on the symbols and the stars, over everything */
   readonly air = new Container({ label: "air" });
   readonly shine = new Container({ label: "lifeShine" });
-  readonly glint = new Glint(PLACES + 2);
+  readonly glint = new Glint(PLACES + 2 + fieldLook.column.most);
   private readonly stars: Star[];
   /** what stirs now: the picture that stands in for its symbol, the symbol's cell; the petal of a rose */
   private readonly puppet = new Puppet(spr("rl_s_seven"));
@@ -37,6 +39,7 @@ export class Life {
   private readonly beams: Cut[];
   private readonly motes: Mote[];
   private readonly breath: Sprite;
+  private readonly spot = { x: 0, y: 0 };
   /** the ring that runs out of the emerald; the emerald's own picture */
   private readonly call = middle(shock(), D.gem.x, D.gem.y);
   private readonly stone: Container;
@@ -147,8 +150,8 @@ export class Life {
     }
     this.flicker(dt);
     const since = this.rest - this.ran;
-    // one thing at a time: the light waits for the ring of the emerald and for the symbol that moves
-    if (since > (this.runs ? L.sweep.every : this.first) && !this.call.visible && !this.moves()) {
+    // the light waits for the ring of the emerald
+    if (since > (this.runs ? L.sweep.every : this.first) && !this.call.visible) {
       this.runs++;
       this.ran = this.rest;
       this.acts = 0;
@@ -159,11 +162,11 @@ export class Life {
     }
   }
   private light(): void {
-    const H = L.haze, t = this.clock;
+    const H = L.haze, t = this.clock, bulbs = this.host.bulbs;
     for (let i = 0; i < this.beams.length; i++) {
       const b = this.beams[i];
       b.rotation = H.lean[i] + H.sway * Math.sin(t * H.hz + i * 2);
-      b.alpha = theme.haze.a * (1 - H.breath * (0.5 + 0.5 * Math.sin(t * H.breathHz + i * 2)));
+      b.alpha = theme.haze.a * (1 - H.breath * (0.5 + 0.5 * Math.sin(t * H.breathHz + i * 2))) * (1 - H.lamps + (H.lamps * (bulbs[2 * i].alpha + bulbs[2 * i + 1].alpha)) / 2);
     }
   }
   /** «press me»: the heart of the emerald, as much of it as the reels are at rest */
@@ -205,18 +208,20 @@ export class Life {
       } else m.s.alpha = theme.mote.a * bell(m.at) * lit;
     }
   }
-  /** the light runs over the arch, the symbols, the emerald */
+  /** the light runs over the arch and its lamps, down the columns, over the symbols, last over the emerald */
   private run(): void {
     // where each will stand: on the way in the drums still drop into their places
     const S = L.sweep, g = this.glint, cell = (this.deskY + D.over - this.top) / ROWS;
     g.begin();
-    for (let i = 0; i < PLACES; i++) {
+    if (this.runs % S.symbols === 1) for (let i = 0; i < PLACES; i++) { // not-look: the first one and on
       const col = i % ROWS, row = Math.floor(i / ROWS), c = this.host.reels[col].row(row);
       c.perch(this.host.birds);
       if (c.pic.visible) g.add(c.pic.texture, c.x, this.top + (ROWS / 2 + seen(row + 0.5 - ROWS / 2)) * cell, c.curve.x * c.pic.scale.x, c.curve.y * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
     }
     const arch = part("rl_top");
     g.add(arch, arch.width / 2, arch.height / 2, ONE.x, ONE.y, 0, S.archS);
+    this.host.marquee.sweep();
+    this.host.columns.sweep(g, S.columns);
     g.add(part("rl_gem"), D.gem.x * D.k, this.deskY + D.gem.y * D.k, D.k, D.k, S.gemAt, S.gemS, S.gemA);
     g.run();
   }
@@ -312,6 +317,10 @@ export class Life {
   }
   private crest(): void {
     const i = Math.floor(Math.random() * ROWS);
+    if (Math.random() < L.star.joint) {
+      this.host.columns.ruby(this.spot);
+      return this.flash(this.spot.x, this.spot.y);
+    }
     this.flash(R.cols[i], this.host.drums[i].ruby(1 + Math.floor(Math.random() * (ROWS - 1))));
   }
   private fixed(): void {

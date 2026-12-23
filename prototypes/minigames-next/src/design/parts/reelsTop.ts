@@ -23,8 +23,9 @@ export const topLook = /* @__PURE__ */ skinned({
   light: { rest: 0.1, lamps: 0.9, power: 1.8, breath: 0.09, breathHz: 0.55, apart: 2.1, up: 14, down: 2.4 },
   /** while the discount's sign hangs there the cloth is in its warm light; how long it takes to come, s */
   honey: { tint: 0xffa23c, s: 0.5 },
-  /** the way back under Telegram's buttons: its middle, px under them; the arch's lamps stay in sight */
-  back: 22,
+  /** the way back: its size and its middle from the corner, px of a screen 390 wide (it grows and shrinks with the stage), no smaller than `least`; under Telegram's buttons its middle
+   *  is `under` px below them. It hangs clear of the arch and its lamps */
+  back: { of: 390, size: 38, least: 34, most: 44, x: 26, y: 26, under: 21, /** px left free at the screen's edge */ air: 4 },
   /** specks of gold dust that hang in it: how far under the arch's crest they come */
   dust: { n: 9, sizeMin: 0.05, sizeMax: 0.12, sMin: 11, sMax: 19, a: 0.5, drift: 34, driftHz: 0.35, blink: 0.9, under: 90, tint: 0xffcf7a },
 } as const, home.top);
