@@ -57,7 +57,7 @@ def spawn(key: tuple[int, int], job: Coroutine[Any, Any, Any]) -> None:
 async def drain() -> None:
     """Waits for the runs in progress: tests, and a quiet shutdown."""
     while _tasks:
-        await asyncio.gather(*_tasks, return_exceptions=True)
+        await asyncio.wait(_tasks)  # gather would spin: it does not yield for ended tasks
 
 
 def busy(broadcast_id: int) -> bool:
