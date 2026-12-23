@@ -13,6 +13,7 @@ from shop_bot.repos import premium_lists as lists
 from shop_bot.repos import premium_stock as stock
 from shop_bot.repos.premium_alerts import Alert
 from shop_bot.repos.premium_stock import Claim
+from shop_bot.repos.span import others
 from shop_bot.repos.video_roles import premium
 
 OPEN_INVOICES = ("pending",)
@@ -112,10 +113,13 @@ class PremiumRepo:
     async def mark_handled(self, purchase_id: int) -> bool:
         return await alerts.mark_handled(self.session, purchase_id)
 
-    async def sold(self) -> tuple[int, int]:
-        """(copies sold, their revenue in cents): the paid orders of premium videos."""
+    async def sold(self, without: frozenset[int] = frozenset()) -> tuple[int, int]:
+        """(copies sold, their revenue in cents): the paid orders of premium videos, those of
+        `without` left out."""
         stmt = select(func.count(), func.coalesce(func.sum(Order.total_cents), 0)).where(
-            Order.source == "premium", Order.status != "cancelled"
+            Order.source == "premium",
+            Order.status != "cancelled",
+            *others(Order.user_id, without),
         )
         copies, revenue = (await self.session.execute(stmt)).one()
         return int(copies), int(revenue)

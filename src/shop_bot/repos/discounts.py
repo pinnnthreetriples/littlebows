@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import PersonalDiscount, WonDiscount
 from shop_bot.db.models.shop import PromoCode
+from shop_bot.repos.span import others
 
 
 class DiscountRepo:
@@ -81,13 +82,14 @@ class DiscountRepo:
         found = (await self.session.execute(stmt)).first()
         return (found[0], found[1]) if found is not None else None
 
-    async def won_totals(self) -> dict[int, tuple[int, int]]:
-        """Per game id: (discounts won, discounts used by a paid purchase)."""
+    async def won_totals(self, without: frozenset[int] = frozenset()) -> dict[int, tuple[int, int]]:
+        """Per game id: (discounts won, discounts used by a paid purchase); `without`: whose
+        discounts to leave out."""
         used = func.coalesce(func.sum(func.min(PromoCode.uses, 1)), 0)
         stmt = (
             select(WonDiscount.game_id, func.count(), used)
             .outerjoin(PromoCode, PromoCode.id == WonDiscount.promo_id)
-            .where(WonDiscount.game_id.is_not(None))
+            .where(WonDiscount.game_id.is_not(None), *others(WonDiscount.user_id, without))
             .group_by(WonDiscount.game_id)
         )
         rows = (await self.session.execute(stmt)).all()
