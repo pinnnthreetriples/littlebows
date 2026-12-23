@@ -30,6 +30,7 @@ export class Chest extends Container {
   /** s since the knocking began */
   private knock = Infinity;
   private raised = false;
+  private pressed = false;
   /** it goes off the stage */
   private away = false;
   private t = Math.random() * Math.PI * 2;
@@ -86,6 +87,13 @@ export class Chest extends Container {
     this.lock.scale.set(P.lockK);
     this.film.visible = this.card.visible = false;
     this.peek.stop();
+  }
+  /** it gives under the finger */
+  press(on: boolean): void {
+    if (on === this.pressed || this.destroyed) return;
+    this.pressed = on;
+    const { k } = this.home, D = L.down;
+    this.acts.to(this.scale, { x: k * (on ? D.wide : 1), y: k * (on ? D.flat : 1), duration: on ? D.s : D.upS, ease: on ? ease.out : ease.popStrong, overwrite: true });
   }
   /** `side`: -1 to 1, where the video leans as it leaps out */
   look(on: boolean, side = 0): void {

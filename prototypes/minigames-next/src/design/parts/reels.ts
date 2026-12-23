@@ -232,7 +232,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { s: 0.42, lag: 0.12, glow: 0.17, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, lag: 0.12, glow: 0.17, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
     take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.15, lagS: 0.12, wait: 0.74 },
     /** the empty chests go before the bought videos have met */

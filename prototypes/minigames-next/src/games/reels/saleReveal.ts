@@ -1,7 +1,7 @@
 // A won discount: the three small fans wind into one place and strike together, a great white fan leaps out of the blow in a burst of light and opens
 // blade by blade (saleFan.ts), «−25 %» is hammered before it in gold, sign by sign, with no plate under it. They stand there while the velvet closes
 // behind them, then the fan shuts and the sum flies up into the sign over the arch. Every value is a function of the time since the fans set off.
-import { Container, type Sprite } from "pixi.js";
+import { Container, Rectangle, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
@@ -59,6 +59,12 @@ export class Reveal {
   private up = OFF;
   private readonly to = { x: 0, y: 0 };
   private taken: (() => void) | null = null;
+  /** when the sum has stood long enough; who waits for it */
+  private stood = 0;
+  private waits: (() => void) | null = null;
+  /** where a tap hurries it: over the console, while that still answers */
+  private readonly area = new Rectangle(-STAGE, 0, 3 * STAGE, 0);
+  private low = 0;
   private pull = 0;
   private glint = 0;
   /** s since the velvet struck behind it */
@@ -90,11 +96,18 @@ export class Reveal {
       this.row.addChild(s);
       this.lights.addChild(g);
     }
-    this.back.eventMode = this.body.eventMode = this.lights.eventMode = "none";
+    this.back.eventMode = this.lights.eventMode = "none";
+    this.body.interactiveChildren = false;
+    this.body.hitArea = this.area;
     this.show(false);
   }
   place(top: number, bottom: number): void {
     this.y = lerp(top, bottom, U.y);
+    this.low = bottom;
+  }
+  /** the console has gone: a tap on its place counts too */
+  cover(): void {
+    this.area.height = 2 * this.low; // not-look: more than any screen has
   }
   private show(on: boolean): void {
     this.back.visible = this.body.visible = this.lights.visible = on;
@@ -125,7 +138,12 @@ export class Reveal {
     this.tail.visible = false;
     this.show(true);
     this.step(0);
-    return U.s + S.at + this.used * S.lag + B.hold;
+    this.area.height = this.low - reelsLook.console.h * reelsLook.console.k;
+    return (this.stood = U.s + S.at + this.used * S.lag + B.hold);
+  }
+  /** resolves when the sum has stood long enough */
+  shown(): Promise<void> {
+    return new Promise((done) => (this.waits = done));
   }
   private write(percent: number): void {
     const W = S.w, digits = String(percent), all = W.minus + digits.length * W.digit + W.pct;
@@ -163,7 +181,7 @@ export class Reveal {
     this.show(false);
     this.h.camera(0, 0, 0);
     this.taken?.();
-    this.taken = null;
+    this.taken = this.waits = null;
   }
 
   // ---- every frame ----
@@ -174,6 +192,10 @@ export class Reveal {
     const { t } = this, b = t - U.s;
     if (this.up >= 0) this.up += dt;
     if (this.hit >= 0) this.hit += dt;
+    if (this.waits && this.t >= this.stood) {
+      this.waits();
+      this.waits = null;
+    }
     if (b < 0) this.gather(t, dt);
     else if (!this.blown) this.blow();
     const on = b >= 0, u = this.up < 0 ? 0 : clamp01((this.up - R.crouch) / R.s);

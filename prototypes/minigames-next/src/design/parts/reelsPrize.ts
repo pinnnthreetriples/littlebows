@@ -21,6 +21,9 @@ export const prizeLook = /* @__PURE__ */ skinned({
     settleS: 0.2, throwS: 0.5,
   },
 
+  /** a tap anywhere on the way in: it runs so much quicker, comes to that softly, a s */
+  hurry: { k: 2.3, ease: 14 },
+
   /** three become one */
   unite: {
     /** where: a share of the height between the arch and the foot */
@@ -99,6 +102,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.4, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
       shut: { s: 0.4, lag: 0.02, a: 0 },
     },
+    /** how much of the dark beside the stage lies over the fan's ends */ wing: 620,
     /** a chest that falls, a kick from inside, a purchase: how hard the blades feel it, aside and outwards; how wide */
     blow: { turn: 0.55, long: -1.1, wide: 0.45 }, joy: { turn: 0.8, long: 1.7, wide: 2 },
     /** what stands behind a purchase goes darker */ dusk: 0xcabfb0, duskS: 0.4,
@@ -127,7 +131,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
   /** the button and the plate breathe, a light runs over them */
-  button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
+  button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
   plate: { line: { k: 1, room: 868, word: 0.68, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
