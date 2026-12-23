@@ -133,7 +133,7 @@ async def test_the_rtp_of_a_free_spin_price_is_unknown_and_no_sectors_means_no_c
 async def test_stars_that_cannot_be_taken_out_any_more_are_below_the_minimum(
     uow: Uow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    uow.add(User(id=USER, game_stars_out=5))
+    uow.add(User(id=USER, game_stars=5, game_stars_out=5))
     await uow.settings.set("withdraw_require_deposit", "0")
     await uow.settings.set("withdraw_wager_x", "0")
     await uow.commit()

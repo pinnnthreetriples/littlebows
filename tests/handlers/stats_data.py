@@ -174,7 +174,7 @@ async def visits_known_since(maker: async_sessionmaker, since: datetime) -> str:
 
 async def enforce_foreign_keys(maker: async_sessionmaker) -> None:
     """The test database does not enforce foreign keys (the production one does): this turns
-    them on, so deleting an order or a video does what `ON DELETE` says in production."""
+    them on, so deleting a video does what `ON DELETE` says in production."""
     async with maker() as session:
         await session.execute(text("PRAGMA foreign_keys=ON"))
 

@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "ze1reels"
-down_revision = "zf1adminjournal"
+down_revision = "zh1moneyguards"
 branch_labels = None
 depends_on = None
 

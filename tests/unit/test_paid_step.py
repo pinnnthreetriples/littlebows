@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
-from shop_bot.payments.stars_settle import settle
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_starter import COUNT, VideoStarterRepo
@@ -18,6 +17,7 @@ from shop_bot.services import stars_paid
 from shop_bot.services.checkout import open_free
 from shop_bot.services.errors import Notice
 from shop_bot.services.fulfil import check_crypto, deliver
+from shop_bot.services.stars_settle import settle
 from tests.analytics_capture import Recorder
 from tests.unit.promo_fakes import add_user, make_code, paid_invoice
 from tests.unit.stars_fakes import CONFIG, payment, recording_bot, row, saved

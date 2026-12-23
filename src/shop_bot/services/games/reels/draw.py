@@ -3,11 +3,9 @@
 import random
 from collections.abc import Collection, Sequence
 
-from shop_bot.db.models.reels import ReelPrize
+from shop_bot.db.models.reels import EMPTY, ReelPrize
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels.grid import LENGTHS, ROWS, SYMBOLS
-
-EMPTY = "empty"  # the kind of «no win»
 
 
 def _sound(prize: ReelPrize) -> bool:

@@ -11,12 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
-from shop_bot.db.models.reels import ReelConfig, ReelRefusal, ReelSpin
+from shop_bot.db.models.reels import EMPTY, ReelConfig, ReelRefusal, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.reels import pool_plays
 from shop_bot.repos.span import Span, others
-from shop_bot.services.games.reels.draw import EMPTY
 
 PLAYERS: ColumnElement[bool] = ReelSpin.admin.is_(False)
 

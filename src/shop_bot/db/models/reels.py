@@ -22,6 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from shop_bot.db.base import Base
 
 KIND = "reels"  # its row of `games`
+EMPTY = "empty"  # the kind of «no win»
 
 
 class ReelPrize(Base):

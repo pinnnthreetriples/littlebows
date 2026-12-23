@@ -11,6 +11,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.reels import fund
 from shop_bot.services.games.reels import spin as spin_module
 from tests.reels_setup import NEARLY_SURE, USER, past, player, prize, run, setup, written
+from tests.stored_setting import stored
 
 OTHER = USER + 1
 
@@ -64,7 +65,8 @@ async def test_the_fund_is_a_share_of_the_paid_stars_less_the_stars_won(uow: Uow
     assert (await fund.big_open(uow)).fund == 1201 * 50 // 100 - 100
     await past(uow, "stars", 10_000)
     assert (await fund.big_open(uow)).fund == 0
-    await _fuse(uow, pct=250)  # never more than was paid
+    await stored(uow, fund.FUND_PCT, "250")  # a damaged row: never more than was paid
+    await uow.commit()
     await past(uow, cost=20_000)
     assert (await fund.big_open(uow)).fund == 21_201 - 10_100
 

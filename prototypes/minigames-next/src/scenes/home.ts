@@ -14,7 +14,7 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { acquire, preload, tex } from "../core/assets";
+import { acquire, fetchAhead, isLoaded, preload, tex } from "../core/assets";
 import type { Way } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
@@ -120,6 +120,7 @@ function search(lo: number, hi: number, ok: (v: number) => boolean, least: boole
   return least ? hi : lo;
 }
 const P_ST = pedestalLook.motion;
+const TURBO_WAIT_MS = 10_000; // not-look: as long as a request to the server may take (services/api.ts)
 const SC = H.more.scroll;
 
 export function homeScene(): Scene {
@@ -182,8 +183,12 @@ class Home implements Scene {
   private fx = new Emitter(true);
   private front = new Emitter(false);
   /** the turbo's show and the «tap here» hint. Nothing of them is seen before the first spin, so the start does not make them (0.15 s of
-   *  it on a slow phone): the home does when it rests, or the way into the game, if the player is quicker (`readyGame`) */
+   *  it on a slow phone): the home does when it rests, or the way into the game, if the player is quicker (`readyGame`), or the first
+   *  press, if he is quicker than the turbo's pictures too (`turboReady`) */
   private turboMade: TurboFx | null = null;
+  /** the turbo's pictures came (or did not). The first press needs them, so what the home fetches for later waits behind them: side by
+   *  side on a slow net they came after 15 s instead of 5, and the first play with them (2026-12-23) */
+  private turboCame = Promise.resolve();
   private get turbo(): TurboFx {
     return this.turboMade ?? this.makeTurbo();
   }
@@ -377,7 +382,9 @@ class Home implements Scene {
       if (!sp || !sp.tap()) return;
       this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
     });
-    aheadAtRest((q) => this.readyGame(q));
+    // the turbo's pictures: the start did not wait for them. They are asked for now, the first after it, and have the loading screen's
+    // ending, the way into the game and the camera's to come in
+    this.turboCame = fetchAhead("turbo").then(() => aheadAtRest((q) => this.readyGame(q)), () => undefined);
     this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
     onWallet(() => {
@@ -394,7 +401,7 @@ class Home implements Scene {
     // the night slide comes a moment after the home shows: its pictures must not hold up the home's own (the demo's
     // ?slide=night and ?auto=room, and the checks, ask for it at once)
     if (dev("slide") === "night") this.dueNight();
-    else gsap.delayedCall(H.timing.nightAfter, () => this.dueNight());
+    else gsap.delayedCall(H.timing.nightAfter, () => void this.turboCame.then(() => this.dueNight()));
     this.syncNumbers(false);
     stage.home = {
       free: () => !this.taken() && !navBusy(),
@@ -737,6 +744,14 @@ class Home implements Scene {
     const steps: Step[] = [...turboAhead(), () => void this.tapHint, () => void this.turbo];
     if (ahead) ahead.push(...steps);
     else if (!this.turboMade || !this.tapMade) runAhead(steps, Infinity);
+  }
+
+  /** The first press of a player quicker than the turbo's pictures waits for them here, before the play is asked for: the wheel stands
+   *  (a thrown one turns on) as it does while the server answers, nothing has begun to move, and pictures that do not come cost no try. */
+  private async turboReady(): Promise<void> {
+    if (this.turboMade) return;
+    await Promise.race([acquire("turbo", "home"), new Promise((_, no) => setTimeout(() => no(new ApiError("network", "network")), TURBO_WAIT_MS))]);
+    this.readyGame();
   }
 
   // ------------------------------------------------------------------ layout
@@ -1161,9 +1176,10 @@ class Home implements Scene {
     this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
     // turbo lamps & arcs live only in game mode: running them while hidden on home toggled child visibility every frame
     // and forced a full RenderGroup/index-buffer rebuild at 30–60 Hz
-    if (this.mode === "game" || qm > 0 || S.spinning || S.heat > 0 || this.turboTop.visible) {
-      this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
-      this.turbo.update(S, t, dt, this.L.width, this.L.height);
+    const turbo = this.turboMade; // none yet: its pictures are still on their way
+    if (turbo && (this.mode === "game" || qm > 0 || S.spinning || S.heat > 0 || this.turboTop.visible)) {
+      turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
+      turbo.update(S, t, dt, this.L.width, this.L.height);
     }
     this.gameBack.renderable = !this.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
@@ -1217,7 +1233,7 @@ class Home implements Scene {
     this.stops.push(setIdle(this.quiet));
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
-    preload("win", 3);
+    void this.turboCame.then(() => preload("win", 3));
     // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
@@ -1536,7 +1552,8 @@ class Home implements Scene {
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.night && !this.night.atDay) await this.night.goTo(0);
     if ((this.mode as Mode) === "game" || this.busy) return;
-    this.readyGame();
+    // the camera never waits for the turbo's pictures: without them the first press makes it (`turboReady`)
+    if (isLoaded("turbo")) this.readyGame();
     this.busy = true;
     this.mode = "game";
     this.scroll.v = 0;
@@ -1667,6 +1684,7 @@ class Home implements Scene {
     }
     this.busy = true;
     try {
+      await this.turboReady();
       // the result first (server or demo); nothing moves before it is decided
       this.asked++;
       const r = await askSpin();

@@ -26,6 +26,12 @@ There is no other way in.
 CI job turns `main` red if a commit lands without a merged pull request.
 `.claude/hooks/memory.py` reminds a session to update the mex memory right after `gh pr create`.
 
+## Parts of the bot
+
+A part imports only the parts below it: `main.py` (it puts them together) → `handlers`, `middlewares`, `webapp`,
+`webchat` → `services` → `payments`, `keyboards` → `repos` → `db`, `config`. `handlers/user` and `handlers/admin` do
+not import each other. `tests/architecture/test_layers.py` holds the whole map and enforces it.
+
 ## Editable screens
 
 Every screen a user sees is a DB screen built with `compose()` (`services/screens.py`): its

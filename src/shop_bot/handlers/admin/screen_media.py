@@ -7,9 +7,9 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, Message
 
 from shop_bot.db.models.content import Screen
-from shop_bot.handlers.admin.common import expect, finish_input, on_input
+from shop_bot.handlers.admin.common import expect, on_input
 from shop_bot.handlers.admin.screen_pending import pending_from, preview, screen_or_fail
-from shop_bot.handlers.context import Ctx, make_ctx
+from shop_bot.handlers.context import Ctx, finish_input, make_ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import EditCb

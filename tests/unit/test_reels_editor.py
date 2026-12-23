@@ -198,7 +198,7 @@ async def test_a_price_that_makes_the_reels_too_generous_is_refused(uow: Uow) ->
 async def test_a_room_wheel_that_makes_the_reels_too_generous_is_refused(uow: Uow) -> None:
     await _videos_game(uow)
     with pytest.raises(Notice, match="Барабанах"):
-        await save_room_wheel(uow, [(0, 1), (30, 1)], None, [])
+        await save_room_wheel(uow, [(0, 1), (30, 1)], None, None)
     assert [s.stars for s in await uow.wallet.sectors()] == [0, 10]
-    await save_room_wheel(uow, [(0, 1), (20, 1)], None, [])
+    await save_room_wheel(uow, [(0, 1), (20, 1)], None, None)
     assert [s.stars for s in await uow.wallet.sectors()] == [0, 20]

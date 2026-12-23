@@ -10,9 +10,21 @@ account cannot keep a copy for ever without paying; the count leaves their own h
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import DateTime, and_, exists, func, literal, null, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    DateTime,
+    and_,
+    exists,
+    func,
+    literal,
+    null,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from shop_bot.db.models.premium import PremiumOffer, PremiumPurchase
 
@@ -130,17 +142,22 @@ async def release_expired(session: AsyncSession, now: datetime) -> int:
     return int(getattr(result, "rowcount", 0) or 0)
 
 
+async def _give_up(session: AsyncSession, copies: ColumnElement[bool]) -> bool:
+    """The holds among `copies` are free copies again and forget their invoices."""
+    result = await session.execute(
+        update(PremiumPurchase)
+        .where(copies, PremiumPurchase.status == HELD)
+        .values(status="released", invoice_id=None)
+    )
+    return bool(getattr(result, "rowcount", 0))
+
+
 async def give_back(session: AsyncSession, invoice_id: int) -> str | None:
     """The copy of an invoice goes back to the offer: a hold is released, a sold copy is
     refunded (Telegram took the stars back before the video was given). The new status, or None
     when the invoice holds no copy."""
     mine = PremiumPurchase.invoice_id == invoice_id
-    released = await session.execute(
-        update(PremiumPurchase)
-        .where(mine, PremiumPurchase.status == HELD)
-        .values(status="released", invoice_id=None)
-    )
-    if getattr(released, "rowcount", 0):
+    if await _give_up(session, mine):
         return "released"
     refunded = await session.execute(
         update(PremiumPurchase)
@@ -164,6 +181,30 @@ async def mark_refund_due(
     row.status, row.expires_at = "refund_due", None
     await session.flush()
     return row
+
+
+def _shared(owner: int, other: int, *others: str) -> ColumnElement[bool]:
+    """The copies of `owner` whose offer `other` has a copy of too, in one of the states `others`."""
+    copy = aliased(PremiumPurchase)
+    offers = select(copy.offer_id).where(copy.user_id == other, copy.status.in_(others))
+    return and_(PremiumPurchase.user_id == owner, PremiumPurchase.offer_id.in_(offers))
+
+
+async def settle_guest(session: AsyncSession, guest_id: int, user_id: int) -> None:
+    """Before the guest's copies become the account's (`merge` in services/web_guests.py, under the
+    write lock it took first): of an offer both have a live copy of, one stays. A paid copy stays
+    over a hold, else the account's own does.
+
+    Two paid ones are a buyer who paid twice: the guest's is owed back. It leaves its order, which
+    was given: "refund_due" with an order means a void one (PremiumRepo.undeliver). The admins hear
+    of it as of a new one, though they were told of the sale."""
+    await session.execute(
+        update(PremiumPurchase)
+        .where(_shared(guest_id, user_id, SOLD), PremiumPurchase.status == SOLD)
+        .values(status="refund_due", order_id=None, alerted_at=None)
+    )
+    await _give_up(session, _shared(user_id, guest_id, SOLD))
+    await _give_up(session, _shared(guest_id, user_id, HELD, SOLD))
 
 
 async def committed(session: AsyncSession, offer_id: int, now: datetime) -> int:

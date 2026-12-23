@@ -15,6 +15,7 @@ from shop_bot.services.games import withdraw as withdrawal
 from shop_bot.services.games.antifraud import eligibility
 from shop_bot.services.games.reels import spin as spin_module
 from tests.reels_setup import NOW, USER, player, prize, run, setup, written
+from tests.stored_setting import stored
 
 LATER = NOW + timedelta(hours=1)
 
@@ -71,7 +72,7 @@ async def test_a_player_without_a_key_takes_his_win_out_and_the_next_win_starts_
     async def nobody(*_: object) -> None:
         return None
 
-    monkeypatch.setattr("shop_bot.services.games.pay_out.to_admins", nobody)
+    monkeypatch.setattr("shop_bot.services.admin_alerts.send", nobody)
     await setup(uow, prize("stars", 700), game_tries=1)
     await uow.settings.set("withdraw_require_deposit", "0")
     await uow.settings.set("withdraw_wager_x", "0")
@@ -112,7 +113,7 @@ async def _history(uow: Uow, *payouts: int, wagered: int = 0) -> None:
 async def test_the_bound_counts_for_each_payout(uow: Uow, cap: str | None, left: int) -> None:
     await _history(uow, 5000, wagered=1000 if cap == "1000" else 0)
     if cap is not None:
-        await uow.settings.set("withdraw_wager_max", cap)
+        await stored(uow, "withdraw_wager_max", cap)
     assert await eligibility(uow, USER, 500) == (False, left)
 
 

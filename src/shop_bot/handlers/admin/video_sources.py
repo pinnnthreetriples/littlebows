@@ -5,7 +5,7 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.video_channel_info import channel_info, channel_input
 from shop_bot.handlers.admin.video_channels import channel_reference, inspect_channel, set_channel
@@ -20,7 +20,7 @@ from shop_bot.handlers.admin.video_sources_view import (
     starter_screen,
     videos_word,
 )
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb

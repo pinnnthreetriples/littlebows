@@ -8,10 +8,10 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message, MessageOriginUser
 
 from shop_bot.db.models.shop import User
-from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.journal import journal_cb, journal_panel
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
