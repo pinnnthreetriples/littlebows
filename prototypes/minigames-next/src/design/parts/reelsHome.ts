@@ -11,23 +11,27 @@ export const home = {
   theme: {
     dusk: 0x646297, dim: 0x74709e, grand: { dusk: 0x4c4c88, dim: 0x666294 }, bar: 0xd8cdea, crest: 0xe2d6ea,
     run: [[0, shade(0.8)], [0.2, shade(0.5)], [0.5, shade(0.2)], [0.8, shade(0.5)], [1, shade(0.8)]],
-    round: [[0, shade(0.9)], [0.09, shade(0.6)], [0.18, shade(0.26)], [0.3, shade(0.04)], [0.37, light(0.04)], [0.46, light(0.1)], [0.55, light(0.04)], [0.64, shade(0.04)], [0.8, shade(0.24)], [0.92, shade(0.56)], [1, shade(0.88)]],
+    round: [[0, shade(0.62)], [0.09, shade(0.34)], [0.18, shade(0.12)], [0.3, shade(0.02)], [0.37, light(0.02)], [0.46, light(0.05)], [0.55, light(0.02)], [0.64, shade(0.02)], [0.8, shade(0.12)], [0.92, shade(0.32)], [1, shade(0.6)]],
     shade: [[0, shade(0.72)], [0.03, shade(0.34)], [0.08, shade(0.08)], [0.2, shade(0)], [0.84, shade(0)], [0.92, shade(0.22)], [1, shade(0.7)]],
     /** on the dark cloth a symbol throws no shadow: a soft blue light stands round it, so that the teal, the green and the violet ones are clear of it */
     cast: { tint: 0xa8a8ff, a: 0.42, dx: 0, dy: 0 },
     haze: { tints: [0x6f8cff, 0xb294ff, 0x6f8cff], a: 0.12 }, mote: { tint: 0xffdc9a, a: 0.6 },
   },
+  /** between two drums one round gold bar: no slit in it, the light down its middle; nothing under the symbols */
+  field: { hoop: { slitColor: "rgba(0,0,0,0)", nearA: 0, mid: [30], r: 9, color: "255,238,170", a: 0.5, low: "30,8,50", lowA: 0.3 } },
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
     stage: { back: 0x02061a, footColor: 0x2a1284 },
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
     console: {
       flash: { tint: 0x8c1c40 }, lamps: { rim: "#2b1580", off: "#1b0f5c" }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
+      /** no sockets of bigger buttons are painted on this one */ mend: [],
     },
     win: { dusk: 0x060a30 },
     tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
     pill: { shadow: "rgba(4,2,26,.55)", groove: "#1d0b5a" },
     sale: {
+      /** the medal lies on the ruby of the home's chest */ parts: { lock: -204 },
       beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },
       bought: { tint: 0x7c62ff, halo: { tint: 0x6a58ff }, flash: { tint: 0xd8ccff } },
     },
