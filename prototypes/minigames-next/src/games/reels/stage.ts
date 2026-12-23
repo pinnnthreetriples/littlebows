@@ -184,7 +184,7 @@ this.gears = new Catch({
     this.foot.y = C.h * C.k - 1;
     this.foot.height = foot + 1;
     this.wind.place(top, this.deskY + C.over - top);
-    this.sale.place(top, h, foot);
+    this.sale.place(top, h, foot, over);
     this.big.place(top, this.deskY + C.over);
     this.win.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);

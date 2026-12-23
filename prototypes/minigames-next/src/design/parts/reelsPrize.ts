@@ -94,8 +94,8 @@ export const prizeLook = {
   joy: {
     /** the light the videos fly into */
     core: { from: 2, k: 9, streaks: 12 },
-    /** the paid stars leap out of the price, each into one of the chests, one after another */
-    paid: { n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
+    /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
+    paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
     column: { kx: 4.4, ky: 3.6, s: 1.25, a: 1, inS: 0.12, tint: 0xffcf80 }, coins: 9, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
     rays: { pop: 0.6, popOut: 5, tint: 0xffc85a, k: 2.7, k2: 3.5, a: 0.75, a2: 0.95, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },

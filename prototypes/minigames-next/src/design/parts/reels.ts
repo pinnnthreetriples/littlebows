@@ -230,7 +230,7 @@ export const reelsLook = {
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
       gap: 34, y: 480, foot: 430, word: 1.35, tint: 0xffa63a, wheel: 0x40347c, signS: 0.16, sayS: 0.3, ready: 0.75,
-      pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.35, popS: 0.4 },
+      pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.14, popS: 0.4 },
       purse: { most: 6, x: 0, k: 1.5, room: 740 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.44, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
       prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 215, y: 205, k: 1.12, step: 158, shade: 4.4, at: 0.3, inS: 0.16, from: 1.65, squash: 0.86, restS: 0.6 },
@@ -247,7 +247,7 @@ export const reelsLook = {
       all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.4 }, alone: { art: "rl_sc_btn", k: 0.54 },
       stay: { art: "rl_sc_btn", k: 0.39 }, back: { art: "rl_sc_btn2", k: 0.48 }, closeSale: { art: "rl_sc_btn2", k: 0.48 },
     } as const satisfies Record<string, { art: ArtName; k: number }>,
-    bar: { y: 196, gap: 30, most: 1110, inner: 0.76, /** the plain one has no rubies at its ends */ plain: 0.86, from: 50, inS: 0.35, outS: 0.15 },
+    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 30, most: 1110, inner: 0.76, /** the plain one has no rubies at its ends */ plain: 0.86, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
     price: { digit: 0.72, step: 51, star: 0.67, gap: 16, turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** how many, after a button's word */
