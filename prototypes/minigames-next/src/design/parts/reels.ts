@@ -42,7 +42,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
   rl_sl_blade: [176, 560], rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855], rl_sl_cross: [180, 180],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
-  rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [217, 217], rl_wd_wheel: [271, 271], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [372, 172], rl_wd_screw: [66, 66], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
+  rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [181, 181], rl_wd_wheel: [200, 200], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [384, 212], rl_wd_shank: [84, 168], rl_wd_screw: [66, 66], rl_wd_lamp: [40, 40], rl_wd_chip: [34, 18], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
   rl_ct_w0: [700, 166], rl_ct_h0: [941, 407], rl_ct_w1: [1080, 129], rl_ct_h1: [1321, 370], rl_ct_w2: [1070, 175], rl_ct_h2: [1311, 416], rl_ct_w3: [960, 122], rl_ct_h3: [1201, 363], rl_ct_w4: [1060, 94], rl_ct_h4: [1301, 335], rl_ct_w5: [1080, 106], rl_ct_h5: [1321, 347],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
@@ -119,7 +119,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2, sink: 7, sinkRate: 7, hintAt: 0.42, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.3, end: 0.06,
+    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.02, sink: 7, sinkRate: 7, hintAt: 0.42, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
@@ -128,8 +128,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
     ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
-    tap: { y: 12, s: 0.18, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
-    hit: { back: 5, backS: 0.28, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
+    tap: { y: 3, s: 0.1, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
+    hit: { back: 5, backS: 0.34, /** the clockwork is in the stone: cells a second more */ leap: 12, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
     blink: 0.08,
   },
   arch: {
@@ -223,7 +223,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the chests' feet under the arch; the floor's far edge over them */
     base: 1395, horizon: 130, back: { w: 964, h: 855, over: 40 }, dim: 0.35, dimS: 0.4,
     light: { breath: 0.25, w0: 1.6 },
-    beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
+    beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.45, sway: 26, tint: 0xffecc8 },
     /** the round podium, in the pixels of its drawing: where the chests stand on it, its window (the video's picture and the price), its lamps */
     podium: { k: 0.82, surface: 97, window: 352, plaque: 0.98, priceK: 1, room: 760, mirror: 0.45, mirrorA: 0.2, lampK: 0.75,
       lamps: [[25, 121], [54, 141], [120, 158], [207, 172], [305, 183], [420, 190], [934, 189], [1048, 181], [1147, 171], [1233, 157], [1300, 138], [1329, 120]] as readonly (readonly [number, number])[] },
@@ -232,20 +232,20 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { s: 0.42, lag: 0.12, glow: 0.42, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { s: 0.42, lag: 0.12, glow: 0.17, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
-    take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.35, lagS: 0.12, wait: 0.74 },
+    take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.15, lagS: 0.12, wait: 0.74 },
     /** the empty chests go before the bought videos have met */
     gone: { at: 0.3, s: 0.32, lag: 0.07, fade: 0.16 },
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
-      y: 480, foot: 430, tint: 0xffa254, signS: 0.16, sayS: 0.3, ready: 0.75,
+      y: 480, foot: 430, tint: 0xffdcae, signS: 0.16, sayS: 0.3, ready: 0.75,
       pay: { at: 0.3, s: 0.85, inAt: 0.12, inS: 0.16, pop: 1.14, popS: 0.4 },
       purse: { x: 0, k: 0.9, room: 740 }, paid: { k: 0.66, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.44, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
       prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 215, y: 205, k: 1.12, step: 158, shade: 4.4, at: 0.3, inS: 0.16, from: 1.65, squash: 0.86, restS: 0.6 },
-      rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.7, tint: 0xffa04e },
-      flash: { from: 8, k: 19, s: 0.6, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
+      rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.3, tint: 0xffe2c0 },
+      flash: { from: 8, k: 19, s: 0.6, tint: 0xb8a88e }, bangs: { n: 44, size: 1, v: 900 },
     },
     /** the sign that covers the arch's word, in the pixels of its drawing: where it stands in the arch, the glass and what is written on it, its
      *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */

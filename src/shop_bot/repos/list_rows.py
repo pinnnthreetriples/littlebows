@@ -94,6 +94,17 @@ class ActiveRow:
 
 
 @dataclass(frozen=True)
+class CameRow:
+    """A person who came: `at` is when they came on their last day of the period, `places` where
+    they were in it (repos/day_visits.py PLACES)."""
+
+    who: Who
+    at: datetime
+    joined: datetime | None
+    places: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class VideoItem:
     """A video of an order. `link_id` is None when the archive no longer has it; `status` is the
     delivery's status, None when the order has no delivery rows (a gift, an old order)."""

@@ -1,4 +1,4 @@
-// The wind of «Завод»: streaks of light that curl into the clockwork while it is wound, more and quicker with every tap; in the storm they burst out of
+// The wind of «Завод», under the clockwork: thin streaks of light that curl into it while it is wound, more and quicker with every tap; in the storm they burst out of
 // it over the whole field. A set number of sprites made ahead; one that has come to its end starts again somewhere else.
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";

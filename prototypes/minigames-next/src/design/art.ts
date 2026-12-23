@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
+export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -101,26 +101,26 @@ export const art = {
   pp_mount: a("pp_mount.webp", "wheel", 104),
   pp_crown: a("pp_crown.webp", "wheel", 48),
   // the turbo (carnival salute, 2026-12-14): the button's layers, the big word's plaque and wing, the confetti cannon,
-  // the firework streak; in "wheel" but on their own atlas sheet: it goes to the GPU only when the turbo is drawn, the
-  // home's wheel pages (and memory budget) stay as they were
-  tb_frame: a("tb_frame.webp", "wheel", 346, { sheet: "turbo" }), // the turbo button in layers (tools/make-turbo.py)
-  tb_glass: a("tb_glass.webp", "wheel", 224, { sheet: "turbo" }),
-  tb_glitter: a("tb_glitter.webp", "wheel", 320, { sheet: "turbo" }),
-  tb_shine: a("tb_shine.webp", "wheel", 224, { sheet: "turbo" }),
-  tb_front: a("tb_front.webp", "wheel", 50, { sheet: "turbo" }),
-  tb_shard: a("tb_shard.webp", "wheel", 64, { sheet: "turbo" }),
-  tb_disc: a("tb_disc.webp", "wheel", 80, { sheet: "turbo" }),
-  tb_bolt: a("tb_bolt.webp", "wheel", 80, { sheet: "turbo" }),
-  tb_bulb: a("tb_bulb.webp", "wheel", 14, { sheet: "turbo" }),
-  tb_ruby: a("tb_ruby.webp", "wheel", 11, { sheet: "turbo" }),
-  tb_gem: a("tb_gem.webp", "wheel", 24, { sheet: "turbo" }),
-  tb_arc1: a("tb_arc1.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_arc2: a("tb_arc2.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_arc3: a("tb_arc3.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_plate: a("tb_plate.webp", "wheel", 370, { sheet: "turbo" }),
-  tb_wing: a("tb_wing.webp", "wheel", 130, { sheet: "turbo" }),
-  tb_cannon: a("tb_cannon.webp", "wheel", 150, { sheet: "turbo" }),
-  fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
+  // the firework streak. A bundle of their own: nobody sees them before the first spin, so the start does not wait for them (the
+  // home asks for them right after it, scenes/home.ts), and they are on the GPU only around a turbo
+  tb_frame: a("tb_frame.webp", "turbo", 346), // the turbo button in layers (tools/make-turbo.py)
+  tb_glass: a("tb_glass.webp", "turbo", 224),
+  tb_glitter: a("tb_glitter.webp", "turbo", 320),
+  tb_shine: a("tb_shine.webp", "turbo", 224),
+  tb_front: a("tb_front.webp", "turbo", 50),
+  tb_shard: a("tb_shard.webp", "turbo", 64),
+  tb_disc: a("tb_disc.webp", "turbo", 80),
+  tb_bolt: a("tb_bolt.webp", "turbo", 80),
+  tb_bulb: a("tb_bulb.webp", "turbo", 14),
+  tb_ruby: a("tb_ruby.webp", "turbo", 11),
+  tb_gem: a("tb_gem.webp", "turbo", 24),
+  tb_arc1: a("tb_arc1.webp", "turbo", 220),
+  tb_arc2: a("tb_arc2.webp", "turbo", 220),
+  tb_arc3: a("tb_arc3.webp", "turbo", 220),
+  tb_plate: a("tb_plate.webp", "turbo", 370),
+  tb_wing: a("tb_wing.webp", "turbo", 130),
+  tb_cannon: a("tb_cannon.webp", "turbo", 150),
+  fx_streak: a("fx_streak.webp", "turbo", 90),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
   // the backdrop (the midnight-blue big top): the far tent and its frame (poles, valance, ring band; a keyed PNG of the far
@@ -365,9 +365,10 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_pt_rim: a("rl_pt_rim.png", "reels", 80, GEARS), rl_pt_side: a("rl_pt_side.png", "reels", 60, GEARS), rl_pt_band: a("rl_pt_band.png", "reels", 75, GEARS), rl_pt_ring1: a("rl_pt_ring1.png", "reels", 75, GEARS), rl_pt_hub: a("rl_pt_hub.png", "reels", 64, GEARS),
   rl_pt_crown: a("rl_pt_crown.png", "reels", 36, GEARS), rl_pt_screw: a("rl_pt_screw.png", "reels", 22, GEARS), rl_pt_dial: a("rl_pt_dial.png", "reels", 170, GEARS), rl_pt_blade: a("rl_pt_blade.png", "reels", 90, GEARS),
   rl_wd_dial: a("rl_wd_dial.png", "reels", 240, GEARS), rl_wd_gear: a("rl_wd_gear.png", "reels", 160, GEARS), // of «Лови шестерёнки»: white enamel, honey stones
-  // the clockwork of «Тапай, заводи» in its parts (tools/make-clockwork.py): the plate, a quarter of the dial, the gears, the spring, the pawl, the stone, the key, a screw
-  rl_wd_plate: a("rl_wd_plate.png", "reels", 230, GEARS), rl_wd_quarter: a("rl_wd_quarter.png", "reels", 180, GEARS), rl_wd_cog: a("rl_wd_cog.png", "reels", 164, GEARS), rl_wd_pinion: a("rl_wd_pinion.png", "reels", 73, GEARS), rl_wd_wheel: a("rl_wd_wheel.png", "reels", 91, GEARS),
-  rl_wd_spring: a("rl_wd_spring.png", "reels", 102, GEARS), rl_wd_pawl: a("rl_wd_pawl.png", "reels", 66, GEARS), rl_wd_stone: a("rl_wd_stone.png", "reels", 72, GEARS), rl_wd_key: a("rl_wd_key.png", "reels", 124, GEARS), rl_wd_screw: a("rl_wd_screw.png", "reels", 22, GEARS),
+  // the clockwork of «Тапай, заводи» in its parts (tools/make-clockwork.py): the plate, a quarter of the dial, the gears, the spring, the pawl, the stone, the key and its shank, a screw
+  rl_wd_plate: a("rl_wd_plate.png", "reels", 230, GEARS), rl_wd_quarter: a("rl_wd_quarter.png", "reels", 180, GEARS), rl_wd_cog: a("rl_wd_cog.png", "reels", 164, GEARS), rl_wd_pinion: a("rl_wd_pinion.png", "reels", 61, GEARS), rl_wd_wheel: a("rl_wd_wheel.png", "reels", 67, GEARS),
+  rl_wd_spring: a("rl_wd_spring.png", "reels", 102, GEARS), rl_wd_pawl: a("rl_wd_pawl.png", "reels", 66, GEARS), rl_wd_stone: a("rl_wd_stone.png", "reels", 72, GEARS), rl_wd_key: a("rl_wd_key.png", "reels", 128, GEARS), rl_wd_shank: a("rl_wd_shank.png", "reels", 28, GEARS), rl_wd_screw: a("rl_wd_screw.png", "reels", 22, GEARS),
+  rl_wd_lamp: a("rl_wd_lamp.png", "reels", 16, GEARS), rl_wd_chip: a("rl_wd_chip.png", "reels", 12, GEARS), // a lamp of its gauge, a chip of brass off its seams
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 

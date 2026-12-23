@@ -11,7 +11,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.room import Payout
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import pay_out as pay_out_mod
+from shop_bot.services import admin_alerts
 from shop_bot.services.games.pay_out import ban_button, pay_out, reject_button, sent_button
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import USER_ID, Chatter
@@ -127,7 +127,7 @@ async def test_pay_out_survives_admin_notify_error(
     async def boom(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("telegram unavailable")
 
-    monkeypatch.setattr(pay_out_mod, "to_admins", boom)
+    monkeypatch.setattr(admin_alerts, "send", boom)
     async with sessionmaker() as session:
         session.add(User(id=USER_ID, first_name="Анна", username="anna"))
         await session.commit()

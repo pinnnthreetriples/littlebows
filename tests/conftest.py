@@ -12,7 +12,7 @@ from shop_bot.config import Settings
 from shop_bot.db.base import Base
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos.uow import Uow
-from shop_bot.services import throttle, translate
+from shop_bot.services import day_visits, throttle, translate
 from shop_bot.services.games import wins_feed
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.repeat import runner as repeat_runner
@@ -71,6 +71,12 @@ async def translations_finish() -> AsyncIterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def nobody_came_yet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Who came today is remembered for the whole process, and ids repeat between tests."""
+    monkeypatch.setattr(day_visits, "TODAY", day_visits.Today())
+
+
+@pytest.fixture(autouse=True)
 def no_runs_left() -> None:
     """No repeating broadcast is «being sent» when a test starts: ids repeat between tests, so a
     run another test left would block this one's broadcast."""
@@ -105,6 +111,7 @@ async def engine(
         await db_template.now_in_settings(engine)
     yield engine
     await translate.drain()  # background jobs still use the engine: end them before closing it
+    await day_visits.drain()
     await engine.dispose()
     file.unlink()
 
@@ -145,6 +152,7 @@ async def filedb(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
         await seed(session)
     yield maker
     await translate.drain()  # as in `engine`: jobs end before the connections are closed
+    await day_visits.drain()
     await engine.dispose()
 
 

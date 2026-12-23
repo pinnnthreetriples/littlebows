@@ -28,7 +28,7 @@ from shop_bot.db.models.shop import User
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.keyboards.callbacks import AdmCb, LangCb
 from shop_bot.repos.uow import Uow
-from shop_bot.services import sample_intake, stars_pool, web_guests
+from shop_bot.services import day_visits, sample_intake, stars_pool, web_guests
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.mailru_cloud import MailruCloud
 from shop_bot.services.mailru_import import import_folder
@@ -78,6 +78,7 @@ class CrowdedSession(RecordingSession):
         self.crowd = crowd
 
     async def make_request(self, bot: Bot, method: TelegramMethod[Any], timeout: int | None = None):
+        await day_visits.drain()  # a short write of its own: nobody is asked anything inside it
         await self.crowd.write(type(method).__name__)
         if isinstance(method, GetChat):
             return Chat(id=int(method.chat_id), type="channel", title="Канал")
@@ -105,6 +106,7 @@ async def sessionmaker(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
     async with maker() as session:
         await seed(session)
     yield maker
+    await day_visits.drain()
     await engine.dispose()
 
 

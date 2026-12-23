@@ -13,7 +13,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
-from shop_bot.services import main_only
+from shop_bot.services import admin_journal, main_only
 from shop_bot.services.entities import dump_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import LANGS, current
@@ -29,6 +29,7 @@ INTRO = (
     "Новое уведомление создаётся выключенным: настройте его, пришлите себе пример "
     "и нажмите «✅ Включить»."
 )
+DISCOUNT = {"promo_value": "%", "promo_hours": " ч"}  # the fields that are money, with units
 STOP_SHORT = {"order": "покупка"}
 
 
@@ -173,6 +174,7 @@ async def _delete_ask(_ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> Rendered:
 
 
 async def _delete(ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> Rendered:
+    admin_journal.note(ctx.uow, ctx.user_id, "notice_delete", f"«{notice.title}»")
     await rules.remove(ctx.uow, notice)
     return await list_panel(ctx)
 
@@ -192,6 +194,8 @@ PANELS: dict[str, Panel] = {
 
 def _toggle(ctx: Ctx, notice: AutoNotice, _data: AdmCb) -> str:
     rules.switch(notice, utc_now())
+    states = ("выключено", "включено") if notice.enabled else ("включено", "выключено")
+    admin_journal.note(ctx.uow, ctx.user_id, "notice_edit", f"«{notice.title}»", *states)
     return "Включено" if notice.enabled else "Выключено"
 
 
@@ -261,7 +265,12 @@ async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -
         set_line(notice, field.attr, str(value), dump_entities(message.entities))
         ctx.translate("line", notice.id, field.attr)
     else:
+        before = getattr(notice, field.attr)
         setattr(notice, field.attr, value)
+        if field.attr in DISCOUNT:
+            target, unit = f"«{notice.title}»: {field.label}", DISCOUNT[field.attr]
+            values = f"{before}{unit}", f"{value}{unit}"
+            admin_journal.changed(ctx.uow, ctx.user_id, "notice_edit", target, *values)
     await finish_input(ctx)
     await ctx.uow.flush()
     screen = (

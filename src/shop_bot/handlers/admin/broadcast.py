@@ -18,7 +18,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import link_buttons
+from shop_bot.services import admin_journal, link_buttons
 from shop_bot.services.entities import dump_entities, load_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import BASE, LANGS
@@ -209,6 +209,9 @@ async def broadcast_section(ctx: Ctx, data: AdmCb) -> Rendered:
 
 async def _launch(ctx: Ctx, draft: dict[str, Any]) -> None:
     broadcast_id = await ctx.uow.one_off.start(draft, utc_now())
+    if broadcast_id is not None:
+        text = admin_journal.clean(draft.get("text") or "без текста", 60)
+        admin_journal.note(ctx.uow, ctx.user_id, "broadcast", f"№{broadcast_id}, «{text}»")
     await ctx.uow.commit()  # saved before the first message: a restart continues it
     await ctx.put(broadcast=None)
     if broadcast_id is not None:  # None: the second of two quick taps

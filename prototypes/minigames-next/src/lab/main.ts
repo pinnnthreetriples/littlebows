@@ -134,7 +134,7 @@ async function main(): Promise<void> {
   await Promise.all([loadFonts(), createApp(document.getElementById("app")!)]);
   setQuality(q);
   await initAssets();
-  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
+  await Promise.all([acquire("core", "lab"), acquire("wheel", "lab"), acquire("turbo", "lab"), acquire("home", "lab"), acquire("win", "lab"), acquire("portal", "lab"), acquire("chest", "lab"), acquire("room", "lab"), acquire("night", "lab")]);
   // the demo world (services/game.ts: the lab runs on localhost, so in demo): a discount for the price rows below
   await loadGame();
   bar();

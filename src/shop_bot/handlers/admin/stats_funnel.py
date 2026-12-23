@@ -25,7 +25,9 @@ TITLES = {
     "bill": "🧾 Открыли счёт",
     "paid": "💵 Оплатили",
     "day1": "🔁 Вернулись на след. день",
+    "seen1": "👣 Хотя бы зашли на след. день",
     "week": "📅 Вернулись за неделю",
+    "seen7": "👟 Хотя бы зашли за неделю",
     "block": "🚫 Заблокировали бота",
     "videos": "🎬 Купить видео",
     "games": "🍀 Зона удачи",
@@ -39,10 +41,11 @@ STEP_ROWS = (
     ("free", "bonus", "bought"),
     ("bill", "paid"),
     ("day1", "week", "block"),
+    ("seen1", "seen7"),
 )
 # The steps grouped as the screen shows them; the payers' kinds follow «Оплатили».
 ACTIONS = ("free", "bonus", "bought", "bill", "paid")
-LATER = ("day1", "week", "block")
+LATER = ("day1", "seen1", "week", "seen7", "block")
 WHERE = ("videos", "games", "full_access", "nowhere")  # «Куда зашли»
 KINDS = {
     "video": "🎬 видео",
@@ -58,6 +61,7 @@ EMPTY = "—"
 EARLY = "ещё рано"
 HEAD_NOTE = "Пришли — нажали /start в этот период"
 WHERE_HEAD = "Куда зашли"
+BACK_NOTE = "🔁 📅 — играли или платили, 👣 👟 — хотя бы открыли бота, игру или сайт"
 BLOCK_NOTE = "🚫 — бот не смог им написать в последний раз"
 
 
@@ -104,11 +108,14 @@ def kinds_line(found: Funnel) -> str:
     return "   " + " ".join(parts)
 
 
-def legend(period: str, before: Funnel | None) -> list[str]:
+def legend(period: str, found: Funnel, before: Funnel | None) -> list[str]:
     """What the arrows compare with (none when nobody came in the period before, as then
-    there are no arrows) and what 🚫 knows."""
+    there are no arrows), what counts as a return, since when it is known who came, what 🚫 knows."""
     compared = COMPARED.get(period) if before is not None and before.came else None
     lines = [f"▲▼ в п.п. {compared}, свежие пришедшие ещё дозревают"] if compared else []
+    lines.append(BACK_NOTE)
+    if found.seen_from is not None:
+        lines.append(f"👣 👟 считаются с {found.seen_from:%d.%m.%Y}, раньше данных нет")
     return [*lines, BLOCK_NOTE]
 
 
@@ -133,7 +140,7 @@ def funnel_text(
         where_lines(found, before, tracking),
         actions,
         [step_line(found.steps[key], found.came, before) for key in LATER],
-        legend(period, before),
+        legend(period, found, before),
     ]
     return "\n\n".join("\n".join(block) for block in blocks)
 
@@ -169,7 +176,7 @@ def funnel_short(period: str, found: Funnel, before: Funnel | None) -> str:
     blocks = [
         [f"📈 Воронка Telegram 📅 {PERIODS[period]}", HEAD_NOTE],
         [f"👥 Пришли {found.came}"],
-        legend(period, before),
+        legend(period, found, before),
     ]
     return "\n\n".join("\n".join(block) for block in blocks)
 

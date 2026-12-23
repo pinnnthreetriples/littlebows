@@ -20,6 +20,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ART = HERE.parent / "art"
 HOME = ART / "home"
 RED, BASE = "512d6ae33", "ad448d21"
+CLOCK = "9f163072"  # the clockwork of «Тапай, заводи» with its new key, small gears, lamps and chips
 
 # ---- the home's materials, from their dark to their light ----
 ENAMEL = [(0, "#0a0430"), (0.2, "#1c0b63"), (0.42, "#371a9e"), (0.6, "#4f2bc4"), (0.78, "#7452ea"), (0.92, "#b09cff"), (1, "#ece6ff")]
@@ -86,9 +87,9 @@ def brown(a):
     return on((r - b * 1.25 + 2) / 12) * on((r - g * 1.12) / 10)
 
 
-def script(name, change=(), **ramps):
-    """one of the honey's scripts as it was at BASE, its pictures read there too, its colours changed, what it saves put into art/home/"""
-    src = subprocess.run(["git", "show", f"{BASE}:./{name}"], cwd=HERE, check=True, capture_output=True, text=True).stdout
+def script(name, change=(), at=BASE, **ramps):
+    """one of the honey's scripts as it was at BASE (or `at`), its pictures read there too, its colours changed, what it saves put into art/home/"""
+    src = subprocess.run(["git", "show", f"{at}:./{name}"], cwd=HERE, check=True, capture_output=True, text=True).stdout
     src = src.split("\nif __name__ ==")[0].replace("\nfor make in (plate, case, crown, board, scroll, words, halos, cloth):\n    make()", "")
     src = src.split("\nquarter(\"rl_pt_rim\"")[0].split("\nenamel(\"rl_ct_gear1\"")[0]
     m = types.ModuleType(name.replace("-", "_").removesuffix(".py"))
@@ -443,12 +444,13 @@ def clockwork():
         ("np.array([112, 60, 14]) + (lum * 255)[..., None] * np.array([1, 0.7, 0.3])", "np.array([22, 8, 70]) + (lum * 255)[..., None] * np.array([0.5, 0.3, 0.9])"),
         ('["#2c1002", "#7a3c08", "#c4801c"]', '["#04041e", "#1b2478", "#4458c8"]'),
         ('["#3a1702", "#7a3e08", "#b8700f", "#e6a233"]', '["#03051e", "#0c1348", "#1a2674", "#3c56b8"]'),
-    ], IVORY=GLAZE)
+        ("np.array([66, 28, 5])", "np.array([12, 6, 52])"),
+    ], at=CLOCK, IVORY=GLAZE)
     m.ramp = lambda v, colors, stops: ramp(v, list(zip(stops, colors)))
-    for part in (m.dial, m.gear, m.stone, m.plate, m.spring, m.pawl, m.key, m.screw):
+    for part in (m.dial, m.gear, m.stone, m.plate, m.spring, m.pawl, m.key, m.shank, m.screw, m.lamp, m.chip):
         part()
-    m.pinion(9, "rl_wd_pinion.png", 0)
-    m.pinion(12, "rl_wd_wheel.png", 5)
+    m.pinion(7, "rl_wd_pinion.png", 0)
+    m.pinion(8, "rl_wd_wheel.png", 4)
 
 
 def gears():

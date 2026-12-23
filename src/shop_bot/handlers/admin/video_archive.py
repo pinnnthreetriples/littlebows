@@ -16,7 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_capture import CaptureResult
 from shop_bot.repos.video_removal import VideoRemovalBlocked
 from shop_bot.repos.video_roles import PremiumRemovalBlocked
-from shop_bot.services import admins
+from shop_bot.services import admin_journal, admins
 from shop_bot.services.channel_posts import (
     channel_video,
     extract_ranges,
@@ -132,6 +132,8 @@ async def on_add(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
     links = await _links(message, ctx)
     added = await ctx.uow.videos.add_links(links)
     captured = await _cache_forwarded(message, ctx.uow)
+    if added:
+        admin_journal.note(ctx.uow, ctx.user_id, "archive", f"добавлено видео: {added}")
     await ctx.uow.commit()
     note = f"Добавлено новых: {added} из {len(links)}, в архиве {await ctx.uow.videos.count()}."
     await _more(message, ctx, note + _role_note(captured))
@@ -180,6 +182,8 @@ async def on_delete(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> Non
         if error.buyers:
             text += "Дождитесь завершения личных подборок покупателей. "
         raise Notice(text.strip()) from error
+    if removed:
+        admin_journal.note(ctx.uow, ctx.user_id, "archive", f"удалено видео: {removed}")
     await ctx.uow.commit()
     note = f"Удалено: {removed} из {len(links)}, в архиве {await ctx.uow.videos.count()}."
     await _more(message, ctx, note)

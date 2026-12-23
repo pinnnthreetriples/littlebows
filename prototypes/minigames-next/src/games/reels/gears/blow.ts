@@ -8,7 +8,7 @@ import { type Emitter, fly, scaled } from "../../../fx/particles";
 import { spr } from "../parts";
 
 const B = gearsLook.blow, C = gearsLook.coin, S = gearsLook.small, V = gearsLook.screw;
-interface One { box: Container; burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number; quick: number }
+interface One { box: Container; burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number; quick: number; soft: number }
 
 export class Blows extends Container {
   private readonly all: One[] = [];
@@ -16,7 +16,7 @@ export class Blows extends Container {
   constructor(n: number = B.n) {
     super({ label: "blows" });
     for (let i = 0; i < n; i++) {
-      const o: One = { box: new Container(), burst: spr("rl_vd_burst"), hoop: spr("rl_bw_hoop"), glow: spr("rl_glow"), t: -1, k: 1, wide: 1, quick: 2 };
+      const o: One = { box: new Container(), burst: spr("rl_vd_burst"), hoop: spr("rl_bw_hoop"), glow: spr("rl_glow"), t: -1, k: 1, wide: 1, quick: 2, soft: 1 };
       o.glow.tint = gearsLook.colors.gold;
       o.hoop.tint = gearsLook.colors.warm;
       for (const s of [o.glow, o.burst, o.hoop]) s.blendMode = "add";
@@ -26,13 +26,14 @@ export class Blows extends Container {
       this.addChild(o.box);
     }
   }
-  /** `k`: how big the burst; `wide`: how far the hoop runs (0: none); `quick`: how soon its light is out */
-  hit(x: number, y: number, k: number, wide: number, quick = 2): void {
+  /** `k`: how big the burst; `wide`: how far the hoop runs (0: none); `quick`: how soon its light is out; `soft`: how much of the light under it */
+  hit(x: number, y: number, k: number, wide: number, quick = 2, soft = 1): void {
     const o = this.all[this.at++ % this.all.length];
     o.t = 0;
     o.k = k;
     o.wide = wide;
     o.quick = quick;
+    o.soft = soft;
     o.box.position.set(x, y);
     o.box.visible = true;
     this.draw(o);
@@ -65,7 +66,7 @@ export class Blows extends Container {
     o.burst.rotation = B.turn * u;
     o.burst.alpha = out;
     o.glow.scale.set(o.k * B.glow * lerp(0.5, 1, u));
-    o.glow.alpha = B.glowA * out;
+    o.glow.alpha = B.glowA * o.soft * out;
     o.hoop.visible = o.wide > 0 && h < 1;
     o.hoop.scale.set(lerp(B.hoopFrom, 1, outCubic(h)) * o.wide);
     o.hoop.alpha = B.hoopA * (1 - h) * (1 - h);
