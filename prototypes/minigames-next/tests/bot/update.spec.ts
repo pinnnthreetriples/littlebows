@@ -10,10 +10,23 @@ const NEXT = "main-NEXT.js";
 const MINUTE = 61_000;
 const LOOK = 46_000;
 
+/** All that the page has asked for is drawn. Without a graphics card the drawing falls behind the page (CI 2026-12-23: 39 s after two
+ *  spins), and a page that starts over comes up only after it. */
+const drawn = (page: Page) => page.evaluate(() => {
+  const gl = document.querySelector("canvas")!.getContext("webgl2")!;
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+});
+
 async function open(page: Page, state = stateBody(), query = QUERY) {
   let build = "";
   await page.clock.install();
   const w = watch(page), opened = entries(page);
+  // what the page that is coming up waits for
+  let loads = 0;
+  const asked = new Set<string>();
+  page.on("load", () => void loads++);
+  page.on("request", (r) => void asked.add(r.url().split(/[?#]/)[0]));
+  for (const end of ["requestfinished", "requestfailed"] as const) page.on(end as "requestfinished", (r) => void asked.delete(r.url().split(/[?#]/)[0]));
   await installTelegram(page);
   await mockServer(page, state);
   await page.route("**/api/state", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: build ? { "X-Game-Build": build } : {}, body: JSON.stringify(state) }));
@@ -32,12 +45,19 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
       await page.waitForTimeout(1200);
       expect(opened.length, why).toBe(n);
     },
-    /** `ms` go by, and the page starts over and is up again */
+    /** `ms` go by, and the page starts over and is up again. A look that finds something still moving (a number that came with this very
+     *  look jumps in the wallet) leaves it to the next one, 45 s later: on a slow machine the first may be such, the second is not */
     startsOver: async (why: string, ms = LOOK) => {
-      const n = opened.length, up = page.waitForEvent("load", { timeout: 30_000 });
-      if (ms) await page.clock.fastForward(ms);
+      const n = opened.length, was = loads;
+      if (ms) {
+        await drawn(page);
+        await page.clock.fastForward(ms);
+        const at = Date.now();
+        while (opened.length === n && Date.now() - at < 5_000) await page.waitForTimeout(100);
+        if (opened.length === n) await page.clock.fastForward(LOOK);
+      }
       await expect.poll(() => opened.length, { timeout: 10_000, message: why }).toBe(n + 1);
-      await up;
+      await expect.poll(() => (loads > was ? "" : [...asked].join(" ") || "nothing asked"), { timeout: 30_000, message: "the page that started over is up; not answered yet:" }).toBe("");
       await home(page);
     },
   };
