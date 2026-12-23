@@ -1,18 +1,21 @@
 // The gold console: the emerald that starts the reels, the three numbers on their drums, the six buttons, the lamps that count a row of
 // spins. Its lights (they are added to the picture) stand in a layer of their own, so the whole console is one draw call and they another.
-import { Container, Rectangle, type Sprite, type Texture } from "pixi.js";
+import { Container, type FederatedPointerEvent, Rectangle, type Sprite, type Texture } from "pixi.js";
+import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { bell, mixTint, smooth } from "../../fx/curves";
+import { bell, mixTint, smooth, TAU } from "../../fx/curves";
 import type { Acts } from "./acts";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, round, spr } from "./parts";
 
-const D = reelsLook.console, B = D.button, NINE = 10, STILL = 0.05; // not-look: ten digits; a width that is as good as reached
+const D = reelsLook.console, B = D.button, NINE = 10, STILL = 0.05, NEAR = 0.004; // not-look: ten digits; a width that is as good as reached; a share that is
 export type ButtonName = keyof typeof D.buttons;
+/** what the emerald does at a press, as it is seen on it (design/parts/reels.ts `modes`) */
+export type Mode = keyof typeof D.modes;
 type NumName = keyof typeof D.drums;
 const NUMS = Object.keys(D.drums) as NumName[], BUTTONS = Object.keys(D.buttons) as ButtonName[];
 const even = (u: number): number => smooth(0, 1, u);
@@ -28,6 +31,21 @@ const lamp = (lit: boolean): Texture => {
   });
 };
 
+/** «stop» in the arrow's ring, in the lamps' light */
+const stopSign = (): Texture => {
+  const S = D.stop, all = S.side + 2 * S.rim;
+  return bake("rl:stop", all, all, (c) => {
+    const box = (at: number, r: number, color: string): void => {
+      c.beginPath();
+      c.roundRect(at, at, all - 2 * at, all - 2 * at, r);
+      c.fillStyle = color;
+      c.fill();
+    };
+    box(0, S.r + S.rim, D.lamps.rim);
+    box(S.rim, S.r, D.lamps.on[0]);
+  });
+};
+
 export class Desk extends Container {
   /** the console's lights, in its own units: the scene lays them over everything */
   readonly lights = new Container({ label: "deskLights" });
@@ -37,14 +55,30 @@ export class Desk extends Container {
   /** how wide the place of each digit is now, from the right */
   private readonly wide = { stars: new Float32Array(D.drums.stars.n), bet: new Float32Array(D.drums.bet.n), tickets: new Float32Array(D.drums.tickets.n) } satisfies Record<NumName, Float32Array>;
   private readonly at = { d: 0, f: 0, whole: 0 };
+  /** where each group begins now; how much of the star is seen */
+  private readonly lead = { stars: 0, bet: 0, tickets: 0 } satisfies Record<NumName, number>;
+  private star = 1;
   readonly gem = new Container({ label: "gem" });
   readonly arrow: Sprite;
   readonly ring: Sprite;
   readonly flash: Sprite;
   private readonly lamps: { box: Container; on: Container; lit: boolean }[] = [];
-  private readonly buttons = {} as Record<ButtonName, { box: Container; face: Sprite; sign: Sprite; lamp: Sprite }>;
+  private readonly buttons = {} as Record<ButtonName, { box: Container; face: Sprite; sign: Sprite; lamp: Sprite; able: boolean }>;
   readonly icons: Record<"star" | "bet" | "ticket", Sprite>;
   private dirty = true;
+  /** the spins still to come, in the arrow's ring */
+  private readonly count = new Digits("rl_dl", D.count.most);
+  private readonly stop: Sprite;
+  private counted = 0;
+  private now: Mode = "rest";
+  private held = false;
+  /** how dark the emerald is; how far its arrow has turned with the row, and what is left of its first quick turn */
+  private dull = 0;
+  private turned = 0;
+  whirl = 0;
+  private lean = 0;
+  /** no tickets: the plus beside them breathes */
+  private inviting = false;
   constructor(private readonly acts: Acts, on: { touch: () => void; press: () => void; button: (b: ButtonName) => void }) {
     super({ label: "desk" });
     this.scale.set(D.k);
@@ -53,9 +87,12 @@ export class Desk extends Container {
     const base = spr("rl_base");
     base.anchor.set(0);
     base.y = D.baseY;
-    this.icons = { star: spr("rl_star", ...D.icons.star), bet: spr("rl_ticket", ...D.icons.bet), ticket: spr("rl_ticket", ...D.icons.ticket) };
+    this.icons = { star: spr("rl_star", 0, ...D.icons.star), bet: spr("rl_ticket", 0, ...D.icons.bet), ticket: spr("rl_ticket", 0, ...D.icons.ticket) };
     this.gem.position.set(D.gem.x, D.gem.y);
-    this.gem.addChild(spr("rl_gem"));
+    this.stop = middle(stopSign());
+    this.count.y = this.stop.y = D.arrow.y - D.gem.y;
+    this.count.alpha = this.stop.alpha = 0;
+    this.gem.addChild(spr("rl_gem"), this.count, this.stop);
     this.ring = spr("rl_ring", D.gem.x, D.gem.y);
     this.arrow = spr("rl_arrow", D.arrow.x, D.arrow.y, D.arrow.k);
     this.arrow.anchor.set(D.arrow.ax, D.arrow.ay);
@@ -78,7 +115,8 @@ export class Desk extends Container {
     hit.eventMode = "static";
     hit.cursor = "pointer";
     hit.hitArea = { contains: (x, y) => Math.hypot(x - D.gem.x, y - D.gem.hitY) < D.gem.r };
-    this.pressing(hit, (down) => {
+    this.pressing(hit, () => true, (down) => {
+      this.held = down;
       if (down) on.touch();
       for (const [o, k] of [[this.gem, 1], [this.arrow, D.arrow.k]] as const) {
         const to = k * (down ? D.gem.down : 1);
@@ -98,10 +136,12 @@ export class Desk extends Container {
     }
   }
   /** a press answers at the touch, the act comes with the lift */
-  private pressing(c: Container, look: (down: boolean) => void, act: () => void): void {
-    c.on("pointerdown", () => {
+  private pressing(c: Container, able: () => boolean, look: (down: boolean) => void, act: () => void): void {
+    c.on("pointerdown", (e: FederatedPointerEvent) => {
+      if (!able()) return haptic("tick");
       haptic("press");
       look(true);
+      onCancel(e.pointerId, () => look(false));
     });
     c.on("pointerup", () => look(false));
     c.on("pointerupoutside", () => look(false));
@@ -111,22 +151,24 @@ export class Desk extends Container {
     const L = D.buttons[name], box = new Container({ label: name }), face = spr(L.art), sign = spr(L.sign, L.dx);
     box.position.set(L.x, L.y);
     box.addChild(face, sign);
-    const glow = spr("rl_glow", L.x, L.y);
-    glow.width = face.texture.width * B.lampW;
-    glow.height = face.texture.height * B.lampH;
+    const glow = spr("rl_glow", L.x, L.y), k = "k" in L ? L.k : 1;
+    face.scale.set(k);
+    sign.scale.set(k);
+    glow.width = face.texture.width * k * B.lampW;
+    glow.height = face.texture.height * k * B.lampH;
     glow.alpha = 0;
     this.lights.addChild(glow);
     const hit = new Container({ label: `hit:${name}` }), [x0, y0, x1, y1] = L.zone;
     hit.eventMode = "static";
     hit.cursor = "pointer";
     hit.hitArea = new Rectangle(x0, y0, x1 - x0, y1 - y0);
-    this.pressing(hit, (down) => {
+    this.pressing(hit, () => this.buttons[name].able, (down) => {
       const to = down ? B.down : 1;
       this.acts.to(box.scale, { x: to, y: to, duration: down ? B.downS : B.upS, ease: down ? ease.out : B.up, overwrite: true });
       face.tint = down ? B.tint : 0xffffff; // not-look: no tint
     }, act);
     this.addChild(box, hit);
-    this.buttons[name] = { box, face, sign, lamp: glow };
+    this.buttons[name] = { box, face, sign, lamp: glow, able: true };
   }
 
   // ---- the numbers ----
@@ -154,6 +196,7 @@ export class Desk extends Container {
       this.dirty = true;
     }
     this.dark();
+    this.answer(dt);
     if (this.leapT < winLook.wallet.leapS) {
       this.leapT += dt;
       this.dirty = true;
@@ -174,8 +217,14 @@ export class Desk extends Container {
   }
   /** Each digit takes the room of its own width: a «1» is half a «0», and in equal places they would stand pressed together or torn apart. */
   private drum(name: NumName, dt: number): void {
-    const N = D.drums[name], v = this.rolls[name].v, len = Math.min(N.n, long(v)), W = this.wide[name], T = reelsLook.digit.drum, o = this.at, near = 1 - Math.exp(-dt / D.follow);
-    let sum = D.gap * (len - 1);
+    const N = D.drums[name], G = D.group, v = this.rolls[name].v, len = Math.min(N.n, long(v)), W = this.wide[name], T = reelsLook.digit.drum, o = this.at, fresh = !W[0], near = fresh ? 1 : 1 - Math.exp(-dt / D.follow);
+    let sum = D.gap * (len - 1), u = 1;
+    if (name === "stars") {
+      const to = len < G.bare ? 1 : 0;
+      this.star = u = Math.abs(to - this.star) < NEAR ? to : this.star + (to - this.star) * near;
+      if (u !== to) this.dirty = true;
+      this.icons.star.alpha = u;
+    }
     for (let i = 0; i < N.n; i++) {
       if (i >= len) {
         W[i] = 0;
@@ -189,8 +238,12 @@ export class Desk extends Container {
       else W[i] = to;
       sum += W[i];
     }
-    const k = Math.min(N.digit, N.room / sum), roll = (D.roll * k) / N.digit, big = name === "stars" ? 1 + winLook.wallet.leap * bell(this.leapT / winLook.wallet.leapS) : 1, size = k * big;
-    let x = N.x + (sum / 2) * size;
+    const icon = this.icons[N.icon], pic = icon.texture.width * D.icons[N.icon][1], head = (pic + G.gap) * u, k = Math.min(N.digit, (N.right - N.left - 2 * G.pad - head) / sum);
+    const roll = (D.roll * k) / N.digit, big = name === "stars" ? 1 + winLook.wallet.leap * bell(this.leapT / winLook.wallet.leapS) : 1, size = k * big;
+    const to = (N.left + N.right - head - sum * k) / 2, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
+    if (lead !== to) this.dirty = true;
+    icon.x = lead + pic / 2;
+    let x = lead + head + (sum / 2) * (k + size);
     for (let i = 0; i < len; i++) {
       digitAt(v, i, o);
       const at = x - (W[i] / 2) * size;
@@ -212,11 +265,98 @@ export class Desk extends Container {
     const H = D.hop;
     this.acts.fromTo(o.scale, { x: base * H.k, y: base * H.k }, { x: base, y: base, duration: H.s, ease: H.ease, overwrite: true });
   }
+  /** the icon beside a number that has changed */
+  hopIcon(name: keyof typeof D.icons): void {
+    this.hop(this.icons[name], D.icons[name][1]);
+  }
   /** «look here»: the button hops and its light fades */
   call(name: ButtonName): void {
     const b = this.buttons[name];
     this.hop(b.box);
-    this.acts.fromTo(b.lamp, { alpha: B.call }, { alpha: 0, duration: B.callS, overwrite: true });
+    this.acts.fromTo(b.lamp, { alpha: B.call }, { alpha: 0, duration: B.callS, overwrite: true, onComplete: () => void (this.inviting && this.beckon()) });
+  }
+  /** a button that can do nothing now is dull and does not move under the finger */
+  able(name: ButtonName, on: boolean): void {
+    const b = this.buttons[name];
+    if (b.able === on) return;
+    b.able = on;
+    b.box.tint = on ? 0xffffff : D.asleep; // not-look: no tint
+    this.acts.to(b.sign, { alpha: on ? 1 : B.off, duration: B.offS, overwrite: true });
+  }
+  /** the plus beside the tickets breathes until there are some */
+  private beckon(): void {
+    this.acts.fromTo(this.buttons.plusT.lamp, { alpha: 0 }, { alpha: B.invite, duration: B.inviteS, yoyo: true, repeat: -1, ease: ease.wave, overwrite: true });
+  }
+
+  // ---- what the emerald does now ----
+  /** it may call «press me» */
+  get calls(): boolean {
+    return this.now !== "none";
+  }
+  /** `n`: how many spins are still to come */
+  mode(m: Mode, n = 0): void {
+    this.now = m;
+    if ((m === "none") !== this.inviting) {
+      this.inviting = m === "none";
+      if (this.inviting) this.beckon();
+      else this.acts.to(this.buttons.plusT.lamp, { alpha: 0, duration: B.offS, overwrite: true });
+    }
+    if (!D.modes[m].count || n === this.counted) return;
+    this.counted = n;
+    this.write(n);
+    this.hop(this.count);
+  }
+  private write(n: number): void {
+    const C = D.count, T = reelsLook.digit.drum, H = reelsLook.digit.h, len = Math.min(C.most, long(n));
+    let sum = D.gap * (len - 1);
+    for (let i = 0, v = n; i < len; i++, v = Math.floor(v / NINE)) sum += T[v % NINE];
+    const k = Math.min(C.digit, C.room / sum);
+    let x = (sum / 2) * k;
+    this.count.begin();
+    for (let i = 0, v = n; i < len; i++, v = Math.floor(v / NINE)) {
+      const w = T[v % NINE] * k;
+      this.count.put(v % NINE, x - w / 2, 0, k, k, -H, H);
+      x -= w + D.gap * k;
+    }
+    this.count.end();
+  }
+  /** its light, its arrow and its number go over to what it does now */
+  private answer(dt: number): void {
+    const M = D.modes[this.now], A = D.arrow, near = 1 - Math.exp(-dt * D.modeRate), { arrow, count } = this, dull = Math.max(M.dull, this.held ? D.gem.held : 0);
+    if (dull !== this.dull) {
+      this.dull = Math.abs(dull - this.dull) < NEAR ? dull : this.dull + (dull - this.dull) * near;
+      this.gem.tint = mixTint(0xffffff, D.asleep, this.dull); // not-look: from no tint
+    }
+    if (arrow.alpha !== M.arrow) arrow.alpha = Math.abs(M.arrow - arrow.alpha) < NEAR ? M.arrow : arrow.alpha + (M.arrow - arrow.alpha) * near;
+    this.see(count, M.count, near);
+    this.see(this.stop, "stop" in M, near);
+    if (M.turn) this.turned = (this.turned + A.rate * dt) % TAU;
+    else if (this.turned) {
+      // on round to where it stands upright
+      this.turned += (TAU - this.turned + A.homeLeast) * A.home * dt;
+      if (this.turned >= TAU) this.turned = 0;
+    }
+    const lean = this.turned + this.whirl;
+    if (lean !== this.lean) arrow.rotation = this.lean = lean;
+  }
+  private see(o: Container, on: boolean, near: number): void {
+    const to = on ? 1 : 0;
+    if (o.alpha !== to) o.alpha = Math.abs(to - o.alpha) < NEAR ? to : o.alpha + (to - o.alpha) * near;
+    o.visible = o.alpha > 0;
+  }
+  /** «no»: the emerald shakes its head */
+  refuse(): void {
+    this.acts.fromTo(this, { nay: 1 }, { nay: 0, duration: D.nay.s, ease: ease.linear, overwrite: "auto" });
+  }
+  private no = 0;
+  get nay(): number {
+    return this.no;
+  }
+  set nay(v: number) {
+    this.no = v;
+    const dx = D.nay.x * v * v * Math.sin((1 - v) * TAU * D.nay.waves);
+    this.gem.x = D.gem.x + dx * D.nay.stone;
+    this.arrow.x = D.arrow.x + dx;
   }
   toggle(name: "fast" | "auto", on: boolean): void {
     const b = this.buttons[name], A = this.acts;
@@ -230,7 +370,7 @@ export class Desk extends Container {
   go(): void {
     const F = D.flash;
     this.acts.fromTo(this.flash, { alpha: F.press }, { alpha: 0, duration: F.pressS, overwrite: true });
-    this.acts.fromTo(this.arrow, { rotation: 0 }, { rotation: Math.PI * 2, duration: D.arrow.s, ease: ease.inOut, overwrite: "auto" });
+    this.acts.fromTo(this, { whirl: -TAU }, { whirl: 0, duration: D.arrow.s, ease: ease.inOut, overwrite: "auto" });
   }
   /** the emerald breathes once: it waits for the next press */
   breathe(after: number): void {
@@ -256,7 +396,16 @@ export class Desk extends Container {
   /** a stage or a video stands over the reels: the console waits in the half-dark */
   sleep(on: boolean): void {
     this.interactiveChildren = !on;
-    this.acts.to(this, { dusk: on ? 1 : 0, duration: D.asleepS, overwrite: "auto" });
+    if (on) this.doze(1);
+    else this.wake();
+  }
+  /** a big win stands over the reels: the console is less bright than its sum, a press still hurries it */
+  doze(k: number = D.doze): void {
+    this.acts.to(this, { dusk: k, duration: D.asleepS, overwrite: "auto" });
+  }
+  /** its light comes back; the buttons still wait */
+  wake(): void {
+    this.acts.to(this, { dusk: 0, duration: D.asleepS, overwrite: "auto" });
   }
   private dim = 0;
   get dusk(): number {

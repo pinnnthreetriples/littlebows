@@ -112,17 +112,17 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** «Завод»: taps on the turning reels wind the theatre up. A tap clicks the gear, lights the next pair of the 24 lamps (from the emerald out
    *  along the console, then up the arch to the ruby) and speeds the reels; the twelfth is «ПОЛНЫЙ ЗАВОД!». The result does not depend on it. */
   wind: {
-    full: 12, /** lamps a tap lights */ perLamp: 0.75, stages: [4, 8], quiet: 0.8, drain: 2, base: 25, perTap: 1.1, top: 38, peak: 48, wound: 36, fadeAfter: 0.3, fade: 4,
+    full: 12, /** lamps a tap lights */ perLamp: 0.75, stages: [3, 7], quiet: 0.8, drain: 2, base: 25, perTap: 1.1, top: 38, peak: 48, wound: 36, fadeAfter: 0.3, fade: 4,
     /** when the first reel brakes (s from the start) and the gap to the next ones: a spin of its own, a plain one of a row, a wound row, the quick mode */
-    first: 2.9, plain: 1.15, gap: 0.41, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09,
+    first: 2.9, plain: 1.15, gap: 0.41, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09, /** a tap in the quick mode: they may brake now, but not before they have run */ quickLeast: 0.3, /** and then all but together */ quickSlam: 0.03,
     /** the result has not come from the server yet: the reels run at least so long after it */
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.02, sink: 7, sinkRate: 7, hintAt: 0.42, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
+    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.02, sink: 7, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.6, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
-    guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
+    guard: { start: 0.3, slip: 0.35, again: 0.6, /** so long after the reels stand at the most */ over: 0.8, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
     cover: { archR: 13, deskR: 21, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
     emerald: { k: 5, tint: 0x9e6d2b }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
@@ -145,18 +145,33 @@ export const reelsLook = /* @__PURE__ */ skinned({
   console: {
     k: 0.585, h: 857, baseY: 60, over: 72,
     bulbs: [[244, 203], [323, 197], [408, 187], [494, 169], [574, 143], [651, 101], [732, 64], [822, 44]], bulbK: 1.066, bulb: 1.5,
-    /** a number: its middle, how much room it has, its digits at their biggest, its window */
+    /** A number and its icon stand as one group in the middle of what is free between its two neighbours, `left` to `right`: its digits at their
+     *  biggest, its window. `pad`: the least air at the group's sides, `gap`: between the icon and the digits; from `bare` digits on the star gives them its place */
     drums: {
-      stars: { x: 331, y: 443, room: 238, n: 6, digit: 0.9, from: 342, to: 540 },
-      bet: { x: 412, y: 696, room: 150, n: 3, digit: 0.86, from: 594, to: 794 },
-      tickets: { x: 1656, y: 443, room: 196, n: 3, digit: 0.9, from: 342, to: 540 },
+      stars: { icon: "star", left: 68, right: 484, y: 443, n: 7, digit: 0.8, from: 342, to: 540 },
+      bet: { icon: "bet", left: 244, right: 497, y: 696, n: 3, digit: 0.74, from: 594, to: 794 },
+      tickets: { icon: "ticket", left: 1350, right: 1770, y: 443, n: 4, digit: 0.8, from: 342, to: 540 },
     },
+    group: { pad: 18, gap: 20, bare: 6 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
     gap: 8, follow: 0.07,
     roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
-    icons: { star: [134, 442, 1], bet: [286, 696, 0.8], ticket: [1490, 442, 1] },
-    gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3 },
-    arrow: { x: 1000, y: 462, k: 1.34, ax: 0.4917, ay: 0.5098, s: 0.9 },
+    icons: { star: [442, 0.76], bet: [696, 0.6], ticket: [442, 0.86] },
+    gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3, /** how dark it is under the finger */ held: 0.4 },
+    arrow: { x: 1000, y: 462, k: 1.34, ax: 0.4917, ay: 0.5098, s: 0.9, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 1.7, home: 7, homeLeast: 0.4 },
+    /** What a press does, seen on the emerald: it starts the reels; they run; a win stands; a row or the automatic ones run and a press ends them; this
+     *  spin is the last; no tickets. `dull`: how dark the stone is, `arrow`: how bright its arrow, `count`: the spins still to come stand in the arrow, `stop`: the sign does */
+    modes: {
+      rest: { dull: 0, arrow: 1, turn: false, count: false }, run: { dull: 0.3, arrow: 0.6, turn: true, count: false }, show: { dull: 0.3, arrow: 0.6, turn: false, count: false },
+      row: { dull: 0, arrow: 1, turn: true, count: true }, auto: { dull: 0, arrow: 1, turn: true, count: false, stop: true },
+      last: { dull: 0.7, arrow: 0.4, turn: false, count: false }, none: { dull: 1, arrow: 0.4, turn: false, count: false },
+    }, modeRate: 16,
+    /** that number: how much room it has, its digits at their biggest */
+    count: { most: 4, room: 124, digit: 0.96 },
+    /** in its place while the automatic spins run: a small «stop» */
+    stop: { side: 76, r: 18, rim: 6 },
+    /** a press that is refused: how far the stone shakes, how often */
+    nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
     teeth: 30,
     flash: { x: 1000, y: 440, k: 4.6, tint: 0x9e6d2b, press: 0.75, pressS: 0.5 },
     plate: { x: 1000, y: 749 },
@@ -165,15 +180,15 @@ export const reelsLook = /* @__PURE__ */ skinned({
     buttons: {
       minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, x: 151, y: 695, zone: [0, 574, 300, 857] },
       plusB: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 590, y: 695, zone: [442, 574, 752, 857] },
-      plusS: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 558, y: 441, zone: [12, 318, 672, 566] },
-      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 1852, y: 441, zone: [1328, 318, 1988, 566] },
+      plusS: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 564, y: 441, zone: [12, 318, 672, 566] },
+      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 1850, y: 441, zone: [1328, 318, 1988, 566] },
       fast: { art: "rl_btn_fast", sign: "rl_i_fast", dx: 24, x: 1454, y: 694.5, zone: [1255, 574, 1640, 857] },
       auto: { art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, x: 1792.5, y: 694.5, zone: [1640, 574, 2000, 857] },
     },
-    button: { down: 0.92, downS: 0.06, upS: 0.32, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.95, rest: 0.5, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, autoTurnS: 3 },
+    button: { down: 0.92, downS: 0.06, upS: 0.32, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.95, rest: 0.5, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, autoTurnS: 3, /** the sign of a dull one; the plus that invites */ off: 0.4, invite: 0.6, inviteS: 1.1 },
     hop: { k: 1.35, s: 0.5, ease: ease.spring },
     /** the console behind a stage or a video */
-    asleep: 0x8c8088, asleepS: 0.5,
+    asleep: 0x8c8088, asleepS: 0.5, /** under a big win it only stands back */ doze: 0.65,
   },
   /** the strip of the reels' field over the console and under it: how far the papers and the shade go */
   field: { down: 160, floor: 70 },
