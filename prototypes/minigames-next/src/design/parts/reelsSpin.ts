@@ -10,7 +10,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** how a reel moves */
   reel: {
     /** it draws back, trembles as it is charged, and is thrown: the speed goes `surge` past its own and comes to it at `calm` a s */
-    pull: 0.36, pullS: 0.13, holdS: 0.05, shiver: 0.014, shiverHz: 95, upS: 0.13, surge: 0.42, calm: 6.5, /** the speed the eye still follows (cells a s: half a cell a frame), how much of what is over it the strip goes faster */ eye: 28, over: 0.12,
+    pull: 0.36, pullS: 0.13, holdS: 0.05, shiver: 0.014, shiverHz: 95, upS: 0.13, surge: 0.42, calm: 6.5, /** the speed the eye still follows (cells a s: half a cell a frame), how much of what is over it the strip goes faster */ eye: 28, over: 0.12, /** the share of it each reel runs at: four strips, not one plate */ own: [1, 0.93, 1.06, 0.97],
     /** the same in the quick mode */
     quick: { pull: 0.22, pullS: 0.08, holdS: 0, upS: 0.1 },
     /** the symbols are pressed as it draws back, drawn out as it is thrown */
@@ -18,11 +18,13 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
     brakeS: 0.17, /** each reel harder than the one before */ strike: [0.33, 0.38, 0.43, 0.52], spring: { w: 38, damp: 17, s: [0.22, 0.22, 0.24, 0.28] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, stretch: 0.92, reach: 60, thin: 0, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    smear: { from: 11, to: 22, stretch: 0.78, reach: 40, thin: 0.1, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    /** what the smear leaves over itself: how far up (cells), how strong, how much longer, how wide */
+    trail: { up: 0.4, a: 0.5, long: 1.2, wide: 0.94 },
     /** the blow presses the symbols on their feet (`foot`: how far under its middle a symbol stands, cells) */
     dent: { x: 0.065, y: 0.12, foot: 0.36, w: 32, damp: 12, /** as deep as this at so many cells a s, at most `most` times it */ at: 12, most: 1.25 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
-    creep: { s: 1.03, quick: 0.45, way: 5, /** or so many cells for a second of it */ rate: 6.8, /** the share of it that it hangs still at the end, on top of it */ hold: 0.08, v: 1.15, hang: 0.44, drop: 95, soft: 1 },
+    creep: { s: 1.03, quick: 0.45, way: 5, /** or so many cells for a second of it */ rate: 6.8, /** the share of it that it hangs still at the end, on top of it */ hold: 0.08, v: 1.15, hang: 0.44, drop: 95, soft: 1, /** its smear (as `smear`): until it creeps nothing on it is read */ smear: { from: 6, to: 12 } },
   },
   /** seconds between the starts of neighbours */
   gap: { normal: 0.075, quick: 0.03 },
@@ -39,7 +41,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
   rush: { n: 7, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.3, gold: 0.42, from: 13, to: 26, edge: 30, up: 220 },
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
-  dusk: { a: 1 },
+  dusk: { a: 0.76 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
   charged: { heat: 1, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
     /** embers that rise off the counter's plate while the reels run: s between two, half of the plate, how they fly */
@@ -53,7 +55,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.3, s: 0.24, a: 0.8, turn: 0.4 },
     streaks: { n: 7, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.16, lifeMax: 0.34, fade: 6, g: 2600, drag: 2.2, align: true, /** how far from straight up they fly, rad: along the foot, not over the symbols */ out: [0.75, 1.4], side: 0.36 },
     dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xe8cfa0 },
-    jolt: { y: 15, s: 0.05 }, lamps: { a: 1, s: 0.55 },
+    jolt: { y: 15, s: 0.05 }, /** the clockwork was wound to the top (its heat went over `from`): the reels strike heavier, not brighter */ wound: { from: 1.2, jolt: 1.35, dust: 1.45 }, lamps: { a: 1, s: 0.55 },
   },
   /** symbols that may make a line: each in a dark jewel box with a gold edge, gold light in it, rays that turn, a leap */
   hope: {
@@ -90,9 +92,8 @@ export const spinLook = /* @__PURE__ */ skinned({
     sparks: { every: 0.06, more: 2.4, /** by the end so many of them rise out of the dark of the other reels */ wide: 0.6, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 1.7, to: 4.6, /** how much of its swell it has at first */ low: 0.5 }, tail: 1.6,
     /** the blow that ends it well: a burst, two rings, light over the field, sparks, coins */
-    win: { flash: 0.14, flashS: 0.36, /** so long it lights up */ flashIn: 0.05, /** over the whole field */ flashK: 16.8, /** the rays start as big as the cell, from behind its symbol */ burst: [1, 2.6], burstA: [0.42, 0.75], burstS: 0.55, turn: 0.5, /** the rings stay round the reel: the field is not cut out of them */ ring: [0.75, 1.7], ringS: 0.4, lag: 0.07, jolt: 20, streaks: 12, /** a win this small a share of a big one pays in coins only once its line has been shown; how many a big one throws */ coins: [0.4, 12], /** the sparks and the coins leave so far from the symbol's middle, units */ over: 190,
+    /** [a small win, the greatest] */ win: { flash: [0.14, 0.2], flashS: 0.36, /** so long it lights up */ flashIn: 0.05, /** over the whole field */ flashK: 16.8, /** the rays start as big as the cell, from behind its symbol */ burst: [1, 2.6, 3.4], burstA: [0.42, 0.75], burstS: 0.55, turn: 0.5, /** the rings stay round the reel: the field is not cut out of them */ ring: [0.75, 1.7, 2.3], ringS: 0.4, lag: 0.07, jolt: [20, 32], streaks: 12, /** the sparks leave so far from the symbol's middle, units */ over: 190,
       hoop: { r: 220, stops: [[0, "rgba(255,150,30,0)"], [0.55, "rgba(255,130,20,.05)"], [0.8, "rgba(255,160,40,.4)"], [0.9, "rgba(255,240,190,.95)"], [0.94, "rgba(255,190,80,.5)"], [1, "rgba(255,120,20,0)"]] as Stops },
-      streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.2, lifeMax: 0.38, fade: 5, g: 600, drag: 2.6, align: true },
-      /** straight up along the reel, and gone before they would fall over the others that have won */ coin: { arts: ["fx_coin", "rl_star"], vMin: 1700, vMax: 3100, sizeMin: 56, sizeMax: 104, lifeMin: 0.38, lifeMax: 0.62, fade: 5, g: 4600, drag: 0.6, aMin: -1.95, aMax: -1.3 } },
+      streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.2, lifeMax: 0.38, fade: 5, g: 600, drag: 2.6, align: true }, },
   },
 } as const, home.spin);

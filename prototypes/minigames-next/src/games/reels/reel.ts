@@ -23,6 +23,8 @@ export class Cell extends Container {
   readonly pic: Sprite = spr("rl_s_bird");
   /** the smeared picture: the sharp one gives way to it as the reel gathers speed */
   private readonly smear: Sprite = spr("rl_s_bird_b");
+  /** the same once more, longer and thinner, over it: at speed one symbol runs into the next */
+  private readonly trail: Sprite = spr("rl_s_bird_b");
   /** carries the drum's curve; the cell's own scale is for its leaps */
   private readonly round = new Container();
   id: Sym = "bird";
@@ -32,8 +34,8 @@ export class Cell extends Container {
   private size = 0;
   constructor() {
     super({ label: "cell" });
-    this.smear.visible = false;
-    this.round.addChild(this.shade, this.smear, this.pic);
+    this.smear.visible = this.trail.visible = false;
+    this.round.addChild(this.trail, this.shade, this.smear, this.pic);
     this.addChild(this.round);
   }
   show(id: Sym, size: number): void {
@@ -44,7 +46,7 @@ export class Cell extends Container {
     this.k = Math.min(FIT[id][0] / t.width, (size * tall) / t.height);
     this.pic.texture = t;
     this.pic.scale.set(this.k);
-    this.smear.texture = b;
+    this.smear.texture = this.trail.texture = b;
     this.smearK = (this.k * t.width) / b.width;
     this.cast();
   }
@@ -59,7 +61,7 @@ export class Cell extends Container {
   }
   /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out */
   rush(m: number, long: number): void {
-    this.smear.visible = m > 0;
+    this.smear.visible = this.trail.visible = m > 0;
     this.pic.renderable = this.shade.renderable = m < 1;
     // both are whole half way: what comes to a stand is never seen through, its smear trails behind it
     this.pic.alpha = Math.min(1, 2 * (1 - m));
@@ -67,6 +69,10 @@ export class Cell extends Container {
     if (m <= 0) return;
     this.smear.alpha = Math.min(1, 2 * m) * (1 - M.smear.thin * m);
     this.smear.scale.set(this.smearK, this.smearK * long);
+    const T = M.trail;
+    this.trail.y = -T.up * this.size * m * long;
+    this.trail.alpha = T.a * m;
+    this.trail.scale.set(this.smearK * T.wide, this.smearK * long * T.long);
   }
   /** a live nightingale in place of the picture */
   wake(pool: Bird[]): Bird | null {
@@ -194,6 +200,8 @@ export class Reel {
   /** the share of its speed it strikes with, how long it springs: each reel is heavier than the one before */
   private readonly strike: number;
   private readonly rings: number;
+  /** its own share of the speed: no two run alike */
+  private readonly own: number;
   private end = -1;
   private target: readonly Sym[] | null = null;
   private top = 0;
@@ -202,6 +210,7 @@ export class Reel {
     const i = (reelsLook.cols as readonly number[]).indexOf(x);
     this.strike = M.strike[i];
     this.rings = M.spring.s[i];
+    this.own = M.own[i];
     this.write(0, start);
     for (let i = 0; i < CELLS; i++) {
       const c = new Cell();
@@ -309,7 +318,9 @@ export class Reel {
     }
     this.vel = this.phase === "pull" || this.phase === "ring" ? 0 : dt > 0 ? (this.pos - was) / dt : 0;
     if (this.phase !== "run") this.drive = this.vel;
-    this.haze = Math.max(smooth(M.smear.from, M.smear.to, this.vel), this.haze - dt / M.smear.outS);
+    // a reel that is waited for runs slower: it stays smeared until it creeps, and clears on that last way
+    const S = this.phase === "creep" || (creep && this.phase === "run") ? M.creep.smear : M.smear;
+    this.haze = Math.max(smooth(S.from, S.to, this.vel), this.haze - dt / M.smear.outS);
     this.draw();
   }
   /** the blow, `late` s ago */
@@ -344,8 +355,8 @@ export class Reel {
     const up = this.brisk ? M.quick.upS : M.upS;
     this.ramp = Math.min(1, this.t / up);
     // thrown past its speed, it comes to it
-    const u = this.ramp, v = paced(driven);
-    this.drive = driven * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((up - this.t) * M.calm));
+    const u = this.ramp, to = driven * this.own, v = paced(to);
+    this.drive = to * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((up - this.t) * M.calm));
     const now = paced(this.drive);
     this.press(M.crouch * (1 - this.ramp));
     this.pos += now * dt;
