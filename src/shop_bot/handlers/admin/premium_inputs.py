@@ -1,5 +1,5 @@
-"""Typed values of the premium offer's card: name, description, prices, edition, media. Whoever
-types, the main-admin check stands in front of every change."""
+"""Typed values of the premium offer's card: name, description, prices, edition, media. Only
+the main admin's answers get here (services/main_only.py)."""
 
 from typing import Any
 
@@ -12,7 +12,6 @@ from shop_bot.handlers.admin.premium_asks import (
     DESCRIPTION_MAX,
     STOCK_MAX,
     get_offer,
-    main_only,
     parse_count,
 )
 from shop_bot.handlers.admin.premium_offer_card import card_panel
@@ -37,7 +36,6 @@ async def _shown(message: Message, ctx: Ctx, offer: PremiumOffer, note: str = ""
 
 
 async def _offer_of(ctx: Ctx, payload: dict[str, Any]) -> PremiumOffer:
-    main_only(ctx)
     return await get_offer(ctx, int(payload["offer_id"]))
 
 

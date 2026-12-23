@@ -114,6 +114,23 @@ class InvoiceRepo:
         stmt = update(Invoice).where(Invoice.id == invoice_id, Invoice.status == "pending")
         await self.session.execute(stmt.values(status="cancelled"))
 
+    async def close_rivals(self, user_id: int, offer_id: int, keep: int) -> None:
+        """The buyer's other unpaid invoices for the premium offer are closed: one copy, one
+        invoice."""
+        stmt = update(Invoice).where(
+            Invoice.user_id == user_id,
+            Invoice.kind == "premium",
+            Invoice.item == offer_id,
+            Invoice.id != keep,
+            Invoice.status == "pending",
+        )
+        await self.session.execute(stmt.values(status="cancelled"))
+
+    async def videos_sent(self, order_id: int) -> None:
+        """Every video of the order reached the buyer: its invoice is delivered."""
+        stmt = update(Invoice).where(Invoice.order_id == order_id, Invoice.status == "delivering")
+        await self.session.execute(stmt.values(status="delivered", delivered_at=func.now()))
+
     async def claim(self, invoice_id: int, allowed: tuple[str, ...], **values: object) -> bool:
         """Moves the row out of an `allowed` status in one statement: True for exactly one caller,
         in any process."""

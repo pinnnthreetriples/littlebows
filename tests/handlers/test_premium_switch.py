@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.handlers.admin.stats_money import SIGNS, pay_line
 from shop_bot.handlers.admin.videos import switch_premium_sales
+from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import PayInfo, PayRow, Who
 from shop_bot.repos.uow import Uow
+from shop_bot.services import main_only
 from shop_bot.services.errors import Notice
 from tests.handlers.harness import ADMIN_ID
 from tests.unit.premium_shop import hold, invoice, offer, pay
@@ -48,12 +50,12 @@ async def test_the_card_counts_the_copies_sold_and_their_revenue(
     assert "продано 1 на $2" in admin.text()
 
 
-async def test_only_the_main_admin_may_switch(sessionmaker: async_sessionmaker) -> None:
-    async with sessionmaker() as session:
-        ctx = SimpleNamespace(config=CONFIG, user_id=ADMIN_ID + 1, uow=Uow(session))
-        with pytest.raises(Notice):
-            await switch_premium_sales(ctx, False)
-    assert await _on(sessionmaker)
+def test_only_the_main_admin_may_switch() -> None:
+    """The dispatcher asks this before the handler (test_main_only.py presses the button)."""
+    refusal = main_only.of_press(AdmCb(section="videos", action="premium_off"))
+    main_only.require(CONFIG, ADMIN_ID, refusal)
+    with pytest.raises(Notice, match="только главный админ"):
+        main_only.require(CONFIG, ADMIN_ID + 1, refusal)
 
 
 def test_a_premium_payment_is_listed_without_a_count() -> None:

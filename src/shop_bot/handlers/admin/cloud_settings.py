@@ -10,7 +10,6 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.mailru_cloud import LOGIN_KEY, PASSWORD_KEY
 from shop_bot.services.render import Rendered, Rows
@@ -28,11 +27,6 @@ ASKS = {
         "В резервную копию пароль не попадает."
     ),
 }
-
-
-def _main_only(ctx: Ctx) -> None:
-    if not admins.is_main(ctx.config, ctx.user_id):
-        raise Notice("Аккаунт Облака меняет только главный админ.")
 
 
 async def cloud_panel(ctx: Ctx, note: str = "") -> Rendered:
@@ -61,7 +55,6 @@ async def cloud_panel(ctx: Ctx, note: str = "") -> Rendered:
 
 @section("cloud")
 async def cloud_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    _main_only(ctx)
     if data.action == "ask" and data.value in ASKS:
         await ctx.state.set_state(AdminInput.value)
         await ctx.put(admin_input={"kind": f"cloud_{data.value}"})
@@ -75,7 +68,6 @@ async def cloud_section(ctx: Ctx, data: AdmCb) -> Rendered:
 
 @on_input("cloud_login")
 async def on_login(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
-    _main_only(ctx)
     login = (message.text or "").strip()
     if "@" not in login or " " in login or len(login) > LOGIN_MAX:
         raise Notice("Нужен полный адрес почты, например shop@mail.ru.")
@@ -86,7 +78,6 @@ async def on_login(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None
 
 @on_input("cloud_password")
 async def on_password(message: Message, ctx: Ctx, _payload: dict[str, Any]) -> None:
-    _main_only(ctx)
     password = (message.text or "").strip()
     warning = ""
     try:  # the password must not stay in the chat, right or wrong

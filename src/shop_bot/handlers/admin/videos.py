@@ -8,7 +8,6 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_starter import CHANNEL, COUNT, ENABLED
 from shop_bot.services import admins
 from shop_bot.services.channel_posts import CHANNEL_KEY, PREMIUM_CHANNEL
-from shop_bot.services.errors import Notice
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.video_counts import values
@@ -93,7 +92,5 @@ async def videos_section(ctx: Ctx, data: AdmCb) -> Rendered:
 async def switch_premium_sales(ctx: Ctx, on: bool) -> None:
     """The emergency switch to the state asked for (a double tap in an emergency cannot turn
     sales back on): off stops new holds, copies already held or paid are still given."""
-    if not admins.is_main(ctx.config, ctx.user_id):
-        raise Notice("Продажи премиума переключает только главный админ.")
     await ctx.uow.settings.set("premium_sales", "1" if on else "0")
     await ctx.uow.commit()

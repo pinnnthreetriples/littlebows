@@ -6,7 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
-import { go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
+import { backHome, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
@@ -301,6 +301,28 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
   const open = await take(page, 4000);
   expect.soft(open.uploads, `pictures sent under the window: ${open.uploadList.join(" ")}`).toBe(0);
   expect.soft(open.canvases, "canvases made under the window").toBe(0);
+});
+
+// The race of 2026-12-23: the home builds its second slide a moment after the slide's pictures come, wherever the player is by then.
+test("the home's second slide whose pictures come late: not built under «КАК ИГРАТЬ», but once the player is back", async ({ page }) => {
+  let come!: () => void;
+  const net = new Promise<void>((r) => (come = r));
+  await page.route(/\/assets\/night\//, async (r) => {
+    await net;
+    await r.continue();
+  });
+  const slide = () => page.evaluate(() => !!((window as unknown as { __probe: Probe }).__probe.hook("homeRects") as { keyTag?: unknown } | undefined)?.keyTag);
+  await sapper(page);
+  await tapText(page, /^САПЁР$/);
+  await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);
+  await mark(page);
+  come();
+  const open = await take(page, 4000);
+  expect.soft(open.canvases, "canvases made under the window").toBe(0);
+  expect(await slide(), "the slide waits for the home").toBe(false);
+  await backHome(page);
+  await expect.poll(slide, { timeout: 20_000, message: "the slide is built once the player is home" }).toBe(true);
 });
 
 for (const o of OPENINGS) {
