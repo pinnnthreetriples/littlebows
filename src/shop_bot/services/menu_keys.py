@@ -97,8 +97,12 @@ async def restore(uow: Uow, bot: Bot, config: Settings) -> None:
             continue
         if sent >= PER_TICK:
             return
-        if await SLOTS.menu(user_id) is None:
-            sent += 1
-            if not await _give(uow, bot, user_id, lang):
-                return
-        _checked.add(user_id)
+        try:
+            if await SLOTS.menu(user_id) is None:
+                sent += 1
+                if not await _give(uow, bot, user_id, lang):
+                    return
+            _checked.add(user_id)
+        except Exception:  # one broken client never stops the others
+            logger.exception("Menu for %s failed", user_id)
+            await uow.rollback()

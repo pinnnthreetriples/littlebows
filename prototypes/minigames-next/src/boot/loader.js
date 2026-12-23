@@ -35,22 +35,39 @@
   // moves at the end. A window the game has not been opened in gets the usual place of such a window, and slides once.
   // One record, of this build's look (D.v: another build may lay the home out differently). What is kept is trusted only as far
   // as it can be right: whole numbers of this window, the picture's own width, no farther than D.far from the usual place.
-  function kept(w, h, usual) {
+  function record() {
     try {
       var k = JSON.parse(localStorage.getItem(D.key));
-      if (!k || k.v !== D.v || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
-      return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
+      return k && k.v === D.v ? k : null;
     } catch (e) { return null; }
   }
+  function kept(k, w, h, usual) {
+    if (!k || k.w !== w || k.h !== h || !isFinite(k.x) || !isFinite(k.y)) return null;
+    return Math.abs(k.bw - usual.w) <= 1 && Math.abs(k.x - usual.x) <= D.far && Math.abs(k.y - usual.y) <= D.far ? k : null;
+  }
+  // On a phone Telegram shows the page in its sheet first, then gives it the whole screen (index.html asks for it): the window
+  // grows under this screen. Hung for the sheet, the scene stood small over a dark strip and was blown up at the end of the
+  // loading (owner's recording 2026-12-23). So it is hung for the whole screen from the start and the window only uncovers it:
+  // for the window of the last time, or the phone's own screen. A client that never grew it (the record says so) is left alone.
+  var hash = new URLSearchParams(location.hash.slice(1));
+  var grows = /^(ios|android|android_x)$/.test(hash.get("tgWebAppPlatform")) && parseFloat(hash.get("tgWebAppVersion")) >= 8; // not-look: the version of Telegram that has the whole screen
+  // The window is this screen's own box, not innerHeight: on an iPhone that one can still name the old window after it has grown
+  var size = function () { return { w: root.clientWidth || innerWidth, h: root.clientHeight || innerHeight }; };
+  function toCome(k) {
+    var n = size();
+    if (!grows || n.w > n.h || n.w < screen.width * D.sheetW || (k && k.w === n.w && k.h === n.h)) return n;
+    return k && k.w >= n.w && k.h >= n.h ? { w: k.w, h: k.h } : { w: Math.max(n.w, screen.width), h: Math.max(n.h, screen.height) };
+  }
   function lay() {
-    var w = innerWidth, h = innerHeight, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
-    var F = D.focusY, cy = h * (w > h ? F.landscape : h < w * F.squatBelow ? F.squat : F.portrait), y = Math.max(h - bot, Math.min(top, cy));
-    var usual = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s }, k = kept(w, h, usual);
+    var r = record(), n = toCome(r), w = n.w, h = n.h, s = Math.max(w / D.w, h / D.h) * D.overscan, top = D.h * s * D.anchorY, bot = D.h * s * D.below;
+    var F = D.focusY, cy = h * (w > h ? F.landscape : h < w * F.squatBelow ? F.squat : !grows ? F.portrait : h < w * F.whole.shortBelow ? F.whole.short : F.whole.tall), y = Math.max(h - bot, Math.min(top, cy));
+    var usual = { x: w / 2 - (D.w * s) / 2, y: y - top, w: D.w * s, h: D.h * s }, k = kept(r, w, h, usual);
     box = k ? { x: k.x, y: k.y, w: usual.w, h: usual.h } : usual;
     pic.style.cssText = "left:" + box.x + "px;top:" + box.y + "px;width:" + box.w + "px;height:" + box.h + "px;"
   }
   lay();
-  addEventListener("resize", lay);
+  var grown = new ResizeObserver(lay);
+  grown.observe(root);
 
   // the light: p of its way, never back (--d on the screen = 1 - p, what the tests and a look in the browser read)
   var p = -1, from = D.steps.start, to = D.steps.lang, since = Date.now(), share = 0, order = ["start", "lang", "gl", "pics", "home"];
@@ -158,13 +175,14 @@
       leaving = true;
       // the game is ready under it: taps go through to the home while the screen fades
       root.style.pointerEvents = "none";
-      removeEventListener("resize", lay);
+      grown.disconnect();
       if (at && box) {
         // already there (the place kept from the last time): nothing moves; else it slides there, once for this window
         if (Math.abs(at.x - box.x) > D.near || Math.abs(at.y - box.y) > D.near || Math.abs(at.w - box.w) > D.near) {
           pic.style.transform = "translate(" + (at.x - box.x) + "px," + (at.y - box.y) + "px) scale(" + at.w / box.w + ")";
         }
-        try { localStorage.setItem(D.key, JSON.stringify({ v: D.v, w: innerWidth, h: innerHeight, x: at.x, y: at.y, bw: at.w })); } catch (e) { /* no storage: the usual place next time */ }
+        var now = size();
+        try { localStorage.setItem(D.key, JSON.stringify({ v: D.v, w: now.w, h: now.h, x: at.x, y: at.y, bw: at.w })); } catch (e) { /* no storage: the usual place next time */ }
       }
       // the last bulbs and the full light first, then the screen gives way to the home's own backdrop
       setTimeout(function () {

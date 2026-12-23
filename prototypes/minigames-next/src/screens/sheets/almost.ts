@@ -77,6 +77,7 @@ function* build(s: Sheet, plan: Plan): Generator<void, { h: number; rows: Contai
         if (b.count === 1) return s.close();
         const was = getWallet().tries;
         const r = await buyTries(b.count, "stars");
+        if (r.url && s.isClosed) return; // closed before the answer: no invoice comes over another screen
         if (!r.url) {
           paid("tries");
           s.close();

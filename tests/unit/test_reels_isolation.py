@@ -6,6 +6,7 @@ from datetime import UTC, timedelta
 from types import SimpleNamespace
 from typing import Any
 
+from shop_bot.config import Settings
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
@@ -17,6 +18,7 @@ from shop_bot.services.games.economy_report import report_json
 from shop_bot.services.games.limits import Moment, play_odds
 from shop_bot.services.games.pool import load_pool
 from shop_bot.services.games.scenarios import scripted
+from tests.handlers.harness import TEST_TOKEN
 from tests.reels_setup import past
 from tests.unit.test_games_play import NOW, USER, _rng, _setup
 
@@ -163,7 +165,7 @@ async def test_room_wins_are_shared_out_by_where_the_keys_came_from(uow: Uow) ->
 async def test_the_money_report_keeps_reels_apart_but_counts_its_stars(uow: Uow) -> None:
     await _setup(uow)
     await _wheel_week(uow)
-    before = await report_json(uow, 7, NOW)
+    before = await report_json(uow, 7, NOW, frozenset())
     assert before["reels"] == {
         "plays": 0,
         "paid_plays": 0,
@@ -177,7 +179,7 @@ async def test_the_money_report_keeps_reels_apart_but_counts_its_stars(uow: Uow)
     _move(uow, -200, "spin", paid.id)
     _move(uow, 100, "reelwin", paid.id)
     await past(uow, "stars", 100, cost=200, at=AT, user_id=USER)
-    after = await report_json(uow, 7, NOW)
+    after = await report_json(uow, 7, NOW, frozenset())
     assert (after["paid"], after["free"]) == (before["paid"], before["free"])
     assert after["reels"] == {
         "plays": 1,  # the spins: «paid» and «free» above are plays with none
@@ -210,7 +212,7 @@ async def test_what_the_games_share_counts_reels_plays(uow: Uow) -> None:
 
 async def test_the_statistics_list_offers_reels_once_it_has_plays(uow: Uow) -> None:
     await _setup(uow)
-    ctx: Any = SimpleNamespace(uow=uow)
+    ctx: Any = SimpleNamespace(uow=uow, config=Settings(bot_token=TEST_TOKEN))
     reels = await _game_id(uow, "reels")
     assert reels not in await stats_games._titles(ctx)
     await _play(uow, "reels", "one")

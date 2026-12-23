@@ -18,6 +18,8 @@ on its other tabs (economics.py).
 - `sale`: the chests of a «Скидка» sector (sale.py): offered, those that sold anything, the videos
   and the game stars (part of `money.chests`).
 
+The admins' own plays, stars and payouts are in none of it: they only check the game.
+
 A bought try is paid with game stars (then the ledger has its «spin») or was bought as a try in
 a pack: `spent` counts the first only, `paid.plays` both."""
 
@@ -62,19 +64,31 @@ async def _reels_json(uow: Uow, span: Span) -> dict[str, Any]:
     }
 
 
-async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
-    """The report of the `days` days before `now` (naive UTC)."""
-    span = Span(now - timedelta(days=days), now)
+async def _gifts_json(uow: Uow, span: Span) -> dict[str, int]:
+    given = await uow.economy.gifts(span)
+    return {
+        "stars": given.get("stars", 0),
+        "tries": given.get("try", 0),
+        "keys": given.get("key", 0),
+        "coupons": given.get("coupon", 0),
+        "used": (await uow.economy.discounts(span, gift=True))[1],
+    }
+
+
+async def report_json(
+    uow: Uow, days: int, now: datetime, without: frozenset[int]
+) -> dict[str, Any]:
+    """The report of the `days` days before `now` (naive UTC); `without`: the admins."""
+    span = Span(now - timedelta(days=days), now, without)
     eco = uow.economy
     moves = await eco.moves(span)
     bought, spent = moves.get("topup", 0), -moves.get("spin", 0)
     won = moves.get("win", 0) + moves.get("reelwin", 0)
     taken = await eco.paid_out(span)
-    held, held_out = await eco.balances()
+    held, held_out = await eco.balances(without)
     payers = await eco.payers(span)
     spins, stars = await eco.room(span)
     discounts_won, discounts_used = await eco.discounts(span)
-    gifts = await eco.gifts(span)
     sale = await uow.sale.totals(span)
     return {
         "days": days,
@@ -89,7 +103,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
             "return": _share(won, spent),
             "taken": taken,
             "cash_out": _share(taken, bought),
-            "waiting": await eco.waiting(),
+            "waiting": await eco.waiting(without),
             "held": held,
             "held_out": held_out,
         },
@@ -98,13 +112,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
         "reels": await _reels_json(uow, span),
         "room": {"spins": spins, "stars": stars, "average": _share(stars, spins)},
         "discounts": {"won": discounts_won, "used": discounts_used},
-        "gifts": {
-            "stars": gifts.get("stars", 0),
-            "tries": gifts.get("try", 0),
-            "keys": gifts.get("key", 0),
-            "coupons": gifts.get("coupon", 0),
-            "used": (await eco.discounts(span, gift=True))[1],
-        },
+        "gifts": await _gifts_json(uow, span),
         "sale": {
             "given": sale.given,
             "sold": sale.sold,

@@ -14,7 +14,7 @@ from shop_bot.db.models.payout import PayoutCorrection
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.reels import pool_plays
-from shop_bot.repos.span import Span
+from shop_bot.repos.span import Span, others
 from shop_bot.services.games.policy import BOUGHT
 
 PRIZES = ("video", "tries", "discount", "empty")
@@ -50,7 +50,7 @@ class EconomyRepo:
         """The sum of the ledger's moves by kind (a spend is negative)."""
         stmt = (
             select(StarMove.kind, func.coalesce(func.sum(StarMove.amount), 0))
-            .where(*span.bounds(StarMove.created_at))
+            .where(*span.bounds(StarMove.created_at, StarMove.user_id))
             .group_by(StarMove.kind)
         )
         return {str(kind): int(total) for kind, total in (await self.session.execute(stmt)).all()}
@@ -62,7 +62,7 @@ class EconomyRepo:
         stmt = select(func.coalesce(func.sum(-StarMove.amount), 0)).where(
             StarMove.kind == "spin",
             or_(StarMove.ref.is_(None), StarMove.ref.not_in(reels)),
-            *span.bounds(StarMove.created_at),
+            *span.bounds(StarMove.created_at, StarMove.user_id),
         )
         return int(await self.session.scalar(stmt) or 0)
 
@@ -71,7 +71,7 @@ class EconomyRepo:
         pool = case((pool_plays(), GamePlay.deck_sold), else_=0)
         stmt = select(
             func.coalesce(func.sum(pool), 0), func.coalesce(func.sum(GamePlay.deck_sold), 0)
-        ).where(GamePlay.deck_sold > 0, *span.bounds(GamePlay.created_at))
+        ).where(GamePlay.deck_sold > 0, *span.bounds(GamePlay.created_at, GamePlay.user_id))
         found, every = (await self.session.execute(stmt)).one()
         return int(found), int(every or 0)
 
@@ -89,7 +89,7 @@ class EconomyRepo:
             else_="empty",
         )
         mine = (GamePlay.source == BOUGHT) if paid else (GamePlay.source != BOUGHT)
-        where = (mine, pool_plays(), *span.bounds(GamePlay.created_at))
+        where = (mine, pool_plays(), *span.bounds(GamePlay.created_at, GamePlay.user_id))
         rows = (
             await self.session.execute(select(kind, func.count()).where(*where).group_by(kind))
         ).all()
@@ -102,14 +102,14 @@ class EconomyRepo:
     async def room(self, span: Span) -> tuple[int, int]:
         """The room's spins and the stars they gave."""
         stmt = select(func.count(), func.coalesce(func.sum(RoomSpin.stars), 0)).where(
-            *span.bounds(RoomSpin.created_at)
+            *span.bounds(RoomSpin.created_at, RoomSpin.user_id)
         )
         spins, stars = (await self.session.execute(stmt)).one()
         return int(spins), int(stars)
 
     async def paid_out(self, span: Span) -> int:
         """The stars of the payouts the owner sent in the span."""
-        sent = [Payout.status == "sent"]
+        sent = [Payout.status == "sent", *others(Payout.user_id, span.without)]
         if span.since is not None:
             sent.append(Payout.sent_at >= span.since)
         if span.until is not None:
@@ -117,17 +117,20 @@ class EconomyRepo:
         stmt = select(func.coalesce(func.sum(Payout.amount), 0)).where(*sent)
         return int(await self.session.scalar(stmt) or 0)
 
-    async def waiting(self) -> int:
-        """The stars of the payouts that wait for the owner now."""
-        stmt = select(func.coalesce(func.sum(Payout.amount), 0)).where(Payout.status == "new")
+    async def waiting(self, without: frozenset[int]) -> int:
+        """The stars of the payouts that wait for the owner now, those of `without` left out."""
+        stmt = select(func.coalesce(func.sum(Payout.amount), 0)).where(
+            Payout.status == "new", *others(Payout.user_id, without)
+        )
         return int(await self.session.scalar(stmt) or 0)
 
-    async def balances(self) -> tuple[int, int]:
-        """The game stars the players hold now: all of them, and those that can be taken out."""
+    async def balances(self, without: frozenset[int]) -> tuple[int, int]:
+        """The game stars the players hold now, those of `without` left out: all of them, and
+        those that can be taken out."""
         stmt = select(
             func.coalesce(func.sum(User.game_stars), 0),
             func.coalesce(func.sum(User.game_stars_out), 0),
-        )
+        ).where(*others(User.id, without))
         held, out = (await self.session.execute(stmt)).one()
         return int(held), int(out)
 
@@ -138,7 +141,7 @@ class EconomyRepo:
         given = case((kind == "coupon", 1), else_=GamePlay.streak_amount)
         stmt = (
             select(kind, func.sum(given))
-            .where(kind != "", *span.bounds(GamePlay.created_at))
+            .where(kind != "", *span.bounds(GamePlay.created_at, GamePlay.user_id))
             .group_by(kind)
         )
         return {str(name): int(total) for name, total in (await self.session.execute(stmt)).all()}
@@ -152,7 +155,9 @@ class EconomyRepo:
             select(func.count(), used)
             .select_from(WonDiscount)
             .outerjoin(PromoCode, PromoCode.id == WonDiscount.promo_id)
-            .where(~of_game if gift else of_game, *span.bounds(WonDiscount.won_at))
+            .where(
+                ~of_game if gift else of_game, *span.bounds(WonDiscount.won_at, WonDiscount.user_id)
+            )
         )
         won, spent = (await self.session.execute(stmt)).one()
         return int(won), int(spent)
@@ -162,11 +167,11 @@ class EconomyRepo:
         if span.until is not None:
             topups.append(StarMove.created_at < span.until)
         first, last = func.min(StarMove.created_at), func.max(StarMove.created_at)
-        per_user = select(first.label("first"), last.label("last"), func.count().label("n")).where(
-            *topups
-        )
+        per_user = select(
+            StarMove.user_id, first.label("first"), last.label("last"), func.count().label("n")
+        ).where(*topups)
         rows = per_user.group_by(StarMove.user_id).subquery()
-        in_span = span.bounds(rows.c.last)
+        in_span = span.bounds(rows.c.last, rows.c.user_id)
         new = (
             case((rows.c.first >= span.since, 1), else_=0) if span.since is not None else literal(1)
         )

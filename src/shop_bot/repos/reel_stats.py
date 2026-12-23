@@ -1,6 +1,7 @@
 """What the spins of «Барабаны» add up to, for the owner's report (services/games/reels/report.py).
 Read from `reel_spins`, their plays and their settings (`reel_configs`). An admin's spins are his
-checks of the game: no number here counts them. Times are naive UTC."""
+checks of the game: no number here counts them, nor any spin of the people in `without`
+(the admins of now: one may have played before he became an admin). Times are naive UTC."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -14,7 +15,7 @@ from shop_bot.db.models.reels import ReelConfig, ReelRefusal, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import PromoCode
 from shop_bot.repos.reels import pool_plays
-from shop_bot.repos.span import Span
+from shop_bot.repos.span import Span, others
 from shop_bot.services.games.reels.draw import EMPTY
 
 PLAYERS: ColumnElement[bool] = ReelSpin.admin.is_(False)
@@ -75,7 +76,7 @@ class ReelStatsRepo:
                 _won("videos"),
             )
             .join(GamePlay, GamePlay.id == ReelSpin.play_id)
-            .where(PLAYERS, *span.bounds(ReelSpin.created_at))
+            .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
             .group_by(ReelSpin.config_id, GamePlay.source)
         )
         rows = (await self.session.execute(stmt)).all()
@@ -87,7 +88,7 @@ class ReelStatsRepo:
 
     async def players(self, span: Span) -> int:
         stmt = select(func.count(distinct(ReelSpin.user_id))).where(
-            PLAYERS, *span.bounds(ReelSpin.created_at)
+            PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id)
         )
         return int(await self.session.scalar(stmt) or 0)
 
@@ -95,7 +96,7 @@ class ReelStatsRepo:
         """How many times each prize came out, by (kind, amount)."""
         stmt = (
             select(ReelSpin.kind, ReelSpin.amount, func.count())
-            .where(PLAYERS, *span.bounds(ReelSpin.created_at))
+            .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
             .group_by(ReelSpin.kind, ReelSpin.amount)
         )
         rows = (await self.session.execute(stmt)).all()
@@ -108,7 +109,7 @@ class ReelStatsRepo:
             select(why.c.value, func.count(distinct(ReelSpin.play_id)))
             .select_from(ReelSpin)
             .join(why, true())
-            .where(PLAYERS, *span.bounds(ReelSpin.created_at))
+            .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
             .group_by(why.c.value)
         )
         return {str(name): int(count) for name, count in (await self.session.execute(stmt)).all()}
@@ -133,7 +134,11 @@ class ReelStatsRepo:
                 _sum(ReelSpin.burned),
             )
             .join(GamePlay, GamePlay.id == ReelSpin.play_id)
-            .where(PLAYERS, ReelSpin.kind == "videos", *span.bounds(ReelSpin.created_at))
+            .where(
+                PLAYERS,
+                ReelSpin.kind == "videos",
+                *span.bounds(ReelSpin.created_at, ReelSpin.user_id),
+            )
         )
         return Videos(*(int(value) for value in (await self.session.execute(stmt)).one()))
 
@@ -142,7 +147,7 @@ class ReelStatsRepo:
         stmt = (
             select(func.count(), _sum(func.min(SaleChest.bought, 1)), _sum(SaleChest.paid))
             .join(ReelSpin, ReelSpin.play_id == SaleChest.play_id)
-            .where(PLAYERS, *span.bounds(ReelSpin.created_at))
+            .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
         )
         given, used, stars = (await self.session.execute(stmt)).one()
         return int(given), int(used), int(stars)
@@ -154,7 +159,7 @@ class ReelStatsRepo:
             .select_from(WonDiscount)
             .join(ReelSpin, ReelSpin.play_id == WonDiscount.play_id)
             .outerjoin(PromoCode, PromoCode.id == WonDiscount.promo_id)
-            .where(PLAYERS, *span.bounds(ReelSpin.created_at))
+            .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
         )
         given, used = (await self.session.execute(stmt)).one()
         return int(given), int(used)
@@ -168,7 +173,7 @@ class ReelStatsRepo:
         )
         spins = (
             select(ReelSpin.user_id, ReelSpin.play_id, ReelSpin.kind, wins.label("block"))
-            .where(PLAYERS, *span.bounds(ReelSpin.created_at))
+            .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
             .subquery()
         )
         runs = (
@@ -199,10 +204,16 @@ class ReelStatsRepo:
         longest, had, stopped = (await self.session.execute(stmt)).one()
         return int(longest), int(had), int(stopped)
 
-    async def returned(self, now: datetime, since: datetime, days: tuple[int, int]) -> Returned:
+    async def returned(
+        self,
+        now: datetime,
+        since: datetime,
+        days: tuple[int, int],
+        without: frozenset[int] = frozenset(),
+    ) -> Returned:
         """The players whose first spin was after `since`: how many spun again from `days[0]` to
         `days[1]` days after it (24 hours each), of those for whom that time has passed."""
-        first = self._first()
+        first = self._first(without)
         again = exists().where(
             ReelSpin.user_id == first.c.user_id,
             func.julianday(ReelSpin.created_at) >= func.julianday(first.c.at) + days[0],
@@ -214,10 +225,12 @@ class ReelStatsRepo:
         players, came = (await self.session.execute(stmt)).one()
         return Returned(int(players), int(came))
 
-    async def other_games(self, now: datetime, since: datetime, days: int) -> tuple[int, int, int]:
+    async def other_games(
+        self, now: datetime, since: datetime, days: int, without: frozenset[int] = frozenset()
+    ) -> tuple[int, int, int]:
         """What the same players played of the other games: (players whose first spin was after
         `since` and at least `days` days ago, their plays in the `days` days before it, after it)."""
-        first = self._first()
+        first = self._first(without)
         apart = func.julianday(GamePlay.created_at) - func.julianday(first.c.at)
         chosen = (first.c.at >= since, first.c.at <= now - timedelta(days=days))
         players = await self.session.scalar(select(func.count()).select_from(first).where(*chosen))
@@ -234,11 +247,11 @@ class ReelStatsRepo:
         return int(players or 0), int(before), int(after)
 
     @staticmethod
-    def _first():
+    def _first(without: frozenset[int]):
         """Each player's first spin."""
         return (
             select(ReelSpin.user_id, func.min(ReelSpin.created_at).label("at"))
-            .where(PLAYERS)
+            .where(PLAYERS, *others(ReelSpin.user_id, without))
             .group_by(ReelSpin.user_id)
             .subquery()
         )

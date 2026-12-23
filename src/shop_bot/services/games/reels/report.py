@@ -142,10 +142,13 @@ async def money_of(uow: Uow, span: Span) -> tuple[list[Group], float]:
     return groups, worth
 
 
-async def report(uow: Uow, days: int, now: datetime, tz: tzinfo) -> Report:
-    """The report of the `days` days before `now` (UTC, aware); `tz` is the shop's."""
+async def report(
+    uow: Uow, days: int, now: datetime, tz: tzinfo, without: frozenset[int] = frozenset()
+) -> Report:
+    """The report of the `days` days before `now` (UTC, aware); `tz` is the shop's;
+    `without`: the admins."""
     utc = now.replace(tzinfo=None)
-    span = Span(utc - timedelta(days=days), utc)
+    span = Span(utc - timedelta(days=days), utc, without)
     stats = uow.reel_stats
     groups = await stats.groups(span)
     configs = await _configs(uow, groups)
@@ -170,7 +173,7 @@ async def report(uow: Uow, days: int, now: datetime, tz: tzinfo) -> Report:
         chests=await stats.chests(span),
         coupons=await stats.coupons(span),
         dry=await stats.dry(span, DRY, utc - GONE),
-        next_day=await stats.returned(utc, since, (1, 2)),
-        week=await stats.returned(utc, since, (1, 7)),
-        other_games=await stats.other_games(utc, since, OTHER_DAYS),
+        next_day=await stats.returned(utc, since, (1, 2), without),
+        week=await stats.returned(utc, since, (1, 7), without),
+        other_games=await stats.other_games(utc, since, OTHER_DAYS, without),
     )

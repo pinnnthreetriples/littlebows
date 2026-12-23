@@ -101,13 +101,15 @@ class ScenarioRepo:
         stmt = select(
             NewbieRun.scenario_id, NewbieRun.step, NewbieRun.finished_at, NewbieRun.last_play_at
         )
-        rows = await self.session.execute(stmt.where(*span.bounds(NewbieRun.started_at)))
+        rows = await self.session.execute(
+            stmt.where(*span.bounds(NewbieRun.started_at, NewbieRun.user_id))
+        )
         return [RunRow(s, step, done is not None, last) for s, step, done, last in rows]
 
     async def offers(self, span: Span) -> list[OfferRow]:
         """The offers made to the runs started in `span`, with what came of each."""
         stmt = select(NewbieRun.scenario_id, NewbieRun.user_id, NewbieRun.offer_at).where(
-            NewbieRun.offer_at.is_not(None), *span.bounds(NewbieRun.started_at)
+            NewbieRun.offer_at.is_not(None), *span.bounds(NewbieRun.started_at, NewbieRun.user_id)
         )
         runs = (await self.session.execute(stmt)).all()
         users = [user_id for _, user_id, _ in runs]

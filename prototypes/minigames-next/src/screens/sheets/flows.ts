@@ -87,21 +87,21 @@ export function payCrypto(url: string, what: Bought): void {
 }
 
 /** The pay flow of a top-up of `n` stars by `method` on an open sheet; the sheet closes when it is paid (CryptoBot:
- * when its invoice is opened). */
-export async function runTopup(n: number, sheet: Sheet, method: "stars" | "cryptobot" = "stars"): Promise<void> {
+ * when its invoice is opened). True: the player went to pay. */
+export async function runTopup(n: number, sheet: Sheet, method: "stars" | "cryptobot" = "stars"): Promise<boolean> {
   sheet.busy(true);
   const was = getWallet().stars;
   try {
     const r = await topup(n, method);
-    if (!r.url) {
-      paid("stars");
-      sheet.close();
-    } else if (method === "cryptobot") {
-      payCrypto(r.url, "stars");
-      sheet.close();
-    } else if (await pay(r.url, () => getWallet().stars > was, "stars")) sheet.close();
+    if (r.url && sheet.isClosed) return false; // closed before the answer: no invoice comes over another screen
+    if (!r.url) paid("stars");
+    else if (method === "cryptobot") payCrypto(r.url, "stars");
+    else if (!(await pay(r.url, () => getWallet().stars > was, "stars"))) return false;
+    sheet.close();
+    return true;
   } catch (e) {
     refuse(e, sheet);
+    return false;
   } finally {
     sheet.busy(false);
   }

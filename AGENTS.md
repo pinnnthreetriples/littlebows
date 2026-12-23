@@ -10,7 +10,8 @@ There is no other way in.
 1. Never commit on `main` and never push to it. Start a branch from `origin/main`:
    `feature/…` or `fix/…`.
 2. One pull request per change. Its description says what the user sees and how it was tested.
-3. Merge only when every CI check is green: `gh pr checks <n>` exits 0. Never merge red,
+3. Merge only when every CI check is green: `gh pr checks <n>` shows only `pass` and `skipping`.
+   Its exit code 0 is not enough: a check cancelled by its time limit exits 0 too. Never merge red,
    never skip a check, never use `--admin`.
    CI checks only the parts a change touches (`scripts/ci_parts.py`), so «skipped» on the others is normal.
 4. Do not weaken CI to make it pass. That includes lowering `--cov-fail-under`, adding a
@@ -60,7 +61,7 @@ the bot answers with the screen `game_soon`.
 ## Before you push
 
 ```bash
-uv lock --check && uv run ruff format --check src tests .claude/hooks && uv run ruff check src tests .claude/hooks && uv run ty check --error-on-warning && uv run deptry . && uv run pytest -n auto --cov=shop_bot --cov-fail-under=79
+uv lock --check && uv run ruff format --check src tests .claude/hooks && uv run ruff check src tests .claude/hooks && uv run ty check --error-on-warning && uv run deptry . && uv run pytest -n auto --cov=shop_bot --cov-fail-under=97
 ```
 
 ```bash

@@ -120,9 +120,11 @@ async def run_pings(uow: Uow, bot: Bot, config: Settings) -> None:
     url = await new_game.games_url(uow, config.webapp_url)
     tick = Tick(uow, bot, config, utc_now(), start, url)
     budget = PER_TICK
-    for row in await uow.newbie_pings.retries(budget):  # Telegram asked to wait: theirs first
+    waiting = await uow.newbie_pings.retries(budget)  # Telegram asked to wait: theirs first
+    # Plain values, not rows: a rollback expires every loaded row.
+    for ping_id, key, user_id in [(row.id, row.kind, row.user_id) for row in waiting]:
         budget -= 1
-        if await deliver(tick, KIND[row.kind], row.user_id, row) == SLOW:
+        if await _guarded(tick, key, user_id, ping_id) == SLOW:
             return
     skip = await admins.all_ids(uow, config)  # admins are not the audience
     for kind in await _switched_on(tick):
@@ -130,8 +132,23 @@ async def run_pings(uow: Uow, bot: Bot, config: Settings) -> None:
             return
         for user_id in await uow.newbie_pings.due(kind.key, tick.now, start, skip, budget):
             budget -= 1
-            if await deliver(tick, kind, user_id) == SLOW:
+            if await _guarded(tick, kind.key, user_id) == SLOW:
                 return
+
+
+async def _guarded(tick: Tick, key: str, user_id: int, ping_id: int | None = None) -> str:
+    """`deliver`, where a crash is logged and gives this message up: the others go on, and it does
+    not come back first on every tick. `ping_id`: the row of a message tried again."""
+    uow = tick.uow
+    try:
+        row = None if ping_id is None else await uow.newbie_pings.get(ping_id)
+        return await deliver(tick, KIND[key], user_id, row)
+    except Exception:
+        logger.exception("Newbie message %s to %s failed", key, user_id)
+        await uow.rollback()
+        await uow.newbie_pings.give_up(user_id, key, tick.now)
+        await uow.commit()
+        return NOT
 
 
 async def _switched_on(tick: Tick) -> list[Kind]:

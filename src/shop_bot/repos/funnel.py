@@ -19,7 +19,7 @@ from shop_bot.services.funnel import Bill, Cohort, Joined, Play, Visit
 
 def cohort_ids(span: Span) -> Select:
     """The users who pressed /start in the span, banned and blocked ones included."""
-    return select(User.id).where(*span.bounds(User.created_at))
+    return select(User.id).where(*span.bounds(User.created_at, User.id))
 
 
 class FunnelRepo:

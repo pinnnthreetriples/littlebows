@@ -8,6 +8,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.reel_stats import Returned
+from shop_bot.services import admins
 from shop_bot.services.games.reels.draw import EMPTY
 from shop_bot.services.games.reels.report import DAYS, DRY, OTHER_DAYS, Drawn, Report, report
 from shop_bot.services.render import Rendered, Rows
@@ -119,7 +120,8 @@ def _order(drawn: Drawn) -> tuple[bool, str, int]:
 
 async def stats_panel(ctx: Ctx, data: AdmCb) -> Rendered:
     days = int(data.value) if data.value.isdigit() and int(data.value) in DAYS else 7
-    found = await report(ctx.uow, days, datetime.now(UTC), ctx.config.tz)
+    own = await admins.own(ctx.uow, ctx.config)
+    found = await report(ctx.uow, days, datetime.now(UTC), ctx.config.tz, own)
     periods = [
         cb(f"{'✅ ' if one == days else ''}{DAY_NAMES[one]}", reel_cb("stats", value=str(one)))
         for one in DAYS

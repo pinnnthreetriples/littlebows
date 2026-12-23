@@ -21,6 +21,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import GameStats
+from shop_bot.services import admins
 from shop_bot.services.games import editor, new_game, streak
 from shop_bot.services.games.daily import day_of, local_now
 from shop_bot.services.games.economics import check_live_rtp, economics
@@ -37,7 +38,8 @@ LOOK = "?intro=1"
 
 
 async def list_panel(ctx: Ctx) -> Rendered:
-    stats = await ctx.uow.games.stats()
+    own = await admins.own(ctx.uow, ctx.config)
+    stats = await ctx.uow.games.stats(own)
     cents, stars = await price(ctx.uow)
     rows: Rows = []
     for game in await ctx.uow.games.games():
@@ -124,10 +126,10 @@ def _average_lines(prizes: list[GamePrize], video_cents: int) -> list[str]:
     return lines
 
 
-async def _actual_line(ctx: Ctx, game: Game) -> str:
+async def _actual_line(ctx: Ctx, game: Game, own: frozenset[int]) -> str:
     """What free and won plays of the game really gave in the last 7 days, the limits included."""
     week_ago = Moment.at(datetime.now(UTC), ctx.config.tz).week_ago
-    plays, videos = await ctx.uow.game_limits.watched_plays(week_ago, game.id)
+    plays, videos = await ctx.uow.game_limits.watched_plays(week_ago, game.id, own)
     if not plays:
         return "За 7 дней бесплатных и выигранных игр не было."
     return (
@@ -146,13 +148,14 @@ def _plays_lines(s: GameStats) -> list[str]:
 
 
 async def card_panel(ctx: Ctx, game: Game) -> Rendered:
-    s = (await ctx.uow.games.stats()).get(game.id, NO_STATS)
+    own = await admins.own(ctx.uow, ctx.config)
+    s = (await ctx.uow.games.stats(own)).get(game.id, NO_STATS)
     tier = await ctx.uow.games.main_tier()
     prizes = await ctx.uow.games.prizes(tier.id)
     total, live = await chance_base(ctx.uow, prizes)
     video_cents = await ctx.uow.settings.get_int("video_price_cents")
     state = "✅ включена" if game.enabled else "⛔ выключена"
-    won, used = (await ctx.uow.discounts.won_totals()).get(game.id, (0, 0))
+    won, used = (await ctx.uow.discounts.won_totals(own)).get(game.id, (0, 0))
     text = "\n".join(
         [
             f"🎮 {game.title} — {state}",
@@ -163,7 +166,7 @@ async def card_panel(ctx: Ctx, game: Game) -> Rendered:
             "Шанс = вес / сумма весов призов, на которые хватает видео в архиве "
             "(остальных игроки не видят). Нажмите на приз, чтобы изменить его.",
             *_average_lines(prizes, video_cents),
-            await _actual_line(ctx, game),
+            await _actual_line(ctx, game, own),
         ]
     )
     rows: Rows = [

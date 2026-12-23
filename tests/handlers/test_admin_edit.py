@@ -175,7 +175,7 @@ async def test_admin_panel_is_separate_with_summary(admin: Chatter) -> None:
     assert any(getattr(k, "keyboard", None) for k in keyboards)
     await admin.say("⚙️ Админка")
     assert admin.text().startswith("⚙️ Админка магазина")
-    assert "👥 Пользователей: 1" in admin.text()
+    assert "👥 Пользователей: 0\n" in admin.text()  # the admin himself is not counted
     assert {"🍀 Зона удачи", "👥 Пользователи", "⚙️ Настройки"} <= set(admin.buttons())
     await admin.press("🍀 Зона удачи")
     await admin.press("🏠 Админка")

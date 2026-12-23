@@ -99,13 +99,22 @@ async def start_webapp(
     stars: StarsBot | None = None,
     dp: Dispatcher | None = None,
 ) -> web.AppRunner | None:
-    """The running server (stop it with `cleanup()`), or None when it is not configured or the
-    port is taken."""
+    """The running server (stop it with `cleanup()`), or None when it is not configured, does not
+    start or the port is taken."""
     if not config.webapp_url:
         logger.warning("WEBAPP_URL is not set: the games Mini App server is not started")
         return None
-    runner = web.AppRunner(build_app(config, sessionmaker, bot, stars, dp), access_log=None)
-    await runner.setup()
+    try:
+        runner = web.AppRunner(build_app(config, sessionmaker, bot, stars, dp), access_log=None)
+    except Exception:  # a page's file is missing, a route is wrong: the shop still takes orders
+        logger.exception("Mini App server cannot be built: the bot runs without it")
+        return None
+    try:
+        await runner.setup()
+    except Exception:
+        logger.exception("Mini App server cannot start: the bot runs without it")
+        await runner.cleanup()
+        return None
     where = f"{config.webapp_host}:{config.webapp_port}"
     try:
         await web.TCPSite(runner, config.webapp_host, config.webapp_port).start()

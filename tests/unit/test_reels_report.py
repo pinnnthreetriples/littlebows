@@ -10,6 +10,7 @@ from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.reels import ReelConfig, ReelSpin
 from shop_bot.db.models.sale import SaleChest
+from shop_bot.db.models.shop import User
 from shop_bot.repos.reel_stats import Returned, Videos
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.reels import fund
@@ -103,6 +104,18 @@ async def test_the_report_of_a_week(uow: Uow) -> None:
     ]
     assert (r.shut, r.refusals) == ({"cap": 1, "fund": 1}, {"no_tries": 2})
     assert r.videos == Videos(kept=1, late=2, sold=0, burned=1)
+
+
+async def test_a_player_made_an_admin_leaves_the_report(uow: Uow) -> None:
+    await setup(uow, prize("stars", 10))
+    uow.add(User(id=USER + 1))
+    for who in (USER, USER + 1):  # both played before one of them became an admin
+        await past(uow, "stars", 10, cost=5, at=NOW - 10 * DAY, user_id=who)
+        await past(uow, "stars", 10, cost=5, at=NOW - 9 * DAY + HOUR, user_id=who)
+    own = frozenset({USER + 1})
+    r = await report(uow, 30, NOW.replace(tzinfo=UTC), UTC, own)
+    assert (r.players, r.cost, r.next_day.players, r.other_games[0]) == (1, 10, 1, 1)
+    assert (await _report(uow, 30)).players == 2
 
 
 async def test_an_empty_report(uow: Uow) -> None:

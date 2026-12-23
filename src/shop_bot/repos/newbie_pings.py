@@ -129,6 +129,18 @@ class NewbiePingRepo:
         found = select(NewbiePing).where(NewbiePing.user_id == user_id, NewbiePing.kind == kind)
         return await self.session.scalar(found)
 
+    async def give_up(self, user_id: int, kind: str, now: datetime) -> None:
+        """The message broke: its row, made now if there is none, says it is never tried again."""
+        stmt = insert(NewbiePing).values(user_id=user_id, kind=kind, status="failed", sent_at=now)
+        await self.session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["user_id", "kind"], set_={"status": "failed"}
+            )
+        )
+
+    async def get(self, ping_id: int) -> NewbiePing | None:
+        return await self.session.get(NewbiePing, ping_id)
+
     async def shown(self, user_id: int, on_site: bool) -> list[NewbiePing]:
         """The user's messages still in the chat (Telegram's or, `on_site`, the web page's), and
         those sent before their ids were kept, not looked for yet (services/ping_legacy.py)."""

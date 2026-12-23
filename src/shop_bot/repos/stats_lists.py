@@ -32,7 +32,7 @@ IN_LIST = or_(
 
 def plays_of(stmt: Select, span: Span, free: bool | None, game_id: int | None) -> Select:
     """The plays of the span: free ones, on tries or all, of one game or all."""
-    stmt = stmt.select_from(GamePlay).where(*span.bounds(GamePlay.created_at))
+    stmt = stmt.select_from(GamePlay).where(*span.bounds(GamePlay.created_at, GamePlay.user_id))
     if free is not None:
         stmt = stmt.where(GamePlay.free.is_(free))
     if game_id is not None:
@@ -103,7 +103,7 @@ class StatsListRepo:
         ]
 
     def _payments(self, stmt: Select, span: Span, kind: str | None) -> Select:
-        stmt = stmt.select_from(Invoice).where(IN_LIST, *span.bounds(PAID_AT))
+        stmt = stmt.select_from(Invoice).where(IN_LIST, *span.bounds(PAID_AT, Invoice.user_id))
         if kind is not None:
             stmt = stmt.where(Invoice.kind == kind)
         return stmt
@@ -147,7 +147,7 @@ class StatsListRepo:
 
     async def new_users(self, span: Span, limit: int, offset: int) -> list[NewUserRow]:
         stmt = select(User.id, User.username, User.first_name, User.created_at, User.source).where(
-            *span.bounds(User.created_at)
+            *span.bounds(User.created_at, User.id)
         )
         stmt = stmt.order_by(User.created_at.desc(), User.id.desc()).limit(limit).offset(offset)
         return [
@@ -162,7 +162,7 @@ class StatsListRepo:
             )
             .outerjoin(User, User.id == PromoUse.user_id)
             .outerjoin(PromoCode, PromoCode.id == PromoUse.promo_id)
-            .where(*span.bounds(PromoUse.used_at))
+            .where(*span.bounds(PromoUse.used_at, PromoUse.user_id))
         )
         stmt = (
             stmt.order_by(PromoUse.used_at.desc(), PromoUse.id.desc()).limit(limit).offset(offset)
@@ -179,9 +179,9 @@ class StatsListRepo:
             GamePlay.created_at.label("at"),
             literal(1).label("played"),
             literal(0).label("paid"),
-        ).where(*span.bounds(GamePlay.created_at))
+        ).where(*span.bounds(GamePlay.created_at, GamePlay.user_id))
         paid = select(Invoice.user_id, PAID_AT, literal(0), literal(1)).where(
-            *kept(), *span.bounds(PAID_AT)
+            *kept(), *span.bounds(PAID_AT, Invoice.user_id)
         )
         both = union_all(played, paid).subquery()
         newest = func.max(both.c.at)

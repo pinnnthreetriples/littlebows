@@ -1,7 +1,7 @@
 """A paid invoice: the goods are given exactly once, then the buyer is told.
 
-Money first: the invoice moves to "paid" with one conditional UPDATE (services/checkout.py's
-providers call `mark_paid`), so a payment is never lost. `deliver` then moves it to "delivered"
+Money first: the invoice moves to "paid" with one conditional UPDATE (`mark_paid`; checkout.py
+creates a free one already paid), so a payment is never lost. `deliver` then moves it to "delivered"
 with another one in the same transaction that gives the goods: a second caller - the poller, the
 stars job, a double tap on «Проверить оплату», another process - finds nothing to claim, and a
 crash in between rolls both back so the next try starts again. The buyer's message is sent after
@@ -9,9 +9,10 @@ the commit and remembered (`notified_at`); a lost one is sent again by the backg
 one is on its way nobody else sends it (`telling`): the bot is one process."""
 
 import logging
-from collections.abc import Generator
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 
 from aiogram import Bot
 from sqlalchemy.exc import SQLAlchemyError
@@ -47,10 +48,18 @@ async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> 
         return False
     invoice = await uow.invoices.get(invoice_id)
     if invoice is not None:
-        if invoice.kind == "video":
-            await uow.video_starter.freeze(invoice.user_id)
-        await consume(uow, invoice, utc_now())  # the promo code is used by a paid purchase only
+        await payment_effects(uow, invoice)  # money that came is honoured, even past a code's limit
     return True
+
+
+async def payment_effects(uow: Uow, invoice: Invoice) -> bool:
+    """What must happen at the moment an invoice is paid, whatever paid it: the beginner's set is
+    fixed as the owner offers it now, and the promo code is used. False when the code ran out
+    meanwhile. A failure is raised, so the payment is rolled back with it and tried again. The
+    caller commits."""
+    if invoice.kind == "video":
+        await uow.video_starter.freeze(invoice.user_id)
+    return await consume(uow, invoice, utc_now())
 
 
 async def deliver(uow: Uow, invoice_id: int) -> Invoice | None:
@@ -157,6 +166,31 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
         )
 
 
+async def _broken(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> None:
+    """Tells the admins, once, that a paid invoice is not given because of a bug. Nothing of the
+    error goes into the message (it may carry a secret): the log has it."""
+    if invoice_id in _alerted:
+        return
+    _alerted.add(invoice_id)
+    told = False
+    try:
+        invoice = await uow.invoices.get(invoice_id)
+        if invoice is not None:
+            told = await to_admins(
+                uow,
+                bot,
+                config,
+                f"⚠️ Оплаченный счёт №{invoice_id} ({invoice.kind}, {invoice.item}) от "
+                f"{await who(uow, invoice.user_id)} не выдан из-за ошибки в боте. Бот повторяет "
+                "попытку каждые полминуты, подробности — в журнале бота; если ошибка не "
+                "пройдёт, выдайте заказ вручную или верните оплату.",
+            )
+    except Exception:  # the alert's own failure stops nothing either
+        logger.exception("Invoice %s: the admins were not told", invoice_id)
+    if not told:
+        _alerted.discard(invoice_id)  # told on a later tick
+
+
 async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> bool:
     """Delivers a paid invoice and tells the buyer. True once the goods are given, by this call
     or an earlier one; False when they could not be given now (the job tries again)."""
@@ -169,18 +203,33 @@ async def complete(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> boo
         logger.exception("Invoice %s: delivery hit a database error", invoice_id)
         await uow.rollback()
         return False
+    except Exception:  # a bug in giving this invoice: the others and the job go on
+        logger.exception("Invoice %s: delivery failed", invoice_id)
+        await uow.rollback()
+        await _broken(uow, bot, config, invoice_id)
+        return False
     await announce(uow, bot, invoice_id)
     latest = await uow.invoices.get(invoice_id)
     return latest is not None and latest.status == "delivered"
 
 
+async def _each(uow: Uow, ids: list[int], step: Callable[[int], Awaitable[object]]) -> None:
+    """One invoice that fails is logged and left for the next tick; the others go on."""
+    for invoice_id in ids:
+        try:
+            await step(invoice_id)
+        except Exception:
+            logger.exception("Invoice %s: the background job failed on it", invoice_id)
+            await uow.rollback()
+
+
 async def deliver_paid(uow: Uow, bot: Bot, config: Settings) -> None:
     """The background job: everything paid and not given yet, then every message not sent yet."""
     # The ids first: every step may roll the session back, which expires the loaded rows.
-    for invoice_id in [i.id for i in await uow.invoices.paid_undelivered()]:
-        await complete(uow, bot, config, invoice_id)
-    for invoice_id in [i.id for i in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW)]:
-        await announce(uow, bot, invoice_id)
+    paid = [i.id for i in await uow.invoices.paid_undelivered()]
+    await _each(uow, paid, partial(complete, uow, bot, config))
+    untold = [i.id for i in await uow.invoices.unannounced(utc_now() - ANNOUNCE_WINDOW)]
+    await _each(uow, untold, partial(announce, uow, bot))
 
 
 async def check_crypto(uow: Uow, client: CryptoProvider, invoice: Invoice) -> str | None:
