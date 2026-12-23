@@ -350,7 +350,7 @@ export class Reel {
     this.press(M.crouch * (1 - this.ramp));
     this.pos += now * dt;
     this.vel = now;
-    if (creep && this.target && this.ramp >= 1 && t >= brake + M.brakeS - creep) return this.lead(now, creep);
+    if (creep && this.target && this.ramp >= 1 && t >= brake + M.brakeS - creep * (1 + M.creep.hold)) return this.lead(now, creep);
     const way = (now * (1 + this.strike) * M.brakeS) / 2;
     if (this.end < 0) {
       this.more(Math.floor(this.pos) + CELLS);
