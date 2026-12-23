@@ -1,12 +1,13 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
 from shop_bot.db.models.shop import User
+from shop_bot.db.models.web_chat import WebGuest
 from shop_bot.repos.stats import refunded
 
 # Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
@@ -148,6 +149,28 @@ class WalletRepo:
         if before is not None:
             stmt = stmt.where(StarMove.id < before)
         return list(await self.session.scalars(stmt.order_by(StarMove.id.desc()).limit(limit)))
+
+    async def off_ledger(self, moved_before: datetime) -> list[tuple[int, int, int, bool]]:
+        """The players whose balance is not the sum of their moves: (user id, balance, sum,
+        whether a guest of the site moved into the account before `moved_before`)."""
+        moves = (
+            select(StarMove.user_id, func.sum(StarMove.amount).label("total"))
+            .group_by(StarMove.user_id)
+            .subquery()
+        )
+        total = func.coalesce(moves.c.total, 0)
+        merged = exists().where(
+            WebGuest.merged_into == User.id,
+            func.coalesce(WebGuest.merged_at, WebGuest.created_at) < moved_before,
+        )
+        stmt = (
+            select(User.id, User.game_stars, total, merged)
+            .outerjoin(moves, moves.c.user_id == User.id)
+            .where(User.game_stars != total)
+            .order_by(User.id)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return [(user_id, stars, int(moved), bool(old)) for user_id, stars, moved, old in rows]
 
     async def paid_total(self, user_id: int) -> int:
         """The Stars the player really paid in all: delivered invoices of any kind (stars, tries,
