@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.handlers.admin import cloud_settings as cloud
+from shop_bot.handlers.admin.common import handle_input
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.errors import Notice
 from shop_bot.services.mailru_cloud import LOGIN_KEY, PASSWORD_KEY
@@ -68,16 +69,17 @@ async def test_the_account_is_asked_for_and_switched_off(
         assert await ctx.uow.settings.get(PASSWORD_KEY) == ""
 
 
-async def test_a_helper_cannot_use_the_cloud_section(
-    sessionmaker: async_sessionmaker, config: Settings, bot: Bot
+@pytest.mark.parametrize("kind", ["cloud_login", "cloud_password"])
+async def test_a_helper_cannot_type_the_account(
+    sessionmaker: async_sessionmaker, config: Settings, bot: Bot, kind: str
 ) -> None:
     async with direct(sessionmaker, config, bot, HELPER) as ctx:
-        with pytest.raises(Notice, match="только главный админ"):
-            await cloud.cloud_section(ctx, AdmCb(section="cloud"))
-        with pytest.raises(Notice, match="только главный админ"):
-            await cloud.on_login(typed(bot, "shop@mail.ru", HELPER), ctx, {})
-        with pytest.raises(Notice, match="только главный админ"):
-            await cloud.on_password(typed(bot, SECRET, HELPER), ctx, {})
+        await ctx.put(admin_input={"kind": kind})
+        data = {"bot": bot, "uow": ctx.uow, "state": ctx.state, "config": config}
+        await handle_input(typed(bot, "shop@mail.ru", HELPER), **data, edit_mode=False)
+        assert calls(bot, "SendMessage")[-1].text == "Аккаунт Облака меняет только главный админ."
+        assert await ctx.uow.settings.get(LOGIN_KEY) == ""
+        assert await ctx.uow.settings.get(PASSWORD_KEY) == ""
 
 
 @pytest.mark.parametrize("login", ["shop", "a b@mail.ru", "x" * 100 + "@mail.ru"])

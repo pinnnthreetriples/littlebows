@@ -67,12 +67,9 @@ async def test_a_switch_flips_and_a_text_option_asks_for_a_value(
         assert other.text.startswith("⚙️ Настройки.")
 
 
-async def test_only_the_main_admin_asks_for_the_stars_token(
+async def test_the_main_admin_asks_for_the_stars_token(
     sessionmaker: async_sessionmaker, config: Settings, bot: Bot
 ) -> None:
-    async with direct(sessionmaker, config, bot, HELPER) as ctx:
-        with pytest.raises(Notice, match="только главный админ"):
-            await screen.settings_section(ctx, AdmCb(section="settings", action="stars_bot"))
     async with direct(sessionmaker, config, bot) as ctx:
         ask = await screen.settings_section(ctx, AdmCb(section="settings", action="stars_bot"))
         assert "Бот для оплаты звёздами." in ask.text

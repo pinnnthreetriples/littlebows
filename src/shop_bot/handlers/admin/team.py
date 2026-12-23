@@ -22,7 +22,8 @@ from shop_bot.services.render import Rendered, Rows
 logger = logging.getLogger(__name__)
 ADD_PROMPT = (
     "Кого сделать админом? Пришлите его ID или @тег либо перешлите сюда любое его сообщение. "
-    "Он должен хотя бы раз нажать /start в боте. Админ может всё, кроме управления админами."
+    "Он должен хотя бы раз нажать /start в боте. Админ может всё, кроме выплат, цен, "
+    "способов оплаты, резервной копии и управления админами."
 )
 
 
@@ -69,7 +70,6 @@ async def _confirm(ctx: Ctx, user_id: int) -> Rendered:
 
 @section("admins")
 async def team_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    admins.require_main(ctx.config, ctx.user_id)
     if data.action == "add":
         return await ask(ctx, "admin_add", ADD_PROMPT, team_cb())
     if data.action == "del":
@@ -98,7 +98,6 @@ async def _target(ctx: Ctx, message: Message) -> User:
 
 @on_input("admin_add")
 async def on_add(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    admins.require_main(ctx.config, ctx.user_id)
     user = await _target(ctx, message)
     await admins.add(ctx.uow, ctx.config, ctx.user_id, user.id)
     await ctx.uow.commit()  # no SQLite lock is held through the calls to Telegram

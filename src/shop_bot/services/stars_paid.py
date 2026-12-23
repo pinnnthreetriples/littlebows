@@ -191,7 +191,8 @@ async def settle_stars(uow: Uow, bot: Bot, config: Settings) -> None:
                 continue
             if now - received_at > STUCK_AFTER and payment_id not in _alerted:
                 _alerted.add(payment_id)
-                await _stuck_alert(uow, bot, config, payment_id)
+                if not await _stuck_alert(uow, bot, config, payment_id):
+                    _alerted.discard(payment_id)  # told on a later tick
         except Exception:
             logger.exception("Stars payment #%s: the job failed on it", payment_id)
             await _rollback(uow)
@@ -206,8 +207,8 @@ async def _save_again(uow: Uow, bot: Bot, config: Settings, received: Received) 
             await _manual_alert(uow, bot, config, row)
 
 
-async def _stuck_alert(uow: Uow, bot: Bot, config: Settings, payment_id: int) -> None:
-    await to_admins(
+async def _stuck_alert(uow: Uow, bot: Bot, config: Settings, payment_id: int) -> bool:
+    return await to_admins(
         uow,
         bot,
         config,
