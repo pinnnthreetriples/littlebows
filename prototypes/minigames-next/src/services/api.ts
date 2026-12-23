@@ -60,6 +60,13 @@ export async function writesDone(): Promise<void> {
   }
 }
 
+/** Something of it is not answered yet. */
+export const writesOnWay = (): boolean => writing.size > 0;
+
+/** The build of the game the server serves now, as its last answer named it ("": none has; webapp/next_game.py). */
+let served = "";
+export const servedBuild = (): string => served;
+
 export function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const p = ask<T>(path, body, method);
   return (method ?? (body === undefined ? "GET" : "POST")) === "GET" ? p : written(p);
@@ -74,6 +81,7 @@ async function ask<T>(path: string, body?: unknown, method?: string): Promise<T>
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctl.signal,
     });
+    served = r.headers.get("X-Game-Build") ?? served;
     let read = true;
     const data = await r.json().catch(() => {
       read = false;
