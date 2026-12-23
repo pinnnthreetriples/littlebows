@@ -75,9 +75,9 @@ export const prizeLook = {
     twinkle: { every: 0.24, at: [[-250, -400], [248, -400], [0, -440], [-180, -250], [190, -250], [0, -150], [-270, -90], [270, -90], [-300, -300], [300, -300]] as P2 },
   },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.16, cutW: 62, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 1.95, great: 1.45, wide: 1.16, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.5, keepGap: 34, keepY: 4, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.18, cutW: 40, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 1.95, great: 1.45, wide: 1.16, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.56, keepGap: 30, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
-    digits: { most: 5, step: 158, star: 1.5, gap: 6 }, dull: 0xb39ad6,
+    digits: { most: 5, step: 158, star: 1.5, gap: 6 }, dull: 0xcbb6ea,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 }, hoop: { k: 3.4 } },
   /** the button and the plate breathe, a light runs over them */
   button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.6 }, sheen: { every: 1.9, s: 0.85, a: 0.5 } },
@@ -91,7 +91,8 @@ export const prizeLook = {
     /** the paid stars leap out of the price, each into one of the chests, one after another */
     paid: { n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
     column: { kx: 4.4, ky: 3.6, s: 1.25, a: 1, inS: 0.12, tint: 0xffcf80 }, coins: 9, streaks: 14,
-    rays: { k: 2.7, k2: 3.5, a: 0.75, a2: 0.95, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
+    /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
+    rays: { pop: 0.6, popOut: 5, tint: 0xffc85a, k: 2.7, k2: 3.5, a: 0.75, a2: 0.95, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
     /** «×3» strikes on it; then coins are thrown up from both ends of the podium, twice */
     slam: { streaks: 18, press: 30 }, wells: { at: [0.42, 0.8], x: 430, y: 470, coins: 12, streaks: 6 },
     rain: { every: 0.12, s: 3.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },

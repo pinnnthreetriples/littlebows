@@ -223,16 +223,16 @@ export const reelsLook = {
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
     take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.6, lagS: 0.12, wait: 0.74 },
     /** the empty chests go before the bought videos have met */
-    gone: { at: 0.3, s: 0.32, lag: 0.07 },
+    gone: { at: 0.3, s: 0.32, lag: 0.07, fade: 0.16 },
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
       gap: 34, y: 480, foot: 430, word: 1.35, tint: 0xffa63a, wheel: 0x40347c, signS: 0.16, sayS: 0.3, ready: 0.75,
       pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.35, popS: 0.4 },
       purse: { most: 6, x: 0, k: 1.5, room: 740 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.44, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
-      prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 215, y: 205, k: 1.12, step: 158, shade: 4.4, at: 0.3, inS: 0.16, from: 2, squash: 0.86, restS: 0.6 },
-      rays: { inS: 0.7, from: 0.2 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
-      flash: { from: 5.5, k: 16, s: 0.45, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
+      prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 215, y: 205, k: 1.12, step: 158, shade: 4.4, at: 0.3, inS: 0.16, from: 1.65, squash: 0.86, restS: 0.6 },
+      rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
+      flash: { from: 8, k: 19, s: 0.6, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
     },
     /** the sign that covers the arch's word, in the pixels of its drawing: where it stands in the arch, the glass and what is written on it, its
      *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */

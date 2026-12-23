@@ -338,7 +338,7 @@ export class Show extends Container {
     }
     const fly = clamp01((b - Q.hold - Q.windS / 2) / Q.flyS);
     this.prize(side, b, fly, x0, y0);
-    kit.light(1 - Math.pow(fly, V.rush), N.gold, x0, y0, 1);
+    kit.light(1 - smooth(0, Q.lightOut, fly), N.gold, x0, y0, 1);
     kit.dark(b > Q.hold ? 0 : V.veil.a);
     if (this.at(Q.at + Q.hold + Q.windS / 2 + Q.flyS)) kit.land(side < 0 ? "keep" : "sell");
     this.revive(b - Q.hold - Q.windS / 2 - Q.flyS);

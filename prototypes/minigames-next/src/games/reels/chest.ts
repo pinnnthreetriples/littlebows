@@ -150,7 +150,7 @@ export class Chest extends Container {
   go(wait: number): boolean {
     const { body, acts: A } = this, was = body.alpha > 0;
     this.away = true;
-    for (const p of this.children) if (p !== this.card) A.to(p, { alpha: 0, duration: G.s / 3, delay: wait + (G.s * 2) / 3, overwrite: "auto" });
+    for (const p of this.children) if (p !== this.card) A.to(p, { alpha: 0, duration: G.s * G.fade, delay: wait + G.s * (1 - G.fade), overwrite: "auto" });
     A.to(body.scale, { x: 0, y: 0, duration: G.s, delay: wait, ease: ease.windup, overwrite: true });
     return was;
   }

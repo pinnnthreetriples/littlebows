@@ -74,7 +74,7 @@ export class Bought extends Container {
     this.halo = spr("rl_glow", 0, 0, B.halo.k);
     this.halo.tint = B.halo.tint;
     this.halo.alpha = B.halo.a;
-    this.star.tint = J.warm;
+    this.star.tint = Y.rays.tint;
     this.fan.tint = J.gold;
     this.rays.addChild(this.halo, this.fan, this.star);
     for (const s of this.rays.children) s.blendMode = "add";
@@ -221,7 +221,7 @@ export class Bought extends Container {
     const R = Y.rays, K = Y.hoops, { star, fan, hoop } = this, u = (this.since += dt) / K.s;
     star.rotation += dt * R.turn;
     fan.rotation += dt * R.turn2;
-    star.scale.set(R.k * (1 + R.breath * Math.sin(this.t * R.hz)));
+    star.scale.set(R.k * (1 + R.pop * Math.exp(-this.since * R.popOut)) * (1 + R.breath * Math.sin(this.t * R.hz)));
     fan.scale.set(R.k2 * (1 - R.breath * Math.sin(this.t * R.hz)));
     star.alpha = R.a2;
     fan.alpha = R.a;
