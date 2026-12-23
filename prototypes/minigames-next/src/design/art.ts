@@ -10,6 +10,8 @@ export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: bool
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
 const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle, max, atlas: false });
+/** the drums of the reels: a sheet of their own */
+const DRUMS = { sheet: "drums" };
 /** the discount's stage: a sheet of its own, so that the reels stay on one page */
 const STAGED = { sheet: "sale" };
 /** the rare video of «Барабаны»: its film, window, clapper and key on a sheet of their own */
@@ -294,16 +296,16 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // ---- «Барабаны» (scenes/reels.ts): the arch with the counter, the console, the eight symbols (`_b`: smeared, for the reels at speed), the
   // nightingale in parts, the velvet and the pieces of a preview. How big each stands on the 1170-wide stage: design/parts/reels.ts `size`.
   // Loaded on the way in, taken off on the way out; not in the start's list of pictures (tools/asset-list.ts LAZY) ----
-  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_dw: a("rl_dw.png", "reels", 518), rl_paper: a("rl_paper.png", "reels", 88),
+  rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_dw: a("rl_dw.png", "reels", 518),
   rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
   rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 55), rl_plate: a("rl_plate.png", "reels", 65),
   rl_star: a("rl_star.png", "reels", 43), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
   rl_btn_fast: a("rl_btn_fast.png", "reels", 74), rl_btn_auto: a("rl_btn_auto.png", "reels", 62), rl_i_minus: a("rl_i_minus.png", "reels", 23), rl_i_plus: a("rl_i_plus.png", "reels", 22),
   rl_i_fast: a("rl_i_fast.png", "reels", 27), rl_i_auto: a("rl_i_auto.png", "reels", 32), rl_dl: a("rl_dl.png", "reels", 216),
-  rl_s_bird: a("rl_s_bird.png", "reels", 202), rl_s_bird_b: a("rl_s_bird_b.png", "reels", 140), rl_s_seven: a("rl_s_seven.png", "reels", 123), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 98),
-  rl_s_fan: a("rl_s_fan.png", "reels", 122), rl_s_fan_b: a("rl_s_fan_b.png", "reels", 96), rl_s_gram: a("rl_s_gram.png", "reels", 130), rl_s_gram_b: a("rl_s_gram_b.png", "reels", 102),
-  rl_s_horse: a("rl_s_horse.png", "reels", 143), rl_s_horse_b: a("rl_s_horse_b.png", "reels", 110), rl_s_key: a("rl_s_key.png", "reels", 127), rl_s_key_b: a("rl_s_key_b.png", "reels", 101),
-  rl_s_rose: a("rl_s_rose.png", "reels", 168), rl_s_rose_b: a("rl_s_rose_b.png", "reels", 124), rl_s_masks: a("rl_s_masks.png", "reels", 123), rl_s_masks_b: a("rl_s_masks_b.png", "reels", 94),
+  rl_s_bird: a("rl_s_bird.png", "reels", 202), rl_s_bird_b: a("rl_s_bird_b.png", "reels", 140), rl_s_seven: a("rl_s_seven.png", "reels", 150), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 98),
+  rl_s_fan: a("rl_s_fan.png", "reels", 150), rl_s_fan_b: a("rl_s_fan_b.png", "reels", 96), rl_s_gram: a("rl_s_gram.png", "reels", 160), rl_s_gram_b: a("rl_s_gram_b.png", "reels", 102),
+  rl_s_horse: a("rl_s_horse.png", "reels", 170), rl_s_horse_b: a("rl_s_horse_b.png", "reels", 110), rl_s_key: a("rl_s_key.png", "reels", 155), rl_s_key_b: a("rl_s_key_b.png", "reels", 101),
+  rl_s_rose: a("rl_s_rose.png", "reels", 196), rl_s_rose_b: a("rl_s_rose_b.png", "reels", 124), rl_s_masks: a("rl_s_masks.png", "reels", 150), rl_s_masks_b: a("rl_s_masks_b.png", "reels", 94),
   rl_tail: a("rl_tail.png", "reels", 89), rl_leg_b: a("rl_leg_b.png", "reels", 68), rl_leg_f: a("rl_leg_f.png", "reels", 73), rl_wkey: a("rl_wkey.png", "reels", 74),
   rl_body: a("rl_body.png", "reels", 146), rl_gear_g: a("rl_gear_g.png", "reels", 44), rl_gear_c: a("rl_gear_c.png", "reels", 19), rl_wing: a("rl_wing.png", "reels", 86),
   rl_head: a("rl_head.png", "reels", 65), rl_beak_l: a("rl_beak_l.png", "reels", 33), rl_beak_u: a("rl_beak_u.png", "reels", 32),
@@ -315,6 +317,13 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, STAGED), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_video: a("ic_video.png", "reels", 190, STAGED), // the big one of the bought videos
+  // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own
+  rl_dr_v: a("rl_dr_v.png", "reels", 180, DRUMS), rl_dr_i: a("rl_dr_i.png", "reels", 180, DRUMS), rl_paper_v: a("rl_paper_v.png", "reels", 60, DRUMS), rl_paper_i: a("rl_paper_i.png", "reels", 60, DRUMS),
+  rl_row_v: a("rl_row_v.png", "reels", 130, DRUMS), rl_row_i: a("rl_row_i.png", "reels", 130, DRUMS), rl_crest: a("rl_crest.png", "reels", 84, DRUMS),
+  rl_twinkle: a("rl_twinkle.png", "reels", 60, DRUMS), rl_haze: a("rl_haze.png", "reels", 110, DRUMS),
+  rl_sh_bird: a("rl_sh_bird.png", "reels", 40, DRUMS),  rl_sh_seven: a("rl_sh_seven.png", "reels", 40, DRUMS),  rl_sh_fan: a("rl_sh_fan.png", "reels", 40, DRUMS),
+  rl_sh_gram: a("rl_sh_gram.png", "reels", 40, DRUMS),  rl_sh_horse: a("rl_sh_horse.png", "reels", 40, DRUMS),  rl_sh_key: a("rl_sh_key.png", "reels", 40, DRUMS),
+  rl_sh_rose: a("rl_sh_rose.png", "reels", 40, DRUMS),  rl_sh_masks: a("rl_sh_masks.png", "reels", 40, DRUMS),
   rl_beam: a("boot_beam.webp", "reels", 128),
   rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 135, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),

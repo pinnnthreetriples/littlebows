@@ -344,6 +344,11 @@ export class Wind {
     }
     if (still) this.over();
   }
+  /** the gear ring turns by itself while nothing winds it */
+  creep(by: number): void {
+    this.gear += by;
+    this.h.desk.ring.rotation += by;
+  }
   /** the gear ring follows on a spring: it jumps past its place and back */
   private wheel(dt: number): void {
     const S = W.spring, ring = this.h.desk.ring, h = Math.min(dt, 0.033), off = this.gear - ring.rotation; // not-look: a long frame does not throw the spring

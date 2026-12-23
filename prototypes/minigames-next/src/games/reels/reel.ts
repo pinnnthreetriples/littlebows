@@ -1,25 +1,25 @@
-// One reel: a drum with a strip of symbols on six pooled cells, the silk between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
+// One reel: a drum with a strip of symbols on six pooled cells, the cloth between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
 // up that throws it past its speed, an even run on smeared pictures, a brake, a blow and the spring it hangs on): a slow frame lands further along
 // the same way, never late, and the speed never jumps but at the blow. The last reel of a wait creeps to its place instead (`creep`).
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
+import { fieldLook } from "../../design/parts/reelsField";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { clamp01, lerp, outCubic, outQuad, smooth } from "../../fx/curves";
 import type { Bird } from "./bird";
+import { type Drum, seen, turned } from "./field";
 import { part, spr } from "./parts";
+import type { Puppet } from "./puppet";
+import { theme } from "./theme";
 
-const W = reelsLook.win, L = reelsLook.symbol, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
-/** the drum seen from the front: its radius in cells, so that four rows fill the window as they would lying flat */
-const TURN = R.drum.turn, RADIUS = ROWS / 2 / Math.sin((ROWS / 2) * TURN), FRONT = Math.cos(TURN / 2);
-/** `v`: cells from the middle of the window along the strip; how far from the middle it is seen, cells */
-const seen = (v: number): number => RADIUS * Math.sin(Math.max(-R.drum.edge, Math.min(R.drum.edge, v * TURN)));
+const W = reelsLook.win, L = reelsLook.symbol, FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
-const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): ArtName => `rl_s_${s}_b` as ArtName;
+const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): ArtName => `rl_s_${s}_b` as ArtName, thrown = (s: Sym): ArtName => `rl_sh_${s}` as ArtName;
 
 /** One place on a reel: a symbol, its shadow on the paper, a live nightingale when it sings. */
 export class Cell extends Container {
-  readonly shade: Sprite = spr("rl_shade", L.shadeX);
+  readonly shade: Sprite = spr("rl_sh_bird");
   readonly pic: Sprite = spr("rl_s_bird");
   /** the smeared picture: the sharp one gives way to it as the reel gathers speed */
   private readonly smear: Sprite = spr("rl_s_bird_b");
@@ -31,7 +31,7 @@ export class Cell extends Container {
   id: Sym = "bird";
   bird: Bird | null = null;
   private k = 1;
-  private wide = 1;
+  private smearK = 1;
   private size = 0;
   constructor() {
     super({ label: "cell" });
@@ -44,21 +44,39 @@ export class Cell extends Container {
     this.id = id;
     this.size = size;
     const t: Texture = part(art(id)), b = part(smeared(id));
-    this.k = Math.min(L.w / t.width, (size * L.h) / t.height, id === "bird" ? 1 : L.k);
+    this.k = Math.min(FIT[id][0] / t.width, (size * FIT[id][1]) / t.height);
     this.pic.texture = t;
     this.pic.scale.set(this.k);
     this.smear.texture = b;
-    this.wide = (this.k * t.width) / b.width;
-    this.shade.y = t.height * this.k * L.shadeY;
+    this.smearK = (this.k * t.width) / b.width;
+    this.cast();
+  }
+  /** the symbol throws its own outline on the cloth */
+  private cast(): void {
+    const S = theme.cast;
+    this.shade.texture = part(thrown(this.id));
+    this.shade.position.set(S.dx, S.dy);
+    this.shade.scale.set(this.k);
+    this.shade.tint = S.tint;
+    this.shade.alpha = S.a;
+  }
+  /** a round one, under what turns about and stands there as another thing */
+  private spot(): void {
+    const t = this.pic.texture;
+    this.shade.texture = part("rl_shade");
+    this.shade.position.set(L.shadeX, t.height * this.k * L.shadeY);
     this.shade.scale.set((t.width * this.k) / L.shadeW, 0.5);
+    this.shade.tint = 0xffffff; // not-look: no tint
+    this.shade.alpha = 1;
   }
   /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out */
   rush(m: number, long: number): void {
     this.smear.visible = m > 0;
-    this.pic.alpha = this.shade.alpha = 1 - m;
+    this.pic.alpha = 1 - m;
+    this.shade.alpha = theme.cast.a * (1 - m);
     if (m <= 0) return;
     this.smear.alpha = Math.min(1, 2 * m) * (1 - M.smear.thin * m);
-    this.smear.scale.set(this.wide, this.wide * long);
+    this.smear.scale.set(this.smearK, this.smearK * long);
   }
   /** a live nightingale in place of the picture */
   wake(pool: Bird[]): Bird | null {
@@ -73,6 +91,44 @@ export class Cell extends Container {
     this.pic.visible = false;
     return b;
   }
+  /** the picture stirs: `p` stands in for it */
+  stir(p: Puppet): void {
+    this.round.addChild(p);
+    p.tint = this.pic.tint;
+    this.pic.visible = false;
+  }
+  /** it stands still again */
+  sit(p: Puppet): void {
+    this.round.removeChild(p);
+    this.pic.visible = true;
+    this.shade.alpha = theme.cast.a;
+  }
+  /** how much of its outline the picture that stirs still throws */
+  throws(k: number): void {
+    this.shade.alpha = theme.cast.a * k;
+  }
+  /** how much the drum's round leaves of its width and height */
+  get wide(): number {
+    return this.round.scale.x;
+  }
+  get high(): number {
+    return this.round.scale.y;
+  }
+  /** the nightingale has looked round: its picture is back, so that the light finds it */
+  perch(pool: Bird[]): void {
+    if (!this.bird || this.bird.busy) return;
+    this.free(pool);
+    this.pic.visible = true;
+  }
+  private free(pool: Bird[]): void {
+    const b = this.bird;
+    if (!b) return;
+    b.rest();
+    b.visible = false;
+    this.round.removeChild(b);
+    pool.push(b);
+    this.bird = null;
+  }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {
     this.pic.tint = this.prize.tint = tint;
@@ -80,11 +136,12 @@ export class Cell extends Container {
   }
   /** `v`: cells from the middle of the window; the farther from it, the more the drum turns the symbol away */
   bend(v: number): void {
-    const c = Math.cos(Math.min(R.drum.edge, Math.abs(v) * TURN)) / FRONT;
+    const c = turned(v);
     this.round.scale.set(lerp(1, c, R.drum.narrow), c);
   }
   /** the picture it will turn over to */
   back(art: ArtName): void {
+    this.spot();
     this.prize.texture = part(art);
     this.coin = (Math.min(L.w, this.size * L.h) * W.flip.k) / Math.max(this.prize.texture.width, this.prize.texture.height);
   }
@@ -105,15 +162,10 @@ export class Cell extends Container {
   }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
-    if (this.bird) {
-      this.bird.rest();
-      this.bird.visible = false;
-      this.round.removeChild(this.bird);
-      pool.push(this.bird);
-      this.bird = null;
-    }
+    this.free(pool);
     this.pic.visible = this.shade.visible = true;
     this.prize.visible = false;
+    this.cast();
     this.pic.position.set(0);
     this.pic.rotation = 0;
     this.pic.scale.set(this.k);
@@ -148,8 +200,7 @@ export class Reel {
   private target: readonly Sym[] | null = null;
   private top = 0;
   private cell = 1;
-  /** `silks`: the squares of the drum's silk from the bottom up, one more than the cells */
-  constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly silks: readonly Sprite[], private readonly on: { hit: () => void; stand: () => void }) {
+  constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly drum: Drum, private readonly on: { hit: () => void; stand: () => void }) {
     this.write(0, start);
     for (let i = 0; i < CELLS; i++) {
       const c = new Cell();
@@ -166,10 +217,6 @@ export class Reel {
   }
   private more(upTo: number): void {
     while (this.made < upTo) this.tape[++this.made % RING] = any();
-  }
-  /** a square of its silk */
-  get silk(): Texture {
-    return this.silks[0].texture;
   }
   /** `r`: 0 is the top row */
   row(r: number): Cell {
@@ -188,12 +235,7 @@ export class Reel {
   private draw(): void {
     const base = this.phase === "ring" ? this.end : Math.floor(this.pos), f = this.pos - base, S = M.smear;
     const m = smooth(S.from, S.to, this.vel), long = 1 + S.stretch * clamp01((this.vel - S.from) / (S.reach - S.from));
-    for (let i = 0; i < this.silks.length; i++) {
-      const s = this.silks[i], v = ROWS / 2 - i + f, y = seen(v);
-      s.y = this.top + (ROWS / 2 + y) * this.cell;
-      s.height = Math.max(1, (seen(v + 1) - y) * this.cell);
-      s.alpha = lerp(1, R.drum.smear, m);
-    }
+    this.drum.draw(f, this.top, this.cell, m);
     for (let i = 0; i < CELLS; i++) {
       const c = this.cells[i];
       const v = ROWS / 2 - i + f + 0.5;

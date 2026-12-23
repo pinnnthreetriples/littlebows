@@ -183,9 +183,6 @@ export class Desk extends Container {
     this.acts.fromTo(this.flash, { alpha: F.press }, { alpha: 0, duration: F.pressS, overwrite: true });
     this.acts.fromTo(this.arrow, { rotation: 0 }, { rotation: Math.PI * 2, duration: D.arrow.s, ease: ease.inOut, overwrite: "auto" });
   }
-  glint(): void {
-    this.acts.fromTo(this.flash, { alpha: D.flash.idle }, { alpha: 0, duration: D.flash.idleS, overwrite: true });
-  }
   /** the lamps under the emerald: one a spin of the row, they go out one by one */
   row(total: number, lit: number): void {
     const P = D.lamps, rows = total > P.row ? 2 : 1, line = Math.ceil(total / rows);
