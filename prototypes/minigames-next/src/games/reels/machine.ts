@@ -89,6 +89,8 @@ export class Machine {
   private sigh = Infinity;
   private stars = 0;
   private tries = 0;
+  /** a press without tickets: the shop is about to open */
+  private asks: ReturnType<Acts["call"]> | null = null;
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, kept.grid ?? h.start, {
@@ -98,6 +100,7 @@ export class Machine {
       },
       touch: () => {
         const { wind } = this.stage, G = R.console;
+        this.asks?.kill();
         return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
@@ -269,8 +272,10 @@ export class Machine {
     this.wanting();
     haptic("error");
     this.stage.desk.refuse();
-    // the stone shows a ticket with a plus: that is what a press on it gives
-    this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && this.h.shop()));
+    // The stone shows a ticket with a plus: that is what a press on it gives. A finger that drums on would buy in the window that opens
+    // under it: it opens once the finger is still.
+    this.asks?.kill();
+    this.asks = this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && this.h.shop()));
   }
   /** nothing that waits for the finger, and no prize, may begin under a window */
   private async clearView(): Promise<void> {

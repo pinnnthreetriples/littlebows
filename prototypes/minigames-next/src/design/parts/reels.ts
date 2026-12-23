@@ -189,8 +189,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
     count: { most: 4, room: 150, digit: 1.15 },
     /** in its place while the automatic spins run: a small «stop» */
     stop: { side: 76, r: 18, rim: 6 },
-    /** no tickets: one with a small plus, the way to them; a press shakes the stone and opens it so soon after */
-    want: { k: 1.5, x: -8, y: -8, turn: -0.12, plus: { k: 0.62, x: 82, y: 58 }, s: 0.3 },
+    /** no tickets: one with a small plus, the way to them; a press shakes the stone and opens it once the finger has been still so long */
+    want: { k: 1.5, x: -8, y: -8, turn: -0.12, plus: { k: 0.62, x: 82, y: 58 }, s: 0.5 },
     /** a press that is refused: how far the stone shakes, how often */
     nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
     teeth: 30,
