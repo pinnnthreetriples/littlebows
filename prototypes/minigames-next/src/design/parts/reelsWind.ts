@@ -15,8 +15,8 @@ export const windLook = /* @__PURE__ */ skinned({
   dial: {
     /** the dial, across */
     ring: 700,
-    /** it is thrown in from the glass and strikes; it dives into the stone */
-    from: 2.3, inS: 0.17, turnIn: -1.571, slam: -4, outS: 0.33, /** a little up, nearer and turned back first */ liftS: 0.08, lift: 0.05, crouch: -0.26, away: 0.26, spinOut: 6.3, /** drawn out along its way */ long: 0.3,
+    /** it is thrown up out of the stone, faster and faster, and strikes its place; it dives back into the stone */
+    from: 0.16, inS: 0.2, rise: 1.7, turnIn: -2.4, slam: 5, outS: 0.33, /** a little up, nearer and turned back first */ liftS: 0.08, lift: 0.05, crouch: -0.26, away: 0.26, spinOut: 6.3, /** drawn out along its way */ long: 0.3,
     /** the whole of it is squeezed by a tap: the speed its size takes, the spring; how much bigger it is wound; how far it gives to the finger; strained it trembles, all as one */
     push: -6, spring: { stiff: 2900, damp: 46 }, swell: 0.02, lean: 0.012, tremble: 2, trembleHz: 71,
     /** breath: drawn in */ breath: { k: 0.8 },
@@ -52,6 +52,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** it bursts: the flash over the field, one hoop, what flies; `lock`: the key falls in (the sparks) and is turned to its end (the hoop) */
   blast: { flash: 0.8, flashS: 0.12, flashK: 24, burst: 0.9, hoop: 6.5, quick: 5, soft: 0.2, streaks: 30, jolt: 9, lock: { burst: 0, hoop: 5.4, streaks: 14, quick: 3, soft: 0 } },
   rays: { k: 3, a: 0.12, /** the climax */ peak: 0.3, turn: 0.5, inS: 0.16, tint: 0xffb040, back: 0xffdc9c },
+  /** the stone as it is thrown out of it */ rise: { burst: 0.7, quick: 3, soft: 0.5 },
   /** the stone it dives into; `weak`: not wound to the top */ dive: { burst: 1.7, hoop: 4.2, streaks: 18, quick: 2.4, soft: 0.6, bow: 75, turn: Math.PI * 2 / 3, weak: { burst: 0.8, hoop: 0, streaks: 6, quick: 2.4, soft: 0.5 } },
 
   /** the words, always under the clockwork (from its middle, in its own units): how wide, how big at most, how they are popped */

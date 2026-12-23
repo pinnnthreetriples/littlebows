@@ -75,6 +75,8 @@ export class WindFx {
   private eyeV = 0;
   private away = false;
   private leaving = false;
+  /** it is to say what to do as soon as it stands */
+  private asks = false;
   private clock = 0;
 
   constructor(private readonly h: FxHost, texts: Container) {
@@ -153,13 +155,22 @@ export class WindFx {
   /** a new spin: nothing of the last one is left */
   fresh(): void {
     this.mood = "wind";
-    this.leaving = this.full = false;
+    this.leaving = this.full = this.asks = false;
   }
   /** the clockwork comes; `hint`: it says what to do, and the glove shows it */
   open(hint: boolean): void {
     if (this.leaving) return;
+    if (!this.dial.on) {
+      const S = L.rise;
+      this.blows.hit(this.gemX, this.gemY, S.burst, 0, S.quick, S.soft);
+      this.punch = 0;
+    }
     this.dial.open();
-    if (!hint) return;
+    this.asks = hint;
+  }
+  /** what to do is said and shown once the clockwork stands: they never cross its way up */
+  private ask(): void {
+    this.asks = false;
     this.words.say("hint");
     this.hand.show();
   }
@@ -176,6 +187,7 @@ export class WindFx {
   }
   /** a tap that counts: the console's stone is punched */
   wound(): void {
+    this.asks = false;
     this.hand.hide();
     this.punch = 0;
   }
@@ -287,6 +299,7 @@ export class WindFx {
   /** the clockwork has struck its place */
   private struck(): void {
     if (this.leaving) return;
+    if (this.asks) this.ask();
     this.shed();
     this.h.shake(W.tap.y, W.tap.s);
   }
