@@ -509,13 +509,30 @@ export async function resync(): Promise<boolean> {
 }
 
 /** Re-reads the wallet until `changed` (the server settles a payment late): 8 times over ~15 s (old watchBalance). */
-export async function watchWallet(changed: () => boolean): Promise<boolean> {
-  for (let i = 0; i < 8; i++) {
-    await new Promise<void>((r) => setTimeout(r, i ? 2000 : 800));
-    await refresh().catch(() => undefined);
-    if (changed()) return true;
-  }
-  return false;
+export function watchWallet(changed: () => boolean): Promise<boolean> {
+  const run = async (): Promise<boolean> => {
+    for (let i = 0; i < 8; i++) {
+      await new Promise<void>((r) => setTimeout(r, i ? 2000 : 800));
+      await refresh().catch(() => undefined);
+      if (changed()) return true;
+    }
+    return false;
+  };
+  const mine = run().finally(() => void (watching === mine && (watching = null)));
+  return (watching = mine);
+}
+let watching: Promise<boolean> | null = null;
+/** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
+ * gone, so the payment's watch is waited for. */
+export async function starsCome(need: number): Promise<boolean> {
+  if (wallet.stars < need) await watching;
+  return wallet.stars >= need;
+}
+
+/** The server refused a purchase for want of `need` stars: when the page counted enough (they were spent on another device),
+ * the wallet is read again. Else the purchase would be asked again after the top-up sheet, and refused, without end. */
+export async function recount(need: number): Promise<void> {
+  if (wallet.stars >= need) await refresh().catch(() => undefined);
 }
 
 /** Back from the background, back on the home, or every 45 s there: the confirmed numbers are read again (another

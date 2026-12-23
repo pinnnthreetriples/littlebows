@@ -15,7 +15,7 @@ import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
 import { ApiError, isRetryable, type ChestAnswer, type Chests } from "../../services/api";
-import { chooseChests, getWallet, onWallet } from "../../services/game";
+import { chooseChests, getWallet, onWallet, recount, starsCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
@@ -91,7 +91,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     run(() => void (entrance = enter({ scenery, rays, title, row, hint, bar: btn.bar, rk: lay.rk, hintY: lay.hintY }, run, sways)));
 
     // ---- the choice ----
-    let busy = false, decided = false, wantAll = false, last: ChestAnswer | null = null;
+    let busy = false, decided = false, wantAll = false, coming = false, last: ChestAnswer | null = null;
     // until the choice is made the chests only wait (loops and tweens; an opening chest moves by its own clock)
     const stopWaiting = setWaiting(() => !decided && fx.count === 0);
     const offWallet = onWallet((w) => {
@@ -113,22 +113,39 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     });
 
     async function act(action: Action, chest: number | null): Promise<void> {
-      if (busy || decided) return;
+      if (busy || decided || closed || (coming && action === "all")) return;
       busy = true;
+      let mine = true;
       haptic("press");
       try {
         // the pieces are waited for while the server answers (at most a moment more): without them the chest would open
         // with no preview and no «ЗАБРАТЬ ВСЕ»
         const [r] = await Promise.all([chooseChests(action, chest), peek?.settled()]);
+        // gone Back before the answer: the choice stands on the server, there is nothing left to show it on
+        if (closed) return;
         last = r;
         decided = true;
         run(() => reveal(r));
       } catch (e) {
+        if (closed) return;
         if (e instanceof ApiError && e.code === "no_stars") {
-          wantAll = true;
-          busy = false;
-          await openTopup(info.price);
-          if (getWallet().stars >= info.price && !decided) void act("all", null);
+          await recount(info.price);
+          if (closed) return;
+          // from here `busy` is the next choice's: this one does not let it go below
+          wantAll = busy = mine = false;
+          const paid = await openTopup(info.price);
+          if (closed) return;
+          if (paid === "stars") {
+            // the paid stars are on their way: «ОТКРЫТЬ ВСЕ» waits with them (dim, no second payment), the rest can be chosen
+            coming = true;
+            btn.all.setOff(true);
+            await starsCome(info.price);
+            coming = false;
+            if (closed) return;
+            btn.all.setOff(false);
+          }
+          wantAll = paid !== null;
+          if (wantAll && getWallet().stars >= info.price) void act("all", null);
           return;
         }
         noticeError(e);
@@ -138,7 +155,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
           run(() => exits(false));
         }
       } finally {
-        busy = false;
+        if (mine) busy = false;
       }
     }
 
@@ -225,16 +242,29 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
       haptic("press");
       try {
         const r = await chooseChests("rest", null);
+        if (closed) return;
         restState = r.rest ?? "gone";
         if (restState === "taken") run(() => takeShow());
         else run(() => restGone());
       } catch (e) {
-        taking = false;
+        if (closed) return;
         if (e instanceof ApiError && e.code === "no_stars") {
-          await openTopup(info.price);
-          if (getWallet().stars >= info.price) void takeRest();
+          await recount(info.price);
+          if (closed) return;
+          const paid = await openTopup(info.price);
+          if (closed) return;
+          if (paid !== "stars") return void (taking = false);
+          // the paid stars are on their way: a second tap waits with them (the button is dim)
+          const pay = offered?.all;
+          pay?.setOff(true);
+          const come = await starsCome(info.price);
+          taking = false;
+          if (closed) return;
+          pay?.setOff(false);
+          if (come) void takeRest();
           return;
         }
+        taking = false;
         noticeError(e);
       }
     }
