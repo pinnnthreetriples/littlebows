@@ -16,6 +16,13 @@ const shade = (): Texture => bake("rl:bigShade", Q.size, Q.size, (c) => {
   for (const [o, color] of Q.stops) g.addColorStop(o, color);
   c.fillStyle = g;
   c.fillRect(0, 0, Q.size, Q.size);
+  // its two sides go clear: on a wide screen the hall is seen beside it
+  c.globalCompositeOperation = "destination-out";
+  const m = c.createLinearGradient(0, 0, Q.size, 0);
+  for (const [o, color] of Q.melt) m.addColorStop(o, color);
+  c.fillStyle = m;
+  c.fillRect(0, 0, Q.size, Q.size);
+  c.globalCompositeOperation = "source-over";
 }, 1); // not-look: a unit left off the picture's clear edge
 
 export class Light {

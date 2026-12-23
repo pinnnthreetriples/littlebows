@@ -227,6 +227,8 @@ def cloth():
     v = violet(a)
     l = light(a)
     put(a, v, ramp(np.clip(l * 1.75 + 0.03, 0, 1), CLOTH))
+    # past the phone's width it melts into the hall
+    a[..., 3] *= np.interp(np.arange(a.shape[1]), [528, 592], [1, 0])[None, :]
     save(np.asarray(Image.fromarray(np.uint8(np.clip(a, 0, 255))).resize((300, 600), Image.LANCZOS)).astype(float), "rl_bw_cloth")
 
 

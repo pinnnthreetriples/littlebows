@@ -45,7 +45,7 @@ export const bigLook = {
   suck: { far: 0.94, whirl: 1.1, late: 0.3, pow: 1.6, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, /** before the last title they go out short of the sum */ short: 0.5, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
   velvet: { lag: 0.34, inS: 0.26, outS: 0.3, leastS: 0.14, tints: [0xc49a6c, 0xcea06c, 0xe0ac70], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
-  shade: { stops: [[0, "rgba(38,16,3,0)"], [0.35, "rgba(38,16,3,.1)"], [0.7, "rgba(28,11,2,.6)"], [1, "rgba(16,6,1,.94)"]] as Stops, size: 128, wide: 1.25, tall: 1.2 },
+  shade: { stops: [[0, "rgba(38,16,3,0)"], [0.35, "rgba(38,16,3,.1)"], [0.7, "rgba(28,11,2,.6)"], [1, "rgba(16,6,1,.94)"]] as Stops, size: 128, wide: 1.25, tall: 1.2, /** past the phone's width it melts into the hall: what is taken off it, from side to side */ melt: [[0, "rgba(0,0,0,1)"], [0.1, "rgba(0,0,0,0)"], [0.9, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,1)"]] as Stops },
   /** the light behind it all: a warm dark, so that the gold on it is read; rays that turn against each other,
    *  a burst at their heart, a glow that breathes; one number a step of the sum */
   light: {
