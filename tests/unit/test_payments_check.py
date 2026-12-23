@@ -30,7 +30,7 @@ async def test_a_lost_payment_is_told_once(shop: Shop) -> None:
     await shop.check()
     [message] = shop.told
     assert "расхождений — 1." in message
-    assert f"160 ⭐ 25.12.2026 05:00, счёт inv-7, покупатель id {PAYER}, платёж lost" in message
+    assert f"160 ⭐ 25.12.2026 10:00, счёт inv-7, покупатель id {PAYER}, платёж lost" in message
     assert "known" not in message and STARS_TOKEN not in message
     await shop.check(DAY)
     await shop.check(DAY)
@@ -165,7 +165,7 @@ async def test_a_message_that_did_not_go_is_sent_later(
 
 
 async def test_it_runs_once_a_day_from_its_hour(shop: Shop) -> None:
-    shop.now = MORNING - 2 * HOUR  # 04:00 of the shop
+    shop.now = MORNING - 2 * HOUR  # 09:00 of the shop
     await shop.check()
     assert shop.telegram.asked == []
     await shop.check(HOUR)

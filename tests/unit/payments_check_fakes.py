@@ -21,7 +21,7 @@ from tests.unit.stars_fakes import CONFIG, PAYER, recording_bot, sent
 
 STARS_TOKEN = "2:stars"  # noqa: S105 - a fake test token
 STARS_CONFIG = CONFIG.model_copy(update={"stars_bot_token": SecretStr(STARS_TOKEN)})
-MORNING = datetime(2026, 12, 25, 3, 0)  # UTC, 06:00 of the shop
+MORNING = datetime(2026, 12, 25, 8, 0)  # UTC, 11:00 of the shop
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
 

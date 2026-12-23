@@ -1,22 +1,16 @@
 """The daily comparison of the players' star balances with their ledger."""
 
-from datetime import timedelta
-
 import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
-from shop_bot.db.models.web_chat import WebGuest
 from shop_bot.repos.uow import Uow
 from shop_bot.services import payments_check, web_guests
-from shop_bot.services.payments_check import STARS_MOVE_SINCE
 from shop_bot.services.web_guests import Merged
 from tests.unit.payments_check_fakes import DAY, STARS_TOKEN, Shop
 from tests.unit.stars_fakes import OWNER, PAYER
-
-GUEST = 10**15
 
 
 @pytest.fixture
@@ -34,10 +28,13 @@ async def test_a_balance_off_by_one_star_is_told_once(shop: Shop) -> None:
     await shop.add(
         User(id=OWNER, game_stars=99),
         User(id=PAYER, game_stars=30),
-        User(id=3),
+        User(id=3),  # never had a star
+        User(id=4),  # had some and spent them all
         StarMove(user_id=OWNER, amount=150, kind="topup"),
         StarMove(user_id=OWNER, amount=-50, kind="spin"),
         StarMove(user_id=PAYER, amount=30, kind="win"),
+        StarMove(user_id=4, amount=25, kind="topup"),
+        StarMove(user_id=4, amount=-25, kind="spin"),
     )
     await shop.check()
     [message] = shop.told
@@ -81,32 +78,6 @@ async def test_a_merged_guest_is_not_told(shop: Shop) -> None:
         await uow.commit()
     await shop.check()
     assert shop.told == []
-
-
-async def test_a_guest_merged_before_the_stars_moved_is_known(shop: Shop) -> None:
-    """The ledger came and the stars did not: only what happens after that is told."""
-    before = STARS_MOVE_SINCE - timedelta(days=2)
-    await shop.add(
-        User(id=OWNER, game_stars=0),
-        StarMove(user_id=OWNER, amount=40, kind="win"),
-        WebGuest(id=GUEST, merged_into=OWNER, created_at=before, merged_at=before),
-    )
-    await shop.check()
-    await shop.check(DAY)
-    assert shop.told == []
-    await _balance(shop, 1)
-    await shop.check(DAY)
-    assert len(shop.told) == 1 and "на счёте 1 ⭐, по истории 40 ⭐" in shop.told[0]
-
-
-async def test_a_later_merge_excuses_nothing(shop: Shop) -> None:
-    await shop.add(
-        User(id=OWNER, game_stars=0),
-        StarMove(user_id=OWNER, amount=40, kind="win"),
-        WebGuest(id=GUEST, merged_into=OWNER, merged_at=STARS_MOVE_SINCE, created_at=STARS_MOVE_SINCE),
-    )  # fmt: skip
-    await shop.check()
-    assert len(shop.told) == 1
 
 
 @pytest.mark.parametrize("raw", ["broken", "[]", '{"day": "2026-12-25"}', "null"])

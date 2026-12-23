@@ -33,7 +33,7 @@ from shop_bot.services.stars_pool import HOLD, load
 
 logger = logging.getLogger(__name__)
 KEY = "payments_check"  # JSON: the day it last worked, its last try, what the admins were told
-HOUR = 5  # shop time
+HOUR = 10  # shop time: the alert comes with a sound, so not while the owner sleeps
 RETRY = timedelta(hours=1)
 # How far back it looks: as long as a full bot rests in the pool, so a bot that may take payments
 # again has none left to look at, and an outage of days is still covered.
@@ -45,9 +45,6 @@ PAGE = 100  # the most Telegram gives at once
 ANSWER_SECONDS = 10  # for one page
 BOT_SECONDS = 30  # for the whole list of one bot: the other steps of the job wait for it
 SHOWN = 10
-# Until this day (UTC) a guest who moved into a Telegram account brought the ledger but not the
-# stars: the difference is known and is not told, a change of it is.
-STARS_MOVE_SINCE = datetime(2026, 12, 21)
 INVOICE = "invoice_payment"  # the kind of transaction of a paid invoice
 STARTED = time.monotonic()
 _Deal = tuple[StarTransaction, TransactionPartnerUser]
@@ -78,7 +75,6 @@ class Problem:
     key: str
     line: str
     mark: str = ""  # told again when it changes
-    known: bool = False  # an old difference: remembered without telling
 
 
 async def check_payments(uow: Uow, bot: Bot, config: Settings) -> None:
@@ -97,8 +93,7 @@ async def check_payments(uow: Uow, bot: Bot, config: Settings) -> None:
     problems = await _payments(uow, config, seen, now - SETTLES) + await _balances(uow)
     await uow.commit()
     new = [p for p in problems if state.told.get(p.key) != p.mark]
-    shown = [p for p in new if not p.known or p.key in state.told]
-    if shown and not await to_admins(uow, bot, config, _text(shown)):
+    if new and not await to_admins(uow, bot, config, _text(new)):
         return
     if None not in lists:
         # What is gone may be forgotten, but only when every bot was heard.
@@ -106,8 +101,7 @@ async def check_payments(uow: Uow, bot: Bot, config: Settings) -> None:
         state.told = {key: value for key, value in state.told.items() if key in found}
         state.day = day_of(local)
     # What did not fit into the message is told next time.
-    hidden = {p.key for p in shown[SHOWN:]}
-    state.told |= {p.key: p.mark for p in new if p.key not in hidden}
+    state.told |= {p.key: p.mark for p in new[:SHOWN]}
     await state.save(uow)
 
 
@@ -202,9 +196,8 @@ async def _balances(uow: Uow) -> list[Problem]:
             f"balance:{user_id}",
             f"Баланс игрока id {user_id}: на счёте {stars} ⭐, по истории {ledger} ⭐",
             mark=str(stars - ledger),
-            known=old,
         )
-        for user_id, stars, ledger, old in await uow.wallet.off_ledger(STARS_MOVE_SINCE)
+        for user_id, stars, ledger in await uow.wallet.off_ledger()
     ]
 
 
