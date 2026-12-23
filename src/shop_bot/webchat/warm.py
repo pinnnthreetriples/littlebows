@@ -91,8 +91,8 @@ async def _draw(asks: list[tuple[str, Callable[[], Awaitable[Path]]]]) -> int:
                 continue
             await ask()
             drawn += 1
-        except Missing:
-            pass
+        except Missing as error:  # most often Telegram has no animation of it
+            logger.debug("Web chat emoji %s skipped: %s", name, error)
         # Telegram is down or slow: nothing to report
         except (TelegramAPIError, ClientError, TimeoutError) as error:
             logger.info("Web chat emoji %s not drawn ahead: %s", name, error)
