@@ -98,13 +98,13 @@ export class Light {
     this.rays.addChild(this.gem);
     this.hide();
   }
-  place(tall: number): void {
-    const h = tall + 2 * V.over;
+  place(tall: number, wide: number): void {
+    const h = tall + 2 * V.over, x = wide > V.wide ? V.side : V.x;
     this.edge.setSize(W * Q.wide, h * Q.tall);
     this.folds.forEach((s, i) => {
       s.setSize(V.w, h);
       s.scale.x *= i ? 1 : -1;
-      s.x = (i ? 1 : -1) * (V.w / 2 + V.x);
+      s.x = (i ? 1 : -1) * (V.w / 2 + x);
     });
   }
   hide(): void {

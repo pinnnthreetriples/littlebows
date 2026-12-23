@@ -119,7 +119,8 @@ export class Big extends Container {
       },
     ];
   }
-  place(top: number, bottom: number): void {
+  /** `wide`: the screen's width */
+  place(top: number, bottom: number, wide: number = W): void {
     const tall = bottom - top;
     this.position.set(W / 2, (top + bottom) / 2);
     this.over.position.copyFrom(this.position);
@@ -129,7 +130,7 @@ export class Big extends Container {
     this.fit = Math.min(1, tall / B.fit.tall);
     this.sum.air = this.air = clamp01((tall - B.fit.tall) / B.fit.more);
     this.titles.forEach((words, i) => words.forEach((w) => void (w.lift = this.air * B.fit.title[i])));
-    this.light.place(tall);
+    this.light.place(tall, wide);
     this.coins.half = tall / 2;
   }
   /** where the sum is at its end: in the counter; the stage's units */
@@ -180,10 +181,8 @@ export class Big extends Container {
     this.brisk = K.brisk;
     return true;
   }
-  /** nothing of it is left over the next spin; it goes with its line in machine.ts */
-  rest(): void {}
   /** resolves when the reels are back in their places */
-  away(_won?: readonly Cell[]): Promise<void> {
+  away(): Promise<void> {
     return this.act === "none" ? Promise.resolve() : new Promise((done) => (this.done = done));
   }
   private go(act: Act): void {
