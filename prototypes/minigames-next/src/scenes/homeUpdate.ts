@@ -19,16 +19,16 @@ const BACK_MS = 5_000;
 /** The home rests with nothing over it: the page may start over now, if there is what for. `cameBack`: when the page last came back from
  *  the background (the page's clock). */
 export function startOver(cameBack: number): void {
-  if (document.hidden || isSleeping() || touching()) return;
-  // the owner's practice and its made-up player live on this page alone
-  if (downShown() || inPractice() || unsettled() || writesOnWay()) return;
-  // the edited wheel does not wait for half a minute without a touch: the old one would be spun meanwhile
+  if (document.hidden || isSleeping() || touching() || downShown() || unsettled() || writesOnWay()) return;
+  // the edited wheel does not wait for half a minute without a touch (the old one would be spun meanwhile), nor for the end of the
+  // owner's practice: that goes on after the start (its switch is kept on the device), and he wants the wheel he has just edited in it
   if (wheelChanged()) reloadOnce();
   else takeBuild(cameBack);
 }
 
 function takeBuild(cameBack: number): void {
   const own = ownBuild(), served = servedBuild(), now = performance.now(), back = now - cameBack;
-  if (!own || !served || served === own || now < OPENED_MS) return;
+  // a new build is no reason to take the made-up player of the owner's practice away: he lives on this page alone
+  if (!own || !served || served === own || now < OPENED_MS || inPractice()) return;
   if (quietFor(back < BACK_MS ? back : STILL_MS)) reloadFor(served);
 }

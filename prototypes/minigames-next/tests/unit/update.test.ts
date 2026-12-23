@@ -43,6 +43,7 @@ describe("when a new build is taken", () => {
     ["a server that names none", { served: "" }],
     ["a page that does not know its own (the demo, the lab)", { own: "" }],
     ["touched less than half a minute ago", { still: 29_000 }],
+    ["the owner's practice", { practice: true }],
   ])("not: %s; the edited wheel does not ask for that", (_, x) => {
     Object.assign(is, x);
     expect(taken()).toBe(false);
@@ -52,7 +53,6 @@ describe("when a new build is taken", () => {
     ["a finger that lies still", { touching: true }],
     ["the loop asleep (Telegram's «deactivated»)", { asleep: true }],
     ["the screen of a failure", { down: true }],
-    ["the owner's practice", { practice: true }],
     ["a request without its answer, a payment on its way, a gift to show", { unsettled: true }],
     ["a change on its way to the server", { writes: true }],
   ])("not, and not for the edited wheel: %s", (_, x) => {
