@@ -35,8 +35,8 @@ export const windLook = /* @__PURE__ */ skinned({
     n: 22, far: [640, 1080] as Pair, near: 380, s: [0.5, 0.3] as Pair, curl: 0.5, long: [0.5, 0.95] as Pair, wide: [0.16, 0.3] as Pair, a: [0.3, 0.6] as Pair,
     out: { from: 300, to: 1250, s: [0.26, 0.46] as Pair, long: [0.9, 1.8] as Pair, wide: [0.2, 0.42] as Pair }, /** they go out so near the arch and the console, the stage's sides */ edge: 130, side: 50, tints: [0xffd070, 0xffb84a, 0xfff3d2],
   },
-  /** under the finger: a small burst, soon out; `soft`: how much of its own light it has */
-  touch: { burst: 0.25, calm: 0.2, quick: 3, soft: 0.4 },
+  /** under the finger: a small burst, soon out, and a ring that runs out from under it; `soft`: how much of its own light it has. The last tap jams it: all of it is jolted once, then it is still */
+  touch: { burst: 0.25, calm: 0.2, hoop: 0.8, quick: 3, soft: 0.4, last: { burst: 0.5, hoop: 1.1, quick: 6, y: 12, s: 0.12, eye: 0.5 } },
   /** a tap: sparks off the teeth under the pawl; embers that rise off it all the time, more as it is wound */
   shed: { arts: ["rl_fm_streak"], n: 2, /** the place round the gear */ at: [-2.5, -2.1] as Pair, v: [700, 1500] as Pair, size: [90, 210] as Pair, life: [0.22, 0.42] as Pair, fade: 5, g: 900, drag: 1.8, r: 232 },
   ember: { every: [0.09, 0.03] as Pair, v: [90, 380] as Pair, up: 240, size: [18, 46] as Pair, life: 0.8, fade: 2.2, drag: 0.8, r: [300, 400] as Pair, sway: 60 },
@@ -59,7 +59,7 @@ export const windLook = /* @__PURE__ */ skinned({
   words: { ink: { stroke: "orange8", under: "orange9" }, y: 640, w: 860, k: 1.8, line: 112, from: 0.6, over: 2.4, inS: 0.12, hop: 0.03, /** as the glove pokes */ poke: 0.07, hopS: 0.12, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: it slams in from the glass */
     peak: { w: 1010, k: 2.7, line: 172, y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, w: 760, k: 1.1, line: 72, at: 1.02 } },
-  /** where the glove touches the gear, from its middle; what each next poke throws on the fire */ glove: { x: 118, y: 40, fire: [0.14, 0.26, 0.42] as readonly number[] },
+  /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.14, 0.26, 0.42] as readonly number[] },
 } as const, home.wind);
 
 // uRing: the radius it stands on, how far it reaches, its power;

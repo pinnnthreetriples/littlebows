@@ -80,6 +80,9 @@ export class WindFx {
   /** how many times the glove has shown it */
   private pokes = 0;
   private clock = 0;
+  /** where the last tap fell */
+  private fingerX = 0;
+  private fingerY = 0;
 
   constructor(private readonly h: FxHost, texts: Container) {
     this.words = new WindWords(texts);
@@ -175,11 +178,14 @@ export class WindFx {
     this.asks = false;
     this.pokes = 0;
     this.words.say("hint");
+    this.hand.turn(false, L.glove.k);
     this.hand.show();
   }
   /** a finger at (x, y) of the stage; `calm`: it winds nothing; `poke`: it is the glove of the hint, which time */
   tap(x: number, y: number, calm: boolean, poke = -1): void {
-    this.blows.hit(x, y, calm ? T.calm : T.burst, 0, T.quick, T.soft);
+    this.fingerX = x;
+    this.fingerY = y;
+    this.blows.hit(x, y, calm ? T.calm : T.burst, T.hoop, T.quick, T.soft);
     if (!this.dial.stands) {
       if (!calm) this.dial.wait();
       return;
@@ -244,11 +250,15 @@ export class WindFx {
     this.blows.hit(this.x, this.y, S.burst, S.hoop, S.quick, S.soft);
     throwLights(this.h.sparks, this.x, this.y, S.streaks);
   }
-  /** wound to the top: it draws breath */
+  /** wound to the top by the last tap: it jams with a jolt and draws breath */
   breath(): void {
+    const E = T.last;
     this.mood = "breath";
-    // nothing burns on over the stillness
+    // nothing burns on over the stillness but the light under the finger, and that not for long
     this.blows.clear();
+    this.blows.hit(this.fingerX, this.fingerY, E.burst, E.hoop, E.quick, T.soft);
+    this.h.shake(E.y, E.s);
+    this.eyeV += E.eye;
     this.words.hush();
     this.hand.hide();
     this.dial.open();

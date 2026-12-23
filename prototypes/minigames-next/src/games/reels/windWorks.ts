@@ -460,6 +460,8 @@ export class Works extends Container {
     const { key } = this;
     this.beat = T.all;
     this.sucked = false;
+    // the ring of lamps is full: all of them leap at once
+    this.popT.fill(0);
     this.owed = 0;
     this.ungap();
     this.pose(false);
