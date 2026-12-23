@@ -12,6 +12,7 @@ export const smooth = (a: number, b: number, v: number): number => {
 };
 export const outCubic = (u: number): number => 1 - Math.pow(1 - clamp01(u), 3);
 export const inCubic = (u: number): number => Math.pow(clamp01(u), 3);
+export const inQuad = (u: number): number => clamp01(u) ** 2;
 export const outQuad = (u: number): number => 1 - (1 - clamp01(u)) ** 2;
 export const outBack = (u: number, c: number = LK.outBack.k1): number => {
   const x = clamp01(u) - 1;

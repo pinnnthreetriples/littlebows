@@ -31,8 +31,8 @@ def save(a, name):
     Image.fromarray(np.uint8(np.clip(a, 0, 255))).save(ART / name, optimize=True)
 
 
-def was(name):
-    raw = subprocess.run(["git", "show", f"{RED}:./{name}"], cwd=ART, check=True, capture_output=True).stdout
+def was(name, at=RED):
+    raw = subprocess.run(["git", "show", f"{at}:./{name}"], cwd=ART, check=True, capture_output=True).stdout
     return np.asarray(Image.open(io.BytesIO(raw)).convert("RGBA")).astype(float)
 
 
@@ -164,11 +164,11 @@ def arrow():
 # ---- the clockwork ----
 def clockwork():
     ivory = ["#8a5a1e", "#d8b878", "#f4e4c0", "#fffaf0", "#ffffff"]
-    gem = Image.open(ART / "rl_gem.png").convert("RGBA")
+    gem = Image.fromarray(np.uint8(was("rl_gem.png", "b66e2cfa9")))  # before its heart was made deeper for the arrow
     # where its stones are: the middle of the box they are looked for in, half that box, how big a stone lies there
     dial, gear = [((380, 40), 30, 24), ((380, 717), 30, 24), ((40, 372), 30, 24), ((722, 372), 30, 24)], [((280, 280), 105, 97)]
     for old, new, places in (("rl_ct_ring.png", "rl_wd_dial.png", dial), ("rl_ct_gear0.png", "rl_wd_gear.png", gear)):
-        a = np.asarray(Image.open(ART / old).convert("RGBA")).astype(float)
+        a = was(old)
         r, g, b = a[..., 0].copy(), a[..., 1].copy(), a[..., 2].copy()
         lum = (0.35 * r + 0.25 * g + 0.4 * b) / 255
         enamel = np.clip((b - g - 14) / 26, 0, 1) * np.clip((b - r * 0.86) / 18, 0, 1)

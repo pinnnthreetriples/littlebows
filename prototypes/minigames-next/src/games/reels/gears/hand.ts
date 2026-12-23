@@ -36,9 +36,9 @@ export class Hand extends Container {
   get shown(): boolean {
     return this.live;
   }
-  /** it comes from the right or, near the right edge, from the left */
-  turn(left: boolean): void {
-    this.scale.x = left ? -1 : 1;
+  /** it comes from the right or, near the right edge, from the left; `k`: how big */
+  turn(left: boolean, k = 1): void {
+    this.scale.set(left ? -k : k, k);
   }
   /** it lies high over the place again: a poke is over */
   get poked(): boolean {

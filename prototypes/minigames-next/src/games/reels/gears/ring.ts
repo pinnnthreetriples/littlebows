@@ -1,9 +1,9 @@
-// The clock of «Лови шестерёнки»: a great painted ring rises behind the gears with a chain of lights on it; a fuse burns round it and puts them
+// The clock of «Лови шестерёнки»: the dial the gears come out of, with a chain of lights on it; a fuse burns round it and puts them
 // out one by one, the seconds stand in its middle. It burns out hotter and quicker; at the end the last light goes with a flash.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { approach, clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
+import { clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
 import { type Emitter, fly } from "../../../fx/particles";
 import { middle, part, spr } from "../parts";
 
@@ -28,7 +28,7 @@ export class ClockRing {
   private struck = 1;
   private k = 1;
   constructor(private readonly sparks: Emitter) {
-    this.k = R.d / this.rim.texture.width;
+    this.k = R.d / this.rim.texture.orig.width;
     this.body.addChild(this.rim, this.num);
     for (let i = 0; i < L.n; i++) {
       const s = spr("rl_glow"), a = UP + (i / L.n) * TAU;
@@ -57,9 +57,6 @@ export class ClockRing {
     this.body.visible = this.lights.visible = true;
     this.step(0, 0, 1, 0);
   }
-  /** something is read over the number: it steps back */
-  shaded = false;
-  private shade = 0;
   /** a heartbeat of the last second */
   beat(): void {
     this.struck = 0;
@@ -94,8 +91,7 @@ export class ClockRing {
     this.second = sec;
     const u = clamp01(this.since / N.inS), v = clamp01((this.since - N.inS) / N.fadeS);
     this.num.scale.set(N.k * lerp(N.from, 1, outCubic(u)));
-    this.shade = approach(this.shade, this.shaded ? 1 : 0, N.underRate, dt);
-    this.num.alpha = u * lerp(N.a, N.rest, v) * lerp(1, N.under, this.shade);
+    this.num.alpha = u * lerp(N.a, N.rest, v);
     this.num.tint = mixTint(N.tint, N.hot, Math.max(hot, 1 - v));
     this.num.visible &&= this.gone < 0;
   }
