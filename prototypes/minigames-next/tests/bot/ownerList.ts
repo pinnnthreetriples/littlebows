@@ -4,8 +4,13 @@ import { adminServer } from "./owner";
 import { home, json, openGame, settle, stateBody, tapText, texts } from "./tg";
 
 export const LONG = { timeout: 30_000 };
-export const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text.replace(/\s+/g, " ")));
-export const sees = (page: Page, re: RegExp, what = String(re)) => expect.poll(() => shows(page, re), { ...LONG, message: what }).toBe(true);
+const lines = async (page: Page): Promise<string[]> => (await texts(page)).map((t) => t.text.replace(/\s+/g, " "));
+export const shows = async (page: Page, re: RegExp): Promise<boolean> => (await lines(page)).some((t) => re.test(t));
+/** Waits for the text; a failure says what was on the page instead of it. */
+export const sees = (page: Page, re: RegExp, what = String(re)) => expect.poll(async () => {
+  const all = await lines(page);
+  return all.some((t) => re.test(t)) ? "seen" : `not seen among: ${all.join(" | ")}`;
+}, { ...LONG, message: what }).toBe("seen");
 /** the crown at the left edge, on a 390×844 screen */
 export async function list(page: Page): Promise<void> {
   await page.mouse.click(14, 253);
