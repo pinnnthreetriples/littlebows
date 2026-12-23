@@ -697,6 +697,7 @@ export class Sale {
     await this.close(V.endS);
     await acts.wait(Z.curtain.settleS);
     this.root.visible = false;
+    this.bought.fall.clear();
     this.h.hidden();
     // the arch's word is back, the sign flies up off it
     this.h.arch(false);
