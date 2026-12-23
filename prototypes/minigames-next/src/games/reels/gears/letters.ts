@@ -1,10 +1,10 @@
 // The great words of «Лови шестерёнки» letter by letter: each letter of the painted picture is thrown at the stage from the player's side on a bow, strikes
 // its place and shakes its neighbours; as the last one is in, the whole word slams. While they stand a jump runs through them again and again. They go as
-// they came: blown at the player one by one, or drawn into a point. The letters are pieces of the same picture: nothing is made in a frame.
+// they came, blown past the player, or go out where they stand. The letters are pieces of the same picture: nothing is made in a frame.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { gearsLook, type LetterWord } from "../../../design/parts/reelsGears";
-import { bell, clamp01, inCubic, inQuad, lerp, outQuad, smooth } from "../../../fx/curves";
+import { bell, clamp01, inQuad, lerp, outQuad, smooth } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
 
 const L = gearsLook.letters, H = bigLook.title.halo, HOT = bigLook.title.hotTint, HALF = 0.5;
@@ -95,11 +95,15 @@ export class Letters {
   break(): void {
     if (this.on && this.gone < 0) this.gone = 0;
   }
-  pose(x: number, y: number): void {
-    for (let i = 0; i < this.parts.length; i++) this.parts[i].position.set(x, y);
+  pose(x: number, y: number, k = 1, a = 1): void {
+    for (let i = 0; i < this.parts.length; i++) {
+      const c = this.parts[i];
+      c.position.set(x, y);
+      c.scale.set(k);
+      c.alpha = a;
+    }
   }
-  /** `out`: how far they have been drawn into a point `toY` under their middle */
-  step(dt: number, out: number, toY: number): void {
+  step(dt: number): void {
     if (this.t < 0) return;
     const was = this.waved;
     this.t += dt;
@@ -109,10 +113,10 @@ export class Letters {
     for (let i = 0; i < this.all.length; i++) {
       const o = this.all[i], late = L.wave.lag * i;
       if (this.slammed && was <= late && this.waved > late) this.kick(o, L.wave.v, L.wave.k, 0, L.wave.lit);
-      this.move(o, dt, out, toY);
+      this.move(o, dt);
     }
     if (this.waved > L.wave.every) this.waved = 0;
-    this.night(out, toY);
+    this.night();
     if (this.gone > L.blow.s + L.blow.lag * this.all.length) this.hide();
   }
   private kick(o: Letter, up: number, k: number, turn: number, lit: number): void {
@@ -139,7 +143,7 @@ export class Letters {
     }
     this.struck(o.x, o.y);
   }
-  private move(o: Letter, dt: number, out: number, toY: number): void {
+  private move(o: Letter, dt: number): void {
     const { s, hot } = o, u = (this.t - o.at) / L.s;
     s.visible = u > 0;
     hot.visible = false;
@@ -156,10 +160,10 @@ export class Letters {
       return;
     }
     this.spring(o, dt);
-    const k = o.k * (1 + o.ok), w = inCubic(out), left = 1 - w;
-    s.position.set(o.x * left * (1 + o.ok * L.spring.out), lerp(o.y + o.oy, toY, w));
+    const k = o.k * (1 + o.ok);
+    s.position.set(o.x * (1 + o.ok * L.spring.out), o.y + o.oy);
     s.rotation = o.or;
-    s.scale.set(k * left, k * o.tall * left);
+    s.scale.set(k, k * o.tall);
     s.alpha = 1;
     if (this.gone >= 0) this.blown(o);
     const a = L.hit.lit * Math.exp(-o.lit * L.hit.out);
@@ -198,16 +202,16 @@ export class Letters {
     s.alpha = u >= 1 ? 0 : clamp01((1 - u) / B.melt);
   }
   /** a night in the shape of the words behind them, so that they stand clear of the rays; gold as they slam */
-  private night(out: number, toY: number): void {
-    const since = this.t - this.slamAt, hot = since < 0 ? 0 : clamp01(1 - since / H.hotS), w = inCubic(out);
+  private night(): void {
+    const since = this.t - this.slamAt, hot = since < 0 ? 0 : clamp01(1 - since / H.hotS);
     for (let i = 0; i < this.halos.length; i++) {
       const s = this.halos[i], o = this.words[i];
-      s.visible = since > 0 && this.gone < 0 && out < 1;
+      s.visible = since > 0 && this.gone < 0;
       if (!s.visible) continue;
-      s.position.set(0, lerp(o.y, toY, w));
-      s.scale.set(o.k * o.grow[0] * (1 + H.swell * hot) * (1 - w), o.k * o.grow[1] * (1 + H.swell * hot) * (1 - w));
+      s.position.set(0, o.y);
+      s.scale.set(o.k * o.grow[0] * (1 + H.swell * hot), o.k * o.grow[1] * (1 + H.swell * hot));
       s.tint = hot > 0 ? H.hot : H.tint;
-      s.alpha = (hot > 0 ? hot : smooth(0, H.nightS, since - H.hotS) * H.a) * (1 - w);
+      s.alpha = hot > 0 ? hot * L.slam.light : smooth(0, H.nightS, since - H.hotS) * H.a;
     }
   }
 }

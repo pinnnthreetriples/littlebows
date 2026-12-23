@@ -399,7 +399,7 @@ export class Catch {
     }
     intro.pose(W / 2, this.titleY);
     if (t >= P.leaveAt) intro.break();
-    intro.step(dt, 0, 0);
+    intro.step(dt);
     if (t >= P.ringAt && !this.ring.body.visible) this.ring.open();
     const was = this.ring.locked;
     this.ring.step(dt, 0, 1, 0);
@@ -499,7 +499,7 @@ export class Catch {
     this.hand.hide();
     this.hand.step(dt, this.hand.x, this.hand.y);
     last.step(dt);
-    this.hall.step(dt, L.hall.inS, smooth(0, 1, out), this.caught ? L.hall.rays.sum : L.hall.rays.none);
+    this.hall.step(dt, L.hall.inS, smooth(this.caught ? L.last.dive.curtain : 0, 1, out), this.caught ? L.hall.rays.sum : L.hall.rays.none);
     if (out < 1) return;
     this.h.lamps(null);
     this.finish();
