@@ -209,7 +209,11 @@ async def retranslate_all(maker: async_sessionmaker, config: Settings) -> Report
     daily limit is spent: the rest would only fail."""
     report = Report()
     for kind, ref in await every_text(maker):
-        outcome = await run_one(maker, config, kind, ref)
+        try:
+            outcome = await run_one(maker, config, kind, ref)
+        except Exception:  # one broken text never stops the others
+            logger.exception("%s %s: the translation failed", kind, ref)
+            outcome = "failed"
         if outcome == "quota":
             report.stopped = True
             break

@@ -1,4 +1,5 @@
-"""What a play sends to the chat (its videos, the newbie's offer, a won discount): no connection is
+"""What a play sends to the chat (its videos, the newbie's offer, a won discount, a
+refused withdrawal): no connection is
 held while Telegram answers, and a message that fails takes back nothing."""
 
 import pytest
@@ -12,6 +13,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.game_discount_offer import send_discount
 from shop_bot.services.games.award import SOURCE
 from shop_bot.services.games.deliver import send_prize
+from shop_bot.services.games.pay_out import notify_refunded
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.newbie_offer import send_offer
 from shop_bot.services.personal_discount import SCENARIO, grant
@@ -103,3 +105,11 @@ async def test_a_won_discount(sessionmaker: async_sessionmaker, telegram: SlowTe
     await telegram.none_held(job, "SendRichMessage")
     async with sessionmaker() as session:
         assert await Uow(session).discounts.won_of_play(play_id) is not None
+
+
+async def test_a_refused_withdrawal(
+    sessionmaker: async_sessionmaker, telegram: SlowTelegram
+) -> None:
+    bot = Bot(TEST_TOKEN, session=telegram)
+    async with sessionmaker() as session:
+        await telegram.none_held(notify_refunded(Uow(session), bot, USER, 100), "SendMessage")

@@ -7,6 +7,7 @@ from shop_bot.handlers.admin.game_ask import game_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admins
 from shop_bot.services.games import chests, peek
 from shop_bot.services.render import Rendered, Rows
 
@@ -35,11 +36,14 @@ async def peek_line(ctx: Ctx) -> str:
 async def chests_block(ctx: Ctx) -> tuple[str, Rows]:
     price = await chests.price(ctx.uow)
     peeks = await peek.on(ctx.uow)
-    rows: Rows = [
-        [cb(f"🧰 Открыть все сундуки: ⭐ {price}", game_cb("chests_price"))],
-        [cb(f"🎞 Предпоказ видео: {'вкл' if peeks else 'выкл'}", game_cb("peek"))],
-    ]
-    return f"{ABOUT}\n{PEEK_ABOUT}\n{await peek_line(ctx)}", rows
+    label = f"🧰 Открыть все сундуки: ⭐ {price}"
+    rows: Rows = [[cb(f"🎞 Предпоказ видео: {'вкл' if peeks else 'выкл'}", game_cb("peek"))]]
+    about = ABOUT
+    if admins.is_main(ctx.config, ctx.user_id):
+        rows.insert(0, [cb(label, game_cb("chests_price"))])
+    else:  # another admin reads the price
+        about = f"{ABOUT}\n{label}."
+    return f"{about}\n{PEEK_ABOUT}\n{await peek_line(ctx)}", rows
 
 
 async def chests_action(ctx: Ctx, data: AdmCb) -> Rendered | None:

@@ -164,3 +164,19 @@ async def test_translate_everything_again_reports_and_stops_when_the_limit_is_sp
     stopped = await auto_translate.retranslate_all(sessionmaker, config)
     assert stopped.stopped and stopped.done == 0
     assert "MYMEMORY_EMAIL" in stopped.text()
+
+
+async def test_one_broken_text_does_not_stop_the_others(
+    sessionmaker: async_sessionmaker, config: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = []
+
+    async def run_one(_maker, _config, kind: str, ref: tuple) -> str:
+        asked.append((kind, ref))
+        if len(asked) == 1:
+            raise RuntimeError("a bug")
+        return "ok"
+
+    monkeypatch.setattr(auto_translate, "run_one", run_one)
+    report = await auto_translate.retranslate_all(sessionmaker, config)
+    assert (report.failed, report.done) == (1, len(asked) - 1) and report.done > 10

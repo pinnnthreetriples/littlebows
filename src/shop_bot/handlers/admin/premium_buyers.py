@@ -75,8 +75,6 @@ async def owed_panel(ctx: Ctx, offer_id: int = 0, note: str = "") -> Rendered:
 
 
 async def mark_handled(ctx: Ctx, purchase_id: int, offer_id: int) -> Rendered:
-    if not is_main(ctx):
-        raise Notice("Отмечать возвраты обработанными может только главный админ.")
     done = await premium_alerts.mark_handled(ctx.uow, purchase_id)
     screen = await owed_panel(ctx, offer_id)
     screen.toast = "Отмечено: возврат обработан." if done else "Эта запись уже обработана."

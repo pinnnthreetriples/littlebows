@@ -157,7 +157,7 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
         )
     if invoice_id not in _alerted:
         _alerted.add(invoice_id)
-        await to_admins(
+        told = await to_admins(
             uow,
             bot,
             config,
@@ -165,6 +165,8 @@ async def _undeliverable(uow: Uow, bot: Bot, config: Settings, invoice_id: int, 
             f"{await who(uow, user_id)} не выдан: {why} Бот повторяет попытку каждые полминуты; "
             "если выдать нечем — верните оплату.",
         )
+        if not told:
+            _alerted.discard(invoice_id)  # told on a later tick
 
 
 async def _broken(uow: Uow, bot: Bot, config: Settings, invoice_id: int) -> None:

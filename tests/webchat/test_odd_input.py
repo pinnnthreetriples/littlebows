@@ -27,6 +27,9 @@ async def test_odd_letters_in_a_token_are_a_wrong_token(site: TestClient) -> Non
 def test_odd_letters_in_an_address_or_a_start_link_are_refused() -> None:
     assert signed.verify(b"x", TEST_TOKEN, "1.99999999999.ж") is None
     assert signed.verify(b"x", TEST_TOKEN, "².99999999999.a") is None
+    # Python converts no more than 4300 digits: a longer number is a wrong address, not an error
+    for long in (f"{'9' * 4400}.99999999999.a", f"1.{'9' * 4400}.a"):
+        assert signed.verify(b"x", TEST_TOKEN, long) is None
     link = web_guests.adopt_link("bot", TEST_TOKEN, web_guests.GUEST_MIN)
     start = link.split("?start=", 1)[1]
     assert web_guests.guest_of(TEST_TOKEN, start) == web_guests.GUEST_MIN
