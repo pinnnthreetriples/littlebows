@@ -5,6 +5,12 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+import pytest
+
+from shop_bot.config import Settings
+from shop_bot.main import Clock, open_database
+from tests.handlers.harness import TEST_TOKEN
+
 _SPEC = importlib.util.spec_from_file_location(
     "db_rollback", Path(__file__).parents[2] / "scripts" / "db_rollback.py"
 )
@@ -62,6 +68,55 @@ def test_an_unmigrated_database_is_left_alone(tmp_path: Path) -> None:
 
     assert orders(live) == 5
     assert not (tmp_path / "app-1.failed.db").exists()
+
+
+def test_a_changed_schema_is_put_back_though_the_revision_is_the_same(tmp_path: Path) -> None:
+    """A migration that failed halfway and was not undone: the next one would find its column."""
+    live = make(tmp_path / "bot.db", "same", orders=5)
+    backup = make(tmp_path / "app-1.db", "same", orders=3)
+    with closing(sqlite3.connect(live)) as db:
+        db.execute("ALTER TABLE orders ADD COLUMN half INTEGER")
+
+    assert db_rollback.rollback(live, backup)
+
+    assert db_rollback.schema(live) == db_rollback.schema(backup)
+    assert orders(live) == 3
+    assert orders(tmp_path / "app-1.failed.db") == 5
+
+
+def test_tables_sqlite_makes_for_itself_are_not_a_change(tmp_path: Path) -> None:
+    live = make(tmp_path / "bot.db", "same", orders=5)
+    backup = make(tmp_path / "app-1.db", "same", orders=3)
+    with closing(sqlite3.connect(live)) as db:
+        db.execute("CREATE INDEX ix ON orders (id)")
+        db.execute("ANALYZE")  # makes sqlite_stat1
+        db.execute("DROP INDEX ix")
+
+    assert not db_rollback.rollback(live, backup)
+    assert orders(live) == 5
+
+
+async def test_a_usual_start_keeps_the_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The migrations and the seed of a start on the same revision do not look like a change:
+    a restore here would lose the orders since the backup."""
+    monkeypatch.chdir(tmp_path)
+    live, backup = tmp_path / "bot.db", tmp_path / "app-1.db"
+    config = Settings(
+        _env_file=None,
+        bot_token=TEST_TOKEN,
+        admin_ids=[1],
+        database_url=f"sqlite+aiosqlite:///{live.as_posix()}",
+    )
+    for _ in range(2):  # the first start makes the database, the second is the deploy's
+        engine, _maker = await open_database(config, Clock())
+        await engine.dispose()
+        if not backup.exists():
+            db_rollback.copy(live, backup)
+
+    assert db_rollback.revision(live)
+    assert not db_rollback.rollback(live, backup)
 
 
 def test_a_database_without_alembic_counts_as_its_own_revision(tmp_path: Path) -> None:
