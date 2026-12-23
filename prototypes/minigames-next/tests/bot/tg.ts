@@ -24,6 +24,8 @@ export interface TgOptions {
   fullscreen?: { safe: number; content: number };
   /** the player's first name in initDataUnsafe (default "Test"); null: Telegram gives none */
   firstName?: string | null;
+  /** the game's clock waits through a frame over 250 ms, as it does for a player (see fakeTelegram): for a test of what each frame shows */
+  playersClock?: boolean;
 }
 
 /** The query and hash the page is opened with: every move to /next/ must keep both. */
@@ -32,12 +34,12 @@ export const HASH = "#tgWebAppVersion=8.0&tgWebAppPlatform=android";
 export const INVOICE_URL = "https://t.me/$bottest-invoice";
 
 /** Runs in the page before any of its scripts. Serialised by Playwright: no outer names. */
-function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean; platform: string; fullscreen: { safe: number; content: number } | null }): void {
+function fakeTelegram(o: { version: string; invoice: string | null; authDate: number; throwOnHexHeader: boolean; firstName: string | null; intro: boolean; platform: string; fullscreen: { safe: number; content: number } | null; playersClock: boolean }): void {
   const w = window as unknown as Record<string, unknown>;
   // The game's animations keep the wall clock however slow the drawing is. For a player a frame over 250 ms is a hiccup
   // and the game's clock waits for it (core/loop.ts, lagSmoothing). Without a GPU (CI) every frame can be that long:
   // there a spin took many times longer on a slightly slower machine, and the waits of the checks ran out.
-  w.__gsapHook = (g: { ticker: { lagSmoothing(threshold: number): void } }) => {
+  if (!o.playersClock) w.__gsapHook = (g: { ticker: { lagSmoothing(threshold: number): void } }) => {
     g.ticker.lagSmoothing(0);
     g.ticker.lagSmoothing = () => {};
   };
@@ -136,7 +138,7 @@ const FRAMES_APART = 2;
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
   await page.addInitScript(countFrames);
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
-  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, platform: opts.platform ?? "android", fullscreen: opts.fullscreen ?? null, firstName: opts.firstName === undefined ? "Test" : opts.firstName });
+  await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, platform: opts.platform ?? "android", fullscreen: opts.fullscreen ?? null, firstName: opts.firstName === undefined ? "Test" : opts.firstName, playersClock: !!opts.playersClock });
   // the real telegram-web-app.js would replace the fake (and is a request off the test machine)
   await page.route("https://telegram.org/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
 }
