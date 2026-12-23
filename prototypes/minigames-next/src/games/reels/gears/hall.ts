@@ -45,7 +45,7 @@ export class Hall {
   constructor(private readonly sparks: Emitter) {
     this.fans = R.k.map((k) => {
       const s = spr("rl_bw_rays", 0, 0, k);
-      s.tint = gearsLook.colors.warm;
+      s.tint = R.tint;
       return s;
     });
     for (const s of this.folds) {

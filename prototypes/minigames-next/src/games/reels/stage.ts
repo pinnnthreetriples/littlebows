@@ -132,6 +132,7 @@ export class Stage {
     this.word.addChild(top, this.counter, covers);
     for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_glow", x, y, R.arch.bulb));
     this.sky = new Sky(this.archLights.children as Sprite[]);
+    this.field.addChildAt(this.sky.wings, 0);
     arch.addChild(this.sky.body, this.word, this.bare);
     this.desk = new Desk(acts, on);
     this.foot.width = W;
@@ -173,7 +174,7 @@ export class Stage {
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.wind.steps(), ...this.film.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
+    return [...this.wind.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
   }
   /** where the reels stand from edge to edge and nothing behind them is seen: from the arch's foot to the console, units */
   get solid(): { from: number; to: number } {
@@ -195,7 +196,7 @@ export class Stage {
     this.foot.height = foot + 1;
     this.wind.place(top, this.deskY + C.over - top);
     this.sale.place(top, h, foot, over);
-    this.big.place(top, this.deskY + C.over);
+    this.big.place(top, this.deskY + C.over, wide);
     this.win.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);
     this.spin.place(top, this.deskY);

@@ -182,6 +182,7 @@ export class Machine {
   }
   private button(b: ButtonName): void {
     this.stage.wind.meant();
+    this.stage.win.together();
     if (b === "minus") this.setPack(-1);
     else if (b === "plusB") this.setPack(1);
     else if (b === "plusS") this.h.topup();
@@ -225,9 +226,16 @@ export class Machine {
     }
     this.stage.wind.reset();
     this.showPack();
+    this.rests();
+  }
+  /** nobody spins on: the light comes back by itself; several lines are shown one by one before that */
+  private rests(): void {
+    const { shown } = this, { win, flock } = this.stage;
+    if (this.dark > 0) this.acts.call(Math.max(F.glowS, win.tour(flock.left)), () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
   }
   /** a tap on the reels hurries the win on them, but starts no spin */
   private nudge(): void {
+    this.stage.win.together();
     if (this.stage.wind.drumming) return;
     this.skip?.();
     this.again = false;
@@ -249,8 +257,7 @@ export class Machine {
         this.wanting();
       }
       acts.call(F.rest, () => void (this.busy || this.left || this.showPack()));
-      const { shown } = this;
-      if (this.dark > 0) acts.call(F.glowS, () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
+      this.rests();
       return;
     }
     const go = (): void => {
@@ -461,7 +468,8 @@ export class Machine {
   }
   /** nobody spins on: the winners step back into their places, the light comes back, the theatre lives again */
   private afterglow(): void {
-    const { win, spare, tally } = this.stage;
+    const { win, spare, tally, wind } = this.stage;
+    wind.watched = false;
     tally.stop();
     win.leave();
     for (const c of this.won) c.calm(spare);
@@ -512,6 +520,8 @@ export class Machine {
       return acts.wait(F.video);
     }
     if (big) {
+      // one sum at a time: until it comes the counter is empty
+      counter.say([]);
       // the winners step back into their places: the light takes them with all the others
       win.leave();
       for (const c of this.won) c.calm(stage.spare);
@@ -523,11 +533,11 @@ export class Machine {
       };
       await sum;
       this.skip = null;
-      this.pay(show.stars, stage.big.at);
       this.cheer(1);
       stage.desk.wake();
       await stage.big.away();
       win.recall();
+      this.pay(show.stars, R.arch.counter);
       if (!this.again) await this.hold(F.bigHold);
     } else if (free > 0) await this.grow(show.stars, free, hasty);
     else {
@@ -548,7 +558,8 @@ export class Machine {
       this.cheer(win.strength);
       await this.hold(this.quick ? K.quickHold : K.hold);
     }
-    stage.wind.watched = false;
+    // while its lines are shown one by one a touch puts them together
+    stage.wind.watched = show.lines.length > 1;
     this.pace = B.calm;
   }
   /** Where the great sum of a good win may stand: the middle of the rows under the winners, or over them, that are free; 0 if none is. */
@@ -567,6 +578,7 @@ export class Machine {
       tally.hurry();
       flock.rush();
     };
+    counter.say([]);
     const whole = tally.count(stars, y, s, outQuad);
     if (!hasty) flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
     await whole;
@@ -638,7 +650,7 @@ export class Machine {
     flock.fly(from.x, from.y, wallet.x, wallet.y, () => {
       this.flying = false;
       this.sync();
-    }, this.stage.win.strength);
+    }, stars);
   }
   /** what was won is in the wallet and seen there before the next thing begins */
   private async savour(): Promise<void> {
