@@ -25,7 +25,8 @@ import { onFrame } from "../../core/loop";
 import { glint, slam, surge } from "../../ui/pixi/letters";
 import { glow as glowTex, ring as ringTex, rays as raysTex, repaint } from "../../fx/textures";
 import { cannon, confetti, popper, salvo, sparks, Emitter } from "../../fx/particles";
-import { TurboButton } from "./turboButton";
+import type { Step } from "../../core/ahead";
+import { TurboButton, turboFrame } from "./turboButton";
 import { ButtonBurst } from "./burst";
 import { TapFx } from "./tapFx";
 import { haptic } from "../../core/telegram";
@@ -38,6 +39,9 @@ const W: number = T.meter.w;
 const WORDS = ["wheel.press", "wheel.more", "wheel.go"] as const;
 const D2R = Math.PI / 180;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** the day turbo's dear pictures, a step each (core/ahead.ts): `new TurboFx()` then finds them */
+export const turboAhead = (): Step[] => [() => void turboFrame(W), () => void raysTex("turboCorona", SA.corona.color, 1)];
 
 interface Cannon { c: Container; body: Sprite; flash: Sprite; side: 1 | -1; recoil: { v: number } }
 

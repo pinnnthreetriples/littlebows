@@ -52,7 +52,8 @@ import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
-import { TurboFx } from "../games/wheel/turbo";
+import { TurboFx, turboAhead } from "../games/wheel/turbo";
+import { aheadAtRest, runAhead, type Step } from "../core/ahead";
 import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
@@ -180,13 +181,21 @@ class Home implements Scene {
   private gameWallet!: WalletRow;
   private fx = new Emitter(true);
   private front = new Emitter(false);
-  private turbo = new TurboFx();
+  /** the turbo's show and the «tap here» hint. Nothing of them is seen before the first spin, so the start does not make them (0.15 s of
+   *  it on a slow phone): the home does when it rests, or the way into the game, if the player is quicker (`readyGame`) */
+  private turboMade: TurboFx | null = null;
+  private get turbo(): TurboFx {
+    return this.turboMade ?? this.makeTurbo();
+  }
+  private tapMade: TapHint | null = null;
+  private get tapHint(): TapHint {
+    return this.tapMade ?? this.makeTapHint();
+  }
   /** the turbo button over all of the turbo's light and particles: its word reads in every frame (owner 2026-12-15) */
   private turboTop = new Container({ label: "turboTop" });
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
-  private tapHint = new TapHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
   private spinCtl: Spin | null = null;
@@ -283,8 +292,6 @@ class Home implements Scene {
     // isolate the wheel's per-frame rig/light visibility toggles from the surrounding home UI batcher & index buffer
     this.wheel.root.isRenderGroup = true;
     this.wheelHolder.addChild(this.wheel.root);
-    // turbo's hot light rides on the glass, under the rim
-    this.wheel.root.addChildAt(this.turbo.streaks, 2); // over the stand (0) and the turning disc (1)
     // game background: glow + two ray fans, under the wheel
     this.burstGlow.texture = haloTex();
     this.burstGlow.anchor.set(0.5);
@@ -315,22 +322,16 @@ class Home implements Scene {
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
-    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
-    this.turboTop.addChild(this.turbo.meter);
+    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
     this.turboTop.eventMode = "none";
     // light and particles only: never hit-tested
     for (const c of [this.burst, this.vig, this.fx, this.front]) c.eventMode = "none";
-    // the turbo's salute: its sun of rays and fireworks behind the wheel; the wheel springs at its hit and when it cools
-    this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
-    this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
-    wireTurbo(this.turbo, this.wheel);
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
     // the pad covers the screen; a tap off the wheel and its hub does nothing (the analytics' dead_tap)
     inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
     this.gameUI.addChildAt(this.grabPad, 0);
-    this.gameUI.addChild(this.tapHint);
     this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
@@ -375,6 +376,7 @@ class Home implements Scene {
       if (!sp || !sp.tap()) return;
       this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
     });
+    aheadAtRest((q) => this.readyGame(q));
     this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
     onWallet(() => {
@@ -689,6 +691,43 @@ class Home implements Scene {
     this.gameUI.visible = false;
   }
 
+  private makeTurbo(): TurboFx {
+    const T = (this.turboMade = new TurboFx());
+    // its hot light rides on the glass, under the rim: over the stand (0) and the turning disc (1)
+    this.wheel.root.addChildAt(T.streaks, 2);
+    // its salute: the sun of rays and the fireworks behind the wheel; the wheel springs at its hit and when it cools
+    this.root.addChildAt(T.back, this.root.getChildIndex(this.burst) + 1);
+    this.root.addChildAt(T.edges, this.root.getChildIndex(this.gameUI));
+    this.root.addChildAt(T.screen, this.root.getChildIndex(this.gameUI) + 1);
+    this.turboTop.addChild(T.meter);
+    wireTurbo(T, this.wheel);
+    this.placeTurbo();
+    return T;
+  }
+  private makeTapHint(): TapHint {
+    const h = (this.tapMade = new TapHint());
+    this.gameUI.addChild(h);
+    this.placeTapHint();
+    return h;
+  }
+  private placeTapHint(): void {
+    const f = this.stageFit;
+    this.tapMade?.position.set(f.x + playLook.tap.x * f.s, f.y + playLook.tap.y * f.s);
+    this.tapMade?.scale.set(f.s);
+  }
+  /** the turbo meter: where the old #spin bar stood (stage 195, 620) */
+  private placeTurbo(): void {
+    const f = this.stageFit, m = this.turboMade?.meter;
+    m?.position.set(f.x + H.comp.stageMidX * f.s, f.y + H.comp.meterY * f.s);
+    m?.scale.set(f.s);
+  }
+  /** what the first spin shows, made now if it is not yet; `ahead`: a piece a step */
+  private readyGame(ahead?: Step[]): void {
+    const steps: Step[] = [...turboAhead(), () => void this.tapHint, () => void this.turbo];
+    if (ahead) ahead.push(...steps);
+    else if (!this.turboMade || !this.tapMade) runAhead(steps, Infinity);
+  }
+
   // ------------------------------------------------------------------ layout
   private layoutAll(l: Layout): void {
     // a new window size while the home still comes in (Telegram's sheet opening): the entrance ends at once, else its
@@ -828,11 +867,8 @@ class Home implements Scene {
     this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + H.comp.topInset + H.starsChip.h / 2 };
     this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
-    this.tapHint.position.set(this.stageFit.x + playLook.tap.x * s, this.stageFit.y + playLook.tap.y * s);
-    this.tapHint.scale.set(s);
-    // the turbo meter: where the old #spin bar stood (stage 195, 620)
-    this.turbo.meter.position.set(this.stageFit.x + H.comp.stageMidX * this.stageFit.s, this.stageFit.y + H.comp.meterY * this.stageFit.s);
-    this.turbo.meter.scale.set(this.stageFit.s);
+    this.placeTapHint();
+    this.placeTurbo();
     this.winLayer.position.set(this.stageFit.x, this.stageFit.y);
     this.winLayer.scale.set(s);
   }
@@ -1118,18 +1154,18 @@ class Home implements Scene {
       this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
       this.turbo.update(S, t, dt, this.L.width, this.L.height);
     }
-    this.gameBack.renderable = !this.turbo.plaqueUp;
+    this.gameBack.renderable = !this.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
     const covered = this.chestOpen || !!this.win || overlayOpen(["wheelGame"]);
     const waiting = !covered && this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.grab.held && z < playLook.swipe.zMax;
     if (covered) {
       this.swipeHint.hold(t);
-      this.tapHint.hold();
+      this.tapMade?.hold();
     }
     this.swipeHint.update(t, waiting);
     // the ruby, the spin button, swells softly while the wheel waits for the player
     this.wheel.hubPulse = waiting ? H.hub.pulse * (0.5 - 0.5 * Math.cos((t / H.hub.period) * Math.PI * 2)) : 0;
-    if (!covered) this.tapHint.update(t, S.z);
+    if (!covered) this.tapMade?.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -1293,10 +1329,10 @@ class Home implements Scene {
   /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the
    *  spins asked of the server, the wheel's centre. */
   private spinShow(): Record<string, unknown> {
-    const st = this.turbo.state, sh = this.swipeHint, th = this.tapHint;
+    const st = this.turboMade?.state, sh = this.swipeHint, th = this.tapMade;
     return {
-      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: st.visible, meterAlive: !st.spent, asked: this.asked,
-      hands: [sh, th].some((h) => h.visible && h.alpha > playLook.swipe.shown),
+      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: !!st?.visible, meterAlive: !st?.spent, asked: this.asked,
+      hands: [sh, th].some((h) => !!h?.visible && h.alpha > playLook.swipe.shown),
       wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
       // the owner's practice: a point on the sector under the pointer, the picked sector, the one under the pointer
       pickAt: this.wheel.root.toGlobal({ x: 0, y: -RS * wheelLook.view.pick.probeR }), pick: this.wheel.pick, under: this.wheel.indexAt(),
@@ -1480,6 +1516,7 @@ class Home implements Scene {
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.night && !this.night.atDay) await this.night.goTo(0);
     if ((this.mode as Mode) === "game" || this.busy) return;
+    this.readyGame();
     this.busy = true;
     this.mode = "game";
     this.scroll.v = 0;
@@ -1644,7 +1681,7 @@ class Home implements Scene {
     } catch (e) {
       gameLeft("wheel"); // a play the server took that did not reach its prize
       if (this.grab.release()) this.grab.settle();
-      this.turbo.show(false);
+      this.turboMade?.show(false);
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
         haptic("error");
         // no try left and the stars do not cover a spin → «almost enough» with what is missing (old wheel/wallet.js);
@@ -1727,7 +1764,7 @@ class Home implements Scene {
     // the window opens: the «УДАЧИ!» lamp goes; the numbers the win adds are counted first, so the window says the
     // tries after the credit and offers the next spin by what the player has now (a newbie read «+3 ПОПЫТКИ» over
     // «Всего попыток: 0»)
-    this.turbo.show(false);
+    this.turboMade?.show(false);
     if (r) applyWin(r);
     const win = new WinWindow(this.winInfo(p, r ? 0 : p.n), this.L.width, this.L.height, from, s.s);
     this.win = win;
@@ -1976,8 +2013,8 @@ class Home implements Scene {
     this.night?.dispose();
     this.intro?.dispose();
     this.swipeHint.dispose();
-    this.tapHint.dispose();
-    this.turbo.dispose();
+    this.tapMade?.dispose();
+    this.turboMade?.dispose();
     this.wheel.dispose();
     this.root.destroy({ children: true, context: true });
   }
