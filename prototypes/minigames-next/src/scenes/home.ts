@@ -64,6 +64,7 @@ import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
 import { Ticker } from "./homeTicker";
 import { Ticket } from "./homeTicket";
+import { PageScroll } from "./homeScroll";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
 import { noticeError } from "../ui/notice";
@@ -78,7 +79,6 @@ type Mode = "home" | "game";
 
 const P_ST = pedestalLook.motion;
 const TURBO_WAIT_MS = 10_000; // not-look: as long as a request to the server may take (services/api.ts)
-const SC = H.more.scroll;
 
 export function homeScene(): Scene {
   return new Home();
@@ -102,7 +102,10 @@ class Home implements Scene {
   private page = ((c: Container) => (scrolls(c), c))(new Container({ label: "page" }));
   private more!: MoreCards;
   /** the page's scroll: where, how fast it glides (px/s), how far it can go */
-  private scroll = { y: 0, v: 0, max: 0 };
+  private scroll = new PageScroll(this.page, {
+    can: () => this.mode === "home" && !this.busy && !this.intro && this.ui.visible,
+    claimed: () => !!this.night?.claimed,
+  });
   // game background (burst behind the wheel)
   private burst = new Container({ label: "burst" });
   private burstGlow = new Sprite();
@@ -651,7 +654,7 @@ class Home implements Scene {
     const hp = this.homePlace;
     const tense = 1 + H.camera.tense * S.tense + S.punch;
     const shX = S.shake * H.shake.ampX * Math.sin(H.shake.freqX * t) * gs, shY = S.shake * H.shake.ampY * Math.sin(H.shake.freqY * t + H.shake.phaseY) * gs;
-    this.stepScroll(dt);
+    this.scroll.stepScroll(dt);
     this.page.y = -this.scroll.y;
     nt?.update(dt, t, qm);
     if (!nt) {
@@ -753,7 +756,7 @@ class Home implements Scene {
    *  second once no finger touched the screen for a while; a spin, a win, a chest, the camera, a drag or flying sparks keep 60. */
   private quiet = (): boolean => {
     const S = this.wheel.S;
-    return !this.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.win && !this.chestOpen && !this.dragging && !this.grab.held
+    return !this.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.win && !this.chestOpen && !this.scroll.dragging && !this.grab.held
       && this.scroll.v === 0 && !navBusy() && this.fx.count === 0 && this.front.count === 0 && !(this.night?.moving ?? false);
   };
 
@@ -770,7 +773,7 @@ class Home implements Scene {
       this.maybeNight();
     }
     this.bd.sleeping = false;
-    this.stops.push(onFrame(this.frame), this.listenScroll());
+    this.stops.push(onFrame(this.frame), this.scroll.listenScroll());
     this.stops.push(setIdle(this.quiet));
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
@@ -1017,83 +1020,6 @@ class Home implements Scene {
   private syncMore(): void {
     if (this.more.sync()) this.layoutAll(layout());
     prizesAtRest();
-  }
-
-  // ------------------------------------------------------------------ the page's scroll (touch drag, wheel, glide)
-  private stepScroll(dt: number): void {
-    const S = this.scroll;
-    if (this.dragging) return;
-    if (Math.abs(S.v) < SC.stopV) {
-      S.v = 0;
-      return;
-    }
-    const sec = Math.min(dt / 1000, SC.maxDt);
-    S.y = Math.max(0, Math.min(S.max, S.y + S.v * sec));
-    S.v *= Math.exp(-SC.friction * sec);
-    if (S.y <= 0 || S.y >= S.max) S.v = 0;
-  }
-  private dragging = false;
-
-  /** a finger or the mouse drags the page; the wheel scrolls it. Only on the home itself, only on the canvas (sheets are DOM above it). */
-  private listenScroll(): () => void {
-    const cv = app.canvas as HTMLCanvasElement;
-    const S = this.scroll;
-    let down: { id: number; y0: number; at0: number; moved: boolean } | null = null;
-    const samples: { y: number; t: number }[] = [];
-    const can = () => this.mode === "home" && !this.busy && !this.intro && this.ui.visible && S.max > 0;
-    const onDown = (e: PointerEvent) => {
-      if (!can()) return;
-      down = { id: e.pointerId, y0: e.clientY, at0: S.y, moved: false };
-      samples.length = 0;
-      S.v = 0;
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!down || e.pointerId !== down.id) return;
-      // a horizontal swipe on the hero is the slide's: this finger does not scroll
-      if (this.night?.claimed) {
-        down = null;
-        return;
-      }
-      if (!down.moved && Math.abs(e.clientY - down.y0) > SC.slop) {
-        down.moved = true;
-        this.dragging = true;
-        // a drag is not a tap: the buttons under the finger stop listening until it lifts
-        this.page.interactiveChildren = false;
-      }
-      if (!down.moved) return;
-      S.y = Math.max(0, Math.min(S.max, down.at0 + down.y0 - e.clientY));
-      const now = performance.now();
-      samples.push({ y: e.clientY, t: now });
-      while (samples.length > 1 && now - samples[0].t > SC.window * 1000) samples.shift();
-    };
-    const onUp = (e: PointerEvent) => {
-      if (!down || e.pointerId !== down.id) return;
-      const was = down.moved;
-      down = null;
-      this.dragging = false;
-      if (was && samples.length > 1) {
-        const a = samples[0], b = samples[samples.length - 1];
-        S.v = b.t > a.t ? ((a.y - b.y) / (b.t - a.t)) * 1000 : 0;
-      }
-      setTimeout(() => (this.page.interactiveChildren = true), 0);
-    };
-    const onWheel = (e: WheelEvent) => {
-      if (!can() || e.target !== cv) return;
-      S.v = 0;
-      S.y = Math.max(0, Math.min(S.max, S.y + e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
-    };
-    cv.addEventListener("pointerdown", onDown);
-    cv.addEventListener("wheel", onWheel, { passive: true });
-    addEventListener("pointermove", onMove);
-    addEventListener("pointerup", onUp);
-    addEventListener("pointercancel", onUp);
-    return () => {
-      cv.removeEventListener("pointerdown", onDown);
-      cv.removeEventListener("wheel", onWheel);
-      removeEventListener("pointermove", onMove);
-      removeEventListener("pointerup", onUp);
-      removeEventListener("pointercancel", onUp);
-    };
   }
 
   // ------------------------------------------------------------------ home → game → home
@@ -1472,7 +1398,7 @@ class Home implements Scene {
         day: { wheel: this.wheel, ticket: this.badge.badgeBox, lamps: this.tick.tickLampsOn },
         fx: this.fx,
         pageY: () => this.page.y,
-        scrolled: () => this.dragging,
+        scrolled: () => this.scroll.dragging,
         can: () => this.mode === "home" && !this.busy && !this.intro && this.ui.visible && !this.win && !this.chestOpen && !this.resuming && !navBusy(),
         lit: () => !!this.intro,
         hold: (on) => (this.page.interactiveChildren = !on),
