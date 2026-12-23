@@ -46,4 +46,6 @@ async def _send(bot: Bot, uow: Uow, order_id: int) -> None:
         return
     user = await uow.users.get(order.user_id)
     with using(user.lang if user is not None and user.lang else BASE):
-        await send_screen(bot, order.user_id, await prize_screen(uow, bot, order))
+        screen = await prize_screen(uow, bot, order)
+        await uow.commit()  # no connection is held while Telegram answers
+        await send_screen(bot, order.user_id, screen)

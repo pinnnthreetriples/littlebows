@@ -1,6 +1,8 @@
 """«💸 Выплаты звёзд» in «🍀 Зона удачи»: the stars players withdrew (services/games/withdraw.py): who waits
-for them to be sent, who got them, and which were rejected. The owner's message about a withdrawal
-offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban)."""
+for them to be sent, who got them, and which were rejected. Only the main admin gets here
+(services/main_only.py). The owner's message about a withdrawal
+offers «Отправил», «Вернуть ⭐» (reject + refund) and «Отклонить и бан» (confiscate + ban, after a
+second question)."""
 
 from datetime import UTC, datetime
 
@@ -9,12 +11,14 @@ from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins
-from shop_bot.services.games.pay_out import SECTION, notify_refunded
+from shop_bot.services import admin_journal, admins
+from shop_bot.services.games.pay_out import SECTION, notify_refunded, request
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
 
 LIMIT = 20  # the latest payouts of one list
+HANDLED = "Эта выплата уже обработана другим админом."
+SURE = "⛔ Точно отклонить и забанить? Звёзды не вернутся игроку, а бот и игра закроются для него."
 TITLES = {"new": "⏳ Ждут отправки", "sent": "✅ Отправлены", "rejected": "🚫 Отклонены"}
 
 
@@ -61,12 +65,19 @@ async def payouts_panel(ctx: Ctx, status: str, page: int = 0) -> Rendered:
     return panel(f"💸 Выплаты звёзд\n{heading}\n\n{body}", rows)
 
 
+async def _note(ctx: Ctx, action: str, payout: Payout) -> None:
+    person = await admin_journal.person(ctx.uow, payout.user_id)
+    admin_journal.note(ctx.uow, ctx.user_id, action, f"{person}, {payout.amount} ⭐")
+
+
 async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
     payout = await ctx.uow.wallet.reject_payout(payout_id, utc_now(), refund=not ban)
     if payout is None:
-        return "Эта выплата уже обработана другим админом."
-    if ban and not await admins.is_admin(ctx.uow, ctx.config, payout.user_id):
+        return HANDLED
+    banned = ban and not await admins.is_admin(ctx.uow, ctx.config, payout.user_id)
+    if banned:
         await ctx.uow.users.set_banned(payout.user_id, True)
+    await _note(ctx, "payout_ban" if banned else "payout_lost" if ban else "payout_back", payout)
     await ctx.uow.commit()
     if not ban:
         await notify_refunded(ctx.uow, ctx.bot, payout.user_id, payout.amount)
@@ -74,19 +85,39 @@ async def _handle_reject(ctx: Ctx, payout_id: int, *, ban: bool) -> str:
     return "Выплата отклонена, аккаунт заблокирован"
 
 
+async def _request(ctx: Ctx, payout_id: int, *, ban: bool) -> Rendered:
+    """The withdrawal as the message about it shows it; `ban`: with the question before a ban."""
+    payout = await ctx.uow.wallet.payout(payout_id)
+    if payout is None or payout.status != "new":
+        screen = await payouts_panel(ctx, "new")
+        screen.toast = HANDLED
+        return screen
+    text, rows = await request(ctx.uow, payout)
+    if ban:
+        text = f"{text}\n\n{SURE}"
+        rows = [
+            [cb("Да, отклонить и забанить", adm(SECTION, "banok", payout_id), "danger")],
+            [cb("Нет", adm(SECTION, "item", payout_id))],
+        ]
+    return panel(text, rows)
+
+
 @section(SECTION)
 async def payouts_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "sent":
         done = await ctx.uow.wallet.claim_payout(data.item_id, utc_now())
         if done:
+            payout = await ctx.uow.wallet.payout(data.item_id)
+            if payout is not None:
+                await _note(ctx, "payout_sent", payout)
             await ctx.uow.commit()
         screen = await payouts_panel(ctx, "new")
-        screen.toast = (
-            "Отмечено: отправлено" if done else "Эта выплата уже обработана другим админом."
-        )
+        screen.toast = "Отмечено: отправлено" if done else HANDLED
         return screen
-    if data.action in ("reject", "ban"):
-        toast = await _handle_reject(ctx, data.item_id, ban=data.action == "ban")
+    if data.action in ("item", "ban"):
+        return await _request(ctx, data.item_id, ban=data.action == "ban")
+    if data.action in ("reject", "banok"):
+        toast = await _handle_reject(ctx, data.item_id, ban=data.action == "banok")
         screen = await payouts_panel(ctx, "new")
         screen.toast = toast
         return screen

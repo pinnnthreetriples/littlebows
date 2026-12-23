@@ -1,8 +1,7 @@
 """What the owner's report on the purchases and the players reads (services/games/shop_report.py):
 the invoices by where they were asked for, the page's openings of the shops and the shop's log. The
-admins' own are left out. Times are naive UTC."""
+admins' own are left out by the span (span.py). Times are naive UTC."""
 
-from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -34,7 +33,7 @@ class ShopReportRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def invoices(self, span: Span, but: Collection[int]) -> list[Asked]:
+    async def invoices(self, span: Span) -> list[Asked]:
         """Made in the span; the free ones of a promo code are not purchases. The most first."""
         paid = and_(*kept())
         stmt = (
@@ -46,8 +45,7 @@ class ShopReportRepo:
             )
             .where(
                 Invoice.method != "promo",
-                Invoice.user_id.not_in(but),
-                *span.bounds(Invoice.created_at),
+                *span.bounds(Invoice.created_at, Invoice.user_id),
             )
             .group_by(Invoice.origin)
             .order_by(func.count().desc())
@@ -60,7 +58,9 @@ class ShopReportRepo:
         scene = func.json_extract(GameEvent.props, "$.scene")
         stmt = (
             select(scene, func.count())
-            .where(GameEvent.name == "shop_open", *span.bounds(GameEvent.created_at))
+            .where(
+                GameEvent.name == "shop_open", *span.bounds(GameEvent.created_at, GameEvent.user_id)
+            )
             .group_by(scene)
         )
         return {str(name): int(n) for name, n in (await self.session.execute(stmt)).all()}
@@ -69,7 +69,7 @@ class ShopReportRepo:
         """What the log tells of the players: kind → (lines, the sum of their values)."""
         stmt = (
             select(ShopLog.kind, func.count(), func.coalesce(func.sum(ShopLog.value), 0))
-            .where(ShopLog.kind.not_in(EDITS), *span.bounds(ShopLog.created_at))
+            .where(ShopLog.kind.not_in(EDITS), *span.bounds(ShopLog.created_at, ShopLog.user_id))
             .group_by(ShopLog.kind)
         )
         rows = (await self.session.execute(stmt)).all()
@@ -84,15 +84,16 @@ class ShopReportRepo:
         stmt = select(
             func.count(distinct(ShopLog.user_id)),
             func.count(distinct(case((played, ShopLog.user_id)))),
-        ).where(ShopLog.kind == "reminder", *span.bounds(ShopLog.created_at))
+        ).where(ShopLog.kind == "reminder", *span.bounds(ShopLog.created_at, ShopLog.user_id))
         sent, came = (await self.session.execute(stmt)).one()
         return int(sent), int(came)
 
     async def edits(self, span: Span, limit: int) -> list[ShopLog]:
-        """The last changes of the numbers, newest first."""
+        """The last changes of the numbers, newest first. They are about no player: a span that
+        leaves the admins out would lose them."""
         stmt = (
             select(ShopLog)
-            .where(ShopLog.kind.in_(EDITS), *span.bounds(ShopLog.created_at))
+            .where(ShopLog.kind.in_(EDITS), *span.bounds(ShopLog.created_at, ShopLog.user_id))
             .order_by(ShopLog.id.desc())
             .limit(limit)
         )

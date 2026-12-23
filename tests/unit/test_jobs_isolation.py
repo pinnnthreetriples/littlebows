@@ -44,6 +44,8 @@ STEPS = (
     "send_withdraw_notices",
     "start_repeats",
     "restore_menus",
+    "check_payments",
+    "trim_journal",
 )
 
 

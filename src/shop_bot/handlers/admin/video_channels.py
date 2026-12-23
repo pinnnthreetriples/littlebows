@@ -4,14 +4,18 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Chat, ChatFullInfo
 
 from shop_bot.handlers.context import Ctx
-from shop_bot.repos.video_channel_sources import KEYS
+from shop_bot.repos.video_channel_sources import KEYS, ROLE_KEYS
 from shop_bot.repos.video_channels import (
     ArchiveSourceRequired,
     PremiumVideosInChannel,
     PromotionRequired,
 )
+from shop_bot.services import admin_journal
 from shop_bot.services.channel_posts import CHANNEL_KEY
 from shop_bot.services.errors import Notice
+
+# What each channel setting is called in the admins' journal, in the order of ROLE_KEYS.
+ROLES = dict(zip(ROLE_KEYS.values(), ("основной", "для новичков", "премиум"), strict=True))
 
 
 async def inspect_channel(ctx: Ctx, raw: str) -> Chat | ChatFullInfo | None:
@@ -56,6 +60,7 @@ async def set_channel(ctx: Ctx, raw: str, key: str = CHANNEL_KEY, *, confirm: bo
     chat = await inspect_channel(ctx, raw)
     channel, usernames = channel_reference(raw, chat)
     others = await _others(ctx, key, channel)
+    before = await ctx.uow.settings.get(key)
     try:
         changed = await ctx.uow.video_channels.configure(
             key, channel, usernames=usernames, expected_others=others, confirm=confirm
@@ -83,3 +88,6 @@ async def set_channel(ctx: Ctx, raw: str, key: str = CHANNEL_KEY, *, confirm: bo
             "Если настройки изменились, откройте их заново. "
             "Для обмена ролями откройте «Видео › Каналы → Поменять местами»."
         )
+    if channel != before:
+        after = admin_journal.CHANGED if channel else "отключён"
+        admin_journal.note(ctx.uow, ctx.uow.actor, "channel", ROLES[key], after=after)

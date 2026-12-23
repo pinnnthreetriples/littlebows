@@ -22,13 +22,14 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS, span_of
+from shop_bot.handlers.admin.stats import PERIODS, counted
 from shop_bot.handlers.admin.stats_games_card import games_card
-from shop_bot.handlers.admin.stats_picture import dress, frame_of, look_of
+from shop_bot.handlers.admin.stats_picture import counted_frame, dress, look_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import PlayRow, Totals
+from shop_bot.repos.span import Span
 from shop_bot.services.cards.model import Card
 from shop_bot.services.render import BtnSpec, Rendered, Rows
 
@@ -64,10 +65,12 @@ class Listing:
         self.ctx, self.page, self.games = ctx, data.page, games
         self.period, self.kind = period_in(code), kind if kind in KINDS else "a"
         self.game_id = int(raw) if raw.isdigit() and int(raw) in games else 0
-        self.span = span_of(self.period, datetime.now(UTC), ctx.config.tz)
 
     def call(self, action: str, page: int | None = None) -> str:
         return adm(SECTION, action, 0, page or self.page, self.value())
+
+    async def span(self) -> Span:
+        return await counted(self.ctx, self.period, datetime.now(UTC))
 
     def value(self) -> str:
         return value_of(self.period, self.kind, self.game_id)
@@ -86,10 +89,10 @@ class Listing:
 
 async def _list(found: Listing, look: BtnSpec) -> Rendered:
     ctx, game = found.ctx, found.game_id or None
-    lists = ctx.uow.stat_lists
-    totals = await lists.plays_totals(found.span, KINDS[found.kind], game)
+    lists, span = ctx.uow.stat_lists, await found.span()
+    totals = await lists.plays_totals(span, KINDS[found.kind], game)
     where = slice_of(totals.rows, found.page)
-    rows = await lists.plays(found.span, KINDS[found.kind], game, PER_PAGE, where.offset)
+    rows = await lists.plays(span, KINDS[found.kind], game, PER_PAGE, where.offset)
     lines = [play_line(row, ctx.config.tz) for row in rows]
     body = numbered(lines, where.offset)
     text = "\n\n".join([head_of(found.period, totals), body, *([LEGEND] if lines else [])])
@@ -109,7 +112,7 @@ async def _list(found: Listing, look: BtnSpec) -> Rendered:
 
 
 async def _kind_choice(found: Listing) -> Rendered:
-    free, tries = await found.ctx.uow.stats.plays(found.span, found.game_id or None)
+    free, tries = await found.ctx.uow.stats.plays(await found.span(), found.game_id or None)
     counts = {"f": free, "t": tries, "a": free + tries}
     options = {key: f"{KIND_NAMES[key]} {counts[key]}" for key in KINDS}
     return pick_screen(
@@ -153,7 +156,7 @@ async def games_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action in CHOICES:
         return await CHOICES[data.action](found)
     look = await look_of(ctx, data)
-    frame = frame_of(found.period, datetime.now(UTC), ctx.config.tz)
+    frame = await counted_frame(ctx, found.period, datetime.now(UTC))
     free, game = KINDS[found.kind], found.game_id or None
 
     async def card() -> Card:

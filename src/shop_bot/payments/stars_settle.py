@@ -2,7 +2,7 @@
 
 Everything happens in one transaction that starts with the conditional UPDATE of the payment row
 (new -> credited), so a second caller - a redelivered update, the background job, another process -
-finds nothing to claim. The invoice is claimed the same way (a payable status -> paid), and the
+finds nothing to claim. The invoice is claimed the same way (fulfil.mark_paid), and the
 unique index on invoices.stars_charge_id backs both up. No money is ever invented: a payment that
 does not match its invoice exactly is left to the admins ("manual")."""
 
@@ -12,10 +12,8 @@ from dataclasses import dataclass
 from shop_bot import analytics
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.repos.invoices import PAYABLE
 from shop_bot.repos.uow import Uow
-from shop_bot.services.lifetime import utc_now
-from shop_bot.services.promo import consume
+from shop_bot.services.fulfil import mark_paid
 
 STARS = "XTR"
 PAYLOAD = re.compile(r"inv-([1-9]\d{0,17})")
@@ -70,16 +68,8 @@ async def settle(uow: Uow, payment_id: int) -> Settled | None:
     invoice = await stars_invoice(uow, payment.payload)
     problem = _mismatch(payment, invoice) if settleable(payment) else "платёж не распознан"
     if not problem and invoice is not None:
-        claimed = await uow.invoices.claim(
-            invoice.id,
-            PAYABLE,
-            status="paid",
-            paid_at=utc_now(),
-            stars_charge_id=payment.charge_id,
-        )
+        claimed = await mark_paid(uow, invoice.id, payment.charge_id)
         problem = "" if claimed else f"счёт №{invoice.id} уже оплачен другим платежом"
-        if claimed:
-            await consume(uow, invoice, utc_now())  # the promo code is used by a paid purchase only
     if problem or invoice is None:
         payment.status = "manual"
         await uow.commit()

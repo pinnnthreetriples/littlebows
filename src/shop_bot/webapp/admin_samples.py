@@ -12,7 +12,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiohttp import web
 
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import sample_files, sample_intake
+from shop_bot.services import admin_journal, sample_files, sample_intake
 from shop_bot.services.errors import Notice
 from shop_bot.services.samples import clean_text, clean_title, move, sample_of, set_texts
 from shop_bot.webapp.admin_api import BAD, ID_DIGITS, MOVES, _id, _known
@@ -68,6 +68,9 @@ async def patch_sample(request: web.Request) -> web.Response:
         raise Notice(BAD)
     set_texts(uow, (request.app[MAKER], request.app[CONFIG]), sample, title, text)
     if "visible" in body:
+        before, after = ("виден" if on else "скрыт" for on in (sample.visible, body["visible"]))
+        target = f"«{sample.title}»"
+        admin_journal.changed(uow, uow.actor, "sample_edit", target, before, after)
         sample.visible = body["visible"]
     return await _answer(request)
 
@@ -87,6 +90,7 @@ async def delete_sample(request: web.Request) -> web.Response:
     uow = request[UOW]
     sample = await sample_of(uow, _id(request, "sample_id"))
     names = (sample.video_path, sample.cover_path)
+    admin_journal.note(uow, uow.actor, "sample_delete", f"«{sample.title}»")
     await uow.samples.delete(sample)
     root = request.app[CONFIG].samples_dir
     uow.after_commit(lambda: sample_files.remove(root, *names))

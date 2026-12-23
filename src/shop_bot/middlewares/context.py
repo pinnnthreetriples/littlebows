@@ -13,9 +13,10 @@ from aiogram.types import (
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.repos.day_visits import BOT, SITE
 from shop_bot.repos.log import ADMIN
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admins
+from shop_bot.services import admins, day_visits
 from shop_bot.services.i18n import edit_lang_key, guess, t, using
 from shop_bot.services.web_scope import in_web
 from shop_bot.services.widgets.answers import FORBIDDEN, code_answer
@@ -39,6 +40,18 @@ def _settles_payment(event: TelegramObject) -> bool:
     return isinstance(event, Message) and (
         event.successful_payment is not None or event.refunded_payment is not None
     )
+
+
+def _did(event: TelegramObject, user: User | None) -> int | None:
+    """Whose own action the update is: they wrote to the bot, pressed a button or went to pay. None
+    for what comes without a person's hand: a post of a channel, a block, a widget that loads, a
+    notice of the bot's own or of a refund."""
+    if user is None or user.is_bot:
+        return None
+    if isinstance(event, Message):
+        own = event.chat.type == "private" and event.refunded_payment is None
+        return user.id if own else None
+    return user.id if isinstance(event, CallbackQuery | PreCheckoutQuery) else None
 
 
 class ContextMiddleware(BaseMiddleware):
@@ -77,8 +90,13 @@ class ContextMiddleware(BaseMiddleware):
             with using(lang or guess(user.language_code if user is not None else None)):
                 if record is not None and record.banned and not is_admin:
                     if not _settles_payment(event):
+                        await uow.commit()  # no connection is held while Telegram answers
                         await _refuse(event)
                         return code_answer(FORBIDDEN) if isinstance(event, WidgetQuery) else None
                 result = await handler(event, data)
             await uow.commit()
-            return result
+        person = _did(event, user)
+        if person is not None:  # after the handler: /start is what adds a new person
+            place = SITE if web else BOT
+            day_visits.came(self.sessionmaker, self.config.tz, person, place)
+        return result

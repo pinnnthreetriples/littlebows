@@ -22,7 +22,8 @@ from shop_bot.services.stars_refund import stars_refunded
 logger = logging.getLogger(__name__)
 
 
-async def on_start(message: Message, shop_bot: Bot) -> None:
+async def on_start(message: Message, uow: Uow, shop_bot: Bot) -> None:
+    await uow.commit()  # gives the connection back: Telegram may take long to answer
     shop = await shop_bot.me()
     await message.answer(
         t(
@@ -56,6 +57,7 @@ async def on_paid(
     outcome = await stars_paid(uow, shop_bot, config, payment, payer_id)
     logger.info("Stars payment %s: %s", payment.telegram_payment_charge_id, outcome)
     if stars is not None:  # a full bot hands over to the next one of the pool
+        await uow.commit()  # no connection waits while another payment's hand-over asks Telegram
         await rotate(uow, stars, shop_bot, config)
 
 

@@ -9,10 +9,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.room import Payout, RoomSpin, StarMove
+from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import PromoCode, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
-from tests.webapp.conftest import PLAYER, auth
+from tests.webapp.conftest import ADMIN, PLAYER, auth
 from tests.webapp.test_admin import _error, _send
 
 OTHER = 7002
@@ -158,6 +159,47 @@ async def test_a_longer_period_takes_the_older_moves_in(
     assert day["money"]["bought"] == 0
     assert day["money"]["return"] is None  # nothing was spent: nothing to divide by
     assert day["paid"]["hit"] is None
+
+
+async def test_the_admins_are_in_none_of_the_numbers(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The owner's checks: a top-up, plays, a key, payouts, a discount, a chest, his balance."""
+    await _seed(sessionmaker)
+    before = await _send(web, "GET", PATH)
+    week = utc_now() - timedelta(days=2)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        owner = await uow.users.get(ADMIN)
+        if owner is None:
+            owner = User(id=ADMIN, first_name="Владелец")
+            uow.add(owner)
+        owner.game_stars, owner.game_stars_out = 900, 800
+        game = await uow.games.game_by_kind("wheel")
+        assert game is not None
+        for amount, kind in ((500, "topup"), (-60, "spin"), (-40, "chests"), (350, "win")):
+            uow.add(StarMove(user_id=ADMIN, amount=amount, kind=kind, created_at=week))
+        gift = {"streak_gift": "stars", "streak_amount": 10}
+        uow.add(_play(game.id, 50, week, user=ADMIN, videos_count=2))
+        uow.add(_play(game.id, 51, week, user=ADMIN, source="free", **gift))
+        uow.add(RoomSpin(user_id=ADMIN, request_id="s9", prize_id=1, stars=350, created_at=week))
+        uow.add(Payout(user_id=ADMIN, amount=100, request_id="p8", status="sent", sent_at=week))
+        uow.add(Payout(user_id=ADMIN, amount=100, request_id="p9", status="new"))
+        promo = PromoCode(code="OWNER", percent=25, uses=1, owner_id=ADMIN)
+        uow.add(promo)
+        await uow.flush()
+        for of_game in (game.id, None):
+            uow.add(
+                WonDiscount(
+                    user_id=ADMIN, promo_id=promo.id, game_id=of_game, percent=25, won_at=week
+                )
+            )
+        chest = {"percent": 50, "price": 30, "unit": 60, "state": "done", "bought": 1, "paid": 30}
+        play = await uow.games.last_play(ADMIN)
+        assert play is not None
+        uow.add(SaleChest(play_id=play.id, user_id=ADMIN, created_at=week, **chest))
+        await uow.commit()
+    assert await _send(web, "GET", PATH) == before
 
 
 async def test_only_the_three_periods_and_only_the_owner(

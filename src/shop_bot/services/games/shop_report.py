@@ -1,7 +1,6 @@
 """The owner's report on the purchases and the players: where a purchase was asked for, the refused
 withdrawals, the gifts of tries, who left and came back, and the last changes of the numbers."""
 
-from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -24,15 +23,16 @@ class ShopReport:
     edits: list[ShopLog]
 
 
-async def shop_report(uow: Uow, days: int, now: datetime, admins: Collection[int]) -> ShopReport:
-    """The report of the `days` days before `now` (naive UTC)."""
-    span = Span(now - timedelta(days=days), now)
+async def shop_report(uow: Uow, days: int, now: datetime, without: frozenset[int]) -> ShopReport:
+    """The report of the `days` days before `now` (naive UTC); `without`: the admins."""
+    since = now - timedelta(days=days)
+    span = Span(since, now, without)
     repo = uow.shop_report
     return ShopReport(
         opened=await repo.opened(span),
-        invoices=await repo.invoices(span, admins),
+        invoices=await repo.invoices(span),
         withdrawals=await uow.game_report.refusals("withdraw", span),
         log=await repo.log(span),
         reminded=await repo.reminded(span),
-        edits=await repo.edits(span, EDITS),
+        edits=await repo.edits(Span(since, now), EDITS),
     )

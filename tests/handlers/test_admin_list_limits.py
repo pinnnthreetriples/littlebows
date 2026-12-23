@@ -11,6 +11,7 @@ from shop_bot.handlers.admin.admin_lists import order_cb
 from shop_bot.handlers.admin.common import adm
 from shop_bot.handlers.admin.stats import PERIODS, drill
 from shop_bot.handlers.admin.stats_funnel import people_cb
+from shop_bot.repos.day_visits import PLACES
 from tests.handlers.harness import Chatter
 from tests.handlers.stats_data import (
     add_invoice,
@@ -18,12 +19,22 @@ from tests.handlers.stats_data import (
     add_order,
     add_play,
     add_user,
+    add_visit,
     ago,
     assert_short,
 )
 
 HUGE = 10**12  # far past any real order id; a page number far past any real list
-SCREENS = ("st_vid", "st_game", "st_cash", "st_new", "st_promo", "st_act", "delivery_list")
+SCREENS = (
+    "st_vid",
+    "st_game",
+    "st_cash",
+    "st_new",
+    "st_promo",
+    "st_act",
+    "st_came",
+    "delivery_list",
+)
 
 
 def worst_case() -> list[str]:
@@ -41,6 +52,7 @@ def worst_case() -> list[str]:
             adm("st_cash", "list", 0, HUGE, f"{period}.t"),
             adm("st_new", "list", 0, HUGE, period),
             adm("st_act", "list", 0, HUGE, period),
+            adm("st_came", "list", 0, HUGE, period),
             people_cb(period, "bought", "u", HUGE),
         ]
     found += [adm("delivery_list", "list", 0, HUGE, s) for s in ("uncertain", "sending")]
@@ -66,6 +78,8 @@ async def test_the_longest_names_and_titles_still_fit_a_message_on_every_list(
             )
             await add_play(s, n, ago(minutes=n), videos=12, order=order, free=n % 2 == 0)
             await add_invoice(s, n, ago(minutes=n), stars=80, promo_code="P" * 32, order=order)
+            for place in PLACES:
+                add_visit(s, n, ago(minutes=n), place)
         await s.commit()
     await admin.say("/admin")
     await admin.press("🎬 Видео")

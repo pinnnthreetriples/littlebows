@@ -32,7 +32,7 @@ async def report_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if kind == KIND:
         text = room_text(await room_report(ctx.uow, days, utc_now()), titles[kind], days)
     elif kind == shop_report.KIND:
-        own = await admins.all_ids(ctx.uow, ctx.config)
+        own = await admins.own(ctx.uow, ctx.config)
         bought = await shop_report.shop_report(ctx.uow, days, utc_now(), own)
         text = shop_text(bought, titles[kind], days, ctx.config.tz)
     else:

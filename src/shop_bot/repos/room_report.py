@@ -32,7 +32,7 @@ class RoomReportRepo:
 
     @staticmethod
     def _spins(span: Span):
-        return (RoomStat.admin.is_(False), *span.bounds(RoomSpin.created_at))
+        return (RoomStat.admin.is_(False), *span.bounds(RoomSpin.created_at, RoomSpin.user_id))
 
     async def groups(self, span: Span) -> list[RoomGroup]:
         by = (RoomStat.config_id, RoomStat.limited, RoomSpin.prize_id, RoomSpin.stars)
@@ -81,7 +81,7 @@ class RoomReportRepo:
                 PlayStat.admin.is_(False),
                 PlayStat.hats.is_not(None),
                 GamePlay.game_id == game_id,
-                *span.bounds(GamePlay.created_at),
+                *span.bounds(GamePlay.created_at, GamePlay.user_id),
             )
             .group_by(first)
         )
@@ -100,7 +100,7 @@ class RoomReportRepo:
                 PlayStat.admin.is_(False),
                 PlayStat.hats.is_not(None),
                 GamePlay.game_id == game_id,
-                *span.bounds(GamePlay.created_at),
+                *span.bounds(GamePlay.created_at, GamePlay.user_id),
             )
         )
         return int(await self.session.scalar(stmt) or 0)

@@ -9,6 +9,8 @@ from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
+from shop_bot.services import heartbeat
+from shop_bot.services.admin_journal import trim_journal
 from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
@@ -21,6 +23,7 @@ from shop_bot.services.menu_keys import restore as restore_menus
 from shop_bot.services.newbie_pings import run_pings
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
+from shop_bot.services.payments_check import check_payments
 from shop_bot.services.premium_alerts import announce as announce_premium
 from shop_bot.services.premium_draft import backfill as backfill_drafts
 from shop_bot.services.premium_hold import release_expired
@@ -48,7 +51,7 @@ async def _unknown_at_last_chance(uow: Uow, bot: Bot, config: Settings, invoice:
     elif invoice.id not in _unknown_alerted:
         _unknown_alerted.add(invoice.id)
         name, where = PROVIDER_NAMES.get(invoice.method, ("Провайдер", "у провайдера"))
-        await to_admins(
+        told = await to_admins(
             uow,
             bot,
             config,
@@ -56,6 +59,8 @@ async def _unknown_at_last_chance(uow: Uow, bot: Bot, config: Settings, invoice:
             f"{await who(uow, invoice.user_id)}, хотя срок его жизни давно прошёл. Бот не закрывает "
             f"его и продолжает спрашивать: проверьте счёт {where} вручную.",
         )
+        if not told:
+            _unknown_alerted.discard(invoice.id)  # told on a later tick
 
 
 async def _poll_one(
@@ -137,6 +142,8 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("forget_events", lambda uow: uow.play_stats.forget_events(utc_now())),
         ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),
         ("restore_menus", lambda uow: restore_menus(uow, bot, config)),
+        ("check_payments", lambda uow: check_payments(uow, bot, config)),
+        ("trim_journal", lambda uow: trim_journal(uow, utc_now())),
     ]
 
 
@@ -155,6 +162,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
     while True:
+        heartbeat.JOBS.beat()
         try:
             await tick(bot, maker, config)
         except Exception as error:

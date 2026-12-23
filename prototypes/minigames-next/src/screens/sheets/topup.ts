@@ -27,8 +27,8 @@ const K = sheetsLook, U = sheetsLateLook.topup, B = K.layout.border;
 
 /** `need`: what the player was buying when the stars ran short: the sheet stands on the smallest amount that covers the missing
  *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). Answers how the player went to pay; null: the
- *  sheet was closed without it. */
-export async function openTopup(need = 0): Promise<"stars" | "cryptobot" | null> {
+ *  sheet was closed without it. `typing`: the owner's list of screens opens it on one's own amount. */
+export async function openTopup(need = 0, typing = false): Promise<"stars" | "cryptobot" | null> {
   let went: "stars" | "cryptobot" | null = null;
   const list = topupPacks(), miss = need && Math.max(1, need - getWallet().stars);
   const s = await Sheet.open({ title: tk("topup.title"), tone: "epic" });
@@ -174,6 +174,7 @@ export async function openTopup(need = 0): Promise<"stars" | "cryptobot" | null>
     field.tick(t);
   });
   s.present(y + B, [rSub, rPacks]);
+  if (typing) field.start();
   await s.done;
   return went;
 }

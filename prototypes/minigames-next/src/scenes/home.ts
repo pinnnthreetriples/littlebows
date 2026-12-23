@@ -21,7 +21,7 @@ import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
-import { iconOf, prizeOf } from "../design/catalog";
+import { iconOf, prizeOf, samePrize } from "../design/catalog";
 import { edgeFade, halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
 import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
@@ -36,14 +36,13 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, sapperOpen, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
-import { ApiError, dev } from "../services/api";
+import { ApiError, DEMO, dev } from "../services/api";
 import { reloadOnce } from "../services/reload";
-import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
@@ -52,7 +51,8 @@ import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
-import { TurboFx } from "../games/wheel/turbo";
+import { TurboFx, turboAhead } from "../games/wheel/turbo";
+import { aheadAtRest, runAhead, type Step } from "../core/ahead";
 import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
@@ -73,6 +73,7 @@ import type { Spot } from "../ui/intro/lit";
 import { withdrawLook } from "../design/parts/withdraw";
 import { introWanted, markIntroDone } from "../services/intro";
 import { skipWhenClear } from "../ui/pixi/clear";
+import { stage, type Staged } from "./stage";
 
 type Mode = "home" | "game";
 
@@ -127,7 +128,7 @@ export function homeScene(): Scene {
 
 /** the room is found with the first key (written as it always was: once the wallet has one, or the room is known) */
 function markFound(): void {
-  if (getWallet().keys <= 0 && !roomKnown()) return;
+  if (pretending() || (getWallet().keys <= 0 && !roomKnown())) return;
   try {
     localStorage.setItem("lbRoom.found", "1");
   } catch {
@@ -180,13 +181,21 @@ class Home implements Scene {
   private gameWallet!: WalletRow;
   private fx = new Emitter(true);
   private front = new Emitter(false);
-  private turbo = new TurboFx();
+  /** the turbo's show and the «tap here» hint. Nothing of them is seen before the first spin, so the start does not make them (0.15 s of
+   *  it on a slow phone): the home does when it rests, or the way into the game, if the player is quicker (`readyGame`) */
+  private turboMade: TurboFx | null = null;
+  private get turbo(): TurboFx {
+    return this.turboMade ?? this.makeTurbo();
+  }
+  private tapMade: TapHint | null = null;
+  private get tapHint(): TapHint {
+    return this.tapMade ?? this.makeTapHint();
+  }
   /** the turbo button over all of the turbo's light and particles: its word reads in every frame (owner 2026-12-15) */
   private turboTop = new Container({ label: "turboTop" });
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   private grab!: Grab;
   private swipeHint = new SwipeHint();
-  private tapHint = new TapHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
   private spinCtl: Spin | null = null;
@@ -283,8 +292,6 @@ class Home implements Scene {
     // isolate the wheel's per-frame rig/light visibility toggles from the surrounding home UI batcher & index buffer
     this.wheel.root.isRenderGroup = true;
     this.wheelHolder.addChild(this.wheel.root);
-    // turbo's hot light rides on the glass, under the rim
-    this.wheel.root.addChildAt(this.turbo.streaks, 2); // over the stand (0) and the turning disc (1)
     // game background: glow + two ray fans, under the wheel
     this.burstGlow.texture = haloTex();
     this.burstGlow.anchor.set(0.5);
@@ -315,22 +322,16 @@ class Home implements Scene {
     this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
-    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.turbo.screen, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
-    this.turboTop.addChild(this.turbo.meter);
+    this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
     this.turboTop.eventMode = "none";
     // light and particles only: never hit-tested
     for (const c of [this.burst, this.vig, this.fx, this.front]) c.eventMode = "none";
-    // the turbo's salute: its sun of rays and fireworks behind the wheel; the wheel springs at its hit and when it cools
-    this.root.addChildAt(this.turbo.back, this.root.getChildIndex(this.burst) + 1);
-    this.root.addChildAt(this.turbo.edges, this.root.getChildIndex(this.gameUI));
-    wireTurbo(this.turbo, this.wheel);
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
     // the pad covers the screen; a tap off the wheel and its hub does nothing (the analytics' dead_tap)
     inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
     this.gameUI.addChildAt(this.grabPad, 0);
-    this.gameUI.addChild(this.tapHint);
     this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
@@ -366,6 +367,7 @@ class Home implements Scene {
     });
     this.stopPractice = onPractice(() => {
       this.wheel.pick = -1;
+      this.introTried = false; // another player may look at the home now: a newcomer has the lesson
       this.layoutAll(layout());
       this.night?.syncKeys();
     });
@@ -375,6 +377,7 @@ class Home implements Scene {
       if (!sp || !sp.tap()) return;
       this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
     });
+    aheadAtRest((q) => this.readyGame(q));
     this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
     onWallet(() => {
@@ -393,6 +396,16 @@ class Home implements Scene {
     if (dev("slide") === "night") this.dueNight();
     else gsap.delayedCall(H.timing.nightAfter, () => this.dueNight());
     this.syncNumbers(false);
+    stage.home = {
+      free: () => !this.taken() && !navBusy(),
+      win: (p) => this.stagedWin(p),
+      deck: (p) => this.resumeDeck(p),
+      play: () => this.enterGame(),
+      lesson: () => ((this.introTried = false), this.maybeIntro()),
+      door: async () => void (await this.maybeNight(true))?.goTo(1),
+      gifts: () => void (this.scroll.y = this.scroll.max),
+      land: this.gifts,
+    };
   }
 
   // ------------------------------------------------------------------ top bar
@@ -689,6 +702,43 @@ class Home implements Scene {
     this.gameUI.visible = false;
   }
 
+  private makeTurbo(): TurboFx {
+    const T = (this.turboMade = new TurboFx());
+    // its hot light rides on the glass, under the rim: over the stand (0) and the turning disc (1)
+    this.wheel.root.addChildAt(T.streaks, 2);
+    // its salute: the sun of rays and the fireworks behind the wheel; the wheel springs at its hit and when it cools
+    this.root.addChildAt(T.back, this.root.getChildIndex(this.burst) + 1);
+    this.root.addChildAt(T.edges, this.root.getChildIndex(this.gameUI));
+    this.root.addChildAt(T.screen, this.root.getChildIndex(this.gameUI) + 1);
+    this.turboTop.addChild(T.meter);
+    wireTurbo(T, this.wheel);
+    this.placeTurbo();
+    return T;
+  }
+  private makeTapHint(): TapHint {
+    const h = (this.tapMade = new TapHint());
+    this.gameUI.addChild(h);
+    this.placeTapHint();
+    return h;
+  }
+  private placeTapHint(): void {
+    const f = this.stageFit;
+    this.tapMade?.position.set(f.x + playLook.tap.x * f.s, f.y + playLook.tap.y * f.s);
+    this.tapMade?.scale.set(f.s);
+  }
+  /** the turbo meter: where the old #spin bar stood (stage 195, 620) */
+  private placeTurbo(): void {
+    const f = this.stageFit, m = this.turboMade?.meter;
+    m?.position.set(f.x + H.comp.stageMidX * f.s, f.y + H.comp.meterY * f.s);
+    m?.scale.set(f.s);
+  }
+  /** what the first spin shows, made now if it is not yet; `ahead`: a piece a step */
+  private readyGame(ahead?: Step[]): void {
+    const steps: Step[] = [...turboAhead(), () => void this.tapHint, () => void this.turbo];
+    if (ahead) ahead.push(...steps);
+    else if (!this.turboMade || !this.tapMade) runAhead(steps, Infinity);
+  }
+
   // ------------------------------------------------------------------ layout
   private layoutAll(l: Layout): void {
     // a new window size while the home still comes in (Telegram's sheet opening): the entrance ends at once, else its
@@ -715,7 +765,7 @@ class Home implements Scene {
     wallet.x = colW - H.starsChip.w;
     // ticker
     let y = top + H.starsChip.h + H.comp.gap;
-    const practice = inPractice();
+    const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     this.tick.visible = (this.tickOn || practice) && !compact && !land;
     if (this.tick.visible) {
       this.tickRun.visible = !practice;
@@ -828,11 +878,8 @@ class Home implements Scene {
     this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + H.comp.topInset + H.starsChip.h / 2 };
     this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
-    this.tapHint.position.set(this.stageFit.x + playLook.tap.x * s, this.stageFit.y + playLook.tap.y * s);
-    this.tapHint.scale.set(s);
-    // the turbo meter: where the old #spin bar stood (stage 195, 620)
-    this.turbo.meter.position.set(this.stageFit.x + H.comp.stageMidX * this.stageFit.s, this.stageFit.y + H.comp.meterY * this.stageFit.s);
-    this.turbo.meter.scale.set(this.stageFit.s);
+    this.placeTapHint();
+    this.placeTurbo();
     this.winLayer.position.set(this.stageFit.x, this.stageFit.y);
     this.winLayer.scale.set(s);
   }
@@ -1024,7 +1071,7 @@ class Home implements Scene {
     const none = !w.free && nx === "none";
     this.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
     // the owner's practice spins for nothing: «БЕСПЛАТНО»
-    const tag = w.free || inPractice() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
+    const tag = w.free || spinsForNothing() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
     if (this.badgeTagText.text !== tag) {
       this.badgeTagText.text = tag;
       this.layoutTag();
@@ -1071,7 +1118,7 @@ class Home implements Scene {
     if (this.scroll.y !== this.bdScroll) this.bd.setScroll((this.bdScroll = this.scroll.y));
     this.wheel.update(dt, t);
     // home life
-    this.heroHalo.alpha = (1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2))) * (nt?.dayShare ?? 1);
+    this.heroHalo.alpha = (1 - H.life2.haloDip * (0.5 - 0.5 * Math.cos((t / H.life2.haloPeriod) * Math.PI * 2))) * (nt?.dayShare ?? 1) * this.bd.aura;
     this.heroHalo.scale.set((this.heroHalo.texture.width ? this.heroHalo.width / this.heroHalo.texture.width : H.life.haloFallback) * 1);
     if (nt) {
       // the day's backdrop goes under the night's sky; only the day slide answers a tap on the hero
@@ -1118,18 +1165,18 @@ class Home implements Scene {
       this.turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
       this.turbo.update(S, t, dt, this.L.width, this.L.height);
     }
-    this.gameBack.renderable = !this.turbo.plaqueUp;
+    this.gameBack.renderable = !this.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
     const covered = this.chestOpen || !!this.win || overlayOpen(["wheelGame"]);
     const waiting = !covered && this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.grab.held && z < playLook.swipe.zMax;
     if (covered) {
       this.swipeHint.hold(t);
-      this.tapHint.hold();
+      this.tapMade?.hold();
     }
     this.swipeHint.update(t, waiting);
     // the ruby, the spin button, swells softly while the wheel waits for the player
     this.wheel.hubPulse = waiting ? H.hub.pulse * (0.5 - 0.5 * Math.cos((t / H.hub.period) * Math.PI * 2)) : 0;
-    if (!covered) this.tapHint.update(t, S.z);
+    if (!covered) this.tapMade?.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
     this.win?.update(dt, now);
@@ -1156,7 +1203,7 @@ class Home implements Scene {
   /** another scene stands over the home; its numbers wait */
   private covered = false;
   private stale = false;
-  enter(): void {
+  enter(params?: unknown): void {
     this.covered = false;
     if (this.stale) {
       this.stale = false;
@@ -1176,6 +1223,13 @@ class Home implements Scene {
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
     if (!this.entered) this.entrance();
     this.entered = true;
+    if ((params as Staged | undefined)?.staged) {
+      // the day's wheel from the top, and nothing opens by itself
+      this.introTried = this.visited = true;
+      this.scroll.y = this.scroll.v = 0;
+      this.night?.jump(0);
+      return;
+    }
     // the last day of the withdrawal window: after the tutorial, a deck or the three chests, never over a spin
     void this.maybeIntro().then(() => this.askWithdraw());
     const gift = streakGift();
@@ -1185,17 +1239,19 @@ class Home implements Scene {
       this.askGift();
     }
     this.stops.push(() => this.askCall?.kill(), () => this.giftCall?.kill());
-    const show = dev("show");
-    if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
-    // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
-    const streak = dev("streak");
-    if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
-    // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
-    // (?auto=room: through the door into the secret room, which spins by itself the same way)
-    const auto = dev("auto");
-    const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
-    if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
-    else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
+    if (DEMO) {
+      const show = dev("show");
+      if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
+      // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
+      const streak = dev("streak");
+      if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
+      // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
+      // (?auto=room: through the door into the secret room, which spins by itself the same way)
+      const auto = dev("auto");
+      const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
+      if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
+      else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
+    }
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
     const held = takeHeld();
     if (held) {
@@ -1219,9 +1275,10 @@ class Home implements Scene {
     document.addEventListener("visibilitychange", back);
     const idle = setInterval(back, 45_000);
     this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back), () => clearInterval(idle));
-    // the checks open the last video prize's chest again (memory over several chests in a row)
-    probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
+    // the demo's checks open the last video prize's chest again (memory over several chests in a row)
+    if (DEMO) probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
+    probeHook("homeEntrance", () => ({ wheel: this.wheelHolder.scale.x, aura: this.bd.aura }));
     probeHook("spinShow", () => this.spinShow());
     // the checks: the slide's place; `homeSlideTo(1)` goes to the night, `({ hold: 0.5 })` stops half way, `({ hold: null })` lets go
     probeHook("homeSlide", () => this.night?.state() ?? { p: 0, slide: 0, locked: true });
@@ -1232,7 +1289,7 @@ class Home implements Scene {
       if (typeof a === "number") void n.goTo(a ? 1 : 0);
       else n.hold((a as { hold: number | null }).hold);
     });
-    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null), () => probeHook("spinShow", null), () => probeHook("homeSlide", null), () => probeHook("homeKeys", null), () => probeHook("homeSlideTo", null));
+    this.stops.push(() => probeHook("chestAgain", null), () => probeHook("homeRects", null), () => probeHook("homeEntrance", null), () => probeHook("spinShow", null), () => probeHook("homeSlide", null), () => probeHook("homeKeys", null), () => probeHook("homeSlideTo", null));
     // back on the home from the profile or the room; the first time the numbers have only just come with the start
     if (this.visited) {
       back();
@@ -1292,10 +1349,10 @@ class Home implements Scene {
   /** The checks (tests/e2e/spin-show.spec.ts): the camera of the spin, the turbo's bar, the hints, the
    *  spins asked of the server, the wheel's centre. */
   private spinShow(): Record<string, unknown> {
-    const st = this.turbo.state, sh = this.swipeHint, th = this.tapHint;
+    const st = this.turboMade?.state, sh = this.swipeHint, th = this.tapMade;
     return {
-      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: st.visible, meterAlive: !st.spent, asked: this.asked,
-      hands: [sh, th].some((h) => h.visible && h.alpha > playLook.swipe.shown),
+      camSettled: camera.settled, z: this.wheel.S.z, meterVisible: !!st?.visible, meterAlive: !st?.spent, asked: this.asked,
+      hands: [sh, th].some((h) => !!h?.visible && h.alpha > playLook.swipe.shown),
       wheel: { x: this.wheel.root.x, y: this.wheel.root.y + this.page.y },
       // the owner's practice: a point on the sector under the pointer, the picked sector, the one under the pointer
       pickAt: this.wheel.root.toGlobal({ x: 0, y: -RS * wheelLook.view.pick.probeR }), pick: this.wheel.pick, under: this.wheel.indexAt(),
@@ -1366,6 +1423,8 @@ class Home implements Scene {
     };
     grow();
     tl.to(pop, { k: 1, duration: time.xlong2, ease: ease.pop, onUpdate: grow }, E.wheel.at);
+    this.bd.aura = 0;
+    tl.to(this.bd, { aura: 1, duration: time.long2, ease: ease.out }, E.aura.at);
     tl.from(this.badge.scale, { x: 0, y: 0, duration: time.long2, ease: ease.popStrong }, E.badge.at);
     if (dev("slide") !== "night") {
       this.tabEnter.k = 0;
@@ -1477,6 +1536,7 @@ class Home implements Scene {
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.night && !this.night.atDay) await this.night.goTo(0);
     if ((this.mode as Mode) === "game" || this.busy) return;
+    this.readyGame();
     this.busy = true;
     this.mode = "game";
     this.scroll.v = 0;
@@ -1641,7 +1701,7 @@ class Home implements Scene {
     } catch (e) {
       gameLeft("wheel"); // a play the server took that did not reach its prize
       if (this.grab.release()) this.grab.settle();
-      this.turbo.show(false);
+      this.turboMade?.show(false);
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
         haptic("error");
         // no try left and the stars do not cover a spin → «almost enough» with what is missing (old wheel/wallet.js);
@@ -1724,7 +1784,7 @@ class Home implements Scene {
     // the window opens: the «УДАЧИ!» lamp goes; the numbers the win adds are counted first, so the window says the
     // tries after the credit and offers the next spin by what the player has now (a newbie read «+3 ПОПЫТКИ» over
     // «Всего попыток: 0»)
-    this.turbo.show(false);
+    this.turboMade?.show(false);
     if (r) applyWin(r);
     const win = new WinWindow(this.winInfo(p, r ? 0 : p.n), this.L.width, this.L.height, from, s.s);
     this.win = win;
@@ -1760,10 +1820,32 @@ class Home implements Scene {
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
-    if (act === "again" || (dev("auto") !== null && dev("auto") !== "room")) {
+    if (act === "again" || (DEMO && dev("auto") !== null && dev("auto") !== "room")) {
       if (this.busy) this.againNext = true;
       else void this.spin();
     }
+  }
+
+  /** The owner's list of screens: the wheel stands on the prize (or on its first sector, when it has no such prize) and its window opens. */
+  private async stagedWin(prize: Prize): Promise<void> {
+    await this.enterGame();
+    if (this.busy || this.mode !== "game") return;
+    this.busy = true;
+    // the wallet and the arrow are away, as after a spin
+    gsap.to([this.hud, this.gameBack], { alpha: 0, ...playLook.hud });
+    this.gameBack.eventMode = "none";
+    try {
+      const index = Math.max(0, getSectors().findIndex((s) => samePrize(s.prize, prize)));
+      this.wheel.S.theta = index * this.wheel.g.step;
+      await this.showWin(index, { index, prize, play: null, paid: false, wallet: getWallet() });
+    } finally {
+      gsap.to([this.hud, this.gameBack], { alpha: 1, ...playLook.hud });
+      this.gameBack.eventMode = "static";
+      this.busy = false;
+    }
+    if (!this.againNext) return;
+    this.againNext = false;
+    void this.spin();
   }
 
   // ------------------------------------------------------------------ the secret room: the second slide
@@ -1801,12 +1883,13 @@ class Home implements Scene {
     this.nightLoading = true;
     this.nightLoad = Promise.all([acquire("room", "home", undefined, true), acquire("night", "home"), acquire("portal", "home")]).then(async () => {
       markFound();
-      // built a moment after the home, not on its first frames: the wheel's pictures are baked then (skipped on an explicit tap)
+      // built a moment after the home, not on its first frames: the wheel's pictures are baked then (skipped on an explicit tap); and never
+      // under another scene: a player quick to enter «Сапёр» had it built under its «КАК ИГРАТЬ» (CI 2026-12-23)
       if (!this.nightUrgent) {
         await new Promise<void>((r) => {
           const call = gsap.delayedCall(slideLook.swipe.build, () => {
-            this.nightBuildWake = null;
-            r();
+            if (activeScene() === this && !navBusy()) this.nightBuildWake?.();
+            else call.restart(true);
           });
           this.nightBuildWake = () => {
             call.kill();
@@ -1973,8 +2056,8 @@ class Home implements Scene {
     this.night?.dispose();
     this.intro?.dispose();
     this.swipeHint.dispose();
-    this.tapHint.dispose();
-    this.turbo.dispose();
+    this.tapMade?.dispose();
+    this.turboMade?.dispose();
     this.wheel.dispose();
     this.root.destroy({ children: true, context: true });
   }

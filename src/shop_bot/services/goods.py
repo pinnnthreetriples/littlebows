@@ -64,5 +64,6 @@ async def goods_screen(
     if order.content in rendered.text:
         return rendered
     document = BufferedInputFile(order.content.encode(), filename=f"order-{order.id}.txt")
+    await uow.commit()  # no connection is held while Telegram takes the file
     await bot.send_document(order.user_id, document, caption=t("Заказ №{id}", id=order.id))
     return await compose(uow, key, tail=f"{first}{t(IN_FILE)}", admin=admin, slots=slots)

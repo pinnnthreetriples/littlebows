@@ -14,7 +14,9 @@ from shop_bot.services import throttle
 from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
-from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
+from tests.webapp.conftest import ADMIN, LINKS, PLAYER, auth, open_game
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 def _body(game_id: int, tier_id: int | None, request_id: str = "req-00001") -> dict:
@@ -207,3 +209,27 @@ async def test_an_old_play_is_not_offered_again_on_entry(
     async with sessionmaker() as session, session.begin():
         await session.execute(update(GamePlay).values(created_at=datetime(2026, 1, 1)))
     assert await (await web.get("/api/plays/last", headers=auth())).json() is None
+
+
+@pytest.mark.usefixtures("no_streak")
+async def test_the_page_says_nothing_about_who_plays_or_what_is_won(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The owner's practice and its made-up player live on the page alone: a player who sends their
+    words with a play gets the usual one, and with no try left none at all."""
+    game_id, _ = await open_game(sessionmaker, prizes=((1, 1),))
+    lies = {"admin": True, "practice": True, "pretend": {"tries": 9, "stars": 999, "keys": 9}}
+    lies |= {"videos": 10, "won_tries": 5, "discount": 90, "sector": 0, "free": True, "tries": 9}
+    lies |= {"user_id": ADMIN, "source": "bonus", "stars_balance": 999}
+    first = await (await _post(web, _body(game_id, None) | lies)).json()
+    assert (first["videos"], first["won_tries"], first["discount"], first["tries"]) == (1, 0, 0, 0)
+    pays = (({}, "no_tries"), ({"pay": "stars", "price": 0}, "price_changed"))
+    pays += (({"pay": "stars", "price": 10_000}, "no_stars"),)
+    for n, (pay, refusal) in enumerate(pays):
+        again = await _post(web, _body(game_id, None, f"req-lie-{n}") | lies | pay)
+        assert (await again.json())["error"] == refusal, pay
+    assert await _plays(sessionmaker) == 1
+    async with sessionmaker() as session:
+        user = await Uow(session).users.get(PLAYER)
+        assert user is not None
+        assert (user.game_tries, user.bonus_tries, user.game_stars, user.game_keys) == (0, 0, 0, 0)

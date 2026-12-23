@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.handlers.admin import settings as screen
+from shop_bot.handlers.admin.common import handle_input
 from shop_bot.services.errors import Notice
 from shop_bot.services.stars_bot import SETTING, StarsBot
 from tests.handlers.direct_ctx import calls, direct, typed
@@ -105,6 +106,9 @@ async def test_a_helper_admin_cannot_send_a_token(
     sessionmaker: async_sessionmaker, config: Settings, bot: Bot, stars: StarsBot
 ) -> None:
     async with direct(sessionmaker, config, bot, HELPER, stars) as ctx:
-        with pytest.raises(Notice, match="только главный админ"):
-            await screen.on_stars_token(typed(bot, NEW_TOKEN, HELPER), ctx, PAYLOAD)
-    assert not calls(bot, "DeleteMessage")
+        await ctx.put(admin_input={"kind": "stars_token"})
+        data = {"bot": bot, "uow": ctx.uow, "state": ctx.state, "config": config}
+        await handle_input(typed(bot, NEW_TOKEN, HELPER), **data, edit_mode=False)
+    refusal = "Бота для оплаты звёздами меняет только главный админ."
+    assert calls(bot, "SendMessage")[-1].text == refusal
+    assert calls(bot, "DeleteMessage") and stars.bot is None  # the token does not stay in the chat

@@ -1,9 +1,10 @@
 """«📊 Статистика»: one compact screen, with a picture of its numbers over it (stats_card.py,
 which also registers the section; «📄 Текстом» leaves the picture out, stats_picture.py). People and revenue are always shown; under them are the
-sections (revenue, videos, games, new people, promo codes, active people, the funnel, the site) as buttons with their
-numbers for the period the period buttons pick. A section opens its list (stats_*.py).
+sections (revenue, videos, games, new people, active people, everyone who came, promo codes, the funnel, the site) as
+buttons with their numbers for the period the period buttons pick. A section opens its list (stats_*.py).
 A period is whole days of shop time: «Сегодня» from 00:00, «Вчера» the day before it, «7 дней»
-today and the six days before, «30 дней» today and the twenty-nine before."""
+today and the six days before, «30 дней» today and the twenty-nine before.
+The admins are in none of the numbers: they only check the shop (`counted`)."""
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
@@ -11,8 +12,9 @@ from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from shop_bot.handlers.admin.common import adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
-from shop_bot.repos.span import ALL_TIME, Span
+from shop_bot.repos.span import Span
 from shop_bot.repos.stats import Money
+from shop_bot.services import admins, day_visits
 from shop_bot.services.commands import bot_username
 from shop_bot.services.pricing import usd
 from shop_bot.services.render import BtnSpec, Rendered, Rows
@@ -31,6 +33,7 @@ GOODS = (
 )
 SOURCES_SHOWN = 5
 LEGEND = "🆕 новые"
+CAME = "👣 Заходили"
 
 
 def midnight(day: date, tz: tzinfo) -> datetime:
@@ -39,24 +42,31 @@ def midnight(day: date, tz: tzinfo) -> datetime:
     return datetime.combine(day, time(), tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
 
 
-def span_of(period: str, now: datetime, tz: tzinfo) -> Span:
+def span_of(period: str, now: datetime, tz: tzinfo, without: frozenset[int] = frozenset()) -> Span:
     """The period as a span of time: from 00:00 of its first day; «Вчера» ends at 00:00 today,
-    the others have no end; «Всего» has no bounds."""
+    the others have no end; «Всего» has no bounds. `without`: whose rows it leaves out."""
     if period not in DAYS_BACK:
-        return ALL_TIME
+        return Span(without=without)
     today = now.astimezone(tz).date()
     until = midnight(today, tz) if period == "yday" else None
-    return Span(midnight(today - timedelta(days=DAYS_BACK[period]), tz), until)
+    return Span(midnight(today - timedelta(days=DAYS_BACK[period]), tz), until, without)
 
 
-def previous_span(period: str, now: datetime, tz: tzinfo) -> Span | None:
+async def counted(ctx: Ctx, period: str, now: datetime) -> Span:
+    """The period as every screen of the statistics counts it: without the admins."""
+    return span_of(period, now, ctx.config.tz, await admins.own(ctx.uow, ctx.config))
+
+
+def previous_span(
+    period: str, now: datetime, tz: tzinfo, without: frozenset[int] = frozenset()
+) -> Span | None:
     """The period of the same length just before this one: «Сегодня» → yesterday, «Вчера» →
     the day before, «7 дней» → the seven days before them; «Всего» has none."""
     if period not in DAYS_BACK:
         return None
     first = now.astimezone(tz).date() - timedelta(days=DAYS_BACK[period])
     length = 1 if period == "yday" else DAYS_BACK[period] + 1
-    return Span(midnight(first - timedelta(days=length), tz), midnight(first, tz))
+    return Span(midnight(first - timedelta(days=length), tz), midnight(first, tz), without)
 
 
 def period_rows(make: Callable[[str], str], period: str) -> Rows:
@@ -85,7 +95,7 @@ def period_line(period: str, new: int | None, amount: Money) -> str:
 async def _period_lines(ctx: Ctx, now: datetime) -> list[str]:
     lines = []
     for key in PERIODS:
-        span = span_of(key, now, ctx.config.tz)
+        span = await counted(ctx, key, now)
         new = None if key == "all" else await ctx.uow.stats.users_in(span)
         found = await ctx.uow.stats.revenue(span)
         lines.append(period_line(key, new, sum(found.values(), Money())))
@@ -97,10 +107,25 @@ def drill(target: str, period: str) -> str:
     return adm(target, "list", 0, 1, period)
 
 
+def came_note(since: datetime, tz: tzinfo) -> str:
+    """From which day it is known who came: the days before it are unknown, not empty."""
+    day = since.replace(tzinfo=UTC).astimezone(tz)
+    return f"{CAME.split()[0]} Заходы считаются с {day:%d.%m.%Y}, раньше данных нет"
+
+
+async def _came_label(ctx: Ctx, span: Span) -> str:
+    """«👣 Заходили 40 🔁 Вернулись 25»: everyone who came, unlike «🔥 Активные», who played or
+    paid."""
+    if day_visits.unknown(span, await day_visits.recorded_since(ctx.uow)):
+        return f"{CAME}: нет данных"
+    found = await day_visits.came_in(ctx.uow, span, ctx.config.tz)
+    return f"{CAME} {found.people} 🔁 Вернулись {found.returned}"
+
+
 async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
     """The sections with their numbers for the period. Each number comes from the same
     function the section's list is checked against (repos/stats.py)."""
-    stats, span = ctx.uow.stats, span_of(period, now, ctx.config.tz)
+    stats, span = ctx.uow.stats, await counted(ctx, period, now)
     revenue = sum((await stats.revenue(span)).values(), Money())
     free, paid = await stats.plays(span)
     counts = {
@@ -120,6 +145,7 @@ async def _drill_rows(ctx: Ctx, period: str, now: datetime) -> Rows:
             cb(f"👥 Новые {counts['new']}", drill("st_new", period)),
             cb(f"🔥 Активные {counts['active']}", drill("st_act", period)),
         ],
+        [cb(await _came_label(ctx, span), drill("st_came", period))],
         [
             cb(f"🏷 Промокоды {counts['promo']}", drill("st_promo", period)),
             cb("🌐 Сайт", drill("st_site", period)),
@@ -133,10 +159,10 @@ def sources_line(sources: list[tuple[str, int]]) -> str:
     return "🔗 Откуда пришли " + " ".join(f"{name} ×{count}" for name, count in sources)
 
 
-async def _sources_lines(ctx: Ctx) -> list[str]:
+async def _sources_lines(ctx: Ctx, everyone: Span) -> list[str]:
     name = await bot_username(ctx.bot)
     lines = [f"🔗 Метка в ссылке t.me/{name}?start=vk_october"]
-    sources = await ctx.uow.stats.sources(SOURCES_SHOWN)
+    sources = await ctx.uow.stats.sources_in(everyone, SOURCES_SHOWN)
     if sources:
         lines.append(sources_line(sources))
     return lines
@@ -155,11 +181,16 @@ async def stats_text(ctx: Ctx, period: str, look: BtnSpec) -> Rendered:
     """The screen's text and buttons; the picture over it is added by stats_card.py. `look` is
     the button that switches the picture on or off."""
     now = datetime.now(UTC)
+    everyone = await counted(ctx, "all", now)
+    since = await day_visits.recorded_since(ctx.uow)
+    details = [f"👇 Подробности 📅 {PERIODS[period]}"]
+    if since is not None and day_visits.partial(await counted(ctx, period, now), since):
+        details.append(came_note(since, ctx.config.tz))
     blocks = [
-        ["📊 Статистика", f"👥 Пользователей {await ctx.uow.stats.users_in(ALL_TIME)}"],
+        ["📊 Статистика", f"👥 Пользователей {await ctx.uow.stats.users_in(everyone)}"],
         await _period_lines(ctx, now),
-        await _sources_lines(ctx),
-        [f"👇 Подробности 📅 {PERIODS[period]}"],
+        await _sources_lines(ctx, everyone),
+        details,
     ]
     periods = period_rows(lambda key: adm("stats", value=key), period)
     bottom = [cb("🔄 Обновить", adm("stats", value=period)), look]

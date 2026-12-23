@@ -1,7 +1,7 @@
 // The windows of «СУПЕР-ПРИЗ» and «ПОЛНЫЙ ДОСТУП» (screens/sheets/prize.ts): a gift is asked for once, a refusal leaves it to be
 // taken again, and a window opened again while the last one falls keeps its lines whatever comes meanwhile.
 import { test, expect, type Page } from "@playwright/test";
-import { errors, home, installTelegram, mockServer, openGame, stateBody, tapText, texts, watch } from "./tg";
+import { backHome, errors, go, home, installTelegram, mockServer, openGame, stateBody, tapText, texts, watch } from "./tg";
 
 type Item = NonNullable<ReturnType<typeof stateBody>["gifts"]>["items"][number];
 const item = (kind: "super" | "full", state: Item["state"]): Item => ({
@@ -9,7 +9,7 @@ const item = (kind: "super" | "full", state: Item["state"]): Item => ({
 });
 const gifts = (spent: number, s: Item["state"], f: Item["state"] = "save") => ({ spent, items: [item("super", s), item("full", f)] });
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
-interface Probe { depth(): number; back(): void; stage(): Node; hook(n: string): { made: boolean } | undefined }
+interface Probe { depth(): number; back(): void; freeze(ms: number | null): void; stage(): Node; hook(n: string): { made: boolean } | undefined }
 
 const has = (page: Page, text: RegExp) => async () => (await texts(page)).some((t) => text.test(t.text));
 async function start(page: Page, g: ReturnType<typeof gifts>): Promise<ReturnType<typeof stateBody>> {
@@ -89,5 +89,29 @@ test("a window opened again while the last one falls keeps its lines", async ({ 
   await expect.poll(() => net.count("/api/state"), { message: "the state is read again" }).toBeGreaterThan(reads);
   await page.waitForTimeout(2500);
   expect(await has(page, /^50 ВИДЕО$/)(), "the window's lines").toBe(true);
+  expect(errs).toEqual([]);
+});
+
+// The lines of the old state were taken apart with their rise still to come: it then wrote to destroyed lines, and one such error
+// inside GSAP's `revert` switches every later `tl.call` and `delayedCall` of the page off (`_reverting` is never cleared). The way
+// home from the secret room waits for such a call: it began and never ended (seen 2026-12-23).
+test("a gift that changes while its window is still rising breaks nothing: the way home from the secret room ends", async ({ page }) => {
+  test.slow();
+  const errs = errors(page);
+  await start(page, gifts(1200, "ready"));
+  const freeze = (on: boolean) => page.evaluate((on) => (window as unknown as { __probe: Probe }).__probe.freeze(on ? performance.now() : null), on);
+  // the window is on the page, none of its lines has begun to rise
+  await freeze(true);
+  await tapCard(page, "superPrize");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.depth())).toBe(2);
+  // the gift was taken on another device: the next answer of the server says so
+  await page.route("**/api/state", (r) => r.fulfill({ json: stateBody({ gifts: gifts(1200, "taken") }) }));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(has(page, /^В.ЧАТ$/), { timeout: 10_000, message: "the window says the gift is taken" }).toBe(true);
+  await freeze(false);
+  await page.waitForTimeout(1500);
+  await backHome(page);
+  await go(page, "room");
+  await backHome(page);
   expect(errs).toEqual([]);
 });

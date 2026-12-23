@@ -16,11 +16,12 @@ from shop_bot.payments.errors import PaymentError
 from shop_bot.payments.provider import CryptoProvider
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
+from shop_bot.services.fulfil import payment_effects
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.invoice_hold import fail, hold, lifetime
 from shop_bot.services.lifetime import expiry, time_left, utc_now
 from shop_bot.services.payables import Payable, Price, price_of
-from shop_bot.services.promo import USED_UP, consume, refusal
+from shop_bot.services.promo import USED_UP, refusal
 from shop_bot.services.purchases import quote_for
 from shop_bot.services.stars import open_stars_invoice
 
@@ -253,9 +254,7 @@ async def open_free(uow: Uow, user_id: int, kind: str, item: int) -> Invoice:
         expires_at=now,
     )
     await uow.invoices.add(invoice)
-    if kind == "video":
-        await uow.video_starter.freeze(user_id)
-    if not await consume(uow, invoice, now):
+    if not await payment_effects(uow, invoice):
         await uow.rollback()  # the code ran out meanwhile: nothing was given, nothing is kept
         why = await refusal(uow, await uow.promos.by_code(code), user_id, kind, now)
         raise Notice(t(why or USED_UP))

@@ -5,7 +5,9 @@ import pytest
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.webapp import api
 from tests.sapper_on import sapper_on
 from tests.webapp.conftest import LINKS, PLAYER, auth, open_game
@@ -168,7 +170,9 @@ async def test_free_available_flips_after_the_free_play_and_comes_back(
 
     assert wheel(await _state(web))["free_available"] is True
     body = {"game_id": game_id, "tier_id": None, "request_id": "free-0001"}
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
     assert (await web.post("/api/play", headers=auth(), json=body)).status == 200
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "0")  # `recent_wins` are the closed game's
     state = await _state(web)
     assert wheel(state)["free_available"] is False
     assert not any(g["free_available"] for g in state["games"])  # one try for all the games

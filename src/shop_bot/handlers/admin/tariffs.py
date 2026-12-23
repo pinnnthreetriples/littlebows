@@ -18,6 +18,7 @@ from shop_bot.handlers.admin.tariff_ask import (
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admin_journal, admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.notify import who
 from shop_bot.services.pricing import usd
@@ -74,7 +75,8 @@ def _preview(tariff: FullAccessTariff) -> str:
 
 async def card_panel(ctx: Ctx, tariff: FullAccessTariff) -> Rendered:
     tariffs = await ctx.uow.tariffs.all()
-    bought = (await ctx.uow.tariffs.purchase_counts()).get(tariff.id, 0)
+    own = await admins.own(ctx.uow, ctx.config)
+    bought = (await ctx.uow.tariffs.purchase_counts(own)).get(tariff.id, 0)
     stars = tariff.price_stars or "не задана"
     price = usd(tariff.price_cents) if tariff.price_cents else "не задана"
     lines = [
@@ -91,16 +93,17 @@ async def card_panel(ctx: Ctx, tariff: FullAccessTariff) -> Rendered:
         _preview(tariff),
     ]
     pause = "▶️ Включить продажу" if not tariff.enabled else "⏸ Приостановить продажу"
+    prices = [
+        cb("✏️ Цена ⭐", tariff_cb("stars", tariff.id)),
+        cb("✏️ Цена $", tariff_cb("cents", tariff.id)),
+    ]
     rows: Rows = [
         [
             cb("✏️ Название", tariff_cb("name", tariff.id)),
             cb("✏️ Описание", tariff_cb("text", tariff.id)),
         ],
         [cb("✏️ Ссылка", tariff_cb("url", tariff.id))],
-        [
-            cb("✏️ Цена ⭐", tariff_cb("stars", tariff.id)),
-            cb("✏️ Цена $", tariff_cb("cents", tariff.id)),
-        ],
+        *([prices] if admins.is_main(ctx.config, ctx.user_id) else []),
         [
             cb("⬆️ Выше", tariff_cb("up", tariff.id)),
             cb("⬇️ Ниже", tariff_cb("down", tariff.id)),
@@ -126,6 +129,9 @@ async def _card(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rendered:
 
 async def _toggle(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rendered:
     tariff.enabled = not tariff.enabled
+    states = ("выключена", "включена") if tariff.enabled else ("включена", "выключена")
+    target = f"«{name_of(tariff)}»: продажа"
+    admin_journal.note(ctx.uow, ctx.user_id, "tariff_edit", target, *states)
     screen = await card_panel(ctx, tariff)
     screen.toast = "Продажа включена" if tariff.enabled else "Продажа приостановлена"
     return screen
@@ -179,6 +185,7 @@ async def _delete_ask(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rende
 
 
 async def _delete(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rendered:
+    admin_journal.note(ctx.uow, ctx.user_id, "tariff_delete", f"«{name_of(tariff)}»")
     await ctx.uow.tariffs.delete(tariff)
     screen = await list_panel(ctx)
     screen.toast = "Тариф удалён"
@@ -196,9 +203,10 @@ def _paid(purchase: TariffPurchase) -> str:
 
 
 async def purchases_panel(ctx: Ctx, tariff: FullAccessTariff) -> Rendered:
-    total = (await ctx.uow.tariffs.purchase_counts()).get(tariff.id, 0)
+    own = await admins.own(ctx.uow, ctx.config)
+    total = (await ctx.uow.tariffs.purchase_counts(own)).get(tariff.id, 0)
     lines = [f"📊 Покупки тарифа «{name_of(tariff)}»: всего {total}"]
-    for purchase in await ctx.uow.tariffs.purchases_for(tariff.id, PURCHASES_SHOWN):
+    for purchase in await ctx.uow.tariffs.purchases_for(tariff.id, PURCHASES_SHOWN, own):
         at = purchase.created_at.replace(tzinfo=UTC).astimezone(ctx.config.tz)
         lines.append(
             f"{at:%d.%m.%Y %H:%M} · {await who(ctx.uow, purchase.user_id)} · {_paid(purchase)}"

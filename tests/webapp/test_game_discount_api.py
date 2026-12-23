@@ -1,5 +1,5 @@
-"""A discount prize in the Mini App: the play answer with the deal to buy, the chat's screen once
-the prize is shown, the lobby's offer, and the owner's editor that makes such a prize."""
+"""A coupon in the Mini App: the play answer with the deal to buy, the chat's screen once the
+prize is shown, the lobby's offer, and the owner's editor that makes a discount prize."""
 
 import asyncio
 
@@ -8,7 +8,9 @@ from aiogram import Bot
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.new_game import SWITCH
 from shop_bot.webapp import api
 from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
@@ -18,11 +20,12 @@ from tests.webapp.test_admin import _error, _fill_archive, _send
 
 
 async def _game(maker: async_sessionmaker, percent: int = 25) -> int:
-    """A wheel of 2 videos (weight 1) and a discount (weight 1 000 000, so it wins)."""
+    """A wheel of 2 videos (weight 1) and a coupon (weight 1 000 000, so it wins)."""
     game_id, tier_id = await open_game(maker, prizes=((2, 1),))
     async with maker() as session:
         uow = Uow(session)
-        await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+        prize = await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+        prize.coupon = True
         await uow.commit()
     return game_id
 
@@ -43,6 +46,7 @@ def _sent(bot: Bot) -> list[str]:
     ]
 
 
+@pytest.mark.usefixtures("new_game_on")
 async def test_the_wheel_shows_the_sector_and_the_play_answers_with_the_deal(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
@@ -51,7 +55,7 @@ async def test_the_wheel_shows_the_sector_and_the_play_answers_with_the_deal(
     prizes = next(g for g in state["games"] if g["kind"] == "wheel")["tiers"][0]["prizes"]
     assert [(p["videos"], p["discount"], p["name"], p["rarity"]) for p in prizes] == [
         (2, 0, "2 видео", 2),  # alone among the prizes of videos, as without the discount
-        (0, 25, "Скидка 25%", 1),
+        (0, 25, "Купон 25%", 1),
     ]
     assert state["offer"] is None
     body = await _play(web, game_id)
@@ -61,7 +65,6 @@ async def test_the_wheel_shows_the_sector_and_the_play_answers_with_the_deal(
         0,
         None,
     )
-    # a page that takes no chests (no deck) gets the discount as the 24-hour coupon
     assert (body["product_name"], body["rarity"], body["coupon"]) == ("Купон 25%", 1, True)
     offer = body["offer"]
     assert (offer["percent"], offer["won"]) == (25, True) and 86000 < offer["left"] <= 86400
@@ -77,12 +80,15 @@ async def test_the_wheel_shows_the_sector_and_the_play_answers_with_the_deal(
     assert again["offer"]["percent"] == 25  # the lobby's badge
 
 
-async def test_the_old_game_gets_the_offer_without_its_scope(
-    web: TestClient, sessionmaker: async_sessionmaker
+async def test_the_closed_game_gets_the_offer_without_its_scope(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    body = await _play(web, await _game(sessionmaker))
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
+    await _play(web, await _game(sessionmaker))
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "0")
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
     state = await (await web.get("/api/state", headers=auth())).json()
-    assert "scope" not in body["offer"] and "scope" not in state["offer"]
+    assert "scope" not in last["offer"] and "scope" not in state["offer"]
 
 
 @pytest.mark.usefixtures("new_game_on")
@@ -96,6 +102,7 @@ async def test_the_new_game_learns_the_discount_is_for_regular_videos(
     assert (state["offer"]["scope"], last["offer"]["scope"]) == ("video", "video")
 
 
+@pytest.mark.usefixtures("new_game_on")
 async def test_the_chat_gets_the_screen_once_and_a_replay_sends_nothing(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:
@@ -110,6 +117,7 @@ async def test_the_chat_gets_the_screen_once_and_a_replay_sends_nothing(
     assert replay["discount"] == 25 and len(_sent(bot)) == 1
 
 
+@pytest.mark.usefixtures("new_game_on")
 async def test_the_screen_waits_until_the_page_shows_the_prize(
     web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, monkeypatch: pytest.MonkeyPatch
 ) -> None:

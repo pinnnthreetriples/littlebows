@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from shop_bot.db.models.scenarios import NewbieScenario
 from shop_bot.handlers.admin.admin_lists import period_in
 from shop_bot.handlers.admin.common import panel, section
-from shop_bot.handlers.admin.stats_picture import Frame, dress, frame_of, look_of, money_value
+from shop_bot.handlers.admin.stats_picture import Frame, counted_frame, dress, look_of, money_value
 from shop_bot.handlers.admin.stats_scenarios import (
     SCENARIOS,
     Progress,
@@ -119,7 +119,7 @@ async def scenarios_section(ctx: Ctx, data: AdmCb) -> Rendered:
         await scenario_rules.switch(ctx.uow, data.item_id, data.action == "on")
         await ctx.uow.commit()
     now = datetime.now(UTC)
-    frame = frame_of(period, now, ctx.config.tz)
+    frame = await counted_frame(ctx, period, now)
     repo, repo_chests = ctx.uow.scenarios, ctx.uow.chests
     runs, offers = await repo.runs(frame.span), await repo.offers(frame.span)
     scenarios = await repo.scenarios()

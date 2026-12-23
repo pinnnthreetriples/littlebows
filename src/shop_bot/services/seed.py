@@ -24,6 +24,7 @@ async def seed(session: AsyncSession) -> None:
     await _seed_tariffs(session)
     await _seed_visits_since(session)
     await _seed_since(session, data.NEWBIE_PINGS_SINCE)
+    await _seed_since(session, data.DAY_VISITS_SINCE)
     await session.commit()
 
 

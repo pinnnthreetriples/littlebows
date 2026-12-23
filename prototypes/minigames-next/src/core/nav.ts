@@ -236,14 +236,15 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   } else {
     if (from && from !== to) await through(from, to);
     else {
-      // the first scene (nothing under it but the page): it comes up out of the page's own colour
-      const tl = gsap.timeline();
+      // the first scene stands whole at once: the loading screen is still over it (main.ts bootDone), and a fade and a settle
+      // under it were only 0.3 s more of loading. Its first drawing (the longest frame of the start) is over before the screen goes
       if (to.root) {
-        settle(to.root, tl, 0);
-        tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, 0);
+        to.root.renderable = true;
+        to.root.alpha = 1;
       }
-      if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, 0);
-      await tl;
+      if (to.dom) to.dom.style.opacity = "1";
+      await nextFrame();
+      await nextFrame();
     }
     if (to.root) {
       to.root.renderable = true;
@@ -289,6 +290,34 @@ export async function go(id: string, params?: unknown, show?: Show): Promise<voi
     busy = false;
     takePending();
   }
+}
+
+/** Straight to a scene from any other one (the owner's list of screens): the history becomes the first scene and it. False:
+ *  a scene is changing, or there is no first scene to come back to. */
+export async function jump(id: string, params?: unknown): Promise<boolean> {
+  const s = scenes.get(id), first = stack[0];
+  if (!s || busy || !first) return false;
+  busy = true;
+  try {
+    stack.length = 1;
+    if (id !== first.id) stack.push({ kind: "scene", id, close: () => void backTo(first.id) });
+    syncBrowser();
+    syncBack();
+    if (s !== active) await swap(s, params);
+  } finally {
+    busy = false;
+    takePending();
+  }
+  return true;
+}
+
+/** Closes an open window by its id, also under others that stand over it. */
+export function shut(id: string): boolean {
+  const e = stack.find((x) => x.id === id && x.kind !== "scene");
+  if (!e) return false;
+  popOverlay(id);
+  e.close();
+  return true;
 }
 
 /** Replaces the whole history with one scene (the start, a reset). */

@@ -1,6 +1,7 @@
 """«⚙️ Админка»: the panel's main menu, one screen with the nine sections. Each section is a
 module of its own (stats, videos, tariffs, games, promos, screens, broadcast, users, settings)."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 from aiogram import Router
@@ -14,13 +15,13 @@ from shop_bot.handlers.admin.common import (
     panel,
     section,
 )
+from shop_bot.handlers.admin.stats import counted
 from shop_bot.handlers.context import Ctx, make_ctx
 from shop_bot.handlers.ui import refuse, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb
-from shop_bot.repos.span import ALL_TIME
 from shop_bot.repos.video_starter import CHANNEL
-from shop_bot.services import admins
+from shop_bot.services import admin_journal, admins, main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
 
@@ -50,11 +51,12 @@ async def premium_line(ctx: Ctx) -> list[str]:
 
 async def summary(ctx: Ctx) -> str:
     role = "главный админ" if admins.is_main(ctx.config, ctx.user_id) else "админ"
+    everyone = await counted(ctx, "all", datetime.now(UTC))  # as «📊 Статистика» counts them
     return "\n".join(
         [
             f"⚙️ Админка магазина · вы — {role}",
             "",
-            f"👥 Пользователей: {await ctx.uow.stats.users_in(ALL_TIME)}",
+            f"👥 Пользователей: {await ctx.uow.stats.users_in(everyone)}",
             f"🎬 Видео в архиве: {await ctx.uow.videos.count()}",
             *await starter_line(ctx),
             *await premium_line(ctx),
@@ -86,7 +88,9 @@ async def on_section(query: CallbackQuery, callback_data: AdmCb, **data: Any) ->
     if handler is None:
         await query.answer("Раздел не найден.", show_alert=True)
         return
+    admin_journal.watch(ctx.uow, ctx.user_id)
     try:
+        main_only.require(ctx.config, ctx.user_id, main_only.of_press(callback_data))
         screen = await handler(ctx, callback_data)
     except Notice as notice:
         await refuse(query, ctx, notice)

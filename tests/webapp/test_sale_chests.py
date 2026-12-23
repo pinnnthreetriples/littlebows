@@ -11,6 +11,7 @@ from aiohttp.test_utils import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.discounts import WonDiscount
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
@@ -46,6 +47,20 @@ async def _won(
     resp = await play(web, game_id, tier_id, "sale-req-0001", deck=True)
     assert resp.status == 200, await resp.text()
     return await resp.json()
+
+
+@pytest.mark.parametrize("asked", [{}, {"deck": False}])
+async def test_a_request_without_the_deck_word_gets_the_chests_too(
+    web: TestClient, sessionmaker: async_sessionmaker, asked: dict
+) -> None:
+    """The word is the request's, so anyone can leave it out: that used to give the 24-hour
+    coupon, the same percent off a purchase of up to 50 videos instead of three."""
+    game_id, tier_id = await _game(sessionmaker)
+    body = await (await play(web, game_id, tier_id, "sale-req-0001", **asked)).json()
+    assert (body["product_name"], body["coupon"], body["offer"]) == ("Скидка 25%", False, None)
+    assert (body["sale"]["count"], body["sale"]["state"]) == (3, "held")
+    async with sessionmaker() as session:
+        assert await session.scalar(select(WonDiscount.user_id)) is None
 
 
 async def _act(

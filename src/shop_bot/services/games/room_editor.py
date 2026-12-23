@@ -25,6 +25,7 @@ The body of `room_wheel_json` (and of the save's answer):
 from typing import Any
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.economics import check_live_rtp
 from shop_bot.services.games.gifts import SETTINGS as GIFTS
@@ -168,6 +169,16 @@ async def room_wheel_json(uow: Uow) -> dict[str, Any]:
     }
 
 
+async def new_prices(uow: Uow, price: int | None, pack_list: list[int]) -> bool:
+    """Whether a save changes what the players pay: the page always sends the packs back."""
+    now = await uow.settings.get_int(PRICE_KEY)
+    return price not in (None, now) or pack_list != await packs(uow)
+
+
+def _sectors_text(sectors: list[tuple[int, int]]) -> str:
+    return ", ".join(f"{stars} ({weight})" for stars, weight in sectors)
+
+
 async def save_room_wheel(
     uow: Uow,
     sectors: list[tuple[int, int]],
@@ -181,6 +192,9 @@ async def save_room_wheel(
     ones come), the price when it is given and changed, the packs and, when it is given, the
     withdrawal's (days, min), the big sectors' gate (check_gate) and the gifts (check_gifts)."""
     await check_live_rtp(uow, sectors=sectors, spin_price=price)
+    before = _sectors_text([(stars, weight) for _, stars, weight in await wheel(uow)])
+    target, after = "колесо секретной комнаты, звёзды (вес)", _sectors_text(sectors)
+    admin_journal.changed(uow, uow.actor, "wheel", target, before, after)
     await uow.wallet.set_sectors(sectors)
     if price is not None and price != await uow.settings.get_int(PRICE_KEY):
         await uow.settings.set(PRICE_KEY, str(price))

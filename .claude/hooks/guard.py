@@ -21,6 +21,10 @@ SERVER_WRITES = re.compile(
     r"|\s>{1,2}\s*(?!/dev/null)[\w/.$~]"
 )
 COMMIT = re.compile(r"^git(\s+-[cC]\s+\S+)*\s+commit\b")
+# What may stand before a command inside a loop or a condition: «if …; then gh pr merge 7; fi»
+SHELL_WORDS = re.compile(r"^(?:(?:if|then|else|elif|while|until|do|time|!|\{|\()\s+|\()+")
+# Not "cancel": a job stopped by its time limit checked nothing, and `gh pr checks` still exits 0
+GREEN = {"pass", "skipping"}
 
 
 def git(*args: str) -> str:
@@ -40,7 +44,7 @@ def blocked(command: str) -> str | None:
             "bash scripts/deploy.sh. Reading logs over ssh is fine."
         )
     for part in re.split(r"&&|\|\||;|\n", command):
-        part = part.strip()
+        part = SHELL_WORDS.sub("", part.strip()).rstrip(")")
         if reason := check_part(part):
             return reason
     return None
@@ -63,6 +67,21 @@ def merge_target(words: list[str]) -> list[str]:
     return [*([pr] if pr else []), *(["--repo", repo] if repo else [])]
 
 
+def green(target: list[str]) -> bool:
+    """Whether every check of the pull request passed or was not needed; no answer is a no."""
+    run = subprocess.run(
+        ["gh", "pr", "checks", *target, "--json", "bucket"],
+        capture_output=True,
+        text=True,
+        cwd=RUN_IN[0],
+    )
+    try:
+        found = {check["bucket"] for check in json.loads(run.stdout)}
+    except ValueError:
+        return False
+    return bool(found) and found <= GREEN
+
+
 def check_part(part: str) -> str | None:
     words = part.split()
     if COMMIT.match(part) and git("branch", "--show-current") in PROTECTED:
@@ -77,16 +96,17 @@ def check_part(part: str) -> str | None:
     if part.startswith("gh pr merge"):
         if "--admin" in words:
             return "gh pr merge --admin skips the checks. Wait for green CI."
-        checks = subprocess.run(
-            ["gh", "pr", "checks", *merge_target(words)], capture_output=True, cwd=RUN_IN[0]
-        )
-        if checks.returncode != 0:
-            return "CI is not green for this pull request (gh pr checks). Fix it before merging."
+        if not green(merge_target(words)):
+            return (
+                "CI is not green for this pull request (gh pr checks): a check failed, was "
+                "cancelled or is not done, or the command does not name the number itself."
+            )
     return None
 
 
 def main() -> None:
-    event = json.load(sys.stdin)
+    # Bytes: json takes them as UTF-8, while Python on a Russian Windows reads stdin as cp1251
+    event = json.load(sys.stdin.buffer)
     RUN_IN[0] = event.get("cwd")
     command = event.get("tool_input", {}).get("command", "")
     if reason := blocked(command):

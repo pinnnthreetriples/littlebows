@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot.db.models.games import PLAY_SOURCES, Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.log import note, note_new, write_logged
+from shop_bot.repos.span import others
 
 # Every game draws from one prize pool: this game's first tier (`GameRepo.tiers`). The other
 # games' own tiers stay in the database for the history of their old plays, unused.
@@ -279,14 +280,12 @@ class GameRepo:
             stmt = stmt.where(GamePlay.game_id == game_id)
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
-    async def stats(self) -> dict[int, GameStats]:
-        """Per game id: plays and videos given, by the try spent."""
-        stmt = select(
-            GamePlay.game_id,
-            GamePlay.source,
-            func.count(),
-            func.coalesce(func.sum(GamePlay.videos_count), 0),
-        ).group_by(GamePlay.game_id, GamePlay.source)
+    async def stats(self, without: frozenset[int] = frozenset()) -> dict[int, GameStats]:
+        """Per game id: plays (but those of `without`) and videos given, by the try spent."""
+        videos = func.coalesce(func.sum(GamePlay.videos_count), 0)
+        stmt = select(GamePlay.game_id, GamePlay.source, func.count(), videos)
+        stmt = stmt.where(*others(GamePlay.user_id, without))
+        stmt = stmt.group_by(GamePlay.game_id, GamePlay.source)
         found: dict[int, dict[str, int]] = {}
         for game_id, source, plays, videos in (await self.session.execute(stmt)).all():
             if source in PLAY_SOURCES:

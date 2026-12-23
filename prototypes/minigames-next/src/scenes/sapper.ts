@@ -515,8 +515,12 @@ class Sapper implements Scene {
 }
 
 let scene: Sapper | null = null;
+/** The scene is known to the navigation from its first visit on. */
+export function addSapper(): void {
+  if (!scene) register((scene = new Sapper()));
+}
 /** Into the game from the home (its scene is a piece of the page of its own, fetched at the first visit). */
 export async function goSapper(): Promise<void> {
-  if (!scene) register((scene = new Sapper()));
+  addSapper();
   await go(ID);
 }

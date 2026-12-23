@@ -40,6 +40,15 @@ const able = BOT && !DEMO && inClient();
 const sampled = able && ((globalThis as { __lbSample?: unknown }).__lbSample === true || Math.random() < SAMPLE);
 const queue: { name: string; props: Record<string, Value>; at: number }[] = [];
 let taken: boolean | null = null;
+/** the owner looks at the screens as somebody else (services/game.ts, his practice): nothing of it is a player's, nor is his start
+ *  with the practice on (what waits for the server's «yes» is dropped; what he did before it goes) */
+let muted = false;
+export function muteEvents(on: boolean): void {
+  muted = on;
+  if (!on) return;
+  flush();
+  queue.length = 0;
+}
 let here = "boot";
 const begun: Partial<Record<Game, { at: number; play?: number }>> = {};
 let frames: (() => { p95: number; frames: number }) | null = null;
@@ -55,7 +64,7 @@ export const whereNow = (): string => here;
 export const build = (): string => /-([\w-]{8})\.js/.exec(import.meta.url)?.[1] ?? "";
 
 export function track(name: string, props: Record<string, Value> = {}): void {
-  if (!able || taken === false || queue.length >= KEEP) return;
+  if (!able || muted || taken === false || queue.length >= KEEP) return;
   queue.push({ name, props, at: performance.now() });
   if (taken && queue.length >= BATCH) flush();
 }

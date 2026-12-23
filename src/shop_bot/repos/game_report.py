@@ -81,7 +81,11 @@ class GameReportRepo:
     @staticmethod
     def _plays(game_id: int, span: Span) -> tuple[ColumnElement[bool], ...]:
         """The game's recorded plays of the span; the statement joins PlayStat."""
-        return (PLAYERS, GamePlay.game_id == game_id, *span.bounds(GamePlay.created_at))
+        return (
+            PLAYERS,
+            GamePlay.game_id == game_id,
+            *span.bounds(GamePlay.created_at, GamePlay.user_id),
+        )
 
     async def groups(self, game_id: int, span: Span) -> list[Group]:
         before = func.lag(PlayStat.config_id).over(order_by=GamePlay.id)
@@ -147,7 +151,9 @@ class GameReportRepo:
     async def refusals(self, kind: str, span: Span) -> dict[str, int]:
         stmt = (
             select(GameRefusal.reason, func.count())
-            .where(GameRefusal.game == kind, *span.bounds(GameRefusal.created_at))
+            .where(
+                GameRefusal.game == kind, *span.bounds(GameRefusal.created_at, GameRefusal.user_id)
+            )
             .group_by(GameRefusal.reason)
         )
         return {str(name): int(n) for name, n in (await self.session.execute(stmt)).all()}
@@ -270,7 +276,7 @@ class GameReportRepo:
         prop = partial(func.json_extract, GameEvent.props)
         here, mine = prop("$.scene") == game, prop("$.game") == game
         done = and_(GameEvent.name == "game_finish", mine)
-        when = span.bounds(GameEvent.created_at)
+        when = span.bounds(GameEvent.created_at, GameEvent.user_id)
         stmt = select(
             _sum(case((and_(GameEvent.name == "scene_view", here), 1), else_=0)),
             _sum(case((and_(GameEvent.name == "game_start", mine), 1), else_=0)),

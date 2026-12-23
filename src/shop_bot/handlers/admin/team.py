@@ -10,6 +10,7 @@ from aiogram.types import Message, MessageOriginUser
 from shop_bot.db.models.shop import User
 from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
+from shop_bot.handlers.admin.journal import journal_cb, journal_panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
@@ -22,7 +23,8 @@ from shop_bot.services.render import Rendered, Rows
 logger = logging.getLogger(__name__)
 ADD_PROMPT = (
     "Кого сделать админом? Пришлите его ID или @тег либо перешлите сюда любое его сообщение. "
-    "Он должен хотя бы раз нажать /start в боте. Админ может всё, кроме управления админами."
+    "Он должен хотя бы раз нажать /start в боте. Админ может всё, кроме выплат, цен, "
+    "способов оплаты, резервной копии и управления админами."
 )
 
 
@@ -47,7 +49,10 @@ async def list_panel(ctx: Ctx, note: str = "") -> Rendered:
         lines.append("Из настроек сервера (.env): " + ", ".join(str(i) for i in others))
     added = await ctx.uow.admins.ids()
     lines.append(f"Добавлены в боте: {len(added)}" if added else "Добавленных в боте пока нет.")
-    rows: Rows = [[cb("➕ Добавить админа", team_cb("add"), "success")]]
+    rows: Rows = [
+        [cb("➕ Добавить админа", team_cb("add"), "success")],
+        [cb("📒 Журнал", journal_cb())],
+    ]
     for user_id in added:
         label = f"🗑 {_name(await users.get(user_id), user_id)}"
         rows.append([cb(label, team_cb("del", user_id))])
@@ -69,9 +74,10 @@ async def _confirm(ctx: Ctx, user_id: int) -> Rendered:
 
 @section("admins")
 async def team_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    admins.require_main(ctx.config, ctx.user_id)
     if data.action == "add":
         return await ask(ctx, "admin_add", ADD_PROMPT, team_cb())
+    if data.action == "journal":
+        return await journal_panel(ctx, data.page)
     if data.action == "del":
         return await _confirm(ctx, data.item_id)
     if data.action == "delok":
@@ -98,7 +104,6 @@ async def _target(ctx: Ctx, message: Message) -> User:
 
 @on_input("admin_add")
 async def on_add(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    admins.require_main(ctx.config, ctx.user_id)
     user = await _target(ctx, message)
     await admins.add(ctx.uow, ctx.config, ctx.user_id, user.id)
     await ctx.uow.commit()  # no SQLite lock is held through the calls to Telegram

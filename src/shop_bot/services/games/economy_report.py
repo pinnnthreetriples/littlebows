@@ -16,6 +16,8 @@ on its other tabs (economics.py).
 - `sale`: the chests of a «Скидка» sector (sale.py): offered, those that sold anything, the videos
   and the game stars (part of `money.chests`).
 
+The admins' own plays, stars and payouts are in none of it: they only check the game.
+
 A bought try is paid with game stars (then the ledger has its «spin») or was bought as a try in
 a pack: `spent` counts the first only, `paid.plays` both."""
 
@@ -56,15 +58,17 @@ async def _gifts_json(uow: Uow, span: Span) -> dict[str, int]:
     }
 
 
-async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
-    """The report of the `days` days before `now` (naive UTC)."""
-    span = Span(now - timedelta(days=days), now)
+async def report_json(
+    uow: Uow, days: int, now: datetime, without: frozenset[int]
+) -> dict[str, Any]:
+    """The report of the `days` days before `now` (naive UTC); `without`: the admins."""
+    span = Span(now - timedelta(days=days), now, without)
     eco = uow.economy
     moves = await eco.moves(span)
     bought, spent, won = moves.get("topup", 0), -moves.get("spin", 0), moves.get("win", 0)
     back = await eco.bought(span)
     taken = await eco.paid_out(span)
-    held, held_out = await eco.balances()
+    held, held_out = await eco.balances(without)
     payers = await eco.payers(span)
     spins, stars = await eco.room(span)
     discounts_won, discounts_used = await eco.discounts(span)
@@ -84,7 +88,7 @@ async def report_json(uow: Uow, days: int, now: datetime) -> dict[str, Any]:
             "return": _share(back.worth, back.paid),
             "taken": taken,
             "cash_out": _share(taken, bought),
-            "waiting": await eco.waiting(),
+            "waiting": await eco.waiting(without),
             "held": held,
             "held_out": held_out,
         },
