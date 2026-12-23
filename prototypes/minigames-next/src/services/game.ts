@@ -1,14 +1,15 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { unitOf } from "./offerUnit";
-import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type GiftState, type ServerOffer, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState, writesDone } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, isUndecided, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type GiftState, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, type WithdrawState, writesDone } from "./api";
 import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
 import { muteEvents, setEventsTaken } from "./events";
+import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
 import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet, walletFrom, type Wallet } from "./game/wallet";
 
+export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 
 export interface Sector { prize: Prize; ids: number[]; index?: number }
@@ -84,7 +85,7 @@ export function takeStreakGift(): StreakGift | null {
 }
 /** The coupon among the gifts is the player's discount from now on (the home puts its plate in place before it lands). */
 export function streakCoupon(): void {
-  if (streakOffer) offer = better(getOffer(), streakOffer);
+  if (streakOffer) setOffer(better(getOffer(), streakOffer));
   streakOffer = null;
 }
 /** The gift is in its place: the numbers say it. */
@@ -103,7 +104,7 @@ export function demoGift(kind: string, n: number): void {
   if (kind === "try") setCounts({ tries: wallet.tries + n });
   else if (kind === "stars") gain(n, "play");
   else if (kind === "key") setCounts({ keys: wallet.keys + n });
-  else if (kind === "coupon") offer = better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() });
+  else if (kind === "coupon") setOffer(better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() }));
   emit();
 }
 export const getSectors = (): Sector[] => sectors;
@@ -120,13 +121,6 @@ export const topupMin = () => state?.topup.min ?? 10;
 export const topupMax = () => state?.topup.max ?? 10_000;
 export const methods = () => state?.tries.methods ?? ["stars"];
 
-// ---- the player's own discount ----
-/** The discount the player's next purchase of videos gets, as the server chose it (game_discount_offer.offer_json): its
- * percent, its end on this page's clock (performance.now() in seconds) and what it is for (`scope`, "video": the regular
- * videos; null when the server did not say). One source for the home's plate and the «ЛИЧНАЯ СКИДКА» sheet. */
-export interface Offer { pct: number; end: number; scope: string | null; unit: number | null;
-  /** the bot's screen where the videos are bought ("" or none: not known) */
-  url?: string }
 /** The shop's price of one video in stars for the discount window: the offer's, else in the owner's practice the shop's own
  * (a practice win reaches no server and brings no offer: the window had no price row and no struck-out price, owner
  * 2026-12-21), else the price the wheel's own video prizes carry (an offer without counts: the bot's name was not known
@@ -138,19 +132,6 @@ export function videoUnit(): number {
   for (const s of sectors) if (s.prize.kind === "video" && s.prize.n > 0 && s.prize.priceStars) return s.prize.priceStars / s.prize.n;
   return 0;
 }
-let offer: Offer | null = null;
-const clock = (): number => performance.now() / 1000;
-const offerOf = (o: ServerOffer | null | undefined): Offer | null =>
-  o && o.percent > 0 && o.left > 0 ? { pct: o.percent, end: clock() + o.left, scope: o.scope ?? null, unit: unitOf(o), url: o.videos_url } : null;
-/** The discount while it lasts (null: none, or its time ran out). */
-export const getOffer = (): Offer | null => (offer && offer.end > clock() ? { ...offer } : null);
-/** Seconds to `end`, a moment of this page's clock. */
-export const couponLeft = (end: number): number => Math.max(0, Math.ceil(end - clock()));
-/** Seconds the discount has left (0: none). */
-export const offerLeft = (o: Offer): number => Math.max(0, Math.ceil(o.end - clock()));
-/** The demo's own copy of the server's rule (services/game_discount.py `best`): the bigger discount, of equal ones the one
- * that ends first. */
-const better = (a: Offer | null, b: Offer): Offer => (!a || b.pct > a.pct || (b.pct === a.pct && b.end < a.end) ? b : a);
 
 // ---- demo world (old game's demo values) ----
 /** the demo's discount: ?disc=25 (any percent), ?disct=5 seconds left (else 23:59:41); without ?disc none, as a player
@@ -210,7 +191,7 @@ function demoNumbers(): void {
   });
   // no free try (?free=0): the next one comes in ?freeIn seconds (3 h 12 min 45 s by default; ?freeIn=tomorrow: the server gave no time)
   freeEnd = dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null;
-  offer = demoOffer();
+  setOffer(demoOffer());
   wd = demoWithdraw();
   gifts = demoGifts();
 }
@@ -429,7 +410,7 @@ function wear(p: Pretend): void {
   setHidden(NOTHING);
   streak = streakOffer = held = lastPlay = null;
   freeEnd = p.free ? null : clock() + PRETEND_FREE_IN;
-  offer = p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null;
+  setOffer(p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null);
   wd = { ...wd, state: w?.state ?? "none", end: clock() + (w?.left ?? 0) * DAY, ask: false, needDeposit: !!w?.needDeposit, wagerLeft: w?.wagerLeft ?? 0 };
   const st = p.gifts ?? "save", own = gifts.items;
   // the owner's own goals; a gift he has not set up is shown only when its state is asked for
@@ -515,7 +496,7 @@ let freeEnd: number | null = null;
 export const freeLeft = (): number | null => (freeEnd === null ? null : Math.max(0, Math.ceil(freeEnd - clock())));
 
 function fromState(s: ServerState, free: boolean): void {
-  offer = offerOf(s.offer);
+  setOffer(offerOf(s.offer));
   if (s.withdraw) wd = wdOf(s.withdraw);
   gifts = s.gifts ?? NO_GIFTS;
   const resets = s.games.find((x) => x.kind === "wheel")?.free_resets_in;
@@ -728,8 +709,8 @@ export function applyWin(r: SpinResult): void {
   if (r.play) setCounts({ tries: r.play.tries - hidden.tries + (wallet.free ? 1 : 0) });
   else if (r.prize.kind === "ticket") setCounts({ tries: wallet.tries + r.prize.n });
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
-  if (r.play?.offer) offer = offerOf(r.play.offer);
-  else if (!r.play && r.prize.kind === "discount" && r.prize.coupon) offer = better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() });
+  if (r.play?.offer) setOffer(offerOf(r.play.offer));
+  else if (!r.play && r.prize.kind === "discount" && r.prize.coupon) setOffer(better(getOffer(), { pct: r.prize.n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() }));
   emit();
   if (r.play && !r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
 }
@@ -829,7 +810,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
   setCounts({ keys: r.keys - hidden.keys });
   setTotal(r.stars_balance, "out");
   // the scenario's offer comes with the choice: the lobby's badge is there on the way back
-  if (r.offer) offer = offerOf(r.offer);
+  if (r.offer) setOffer(offerOf(r.offer));
   emit();
   return { ...r, keys: wallet.keys, stars_balance: wallet.stars };
 }
