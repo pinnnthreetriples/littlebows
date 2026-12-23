@@ -40,11 +40,11 @@ export class Kit {
   private readonly flash = middle(whiteLight());
   private readonly flare = spr("rl_vs_flare");
   private readonly hoops = [middle(tapRing()), middle(tapRing())];
-  /** the red of the last seconds: it lies with the lamps too */
+  /** the red of the last seconds: it lies with the line of the time too */
   readonly edge = middle(redEdge());
   /** what the finger can lead it to: the clapper on the left, the key on the right */
   readonly signs: Record<Side, Container>;
-  /** the light behind each medal: it lies with the lamps of the window */
+  /** the light behind each medal: it lies with the window's line of light */
   readonly halos: Record<Side, Sprite>;
   top = 0;
   floor = 0;

@@ -340,7 +340,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_bird: a("rl_sh_bird.png", "reels", 40, DRUMS),  rl_sh_seven: a("rl_sh_seven.png", "reels", 40, DRUMS),  rl_sh_fan: a("rl_sh_fan.png", "reels", 40, DRUMS),
   rl_sh_gram: a("rl_sh_gram.png", "reels", 40, DRUMS),  rl_sh_horse: a("rl_sh_horse.png", "reels", 40, DRUMS),  rl_sh_key: a("rl_sh_key.png", "reels", 40, DRUMS),
   rl_sh_rose: a("rl_sh_rose.png", "reels", 40, DRUMS),  rl_sh_masks: a("rl_sh_masks.png", "reels", 40, DRUMS),
-  rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 135, FILMED),
+  rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),
