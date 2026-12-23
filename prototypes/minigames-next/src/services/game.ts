@@ -9,20 +9,17 @@ import { muteEvents, setEventsTaken } from "./events";
 import { countSpent, DAY, fromState, getWithdraw, giftOf, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, wdOf, type Withdraw } from "./game/numbers";
 import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
 import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet, type Wallet } from "./game/wallet";
+import { buildWheels, compareWheels, getRoom, getSectors, noteEditedWheel, setWheels, wheelGame, wheelTier, type Sector } from "./game/wheel";
 
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
+export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 
-export interface Sector { prize: Prize; ids: number[]; index?: number }
 export interface SpinResult { index: number; prize: Prize; play: Play | null; paid: boolean; wallet: Wallet }
 
 let state: ServerState | null = null;
 let lastWake = 0;
-let sectors: Sector[] = [];
-let roomSectors: Prize[] = [];
-let gameId = 1;
-let tierId = 1;
 let lastPlay: Play | null = null;
 /** What the client can tell of a player's past: the wallet history came back empty, a play was ever seen (the last one, a
  * spin of this session). The server has no «plays so far» number: a player with none of these has surely not spun. */
@@ -109,12 +106,10 @@ export function demoGift(kind: string, n: number): void {
   else if (kind === "coupon") setOffer(better(getOffer(), { pct: n, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() }));
   emit();
 }
-export const getSectors = (): Sector[] => sectors;
 /** A game of the state by its kind; null while it is closed for this player. */
 export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;
 /** «Сапёр» is open to this player: a game the owner closed is not in the state. Demo: with ?sapper. */
 export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!gameOf("mines")?.tiers.length);
-export const getRoom = (): Prize[] => roomSectors;
 export const last = (): Play | null => lastPlay;
 export const packs = () => state?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => state?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
@@ -131,7 +126,7 @@ export function videoUnit(): number {
   const u = getOffer()?.unit;
   if (u) return u;
   if (practice && practiceInfo.video_stars > 0) return practiceInfo.video_stars;
-  for (const s of sectors) if (s.prize.kind === "video" && s.prize.n > 0 && s.prize.priceStars) return s.prize.priceStars / s.prize.n;
+  for (const s of getSectors()) if (s.prize.kind === "video" && s.prize.n > 0 && s.prize.priceStars) return s.prize.priceStars / s.prize.n;
   return 0;
 }
 
@@ -163,26 +158,6 @@ function demoSectors(): Sector[] {
 // the demo's room: 100, 20, 5 and an empty one; `&room=100,500,…` puts other sectors there
 const DEMO_ROOM = [100, 0, 5, 20];
 
-/** The wheel of `s`: its game, tier and sectors. Throws ApiError "empty" when there is nothing to win now (the server
- * leaves out a tier with nothing drawable for this player, and the whole wheel when it is switched off). */
-function wheelOf(s: ServerState): { gameId: number; tierId: number; sectors: Sector[] } {
-  const g = s.games.find((x) => x.kind === "wheel");
-  const tier = g?.tiers[0];
-  if (!g || !tier) throw new ApiError("no wheel", "empty");
-  const ss = [...tier.sectors].sort((a, b) => a.index - b.index);
-  const out = ss.length >= 4 && ss.length <= 12
-    ? ss.map((x) => ({ prize: prizeOf(x), ids: x.prize_ids, index: x.index }))
-    : tier.prizes.map((x) => ({ prize: prizeOf(x), ids: [x.id] }));
-  if (!out.length || out.length > 12) throw new ApiError("bad wheel", "empty");
-  return { gameId: g.id, tierId: tier.id, sectors: out };
-}
-/** What the wheel on the screen shows, sector by sector: a change means the wheel was edited since it was built. */
-const lookOf = (ss: Sector[]): string => ss.map((x) => `${x.prize.kind}:${x.prize.n}`).join("|");
-let wheelLook = "";
-let wheelStale = false;
-/** The server's wheel is no longer the one on the screen (the owner edited it): the page starts over when idle. */
-export const wheelChanged = (): boolean => wheelStale;
-
 /** the demo player's numbers, as the address asks for them */
 function demoNumbers(): void {
   // &play= and &out= the two accounts; &bal= alone is all `play`
@@ -200,8 +175,7 @@ function demoNumbers(): void {
 
 export async function load(): Promise<void> {
   if (DEMO) {
-    sectors = demoSectors();
-    roomSectors = (dev("room")?.split(",").map(Number) ?? DEMO_ROOM).map((s) => prizeOf({ stars: s }));
+    setWheels(demoSectors(), (dev("room")?.split(",").map(Number) ?? DEMO_ROOM).map((s) => prizeOf({ stars: s })));
     demoNumbers();
     practiceRestore(dev("owner") !== null);
     emit();
@@ -220,13 +194,7 @@ export async function load(): Promise<void> {
   ]);
   state = s;
   past.historyEmpty = !!hist && Array.isArray(hist.items) && hist.items.length === 0 && !hist.next;
-  const w = wheelOf(s);
-  gameId = w.gameId;
-  tierId = w.tierId;
-  sectors = w.sectors;
-  wheelLook = lookOf(sectors);
-  wheelStale = false;
-  roomSectors = s.room.prizes.map((p) => prizeOf({ stars: p.stars }));
+  buildWheels(s);
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   setReportsTaken(s.reports === true);
   remember(s.admin === true);
@@ -510,15 +478,7 @@ export async function refresh(): Promise<void> {
   if (!pretend) fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   remember(s.admin === true);
   // the wheel itself, while no spin is asked: an edited (or emptied) wheel is noted; the idle home starts the page over
-  if (!asking) {
-    try {
-      if (lookOf(wheelOf(s).sectors) !== wheelLook) wheelStale = true;
-      // the room's wheel too: its prizes are drawn once, at the start
-      if (s.room.prizes.map((p) => p.stars).join("|") !== roomSectors.map((p) => p.n).join("|")) wheelStale = true;
-    } catch {
-      wheelStale = true;
-    }
-  }
+  if (!asking) compareWheels(s);
 }
 
 /** After a failed action: the confirmed numbers and an undecided deck are read again (the server may have done it all
@@ -654,7 +614,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
     writes++;
     lastPlay = res;
-    keepStreak(res, game === gameId);
+    keepStreak(res, game === wheelGame());
     if (res.free) setCounts({ free: false });
     // the try is spent now; won tries arrive with the win window (applyWin)
     setCounts({ tries: res.tries - res.won_tries - hidden.tries + (wallet.free ? 1 : 0) });
@@ -671,7 +631,8 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
 
 /** Asks for a spin. Resolves with the decided sector BEFORE any animation. Throws ApiError no_tries/no_stars. */
 export async function spin(): Promise<SpinResult> {
-  const { play: res, prize, paid } = await askPlay(gameId, tierId);
+  const { play: res, prize, paid } = await askPlay(wheelGame(), wheelTier());
+  const sectors = getSectors();
   if (!res || !prize) {
     const forced = pickOf("wheel") ?? (dev("to") !== null ? Number(dev("to")) : null);
     const index = forced !== null ? Math.max(0, Math.min(sectors.length - 1, forced)) : Math.floor(Math.random() * sectors.length);
@@ -685,7 +646,7 @@ export async function spin(): Promise<SpinResult> {
     const same = sectors.findIndex((s) => samePrize(s.prize, prize));
     if (same >= 0) index = same;
     index = Math.max(0, Math.min(sectors.length - 1, index));
-    wheelStale = true;
+    noteEditedWheel();
   }
   return { index, prize, play: res, paid, wallet: { ...wallet } };
 }
@@ -706,11 +667,13 @@ export function applyWin(r: SpinResult): void {
 export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null }> {
   if (spinsForNothing()) {
     // the balance stays the real one: the practice gives nothing
+    const roomSectors = getRoom();
     const index = pickOf("room") ?? Math.floor(Math.random() * roomSectors.length);
     return { index, prize: roomSectors[index], res: null };
   }
   if (wallet.keys <= 0) throw new ApiError("no keys", "no_keys", 400);
   if (DEMO || practice) {
+    const roomSectors = getRoom();
     const index = pickOf("room") ?? (dev("to") !== null ? Number(dev("to")) : Math.floor(Math.random() * roomSectors.length));
     setCounts({ keys: wallet.keys - 1 });
     gain(roomSectors[index].n, "out");
@@ -724,8 +687,9 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
   emit();
   // the prize is the server's amount, never the sector's of a wheel drawn before the owner edited the room: the wheel
   // lands on a sector that shows it, and the edited room is read for the next start
+  const roomSectors = getRoom();
   const at = landOn(roomSectors.map((p) => p.n), res.index, res.stars);
-  if (at !== res.index) wheelStale = true;
+  if (at !== res.index) noteEditedWheel();
   if (at >= 0) return { index: at, prize: roomSectors[at], res };
   return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res };
 }
