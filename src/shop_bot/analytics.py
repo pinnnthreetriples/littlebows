@@ -5,8 +5,9 @@ them against its list and calls `capture`; the server adds its own: an invoice o
 (`came_from`: the tag of the link that brought the player) and every screen of the bot a button opens. Every
 event carries the player's anonymous ID (shop_bot/anon.py), never his Telegram ID, name or address, and
 creates no person profile in PostHog (anonymous events: trends, funnels, retention and paths work on them).
-GeoIP is off. The client queues the events and sends them from its own thread: `capture` never waits for the
-network. Off (every call does nothing) until both POSTHOG_KEY and ANALYTICS_SALT are set."""
+GeoIP is off. The admins' own events are never sent: they only check the shop. The client queues the events and
+sends them from its own thread: `capture` never waits for the network. Off (every call does nothing) until both
+POSTHOG_KEY and ANALYTICS_SALT are set."""
 
 import logging
 import re
@@ -42,6 +43,7 @@ class Commits(Protocol):
 class _State:
     client: Posthog | None = None
     salt: SecretStr | None = None
+    config: Settings | None = None  # who the admins are
 
 
 STATE = _State()
@@ -69,16 +71,26 @@ def setup(config: Settings) -> bool:
         timeout=10,
     )
     STATE.salt = config.analytics_salt
+    STATE.config = config
     return True
+
+
+def _of_admin(user_id: int) -> bool:
+    """An admin of .env, or of the table as services/admins.py remembers it (main.py reads it
+    at the start, every request after a change)."""
+    config = STATE.config
+    if config is None:
+        return False
+    return user_id in config.admin_ids or user_id in (config.admin_cache.ids or ())
 
 
 def capture(
     user_id: int, event: str, properties: Mapping[str, Value], at: datetime | None = None
 ) -> None:
-    """Queues one event of the player `user_id`; returns at once. Off: does nothing."""
+    """Queues one event of the player `user_id`; returns at once. Off, or an admin: does nothing."""
     client = STATE.client
     distinct = anon_id(STATE.salt, user_id)
-    if client is None or distinct is None:
+    if client is None or distinct is None or _of_admin(user_id):
         return
     try:
         client.capture(

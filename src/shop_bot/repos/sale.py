@@ -47,6 +47,6 @@ class SaleRepo:
             sold,
             func.coalesce(func.sum(SaleChest.bought), 0),
             func.coalesce(func.sum(SaleChest.paid), 0),
-        ).where(*span.bounds(SaleChest.created_at))
+        ).where(*span.bounds(SaleChest.created_at, SaleChest.user_id))
         given, sold_n, videos, stars = (await self.session.execute(stmt)).one()
         return SaleTotals(int(given), int(sold_n), int(videos), int(stars))

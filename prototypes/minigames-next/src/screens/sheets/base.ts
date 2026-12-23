@@ -28,8 +28,11 @@ let seq = 0;
 /** the cross's turn and size at a moment (written every frame, never made anew) */
 const FLIP = [0, 1];
 
-/** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame, and the whole game's clock stops with it) */
-function stopTree(c: Container): void {
+/** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame, and the whole game's clock stops with it).
+ *  One object at a time: `killTweensOf([a, b])` leaves a tween of `a` alone that has not begun yet, and it begins later. An error in its
+ *  first frame then switches off every later `tl.call` and `delayedCall` of the page (GSAP never clears its `_reverting`): the
+ *  way home from the secret room never ended (2026-12-23). */
+export function stopTree(c: Container): void {
   gsap.killTweensOf(c);
   gsap.killTweensOf(c.scale);
   for (const k of c.children) stopTree(k as Container);
@@ -345,7 +348,8 @@ export class Sheet {
     tl.fromTo(this.cross, { rotation: M.cross.turn * D2R }, { rotation: 0, duration: time.long1, ease: ease.pop }, M.cross.at);
     rows.forEach((r, i) => {
       const y = r.y;
-      tl.fromTo(r, { y: y + M.rows.rise, alpha: 0 }, { y, alpha: 1, duration: time.medium4, ease: ease.pop }, M.rows.at + i * M.rows.step);
+      // lazy: false, the first place is written now: a put-off write (GSAP's default) is not stopped by `stopTree` and hits a line taken apart meanwhile
+      tl.fromTo(r, { y: y + M.rows.rise, alpha: 0 }, { y, alpha: 1, duration: time.medium4, ease: ease.pop, lazy: false }, M.rows.at + i * M.rows.step);
     });
     this.loops.push(tl);
   }

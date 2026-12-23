@@ -15,6 +15,7 @@ def uses_slot(row: VideoDelivery) -> bool:
 
 
 async def send(bot: Bot, uow: Uow, row: VideoDelivery, user_id: int) -> int | None:
+    await uow.commit()  # no connection is held while Telegram answers
     caption = t("Заказ №{id}", id=row.order_id)
     text = f"{caption}\n{escape(row.url)}"
     if uses_slot(row):

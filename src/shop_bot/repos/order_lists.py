@@ -44,7 +44,7 @@ def issues(stmt: Select, span: Span, source: str | None) -> Select:
     stmt = (
         stmt.select_from(VideoIssue)
         .outerjoin(Order, Order.id == VideoIssue.order_id)
-        .where(*span.bounds(VideoIssue.created_at))
+        .where(*span.bounds(VideoIssue.created_at, VideoIssue.user_id))
     )
     if source is not None:
         stmt = stmt.where(Order.source == source)

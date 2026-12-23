@@ -7,7 +7,8 @@ A bot call reaches the page inside the web chat (`in_web`) or for a guest, so a 
 waits for the person to come back there: a Telegram user's message is never looked for on the
 page, nor a guest's (moved to the Telegram account, services/web_guests.py) in Telegram.
 
-A message that cannot be deleted (too old, deleted already, the bot blocked) is forgotten."""
+A message that cannot be deleted (too old, deleted already, the bot blocked) is forgotten; one
+Telegram could not be asked about (passing.py) is deleted the next time."""
 
 import logging
 
@@ -17,6 +18,7 @@ from aiogram.exceptions import TelegramAPIError
 from shop_bot.db.models.newbie_pings import GONE, NewbiePing
 from shop_bot.repos.uow import Uow
 from shop_bot.services.identity import is_web_guest
+from shop_bot.services.passing import is_passing
 from shop_bot.services.web_scope import in_web
 
 logger = logging.getLogger(__name__)
@@ -40,5 +42,7 @@ async def clear(uow: Uow, bot: Bot, user_id: int, keep: int | None = None) -> li
                 await bot.delete_message(user_id, row.message_id)
             except TelegramAPIError as error:
                 logger.info("Newbie message %s of %s not deleted: %s", row.kind, user_id, error)
+                if is_passing(error):
+                    continue
         row.message_id = GONE
     return rows

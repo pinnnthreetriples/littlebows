@@ -126,6 +126,8 @@ async def test_a_forged_expired_or_wrong_address_gets_nothing(
     for bad in (
         f"{samples_api.MEDIA}{old}/{sample_id}/v-clip.mp4",
         f"{samples_api.MEDIA}{owner}/{sample_id}/v-clip.mp4",
+        f"{samples_api.MEDIA}{'9' * 4400}.1.2/{sample_id}/v-clip.mp4",
+        f"{samples_api.MEDIA}1.{'9' * 4400}.2/{sample_id}/v-clip.mp4",
         good.replace("/v-clip.mp4", "/c-other.jpg"),
         good.replace(f"/{sample_id}/", "/999/"),
         good.replace(f"/{sample_id}/", "/x1/"),
