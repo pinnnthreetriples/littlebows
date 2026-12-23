@@ -43,9 +43,12 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
   dusk: { a: 0.76 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
-  charged: { heat: 1, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
-    /** embers that rise off the counter's plate while the reels run: s between two, half of the plate, how they fly */
-    ember: { every: 0.055, x: 340, y: 46, v: 170, up: 330, size: 44, sizeMax: 96, life: 0.75, fade: 1.8, sway: 40 } },
+  charged: { heat: 0.5, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
+    /** the counter's gold edge: its middle, its size, its line from the soft to the sharp ([width, light]), room round it; light runs once round it as the reels are
+     *  thrown (`wait` after the press), then it beats between `low` and `a`, the last time (`outS`) as the fourth reel strikes; the light's length and width, shorter in the bends */
+    edge: { x: 584.5, y: 266.5, w: 743, h: 129, line: [[24, 0.12], [13, 0.22], [5, 0.9]], pad: 14, wait: 0.12, runS: 0.5, beat: 0.9, a: 0.6, low: 0.18, outS: 0.55, tail: [0.36, 0.7], bend: 0.4 },
+    /** embers that rise off the two ends of the counter's upper edge while the reels run, clear of the digits and of «WIN»: s between two, from where to where beside its middle, how far over it, how they fly */
+    ember: { every: 0.055, x: [225, 345], y: 62, v: 170, up: 330, size: 44, sizeMax: 96, life: 0.75, fade: 1.8, sway: 40 } },
   rushStops: [[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.92, "rgba(255,255,255,1)"], [1, "rgba(255,255,255,0)"]] as Stops,
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */
@@ -89,7 +92,7 @@ export const spinLook = /* @__PURE__ */ skinned({
      *  the end; every symbol that goes by pushes it, harder and harder. It ends: held at `win` for `winS` s, then let go: past `rest`, back to it, and home by `restS` s.
      *  `x` times the nearest it comes is cut off the left reel, whose bird has no room to spare: no more than 35 units. Never under 0: the edge of the paper is seen */
     camera: { x: 760, y: 0.36, lag: 0.04, k: 0.025, more: 0.008, push: { w: 18, damp: 0.38 }, tick: [0.001, 0.01], tickS: 0.2, win: 0.0435, winS: 0.17, back: { w: 19, damp: 0.42 }, rest: 0.009, restS: 0.7 },
-    sparks: { every: 0.06, more: 2.4, /** by the end so many of them rise out of the dark of the other reels */ wide: 0.6, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },
+    sparks: { every: 0.06, more: 2.4, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.55, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 1.7, to: 4.6, /** how much of its swell it has at first */ low: 0.5 }, tail: 1.6,
     /** the blow that ends it well: a burst, two rings, light over the field, sparks, coins */
     /** [a small win, the greatest] */ win: { flash: [0.14, 0.2], flashS: 0.36, /** so long it lights up */ flashIn: 0.05, /** over the whole field */ flashK: 16.8, /** the rays start as big as the cell, from behind its symbol */ burst: [1, 2.6, 3.4], burstA: [0.42, 0.75], burstS: 0.55, turn: 0.5, /** the rings stay round the reel: the field is not cut out of them */ ring: [0.75, 1.7, 2.3], ringS: 0.4, lag: 0.07, jolt: [20, 32], streaks: 12, /** the sparks leave so far from the symbol's middle, units */ over: 190,

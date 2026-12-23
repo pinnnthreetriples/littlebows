@@ -23,14 +23,15 @@ import { t as tr } from "../../services/i18n";
 import { Sticker } from "../../ui/pixi/sticker";
 import { onFrame } from "../../core/loop";
 import { glint, slam, surge } from "../../ui/pixi/letters";
-import { glow as glowTex, ring as ringTex, rays as raysTex, repaint } from "../../fx/textures";
+import { repaint } from "../../fx/repaint";
+import { glow as glowTex, ring as ringTex, rays as raysTex } from "../../fx/textures";
 import { cannon, confetti, popper, salvo, sparks, Emitter } from "../../fx/particles";
 import type { Step } from "../../core/ahead";
 import { TurboButton, turboFrame } from "./turboButton";
 import { ButtonBurst } from "./burst";
 import { TapFx } from "./tapFx";
 import { haptic } from "../../core/telegram";
-import type { WheelState } from "./view";
+import type { WheelState, WheelView } from "./view";
 const LK = turboLook.draw;
 
 const T = turboLook;
@@ -42,6 +43,14 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** the day turbo's dear pictures, a step each (core/ahead.ts): `new TurboFx()` then finds them */
 export const turboAhead = (): Step[] => [() => void turboFrame(W), () => void raysTex("turboCorona", SA.corona.color, 1)];
+
+/** The turbo of this wheel: the wheel springs at its hit and when it cools. Its `back` (rays and fireworks) goes under
+ *  the wheel, its `edges` under the UI, its `streaks` into the wheel's root, its `screen` over everything: the scene
+ *  puts them where they belong. */
+export function wireTurbo(turbo: TurboFx, wheel: WheelView): void {
+  turbo.onHit = () => wheel.press(turboLook.salute.press);
+  turbo.onCool = () => wheel.press(turboLook.salute.cool.press);
+}
 
 interface Cannon { c: Container; body: Sprite; flash: Sprite; side: 1 | -1; recoil: { v: number } }
 

@@ -205,12 +205,12 @@ export class TenseFx {
     this.fire.bar[3] += dt * lerp(T.lamps.hz, T.lamps.faster + T.lamps.hz, u); // not-look: the wave's place in the shader
     this.fire.visible = k > 0;
     if (e !== OFF) return;
-    // sparks rise from its foot and its sides
+    // sparks rise along its two sides: the eye stays on it
     this.spark += dt * (1 + T.sparks.more * u);
     const S = T.sparks;
     if (this.spark < S.every || this.hushed) return;
     this.spark = 0;
-    this.rise(Math.random() < S.wide * u ? Math.random() * F.x[0] : Math.random() < 0.5 ? F.x[0] : F.x[1], this.mid.y + this.tall * (0.5 - Math.random() * 0.9), S.v + (S.vMax - S.v) * Math.random()); // not-look: all the way up
+    this.rise(Math.random() < 0.5 ? F.x[0] : F.x[1], this.mid.y + this.tall * (0.5 - Math.random() * 0.9), S.v + (S.vMax - S.v) * Math.random()); // not-look: all the way up
   }
   private rise(x: number, y: number, v: number): void {
     const S = T.sparks;

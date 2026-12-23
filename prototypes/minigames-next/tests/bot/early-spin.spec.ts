@@ -3,6 +3,7 @@
 // (`turboReady`). Here they are held back: the camera comes into the game all the same, no play is asked and nothing turns before
 // they are in, and then the spin shows the whole button «ЖМИ!» as soon as its camera stands, as in any other spin. What the home fetches
 // for later (the prize window's pictures, the secret room's slide) waits behind them: side by side they made the first play 9 s later.
+// The turbo's code is a piece of its own that comes with the pictures (games/wheel/turboPiece.ts): without it the press waits the same way.
 import { test, expect, type Page } from "@playwright/test";
 import { entries, errors, installTelegram, mockServer, openGame, toasts, watch } from "./tg";
 
@@ -12,11 +13,12 @@ interface Frame { t: number; z: number; settled: boolean; bar: boolean; y: numbe
 type Win = { __probe?: { hook(n: string): Show | undefined; stage(): Node }; __rec: Frame[] };
 interface Node { label?: string; visible: boolean; children?: Node[]; texture?: { source?: { width: number; destroyed: boolean; resource: unknown } } }
 
-/** The turbo's pictures wait for `free()`; `held` says whether the page has asked for them. */
-async function holdTurbo(page: Page): Promise<{ held(): boolean; free(): void }> {
+const PICTURES = "**/assets/turbo/**", CODE = "**/assets/turbo-*.js";
+/** The turbo's pictures (or its code) wait for `free()`; `held` says whether the page has asked for them. */
+async function holdTurbo(page: Page, what = PICTURES): Promise<{ held(): boolean; free(): void }> {
   let free = (): void => {}, asked = false;
   const gate = new Promise<void>((go) => (free = go));
-  await page.route("**/assets/turbo/**", async (r) => {
+  await page.route(what, async (r) => {
     asked = true;
     await gate;
     await r.continue().catch(() => undefined); // the page may be closed by then
@@ -103,13 +105,14 @@ test("a tap right after the opening, the turbo's pictures on a slow net: the cam
   expect(errs).toEqual([]);
 });
 
-test("the turbo's pictures do not come at all: the press says there is no connection, no try is spent, and the next press spins", async ({ page }) => {
-  const w = watch(page);
+for (const [name, what] of [["pictures do", PICTURES], ["code does", CODE]]) test(`the turbo's ${name} not come at all: the press says there is no connection, no try is spent, and the next press spins`, async ({ page }) => {
+  const errs = errors(page), w = watch(page);
   await installTelegram(page);
   await mockServer(page);
-  const turbo = await holdTurbo(page);
+  const turbo = await holdTurbo(page, what);
   await openGame(page);
   await tapAtOnce(page);
+  expect(turbo.held(), "the home has asked for it by itself").toBe(true);
   await inGame(page);
   await press(page);
   await expect.poll(async () => (await toasts(page)).join(" | "), { timeout: 15_000 }).toMatch(/Нет связи/);
@@ -120,17 +123,36 @@ test("the turbo's pictures do not come at all: the press says there is no connec
     return w.count("/api/play");
   }, { timeout: 15_000, intervals: [1000] }).toBe(1);
   await expect.poll(async () => (await show(page))!.meterVisible, { timeout: 15_000 }).toBe(true);
+  // (a press that did not wait would trip over what is missing and say the same words)
+  expect(errs, "refused, not broken").toEqual([]);
 });
 
 test("the turbo's pictures fail: no play is asked, the page starts over like for any lost piece", async ({ page }) => {
   const w = watch(page), opened = entries(page);
   await installTelegram(page);
   await mockServer(page);
-  await page.route("**/assets/turbo/**", (r) => r.abort("failed"));
+  await page.route(PICTURES, (r) => r.abort("failed"));
   await openGame(page);
   await tapAtOnce(page);
   await inGame(page);
   await press(page);
   await expect.poll(() => opened.length, { timeout: 30_000, message: "the page opens again" }).toBe(2);
   expect(w.count("/api/play"), "no try spent").toBe(0);
+});
+
+test("the turbo's code fails once: the page starts over by itself like for any lost piece, no try is spent, and the press spins there", async ({ page }) => {
+  const w = watch(page), opened = entries(page);
+  await installTelegram(page);
+  await mockServer(page);
+  let failed = 0;
+  await page.route(CODE, (r) => (failed++ ? r.continue() : r.abort("failed")));
+  await openGame(page);
+  await expect.poll(() => opened.length, { timeout: 30_000, message: "the page opens again" }).toBe(2);
+  await tapAtOnce(page);
+  await inGame(page);
+  expect(w.count("/api/play"), "no try spent").toBe(0);
+  await press(page);
+  await expect.poll(() => w.count("/api/play"), { timeout: 15_000 }).toBe(1);
+  await expect.poll(async () => (await show(page))!.meterVisible, { timeout: 15_000 }).toBe(true);
+  expect(opened.length, "started over once").toBe(2);
 });

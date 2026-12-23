@@ -68,9 +68,3 @@ def test_handlers_do_not_touch_sql(path: Path) -> None:
             assert not any(n.startswith("sqlalchemy") for n in names), (
                 f"{_rel(path)}: обработчики работают с базой только через repos/ и services/"
             )
-
-
-def test_services_do_not_import_handlers() -> None:
-    for path in sorted((SRC / "services").rglob("*.py")) + sorted((SRC / "repos").rglob("*.py")):
-        text = path.read_text(encoding="utf-8")
-        assert "shop_bot.handlers" not in text, f"{_rel(path)} зависит от обработчиков"

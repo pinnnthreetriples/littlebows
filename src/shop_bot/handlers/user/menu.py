@@ -6,8 +6,7 @@ language: a keyboard stays on screen in the language it was shown in) and its ac
 from aiogram import F, Router
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import finish_input
-from shop_bot.handlers.context import Ctx, make_ctx, run, view
+from shop_bot.handlers.context import Ctx, finish_input, make_ctx, run, view
 from shop_bot.keyboards.builder import LEADING_EMOJI
 from shop_bot.repos.uow import Uow
 from shop_bot.services.live_screen import SLOTS

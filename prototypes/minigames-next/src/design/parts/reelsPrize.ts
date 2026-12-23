@@ -120,7 +120,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
   price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.12, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
-    digits: { most: 5, between: 27, star: 1.5, gap: 22 }, dull: 0xd8c4a4,
+    digits: { most: 5, between: 27, star: 1.5, /** as big as that is on the screen when it strikes, px */ starPx: 56, gap: 22 }, dull: 0xd8c4a4,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
   /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go and stops short with a knock; what is missing is
    *  said over it as it sets off. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of

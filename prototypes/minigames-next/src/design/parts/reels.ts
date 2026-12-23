@@ -158,9 +158,9 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** A number and its icon stand as one group in the middle of what is free between its two neighbours, `left` to `right`: its digits at their
      *  biggest, its window. `pad`: the least air at the group's sides, `gap`: between the icon and the digits; from `bare` digits on the star gives them its place */
     drums: {
-      stars: { icon: "star", left: 68, right: 484, y: 443, n: 7, digit: 0.8, from: 342, to: 540 },
+      stars: { icon: "star", left: 68, right: 484, y: 443, n: 7, digit: 0.74, from: 342, to: 540 },
       bet: { icon: "bet", left: 230, right: 486, y: 696, n: 3, digit: 0.74, from: 594, to: 794 },
-      tickets: { icon: "ticket", left: 1350, right: 1770, y: 443, n: 4, digit: 0.8, from: 342, to: 540 },
+      tickets: { icon: "ticket", left: 1350, right: 1770, y: 443, n: 4, digit: 0.74, from: 342, to: 540 },
     },
     group: { pad: 18, gap: 20, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 26, from: 5,
       /** a long balance leaves the star no room beside it: there it is a seal on the well's frame */ seal: { x: 84, y: 352, k: 0.66, r: 46, rim: 5 }, /** the light of a star that comes there */ sealGlow: 0.6 },
@@ -189,8 +189,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
     count: { most: 4, room: 150, digit: 1.15 },
     /** in its place while the automatic spins run: a small «stop» */
     stop: { side: 76, r: 18, rim: 6 },
-    /** no tickets: one with a small plus, the way to them; a press shakes the stone and opens it once the finger has been still so long */
-    want: { k: 1.5, x: -8, y: -8, turn: -0.12, plus: { k: 0.62, x: 82, y: 58 }, s: 0.5 },
+    /** no tickets: one with a small plus, the way to them; a press shakes the stone and opens it once the finger has been still so long; `after`: it comes when no more than this is left of the arrow */
+    want: { k: 1.5, after: 0.12, x: -8, y: -8, turn: -0.12, plus: { k: 0.62, x: 82, y: 58 }, s: 0.5 },
     /** a press that is refused: how far the stone shakes, how often */
     nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
     teeth: 30,

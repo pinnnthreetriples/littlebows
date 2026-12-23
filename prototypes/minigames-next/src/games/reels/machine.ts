@@ -36,7 +36,7 @@ export interface MachineHost {
   fate: (f: Fate) => void;
   /** a video's price without the discount, a purchase */
   price: () => number; buy: (price: number) => Promise<boolean>;
-  shop: () => void; /** `need`: the stars of what was being bought */ topup: (need?: number) => void;
+  /** `pressed`: a press on the emerald opens it, and may not be the last one */ shop: (pressed?: boolean) => void; /** `need`: the stars of what was being bought */ topup: (need?: number) => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
   /** the pictures of the rare shows: nothing if they are here, else when they will be */
@@ -282,7 +282,7 @@ export class Machine {
     // The stone shows a ticket with a plus: that is what a press on it gives. A finger that drums on would buy in the window that opens
     // under it: it opens once the finger is still.
     this.asks?.kill();
-    this.asks = this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && this.h.shop()));
+    this.asks = this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && this.h.shop(true)));
   }
   /** nothing that waits for the finger, and no prize, may begin under a window */
   private async clearView(): Promise<void> {
@@ -383,7 +383,10 @@ export class Machine {
     const { reels, spin } = this.stage, show = this.shown, last = R.cols.length - 1;
     // light, light, light, then heavier; the heaviest is for a line that is whole
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
-    if (i === last) return this.relax();
+    if (i === last) {
+      this.stage.counter.burns = 0;
+      return this.relax();
+    }
     if (!show || !i || this.stage.wind.brisk) return;
     const up = (c: number, r: number, more: number, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, false, wait);
     if (i === 1) {

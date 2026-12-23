@@ -103,7 +103,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
   },
   /** small stars of light on the gems: how often, how long, how big; on the arch and the console (units of the stage; of the console's drawing) */
   star: {
-    n: 7, every: 0.3, s: 0.85, sizeMin: 0.55, sizeMax: 1.05, turn: 0.7, a: 0.95, crest: 0.16, arch: 0.22, tint: 0xfff0c8,
+    n: 7, every: 0.3, s: 0.85, sizeMin: 0.7, sizeMax: 1.35, turn: 0.7, a: 0.95, crest: 0.16, arch: 0.22, tint: 0xfff0c8,
     on: {
       bird: [[-0.25, -0.31], [0.22, -0.3], [-0.03, -0.02]], seven: [[0.4, -0.42], [-0.38, -0.3], [-0.02, 0.42], [0.1, 0]], fan: [[0.03, 0.15], [0, -0.44], [-0.4, -0.1], [0.42, -0.1]],
       gram: [[-0.28, -0.42], [-0.06, -0.15], [-0.18, 0.3], [-0.44, -0.16]], horse: [[-0.03, -0.44], [0.24, 0.02], [-0.2, 0.08]], key: [[0.17, -0.27], [-0.02, -0.01], [0.42, -0.22]],
@@ -114,7 +114,11 @@ export const lifeLook = /* @__PURE__ */ skinned({
   /** the lamps of the stage: where each hangs, how far it swings, how its light breathes */
   haze: { x: [250, 585, 925], y: 300, k: [3.1, 3.6, 3.1], tall: 1.02, lean: [-0.1, 0, 0.1], sway: 0.05, hz: 0.42, breath: 0.22, breathHz: 0.75, rate: 3 },
   /** the dust in that light: how long a mote falls, how far it drifts */
-  mote: { n: 18, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.17, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03 },
+  mote: {
+    n: 34, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.18, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03,
+    /** one of `each` is no dust but a small cold star of the magic in the air: it flares and is gone (`sharp`: how short), turning */
+    spark: { each: 2, sizeMin: 0.8, sizeMax: 1.5, tint: 0xd8ccff, a: 1, sharp: 2.4, turn: 0.5 },
+  },
   /** The emerald calls: it beats like a heart, two beats and a rest; the light round it, the stone itself swells (units of the console's drawing);
    *  now and then a ring of light runs out of it over the gold */
   gem: { k: 5.4, tint: 0x9e6d2b, low: 0.2, high: 1, s: 2.4, beat: [0.09, 0.26], second: 0.7, soft: 0.13, swell: 0.045, ring: { /** beats from one to the next at the least; so long after the light has run by */ every: 2, after: 0.8, at: 0.1, s: 1, from: 1.05, to: 2.2, a: 0.9, tint: 0xffe6a8 }, /** the arrow twitches with it: it wants to go round */ nudge: { turn: 0.5, waves: 1.25 } },

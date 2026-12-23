@@ -6,7 +6,7 @@ from typing import Any
 from aiogram.types import Message
 
 from shop_bot.db.models.premium import PremiumOffer
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.game_ask import parse_price
 from shop_bot.handlers.admin.premium_asks import (
     DESCRIPTION_MAX,
@@ -16,7 +16,7 @@ from shop_bot.handlers.admin.premium_asks import (
 )
 from shop_bot.handlers.admin.premium_offer_card import card_panel
 from shop_bot.handlers.admin.tariff_ask import CLEAR, parse_name, parse_stars
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.services import admin_journal
 from shop_bot.services.entities import dump_entities

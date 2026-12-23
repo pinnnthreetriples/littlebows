@@ -297,7 +297,8 @@ export class ClockRing {
     const u = clamp01(this.since / N.inS), v = clamp01((this.since - N.inS) / N.fadeS), up = inQuad(u), tint = mixTint(N.tint, N.hot, Math.max(hot, 1 - v));
     num.scale.set(N.k * lerp(N.wide, 1, u), N.k * outBack(u, N.over));
     num.y = N.y * (1 - outCubic(u));
-    num.alpha = lerp(1, N.rest, v);
+    // in the last second the rays behind it are brighter: it stands out of them as the ones before it did
+    num.alpha = lerp(1, lerp(N.rest, 1, hot), v);
     num.tint = old.tint = tint;
     old.scale.set(N.k, N.k * (1 - up));
     old.y = -N.y * up;

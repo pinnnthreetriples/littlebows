@@ -39,6 +39,8 @@ const DULL = 1;
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
 const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
+/** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
+const DEAF = 600; // not-look: longer than the pause that opens it
 
 class Reels implements Scene {
   id = ID;
@@ -57,6 +59,9 @@ class Reels implements Scene {
   private made = false;
   /** a spin already waits for them */
   private hurry: (() => void) | null = null;
+  /** a press on the emerald has asked for the tickets' window; until when no finger is heard once it stands (`DEAF`) */
+  private asked = false;
+  private deaf = 0;
   /** a prize waits for the finger: neither the arrow nor Telegram's Back leads away from it */
   private kept = false;
   private scenery: Promise<void> = Promise.resolve();
@@ -123,7 +128,7 @@ class Reels implements Scene {
     this.machine = new Machine({
       acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: reelsBuy,
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
-      shop: () => void openShop(), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
+      shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {
         this.hurry?.();
         return this.made ? null : this.scenery;
@@ -164,7 +169,13 @@ class Reels implements Scene {
   }
 
   enter(): void {
-    const touch = (): void => this.machine.stage.wind.touch();
+    const touch = (e: Event): void => {
+      this.machine.stage.wind.touch();
+      const now = performance.now();
+      if (now > this.deaf) return;
+      this.deaf = now + DEAF;
+      e.stopPropagation();
+    };
     addEventListener("pointerdown", touch, true);
     this.stops.push(() => removeEventListener("pointerdown", touch, true), onFrame(this.frame), onLayout((l) => this.place(l)), onWallet(() => this.machine.sync()), setIdle(this.quiet));
     if (DEMO) {
@@ -254,8 +265,13 @@ class Reels implements Scene {
   }
 
   // ---- what the machine asks for ----
+  private async shop(): Promise<void> {
+    this.asked = true;
+    await openShop();
+    this.asked = false;
+  }
   private failed(e: unknown): void {
-    if (e instanceof ApiError && e.code === "no_tries") return void openShop();
+    if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
     console.error(e);
     noticeError(e);
   }
@@ -272,6 +288,10 @@ class Reels implements Scene {
   private quiet = (): boolean => this.machine.quiet && quietFor(0);
   private frame = (dt: number): void => {
     this.machine.step(dt);
+    if (this.asked && top()?.id !== ID) {
+      this.asked = false;
+      this.deaf = performance.now() + DEAF;
+    }
     if (this.alone || navBusy()) return;
     this.alone = true;
     park(this.root); // frame-ok: once, in the first frame after the way in

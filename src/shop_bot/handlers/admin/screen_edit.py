@@ -4,7 +4,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, Message
 
 from shop_bot.db.models.content import Screen
-from shop_bot.handlers.admin.common import expect, finish_input, on_input, panel
+from shop_bot.handlers.admin.common import expect, on_input, panel
 from shop_bot.handlers.admin.screen_media import ask_media, media_label
 from shop_bot.handlers.admin.screen_pending import (
     apply,
@@ -15,7 +15,7 @@ from shop_bot.handlers.admin.screen_pending import (
     undo,
     updating,
 )
-from shop_bot.handlers.context import Ctx, make_ctx
+from shop_bot.handlers.context import Ctx, finish_input, make_ctx
 from shop_bot.handlers.ui import refuse, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
