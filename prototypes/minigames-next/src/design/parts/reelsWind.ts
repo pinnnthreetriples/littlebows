@@ -1,9 +1,11 @@
 // The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windGale.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
 // takes it further apart and winds it (its parts: reelsWorks.ts), fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
 // reels in a storm. Units of the stage 1170 wide, times in s, turns in rad. When things happen and how fast the reels run: `wind` in reels.ts.
+import { dyed, skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 type Pair = readonly [number, number];
 
-export const windLook = {
+export const windLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffe2a0, white: 0xffffff, ember: 0xff7a24, honey: 0xffb84a, cream: 0xfff3d2 },
   /** where the clockwork stands: a share of the field's height; the field's height it was drawn for, how small it gets on a lower one */
   seat: { y: 0.42, tall: 1560, least: 0.62 },
@@ -57,11 +59,11 @@ export const windLook = {
     /** the climax: it slams in from the glass */
     peak: { w: 1010, k: 2.7, line: 172, y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, w: 760, k: 1.1, line: 72, at: 1.02 } },
   /** where the glove touches the gear, from its middle */ glove: { x: 118, y: 40 },
-} as const;
+} as const, home.wind);
 
 // uRing: the radius it stands on, how far it reaches, its power;
 // uFlow: how far the flames have climbed, how far they have swirled, how hot they are (0 honey, 1 deep orange), all of it (alpha)
-export const windShader = `
+export const windShader = /* @__PURE__ */ dyed(`
 precision highp float;
 in highp vec2 vAt;
 out vec4 finalColor;
@@ -109,4 +111,4 @@ void main() {
   float fade = uFlow.w * smoothstep(OUTER, OUTER * 0.86, r);
   // the body hides what is behind it (on light paper a light that is only added is not seen); the root lets it through and shines
   finalColor = vec4(c * a, a * (1.0 - 0.45 * core)) * fade;
-}`.replaceAll("OUTER", windLook.fire.outer.toFixed(1));
+}`.replaceAll("OUTER", windLook.fire.outer.toFixed(1)), home.windFire);

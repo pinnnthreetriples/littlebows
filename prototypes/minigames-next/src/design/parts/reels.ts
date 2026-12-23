@@ -5,6 +5,8 @@ import type { ArtName } from "../art";
 import { ease } from "../tokens";
 import { fieldSize } from "./reelsField";
 import { topSize } from "./reelsTop";
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 
 /** the eight symbols, in the order of nothing in particular */
 export const SYMBOLS = ["bird", "seven", "fan", "gram", "horse", "key", "rose", "masks"] as const;
@@ -80,7 +82,7 @@ export interface Burst { readonly n: number; readonly size: number; readonly v: 
 /** a thing at its own size: where every pop, press and leap ends */
 export const ONE = { x: 1, y: 1 } as const;
 
-export const reelsLook = {
+export const reelsLook = /* @__PURE__ */ skinned({
   size, bird,
   stage: {
     w: 1170,
@@ -264,4 +266,4 @@ export const reelsLook = {
     enter: { wait: 0.35, cross: 0.6, now: 1.12, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
     /** the sign is not empty while the velvet closes: its words go dark */ burn: { goS: 0.24, waitS: 0.02, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
-} as const;
+} as const, home.reels);

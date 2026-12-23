@@ -1,9 +1,11 @@
 // How the fire on the frame of a wait is painted («Барабаны», games/reels/fire.ts): its tongues, its thread and bolt, its light, the lamps on the gold
 // between. A shader is all look (reaches, falls, colours), so it lives here.
+import { dyed } from "../reelsSkin";
+import { home } from "./reelsHome";
 import { spinLook } from "./reelsSpin";
 
 // uBox: half the box, how far out it is drawn, how far the flames reach; uBar: half the frame's height, the way from lamp to lamp, its bar's width, how far their wave has run; uFlow: how far they have climbed, the streams have run, the bolt's seed, the power
-export const fireShader = `
+export const fireShader = /* @__PURE__ */ dyed(`
 precision highp float;
 in highp vec2 vAt;
 out vec4 finalColor;
@@ -58,4 +60,4 @@ void main() {
   vec3 c = vec3(1.0, 0.36, 0.05) * (heat * 1.05 + halo) + vec3(0.12, 0.42, 0.06) * heat * heat + vec3(0.1, 0.3, 0.6) * max(heat - 0.95, 0.0);
   c += vec3(1.0, 0.72, 0.3) * glow;
   finalColor = vec4(c * k, 0.0);
-}`.replace("PULSE", String(spinLook.tense.fire.pulse)).replace("SPREAD", "(0.45 + 0.55 * power)");
+}`.replace("PULSE", String(spinLook.tense.fire.pulse)).replace("SPREAD", "(0.45 + 0.55 * power)"), home.tenseFire);

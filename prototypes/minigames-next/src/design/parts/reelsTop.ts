@@ -1,11 +1,13 @@
 // The theatre's top behind the arch of «Барабаны» (games/reels/sky.ts): dark lambrequins and balconies up to the screen's edge, where Telegram's
 // white buttons lie. Units of the 1170-wide stage, y 0 at the arch's crest; times in seconds.
 import type { ArtName } from "../art";
+import { skinned } from "../reelsSkin";
+import { home } from "./reelsHome";
 
 /** how big the pictures stand: a half of the painting, the same half of its lit cloth */
 export const topSize = { rl_sky: [585, 663], rl_sky_lit: [585, 358] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 
-export const topLook = {
+export const topLook = /* @__PURE__ */ skinned({
   /** its lower edge: where the arch is solid from side to side */
   foot: 262,
   /** the lit cloth's upper edge in the painting; the halves overlap by a hair and go as much past the screen, so that no light line shows */
@@ -22,4 +24,4 @@ export const topLook = {
   back: 22,
   /** specks of gold dust that hang in it: how far under the arch's crest they come */
   dust: { n: 9, sizeMin: 0.05, sizeMax: 0.12, sMin: 11, sMax: 19, a: 0.5, drift: 34, driftHz: 0.35, blink: 0.9, under: 90, tint: 0xffcf7a },
-} as const;
+} as const, home.top);
