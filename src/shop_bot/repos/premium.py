@@ -98,6 +98,9 @@ class PremiumRepo:
     ) -> PremiumPurchase:
         return await stock.mark_refund_due(self.session, offer_id, user_id, invoice_id)
 
+    async def settle_guest(self, guest_id: int, user_id: int) -> None:
+        await stock.settle_guest(self.session, guest_id, user_id)
+
     async def alerts_due(self, now: datetime) -> list[Alert]:
         return await alerts.due(self.session, now)
 
