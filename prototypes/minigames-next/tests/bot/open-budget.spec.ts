@@ -7,7 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { demo } from "./demo";
-import { backHome, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
+import { backHome, frame, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
@@ -64,7 +64,7 @@ const madeAhead = (page: Page) => expect.poll(() => page.evaluate(() => (window 
 const opened = (page: Page) => page.evaluate(() => !!(window as unknown as { __opened?: boolean }).__opened);
 /** Taps the middle of the container with this label (a button without words) once it holds still: on a slow machine a button still
  *  sliding in had left the place it was tapped at. */
-async function tapLabel(page: Page, label: string): Promise<void> {
+async function tapLabel(page: Page, label: string, timeout = 20_000): Promise<void> {
   type At = { x: number; y: number } | null;
   let at: At = null;
   const still = stillness(page, async () => (at = await page.evaluate((label): At => {
@@ -72,7 +72,17 @@ async function tapLabel(page: Page, label: string): Promise<void> {
     const b = find((window as unknown as { __probe: Probe }).__probe.stage())?.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
     return b ? { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 } : null;
   }, label)), (a, b) => !!a && !!b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2);
-  await expect.poll(still, { timeout: 20_000, intervals: [150], message: `the button «${label}» on the stage, holding still` }).toBe(true);
+  // what was seen goes to the log of a failure: CI's own trace cannot be opened everywhere
+  const seen: string[] = [], from = Date.now();
+  const look = async (): Promise<boolean> => {
+    const ok = await still(), p = at as At;
+    seen.push(`${Date.now() - from} ms, frame ${await frame(page)}: ${p ? `${p.x.toFixed(1)}, ${p.y.toFixed(1)}` : "none"}`);
+    return ok;
+  };
+  await expect.poll(look, { timeout, intervals: [150], message: `the button «${label}» on the stage, holding still` }).toBe(true).catch((e: unknown) => {
+    console.log(`«${label}» was looked for ${seen.length} times, the last of them:\n${seen.slice(-12).join("\n")}`);
+    throw e;
+  });
   await page.mouse.click(at!.x, at!.y);
 }
 async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}): Promise<void> {
@@ -280,7 +290,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     // on a slow machine the curtain and the chests take longer than that
     await expect.poll(async () => (await reels(page))!.answers, { timeout: 60_000, message: "the discount's buttons answer" }).toBe(true);
     await markAtOpening(page, 1, "", "reels.bought");
-    await tapLabel(page, "all");
+    await tapLabel(page, "all", 60_000); // drawn by software its stage gives a few frames a second
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
     const open = await take(page, 4 * SPAN);
     return { open, over: open.drawsMax - alone };
