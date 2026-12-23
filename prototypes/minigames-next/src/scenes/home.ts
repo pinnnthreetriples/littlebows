@@ -6,7 +6,7 @@ import { untilBootGone } from "../ui/dom/down";
 import gsap from "gsap";
 import { Container, type Point, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
-import { activeScene, back, navBusy, pushOverlay, popOverlay, top } from "../core/nav";
+import { back, navBusy, pushOverlay, popOverlay } from "../core/nav";
 import { app } from "../core/app";
 import { onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
@@ -51,7 +51,7 @@ import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, g
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
-import type { WinInfo, WinWindow } from "../games/wheel/win";
+import type { WinInfo } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { roomKnown } from "../games/chest/known";
@@ -64,18 +64,16 @@ import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
 import { Ticker } from "./homeTicker";
 import { Ticket } from "./homeTicket";
+import { HomeNow, type Mode } from "./homeNow";
 import { PageScroll } from "./homeScroll";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
 import { noticeError } from "../ui/notice";
-import type { Intro } from "../ui/intro/intro";
 import type { Spot } from "../ui/intro/lit";
 import { withdrawLook } from "../design/parts/withdraw";
 import { introWanted, markIntroDone } from "../services/intro";
 import { skipWhenClear } from "../ui/pixi/clear";
 import { stage, type Staged } from "./stage";
-
-type Mode = "home" | "game";
 
 const P_ST = pedestalLook.motion;
 const TURBO_WAIT_MS = 10_000; // not-look: as long as a request to the server may take (services/api.ts)
@@ -103,7 +101,7 @@ class Home implements Scene {
   private more!: MoreCards;
   /** the page's scroll: where, how fast it glides (px/s), how far it can go */
   private scroll = new PageScroll(this.page, {
-    can: () => this.mode === "home" && !this.busy && !this.intro && this.ui.visible,
+    can: () => this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible,
     claimed: () => !!this.night?.claimed,
   });
   // game background (burst behind the wheel)
@@ -167,11 +165,10 @@ class Home implements Scene {
   private stage = new Container({ label: "stage390" });
   private winLayer = new Container({ label: "winLayer" });
   private backLayer = new Container({ label: "backLayer" });
-  private win: WinWindow | null = null;
   // numbers
   /** the top bar's wallet chips: they grow with their numbers, the row keeps its right end */
   private wallet!: WalletRow;
-  private mode: Mode = "home";
+  private now = new HomeNow(this);
   private q = { k: 0 }; // 0 home … 1 game placement
   private stops: (() => void)[] = [];
   private loops: gsap.core.Animation[] = [];
@@ -197,7 +194,6 @@ class Home implements Scene {
     this.gameBack.position.set(this.backAt.x + CL.spread.back[0] * sp * (this.L.rtl ? -1 : 1), this.backAt.y + CL.spread.back[1] * sp);
   }
   private stageFit = { x: 0, y: 0, s: 1 };
-  private busy = false;
   private lastSec = 0;
   /** the second slide: the secret room's night wheel (built once the room's pictures are in); the day is slide 0 */
   private night: NightSlide | null = null;
@@ -226,8 +222,6 @@ class Home implements Scene {
   }
   private layoutStop: (() => void) | null = null;
   private stopPractice: (() => void) | null = null;
-  /** the first-visit tutorial while it is open (the page does not scroll, and nothing else answers a tap) */
-  private intro: Intro | null = null;
   private introTried = false;
 
   async prepare(): Promise<void> {
@@ -286,7 +280,7 @@ class Home implements Scene {
     this.gameUI.addChildAt(this.grabPad, 0);
     this.backLayer.addChild(this.gameBack);
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
-      can: () => this.mode === "game" && !this.busy && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
+      can: () => this.now.mode === "game" && !this.now.busy && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
       at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.stageFit.s }),
       onThrow: (v) => void this.spin(v),
       onTouch: () => {
@@ -351,7 +345,7 @@ class Home implements Scene {
     else gsap.delayedCall(H.timing.nightAfter, () => void this.turboCame.then(() => this.dueNight()));
     this.syncNumbers(false);
     stage.home = {
-      free: () => !this.taken() && !navBusy(),
+      free: () => !this.now.taken() && !navBusy(),
       win: (p) => this.stagedWin(p),
       deck: (p) => this.resumeDeck(p),
       play: () => this.enterGame(),
@@ -405,20 +399,20 @@ class Home implements Scene {
     const o: Offer | null = getOffer();
     // the plate came or went, or its words changed: the home lays itself out again (in the game it does so on the way back)
     const changed = this.offer.set(o, hms(o ? offerLeft(o) : 0));
-    if (this.L && changed && this.mode === "home" && !this.busy) this.layoutAll(this.L);
+    if (this.L && changed && this.now.mode === "home" && !this.now.busy) this.layoutAll(this.L);
   }
 
   /** «Сапёр» is a scene of its own, fetched at the first tap. */
   private async openSapper(): Promise<void> {
-    if (this.busy || this.mode !== "home" || navBusy()) return;
-    this.busy = true;
+    if (this.now.busy || this.now.mode !== "home" || navBusy()) return;
+    this.now.busy = true;
     try {
       await (await import("./sapper")).goSapper();
     } catch (e) {
       console.error(e);
       noticeError(e);
     } finally {
-      this.busy = false;
+      this.now.busy = false;
     }
   }
 
@@ -554,7 +548,7 @@ class Home implements Scene {
    *  place unseen while the gift flies, and shows when it is there). In the wheel's game the tab and the plate are not on the screen:
    *  the way home is, and they wait there. */
   private giftMark(kind: string): Container {
-    const away = this.mode !== "home", row = away ? this.gameWallet : this.wallet;
+    const away = this.now.mode !== "home", row = away ? this.gameWallet : this.wallet;
     if (kind === "try") return row.tries.mark;
     if (kind === "stars") return row.stars.mark;
     if (away) return this.gameBack;
@@ -562,7 +556,7 @@ class Home implements Scene {
   }
   private readonly gifts = {
     at: (g: { kind: string; n: number }): Point => {
-      if (g.kind === "coupon" && this.mode === "home") {
+      if (g.kind === "coupon" && this.now.mode === "home") {
         streakCoupon();
         demoGift(g.kind, g.n);
         this.syncOffer();
@@ -582,7 +576,7 @@ class Home implements Scene {
   private async showGift(): Promise<void> {
     const g = takeStreakGift();
     if (!g) return;
-    this.busy = true;
+    this.now.busy = true;
     try {
       await openGift(g, this.gifts);
     } catch (e) {
@@ -590,7 +584,7 @@ class Home implements Scene {
       console.error(e);
       streakLanded();
     } finally {
-      this.busy = false;
+      this.now.busy = false;
     }
   }
   private giftCall: gsap.core.Tween | null = null;
@@ -599,17 +593,12 @@ class Home implements Scene {
   private askGift(tries = 0): void {
     this.giftCall?.kill();
     this.giftCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
-      if (activeScene() !== this || !streakGift()) return;
+      if (!this.now.here() || !streakGift()) return;
       // its window is made first, or for so many looks at most
-      if (this.taken() || (!this.giftMade && tries < withdrawLook.ask.giftLooks)) return this.askGift(tries + 1);
+      if (this.now.taken() || (!this.giftMade && tries < withdrawLook.ask.giftLooks)) return this.askGift(tries + 1);
       void this.showGift();
     });
   }
-  /** something stands over the home or goes on in it: nothing opens by itself */
-  private taken(): boolean {
-    return top()?.id !== this.id || this.mode !== "home" || this.busy || !!this.win || this.chestOpen || this.resuming || !!this.intro;
-  }
-
   // ------------------------------------------------------------------ numbers
   private syncNumbers(bump: boolean): void {
     const w = getWallet();
@@ -633,7 +622,7 @@ class Home implements Scene {
       this.badge.badgeTagText.text = tag;
       const grew = this.badge.layoutTag() && !!this.L;
       // a wider tag reaches lower on the tilted ticket: the home keeps the plate clear of it
-      if (grew && this.mode === "home" && !this.busy) this.layoutAll(this.L);
+      if (grew && this.now.mode === "home" && !this.now.busy) this.layoutAll(this.L);
     }
   }
 
@@ -661,8 +650,8 @@ class Home implements Scene {
       const ui = 1 - smooth(0, slideLook.game.fade, qm);
       this.edgeLayer.alpha = ui;
       this.edgeLayer.visible = ui > slideLook.snap.eps;
-      this.edgeTab.live(this.tabEnter.k * ui, t, !!this.intro);
-      const can = this.mode === "home" && !this.busy && !this.intro && this.ui.visible && !this.win && !this.chestOpen && !this.resuming && !navBusy();
+      this.edgeTab.live(this.tabEnter.k * ui, t, !!this.now.intro);
+      const can = this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible && !this.now.win && !this.now.chestOpen && !this.now.resuming && !navBusy();
       this.edgeTab.eventMode = can && qm <= 0 && this.tabEnter.k >= 1 ? "static" : "none";
     }
     // the wheel lives in the scrolling page: home place in the page's own space, game place on the screen
@@ -716,19 +705,19 @@ class Home implements Scene {
     if (this.gameUI.visible) for (const f of this.gameAnims) f(t);
     this.turboTop.visible = this.gameUI.visible;
     this.turboTop.alpha = this.gameUI.alpha;
-    this.backLayer.visible = this.gameUI.visible && !this.chestOpen;
-    this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
+    this.backLayer.visible = this.gameUI.visible && !this.now.chestOpen;
+    this.backLayer.alpha = this.now.win ? 1 : this.gameUI.alpha;
     // turbo lamps & arcs live only in game mode: running them while hidden on home toggled child visibility every frame
     // and forced a full RenderGroup/index-buffer rebuild at 30–60 Hz
     const turbo = this.turboMade; // none yet: it is still on its way
-    if (turbo && (this.mode === "game" || qm > 0 || S.spinning || S.heat > 0 || this.turboTop.visible)) {
+    if (turbo && (this.now.mode === "game" || qm > 0 || S.spinning || S.heat > 0 || this.turboTop.visible)) {
       turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
       turbo.update(S, t, dt, this.L.width, this.L.height);
     }
     this.gameBack.renderable = !this.turboMade?.plaqueUp;
     // no hint over an open chest, win window, sheet or scene change (owner 2026-12-15: a hand stayed over the chest's summary)
-    const covered = this.chestOpen || !!this.win || overlayOpen(["wheelGame"]);
-    const waiting = !covered && this.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.busy && !S.spinning && !this.grab.held && z < playLook.swipe.zMax;
+    const covered = this.now.chestOpen || !!this.now.win || overlayOpen(["wheelGame"]);
+    const waiting = !covered && this.now.mode === "game" && this.gameUI.alpha > playLook.swipe.fadeIn && !this.now.busy && !S.spinning && !this.grab.held && z < playLook.swipe.zMax;
     if (covered) {
       this.swipeHint.hold(t);
       this.tapMade?.hold();
@@ -739,7 +728,7 @@ class Home implements Scene {
     if (!covered) this.tapMade?.update(t, S.z);
     this.fx.step(dt);
     this.front.step(dt);
-    this.win?.update(dt, now);
+    this.now.win?.update(dt, now);
     // once a second: the offer clock
     const sec = Math.floor(t);
     if (sec !== this.lastSec) {
@@ -756,7 +745,7 @@ class Home implements Scene {
    *  second once no finger touched the screen for a while; a spin, a win, a chest, the camera, a drag or flying sparks keep 60. */
   private quiet = (): boolean => {
     const S = this.wheel.S;
-    return !this.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.win && !this.chestOpen && !this.scroll.dragging && !this.grab.held
+    return !this.now.busy && !S.spinning && S.omega === 0 && S.lunge <= 0 && !this.now.win && !this.now.chestOpen && !this.scroll.dragging && !this.grab.held
       && this.scroll.v === 0 && !navBusy() && this.fx.count === 0 && this.front.count === 0 && !(this.night?.moving ?? false);
   };
 
@@ -812,28 +801,28 @@ class Home implements Scene {
       // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
       // (?auto=room: through the door into the secret room, which spins by itself the same way)
       const auto = dev("auto");
-      const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
+      const toRoom = (): void => void (this.now.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
       if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
       else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
     }
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
     const held = takeHeld();
     if (held) {
-      this.resuming = true; // until it opens, the return check must not open it again
+      this.now.resuming = true; // until it opens, the return check must not open it again
       gsap.delayedCall(H.timing.resumeDelay, () => {
-        this.resuming = false;
+        this.now.resuming = false;
         void this.resumeDeck(held.prize);
       });
     }
     // back from the background: the server's numbers are read again, and a deck left open elsewhere comes back
     const back = () => {
       if (document.hidden) return;
-      void onReturn(() => this.busy || this.wheel.S.spinning || !!this.win || this.chestOpen || this.resuming).then((yes) => {
+      void onReturn(() => this.now.busy || this.wheel.S.spinning || !!this.now.win || this.now.chestOpen || this.now.resuming).then((yes) => {
         const h = yes ? takeHeld() : null;
         if (streakGift()) this.askGift();
         if (h) void this.resumeDeck(h.prize);
         // (at the room's door too it waits: the new page stands at the day's wheel)
-        else if (!this.taken() && this.quiet() && (!this.night || this.night.atDay)) startOver(cameBack);
+        else if (!this.now.taken() && this.quiet() && (!this.night || this.night.atDay)) startOver(cameBack);
       });
     };
     let cameBack = -Infinity;
@@ -845,7 +834,7 @@ class Home implements Scene {
     const idle = setInterval(back, 45_000);
     this.stops.push(() => document.removeEventListener("visibilitychange", returned), tgOn("activated", returned), () => clearInterval(idle));
     // the demo's checks open the last video prize's chest again (memory over several chests in a row)
-    if (DEMO) probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
+    if (DEMO) probeHook("chestAgain", () => (this.lastDeck && !this.now.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
     probeHook("homeEntrance", () => ({ wheel: this.wheelHolder.scale.x, aura: this.bd.aura }));
     probeHook("spinShow", () => this.spinShow());
@@ -928,20 +917,18 @@ class Home implements Scene {
     };
   }
 
-  private chestOpen = false;
   private againNext = false;
   /** the home has been on the screen before */
   private visited = false;
   /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
-  private resuming = false;
   private async resumeDeck(p: Prize): Promise<void> {
     // one deck at a time: the start check and the return check may both find it
-    if (this.resuming || this.chestOpen || this.win) return;
-    this.resuming = true;
+    if (this.now.resuming || this.now.chestOpen || this.now.win) return;
+    this.now.resuming = true;
     try {
       await this.resumeDeckNow(p);
     } finally {
-      this.resuming = false;
+      this.now.resuming = false;
     }
   }
   private async resumeDeckNow(p: Prize): Promise<void> {
@@ -956,15 +943,15 @@ class Home implements Scene {
   private lastDeck: Prize | null = null;
   /** The chest with the won videos (games/chest/open.ts) over the home. */
   private async openDeck(p: Prize, covered?: () => void): Promise<void> {
-    this.chestOpen = true;
+    this.now.chestOpen = true;
     this.lastDeck = p;
     let entered = false;
     try {
       entered = await (await import("../games/chest/open")).openDeck(this.root, this.L, p, covered);
       this.deckRetried = false;
     } finally {
-      this.chestOpen = false;
-      if (!entered) setTeleScene(this.mode === "game" ? "wheel" : "home");
+      this.now.chestOpen = false;
+      if (!entered) setTeleScene(this.now.mode === "game" ? "wheel" : "home");
     }
   }
 
@@ -1013,7 +1000,7 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ the two saving cards
   private async openPrize(kind: PrizeKind): Promise<void> {
-    if (this.mode !== "home" || this.busy || this.intro) return;
+    if (this.now.mode !== "home" || this.now.busy || this.now.intro) return;
     if (await openPrize(kind)) await this.enterGame();
   }
   /** the cards count the stars spent in the games; their windows say how many are left, so they are made again while the home rests */
@@ -1024,14 +1011,14 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ home → game → home
   async enterGame(): Promise<void> {
-    if (this.mode === "game" || this.busy) return;
+    if (this.now.mode === "game" || this.now.busy) return;
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.night && !this.night.atDay) await this.night.goTo(0);
-    if ((this.mode as Mode) === "game" || this.busy) return;
+    if ((this.now.mode as Mode) === "game" || this.now.busy) return;
     // the camera never waits for the turbo: while it is not in, the first press makes it (`turboReady`)
     if (turboPiece()) this.readyGame();
-    this.busy = true;
-    this.mode = "game";
+    this.now.busy = true;
+    this.now.mode = "game";
     this.scroll.v = 0;
     setTeleScene("wheel");
     sceneViewed("wheel");
@@ -1072,7 +1059,7 @@ class Home implements Scene {
     tl.to(arrow, { k: 1, ...G.hudIn, onUpdate: () => void this.gameBack.scale.set(arrow.k) }, peak + G.uiLag);
     await tl;
     this.ui.visible = false;
-    this.busy = false;
+    this.now.busy = false;
     // a tap on the ruby while the camera came in
     if (this.spinQueued) {
       this.spinQueued = false;
@@ -1082,7 +1069,7 @@ class Home implements Scene {
 
   /** Back in the game: it leaves unless the wheel is still turning (then the step stays in the history) */
   private backFromGame(): void {
-    if (this.mode !== "home" && (this.busy || this.wheel.S.spinning || this.win)) {
+    if (this.now.mode !== "home" && (this.now.busy || this.wheel.S.spinning || this.now.win)) {
       pushOverlay("modal", "wheelGame", () => this.backFromGame());
       return;
     }
@@ -1090,9 +1077,9 @@ class Home implements Scene {
   }
 
   async leaveGame(): Promise<void> {
-    if (this.mode === "home" || this.busy || this.wheel.S.spinning || this.win) return;
-    this.busy = true;
-    this.mode = "home";
+    if (this.now.mode === "home" || this.now.busy || this.wheel.S.spinning || this.now.win) return;
+    this.now.busy = true;
+    this.now.mode = "home";
     setTeleScene("home");
     sceneViewed("home");
     popOverlay("wheelGame");
@@ -1114,7 +1101,7 @@ class Home implements Scene {
     }
     await tl;
     this.gameUI.visible = false;
-    this.busy = false;
+    this.now.busy = false;
   }
 
   private openTopup(): void {
@@ -1132,14 +1119,14 @@ class Home implements Scene {
   /** (x, y) of the screen is on the ruby in the hub of the game's wheel (at least a `hub.tapMin` px target) */
   private onHub(x: number, y: number): boolean {
     const r = Math.max(H.hub.tapMin, H.hub.tap * this.stageFit.s);
-    return this.mode === "game" && !this.wheel.S.spinning && !this.win && !this.chestOpen && this.wheel.S.z < playLook.swipe.zMax
+    return this.now.mode === "game" && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax
       && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y - this.page.y) <= r;
   }
 
   /** a tap on the ruby spins; while the camera is still coming in it waits for it */
   /** The owner's practice: a tap on a sector of the waiting wheel picks it (another tap on it: chance again). */
   private pickAt(at: { x: number; y: number }): void {
-    if (this.mode !== "game" || this.busy || this.wheel.S.spinning || this.win || this.chestOpen) return;
+    if (this.now.mode !== "game" || this.now.busy || this.wheel.S.spinning || this.now.win || this.now.chestOpen) return;
     const i = this.wheel.sectorAt(at);
     if (i === null) return;
     this.wheel.pick = pickSector("wheel", i) ?? -1;
@@ -1147,18 +1134,18 @@ class Home implements Scene {
   }
 
   private hubTap(): void {
-    if (this.busy && !this.wheel.S.spinning && !this.win && this.mode === "game" && !this.spinCtl) this.spinQueued = true;
+    if (this.now.busy && !this.wheel.S.spinning && !this.now.win && this.now.mode === "game" && !this.spinCtl) this.spinQueued = true;
     else void this.spin();
   }
 
   async spin(flick = 0): Promise<void> {
-    if (this.busy || this.wheel.S.spinning || this.win) return;
+    if (this.now.busy || this.wheel.S.spinning || this.now.win) return;
     if (telegramOnly()) {
       if (this.grab.release()) this.grab.settle();
       void openTelegramOnly("spin");
       return;
     }
-    this.busy = true;
+    this.now.busy = true;
     try {
       await this.turboReady();
       // the result first (server or demo); nothing moves before it is decided
@@ -1211,14 +1198,14 @@ class Home implements Scene {
     } finally {
       gsap.to([this.hud, this.gameBack], { alpha: 1, ...playLook.hud });
       this.gameBack.eventMode = "static";
-      this.busy = false;
+      this.now.busy = false;
       this.spinCtl = null;
       this.root.eventMode = "passive";
       this.root.hitArea = null;
     }
     // the gift for days in a row comes after all of the play, before the next spin. A deck that led on into the room keeps it for the
     // way back (`askGift`): until its window the player can use it, as another game's
-    if (activeScene() === this && !navBusy()) await this.showGift();
+    if (this.now.here() && !navBusy()) await this.showGift();
     else if (streakGift()) streakLanded();
     if (this.shopLink !== null) {
       toChat(this.shopLink);
@@ -1283,7 +1270,7 @@ class Home implements Scene {
     this.turboMade?.show(false);
     if (r) applyWin(r);
     const win = new WinWindow(this.winInfo(p, r ? 0 : p.n), this.L.width, this.L.height, from, s.s);
-    this.win = win;
+    this.now.win = win;
     // Back closes the window (as its cross does)
     pushOverlay("modal", "win", () => win.close("close"));
     setTeleScene("win");
@@ -1294,7 +1281,7 @@ class Home implements Scene {
     gsap.to(this.under, { v: 0, duration: P.underOut.duration, delay: P.underOut.delay, overwrite: true });
     const act = await win.result, count = win.count;
     popOverlay("win");
-    this.win = null;
+    this.now.win = null;
     setTeleScene("wheel");
     giveBack(this.wheel);
     // a video prize opens the chest: the cards are dealt and the player keeps or sells each (sold → keys); the window
@@ -1317,7 +1304,7 @@ class Home implements Scene {
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
     if (act === "again" || (DEMO && dev("auto") !== null && dev("auto") !== "room")) {
-      if (this.busy) this.againNext = true;
+      if (this.now.busy) this.againNext = true;
       else void this.spin();
     }
   }
@@ -1325,8 +1312,8 @@ class Home implements Scene {
   /** The owner's list of screens: the wheel stands on the prize (or on its first sector, when it has no such prize) and its window opens. */
   private async stagedWin(prize: Prize): Promise<void> {
     await this.enterGame();
-    if (this.busy || this.mode !== "game") return;
-    this.busy = true;
+    if (this.now.busy || this.now.mode !== "game") return;
+    this.now.busy = true;
     // the wallet and the arrow are away, as after a spin
     gsap.to([this.hud, this.gameBack], { alpha: 0, ...playLook.hud });
     this.gameBack.eventMode = "none";
@@ -1337,7 +1324,7 @@ class Home implements Scene {
     } finally {
       gsap.to([this.hud, this.gameBack], { alpha: 1, ...playLook.hud });
       this.gameBack.eventMode = "static";
-      this.busy = false;
+      this.now.busy = false;
     }
     if (!this.againNext) return;
     this.againNext = false;
@@ -1355,7 +1342,7 @@ class Home implements Scene {
     this.tabPending = true;
     try {
       const n = await this.maybeNight(true);
-      if (n && activeScene() === this && this.mode === "home" && !this.busy && !this.intro) void n.goTo(1);
+      if (n && this.now.here() && this.now.mode === "home" && !this.now.busy && !this.now.intro) void n.goTo(1);
     } finally {
       this.tabPending = false;
     }
@@ -1384,7 +1371,7 @@ class Home implements Scene {
       if (!this.nightUrgent) {
         await new Promise<void>((r) => {
           const call = gsap.delayedCall(slideLook.swipe.build, () => {
-            if (activeScene() === this && !navBusy()) this.nightBuildWake?.();
+            if (this.now.here() && !navBusy()) this.nightBuildWake?.();
             else call.restart(true);
           });
           this.nightBuildWake = () => {
@@ -1399,8 +1386,8 @@ class Home implements Scene {
         fx: this.fx,
         pageY: () => this.page.y,
         scrolled: () => this.scroll.dragging,
-        can: () => this.mode === "home" && !this.busy && !this.intro && this.ui.visible && !this.win && !this.chestOpen && !this.resuming && !navBusy(),
-        lit: () => !!this.intro,
+        can: () => this.now.mode === "home" && !this.now.busy && !this.now.intro && this.ui.visible && !this.now.win && !this.now.chestOpen && !this.now.resuming && !navBusy(),
+        lit: () => !!this.now.intro,
         hold: (on) => (this.page.interactiveChildren = !on),
         enter: () => void this.openRoom(),
         noKey: () => this.noKey(),
@@ -1428,8 +1415,8 @@ class Home implements Scene {
     this.askCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
       // the last day's sheet (once a window), or the sheet the bot's «Вывести» asked for
       const w = getWithdraw(), ask = w.ask && w.state === "ready";
-      if (activeScene() !== this || (!ask && !wantsWithdraw() && !wantsFreeVideo())) return;
-      if (this.taken() || streakGift()) return this.askWithdraw();
+      if (!this.now.here() || (!ask && !wantsWithdraw() && !wantsFreeVideo())) return;
+      if (this.now.taken() || streakGift()) return this.askWithdraw();
       // the bot's «🎞 Пробники»: «ВИДЕО БЕСПЛАТНО», whose «КРУТИТЬ» goes to the wheel
       if (!ask && !wantsWithdraw()) {
         freeVideoOpened();
@@ -1456,9 +1443,9 @@ class Home implements Scene {
     const { Intro, introLook, lit } = await import("../ui/intro/intro");
     await new Promise<void>((r) => gsap.delayedCall(Math.max(0, introLook.openDelay - (performance.now() - asked) / 1000), r));
     // a deck waiting, a game under way or another screen: the tutorial stays out of the way (the flag is not set)
-    if (activeScene() !== this || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return;
+    if (!this.now.here() || this.now.mode !== "home" || this.now.busy || this.now.win || this.now.chestOpen || this.now.resuming || this.now.intro) return;
     const W = introLook.window;
-    this.intro = new Intro({
+    this.now.intro = new Intro({
       parent: this.root,
       wheel: () => this.wheelSpot(lit, W.padWheel, W.pad),
       night: async () => (void this.maybeNight(), true),
@@ -1468,18 +1455,18 @@ class Home implements Scene {
       },
       toDoor: async () => {
         const n = await this.maybeNight(true);
-        if (!n || activeScene() !== this) return false;
+        if (!n || !this.now.here()) return false;
         await n.goTo(1);
         return true;
       },
       doorSpot: () => (this.night ? [lit.arch(this.night.doorSpot(), W.padDoor)] : null),
       closed: () => {
-        this.intro = null;
+        this.now.intro = null;
         // the player starts at the wheel
         if (this.night && !this.night.atDay) void this.night.goTo(0);
       },
     });
-    this.intro.open();
+    this.now.intro.open();
   }
 
   /** the visible part of the edge tab on screen before NightSlide takes it over */
@@ -1502,8 +1489,8 @@ class Home implements Scene {
    *  key flies to its lock, the lock opens, the leaves open, the blue tunnel carries the player in (fx/portal.ts). */
   private async openRoom(): Promise<void> {
     const n = this.night;
-    if (!n || this.busy || this.mode !== "home") return;
-    this.busy = true;
+    if (!n || this.now.busy || this.now.mode !== "home") return;
+    this.now.busy = true;
     let way: Way | null = null;
     try {
       void ready("room", { portal: true });
@@ -1519,16 +1506,16 @@ class Home implements Scene {
       await go("room", { portal: true }, way);
     } finally {
       // the room failed to build, or the navigation refused: the door stands again, nothing is left hanging
-      if (activeScene() === this) this.fromRoom = false;
+      if (this.now.here()) this.fromRoom = false;
       way?.cancel();
-      this.busy = false;
+      this.now.busy = false;
     }
   }
 
   /** The tap on the locked door (it has knocked): «НУЖЕН КЛЮЧ» says how a key is got (a video sold in the chest);
    *  once the room is known, it shows what it gives, and the way there leads through the game's wheel. */
   private async noKey(): Promise<void> {
-    if (this.busy || this.mode !== "home") return;
+    if (this.now.busy || this.now.mode !== "home") return;
     if (!roomKnown()) return openNoKey();
     if (await openRoomLure()) await this.enterGame();
   }
@@ -1551,7 +1538,7 @@ class Home implements Scene {
     gsap.killTweensOf(this.tabEnter);
     this.nightBuildWake?.();
     this.night?.dispose();
-    this.intro?.dispose();
+    this.now.intro?.dispose();
     this.swipeHint.dispose();
     this.tapMade?.dispose();
     this.turboMade?.dispose();
