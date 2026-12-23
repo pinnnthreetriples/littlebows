@@ -1,13 +1,12 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
-import { ApiError, call, DEMO, dev, photo, type HistoryItem, type ServerState } from "./api";
+import { ApiError, call, DEMO, dev, type ServerState } from "./api";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
 import { askLast, checkHeld } from "./game/deck";
-import { demoHistory, demoPhoto, demoWorld } from "./game/demo";
+import { demoWorld } from "./game/demo";
 import { fromState } from "./game/numbers";
 import { isAsking, setPast } from "./game/plays";
-import { asNewcomer } from "./game/practice";
 import { practiceRestore } from "./game/practiceSwitch";
 import { requestsOpen } from "./game/requests";
 import { refresh, remember, setState } from "./game/state";
@@ -19,6 +18,8 @@ export { chestsOf, chooseChests, chooseSale, saleOf } from "./game/chests";
 export { checkHeld, choose, keepHeld, takeHeld } from "./game/deck";
 export { demoKeys } from "./game/demo";
 export { takeGift } from "./game/gifts";
+export { history, playerPhoto } from "./game/history";
+export { freeVideoOpened, wantsFreeVideo, wantsWithdraw, withdrawOpened } from "./game/links";
 export { demoGift } from "./game/madeUp";
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
@@ -112,41 +113,4 @@ export async function onReturn(busy: () => boolean): Promise<boolean> {
   lastWake = Date.now();
   await refresh().catch(() => undefined);
   return checkHeld();
-}
-
-/** The bot's «Вывести» (its profile, the message of the last day) opens the game at the withdrawal: `?open=withdraw`
- *  asks the home for the sheet, once a page. */
-let withdrawLink = typeof location !== "undefined" && new URLSearchParams(location.search).get("open") === "withdraw";
-export const wantsWithdraw = (): boolean => withdrawLink;
-export function withdrawOpened(): void {
-  withdrawLink = false;
-}
-/** The bot's «🎞 Пробники» opens the game with «ВИДЕО БЕСПЛАТНО»: `?open=video` (or the old buttons' `?p=samples`, not the
- *  owner's editor with `&edit=`) asks the home for the sheet, once a page. */
-const linkParams = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
-let videoLink = linkParams.get("open") === "video" || (linkParams.get("p") === "samples" && !linkParams.has("edit"));
-export const wantsFreeVideo = (): boolean => videoLink;
-export function freeVideoOpened(): void {
-  videoLink = false;
-}
-
-let shot: Promise<ImageBitmap | null> | null = null;
-/** The player's Telegram photo for the home's avatar and the profile, asked for once (asked again after it did not
- *  come); the demo has none: its player shows the silhouette and the initial. */
-export function playerPhoto(): Promise<ImageBitmap | null> {
-  shot ??= (DEMO ? demoPhoto() : photo()).then((img) => {
-    if (!img) shot = null;
-    return img;
-  });
-  return shot;
-}
-
-/** A page of the ledger, newest first: stars (topup, spin, win) and the wheel's wins (won_video, won_tries, won_key,
- * won_discount). `next` is the server's cursor for the page after it, sent back as it came (an opaque string; older
- * servers give a number). */
-export async function history(before?: string | number): Promise<{ items: HistoryItem[]; next: string | number | null }> {
-  if (asNewcomer()) return { items: [], next: null };
-  if (DEMO) return demoHistory();
-  const q = before !== undefined && before !== "" ? `?before=${encodeURIComponent(String(before))}` : "";
-  return call<{ items: HistoryItem[]; next: string | number | null }>(`/api/wallet/history${q}`).catch(() => ({ items: [], next: null }));
 }
