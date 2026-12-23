@@ -149,7 +149,7 @@ export class LampButton extends Container {
     fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
     this.under.boundsArea = new Rectangle(0, 0, 0, 0);
     this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
-    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, hot: true, shown: opts.shown } as const;
+    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, shown: opts.shown } as const;
     this.word = new Sticker({ text, ...this.wordOpts, short: opts.short });
     this.word.y = this.glass.y - 1;
     this.art.addChild(this.glass, fr);
@@ -196,7 +196,7 @@ export class LampButton extends Container {
     this.addGlints(cw * L.rimBox.w * CH.glint.x, glass.y + ch * CH.glint.y, h * CH.glint.size, glass.x);
     const W = CH.word, bare = w < W.bareUnder;
     medal.visible = icon.visible = !bare;
-    const wordOpts = { role: "btnS", fit: w * (bare ? W.bareFit : W.fit), letters: true, hot: true } as const;
+    const wordOpts = { role: "btnS", fit: w * (bare ? W.bareFit : W.fit), letters: true } as const;
     const word = new Sticker({ text, ...wordOpts, short: o.short });
     word.position.set(bare ? 0 : w * W.x, glass.y);
     this.art.addChild(glass, fr);
