@@ -55,6 +55,8 @@ class Reels implements Scene {
   private made = false;
   /** a spin already waits for them */
   private hurry: (() => void) | null = null;
+  /** a prize waits for the finger: neither the arrow nor Telegram's Back leads away from it */
+  private kept = false;
   private scenery: Promise<void> = Promise.resolve();
 
   async prepare(): Promise<void> {
@@ -107,7 +109,7 @@ class Reels implements Scene {
   }
   private build(): void {
     this.built = true;
-    this.alone = false;
+    this.alone = this.kept = false;
     this.acts = new Acts();
     this.ground = Array.from({ length: 4 }, () => { // not-look: four sides
       const s = new Sprite(Texture.WHITE);
@@ -126,8 +128,9 @@ class Reels implements Scene {
         if (on) this.staged();
         else popOverlay(STAGED);
       },
-      // the cross is the way out of the discount: no arrow beside it
+      // the cross is the way out of the discount: no arrow beside it; a won video and the gears are not left by a slip
       arrow: (on) => {
+        this.kept = !on;
         this.arrow.interactiveChildren = on;
         this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
       },
@@ -174,6 +177,9 @@ class Reels implements Scene {
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
+  }
+  holdsBack(): boolean {
+    return this.kept;
   }
   leave(): void {
     for (const s of this.stops) s();
