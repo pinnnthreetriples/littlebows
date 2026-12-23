@@ -20,11 +20,13 @@ from aiogram.types import SuccessfulPayment
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from shop_bot.config import Settings
+from shop_bot.db.models.admin_alerts import AdminAlert
 from shop_bot.db.models.shop import StarsPayment
-from shop_bot.payments.stars_settle import Settled, settle, settleable
+from shop_bot.payments.stars_settle import Settled, keep_manual_alert, settle, settleable
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_alerts
 from shop_bot.services.fulfil import complete
-from shop_bot.services.notify import to_admins, who
+from shop_bot.services.notify import to_admins
 
 logger = logging.getLogger(__name__)
 PAID_REPLY = "paid"
@@ -34,6 +36,7 @@ RETRY_DELAYS = (0.0, 0.3, 1.0, 2.0)  # seconds before each inline attempt
 JOB_DELAYS = (0.0,)  # the job tries once per tick
 STUCK_AFTER = timedelta(minutes=10)
 _unsaved: dict[str, "Received"] = {}  # charge id -> payment the database refused to save
+_untold: set[str] = set()  # those of them no admin has heard of
 _alerted: set[int] = set()
 
 
@@ -77,12 +80,13 @@ async def _retrying[T](
     return False, None
 
 
-async def save(uow: Uow, received: Received) -> tuple[StarsPayment, bool]:
-    """The row of this charge id and whether it is new; committed before anything is credited."""
+async def save(uow: Uow, received: Received) -> tuple[StarsPayment, AdminAlert | None]:
+    """The row of this charge id; committed before anything is credited. With it the message to
+    the admins, to be sent now, when the row is new and nothing can be given for it."""
     await uow.rollback()
     found = await uow.stars_payments.by_charge(received.charge_id)
     if found is not None:
-        return found, False
+        return found, None
     row = StarsPayment(
         charge_id=received.charge_id,
         payer_id=received.payer_id,
@@ -93,14 +97,15 @@ async def save(uow: Uow, received: Received) -> tuple[StarsPayment, bool]:
     row.status = "new" if settleable(row) else "manual"
     try:
         await uow.stars_payments.add(row)
+        alert = await keep_manual_alert(uow, row) if row.status == "manual" else None
         await uow.commit()
     except IntegrityError:  # a concurrent delivery of the same payment saved it first
         await uow.rollback()
         found = await uow.stars_payments.by_charge(received.charge_id)
         if found is None:
             raise
-        return found, False
-    return row, True
+        return found, None
+    return row, alert
 
 
 async def stars_paid(
@@ -112,20 +117,12 @@ async def stars_paid(
     if not ok or saved is None:
         _unsaved[received.charge_id] = received
         logger.error("Stars payment not saved yet, the job keeps trying: %s", received)
-        # Kept only in memory until the database answers: the admins get every detail now.
-        await to_admins(
-            uow,
-            bot,
-            config,
-            f"⚠️ База не приняла платёж звёздами, бот повторяет попытки: {received.total_amount} "
-            f"{received.currency}, платёж {received.charge_id}, счёт {received.payload}, "
-            f"покупатель id {received.payer_id}. Если заказ не придёт покупателю — выдайте вручную.",
-        )
+        await _unsaved_alert(uow, bot, config, received)
         return SOON_REPLY
-    row, created = saved
+    row, alert = saved
     if row.status == "manual":
-        if created:
-            await _manual_alert(uow, bot, config, row)
+        if alert is not None:
+            await admin_alerts.send(uow, bot, config, alert)
         return MANUAL_REPLY
     if not await credit_saved(uow, bot, config, row.id, RETRY_DELAYS):
         return SOON_REPLY
@@ -150,8 +147,9 @@ async def credit_saved(
 
 
 async def _after(uow: Uow, bot: Bot, config: Settings, settled: Settled) -> None:
+    if settled.alert is not None:
+        await admin_alerts.send(uow, bot, config, settled.alert)
     if settled.invoice is None:
-        await _manual_alert(uow, bot, config, settled.payment, settled.problem)
         return
     invoice_id = settled.invoice.id
     try:
@@ -161,19 +159,19 @@ async def _after(uow: Uow, bot: Bot, config: Settings, settled: Settled) -> None
         await _rollback(uow)
 
 
-async def _manual_alert(
-    uow: Uow, bot: Bot, config: Settings, row: StarsPayment, problem: str = ""
-) -> None:
-    payer = await who(uow, row.payer_id) if row.payer_id is not None else "неизвестен"
-    why = f" ({problem})" if problem else ""
-    await to_admins(
+async def _unsaved_alert(uow: Uow, bot: Bot, config: Settings, received: Received) -> None:
+    """The payment is only in memory until the database answers: the admins get every detail now,
+    or with the job's next try when none of them could be told."""
+    _untold.add(received.charge_id)
+    if await to_admins(
         uow,
         bot,
         config,
-        f"⚠️ Платёж звёздами не сопоставлен со счётом{why}: {row.total_amount} {row.currency}, "
-        f"платёж {row.charge_id}, покупатель {payer}. Товар не выдан: выдайте его вручную "
-        "или верните звёзды.",
-    )
+        f"⚠️ База не приняла платёж звёздами, бот повторяет попытки: {received.total_amount} "
+        f"{received.currency}, платёж {received.charge_id}, счёт {received.payload}, "
+        f"покупатель id {received.payer_id}. Если заказ не придёт покупателю — выдайте вручную.",
+    ):
+        _untold.discard(received.charge_id)
 
 
 async def settle_stars(uow: Uow, bot: Bot, config: Settings) -> None:
@@ -202,9 +200,12 @@ async def _save_again(uow: Uow, bot: Bot, config: Settings, received: Received) 
     ok, saved = await _retrying(uow, partial(save, uow, received), JOB_DELAYS)
     if ok and saved is not None:
         _unsaved.pop(received.charge_id, None)
-        row, created = saved
-        if row.status == "manual" and created:
-            await _manual_alert(uow, bot, config, row)
+        _untold.discard(received.charge_id)
+        _, alert = saved
+        if alert is not None:
+            await admin_alerts.send(uow, bot, config, alert)
+    elif received.charge_id in _untold:
+        await _unsaved_alert(uow, bot, config, received)
 
 
 async def _stuck_alert(uow: Uow, bot: Bot, config: Settings, payment_id: int) -> bool:
