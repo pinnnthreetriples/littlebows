@@ -1,22 +1,22 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
-import { type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
+import { ApiError, call, DEMO, dev, photo, requestId, type HistoryItem, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
 import { askLast, checkHeld, dropHeld } from "./game/deck";
 import { DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
-import { demoChests, demoChoice, demoRoom, fakeChoice, giftHere, giftSlow, noSaleHere, practiceChests, practiceChoice, pretendRoom, saleHere, saleIsHere, topupHere, triesHere, withdrawHere } from "./game/madeUp";
+import { demoRoom, giftHere, giftSlow, pretendRoom, topupHere, triesHere, withdrawHere } from "./game/madeUp";
 import { DAY, fromState, giftsNow, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
-import { clock, getOffer, offerOf, setOffer,  } from "./game/offer";
-import { isAsking, last, setLast, setPast,  } from "./game/plays";
+import { clock, getOffer, setOffer,  } from "./game/offer";
+import { isAsking, setLast, setPast,  } from "./game/plays";
 import { asNewcomer, dropPicks, inPractice, practiceLoad, practiceNow, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
 import { paid, requestsOpen, wrote } from "./game/requests";
 import { isOwner, refresh, remember, serverState, setState, telegramOnly } from "./game/state";
 import { dropStreak, streakGift,  } from "./game/streak";
-import { emit, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, wallet } from "./game/wallet";
+import { emit, NOTHING, setHidden, setOut, setWallet, wallet } from "./game/wallet";
 import { buildWheels, getSectors,  } from "./game/wheel";
 
+export { chestsOf, chooseChests, chooseSale, saleOf } from "./game/chests";
 export { checkHeld, choose, keepHeld, takeHeld } from "./game/deck";
 export { demoKeys } from "./game/demo";
 export { demoGift } from "./game/madeUp";
@@ -229,52 +229,6 @@ export async function onReturn(busy: () => boolean): Promise<boolean> {
   lastWake = Date.now();
   await refresh().catch(() => undefined);
   return checkHeld();
-}
-
-// ---- the newbie's three chests (server: services/games/chests.py) ----
-/** The chests of this play (a win of one video, every time: owner 2026-12-17), or null: the cards as usual. */
-export function chestsOf(play: Play | null, prize: Prize): Chests | null {
-  if (inPractice()) return practiceChests(prize);
-  if (DEMO) return demoChests(prize);
-  return play?.chests ?? null;
-}
-
-/** The newbie's choice of the chests; after «one», «rest» (buy the two others) or «skip». Throws ApiError no_stars when
- * «all» or «rest» costs more than the balance (the page offers
- * a top-up and asks again); a repeat is answered with the choice already made, so the answer may differ from the ask. */
-export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "skip", chest: number | null): Promise<ChestAnswer> {
-  if (inPractice()) return practiceChoice(action, chest);
-  const lastPlay = last();
-  if (DEMO || !lastPlay) return demoChoice(action, chest);
-  const r = await once<ChestAnswer>("/api/play/chest", { play_id: lastPlay.play_id, action, chest });
-  wrote();
-  setCounts({ keys: r.keys - hidden.keys });
-  setTotal(r.stars_balance, "out");
-  // the scenario's offer comes with the choice: the lobby's badge is there on the way back
-  if (r.offer) setOffer(offerOf(r.offer));
-  emit();
-  return { ...r, keys: wallet.keys, stars_balance: wallet.stars };
-}
-
-/** The chests of this play's discount, or null: a coupon, or a sale already over. */
-export function saleOf(play: Play | null, prize: Prize): Sale | null {
-  if (prize.kind !== "discount" || prize.coupon) return null;
-  if (inPractice() || DEMO || !play) return saleHere(prize);
-  noSaleHere();
-  return play.sale && play.sale.state !== "done" ? play.sale : null;
-}
-
-/** The player's choice of the sale's chests: «one» buys `chest`, «all» the three, «rest» the other two after «one», «skip»
- * gives them up (the page closes them). Throws ApiError no_stars when it costs more than the balance (the page offers a
- * top-up and asks again); a repeat is answered with the state as it is. The practice pays nothing. */
-export async function chooseSale(action: SaleAction, chest: number | null): Promise<Sale> {
-  const lastPlay = last();
-  if (saleIsHere() || !lastPlay) return fakeChoice(action, chest);
-  const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest });
-  wrote();
-  if (r.stars_balance !== undefined) setTotal(r.stars_balance, "out");
-  emit();
-  return r;
 }
 
 export async function buyTries(count: number, method: string): Promise<{ url?: string }> {
