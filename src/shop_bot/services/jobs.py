@@ -50,7 +50,7 @@ async def _unknown_at_last_chance(uow: Uow, bot: Bot, config: Settings, invoice:
     elif invoice.id not in _unknown_alerted:
         _unknown_alerted.add(invoice.id)
         name, where = PROVIDER_NAMES.get(invoice.method, ("Провайдер", "у провайдера"))
-        await to_admins(
+        told = await to_admins(
             uow,
             bot,
             config,
@@ -58,6 +58,8 @@ async def _unknown_at_last_chance(uow: Uow, bot: Bot, config: Settings, invoice:
             f"{await who(uow, invoice.user_id)}, хотя срок его жизни давно прошёл. Бот не закрывает "
             f"его и продолжает спрашивать: проверьте счёт {where} вручную.",
         )
+        if not told:
+            _unknown_alerted.discard(invoice.id)  # told on a later tick
 
 
 async def _poll_one(

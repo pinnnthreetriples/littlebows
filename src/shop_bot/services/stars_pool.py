@@ -215,4 +215,5 @@ async def _warn_empty(
         "Добавьте бота: ⚙️ Настройки → 💳 Оплата → 🔄 Обойма ботов."
     )
     await uow.commit()  # no SQLite lock is held while Telegram answers
-    await to_admins(uow, shop, config, text)
+    if not await to_admins(uow, shop, config, text):
+        await uow.settings.set(WARNED, "")  # nobody heard it: said again after the next payment
