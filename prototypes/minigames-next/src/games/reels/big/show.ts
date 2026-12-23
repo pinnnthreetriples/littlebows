@@ -242,6 +242,11 @@ export class Big extends Container {
     this.falling = !whole;
     light.bang(tier, x * fit, at, k);
     this.guard(words);
+    coins.hush(0, false);
+    word.wave(k);
+    // each blow throws the words that stand already
+    for (let i = 0; i < this.struck - 1; i++) words[i].nudge(1);
+    sum.fill(whole ? 0 : this.struck / words.length);
     if (!this.lit) sum.open();
     this.lit = true;
     sum.press();
@@ -259,12 +264,11 @@ export class Big extends Container {
     this.owed.fire = 0;
     if (tier < TOP) return;
     this.crowned = -X.at;
-    this.gush = 1;
   }
   /** nothing flies before the title and the sum */
   private guard(words: readonly Word[]): void {
     let top = 0;
-    for (const { word, look } of words) top = Math.min(top, this.wordY(this.tier, look.y) - (word.texture.orig.height * look.grow[1]) / 2);
+    for (const { look } of words) top = Math.min(top, this.wordY(this.tier, look.y) - look.high);
     this.coins.keep(this.low + top * this.fit, this.low + (this.plateY(this.level) + B.twinkle.plateH) * this.fit, this.fit);
   }
   /** lights that fly from the title's rim, away from its middle: they do not cover its letters */
@@ -328,11 +332,14 @@ export class Big extends Container {
     // a tap that cuts the way in short does not make it jump
     const dark = (this.gloom = Math.min(to, this.gloom + dt / B.velvet.leastS));
     if (act === "count" || act === "stand") this.throb(dt, level);
-    this.light.step(dt, dark, this.charge, this.lit ? this.sumY : B.light.y, this.hushed, out);
+    const { charge } = this;
+    this.light.step(dt, dark, charge, this.lit ? this.sumY : B.light.y, this.hushed, out);
+    this.light.jewel(this.lit ? 0 : charge, act === "count" && this.falling ? this.birth : 0);
     const felt = (this.felt = lerp(this.felt, this.thump, 1 - Math.exp(-dt * Q.soft)));
     this.sum.step(dt, level, heat, felt, out);
-    for (let i = 0; i < this.titles.length; i++) for (let j = 0; j < this.titles[i].length; j++) this.titles[i][j].step(dt, i < this.tier || !this.hushed ? heat : 0, felt, out, this.plateY(level));
+    for (let i = 0; i < this.titles.length; i++) for (let j = 0; j < this.titles[i].length; j++) this.titles[i][j].step(dt, i < this.tier || !this.hushed ? heat : 0, felt, out > 0 ? Math.min(1, out * B.gather.title) : out, this.plateY(level));
     this.crowning(dt, out);
+    if (this.hushed) this.coins.hush(dt, true);
     this.coins.step(dt, act === "gather" ? Math.max(0, out) : 0, 0, this.sumY);
     if (act === "count" || act === "stand") this.alive(dt, level);
     this.lens(dt, level, out);
@@ -345,7 +352,7 @@ export class Big extends Container {
     if (this.thrown < 0) this.draught(dt, 1 + this.thrown / K.hush, this.sumY, S.life * S.short);
     this.thrown += dt;
     if (this.thrown >= K.part) for (let i = 0; i < tier; i++) for (let j = 0; j < titles[i].length; j++) titles[i][j].break();
-    while (this.falling && this.thrown >= titles[tier][this.struck].look.at + K.hit) this.strike(titles[tier][this.struck]);
+    while (this.falling && this.thrown >= titles[tier][this.struck].look.at + titles[tier][this.struck].look.hit) this.strike(titles[tier][this.struck]);
   }
   /** how much light the point has drawn in: it waits for the first title to strike */
   private get charge(): number {
@@ -355,6 +362,10 @@ export class Big extends Container {
     if (this.act === "gather") return smooth(B.gather.from, 1, this.t / K.gather);
     if (this.act === "back") return 1 - clamp01(this.t / B.gather.out);
     return this.act !== "stood" && (!this.lit || (this.falling && !this.struck && this.tier === TOP)) ? 1 : 0;
+  }
+  /** how far the first title has come out of its stone, 0..1 */
+  private get birth(): number {
+    return clamp01(this.thrown / this.titles[Math.max(0, this.tier)][0].look.hit);
   }
   /** it gathers: a breath out first, then in */
   private get closing(): number {
@@ -416,7 +427,7 @@ export class Big extends Container {
   private land(): void {
     const { x, y } = this.at;
     fly(this.h.sparks, B.streak, x, y, H.streaks[0]);
-    this.h.sparks.add({ art: "rl_vd_burst", x, y, g: 0, vr: 0, size: B.fire.flash, grow: 1, life: B.gather.flash, fade: 2 });
+    this.h.sparks.add({ art: "rl_vd_burst", x, y, g: 0, vr: 0, size: B.gather.burst, grow: 1, life: B.gather.flash, fade: 2 });
     this.sum.hide();
     for (const words of this.titles) for (const w of words) w.hide();
     this.crown.visible = this.near.visible = false;
@@ -486,18 +497,25 @@ export class Big extends Container {
     const was = this.crowned;
     this.crowned += dt;
     if (was < 0) return;
-    const { word } = this.titles[TOP][0], c = this.crowned, u = clamp01(c / X.s), since = Math.max(0, c - X.s), ring = X.ring * Math.sin(since * X.ringHz) * Math.exp(-since * X.ringDamp), k = word.scale.x;
+    const { word } = this.titles[TOP][0], c = this.crowned, whole = X.sink + X.hang + X.s, u = clamp01((c - X.sink - X.hang) / X.s), since = Math.max(0, c - whole), ring = X.ring * Math.sin(since * X.ringHz) * Math.exp(-since * X.ringDamp), k = word.scale.x;
     const up = X.up * k * (1 + ring / 2), near = lerp(X.near, 1, inCubic(u));
-    crown.position.set(word.x + Math.sin(word.rotation) * up, lerp(X.from, word.y - Math.cos(word.rotation) * up, inCubic(u)));
+    // it sinks into sight, hangs a moment drawn up a little, and falls
+    const drawn = smooth(X.sink, X.sink + X.hang, c) * X.drawn, over = word.y - Math.cos(word.rotation) * up, hung = lerp(X.from, over - X.hover, outCubic(c / X.sink)) - drawn;
+    crown.position.set(word.x + Math.sin(word.rotation) * up, lerp(hung, over, inCubic(u)));
     crown.scale.set(k * X.k * near * (1 - ring), k * X.k * near * (1 + ring));
     crown.rotation = X.turn * (1 - outCubic(u)) + word.rotation;
-    if (was >= X.s || c < X.s || out > 0) return;
+    if (was >= whole || c < whole || out > 0) return;
     haptic("big");
     this.shock(X.power);
     this.thump = 1;
     this.light.bang(TOP, 0, this.low + crown.y * this.fit, X.power);
     this.spray(0, this.low + crown.y * this.fit, H.streaks[1], X.power / 2); // not-look: it is half as wide as a title
-    this.salvo = 2; // not-look: two more go up
+    this.titles[TOP][0].nudge(-1);
+    this.titles[TOP][0].wave(X.power);
+    this.sum.crowned();
+    this.gush = 1;
+    this.salvo = H.salvo.crown;
+    this.owed.fire = 0;
   }
   /** the jolt of a blow and the eye that comes nearer with the count */
   private lens(dt: number, tier: number, out: number): void {

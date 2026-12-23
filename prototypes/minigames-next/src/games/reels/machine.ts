@@ -66,6 +66,8 @@ export class Machine {
   private promised = false;
   private readonly won = new Set<Cell>();
   private dark = 0;
+  /** it is a big win: the night round it is warm, as its show is */
+  private big = false;
   private readonly tense = { on: false, tick: 0 };
   /** what this spin gives, as soon as it is known */
   private shown: ReelsPlay | null = null;
@@ -346,19 +348,22 @@ export class Machine {
 
   // ---- what it gave ----
   /** what has not won goes dark, 0 to 1 */
+  private get night(): { readonly dusk: number; readonly dim: number } {
+    return this.big && theme.grand ? theme.grand : theme;
+  }
   get shade(): number {
     return this.dark;
   }
   set shade(v: number) {
     this.dark = v;
-    const tint = mixTint(0xffffff, theme.dim, v), { reels } = this.stage; // not-look: from no tint
+    const tint = mixTint(0xffffff, this.night.dim, v), { reels } = this.stage; // not-look: from no tint
     for (const r of reels) for (const c of r.cells) c.mute(this.won.has(c) ? 0xffffff : tint); // not-look: no tint
     if (this.stage.spot > 0) this.lastReel();
-    this.stage.ground = mixTint(0xffffff, theme.dusk, v); // not-look: from no tint
+    this.stage.ground = mixTint(0xffffff, this.night.dusk, v); // not-look: from no tint
   }
   /** the reel everything waited for goes dark a little later than the rest */
   private lastReel(): void {
-    const { reels, spot } = this.stage, all = reels[reels.length - 1].cells, tint = mixTint(mixTint(0xffffff, theme.dim, this.dark), 0xffffff, spot); // not-look: no tint
+    const { reels, spot } = this.stage, all = reels[reels.length - 1].cells, tint = mixTint(mixTint(0xffffff, this.night.dim, this.dark), 0xffffff, spot); // not-look: no tint
     for (let i = 0; i < all.length; i++) all[i].mute(this.won.has(all[i]) ? 0xffffff : tint); // not-look: no tint
   }
   private fade(to: number, s: number): void {
@@ -388,6 +393,7 @@ export class Machine {
   private lay(show: ReelsPlay): number {
     const { stage } = this, ready = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell, this.quick);
     this.won.clear();
+    this.big = show.stars >= F.big;
     for (const l of show.lines) for (let c = 0; c < l.n; c++) this.won.add(stage.reels[c].row(l.path[c]));
     this.fade(1, W.duskS);
     return ready;

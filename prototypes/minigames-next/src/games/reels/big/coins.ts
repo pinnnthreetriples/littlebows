@@ -31,6 +31,8 @@ export class Coins {
   private readonly owed = { jet: 0, rain: 0 };
   private side = 1;
   private flown = 0;
+  /** how much of them is seen: in the hush they go out */
+  private seen = 1;
   /** half the field's height */
   half = 1;
   /** what must be read: from where to where nothing flies before it */
@@ -124,6 +126,16 @@ export class Coins {
       const u = Math.random();
       this.put(false, rnd(-W / 2, W / 2), -this.half - C.over, rnd(-R.vx, R.vx), lerp(R.vy, R.vyMax, u), lerp(R.size, R.sizeMax, u), C.g / 4);
     }
+  }
+  /** the light is held back (or no longer): those in the air go out, and are gone when it comes back */
+  hush(dt: number, on: boolean): void {
+    if (!on && this.seen === 1) return;
+    if (on) this.seen *= Math.exp(-dt * C.hush);
+    else {
+      this.seen = 1;
+      this.clear();
+    }
+    this.back.alpha = this.front.alpha = this.seen;
   }
   /** `out`: how far they have gone into a point, 0..1 (the end of it all) */
   step(dt: number, out: number, px: number, py: number): void {

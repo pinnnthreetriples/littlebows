@@ -17,7 +17,7 @@ export interface FieldTheme {
   /** a cell of the drum; the same cloth run together, for a drum at speed; the bar between two rows */
   readonly cloth: ArtName; /** the cloth while the reels turn and until they have stood a while; without it the first one stays */ readonly play?: ArtName; readonly paper: ArtName; readonly row: ArtName;
   /** round a win: the drums' colour, a symbol's that has not won */
-  readonly dusk: number; readonly dim: number;
+  readonly dusk: number; readonly dim: number; /** the same round a big win: its show is honey, and so is the night before and after it */ readonly grand?: { readonly dusk: number; readonly dim: number };
   /** the bars and the crests stand back a little, so that the symbols are the brightest things on the field */
   readonly bar: number; readonly crest: number;
   /** the shadow a drum at speed runs in, from side to side */
@@ -41,7 +41,7 @@ const velvet: FieldTheme = {
 };
 /** The light drums, white and gold (owner 2026-12-23): at rest the chased cloth, in play the one with rays. */
 const ivory: FieldTheme = {
-  cloth: "rl_dr_i", play: "rl_dr_r", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, bar: 0xffffff, crest: 0xffffff,
+  cloth: "rl_dr_i", play: "rl_dr_r", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, grand: { dusk: 0x5a3614, dim: 0x84603a }, bar: 0xffffff, crest: 0xffffff,
   run: [[0, "rgba(150,112,60,0.42)"], [0.2, "rgba(150,112,60,0.192)"], [0.5, "rgba(150,112,60,0.024)"], [0.8, "rgba(150,112,60,0.192)"], [1, "rgba(150,112,60,0.42)"]],
   round: [[0, "rgba(150,112,60,0.469)"], [0.09, "rgba(150,112,60,0.228)"], [0.18, "rgba(150,112,60,0.08)"], [0.3, "rgba(150,112,60,0.027)"], [0.37, "rgba(255,240,200,.05)"], [0.46, "rgba(255,244,210,.16)"], [0.55, "rgba(255,240,200,.05)"], [0.64, "rgba(150,112,60,0.027)"], [0.8, "rgba(150,112,60,0.067)"], [0.92, "rgba(150,112,60,0.214)"], [1, "rgba(150,112,60,0.576)"]],
   shade: [[0, "rgba(150,112,60,0.496)"], [0.03, "rgba(150,112,60,0.214)"], [0.08, "rgba(150,112,60,0.054)"], [0.2, "rgba(150,112,60,0)"], [0.84, "rgba(150,112,60,0)"], [0.92, "rgba(150,112,60,0.134)"], [1, "rgba(150,112,60,0.482)"]],

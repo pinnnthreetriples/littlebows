@@ -65,7 +65,9 @@ export async function reelsPlay(): Promise<ReelsPlay> {
   }
   if (!demoTry()) throw new ApiError("no tries", "no_tries", 400);
   const more = caught > 0, show = more ? boosted() : SHOWS[turn++ % SHOWS.length];
-  return { ...show, catch: !more && gears(show) };
+  // `?stars=700`: a win of stars in the demo is of so many
+  const asked = Number(dev("stars"));
+  return { ...show, ...(asked && show.stars ? { stars: asked } : {}), catch: !more && gears(show) };
 }
 /** The won stars are the player's. */
 export const reelsPaid = (stars: number): void => moveOut(stars);

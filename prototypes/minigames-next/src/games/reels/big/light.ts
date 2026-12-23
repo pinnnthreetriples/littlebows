@@ -1,10 +1,10 @@
-// What lies behind a big win and over it: dark velvet, rays that turn against each other, the glow, a great cog wheel; the flash and the
+// What lies behind a big win and over it: honey cloth, rays that turn against each other, the glow, a great cog wheel; the flash and the
 // hoops of a blow. The light only is told which step it is and comes there softly; a blow starts at once and fades.
 import { Container, type Sprite, type Texture } from "pixi.js";
 import { settings } from "../../../core/quality";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { clamp01, lerp, mixTint, outCubic } from "../../../fx/curves";
+import { clamp01, lerp, mixTint, outBack, outCubic } from "../../../fx/curves";
 import { type Cut, disc } from "../cut";
 import { bake, middle, part, spr, whiteLight } from "../parts";
 
@@ -16,6 +16,13 @@ const shade = (): Texture => bake("rl:bigShade", Q.size, Q.size, (c) => {
   for (const [o, color] of Q.stops) g.addColorStop(o, color);
   c.fillStyle = g;
   c.fillRect(0, 0, Q.size, Q.size);
+  // its two sides go clear: on a wide screen the hall is seen beside it
+  c.globalCompositeOperation = "destination-out";
+  const m = c.createLinearGradient(0, 0, Q.size, 0);
+  for (const [o, color] of Q.melt) m.addColorStop(o, color);
+  c.fillStyle = m;
+  c.fillRect(0, 0, Q.size, Q.size);
+  c.globalCompositeOperation = "source-over";
 }, 1); // not-look: a unit left off the picture's clear edge
 
 export class Light {
@@ -24,7 +31,7 @@ export class Light {
   readonly rays = new Container({ label: "bigRays" });
   readonly wheel: Sprite;
   readonly over = new Container({ label: "bigFlash" });
-  private readonly folds = [spr("rl_velvet"), spr("rl_velvet")];
+  private readonly folds = [spr("rl_bw_cloth"), spr("rl_bw_cloth")];
   private readonly edge = middle(shade());
   /** the warm dark under the light: gold on violet cloth would be pink */
   private readonly warm = middle(whiteLight(), 0, L.y);
@@ -38,6 +45,8 @@ export class Light {
   private readonly flash = middle(whiteLight(), 0, L.y, B.flash.k[0]);
   /** what turns in the point as it gathers light */
   private readonly spark = spr("rl_vd_burst");
+  /** the stone in it, that the first title comes out of */
+  private readonly gem = spr("rl_gem", 0, L.y);
   private readonly burst = spr("rl_vd_burst");
   private readonly hoops: Cut[];
   /** the rings of the pulse; s since each set off, how strong it is */
@@ -85,6 +94,8 @@ export class Light {
     this.dark.addChild(...this.folds, this.warm, this.edge);
     this.rays.addChild(this.glow, ...this.fans, this.heart, this.flash, this.burst, ...this.hoops, ...this.rings, this.point, this.spark);
     this.over.addChild(this.veil);
+    // the last of them: it is no light, so that it goes with the titles over it
+    this.rays.addChild(this.gem);
     this.hide();
   }
   place(tall: number): void {
@@ -197,7 +208,16 @@ export class Light {
     spark.scale.set(P.star * big * charge * charge);
     spark.rotation = clock * P.starTurn;
   }
-  /** the wheel comes with the second step and shines with the third */
+  /** the first title's stone: it turns and grows with the light (`charge`), then opens (`birth`: how far the title has come out of it) */
+  jewel(charge: number, birth: number): void {
+    const { gem } = this, G = bigLook.gem;
+    gem.visible = charge > 0 && birth < 1;
+    if (!gem.visible) return;
+    gem.alpha = 1 - birth * birth;
+    gem.scale.set(G.k * outBack(charge, G.over) * lerp(1, G.open + 1, birth * birth));
+    gem.rotation = G.turn * charge * charge;
+  }
+  /** the wheel comes with the last step */
   private cog(dt: number, u: number, out: number): void {
     const { wheel, tier } = this;
     this.spin *= Math.exp(-dt * L.damp);

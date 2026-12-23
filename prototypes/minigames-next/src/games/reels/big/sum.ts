@@ -3,7 +3,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { bell, clamp01, flash, lerp, mixTint, outBack, smooth } from "../../../fx/curves";
+import { bell, clamp01, flash, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
 import { long } from "../digits";
 import { middle, part, spr, whiteLight } from "../parts";
 import { Sheen } from "./title";
@@ -50,6 +50,11 @@ export class Sum {
   private hundred = -1;
   private stands = -1;
   private grand = -1;
+  /** s until the plate opens into the grand frame; since the crown has landed; how many places the sum has; how much of the lamps' round the words of a title have lit */
+  private wait = -1;
+  private lit = -1;
+  private count = 0;
+  private share = 0;
   private clock = 0;
   constructor() {
     this.plate.anchor.set(P.ax, P.ay);
@@ -58,6 +63,7 @@ export class Sum {
     for (let i = 0; i < D.most; i++) {
       const s = middle(Texture.EMPTY), h = middle(Texture.EMPTY);
       h.blendMode = "add";
+      h.tint = D.hot;
       this.digits.push(s);
       this.hot.push(h);
       this.shown.push(-1);
@@ -79,12 +85,14 @@ export class Sum {
       this.rubies.push(s);
     }
     this.hotFrame.blendMode = "add";
+    this.hotFrame.tint = F.hotTint;
     this.shine.addChild(this.round, this.hotFrame, this.sheen, ...this.rubies, this.glow);
     this.hide();
   }
   hide(): void {
     this.body.visible = this.shine.visible = false;
-    this.t = this.hit = this.hundred = this.stands = this.grand = this.value = -1;
+    this.t = this.hit = this.hundred = this.stands = this.grand = this.wait = this.lit = this.value = -1;
+    this.share = 0;
     this.shown.fill(-1);
     this.dress();
   }
@@ -95,10 +103,17 @@ export class Sum {
     this.long = 0;
     this.body.visible = this.shine.visible = true;
   }
-  /** the plate opens into the grand frame */
+  /** the plate will open into the grand frame */
   bloom(): void {
-    this.grand = 0;
-    this.dress();
+    this.wait = F.wait;
+  }
+  /** the crown has landed: the stones light up one after another */
+  crowned(): void {
+    this.lit = 0;
+  }
+  /** the words of a title light its lamps, each its share of them */
+  fill(share: number): void {
+    this.share = share;
   }
   private dress(): void {
     const big = this.grand >= 0;
@@ -121,6 +136,7 @@ export class Sum {
     if (v === this.value) return false;
     const was = this.value, n = Math.min(D.most, long(v));
     this.value = v;
+    this.count = n;
     this.wide = n * D.step + D.starW;
     let x = v;
     for (let i = 0; i < D.most; i++) {
@@ -149,6 +165,11 @@ export class Sum {
     if (this.hit >= 0) this.hit += dt;
     if (this.hundred >= 0) this.hundred += dt;
     if (this.stands >= 0) this.stands += dt;
+    if (this.lit >= 0) this.lit += dt;
+    if (this.wait > 0 && (this.wait -= dt) <= 0) {
+      this.grand = 0;
+      this.dress();
+    }
     const come = outBack((this.t - P.lag) / P.s, P.over), dip = this.hit < 0 ? 0 : P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp), soft = 1 - Math.exp(-dt * P.rate);
     const at = P.y[tier] + this.air * bigLook.fit.plate[tier];
     this.y = lerp(this.y, at, soft);
@@ -182,15 +203,16 @@ export class Sum {
       if (!s.visible) continue;
       s.x = h.x = end - (i + 1 / 2) * D.step;
       s.y = h.y = this.hop(i);
-      s.scale.set(D.k);
-      h.scale.set(D.k);
+      const own = this.stands < 0 ? -1 : (this.stands - (this.count - 1 - i) * D.lockLag) / D.lockS, lock = own < 0 || own >= 1 ? 0 : 1 - own;
+      s.scale.set(D.k * (1 + D.lock * lock * lock));
+      h.scale.copyFrom(s.scale);
       const sheen = run < 0 ? 0 : D.sheen.a * bell((run - (D.most - i) * D.sheen.lag) / D.sheen.s);
-      h.alpha = Math.min(1, D.lit * punch * punch + D.white * last * last * last + sheen);
+      h.alpha = Math.min(1, D.lit * punch * punch + D.white * lock * lock + sheen);
       h.visible = h.alpha > bigLook.few;
     }
     this.star.x = end + D.starW / 2;
     this.star.scale.set(D.star * (1 + D.punch * (punch + last)));
-    this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch;
+    this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch + (this.stands < 0 ? 0 : TAU * outCubic(this.stands / D.spinS));
   }
   /** the grand frame springs open; a light runs over it, its rubies glow with the beats */
   private show(dt: number, thump: number, last: number): void {
@@ -206,15 +228,17 @@ export class Sum {
       sheen.lay(smooth(0, 1, run));
     }
     for (let i = 0; i < this.rubies.length; i++) {
-      const r = this.rubies[i], beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i); // not-look: it never goes out
-      r.scale.set(Z.k[i] * k * (1 + thump / 3)); // not-look: a share of the beat
-      r.alpha = Z.a * Math.min(1, beat + thump + last);
+      const r = this.rubies[i], on = this.lit < 0 ? 0 : bell((this.lit - i * Z.lag) / Z.litS), beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i); // not-look: it never goes out
+      r.scale.set(Z.k[i] * k * (1 + thump / 3 + on)); // not-look: a share of the beat
+      r.alpha = Math.min(1, Z.a * Math.min(1, beat + thump + last) + Z.lit * on);
     }
   }
   private blaze(heat: number, all: number): void {
     const tint = mixTint(L.tint, L.hot, Math.max(heat, all)), whole = this.stands < 0 ? 0 : smooth(0, 1, this.stands / D.lastS) * (0.5 + Math.sin(this.stands * L.blink) / 2);
-    for (let i = 0; i < this.lamps.length; i++) {
-      const a = Math.max(lerp(L.dim, 1, flash(this.clock - i * L.step, L.pow)), all, whole), h = this.halos[i], s = this.lamps[i];
+    const n = this.lamps.length, lap = this.stands >= 0 && this.stands < L.lap ? (this.stands / L.lap) * (n + L.tail) : -1;
+    for (let i = 0; i < n; i++) {
+      const run = lap < i ? 0 : Math.max(0, 1 - (lap - i) / L.tail);
+      const a = Math.max(run, i < this.share * n ? 1 : 0, lerp(L.dim, 1, flash(this.clock - i * L.step, L.pow)), all, whole), h = this.halos[i], s = this.lamps[i];
       h.tint = tint;
       s.alpha = a;
       h.alpha = a * L.haloA;
