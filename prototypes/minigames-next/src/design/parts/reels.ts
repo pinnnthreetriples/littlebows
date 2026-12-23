@@ -244,17 +244,17 @@ export const reelsLook = {
     now: { y: 138, plateK: 0.64, plate: 535, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
     /** the buttons: the picture, how big */
     btns: {
-      all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.44 }, alone: { art: "rl_sc_btn", k: 0.54 },
-      stay: { art: "rl_sc_btn", k: 0.44 }, back: { art: "rl_sc_btn2", k: 0.42 }, closeSale: { art: "rl_sc_btn2", k: 0.4 },
+      all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.4 }, alone: { art: "rl_sc_btn", k: 0.54 },
+      stay: { art: "rl_sc_btn", k: 0.39 }, back: { art: "rl_sc_btn2", k: 0.48 }, closeSale: { art: "rl_sc_btn2", k: 0.48 },
     } as const satisfies Record<string, { art: ArtName; k: number }>,
-    bar: { y: 196, gap: 40, most: 1090, inner: 0.76, from: 50, inS: 0.35, outS: 0.15 },
+    bar: { y: 196, gap: 30, most: 1110, inner: 0.76, /** the plain one has no rubies at its ends */ plain: 0.86, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
     price: { digit: 0.72, step: 51, star: 0.67, gap: 16, turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** how many, after a button's word */
     count: { k: 0.86, step: 62, gap: 22 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
-    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.88, endS: 0.62, awayS: 0.95 },
+    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.84, endS: 0.46, awayS: 0.8 },
     enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
-    /** the sign is not empty while the velvet closes: its words go dark */ burn: { goS: 0.24, waitS: 0.14, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
+    /** the sign is not empty while the velvet closes: its words go dark */ burn: { goS: 0.24, waitS: 0.02, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const;

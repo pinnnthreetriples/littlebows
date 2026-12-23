@@ -150,7 +150,9 @@ export class Sale {
   steps(): (() => void)[] {
     const N = C.now, text = (key: string, s: string) => () => {
       const c = new Container({ label: "line" });
-      c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), word(s, "head", PL.line.room));
+      const w = word(s, "head", 0, PL.line.grown);
+      w.scale.set(Math.min(PL.line.grown, PL.line.room / w.wide));
+      c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), w);
       c.visible = false;
       this.now.addChild(c);
       this.lines[key] = c;
@@ -254,7 +256,7 @@ export class Sale {
   }
   private button(name: BtnName, text: string, act: () => void, counts = false): void {
     const { art, k } = C.btns[name], pic: ArtName = art, face = spr(pic, 0, 0, k), box = new Container({ label: name });
-    const label = word(text, "btn", face.width * C.bar.inner), count = counts ? new Digits("rl_dl", 1) : null;
+    const label = word(text, "btn", face.width * (art === "rl_sc_btn2" ? C.bar.plain : C.bar.inner)), count = counts ? new Digits("rl_dl", 1) : null;
     box.addChild(face, label);
     if (count) box.addChild(count);
     box.visible = false;
@@ -373,17 +375,20 @@ export class Sale {
     await this.close(V.shutS);
     this.reveal.struck();
     await acts.wait(Z.curtain.throwS);
+    const up = this.reveal.on ? Z.rise.crouch + Z.rise.s - Z.rise.lead : 0;
+    acts.call(up, () => {
+      // the stage is there only when the velvet begins to open, and that is a little before the sum strikes the sign
+      this.root.visible = true;
+      void this.draw(0, V.openS, ease.inOut);
+    });
     await this.reveal.fly(...this.inSign);
-    // the stage is there only when the velvet begins to open
-    this.root.visible = true;
     // the sum strikes in beside the word, which gives way
     this.percent.alpha = 1;
     this.swung = 0;
     acts.to(this.title, { x: this.titleX, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
-    void this.draw(0, V.openS, ease.inOut);
     const result = new Promise<number>((done) => (this.done = done));
-    this.enter(C.curtain.openS * E.wait);
+    this.enter(Math.max(0, C.curtain.openS * E.wait - Z.rise.lead));
     return result;
   }
   /** the sign falls over the arch's word, which is gone when it strikes */
@@ -678,6 +683,8 @@ export class Sale {
       this.counting?.kill();
       this.sum.back(acts);
       burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
+      this.scorch(C.sign.x, C.sign.y, Z.scorch.signW);
+      this.scorch(MID, this.podium.y + C.podium.window * this.podium.scale.y, Z.scorch.priceW);
       acts.to([this.title, this.percent, this.crownLights], { alpha: B.a, duration: B.goS });
       await acts.wait(B.waitS);
     }
@@ -688,7 +695,7 @@ export class Sale {
     // the arch's word is back, the sign flies up off it
     this.h.arch(false);
     burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
-    const away = this.draw(0, V.awayS, ease.inOut);
+    const away = this.draw(0, V.awayS, ease.out);
     await acts.end(acts.to(this.sign, { y: C.sign.y - C.sign.from, duration: C.sign.upS, ease: ease.in, overwrite: true }));
     this.crown.visible = this.crownLights.visible = false;
     acts.to([this.only.scale, this.wheel], { duration: 0, overwrite: true });
@@ -696,6 +703,14 @@ export class Sale {
     this.on = false;
     const bought = C.n - this.left;
     void away.then(() => this.done?.(bought));
+  }
+  /** embers fly up from a line of words `w` wide */
+  private scorch(x: number, y: number, w: number): void {
+    const F = Z.scorch;
+    for (let i = 0, n = scaled(F.n); i < n; i++) {
+      const a = Math.random(), b = Math.random();
+      this.h.sparks.add({ art: "rl_glow", x: x + (a - 0.5) * w, y, vx: (b - 0.5) * F.vx, vy: -F.up - F.more * b, g: F.g, size: lerp(F.size, F.sizeMax, a * b), life: F.life * (0.6 + 0.4 * a), fade: F.fade, sway: F.sway, tint: F.tint }); // not-look: they differ
+    }
   }
   /** its scenery stands before the reels: nothing of them is seen */
   get covers(): boolean {
