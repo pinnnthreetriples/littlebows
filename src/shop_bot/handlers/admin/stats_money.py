@@ -21,9 +21,9 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, panel, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import GOODS, PERIODS, money, span_of
+from shop_bot.handlers.admin.stats import GOODS, PERIODS, counted, money
 from shop_bot.handlers.admin.stats_money_card import money_card
-from shop_bot.handlers.admin.stats_picture import dress, frame_of, look_of
+from shop_bot.handlers.admin.stats_picture import counted_frame, dress, look_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -105,7 +105,7 @@ class Listing:
 
 async def _list(found: Listing, look: BtnSpec) -> Rendered:
     ctx = found.ctx
-    span = span_of(found.period, datetime.now(UTC), ctx.config.tz)
+    span = await counted(ctx, found.period, datetime.now(UTC))
     lists, stats = ctx.uow.stat_lists, ctx.uow.stats
     totals = await lists.payments_totals(span, KINDS[found.tab])
     where = slice_of(totals.rows, found.page)
@@ -157,5 +157,5 @@ async def money_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return await CHOICES[data.action](found)
     look = await look_of(ctx, data)
     screen = await _list(found, look.button)
-    frame = frame_of(found.period, datetime.now(UTC), ctx.config.tz)
+    frame = await counted_frame(ctx, found.period, datetime.now(UTC))
     return await dress(look, screen, lambda: money_card(ctx, frame, KINDS[found.tab]))

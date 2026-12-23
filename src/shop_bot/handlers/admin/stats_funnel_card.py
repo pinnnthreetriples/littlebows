@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 from shop_bot.handlers.admin.admin_lists import period_in
 from shop_bot.handlers.admin.common import panel, section
-from shop_bot.handlers.admin.stats import previous_span, span_of
+from shop_bot.handlers.admin.stats import counted, previous_span
 from shop_bot.handlers.admin.stats_funnel import (
     ACTIONS,
     EARLY,
@@ -24,7 +24,7 @@ from shop_bot.handlers.admin.stats_funnel import (
     funnel_text,
     tracking_of,
 )
-from shop_bot.handlers.admin.stats_picture import Frame, dress, frame_of, look_of
+from shop_bot.handlers.admin.stats_picture import Frame, counted_frame, dress, look_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.span import Span
@@ -110,7 +110,8 @@ def came_until(cohort: Cohort | None, span: Span | None) -> int | None:
 async def funnel_section(ctx: Ctx, data: AdmCb) -> Rendered:
     period, now, tz = period_in(data.value), datetime.now(UTC), ctx.config.tz
     today = now.astimezone(tz).date()
-    span, previous = span_of(period, now, tz), previous_span(period, now, tz)
+    span = await counted(ctx, period, now)
+    previous = previous_span(period, now, tz, span.without)
     found = funnel(await ctx.uow.funnel.cohort(span), tz, today)
     old = None if previous is None else await ctx.uow.funnel.cohort(previous)
     before = None if old is None else funnel(old, tz, today)
@@ -119,7 +120,7 @@ async def funnel_section(ctx: Ctx, data: AdmCb) -> Rendered:
     screen = panel(
         funnel_text(period, found, before, tracking), funnel_rows(period, found, look.button)
     )
-    frame = frame_of(period, now, tz)
+    frame = await counted_frame(ctx, period, now)
 
     async def card() -> Card:
         return funnel_card(frame, found, before, came_until(old, frame.before), tracking)

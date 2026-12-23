@@ -18,6 +18,7 @@ from shop_bot.handlers.admin.tariff_ask import (
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.notify import who
 from shop_bot.services.pricing import usd
@@ -74,7 +75,8 @@ def _preview(tariff: FullAccessTariff) -> str:
 
 async def card_panel(ctx: Ctx, tariff: FullAccessTariff) -> Rendered:
     tariffs = await ctx.uow.tariffs.all()
-    bought = (await ctx.uow.tariffs.purchase_counts()).get(tariff.id, 0)
+    own = await admins.own(ctx.uow, ctx.config)
+    bought = (await ctx.uow.tariffs.purchase_counts(own)).get(tariff.id, 0)
     stars = tariff.price_stars or "не задана"
     price = usd(tariff.price_cents) if tariff.price_cents else "не задана"
     lines = [
@@ -196,9 +198,10 @@ def _paid(purchase: TariffPurchase) -> str:
 
 
 async def purchases_panel(ctx: Ctx, tariff: FullAccessTariff) -> Rendered:
-    total = (await ctx.uow.tariffs.purchase_counts()).get(tariff.id, 0)
+    own = await admins.own(ctx.uow, ctx.config)
+    total = (await ctx.uow.tariffs.purchase_counts(own)).get(tariff.id, 0)
     lines = [f"📊 Покупки тарифа «{name_of(tariff)}»: всего {total}"]
-    for purchase in await ctx.uow.tariffs.purchases_for(tariff.id, PURCHASES_SHOWN):
+    for purchase in await ctx.uow.tariffs.purchases_for(tariff.id, PURCHASES_SHOWN, own):
         at = purchase.created_at.replace(tzinfo=UTC).astimezone(ctx.config.tz)
         lines.append(
             f"{at:%d.%m.%Y %H:%M} · {await who(ctx.uow, purchase.user_id)} · {_paid(purchase)}"

@@ -12,7 +12,14 @@ from datetime import UTC, date, datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfo
 
 from shop_bot.handlers.admin.common import adm
-from shop_bot.handlers.admin.stats import DAYS_BACK, PERIODS, midnight, previous_span, span_of
+from shop_bot.handlers.admin.stats import (
+    DAYS_BACK,
+    PERIODS,
+    counted,
+    midnight,
+    previous_span,
+    span_of,
+)
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -70,18 +77,20 @@ def subtitle(period: str, today: date) -> str:
     return f"{first:%d.%m} – {today:%d.%m}"
 
 
-def same_time_before(period: str, now: datetime, tz: tzinfo) -> Span | None:
+def same_time_before(
+    period: str, now: datetime, tz: tzinfo, without: frozenset[int] = frozenset()
+) -> Span | None:
     """The span the change is counted against: the period before, cut at the same time into it.
     At 10:00 «Сегодня» is compared with yesterday until 10:00, not with all of yesterday, which
     would show every morning as a fall. «Вчера» is a whole day and is compared with a whole day."""
-    before = previous_span(period, now, tz)
+    before = previous_span(period, now, tz, without)
     if before is None or before.since is None or period == "yday":
         return before
     since = span_of(period, now, tz).since
     if since is None:
         return before
     elapsed = now.astimezone(UTC).replace(tzinfo=None) - since
-    return Span(before.since, before.since + elapsed)
+    return replace(before, until=before.since + elapsed)
 
 
 @dataclass(frozen=True)
@@ -100,22 +109,30 @@ class Frame:
     def chart_span(self) -> Span:
         """From 00:00 of the first day of the bars to the end of the last one."""
         last = self.days[-1] + timedelta(days=1)
-        return Span(midnight(self.days[0], self.tz), midnight(last, self.tz))
+        since, until = midnight(self.days[0], self.tz), midnight(last, self.tz)
+        return Span(since, until, self.span.without)
 
     def card(self, badge: str, blocks: tuple[Block, ...]) -> Card:
         return Card(badge, PERIODS[self.period], self.subtitle, blocks)
 
 
-def frame_of(period: str, now: datetime, tz: ZoneInfo) -> Frame:
+def frame_of(
+    period: str, now: datetime, tz: ZoneInfo, without: frozenset[int] = frozenset()
+) -> Frame:
     today = now.astimezone(tz).date()
     return Frame(
         period,
-        span_of(period, now, tz),
-        same_time_before(period, now, tz),
+        span_of(period, now, tz, without),
+        same_time_before(period, now, tz, without),
         chart_days(period, today),
         subtitle(period, today),
         tz,
     )
+
+
+async def counted_frame(ctx: Ctx, period: str, now: datetime) -> Frame:
+    """The period of a card, as `counted` counts it: without the admins."""
+    return frame_of(period, now, ctx.config.tz, (await counted(ctx, period, now)).without)
 
 
 @dataclass(frozen=True)

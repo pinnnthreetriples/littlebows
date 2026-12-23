@@ -11,6 +11,7 @@ from aiohttp import web
 
 from shop_bot.db.models.games import Game
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor, first_paid, payout, prize_rules, stoploss
 from shop_bot.services.games.admin_view import (
@@ -107,7 +108,8 @@ async def _pool_answer(uow: Uow) -> web.Response:
 
 
 async def get_editor(request: web.Request) -> web.Response:
-    return web.json_response(await editor_state(request[UOW]))
+    own = await admins.own(request[UOW], request.app[CONFIG])
+    return web.json_response(await editor_state(request[UOW], own))
 
 
 async def add_prize(request: web.Request) -> web.Response:
@@ -137,7 +139,8 @@ async def patch_game(request: web.Request) -> web.Response:
     if not isinstance(body["enabled"], bool):
         raise Notice(BAD)
     await editor.set_enabled(uow, game, body["enabled"])
-    return web.json_response({"game": await game_json(uow, game)})
+    own = await admins.own(uow, request.app[CONFIG])
+    return web.json_response({"game": await game_json(uow, game, own)})
 
 
 async def patch_prize(request: web.Request) -> web.Response:

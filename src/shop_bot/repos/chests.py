@@ -45,7 +45,7 @@ class ChestRepo:
     async def totals(self, span: Span) -> ChestTotals:
         stmt = (
             select(NewbieChest.outcome, func.count(), func.coalesce(func.sum(NewbieChest.paid), 0))
-            .where(*span.bounds(NewbieChest.created_at))
+            .where(*span.bounds(NewbieChest.created_at, NewbieChest.user_id))
             .group_by(NewbieChest.outcome)
         )
         rows = (await self.session.execute(stmt)).all()

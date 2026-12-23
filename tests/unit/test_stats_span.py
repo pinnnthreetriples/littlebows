@@ -66,6 +66,9 @@ def test_the_periods_nest_and_only_yesterday_has_an_end(tz: ZoneInfo) -> None:
 
 def test_the_bounds_are_half_open_and_none_is_no_bound() -> None:
     at = column("at")
-    assert ALL_TIME.bounds(at) == []
-    found = Span(utc(2026, 1, 1), utc(2026, 1, 2)).bounds(at)
+    who = column("who")
+    assert ALL_TIME.bounds(at, who) == []
+    found = Span(utc(2026, 1, 1), utc(2026, 1, 2)).bounds(at, who)
     assert [str(cond) for cond in found] == ["at >= :at_1", "at < :at_1"]
+    [cond] = Span(without=frozenset({7, 5})).bounds(at, who)  # whose rows are left out
+    assert str(cond.compile(compile_kwargs={"literal_binds": True})) == "(who NOT IN (5, 7))"
