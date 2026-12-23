@@ -10,6 +10,13 @@ const NEXT = "main-NEXT.js";
 const MINUTE = 61_000;
 const LOOK = 46_000;
 
+/** All that the page has asked for is drawn. Without a graphics card the drawing falls behind the page (CI 2026-12-23: 39 s after two
+ *  spins), and a page that starts over comes up only after it. */
+const drawn = (page: Page) => page.evaluate(() => {
+  const gl = document.querySelector("canvas")!.getContext("webgl2")!;
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+});
+
 async function open(page: Page, state = stateBody(), query = QUERY) {
   let build = "";
   await page.clock.install();
@@ -43,6 +50,7 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
     startsOver: async (why: string, ms = LOOK) => {
       const n = opened.length, was = loads;
       if (ms) {
+        await drawn(page);
         await page.clock.fastForward(ms);
         const at = Date.now();
         while (opened.length === n && Date.now() - at < 5_000) await page.waitForTimeout(100);
