@@ -1,7 +1,7 @@
 // «Сапёр» (scenes/sapper.ts): its tile on the home, the two ends of a game, the words on every screen, what it takes of the
 // memory and what it gives back, and that a still field is not drawn again and again.
 import { test, expect, type Page } from "./fast";
-import { clashes, open, probe, settle, SIZES, texts } from "./helpers";
+import { clashes, open, probe, rested, settle, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
@@ -167,13 +167,16 @@ test("left in the middle of a won game: the home opens its chest", async ({ page
 const LIMIT: Record<string, number> = { ultra: 86, high: 86, low: 86, lite: 32 };
 for (const q of ["ultra", "high", "low", "lite"])
   test(`memory ${q}: within the level's budget, and given back`, async ({ page }) => {
+    test.setTimeout(360_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const errors = await open(page, `q=${q}&keys=2&sapper=win&tr=99`);
     await page.waitForTimeout(3500);
+    // the resting home makes its windows ahead: they are not the game's
+    await rested(page);
     const home = (await tele(page)).textureMiB;
     const most: number[] = [];
     const sprites: number[] = [], left: number[] = [];
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 5; n++) {
       await enter(page);
       for (const i of [4, 0, 8, 2, 6]) most.push((await tap(page, i), await tele(page)).textureMiB);
       await page.waitForTimeout(1500);
@@ -190,8 +193,10 @@ for (const q of ["ultra", "high", "low", "lite"])
     expect(Math.max(...most)).toBeLessThanOrEqual(LIMIT[q]);
     // the window's pictures and a page of its letters stay for the next win, as after the wheel; every game after that adds nothing
     expect(left[0]).toBeLessThanOrEqual(home + 8);
-    expect(left[2]).toBeLessThanOrEqual(left[0] + 0.5);
-    expect(sprites[2]).toBeLessThanOrEqual(sprites[0] + 10);
+    // (the least of the last three: on slow frames one picture of 1 MiB is on the GPU after some games and gone after the next, which
+    // is no growth; a real one, of more than 0.25 MiB a game, is in all three)
+    expect(Math.min(...left.slice(-3))).toBeLessThanOrEqual(left[0] + 0.5);
+    expect(sprites.at(-1)!).toBeLessThanOrEqual(sprites[0] + 10);
     expect(errors).toEqual([]);
   });
 

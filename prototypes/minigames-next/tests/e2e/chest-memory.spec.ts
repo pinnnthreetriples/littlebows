@@ -1,7 +1,7 @@
 // Memory over chests in a row: the chest and its deck are built and thrown away whole each time, so after five more
 // chests the heap, the sprites, the atlas pages and the texture memory come back to where they were after the first.
 import { test, expect, type Page } from "./fast";
-import { open, probe, texts, throughChest } from "./helpers";
+import { open, probe, rested, texts, throughChest } from "./helpers";
 
 interface Mem { heapMiB: number; atlas: { pages: number; mib: number }; sprites: number }
 const tele = (page: Page) => page.evaluate(() => (window as unknown as { __tele: { snapshot(): { textureMiB: number } } }).__tele.snapshot().textureMiB);
@@ -37,17 +37,8 @@ test("five chests in a row", async ({ page }) => {
   // pieces of its own, once (twelve more in a row added nothing, 2026-12-22)
   await hook(page, "chestAgain");
   await round();
-  // between chests the home rests and makes its windows' pieces ahead, once (screens/atRest.ts): they are not the chest's, so
-  // the count starts when they are all made — the atlas has taken nothing new for 3 s
-  let fill = -1, since = Date.now();
-  await expect.poll(async () => {
-    const now = (await probe<Mem>(page, "mem")).atlas, all = now.fill * now.pages;
-    if (all !== fill) {
-      fill = all;
-      since = Date.now();
-    }
-    return Date.now() - since > 3000;
-  }, { timeout: 60_000, message: "the home has made its windows ahead" }).toBe(true);
+  // between chests the home rests and makes its windows' pieces ahead: they are not the chest's
+  await rested(page);
   await gc();
   const before = { ...(await probe<Mem>(page, "mem")), tex: await tele(page) };
   for (let i = 0; i < 5; i++) {
