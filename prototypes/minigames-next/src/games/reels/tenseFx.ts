@@ -63,6 +63,8 @@ export class TenseFx {
   /** how near the eye is, how quickly it goes (a s) */
   private lens = 0;
   private drift = 0;
+  /** how narrow the frame is for it */
+  private slim = 1;
   private phase = 0;
   private readonly at = { x: 0, y: 0 };
   /** how much what stands on the line swells now, 0..1 */
@@ -153,7 +155,9 @@ export class TenseFx {
     }
     this.burst.position.set(x, y);
     this.h.jolt(X.jolt);
-    fly(this.h.sparks, X.streak, x, y, X.streaks);
+    // from over the symbol and from under it: nothing crosses it
+    fly(this.h.sparks, X.streak, x, y - X.over, X.streaks / 2);
+    fly(this.h.sparks, X.streak, x, y + X.over, X.streaks / 2);
     fly(this.h.coins, X.coin, x, y - X.over, lerp(X.coins[0], X.coins[1], grand));
   }
 
@@ -221,12 +225,12 @@ export class TenseFx {
     v.visible = v.alpha > 0;
     if (e === OFF) {
       const beat = 1 + F.beat * this.beat * clamp01(this.t / this.span);
-      this.frame.scale.set(k * beat, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
-      this.fire.scale.x = beat;
+      this.frame.scale.set(k * beat * this.slim, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
+      this.fire.scale.x = beat * this.slim;
       this.frame.alpha = a;
     } else {
       const o = clamp01(e / F.outS);
-      this.frame.scale.set(lerp(1, this.won ? F.out : 1, outCubic(o)), lerp(1, this.won ? F.outY : 1, outCubic(o)));
+      this.frame.scale.set(lerp(1, this.won ? F.out : 1, outCubic(o)) * this.slim, lerp(1, this.won ? F.outY : 1, outCubic(o)));
       this.frame.alpha = 1 - smooth(0, 1, o);
       this.frame.visible = this.frame.alpha > 0;
     }
@@ -262,10 +266,11 @@ export class TenseFx {
     this.cam();
   }
   private cam(): void {
-    // the frame's right side stays where it is: the reel slips under it, not the frame off the screen
+    // the frame's right side stays where it is, not off the screen, its left one on the seam: it would come over what stands on the third reel. So it grows a hair narrower
     const off = ((F.x[1] - C.x) * this.lens) / (1 + this.lens);
-    this.frame.x = this.mid.x - off;
-    this.fire.x = -off;
+    this.slim = 1 - off / (F.x[1] - F.x[0]);
+    this.frame.x = this.mid.x - off / 2;
+    this.fire.x = -off / 2;
     this.h.camera(this.lens, C.x, this.mid.y + (C.y - 0.5) * this.tall); // not-look: from its middle
   }
   private blow(e: number): void {
