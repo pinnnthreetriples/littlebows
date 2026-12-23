@@ -6,9 +6,9 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
 
     GET /api/admin/room  -> room_wheel_json and main_admin (this admin may change the prices)
     PUT /api/admin/room  {sectors: [{stars, weight}] × 4..12 in order (an `id` may come along
-                          and must be the sector's place 1..N), packs: [...], spin_price (only
-                          when the owner changed it here: it is the live price of a try, which
-                          the main editor sets too, so a save of the wheel leaves it alone),
+                          and must be the sector's place 1..N), spin_price (the live price of a
+                          try, which the main editor sets too) and packs: [...] (each one left
+                          out stays as it is: the page of another admin sends neither),
                           withdraw_days and withdraw_min (the stars withdrawal's window and least
                           balance: both or none; withdraw.py), top_deposit and free_cap (the
                           stars a player must have bought to win the big sectors, and the
@@ -27,8 +27,7 @@ from shop_bot.services.i18n import t
 from shop_bot.webapp.api import BAD_REQUEST, body_of
 from shop_bot.webapp.keys import CONFIG, UOW, USER_ID
 
-FIELDS = {"sectors", "packs"}
-PRICE = "spin_price"
+PRICE, PACKS = "spin_price", "packs"
 WITHDRAW = ("withdraw_days", "withdraw_min")
 GATE = ("top_deposit", "free_cap")
 
@@ -45,11 +44,11 @@ async def put_room(request: web.Request) -> web.Response:
     gifted = set(body) & set(GIFTS)
     whole = given in (set(), set(WITHDRAW)) and gated in (set(), set(GATE))
     whole = whole and gifted in (set(), set(GIFTS))
-    if set(body) - {PRICE, *WITHDRAW, *GATE, *GIFTS} != FIELDS or not whole:
+    if set(body) - {PRICE, PACKS, *WITHDRAW, *GATE, *GIFTS} != {"sectors"} or not whole:
         raise Notice(t(BAD_REQUEST))
     sectors = room_editor.check_sectors(body["sectors"])
     price = room_editor.check_price(body[PRICE]) if PRICE in body else None
-    packs = room_editor.check_packs(body["packs"])
+    packs = room_editor.check_packs(body[PACKS]) if PACKS in body else None
     window = room_editor.check_withdraw(*(body[key] for key in WITHDRAW)) if given else None
     gate = room_editor.check_gate(*(body[key] for key in GATE)) if gated else None
     gifts = room_editor.check_gifts([body[key] for key in GIFTS]) if gifted else None

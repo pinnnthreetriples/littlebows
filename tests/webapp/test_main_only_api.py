@@ -132,6 +132,27 @@ async def test_another_admin_saves_the_rooms_wheel_but_not_its_prices(
     assert main.status == 200, await main.text()
 
 
+async def test_a_save_without_prices_keeps_the_ones_changed_meanwhile(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    body, packs = await _room(web), (await _saved(sessionmaker)).get("game_star_packs")
+    body["sectors"][1]["weight"] += 1
+    wheel = {"sectors": body["sectors"]}  # what the page of another admin sends
+    assert (await web.put(ROOM, json=wheel, headers=auth(HELPER))).status == 200
+    assert (await _saved(sessionmaker)).get("game_star_packs") == packs
+    new = {"spin_price": 33, "packs": [10, 20]}
+    assert (await web.put(ROOM, json={**body, **new}, headers=auth(ADMIN))).status == 200
+    wheel["sectors"][1]["weight"] += 1
+    resp = await web.put(ROOM, json=wheel, headers=auth(HELPER))
+    saved = await resp.json()
+    assert resp.status == 200, saved
+    assert saved["sectors"][1]["weight"] == wheel["sectors"][1]["weight"]
+    assert {key: saved[key] for key in new} == new
+    for change in ({"spin_price": 24}, {"packs": [1, 2]}):
+        refused = await web.put(ROOM, json={**wheel, **change}, headers=auth(HELPER))
+        assert refused.status == 400 and (await refused.json())["message"] == PRICES
+
+
 @pytest.mark.parametrize(("user_id", "main"), [(ADMIN, True), (HELPER, False), (ADDED, False)])
 async def test_the_editor_is_told_whether_this_admin_sets_the_prices(
     web: TestClient, user_id: int, main: bool

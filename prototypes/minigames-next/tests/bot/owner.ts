@@ -41,14 +41,14 @@ const ROOM = {
 };
 
 /** The server of the owner. `who`: whether this admin is the main one (`{}`: a server that does not say). `files`: the query of
- *  every request for the owner's file. */
-export async function adminServer(page: Page, state = stateBody({ admin: true }), who: { main_admin?: boolean } = { main_admin: true }): Promise<{ files: string[] }> {
+ *  every request for the owner's file. `room`: the room as the server has it now. */
+export async function adminServer(page: Page, state = stateBody({ admin: true }), who: { main_admin?: boolean } = { main_admin: true }): Promise<{ files: string[]; room: typeof ROOM }> {
   const files: string[] = [];
   page.on("request", (r) => new URL(r.url()).pathname.includes("/owner/") && files.push(new URL(r.url()).search));
   await installTelegram(page);
   await mockServer(page, state);
   const samples = SAMPLES.map((s) => ({ ...s, visible: true }));
-  const pool = structuredClone(POOL);
+  const pool = structuredClone(POOL), room = structuredClone(ROOM);
   await page.route("**/api/samples", (r) => json(r, samplesBody({ admin: true, samples })));
   await page.route("**/api/admin/**", (r) => {
     const path = new URL(r.request().url()).pathname.slice("/api/admin/".length);
@@ -59,12 +59,12 @@ export async function adminServer(page: Page, state = stateBody({ admin: true })
       Object.assign(pool.prizes.find((p) => path === `prizes/${p.id}`) ?? {}, body);
       return json(r, { pool });
     }
-    if (path === "room") return json(r, r.request().method() === "PUT" ? { ...ROOM, ...body, ...who } : { ...ROOM, ...who });
+    if (path === "room") return json(r, r.request().method() === "PUT" ? { ...room, ...body, ...who } : { ...room, ...who });
     if (path === "settings") return json(r, { ...SETTINGS, ...body });
     if (path.startsWith("scenarios/")) return json(r, { scenarios: SCENARIOS.map((s) => (path === `scenarios/${s.id}` ? { ...s, ...body } : s)) });
     if (path === "samples/wait") return json(r, { ok: true });
     if (path.startsWith("samples/")) return json(r, { samples: samples.map((s) => (path === `samples/${s.id}` ? Object.assign(s, body) : s)) });
     return json(r, { error: "notice", message: `not mocked: ${path}` }, 400);
   });
-  return { files };
+  return { files, room };
 }

@@ -256,10 +256,10 @@ for (const [server, who] of [["says so", { main_admin: true }], ["says nothing (
   });
 }
 
-test("the editor, prices: another admin sees them and why he cannot change them; his sectors are saved with the same prices", async ({ page }) => {
+test("the editor, prices: another admin sees them and why he cannot change them; his sectors are saved without them", async ({ page }) => {
   const errs = errors(page);
   const w = watch(page);
-  await adminServer(page, undefined, { main_admin: false });
+  const { room } = await adminServer(page, undefined, { main_admin: false });
   await openGame(page);
   await home(page);
   await openEditor(page);
@@ -285,9 +285,12 @@ test("the editor, prices: another admin sees them and why he cannot change them;
   expect(puts(), "nothing changed: nothing to save").toHaveLength(0);
   await scrollAndTap(page, /^40$/); // the first sector's weight
   await typeNumber(page, "45");
+  Object.assign(room, { spin_price: 33, packs: [60, 120] }); // the main admin changes them meanwhile
   await saveRoom(page);
   await expect.poll(() => puts().length).toBe(1);
-  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }], spin_price: 25, packs: [50, 100] });
+  expect(puts()[0]).toMatchObject({ sectors: [{ stars: 0, weight: 45 }, { stars: 5, weight: 30 }, { stars: 10, weight: 20 }, { stars: 50, weight: 10 }], withdraw_days: 21, gift_super_stars: 1000 });
+  expect(Object.keys(puts()[0]!).filter((k) => k === "spin_price" || k === "packs"), "the prices are not his to send").toEqual([]);
+  for (const now of [/^33$/, /^60 · 120$/]) await expect.poll(() => shows(page, now), { message: `the server's ${now} after the save` }).toBe(true);
   expect(w.of("/api/admin/settings"), "no price was sent").toHaveLength(0);
   expect(errs).toEqual([]);
 });
