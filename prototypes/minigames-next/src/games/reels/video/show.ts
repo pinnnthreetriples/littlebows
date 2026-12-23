@@ -48,7 +48,7 @@ export class Show extends Container {
   private readonly strip = new Strip(this.pose);
   private readonly window = new Window();
   readonly dial = new Clock();
-  /** where the window stands, for the dial in it */
+  /** where the window stands, for the round on it */
   private readonly crown = new Container({ label: "crown" });
   private readonly clapper = new Container({ label: "clapper" });
   private readonly arm = spr("rl_fm_clap_arm");
@@ -82,7 +82,7 @@ export class Show extends Container {
     this.puffs = X.puffs.map((_, i) => spr(`rl_vd_smoke${(i + Math.floor(i / 4)) % 4}` as ArtName)); // not-look: as above
     this.world.addChild(this.window);
     this.crown.addChild(this.dial);
-    // the lamps, the medals' light, the red of the edges and the dial's light lie together: one draw call
+    // the line of the time, the medals' light, the red of the edges and the dial's light lie together: one draw call
     this.addChild(this.strip, this.world, kit.halos[-1], kit.halos[1], kit.edge, this.crown, this.clapper, ...this.ghosts, ...this.puffs, this.video, this.key, kit.over);
     for (const c of this.children) c.eventMode = "none";
     this.visible = false;
@@ -153,7 +153,7 @@ export class Show extends Container {
     kit.dark(V.veil.a);
     this.clap(t);
     // the clapper turns over, on its back is the window
-    // the window is here: the blows' light goes under the dial and the medals, to the lamps'
+    // the window is here: the blows' light goes under the round and the medals, to the line's
     if (!front && !this.world.visible) this.setChildIndex(kit.over, this.getChildIndex(this.crown));
     this.clapper.visible = front;
     this.world.visible = this.strip.visible = this.crown.visible = !front;
@@ -171,11 +171,11 @@ export class Show extends Container {
     kit.near(q < 0 ? M.run * pull : M.hold);
     this.rush(s);
     window.lay(pose, 1, q / G.glint.s);
-    // a light runs round the lamps while the pictures run; they stop and all of them blink
+    // a comet runs round the rim while the pictures run; they stop and the whole line blinks
     const blink = q > 0 && q < R.blinks * R.blinkS ? Math.sin((q / R.blinkS) * Math.PI) ** 2 : 0;
-    window.lamps(pose, 1, 1, 0, 2 * blink, 1, lerp(1, G.lamps.chase.hold, smooth(0, R.back, q)), this.clock);
+    window.light.show(pose, 1, 0, 2 * blink, 1, 1 - smooth(0, R.back, q), this.clock);
     this.dial.hang(pose);
-    this.dial.show(1, 1, 0, 0);
+    this.dial.show(1, 0, 0);
     kit.light(1 + stop + R.glow * pull * (1 - smooth(0, R.back, q)), N.gold, kit.mid.x, kit.mid.y, 1);
     this.glitter();
     if (this.at(C.at + R.s)) {
@@ -205,10 +205,10 @@ export class Show extends Container {
   private nod(): number {
     return this.sway * R.nod * Math.sin(this.clock * R.swayHz * R.nod);
   }
-  /** one of the lamps' places on the gold catches the light */
+  /** the rim catches the light, now here, now there */
   private glitter(): void {
-    const { kit, pose } = this, [x, y] = G.lamps.at[Math.floor(Math.random() * G.lamps.at.length)];
-    pose.put(x, y);
+    const { kit, pose } = this;
+    this.window.light.place(pose, Math.random());
     kit.twinkle(this.dt, kit.mid.x + pose.px * kit.k, kit.mid.y + pose.py * kit.k);
   }
   /** the medals take the places beside the window: what stood there gives way */
@@ -285,11 +285,11 @@ export class Show extends Container {
     letAt.left = 1 - gone;
     pose.set(letAt.x + this.tremble(amp, 0), letAt.y + this.tremble(amp, 1), letAt.k, letAt.rx, letAt.ry, letAt.rz + this.tremble(amp, 0) * H.shiverTurn);
     this.draw(1);
-    this.window.lamps(pose, 1 - gone, 1, heat, beat, 1, G.lamps.chase.hold * (1 - heat), this.clock);
+    this.window.light.show(pose, 1 - gone, heat, beat, 1);
     this.glitter();
     kit.near(M.hold + M.run * heat * heat);
     this.window.choice(pose, c.side, c.near, c.ding);
-    this.dial.show(1 - gone, c.u, heat, beat);
+    this.dial.show(c.u, heat, beat);
     this.dial.hang(pose, 1 + H.dial * beat);
     kit.dark(lerp(V.veil.a, V.veil.hot, heat));
     kit.danger(heat * lerp(H.redLow, 1, beat));
@@ -324,7 +324,7 @@ export class Show extends Container {
     const { kit, pose, letAt } = this, near = this.close(t, side), h = 1 - smooth(0, 1, t / Q.homeS), u = clamp01((t - Q.spinAt) / (Q.at - Q.spinAt)), spin = Math.pow(u, Q.pow), seen = t < Q.at ? 1 : 0;
     pose.set(letAt.x * h + this.tremble(letAt.amp * h, 0), letAt.y * h + this.tremble(letAt.amp * h, 1) - Q.lift * smooth(0, 1, u), lerp(1 + (letAt.k - 1) * h, Q.small, spin), letAt.rx * h, letAt.ry * h - side * (Q.turns + 0.25) * TAU * spin, letAt.rz * h); // not-look: it ends on its edge
     this.draw(seen);
-    this.window.lamps(pose, lerp(letAt.left, 1, 1 - h), 1, 0, 0, seen);
+    this.window.light.show(pose, lerp(letAt.left, 1, 1 - h), 0, 0, seen);
     this.window.choice(pose, side, near, 0, seen);
     this.window.dye(mixTint(N.glass, N.gold, smooth(0, Q.goldAt, u)), seen * lerp(G.flood.a * near, 1, smooth(0, Q.goldAt, u)));
     this.dial.alpha = seen;
@@ -363,11 +363,11 @@ export class Show extends Container {
     this.close(t, 0);
     pose.set(letAt.x * h + this.tremble(amp, 0), letAt.y * h + this.tremble(amp, 1), (1 + (letAt.k - 1) * h - X.nip * nip) * (1 + X.swell * out), letAt.rx * h, letAt.ry * h, letAt.rz * h + this.tremble(amp, 0) * H.shiverTurn);
     this.draw(1 - out);
-    this.window.lamps(pose, 1, 1, 1, 0, 0);
+    this.window.light.show(pose, 1, 1, 0, 0);
     this.window.choice(pose, 0, 0, 0);
     this.window.dye(N.white, X.paleA * nip * (1 - out));
     this.dial.number(0);
-    this.dial.show(0, 1, 1, 0);
+    this.dial.show(1, 1, 0);
     this.dial.alpha = 1 - out;
     this.dial.hang(pose);
     // it goes out before the blow, whose own light takes over
