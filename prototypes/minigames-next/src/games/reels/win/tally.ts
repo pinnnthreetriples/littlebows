@@ -218,7 +218,7 @@ export class Tally {
     }
     tail.visible = up > 0;
     if (!tail.visible) return;
-    tail.position.set(MID, y);
+    tail.position.set(MID, y + F.under * k);
     tail.scale.set(F.tail[0] * bell(up * 0.75), F.tail[1] * k); // not-look: it is longest near the end of the way
     tail.alpha = F.tailA * inCubic(2 * up);
   }

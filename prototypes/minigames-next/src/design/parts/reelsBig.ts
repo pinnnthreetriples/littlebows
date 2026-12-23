@@ -90,7 +90,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   },
   /** the grand frame: it opens out of the plate; the stones that glow in it; `wait`: how long after the title's blow */
   frame: {
-    wait: 0.26, from: 0.55, s: 0.5, over: 2.2, hot: 0.6, hotTint: 0xffe2a8, hotS: 0.42, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.25 },
+    wait: 0.26, from: 0.55, s: 0.5, over: 2.2, hot: 0.6, hotTint: 0xffe2a8, hotS: 0.42, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.25, /** the rows of the frame it runs over: its gold over and under the number, not the velvet behind it */ rows: [[0, 0.33], [0.73, 1]] },
     rubies: { at: [[0, 282], [-205, -170], [205, -170]], k: [1.9, 1, 1], tint: 0xffe2a8, a: 0.34, hz: 5.5, /** as the crown lands they light up one after another */ lag: 0.11, litS: 0.5, lit: 0.9 },
   },
   /** the numbers: 207x260 each; the star after them; a place that has changed hops; every hundred is a punch */
@@ -136,9 +136,10 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** a beat's handful out of both lower corners */
     beat: { x: 560, y: 120, lean: 0.3, spread: 0.24, v: 1700, vMax: 2700, size: 80, sizeMax: 140 },
   },
-  /** it gathers into a point where the sum stood */
-  gather: { /** smaller than this it is only the point */ least: 0.07, /** when the point of light begins to show (a share), how soon it is out after the stars have left */ from: 0.72, out: 0.24, /** how much sooner than the sum the title goes */ title: 1.7, /** how much of a blow's light the point is */ point: 0.72, burst: 190, turn: 0.5, back: 1.2, streaks: 14, /** they set off when so much of it has gone: the number is small already */ late: 0.6, flash: 0.35, coinPull: 9,
-    /** the point flies up into the counter: how long, quicker and quicker, how big as it leaves and as it comes, the light behind it (long, wide) */ fly: { s: 0.42, pow: 2, k: [0.55, 0.34], turn: 2.6, tail: [3.4, 1.7] } },
+  /** the title and the plate gather into a point behind the numbers */
+  gather: { /** smaller than this the plate is not seen */ least: 0.07, /** when the light behind the numbers begins to show (a share), how soon it is out after they have left it */ from: 0.72, out: 0.24, /** how much sooner than the sum the title goes */ title: 1.7, /** how much of a blow's light the point is */ point: 0.5, turn: 0.5, back: 1.2, coinPull: 9,
+    /** the numbers fly up into the counter: they crouch (a share of the time, how low, how much they swell), then go quicker and quicker; what is left of their size there; the light behind them (long, wide), how far under their middle it begins */
+    fly: { s: 0.46, crouch: 0.26, dip: 34, swell: 0.07, pow: 2.1, end: 0.3, tail: [2.6, 5.5], tailA: 0.9, under: 190 } },
   /** under this nothing is seen */
   few: 0.004,
   /** a hoop that runs out over the whole field is not drawn any more when it is as faint as this */
