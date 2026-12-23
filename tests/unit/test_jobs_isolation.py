@@ -37,6 +37,7 @@ STEPS = (
     "alert_deliveries",
     "send_admin_alerts",
     "tell_refunded",
+    "send_prizes",
     "run_notices",
     "run_pings",
     "settle_decks",

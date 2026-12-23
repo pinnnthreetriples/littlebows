@@ -280,9 +280,13 @@ class WalletRepo:
         )
         return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
 
-    async def mark_withdraw_notified(self, user_id: int, notified: bool = True) -> None:
+    async def mark_withdraw_notified(self, user_id: int, started_before: datetime) -> None:
+        """The player was told of the window that began before `started_before` (as `withdraw_ready`
+        found it); one that began meanwhile keeps its own message."""
         await self.session.execute(
-            update(User).where(User.id == user_id).values(withdraw_notified=notified)
+            update(User)
+            .where(User.id == user_id, User.withdraw_started_at <= started_before)
+            .values(withdraw_notified=True)
         )
 
 
