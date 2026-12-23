@@ -28,7 +28,7 @@ import { label, pic, pressable } from "../ui/pixi/kit";
 import { live, glint } from "../ui/pixi/letters";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { Emitter, sparks, confetti, firework, cannon, salvo } from "../fx/particles";
-import { repaint } from "../fx/textures";
+import { repaint } from "../fx/repaint";
 import { PortalDoor } from "../fx/portal";
 import { Tunnel } from "../fx/tunnel";
 import { portalLook } from "../design/parts/portal";

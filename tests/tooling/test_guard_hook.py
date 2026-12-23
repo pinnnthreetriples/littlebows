@@ -124,9 +124,13 @@ def test_merge_without_an_answer_about_the_checks_is_blocked(
         "(gh pr merge 7 --admin)",
         "true || { git push origin main; }",
         "if ! git push origin main; then echo no; fi",
+        "timeout 40 gh pr merge 7 --admin",
+        "timeout -k 5 40s git push origin main",
+        "rtk gh pr merge 7 --admin",
+        "if true; then timeout 40 rtk gh pr merge 7 --admin; fi",
     ],
 )
-def test_a_command_inside_a_loop_or_a_condition_is_seen(command: str, on_branch) -> None:
+def test_a_command_behind_other_words_is_seen(command: str, on_branch) -> None:
     on_branch("feature/x")
     assert guard.blocked(command)
 

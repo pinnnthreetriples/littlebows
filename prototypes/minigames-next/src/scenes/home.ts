@@ -14,7 +14,7 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { acquire, fetchAhead, isLoaded, preload, tex } from "../core/assets";
+import { acquire, fetchAhead, preload, tex } from "../core/assets";
 import type { Way } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
@@ -50,10 +50,11 @@ import { backArrow } from "../ui/pixi/back";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
-import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
-import { TurboFx, turboAhead } from "../games/wheel/turbo";
+import { land, startSpin, giveBack, take, tickFast } from "../games/wheel/round";
+import type { TurboFx } from "../games/wheel/turbo";
+import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest, runAhead, type Step } from "../core/ahead";
-import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, giftAway, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
@@ -184,11 +185,12 @@ class Home implements Scene {
   private front = new Emitter(false);
   /** the turbo's show and the «tap here» hint. Nothing of them is seen before the first spin, so the start does not make them (0.15 s of
    *  it on a slow phone): the home does when it rests, or the way into the game, if the player is quicker (`readyGame`), or the first
-   *  press, if he is quicker than the turbo's pictures too (`turboReady`) */
+   *  press, if he is quicker than the turbo itself too (`turboReady`) */
   private turboMade: TurboFx | null = null;
-  /** the turbo's pictures came (or did not). The first press needs them, so what the home fetches for later waits behind them: side by
-   *  side on a slow net they came after 15 s instead of 5, and the first play with them (2026-12-23) */
+  /** the turbo's pictures and code came (or did not). The first press needs them, so what the home fetches for later waits behind them:
+   *  side by side on a slow net they came after 15 s instead of 5, and the first play with them (2026-12-23) */
   private turboCame = Promise.resolve();
+  /** only once they came: `readyGame` and `spin` (behind `turboReady`) are the ones that make it */
   private get turbo(): TurboFx {
     return this.turboMade ?? this.makeTurbo();
   }
@@ -382,9 +384,9 @@ class Home implements Scene {
       if (!sp || !sp.tap()) return;
       this.turbo.tap(e.global.x, e.global.y, this.wheel.S.stage, this.fx);
     });
-    // the turbo's pictures: the start did not wait for them. They are asked for now, the first after it, and have the loading screen's
-    // ending, the way into the game and the camera's to come in
-    this.turboCame = fetchAhead("turbo").then(() => aheadAtRest((q) => this.readyGame(q)), () => undefined);
+    // the turbo's pictures and code: the start did not wait for them. They are asked for now, the first after it, and have the loading
+    // screen's ending, the way into the game and the camera's to come in
+    this.turboCame = fetchTurbo().then(() => aheadAtRest((q) => this.readyGame(q)), () => undefined);
     this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
     onWallet(() => {
@@ -710,6 +712,7 @@ class Home implements Scene {
   }
 
   private makeTurbo(): TurboFx {
+    const { TurboFx, wireTurbo } = turboPiece()!;
     const T = (this.turboMade = new TurboFx());
     // its hot light rides on the glass, under the rim: over the stand (0) and the turning disc (1)
     this.wheel.root.addChildAt(T.streaks, 2);
@@ -739,18 +742,18 @@ class Home implements Scene {
     m?.position.set(f.x + H.comp.stageMidX * f.s, f.y + H.comp.meterY * f.s);
     m?.scale.set(f.s);
   }
-  /** what the first spin shows, made now if it is not yet; `ahead`: a piece a step */
+  /** what the first spin shows, made now if it is not yet (the turbo is in: `turboPiece`); `ahead`: a piece a step */
   private readyGame(ahead?: Step[]): void {
-    const steps: Step[] = [...turboAhead(), () => void this.tapHint, () => void this.turbo];
+    const steps: Step[] = [...turboPiece()!.turboAhead(), () => void this.tapHint, () => void this.turbo];
     if (ahead) ahead.push(...steps);
     else if (!this.turboMade || !this.tapMade) runAhead(steps, Infinity);
   }
 
-  /** The first press of a player quicker than the turbo's pictures waits for them here, before the play is asked for: the wheel stands
-   *  (a thrown one turns on) as it does while the server answers, nothing has begun to move, and pictures that do not come cost no try. */
+  /** The first press of a player quicker than the turbo's pictures and code waits for them here, before the play is asked for: the wheel
+   *  stands (a thrown one turns on) as it does while the server answers, nothing has begun to move, and what does not come costs no try. */
   private async turboReady(): Promise<void> {
     if (this.turboMade) return;
-    await Promise.race([acquire("turbo", "home"), new Promise((_, no) => setTimeout(() => no(new ApiError("network", "network")), TURBO_WAIT_MS))]);
+    await Promise.race([fetchTurbo(acquire("turbo", "home")), new Promise((_, no) => setTimeout(() => no(new ApiError("network", "network")), TURBO_WAIT_MS))]);
     this.readyGame();
   }
 
@@ -1176,7 +1179,7 @@ class Home implements Scene {
     this.backLayer.alpha = this.win ? 1 : this.gameUI.alpha;
     // turbo lamps & arcs live only in game mode: running them while hidden on home toggled child visibility every frame
     // and forced a full RenderGroup/index-buffer rebuild at 30–60 Hz
-    const turbo = this.turboMade; // none yet: its pictures are still on their way
+    const turbo = this.turboMade; // none yet: it is still on its way
     if (turbo && (this.mode === "game" || qm > 0 || S.spinning || S.heat > 0 || this.turboTop.visible)) {
       turbo.place(this.wheel.root.x, this.wheel.root.y + this.page.y, RO * this.wheel.root.scale.x, this.L.width, this.L.height);
       turbo.update(S, t, dt, this.L.width, this.L.height);
@@ -1233,7 +1236,11 @@ class Home implements Scene {
     this.stops.push(setIdle(this.quiet));
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
-    void this.turboCame.then(() => preload("win", 3));
+    void this.turboCame.then(() => {
+      preload("win", 3);
+      // the gifts of «ДНИ ПОДРЯД» with them, but not onto the GPU: that is for their window (screens/sheets/streak.ts)
+      gsap.delayedCall(3, () => void fetchAhead("streak").catch(() => undefined)); // not-look: the wait of the line above
+    });
     // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
@@ -1552,8 +1559,8 @@ class Home implements Scene {
     // the game starts from the day's wheel (a deck resumed, the lure's «играть»: the slide goes back first)
     if (this.night && !this.night.atDay) await this.night.goTo(0);
     if ((this.mode as Mode) === "game" || this.busy) return;
-    // the camera never waits for the turbo's pictures: without them the first press makes it (`turboReady`)
-    if (isLoaded("turbo")) this.readyGame();
+    // the camera never waits for the turbo: while it is not in, the first press makes it (`turboReady`)
+    if (turboPiece()) this.readyGame();
     this.busy = true;
     this.mode = "game";
     this.scroll.v = 0;
@@ -2062,6 +2069,7 @@ class Home implements Scene {
     this.nightStop = null;
     this.bd.sleeping = true; // the game over the home does not pay for its lights
     this.covered = true;
+    if (streakGift()) giftAway();
   }
 
   dispose(): void {

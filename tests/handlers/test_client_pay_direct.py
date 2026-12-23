@@ -16,6 +16,7 @@ from shop_bot.services.purchases import KINDS
 from shop_bot.services.stars_bot import StarsBot
 from tests.handlers.direct_ctx import direct
 from tests.handlers.harness import ADMIN_ID, INVOICE_LINK, TEST_TOKEN, USER_ID
+from tests.stored_setting import stored
 from tests.unit.promo_fakes import make_code
 from tests.unit.stars_fakes import archive, invoice, orders, row
 
@@ -100,7 +101,7 @@ async def test_goods_without_a_price_cannot_be_invoiced(
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.users.touch(USER_ID, None, "Buyer", None)
-        await uow.settings.set("video_price_stars", "0")
+        await stored(uow, "video_price_stars", "0")
         await uow.commit()
     async with direct(sessionmaker, config, bot, USER_ID) as ctx:
         with pytest.raises(Notice, match="цена не задана"):
