@@ -136,7 +136,7 @@ export class TenseFx {
   private slam(): void {
     this.veil.visible = this.frame.visible = this.glare.visible = this.fire.visible = true;
     this.fire.flow.fill(0);
-    this.h.jolt(X.jolt / 2);
+    this.h.jolt(X.jolt[0] / 2);
   }
   /** The last reel has struck: `won` with all four alike (at the row's height `y`), or it is only the three; `grand`: how much was won, 0..1. */
   finish(won: boolean, y: number, grand = 0): void {
@@ -153,11 +153,10 @@ export class TenseFx {
       s.alpha = 0;
     }
     this.burst.position.set(x, y);
-    this.h.jolt(X.jolt);
+    this.h.jolt(lerp(X.jolt[0], X.jolt[1], grand));
     // from over the symbol and from under it: nothing crosses it
     fly(this.h.sparks, X.streak, x, y - X.over, X.streaks / 2);
     fly(this.h.sparks, X.streak, x, y + X.over, X.streaks / 2);
-    if (grand > X.coins[0]) fly(this.h.coins, X.coin, x, y - X.over, X.coins[1] * grand);
   }
 
   // ---- every frame ----
@@ -275,16 +274,16 @@ export class TenseFx {
   private blow(e: number): void {
     if (!this.won) return;
     const b = clamp01(e / X.burstS), f = clamp01(e / X.flashS);
-    this.burst.scale.set(lerp(X.burst[0], X.burst[1], outCubic(b)));
+    this.burst.scale.set(lerp(X.burst[0], lerp(X.burst[1], X.burst[2], this.grand), outCubic(b)));
     this.burst.rotation = X.turn * outCubic(b);
     this.burst.alpha = lerp(X.burstA[0], X.burstA[1], this.grand) * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
     this.flash.scale.set(X.flashK);
-    this.flash.alpha = X.flash * clamp01(e / X.flashIn) * (1 - f) ** 2;
+    this.flash.alpha = lerp(X.flash[0], X.flash[1], this.grand) * clamp01(e / X.flashIn) * (1 - f) ** 2;
     this.burst.visible = b < 1;
     this.flash.visible = f < 1;
     for (let i = 0; i < this.rings.length; i++) {
       const r = clamp01((e - i * X.lag) / X.ringS), s = this.rings[i];
-      s.scale.set(lerp(X.ring[0], X.ring[1], outCubic(r)));
+      s.scale.set(lerp(X.ring[0], i ? lerp(X.ring[1], X.ring[2], this.grand) : X.ring[1], outCubic(r)));
       s.alpha = r > 0 ? (1 - r) ** 2 * (i ? this.grand : 1) : 0;
       s.visible = s.alpha > 0;
     }

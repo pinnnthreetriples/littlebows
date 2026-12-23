@@ -318,7 +318,9 @@ export class Reel {
     }
     this.vel = this.phase === "pull" || this.phase === "ring" ? 0 : dt > 0 ? (this.pos - was) / dt : 0;
     if (this.phase !== "run") this.drive = this.vel;
-    this.haze = Math.max(smooth(M.smear.from, M.smear.to, this.vel), this.haze - dt / M.smear.outS);
+    // a reel that is waited for runs slower: it stays smeared until it creeps, and clears on that last way
+    const S = this.phase === "creep" || (creep && this.phase === "run") ? M.creep.smear : M.smear;
+    this.haze = Math.max(smooth(S.from, S.to, this.vel), this.haze - dt / M.smear.outS);
     this.draw();
   }
   /** the blow, `late` s ago */

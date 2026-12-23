@@ -98,6 +98,8 @@ export class SpinFx {
   private gilt = 1;
   /** how hard the reels are driven («Завод»): more and wider lines */
   heat = 0;
+  /** it was wound to the top in this spin */
+  private wound = false;
   private emberT = 0;
   private gap = 0;
   private top = 0;
@@ -187,6 +189,7 @@ export class SpinFx {
     for (const r of this.h.reels) r.brisk = quick;
     this.gilt = charged ? L.charged.rush : 1;
     this.gap = gap;
+    this.wound = false;
     this.used = 0;
     for (const o of this.hopes) this.quit(o);
     this.pressT = 0;
@@ -216,20 +219,20 @@ export class SpinFx {
   }
   /** The reel `i` has struck: each one harder than the one before. */
   blow(i: number): void {
-    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.power[i] * (this.quick ? B.quick : this.waited ? B.waited : 1), S = B.streaks, D = B.dust;
+    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.power[i] * (this.quick ? B.quick : this.waited ? B.waited : 1), S = B.streaks, D = B.dust, heavy = this.wound;
     this.flare(this.feet[i], k);
     this.flare(this.washes[i], Math.min(1, k));
     this.flare(this.rails[i], k);
     this.flare(this.rails[i + 1], k);
     this.lamps[i] = 1;
-    this.shake(B.jolt.y * k, 0);
+    this.shake(B.jolt.y * k * (heavy ? B.wound.jolt : 1), 0);
     for (const side of SIDES) {
       const at = x + side * (EDGES[i + 1] - EDGES[i]) * S.side;
       for (let n = 0, m = scaled(S.n * k); n < m; n++) {
         const a = -Math.PI / 2 + side * lerp(S.out[0], S.out[1], Math.random()), v = lerp(S.vMin, S.vMax, Math.random()) * Math.sqrt(k);
         this.h.sparks.add({ art: S.arts[0], x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: lerp(S.sizeMin, S.sizeMax, Math.random()), life: lerp(S.lifeMin, S.lifeMax, Math.random()), fade: S.fade, align: true });
       }
-      if (!this.quick) for (let n = 0, m = scaled(D.n * k); n < m; n++)
+      if (!this.quick) for (let n = 0, m = scaled(D.n * k * (heavy ? B.wound.dust : 1)); n < m; n++)
         this.dust.add({ art: "rl_smoke", x: at, y: y - D.up * Math.random(), vx: side * D.v * (0.3 + Math.random()), vy: -D.up * 2 * Math.random(), g: -D.up, drag: D.drag, size: lerp(D.size, D.sizeMax, Math.random()) * k, life: D.life, fade: D.fade, grow: D.grow, alpha: D.a, tint: D.tint }); // not-look: not one like another
     }
   }
@@ -276,6 +279,7 @@ export class SpinFx {
   step(dt: number, beat: number, wait: boolean): void {
     this.clock += dt;
     this.waited = wait;
+    if (this.heat > B.wound.from) this.wound = true;
     this.fuel = approach(this.fuel, wait ? beat : 1, H.rate * 2, dt);
     this.pressed(dt);
     this.lit(dt);
