@@ -14,7 +14,7 @@ export const spinLook = {
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
     brakeS: 0.17, strike: 0.5, spring: { w: 34, damp: 13, s: 0.36 },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 8, to: 19, stretch: 1.25, reach: 34, thin: 0.12, /** a blow does not wipe it off: it settles in so long */ outS: 0.075 },
+    smear: { from: 8, to: 19, stretch: 0.42, reach: 34, thin: 0, /** a blow does not wipe it off: it settles in so long */ outS: 0.075 },
     /** the blow flattens the symbols on the same spring */
     dent: { x: 0.1, y: 0.15, w: 27, damp: 9.5 },
     /** the wait's last way: how long the reel creeps (s), the least way (cells), the speed it all but stops at; how far over its place it hangs, how hard it drops */
@@ -44,16 +44,16 @@ export const spinLook = {
     wash: { h: 1700, a: 0.66, s: 0.5, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.55, s: 0.3, a: 0.9, turn: 0.4 },
     streaks: { n: 10, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.2, lifeMax: 0.42, fade: 6, g: 2600, drag: 2.2, align: true, spread: 0.75, side: 0.3 },
-    dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.7, tint: 0xd8a45c },
+    dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xa478e0 },
     jolt: { y: 15, s: 0.05 }, lamps: { a: 1, s: 0.55 },
   },
   /** symbols that may make a line: each in a dark jewel box with a gold edge, gold light in it, rays that turn, a leap */
   hope: {
     most: 10, rays: 0.74, turn: 0.9, rayA: 0.95,
     /** the box: a cell's drawing, its corner, what is left of a cell round it, its gold edge */
-    box: { w: 292, h: 443, r: 14, pad: 8, k: 0.985, from: 0.82, a: 0.97, fill: [[0, "#0c0114"], [0.5, "#1c0418"], [1, "#0c0114"]] as Stops, line: 7, edge: [[0, "#ffd970"], [0.3, "#e0921c"], [0.7, "#8a4a0a"], [1, "#f4b83c"]] as Stops },
+    box: { w: 292, h: 443, r: 14, pad: 8, k: 0.985, from: 0.82, a: 1, fill: [[0, "#16043a"], [0.5, "#3a0f7c"], [1, "#16043a"]] as Stops, line: 7, /** the velvet is deeper at its edges: how far, in how many strokes, how strong */ rim: { far: 60, n: 10, a: 0.09, color: "12,1,34" }, edge: [[0, "#ffd970"], [0.3, "#e0921c"], [0.7, "#8a4a0a"], [1, "#f4b83c"]] as Stops },
     /** the light (games/reels/ember.ts): how big in a cell, its drawing, how square it is, how much it hides, its colours from the edge to the heart */
-    ember: { kx: 0.95, ky: 0.95, w: 72, h: 108, round: 2.1, cover: 0.2, stops: [[0, [0, 0, 0]], [0.16, [66, 18, 2]], [0.36, [186, 82, 4]], [0.6, [255, 164, 24]], [0.8, [255, 212, 90]], [1, [255, 240, 170]]] as readonly (readonly [number, readonly [number, number, number]])[] },
+    ember: { kx: 0.92, ky: 0.9, w: 72, h: 108, round: 2.1, cover: 0.86, stops: [[0, [0, 0, 0]], [0.2, [40, 14, 12]], [0.42, [150, 74, 14]], [0.62, [246, 158, 34]], [0.82, [255, 212, 96]], [1, [255, 244, 190]]] as readonly (readonly [number, readonly [number, number, number]])[] },
     low: 0.62, high: 1, pair: 0.72, pairS: 0.95, rate: 9, inS: 0.12, outS: 0.28, breath: 0.07,
     leap: { at: 0.07, s: 0.46, up: 58, upMore: 30, k: 0.16, kMore: 0.08, squash: 0.12, down: 0.72, lag: 0.05 }, glint: { k: 1.1, s: 0.34 },
   },
@@ -69,7 +69,7 @@ export const spinLook = {
     /** the painted frame round the reel: the middles of its sides, how far it stands from the arch and the console, how it slams on. In px of its drawing: from side to
      *  side, the bar; the middle of the top bar and of the foot's one, where the sides begin after them; a piece of a side, with how many leaves, how much two of them overlap */
     frame: {
-      x: [867, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.03, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.3, outY: 1.07, outS: 0.32,
+      x: [867, 1158], top: 40, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.03, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
     fire: { pad: 170, inner: 130, reach: 58, low: 0.66, more: 1.7, beat: 0.3, climb: 1.5, faster: 1.8, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.3, tickS: 0.22, winS: 0.5, winK: 0.9, missS: 0.5, pulse: 0.0052, run: 9, bolt: 7 },

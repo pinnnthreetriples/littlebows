@@ -4,16 +4,17 @@
 import { Container, type Sprite } from "pixi.js";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { lifeLook } from "../../design/parts/reelsField";
-import { bell, clamp01, lerp, TAU } from "../../fx/curves";
+import { bell, clamp01, lerp, outCubic, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
 import type { Bird } from "./bird";
 import type { Desk } from "./desk";
 import type { Drum } from "./field";
 import { Glint } from "./glint";
-import { part, spr } from "./parts";
+import { middle, part, spr } from "./parts";
 import { Puppet, stirs } from "./puppet";
 import type { Cell, Reel } from "./reel";
 import { theme } from "./theme";
+import { shock } from "./win/ring";
 import type { Wind } from "./wind";
 
 const R = reelsLook, L = lifeLook, D = R.console, ROWS = 4, PLACES = ROWS * ROWS;
@@ -33,10 +34,16 @@ export class Life {
   private readonly beams: Sprite[];
   private readonly motes: Mote[];
   private readonly breath: Sprite;
+  /** the ring that runs out of the emerald; the emerald's own picture */
+  private readonly call = middle(shock(), D.gem.x, D.gem.y);
+  private readonly stone: Container;
   private top = 0;
   private tall = 1;
   private deskY = 0;
   private clock = 0;
+  /** s of the emerald's heart; how much it calls, 0..1 */
+  private pulse = 0;
+  private eager = 0;
   /** seconds the reels have stood; how many runs of the light there were, how many have stirred since the last; when the next star flashes */
   private rest = 0;
   private runs = 0;
@@ -71,7 +78,12 @@ export class Life {
     this.breath = spr("rl_glow", D.gem.x, D.gem.y, L.gem.k);
     this.breath.tint = L.gem.tint;
     this.breath.blendMode = "add";
+    this.call.tint = L.gem.ring.tint;
+    this.call.blendMode = "add";
+    this.call.visible = false;
+    this.stone = host.desk.gem.children[0];
     host.desk.lights.addChildAt(this.breath, 0);
+    host.desk.lights.addChildAt(this.call, 1);
   }
   place(top: number, low: number, deskY: number): void {
     this.top = top;
@@ -98,6 +110,7 @@ export class Life {
     if (this.air.alpha !== to) this.air.alpha += Math.sign(to - this.air.alpha) * Math.min(Math.abs(to - this.air.alpha), dt * L.haze.rate);
     this.air.visible = this.air.alpha > 0;
     this.light();
+    this.beckon(dt, calm);
     this.dust(dt);
     this.host.wind.creep(L.ring * dt);
     if (!calm) {
@@ -125,13 +138,28 @@ export class Life {
     }
   }
   private light(): void {
-    const H = L.haze, G = L.gem, t = this.clock;
+    const H = L.haze, t = this.clock;
     for (let i = 0; i < this.beams.length; i++) {
       const b = this.beams[i];
       b.rotation = H.lean[i] + H.sway * Math.sin(t * H.hz + i * 2);
       b.alpha = theme.haze.a * (1 - H.breath * (0.5 + 0.5 * Math.sin(t * H.breathHz + i * 2)));
     }
-    this.breath.alpha = lerp(G.low, G.high, 0.5 - 0.5 * Math.cos((t * TAU) / G.s));
+  }
+  /** «press me»: the heart of the emerald, as much of it as the reels are at rest */
+  private beckon(dt: number, calm: boolean): void {
+    const G = L.gem, Q = G.ring, { call } = this;
+    this.eager = clamp01(this.eager + (calm ? dt : -dt * 4)); // not-look: a spin starts, it is calm at once
+    // a new heart begins with the rest
+    this.pulse = calm ? this.pulse + dt : 0;
+    const u = (this.pulse / G.s) % 1, one = Math.exp(-(((u - G.beat[0]) / G.soft) ** 2) * 4), two = G.second * Math.exp(-(((u - G.beat[1]) / G.soft) ** 2) * 4), k = Math.max(one, two) * this.eager;
+    this.breath.alpha = lerp(G.low, G.high, k);
+    this.stone.scale.set(ONE.x + G.swell * k);
+    const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), v = r - (turn * G.s) / Q.s;
+    call.visible = calm && turn % Q.every === 0 && v > 0 && v < 1;
+    if (calm) this.host.desk.arrow.rotation = call.visible ? G.nudge.turn * Math.sin(v * TAU * G.nudge.waves) * (1 - v) ** 2 : 0;
+    if (!call.visible) return;
+    call.scale.set(lerp(Q.from, Q.to, outCubic(v)));
+    call.alpha = Q.a * (1 - v) ** 2;
   }
   private dust(dt: number): void {
     const M = L.mote;

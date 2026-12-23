@@ -51,11 +51,20 @@ const duskTex = (): Texture => bake("rl:spinDusk", 128, 8, (c) => { // not-look:
 
 /** the dark box a hopeful symbol shines in: near black inside, a thin gold edge */
 const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
-  const { w, h, r, pad, line, fill, edge } = H.box;
+  const { w, h, r, pad, line, fill, edge, rim } = H.box;
   c.beginPath();
   c.roundRect(pad, pad, w - 2 * pad, h - 2 * pad, r);
   c.fillStyle = down(c, 0, h, fill);
   c.fill();
+  // the velvet is deeper at its edges
+  c.save();
+  c.clip();
+  c.strokeStyle = `rgba(${rim.color},${rim.a})`;
+  for (let i = 1; i <= rim.n; i++) {
+    c.lineWidth = (2 * rim.far * i) / rim.n;
+    c.stroke();
+  }
+  c.restore();
   c.lineWidth = line;
   c.strokeStyle = down(c, 0, h, edge);
   c.stroke();

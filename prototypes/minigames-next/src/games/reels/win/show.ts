@@ -65,7 +65,7 @@ export class WinShow {
     this.actors = Array.from({ length: R.win.lines * R.cols.length }, () => new Actor(host));
     this.veil.tint = D.veil;
     this.veil.alpha = 0;
-    this.dark.addChild(this.veil, ...this.actors.map((a) => a.ring.back));
+    this.dark.addChild(this.veil, ...this.actors.map((a) => a.ring.back), ...this.actors.map((a) => a.burst));
     this.under.addChild(...this.actors.map((a) => a.under), ...this.lines, this.forks);
     this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
     this.over.addChild(...this.actors.map((a) => a.over), ...this.lines.map((l) => l.pulse), ...this.lines.map((l) => l.head));

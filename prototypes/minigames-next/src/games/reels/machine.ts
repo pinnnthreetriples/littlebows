@@ -3,6 +3,7 @@
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
+import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
 import { bell, clamp01, flash, lerp, mixTint, outQuad, smooth } from "../../fx/curves";
 import { fly } from "../../fx/particles";
@@ -353,6 +354,7 @@ export class Machine {
     const { stage } = this;
     stage.life.hush();
     stage.big.rest();
+    stage.tally.stop();
     stage.win.leave();
     this.fade(0, F.offS);
     for (const r of stage.reels)
@@ -369,7 +371,7 @@ export class Machine {
     return ready;
   }
   private async celebrate(show: ReelsPlay): Promise<void> {
-    const { acts, stage } = this, { counter, win } = stage, big = show.stars >= F.big, K = winLook.count, ready = this.lay(show);
+    const { acts, stage } = this, { counter, win } = stage, free = this.room(show), big = show.stars >= F.big, K = winLook.count, ready = this.lay(show);
     this.pace = B.win;
     haptic(big ? "big" : "win");
     await acts.wait(big ? ready + winLook.beat.big : show.stars ? ready : F.say);
@@ -399,7 +401,8 @@ export class Machine {
       this.cheer(1);
       await stage.big.away([...this.won]);
       await this.hold(F.bigHold);
-    } else {
+    } else if (free > 0) await this.grow(show.stars, free);
+    else {
       const s = lerp(K.least, K.full, win.share), P = winLook.pour;
       this.skip = () => {
         counter.hurry();
@@ -415,6 +418,39 @@ export class Machine {
       await this.hold(K.hold);
     }
     this.pace = B.calm;
+  }
+  /** Where the great sum of a good win may stand: the middle of the rows under the winners, or over them, that are free; 0 if none is. */
+  private room(show: ReelsPlay): number {
+    if (this.quick || show.stars < tallyLook.from || show.stars >= F.big) return 0;
+    let high: number = R.cols.length, low = -1;
+    for (const l of show.lines) for (let c = 0; c < l.n; c++) (high = Math.min(high, l.path[c])), (low = Math.max(low, l.path[c]));
+    const reel = this.stage.reels[0], last = R.cols.length - 1, under = low < last;
+    if (!under && high === 0) return 0;
+    return lerp(reel.rest(under ? low + 1 : high - 1), reel.rest(under ? last : 0), tallyLook.far);
+  }
+  /** a good win: the sum grows on the field, what the winners give falls into it, and it goes up into the counter */
+  private async grow(stars: number, y: number): Promise<void> {
+    const { stage } = this, { tally, flock, win, counter } = stage, T = tallyLook, P = winLook.pour, s = lerp(T.count[0], T.count[1], win.share);
+    this.skip = () => {
+      tally.hurry();
+      flock.rush();
+    };
+    const whole = tally.count(stars, y, s, outQuad);
+    flock.pour(Math.round(Math.min(P.most, s / P.every) * win.strength), s - P.s * P.lead, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
+    await whole;
+    haptic("big");
+    tally.land();
+    fly(stage.sparks, winLook.streak, tally.at.x, y, T.last.streaks);
+    win.coins(tally.at.x, y, T.last.coins);
+    stage.shake(T.last.jolt, 0);
+    this.blaze = Math.max(this.blaze, winLook.lamps.all);
+    await this.hold(T.stand);
+    await tally.fly();
+    counter.set(stars);
+    haptic("land");
+    this.pay(stars, R.arch.counter);
+    this.cheer(win.strength);
+    if (!this.again) await this.hold(T.hold);
   }
   /** the sum, or the prize, stands in the counter: its last blow, coins, all the lamps */
   private cheer(k: number): void {
@@ -531,6 +567,7 @@ export class Machine {
     s.step(dt);
     this.hush();
     s.flock.step(dt);
+    s.tally.step(dt);
     s.big.step(dt);
     s.gears.step(dt);
     for (const b of s.birds) b.step(dt);
