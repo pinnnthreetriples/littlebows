@@ -440,7 +440,8 @@ export class Desk extends Container {
   }
   /** the lamps under the emerald: one a spin of the row, they go out one by one */
   row(total: number, lit: number): void {
-    const P = D.lamps, rows = total > P.row ? 2 : 1, line = Math.ceil(total / rows);
+    // under way the count stands in the stone: the lamps are only a chain that goes out
+    const P = D.lamps, rows = total > P.row ? 2 : 1, line = Math.ceil(total / rows), light = lit < total ? P.going : 1;
     this.lamps.forEach((l, i) => {
       l.box.visible = i < total;
       if (i >= total) return;
@@ -450,7 +451,7 @@ export class Desk extends Container {
       if (!on && l.lit) {
         this.acts.to(l.on, { alpha: 0, duration: P.offS, overwrite: true });
         this.acts.fromTo(l.box.scale, { x: k * P.one, y: k * P.one }, { x: k, y: k, duration: P.popS, overwrite: true });
-      } else this.acts.to(l.on, { alpha: on ? 1 : 0, duration: 0, overwrite: true });
+      } else this.acts.to(l.on, { alpha: on ? light : 0, duration: on && l.lit ? P.offS : 0, overwrite: true });
       l.lit = on;
     });
   }

@@ -196,7 +196,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     teeth: 30,
     flash: { x: 1000, y: 440, k: 4.6, tint: 0x9e6d2b, press: 0.75, pressS: 0.5 },
     plate: { x: 1000, y: 749 },
-    lamps: { n: 10, row: 5, dx: 46, dy: 44, one: 1.5, size: 34, glow: 0.62, offS: 0.3, popS: 0.35, rim: "#8a4a12", off: "#7a4a18", on: ["#fff6d0", "#ffd45c", "#f0a01e"] },
+    lamps: { n: 10, row: 5, dx: 46, dy: 44, one: 1.5, size: 34, glow: 0.62, /** how bright while the row runs */ going: 0.6, offS: 0.3, popS: 0.35, rim: "#8a4a12", off: "#7a4a18", on: ["#fff6d0", "#ffd45c", "#f0a01e"] },
     /** picture, sign, the sign's shift, the lamp that says it is on, place, the touch zone (x, y to x, y) */
     buttons: {
       minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, k: 0.86, x: 143, y: 695, zone: [0, 574, 300, 857] },
