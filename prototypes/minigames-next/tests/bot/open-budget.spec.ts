@@ -277,6 +277,8 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await tapLabel(page, "gem");
     await expect.poll(async () => (await reels(page))!.sale, { timeout: 60_000 }).toBe(true);
     await page.waitForTimeout(5000);
+    // on a slow machine the curtain and the chests take longer than that
+    await expect.poll(async () => (await reels(page))!.answers, { timeout: 60_000, message: "the discount's buttons answer" }).toBe(true);
     await markAtOpening(page, 1, "", "reels.bought");
     await tapLabel(page, "all");
     await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
