@@ -14,6 +14,7 @@ import { LATER_SHEETS } from "../design/art";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
+import { topLook } from "../design/parts/reelsTop";
 import { dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
@@ -201,7 +202,7 @@ class Reels implements Scene {
     const { x, y, h } = this.fit(l), { root } = this.machine.stage, BK = playLook.back;
     root.position.set(x, y);
     root.scale.set(this.s);
-    this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s);
+    this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s, l.width / this.s);
     // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
     const { from, to } = this.machine.stage.solid, y0 = y + from * this.s, y1 = y + to * this.s;
     this.ground.forEach((g, i) => {
@@ -213,7 +214,7 @@ class Reels implements Scene {
         g.setSize(Math.max(0, x), y1 - y0);
       }
     });
-    this.arrow.position.set(l.rtl ? l.width - l.margin - BK.edge : l.margin + BK.edge, y + homeLook.comp.topInset + homeLook.starsChip.h / 2);
+    this.arrow.position.set(l.rtl ? l.width - l.margin - BK.edge : l.margin + BK.edge, y + (l.safe.top > 0 ? topLook.back : homeLook.comp.topInset + homeLook.starsChip.h / 2));
     this.machine.stage.sale.seat((l.width - this.arrow.x - x) / this.s, (this.arrow.y - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
   }

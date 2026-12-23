@@ -278,14 +278,17 @@ export class Sale {
   }
 
   // ---- its place ----
+  /** where the sign waits, out of sight over the screen */
+  private hung = 0;
   /** where the cross stands: the other corner from the way back */
   seat(x: number, y: number): void {
     this.corner.x = x;
     this.corner.y = y;
     this.cross?.position.set(x, y);
   }
-  /** `top`: the arch's foot; `bottom`: the stage's; `foot`: what the screen has under it */
-  place(top: number, bottom: number, foot: number): void {
+  /** `top`: the arch's foot; `bottom`: the stage's; `foot`: what the screen has under it; `over`: over the arch */
+  place(top: number, bottom: number, foot: number, over: number): void {
+    this.hung = Math.min(C.sign.y - C.sign.from, -over - C.sign.clear);
     const low = bottom + foot + C.low, tall = bottom - top, f = tall / C.tallAt, k = Math.min(C.most, f * C.give + 1 - C.give);
     this.curtain.fit(top - reelsLook.paper.above, low);
     this.reveal.place(top, bottom);
@@ -348,7 +351,7 @@ export class Sale {
     this.got.fill(false);
     this.write(percent);
     this.dim(false, 0);
-    this.sign.position.set(C.sign.x, C.sign.y - C.sign.from);
+    this.sign.position.set(C.sign.x, this.hung);
     this.sign.rotation = 0;
     this.swung = -1;
     this.page(false);
@@ -689,7 +692,7 @@ export class Sale {
     this.h.arch(false);
     burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
     const away = this.draw(0, V.awayS, ease.inOut);
-    await acts.end(acts.to(this.sign, { y: C.sign.y - C.sign.from, duration: C.sign.upS, ease: ease.in, overwrite: true }));
+    await acts.end(acts.to(this.sign, { y: this.hung, duration: C.sign.upS, ease: ease.in, overwrite: true }));
     this.crown.visible = this.crownLights.visible = false;
     acts.to([this.only.scale, this.wheel], { duration: 0, overwrite: true });
     this.sign.rotation = 0;
