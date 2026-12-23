@@ -1,16 +1,23 @@
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.types import User
 from aiohttp.test_utils import TestClient, TestServer
+from alembic import command
+from alembic.config import Config
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.fsm_storage import DbStorage
+from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.db.models.shop import User as Account
+from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.main import build_dispatcher
+from shop_bot.services.seed import seed
 from shop_bot.webapp.server import build_app
 from shop_bot.webchat import files, setup
 from shop_bot.webchat.bot import WebBot, WebSession
@@ -93,3 +100,18 @@ async def site(
     app = build_app(site_config, sessionmaker, bot, None, site_dp)
     async with TestClient(TestServer(app)) as client:
         yield client
+
+
+@pytest.fixture
+async def migrated(tmp_path: Path) -> AsyncIterator[async_sessionmaker]:
+    """The database as production has it: built by the migrations, foreign keys enforced."""
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'bot.db').as_posix()}"
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("sqlalchemy.url", url)
+    await asyncio.to_thread(command.upgrade, config, "head")
+    engine = make_engine(url)
+    maker = make_sessionmaker(engine)
+    async with maker() as session:
+        await seed(session)
+    yield maker
+    await engine.dispose()
