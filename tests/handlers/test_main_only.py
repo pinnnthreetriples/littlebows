@@ -28,7 +28,7 @@ PAYMENT = "Способы оплаты меняет только главный 
 BACKUP = "Резервную копию скачивает только главный админ."
 PRESSES = [
     (adm("payouts"), PAYOUTS),
-    *((adm("payouts", action, PAYOUT), PAYOUTS) for action in ("sent", "reject", "ban")),
+    *((adm("payouts", action, PAYOUT), PAYOUTS) for action in ("sent", "reject", "ban", "banok")),
     (adm("backup"), BACKUP),
     (adm("backup", "make"), BACKUP),
     *(
