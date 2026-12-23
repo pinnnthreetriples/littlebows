@@ -10,7 +10,7 @@ import { bell, clamp01, inCubic, lerp, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import type { Glyph } from "./counter";
 import { away, jolt, leave, type Oval, oval, type Runner, run, runner, setOff, shove, shut, within } from "./gearRun";
-import { Blows, drawIn, throwCoins, throwLights, throwScrews } from "./gears/blow";
+import { Blows, drawIn, throwLights, throwScrews } from "./gears/blow";
 import { Cog } from "./gears/cog";
 import { Hall } from "./gears/hall";
 import { Hand } from "./gears/hand";
@@ -49,6 +49,12 @@ export class Catch {
   private readonly blows = new Blows();
   /** how big the gears are on this field */
   private size = 1;
+  /** the last second: they come nearer */
+  private get near(): number {
+    return this.size * (1 + H.near * this.hot);
+  }
+  /** how near the end it is, 0..1 */
+  private hot = 0;
   /** the light the emerald draws in before it bursts */
   private readonly gem = [spr("rl_glow"), spr("rl_vd_burst")] as const;
   private ring!: ClockRing;
@@ -175,6 +181,7 @@ export class Catch {
     this.shuffle();
     this.phase = "start";
     this.t = this.caught = this.beats = this.charge = this.punch = this.eye = 0;
+    this.hot = 0;
     this.said = this.thrown = this.hasty = false;
     this.late = L.hand.late;
     this.lit = C.clockK;
@@ -224,7 +231,7 @@ export class Catch {
       if (o.where !== "out" || !within(o.run)) continue;
       // one at the glass is as wide as it is seen
       const d = Math.hypot(o.run.x - p.x, o.run.y - p.y);
-      if (d < near && d < Math.max(G.touch, (o.run.k * o.cog.own * G.d) / 2)) [best, near] = [o, d];
+      if (d < near && d < Math.max(G.touch, (o.run.k * o.cog.own * this.near * G.d) / 2)) [best, near] = [o, d];
     }
     if (best) this.take(best);
     else this.miss(p.x, p.y);
@@ -257,7 +264,7 @@ export class Catch {
     o.nth = ++this.caught;
     o.sx = o.run.x;
     o.sy = o.run.y;
-    o.sk = Math.max(o.run.k, F.from);
+    o.sk = Math.max(o.run.k, F.from) * (this.near / this.size);
     o.t = 0;
     this.hand.hide();
     this.pop(o);
@@ -444,7 +451,7 @@ export class Catch {
     star.rotation += dt * S.gem.turn * u;
   }
   private play(dt: number): void {
-    const { t } = this, left = clamp01(1 - t / C.time), hot = smooth(H.at, C.time, t), lit = Math.ceil(C.clockK * left);
+    const { t } = this, left = clamp01(1 - t / C.time), hot = (this.hot = smooth(H.at, C.time, t)), lit = Math.ceil(C.clockK * left);
     if (lit !== this.lit) this.h.lamps((this.lit = lit));
     this.hall.step(dt, L.hall.inS, 0, L.hall.rays.a + L.hall.rays.hot * hot);
     this.hall.dust(dt, this.eyeY, hot);
@@ -528,7 +535,7 @@ export class Catch {
     else this.loosely(o, dt);
   }
   private loosely(o: Gear, dt: number): void {
-    const { cog, run: r } = o, lap = r.lap, quick = r.leg === "glide" ? 0 : G.rush, was = r.open;
+    const { cog, run: r } = o, tail = r.leg === "flee" ? F.fleeTail : 1, lap = r.lap, quick = r.leg === "glide" ? 0 : G.rush, was = r.open;
     run(r, dt, this.way);
     // it snaps shut at the glass
     if (!r.lap && shut(r, was)) throwLights(this.h.sparks, r.x, r.y, F.snap);
@@ -538,7 +545,7 @@ export class Catch {
     }
     // out of the depth again: behind all the others
     if (r.lap !== lap) this.field.addChildAt(cog.box, 0);
-    cog.pose(r.x, r.y, r.k * cog.own * this.size, r.near, r.vx, r.vy, r.whirl + quick, r.age, dt, r.open, r.leg === "glide" && !this.caught && this.phase === "go");
+    cog.pose(r.x, r.y, r.k * cog.own * this.near, r.near, r.vx * tail, r.vy * tail, r.whirl + quick, r.age, dt, r.open, r.leg === "glide" && !this.caught && this.phase === "go");
     cog.fade(r.alpha);
   }
   /** its stone flies to its place in the dial and locks there; the last of all eight goes right to where the sum is to stand */
@@ -590,7 +597,6 @@ export class Catch {
     h.punch();
     this.blows.hit(C.fly.x, C.fly.y, F.flash * k, F.flash * k * 2);
     throwLights(h.sparks, C.fly.x, C.fly.y, F.streaks * k);
-    throwCoins(h.coins, C.fly.x, C.fly.y, F.coins, F.k);
     h.blaze(k);
     haptic("tick");
   }
