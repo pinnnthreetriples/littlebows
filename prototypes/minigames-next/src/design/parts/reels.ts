@@ -36,6 +36,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_t0: [1040, 321], rl_bw_t1: [1040, 350], rl_bw_t2: [1040, 367], rl_bw_plate: [1060, 565], rl_bw_crown: [330, 309], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100], rl_bw_n0: [100, 100], rl_bw_n1: [100, 100],
+  rl_ct_gear0: [250, 250], rl_ct_gear1: [250, 250], rl_ct_ring: [1010, 1010], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -200,23 +201,9 @@ export const reelsLook = {
   win: {
     lines: 3, dusk: 0x22093f, duskS: 0.3,
   },
-  /** «Лови шестерёнки»: eight gears jump out of the machine, three seconds to tap them; each makes a prize of the next spin more likely */
-  catch: {
-    n: 8, percent: 5, ready: 1, time: 3, every: 0.2, k: 0.93, touch: 150, clockK: 12, veilA: 0.66, inS: 0.25,
-    topGap: 150, footGap: 140, over: 60, jitter: 25,
-    jump: { side: 160, from: 0.5, growS: 0.3, growOver: 2.4 }, spin: 1.6, spinFast: 14,
-    /** how the loose gears run (units a second): how near an edge they turn, how far outside they start, how much their pace differs */
-    run: {
-      wall: 105, out: 130, vary: 0.15, rim: 130,
-      hop: { v: 430, g: 3400, high: [380, 700] }, roll: { v: 760, hop: 34, w: 9 }, wave: { v: 520, h: 190, w: 5.2, k: 14 },
-      dart: { first: 260, far: [400, 600], every: [0.5, 0.75], k: 6.5, climb: 340 },
-    },
-    fly: { x: 585, y: 262, popS: 0.07, pop: 1.25, s: 0.33, end: 0.32 }, fall: { hopS: 0.16, hop: 50, g: 5200, vx: 130 },
-    halo: { k: 3.4, tint: 0xffa52c, low: 0.5, amp: 0.25, w: 9 }, hub: { r: 30, rim: "#5a2508", glass: "#c4142e", glassR: 25, shine: "rgba(255,176,176,.9)", at: -8, shineR: 9 },
-    plus: { edge: 130, up: 60, rise: 130, s: 0.6, fade: 0.2 }, sparks: { n: 9, size: 0.8, v: 330 }, arrive: { n: 6, size: 0.7, v: 220 }, arriveW: 260, all: { n: 30, size: 0.9, v: 420 },
-    plates: { intro: [1060, 236, "ruby"], chance: [1060, 236, "ruby"], all: [1060, 236, "green"], none: [900, 150, "ruby"] }, line1: -30, line2: 52, pad: 110, digit: 0.62, step: 58, gap: 20,
-    popS: 0.35, popFrom: 0.4, outS: 0.15, sayAt: { some: 0.45, none: 0.2 }, stay: { all: 1.9, some: 1.7, none: 1 }, awayS: 0.25,
-  },
+  /** «Лови шестерёнки»: eight gears jump out of the machine, three seconds to tap them; each makes a prize of the next spin more likely (how it
+   *  looks: design/parts/reelsGears.ts). `fly`: the counter, where a caught one goes */
+  catch: { n: 8, percent: 5, ready: 1.3, time: 3, clockK: 12, over: 60, fly: { x: 585, y: 270 } },
   /** sparks: the glow thrown about (units a second), the coins of a big win */
   spark: { art: "rl_glow", unit: 128, sizeMin: 0.6, sizeMax: 1.3, lifeMin: 0.4, lifeMax: 0.8, g: 160, lift: 0.6, fade: 3, drag: 1.6 },
   coins: { n: 46, k: 114, sizeMin: 0.5, sizeMax: 1.25, side: 60, vxMin: 80, vxMax: 560, vyMin: 1500, vyMax: 2500, g: 2100, flipMin: 9, flipMax: 16, life: 2.6, up: 330, fade: 4 },

@@ -140,12 +140,15 @@ export class Stage {
     this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
+this.gears = new Catch({
+      sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y),
+      turn: (by) => void (this.wind.gear += by), gem: () => this.desk.go(), cells: () => this.reels.flatMap((r) => r.cells),
+    });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
     this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, birds: this.spare, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     lights.addChildAt(this.life.air, 0);
-    lights.addChild(this.sale.crownLights, this.spin.air, this.big.over, this.flock.tails, this.sparks, this.life.shine);
+    lights.addChild(this.sale.crownLights, this.spin.air, this.big.over, this.gears.over, this.flock.tails, this.sparks, this.life.shine);
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, this.big.near, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);

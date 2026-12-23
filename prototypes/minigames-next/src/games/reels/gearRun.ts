@@ -1,69 +1,79 @@
-// How a loose gear runs about the reels: four gaits. A frame only moves numbers: nothing is made, and the walls always turn it back.
+// How a loose gear flies: the emerald throws it to a place of its own, then it springs off the console again and again, each in its gait.
+// Two of them push each other away before they meet. A frame only moves numbers: nothing is made, and the walls always turn it back.
 import { reelsLook } from "../../design/parts/reels";
+import { gearsLook } from "../../design/parts/reelsGears";
+import { clamp01 } from "../../fx/curves";
 
-const R = reelsLook.catch.run, W = reelsLook.stage.w;
-const TURN = 2 * Math.PI;
-/** hop: bounds off the console like a ball; roll: races along its row; wave: soars up and down; dart: sits still for a blink, then darts away */
-export type Gait = "hop" | "roll" | "wave" | "dart";
-export const GAITS: readonly Gait[] = ["hop", "roll", "wave", "dart"];
-export interface Runner { gait: Gait; x: number; y: number; vx: number; vy: number; /** the row of a roll or a wave */ row: number; /** its own clock: a wave's phase, the time to the next dart */ beat: number; goX: number; goY: number }
-
-export const runner = (): Runner => ({ gait: "hop", x: 0, y: 0, vx: 0, vy: 0, row: 0, beat: 0, goX: 0, goY: 0 });
-const between = (a: number, b: number): number => a + (b - a) * Math.random();
-
-/** Sets it off from outside the screen: `side` -1 left, 1 right; `y`: how high; `top` and `low`: the field. */
-export function setOff(o: Runner, gait: Gait, side: number, y: number, top: number, low: number): void {
-  const pace = between(1 - R.vary, 1 + R.vary);
-  o.gait = gait;
-  o.x = side < 0 ? -R.out : W + R.out;
-  o.y = o.row = Math.max(top + R.wall, Math.min(low - R.wall, y));
-  o.vy = 0;
-  o.vx = -side * pace * (gait === "hop" ? R.hop.v : gait === "roll" ? R.roll.v : R.wave.v);
-  o.beat = gait === "wave" ? Math.random() * TURN : 0;
-  if (gait === "wave") o.row = Math.max(top + R.wall + R.wave.h, Math.min(low - R.wall - R.wave.h, o.y));
-  if (gait === "hop") o.y = Math.max(o.y, low - R.wall - R.hop.high[1]);       // no higher than it can bounce
-  if (gait === "dart") aim(o, W / 2 + side * R.dart.first, o.y);
+const R = gearsLook.run, W = reelsLook.stage.w;
+/** lob: high and slow; toss: quicker; skip: low bounds across the field; float: hangs as if it weighed nothing */
+export type Gait = "lob" | "toss" | "skip" | "float";
+export const GAITS: readonly Gait[] = ["lob", "toss", "skip", "float"];
+export interface Runner {
+  gait: Gait; x: number; y: number; vx: number; vy: number;
+  /** its own quickness; s since it was thrown; it has just sprung off the ground */
+  pace: number; age: number; sprang: boolean;
 }
-function aim(o: Runner, x: number, y: number): void {
-  o.goX = x;
-  o.goY = y;
-  o.beat = between(R.dart.every[0], R.dart.every[1]);
+
+export const runner = (): Runner => ({ gait: "lob", x: 0, y: 0, vx: 0, vy: 0, pace: 1, age: 0, sprang: false });
+const between = (a: number, b: number): number => a + (b - a) * Math.random();
+const within = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+
+/** Throws it out of the console's middle: `side` -1 to 1, how far to that side it goes; `y`: how high it rises; `top` and `low`: the field. */
+export function setOff(o: Runner, gait: Gait, side: number, y: number, top: number, low: number): void {
+  const G = R[gait], ground = low - R.wall, up = within(y, Math.max(top + R.wall, ground - R.rise), ground - G.high[0]);
+  o.gait = gait;
+  o.pace = between(1 - R.vary, 1 + R.vary);
+  o.age = 0;
+  o.sprang = false;
+  o.x = W / 2;
+  o.y = ground;
+  o.vy = -Math.sqrt(2 * G.g * (ground - up));
+  o.vx = within((side * (W / 2 - R.wall) * G.g) / -o.vy, -R.most, R.most);
 }
 
 /** One frame. */
 export function run(o: Runner, dt: number, top: number, low: number): void {
-  const left = R.wall, right = W - R.wall, roof = top + R.wall, floor = low - R.wall;
-  if (o.gait === "dart") {
-    o.beat -= dt;
-    if (o.beat <= 0) {
-      // far enough to be seen going, towards the other half
-      const way = o.x < W / 2 ? 1 : -1;
-      aim(o, Math.max(left, Math.min(right, o.x + way * between(R.dart.far[0], R.dart.far[1]))), between(Math.max(roof, o.y - R.dart.climb), Math.min(floor, o.y + R.dart.climb)));
-    }
-    const k = 1 - Math.exp(-R.dart.k * dt), x = o.x + (o.goX - o.x) * k;
-    o.vx = dt > 0 ? (x - o.x) / dt : 0;
-    o.x = x;
-    o.y += (o.goY - o.y) * k;
-    return;
-  }
+  const G = R[o.gait], left = R.wall, right = W - R.wall, roof = top + R.wall, ground = low - R.wall, cruise = (o.vx < 0 ? -1 : 1) * G.v * o.pace;
+  o.age += dt;
+  o.sprang = false;
+  o.vy += G.g * dt;
+  // the first throw keeps its own speed, then it comes to its gait's
+  if (o.age > R.young) o.vx += (cruise - o.vx) * Math.min(1, R.settle * dt);
+  o.vx = within(o.vx, -R.most, R.most);
   o.x += o.vx * dt;
-  if ((o.x < left && o.vx < 0) || (o.x > right && o.vx > 0)) {
-    o.x = o.vx < 0 ? left : right;
-    o.vx = -o.vx;
+  o.y += o.vy * dt;
+  if ((o.x < left && o.vx < 0) || (o.x > right && o.vx > 0)) o.vx = -o.vx * R.turnBack;
+  o.x = within(o.x, left, right);
+  if (o.y < roof) {
+    o.y = roof;
+    o.vy = Math.abs(o.vy) * R.roofK;
   }
-  if (o.gait === "hop") {
-    o.vy += R.hop.g * dt;
-    o.y += o.vy * dt;
-    if (o.y > floor) {
-      o.y = floor;
-      o.vy = -Math.sqrt(2 * R.hop.g * Math.min(floor - roof, between(R.hop.high[0], R.hop.high[1])));
+  if (o.y < ground) return;
+  o.y = ground;
+  o.sprang = true;
+  o.vy = -Math.sqrt(2 * G.g * Math.min(ground - roof, between(G.high[0], G.high[1])));
+}
+
+/** The loose ones keep out of each other's way: the nearer, the harder they push. `loose`: does it still fly. */
+export function keepApart(all: readonly Runner[], loose: readonly boolean[], dt: number): void {
+  for (let i = 0; i < all.length; i++) {
+    if (!loose[i]) continue;
+    for (let j = i + 1; j < all.length; j++) {
+      if (!loose[j]) continue;
+      const a = all[i], b = all[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      if (d >= R.apart) continue;
+      // they all come out of one place: a young one is let through
+      const k = clamp01(Math.min(a.age, b.age) / R.young), nx = d > 1 ? dx / d : 1, ny = d > 1 ? dy / d : 0, push = R.push * k * (1 - d / R.apart) * dt;
+      a.vx -= nx * push;
+      b.vx += nx * push;
+      a.vy -= ny * push * 0.5;
+      b.vy += ny * push * 0.5;
+      if (d >= R.core) continue;
+      const off = ((R.core - d) / 2) * k * Math.min(1, R.coreK * dt);
+      a.x -= nx * off;
+      b.x += nx * off;
+      a.y -= ny * off;
+      b.y += ny * off;
     }
-  } else if (o.gait === "roll") {
-    o.beat += dt;
-    o.y = o.row - R.roll.hop * Math.abs(Math.sin(o.beat * R.roll.w));
-  } else {
-    o.beat += dt * R.wave.w;
-    const to = o.row + R.wave.h * Math.sin(o.beat);
-    o.y += (to - o.y) * (1 - Math.exp(-R.wave.k * dt));
   }
 }

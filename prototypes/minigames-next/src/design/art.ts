@@ -16,6 +16,8 @@ const DRUMS = { sheet: "drums" };
 const STAGED = { sheet: "sale" };
 /** the rare video of «Барабаны»: its film, window, clapper and key on a sheet of their own */
 const FILMED = { sheet: "film" };
+/** «Лови шестерёнки» and «Завод»: the jewelled gears, the clock's ring, the signs, the glove */
+const GEARS = { sheet: "gears" };
 /** the big win of «Барабаны»: its titles, numbers, plate, coin and light on a sheet of their own */
 const GRAND = { sheet: "grand" };
 
@@ -344,6 +346,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_bw_c0: a("rl_bw_c0.png", "reels", 46, GRAND), rl_bw_c1: a("rl_bw_c1.png", "reels", 46, GRAND), rl_bw_c2: a("rl_bw_c2.png", "reels", 46, GRAND), rl_bw_c3: a("rl_bw_c3.png", "reels", 46, GRAND), rl_bw_c4: a("rl_bw_c4.png", "reels", 46, GRAND), rl_bw_c5: a("rl_bw_c5.png", "reels", 46, GRAND), rl_bw_c6: a("rl_bw_c6.png", "reels", 46, GRAND), rl_bw_c7: a("rl_bw_c7.png", "reels", 46, GRAND),
   rl_bw_n0: a("rl_bw_n0.png", "reels", 40, GRAND), rl_bw_n1: a("rl_bw_n1.png", "reels", 40, GRAND), rl_bw_plate: a("rl_bw_plate.png", "reels", 320, GRAND), rl_bw_crown: a("pp_crown.png", "reels", 96, GRAND),
   rl_bw_rays: a("rl_bw_rays.png", "reels", 180, GRAND), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, GRAND),
+  // «Лови шестерёнки» (games/reels/gears/): the two gears, the ring the fuse burns round, the signs beside the big win's numbers
+  rl_ct_gear0: a("rl_ct_gear0.png", "reels", 92, GEARS), rl_ct_gear1: a("rl_ct_gear1.png", "reels", 92, GEARS), rl_ct_ring: a("rl_ct_ring.png", "reels", 250, GEARS),
+  rl_ct_plus: a("rl_ct_plus.png", "reels", 76, GEARS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS),
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 

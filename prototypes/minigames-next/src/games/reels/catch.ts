@@ -1,49 +1,66 @@
-// «Лови шестерёнки»: after a spin eight gears jump out of the machine and run about for three seconds (gearRun.ts); a caught one flies into the
-// counter. The lamps are the clock. Built once, ahead: nothing is made while they are out.
-import { Container, type Sprite, Texture } from "pixi.js";
+// «Лови шестерёнки»: after a spin the emerald draws in light and bursts, eight jewelled gears are thrown out of it and fly about for three
+// seconds (gearRun.ts); a caught one bursts and its light flies into the counter. A fuse on a great ring and the lamps are the clock, the last
+// second is quicker and hotter; then the sum stands in light and goes into the emerald. All of it is built ahead (gears/).
+import { Container, type FederatedPointerEvent, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
-import { ONE, reelsLook, type Tone } from "../../design/parts/reels";
-import { ease } from "../../design/tokens";
-import { clamp01, lerp, outBack, outQuad } from "../../fx/curves";
-import type { Emitter } from "../../fx/particles";
+import { reelsLook } from "../../design/parts/reels";
+import { gearsLook } from "../../design/parts/reelsGears";
+import { bell, clamp01, inCubic, lerp, outBack, outQuad, smooth } from "../../fx/curves";
+import { type Emitter, fly } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
-import type { Acts } from "./acts";
 import type { Glyph } from "./counter";
-import { Digits } from "./digits";
-import { GAITS, type Runner, run, runner, setOff } from "./gearRun";
-import { bake, burst, middle, pill, round, spr, word } from "./parts";
+import { GAITS, keepApart, type Runner, run, runner, setOff } from "./gearRun";
+import { Blows, drawIn, throwBits, throwCoins, throwLights } from "./gears/blow";
+import { Cog } from "./gears/cog";
+import { Last } from "./gears/last";
+import { Plate, Wave, type Waved } from "./gears/plate";
+import { ClockRing } from "./gears/ring";
+import { Scores } from "./gears/score";
+import { bake, middle, spr, word } from "./parts";
 
-const C = reelsLook.catch, W = reelsLook.stage.w, SIGNS = reelsLook.digit.signs, TEN = 10, ROWS = 4;
-type Plate = keyof typeof C.plates;
-type Phase = "off" | "ready" | "go" | "end";
-/** a gear: in the machine, out, caught and on its way to the counter, fallen */
-type Where = "in" | "out" | "caught" | "fallen" | "gone";
-interface Gear { box: Container; pic: Sprite; halo: Sprite; run: Runner; sx: number; sy: number; at: number; t: number; where: Where; way: number; nth: number }
+const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.plate, H = L.hot, W = reelsLook.stage.w, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
+type Phase = "off" | "start" | "go" | "end";
+/** a gear: in the machine, out, caught, its light on the way to the counter, fallen */
+type Where = "in" | "out" | "caught" | "comet" | "fallen" | "gone";
+interface Gear { cog: Cog; streak: Sprite; head: Sprite; run: Runner; sx: number; sy: number; at: number; t: number; where: Where; way: number; nth: number; owed: number }
 
-const hubTex = (): Texture => {
-  const H = C.hub, r = H.r;
-  return bake("rl:gearHub", 2 * r, 2 * r, (c) => {
-    round(c, r, r, r, H.rim);
-    round(c, r, r, H.glassR, H.glass);
-    round(c, r + H.at, r + H.at, H.shineR, H.shine);
-  });
-};
+const amber = (): Texture => bake("rl:ctEdge", 160, 160, (c) => { // not-look: a small picture to be stretched
+  const E = H.edge, g = c.createRadialGradient(80, 80, 80 * E.from, 80, 80, 80 * E.to); // not-look: its middle
+  for (const [o, color] of E.stops) g.addColorStop(o, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 160, 160); // not-look: all of it
+}, 1); // not-look: a unit left off the picture's clear edge
 
-export interface CatchHost { acts: Acts; sparks: Emitter; say: (g: readonly Glyph[]) => void; lamps: (pairs: number | null) => void; shake: (y: number, s: number) => void }
+export interface CatchHost {
+  sparks: Emitter; coins: Emitter; say: (g: readonly Glyph[]) => void; punch: () => void;
+  /** the lamps as a clock; how much they blaze */
+  lamps: (pairs: number | null) => void; blaze: (k: number) => void;
+  shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void;
+  /** the console's gear ring turns by itself; the emerald flashes */
+  turn: (by: number) => void; gem: () => void;
+  cells: () => readonly Waved[];
+}
 
 export class Catch {
-  /** the dark over the reels, under the arch */
-  readonly veil: Sprite = middle(Texture.WHITE);
+  /** the dark over the reels and the ring, under the arch */
+  readonly veil = new Container({ label: "catchVeil" });
   readonly root = new Container({ label: "catch" });
-  /** their lights, added to the picture: all under all the gears, so the two are two draw calls */
-  private readonly halos = new Container({ label: "halos" });
+  /** what shines over the gears: for the layer of all the lights */
+  readonly over = new Container({ label: "catchOver" });
+  private readonly night = middle(Texture.WHITE);
+  private readonly edge = middle(amber());
+  private readonly glows = new Container({ label: "catchGlows" });
   private readonly field = new Container({ label: "gears" });
+  private readonly gleams = new Container({ label: "catchGleams" });
+  private readonly blows = new Blows();
+  private readonly wave = new Wave();
+  private ring!: ClockRing;
+  private scores!: Scores;
+  private intro!: Plate;
+  private readonly last: Last;
   private readonly gears: Gear[] = [];
-  private readonly plus: { w: Container; t: number; x: number; y: number }[] = [];
-  private readonly plates = {} as Record<Plate, Container>;
-  private readonly num = new Digits("rl_dw", ROWS);
-  /** which gait and which row a gear gets: shuffled for every game */
-  private readonly order: number[] = Array.from({ length: C.n }, (_, i) => i);
+  private readonly runs: Runner[] = [];
+  private readonly loose: boolean[] = [];
   private phase: Phase = "off";
   private t = 0;
   private lit = 0;
@@ -51,68 +68,73 @@ export class Catch {
   private top = 0;
   private low = 0;
   private bottom = 0;
+  private gemY = 0;
+  private charge = 0;
+  private said = false;
+  private slammed = false;
+  /** how near the eye is, the punch of a blow */
+  private eye = 0;
+  private punch = 0;
   private done: ((n: number) => void) | null = null;
   constructor(private readonly h: CatchHost) {
-    this.veil.anchor.set(0);
-    this.veil.tint = reelsLook.win.dusk;
-    this.veil.eventMode = "static";
-    this.root.visible = this.veil.visible = false;
-    this.root.addChild(this.halos, this.field);
-    this.halos.eventMode = "none";
+    this.night.anchor.set(0);
+    this.night.tint = L.colors.night;
+    this.night.eventMode = "static";
+    this.edge.anchor.set(0);
+    this.edge.blendMode = "add";
+    this.last = new Last({ sparks: h.sparks, coins: h.coins, blows: this.blows, shake: h.shake, lamps: h.blaze, wave: (x, y, k) => this.wave.hit(h.cells(), x, y, k), gem: () => this.taken() });
+    this.veil.addChild(this.night);
+    this.glows.eventMode = this.over.eventMode = this.last.body.eventMode = "none";
+    this.glows.addChild(this.last.rays);
+    this.root.addChild(this.glows, this.field);
+    this.over.addChild(this.gleams, this.last.shine, this.edge, this.blows);
+    // the finger takes the nearest gear, wherever in the field it falls
+    this.field.eventMode = "static";
+    this.field.interactiveChildren = false;
+    this.field.hitArea = { contains: (x, y) => x >= 0 && x <= W && y >= this.top && y <= this.low };
+    this.field.on("pointerdown", (e) => this.touch(e));
+    this.root.visible = this.veil.visible = this.over.visible = false;
   }
   get on(): boolean {
     return this.phase !== "off";
   }
   /** its pictures and words, made ahead one a step */
   steps(): (() => void)[] {
-    const plate = (k: Plate, first: string, second?: string) => () => {
-      const [w, tall, tone] = C.plates[k] as readonly [number, number, Tone], c = new Container({ label: k }), a = word(first, "big", w - C.pad);
-      c.addChild(pill(w, tall, tone), a);
-      c.visible = false;
-      this.plates[k] = c;
-      this.root.addChild(c);
-      if (!second) return;
-      const b = word(second, "head", w - C.pad);
-      a.y = C.line1;
-      b.y = C.line2;
-      c.addChild(b);
-      if (k !== "chance") return;
-      const num = 3 * C.step, all = a.wide + C.gap + num, fit = Math.min(1, (w - C.pad) / all);
-      a.scale.set(fit);
-      a.x = (-all / 2 + a.wide / 2) * fit;
-      this.num.position.set((all / 2 - num / 2) * fit, C.line1);
-      this.num.scale.set(fit);
-      c.addChild(this.num);
-    };
     return [
-      () => void hubTex(),
-      ...Array.from({ length: C.n }, (_, i) => () => this.gear(i)),
-      plate("intro", words.catchTitle, words.catchRule), plate("chance", words.catchChance, words.catchNext), plate("all", words.catchAll, words.catchSure), plate("none", words.catchNone),
       () => {
-        for (let i = 0; i < C.n; i++) {
-          const w = word(words.catchPlus, "big");
-          w.visible = false;
-          this.plus.push({ w, t: C.plus.s, x: 0, y: 0 });
-          this.root.addChild(w);
-        }
-        this.seat();
+        this.ring = new ClockRing(this.h.sparks);
+        this.veil.addChild(this.ring.body);
+        this.glows.addChildAt(this.ring.lights, 0);
       },
+      ...Array.from({ length: C.n }, (_, i) => () => this.gear(i)),
+      () => {
+        this.scores = new Scores(C.n, C.percent);
+        this.scores.eventMode = "none";
+        this.root.addChild(this.scores, this.last.body);
+      },
+      () => {
+        const c = (this.intro = new Plate("intro")), a = word(words.catchTitle, "big", P.w), b = word(words.catchRule, "head", P.w);
+        a.y = P.titleY;
+        b.y = P.ruleY;
+        c.addChild(a, b);
+        c.eventMode = "none";
+        this.root.addChild(c);
+      },
+      ...this.last.steps(),
+      () => this.seat(),
     ];
   }
   private gear(i: number): void {
-    const box = new Container({ label: "gear" }), halo = spr("rl_glow", 0, 0, C.halo.k), pic = spr(i % 3 === 2 ? "rl_big_c" : "rl_big_g", 0, 0, C.k);
-    halo.tint = C.halo.tint;
-    halo.blendMode = "add";
-    this.halos.addChild(halo);
-    halo.visible = false;
-    box.addChild(pic, middle(hubTex()));
-    box.visible = false;
-    box.cursor = "pointer";
-    box.hitArea = { contains: (x, y) => x * x + y * y < C.touch * C.touch };
-    const o: Gear = { box, pic, halo, run: runner(), sx: 0, sy: 0, at: i * C.every, t: 0, where: "in", way: i % 2 ? 1 : -1, nth: 0 };
-    box.on("pointerdown", () => this.take(o));
-    this.gears.push(o);
-    this.field.addChild(box);
+    const cog = new Cog(i, C.n), streak = spr("rl_fm_streak"), head = spr("rl_vd_burst"), r = runner();
+    streak.anchor.x = G.tail.ax;
+    streak.blendMode = head.blendMode = "add";
+    streak.visible = head.visible = false;
+    this.gears.push({ cog, streak, head, run: r, sx: 0, sy: 0, at: L.out[i], t: 0, where: "in", way: i % 2 ? 1 : -1, nth: 0, owed: 0 });
+    this.runs.push(r);
+    this.loose.push(false);
+    this.glows.addChild(cog.under);
+    this.field.addChild(cog.box);
+    this.gleams.addChild(cog.over, streak, head);
   }
   /** `top`: the arch's foot; `desk`: where the console begins; `end`: the stage's end */
   place(top: number, desk: number, end: number): void {
@@ -120,181 +142,303 @@ export class Catch {
     this.top = top;
     this.low = desk + C.over;
     this.bottom = end;
-    this.veil.position.set(0, top - up);
-    this.veil.setSize(W, end - top + up);
+    this.gemY = desk + GEM.y * DK;
+    this.night.position.set(0, top - up);
+    this.night.setSize(W, end - top + up);
+    this.edge.position.copyFrom(this.night.position);
+    this.edge.setSize(W, end - top + up);
     this.seat();
   }
   private seat(): void {
-    for (const c of Object.values(this.plates)) c.position.set(W / 2, (this.top + this.low) / 2);
+    const { top, low } = this, tall = low - top;
+    this.ring?.place(top + tall * L.ring.y);
+    this.last.place(top + tall * L.last.y, GEM.x * DK, this.gemY);
   }
 
   // ---- the game ----
   /** Resolves with how many were caught, once all of it has gone. */
   open(): Promise<number> {
-    const { acts } = this.h;
     this.shuffle();
-    this.phase = "ready";
-    this.t = this.caught = 0;
+    this.phase = "start";
+    this.t = this.caught = this.charge = this.punch = this.eye = 0;
+    this.said = this.slammed = false;
     this.lit = C.clockK;
-    this.root.visible = this.veil.visible = true;
-    acts.fromTo(this.veil, { alpha: 0 }, { alpha: C.veilA, duration: C.inS, overwrite: true });
-    this.pop("intro");
-    this.tell(0);
+    this.last.hide();
+    this.scores.clear();
+    this.blows.clear();
+    this.ring.hide();
+    this.root.visible = this.veil.visible = this.over.visible = true;
+    this.night.alpha = this.edge.alpha = 0;
+    this.edge.visible = false;
     this.h.lamps(C.clockK);
+    this.h.shake(S.shiver, L.night.inS);
     haptic("spinStart");
+    this.step(0);
     return new Promise((done) => (this.done = done));
   }
-  /** every gait twice, every row twice (once from each side), in an order of its own */
+  /** the places are dealt out anew: mirrored or not, the volleys mixed within themselves */
   private shuffle(): void {
-    const S = this.order;
-    for (let i = S.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1)), o = S[i];
-      S[i] = S[j];
-      S[j] = o;
-    }
-    const y0 = this.top + C.topGap, tall = this.low - C.footGap - y0;
+    const flip = Math.random() < 0.5 ? -1 : 1, ground = this.low - L.run.wall, roof = this.top + L.run.wall;
     this.gears.forEach((o, i) => {
-      const n = S[i], side = i % 2 ? 1 : -1;
-      setOff(o.run, GAITS[n % GAITS.length], side, y0 + (tall * (S[(i + 1) % C.n] % ROWS)) / (ROWS - 1) + (Math.random() - 0.5) * 2 * C.jitter, this.top, this.low);
+      const [x, high, gait] = L.lanes[i];
+      setOff(o.run, GAITS[gait], x * flip, lerp(ground, roof, high), this.top, this.low);
       o.where = "in";
-      o.t = 0;
-      o.box.visible = false;
-      o.box.alpha = 1;
+      o.t = o.owed = 0;
+      o.cog.hide();
+      o.cog.fade(1);
+      o.streak.visible = o.head.visible = false;
+      this.loose[i] = false;
     });
-  }
-  private pop(k: Plate, wait = 0): void {
-    const c = this.plates[k], A = this.h.acts;
-    A.call(wait, () => (c.visible = true));
-    A.fromTo(c, { alpha: 0 }, { alpha: 1, duration: C.outS, delay: wait, overwrite: true });
-    A.fromTo(c.scale, { x: C.popFrom, y: C.popFrom }, { ...ONE, duration: C.popS, delay: wait, ease: ease.popStrong, overwrite: true });
-  }
-  private drop(k: Plate): void {
-    const c = this.plates[k];
-    this.h.acts.to(c, { alpha: 0, duration: C.outS, overwrite: true, onComplete: () => void (c.visible = false) });
   }
   /** the promise in the counter */
   private tell(n: number): void {
     this.h.say(n === C.n ? ["1", "0", "0", "%"] : ["+", ...String(n * C.percent), "%"]);
   }
+  private touch(e: FederatedPointerEvent): void {
+    if (this.phase !== "go") return;
+    const p = this.field.toLocal(e.global);
+    let best: Gear | null = null, near: number = G.touch;
+    for (const o of this.gears) {
+      if (o.where !== "out") continue;
+      const d = Math.hypot(o.run.x - p.x, o.run.y - p.y);
+      if (d < near) [best, near] = [o, d];
+    }
+    if (best) this.take(best);
+    else throwLights(this.h.sparks, p.x, p.y, 2);
+  }
   private take(o: Gear): void {
-    if (this.phase !== "go" || o.where !== "out") return;
-    const p = this.plus[this.caught];
     o.where = "caught";
     o.nth = ++this.caught;
-    o.sx = o.box.x;
-    o.sy = o.box.y;
+    o.sx = o.run.x;
+    o.sy = o.run.y;
     o.t = 0;
-    o.box.eventMode = "none";
+    this.loose[this.gears.indexOf(o)] = false;
     haptic("land");
-    burst(this.h.sparks, o.sx, o.sy, C.sparks);
-    p.t = 0;
-    p.x = Math.max(C.plus.edge, Math.min(W - C.plus.edge, o.sx));
-    p.y = o.sy - C.plus.up;
-    if (this.caught === C.n) this.over();
   }
-  private over(): void {
-    const { acts } = this.h, n = this.caught, all = n === C.n, plate: Plate = all ? "all" : n ? "chance" : "none", wait = n ? C.sayAt.some : C.sayAt.none;
+  /** it bursts: the later a catch, the stronger */
+  private pop(o: Gear): void {
+    const { sparks, coins } = this.h, u = (o.nth - 1) / (C.n - 1), x = o.sx, y = o.sy;
+    o.where = "comet";
+    o.t = 0;
+    o.cog.hide();
+    this.blows.hit(x, y, lerp(T.flash[0], T.flash[1], u), lerp(T.hoop[0], T.hoop[1], u));
+    throwLights(sparks, x, y, lerp(T.streaks[0], T.streaks[1], u));
+    throwCoins(coins, x, y, lerp(T.coins[0], T.coins[1], u));
+    throwBits(coins, x, y, lerp(T.small[0], T.small[1], u));
+    this.wave.hit(this.h.cells(), x, y, lerp(T.wave[0], T.wave[1], u));
+    this.h.blaze(lerp(T.lamps[0], T.lamps[1], u));
+    this.scores.leap(o.nth - 1, x, y, u, this.top);
+    this.punch = Math.max(this.punch, 0.4 + u / 2); // not-look: a share of the camera's punch
+    haptic(u > 0.5 ? "big" : "win");
+    if (this.caught === C.n) this.stop();
+  }
+  /** the emerald bursts, the clockwork is out */
+  private burst(): void {
+    const { sparks, coins } = this.h, x = GEM.x * DK, y = this.gemY;
+    this.phase = "go";
+    this.t = 0;
+    this.punch = 1;
+    this.blows.hit(x, y, S.flash, S.flash * 2);
+    throwLights(sparks, x, y, S.streaks);
+    throwCoins(coins, x, y, S.coins, 1.3, S.spread); // not-look: a little stronger than out of a gear
+    throwBits(coins, x, y, S.small, 1.3, S.spread); // not-look: as above
+    this.wave.hit(this.h.cells(), x, y, 1);
+    this.h.shake(S.shake, 0.45); // not-look: as long as its hoop
+    this.h.blaze(1);
+    this.h.gem();
+    haptic("big");
+  }
+  /** the time is over, or all of them are caught */
+  private stop(): void {
+    const n = this.caught;
     this.phase = "end";
-    for (const o of this.gears) {
+    this.t = 0;
+    this.gears.forEach((o, i) => {
+      this.loose[i] = false;
       if (o.where === "in") o.where = "gone";
-      if (o.where !== "out") continue;
+      if (o.where !== "out") return;
       o.where = "fallen";
       o.t = 0;
-      o.sx = o.box.x;
-      o.sy = o.box.y;
-      o.box.eventMode = "none";
-    }
-    this.h.lamps(all ? C.clockK : 0);
-    if (plate === "chance") this.write(n * C.percent);
-    this.pop(plate, wait);
-    acts.call(wait, () => {
-      haptic(all ? "big" : n ? "win" : "error");
-      if (all) burst(this.h.sparks, W / 2, (this.top + this.low) / 2, C.all, W);
+      o.sx = o.run.x;
+      o.sy = o.run.y;
     });
-    acts.call(wait + (all ? C.stay.all : n ? C.stay.some : C.stay.none), () => {
-      this.drop(plate);
-      this.h.lamps(null);
-      acts.to(this.veil, { alpha: 0, duration: C.awayS, overwrite: true, onComplete: () => {
-        this.phase = "off";
-        this.root.visible = this.veil.visible = false;
-        this.done?.(n);
-      } });
-    });
+    this.ring.close();
+    this.h.lamps(n === C.n ? C.clockK : 0);
+    if (n) this.h.blaze(1);
+    else haptic("error");
+    this.last.open(n, C.n, C.percent);
   }
-  private write(p: number): void {
-    const N = this.num, D = reelsLook.digit, k = C.digit, two = p >= TEN;
-    N.begin();
-    N.put(TEN + SIGNS.indexOf("+"), -C.step, 0, k, k, -D.h, D.h);
-    if (two) N.put(Math.floor(p / TEN), 0, 0, k, k, -D.h, D.h);
-    N.put(p % TEN, two ? C.step : 0, 0, k, k, -D.h, D.h);
-    N.put(TEN + SIGNS.indexOf("%"), C.step * (two ? 2 : 1), 0, k, k, -D.h, D.h);
-    N.end();
+  /** the sum has gone into the emerald: it waits there for the next spin */
+  private taken(): void {
+    const M = L.last.gem, x = GEM.x * DK;
+    this.blows.hit(x, this.gemY, M.flash, M.flash * 2);
+    throwLights(this.h.sparks, x, this.gemY, M.streaks);
+    this.h.turn(M.turn);
+    this.h.gem();
+    this.h.blaze(1);
+    haptic("win");
+  }
+  private finish(): void {
+    this.phase = "off";
+    this.last.hide();
+    this.ring.hide();
+    for (const o of this.gears) o.cog.hide();
+    this.root.visible = this.veil.visible = this.edge.visible = false;
+    this.h.camera(0, 0, 0);
+    this.done?.(this.caught);
   }
 
   // ---- every frame ----
   step(dt: number): void {
+    if (this.over.visible) {
+      // the last flash and the wave outlive the game
+      this.blows.step(dt);
+      this.wave.step(dt);
+    }
     if (this.phase === "off") return;
     this.t += dt;
-    if (this.phase === "ready" && this.t >= C.ready) {
-      this.phase = "go";
-      this.t = 0;
-      this.drop("intro");
+    if (this.phase === "start") this.begin(dt);
+    else if (this.phase === "go") this.play(dt);
+    else this.close(dt);
+    if (!this.on) return;
+    for (let i = 0; i < this.gears.length; i++) this.move(this.gears[i], dt);
+    this.scores.step(dt);
+    this.lens(dt);
+  }
+  /** the night falls, light goes into the emerald, the plate slams and flies to the arch */
+  private begin(dt: number): void {
+    const { t, h } = this, y = this.top + (this.low - this.top) * P.y, from = P.hitAt - P.fallS, out = clamp01((t - P.leaveAt) / (P.backS + P.flyS)), F = T.land;
+    this.night.alpha = L.night.a * smooth(0, L.night.inS, t);
+    h.turn(-dt * S.turn * clamp01(t / C.ready));
+    this.charge += dt;
+    if (this.charge > S.charge.life / 4 && t < C.ready - S.charge.life / 2) {
+      this.charge = 0;
+      drawIn(h.sparks, GEM.x * DK, this.gemY);
     }
-    if (this.phase === "go") {
-      const lit = Math.ceil(C.clockK * Math.max(0, 1 - this.t / C.time));
-      if (lit !== this.lit) this.h.lamps((this.lit = lit));
-      for (let i = 0; i < this.gears.length; i++) if (this.gears[i].where === "in" && this.t >= this.gears[i].at) this.jump(this.gears[i]);
-      if (this.t >= C.time) this.over();
+    if (t > from) this.intro.slam(t - from, P.from, P.fallS, dt);
+    this.intro.position.set(W / 2, y);
+    if (t >= P.hitAt && !this.slammed) {
+      this.slammed = true;
+      this.blows.hit(W / 2, y, P.flash, P.flash * 3);
+      throwLights(h.sparks, W / 2, y, P.streaks);
+      this.wave.hit(h.cells(), W / 2, y, 0.8); // not-look: less than the emerald's
+      h.shake(S.shake, 0.4); // not-look: as long as it rings
+      h.blaze(1);
+      haptic("big");
     }
+    if (out > 0) {
+      const u = inCubic((out * (P.backS + P.flyS) - P.backS) / P.flyS), k = lerp(1 + P.back * bell((out * (P.backS + P.flyS)) / (2 * P.backS)), P.end, u);
+      this.intro.position.set(lerp(W / 2, C.fly.x, u), lerp(y, C.fly.y, u));
+      this.intro.scale.set(k);
+      this.intro.rotation = P.spin * u;
+      this.intro.visible = out < 1;
+      if (!this.ring.body.visible) this.ring.open();
+    }
+    this.ring.step(dt, 0, 1, 0);
+    if (out >= 1 && !this.said) {
+      this.said = true;
+      this.tell(0);
+      h.punch();
+      this.blows.hit(C.fly.x, C.fly.y, F.flash, 0);
+      throwLights(h.sparks, C.fly.x, C.fly.y, F.streaks);
+    }
+    if (t >= C.ready) this.burst();
+  }
+  private play(dt: number): void {
+    const { t } = this, left = clamp01(1 - t / C.time), hot = smooth(H.at, C.time, t), E = H.edge, lit = Math.ceil(C.clockK * left);
+    if (lit !== this.lit) this.h.lamps((this.lit = lit));
+    this.ring.step(dt, Math.ceil(C.time - t), left, hot);
+    this.edge.alpha = hot * (E.a + E.beat * Math.sin(t * E.hz) - E.beat);
+    this.edge.visible = hot > 0;
+    this.h.turn(dt * S.turn * (1 + hot) / 2);
     for (let i = 0; i < this.gears.length; i++) {
       const o = this.gears[i];
-      this.move(o, dt, i);
-      o.halo.visible = o.box.visible;
-      if (!o.box.visible) continue;
-      o.halo.position.copyFrom(o.box.position);
-      o.halo.scale.set(C.halo.k * o.box.scale.x);
+      if (o.where !== "in" || t < o.at) continue;
+      o.where = "out";
+      o.t = 0;
+      this.loose[i] = true;
+      this.blows.hit(o.run.x, o.run.y, G.born.flash, G.born.flash);
+      throwLights(this.h.sparks, o.run.x, o.run.y, G.born.streaks);
+      haptic("tick");
     }
-    for (let i = 0; i < this.plus.length; i++) {
-      const p = this.plus[i], P = C.plus;
-      p.t += dt;
-      p.w.visible = p.t < P.s;
-      p.w.alpha = clamp01((P.s - p.t) / P.fade);
-      p.w.position.set(p.x, p.y - P.rise * outQuad(p.t / P.s));
-    }
+    keepApart(this.runs, this.loose, dt);
+    if (t >= C.time) this.stop();
   }
-  private jump(o: Gear): void {
-    o.where = "out";
-    o.t = 0;
-    o.box.visible = true;
-    o.box.eventMode = "static";
+  private close(dt: number): void {
+    const { last, t } = this, out = clamp01((t - last.leave) / (last.whole - last.leave));
+    this.ring.step(dt, 0, 0, 1);
+    this.edge.alpha *= Math.exp(-dt * 10);
+    this.edge.visible = this.edge.alpha > L.few;
+    last.step(dt);
+    this.night.alpha = L.night.a * (1 - smooth(0, 1, out));
+    if (out < 1) return;
+    this.h.lamps(null);
+    this.finish();
+  }
+  private lens(dt: number): void {
+    const M = L.camera, go = this.phase === "go", to = go ? M.run + M.hot * smooth(H.at, C.time, this.t) : 0;
+    this.eye = lerp(this.eye, to, 1 - Math.exp(-dt * M.ease));
+    this.punch *= Math.exp(-dt * M.damp);
+    this.h.camera(this.eye + M.punch * this.punch, W / 2, (this.top + this.low) / 2);
+  }
+  private move(o: Gear, dt: number): void {
+    if (o.where === "in" || o.where === "gone") return;
+    o.t += dt;
+    if (o.where === "out") this.loosely(o, dt);
+    else if (o.where === "caught") {
+      const u = clamp01(o.t / T.swellS);
+      o.cog.pose(o.sx, o.sy, o.cog.near * lerp(1, T.swell, u), 0, 0, o.run.age, dt, u, false);
+      if (u >= 1) this.pop(o);
+    } else if (o.where === "comet") this.comet(o, dt);
+    else this.fall(o, dt);
+  }
+  private loosely(o: Gear, dt: number): void {
+    const { cog, run: r } = o, hot = this.phase === "go" ? smooth(H.at, C.time, this.t) : 0, pace = lerp(1, H.pace, hot);
+    run(r, dt * pace, this.top, this.low);
+    if (r.sprang) {
+      throwLights(this.h.sparks, r.x, r.y + L.run.wall / 2, G.bounce.streaks);
+      haptic("tick");
+    }
+    cog.pose(r.x, r.y, cog.near * lerp(G.grow.from, 1, outBack(o.t / G.grow.s, G.grow.over)), r.vx, r.vy, o.t, dt * pace, 0, true);
+  }
+  /** its light flies to the counter on a bow, faster and faster */
+  private comet(o: Gear, dt: number): void {
+    const M = T.comet, { streak, head } = o, u = clamp01((o.t - M.wait) / M.s), q = Math.pow(u, M.pow), a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q, on = o.t > M.wait;
+    const cx = o.sx + (o.sx < W / 2 ? -1 : 1) * M.side, cy = o.sy + M.down, x = a * o.sx + b * cx + c * C.fly.x, y = a * o.sy + b * cy + c * C.fly.y;
+    const vx = 2 * ((1 - q) * (cx - o.sx) + q * (C.fly.x - cx)), vy = 2 * ((1 - q) * (cy - o.sy) + q * (C.fly.y - cy));
+    head.visible = streak.visible = on;
+    head.position.set(x, y);
+    head.scale.set(lerp(M.head, M.headEnd, q));
+    head.rotation += dt * 4;
+    streak.position.set(x, y);
+    streak.rotation = Math.atan2(vy, vx);
+    streak.scale.set(M.long * clamp01(u * 3) * lerp(1, 0.6, q), M.wide * lerp(1, 0.6, q)); // not-look: a little less at its end
+    o.owed += dt;
+    if (on && o.owed > M.spark) {
+      o.owed = 0;
+      fly(this.h.sparks, L.comet, x, y, 1);
+    }
+    if (u < 1) return;
+    o.where = "gone";
+    head.visible = streak.visible = false;
+    this.arrive(o.nth);
+  }
+  private arrive(nth: number): void {
+    const F = T.land, k = lerp(F.k, 1, nth / C.n), { h } = this;
+    this.tell(nth);
+    h.punch();
+    this.blows.hit(C.fly.x, C.fly.y, F.flash * k, F.flash * k * 2);
+    throwLights(h.sparks, C.fly.x, C.fly.y, F.streaks * k);
+    throwCoins(h.coins, C.fly.x, C.fly.y, F.coins, F.k);
+    h.blaze(k);
     haptic("tick");
   }
-  private move(o: Gear, dt: number, i: number): void {
-    if (o.where === "in" || o.where === "gone") return;
-    const { box, pic } = o, J = C.jump, H = C.halo;
-    o.t += dt;
-    // it turns the way it rolls
-    pic.rotation += o.where === "out" ? dt * (o.run.vx / C.run.rim + o.way * C.spin) : dt * o.way * C.spinFast;
-    o.halo.alpha = H.low + H.amp * Math.sin(this.t * H.w + i);
-    if (o.where === "out") {
-      run(o.run, dt, this.top, this.low);
-      box.position.set(o.run.x, o.run.y);
-      box.scale.set(lerp(J.from, 1, outBack(o.t / J.growS, J.growOver)));
-    } else if (o.where === "caught") {
-      const F = C.fly, u = clamp01((o.t - F.popS) / F.s);
-      box.position.set(lerp(o.sx, F.x, u ** 1.5), lerp(o.sy, F.y, u * u)); // not-look: how the way bends
-      box.scale.set(o.t < F.popS ? lerp(1, F.pop, o.t / F.popS) : lerp(F.pop, F.end, u * u));
-      if (u < 1) return;
-      o.where = "gone";
-      box.visible = false;
-      this.tell(o.nth);
-      burst(this.h.sparks, F.x, F.y, C.arrive, C.arriveW);
-    } else {
-      const F = C.fall, up = clamp01(o.t / F.hopS), down = Math.max(0, o.t - F.hopS);
-      box.position.set(o.sx + o.way * F.vx * o.t, o.sy - F.hop * outQuad(up) + (F.g * down * down) / 2);
-      if (box.y < this.bottom + J.side) return;
-      o.where = "gone";
-      box.visible = false;
-    }
+  private fall(o: Gear, dt: number): void {
+    const F = L.fall, up = clamp01(o.t / F.hopS), down = Math.max(0, o.t - F.hopS), y = o.sy - F.hop * outQuad(up) + (F.g * down * down) / 2;
+    o.cog.pose(o.sx + o.way * F.vx * o.t, y, o.cog.near, 0, F.g * down, o.run.age + o.t, dt, 0, false);
+    o.cog.fade(clamp01((this.bottom - y) / F.fadeY));
+    if (y < this.bottom) return;
+    o.where = "gone";
+    o.cog.hide();
   }
 }
