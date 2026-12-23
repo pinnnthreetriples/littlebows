@@ -22,11 +22,12 @@ export const home = {
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
     stage: { back: 0x02061a, footColor: 0x2a1284 },
-    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
+    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(38,22,120,.97)", shine: "rgba(190,172,255,.55)" }, emerald: { tint: 0x8c1c40 } },
     console: {
       flash: { tint: 0x8c1c40 }, lamps: { rim: "#2b1580", off: "#1b0f5c" }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
       /** no sockets of bigger buttons are painted on this one */ mend: [],
     },
+    /** two stars roll beside the sum, not gears */ arch: { counter: { mark: "rl_star", gear: 0.42 } },
     win: { dusk: 0x060a30 },
     tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
     pill: { shadow: "rgba(4,2,26,.55)", groove: "#1d0b5a" },
@@ -114,5 +115,5 @@ export const home = {
     ["vec3(1.0, 0.36, 0.05) *", "vec3(0.3, 0.14, 1.0) *"], ["vec3(0.12, 0.42, 0.06) *", "vec3(0.12, 0.16, 0.0) *"], ["vec3(0.1, 0.3, 0.6) *", "vec3(0.1, 0.1, 0.0) *"],
     ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.7, 0.5, 0.21) * glow"],
   ],
-  works: { shade: { color: 0x050424 }, lamps: { off: 0x2a2070 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
+  works: { shade: { color: 0x050424 }, lamps: { off: 0x3c34c0 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
 } as const;

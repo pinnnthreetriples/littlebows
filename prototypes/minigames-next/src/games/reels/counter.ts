@@ -69,7 +69,7 @@ export class Counter extends Container {
   constructor() {
     super({ label: "counter" });
     this.position.set(C.x, C.y);
-    this.gears = [spr("rl_gear_g", 0, C.gearY, C.gear), spr("rl_gear_g", 0, C.gearY, C.gear)];
+    this.gears = [spr(C.mark, 0, C.gearY, C.gear), spr(C.mark, 0, C.gearY, C.gear)];
     this.addChild(...this.gears);
     for (let i = 0; i < C.most; i++) {
       const bg = spr("rl_cell");

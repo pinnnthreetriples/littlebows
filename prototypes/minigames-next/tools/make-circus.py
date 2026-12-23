@@ -697,6 +697,12 @@ def gears():
     m.quarter("rl_pt_dial", "rl_wd_dial", 0)
     m.ring("rl_pt_band", "rl_wd_gear", 280, 280, m.COLLAR + 2, m.OUT, round(m.COLLAR * m.HUB) - 6, m.OUT, True)
     m.ring("rl_pt_ring1", "rl_ct_gear1", 551 * 0.5007, 635 * 0.5586, 108, 173, round(m.COLLAR * m.HUB) - 6, m.OUT, False)
+    # its picture stands by its middle on top: the size it had
+    was_ = home_was("rl_pt_dial").size
+    im = pick("rl_pt_dial")
+    page = Image.new("RGBA", was_)
+    page.paste(im, (round((was_[0] - im.width) / 2), 0))
+    save(np.asarray(page).astype(float), "rl_pt_dial")
     home.broken()
     m.hub("rl_pt_hub")
     m.crown("rl_pt_crown")
@@ -747,7 +753,7 @@ def big():
     s.gold(np.where(d < 66, d, -9), 64)
     s.glass(d - 64, NIGHT, 0.7, 40)
     v = np.exp(-(((s.x - 778) / 520) ** 2 + ((s.y - 560) / 250) ** 2))
-    s.lay((d - 90) / 40 * v * 0.8, np.array([52, 34, 160.0]))
+    s.lay(smooth(d, 66, 190) * v * 0.8, np.array([52, 34, 160.0]))
     for i in range(-5, 6):
         if i and abs(i) != 3:
             s.lamp(778 + i * 118, 934, 24)
@@ -817,7 +823,7 @@ def bright(name, k=1.0, read=None):
     r, g, b = home.rgb(a)
     gold = on((r - b * 1.35 - 8) / 26) * on((g - b * 1.02) / 14) * on((r * 0.98 - g) / 12) * on((g - r * 0.36) / (r * 0.12 + 1))
     l = home.lum(a)
-    home.put(a, gold * k, ramp(on(0.08 + 1.12 * l), BRIGHT))
+    home.put(a, gold * k, ramp(on(0.05 + 0.93 * l), BRIGHT))
     save(a, name)
 
 
@@ -829,9 +835,38 @@ def polish():
             return Image.open(ART / f"{name}.png").convert("RGBA")
     for name in ("rl_wd_key", "rl_wd_shank", "rl_wd_pawl", "rl_wd_plate", "rl_wd_spring", "rl_wd_wheel", "rl_wd_pinion", "rl_wd_screw", "rl_pt_screw", "rl_wd_chip"):
         bright(name, 1.0, before)
+        # its violet is the panels', not a pale one
+        a = np.asarray(pick(name)).astype(float)
+        home.put(a, home.violet(a), ramp(on(home.lum(a) * 1.15 - 0.02), DEEP))
+        save(a, name)
     # a symbol, its smear and its parts by one rule, so that they meet
     for name in [f"rl_s_{n}{e}" for n in ("bird", "seven", "fan", "gram", "horse", "key", "rose", "masks") for e in ("", "_b")] + ["rl_tail", "rl_leg_b", "rl_leg_f", "rl_wkey", "rl_body", "rl_gear_g", "rl_gear_c", "rl_wing", "rl_head", "rl_beak_l", "rl_beak_u", "rl_w_horse", "rl_w_pole", "rl_w_masks", "rl_w_merry"]:
         bright(name, 0.7, before)
+    seven()
+
+
+def seven():
+    """the seven's edge: smooth thick gold where it had a string of small stones; its smear takes the same colour"""
+    old = pick("rl_s_seven")
+    n = 3
+    a = np.asarray(old.resize((old.width * n, old.height * n), Image.LANCZOS)).astype(float)
+    r, g, b = home.rgb(a)
+    m = blur(a[..., 3] / 255, 2) > 0.5
+    red = blur(on((r - g * 1.75 - 20) / 30), 4) > 0.5
+    red = home.binary_fill_holes(home.binary_closing(np.pad(red, 40), structure=home.disc(31))[40:-40, 40:-40])
+    parts, _ = home.label(red)
+    red = parts == np.bincount(parts.ravel())[1:].argmax() + 1
+    red = blur(red * 1.0, 5) > 0.5
+    out, inn = edt(np.pad(m, 1))[1:-1, 1:-1], edt(~red)
+    t = out / np.maximum(out + inn, 1)
+    gy, _ = np.gradient(blur(out, 2))
+    v = 0.56 + 0.12 * np.clip(gy, -1, 1) + 0.4 * np.exp(-(((t - 0.27) / 0.12) ** 2)) * (0.75 + 0.25 * np.clip(gy, -1, 1)) + 0.18 * np.exp(-(((t - 0.8) / 0.08) ** 2)) - 0.16 * np.exp(-(((t - 0.58) / 0.14) ** 2)) - 0.45 * np.exp(-t / 0.06) - 0.4 * np.exp(-(1 - t) / 0.07)
+    k = on(inn / 2) * m
+    a[..., :3] = a[..., :3] * (1 - k[..., None]) + ramp(on(v), BRIGHT) * k[..., None]
+    dark = np.exp(-edt(red) / 9.0) * red * 0.55
+    home.put(a, dark, np.array([70, 0, 26.0]))
+    a[..., 3] = np.minimum(a[..., 3], 255 * on(blur(m * 1.0, 1.2) * 1.6 - 0.3))
+    save(home.shrunk(Image.fromarray(np.uint8(np.clip(a, 0, 255))), old.width, old.height), "rl_s_seven")
 
 
 PARTS = {"jewels": jewels, "desk": desk, "keys": keys, "sky": sky, "ring": ring, "plate": plate, "arch": arch, "drums": drums, "bars": bars, "frames": frames, "buttons": buttons, "chest": chest, "podium": podium, "sign": sign, "shoulders": side_arch, "blade": blade, "gears": gears, "big": big, "video": video, "cloths": cloths, "polish": polish}
