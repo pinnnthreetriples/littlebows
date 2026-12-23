@@ -136,7 +136,8 @@ export class SpinFx {
       return { box: [s], t: OFF, k: 1 };
     });
     this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
-    this.behind.addChild(...this.dusks, ...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
+    this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
+    this.over.addChild(...this.dusks);
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
       const s = gold(middle(lineTex()), i % 2 ? N.ember : N.gold);
       s.anchor.set(0.5, 1);
