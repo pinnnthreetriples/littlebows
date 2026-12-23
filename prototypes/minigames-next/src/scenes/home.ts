@@ -4,7 +4,7 @@
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import { untilBootGone } from "../ui/dom/down";
 import gsap from "gsap";
-import { Container, Graphics, type Point, RenderLayer, Sprite, type Texture } from "pixi.js";
+import { Container, type Point, RenderLayer, Sprite, type Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { activeScene, back, navBusy, pushOverlay, popOverlay, top } from "../core/nav";
 import { app } from "../core/app";
@@ -14,32 +14,29 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { acquire, fetchAhead, preload, tex } from "../core/assets";
+import { acquire, fetchAhead, preload } from "../core/assets";
 import type { Way } from "../fx/portal";
-import { ease, hex, palette, rgba, time, touch } from "../design/tokens";
+import { ease, hex, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
-import { iconOf, prizeOf, samePrize } from "../design/catalog";
-import { edgeFade, halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
+import { samePrize } from "../design/catalog";
+import { halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
 import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
-import { capsule, jelly, panel } from "../ui/pixi/frames";
+import { jelly } from "../ui/pixi/frames";
 import { Sheen } from "../ui/pixi/sheen";
-import { label, pic, pressable } from "../ui/pixi/kit";
+import { pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { screenHit } from "../ui/pixi/hit";
-import { blit } from "../ui/pixi/painter";
 import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
-import { isRtlText, Sticker } from "../ui/pixi/sticker";
+import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, sapperOpen, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, winsFeed, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { toChat } from "../services/session";
-import type { ServerWin } from "../services/api";
-import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
@@ -61,15 +58,17 @@ import type { WinInfo, WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { roomKnown } from "../games/chest/known";
+import { buildGames, layoutGames, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK, type TicketWords } from "./homeFit";
 import { hopAt } from "./homeHop";
 import { EdgeTab } from "./homeNightCta";
 import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
+import { Ticker } from "./homeTicker";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
-import { notice, noticeError } from "../ui/notice";
+import { noticeError } from "../ui/notice";
 import type { Intro } from "../ui/intro/intro";
 import type { Spot } from "../ui/intro/lit";
 import { withdrawLook } from "../design/parts/withdraw";
@@ -79,35 +78,6 @@ import { stage, type Staged } from "./stage";
 
 type Mode = "home" | "game";
 
-// A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
-// (instead of a mask and a translucent band on top every frame).
-const cardCache = new Map<string, ReturnType<typeof atlasPiece>>();
-/** The picture of a feed line's prize (videos: by how many, as in the lists). */
-const FEED_ART: Record<ServerWin["kind"], ArtName> = { videos: "ic_video", tries: "ic_ticket", discount: "ic_discount", stars: "rb_star", keys: "nt_key" };
-const feedArt = (w: ServerWin): ArtName => (w.kind === "videos" ? iconOf(prizeOf({ videos: w.n })) : FEED_ART[w.kind]);
-
-function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<typeof atlasPiece> {
-  const key = `${art}:${Math.round(w)}x${Math.round(h)}`;
-  let t = cardCache.get(key);
-  if (t) return t;
-  t = atlasPiece(w, h, (c) => {
-    c.beginPath();
-    c.roundRect(0, 0, w, h, H.card.radius);
-    c.clip();
-    const src = tex(art);
-    const s = Math.max((w + H.card.bleed) / src.width, (h + H.card.bleed) / src.height);
-    const pw = src.width * s, phh = src.height * s;
-    blit(c, art, w / 2 - pw / 2, (h + H.card.bleed) * H.card.focusY - H.card.shiftY - phh * H.card.focusY, pw, phh);
-    const g = c.createLinearGradient(0, h - H.card.bandH, 0, h);
-    g.addColorStop(0, rgba("ink5", 0));
-    g.addColorStop(H.card.bandMidAt, rgba("ink5", H.card.bandMidAlpha));
-    g.addColorStop(1, rgba("ink5", H.card.bandEndAlpha));
-    c.fillStyle = g;
-    c.fillRect(0, h - H.card.bandH, w, H.card.bandH);
-  });
-  cardCache.set(key, t);
-  return t;
-}
 /** the player's photo cut to the avatar's glass, drawn into the atlas once */
 let photoTex: Texture | null = null;
 const P_ST = pedestalLook.motion;
@@ -146,10 +116,9 @@ class Home implements Scene {
   private ui = new Container({ label: "homeUI" });
   /** every additive bit of the home UI (sheens, lit lamps, glowing letters) draws here, after the UI, in one batch */
   private uiGlow = new RenderLayer();
-  private tickLampsOn: Sprite[] = [];
   private under = { v: 1 };
   private top = new Container({ label: "top" });
-  private tick = new Container({ label: "ticker" });
+  private tick!: Ticker;
   private offer!: OfferPlate;
   private games = new Container({ label: "games" });
   private hero = new Container({ label: "hero" });
@@ -167,7 +136,6 @@ class Home implements Scene {
   private hubDown: { x: number; y: number } | null = null;
   /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
   private glassDown: { x: number; y: number } | null = null;
-  private practiceTag: Container | null = null;
   private spinQueued = false;
   private hud = new Container({ label: "hud" });
   private gameWallet!: WalletRow;
@@ -207,24 +175,11 @@ class Home implements Scene {
   private q = { k: 0 }; // 0 home … 1 game placement
   private stops: (() => void)[] = [];
   private loops: gsap.core.Animation[] = [];
-  private homeAnims: { el: Container; fn: (t: number) => void }[] = [];
+  private homeAnims: HomeAnim[] = [];
   private gameAnims: ((t: number) => void)[] = [];
   private sheens: Sheen[] = [];
-  private tickSheen = new Sheen(sheenLook.home.ticker);
   /** the light on the ticket: its picture, «КРУТИТЬ» and the green tag as one */
   private badgeSheen = new Sheen(sheenLook.home.ticket);
-  private tickRun = new Container({ label: "tickRun" });
-  /** the names fade softly into the band's ends (owner 2026-12-15: they were cut off there) */
-  private tickMask = new Sprite();
-  private tickW = 0;
-  /** the ticker's lines (every copy of the feed's cycle) and their widths */
-  private tickItems: { e: Container; w: number }[] = [];
-  /** the feed had enough lines to show the ticker (else it is not built, nor drawn) */
-  private tickOn = false;
-  /** the ticker band's width (the capsule's own bounds include its glow) */
-  private tickBand: number = H.tickerBar.bandFallback;
-  /** the ticker band's distance from the screen's sides */
-  private tickX = 0;
   private built = false;
   private L!: Layout;
   private homePlace = { x: 0, y: 0, s: 1 };
@@ -307,16 +262,18 @@ class Home implements Scene {
     this.vig.alpha = 0;
     skipWhenClear(this.vig);
     this.buildTop();
-    this.buildTicker();
+    this.tick = new Ticker();
+    this.homeAnims.push({ el: this.tick, fn: (t) => this.tick.anim(t) });
+    this.sheens.push(this.tick.tickSheen);
     this.buildHero();
     this.buildOffer();
-    this.buildGames();
+    buildGames(this.games, this.uiGlow, this.homeAnims, () => void this.openSapper());
     this.buildGame();
     this.edgeTab = new EdgeTab(1, () => void this.tapEdgeTab());
     this.edgeLayer.addChild(this.edgeTab);
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
     this.more.sync();
-    this.uiGlow.attach(...this.sheens, ...this.tickLampsOn);
+    this.uiGlow.attach(...this.sheens, ...this.tick.tickLampsOn);
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
@@ -463,95 +420,6 @@ class Home implements Scene {
     this.top.addChild(av, wallet);
   }
 
-  // ------------------------------------------------------------------ winners ticker
-  /** The ticker shows the server's feed of the latest wins (`winsFeed`): fewer than `minItems` lines, or none, and there is no
-   *  ticker at all (the layout gives its place to the hero); nothing in it is made up outside the demo. */
-  private buildTicker(): void {
-    const T = H.tickerBar;
-    const all = winsFeed().filter((w) => w.n > 0 && w.kind in FEED_ART).slice(0, T.maxItems);
-    // too short a feed is no ticker; its capsule is still made for the owner's practice tag
-    this.tickOn = all.length >= T.minItems;
-    const feed = this.tickOn ? all : [];
-    const cap = capsule(T.w, T.h);
-    cap.label = "cap";
-    // one cycle of the feed; copies follow it until a band of the widest column is covered at any moment of the run
-    const cycle = (x0: number, into: Container): number => {
-      let x = x0;
-      for (const w of feed) {
-        const e = new Container({ label: "feedLine" });
-        const ic = pic(feedArt(w), T.iconPic, 0, 0.5);
-        ic.height = H.ticker.iconH;
-        ic.scale.x = ic.scale.y;
-        // the winner's name in white (the server hides it: «М***»), what was won in gold, in the reading order of the script.
-        // The letters' middle (between the capitals' top and the line) stands on the icon's middle; the hiding asterisks,
-        // which the font draws at the capitals' top, come down to that middle too
-        const who = w.who || tr("feed.player");
-        const hid = /^(.*?)(\*+)$/.exec(who);
-        const name = label(hid ? hid[1] : who, "row");
-        const stars = hid ? label(hid[2], "row") : null;
-        const prize = label(tr(`feed.${w.kind}`, { n: w.n }), "hot");
-        const pieces: Container[] = stars ? [name, stars, prize] : [name, prize];
-        if (isRtlText(prize.text)) pieces.reverse();
-        let px = ic.width + T.nameGap;
-        pieces.forEach((p, i) => {
-          if (i) px += [p, pieces[i - 1]].includes(name) && [p, pieces[i - 1]].includes(stars as Container) ? T.starsGap : T.prizeGap;
-          p.position.set(px, T.textDy + (p === stars ? T.starsDy : 0));
-          px += p.width;
-        });
-        const ew = px;
-        e.addChild(ic, ...pieces);
-        e.x = x;
-        x += ew + T.itemGap;
-        this.tickItems.push({ e, w: ew });
-        into.addChild(e);
-      }
-      return x - x0;
-    };
-    this.tickW = cycle(0, this.tickRun);
-    if (this.tickW > 0) for (let k = 1; k <= Math.ceil(H.comp.colMax / this.tickW); k++) cycle(k * this.tickW, this.tickRun);
-    else this.tickW = 1;
-    const tag = label(tr("home.practice"), "hot");
-    tag.label = "practiceTag";
-    this.practiceTag = tag;
-    const lamps: Sprite[] = [];
-    for (const side of [0, 1]) {
-      const off = pic("bulb_off", H.tickerBar.lampSize);
-      const on = pic("bulb_on", H.tickerBar.lampSize);
-      on.blendMode = "add";
-      off.label = on.label = side ? "lampR" : "lampL";
-      lamps.push(off, on);
-    }
-    this.tick.addChild(cap, this.tickRun, ...lamps, this.tickMask, tag);
-    this.tickRun.setMask({ mask: this.tickMask, channel: "alpha" });
-    this.tickLampsOn = [lamps[1], lamps[3]];
-    this.homeAnims.push({ el: this.tick, fn: (t) => {
-      const w = this.tickBand;
-      const run = this.tickRun;
-      run.x = H.ticker.runX - (t * T.speed) % this.tickW;
-      // the band's mask fades the run into its ends. A piece (icon, text) reaching the screen's edge, past the band and so
-      // under the mask's clear end, also fades itself out before it would be drawn off the screen.
-      const lo = -this.tickX, hi = w + this.tickX, G = T.fade.guard;
-      for (const { e, w: ew } of this.tickItems) {
-        const ex = run.x + e.x;
-        e.visible = ex < hi + G && ex + ew > lo - G;
-        if (!e.visible) continue;
-        for (const p of e.children) {
-          // the piece's real left edge (texts are centred on their x); measured once, the texts never change
-          const q = p as Container & { lx?: number };
-          q.lx ??= q.getLocalBounds().x * q.scale.x;
-          const l = ex + p.x + q.lx, r = l + q.width;
-          p.alpha = Math.min(smooth(lo, lo + G, l), smooth(hi, hi - G, r));
-          p.visible = p.alpha > 0;
-        }
-      }
-      const ph = (tt: number) => 0.5 + 0.5 * Math.cos((tt / H.tickerBar.lampPeriod) * Math.PI * 2);
-      lamps[1].alpha = ph(t);
-      lamps[3].alpha = ph(t + H.tickerBar.lampPhase);
-    } });
-    this.tick.addChild(this.tickSheen);
-    this.sheens.push(this.tickSheen);
-  }
-
   // ------------------------------------------------------------------ hero: halo, ticket badge
   private buildHero(): void {
     this.heroHalo.texture = haloTex();
@@ -645,38 +513,6 @@ class Home implements Scene {
     if (this.L && changed && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
 
-  // ------------------------------------------------------------------ game cards
-  /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
-   *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. */
-  private buildGames(): void {
-    const GC = H.gameCard, SN = GC.soon;
-    const mk = (art: "dice_sq" | "mines_sq", name: string, k: number, open?: () => void) => {
-      const c = new Container({ label: art });
-      const fr = panel(GC.w, GC.h, GC.r);
-      fr.label = "frame";
-      const pic0 = new Sprite();
-      pic0.label = art;
-      if (!open) pic0.tint = palette[SN.tint];
-      const shade = new Graphics();
-      const nm = new Sticker({ text: name, role: "head", letters: true, hot: true, layer: this.uiGlow });
-      if (!open) nm.alpha = SN.nameAlpha;
-      const soon = new Container({ label: "soon" });
-      const st = new Sticker({ text: tr("home.soonTag"), role: "btnS" });
-      const sw = Math.max(SN.minW, Math.ceil(st.textWidth) + uiLook.tag.pad * 2);
-      st.position.set(sw / 2, uiLook.tag.h / 2);
-      soon.addChild(capsule(sw, uiLook.tag.h), st);
-      soon.visible = !open;
-      c.addChild(fr, pic0, shade, nm, soon);
-      (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon };
-      pressable(c, open ?? (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
-      this.homeAnims.push({ el: c, fn: (t) => {
-        c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
-      } });
-      return c;
-    };
-    this.games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? () => void this.openSapper() : undefined));
-  }
-
   /** «Сапёр» is a scene of its own, fetched at the first tap. */
   private async openSapper(): Promise<void> {
     if (this.busy || this.mode !== "home" || navBusy()) return;
@@ -758,7 +594,7 @@ class Home implements Scene {
     this.L = l;
     const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     const words = this.ticketWords();
-    const fit = homeFit(l, { ticker: this.tickOn || practice, plate: this.offer.has }, words);
+    const fit = homeFit(l, { ticker: this.tick.tickOn || practice, plate: this.offer.has }, words);
     const { W, Hh, land, colW, x0, sideW, sideX, top, avS, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, wc, hc, bp } = fit, s = fit.stageFit.s;
     // top bar
     const [av, wallet] = this.top.children as Container[];
@@ -769,45 +605,8 @@ class Home implements Scene {
     wallet.x = colW - H.starsChip.w;
     // ticker
     this.tick.visible = fit.ticker;
-    if (this.tick.visible) {
-      this.tickRun.visible = !practice;
-      if (this.practiceTag) {
-        // in the middle of the band, between its lamps (smaller when the column is narrow)
-        const tag = this.practiceTag, room = colW - 2 * (H.layout.ticker.lampX + H.tickerBar.lampSize);
-        tag.visible = practice;
-        const own = tag.width / tag.scale.x;
-        tag.scale.set(Math.min(1, room / Math.max(1, own)));
-        tag.position.set(Math.round((colW - tag.width) / 2), H.layout.ticker.midY + H.tickerBar.textDy);
-      }
-      this.tick.position.set(Math.round(x0), Math.round(tickY));
-      const cap = this.tick.children[0] as ReturnType<typeof capsule>;
-      cap.resize(colW, H.tickerBar.h);
-      this.tickSheen.box(0, 0, colW, H.tickerBar.h);
-      this.tickBand = colW;
-      this.tickX = Math.round(x0);
-      this.tickRun.y = H.layout.ticker.midY;
-      const F = H.tickerBar.fade;
-      this.tickMask.texture = edgeFade(Math.max(1, Math.round(colW)), H.tickerBar.h, F.inset, F.len);
-      this.tickMask.position.set(0, 0);
-      const [, , lo, lon, ro, ron] = this.tick.children as Sprite[];
-      lo.position.set(H.layout.ticker.lampX, H.layout.ticker.midY);
-      lon.position.copyFrom(lo.position);
-      ro.position.set(colW + H.comp.lampOut - H.comp.lampHalf, H.layout.ticker.midY);
-      ron.position.copyFrom(ro.position);
-    }
-    this.games.children.forEach((c, i) => {
-      const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; soon: Container } };
-      card.position.set(sideX + i * (gw + H.comp.gap), gy);
-      const p = card.p;
-      p.fr.resize(gw, gh);
-      p.pic0.texture = cardArt(p.pic0.label as "dice_sq" | "mines_sq", gw - H.card.inset * 2, gh - H.card.inset * 2);
-      p.pic0.position.set(H.card.inset, H.card.inset);
-      p.shade.clear();
-      p.nm.setFit(gw - H.comp.nameInset - H.card.inset * 2);
-      const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
-      p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
-      p.soon.position.set(gw - p.soon.width - inset, inset);
-    });
+    if (this.tick.visible) this.tick.layout(x0, tickY, colW, practice);
+    layoutGames(this.games, sideX, gy, gw, gh);
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
     this.offer.layout(sideW);
@@ -1776,7 +1575,7 @@ class Home implements Scene {
         });
       }
       const n = new NightSlide({
-        day: { wheel: this.wheel, ticket: this.badgeBox, lamps: this.tickLampsOn },
+        day: { wheel: this.wheel, ticket: this.badgeBox, lamps: this.tick.tickLampsOn },
         fx: this.fx,
         pageY: () => this.page.y,
         scrolled: () => this.dragging,
