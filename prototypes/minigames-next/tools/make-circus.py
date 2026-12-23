@@ -509,15 +509,13 @@ def podium():
     low, high = arc(418, 90, 640), arc(118, 78, 655)
     # its foot: a ring all the way round, the drum stands in it
     foot = 31 - np.abs(around(s, 677, 418, 640, 92))
-    foot = np.minimum(foot, (s.y - 392) * 0.7)
-    foot = s.rounded(foot, 14)
     s.gold(foot, 62, glare=0.12)
     # the drum in hanging silk, darker to its sides
     pleat = 0.5 + 0.5 * np.cos(np.arcsin(np.clip(dx / 650, -1, 1)) * 34)
     v = (0.24 + 0.34 * pleat ** 1.4) * (1 - 0.45 * smooth(np.abs(dx), 380, 640)) - 0.22 * np.exp(-np.maximum(s.y - high - 26, 0) / 26)
     s.lay(np.minimum(side, np.minimum(s.y - high, low - 26 - s.y)) * F, ramp(on(v), DEEP))
     # the top: a bar of lamps round it, violet glass in a gold line
-    e = s.rounded(np.minimum(30 - np.abs(around(s, 677, 116, 640, 80)), (s.y - 78) * 0.7), 14)
+    e = 30 - np.abs(around(s, 677, 112, 640, 84))
     s.shadow(np.where(s.y > high, e, -9), 8, 0.7, 9)
     s.gold(e, 62, glare=0.12)
     q = np.hypot(dx / 648, (s.y - 88) / 84)
@@ -650,16 +648,193 @@ def gears():
     s.a *= on((inner - 270) * F)
     s.gold(d, 30)
     s.gold(np.where(inner < 310, inner - 268, -9), 26)
+    x, y = s.x - 380, s.y - 380
     for i in range(24):
         t = i * np.pi / 12
         if i % 6:
-            s.lamp(380 + 320 * np.sin(t), 380 - 320 * np.cos(t), 13 if i % 2 else 17)
+            along, across = x * np.sin(t) - y * np.cos(t) - 322, x * np.cos(t) + y * np.sin(t)
+            long, wide = (13, 5.5) if i % 2 else (17, 7.5)
+            d = wide - np.hypot(np.maximum(np.abs(along) - long + wide, 0), across)
+            s.shadow(d, 2, 0.5, 2)
+            s.lay(d * F, ramp(on(0.5 + 0.3 * d / wide - 0.16 * across / wide), BRIGHT))
         else:
             s.put(ruby(), 380 + 322 * np.sin(t), 380 - 322 * np.cos(t), w=84, shade=0.5)
-    s.done("rl_wd_dial")
+    dial = Image.fromarray(np.uint8(np.clip(s.done("rl_wd_dial"), 0, 255)))
+    # a quarter of it, big, for «Тапай, заводи»
+    q = Sheet(643, 238)
+    k = 643 / (2 * 376 * np.sin(np.pi / 4)) * 0.996
+    q.put(dial, 321.5, 5 + 376 * k, w=760 * k)
+    x, y = q.x - 321.5, 5 + 376 * k - q.y
+    q.a *= on((y - np.abs(x)) * F / 1.41) * (y > 0)
+    cut = np.where(q.a > 0.02, (y - np.abs(x)) / 1.41, -9)
+    q.gold(np.where(cut < 13, cut, -9), 12, glare=0)
+    q.a *= on((376 * k - np.hypot(x, y)) * F) * on((np.hypot(x, y) - 268 * k) * F)
+    q.done("rl_wd_quarter")
+    # the great cog of the works, its dark middle as it was
+    old = home_was("rl_wd_cog")
+    a = np.asarray(old.resize((584 * F, 584 * F), Image.LANCZOS)).astype(float)
+    s = Sheet(584, 584)
+    m = blur(a[..., 3] / 255, 1.5) > 0.55
+    d = np.where(m, edt(m), -edt(~m)) / F
+    s.lay(d * F, ramp(on(0.6 - 0.1 * (s.y - 292) / 292 + 0.1 * np.cos(np.arctan2(s.y - 292, s.x - 292) * 2 + 0.8)), BRIGHT))
+    s.gold(np.where(d < 17, d, -9), 16, glare=0.08)
+    s.gold(s.disc(292, 292, 236), 30)
+    s.glass(s.disc(292, 292, 207), DEEP, 1, 30)
+    s.gold(s.disc(292, 292, 138), 24)
+    s.lay(s.disc(292, 292, 115) * F, a[..., :3])
+    s.done("rl_wd_cog")
+    s = Sheet(255, 255)
+    d = s.disc(127.5, 125, 122)
+    s.gold(d, 30, glare=0)
+    s.lay((d - 29) * F, np.array([40, 0, 18.0]))
+    s.put(gem, 127.5, 125, w=184)
+    s.done("rl_wd_stone")
+    # the pieces a gear comes apart into are cut from these, as tools/make-home.py does
+    m = home.script("make-parts.py", [("ramp(np.clip(0.25 + r / R * 0.6 + np.clip((d - 11) / 26, 0, 0.3) - x / R * 0.3, 0, 1), IVORY)", "ramp(np.clip(0.1 + r / R * 0.55 + np.clip((d - 11) / 26, 0, 0.3) - x / R * 0.3, 0, 1), IVORY)")],
+                    IVORY=[(0, "#1c0b63"), (0.3, "#371a9e"), (0.7, "#4f2bc4"), (1, "#8f74f5")])
+    m.quarter("rl_pt_rim", "rl_wd_gear", m.OUT - 3)
+    m.quarter("rl_pt_side", "rl_ct_rim", 96)
+    m.quarter("rl_pt_dial", "rl_wd_dial", 0)
+    m.ring("rl_pt_band", "rl_wd_gear", 280, 280, m.COLLAR + 2, m.OUT, round(m.COLLAR * m.HUB) - 6, m.OUT, True)
+    m.ring("rl_pt_ring1", "rl_ct_gear1", 551 * 0.5007, 635 * 0.5586, 108, 173, round(m.COLLAR * m.HUB) - 6, m.OUT, False)
+    home.broken()
+    m.hub("rl_pt_hub")
+    m.crown("rl_pt_crown")
+    m.blade("rl_pt_blade")
 
 
-PARTS = {"jewels": jewels, "desk": desk, "keys": keys, "sky": sky, "ring": ring, "plate": plate, "arch": arch, "drums": drums, "bars": bars, "frames": frames, "buttons": buttons, "chest": chest, "podium": podium, "sign": sign, "shoulders": side_arch, "blade": blade, "gears": gears}
+# ---- the big win, the video, the cloths ----
+def unlit(s, cx, cy, r):
+    """a lamp that does not burn"""
+    d = s.disc(cx, cy, r)
+    s.shadow(s.disc(cx, cy, r + 1.5), 2.5, 0.42, 1.5)
+    s.gold(d, r * 0.26, shade=0.06, glare=0)
+    q = np.hypot(s.x - cx, s.y - cy) / r
+    u = (s.y - cy) / r
+    s.lay((d - r * 0.22) * F * 0.7, ramp(on(0.3 + 0.35 * smooth(q * (u > 0), 0.2, 0.9) + 0.6 * np.exp(-(((s.x - cx + r * 0.25) / (r * 0.2)) ** 2 + ((u + 0.34) / 0.13) ** 2))), DEEP))
+
+
+def big():
+    s = Sheet(1017, 542)
+    d = s.box(10, 87, 1007, 471, 62)
+    s.shadow(d, 8, 0.6, 6)
+    s.gold(np.where(d < 80, d, -9), 78)
+    s.glass(d - 78, CHIP, 1, 30)
+    for u in range(9):
+        for v in (130, 428):
+            unlit(s, 160 + 87 * u, v, 23)
+    for u in (53, 965):
+        for v in (237, 322):
+            unlit(s, u, v, 23)
+        for v in (130, 428):
+            s.put(ruby(), u, v, w=74, shade=0.5)
+    s.put(diamond(), 508, 66, h=128, shade=0.6)
+    s.put("rb_star", 508, 482, w=100, shade=0.6)
+    s.done("rl_bw_plate")
+    s = Sheet(1566, 707)
+    d = s.box(104, 292, 1462, 566, 92)
+    s.shadow(d, 10, 0.6, 8)
+    s.gold(np.where(d < 50, d, -9), 48)
+    s.glass(d - 48, [(0, "#3c0014"), (0.3, "#7a0628"), (0.6, "#b81238"), (0.85, "#f0446e"), (1, "#ffc0d0")], 0.9, 26)
+    for u in (104, 1462):
+        s.put(ruby(), u, 429, w=132, shade=0.6)
+    s.put("rb_star", 783, 566, w=128, shade=0.6)
+    s.done("rl_bw_board")
+    old = home_was("rl_bw_case")
+    s = Sheet(1556, 1044)
+    d = s.box(62, 214, 1494, 966, 120)
+    s.shadow(d, 12, 0.6, 8)
+    s.gold(np.where(d < 66, d, -9), 64)
+    s.glass(d - 64, NIGHT, 0.7, 40)
+    v = np.exp(-(((s.x - 778) / 520) ** 2 + ((s.y - 560) / 250) ** 2))
+    s.lay((d - 90) / 40 * v * 0.8, np.array([52, 34, 160.0]))
+    for i in range(-5, 6):
+        if i and abs(i) != 3:
+            s.lamp(778 + i * 118, 934, 24)
+    cloth = np.asarray(old).astype(float)
+    y, x = grid(cloth)
+    k = 1556 / 1100
+    m = home.polygon(cloth.shape[:2], [(u * k, v * k) for u, v in [(0, 90), (324, 90), (324, 196), (300, 226), (262, 243), (228, 240), (196, 232), (180, 244), (150, 300), (126, 345), (130, 400), (146, 470), (163, 512), (163, 546), (128, 560), (108, 590), (88, 630), (80, 660), (60, 676), (0, 676)]], 0.8)
+    m = np.maximum(m, m[:, ::-1])
+    cloth[..., 3] *= m
+    s.put(Image.fromarray(np.uint8(cloth)), 778, 522, w=1556, shade=0.5)
+    s.put(diamond(), 778, 905, h=196, shade=0.6)
+    for u in (346, 1210):
+        s.put(ruby(), u, 934, w=104, shade=0.6)
+    s.done("rl_bw_case")
+    fitted("rl_bw_crown", "ch_crown", 492, 302, 298)
+
+
+def video():
+    """the home's clapper wherever one is seen"""
+    for name in ("rl_fm_video", "rl_sc_video"):
+        s = Sheet(640, 711)
+        s.put("ic_video", 320, 356, w=630)
+        s.done(name)
+    Image.open(ART / "ic_video.png").convert("RGBA").save(HOME / "rl_video.png", optimize=True)
+    a = np.asarray(home_was("rl_fm_clap_body")).astype(float)
+    home.put(a, home.violet(a), ramp(on(home.lum(a) * 1.9 + 0.12), [(0, "#02123c"), (0.18, "#0a2a7a"), (0.4, "#0a6ce0"), (0.62, "#22a6ff"), (0.85, "#a8ecff"), (1, "#ffffff")]))
+    save(a, "rl_fm_clap_body")
+    s = Sheet(480, 480)
+    d = s.disc(240, 240, 237)
+    s.gold(d, 34)
+    s.glass(d - 34, DEEP, 1, 40)
+    s.put("ic_video", 240, 238, w=262, shade=0.6)
+    s.done("rl_fm_keep")
+
+
+def cloths():
+    # their trim: one round gold cord
+    for name, edge in (("rl_velvet", 528), ("rl_bw_cloth", 262)):
+        a = np.asarray(home_was(name)).astype(float)
+        y, x = grid(a)
+        w = a.shape[1]
+        solid = a[..., 3].mean(0) > 200
+        end = np.flatnonzero(a[..., 3].max(0) > 60).max()
+        t = (x - edge) / (end - edge)
+        seen = (x >= edge) & (x <= end)
+        c = ramp(on(0.3 + 0.5 * np.sqrt(on(1 - (2 * t - 1) ** 2)) + 0.3 * np.exp(-(((t - 0.32) / 0.12) ** 2)) + 0.08 * np.cos(y / a.shape[0] * 2 * np.pi * 3)), BRIGHT)
+        home.put(a, seen * 1.0, c)
+        a[..., 3] = np.where(seen, 255, a[..., 3])
+        home.put(a, np.exp(-(((x - edge + 1) / 5) ** 2)) * (x < edge) * 0.6, INK * 0.5)
+        save(a, name)
+    # the hall behind the fan: hanging velvet, no wheels
+    a = np.asarray(home_was("rl_sc_back")).astype(float)
+    h, w = a.shape[:2]
+    y, x = grid(a)
+    u = (x - w / 2) / (w / 2)
+    ph = x / w * 2 * np.pi * 13 + 0.9 * np.sin(x / w * 2 * np.pi * 3 + 1) + 0.25 * np.sin(y / 260 + x / 90)
+    f = 0.5 + 0.5 * np.cos(ph)
+    v = (0.1 + 0.3 * f ** 1.5 + 0.12 * f ** 9) * (0.55 + 0.75 * np.exp(-((u / 0.55) ** 2 + ((y - 430) / 420) ** 2))) * (1 - 0.55 * smooth(y, 190, 0))
+    c = ramp(on(v), [(0, "#030620"), (0.3, "#0a1748"), (0.55, "#17317e"), (0.8, "#2c54b8"), (1, "#6f98f0")])
+    home.put(a, smooth(y, 742, 715), c)
+    save(a, "rl_sc_back")
+
+
+def bright(name, k=1.0, read=None):
+    """old gold goes into the home's: the same light and shade through a brighter, cleaner ramp"""
+    a = np.asarray(read(name) if read else pick(name)).astype(float)
+    r, g, b = home.rgb(a)
+    gold = on((r - b * 1.35 - 8) / 26) * on((g - b * 1.02) / 14) * on((r * 0.98 - g) / 12) * on((g - r * 0.36) / (r * 0.12 + 1))
+    l = home.lum(a)
+    home.put(a, gold * k, ramp(on(0.08 + 1.12 * l), BRIGHT))
+    save(a, name)
+
+
+def polish():
+    def before(name):
+        try:
+            return home_was(name)
+        except Exception:
+            return Image.open(ART / f"{name}.png").convert("RGBA")
+    for name in ("rl_wd_key", "rl_wd_shank", "rl_wd_pawl", "rl_wd_plate", "rl_wd_spring", "rl_wd_wheel", "rl_wd_pinion", "rl_wd_screw", "rl_pt_screw", "rl_wd_chip"):
+        bright(name, 1.0, before)
+    # a symbol, its smear and its parts by one rule, so that they meet
+    for name in [f"rl_s_{n}{e}" for n in ("bird", "seven", "fan", "gram", "horse", "key", "rose", "masks") for e in ("", "_b")] + ["rl_tail", "rl_leg_b", "rl_leg_f", "rl_wkey", "rl_body", "rl_gear_g", "rl_gear_c", "rl_wing", "rl_head", "rl_beak_l", "rl_beak_u", "rl_w_horse", "rl_w_pole", "rl_w_masks", "rl_w_merry"]:
+        bright(name, 0.7, before)
+
+
+PARTS = {"jewels": jewels, "desk": desk, "keys": keys, "sky": sky, "ring": ring, "plate": plate, "arch": arch, "drums": drums, "bars": bars, "frames": frames, "buttons": buttons, "chest": chest, "podium": podium, "sign": sign, "shoulders": side_arch, "blade": blade, "gears": gears, "big": big, "video": video, "cloths": cloths, "polish": polish}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()
