@@ -1,21 +1,23 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
+import { ApiError, call, DEMO, dev, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
-import { DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoDeck, demoHeld, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
-import { demoChests, demoChoice, demoRoom, demoSell, fakeChoice, giftHere, giftSlow, noSaleHere, practiceChests, practiceChoice, practiceSell, pretendRoom, saleHere, saleIsHere, topupHere, triesHere, withdrawHere } from "./game/madeUp";
+import { askLast, checkHeld, dropHeld } from "./game/deck";
+import { DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
+import { demoChests, demoChoice, demoRoom, fakeChoice, giftHere, giftSlow, noSaleHere, practiceChests, practiceChoice, pretendRoom, saleHere, saleIsHere, topupHere, triesHere, withdrawHere } from "./game/madeUp";
 import { DAY, fromState, giftsNow, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
 import { clock, getOffer, offerOf, setOffer,  } from "./game/offer";
-import { dropDeck, isAsking, last, prizeOfPlay, setLast, setPast, type SpinResult } from "./game/plays";
+import { isAsking, last, setLast, setPast,  } from "./game/plays";
 import { asNewcomer, dropPicks, inPractice, practiceLoad, practiceNow, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
-import { forgetPlays, paid, requestsOpen, wrote } from "./game/requests";
+import { paid, requestsOpen, wrote } from "./game/requests";
 import { isOwner, refresh, remember, serverState, setState, telegramOnly } from "./game/state";
-import { dropStreak, streakGift, unseenStreak } from "./game/streak";
+import { dropStreak, streakGift,  } from "./game/streak";
 import { emit, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, wallet } from "./game/wallet";
 import { buildWheels, getSectors,  } from "./game/wheel";
 
+export { checkHeld, choose, keepHeld, takeHeld } from "./game/deck";
 export { demoKeys } from "./game/demo";
 export { demoGift } from "./game/madeUp";
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
@@ -80,38 +82,6 @@ export async function load(): Promise<void> {
   await checkHeld(lastAsked);
 }
 
-// ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
-let held: Play | null = null;
-const askLast = (): Promise<Play | null> => call<Play | null>("/api/plays/last").catch(() => null);
-/** Asks the server whether the last play still waits for the deck's choice. Never throws. `asked`: the question
- * already on its way (load). */
-export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> {
-  // the practice keeps its own made-up deck and never opens a real one (its choice would not reach the server)
-  if (inPractice()) return !!held;
-  if (DEMO) return !!(held = demoDeck());
-  const p = await (asked ?? askLast());
-  if (inPractice()) return !!held; // switched on meanwhile
-  if (p) setPast({ played: true });
-  unseenStreak(p);
-  held = p?.held && (p.cards?.length || p.chests) ? p : null;
-  // the deck of a play whose answer was lost opens from here: its request is over (sent again after the deck is decided,
-  // it would bring the finished play back as a new one)
-  if (held) forgetPlays();
-  return !!held;
-}
-/** A game left before its win window: the deck it won waits for the home, which opens it as after a reload. */
-export function keepHeld(r: SpinResult): void {
-  if (r.play ? r.play.held : r.prize.kind === "video") held = r.play ?? demoHeld(r.prize.n);
-}
-/** The undecided deck, once: it becomes the last play (choose() answers for it). */
-export function takeHeld(): { play: Play; prize: Prize } | null {
-  const p = held;
-  held = null;
-  if (!p) return null;
-  setLast(p);
-  return { play: p, prize: prizeOfPlay(p) };
-}
-
 const PRACTICE_KEY = "lbPractice";
 /** Switches the practice; only for the owner. Off: the server's numbers are read again and a made-up deck is dropped. */
 export async function setPractice(on: boolean): Promise<void> {
@@ -129,7 +99,7 @@ export async function setPractice(on: boolean): Promise<void> {
     if (newbie) wear(NEWCOMER);
     await practiceLoad();
   } else {
-    held = null;
+    dropHeld();
     setLast(null);
     ownNumbers();
     keepNewbie(false);
@@ -165,7 +135,7 @@ function wear(p: Pretend): void {
   setWallet({ tries: p.tries ?? 0, free: !!p.free, play, out, stars: play + out, keys: p.keys ?? 0, won: out });
   setHidden(NOTHING);
   dropStreak();
-  held = null;
+  dropHeld();
   setLast(null);
   setFreeEnd(p.free ? null : clock() + PRETEND_FREE_IN);
   setOffer(p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null);
@@ -305,31 +275,6 @@ export async function chooseSale(action: SaleAction, chest: number | null): Prom
   if (r.stars_balance !== undefined) setTotal(r.stars_balance, "out");
   emit();
   return r;
-}
-
-/** Deck decision: sold cards give keys. */
-export async function choose(sell: number[]): Promise<number> {
-  if (inPractice()) return practiceSell(sell.length);
-  const lastPlay = last();
-  if (DEMO || !lastPlay) return demoSell(sell.length);
-  const playId = lastPlay.play_id;
-  let r: { keys: number };
-  try {
-    r = await call<{ keys: number }>("/api/play/choose", { play_id: playId, sell });
-  } catch (e) {
-    // a refusal is final (the time to choose ran out, the deck went to the chat): the stored choices go, the numbers are
-    // read again
-    if (!isRetryable(e)) {
-      dropDeck(playId);
-      void refresh().catch(() => undefined);
-    }
-    throw e;
-  }
-  wrote();
-  dropDeck(playId);
-  setCounts({ keys: r.keys - hidden.keys });
-  emit();
-  return wallet.keys;
 }
 
 export async function buyTries(count: number, method: string): Promise<{ url?: string }> {
