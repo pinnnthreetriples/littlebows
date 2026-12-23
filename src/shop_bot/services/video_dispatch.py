@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.repos import video_wake
 from shop_bot.repos.uow import Uow
+from shop_bot.services import heartbeat
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_delivery import run
 
@@ -86,6 +87,7 @@ async def forever(
     video_wake.listen(woken)
     try:
         while not stop.is_set():
+            heartbeat.VIDEOS.beat()
             active = {task for task in active if not task.done()}
             if len(active) >= config.video_delivery_workers:
                 await asyncio.wait(active | {stopped}, return_when=asyncio.FIRST_COMPLETED)

@@ -9,6 +9,7 @@ from shop_bot.config import Settings
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
+from shop_bot.services import heartbeat
 from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
@@ -156,6 +157,7 @@ async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
     while True:
+        heartbeat.JOBS.beat()
         try:
             await tick(bot, maker, config)
         except Exception as error:

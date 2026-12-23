@@ -12,8 +12,8 @@ export const editorLook = {
      *  `pad` inside, pieces of one group stand `gap` apart, groups `group` apart. Three lines run down the page: the start of
      *  every name (`pad` from a card's side), the column of «?» and arrows at the other side, the values' boxes before it. */
     pad: space[3], gap: space[2], group: space[4],
-    /** the tabs' strip and the page under it, from the column's top */
-    tabsY: 104, bodyY: 156, bottomPad: space[8],
+    /** the tabs' two strips and the page under them, from the column's top */
+    tabsY: 104, bodyY: 200, bottomPad: space[8],
     /** a strip of choices (the tabs, a prize's kind): a dark capsule, the chosen one on the violet glass. The choices are of one
      *  width while every word keeps `wordPad` from its sides; on a narrow strip each is as wide as its word needs */
     seg: { h: 36, kindH: 32, pad: space[1], wordPad: space[1], plate: { fill: "ink6", alpha: 0.8, rim: "gold5", rimAlpha: 0.4, rimW: 1 } },
@@ -52,6 +52,19 @@ export const editorLook = {
     },
     /** the secret room's sectors, a table: the number, the stars' and the weight's boxes (`gap` apart, from `x`), the chance, the cross */
     sector: { x: 32, headH: 24 },
+    /** the list of screens: a state is a plate with its name (`on`: the one opened last), a day of «ДНИ ПОДРЯД» a tile (its number,
+     *  the gift, the gift's name), up to `perRow` a line, none narrower than `minW` */
+    shots: {
+      plate: { r: radius.md, fill: "violet9", alpha: 0.9, rim: "gold5", rimAlpha: 0.5, rimW: 1 },
+      on: { r: radius.md, fill: "violet6", alpha: 1, rim: "gold5", rimAlpha: 1, rimW: 1.5 },
+      day: { perRow: 4, minW: 64, h: 96, pad: space[1], numY: 16, picY: 42, pic: 28, nameY: 74 },
+    },
+    /** the crown that brings the list back: a capsule `shown` out of the screen's left edge, `at` of the free height from the top;
+     *  a game under way is looked at `tries` times, `stepMs` apart, before it is asked to wait; the way into another scene (the first
+     *  key's is a scene of its own) is waited out, `most` looks at most */
+    crown: { w: 64, h: 40, shown: 36, sign: 24, signX: 16, at: 0.3, tries: 40, most: 250, stepMs: 120 },
+    /** a switch or a state that waits for the server says so after this long, ms */
+    slowMs: 1000,
     /** a step of a newbie's scenario: its three choices are a strip this wide, before the «?» column */
     step: { w: 192 },
     /** the round up / down buttons and «УБРАТЬ» of a prize (a line `h` tall), «+ ПРИЗ» under the list */
