@@ -1,0 +1,208 @@
+// An open page takes a new build by itself (scenes/homeUpdate.ts): the server names the build it serves in its answers, and
+// the page starts over for it once, while its player does nothing on the home. The page's own address always gives this same
+// build here, so every page that started over is an old one still: the cache on the way that must not make a loop.
+// Time is the browser's fake clock: the home's look at the server (every 45 s) comes in a jump of it.
+import { test, expect, type Page } from "@playwright/test";
+import { HASH, INVOICE_URL, QUERY, backHome, entries, go, home, installTelegram, json, mockServer, playBody, settle, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+
+const NEXT = "main-NEXT.js";
+/** past the page's first minute */
+const MINUTE = 61_000;
+const LOOK = 46_000;
+
+async function open(page: Page, state = stateBody(), query = QUERY) {
+  let build = "";
+  await page.clock.install();
+  const w = watch(page), opened = entries(page);
+  await installTelegram(page);
+  await mockServer(page, state);
+  await page.route("**/api/state", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: build ? { "X-Game-Build": build } : {}, body: JSON.stringify(state) }));
+  return {
+    w, opened,
+    start: async () => {
+      await page.goto(`next/${query}${HASH}`);
+      await home(page);
+    },
+    own: () => page.evaluate(() => document.querySelector<HTMLScriptElement>("script[type=module][src]")!.src.split("/").pop()!),
+    deploy: (name = NEXT) => void (build = name),
+    /** `ms` go by; measures that the page stays: a fixed wait on purpose */
+    stays: async (why: string, ms = LOOK) => {
+      const n = opened.length;
+      await page.clock.fastForward(ms);
+      await page.waitForTimeout(1200);
+      expect(opened.length, why).toBe(n);
+    },
+    /** `ms` go by, and the page starts over and is up again */
+    startsOver: async (why: string, ms = LOOK) => {
+      const n = opened.length, up = page.waitForEvent("load", { timeout: 30_000 });
+      if (ms) await page.clock.fastForward(ms);
+      await expect.poll(() => opened.length, { timeout: 10_000, message: why }).toBe(n + 1);
+      await up;
+      await home(page);
+    },
+  };
+}
+
+const probe = (page: Page, fn: "back" | "depth") => page.evaluate((f) => (window as unknown as { __probe: Record<string, () => number> }).__probe[f](), fn);
+const shows = async (page: Page, re: RegExp) => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
+/** Back to the home, whose own way in is over (a jump of the clock in the middle of it would look at a home still busy). */
+const rest = async (page: Page): Promise<void> => {
+  await backHome(page);
+  await settle(page);
+};
+/** The page goes to the background or comes back. */
+const seen = (page: Page, on: boolean) => page.evaluate((v) => {
+  Object.defineProperty(document, "hidden", { value: !v, configurable: true });
+  Object.defineProperty(document, "visibilityState", { value: v ? "visible" : "hidden", configurable: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, on);
+
+test("a new build on a quiet home: the page starts over once, keeps its address and is no new opening for the statistics", async ({ page }) => {
+  const g = await open(page, stateBody({ events: true })), events: { name: string }[] = [];
+  await page.route("**/api/events", (r) => (events.push(...(JSON.parse(r.request().postData() ?? "{}") as { events: { name: string }[] }).events), r.fulfill({ status: 204 })));
+  await g.start();
+  g.deploy();
+  await g.startsOver("the new build is taken", MINUTE);
+  expect(new URL(g.opened[1]).search).toBe(QUERY);
+  expect(new URL(page.url()).hash, "Telegram's data").toBe(HASH);
+  expect(await page.evaluate(() => sessionStorage.getItem("lbReloadAt")), "a lost piece still has its own reload").toBeNull();
+  await g.stays("the page came up old: no second time", MINUTE);
+  await g.stays("nor later");
+  const count = (name: string) => events.filter((e) => e.name === name).length;
+  expect([count("page_open"), count("assets_ready"), count("game_ready"), count("scene_view")]).toEqual([1, 1, 1, 1]);
+  // another build after it is taken again
+  g.deploy("main-LATER.js");
+  await g.startsOver("the build after it");
+});
+
+test("the same build, or a server that names none: the page stays", async ({ page }) => {
+  const g = await open(page);
+  await g.start();
+  const asked = g.w.count("/api/state");
+  await g.stays("no build is named", MINUTE);
+  g.deploy(await g.own());
+  await g.stays("the same build");
+  await g.stays("the same build, later");
+  expect(g.w.count("/api/state") - asked, "the home looked each time").toBe(3);
+});
+
+test("a finger that lies still, an open sheet, the room: the page waits for the quiet home", async ({ page }) => {
+  const g = await open(page);
+  await g.start();
+  g.deploy();
+  await page.mouse.move(195, 780);
+  await page.mouse.down();
+  await g.stays("a finger on the screen", MINUTE);
+  await page.mouse.up();
+  await page.mouse.click(367, 37); // the tries chip: «ПОПЫТКИ»
+  await expect.poll(() => probe(page, "depth"), { timeout: 10_000 }).toBe(2);
+  await g.stays("an open sheet");
+  await g.stays("an open sheet, later");
+  await rest(page);
+  await go(page, "room");
+  await g.stays("the room");
+  await rest(page);
+  await g.startsOver("the home is quiet");
+});
+
+test("a play the server has not answered: the page waits until the player has it, for a new page would pay again", async ({ page }) => {
+  test.slow(); // two spins, the second one whole
+  const state = stateBody(), tier = state.games[0].tiers[0];
+  // the play's sector (playBody's) is empty: nothing opens after its window
+  state.games[0].tiers = [{ ...tier, sectors: tier.sectors.map((x) => (x.index === 2 ? { ...x, videos: 0 } : x)) }];
+  const g = await open(page, state);
+  let answers = false;
+  await page.route("**/api/play", (r) => (answers ? json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], product_name: "Пусто", price_cents: 0 })) : undefined));
+  await g.start();
+  g.deploy();
+  await spinOnce(page, () => g.w.count("/api/play") > 0);
+  // every jump is past the request's own 10 s and the pause before its repeat: after three of them the page gives up
+  await expect.poll(async () => {
+    await g.stays("a spin");
+    return (await toasts(page)).join();
+  }, { timeout: 60_000 }).toMatch(/Нет связи/);
+  await rest(page);
+  await g.stays("the unanswered play");
+  await g.stays("the unanswered play, later");
+  answers = true;
+  const before = g.w.count("/api/play");
+  await spinOnce(page, () => g.w.count("/api/play") > before);
+  expect(new Set(g.w.of("/api/play").map((h) => h.body!.request_id)).size, "one play however often it was sent").toBe(1);
+  await expect.poll(() => shows(page, /^НЕ ПОВЕЗЛО$/), { timeout: 60_000 }).toBe(true);
+  await g.stays("the win window");
+  await rest(page);
+  await g.startsOver("the play is over");
+});
+
+test("a payment made in the chat: the page waits until its tries have come", async ({ page }) => {
+  const state = stateBody(), g = await open(page, state);
+  await installTelegram(page, { invoice: "failed" }); // the client would not open the invoice here: its link opens in the chat
+  await page.route("**/api/tries/buy", (r) => json(r, { url: INVOICE_URL, method: "stars" }));
+  await g.start();
+  g.deploy();
+  await page.mouse.click(367, 37);
+  await tapText(page, /^ОПЛАТИТЬ$/);
+  await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "openTelegramLink"), { timeout: 10_000 }).toBe(true);
+  await rest(page);
+  // the wallet is watched for a while first (8 reads, 2 s apart): the wait for the payment outlasts it
+  for (let i = 0; i < 9; i++) {
+    await page.clock.fastForward(2100);
+    await page.waitForTimeout(300);
+  }
+  await g.stays("the player pays", MINUTE);
+  await g.stays("the player still pays");
+  state.tries.balance += 5;
+  await seen(page, true); // back in the game: the wallet is read again
+  await expect.poll(async () => (await toasts(page)).join(), { timeout: 20_000 }).toMatch(/Попытки/i);
+  await g.startsOver("the payment has come");
+});
+
+test("an open deck: the page waits until it is closed", async ({ page }) => {
+  const g = await open(page);
+  let held = true;
+  await page.route("**/api/plays/last", (r) => json(r, held ? playBody() : null));
+  g.deploy(); // known from the start: the home asks nothing while a deck is open
+  await g.start();
+  await expect.poll(() => shows(page, /^ПРОДАТЬ$/), { timeout: 40_000 }).toBe(true);
+  await g.stays("the deck", MINUTE);
+  await g.stays("the deck, later");
+  held = false;
+  await rest(page);
+  await g.startsOver("the deck is closed");
+});
+
+test("in the background nothing happens; back from it the page starts over at once", async ({ page }) => {
+  const g = await open(page);
+  await g.start();
+  await seen(page, false);
+  g.deploy();
+  await g.stays("hidden", MINUTE);
+  await g.stays("hidden, later");
+  const back = g.startsOver("back from the background", 0);
+  await seen(page, true);
+  await back;
+});
+
+test("back from the background and touched: the page waits until the player is still", async ({ page }) => {
+  const g = await open(page);
+  await g.start();
+  await seen(page, false);
+  g.deploy();
+  await g.stays("hidden", MINUTE);
+  await seen(page, true);
+  await page.mouse.click(195, 780);
+  await g.stays("the player is here", 1000);
+  await g.startsOver("half a minute without a touch");
+});
+
+test("opened by the bot's «Вывести»: the sheet it asked for does not open again after a new build", async ({ page }) => {
+  const g = await open(page, stateBody({ stars: 600, withdraw: withdrawBody({ state: "run", left: 14 * 86400 }) }), `${QUERY}&open=withdraw`);
+  await g.start();
+  await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
+  await rest(page);
+  g.deploy();
+  await g.startsOver("the new build", MINUTE);
+  expect(new URL(page.url()).search).toBe(QUERY);
+  await page.waitForTimeout(3000); // measures that nothing opens: a fixed wait on purpose
+  expect(await probe(page, "depth")).toBe(1);
+});

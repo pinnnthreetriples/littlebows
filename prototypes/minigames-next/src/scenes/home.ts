@@ -67,6 +67,7 @@ import { EdgeTab } from "./homeNightCta";
 import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
+import { takeBuild } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
 import { notice, noticeError } from "../ui/notice";
 import type { Intro } from "../ui/intro/intro";
@@ -1289,11 +1290,18 @@ class Home implements Scene {
         if (h) void this.resumeDeck(h.prize);
         // the owner edited the wheel since this one was built: on the idle home the page starts over with the new one
         else if (wheelChanged() && this.mode === "home" && !this.busy && !this.chestOpen && !this.win && !this.resuming) reloadOnce();
+        // (at the room's door too it waits: the new page stands at the day's wheel)
+        else if (!this.taken() && this.quiet() && (!this.night || this.night.atDay)) takeBuild(cameBack);
       });
     };
-    document.addEventListener("visibilitychange", back);
+    let cameBack = -Infinity;
+    const returned = () => {
+      if (!document.hidden) cameBack = performance.now();
+      back();
+    };
+    document.addEventListener("visibilitychange", returned);
     const idle = setInterval(back, 45_000);
-    this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back), () => clearInterval(idle));
+    this.stops.push(() => document.removeEventListener("visibilitychange", returned), tgOn("activated", returned), () => clearInterval(idle));
     // the demo's checks open the last video prize's chest again (memory over several chests in a row)
     if (DEMO) probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
