@@ -7,13 +7,14 @@ is skipped; what fails is only logged. The files an older drawing kept are remov
 (forget_old)."""
 
 import asyncio
-import contextlib
 import logging
 import re
 from collections.abc import Awaitable, Callable
 from functools import partial
 from pathlib import Path
 
+from aiogram.exceptions import TelegramAPIError
+from aiohttp import ClientError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.content import Screen
@@ -81,14 +82,22 @@ def wanted(screens: list[Screen], known: set[str]) -> tuple[list[str], list[str]
 
 
 async def _draw(asks: list[tuple[str, Callable[[], Awaitable[Path]]]]) -> int:
-    """Draws what is not kept yet, one at a time; how many were drawn."""
+    """Draws what is not kept yet, one at a time; how many were drawn. One that fails stops no
+    other."""
     drawn = 0
     for name, ask in asks:
-        if emoji.kept(name) is not None:
-            continue
-        with contextlib.suppress(Missing):
+        try:
+            if emoji.kept(name) is not None:
+                continue
             await ask()
             drawn += 1
+        except Missing:
+            pass
+        # Telegram is down or slow: nothing to report
+        except (TelegramAPIError, ClientError, TimeoutError) as error:
+            logger.info("Web chat emoji %s not drawn ahead: %s", name, error)
+        except Exception:  # a bug: reported (sentry.py throttles a run of the same one)
+            logger.exception("Web chat emoji %s not drawn ahead", name)
         await asyncio.sleep(PAUSE_SECONDS)
     return drawn
 
