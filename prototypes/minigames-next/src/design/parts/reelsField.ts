@@ -66,7 +66,7 @@ export const fieldLook = {
   hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.3, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,206,70", a: 0.5, low: "50,14,2", lowA: 0.36 },
   roundH: 256, shadeUp: 10, shadeDown: 185,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
-  fit: { hat: [282, 0.74], seven: [272, 0.76], cards: [290, 0.74], orb: [276, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [288, 0.78], jester: [264, 0.88] },
+  fit: { hat: [282, 0.74], seven: [272, 0.76], cards: [290, 0.74], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [288, 0.78], jester: [282, 0.93] },
   /** in a cell this low, units, it takes so much more of its height, and no more than `most` of it: on a short phone the air goes first */
   tight: { from: 420, to: 340, k: 1.11, most: 0.94 },
 } as const;

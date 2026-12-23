@@ -13,8 +13,8 @@ export const home = {
     run: [[0, shade(0.8)], [0.2, shade(0.5)], [0.5, shade(0.2)], [0.8, shade(0.5)], [1, shade(0.8)]],
     round: [[0, shade(0.9)], [0.09, shade(0.6)], [0.18, shade(0.26)], [0.3, shade(0.04)], [0.37, light(0.04)], [0.46, light(0.1)], [0.55, light(0.04)], [0.64, shade(0.04)], [0.8, shade(0.24)], [0.92, shade(0.56)], [1, shade(0.88)]],
     shade: [[0, shade(0.72)], [0.03, shade(0.34)], [0.08, shade(0.08)], [0.2, shade(0)], [0.84, shade(0)], [0.92, shade(0.22)], [1, shade(0.7)]],
-    /** on the dark cloth a symbol throws no shadow: a soft blue light stands round it, so that the teal, the green and the violet ones are clear of it */
-    cast: { tint: 0xa8a8ff, a: 0.42, dx: 0, dy: 0 },
+    /** the shadow and the light round it are painted as they are to be seen (tools/make-symbols.py) */
+    cast: { tint: 0xffffff, a: 1, dx: 0, dy: 0 },
     haze: { tints: [0x6f8cff, 0xb294ff, 0x6f8cff], a: 0.12 }, mote: { tint: 0xffdc9a, a: 0.6 },
   },
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
