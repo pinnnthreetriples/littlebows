@@ -195,7 +195,9 @@ async def send_discount(
             won = Active(found[0].percent, found[1].code, found[1].expires_at, won=True)
             user = await uow.users.get(user_id)
             with using(user.lang if user is not None and user.lang else BASE):
-                await send_screen(bot, user_id, await discount_screen(uow, user_id, tz, won))
+                screen = await discount_screen(uow, user_id, tz, won)
+                await uow.commit()  # no connection is held while Telegram answers
+                await send_screen(bot, user_id, screen)
     except (MessengerError, OSError) as error:
         logger.warning("The won discount's screen did not reach %s: %s", user_id, error)
 

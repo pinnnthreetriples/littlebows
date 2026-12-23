@@ -82,7 +82,9 @@ async def checkout_verdict(
     """checkout_error that never raises and never runs past Telegram's deadline."""
     try:
         async with asyncio.timeout(CHECKOUT_SECONDS):
-            return await checkout_error(uow, payer_id, payload, currency, total)
+            error = await checkout_error(uow, payer_id, payload, currency, total)
+            await uow.commit()  # gives the connection back before the answer to Telegram
+            return error
     except (SQLAlchemyError, TimeoutError):
         logger.warning("Stars pre-checkout could not be checked", exc_info=True)
         with suppress(SQLAlchemyError):
