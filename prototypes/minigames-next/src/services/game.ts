@@ -8,24 +8,20 @@ import { setReportsTaken } from "./errors";
 import { muteEvents, setEventsTaken } from "./events";
 import { countSpent, DAY, fromState, getWithdraw, giftOf, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, wdOf, type Withdraw } from "./game/numbers";
 import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
+import { dropDeck, isAsking, last, past, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./game/plays";
 import { forgetPlays, paid, requestsOpen, writesSoFar, wrote } from "./game/requests";
-import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet, type Wallet } from "./game/wallet";
+import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet } from "./game/wallet";
 import { buildWheels, compareWheels, getRoom, getSectors, noteEditedWheel, setWheels, wheelGame, wheelTier, type Sector } from "./game/wheel";
 
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
+export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays";
 export { payBegun } from "./game/requests";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 
-export interface SpinResult { index: number; prize: Prize; play: Play | null; paid: boolean; wallet: Wallet }
-
 let state: ServerState | null = null;
 let lastWake = 0;
-let lastPlay: Play | null = null;
-/** What the client can tell of a player's past: the wallet history came back empty, a play was ever seen (the last one, a
- * spin of this session). The server has no «plays so far» number: a player with none of these has surely not spun. */
-const past = { historyEmpty: false, played: false };
 
 /** The demo's checks set the keys (the home's slide wakes or falls asleep); nothing outside the demo. */
 export function demoKeys(n: number): void {
@@ -112,7 +108,6 @@ export function demoGift(kind: string, n: number): void {
 export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;
 /** «Сапёр» is open to this player: a game the owner closed is not in the state. Demo: with ?sapper. */
 export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!gameOf("mines")?.tiers.length);
-export const last = (): Play | null => lastPlay;
 export const packs = () => state?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => state?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
 /** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
@@ -195,7 +190,7 @@ export async function load(): Promise<void> {
     }),
   ]);
   state = s;
-  past.historyEmpty = !!hist && Array.isArray(hist.items) && hist.items.length === 0 && !hist.next;
+  setPast({ historyEmpty: !!hist && Array.isArray(hist.items) && hist.items.length === 0 && !hist.next });
   buildWheels(s);
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   setReportsTaken(s.reports === true);
@@ -231,8 +226,6 @@ export const telegramOnly = (): TelegramOnly | null => state?.telegram_only ?? n
 
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
 let held: Play | null = null;
-const prizeOfPlay = (res: Play): Prize =>
-  prizeOf({ videos: res.videos, tries: res.won_tries, discount: res.discount, coupon: res.coupon, rarity: res.rarity, name: res.product_name, price_cents: res.price_cents, price_stars: res.price_stars });
 const askLast = (): Promise<Play | null> => call<Play | null>("/api/plays/last").catch(() => null);
 /** Asks the server whether the last play still waits for the deck's choice. Never throws. `asked`: the question
  * already on its way (load). */
@@ -249,7 +242,7 @@ export async function checkHeld(asked?: Promise<Play | null>): Promise<boolean> 
   }
   const p = await (asked ?? askLast());
   if (practice) return !!held; // switched on meanwhile
-  if (p) past.played = true;
+  if (p) setPast({ played: true });
   unseenStreak(p);
   held = p?.held && (p.cards?.length || p.chests) ? p : null;
   // the deck of a play whose answer was lost opens from here: its request is over (sent again after the deck is decided,
@@ -270,7 +263,7 @@ export function takeHeld(): { play: Play; prize: Prize } | null {
   const p = held;
   held = null;
   if (!p) return null;
-  lastPlay = p;
+  setLast(p);
   return { play: p, prize: prizeOfPlay(p) };
 }
 
@@ -328,7 +321,7 @@ export async function setPractice(on: boolean): Promise<void> {
     await practiceLoad();
   } else {
     held = null;
-    lastPlay = null;
+    setLast(null);
     ownNumbers();
     keepNewbie(false);
     await refresh().catch(() => undefined);
@@ -380,7 +373,8 @@ function wear(p: Pretend): void {
   const play = p.play ?? 0, out = p.out ?? 0, w = p.withdraw;
   setWallet({ tries: p.tries ?? 0, free: !!p.free, play, out, stars: play + out, keys: p.keys ?? 0, won: out });
   setHidden(NOTHING);
-  streak = streakOffer = held = lastPlay = null;
+  streak = streakOffer = held = null;
+  setLast(null);
   setFreeEnd(p.free ? null : clock() + PRETEND_FREE_IN);
   setOffer(p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null);
   setWithdraw({ state: w?.state ?? "none", end: clock() + (w?.left ?? 0) * DAY, ask: false, needDeposit: !!w?.needDeposit, wagerLeft: w?.wagerLeft ?? 0 });
@@ -480,7 +474,7 @@ export async function refresh(): Promise<void> {
   if (!pretend) fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
   remember(s.admin === true);
   // the wheel itself, while no spin is asked: an edited (or emptied) wheel is noted; the idle home starts the page over
-  if (!asking) compareWheels(s);
+  if (!isAsking()) compareWheels(s);
 }
 
 /** After a failed action: the confirmed numbers and an undecided deck are read again (the server may have done it all
@@ -507,7 +501,7 @@ export function watchWallet(changed: () => boolean): Promise<boolean> {
 let watching: Promise<boolean> | null = null;
 /** Only this page knows of it: a paid request without its answer (the next tap sends the same one, a new page would pay again), a
  *  payment on its way, a gift not shown yet. */
-export const unsettled = (): boolean => asking || requestsOpen() || watching !== null || streak !== null;
+export const unsettled = (): boolean => isAsking() || requestsOpen() || watching !== null || streak !== null;
 /** After a payment in stars on the top-up sheet: are there `need` stars? They show in the wallet a moment after the sheet has
  * gone, so the payment's watch is waited for. */
 export async function starsCome(need: number): Promise<boolean> {
@@ -525,7 +519,7 @@ export async function recount(need: number): Promise<void> {
  * device or the bot may have changed them), and an undecided deck is looked up. Nothing happens while a spin is being
  * asked or shown (`busy`), nor twice within 3 s. */
 export async function onReturn(busy: () => boolean): Promise<boolean> {
-  if (DEMO || Date.now() - lastWake < 3000 || asking || busy()) return false;
+  if (DEMO || Date.now() - lastWake < 3000 || isAsking() || busy()) return false;
   lastWake = Date.now();
   await refresh().catch(() => undefined);
   return checkHeld();
@@ -538,16 +532,7 @@ export function nextSpin(): "try" | "stars" | "none" {
   return "none";
 }
 
-let asking = false;
 let reads = 0;
-/** The stored choices of a deck go; a storage that refuses must not break the answer being handled. */
-function dropDeck(playId: number): void {
-  try {
-    localStorage.removeItem(deckKey(playId));
-  } catch {
-    /* storage off */
-  }
-}
 
 /** A play of the demo or of a made-up player: its price is taken here, on the page. */
 function payHere(mode: ReturnType<typeof nextSpin>): void {
@@ -565,14 +550,14 @@ function payHere(mode: ReturnType<typeof nextSpin>): void {
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
  *  ApiError no_tries/no_stars. */
 export async function askPlay(game: number, tier: number): Promise<{ play: Play | null; prize: Prize | null; paid: boolean }> {
-  if (asking) throw new ApiError("busy", "busy");
-  asking = true;
-  past.played = true;
+  if (isAsking()) throw new ApiError("busy", "busy");
+  setAsking(true);
+  setPast({ played: true });
   try {
     const mode = nextSpin();
     if (practice) {
       if (pretend) payHere(mode);
-      lastPlay = null;
+      setLast(null);
       // every practice play shows other pieces: the ones at hand shuffled now, a new random set asked for the next plays
       // (owner 2026-12-19: the chests showed the same three pieces every time until the page was reloaded)
       practiceShuffle();
@@ -581,12 +566,12 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     }
     if (DEMO) {
       payHere(mode);
-      lastPlay = null;
+      setLast(null);
       return { play: null, prize: null, paid: mode === "stars" };
     }
     const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
     wrote();
-    lastPlay = res;
+    setLast(res);
     keepStreak(res, game === wheelGame());
     if (res.free) setCounts({ free: false });
     // the try is spent now; won tries arrive with the win window (applyWin)
@@ -598,7 +583,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     emit();
     return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
   } finally {
-    asking = false;
+    setAsking(false);
   }
 }
 
@@ -667,30 +652,6 @@ export async function roomSpin(): Promise<{ index: number; prize: Prize; res: Ro
   return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res };
 }
 
-// Each card's choice is stored on the device the moment it is made (the server takes the whole deck at once, at the
-// end), so a reload in the middle of a deck brings the decided cards back to their piles.
-type DeckChoice = "s" | "g";
-const deckKey = (playId: number) => `lbDeck:${playId}`;
-/** The choices already made in the deck of this play: card id -> sold ("s") or kept ("g"). */
-export function deckChoices(playId: number | undefined): Map<number, DeckChoice> {
-  if (playId === undefined) return new Map();
-  try {
-    return new Map(Object.entries(JSON.parse(localStorage.getItem(deckKey(playId)) ?? "{}") as Record<string, DeckChoice>).map(([k, v]) => [Number(k), v]));
-  } catch {
-    return new Map();
-  }
-}
-export function saveDeckChoice(playId: number | undefined, cardId: number, kind: DeckChoice): void {
-  if (playId === undefined) return;
-  const m = Object.fromEntries(deckChoices(playId));
-  m[cardId] = kind;
-  try {
-    localStorage.setItem(deckKey(playId), JSON.stringify(m));
-  } catch {
-    /* private mode: the deck just starts over after a reload */
-  }
-}
-
 // ---- the newbie's three chests (server: services/games/chests.py) ----
 const DEMO_CHESTS: Chests = { count: 3, price: 120, left: 900 };
 const demoTrio = (): boolean => dev("trio") !== null && sessionStorage.getItem("lbDemoTrioDone") !== "1";
@@ -722,6 +683,7 @@ export async function chooseChests(action: "one" | "all" | "sell" | "rest" | "sk
     const rest = action === "rest" ? "taken" : action === "skip" ? "gone" : action === "one" && practiceInfo.peeks.length ? "held" : null;
     return { outcome: action === "rest" || action === "skip" ? "one" : action, chest, keys: wallet.keys, stars_balance: wallet.stars, rest };
   }
+  const lastPlay = last();
   if (DEMO || !lastPlay) {
     chestsHere(action, DEMO_CHESTS.price);
     sessionStorage.setItem("lbDemoTrioDone", "1");
@@ -761,6 +723,7 @@ export function saleOf(play: Play | null, prize: Prize): Sale | null {
  * gives them up (the page closes them). Throws ApiError no_stars when it costs more than the balance (the page offers a
  * top-up and asks again); a repeat is answered with the state as it is. The practice pays nothing. */
 export async function chooseSale(action: SaleAction, chest: number | null): Promise<Sale> {
+  const lastPlay = last();
   if (fakeSale || !lastPlay) return fakeChoice(action, chest);
   const r = await once<Sale>("/api/play/sale", { play_id: lastPlay.play_id, action, chest });
   wrote();
@@ -791,11 +754,12 @@ function fakeChoice(action: SaleAction, chest: number | null): Sale {
 /** Deck decision: sold cards give keys. */
 export async function choose(sell: number[]): Promise<number> {
   if (practice) {
-    lastPlay = null;
+    setLast(null);
     if (pretend) setCounts({ keys: wallet.keys + sell.length });
     emit();
     return wallet.keys;
   }
+  const lastPlay = last();
   if (DEMO && lastPlay) {
     dropDeck(lastPlay.play_id);
     try {
