@@ -8,7 +8,7 @@ import { type Emitter, fly, scaled } from "../../../fx/particles";
 import { spr } from "../parts";
 
 const B = gearsLook.blow, C = gearsLook.coin, S = gearsLook.small, V = gearsLook.screw;
-interface One { box: Container; burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number }
+interface One { box: Container; burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number; quick: number }
 
 export class Blows extends Container {
   private readonly all: One[] = [];
@@ -16,7 +16,7 @@ export class Blows extends Container {
   constructor(n: number = B.n) {
     super({ label: "blows" });
     for (let i = 0; i < n; i++) {
-      const o: One = { box: new Container(), burst: spr("rl_vd_burst"), hoop: spr("rl_bw_hoop"), glow: spr("rl_glow"), t: -1, k: 1, wide: 1 };
+      const o: One = { box: new Container(), burst: spr("rl_vd_burst"), hoop: spr("rl_bw_hoop"), glow: spr("rl_glow"), t: -1, k: 1, wide: 1, quick: 2 };
       o.glow.tint = gearsLook.colors.gold;
       o.hoop.tint = gearsLook.colors.warm;
       for (const s of [o.glow, o.burst, o.hoop]) s.blendMode = "add";
@@ -26,12 +26,13 @@ export class Blows extends Container {
       this.addChild(o.box);
     }
   }
-  /** `k`: how big the burst; `wide`: how far the hoop runs (0: none) */
-  hit(x: number, y: number, k: number, wide: number): void {
+  /** `k`: how big the burst; `wide`: how far the hoop runs (0: none); `quick`: how soon its light is out */
+  hit(x: number, y: number, k: number, wide: number, quick = 2): void {
     const o = this.all[this.at++ % this.all.length];
     o.t = 0;
     o.k = k;
     o.wide = wide;
+    o.quick = quick;
     o.box.position.set(x, y);
     o.box.visible = true;
     this.draw(o);
@@ -59,7 +60,7 @@ export class Blows extends Container {
     }
   }
   private draw(o: One): void {
-    const u = clamp01(o.t / B.s), h = clamp01(o.t / B.hoopS), out = (1 - u) * (1 - u);
+    const u = clamp01(o.t / B.s), h = clamp01(o.t / B.hoopS), out = Math.pow(1 - u, o.quick);
     o.burst.scale.set(o.k * lerp(B.from, 1, outCubic(u * 2)));
     o.burst.rotation = B.turn * u;
     o.burst.alpha = out;

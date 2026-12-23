@@ -2,7 +2,7 @@
 // goes past the glass and comes out of the depth again. All of them go round one way, each in a place of its own, so they never lie in a heap. It only
 // moves numbers: nothing is made in a frame.
 import { gearsLook } from "../../design/parts/reelsGears";
-import { bell, clamp01, inQuad, lerp, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
+import { bell, clamp01, inQuad, lerp, outBack, outCubic, outQuad } from "../../fx/curves";
 
 const F = gearsLook.flight, S = F.spring, J = F.open;
 /** rush: out of the depth; glide: the time to catch it; pass: past the glass; gap: behind the player; flee: all of them go past the glass; drop: it comes apart and falls */
@@ -72,6 +72,8 @@ export function shove(o: Runner, x: number, y: number, k: number): void {
 export const jolt = (o: Runner, k: number): void => void (o.jolt = Math.max(o.jolt, clamp01(k)));
 /** It can be caught: all the while it is seen, and a moment after it has gone past. */
 export const within = (o: Runner): boolean => o.leg === "rush" || o.leg === "glide" || o.leg === "pass" || (o.leg === "gap" && o.t < F.graceS);
+/** It has just snapped shut: it was open before this frame, `was`. */
+export const shut = (o: Runner, was: number): boolean => o.leg === "rush" && was > J.spring && o.open <= J.spring;
 /** It has gone for good: past the player, or down. */
 export const away = (o: Runner): boolean => (o.leg === "flee" || o.leg === "drop") && o.t >= o.s;
 
@@ -108,11 +110,13 @@ export function run(o: Runner, dt: number, at: Oval): void {
   if (o.leg === "rush") {
     swirl = F.swirl * (1 - outCubic(u));
     o.near = lerp(0, F.near, outQuad(u));
-    // its pieces come out of the depth and close on the way
-    open = o.lap ? J.again * (1 - smooth(0, J.againTill, u)) : J.first * (1 - smooth(0, J.firstTill, u));
+    // its pieces come out of the depth, snap shut at the glass and spring once
+    const from = o.lap ? J.againFrom : J.from, till = o.lap ? J.againTill : J.till;
+    open = u < from ? lerp(o.lap ? J.again : J.first, J.held, u / from) : J.held * (1 - inQuad((u - from) / (till - from))) + J.spring * bell((u - till) / J.springW);
     // the first time it comes right up to the glass and springs back from it
     if (!o.lap) o.k = u < F.face.at ? lerp(F.deep, F.face.k, inQuad(u / F.face.at)) : lerp(F.face.k, F.from, outBack((u - F.face.at) / (1 - F.face.at), F.face.over));
     else o.k = lerp(F.deep, F.from, outCubic(u)) + F.leap * bell(u);
+    o.k *= 1 + F.face.punch * bell((u - till) / J.springW);
     if (o.lap) o.alpha = clamp01((o.near - F.clear[0]) / (F.clear[1] - F.clear[0]));
   } else if (o.leg === "glide") {
     o.k = lerp(F.from, F.out, u);
@@ -123,17 +127,17 @@ export function run(o: Runner, dt: number, at: Oval): void {
     open = J.pass * inQuad(u);
     o.alpha = clamp01((1 - u) / F.fade);
   } else if (o.leg === "flee") {
-    o.k = lerp(o.k0, F.past, inQuad(u));
-    o.near = lerp(o.r0, F.fleeWide, inQuad(u));
-    open = J.flee * u;
-    o.alpha = o.t >= o.s ? 0 : clamp01((1 - u) / F.fade);
+    o.k = lerp(o.k0, F.past, u);
+    o.near = lerp(o.r0, F.fleeWide, outQuad(u));
+    open = J.flee * outCubic(u / J.burst);
+    o.alpha = o.t >= o.s ? 0 : clamp01((1 - u) / F.melt);
   } else {
     const s = Math.max(0, o.t);
     o.k = o.k0;
-    o.near = o.r0;
-    open = J.drop * outQuad(u);
+    o.near = o.r0 + F.dropWide * outQuad(u);
+    open = J.drop * outCubic(u / J.burst);
     fall = s * (s * F.fall / 2 - F.hop);
-    o.alpha = o.t >= o.s ? 0 : clamp01((1 - u) / F.fade);
+    o.alpha = o.t >= o.s ? 0 : clamp01((1 - u) / F.melt);
   }
   o.open = clamp01(open + J.jolt * o.loose);
   // a spring draws it back after a blow

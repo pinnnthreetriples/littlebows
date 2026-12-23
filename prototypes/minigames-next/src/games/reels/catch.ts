@@ -11,7 +11,7 @@ import { bell, clamp01, inCubic, lerp, outBack, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Glyph } from "./counter";
-import { away, jolt, leave, type Oval, oval, type Runner, run, runner, setOff, shove, within } from "./gearRun";
+import { away, jolt, leave, type Oval, oval, type Runner, run, runner, setOff, shove, shut, within } from "./gearRun";
 import { Blows, drawIn, throwCoins, throwLights, throwScrews } from "./gears/blow";
 import { Cog } from "./gears/cog";
 import { Hall } from "./gears/hall";
@@ -122,6 +122,7 @@ export class Catch {
         this.ring = new ClockRing(this.h.sparks, C.n);
         this.veil.addChild(this.ring.body);
         this.glows.addChildAt(this.ring.lights, 0);
+        this.glows.addChildAt(this.ring.trails, 0);
       },
       ...Array.from({ length: C.n }, (_, i) => () => this.gear(i)),
       () => {
@@ -140,9 +141,9 @@ export class Catch {
         b.text(first[1]);
         low.text(second);
         // a word, the painted plus, the share: one line, its middle at 0
-        const all = a.wide + plus.width + b.wide + 2 * R.gap;
+        const all = a.wide + plus.width + b.wide + R.gap[0] + R.gap[1];
         a.x = (a.wide - all) / 2;
-        plus.x = a.wide + R.gap + plus.width / 2 - all / 2;
+        plus.x = a.wide + R.gap[0] + plus.width / 2 - all / 2;
         b.x = (all - b.wide) / 2;
         low.y = (R.y[1] - R.y[0]) / R.k;
         this.rule.addChild(a, plus, b, low);
@@ -278,7 +279,7 @@ export class Catch {
     o.seat = o.nth - 1;
     // its pieces fly behind those that are still to be caught
     this.field.addChildAt(o.cog.box, 0);
-    this.blows.hit(x, y, lerp(T.flash[0], T.flash[1], u), lerp(T.hoop[0], T.hoop[1], u));
+    this.blows.hit(x, y, lerp(T.flash[0], T.flash[1], u), lerp(T.hoop[0], T.hoop[1], u), T.apart.quick);
     throwLights(sparks, x, y, lerp(T.streaks[0], T.streaks[1], u));
     for (const g of this.gears) if (g.where === "out") shove(g.run, x, y, lerp(T.shove[0], T.shove[1], u));
     this.h.blaze(lerp(T.lamps[0], T.lamps[1], u));
@@ -528,8 +529,10 @@ export class Catch {
     else this.loosely(o, dt);
   }
   private loosely(o: Gear, dt: number): void {
-    const { cog, run: r } = o, lap = r.lap, quick = r.leg === "glide" ? 0 : G.rush;
+    const { cog, run: r } = o, lap = r.lap, quick = r.leg === "glide" ? 0 : G.rush, was = r.open;
     run(r, dt, this.way);
+    // it snaps shut at the glass
+    if (!r.lap && shut(r, was)) throwLights(this.h.sparks, r.x, r.y, F.snap);
     if (away(r)) {
       o.where = "gone";
       return cog.hide();
@@ -541,9 +544,14 @@ export class Catch {
   }
   /** its stone flies to its place in the dial and locks there; the last of all eight goes right to where the sum is to stand */
   private stone(o: Gear): void {
-    const M = T.stone, { stone, seat } = o, u = clamp01((o.t - M.at) / M.s), q = smooth(0, 1, u), over = this.phase === "end" && o.t - this.t < L.few, x = over ? W / 2 : this.ring.seatX(seat), y = over ? this.sumY : this.ring.seatY(seat), dx = x - o.sx, dy = y - o.sy, long = Math.hypot(dx, dy) || 1, bow = (M.bow * bell(u)) / long;
+    const M = T.stone, { stone, seat } = o, u = clamp01((o.t - M.at) / M.s), q = Math.pow(u, M.pow), over = this.phase === "end" && o.t - this.t < L.few, cx = W / 2, cy = this.eyeY, x = over ? cx : this.ring.seatX(seat), y = over ? this.sumY : this.ring.seatY(seat);
     stone.visible = u > 0 && u < 1 && this.ring.body.visible;
-    stone.position.set(lerp(o.sx, x, q) - dy * bow, lerp(o.sy, y, q) + dx * bow);
+    if (over) stone.position.set(lerp(o.sx, x, q), lerp(o.sy, y, q));
+    else {
+      // round the dial, not over its number
+      const a = Math.atan2(o.sy - cy, o.sx - cx), turn = Math.atan2(y - cy, x - cx) - a, near = a + Math.atan2(Math.sin(turn), Math.cos(turn)) * q, r = lerp(Math.max(L.ring.seats.r, Math.hypot(o.sx - cx, o.sy - cy)), L.ring.seats.r, q);
+      stone.position.set(cx + Math.cos(near) * r, cy + Math.sin(near) * r);
+    }
     stone.rotation = M.spin * q;
     stone.scale.set(lerp(o.sk * o.cog.own * this.size * G.parts.hub.k, L.ring.seats.k * L.ring.seats.big, q) * (1 + M.swell * bell(u)));
     if (u < 1) return;
@@ -556,7 +564,7 @@ export class Catch {
   }
   /** its light flies to the counter on a bow, faster and faster */
   private comet(o: Gear, dt: number): void {
-    const M = T.comet, { streak, head } = o, long = Math.hypot(o.sx - C.fly.x, o.sy - C.fly.y), u = clamp01(o.t / lerp(M.s[0], M.s[1], long / M.far)), q = Math.pow(u, M.pow), a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q, apart = o.cog.burst(o.sx, o.sy, o.sk * o.cog.own * this.size, o.t);
+    const M = T.comet, { streak, head } = o, long = Math.hypot(o.sx - C.fly.x, o.sy - C.fly.y), u = clamp01(o.t / lerp(M.s[0], M.s[1], long / M.far)), q = Math.pow(u, M.pow), a = (1 - q) * (1 - q), b = 2 * (1 - q) * q, c = q * q, off = Math.hypot(o.sx - W / 2, o.sy - this.eyeY) || 1, apart = o.cog.burst(o.sx, o.sy, o.sk * o.cog.own * this.size, o.t, (o.sx - W / 2) / off, (o.sy - this.eyeY) / off);
     const cx = o.sx < W / 2 ? M.edge : W - M.edge, cy = lerp(o.sy, C.fly.y, M.bow), x = a * o.sx + b * cx + c * C.fly.x, y = a * o.sy + b * cy + c * C.fly.y;
     const vx = 2 * ((1 - q) * (cx - o.sx) + q * (C.fly.x - cx)), vy = 2 * ((1 - q) * (cy - o.sy) + q * (C.fly.y - cy));
     head.position.set(x, y);

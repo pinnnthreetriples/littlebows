@@ -4,11 +4,12 @@
 import { Container, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { bell, clamp01, inCubic, inQuad, lerp, mixTint, outBack, outCubic, ring, TAU } from "../../../fx/curves";
+import { bell, clamp01, inCubic, inQuad, lerp, mixTint, outBack, outCubic, outQuad, ring, TAU } from "../../../fx/curves";
 import { type Emitter, fly } from "../../../fx/particles";
 import { bake, middle, part, round, spr } from "../parts";
+import { throwLights } from "./blow";
 
-const R = gearsLook.ring, L = R.lights, H = R.head, N = R.count, Q = R.quarters, B = R.blades, S = R.seats, E = R.end, K = gearsLook.colors, UP = -Math.PI / 2, FOUR = 4;
+const R = gearsLook.ring, L = R.lights, H = R.head, N = R.count, Q = R.quarters, B = R.blades, S = R.seats, E = R.end, T = Q.trail, LAWS = gearsLook.gear.parts.laws, K = gearsLook.colors, UP = -Math.PI / 2, FOUR = 4;
 
 /** what is seen in the open shutter: deep, warm, darker at its edge */
 const wellTex = (): Texture => bake("rl:gearWell", R.well.d, R.well.d, (c) => {
@@ -21,6 +22,12 @@ export class ClockRing {
   /** the dial and the number (under the gears); their lights */
   readonly body = new Container({ label: "clockRing" });
   readonly lights = new Container({ label: "clockLights" });
+  /** what a quick quarter draws behind it */
+  readonly trails = new Container({ label: "clockTrails" });
+  private readonly tails = Array.from({ length: FOUR }, () => spr("rl_fm_streak"));
+  private readonly lastX = new Float32Array(FOUR);
+  private readonly lastY = new Float32Array(FOUR);
+  private readonly struckAt = new Float32Array(FOUR);
   private readonly well = middle(wellTex());
   private readonly quarters = Array.from({ length: FOUR }, () => spr("rl_pt_dial"));
   private readonly blades = Array.from({ length: B.n }, () => spr("rl_pt_blade"));
@@ -71,13 +78,18 @@ export class ClockRing {
       this.dots.push(s);
       this.lights.addChild(s);
     }
+    for (const s of this.tails) {
+      s.anchor.x = gearsLook.gear.tail.ax;
+      s.blendMode = "add";
+      this.trails.addChild(s);
+    }
     this.glow.tint = K.ember;
     this.lights.addChild(this.glow, this.head);
     for (const s of this.lights.children) s.blendMode = "add";
     this.hide();
   }
   hide(): void {
-    this.body.visible = this.lights.visible = false;
+    this.body.visible = this.lights.visible = this.trails.visible = false;
   }
   /** between the dial's own stones, the first one right of the top */
   private angle(i: number): number {
@@ -96,14 +108,18 @@ export class ClockRing {
     this.toY = to - y;
     this.body.position.set(reelsLook.stage.w / 2, y);
     this.lights.position.copyFrom(this.body.position);
+    this.trails.position.copyFrom(this.body.position);
   }
   open(): void {
     this.t = this.second = this.filled = 0;
     this.gone = this.freed = -1;
     this.since = this.struck = 1;
     this.set.fill(-1);
+    this.struckAt.fill(-1);
+    this.lastX.fill(0);
+    this.lastY.fill(0);
     this.num.visible = this.old.visible = false;
-    this.body.visible = this.lights.visible = true;
+    this.body.visible = this.lights.visible = this.trails.visible = true;
     this.step(0, 0, 1, 0);
   }
   /** all its quarters are in their places */
@@ -144,7 +160,7 @@ export class ClockRing {
     this.lights.scale.set(k);
     this.body.y = this.lights.y = this.y + sink;
     this.lights.alpha = clamp01((this.t - R.inS) / R.beat.s) * (over ? 1 - clamp01((this.gone - slam - E.wait) / E.outS) : 1);
-    this.frame(hot, over ? clamp01((this.gone - slam - E.wait) / E.apartS) : 0);
+    this.frame(dt, hot, over ? clamp01((this.gone - slam - E.wait) / E.apartS) : 0);
     this.shutter(over);
     this.jewels(dt, over ? clamp01((this.gone - slam) / E.stonesS) : 0);
     this.lit(left, hot);
@@ -153,34 +169,51 @@ export class ClockRing {
     if (this.gone > slam + E.wait + E.apartS) this.hide();
     return now;
   }
-  /** the quarters: they fly in from the four sides one after another and lock; `apart`: how far they have flown out again */
-  private frame(hot: number, apart: number): void {
-    const tint = mixTint(R.tint, R.bright, Math.max(hot, apart, 1 - clamp01(Math.abs(this.t - R.inS) / R.beat.s))), out = inQuad(apart);
+  /** the quarters: each is thrown in on a bow, strikes its place at full speed, is pressed in and springs; `apart`: how far they have flown out again, every one its own way */
+  private frame(dt: number, hot: number, apart: number): void {
+    const tint = mixTint(R.tint, R.bright, Math.max(hot, apart, 1 - clamp01(Math.abs(this.t - R.inS) / R.beat.s))), out = outQuad(apart);
     for (let q = 0; q < FOUR; q++) {
-      const s = this.quarters[q], u = clamp01((this.t - q * Q.lag) / (R.inS - (FOUR - 1) * Q.lag)), in1 = 1 - inCubic(u), a = (q / FOUR) * TAU + Q.turn * in1, r = Q.r * R.d + Q.from * in1 + Q.out * out, sign = q % 2 ? 1 : -1;
-      s.position.set(Math.sin(a) * r, -Math.cos(a) * r + Q.fall * out * apart);
-      s.rotation = a + sign * (Q.tumble * in1 + Q.spin * out);
-      s.scale.set((R.d / Q.whole) * lerp(Q.big, 1, 1 - in1));
-      s.alpha = clamp01(u * 4) * (1 - inCubic(apart)); // not-look: it is seen at once
+      const s = this.quarters[q], law = LAWS[q], since = this.t - Q.lags[q] - Q.s, u = clamp01(1 + since / Q.s), far = 1 - inQuad(u), a = (q / FOUR) * TAU, b = a + Q.turn * far + law.off * out;
+      const r = Q.r * R.d + Q.from * far - Q.kick * ring(since, Q.hz, Q.damp) + Q.out * law.v * out, x = Math.sin(b) * r, y = -Math.cos(b) * r + Q.fall * apart * apart;
+      s.visible = u > 0;
+      s.position.set(x, y);
+      s.rotation = a + (q % 2 ? 1 : -1) * Q.tumble * far + law.turn * Q.spin * out;
+      s.scale.set((R.d / Q.whole) * lerp(1, Q.big, far + out / 2));
+      s.alpha = clamp01((1 - apart) / Q.melt);
       s.tint = tint;
+      this.trail(q, x, y, dt, s.alpha);
+      if (since < 0 || this.struckAt[q] >= 0) continue;
+      this.struckAt[q] = this.t;
+      throwLights(this.sparks, this.body.x + x, this.body.y + y, Q.streaks);
     }
+  }
+  private trail(q: number, x: number, y: number, dt: number, a: number): void {
+    const s = this.tails[q], fresh = this.lastX[q] === 0 && this.lastY[q] === 0, dx = x - this.lastX[q], dy = y - this.lastY[q], v = dt > 0 && !fresh ? Math.hypot(dx, dy) / dt : 0, quick = clamp01((v - T.from) / (T.full - T.from));
+    this.lastX[q] = x;
+    this.lastY[q] = y;
+    s.visible = quick > 0;
+    s.position.set(x, y);
+    s.rotation = Math.atan2(dy, dx);
+    s.scale.set(T.k * quick, T.wide);
+    s.alpha = T.a * quick * a;
   }
   /** the leaves turn aside and slide under the dial; at the end they slam */
   private shutter(over: boolean): void {
     const come = clamp01((this.t - R.inS) / B.inS), tremble = this.freed < 0 ? B.tremble * Math.sin(this.t * B.hz) * come : 0, slam = E.hold + E.shutS;
-    let open = this.freed < 0 ? 0 : outBack(this.freed / B.openS, B.over);
+    const go = this.freed - B.pressS;
+    let open = this.freed < 0 ? 0 : go < 0 ? (B.press / B.turn) * bell(this.freed / B.pressS / 2) : outBack(go / B.openS, B.over); // not-look: half a swing: it lets go at its farthest
     if (over) open = Math.min(open, 1 - inCubic((this.gone - E.hold) / E.shutS));
     const away = over ? clamp01((this.gone - slam - E.wait) / E.apartS) : 0;
     this.well.visible = come >= 1 && away <= 0;
     for (let i = 0; i < B.n; i++) {
-      const s = this.blades[i], a = ((i + 0.5) / B.n) * TAU, k = lerp(1, B.least, open), r = B.r + B.out * inQuad(away);
+      const s = this.blades[i], a = ((i + 0.5) / B.n) * TAU, k = lerp(1, B.least, Math.max(0, open)), law = LAWS[i % FOUR], r = B.r + B.out * law.v * outQuad(away);
       s.visible = come > 0 && away < 1 && open < 1;
       // they grow in from under the dial, one after another
       const u = outCubic(come * B.n - i * B.lag * B.n);
       s.position.set(Math.sin(a) * r, -Math.cos(a) * r);
-      s.rotation = a + B.turn * open + tremble + (i % 2 ? 1 : -1) * Q.spin * away;
+      s.rotation = a + B.turn * open + tremble + law.turn * Q.spin * outQuad(away);
       s.scale.set(k * u);
-      s.alpha = 1 - away;
+      s.alpha = clamp01((1 - away) / Q.melt);
       s.tint = mixTint(R.bright, B.tint, bell(open));
     }
   }

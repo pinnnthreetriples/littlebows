@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reelsLook } from "../../src/design/parts/reels";
 import { gearsLook } from "../../src/design/parts/reelsGears";
-import { away, leave, type Oval, oval, run, runner, setOff, shove, within } from "../../src/games/reels/gearRun";
+import { away, leave, type Oval, oval, run, runner, setOff, shut, shove, within } from "../../src/games/reels/gearRun";
 
 const C = reelsLook.catch, W = reelsLook.stage.w, F = gearsLook.flight, DT = 1 / 60;
 // the field of a short phone and of a tall one
@@ -62,6 +62,22 @@ describe("the loose gears", () => {
       expect(o.x).toBeGreaterThan(0);
       expect(o.x).toBeLessThan(W);
     }
+  });
+  it("comes out in pieces and snaps shut at the glass within a few frames, once", () => {
+    const o = runner(), at = way(330, 2091);
+    setOff(o, 0, 8, 0, at);
+    let snaps = 0, closing = 0, held = 0;
+    for (let t = 0; t < 0.5; t += 1 / 60) {
+      const was = o.open;
+      run(o, 1 / 60, at);
+      if (o.leg !== "rush") break;
+      if (o.open > 0.5) held++;
+      else if (o.open < was && was > 0.2) closing++;
+      if (shut(o, was)) snaps++;
+    }
+    expect(snaps).toBe(1);
+    expect(held).toBeGreaterThan(8);
+    expect(closing).toBeLessThan(6);
   });
   it("when the time is over they all go, past the player or down in pieces", () => {
     for (const past of [true, false]) {
