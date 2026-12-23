@@ -248,6 +248,7 @@ async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))
     await move_codes(uow, guest_id, user_id)
     await uow.premium.settle_guest(guest_id, user_id)
+    await uow.game_streak.give_up_days(guest_id, user_id)
     await _move_all(uow.session, guest_id, user_id)
     await uow.session.execute(delete(User).where(User.id == guest_id))
     return Merged.MOVED
