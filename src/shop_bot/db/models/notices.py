@@ -70,7 +70,8 @@ class NoticeSend(Base):
     reaches a user twice, even if the bot stops halfway.
 
     status: "sending" (row written, message on its way), "live" (the timer is running),
-    "done" (no timer, or it has finished), "failed" (Telegram refused: blocked bot)."""
+    "done" (no timer, or it has finished), "failed" (Telegram refused: blocked bot; or the bot
+    broke before the message went out)."""
 
     __tablename__ = "notice_sends"
     __table_args__ = (UniqueConstraint("notice_id", "user_id"),)
