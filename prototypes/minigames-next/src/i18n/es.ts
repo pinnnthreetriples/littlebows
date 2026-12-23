@@ -209,7 +209,7 @@ const es: Messages = {
   "trio.doneOne": "TU VÍDEO",
   "trio.doneAll": "TODOS TUYOS",
   "trio.doneKey": "LA LLAVE ES TUYA",
-  "trio.takeBoth": "LLÉVATELOS TODOS",
+  "trio.takeBoth": "LLEVAR 2 MÁS",
   "trio.restGone": "La oferta ya no está disponible",
   "win.saleWait": "3 vídeos con descuento — solo ahora",
   "win.saleOpen": "ABRIR LOS COFRES",

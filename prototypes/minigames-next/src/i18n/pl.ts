@@ -216,7 +216,7 @@ const pl: Messages = {
   "win.saleOpen.short": "OTWÓRZ",
   "sale.title": "ZNIŻKA −{n}%",
   "sale.hint": "Dotknij skrzyni — zobacz film",
-  "sale.all": "WEŹ WSZYSTKIE {n}",
+  "sale.all": "WEŹ {n}",
   "sale.rest": "WEŹ JESZCZE {n}",
   "sale.close": "ZAMKNIJ",
   "sale.stay": "ZOSTAŃ",

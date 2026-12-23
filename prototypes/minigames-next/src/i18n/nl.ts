@@ -209,7 +209,7 @@ const nl: Messages = {
   "trio.doneOne": "JOUW VIDEO",
   "trio.doneAll": "ALLEMAAL JOUW",
   "trio.doneKey": "DE SLEUTEL IS VAN JOU",
-  "trio.takeBoth": "NEEM ZE ALLEMAAL",
+  "trio.takeBoth": "NEEM DE REST",
   "trio.restGone": "Het aanbod is verlopen",
   "win.saleWait": "3 video's in de aanbieding — alleen nu",
   "win.saleOpen": "KISTEN OPENEN",
