@@ -64,14 +64,15 @@ export class Flock extends Container {
     for (let i = 0; i < n; i++) {
       const o = this.take("home", -H.wait - i * lag, i, false);
       if (!o) break;
-      const down = toY > y;
-      o.x0 = x + (Math.random() - 0.5) * 2 * H.spread - (down ? H.aside : 0);
-      o.y0 = y;
+      // out of the plate's two ends, never over its digits, then in two arcs that meet in the wallet
+      const down = toY > y, right = i % 2;
+      o.x0 = x + (Math.random() - 0.5) * 2 * H.spread + (down ? (right ? H.aside : -H.aside) : 0);
+      o.y0 = y + (down ? H.low : 0);
       o.k *= size * lerp(1 - H.differ, 1 + H.differ, Math.random());
       o.x1 = toX;
       o.y1 = toY;
-      o.mx = down ? H.edge + H.vary * Math.random() : lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
-      o.my = down ? y + H.under * Math.random() : lerp(y, toY, 0.5) - H.bow / 2;
+      o.mx = down ? H.edge[right] + H.vary * (Math.random() - 0.5) : lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
+      o.my = down ? y + lerp(H.under[0], H.under[1], Math.random()) : lerp(y, toY, 0.5) - H.bow / 2;
     }
   }
   /** `n` of them leave the winners; the last one is there in `s` seconds, with the last number of the sum; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so far from its middle, on either side; `quick`: how much sooner */
@@ -130,8 +131,8 @@ export class Flock extends Container {
     s.rotation = o.coin ? 0 : o.n + P.spin * o.t;
     tail.position.copyFrom(s.position);
     tail.rotation = Math.atan2(vy, vx);
-    tail.scale.set(P.tail * go, P.tailH * (0.5 + go / 2));
-    tail.alpha = P.tailA * go;
+    tail.scale.set(Q.tail * go, Q.tailH * (0.5 + go / 2));
+    tail.alpha = Q.tailA * go;
   }
   private come(o: Item): void {
     const pour = o.kind === "pour";

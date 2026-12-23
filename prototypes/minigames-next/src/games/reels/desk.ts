@@ -7,7 +7,7 @@ import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { bell, lerp, mixTint, smooth as soft, TAU } from "../../fx/curves";
+import { lerp, mixTint, smooth as soft, TAU } from "../../fx/curves";
 import { smooth } from "../../ui/pixi/smooth";
 import type { Acts } from "./acts";
 import { Digits, digitAt, long, Roll } from "./digits";
@@ -284,7 +284,7 @@ export class Desk extends Container {
     }
     const icon = this.icons[N.icon], pic = icon.texture.width * D.icons[N.icon][1], head = (pic + G.gap) * u, k = Math.min(N.digit, (N.right - N.left - 2 * G.pad - head) / sum);
     // a star that comes throws up the icon; the number swells only as far as its neighbours let it
-    const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? bell(this.leapT / winLook.wallet.leapS) : 0, roll = (D.roll * k) / N.digit;
+    const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? (1 - this.leapT / winLook.wallet.leapS) ** 2 : 0, roll = (D.roll * k) / N.digit;
     const size = throwing ? Math.min(k * (1 + winLook.wallet.leap * throwing), (N.right - N.left - G.pad - head) / sum) : k;
     if (throwing || (name === "stars" && u !== this.sealed)) icon.scale.set((name === "stars" ? this.starK : D.icons[N.icon][1]) * (1 + G.leap * throwing));
     const to = (N.left + N.right - head - sum * k) / 2, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);

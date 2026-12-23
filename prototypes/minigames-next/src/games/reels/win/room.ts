@@ -1,0 +1,148 @@
+// A win lights the whole room: at the blow of all the winners a light of their colour and of gold opens out of the heart of the win over the field, violet
+// behind it to the edges, rays that turn; it breathes while the sum counts and sinks when the show is over. Two stretched lights and one mesh of rays,
+// all of them in the one call of the symbols (lights.ts). A function of the time since the blow.
+import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
+import { winLook } from "../../../design/parts/reelsWin";
+import { approach, clamp01, lerp, mixTint, outCubic, smooth, TAU } from "../../../fx/curves";
+import { middle } from "../parts";
+import { light } from "./lights";
+
+const Q = winLook.room, Y = Q.rays, N = winLook.colors, ACROSS = 3, SIX = 6; // not-look: a ray's two edges and its middle; two triangles
+/** a number 0..1 that belongs to a ray */
+const own = (i: number, n: number): number => (i * 0.618 + n * 0.37) % 1; // not-look: far from its neighbours'
+
+/** a colour of light deeper than it is: what is laid over a cloth of another colour turns pale */
+export const deep = (c: number): number => {
+  const ch = (sh: number): number => Math.round((((c >> sh) & 255) ** 2) / 255) << sh; // not-look: a colour's channel
+  return mixTint(c, ch(16) | ch(8) | ch(0), Q.deep); // not-look: red, green, blue
+};
+
+/** Rays out of one point, each a strip of a few pieces, so that it can grow, shrink and sway by itself. */
+class Rays extends Mesh<MeshGeometry> {
+  private readonly pos: Float32Array;
+  constructor() {
+    const row = Y.steps + 1, pos = new Float32Array(Y.n * row * ACROSS * 2), uv = new Float32Array(pos.length), idx = new Uint32Array(Y.n * Y.steps * 2 * SIX);
+    for (let i = 0, k = 0, m = 0; i < Y.n; i++)
+      for (let j = 0; j < row; j++)
+        for (let e = 0; e < ACROSS; e++) {
+          const at = (i * row + j) * ACROSS + e;
+          uv[m++] = e / 2;
+          uv[m++] = j / Y.steps;
+          if (j < Y.steps && e < 2) for (const o of [0, 1, ACROSS, ACROSS, 1, ACROSS + 1]) idx[k++] = at + o;
+        }
+    const geometry = new MeshGeometry({ positions: pos, uvs: uv, indices: idx });
+    geometry.batchMode = "batch";
+    super({ geometry, texture: light("ray"), label: "winRays" });
+    this.pos = geometry.getBuffer("aPosition").data as Float32Array;
+  }
+  /** `t`: s; `open`: how far they have come out, 0..1 */
+  turn(t: number, open: number): void {
+    const { pos } = this;
+    let k = 0;
+    for (let i = 0; i < Y.n; i++) {
+      const beat = 0.5 + 0.5 * Math.sin(t * Y.hz * (0.7 + own(i, 1)) + TAU * own(i, 2)), a = (TAU * (i + own(i, 3) * 0.7)) / Y.n + t * Y.turn + Y.sway * Math.sin(t * own(i, 4) + i); // not-look: no two alike
+      const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
+      for (let j = 0; j <= Y.steps; j++) {
+        const v = j / Y.steps, d = Y.from + len * v, half = w * (0.12 + v); // not-look: narrow at the heart
+        for (let e = -1; e <= 1; e++) {
+          pos[k++] = c * d - s * half * e;
+          pos[k++] = s * d + c * half * e;
+        }
+      }
+    }
+    this.geometry.getBuffer("aPosition").update();
+  }
+  override destroy(): void {
+    const g = this.geometry;
+    super.destroy({ children: true });
+    g.destroy(true);
+  }
+}
+
+export class Room {
+  /** on the drums, behind every symbol */
+  readonly back = new Container({ label: "winRoom" });
+  /** the ring that runs out over the field, for the layer of light over it */
+  readonly wave: Sprite = middle(light("hoop"));
+  private readonly wide = middle(light("soft"));
+  private readonly heart = middle(light("warm"));
+  private readonly rays = new Rays();
+  private k = 0;
+  /** s since the blow; how much of it is left; how quickly it goes, a s (0: it stays) */
+  private t = Infinity;
+  private left = 0;
+  private going = 0;
+  private x = 0;
+  private y = 0;
+  private toX = 0;
+  private toY = 0;
+  constructor() {
+    this.back.addChild(this.wide, this.heart, this.rays);
+    this.wave.blendMode = "add";
+    this.still();
+  }
+  /** how much of it there is now, 0..1 */
+  get level(): number {
+    return this.t === Infinity ? 0 : this.left * clamp01(this.t / Q.openS);
+  }
+  still(): void {
+    this.t = Infinity;
+    this.left = 0;
+    this.back.visible = this.wave.visible = false;
+  }
+  /** out of (x, y), in the colour of the winners; `k`: how much of it; `soft`: without a blow */
+  open(x: number, y: number, hue: number, k: number, soft = false): void {
+    // the blow may hold the picture still: it is held in the light
+    this.t = soft ? Q.s : Q.at;
+    this.k = k;
+    this.left = soft ? 0 : 1;
+    this.going = soft ? -1 / Q.openS : 0;
+    this.x = this.toX = x;
+    this.y = this.toY = y;
+    this.dye(hue);
+    this.back.visible = true;
+    this.wave.visible = !soft;
+    this.step(0);
+  }
+  private dye(hue: number): void {
+    this.heart.tint = deep(mixTint(hue, N.gold, Q.heart.gold));
+    this.wide.tint = mixTint(Q.wide.tint, hue, Q.wide.hue);
+    this.rays.tint = mixTint(deep(hue), N.white, Y.tint);
+    this.wave.tint = hue;
+  }
+  /** another line is shown now: the light goes over to it */
+  move(x: number, y: number, hue: number): void {
+    this.toX = x;
+    this.toY = y;
+    this.dye(hue);
+  }
+  /** it goes out in `s` s */
+  sink(s: number): void {
+    if (this.t !== Infinity) this.going = 1 / s;
+  }
+  step(dt: number): void {
+    if (this.t === Infinity) return;
+    this.t += dt;
+    this.left = clamp01(this.left - dt * this.going);
+    if (this.left <= 0 && this.going > 0) return this.still();
+    const { t, back, wide, heart, rays, wave } = this, W = Q.wave, on = this.left * this.left * (3 - 2 * this.left) * this.k; // not-look: smoothstep
+    this.x = approach(this.x, this.toX, 1 / Q.moveS, dt);
+    this.y = approach(this.y, this.toY, 1 / Q.moveS, dt);
+    back.position.set(this.x, this.y);
+    const open = lerp(Q.from, 1, outCubic(t / Q.openS)), flash = clamp01(t / Q.inS), after = 1 - outCubic((t - Q.inS) / Q.s), beat = 1 + Q.breath * Math.sin(t * Q.hz) * smooth(0, 1, t);
+    this.lay(wide, Q.wide, open, lerp(Q.wide.a[1] * beat, Q.wide.a[0], after) * flash * on);
+    this.lay(heart, Q.heart, open, lerp(Q.heart.a[1] * beat, Q.heart.a[0], after) * flash * on);
+    rays.alpha = lerp(Y.a[1], Y.a[0], after) * flash * on;
+    rays.turn(t, open);
+    const u = t / W.s;
+    wave.visible = u < 1;
+    if (!wave.visible) return;
+    wave.position.copyFrom(back.position);
+    wave.scale.set(lerp(W.from, W.to, outCubic(u)));
+    wave.alpha = W.a * this.k * (1 - u) ** 2;
+  }
+  private lay(s: Sprite, L: { readonly w: number; readonly h: number }, open: number, a: number): void {
+    s.setSize(L.w * open, L.h * open);
+    s.alpha = Math.min(1, a);
+  }
+}

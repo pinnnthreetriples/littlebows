@@ -20,7 +20,7 @@ import { topLook } from "../design/parts/reelsTop";
 import { dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
 import { Film } from "../games/reels/film";
-import { lineAhead } from "../games/reels/line";
+import { lightAhead } from "../games/reels/win/lights";
 import { Machine } from "../games/reels/machine";
 import { dropParts, setUnit } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
@@ -74,14 +74,14 @@ class Reels implements Scene {
     this.fit(layout());
     // the window's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
     const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
-    const q = [...lineAhead(), ...Film.ahead(), () => this.build()];
+    const q = [...lightAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
     const more = this.machine.stage.steps();
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
     const { wind, spin, tense, win, tally, life, root } = this.machine.stage;
-    await this.warm([wind.words, wind.fire, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, life.shine]);
+    await this.warm([wind.words, wind.fire, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.ground, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, life.shine]);
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
     for (const c of [root, this.arrow]) {

@@ -6,7 +6,7 @@ import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
-import { bell, clamp01, flash, lerp, mixTint, outQuad, smooth } from "../../fx/curves";
+import { bell, clamp01, flash, inQuad, lerp, mixTint, smooth } from "../../fx/curves";
 import type { ReelsLine, ReelsPlay } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
@@ -18,6 +18,11 @@ import { theme } from "./theme";
 import { Visit } from "./visit";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
+/** a sum that runs up faster and faster, holds its breath a little under the whole for the last of its `s` seconds, and is there */
+const climb = (sum: number, s: number) => (u: number): number => {
+  const H = winLook.count.hang, on = Math.max(0.2, 1 - H.s / s); // not-look: it never only waits
+  return (Math.min(sum - 1, Math.floor(sum * H.at)) / sum) * inQuad(u / on);
+};
 const even = (u: number): number => smooth(0, 1, u), SURE = 100; // not-look: per cent
 
 /** What the player chose, the chance the gears gave for the next spin, what his last spin stands on and the stars it brought if he did not wait for
@@ -80,8 +85,16 @@ export class Machine {
   private promised = false;
   private readonly won = new Set<Cell>();
   private dark = 0;
-  /** it is a big win or a discount: the night round it is warm, as its show is */
+  /** it is a big win or a discount: the night round it is warm, as its show is; an ordinary win: the losers stay jewels, the drums take the winners' light */
   private big = false;
+  private bright = false;
+  /** when the counter may begin, s after the beam has set off; 0: it has not */
+  private laid = 0;
+  /** it sets off in this frame */
+  private sets = false;
+  private ground = 0;
+  /** how far each cell is from the heart of the win, 0..1: the dark goes in to it from the edges, the light comes back out of it */
+  private readonly far = new Float32Array(R.cols.length * 8); // not-look: room for the cells of every reel
   private readonly tense = { on: false, tick: 0 };
   /** what this spin gives, as soon as it is known */
   private shown: ReelsPlay | null = null;
@@ -430,7 +443,10 @@ export class Machine {
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
     if (i === last) {
       this.stage.counter.burns = 0;
-      return this.relax();
+      this.relax();
+      // the beam does not wait for the reel to come to rest: it sets off with its blow, as soon as its cells stand where they belong
+      this.sets = !!show?.lines.length && this.h.free();
+      return;
     }
     if (!show || !i || this.stage.wind.brisk) return;
     const up = (c: number, r: number, more: number, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, false, wait);
@@ -464,6 +480,7 @@ export class Machine {
         spin.hope(cell, reels[c].rest(l.path[c]), 1, true, c * spinLook.hope.leap.lag);
       }
     this.stage.spot = 1;
+    this.bright = false;
     this.fade(L.others, L.dimS);
     tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick);
     this.acts.call(quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
@@ -501,14 +518,15 @@ export class Machine {
   }
   set shade(v: number) {
     this.dark = v;
-    const tint = mixTint(0xffffff, this.night.dim, v), { reels } = this.stage; // not-look: from no tint
-    for (const r of reels) for (const c of r.cells) c.mute(this.won.has(c) ? 0xffffff : tint); // not-look: no tint
+    const { reels } = this.stage, D = winLook.dusk, dim = this.bright ? D.dim : this.night.dim, spread = this.bright ? D.spread : 0;
+    let n = 0;
+    for (const r of reels) for (const c of r.cells) c.mute(this.won.has(c) ? 0xffffff : mixTint(0xffffff, dim, smooth(0, 1, v * (1 + spread) - spread * (1 - this.far[n++ % this.far.length])))); // not-look: no tint
     if (this.stage.spot > 0) this.lastReel();
-    this.stage.ground = mixTint(0xffffff, this.night.dusk, v); // not-look: from no tint
+    this.stage.ground = mixTint(0xffffff, this.bright ? this.ground : this.night.dusk, v); // not-look: from no tint
   }
   /** the reel everything waited for goes dark a little later than the rest */
   private lastReel(): void {
-    const { reels, spot } = this.stage, all = reels[reels.length - 1].cells, tint = mixTint(mixTint(0xffffff, this.night.dim, this.dark), 0xffffff, spot); // not-look: no tint
+    const { reels, spot } = this.stage, all = reels[reels.length - 1].cells, tint = mixTint(mixTint(0xffffff, this.bright ? winLook.dusk.dim : this.night.dim, this.dark), 0xffffff, spot); // not-look: no tint
     for (let i = 0; i < all.length; i++) all[i].mute(this.won.has(all[i]) ? 0xffffff : tint); // not-look: no tint
   }
   private fade(to: number, s: number): void {
@@ -516,12 +534,11 @@ export class Machine {
   }
   /** nobody spins on: the winners step back into their places, the light comes back, the theatre lives again */
   private afterglow(): void {
-    const { win, spare, tally, wind } = this.stage;
+    const { win, tally, wind } = this.stage;
     wind.watched = false;
     tally.stop();
-    win.leave();
-    for (const c of this.won) c.calm(spare);
-    this.fade(0, F.dawn);
+    win.leave(true);
+    this.fade(0, winLook.rest.dawn);
   }
   /** the lines and what stood on them are gone */
   private clear(): void {
@@ -535,19 +552,32 @@ export class Machine {
         c.calm(stage.spare);
       }
   }
-  /** The beam sets off along the lines, what has not won goes into the dark. When (s) the counter may begin. */
-  private lay(show: ReelsPlay): number {
-    const { stage } = this, ready = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell, this.quick);
+  /** The beam sets off along the lines, what has not won goes into the dark. */
+  private lay(show: ReelsPlay): void {
+    const { stage } = this;
+    this.sets = false;
+    this.laid = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell, this.quick);
     this.won.clear();
     this.big = show.stars >= F.big || !!show.sale;
+    this.bright = !show.sale && !show.video;
+    this.ground = mixTint(winLook.dusk.ground, stage.win.hue, winLook.dusk.hue);
+    this.measure(stage.win.middle);
     for (const l of show.lines) for (let c = 0; c < l.n; c++) this.won.add(stage.reels[c].row(l.path[c]));
     this.fade(1, W.duskS);
-    return ready;
+    haptic(show.stars >= F.big ? "big" : "win");
+  }
+  /** how far every cell is from the heart of the win */
+  private measure(at: { readonly x: number; readonly y: number }): void {
+    const { far } = this, cells = this.stage.reels.flatMap((r) => r.cells).filter((c) => !this.won.has(c)), most = Math.max(...cells.map((c) => Math.hypot(c.x - at.x, c.y - at.y)));
+    cells.forEach((c, i) => (far[i] = Math.hypot(c.x - at.x, c.y - at.y) / most));
   }
   private async celebrate(show: ReelsPlay): Promise<void> {
-    const { acts, stage } = this, { counter, win } = stage, free = this.room(show), big = show.stars >= F.big, K = winLook.count, ready = this.lay(show), said = big ? ready + winLook.beat.big : show.stars ? ready : F.say;
+    const { acts, stage } = this, { counter, win } = stage, free = this.room(show), big = show.stars >= F.big, K = winLook.count, going = this.laid > 0;
+    if (!going) this.lay(show);
+    // the beam may be on its way already: the count begins that much sooner
+    const ready = Math.max(0, this.laid - win.since), said = big ? ready + winLook.beat.big : show.stars ? ready : Math.max(0, F.say - win.since);
+    this.laid = 0;
     this.pace = B.win;
-    haptic(big ? "big" : "win");
     // a tap while the beam runs: all is struck at once, and the whole sum comes with it
     stage.wind.watched = !!show.stars;
     const hasty = !!show.stars && await this.tapped(said);
@@ -601,8 +631,9 @@ export class Machine {
         haptic("tick");
       }, R.arch.counter, P.endX, 1 / quick);
       if (!hasty) await acts.wait(lead);
-      await counter.to(show.stars, s, outQuad);
+      await counter.to(show.stars, s, climb(show.stars, s));
       haptic("land");
+      stage.quake.hit(winLook.counter.last.quake);
       this.pay(show.stars, R.arch.counter);
       this.cheer(win.strength);
       await this.hold(this.quick ? K.quickHold : K.hold);
@@ -620,24 +651,24 @@ export class Machine {
     if (!under && high === 0) return 0;
     return lerp(reel.rest(under ? low + 1 : high - 1), reel.rest(under ? last : 0), tallyLook.far);
   }
-  /** a good win: the sum grows on the field, what the winners give falls into it, and it goes up into the counter */
+  /** a good win: the sum grows on the field, what the winners give falls into it, its last number falls, and it goes up into the counter */
   private async grow(stars: number, y: number, hasty: boolean): Promise<void> {
-    const { stage } = this, { tally, flock, win, counter } = stage, T = tallyLook, P = winLook.pour, s = hasty ? winLook.count.rush : lerp(T.count[0], T.count[1], win.share);
+    const { stage } = this, { tally, flock, win, counter } = stage, T = tallyLook, L = T.last, P = winLook.pour, k = win.share, row = this.rowGoes() ? T.row : 1, s = hasty ? winLook.count.rush : lerp(T.count[0], T.count[1], k) * row;
     this.skip = () => {
       tally.hurry();
       flock.rush();
     };
     counter.say([]);
-    const whole = tally.count(stars, y, s, outQuad);
-    if (!hasty) flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
+    const whole = tally.count(stars, y, s, k, win.hue);
+    if (hasty) tally.hurry();
+    else flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
     await whole;
     haptic("big");
-    tally.land();
-    win.lights(tally.at.x, y, T.last.streaks, T.last.side);
-    win.coins(tally.at.x, y, T.last.coins, T.last.side);
-    stage.shake(T.last.jolt, 0);
+    win.lights(tally.at.x, y, lerp(L.streaks[0], L.streaks[1], k), tally.half);
+    win.coins(tally.at.x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
+    stage.quake.hit(lerp(L.quake[0], L.quake[1], k));
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
-    await this.hold(T.stand);
+    await this.hold(lerp(T.stand[0], T.stand[1], k) * row);
     // the next spin is asked for, or it is on the way up: nobody waits for it
     if (!this.again || this.tries < 1) {
       this.skip = () => {
@@ -651,7 +682,8 @@ export class Machine {
     haptic("land");
     this.pay(stars, R.arch.counter);
     this.cheer(win.strength);
-    if (!this.again) await this.hold(T.hold);
+    stage.quake.hit(winLook.counter.last.quake);
+    if (!this.again) await this.hold(T.hold * row);
   }
   /** the sum, or the prize, stands in the counter: its last blow, coins, all the lamps */
   private cheer(k: number): void {
@@ -718,6 +750,7 @@ export class Machine {
   private settle(): void {
     this.stage.win.hand();
     this.won.clear();
+    this.bright = false;
     this.fade(F.behind, F.offS);
   }
   /** it has flown into the counter, which says so */
@@ -821,6 +854,7 @@ export class Machine {
     this.patience(dt);
     this.lamps(dt);
     s.wind.step(dt);
+    if (this.sets && this.shown) this.lay(this.shown);
     s.counter.step(dt);
     s.win.step(dt);
     s.step(dt);
@@ -846,7 +880,9 @@ export class Machine {
     this.blaze = Math.max(this.stage.counter.burns ? spinLook.charged.lamps : 0, this.blaze - dt * winLook.lamps.fade);
     const b = this.stage.bulbs, d = this.stage.sale.bulbs;
     this.sigh += dt;
-    for (let i = 0; i < b.length; i++) b[i].alpha = Math.min(1, B.base + this.blaze + this.sighs(i) + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
+    // a win that stands lights them all, and light runs through them; in the breath of its trick they are out
+    const { win } = this.stage, lit = B.base + this.blaze + winLook.room.lamps * win.glory, low = 1 - win.hush;
+    for (let i = 0; i < b.length; i++) b[i].alpha = low * Math.min(1, lit + this.sighs(i) + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
     if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = prizeLook.stage.bulbs * Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
   }
   /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */

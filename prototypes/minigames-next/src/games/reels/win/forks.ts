@@ -1,9 +1,9 @@
-// Lightning that jumps out of a strike: a few crooked branches of the beam's own light, thinner to their ends, that shiver and go out. One mesh
+// Lightning that jumps out of a strike: a few crooked branches of the ribbon's own light, thinner to their ends, that shiver and go out. One mesh
 // for all strikes; a frame moves its vertices.
 import { Mesh, MeshGeometry } from "pixi.js";
 import { winLook } from "../../../design/parts/reelsWin";
 import { lerp, TAU } from "../../../fx/curves";
-import { ray } from "../line";
+import { light } from "./lights";
 
 const F = winLook.line.fork, K = F.points, ALL = F.most * F.n, SIX = 6; // not-look: two triangles
 /** a number 0..1 that belongs to `n`: no list of them is kept */
@@ -27,13 +27,13 @@ export class Forks extends Mesh<MeshGeometry> {
       }
     const g = new MeshGeometry({ positions: new Float32Array(ALL * K * 4), uvs, indices: idx });
     g.batchMode = "batch";
-    super({ geometry: g, texture: ray(0), label: "forks" });
-    this.blendMode = "add";
+    super({ geometry: g, texture: light("core"), label: "forks" });
     this.pos = g.getBuffer("aPosition").data as Float32Array;
     this.visible = false;
   }
-  strike(x: number, y: number, k: number): void {
+  strike(x: number, y: number, k: number, hue: number): void {
     const h = this.hits[this.next++ % F.most];
+    this.tint = hue;
     h.x = x;
     h.y = y;
     h.k = k;
