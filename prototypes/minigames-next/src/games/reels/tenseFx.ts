@@ -157,7 +157,7 @@ export class TenseFx {
     // from over the symbol and from under it: nothing crosses it
     fly(this.h.sparks, X.streak, x, y - X.over, X.streaks / 2);
     fly(this.h.sparks, X.streak, x, y + X.over, X.streaks / 2);
-    fly(this.h.coins, X.coin, x, y - X.over, lerp(X.coins[0], X.coins[1], grand));
+    if (grand > X.coins[0]) fly(this.h.coins, X.coin, x, y - X.over, X.coins[1] * grand);
   }
 
   // ---- every frame ----
