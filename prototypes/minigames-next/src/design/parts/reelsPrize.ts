@@ -75,7 +75,7 @@ export const prizeLook = {
   /** a purchase: a column of light and a fountain of coins out of each chest; the blow where the videos meet; coins go on falling */
   joy: {
     /** the light the videos fly into */
-    core: { k: 5.5 },
+    core: { from: 2, k: 9, streaks: 12 },
     column: { kx: 4.4, ky: 3.6, s: 1.25, a: 1, inS: 0.12, tint: 0xffcf80 }, coins: 9, streaks: 14,
     rays: { k: 2.7, k2: 3.5, a: 0.75, a2: 0.95, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
     rain: { every: 0.12, s: 3.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.4, to: 4, s: 0.6, a: 0.95 },

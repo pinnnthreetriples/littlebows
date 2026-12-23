@@ -267,7 +267,7 @@ export const reelsLook = {
       pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.35, popS: 0.4 },
       purse: { most: 6, x: -10, k: 1.12, room: 590 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.5, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.14, s: 0.34, k: 0.4, turn: 1.6 },
-      prize: { k: 0.94, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 230, y: 200, k: 1.8, step: 132, shade: 3.6, at: 0.3, inS: 0.4 },
+      prize: { k: 0.94, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 235, y: 195, k: 2.25, step: 160, shade: 4.4, at: 0.3, inS: 0.4 },
       rays: { inS: 0.7, from: 0.2 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
       flash: { from: 5.5, k: 16, s: 0.45, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
     },
