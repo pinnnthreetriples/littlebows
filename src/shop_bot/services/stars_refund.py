@@ -1,6 +1,7 @@
 """Telegram took a stars payment back (refunded_payment).
 
-The admins always get the details. An invoice that was paid but not given yet is closed, so its
+The admins always get the details: the report is saved in the transaction that takes the goods
+back (services/admin_alerts.py). An invoice that was paid but not given yet is closed, so its
 goods are never handed out for stars that are gone; goods already given cannot be taken back, and
 the report says so. A redelivered refund changes nothing: the payment row moves to "refunded"
 with one conditional UPDATE, exactly once. A refund that comes before its payment is saved as a
@@ -13,11 +14,12 @@ from aiogram.types import RefundedPayment
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from shop_bot.config import Settings
+from shop_bot.db.models.admin_alerts import AdminAlert
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admins
-from shop_bot.services.notify import to_admins, who
+from shop_bot.services import admin_alerts, admins
+from shop_bot.services.notify import who
 from shop_bot.services.purchases import KINDS
 
 logger = logging.getLogger(__name__)
@@ -33,38 +35,44 @@ def _head(refund: RefundedPayment) -> str:
 
 async def stars_refunded(uow: Uow, bot: Bot, config: Settings, refund: RefundedPayment) -> None:
     try:
-        report = await _apply(uow, config, refund)
+        alert = await _apply(uow, config, refund)
     except SQLAlchemyError:
         logger.exception("Stars refund %s not applied", refund.telegram_payment_charge_id)
         await uow.rollback()
         report = f"⚠️ {_head(refund)}. База не приняла возврат: проверьте заказ вручную."
-    if report:
-        await to_admins(uow, bot, config, report)
+        await admin_alerts.tell(uow, bot, config, report)
+        return
+    if alert is not None:
+        await admin_alerts.send(uow, bot, config, alert)
 
 
-async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> str:
-    """The admin report; empty when this refund was already applied."""
+async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> AdminAlert | None:
+    """The admin report, committed with what it tells of; None when this refund was already
+    applied."""
     for _ in range(ATTEMPTS):
         await uow.rollback()
         payment = await uow.stars_payments.by_charge(refund.telegram_payment_charge_id)
         if payment is None:
-            if not await _remember(uow, refund):
+            alert = await _remember(uow, refund)
+            if alert is None:
                 continue
-            return (
-                f"⚠️ {_head(refund)}. Такого платежа нет в базе — проверьте вручную. "
-                "Если он ещё придёт, бот его не зачислит."
-            )
+            return alert
         if payment.status == "refunded":
-            return ""
+            return None
         if await uow.stars_payments.mark_refunded(payment.id, payment.status):
             report = await _close_invoice(uow, config, refund, payment)
+            alert = await admin_alerts.keep(uow, report)
             await uow.commit()
-            return report
-    return f"⚠️ {_head(refund)}. Не удалось применить возврат — проверьте вручную."
+            return alert
+    await uow.rollback()  # what the last try left
+    report = f"⚠️ {_head(refund)}. Не удалось применить возврат — проверьте вручную."
+    alert = await admin_alerts.keep(uow, report)
+    await uow.commit()
+    return alert
 
 
-async def _remember(uow: Uow, refund: RefundedPayment) -> bool:
-    """Saves the refund of a payment not seen yet; False when the payment was saved meanwhile."""
+async def _remember(uow: Uow, refund: RefundedPayment) -> AdminAlert | None:
+    """Saves the refund of a payment not seen yet; None when the payment was saved meanwhile."""
     row = StarsPayment(
         charge_id=refund.telegram_payment_charge_id,
         payload=refund.invoice_payload,
@@ -74,10 +82,15 @@ async def _remember(uow: Uow, refund: RefundedPayment) -> bool:
     )
     try:
         await uow.stars_payments.add(row)
+        alert = await admin_alerts.keep(
+            uow,
+            f"⚠️ {_head(refund)}. Такого платежа нет в базе — проверьте вручную. "
+            "Если он ещё придёт, бот его не зачислит.",
+        )
         await uow.commit()
     except IntegrityError:
-        return False
-    return True
+        return None
+    return alert
 
 
 async def _clawback_delivered(

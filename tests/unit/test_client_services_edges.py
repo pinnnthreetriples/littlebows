@@ -17,6 +17,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_counts import regular_body
 from shop_bot.services.video_starter import pick, pick_gifts
 from tests.handlers.harness import ADMIN_ID
+from tests.outbox import left
 from tests.unit.promo_fakes import NOW, add_user, make_code
 from tests.unit.stars_fakes import (
     CONFIG,
@@ -180,11 +181,11 @@ async def test_an_invoice_claimed_but_not_found_stays_paid(
 async def test_the_same_payment_saved_twice_at_once_is_one_row(
     sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    received = stars_paid.Received("dup", OWNER, "inv-1", "XTR", 160)
+    received = stars_paid.Received("dup", None, "inv-1", "XTR", 160)  # told to the admins
     async with sessionmaker() as session:
         uow = Uow(session)
-        first, created = await stars_paid.save(uow, received)
-        assert created is True
+        first, alert = await stars_paid.save(uow, received)
+        assert alert is not None
         real = uow.stars_payments.by_charge
         asked = 0
 
@@ -194,8 +195,9 @@ async def test_the_same_payment_saved_twice_at_once_is_one_row(
             return None if asked == 1 else await real(charge)
 
         monkeypatch.setattr(uow.stars_payments, "by_charge", late)
-        again, created = await stars_paid.save(uow, received)
-    assert (again.id, created) == (first.id, False)
+        again, alert = await stars_paid.save(uow, received)
+    assert (again.id, alert) == (first.id, None)
+    assert len(await left(sessionmaker)) == 1  # one row, one message
 
 
 async def test_a_payment_the_database_hid_and_cannot_find_raises(
