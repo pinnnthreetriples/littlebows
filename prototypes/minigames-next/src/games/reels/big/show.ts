@@ -132,6 +132,7 @@ export class Big extends Container {
   /** Counts to `sum`, step by step. Resolves when it has stood and gathered into the point `at`; then `away`. */
   show(sum: number): Promise<void> {
     this.total = sum;
+    this.sum.unit = sum > B.hundred.big ? 1000 : 100; // not-look: whole hundreds or thousands
     this.last = 0;
     while (B.tiers[this.last + 1] <= sum) this.last++;
     this.tier = this.jolt = this.crowned = -1;
@@ -197,10 +198,14 @@ export class Big extends Container {
   }
   /** how near the next step is, 0..1: the last one stays near until its title is thrown */
   private get heat(): number {
+    return inCubic(this.way);
+  }
+  /** how far on the way to it the count is, 0..1 */
+  private get way(): number {
     if (this.act === "stand") return this.falling && this.thrown < 0 && !this.hasty ? 1 : 0;
     if (this.act !== "count" || this.n <= 0) return 0;
     const first = this.n < K.count[0] || this.last < TOP;
-    return inCubic(clamp01(first ? this.n / K.count[0] : (this.n - K.count[0] - K.breath) / this.onward));
+    return clamp01(first ? this.n / K.count[0] : (this.n - K.count[0] - K.breath) / this.onward);
   }
   private get hushed(): boolean {
     return this.falling && this.thrown < 0;
@@ -237,11 +242,11 @@ export class Big extends Container {
     if (!whole || this.act !== "stand") return;
     this.t = 0;
     sum.land();
+    this.salvo = H.salvo.n[tier];
+    this.owed.fire = 0;
     if (tier < TOP) return;
     this.crowned = -X.at;
     this.gush = 1;
-    this.salvo = H.salvo.n;
-    this.owed.fire = 0;
   }
   /** nothing flies before the title and the sum */
   private guard(words: readonly Word[]): void {
@@ -276,7 +281,8 @@ export class Big extends Container {
     }
   }
   /** the pulse: a beat throws the light out, the title with it, and coins jump up */
-  private throb(dt: number, tier: number, heat: number): void {
+  private throb(dt: number, tier: number): void {
+    const heat = this.way * this.way;
     this.thump *= Math.exp(-dt * Q.damp);
     if (this.falling || !this.lit) return;
     this.beat += dt * lerp(Q.hz[tier], Q.fast[tier], heat);
@@ -286,6 +292,7 @@ export class Big extends Container {
     this.thump = this.act === "stand" ? Q.stand : lerp(0.5, 1, heat); // not-look: a calm beat is half of a hot one
     const hot = this.act === "stand" ? Q.after[tier] : heat;
     this.light.swell(lerp(Q.light[0], Q.light[1], hot));
+    this.light.ring(this.sumY, hot);
     this.coins.jump(lerp(Q.coins[0], Q.coins[1], hot));
   }
 
@@ -307,7 +314,7 @@ export class Big extends Container {
     const to = act === "suck" ? smooth(0, 1, (this.t - B.velvet.lag) / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / K.away) : 1;
     // a tap that cuts the way in short does not make it jump
     const dark = (this.gloom = Math.min(to, this.gloom + dt / B.velvet.leastS));
-    if (act === "count" || act === "stand") this.throb(dt, level, heat);
+    if (act === "count" || act === "stand") this.throb(dt, level);
     this.light.step(dt, dark, this.charge, this.lit ? this.sumY : B.light.y, this.hushed, out);
     this.sum.step(dt, level, heat, this.thump, out);
     for (let i = 0; i < this.titles.length; i++) for (let j = 0; j < this.titles[i].length; j++) this.titles[i][j].step(dt, i < this.tier || !this.hushed ? heat : 0, this.thump, out, B.plate.y[level]);
@@ -438,16 +445,16 @@ export class Big extends Container {
       const up = Math.random() < 0.6; // not-look: more of them on the title
       h.sparks.add({ art: "fx_glint", x: this.x + rnd(-1, 1) * (up ? Z.w : Z.plateW), y: this.y + this.low + (up ? B.titles[tier][0].y + rnd(-Z.h, Z.h) : B.plate.y[tier] + (Math.random() < 0.5 ? -Z.plateH : Z.plateH)) * this.fit, g: 0, size: rnd(Z.size, Z.sizeMax), grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn }); // frame-ok: a glint is born
     }
-    if (tier < TOP) return;
+    if (this.act !== "stand" || this.falling) return;
     owed.fire += dt;
-    if (owed.fire < (this.salvo > 0 ? H.salvo.lag : F.every)) return;
+    if (owed.fire < (this.salvo > 0 ? H.salvo.lag : F.every[tier])) return;
     owed.fire = 0;
     this.salvo = Math.max(0, this.salvo - 1);
     this.rocket();
   }
   private rocket(): void {
     const F = B.fire, { sparks } = this.h, x = this.x + rnd(F.x[0], F.x[1]) * (Math.random() < 0.5 ? -1 : 1), y = this.y + this.low + rnd(F.y[0], F.y[1]), tint = F.tints[Math.floor(Math.random() * F.tints.length)];
-    sparks.add({ art: "rl_vd_burst", tint, x, y, g: 0, vr: 0, size: F.flash, grow: 0.5, life: 0.4, fade: 3 }); // not-look: a short flash
+    sparks.add({ art: "rl_vd_burst", tint: F.flashTint, alpha: F.flashA, x, y, g: 0, vr: 0, size: F.flash, grow: 0.5, life: 0.4, fade: 3 }); // not-look: a short flash
     for (let i = 0, n = scaled(F.n); i < n; i++) {
       const a = (i / n) * TAU + Math.random() / 3, v = rnd(F.vMin, F.v);
       sparks.add({ art: "rl_fm_streak", tint, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: F.g, drag: F.drag, size: rnd(F.size, F.sizeMax), life: F.life * rnd(0.6, 1), fade: F.fade, align: true }); // not-look: a share of the look's life

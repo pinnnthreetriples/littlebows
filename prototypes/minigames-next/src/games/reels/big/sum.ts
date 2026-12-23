@@ -33,6 +33,8 @@ export class Sum {
   private readonly halos: Sprite[] = [];
   private readonly lamps: Sprite[] = [];
   private value = -1;
+  /** each whole one of this is a punch */
+  unit = 100;
   /** how small the row is and how wide: they come to their new values softly */
   private fit = 1;
   private wide = 0;
@@ -112,7 +114,7 @@ export class Sum {
     this.stands = 0;
     this.hundred = -1;
   }
-  /** Shows `v`; says whether a whole hundred has come. */
+  /** Shows `v`; says whether a whole unit has come. */
   write(v: number): boolean {
     if (v === this.value) return false;
     const was = this.value, n = Math.min(D.most, long(v));
@@ -129,7 +131,7 @@ export class Sum {
         if (g >= 0) s.texture = h.texture = this.pics[g];
       }
     }
-    const fresh = Math.floor(v / 100) > Math.floor(Math.max(0, was) / 100);
+    const fresh = Math.floor(v / this.unit) > Math.floor(Math.max(0, was) / this.unit);
     if (fresh) this.hundred = 0;
     return fresh;
   }
@@ -180,7 +182,7 @@ export class Sum {
       s.scale.set(D.k);
       h.scale.set(D.k);
       const sheen = run < 0 ? 0 : D.sheen.a * bell((run - (D.most - i) * D.sheen.lag) / D.sheen.s);
-      h.alpha = Math.min(1, D.lit * punch * punch + last * last * last + sheen);
+      h.alpha = Math.min(1, D.lit * punch * punch + D.white * last * last * last + sheen);
       h.visible = h.alpha > bigLook.few;
     }
     this.star.x = end + D.starW / 2;

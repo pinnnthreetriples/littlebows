@@ -130,7 +130,7 @@ class Shards extends Mesh<MeshGeometry> {
 export class Word {
   readonly body = new Container({ label: "bigTitle" });
   readonly shine = new Container({ label: "bigTitleShine" });
-  /** what lies behind the plate, so that the sum is read: the light of its shape, its pieces */
+  /** what lies behind the plate, so that the sum is read: the light of its shape, the trail of its flight, its pieces */
   readonly under = new Container({ label: "bigTitleUnder" });
   private readonly shards: Shards;
   readonly word: Sprite;
@@ -152,8 +152,8 @@ export class Word {
     this.shards = new Shards(t, look.cut[0], look.cut[1]);
     this.hot.blendMode = "add";
     for (const b of this.bands) b.tint = S.tint;
-    this.under.addChild(this.halo, this.shards);
-    this.body.addChild(...this.ghosts, this.word);
+    this.under.addChild(this.halo, ...this.ghosts, this.shards);
+    this.body.addChild(this.word);
     this.shine.addChild(this.hot, ...this.bands);
     this.hide();
   }
@@ -162,7 +162,8 @@ export class Word {
     this.t = -wait;
     this.on = true;
     this.broken = -1;
-    this.body.visible = this.shine.visible = this.halo.visible = this.shards.visible = false;
+    this.body.visible = this.shine.visible = false;
+    for (const s of this.under.children) s.visible = false;
     this.word.visible = true;
   }
   break(): void {
@@ -178,7 +179,8 @@ export class Word {
   hide(): void {
     this.on = false;
     this.broken = -1;
-    this.body.visible = this.shine.visible = this.halo.visible = this.shards.visible = false;
+    this.body.visible = this.shine.visible = false;
+    for (const s of this.under.children) s.visible = false;
   }
   /** its size `t` s after it was thrown, before the show's own */
   private size(t: number): number {
@@ -202,7 +204,7 @@ export class Word {
     const since = Math.max(0, t - HIT), still = smooth(0, 1, since), way = clamp01(t / HIT), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
     const k = T.k * (1 - out) * (1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump));
     word.position.set(lerp(look.x, 0, Math.max(0, out)), lerp(look.y + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
-    word.rotation = look.lean * (1 - way) + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) + out * bigLook.gather.turn;
+    word.rotation = look.lean * (1 - way) + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * bigLook.gather.turn;
     word.scale.set(k * this.size(t));
     for (let i = 0; i < this.ghosts.length; i++) {
       const g = this.ghosts[i], late = t - (i + 1) * T.ghosts.lag;

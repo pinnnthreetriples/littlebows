@@ -6,7 +6,7 @@ import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, lerp, mixTint, outCubic } from "../../../fx/curves";
 import { bake, middle, spr, whiteLight } from "../parts";
 
-const L = bigLook.light, B = bigLook.blow, V = bigLook.velvet, Q = bigLook.shade, C = bigLook.wheel, W = reelsLook.stage.w;
+const L = bigLook.light, B = bigLook.blow, V = bigLook.velvet, Q = bigLook.shade, C = bigLook.wheel, N = bigLook.pulse.ring, W = reelsLook.stage.w;
 
 /** the dark that closes in from the edges */
 const shade = (): Texture => bake("rl:bigShade", Q.size, Q.size, (c) => {
@@ -38,6 +38,11 @@ export class Light {
   private readonly spark = spr("rl_vd_burst");
   private readonly burst = spr("rl_vd_burst");
   private readonly hoops: Sprite[];
+  /** the rings of the pulse; s since each set off, how strong it is */
+  private readonly rings: Sprite[];
+  private readonly ages: number[] = [];
+  private readonly heats: number[] = [];
+  private next = 0;
   private readonly a = L.rays.map(() => 0);
   private hot = 0;
   private lit = 0;
@@ -61,6 +66,8 @@ export class Light {
       return s;
     });
     this.hoops = Array.from({ length: B.hoop.n }, () => spr("rl_bw_hoop"));
+    this.rings = Array.from({ length: N.n }, () => spr("rl_bw_hoop"));
+    for (const r of this.rings) r.tint = N.tint;
     this.wheel = spr("rl_sc_wheel", 0, C.y);
     this.heart.y = this.glow.y = this.point.y = this.spark.y = this.burst.y = L.y;
     this.heart.tint = L.heart.tint;
@@ -70,9 +77,9 @@ export class Light {
     this.warm.tint = L.warm.tint;
     this.burst.tint = B.burst.tint;
     for (const h of this.hoops) h.tint = B.hoop.tint;
-    for (const s of [...this.fans, this.heart, this.glow, this.point, this.spark, this.flash, this.veil, this.burst, ...this.hoops]) s.blendMode = "add";
+    for (const s of [...this.fans, this.heart, this.glow, this.point, this.spark, this.flash, this.veil, this.burst, ...this.hoops, ...this.rings]) s.blendMode = "add";
     this.dark.addChild(...this.folds, this.warm, this.edge);
-    this.rays.addChild(this.glow, ...this.fans, this.heart, this.flash, this.burst, ...this.hoops, this.point, this.spark);
+    this.rays.addChild(this.glow, ...this.fans, this.heart, this.flash, this.burst, ...this.hoops, ...this.rings, this.point, this.spark);
     this.over.addChild(this.veil);
     this.hide();
   }
@@ -90,6 +97,7 @@ export class Light {
     this.kick = this.seen = this.hot = this.lit = 0;
     this.left = 1;
     this.a.fill(0);
+    for (let i = 0; i < N.n; i++) this.ages[i] = N.s;
     this.dark.visible = this.rays.visible = this.wheel.visible = this.over.visible = false;
     for (const s of [...this.rays.children, ...this.over.children]) s.visible = false;
   }
@@ -117,6 +125,22 @@ export class Light {
   swell(k: number): void {
     this.kick = Math.max(this.kick, k);
   }
+  /** a beat: a ring runs out from `y`; `heat`: how strong, 0..1 */
+  ring(y: number, heat: number): void {
+    const i = this.next++ % N.n;
+    this.ages[i] = 0;
+    this.heats[i] = heat;
+    this.rings[i].y = y;
+  }
+  private widen(dt: number): void {
+    for (let i = 0; i < N.n; i++) {
+      const r = this.rings[i], u = clamp01((this.ages[i] += dt) / N.s), h = this.heats[i];
+      r.visible = u < 1;
+      if (u >= 1) continue;
+      r.alpha = lerp(N.a[0], N.a[1], h) * (1 - u) * (1 - u);
+      r.scale.set(lerp(N.from, lerp(N.to[0], N.to[1], h), outCubic(u)));
+    }
+  }
   /** `dark`: how dark it is, 0..1; `charge`: how much light the point has drawn in before a blow, at `py`; `hush`: whether the light is held back; `out`: how far it all has gathered into a point */
   step(dt: number, dark: number, charge: number, py: number, hush: boolean, out: number): void {
     this.clock += dt;
@@ -130,6 +154,7 @@ export class Light {
     this.cog(dt, u, out);
     this.gathering(charge, py, hush ? L.hush.star : 1);
     this.bow(dt);
+    this.widen(dt);
   }
   private shine(dt: number, u: number, out: number): void {
     const { tier, clock } = this, beat = Math.sin(clock * L.glow.hz), swell = 1 + L.kick * this.kick, left = Math.max(0, 1 - out) * this.left, K = L.warm;

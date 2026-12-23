@@ -43,7 +43,7 @@ export const bigLook = {
     y: -40, warm: { tint: 0x2c0d02, k: [10.5, 12, 14.5], tall: 1.3, rate: 3, a: [0.9, 0.94, 0.97] }, rays: [
       { tint: 0xff961e, k: 4.2, turn: 0.13, a: [0.6, 0.74, 0.86] }, { tint: 0xff7216, k: 4.7, turn: -0.09, a: [0.42, 0.52, 0.6] }, { tint: 0xffae50, k: 3.5, turn: -0.21, a: [0.12, 0.4, 0.72] },
     ],
-    heart: { tint: 0xffa458, k: 4, a: [0.2, 0.3, 0.44], turn: 0.3 }, glow: { tint: 0xff7c20, k: 15, a: [0.32, 0.42, 0.52], breath: 0.09, hz: 3.4 },
+    heart: { tint: 0xff9a50, k: 4, a: [0.2, 0.3, 0.44], turn: 0.3 }, glow: { tint: 0xff7c20, k: 15, a: [0.32, 0.42, 0.52], breath: 0.09, hz: 3.4 },
     /** how much a blow swells it, how quickly that is over; how quickly it comes to the next step's light */
     kick: 0.42, damp: 3.2, rate: 5,
     /** what is left of it in the hush before the last title; how quickly it goes out and comes back */
@@ -60,14 +60,14 @@ export const bigLook = {
     /** the halo: a blow makes it bigger and brighter */
     halo: { tint: 0xff9a10, hot: 0xffcf50, a: 0.66, breath: 0.12, hz: 4.1, swell: 0.16, hotS: 0.5 },
     /** a beat of the count throws it out a little; as the next step comes near it swells and trembles */
-    thump: 0.045, near: 0.05, tremble: { from: 0.45, y: 4, turn: 0.006, hz: 63, hzY: 71 },
+    thump: 0.06, near: 0.06, tremble: { from: 0.45, y: 4, turn: 0.006, hz: 63, hzY: 71 },
     sheen: { every: 1.35, s: 0.7, w: 170, lean: 130, a: 0.55, soft: 0.42, tint: 0xb4c6ff },
     /** it breaks: pieces across and down, how they fly */
     shards: { s: 0.75, v: 1500, up: 420, g: 2600, turn: 9, near: 0.9, jitter: 0.3 },
   },
   /** the plate with the sum: it springs up under the title; a blow presses it down; its lamps. A number a step; the last step has the grand frame in its place */
   plate: {
-    y: [128, 200, 150], ax: 0.4995, ay: 0.5166, k: 1, from: 0.25, s: 0.5, over: 2.1, lag: 0.05, dip: 26, dipHz: 17, dipDamp: 7, step: [0.94, 0.97, 1], rate: 11, thump: 0.018,
+    y: [128, 200, 150], ax: 0.4995, ay: 0.5166, k: 1, from: 0.25, s: 0.5, over: 2.1, lag: 0.05, dip: 26, dipHz: 17, dipDamp: 7, step: [0.94, 0.97, 1], rate: 11, thump: 0.026,
     lamps: { at: lampsAt, k: 0.5, halo: 1.35, haloA: 0.75, tint: 0xffd27a, hot: 0xfff0c0, hz: [7, 10, 15], step: 0.571, pow: 2, dim: 0.12, blink: 9 },
   },
   /** the grand frame: it opens out of the plate; the rubies that glow in it */
@@ -76,27 +76,27 @@ export const bigLook = {
     rubies: { at: [[0, 282], [-205, -170], [205, -170]], k: [1.9, 1, 1], tint: 0xff5a48, a: 0.5, hz: 5.5 },
   },
   /** the numbers: 207x260 each; the star after them; a place that has changed hops; every hundred is a punch */
-  digit: { step: 186, k: 1.12, most: 6, room: [890, 890, 850], star: 0.6, starW: 150, dy: [6, 6, 34], fit: 14, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.24, lastS: 0.5, breath: 0.012, breathHz: 3.4, lit: 0.55, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
+  digit: { step: 186, k: 1.12, most: 6, room: [820, 820, 880], star: 0.6, starW: 150, dy: [6, 6, 34], fit: 14, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.24, lastS: 0.5, breath: 0.012, breathHz: 3.4, lit: 0.5, white: 0.6, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
   /** the crown of the last step: it falls on the title, whose board it has left: how far over its middle it stands */
   crown: { up: 146, from: -900, at: 0.42, s: 0.26, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 1.3, power: 0.55, near: 2.1 },
   /** the count's own pulse: quicker and stronger as the next step comes near: a beat throws the light and the title out, coins jump up from the corners; it stands with a slow one */
-  pulse: { hz: [1.5, 2, 1.55], fast: [5.2, 6.4, 1.55], damp: 7, light: [0.22, 0.62], coins: [2, 7], stand: 0.6, /** how hot a beat is when the whole sum stands; how much the last step pours at each */ after: [0.2, 0.4, 0.8], gush: 0.5 },
+  pulse: { hz: [1.5, 2, 1.55], fast: [5.2, 6.4, 1.55], damp: 7, light: [0.35, 1.15], coins: [2, 7], /** the ring of light that runs out from behind the plate */ ring: { n: 5, from: 1.2, to: [4.6, 6.6], s: 0.5, a: [0.4, 0.95], tint: 0xffb04a }, stand: 0.6, /** how hot a beat is when the whole sum stands; how much the last step pours at each */ after: [0.2, 0.4, 0.8], gush: 0.5 },
   /** a blow: one number a step of the sum. Its light is behind the title: the title is read from the first frame; over everything there is only a breath of it */
   blow: {
-    flash: { a: [0.9, 1, 1], s: 0.5, tint: 0xff9a46, k: [20, 22, 27], over: 0.16, overS: 0.1 }, burst: { from: 2.6, to: [5.5, 6.5, 8.5], s: [0.6, 0.65, 0.95], turn: 0.5, a: 0.8, tint: 0xffc890 },
+    flash: { a: [0.8, 0.85, 0.9], s: 0.5, tint: 0xff8838, k: [20, 22, 27], over: 0.16, overS: 0.1 }, burst: { from: 2.6, to: [5.5, 6.5, 8.5], s: [0.6, 0.65, 0.95], turn: 0.5, a: 0.75, tint: 0xffb478 },
     hoop: { n: 3, from: 0.9, to: [6.5, 7.5, 9.5], s: 0.66, lag: 0.1, a: 0.9, tint: 0xffc468 },
     streaks: [26, 34, 56], coins: [22, 30, 60], close: [2, 4, 9], shake: { y: [8, 9, 14], turn: 0.004, hz: 31, damp: 6.5 }, camera: { k: [0.05, 0.06, 0.1], damp: [5, 5, 3.2] }, creep: 0.045,
     /** where its lights start: on this ring round the title */
     rim: { x: 470, y: 150, flat: 0.62 },
     /** as a step comes near: how much the light and the coins grow */
-    heat: { light: 0.5, coins: 0.8 },
+    heat: { light: 0.7, coins: 0.8 },
     /** after the last title: a downpour that thins out in `s`; the rockets that go up at once, `lag` apart */
-    gush: { k: 2.6, s: 1.3 }, salvo: { n: 5, lag: 0.11 },
+    gush: { k: 2.6, s: 1.3 }, salvo: { n: [0, 3, 5], lag: 0.11 },
   },
   streak: { arts: ["rl_fm_streak"], vMin: 1500, vMax: 3600, sizeMin: 200, sizeMax: 520, lifeMin: 0.28, lifeMax: 0.6, fade: 5, g: 0, drag: 2.4, align: true },
-  /** at a hundred: sparks from the plate's edge, coins that jump off it */
-  hundred: { streaks: 6, coins: 3 },
-  fire: { every: 0.3, n: 22, x: [200, 500], y: [-840, -380], tints: [0xffe2b8, 0xffbe70, 0xd9a2ff], v: 1250, vMin: 520, size: 110, sizeMax: 240, life: 0.75, fade: 2.4, g: 520, drag: 2.2, flash: 520, glints: 8, glint: 60 },
+  /** at a whole hundred, or thousand of a sum over `big`: sparks from the plate's edge */
+  hundred: { streaks: 6, big: 3000 },
+  fire: { /** s between two rockets in each step, once it stands */ every: [0, 0.62, 0.3], n: 22, x: [200, 500], y: [-840, -380], tints: [0xffe2b8, 0xffbe70, 0xd9a2ff], v: 1250, vMin: 520, size: 110, sizeMax: 240, life: 0.75, fade: 2.4, g: 520, drag: 2.2, flash: 520, flashA: 0.6, flashTint: 0xffa860, glints: 8, glint: 60 },
   twinkle: { every: 0.13, size: 40, sizeMax: 105, grow: 0.7, life: 0.5, fade: 4, turn: 2.6, w: 480, h: 130, plateW: 520, plateH: 230 },
   /** the coins: the pictures of a half turn, at what angle (deg) and how wide each was painted, how many are in the air at most; thrown from the corners,
    *  falling from above; coins a second in each step */
