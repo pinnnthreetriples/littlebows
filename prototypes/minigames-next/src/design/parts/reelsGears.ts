@@ -35,7 +35,7 @@ export const gearsLook = {
     born: { streaks: 7, flash: 0.75 }, bounce: { streaks: 4 },
   },
   /** the dark over the reels; the ring with its fuse; the numbers in it */
-  night: { a: 0.7, inS: 0.38, outS: 0.32 },
+  night: { a: 0.86, inS: 0.38, outS: 0.32 },
   ring: {
     art: "rl_ct_ring", d: 1130, y: 0.5, from: 0.35, inS: 0.5, over: 1.2, turnIn: -1.6, tint: 0x8f74b4, bright: 0xffffff, a: 0.9,
     lights: { n: 48, r: 0.428, k: 0.8, a: 1, off: 0.05, blow: 5, waveHz: 6, step: 0.5, hotK: 0.75 },
