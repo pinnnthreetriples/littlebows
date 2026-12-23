@@ -123,11 +123,13 @@ class Reels implements Scene {
         return this.made ? null : this.scenery;
       },
       staged: (on) => {
-        // the cross is the way out of the discount: no arrow beside it
-        this.arrow.interactiveChildren = !on;
-        this.acts.to(this.arrow, { alpha: on ? 0 : 1, duration: reelsLook.flow.arrowS, overwrite: true });
         if (on) this.staged();
         else popOverlay(STAGED);
+      },
+      // the cross is the way out of the discount: no arrow beside it
+      arrow: (on) => {
+        this.arrow.interactiveChildren = on;
+        this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
       },
     });
     this.arrow = backArrow(() => back());

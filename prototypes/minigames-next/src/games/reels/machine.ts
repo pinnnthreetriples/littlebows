@@ -39,6 +39,8 @@ export interface MachineHost {
   scenery: () => Promise<void> | null;
   /** the discount's stage came up or went */
   staged: (on: boolean) => void;
+  /** the way back is not offered while the discount comes and stands */
+  arrow: (on: boolean) => void;
 }
 
 export class Machine {
@@ -394,6 +396,7 @@ export class Machine {
     if (show.sale) {
       // the tags become one with the sum on it; the sign will say it: the counter folds
       counter.say([]);
+      this.h.arrow(false);
       const s = stage.sale.born(show.sale, win);
       win.hand();
       return acts.wait(s);
@@ -546,6 +549,7 @@ export class Machine {
     await sale.open(percent, this.h.price());
     counter.set(0);
     this.h.staged(false);
+    this.h.arrow(true);
     desk.sleep(false);
     this.clear();
     this.pace = B.calm;

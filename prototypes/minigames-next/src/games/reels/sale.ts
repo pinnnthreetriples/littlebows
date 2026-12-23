@@ -381,7 +381,7 @@ export class Sale {
     await acts.wait(Z.curtain.throwS);
     const up = this.reveal.on ? Z.rise.crouch + Z.rise.s - Z.rise.lead : 0;
     acts.call(up, () => {
-      // the stage is there only when the velvet begins to open, and that is a little before the sum strikes the sign
+      // the stage is there only when the velvet begins to open: as the sum strikes the sign
       this.root.visible = true;
       void this.draw(0, V.openS, ease.inOut);
     });

@@ -50,7 +50,7 @@ export const prizeLook = {
   rise: { s: 0.36, crouch: 0.12, down: 60, end: 0.42, arc: 150, pow: 2, tagS: 0.22,
     /** its light goes with it: the glow and the star behind it (how big they get, how bright), a comet's tail that grows with its speed, sparks along the way */
     glow: { k: 5.6, a: 0.85 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.95 },
-    /** the velvet begins to open so long before it strikes the sign, s */ lead: 0.16,
+    /** the velvet begins to open so long before it strikes the sign, s */ lead: 0,
      tagDrop: 260, stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
 
   /** light of the stage: the ramp at the foot, the light that pours out between the halves */
