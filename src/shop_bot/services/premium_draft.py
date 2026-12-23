@@ -47,13 +47,22 @@ async def backfill(uow: Uow, bot: Bot, config: Settings) -> int:
     """A draft offer for every premium video that has none: a safety net for videos that became
     premium without passing through a premium post (the number made; the admins are told)."""
     made = 0
-    for link in await uow.premium.links_without_offer():
-        post = parse_post(link.url)
-        number = post[1] if post else link.id
-        stub = ChannelVideo(0, number, None, link.file_id or "", link.file_unique_id or "", "video")
-        made += await ensure_draft(uow, stub, link.id)
+    links = await uow.premium.links_without_offer()
+    # Plain values, not rows: a rollback expires every loaded row.
+    for link_id, url, file_id, unique_id in [
+        (link.id, link.url, link.file_id or "", link.file_unique_id or "") for link in links
+    ]:
+        try:
+            post = parse_post(url)
+            number = post[1] if post else link_id
+            stub = ChannelVideo(0, number, None, file_id, unique_id, "video")
+            drafted = await ensure_draft(uow, stub, link_id)
+            await uow.commit()
+            made += drafted
+        except Exception:  # one broken video never stops the others
+            logger.exception("The draft offer of video %s was not made", link_id)
+            await uow.rollback()
     if made:
-        await uow.commit()
         await to_admins(
             uow,
             bot,

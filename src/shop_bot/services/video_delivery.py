@@ -20,7 +20,7 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME
-from shop_bot.repos.video_delivery_admin import reminders
+from shop_bot.repos.video_delivery_admin import mark_alerted, reminders
 from shop_bot.services.delivery_alert import describe
 from shop_bot.services.errors import Notice
 from shop_bot.services.external_video import send as send_external
@@ -187,12 +187,18 @@ async def alert(uow: Uow, bot: Bot, config: Settings) -> None:
     for a person (repos/video_delivery_admin.py)."""
     now = utc_now()
     due = await uow.deliveries.problems(unalerted=True, now=now)
-    orders: dict[int, list[VideoDelivery]] = {}
+    orders: dict[int, list[int]] = {}  # ids, not rows: a rollback expires every loaded row
     for row in [*due, *await reminders(uow.session, now)]:
-        orders.setdefault(row.order_id, []).append(row)
-    for order_id, rows in orders.items():
-        text, buttons = await describe(uow, order_id, rows)
-        if await to_admins(uow, bot, config, text, buttons):
-            for row in rows:
-                row.alerted_at = now
+        orders.setdefault(row.order_id, []).append(row.id)
+    for order_id, ids in orders.items():
+        try:
+            rows = [row for i in ids if (row := await uow.deliveries.get(i)) is not None]
+            text, buttons = await describe(uow, order_id, rows)
+            told = await to_admins(uow, bot, config, text, buttons)
+        except Exception:  # one broken order never stops the others
+            logger.exception("The delivery alert of order %s failed", order_id)
+            await uow.rollback()
+            told = True  # or it would stay first in line: the half-hour reminder tries it again
+        if told:
+            await mark_alerted(uow.session, ids, now)
         await uow.commit()

@@ -23,6 +23,12 @@ async def reminders(session: AsyncSession, now: datetime) -> list[VideoDelivery]
     return list(await session.scalars(stmt.order_by(VideoDelivery.id).limit(50)))
 
 
+async def mark_alerted(session: AsyncSession, item_ids: list[int], now: datetime) -> None:
+    await session.execute(
+        update(VideoDelivery).where(VideoDelivery.id.in_(item_ids)).values(alerted_at=now)
+    )
+
+
 async def progress(session: AsyncSession, order_id: int) -> tuple[int, int]:
     """How many videos of the order were sent, and how many it has."""
     sent = func.count().filter(VideoDelivery.status == "sent")

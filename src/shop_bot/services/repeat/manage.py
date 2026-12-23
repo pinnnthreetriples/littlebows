@@ -91,12 +91,18 @@ async def switch_off(uow: Uow, broadcast: RepeatBroadcast, now: datetime, tz: Zo
 async def expire(uow: Uow, now: datetime, tz: ZoneInfo) -> list[str]:
     """Switches off the broadcasts whose last day is over; returns their titles."""
     done = []
-    for broadcast in await uow.repeat.enabled():
-        if schedule.finished(broadcast, now, tz):
-            await switch_off(uow, broadcast, now, tz)
-            done.append(broadcast.title)
-    if done:
-        await uow.commit()
+    # Ids, not rows: a rollback expires every loaded row.
+    for broadcast_id in [broadcast.id for broadcast in await uow.repeat.enabled()]:
+        try:
+            broadcast = await uow.repeat.get(broadcast_id)
+            if broadcast is not None and schedule.finished(broadcast, now, tz):
+                title = broadcast.title
+                await switch_off(uow, broadcast, now, tz)
+                await uow.commit()
+                done.append(title)
+        except Exception:  # one broken broadcast never stops the others
+            logger.exception("The last day of repeating broadcast %s failed", broadcast_id)
+            await uow.rollback()
     return done
 
 
