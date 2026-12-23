@@ -301,17 +301,17 @@ export class Reveal {
     if (b >= 0 && b < B.camera.s + dtMost) this.h.camera(B.camera.k * bell(Math.sqrt(clamp01(b / B.camera.s))), x, y);
     this.lights.visible = u < 1;
   }
-  /** the fan under the sum: it leaps out of the blow shut and half turned, opens; as the sum is to go it shuts, sinks behind it and bursts into sparks */
+  /** the fan under the sum: it leaps out of the blow shut and half turned, opens; it stands behind the sum until that has left, then shuts at once and is sparks */
   private spread(b: number, dt: number): void {
-    const { fan, shade, row } = this, N = F.born, Q = F.shade, D = F.shut, { body } = fan, q = clamp01(b / N.s), w = this.up < 0 ? 0 : clamp01(this.up / R.crouch), k = F.k * lerp(N.from, 1, outBack(q, N.over)) * lerp(1, D.end, w * w);
-    body.position.set(row.x, this.y + S.y + F.y);
+    const { fan, shade, row } = this, N = F.born, Q = F.shade, D = F.shut, { body } = fan, q = clamp01(b / N.s), up = this.up < 0 ? OFF : this.up - R.crouch, w = clamp01(up / D.all), k = F.k * lerp(N.from, 1, outBack(q, N.over)) * lerp(1, D.end, w * w);
+    body.position.set(this.x, this.y + S.y + F.y);
     body.scale.set(k);
     body.rotation = N.turn * (1 - outCubic(q));
     body.alpha = 1 - smooth(D.gone[0], D.gone[1], w);
-    fan.step(b, dt, this.up);
+    fan.step(b, dt, up);
     if (w >= 1 && !this.folded) {
       this.folded = true;
-      fly(this.h.sparks, winLook.streak, row.x, row.y, D.sparks);
+      fly(this.h.sparks, winLook.streak, this.x, this.y + S.y, D.sparks);
     }
     const on = smooth(S.at - S.s, S.at + this.used * S.lag, b);
     shade.alpha = Q.a * on * (1 - w);

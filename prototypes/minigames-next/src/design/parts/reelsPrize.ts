@@ -57,8 +57,8 @@ export const prizeLook = /* @__PURE__ */ skinned({
       gleam: { every: 1.05, s: 0.7, a: 0.55, wide: 1.3, thin: 0.3, open: 0.9, fadeS: 0.3 },
       /** the click of a blade: sparks at its stone */
       tip: 506, sparks: 2,
-      /** it shuts, the outer ones first, sinks behind the sum and bursts into sparks there; how small, over which share it goes out, its light */
-      shut: { s: 0.26, lag: 0.012, end: 0.42, gone: [0.55, 0.85], a: 0.12, sparks: 14 },
+      /** it shuts as the sum leaves, the outer ones first, and bursts into sparks; in how many s it is gone, how small, over which share it goes out, its light */
+      shut: { s: 0.16, lag: 0.008, all: 0.2, end: 0.42, gone: [0.55, 0.85], a: 0.12, sparks: 14 },
       /** the soft dark under the sum, so that the gold is read on the white */
       shade: { kx: 9.4, ky: 3.5, a: 0.62, tint: 0x2a1203 },
     },
@@ -122,11 +122,11 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** the new one's digits, its star, the old one's colour */
     digits: { most: 5, between: 27, star: 1.5, gap: 22 }, dull: 0xd8c4a4,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
-  /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go, stops short with a knock, and what is missing is
-   *  struck over it. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
+  /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go and stops short with a knock; what is missing is
+   *  said over it as it sets off. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
    *  the tube, a s); the star at its head, the dull one that waits at the end; when a top-up has come: the wait for the sheet to go, the run, the stand */
   lack: {
-    line: { y: -40, k: 0.86, room: 780, at: 0.03, from: 1.6, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
+    line: { y: -40, k: 0.86, room: 780, from: 1.6, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
     knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.56, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.5, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
@@ -134,7 +134,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   asks: { dark: 0.5, s: 0.22 },
   /** the button and the plate breathe, a light runs over them */
   button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
-  plate: { line: { k: 1, room: 780, word: 0.68, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
+  plate: { line: { k: 1, /** a short line is written large, a long one as large as this room lets it */ room: 800, word: 0.85, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
   /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
