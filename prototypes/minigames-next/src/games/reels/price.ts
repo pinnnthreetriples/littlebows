@@ -1,23 +1,36 @@
 // A price in stars on the discount's stage: the full one is cut through with a blow and falls aside, small, and the new one is struck in beside
 // it in a flash of gold, three times as big, in the same painted figures as «−25 %»; it beats now and then. Nothing is drawn for a price: the
 // digits are ready pictures.
-import { Container, type Sprite } from "pixi.js";
+import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
 import { bell } from "../../fx/curves";
+import { ATLAS_RES } from "../../ui/pixi/atlas";
+import { smooth } from "../../ui/pixi/smooth";
 import type { Acts } from "./acts";
 import { long } from "./digits";
-import { part, spr } from "./parts";
+import { middle, part, spr } from "./parts";
 
 const P = reelsLook.sale.price, Q = prizeLook.price, G = Q.glow, TEN = 10, MOST = Q.digits.most, WIDE = reelsLook.digit.wide;
 const BIG = { x: Q.nowK, y: Q.nowK };
 
+const stars = new Map<number, Texture>();
+/** The star for a place where it stands no bigger than `px` of the screen: from its big picture at once its edge is all steps. As sharp on a weak phone. */
+export function star(px: number, x: number, k: number): Sprite {
+  let t = stars.get(px);
+  if (!t) {
+    const [w, h] = reelsLook.size.rl_star!, fine = (px * 2) / ATLAS_RES, p = smooth("rl_star", fine, fine); // not-look: two dots of the picture a px at every level
+    stars.set(px, (t = new Texture({ source: p.source, frame: p.frame, orig: new Rectangle(0, 0, w, h) })));
+  }
+  return middle(t, x, 0, k);
+}
+
 /** a price in painted digits, its star beside it */
 class Gold extends Container {
   private readonly digits: Sprite[] = Array.from({ length: MOST }, () => this.addChild(spr("rl_tag_d0")));
-  readonly star = this.addChild(spr("rl_star", 0, 0, Q.digits.star));
+  readonly star = this.addChild(star(Q.digits.starPx, 0, Q.digits.star));
   wide = 0;
   set(v: number): void {
     const F = Q.digits, n = long(v), star = this.star.width;
