@@ -117,7 +117,7 @@ export const reelsLook = {
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.5, sink: 7, sinkRate: 7, hintAt: 0.42, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.3, end: 0.06,
+    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2, sink: 7, sinkRate: 7, hintAt: 0.42, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.3, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
@@ -127,7 +127,7 @@ export const reelsLook = {
     ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
     tap: { y: 12, s: 0.18, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
-    hit: { back: 5, backS: 0.46, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
+    hit: { back: 5, backS: 0.28, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
     blink: 0.08,
   },
   arch: {
