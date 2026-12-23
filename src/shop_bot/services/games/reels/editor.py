@@ -12,8 +12,10 @@ from dataclasses import dataclass
 
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.policy import BOUGHT
+from shop_bot.services.games.prize import videos_word
 from shop_bot.services.games.reels import fund
 from shop_bot.services.games.reels.draw import EMPTY, weight_of
 from shop_bot.services.games.reels.economics import MAX_RTP, Average, average, returned
@@ -158,6 +160,18 @@ async def _check_table(uow: Uow, before: list[ReelPrize], after: list[ReelPrize]
         await _check_playable(uow, after)
 
 
+def _terms(prize: ReelPrize) -> str:
+    """The prize for the admins' journal: «7 ⭐, 3 в ряд ×1 (horse), вес 5, для купленных 5»."""
+    n, kind = prize.amount, prize.kind
+    gives = f"{n} ⭐"
+    if kind != "stars":
+        percent = n if kind in ("discount", "coupon") else 0
+        videos, tries = (n if kind == name else 0 for name in ("videos", "tries"))
+        gives = videos_word(videos, tries, percent, kind == "coupon")
+    line = f", {prize.length} в ряд ×{prize.rows} ({prize.symbol})" if prize.symbol else ""
+    return f"{gives}{line}, вес {prize.weight}, для купленных {prize.paid_weight}"
+
+
 async def add_prize(
     uow: Uow,
     kind: str,
@@ -180,7 +194,9 @@ async def add_prize(
     prizes = await uow.reel_prizes.all()
     _check_prize(prize, prizes)
     await _check_table(uow, prizes, [*prizes, prize])
-    return await uow.reel_prizes.add(prize)
+    added = await uow.reel_prizes.add(prize)
+    admin_journal.note(uow, uow.actor, "prize_add", f"«Барабаны»: {_terms(added)}")
+    return added
 
 
 async def edit_prize(uow: Uow, prize: ReelPrize, **changes: object) -> None:
@@ -190,13 +206,18 @@ async def edit_prize(uow: Uow, prize: ReelPrize, **changes: object) -> None:
     prizes = await uow.reel_prizes.all()
     _check_prize(after, [p for p in prizes if p.id != prize.id])
     await _check_table(uow, prizes, [after if p.id == prize.id else p for p in prizes])
+    before = _terms(prize)
     await uow.reel_prizes.update(prize, **changes)
+    target = f"«Барабаны»: приз №{prize.id}"
+    admin_journal.changed(uow, uow.actor, "prize_edit", target, before, _terms(prize))
 
 
 async def delete_prize(uow: Uow, prize: ReelPrize) -> None:
     prizes = await uow.reel_prizes.all()
     await _check_table(uow, prizes, [p for p in prizes if p.id != prize.id])
+    target = f"«Барабаны»: {_terms(prize)}"
     await uow.reel_prizes.delete(prize)
+    admin_journal.note(uow, uow.actor, "prize_delete", target)
 
 
 async def set_switch(uow: Uow, enabled: bool) -> None:

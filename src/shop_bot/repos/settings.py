@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,6 +87,8 @@ def int_of(key: str, value: str) -> int:
 class SettingsRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+        # Told of every value that changes: (key, before, after). Set for an admin's press only.
+        self.on_change: Callable[[str, str, str], None] | None = None
 
     async def get(self, key: str, *, fresh: bool = False) -> str:
         row = await self.session.get(Setting, key, populate_existing=fresh)
@@ -100,6 +102,9 @@ class SettingsRepo:
 
     async def set(self, key: str, value: str) -> None:
         row = await self.session.get(Setting, key)
+        before = row.value if row else DEFAULTS.get(key, "")
+        if self.on_change is not None and before != value:
+            self.on_change(key, before, value)
         if row is None:
             self.session.add(Setting(key=key, value=value))
         else:

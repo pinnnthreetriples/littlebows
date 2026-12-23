@@ -2,6 +2,7 @@
 // "HTTP 404 … the owner's switch is off", "Start check of the switch", "HTTP 401 or initData auth_date older than 24 h",
 // "setHeaderColor on a client < 6.9").
 import { test, expect, type Page } from "@playwright/test";
+import { bootLook } from "../../src/design/parts/boot";
 import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверь интернет/;
@@ -232,6 +233,39 @@ test("a phone's window grows to the whole screen under the loading screen: its s
   const again = await opening(page);
   expect(Math.max(...again.map((p) => p.gap))).toBeLessThan(1);
   for (const k of ["x", "y", "w"] as const) expect(spread(again, k), `the second opening: nothing moves (${k})`).toBeLessThanOrEqual(0.5);
+});
+
+test("once the game is up the last of the light comes in its time: every bulb lit, the room bright, nothing waited for after it", async ({ page }) => {
+  // what the loading screen has still to play at that moment, read as it starts it
+  await page.addInitScript(() => {
+    type Boot = { step(name: string, part?: number): void };
+    let boot: Boot;
+    Object.defineProperty(window, "lbBoot", { get: () => boot, set: (b: Boot) => {
+      const step = b.step;
+      b.step = (name, part) => {
+        step(name, part);
+        if (name !== "home" || part !== undefined) return;
+        const left: number[] = [], end = new Map<Element, unknown>();
+        for (const a of document.getAnimations()) {
+          const e = a.effect as KeyframeEffect;
+          if (!e.target?.matches("#lb-boot .b, #lb-boot .dark")) continue;
+          left.push((Number(e.getComputedTiming().endTime) - Number(a.currentTime ?? 0)) / a.playbackRate);
+          end.set(e.target, e.getKeyframes().at(-1)!.opacity);
+        }
+        const bulbs = [...document.querySelectorAll("#lb-boot .b")];
+        (window as unknown as { __end: unknown }).__end = { ms: Math.max(...left), dim: bulbs.filter((x) => end.get(x) !== "1").length, bulbs: bulbs.length, dark: end.get(document.querySelector("#lb-boot .dark")!) };
+      };
+      boot = b;
+    } });
+  });
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  const end = await page.evaluate(() => (window as unknown as { __end: { ms: number; dim: number; bulbs: number; dark: string } }).__end);
+  expect(end.ms, "the player waits for the light no longer than this").toBeLessThanOrEqual(bootLook.end.litMs + 1);
+  expect(end.bulbs).toBeGreaterThan(0);
+  expect({ dim: end.dim, dark: end.dark }, "all the bulbs lit, no dark left").toEqual({ dim: 0, dark: "0" });
 });
 
 test("the light behind the wheel never burns before the wheel stands over it", async ({ page }) => {

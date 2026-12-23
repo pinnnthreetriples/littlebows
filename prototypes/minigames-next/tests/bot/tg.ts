@@ -1,6 +1,6 @@
 // The world around the bot build in the tests: a fake Telegram.WebApp (installed before the page's own scripts),
 // the server's answers (page.route; the bodies copy what src/shop_bot/services/games/view.py and webapp/api*.py
-// really return, tests/webapp/test_next_game_contract.py keeps the shapes honest), and small helpers to watch what
+// really return: contract.spec.ts holds /api/state and /api/play to the real ones), and small helpers to watch what
 // the page asks and shows. The contract: the side-session note "bot-build-contract.md" (C6).
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 import type { TextReport } from "../e2e/helpers";
@@ -154,7 +154,7 @@ export async function installBrowser(page: Page): Promise<void> {
 
 // ---- the server's answers ----
 const sector = (index: number, videos: number, rarity: number, chance: number) => ({
-  index, videos, tries: 0, discount: 0, name: `${videos} видео`, price_cents: videos * 100, chance, rarity, prize_ids: [index + 1],
+  index, videos, tries: 0, discount: 0, coupon: false, name: `${videos} видео`, price_cents: videos * 100, chance, rarity, prize_ids: [index + 1],
 });
 const WEIGHTS = [30, 20, 15, 10, 8, 6, 4, 2];
 const SECTORS = WEIGHTS.map((w, i) => sector(i, i + 1, Math.floor(i / 2), w / 95));
@@ -165,7 +165,9 @@ const game = (id: number, kind: string, title: string) => ({ id, kind, title, fr
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts } = {}) {
+export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number } } = {}) {
+  // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
+  const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
   const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
   games[0].free_available = over.free ?? true;
@@ -178,38 +180,40 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     games,
     tries: { balance: over.tries ?? 2, price_cents: 50, price_stars: 25, packs: over.packs ?? [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 250, stars: 125 }, { count: 10, cents: 500, stars: 250 }], methods: ["stars"] },
     keys: over.keys ?? 1,
-    stars: over.stars ?? 30,
+    stars: wallet.play + wallet.out,
+    wallet,
     won_total: 0,
     room: { prizes: [100, 0, 5, 20, 2, 30, 10, 50].map((stars, i) => ({ id: i + 1, stars })) },
     spin_price: 25,
-    topup: { packs: [50, 100, 250, 500] },
+    topup: { packs: [50, 100, 250, 500], min: 10, max: 10_000 },
     reminder: { on: true, enabled: true },
-    recent_wins: [],
+    wins_feed: [] as unknown[],
     offer: over.offer ?? null,
     withdraw: over.withdraw ?? withdrawBody(),
     admin: over.admin ?? false,
     lang: "ru",
-    ...(over.name === undefined ? {} : { name: over.name }),
-    ...(over.reports === undefined ? {} : { reports: over.reports }),
-    ...(over.events === undefined ? {} : { events: over.events }),
-    ...(over.gifts === undefined ? {} : { gifts: over.gifts }),
+    name: over.name ?? "",
+    reports: over.reports ?? false,
+    events: over.events ?? false,
+    reels: false, // «Барабаны» are closed to the players (webapp/api_reels.py)
+    gifts: over.gifts ?? { spent: 0, items: [] },
   };
 }
 
-/** POST /api/play (a wheel play with the deck): 3 videos on sector 2, held for the deck's choice. */
+/** POST /api/play (a wheel play with the deck): 3 videos on sector 2, held for the deck's choice; no price in stars. */
 export function playBody(over: Record<string, unknown> = {}) {
   return {
-    play_id: 41, prize_id: 3, order_id: 17, game_id: 1, tier_id: 1, videos: 3, won_tries: 0, discount: 0,
-    product_name: "3 видео", price_cents: 300, free: true, tries: 2, rarity: 1, params: { segment: 2 }, sector: 2,
-    streak_bonus: 0, streak_days: 0, stars_balance: 30, held: true,
-    cards: [{ id: 1, name: "Видео №1" }, { id: 2, name: "Видео №2" }, { id: 3, name: "Видео №3" }], offer: null,
+    play_id: 41, prize_id: 3, order_id: 17, game_id: 1, tier_id: 1, videos: 3, won_tries: 0, discount: 0, coupon: false,
+    product_name: "3 видео", price_cents: 300, price_stars: 0, free: true, tries: 2, rarity: 1, params: { segment: 2 }, sector: 2,
+    streak_bonus: 0, streak_days: 0, streak_gift: null, stars_balance: 30, keys: 1, gifts_spent: 0, held: true,
+    cards: [1, 2, 3].map((id) => ({ id, name: `Видео №${id}`, peek: null })), offer: null,
     ...over,
   };
 }
 
 /** The withdrawal of stars in /api/state and the answers of /api/room/enter, /api/withdraw: no window by default. */
 export function withdrawBody(over: Record<string, unknown> = {}) {
-  return { state: "none", left: 0, days: 21, min: 100, available: 0, ask: false, ...over };
+  return { state: "none", left: 0, days: 21, min: 100, available: 0, ask: false, need_deposit: false, wager_left: 0, ...over };
 }
 
 /** POST /api/room/spin: the key paid sector 6 (10 stars). */
@@ -231,7 +235,7 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/wallet/history**", (r) => json(r, { items: [], next: null }));
   // the player has no Telegram photo: the server's answer then (webapp/photo.py); the home asks for it at the start
   await page.route("**/api/photo", (r) => r.fulfill({ status: 204 }));
-  await page.route("**/api/play", (r) => json(r, playBody()));
+  await page.route("**/api/play", (r) => json(r, playBody({ keys: state.keys, gifts_spent: state.gifts.spent })));
   await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
   await page.route("**/api/room/enter", (r) => json(r, { withdraw: state.withdraw, opened_now: false }));

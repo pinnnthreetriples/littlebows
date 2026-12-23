@@ -19,13 +19,22 @@ from shop_bot.db.models.web_chat import WebAccess, WebGuest
 from shop_bot.handlers.admin import menu
 from shop_bot.handlers.admin.common import SECTIONS
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.repos.day_visits import PLACES
 from shop_bot.repos.uow import Uow
 from shop_bot.services import uploads
 from shop_bot.services.cards.model import Card
 from shop_bot.services.identity import GUEST_MIN
 from tests.handlers.direct_ctx import direct
 from tests.handlers.harness import ADMIN_ID
-from tests.handlers.stats_data import add_invoice, add_links, add_order, add_play, add_user, ago
+from tests.handlers.stats_data import (
+    add_invoice,
+    add_links,
+    add_order,
+    add_play,
+    add_user,
+    add_visit,
+    ago,
+)
 
 ADDED = 43  # an admin of the table `admins`
 PLAYER, SECOND = 1, 2
@@ -35,6 +44,7 @@ SCREENS = [
     *[("stats", "list", period) for period in ("today", "d7", "all")],
     *[(s, "list", "all") for s in ("st_cash", "st_vid", "st_game", "st_new", "st_promo", "st_act")],
     ("st_game", "kind", "all"),
+    *[("st_came", "list", period) for period in ("today", "d7", "all")],
     *[(s, "list", "d7") for s in ("st_fun", "st_fwho", "st_site", "st_scn")],
     ("games", "item", ""),
     ("videos", "list", ""),
@@ -48,6 +58,8 @@ async def everything(session: AsyncSession, uid: int) -> None:
     at = ago(minutes=5)
     add_user(session, uid, f"user{uid}", f"Name{uid}", source="vk_ad", created_at=at)
     await session.flush()
+    for place in PLACES:
+        add_visit(session, uid, at, place)
     links = list(await session.scalars(select(VideoLink).order_by(VideoLink.id).limit(2)))
     order = await add_order(session, uid, "video", links[:1], at, delivery="sent")
     order.total_cents = 100

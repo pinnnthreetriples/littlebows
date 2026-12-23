@@ -4,9 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot import analytics
 from shop_bot.db.models.room import StarMove
+from shop_bot.repos.admin_actions import AdminActionRepo
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.antifraud import AntifraudRepo
 from shop_bot.repos.chests import ChestRepo
+from shop_bot.repos.day_visits import DayVisitRepo
 from shop_bot.repos.deck import DeckRepo
 from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.economy import EconomyRepo
@@ -54,6 +56,9 @@ class Uow:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.screens = ScreenRepo(session)
+        # The admin whose press this is (services/admin_journal.watch); None: a player or the job.
+        self.actor: int | None = None
+        self.admin_actions = AdminActionRepo(session)
         self.admins = AdminRepo(session)
         self.antifraud = AntifraudRepo(session)
         self.users = UserRepo(session)
@@ -75,8 +80,7 @@ class Uow:
         self.repeat = RepeatRepo(session)
         self.one_off = OneOffRepo(session)
         self.games = GameRepo(session)
-        self.reels = ReelRepo(session)
-        self.reel_prizes = ReelPrizeRepo(session)
+        self.reels, self.reel_prizes = ReelRepo(session), ReelPrizeRepo(session)
         self.reel_stats = ReelStatsRepo(session)
         self.game_limits = GameLimitsRepo(session)
         self.deck = DeckRepo(session)
@@ -95,6 +99,7 @@ class Uow:
         self.tariffs = TariffRepo(session)
         self.premium = PremiumRepo(session)
         self.visits = VisitsRepo(session)
+        self.day_visits = DayVisitRepo(session)
         self.web_chat = WebChatRepo(session)
         self.site = SiteFunnelRepo(session)
         self._after_commit: list[Callable[[], None]] = []
@@ -105,7 +110,8 @@ class Uow:
 
     def _star_moved(self, move: StarMove) -> None:
         """A change of a player's game stars, by its kind (db/models/room.py StarMove), once it is
-        committed (every one but the spins of «Барабаны»): what the economy really gives and takes, to compare with its model."""
+        committed (every one but the spins of «Барабаны»): what the economy really gives and takes,
+        to compare with its model."""
         props = {"kind": move.kind, "amount": move.amount}
         analytics.on_commit(self, move.user_id, "stars_move", props)
 

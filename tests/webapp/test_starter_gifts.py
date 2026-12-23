@@ -1,9 +1,13 @@
 import asyncio
 
+import pytest
+
 from shop_bot.repos.uow import Uow
 from shop_bot.webapp.keys import TASKS
 from tests.unit.starter_fakes import STARTER, buy, setup
 from tests.webapp.conftest import PLAYER, auth, open_game
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 async def test_miniapp_can_award_starter_only_stock_and_does_not_expose_channel_settings(

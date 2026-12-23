@@ -208,12 +208,9 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
         return replace(await result_of(uow, known), replayed=True)
     game = await uow.games.game(request.game_id)
     user = await uow.users.get(request.user_id)
-    if (
-        game is None
-        or game.kind == REELS
-        or user is None
-        or not await sapper.playable(uow, game, request.admin)
-    ):
+    if game is None or user is None or game.kind == REELS:
+        raise _unavailable()
+    if not await sapper.playable(uow, game, request.admin):
         raise _unavailable()
     await uow.refresh(user)
     tier, pool = await _tier(uow, request.tier_id, request.user_id)
@@ -242,9 +239,10 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
 
 
 async def _discount(uow: Uow, user: User, row: GamePlay, spent: _Spent) -> None:
-    """A discount won: the chests here and now on the new game's page (a deck play), else, or
-    when they cannot be made, the 24-hour coupon; the play records which (`coupon`)."""
-    if not row.coupon and spent.deck and await sale.start(uow, user, row, spent.at):
+    """A discount won: the chests here and now, else, when they cannot be made, the 24-hour
+    coupon; the play records which (`coupon`). Never by the request's word (`deck`): a coupon is
+    worth more than the chests, it takes its percent off a purchase of up to 50 videos."""
+    if not row.coupon and await sale.start(uow, user, row, spent.at):
         return
     row.coupon = True
     await grant(uow, row, row.discount_pct, spent.at)

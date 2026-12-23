@@ -15,6 +15,7 @@ from shop_bot import main
 from shop_bot.config import Settings
 from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos import video_wake
+from shop_bot.services import day_visits
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, RecordingSession
 from tests.unit.stars_fakes import CONFIG, OWNER, archive, invoice, recording_bot, row
 
@@ -134,6 +135,7 @@ async def test_a_payment_on_its_own_connections_wakes_the_video_dispatcher(
         await dp.feed_update(recording_bot(), Update(update_id=1, message=message))
     finally:
         video_wake.forget(woken)
+        await day_visits.drain()  # as main.run() does before it closes the connections
         await own.dispose()
     assert woken.is_set()
     assert (await row(sessionmaker, invoice_id)).status == "delivering"

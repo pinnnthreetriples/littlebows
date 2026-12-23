@@ -50,7 +50,8 @@ class StatsRepo:
         return await self._count(stmt)
 
     async def active_users(self, span: Span) -> int:
-        """People who played or paid in the period: the bot keeps no other trace of activity."""
+        """People who played or paid in the period. Those who only looked around are not among them:
+        repos/day_visits.py counts everyone who came."""
         played = select(GamePlay.user_id).where(*span.bounds(GamePlay.created_at, GamePlay.user_id))
         paid = select(Invoice.user_id).where(*kept(), *span.bounds(PAID_AT, Invoice.user_id))
         both = union(played, paid).subquery()

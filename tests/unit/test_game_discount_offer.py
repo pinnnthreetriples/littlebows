@@ -52,7 +52,8 @@ async def _won(uow: Uow, percent: int = 25, now=None, minimum: int = 1) -> int:
     user = await uow.users.get(USER)
     assert user is not None
     user.first_name = "Аня"
-    await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+    prize = await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+    prize.coupon = True
     await uow.commit()
     res = await play(uow, USER, game_id, "d1", now or utc_now(), _rng(), tz=UTC)
     assert res.discount == percent
