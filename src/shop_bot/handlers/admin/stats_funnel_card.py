@@ -33,6 +33,7 @@ from shop_bot.services.funnel import Cohort, Funnel, Step, delta, funnel
 from shop_bot.services.render import Rendered
 
 BADGE = "ВОРОНКА"
+RETURN_NOTE = "вернулись — играли или платили"
 CAME = "Пришли — нажали /start"
 NAMES = {key: title.split(" ", 1)[1] for key, title in TITLES.items()}  # the emoji is not drawn
 ROSE = ("nowhere", "block")  # the steps nobody wants more of: a rise of them is bad news
@@ -93,7 +94,7 @@ def funnel_card(
             Hero(Tile(CAME, str(found.came), change(found.came, came_before))),
             rank_of("Куда зашли", WHERE, found, compare, since),
             rank_of("Что сделали", ACTIONS, found, before, kinds_note(found)),
-            rank_of("Потом", LATER, found, before, tone="mint"),
+            rank_of("Потом", LATER, found, before, RETURN_NOTE, tone="mint"),
         ),
     )
 

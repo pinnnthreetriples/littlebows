@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from shop_bot.services import day_visits
 from tests.webchat.conftest import WEB_USER, Web
 from tests.webchat.test_driver import _button
 
@@ -37,6 +38,7 @@ async def test_a_menu_tap_reads_each_thing_once(web: Web) -> None:
     assert rows
     key = rows[0][0]["text"]
     await web.driver.say(web.user(), key)  # the first visit of the section notes it
+    await day_visits.drain()  # the day's first visit is written beside the answers
     with counted() as statements:
         await web.driver.say(web.user(), key)
     assert len(statements) <= MENU_TAP, "\n".join(statements)

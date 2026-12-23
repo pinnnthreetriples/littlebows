@@ -14,7 +14,11 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.videos import VideoIssue, VideoLink
+from shop_bot.db.models.visits import DayVisit
 from shop_bot.handlers.admin.stats import midnight
+from shop_bot.repos.uow import Uow
+from shop_bot.services.funnel import local_day
+from shop_bot.services.seed_data import DAY_VISITS_SINCE
 from tests.handlers.harness import TEST_TOKEN, Chatter
 
 _ids = count(1)
@@ -153,6 +157,19 @@ async def add_play(
     session.add(play)
     await session.flush()
     return play
+
+
+def add_visit(session: AsyncSession, uid: int, at: datetime, place: str = "bot") -> None:
+    session.add(DayVisit(user_id=uid, day=local_day(at, TZ).isoformat(), place=place, first_at=at))
+
+
+async def visits_known_since(maker: async_sessionmaker, since: datetime) -> str:
+    """The visits began to be recorded at `since`; returns its day as the screens write it."""
+    async with maker() as session:
+        uow = Uow(session)
+        await uow.settings.set(DAY_VISITS_SINCE, since.isoformat())
+        await uow.commit()
+    return local_day(since, TZ).strftime("%d.%m.%Y")
 
 
 async def enforce_foreign_keys(maker: async_sessionmaker) -> None:
