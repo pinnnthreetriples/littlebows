@@ -1,26 +1,26 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
-import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
-import { landOn } from "./retry";
+import { type Prize } from "../design/catalog";
+import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
 import { DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoDeck, demoHeld, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
-import { demoChests, demoChoice, demoPlay, demoRoom, demoSell, fakeChoice, giftHere, giftSlow, noSaleHere, practiceChests, practiceChoice, practicePlay, practiceSell, pretendRoom, roomForNothing, roomHere, saleHere, saleIsHere, spinHere, topupHere, triesHere, winHere, withdrawHere } from "./game/madeUp";
-import { countSpent, DAY, fromState, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
+import { demoChests, demoChoice, demoRoom, demoSell, fakeChoice, giftHere, giftSlow, noSaleHere, practiceChests, practiceChoice, practiceSell, pretendRoom, saleHere, saleIsHere, topupHere, triesHere, withdrawHere } from "./game/madeUp";
+import { DAY, fromState, giftsNow, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
 import { clock, getOffer, offerOf, setOffer,  } from "./game/offer";
-import { dropDeck, isAsking, last, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./game/plays";
+import { dropDeck, isAsking, last, prizeOfPlay, setLast, setPast, type SpinResult } from "./game/plays";
 import { asNewcomer, dropPicks, inPractice, practiceLoad, practiceNow, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
 import { forgetPlays, paid, requestsOpen, wrote } from "./game/requests";
 import { isOwner, refresh, remember, serverState, setState, telegramOnly } from "./game/state";
-import { dropStreak, keepStreak, streakGift, unseenStreak } from "./game/streak";
-import { emit, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, tryComing, wallet } from "./game/wallet";
-import { buildWheels, getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./game/wheel";
+import { dropStreak, streakGift, unseenStreak } from "./game/streak";
+import { emit, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, wallet } from "./game/wallet";
+import { buildWheels, getSectors,  } from "./game/wheel";
 
 export { demoKeys } from "./game/demo";
 export { demoGift } from "./game/madeUp";
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
+export { applyWin, askPlay, nextSpin, roomSpin, spin, spinForStars } from "./game/play";
 export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays";
 export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, pretending, spinsForNothing, type Pretend } from "./game/practice";
 export { payBegun } from "./game/requests";
@@ -31,8 +31,6 @@ export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 
 let lastWake = 0;
 
-/** The next spin will cost stars, those of a gift on their way counted: the button must say so. */
-export const spinForStars = (): boolean => nextSpin() !== "try" && !tryComing() && wallet.stars + hidden.stars >= wallet.price;
 export const packs = () => serverState()?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => serverState()?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
 /** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
@@ -261,89 +259,6 @@ export async function onReturn(busy: () => boolean): Promise<boolean> {
   lastWake = Date.now();
   await refresh().catch(() => undefined);
   return checkHeld();
-}
-
-/** What the next spin costs: a try, stars, or nothing possible. */
-export function nextSpin(): "try" | "stars" | "none" {
-  if (spinsForNothing() || wallet.tries > 0) return "try";
-  if (wallet.stars >= wallet.price) return "stars";
-  return "none";
-}
-
-/** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
- *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
- *  ApiError no_tries/no_stars. */
-export async function askPlay(game: number, tier: number): Promise<{ play: Play | null; prize: Prize | null; paid: boolean }> {
-  if (isAsking()) throw new ApiError("busy", "busy");
-  setAsking(true);
-  setPast({ played: true });
-  try {
-    const mode = nextSpin();
-    if (inPractice()) return practicePlay(mode);
-    if (DEMO) return demoPlay(mode);
-    const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
-    wrote();
-    setLast(res);
-    keepStreak(res, game === wheelGame());
-    if (res.free) setCounts({ free: false });
-    // the try is spent now; won tries arrive with the win window (applyWin)
-    setCounts({ tries: res.tries - res.won_tries - hidden.tries + (wallet.free ? 1 : 0) });
-    setTotal(res.stars_balance, "out");
-    if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
-    // a bought try counts too, by what its pack cost: only the server knows
-    if (res.gifts_spent !== undefined) countSpent(res.gifts_spent - giftsSpent());
-    emit();
-    return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
-  } finally {
-    setAsking(false);
-  }
-}
-
-/** Asks for a spin. Resolves with the decided sector BEFORE any animation. Throws ApiError no_tries/no_stars. */
-export async function spin(): Promise<SpinResult> {
-  const { play: res, prize, paid } = await askPlay(wheelGame(), wheelTier());
-  if (!res || !prize) return spinHere(paid);
-  const sectors = getSectors();
-  let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
-  if (index < 0) index = res.params?.segment ?? 0;
-  // the server's sector of a wheel edited since this one was built: the wheel lands on a sector that shows the prize
-  // won (the win window always shows the play's own prize), and the edited wheel is read for the next start
-  if (!sectors[index] || !samePrize(sectors[index].prize, prize)) {
-    const same = sectors.findIndex((s) => samePrize(s.prize, prize));
-    if (same >= 0) index = same;
-    index = Math.max(0, Math.min(sectors.length - 1, index));
-    noteEditedWheel();
-  }
-  return { index, prize, play: res, paid, wallet: { ...wallet } };
-}
-
-/** The win window opens: numbers the win adds become visible (before the window reads them), the server learns the
- * prize was shown. */
-export function applyWin(r: SpinResult): void {
-  if (!r.play) return winHere(r);
-  setCounts({ tries: r.play.tries - hidden.tries + (wallet.free ? 1 : 0) });
-  // a play that won a discount says which one the player has now (it may be a bigger one he had before)
-  if (r.play.offer) setOffer(offerOf(r.play.offer));
-  emit();
-  if (!r.play.held) call("/api/play/shown", { order_id: r.play.order_id, play_id: r.play.play_id }).catch(() => undefined);
-}
-
-export async function roomSpin(): Promise<{ index: number; prize: Prize; res: RoomSpin | null }> {
-  if (spinsForNothing()) return roomForNothing();
-  if (wallet.keys <= 0) throw new ApiError("no keys", "no_keys", 400);
-  if (DEMO || inPractice()) return roomHere();
-  const res = await paid<RoomSpin>("/api/room/spin", () => ({ request_id: requestId() }));
-  wrote();
-  setCounts({ keys: res.keys - hidden.keys });
-  setTotal(res.stars_balance, "out");
-  emit();
-  // the prize is the server's amount, never the sector's of a wheel drawn before the owner edited the room: the wheel
-  // lands on a sector that shows it, and the edited room is read for the next start
-  const roomSectors = getRoom();
-  const at = landOn(roomSectors.map((p) => p.n), res.index, res.stars);
-  if (at !== res.index) noteEditedWheel();
-  if (at >= 0) return { index: at, prize: roomSectors[at], res };
-  return { index: Math.max(0, Math.min(roomSectors.length - 1, res.index)), prize: prizeOf({ stars: res.stars }), res };
 }
 
 // ---- the newbie's three chests (server: services/games/chests.py) ----
