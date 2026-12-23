@@ -104,5 +104,5 @@ test("screens: the made-up sums follow the owner's prices and limits", async ({ 
   await list(page);
   await open(page, /^Можно вывести$/);
   await sees(page, /^ВЫВЕСТИ$/);
-  expect(await shows(page, /^6.?000$/), "not less than the least withdrawal").toBe(true);
+  await sees(page, /^6.?000$/, "not less than the least withdrawal"); // the rows come one after another, the button may be first
 });
