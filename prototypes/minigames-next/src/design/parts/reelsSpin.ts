@@ -41,7 +41,7 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
   dusk: { a: 1 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
-  charged: { heat: 1, rush: 2.3, wide: 2.2, lamps: 0.34,
+  charged: { heat: 1, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
     /** embers that rise off the counter's plate while the reels run: s between two, half of the plate, how they fly */
     ember: { every: 0.055, x: 340, y: 46, v: 170, up: 330, size: 44, sizeMax: 96, life: 0.75, fade: 1.8, sway: 40 } },
   rushStops: [[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.92, "rgba(255,255,255,1)"], [1, "rgba(255,255,255,0)"]] as Stops,
@@ -90,9 +90,9 @@ export const spinLook = /* @__PURE__ */ skinned({
     sparks: { every: 0.06, more: 2.4, /** by the end so many of them rise out of the dark of the other reels */ wide: 0.6, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 1.7, to: 4.6, /** how much of its swell it has at first */ low: 0.5 }, tail: 1.6,
     /** the blow that ends it well: a burst, two rings, light over the field, sparks, coins */
-    win: { flash: 0.14, flashS: 0.36, /** so long it lights up */ flashIn: 0.05, /** over the whole field */ flashK: 16.8, /** the rays start as big as the cell, from behind its symbol */ burst: [1, 2.6], burstA: [0.42, 0.75], burstS: 0.55, turn: 0.5, /** the rings stay round the reel: the field is not cut out of them */ ring: [0.75, 1.7], ringS: 0.4, lag: 0.07, jolt: 20, streaks: 16, coins: [6, 14], /** the sparks and the coins leave so far from the symbol's middle, units */ over: 190,
+    win: { flash: 0.14, flashS: 0.36, /** so long it lights up */ flashIn: 0.05, /** over the whole field */ flashK: 16.8, /** the rays start as big as the cell, from behind its symbol */ burst: [1, 2.6], burstA: [0.42, 0.75], burstS: 0.55, turn: 0.5, /** the rings stay round the reel: the field is not cut out of them */ ring: [0.75, 1.7], ringS: 0.4, lag: 0.07, jolt: 20, streaks: 12, /** a small win pays in coins only once its line has been shown */ coins: [0, 12], /** the sparks and the coins leave so far from the symbol's middle, units */ over: 190,
       hoop: { r: 220, stops: [[0, "rgba(255,150,30,0)"], [0.55, "rgba(255,130,20,.05)"], [0.8, "rgba(255,160,40,.4)"], [0.9, "rgba(255,240,190,.95)"], [0.94, "rgba(255,190,80,.5)"], [1, "rgba(255,120,20,0)"]] as Stops },
-      streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.28, lifeMax: 0.55, fade: 5, g: 600, drag: 2.6, align: true },
+      streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.2, lifeMax: 0.38, fade: 5, g: 600, drag: 2.6, align: true },
       /** straight up along the reel, and gone before they would fall over the others that have won */ coin: { arts: ["fx_coin", "rl_star"], vMin: 1700, vMax: 3100, sizeMin: 56, sizeMax: 104, lifeMin: 0.38, lifeMax: 0.62, fade: 5, g: 4600, drag: 0.6, aMin: -1.95, aMax: -1.3 } },
   },
 } as const, home.spin);

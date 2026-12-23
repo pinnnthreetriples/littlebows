@@ -137,7 +137,6 @@ export class TenseFx {
     this.veil.visible = this.frame.visible = this.glare.visible = this.fire.visible = true;
     this.fire.flow.fill(0);
     this.h.jolt(X.jolt / 2);
-    fly(this.h.sparks, spinLook.blow.streaks, F.x[0], this.mid.y + this.tall / 3, X.streaks / 2); // not-look: from its foot
   }
   /** The last reel has struck: `won` with all four alike (at the row's height `y`), or it is only the three; `grand`: how much was won, 0..1. */
   finish(won: boolean, y: number, grand = 0): void {

@@ -376,9 +376,10 @@ export class SpinFx {
     l.t = OFF;
     for (let i = 0; i < l.box.length; i++) l.box[i].visible = false;
   }
-  /** the chance that is played for now burns on the counter: embers rise off its plate */
+  /** the chance that is played for now burns on the counter: the arch's lamps run in to it, embers rise off its plate */
   private glow(dt: number): void {
-    const E = L.charged.ember, C = reelsLook.arch.counter;
+    const E = L.charged.ember, C = reelsLook.arch.counter, A = L.charged.arch, b = this.h.bulbs, n = reelsLook.arch.bulbs.length, on = smooth(U.from, U.to, this.h.reels[REELS - 1].speed);
+    for (let i = 0; i < n; i++) b[i].alpha = Math.max(b[i].alpha, on * lerp(A.low, 1, Math.max(0, Math.sin(this.clock * A.w + Math.abs(i - (n - 1) / 2) * A.step)) ** 2));
     this.emberT += dt;
     if (this.emberT < E.every) return;
     this.emberT = 0;
