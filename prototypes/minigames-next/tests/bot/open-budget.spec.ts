@@ -62,14 +62,17 @@ const markAtOpening = (page: Page, by = 1, label = "", scene = "") => page.evalu
 /** What the scene makes ahead is made (scenes/sapper.ts `report`). */
 const madeAhead = (page: Page) => expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("sapper")?.made === true), { timeout: 60_000, message: "the scene's making ahead is over" }).toBe(true);
 const opened = (page: Page) => page.evaluate(() => !!(window as unknown as { __opened?: boolean }).__opened);
-/** Taps the middle of the container with this label (a button without words). */
+/** Taps the middle of the container with this label (a button without words) once it holds still: on a slow machine a button still
+ *  sliding in had left the place it was tapped at. */
 async function tapLabel(page: Page, label: string): Promise<void> {
-  const at = await page.evaluate((label) => {
+  type At = { x: number; y: number } | null;
+  let at: At = null;
+  const still = stillness(page, async () => (at = await page.evaluate((label): At => {
     const find = (n: Node): Node | null => (n.label === label ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
     const b = find((window as unknown as { __probe: Probe }).__probe.stage())?.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
     return b ? { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 } : null;
-  }, label);
-  expect(at, `the button «${label}» on the stage`).not.toBeNull();
+  }, label)), (a, b) => !!a && !!b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2);
+  await expect.poll(still, { timeout: 20_000, intervals: [150], message: `the button «${label}» on the stage, holding still` }).toBe(true);
   await page.mouse.click(at!.x, at!.y);
 }
 async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}): Promise<void> {

@@ -379,20 +379,18 @@ export class Sale {
     await this.close(V.shutS);
     this.reveal.struck();
     await acts.wait(Z.curtain.throwS);
-    const up = this.reveal.on ? Z.rise.crouch + Z.rise.s - Z.rise.lead : 0;
-    acts.call(up, () => {
-      // the stage is there only when the velvet begins to open: as the sum strikes the sign
-      this.root.visible = true;
-      void this.draw(0, V.openS, ease.inOut);
-    });
     await this.reveal.fly(...this.inSign);
+    // the stage is there only when the velvet begins to open, as the sum strikes the sign: it waits for the sum itself, not for a clock
+    // (on a slow machine the sum came later than its clock, and both were drawn at once: nine draw calls)
+    this.root.visible = true;
+    void this.draw(0, V.openS, ease.inOut);
     // the sum strikes in beside the word, which gives way
     this.percent.alpha = 1;
     this.swung = 0;
     acts.to(this.title, { x: this.titleX, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     const result = new Promise<number>((done) => (this.done = done));
-    this.enter(Math.max(0, C.curtain.openS * E.wait - Z.rise.lead));
+    this.enter(C.curtain.openS * E.wait);
     return result;
   }
   /** the sign falls over the arch's word, which is gone when it strikes */
