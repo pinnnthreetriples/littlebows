@@ -30,7 +30,7 @@ export class Reveal {
   private readonly tags: Tag[] = Array.from({ length: TAGS }, () => ({ s: spr("rl_tag"), x: 0, y: 0, k: 1, turn: 0, lx: 0, ly: 0, way: 0 }));
   private readonly great = new Container({ label: "greatTag" });
   private readonly tag = spr("rl_sl_tag");
-  private readonly cord = spr("rl_sl_cord");
+  private readonly cord = new Container({ label: "cord" });
   private readonly tassel = spr("rl_sl_tassel");
   /** the swing of the tag, of its cord, of its tassel: rad, rad a s */
   private readonly swing = [0, 0, 0];
@@ -76,10 +76,11 @@ export class Reveal {
     for (const s of this.hoops) s.tint = N.gold;
     this.back.addChild(this.glow, this.rays, this.burst, this.tail);
     this.tag.anchor.set(...H.ring);
-    this.cord.anchor.set(...H.cord);
+    const rope = spr("rl_sl_cord");
+    rope.anchor.set(...H.cord);
     this.tassel.anchor.set(...H.knob);
     this.tassel.position.set(...H.at);
-    this.cord.addChild(this.tassel);
+    this.cord.addChild(rope, this.tassel);
     this.great.addChild(this.tag, this.cord);
     this.body.addChild(...this.tags.map((q) => q.s), this.great, this.row);
     this.lights.addChild(this.core, this.spark, ...this.hoops, this.flash);
