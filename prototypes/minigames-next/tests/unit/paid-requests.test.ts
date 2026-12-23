@@ -109,6 +109,18 @@ describe("a paid play", () => {
   });
 });
 
+describe("the gift of the day that waits for its window", () => {
+  it("is the player's already: its try is spent before any stars", async () => {
+    answers["/api/play"] = [{ body: { ...playOf(7, 100), won_tries: 0, streak_days: 3, streak_gift: { kind: "try", amount: 1 } } }, { body: playOf(8, 100) }];
+    await game.askPlay(1, 1); // the wheel's own play: its window comes right after it, and the numbers wait for it …
+    expect(game.nextSpin()).toBe("stars");
+    game.streakLanded(); // … but not when the player goes on into the room
+    expect(game.streakGift(), "the window is still to come").toMatchObject({ kind: "try", n: 1 });
+    await game.askPlay(1, 1);
+    expect(plays()[1]).not.toHaveProperty("pay");
+  });
+});
+
 describe("what only this page knows of (a new build waits for it)", () => {
   it("a play without its answer, until the answer", async () => {
     expect(game.unsettled()).toBe(false);

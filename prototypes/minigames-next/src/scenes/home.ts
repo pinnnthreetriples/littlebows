@@ -36,13 +36,12 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, sapperOpen, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, sapperOpen, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, winsFeed, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
-import { reloadOnce } from "../services/reload";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
@@ -67,7 +66,7 @@ import { EdgeTab } from "./homeNightCta";
 import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
-import { takeBuild } from "./homeUpdate";
+import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
 import { notice, noticeError } from "../ui/notice";
 import type { Intro } from "../ui/intro/intro";
@@ -1292,10 +1291,8 @@ class Home implements Scene {
         const h = yes ? takeHeld() : null;
         if (streakGift()) this.askGift();
         if (h) void this.resumeDeck(h.prize);
-        // the owner edited the wheel since this one was built: on the idle home the page starts over with the new one
-        else if (wheelChanged() && this.mode === "home" && !this.busy && !this.chestOpen && !this.win && !this.resuming) reloadOnce();
         // (at the room's door too it waits: the new page stands at the day's wheel)
-        else if (!this.taken() && this.quiet() && (!this.night || this.night.atDay)) takeBuild(cameBack);
+        else if (!this.taken() && this.quiet() && (!this.night || this.night.atDay)) startOver(cameBack);
       });
     };
     let cameBack = -Infinity;
@@ -1755,8 +1752,10 @@ class Home implements Scene {
       this.root.eventMode = "passive";
       this.root.hitArea = null;
     }
-    // the gift for days in a row comes after all of the play, before the next spin
-    await this.showGift();
+    // the gift for days in a row comes after all of the play, before the next spin. A deck that led on into the room keeps it for the
+    // way back (`askGift`): until its window the player can use it, as another game's
+    if (activeScene() === this && !navBusy()) await this.showGift();
+    else if (streakGift()) streakLanded();
     if (this.shopLink !== null) {
       toChat(this.shopLink);
       this.shopLink = null;
