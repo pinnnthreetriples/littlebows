@@ -35,7 +35,7 @@ test("«ВЫВЕСТИ 600 ★»: one request with a request_id, the result from
   const hits = w.of("/api/withdraw");
   expect(hits.length).toBe(1);
   expect(hits[0].body?.request_id, "a request_id").toBeTruthy();
-  expect(await shows(page, /^Звёзды отправлены в Telegram$/)).toBe(true);
+  await expect.poll(() => shows(page, /^Звёзды отправлены в Telegram$/), { timeout: 15_000 }).toBe(true);
 });
 
 test("a lost answer: resent with the same request_id, the stars are taken out once", async ({ page }) => {
@@ -109,6 +109,6 @@ test("the bot's «Вывести» (?open=withdraw): the sheet in the window's s
   await page.goto(`next/${QUERY}&open=withdraw${HASH}`);
   await home(page);
   await expect.poll(() => shows(page, /^ВЫВОД ЗВЁЗД$/), { timeout: 20_000 }).toBe(true);
-  expect(await shows(page, /^14 ДНЕЙ$/)).toBe(true);
+  await expect.poll(() => shows(page, /^14 ДНЕЙ$/), { timeout: 15_000 }).toBe(true);
   expect(w.count("/api/withdraw/seen")).toBe(0);
 });

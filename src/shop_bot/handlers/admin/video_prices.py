@@ -4,9 +4,9 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask, parse_price
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb

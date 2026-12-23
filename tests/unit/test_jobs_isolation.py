@@ -35,6 +35,7 @@ STEPS = (
     "announce_premium",
     "send_videos",
     "alert_deliveries",
+    "send_admin_alerts",
     "run_notices",
     "run_pings",
     "settle_decks",
@@ -45,6 +46,7 @@ STEPS = (
     "start_repeats",
     "restore_menus",
     "check_payments",
+    "trim_journal",
 )
 
 

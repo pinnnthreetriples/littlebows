@@ -16,6 +16,7 @@ from shop_bot.services.funnel import (
     Cohort,
     Joined,
     Play,
+    Seen,
     Step,
     delta,
     funnel,
@@ -66,7 +67,9 @@ def test_each_step_counts_distinct_people_of_the_cohort() -> None:
         "bill": (3, 50),
         "paid": (1, 17),
         "day1": (0, None),  # day 1 is today: not over yet
+        "seen1": (0, None),
         "week": (0, None),
+        "seen7": (0, None),
         "block": (1, 17),
         "videos": (0, 0),
         "games": (0, 0),
@@ -225,7 +228,8 @@ def mixed() -> Cohort:
         Bill(3, "video", "cryptobot", False, old),  # opened, never paid
         Bill(4, "video", "promo", True, old),  # free: neither
     )
-    return Cohort(people, plays, bills)
+    seen = (Seen(1, at(back(2))), Seen(3, at(back(2))), Seen(4, old))  # 3 only looked around
+    return Cohort(people, plays, bills, seen=seen)
 
 
 def test_the_people_of_each_step_are_the_ones_counted() -> None:
@@ -239,7 +243,9 @@ def test_the_people_of_each_step_are_the_ones_counted() -> None:
         "bill": {2, 3},
         "paid": {2},
         "day1": {1},
+        "seen1": {1, 3},
         "week": set(),
+        "seen7": set(),
         "block": {4},
         "videos": set(),
         "games": set(),
@@ -247,7 +253,9 @@ def test_the_people_of_each_step_are_the_ones_counted() -> None:
         "nowhere": set(everyone),
     }
     assert sets["day1"].base == {1, 2, 3, 4} and sets["week"].base == frozenset()
-    assert all(sets[key].base == everyone for key in STEPS if key not in ("day1", "week"))
+    assert (sets["seen1"].base, sets["seen7"].base) == (sets["day1"].base, sets["week"].base)
+    later = ("day1", "seen1", "week", "seen7")
+    assert all(sets[key].base == everyone for key in STEPS if key not in later)
     found = funnel(mixed(), MOSCOW, TODAY)
     for key, doers in sets.items():
         assert (found.steps[key].count, found.steps[key].base) == (len(doers.did), len(doers.base))
@@ -264,7 +272,7 @@ def test_the_filters_split_the_base_and_unpaid_is_billed_minus_paid() -> None:
 
 def test_a_line_has_the_signs_of_the_steps_done_and_the_newest_come_first() -> None:
     sets = step_people(mixed(), MOSCOW, TODAY)
-    assert signs_of(1, sets) == "🎮 🎁 🔁" and signs_of(2, sets) == "🎟 🧾 💵"
+    assert signs_of(1, sets) == "🎮 🎁 🔁 👣" and signs_of(2, sets) == "🎟 🧾 💵"
     assert signs_of(4, sets) == "🚫" and signs_of(99, sets) == ""
     order = [joined.user_id for joined in newest_first(mixed().people, frozenset({1, 3, 4, 5}))]
     assert order == [5, 4, 3, 1]

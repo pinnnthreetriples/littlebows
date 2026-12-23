@@ -7,12 +7,13 @@ from typing import Any
 from aiogram import Bot
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import adm, finish_input, on_input, panel, section
+from shop_bot.handlers.admin.common import adm, on_input, panel, section
 from shop_bot.handlers.admin.game_ask import ask
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import put_screen, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.mailru_cloud import CloudError, MailruCloud
 from shop_bot.services.mailru_import import account, folder_path, import_folder
@@ -64,6 +65,7 @@ def _start(ctx: Ctx, folder: str, credentials: tuple[str, str]) -> Rendered:
         raise Notice("Импорт уже идёт. Дождитесь отчёта.")
     task = asyncio.create_task(_run(ctx.bot, ctx.maker, ctx.user_id, credentials, folder))
     _tasks.add(task)
+    admin_journal.note(ctx.uow, ctx.user_id, "archive", "запущен импорт из Облака")
     task.add_done_callback(_tasks.discard)
     text = f"☁️ Импорт запущен: папка {folder}. Видео много, так что это может занять время. Пришлю отчёт, когда закончу."
     return panel(text, _back())

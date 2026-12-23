@@ -1,4 +1,4 @@
-"""A discount won in a game: given by the play in its own transaction, once; 24 hours, one purchase
+"""A coupon won in a game: given by the play in its own transaction, once; 24 hours, one purchase
 of regular videos of any count, never added to another discount; the newbie's own discount stays
 what it was."""
 
@@ -41,9 +41,10 @@ async def bot():
 
 
 async def _wheel(uow: Uow, percent: int = 25, tries: int = 0) -> tuple[int, int]:
-    """A wheel of 2 videos that practically never win and a discount that always does."""
+    """A wheel of 2 videos that practically never win and a coupon that always does."""
     game_id, tier_id = await _setup(uow, prizes=((2, 1),), tries=tries)
-    await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+    prize = await uow.games.add_prize(tier_id, 0, 1_000_000, discount_pct=percent)
+    prize.coupon = True
     await uow.commit()
     return game_id, tier_id
 

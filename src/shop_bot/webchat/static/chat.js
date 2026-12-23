@@ -274,7 +274,8 @@ function applyMe(me) {
 }
 
 async function refresh() {
-  const { status: code, data } = await call("me");
+  // "seen": someone is looking at the page, which counts as a visit; a tab in the background is not one
+  const { status: code, data } = await call(document.hidden ? "me" : "me?seen");
   if (code === 401) return ended(data);
   if (code === 403) return signOut(data.message);
   if (code !== 200) return null;

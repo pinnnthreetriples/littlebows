@@ -3,9 +3,9 @@ from typing import Any
 from aiogram.types import Message
 
 from shop_bot.handlers.admin.buttons import card
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.screen_pending import screen_or_fail
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.services.actions import normalize_url, valid_url
 from shop_bot.services.entities import custom_emoji_of

@@ -108,6 +108,7 @@ async def test_a_broken_withdrawal_notice_does_not_stop_the_next_player(
                 first_name="t",
                 lang=lang,
                 withdraw_started_at=long_ago,
+                game_stars=10_000,
                 game_stars_out=10_000,
             )
         )

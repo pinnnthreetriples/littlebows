@@ -164,7 +164,9 @@ BAD_BODIES = [
     _body(packs=[50, "100"]),
     _body(packs=list(range(1, 10))),
     _body(packs="50,100"),
-    {"sectors": _body()["sectors"], "spin_price": 25},
+    _body() | {"packs": None},
+    {"spin_price": 25, "packs": [50]},
+    {"sectors": _body()["sectors"], "extra": 1},
     {**_body(), "extra": 1},
 ]
 

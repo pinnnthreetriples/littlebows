@@ -10,6 +10,8 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services import heartbeat
+from shop_bot.services.admin_alerts import send_left as send_admin_alerts
+from shop_bot.services.admin_journal import trim_journal
 from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
@@ -131,6 +133,7 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("announce_premium", lambda uow: announce_premium(uow, bot, config)),
         ("send_videos", lambda uow: send_videos(uow, bot)),
         ("alert_deliveries", lambda uow: alert_deliveries(uow, bot, config)),
+        ("send_admin_alerts", lambda uow: send_admin_alerts(uow, bot, config)),
         ("run_notices", lambda uow: run_notices(uow, bot, config)),
         ("run_pings", lambda uow: run_pings(uow, bot, config)),
         ("settle_decks", lambda uow: settle_decks(uow, bot, maker, config)),
@@ -141,6 +144,7 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),
         ("restore_menus", lambda uow: restore_menus(uow, bot, config)),
         ("check_payments", lambda uow: check_payments(uow, bot, config)),
+        ("trim_journal", lambda uow: trim_journal(uow, utc_now())),
     ]
 
 
