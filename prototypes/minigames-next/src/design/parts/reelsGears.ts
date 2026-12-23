@@ -15,7 +15,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffd98a, white: 0xffffff, ember: 0xff8a2a, deep: 0x2a1203 },
   few: 0.01,
   /** a tap on what is only show: the rest of it runs so many times quicker; not before the title is in, nor by a finger that still catches */
-  haste: { times: 3, start: 0.8, end: 0.8 },
+  haste: { times: 3, start: 0.95, end: 0.8 },
   /** when each gear comes out of the dial, s from the start */
   out: [0, 0.08, 0.16, 0.34, 0.42, 0.5, 0.7, 0.78],
   /** how a gear flies (gearRun.ts); sizes are shares of its working size, ways are shares of the oval round the dial (`rx`, `ry` units, `wall`: how near the field's edge) */
@@ -33,7 +33,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** a blow throws them aside: how hard, how far it is felt, the spring that brings them back; how much quicker they turn, how soon that is over */
     spring: { v: 620, far: 900, k: 90, damp: 9, whirl: 9, calm: 3 },
     /** the time is over: past the player one after another, or home into the dial */
-    fleeS: 0.26, fleeLag: 0.012, fleeWide: 2.4, dropS: 0.4, dropLag: 0.012, dropWide: 0.6, /** they stand still till the shutter slams: its blow throws them */ hold: 0.17, /** they are gone at the edge, they do not melt on the way */ melt: 0.12, /** what is left falls: a hop first, how hard down */ hop: 620, fall: 6400,
+    fleeS: 0.26, fleeLag: 0.012, fleeWide: 2.4, dropS: 0.4, dropLag: 0.012, dropWide: 0.6, /** they stand still till the shutter slams: its blow throws them */ hold: 0.17, /** the biggest are the faintest: all eight at the glass at once would be a sheet of gold */ melt: 0.4, /** what is left falls: a hop first, how hard down */ hop: 620, fall: 6400,
     /** how far a gear has come apart: out of the depth the first time and later (till which share of the way it is whole), past the glass, as it falls */
     open: { /** it flies in pieces, so far apart, till a share of the way, and snaps shut in the next few hundredths; its joints spring once */ first: 1, held: 0.62, from: 0.38, till: 0.52, again: 0.6, againFrom: 0.42, againTill: 0.62, spring: 0.16, springW: 0.14, pass: 0.42, flee: 1, drop: 1, /** a blow opens it in this share of its way */ burst: 0.7, /** a blow, a miss near by: its joints give a little; how quickly, how soon they close */ jolt: 0.45, quick: 34, calm: 7.5 },
   },
@@ -97,8 +97,8 @@ export const gearsLook = /* @__PURE__ */ skinned({
       { art: "rl_ct_w1", halo: "rl_ct_h1", y: 112, at: 0.17, k: 0.95, grow: [1, 1.24], cuts: [0.1382, 0.2222, 0.3244, 0.4181, 0.5021, 0.5892, 0.6738, 0.7681, 0.8631, 0.9629] },
     ] as readonly LetterWord[],
     none: [
-      { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -92, at: 0, k: 0.6, from: 1.25, lean: 0.05, high: 90 },
-      { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 78, at: 0.2, k: 0.7, from: 1.25, lean: -0.05, high: 70 },
+      { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -92, at: 0, k: 0.6, from: 1.1, lean: 0.05, high: 90 },
+      { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 78, at: 0.2, k: 0.7, from: 1.15, lean: -0.05, high: 70 },
     ] as Words,
     chance: [{ art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 0.95, grow: [1, 1.3], low: true, cuts: [0.1248, 0.2241, 0.3097, 0.4202, 0.5251, 0.6431, 0.7467, 0.825, 0.915] }] as readonly LetterWord[],
     all: [{ art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 0.95, grow: [1, 1.15], low: true, cuts: [0.0777, 0.1596, 0.2445, 0.3556, 0.4484, 0.5322, 0.6122, 0.7136, 0.8016, 0.8783, 0.9703] }] as readonly LetterWord[],
@@ -158,7 +158,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** a blow on it: all its light bursts out from behind it, so much bigger, and settles (a s); before it only the hoop. The sum stays clean: sparks fly from its two ends, coins from under them, so hard that they stay under it */
     blow: { pop: 0.7, out: 9, hoop: 4, side: 500, low: 190, v: 0.6 },
     crown: { /** it comes up from behind the gears and sits down on them: so far over the middle of the highest */ y: -170, k: 1, small: 0.5, at: 0.94, s: 0.34, over: 2.6, ring: 0.09, ringHz: 26, ringDamp: 8 },
-    twinkle: { every: 0.11, w: 520, h: 230, size: 60, sizeMax: 130, life: 0.45, fade: 4, turn: 2.4 },
+    twinkle: { every: 0.2, w: 520, h: 230, size: 60, sizeMax: 130, life: 0.45, fade: 4, turn: 2.4 },
     streaks: 28, coins: 12, rain: 1.6, /** the coins fall at the sides, so wide */ side: 0.15, fire: { every: [0.26, 0.55] as Pair, /** never at the crown */ near: 260, x: 460, y: 700, k: [0.5, 1.15] as Pair, hoop: 1.5, streaks: 8 }, /** shares of `awayS`: first the words go out where they stand, then the sum dives, its gears run after it, the curtain opens */ dive: { words: 0.24, small: 0.85, from: 0.12, to: 0.78, gears: 0.3, curtain: 0.42, back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.1, streaks: 16, turn: 6 },
   },
   /** the glove: where its finger tip is in the picture; a poke lasts `every` s and its shares: it hangs, drops, presses, lifts off */
