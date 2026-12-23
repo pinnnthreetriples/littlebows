@@ -61,7 +61,7 @@ import type { WinInfo, WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { roomKnown } from "../games/chest/known";
-import { badgeK, bodyOutline, HOME_K, stack, tagEnds, tagK, type TicketWords } from "./homeFit";
+import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK, type TicketWords } from "./homeFit";
 import { hopAt } from "./homeHop";
 import { EdgeTab } from "./homeNightCta";
 import { NightSlide, type SlideFrame } from "./homeSlide";
@@ -756,28 +756,19 @@ class Home implements Scene {
     // tweens would bring the plate and the cards back to the old window's places, over the wheel (owner 2026-12-18)
     this.enterTl?.progress(1);
     this.L = l;
-    const W = l.width, Hh = l.height;
-    // landscape (a wide, low window): the wheel on the left, the discount and the game cards in a column on the right
-    const land = W > Hh * H.comp.landRatio;
-    const colW = land ? Math.min(W - 2 * l.margin, H.comp.colMaxLand) : Math.min(W - 2 * l.margin, H.comp.colMax);
-    const x0 = (W - colW) / 2;
-    const sideW = land ? Math.min(H.comp.sideMax, colW * H.comp.sideShare) : colW;
-    const sideX = land ? x0 + colW - sideW : x0;
-    const top = l.safe.top + H.comp.topInset;
-    const bottom = Hh - l.safe.bottom - H.comp.bottomInset - H.comp.bottomExtra;
-    const compact = l.mode === "compact" || l.mode === "landscape";
+    const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
+    const words = this.ticketWords();
+    const fit = homeFit(l, { ticker: this.tickOn || practice, plate: this.offer.has }, words);
+    const { W, Hh, land, colW, x0, sideW, sideX, top, avS, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, wc, hc, bp } = fit, s = fit.stageFit.s;
     // top bar
     const [av, wallet] = this.top.children as Container[];
     this.top.position.set(Math.round(x0), Math.round(top));
-    const avS = W < H.comp.narrowW ? H.comp.avNarrow / H.layout.avW : 1;
     av.scale.set(avS);
     av.position.set(H.layout.avX * avS, H.layout.barMidY);
     // the wallet's right end on the column's
     wallet.x = colW - H.starsChip.w;
     // ticker
-    let y = top + H.starsChip.h + H.comp.gap;
-    const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
-    this.tick.visible = (this.tickOn || practice) && !compact && !land;
+    this.tick.visible = fit.ticker;
     if (this.tick.visible) {
       this.tickRun.visible = !practice;
       if (this.practiceTag) {
@@ -788,7 +779,7 @@ class Home implements Scene {
         tag.scale.set(Math.min(1, room / Math.max(1, own)));
         tag.position.set(Math.round((colW - tag.width) / 2), H.layout.ticker.midY + H.tickerBar.textDy);
       }
-      this.tick.position.set(Math.round(x0), Math.round(y));
+      this.tick.position.set(Math.round(x0), Math.round(tickY));
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
       cap.resize(colW, H.tickerBar.h);
       this.tickSheen.box(0, 0, colW, H.tickerBar.h);
@@ -803,26 +794,7 @@ class Home implements Scene {
       lon.position.copyFrom(lo.position);
       ro.position.set(colW + H.comp.lampOut - H.comp.lampHalf, H.layout.ticker.midY);
       ron.position.copyFrom(ro.position);
-      y += H.tickerBar.h + H.comp.gap;
     }
-    // bottom: games and offer (landscape: the right column, offer on top, cards filling the rest); no discount, no plate:
-    // the cards take its place
-    const plate = this.offer.has;
-    const plateRoom = plate ? H.offerBar.h + H.comp.gap : 0;
-    const gw = (sideW - H.comp.cardGap) / 2;
-    const gh = land ? Math.max(H.comp.landCardMin, Math.min(H.comp.landCardMax, bottom - (y + plateRoom))) : Math.max(Hh < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin, Math.min(H.comp.cardMax, Hh * H.comp.cardShare));
-    const heroTop = y;
-    const hw = land ? colW - sideW - H.comp.landGap : colW;
-    const cx = land ? x0 + hw / 2 : W / 2;
-    let k: number, compTop: number, oy: number, gy: number;
-    if (land) {
-      gy = Math.min(bottom - gh, y + plateRoom);
-      oy = gy - H.comp.cardGap - H.offerBar.h;
-      const hh = Math.max(H.comp.heroMinLand, bottom + H.comp.bottomExtra - heroTop);
-      k = Math.min(hw / H.comp.refW, hh / H.comp.refH);
-      compTop = heroTop + (hh - H.comp.refH * k) * H.comp.topShare;
-    } else ({ k, compTop, oy, gy } = stack(heroTop, bottom, gh, hw / H.comp.refW, plate, this.ticketWords()));
-    const heroBot = land ? bottom + H.comp.bottomExtra : (plate ? oy : gy) - H.comp.gap;
     this.games.children.forEach((c, i) => {
       const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; soon: Container } };
       card.position.set(sideX + i * (gw + H.comp.gap), gy);
@@ -839,42 +811,31 @@ class Home implements Scene {
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));
     this.offer.layout(sideW);
-    // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window
-    // less 34 px)
-    const appBottom = land ? bottom + H.comp.bottomInset : gy + gh;
-    const moreW = Math.min(W - 2 * l.margin, H.more.layout.maxW);
     this.more.position.set((W - moreW) / 2, appBottom);
     const sectionH = this.more.layout(moreW);
     this.scroll.max = Math.max(0, appBottom + sectionH + l.safe.bottom - Hh);
     this.scroll.y = Math.min(this.scroll.y, this.scroll.max);
     // hero between
     this.heroK = k;
-    const comp = (px: number, py: number) => ({ x: cx + (px - H.comp.refMidX) * k, y: compTop + py * k });
-    const wc = comp(H.comp.wheelX, H.comp.wheelY);
-    // the rim spans the hero box's whole width (386 px at k = 1: 0.4327 of the wheel units)
-    this.homePlace = { x: wc.x, y: wc.y, s: HOME_K * k };
-    const hc = comp(H.comp.haloX, H.comp.refH * H.comp.haloY);
+    this.homePlace = fit.homePlace;
     this.heroHalo.position.set(hc.x, hc.y);
     this.heroHalo.width = this.heroHalo.height = H.layout.haloRef * H.layout.haloK * k;
-    const bp = comp(H.comp.badgeX + H.comp.badgeDx, H.comp.badgeY + H.comp.badgeDy);
     this.badge.position.set(bp.x, bp.y);
-    this.badge.scale.set(badgeK(k, this.ticketWords()));
-    this.slideFrame = { W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, land, rtl: l.rtl, cta: { x: bp.x, y: bp.y, s: badgeK(k, this.ticketWords()) } };
+    this.badge.scale.set(badgeK(k, words));
+    this.slideFrame = { W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, land, rtl: l.rtl, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } };
     if (this.night) this.night.layout(this.slideFrame);
     else {
       this.edgeTab.side = l.rtl ? -1 : 1;
       this.edgeTab.edge = l.rtl ? 0 : W;
       this.edgeTab.y = wc.y;
     }
-    this.badgeTag.scale.set(tagK(k, this.ticketWords()));
+    this.badgeTag.scale.set(tagK(k, words));
     this.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
     // game stage 390 × 700 fitted in the safe area
-    const availH = Hh - l.safe.top - l.safe.bottom;
-    const s = Math.min(W / H.comp.stageW, availH / H.comp.stageH);
-    this.stageFit = { x: (W - H.comp.stageW * s) / 2, y: l.safe.top + (availH - H.comp.stageH * s) / 2, s };
+    this.stageFit = fit.stageFit;
     this.stage.position.set(this.stageFit.x, this.stageFit.y);
     this.stage.scale.set(s);
     this.burst.position.set(this.stageFit.x + H.comp.stageMidX * s, this.stageFit.y + H.comp.burstY * s);
@@ -883,10 +844,9 @@ class Home implements Scene {
     this.vig.position.set(W / 2, Hh * H.comp.vigY);
     this.vig.width = W * H.comp.vigW;
     this.vig.height = Hh * H.comp.vigH;
-    this.hudAt = { x: W - l.margin - H.starsChip.w, y: l.safe.top + H.comp.topInset };
+    this.hudAt = fit.hudAt;
     this.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
-    const BK = playLook.back;
-    this.backAt = { x: l.rtl ? W - l.margin - BK.edge : l.margin + BK.edge, y: l.safe.top + H.comp.topInset + H.starsChip.h / 2 };
+    this.backAt = fit.backAt;
     this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.placeTapHint();
