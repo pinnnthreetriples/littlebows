@@ -25,6 +25,7 @@ export const home = {
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(38,22,120,.97)", shine: "rgba(190,172,255,.55)" }, emerald: { tint: 0x8c1c40 } },
     console: {
       flash: { tint: 0x8c1c40 }, lamps: { rim: "#2b1580", off: "#1b0f5c" }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
+      /** a little smaller: they stand inside the round frames of the numbers */ buttons: { minus: { k: 0.8 }, plusB: { k: 0.8 }, plusS: { k: 0.8, x: 547 }, plusT: { k: 0.8 } },
       /** no sockets of bigger buttons are painted on this one */ mend: [],
     },
     /** two stars roll beside the sum, not gears */ arch: { counter: { mark: "rl_star", gear: 0.42 } },
@@ -61,7 +62,7 @@ export const home = {
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
-    /** the stones of the grand frame as they lie on this one */ grand: { rubies: { at: [[0, 293], [-330, 311], [330, 311]] } },
+    /** the stones of the grand frame as they lie on this one */ frame: { rubies: { at: [[0, 293], [-330, 311], [330, 311]] } },
     velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },
     light: {
@@ -115,5 +116,6 @@ export const home = {
     ["vec3(1.0, 0.36, 0.05) *", "vec3(0.3, 0.14, 1.0) *"], ["vec3(0.12, 0.42, 0.06) *", "vec3(0.12, 0.16, 0.0) *"], ["vec3(0.1, 0.3, 0.6) *", "vec3(0.1, 0.1, 0.0) *"],
     ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.7, 0.5, 0.21) * glow"],
   ],
+  /** the violet round a letter is one thick line, not thin ones side by side */ abc: { edge: [[-2.5, 0], [2.5, 0], [-1.8, 2.5], [1.8, 2.5], [0, 4]] },
   works: { shade: { color: 0x050424 }, lamps: { off: 0x3c34c0 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
 } as const;
