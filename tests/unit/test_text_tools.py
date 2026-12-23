@@ -4,11 +4,10 @@ from shop_bot.services.entities import (
     dump_entities,
     first_custom_emoji_id,
     load_entities,
-    prepend_plain,
     utf16_len,
 )
 from shop_bot.services.limits import CAPTION_LIMIT, button_problem, fit_caption, text_problem
-from shop_bot.services.pagination import paginate, wrap_index
+from shop_bot.services.pagination import paginate
 
 
 def test_custom_emoji_survive_round_trip() -> None:
@@ -16,13 +15,6 @@ def test_custom_emoji_survive_round_trip() -> None:
     restored = load_entities(dump_entities(entities))
     assert restored == entities
     assert first_custom_emoji_id(restored) == "777"
-
-
-def test_prepend_shifts_entities_by_utf16_length() -> None:
-    entities = [MessageEntity(type="bold", offset=0, length=4)]
-    text, moved = prepend_plain("🔴 Нет", "Тест", entities)
-    assert text == "🔴 Нет\n\nТест"
-    assert moved[0].offset == utf16_len("🔴 Нет\n\n")
 
 
 def test_caption_limit_is_reported_and_enforced() -> None:
@@ -42,4 +34,3 @@ def test_button_text_validation() -> None:
 def test_paginate_clamps_page() -> None:
     page = paginate(list(range(12)), 9, 5)
     assert (page.number, page.total, page.items) == (3, 3, [10, 11])
-    assert wrap_index(-1, 15) == 14

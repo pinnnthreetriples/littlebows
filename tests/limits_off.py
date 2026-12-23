@@ -4,7 +4,14 @@ pool draws, however many videos the player won already and whether or not they a
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.limits import KEYS
-from shop_bot.services.games.scenarios import set_enabled
+
+
+async def set_enabled(uow: Uow, scenario_id: int, enabled: bool) -> None:
+    """A scenario switched without the editor's checks: a test may need one it would refuse."""
+    scenario = await uow.scenarios.scenario(scenario_id)
+    assert scenario is not None
+    scenario.enabled = enabled
+    await uow.flush()
 
 
 async def limits_off(uow: Uow) -> None:

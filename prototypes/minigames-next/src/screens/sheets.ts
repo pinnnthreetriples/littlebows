@@ -46,6 +46,7 @@ export const openStreak = async (ask: string, land: Parameters<M<typeof streak>[
 };
 /** the gift of the daily streak that came with a play: its window made ahead, then opened */
 export const giftAhead = (g: StreakGift): Promise<void> => streak().then((m) => m.streakAhead(g)).catch(() => undefined);
+export const giftAway = (): void => void streak().then((m) => m.streakAway(), () => undefined);
 export const openGift = async (...a: Parameters<M<typeof streak>["openGift"]>) => (await streak()).openGift(...a);
 /** Both windows of the home's saving cards are made while the home rests; asked again when a card is full. */
 export const prizesAtRest = (): void => void prize().then((m) => aheadAtRest(m.prizesAhead), () => undefined);

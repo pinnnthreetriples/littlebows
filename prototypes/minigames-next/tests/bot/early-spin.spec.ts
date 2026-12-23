@@ -26,6 +26,10 @@ async function holdTurbo(page: Page, what = PICTURES): Promise<{ held(): boolean
   return { held: () => asked, free: () => free() };
 }
 
+/** ms of the game's clock from one written frame to another: a frame over 250 ms counts as 33 (core/loop.ts, lagSmoothing) */
+const played = (rec: Frame[], from: number, to: number): number =>
+  rec.slice(from + 1, to + 1).reduce((ms, f, i) => ms + (f.t - rec[from + i].t > 250 ? 33 : f.t - rec[from + i].t), 0);
+
 const show = (page: Page) => page.evaluate(() => (window as unknown as Win).__probe?.hook("spinShow"));
 /** Taps the wheel the moment the loading screen is off the page; from then on every frame is written down. */
 async function tapAtOnce(page: Page): Promise<void> {
@@ -60,7 +64,9 @@ const press = async (page: Page): Promise<void> => {
 
 test("a tap right after the opening, the turbo's pictures on a slow net: the camera comes in, the spin waits for them and shows the whole button", async ({ page }) => {
   const errs = errors(page), w = watch(page);
-  await installTelegram(page);
+  // the player's clock: on the wall clock a pause of the drawing longer than the whole way of the camera (no GPU on CI) hid it from the
+  // written frames, while a player still sees all of it after the pause (red on main 2026-12-23)
+  await installTelegram(page, { playersClock: true });
   await mockServer(page);
   const turbo = await holdTurbo(page);
   const later: string[] = [];
@@ -77,7 +83,7 @@ test("a tap right after the opening, the turbo's pictures on a slow net: the cam
   expect(later, "pictures for later that take the turbo's place on the line").toEqual([]);
   turbo.free();
   await expect.poll(() => w.count("/api/play"), { timeout: 10_000 }).toBe(1);
-  await expect.poll(async () => (await show(page))!.meterVisible, { timeout: 15_000, message: "the button is on the screen" }).toBe(true);
+  await expect.poll(async () => (await show(page))!.meterVisible, { timeout: 30_000, message: "the button is on the screen" }).toBe(true);
   // every layer of the button has its picture (its source: the charge's own frame is 1 px wide while it is empty)
   const layers = await page.evaluate(() => {
     const out = { all: 0, empty: [] as string[] };
@@ -100,8 +106,9 @@ test("a tap right after the opening, the turbo's pictures on a slow net: the cam
   const rec = await page.evaluate(() => (window as unknown as Win).__rec);
   const go = rec.findIndex((f) => !f.settled), stand = rec.findIndex((f, i) => i > go && f.settled), bar = rec.findIndex((f) => f.bar);
   expect(go, "the camera of the spin moved").toBeGreaterThan(0);
+  expect(stand, "the camera has come to its rest by the time the button is there").toBeGreaterThan(go);
   expect(bar, "the button comes once the camera stands").toBeGreaterThanOrEqual(stand);
-  expect(rec[bar].t - rec[stand].t, "ms from the camera's rest to the button").toBeLessThan(700);
+  expect(played(rec, stand, bar), "ms from the camera's rest to the button").toBeLessThan(700);
   expect(errs).toEqual([]);
 });
 
