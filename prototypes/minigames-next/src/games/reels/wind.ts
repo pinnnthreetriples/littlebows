@@ -8,7 +8,6 @@ import { windLook } from "../../design/parts/reelsWind";
 import { ease } from "../../design/tokens";
 import { approach } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
-import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
 import { bake, middle, round, spr } from "./parts";
@@ -113,7 +112,7 @@ export class Wind {
   constructor(private readonly h: WindHost) {
     // the lamps are painted lit: a dark glass over each says it is out
     this.covers = h.bulbs.map((b, i) => {
-      const c = middle(coverTex(i < ARCH ? W.cover.archR : W.cover.deskR), b.x, b.y);
+      const c = i < ARCH ? middle(coverTex(W.cover.archR), b.x, b.y) : spr("rl_lamp_off", b.x, b.y);
       c.alpha = 0;
       (i < ARCH ? h.arch : h.desk).addChild(c);
       return c;
@@ -143,11 +142,6 @@ export class Wind {
   /** drawn once ahead: its shader is made then, not in the frame the clockwork comes */
   get fire(): Container {
     return this.fx.fire;
-  }
-  /** its words, made ahead one a step */
-  steps(): (() => void)[] {
-    const { words: say } = this.fx;
-    return [() => say.make("hint", words.windHint), () => say.make("more", words.windMore), () => say.make("go", words.windGo), () => say.make("peak", words.windFull), () => say.make("lasts", words.windRow)];
   }
   /** the reels' field: its top and height, units */
   place(top: number, tall: number): void {
@@ -201,7 +195,8 @@ export class Wind {
     this.since = W.latest;
     this.full = this.locked = this.back = this.dimmed = this.asked = false;
     this.fx.fresh();
-    this.gear = this.h.desk.ring.rotation;
+    // the press throws the clockwork on: it leaps two teeth and settles on its spring
+    this.gear = this.h.desk.ring.rotation + TOOTH * W.throws;
     this.spins++;
     if (this.wound && this.level < 1) this.unwind();
     const wound = this.wound;

@@ -4,6 +4,7 @@
 # same in both looks. Sizes and anchors are those of the honey ones.
 # It reads the pictures as they were with the ruby and the emerald (RED) or with the honey (BASE), and paints through the honey's own scripts (as they were at
 # BASE) with other ramps, so it can be run again, whole or by part, whatever happens to art/ and to those scripts later. The parts, in their order: PARTS below.
+# The console, its buttons, digits and ruby are not painted here: tools/make-desk.py and tools/make-ruby.py (run them first: some parts take the stone from there).
 import io
 import pathlib
 import re
@@ -265,10 +266,6 @@ def sky():
         save(a, name)
 
 
-# ---- the console ----
-LAMPS_DESK = [(260, 216), (344, 210), (435, 199), (527, 180), (612, 152), (694, 108), (780, 68), (876, 47)]
-
-
 def polygon(shape, points, soft=0.7):
     im = Image.new("L", (shape[1] * 2, shape[0] * 2), 0)
     ImageDraw.Draw(im).polygon([(x * 2, y * 2) for x, y in points], fill=255)
@@ -281,133 +278,14 @@ def box(shape, x0, y0, x1, y1, r, soft=1.0):
     return blur(np.asarray(im.resize((shape[1], shape[0]), Image.LANCZOS)) / 255, soft)
 
 
-def desk():
-    a = was("rl_base", RED)
-    h, w = a.shape[:2]
-    y, x = grid(a)
-    d = edt(np.pad(a[..., 3] > 128, ((1, 0), (1, 1))))[1:, 1:-1]
-    gold = gold_lines(a, 17)
-    # broad faces between two gold lines where the light alone would leave crumbs of gold
-    calm = np.zeros((h, w))
-    for x0, y0, x1, y1 in ((150, 499, 622, 520), (225, 236, 398, 264), (396, 236, 466, 264), (0, 40, 13, h), (30, 770, 640, 776), (760, 755, 900, 776)):
-        for u0, u1 in ((x0, x1), (w - x1, w - x0)):
-            calm = np.maximum(calm, ((x >= u0) & (x <= u1) & (y >= y0) & (y <= y1)) * 1.0)
-    gold *= 1 - blur(calm, 1.2)
-    for bx, by in ((410, 249), (439, 248)):
-        for u in (bx, w - bx):
-            gold = np.maximum(gold, on(6.5 - np.hypot(x - u, y - by)))
-    # the rail of lamps: a gold line on both its edges, enamel between them, the lamps in it
-    rail = smooth(y, 262, 246) * ((x > 232) & (x < w - 232)) * (d < 41.5)
-    rim = on(np.maximum(np.minimum(d - 1, 8.5 - d), np.minimum(d - 34, 41 - d)) + 0.5)
-    lamp = np.zeros((h, w))
-    for lx, ly in LAMPS_DESK:
-        for u in (lx, w - lx):
-            lamp = np.maximum(lamp, on(15.5 - np.hypot(x - u, y - ly)))
-    line = np.maximum(rim, lamp)
-    gold = gold * (1 - rail) + rail * line
-    keep = on(gold + red(a))
-    old = a.copy()
-    enamelled(a, keep)
-    put(a, rail * (1 - line), ramp(0.36 + 0.2 * smooth(d, 34, 9), ENAMEL))
-    # the windows of the numbers: dark navy drums, a thin pale line between two
-    left = np.maximum(polygon((h, w), [(66, 277), (622, 277), (650, 330), (650, 430), (620, 480), (66, 480)]), polygon((h, w), [(56, 532), (626, 532), (686, 625), (648, 734), (56, 734)]))
-    windows = np.maximum(left, left[:, ::-1] * (y < 500))
-    v = np.where(y < 500, (y - 376) / 106, (y - 634) / 106)
-    keep = keep * np.maximum(1 - windows, np.maximum(smooth(x, 142, 138), smooth(x, w - 142, w - 138)) * on((old[..., 0] - old[..., 2] * 2.1) / 30))
-    put(a, windows * (1 - keep), ramp(on(0.34 - 0.3 * np.abs(v) ** 2.2 + 0.12 * np.exp(-(((v + 0.45) / 0.22) ** 2))), NIGHT))
-    cream = blur(((lum(old) > 0.45) & (old[..., 2] > old[..., 0] * 0.5)) * windows, 9)
-    thin = on((blur(lum(old), 6) - lum(old) - 0.06) / 0.12) * smooth(cream, 0.5, 0.8) * windows * np.where(y < 500, ((x > 180) & (x < 360)) | ((x > 1500) & (x < 1700)), (x > 330) & (x < 390))
-    put(a, thin * 0.4, np.array([120, 110, 220.0]))
-    save(a, "rl_base")
-
-
-def rounded(a, k=128):
-    """how far a px lies from the edge of the thing it is in, and where in it: across -1..1, down 0..1"""
-    m = a[..., 3] > k
-    ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
-    y, x = grid(a)
-    return edt(np.pad(m, 1))[1:-1, 1:-1], 2 * (x - xs[0]) / (xs[-1] - xs[0]) - 1, (y - ys[0]) / (ys[-1] - ys[0])
-
-
-def rimmed(name, stops, rim, deep):
-    """a button in the shape of the old one: a slim round gold rim, candy glass in it"""
-    a = was(name)
-    d, x, u = rounded(a)
-    c = jelly(np.clip(d - rim, 0, None), u, x, stops, deep)
-    t = np.clip(d / rim, 0, 1)
-    tube = 0.32 + 0.62 * np.sin(np.pi * t) * (0.72 + 0.28 * np.cos(4.4 * u + 1.2 * x)) - 0.26 * smooth(u, 0.35, 0.8) * np.sin(np.pi * t)
-    dark = np.exp(-(((d - rim - 1) / 3.2) ** 2)) * 0.6
-    c = c * (1 - dark[..., None]) + INK * dark[..., None]
-    k = on(rim - d + 0.5)[..., None]
-    a[..., :3] = c * (1 - k) + ramp(on(tube), GOLD) * k
-    # nothing of the old edge is left
-    a[..., 3] = 255 * on(blur((a[..., 3] > 128) * 1.0, 0.8) * 1.6 - 0.3)
-    save(a, name)
-
-
-def sign(name, stops, shape=None):
-    """a sign in clean lines: drawn (`shape`: polygons, shares of its picture) or the old one with its rough edge smoothed; lit from above, an indigo edge"""
-    a = was(name)
-    h, w = a.shape[:2]
-    if shape:
-        im = Image.new("L", (w * 8, h * 8), 0)
-        for points in shape:
-            ImageDraw.Draw(im).polygon([(u * w * 8, v * h * 8) for u, v in points], fill=255)
-        m = blur(np.asarray(im).astype(float) / 255, 12) > 0.5
-    else:
-        m = np.asarray(Image.fromarray(np.uint8(a[..., 3])).resize((w * 8, h * 8), Image.BICUBIC)).astype(float) / 255
-        m = blur(m, 19) > 0.55
-    d = edt(np.pad(m, 1))[1:-1, 1:-1] / 8
-    u = np.mgrid[0:h * 8, 0:w * 8][0] / (h * 8)
-    c = ramp(on(0.98 - 0.5 * u + 0.12 * np.exp(-(((d - 6.5) / 2.2) ** 2))), stops)
-    k = on((d - 4) * 1.5)[..., None]
-    p = np.dstack([INK * (1 - k) + c * k, 255 * on(d * 3)])
-    p[..., :3] *= p[..., 3:] / 255
-    p = p.reshape(h, 8, w, 8, 4).mean((1, 3))
-    p[..., :3] /= np.maximum(p[..., 3:] / 255, 1e-3)
-    save(p, name)
-
-
-def bar(x0, y0, x1, y1, r, k=1.0):
-    """a bar with round ends; `k`: how much wider than high the picture is"""
-    t = np.linspace(0, 2 * np.pi, 80, endpoint=False)
-    return [(np.clip(x0 + r + (x1 - x0 - 2 * r) * (np.cos(q) > 0) + r * np.cos(q), 0, 1), y0 + r * k + (y1 - y0 - 2 * r * k) * (np.sin(q) > 0) + r * k * np.sin(q)) for q in t]
-
-
 PEARL = [(0, "#a48be6"), (0.4, "#d3c4ff"), (0.75, "#f6f2ff"), (1, "#ffffff")]
-YELLOW = [(0, "#f08a0c"), (0.4, "#ffb91c"), (0.75, "#ffe14d"), (1, "#fffbe0")]
 
 
-def buttons():
-    rimmed("rl_btn_plus", GREEN, 13, 30)
-    rimmed("rl_btn_minus", ENAMEL, 13, 30)
-    rimmed("rl_btn_fast", BLUE, 13, 34)
-    rimmed("rl_btn_auto", BLUE, 13, 34)
-    sign("rl_i_plus", PEARL, [bar(0.02, 0.33, 0.98, 0.67, 0.15), bar(0.33, 0.02, 0.67, 0.98, 0.15)])
-    sign("rl_i_minus", PEARL, [bar(0.03, 0.05, 0.97, 0.95, 0.14, 106 / 34)])
-    sign("rl_i_fast", YELLOW, [[(0.64, 0.02), (0.03, 0.58), (0.44, 0.57), (0.31, 0.98), (0.97, 0.38), (0.55, 0.39)]])
-    k = 149 / 147
-
-    def arrow(turn):
-        """half a round arrow about the middle, its head at its end"""
-        t = np.radians(np.linspace(188, 318, 40) + turn)
-        head = np.radians(np.array([312, 356, 312]) + turn)
-        out, inn = 0.46, 0.32
-        points = [(out * np.cos(q), out * np.sin(q)) for q in t] + [(r * np.cos(q), r * np.sin(q)) for r, q in zip((0.56, 0.42, 0.21), head)] + [(inn * np.cos(q), inn * np.sin(q)) for q in t[::-1]]
-        return [(0.5 + u * 0.88, 0.5 + v * 0.88 * k) for u, v in points]
-
-    sign("rl_i_auto", YELLOW, [arrow(0), arrow(180), [(0.41, 0.36), (0.66, 0.5), (0.41, 0.64)]])
-    # the plate of the packs: a night window in its gold rim
-    a = was("rl_plate")
-    y, _ = grid(a)
-    put(a, box(a.shape, 11, 11, a.shape[1] - 12, a.shape[0] - 13, 24, 0.7) if a.shape[1] < 400 else box(a.shape, 22, 22, a.shape[1] - 24, a.shape[0] - 26, 48, 1), ramp(0.1 + 0.4 * y / a.shape[0], NIGHT))
-    save(a, "rl_plate")
-    # a number's place on the arch: violet enamel, lit like the drum it is
+def cell():
+    """a number's place on the arch: violet enamel, lit like the drum it is"""
     a = was("rl_cell")
     put(a, 1.0, ramp(on(lum(a) * 0.78 - 0.06), ENAMEL))
     save(a, "rl_cell")
-    # the arrow keeps its cream; its edge is the stone's own dark
-    inked("rl_arrow", np.array([58, 0, 22.0]))
 
 
 def inked(name, ink=INK, dark=0.34):
@@ -424,47 +302,14 @@ def inked(name, ink=INK, dark=0.34):
 
 
 def lettering():
-    for name in ("rl_dw", "rl_dl", "rl_star"):
+    for name in ("rl_dw", "rl_star"):
         inked(name)
     # the tops of the thin digits: warm, where they went grey
-    for name in ("rl_dw", "rl_dl"):
-        a = np.asarray(Image.open(HOME / f"{name}.png")).astype(float)
-        r, g, b = rgb(a)
-        put(a, smooth(lum(a), 0.76, 0.9) * on((r - b * 1.02) / 40) * 0.85, np.array([255, 229, 138.0]))
-        save(a, name)
-    ticket()
-    alphabet()
-
-
-def ticket():
-    """the home's ticket: bright cyan in a clean gold rim"""
-    a = was("rl_ticket")
+    a = np.asarray(Image.open(HOME / "rl_dw.png")).astype(float)
     r, g, b = rgb(a)
-    n = 8
-    up = lambda v, s: blur(np.asarray(Image.fromarray(np.float32(v)).resize((a.shape[1] * n, a.shape[0] * n), Image.BICUBIC)), s)
-    m = up(a[..., 3] / 255, 7) > 0.5
-    blue = binary_fill_holes(up(((b > r + 24) & (b > 120)) * 1.0, 5) > 0.5)
-    diamond = (up(((r > b + 24) & (r > 120)) * 1.0, 5) > 0.5) & blue
-    l, d = up(lum(a), 6), edt(np.pad(m, 1))[1:-1, 1:-1] / n
-    y = np.mgrid[0:m.shape[0], 0:m.shape[1]][0] / m.shape[0]
-    c = ramp(on(1.02 - 0.72 * y + 0.12 * np.exp(-(((d - 4) / 1.6) ** 2))), [(0, "#c9780e"), (0.35, "#f5a81e"), (0.62, "#ffc23a"), (1, "#ffe58a")])
-    e = edt(blue) / n
-    k = on(e * 2)[..., None]
-    c = c * (1 - k) + (ramp(on(0.9 - 0.65 * y), [(0, "#0e86d8"), (0.55, "#22b4f0"), (1, "#7fe0ff")]) * (1 - 0.45 * np.exp(-((e / 2.2) ** 2)))[..., None]) * k
-    e = edt(diamond) / n
-    k = on(blur((edt(~diamond) / n < 1.6) * 1.0, 4))[..., None] * 0.55
-    c = c * (1 - k) + np.array([4, 60, 130.0]) * k
-    k = on(e * 2)[..., None]
-    c = c * (1 - k) + ramp(on(l * 1.25), [(0, "#c9780e"), (0.5, "#ffb82c"), (1, "#fff0b0")]) * k
-    p = np.dstack([c, 255 * on(d * 1.5)])
-    save(shrunk(Image.fromarray(np.uint8(np.clip(p, 0, 255))), a.shape[1], a.shape[0]), "rl_ticket")
-
-
-def gem():
-    # the pale facets at its edge are pink-white, not cream
-    m = script("make-champagne.py", [("[255, 240, 194]", "[255, 196, 212]")], HONEY=["#4a0014", "#b4002e", "#f01c48", "#ff6a86", "#fff0f3"], save=lambda a, n: save(a, n.removesuffix(".png")))
-    m.was = lambda name, at=RED: was(name.removesuffix(".png"), RED)
-    m.big()
+    put(a, smooth(lum(a), 0.76, 0.9) * on((r - b * 1.02) / 40) * 0.85, np.array([255, 229, 138.0]))
+    save(a, "rl_dw")
+    alphabet()
 
 
 # ---- «Тапай, заводи» and «Лови шестерёнки» ----
@@ -1084,7 +929,7 @@ def tile():
     page.convert("RGB").resize((640, 640), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=89)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "desk": desk, "buttons": buttons, "lettering": lettering, "gem": gem, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "words": words, "frames": frames, "film": film, "lights": lights, "rays": rays, "symbols": symbols, "tile": tile}
+PARTS = {"field": field, "arch": arch, "sky": sky, "cell": cell, "lettering": lettering, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "words": words, "frames": frames, "film": film, "lights": lights, "rays": rays, "symbols": symbols, "tile": tile}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

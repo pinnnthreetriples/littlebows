@@ -1,0 +1,44 @@
+// The look of the console's parts that move (games/reels/desk.ts, stone.ts, knobs.ts): the light in the ruby, the small stones of its bezel, the drums of the numbers, the
+// buttons' answers. Units of the console's drawing, 2000 wide; times in s, turns in rad. Where everything stands and what a press means: `console` in reels.ts. The pictures: tools/make-desk.py, make-ruby.py.
+import type { ArtName } from "../art";
+import { ease } from "../tokens";
+
+/** how big each picture of the console stands, units of its drawing */
+export const deskSize = {
+  rl_base: [2000, 797], rl_gem: [462, 462], rl_gem_hot: [462, 462], rl_gem_a: [462, 462], rl_gem_b: [462, 462], rl_gem_c: [462, 462], rl_ring: [628, 628], rl_bezel: [628, 628],
+  rl_arrow: [290, 290], rl_stop: [250, 250], rl_stop_in: [130, 130], rl_pip: [40, 40], rl_lamp_off: [40, 40], rl_plate: [356, 124], rl_ticket: [132, 116],
+  rl_btn_minus: [156, 156], rl_btn_plus: [156, 156], rl_btn_fast: [382, 188], rl_btn_auto: [294, 188],
+  rl_i_minus: [84, 84], rl_i_plus: [84, 84], rl_i_fast: [104, 136], rl_i_auto: [132, 132], rl_i_play: [60, 60], rl_i_spin: [92, 92], rl_dl: [924, 130],
+  // the words of «Завод», units of the stage
+  rl_ww_hint: [876, 384], rl_ww_more: [615, 291], rl_ww_go: [856, 256], rl_ww_peak: [1017, 455], rl_ww_lasts: [789, 182],
+} as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
+
+export const deskLook = {
+  /** the light that goes round in the stone: three pictures of what flashes, a third of a quarter turn apart; each comes again a quarter further, where its facets lie on the same ones */
+  fire: {
+    glints: ["rl_gem_a", "rl_gem_b", "rl_gem_c"] as const, quarter: Math.PI / 2,
+    /** a press lights it: how much more heat, flashes and pace, how soon that is over (a s) */ press: { heat: 0.9, glint: 0.7, pace: 26, rate: 2.6 },
+    /** the heart beats with the ring that calls: so much more heat */ beat: 0.55, /** under a win that stands over the reels */ dusk: 0.8,
+  },
+  /** The small stones in the bezel: the spins of a row stand round the ruby like the hours of a clock and go out one by one from the top. `chase`: at a press a light runs round them once */
+  pips: { n: 20, r: 247.5, x: 1000, y: 474, rate: 14, out: { s: 0.38, k: 1.1 }, chase: { s: 0.42, wide: 3.2, a: 0.95 } },
+  /** a number turns on a drum: how big the drum is, how far apart two digits stand on it, rad; a digit stays in the middle for so much of its way at both ends; the shade over the drum's edges */
+  drum: { r: 132, turn: 0.92, stay: 0.22, /** a number so little over another is that one */ least: 0.001, lid: { h: 56, w: 160, end: 28, color: "2,3,20", from: -6 } },
+  /** each digit's width in its box of 84, then «×»; how big «×» is beside the number */
+  digit: { box: 84, wide: [70, 37, 64, 64, 67, 62, 64, 60, 67, 64, 42], times: 0.78 },
+  /** a number that has grown swells, a light flashes behind it */
+  punch: { k: 0.2, s: 0.32, glow: 0.5, wide: 3.4, high: 1.7, tint: 0xffc66a },
+  /** the plus turns over once at a tap */
+  plus: { turn: -Math.PI / 2, s: 0.34, ease: ease.popStrong, k: 1.3 },
+  /** off a button is a stone in the shade, on it burns: its face, its sign */
+  face: { off: 0xa4a8d2, on: 0xffffff, sign: 0xe6d2b4, rate: 14 },
+  /** the lamp in a button's rim */
+  mark: { k: 0.72 },
+  /** «fast» goes on: the bolt flares, jumps and throws sparks; while it is on it flickers now and then */
+  bolt: {
+    s: 0.5, hz: 74, jolt: 5, a: 0.9, k: 1.12, again: { every: 3.4, s: 0.2, a: 0.45 },
+    sparks: { n: 7, v: 560, drag: 3.2, g: 420, size: 0.5, s: 0.55, tint: 0xffe2a0 },
+  },
+  /** «auto»: the two arrows are drawn back, let go, and run on; off, they go on round to where they stand; rad a second */
+  auto: { back: -9, kick: 19, kickS: 0.45, rate: 2.3, follow: 9, home: 7, least: 0.5, /** the small square in them while they run */ stop: 0.36 },
+} as const;
