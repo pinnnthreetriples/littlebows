@@ -135,7 +135,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-interface ReelsReport { made: boolean; quiet: boolean; sale: boolean; film: boolean; catch: boolean; big: boolean }
+interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; film: boolean; catch: boolean; big: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number): Promise<void> {
@@ -371,6 +371,26 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
   const open = await take(page, 4000);
   expect.soft(open.uploads, `pictures sent under the window: ${open.uploadList.join(" ")}`).toBe(0);
   expect.soft(open.canvases, "canvases made under the window").toBe(0);
+});
+
+// The big win's own sheet is held back: the reels run until it comes, and only then stop on what they give.
+test("«Барабаны»: a rare show that comes before its pictures waits for them", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/assets\/reels\/grand-[^/]*\.webp$/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  await reelsHome(page, 5);
+  await tapLabel(page, "reels_sq");
+  await expect.poll(async () => !!(await reels(page)) && (await quiet(page)), { timeout: 60_000 }).toBe(true);
+  await tapLabel(page, "gem");
+  await page.waitForTimeout(6000);
+  const early = (await reels(page))!;
+  expect(early, "the reels still run").toMatchObject({ made: false, still: false, big: false });
+  release();
+  await expect.poll(async () => (await reels(page))!.big, { timeout: 60_000, message: "the big win came with its pictures" }).toBe(true);
+  expect((await reels(page))!.made).toBe(true);
 });
 
 // Every result one after another by themselves: a win and the gears after it, a video that goes up in smoke, the discount's stage, the big win.
