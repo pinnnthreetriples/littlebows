@@ -1,8 +1,9 @@
 // The player's numbers beside the wallet and the discount, as the server's state said them last (or the demo and the practice made them
 // up): the gifts for the stars spent, the window of the withdrawal, the wheel's next free try. What is done with them: gifts.ts, withdraw.ts.
-import type { GiftKind, ServerGift, ServerGifts, ServerState, ServerWithdraw, WithdrawState } from "../api";
+import { ApiError, type GiftKind, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, type WithdrawState } from "../api";
+import { t } from "../i18n";
 import { clock, offerOf, setOffer } from "./offer";
-import { walletFrom } from "./wallet";
+import { emit, walletFrom } from "./wallet";
 
 // ---- the gifts for the stars spent (server: /api/state `gifts`, /api/gift) ----
 const NO_GIFTS: ServerGifts = { spent: 0, items: [] };
@@ -17,6 +18,13 @@ export function countSpent(n: number): void {
 export const giftsSpent = (): number => gifts.spent;
 /** The gift as it is now; null: the owner has not set it up (its card is not shown). */
 export const giftOf = (kind: GiftKind): ServerGift | null => gifts.items.find((g) => g.kind === kind) ?? null;
+/** The gift just taken; the screens are told first. */
+export function tookGift(kind: GiftKind): ServerGift {
+  emit();
+  const got = giftOf(kind);
+  if (!got) throw new ApiError(t("net.error"), "net");
+  return got;
+}
 
 // ---- the withdrawal of stars (server: /api/state `withdraw`, /api/withdraw) ----
 /** The window of the withdrawal: «none» — not opened yet (or the stars were taken out), «run» — open, its days go by,

@@ -31,4 +31,16 @@ describe("the parts of services/game.ts", () => {
     [DOOR, ...parts].forEach((f) => visit(f, []));
     expect(circles).toEqual([]);
   });
+
+  // the demo and the owner's practice play for nothing: what they do is counted on the page alone
+  it("have no way to the server where the money is made up", () => {
+    for (const f of ["demo", "madeUp"]) {
+      const code = stripComments(readFileSync(join(SRC, PARTS, f + ".ts"), "utf8"));
+      expect(from(PARTS + f + ".ts"), `${f}.ts pays for something`).not.toContain(PARTS + "requests.ts");
+      const api = [...code.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"\.\.\/api"/g)].flatMap((m) => m[1].split(",").map((x) => x.trim().split(" as ")[0]));
+      expect(api.length, `the imports of ${f}.ts are read`).toBeGreaterThan(0);
+      expect(api.filter((x) => ["call", "once", "photo", "apiUrl"].includes(x)), `${f}.ts asks the server`).toEqual([]);
+      expect(code.match(/import \*|\b(fetch|sendBeacon|XMLHttpRequest|WebSocket|EventSource)\b/g) ?? [], `${f}.ts asks the server past api.ts`).toEqual([]);
+    }
+  });
 });
