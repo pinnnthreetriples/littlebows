@@ -11,10 +11,11 @@ import { Bird } from "./bird";
 import { Catch } from "./catch";
 import { Counter } from "./counter";
 import { Desk, type ButtonName } from "./desk";
+import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
 import { WinLine } from "./line";
-import { bake, burst, down, middle, round, spr, winFrame } from "./parts";
+import { burst, middle, spr, winFrame } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Wind } from "./wind";
@@ -40,70 +41,6 @@ function plain(color: number): Sprite {
   s.tint = color;
   return s;
 }
-
-/** a square of the silk: pointed ovals one in another, leaves where they meet, the row's thread along the top */
-function silk(w: number): Texture {
-  const S = R.paper.silk, h = S.h;
-  return bake(`rl:silk:${w}`, w, h, (c) => {
-    const oval = (cx: number, cy: number, k: number): void => {
-      const rx = (w / 2) * k, ry = (h / 2) * k, q = ry * S.waist;
-      c.beginPath();
-      c.moveTo(cx, cy - ry);
-      c.bezierCurveTo(cx + q, cy - ry / 2, cx + rx, cy - ry / 2, cx + rx, cy);
-      c.bezierCurveTo(cx + rx, cy + ry / 2, cx + q, cy + ry / 2, cx, cy + ry);
-      c.bezierCurveTo(cx - q, cy + ry / 2, cx - rx, cy + ry / 2, cx - rx, cy);
-      c.bezierCurveTo(cx - rx, cy - ry / 2, cx - q, cy - ry / 2, cx, cy - ry);
-    };
-    const flower = (cx: number, cy: number): void => {
-      const r = w * S.leaf;
-      for (let i = 0; i < 8; i++) { // not-look: eight petals
-        c.save();
-        c.translate(cx, cy);
-        c.rotate((i * Math.PI) / 4);
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.quadraticCurveTo(r / 4, -r / 2, 0, i % 2 ? -r * S.inner : -r);
-        c.quadraticCurveTo(-r / 4, -r / 2, 0, 0);
-        c.fill();
-        c.stroke();
-        c.restore();
-      }
-    };
-    c.lineWidth = S.line;
-    c.fillStyle = S.fill;
-    for (const [dy, color] of [[S.line / 2, S.light], [0, S.ink]] as const) {
-      c.strokeStyle = color;
-      c.save();
-      c.translate(0, dy);
-      oval(w / 2, h / 2, 1);
-      c.stroke();
-      oval(w / 2, h / 2, S.inner);
-      c.stroke();
-      if (!dy) for (const x of [0, w]) for (const y of [0, h]) flower(x, y);
-      c.restore();
-    }
-    const g = c.createLinearGradient(0, 0, w, 0);
-    for (const [o, color] of S.thread) g.addColorStop(o, color);
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, S.threadH);
-    const stud = (x: number, y: number, r: number): void => {
-      round(c, x, y, r, S.beadRim);
-      round(c, x, y, r * S.inner, S.beadGold);
-    };
-    stud(w / 2, S.bead, S.bead);
-    for (let i = 0; i < S.studs; i++) for (const x of [S.studX, w - S.studX]) stud(x, (h * (i + 0.5)) / S.studs, S.stud);
-  }, 0.5); // not-look: a part of a pixel left off the edge, so two squares meet without a seam
-}
-/** between two drums: a gold hoop, the dark, a gold hoop */
-const slit = (): Texture => {
-  const S = R.paper.slit;
-  return bake("rl:slit", S.w, 24, (c) => { // not-look: a strip to be stretched
-    const g = c.createLinearGradient(0, 0, S.w, 0);
-    for (const [o, color] of S.stops) g.addColorStop(o, color);
-    c.fillStyle = g;
-    c.fillRect(0, 0, S.w, 24); // not-look: as above
-  }, 1); // not-look: units left off the picture's clear edge
-};
 
 export class Stage {
   readonly root = new Container({ label: "reelsStage" });
@@ -132,16 +69,11 @@ export class Stage {
   readonly coins = new Emitter();
   /** the arch's eight lamps, then the console's sixteen */
   readonly bulbs: Sprite[];
-  private readonly papers: Sprite[];
-  /** the papers' colour: they go dark round a win */
+  /** the drums' colour: they go dark round a win */
   set ground(tint: number) {
-    for (const p of this.papers) p.tint = tint;
-    for (const p of this.silks) p.tint = tint;
+    this.drums.tint = tint;
   }
-  /** the silk on them, a square a cell: each drum turns its own */
-  private readonly silks: Sprite[] = [];
-  private readonly rails: Sprite[];
-  private readonly shade: Sprite;
+  private readonly drums: Field;
   private readonly roof = plain(R.stage.back);
   private readonly foot = plain(R.stage.footColor);
   private readonly low = new Container({ label: "low" });
@@ -156,33 +88,9 @@ export class Stage {
   deskY = 0;
 
   constructor(private readonly acts: Acts, start: readonly (readonly Sym[])[], on: StageHost) {
-    const P = R.paper, ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
+    const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
     const arch = new Container({ label: "arch" }), covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
-    const papers = R.cols.map((_, i) => {
-      const s = spr("rl_paper", R.edges[i]);
-      s.anchor.set(0);
-      s.width = R.edges[i + 1] - R.edges[i] + 1;
-      return s;
-    });
-    this.papers = papers;
-    R.cols.forEach((_, i) => {
-      const w = R.edges[i + 1] - R.edges[i], t = silk(w);
-      for (let row = 0; row < ROWS + 2; row++) {
-        const s = middle(t, R.edges[i]);
-        s.anchor.set(0);
-        this.silks.push(s);
-      }
-    });
-    this.rails = R.edges.map((x) => {
-      const s = middle(slit(), x);
-      s.anchor.set(0.5, 0);
-      return s;
-    });
-    this.shade = middle(bake("rl:curve", 4, P.shadeH, (c) => {
-      c.fillStyle = down(c, 0, P.shadeH, P.shade);
-      c.fillRect(0, 0, 4, P.shadeH);
-    }, 1)); // not-look: units left off the picture's clear edge
-    this.shade.anchor.set(0);
+    this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
     this.shines = Array.from({ length: R.win.most }, () => {
       const s = spr("rl_glow");
       s.tint = R.win.glow.tint;
@@ -205,12 +113,12 @@ export class Stage {
     this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
     this.birds = Array.from({ length: R.bird.most }, () => new Bird());
     this.spare = [...this.birds];
-    this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.silks.slice(i * (ROWS + 2), (i + 1) * (ROWS + 2)), { hit: () => {
+    this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.thud(x, i);
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    ground.addChild(...this.papers, ...this.silks, ...this.blazes, ...this.lines, ...this.shines, ...this.frames);
-    this.field.addChild(ground, cells, ...this.rails, this.shade);
+    ground.addChild(...this.blazes, ...this.lines, ...this.shines, ...this.frames);
+    this.field.addChild(ground, cells, this.drums.shade);
 
     const top = spr("rl_top");
     top.anchor.set(0);
@@ -252,16 +160,11 @@ export class Stage {
   }
   /** `h`: the stage's height, units; `foot`: how much lies under the console; `over`: how much lies over the arch */
   place(h: number, foot: number, over: number): void {
-    const C = R.console, F = R.field, top = R.top, P = R.paper;
+    const C = R.console, F = R.field, top = R.top;
     this.deskY = h - C.h * C.k;
     this.cell = (this.deskY + C.over - top) / ROWS;
     const low = this.deskY + F.down;
-    for (const s of [...this.papers, ...this.rails]) {
-      s.y = top - P.above;
-      s.height = low - s.y;
-    }
-    this.shade.y = top - P.shadeUp;
-    this.shade.setSize(W, this.deskY + P.shadeDown - top);
+    this.drums.place(top, low, this.deskY);
     for (const r of this.reels) r.place(top, this.cell);
     const Z = R.reel.blaze;
     for (const b of this.blazes) {

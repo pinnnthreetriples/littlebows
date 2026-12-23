@@ -3,6 +3,7 @@
 // (`console.k` of a stage unit each), times in seconds, turns in radians.
 import type { ArtName } from "../art";
 import { ease } from "../tokens";
+import { fieldSize } from "./reelsField";
 
 /** the eight symbols, in the order of nothing in particular */
 export const SYMBOLS = ["bird", "seven", "fan", "gram", "horse", "key", "rose", "masks"] as const;
@@ -14,8 +15,8 @@ type Keys = readonly (readonly [number, number])[];
 /** of the pieces whose size the scene counts with */
 const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 484], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
-  ...counted,
-  rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_paper: [292, 32], rl_shade: [128, 128], rl_glow: [128, 128],
+  ...counted, ...fieldSize,
+  rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_base: [2000, 797], rl_gem: [450, 450], rl_ring: [580, 580], rl_arrow: [240, 255], rl_plate: [302, 146], rl_star: [114, 116], rl_ticket: [124, 112], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_btn_minus: [186, 186], rl_btn_plus: [186, 186], rl_btn_fast: [344, 191], rl_btn_auto: [287, 191],
   rl_i_minus: [106, 34], rl_i_plus: [103, 102], rl_i_fast: [89, 125], rl_i_auto: [149, 147], rl_dl: [1000, 130],
@@ -85,19 +86,14 @@ export const reelsLook = {
   /** the middles of the reels, their edges */
   cols: [146, 441, 731, 1024], edges: [0, 291, 586, 876, 1170],
   top: 330,
-  paper: { above: 60, /** the light on the round of the drums, from the top down */
-    shade: [[0, "rgba(28,6,24,.92)"], [0.07, "rgba(40,12,26,.66)"], [0.17, "rgba(66,28,20,.26)"], [0.3, "rgba(80,40,20,0)"], [0.36, "rgba(255,250,232,.1)"], [0.43, "rgba(255,252,240,.16)"], [0.5, "rgba(255,250,232,.07)"], [0.6, "rgba(80,40,20,0)"], [0.78, "rgba(66,28,20,.24)"], [0.92, "rgba(40,12,20,.62)"], [1, "rgba(28,6,16,.85)"]] as Stops,
-    /** between two drums: their gold hoops and the dark slit */
-    slit: { w: 54, stops: [[0, "rgba(60,24,10,0)"], [0.2, "rgba(60,24,10,.4)"], [0.21, "#7a4310"], [0.26, "#ffe08a"], [0.33, "#d08a22"], [0.4, "#6a3208"], [0.41, "#160409"], [0.59, "#160409"], [0.6, "#8a4a10"], [0.66, "#ffe9a4"], [0.73, "#d9952c"], [0.79, "#7a4310"], [0.8, "rgba(60,24,10,.4)"], [1, "rgba(60,24,10,0)"]] as Stops }, shadeUp: 10, shadeDown: 165, shadeH: 256,
-    /** the silk's woven pattern, one square of it a row; a gold thread with a bead parts the rows */
-    silk: { h: 290, ink: "rgba(150,88,30,.2)", fill: "rgba(170,104,40,.1)", light: "rgba(255,250,232,.5)", line: 3, waist: 0.2, inner: 0.72, leaf: 0.2,
-      thread: [[0, "rgba(178,112,34,0)"], [0.2, "rgba(178,112,34,.55)"], [0.5, "rgba(214,150,52,.9)"], [0.8, "rgba(178,112,34,.55)"], [1, "rgba(178,112,34,0)"]] as Stops, threadH: 3, bead: 9, beadRim: "#8a4f12", beadGold: "#ffd873", studs: 4, studX: 30, stud: 5 } },
-  symbol: { w: 268, h: 0.84, k: 0.94, shadeX: 6, shadeY: 0.43, shadeW: 118, dim: 0x625a80 },
+  paper: { above: 60 },
+  /** the prize on a symbol's back: how much room it has; its round shadow */
+  symbol: { w: 268, h: 0.84, shadeX: 6, shadeY: 0.43, shadeW: 118 },
   reel: {
     /** seconds between the starts of neighbours; the pull back, cells and s; the run up; the way the brake takes (s of the run's speed), its overshoot */
     gap: { normal: 0.08, quick: 0.03 }, pull: 0.34, pullS: 0.17, upS: 0.22, smearFrom: 0.8, brakeS: 0.52, brakeK: 4.7, over: 1.7, least: 0.4,
-    /** the drum: how far a cell turns it, rad; where it is out of sight; how much a symbol turned away narrows; the silk while it runs */
-    drum: { turn: 0.42, edge: 1.35, narrow: 0.3, smear: 0.35 },
+    /** the drum: how far a cell turns it, rad; where it is out of sight; how much a symbol turned away narrows */
+    drum: { turn: 0.42, edge: 1.35, narrow: 0.3 },
     /** the result crossed for the first time (a share of the brake): the blow; the symbols flatten under it and come back */
     hit: 0.3704, squash: { x: 0.09, y: 0.13, s: 0.22 },
     /** the smeared picture is drawn out by the speed: from `from` cells a second to `to` */
@@ -208,7 +204,7 @@ export const reelsLook = {
     behind: 0.85 },
   win: {
     glow: { tint: 0xff9d1c, w: 3.1, h: 3.4, cell: 420, high: 0.95, low: 0.5, inS: 0.3, breath: 0.5 },
-    lines: 3, most: 16, sparks: { n: 9, size: 0.75, v: 330 }, shown: { n: 7, size: 0.6, v: 240 }, dusk: 0x1a0618, paper: 0x5a4886, duskS: 0.3,
+    lines: 3, most: 16, sparks: { n: 9, size: 0.75, v: 330 }, shown: { n: 7, size: 0.6, v: 240 }, dusk: 0x1a0618, duskS: 0.3,
     /** a winning symbol turns over (an odd number of half turns) and shows what was won, as big as `k` of its place; then it breathes */
     flip: { s: 0.85, turns: 5, k: 0.92, grow: 0.22, up: 34, edge: 0.05, beat: 0.035, sway: 0.07, w: 5 },
     prize: { stars: "rb_star", video: "ic_video", sale: "ic_discount" } satisfies Record<string, ArtName>,

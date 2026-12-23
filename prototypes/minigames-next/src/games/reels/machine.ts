@@ -12,6 +12,7 @@ import { MID as MIDDLE } from "./video/show";
 import { burst } from "./parts";
 import type { Cell } from "./reel";
 import { Stage } from "./stage";
+import { theme } from "./theme";
 import { Visit } from "./visit";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
@@ -307,9 +308,9 @@ export class Machine {
   }
   set shade(v: number) {
     this.dark = v;
-    const tint = mixTint(0xffffff, R.symbol.dim, v), { reels } = this.stage; // not-look: from no tint
+    const tint = mixTint(0xffffff, theme.dim, v), { reels } = this.stage; // not-look: from no tint
     for (const r of reels) for (const c of r.cells) c.mute(this.won.has(c) ? 0xffffff : tint); // not-look: no tint
-    this.stage.ground = mixTint(0xffffff, W.paper, v); // not-look: from no tint
+    this.stage.ground = mixTint(0xffffff, theme.dusk, v); // not-look: from no tint
   }
   private fade(to: number, s: number): void {
     this.acts.to(this, { shade: to, duration: s, overwrite: "auto" });
