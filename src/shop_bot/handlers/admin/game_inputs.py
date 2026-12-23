@@ -4,7 +4,7 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.game_ask import (
     ask,
     coupon_asked,
@@ -21,7 +21,7 @@ from shop_bot.handlers.admin.game_ask import (
 )
 from shop_bot.handlers.admin.game_prizes import get_prize, prize_panel
 from shop_bot.handlers.admin.games import card_panel, get_game, list_panel
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.services import admin_journal
 from shop_bot.services.games import editor
