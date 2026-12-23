@@ -6,9 +6,11 @@ import { t } from "./i18n";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
 import { muteEvents, setEventsTaken } from "./events";
+import { countSpent, DAY, fromState, getWithdraw, giftOf, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, wdOf, type Withdraw } from "./game/numbers";
 import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
-import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet, walletFrom, type Wallet } from "./game/wallet";
+import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, spend, tryComing, wallet, type Wallet } from "./game/wallet";
 
+export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 
@@ -190,10 +192,10 @@ function demoNumbers(): void {
     free: dev("free") !== "0", price: 25,
   });
   // no free try (?free=0): the next one comes in ?freeIn seconds (3 h 12 min 45 s by default; ?freeIn=tomorrow: the server gave no time)
-  freeEnd = dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null;
+  setFreeEnd(dev("free") === "0" && dev("freeIn") !== "tomorrow" ? clock() + Number(dev("freeIn") ?? 11565) : null);
   setOffer(demoOffer());
-  wd = demoWithdraw();
-  gifts = demoGifts();
+  setWithdraw(demoWithdraw());
+  setGifts(demoGifts());
 }
 
 export async function load(): Promise<void> {
@@ -409,17 +411,17 @@ function wear(p: Pretend): void {
   setWallet({ tries: p.tries ?? 0, free: !!p.free, play, out, stars: play + out, keys: p.keys ?? 0, won: out });
   setHidden(NOTHING);
   streak = streakOffer = held = lastPlay = null;
-  freeEnd = p.free ? null : clock() + PRETEND_FREE_IN;
+  setFreeEnd(p.free ? null : clock() + PRETEND_FREE_IN);
   setOffer(p.offer ? { pct: p.offer, end: clock() + DEMO_HOURS * 3600, scope: "video", unit: videoStars() } : null);
-  wd = { ...wd, state: w?.state ?? "none", end: clock() + (w?.left ?? 0) * DAY, ask: false, needDeposit: !!w?.needDeposit, wagerLeft: w?.wagerLeft ?? 0 };
-  const st = p.gifts ?? "save", own = gifts.items;
+  setWithdraw({ state: w?.state ?? "none", end: clock() + (w?.left ?? 0) * DAY, ask: false, needDeposit: !!w?.needDeposit, wagerLeft: w?.wagerLeft ?? 0 });
+  const st = p.gifts ?? "save", own = giftsNow().items;
   // the owner's own goals; a gift he has not set up is shown only when its state is asked for
   const items = (["super", "full"] as const).flatMap((kind): ServerGift[] => {
     const g = own.find((x) => x.kind === kind) ?? (p.gifts ? { kind, goal: DEMO_GIFTS[kind], count: kind === "super" ? DEMO_GIFTS.count : 0, state: st, url: null } : null);
     return g ? [{ ...g, state: st, url: null }] : [];
   });
   const goals = items.map((g) => g.goal);
-  gifts = { spent: !items.length || p.newcomer ? 0 : st === "save" ? Math.floor(Math.min(...goals) * PRETEND_SPENT) : Math.max(...goals), items };
+  setGifts({ spent: !items.length || p.newcomer ? 0 : st === "save" ? Math.floor(Math.min(...goals) * PRETEND_SPENT) : Math.max(...goals), items });
 }
 /** the owner's own numbers again, as the server said them last */
 function ownNumbers(): void {
@@ -489,20 +491,6 @@ export const wasOwner = (): boolean => {
     return false;
   }
 };
-
-/** When the wheel's next free try comes, on this page's clock (null: it is here, or the server did not say). */
-let freeEnd: number | null = null;
-/** Seconds until the next free try of the wheel (null: unknown, or the try is here). */
-export const freeLeft = (): number | null => (freeEnd === null ? null : Math.max(0, Math.ceil(freeEnd - clock())));
-
-function fromState(s: ServerState, free: boolean): void {
-  setOffer(offerOf(s.offer));
-  if (s.withdraw) wd = wdOf(s.withdraw);
-  gifts = s.gifts ?? NO_GIFTS;
-  const resets = s.games.find((x) => x.kind === "wheel")?.free_resets_in;
-  freeEnd = !free && resets && resets > 0 ? clock() + resets : null;
-  walletFrom(s, free);
-}
 
 export async function refresh(): Promise<void> {
   if (DEMO) return emit();
@@ -673,7 +661,7 @@ export async function askPlay(game: number, tier: number): Promise<{ play: Play 
     setTotal(res.stars_balance, "out");
     if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
     // a bought try counts too, by what its pack cost: only the server knows
-    if (res.gifts_spent !== undefined) countSpent(res.gifts_spent - gifts.spent);
+    if (res.gifts_spent !== undefined) countSpent(res.gifts_spent - giftsSpent());
     emit();
     return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
   } finally {
@@ -929,14 +917,6 @@ export async function topup(stars: number, method: string): Promise<{ url?: stri
   return call<{ url: string }>("/api/wallet/topup", { stars, method });
 }
 
-// ---- the gifts for the stars spent (server: /api/state `gifts`, /api/gift) ----
-const NO_GIFTS: ServerGifts = { spent: 0, items: [] };
-let gifts: ServerGifts = NO_GIFTS;
-/** a paid play moves the counter at once */
-function countSpent(n: number): void {
-  const spent = gifts.spent + n;
-  gifts = { spent, items: gifts.items.map((g) => (g.state === "save" && spent >= g.goal ? { ...g, state: "ready" } : g)) };
-}
 /** The demo's gifts: &gift=<stars spent>, &gifttaken=super,full, &gifthide=super,full (not set up by the owner),
  *  &gifterr=1 (the hand-out is refused), &giftslow=1 (its answer comes late) */
 const DEMO_GIFTS = { super: 1000, full: 3000, count: 50, url: "https://example.com/", slow: 2500 };
@@ -948,20 +928,18 @@ function demoGifts(): ServerGifts {
   });
   return { spent, items };
 }
-export const giftsSpent = (): number => gifts.spent;
-/** The gift as it is now; null: the owner has not set it up (its card is not shown). */
-export const giftOf = (kind: GiftKind): ServerGift | null => gifts.items.find((g) => g.kind === kind) ?? null;
 /** Takes the gift: the videos go to the chat, the archive's link comes back. The server gives it once, a repeat answers the
  *  same. Throws ApiError with the server's words. */
 export async function takeGift(kind: GiftKind): Promise<ServerGift> {
   if (DEMO || practice) {
     if (DEMO && dev("giftslow") === "1") await new Promise((r) => setTimeout(r, DEMO_GIFTS.slow));
     if (DEMO && dev("gifterr") === "1") throw new ApiError(t("net.error"), "net");
-    gifts = { ...gifts, items: gifts.items.map((g) => (g.kind === kind ? { ...g, state: "taken", url: DEMO && kind === "full" ? DEMO_GIFTS.url : null } : g)) };
+    const gifts = giftsNow();
+    setGifts({ ...gifts, items: gifts.items.map((g) => (g.kind === kind ? { ...g, state: "taken", url: DEMO && kind === "full" ? DEMO_GIFTS.url : null } : g)) });
   } else {
     const r = await paid<{ gifts: ServerGifts }>("/api/gift", () => ({ kind }), `/api/gift:${kind}`);
     writes++;
-    gifts = r.gifts;
+    setGifts(r.gifts);
   }
   emit();
   const got = giftOf(kind);
@@ -969,15 +947,6 @@ export async function takeGift(kind: GiftKind): Promise<ServerGift> {
   return got;
 }
 
-// ---- the withdrawal of stars (server: /api/state `withdraw`, /api/withdraw) ----
-/** The window of the withdrawal: «none» — not opened yet (or the stars were taken out), «run» — open, its days go by,
- *  «ready» — the days are over, the whole balance can be taken out. `end` is on this page's clock; `days` and `min` are
- *  the owner's settings; `ask`: the window of the last day is still to be shown. Time is the server's: it says seconds left. */
-export interface Withdraw { state: WithdrawState; end: number; days: number; min: number; ask: boolean; needDeposit: boolean; wagerLeft: number }
-/** seconds in a day */
-export const DAY = 86400;
-let wd: Withdraw = { state: "none", end: 0, days: 21, min: 500, ask: false, needDeposit: false, wagerLeft: 0 };
-const wdOf = (w: ServerWithdraw): Withdraw => ({ state: w.state, end: clock() + Math.max(0, w.left), days: w.days, min: w.min, ask: !!w.ask, needDeposit: !!w.need_deposit, wagerLeft: Math.max(0, w.wager_left ?? 0) });
 /** the demo's window: &wd=none|run|ready, &wdleft=<days left>, &wdask=1 (the last day's window on the home) */
 const DEMO_WD = { days: 21, min: 500, left: 14 };
 function demoWithdraw(): Withdraw {
@@ -985,11 +954,6 @@ function demoWithdraw(): Withdraw {
   const state: WithdrawState = st === "run" || st === "ready" ? st : "none";
   const left = state === "run" ? Number(dev("wdleft") ?? DEMO_WD.left) * DAY : 0;
   return { state, end: clock() + left, days: DEMO_WD.days, min: DEMO_WD.min, ask: state === "ready" && dev("wdask") === "1", needDeposit: dev("wddep") === "1", wagerLeft: Math.max(0, Number(dev("wdwag") ?? 0)) };
-}
-/** The window now: «run» whose time is over reads as «ready» until the server says it. */
-export function getWithdraw(): Withdraw & { left: number } {
-  const left = Math.max(0, Math.ceil(wd.end - clock()));
-  return { ...wd, state: wd.state === "run" && left === 0 ? "ready" : wd.state, left };
 }
 /** The demo's moves of this page (a withdrawal), newest first: the history shows them over its own rows. */
 const demoMoves: HistoryItem[] = [];
@@ -1003,7 +967,7 @@ export async function withdraw(): Promise<number> {
     if (wallet.out < w.min) throw new ApiError(t("wd.short", { n: w.min - wallet.out }), "below_min", 400);
     const n = wallet.out;
     setOut(0);
-    wd = { ...wd, state: "none", ask: false };
+    setWithdraw({ state: "none", ask: false });
     if (DEMO) demoMoves.unshift({ id: `wd${demoMoves.length}`, kind: "withdraw", amount: -n, at: new Date().toISOString() });
     emit();
     return n;
@@ -1012,7 +976,7 @@ export async function withdraw(): Promise<number> {
   writes++;
   // only `out` is taken out
   setOut(Math.max(0, r.stars_balance - wallet.play));
-  wd = wdOf(r.withdraw);
+  setWithdraw(wdOf(r.withdraw));
   emit();
   return r.amount;
 }
@@ -1023,21 +987,21 @@ export async function enterRoom(): Promise<boolean> {
   if (spinsForNothing() || telegramOnly()) return false; // never start a withdrawal window in practice or site preview
   if (pretend) {
     // the server's rule for the made-up player: a key and no window yet
-    if (wd.state !== "none" || wallet.keys <= 0) return false;
-    wd = { ...wd, state: "run", end: clock() + wd.days * DAY, ask: false };
+    if (getWithdraw().state !== "none" || wallet.keys <= 0) return false;
+    setWithdraw({ state: "run", end: clock() + getWithdraw().days * DAY, ask: false });
     emit();
     return true;
   }
   if (DEMO) {
-    if (dev("wdnew") !== "1" || demoOpened || wd.state !== "none" || wallet.keys <= 0) return false;
+    if (dev("wdnew") !== "1" || demoOpened || getWithdraw().state !== "none" || wallet.keys <= 0) return false;
     demoOpened = true;
-    wd = { ...wd, state: "run", end: clock() + wd.days * DAY, ask: false };
+    setWithdraw({ state: "run", end: clock() + getWithdraw().days * DAY, ask: false });
     emit();
     return true;
   }
   const r = await call<{ withdraw: ServerWithdraw; opened_now: boolean }>("/api/room/enter", {}).catch(() => null);
   if (!r) return false;
-  wd = wdOf(r.withdraw);
+  setWithdraw(wdOf(r.withdraw));
   emit();
   return r.opened_now;
 }
@@ -1058,7 +1022,7 @@ export function freeVideoOpened(): void {
 }
 /** The last day's window was shown: once a window (the server remembers it). */
 export function withdrawSeen(): void {
-  wd = { ...wd, ask: false };
+  setWithdraw({ ask: false });
   if (!DEMO && !practice && !telegramOnly()) call("/api/withdraw/seen", {}).catch(() => undefined);
 }
 
