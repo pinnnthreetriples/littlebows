@@ -4,7 +4,7 @@
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import { untilBootGone } from "../ui/dom/down";
 import gsap from "gsap";
-import { Container, type Point, RenderLayer, Sprite, type Texture } from "pixi.js";
+import { Container, type Point, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { activeScene, back, navBusy, pushOverlay, popOverlay, top } from "../core/nav";
 import { app } from "../core/app";
@@ -12,30 +12,25 @@ import { onFrame, setIdle } from "../core/loop";
 import { scrolls } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
-import { haptic, on as tgOn, user } from "../core/telegram";
+import { haptic, on as tgOn } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
 import { acquire, fetchAhead, preload } from "../core/assets";
 import type { Way } from "../fx/portal";
-import { ease, hex, time, touch } from "../design/tokens";
+import { ease, time } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
-import { sheenLook } from "../design/parts/sheen";
-import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
 import { samePrize } from "../design/catalog";
 import { halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
-import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
+import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
-import { jelly } from "../ui/pixi/frames";
 import { Sheen } from "../ui/pixi/sheen";
-import { pic, pressable } from "../ui/pixi/kit";
-import { atlasPiece } from "../ui/pixi/atlas";
-import { screenHit } from "../ui/pixi/hit";
+import { pressable } from "../ui/pixi/kit";
 import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, getSectors, getWallet, getWithdraw, inPractice, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
@@ -43,6 +38,8 @@ import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
 import { backArrow } from "../ui/pixi/back";
+import { jelly } from "../ui/pixi/frames";
+import { uiLook } from "../design/parts/ui";
 import { playLook } from "../design/parts/play";
 import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
@@ -58,14 +55,15 @@ import type { WinInfo, WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { roomKnown } from "../games/chest/known";
+import { Avatar } from "./homeAvatar";
 import { buildGames, layoutGames, type HomeAnim } from "./homeGames";
-import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK, type TicketWords } from "./homeFit";
-import { hopAt } from "./homeHop";
+import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
 import { EdgeTab } from "./homeNightCta";
 import { NightSlide, type SlideFrame } from "./homeSlide";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
 import { Ticker } from "./homeTicker";
+import { Ticket } from "./homeTicket";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
 import { noticeError } from "../ui/notice";
@@ -78,8 +76,6 @@ import { stage, type Staged } from "./stage";
 
 type Mode = "home" | "game";
 
-/** the player's photo cut to the avatar's glass, drawn into the atlas once */
-let photoTex: Texture | null = null;
 const P_ST = pedestalLook.motion;
 const TURBO_WAIT_MS = 10_000; // not-look: as long as a request to the server may take (services/api.ts)
 const SC = H.more.scroll;
@@ -123,8 +119,7 @@ class Home implements Scene {
   private games = new Container({ label: "games" });
   private hero = new Container({ label: "hero" });
   private heroHalo = new Sprite();
-  private badge = new Container({ label: "ticketBadge" });
-  private badgeText!: Sticker;
+  private badge!: Ticket;
   private heroTap = new Container({ label: "heroTap" });
   // wheel
   private wheel!: WheelView;
@@ -163,6 +158,8 @@ class Home implements Scene {
   private swipeHint = new SwipeHint();
   private grabPad = new Container({ label: "grabPad" });
   private gameBack = backArrow(() => back());
+  /** the ticket's tag, made with the home, before the wheel: what is painted into the atlas after it keeps its place there */
+  private badgeTagBg = jelly(H.badge.tag.minW, uiLook.tag.h, "green");
   private spinCtl: Spin | null = null;
   private stage = new Container({ label: "stage390" });
   private winLayer = new Container({ label: "winLayer" });
@@ -178,8 +175,6 @@ class Home implements Scene {
   private homeAnims: HomeAnim[] = [];
   private gameAnims: ((t: number) => void)[] = [];
   private sheens: Sheen[] = [];
-  /** the light on the ticket: its picture, «КРУТИТЬ» and the green tag as one */
-  private badgeSheen = new Sheen(sheenLook.home.ticket);
   private built = false;
   private L!: Layout;
   private homePlace = { x: 0, y: 0, s: 1 };
@@ -366,50 +361,8 @@ class Home implements Scene {
 
   // ------------------------------------------------------------------ top bar
   private buildTop(): void {
-    // avatar: the polished gold ring and glossy violet glass of the game's round buttons (the close and plus ones, owner
-    // 2026-12-14: as tall as the wallet chips), the player's silhouette on the glass, the star badge
-    const av = new Container({ label: "avatar" });
-    const frame = pic("cx_base", H.avatar.size);
-    // the silhouette baked once (a mask would cost three extra draw calls every frame), cut to the glass
-    const ph = new Sprite(atlasPiece(H.photo.size, H.photo.size, (c) => {
-      c.beginPath();
-      c.arc(H.photo.mid, H.photo.mid, H.photo.mid, 0, Math.PI * 2);
-      c.clip();
-      c.fillStyle = hex("violet2");
-      c.beginPath();
-      c.arc(H.photo.mid, H.photo.headY, H.photo.headR, 0, Math.PI * 2);
-      c.ellipse(H.photo.mid, H.photo.bodyY, H.photo.bodyRx, H.photo.bodyRy, 0, 0, Math.PI * 2);
-      c.fill();
-    }));
-    ph.anchor.set(0.5);
-    ph.alpha = H.avatar.figureAlpha;
-    // the player's Telegram photo takes the silhouette's place once it comes (baked the same way, cut to the glass)
-    void playerPhoto().then((img) => {
-      if (!img || ph.destroyed) return;
-      photoTex ??= atlasPiece(H.photo.size, H.photo.size, (c) => {
-        const k = H.photo.size / Math.min(img.width, img.height), w = img.width * k, h = img.height * k;
-        c.beginPath();
-        c.arc(H.photo.mid, H.photo.mid, H.photo.mid, 0, Math.PI * 2);
-        c.clip();
-        c.drawImage(img, (H.photo.size - w) / 2, (H.photo.size - h) / 2, w, h);
-      });
-      ph.texture = photoTex;
-      ph.alpha = H.avatar.photoAlpha;
-    });
-    const star = pic("rb_star", H.avatarStar.size);
-    star.position.set(H.top.avStar.x, H.top.avStar.y);
-    av.addChild(frame, ph, star);
-    this.homeAnims.push({ el: av, fn: (t) => {
-      const u = Math.sin((t / H.avatarStar.swingS) * Math.PI * 2);
-      star.rotation = (u * H.avatarStar.swingDeg * Math.PI) / 180;
-      star.scale.set((H.avatarStar.size / star.texture.width) * (H.avatarStar.scaleBase + H.avatarStar.scaleAmp * u));
-    } });
-    const name = user()?.first_name;
-    if (name) av.accessibleTitle = name;
-    pressable(av, () => void go("profile"), { hit: { ...H.top.avHit } });
-    // the narrow window draws it smaller: the zone grows back to the touch minimum on the screen, a gap short of the chips
-    screenHit(av, H.top.avHit, { x: touch.gap, y: touch.gap });
-    av.label = "avatar";
+    const av = new Avatar();
+    this.homeAnims.push({ el: av, fn: (t) => av.anim(t) });
     // the wallet, the same in the game, «Сапёр» and the room (ui/pixi/walletRow.ts): the star balance tops the stars up
     // (the profile's «ПОПОЛНИТЬ»); the tickets and their plus buy tries (owner 2026-12-15: the stars chip opened a sheet
     // of tries, as the tickets did, and nothing led to the stars)
@@ -427,73 +380,12 @@ class Home implements Scene {
     this.heroHalo.blendMode = "add";
     skipWhenClear(this.heroHalo);
     this.hero.addChild(this.heroHalo);
-    // the free-try ticket stuck on the rim
-    const body = pic("tk_body", H.badge.bodyW);
-    this.badgeBody = body;
-    // the home's main button (owner 2026-12-15): «КРУТИТЬ» big on the ticket, what it costs on a small tag at its corner
-    this.badgeText = new Sticker({ text: tr("wheel.spin"), role: "btn", fit: H.badge.textFit });
-    this.badgeText.y = H.badge.wordY;
-    const TG = H.badge.tag;
-    this.badgeTagText = new Sticker({ text: tr("home.free"), role: "btnS" });
-    this.badgeTag.addChild(this.badgeTagBg, this.badgeTagText);
-    this.badgeTag.position.set(TG.x, TG.y);
-    this.badgeTag.rotation = TG.turn * D2R;
-    this.layoutTag();
-    const star = pic("tk_star", H.badge.starSize);
-    star.position.set(H.hero.badgeStar.x, H.hero.badgeStar.y);
-    this.homeAnims.push({ el: this.badge, fn: (t) => {
-      // hop once per 3.6 s
-      const k = (t % H.badge.hopPeriod) / H.badge.hopPeriod;
-      const { rot, sx, sy, ty } = hopAt(k);
-      body.parent!.rotation = 0;
-      body.rotation = this.badgeText.rotation = 0;
-      this.badgeInner.rotation = (rot * Math.PI) / 180;
-      this.badgeInner.scale.set(sx, sy);
-      this.badgeInner.y = ty;
-      const pr = k < H.hop.t1 ? lerp(-H.hopStar.rotA, H.hopStar.rotB, k / H.hop.len1) : k < H.hop.t2 ? lerp(H.hopStar.rotB, -H.hopStar.rotA, (k - H.hop.t1) / H.hop.len2) : k < H.hop.t4 ? lerp(-H.hopStar.rotA, H.hopStar.peak, (k - H.hop.t2) / H.hopStar.len3) : k < H.hopStar.t5 ? lerp(H.hopStar.peak, -H.hopStar.rotD, (k - H.hop.t4) / H.hopStar.len4) : lerp(-H.hopStar.rotD, -H.hopStar.rotA, (k - H.hopStar.t5) / H.hopStar.len5);
-      star.rotation = (pr * Math.PI) / 180;
-      this.badgeSheen.tick(t);
-    } });
-    const inner = new Container();
-    inner.addChild(body, this.badgeText, this.badgeTag, this.badgeSheen, star);
-    inner.pivot.set(H.badge.bodyW * (H.badge.pivotX - 0.5), H.badge.bodyH * (H.badge.pivotY - 0.5));
-    inner.position.copyFrom(inner.pivot);
-    this.badgeInner = inner;
-    this.badgeBox.addChild(inner);
-    this.badge.addChild(this.badgeBox);
+    this.badge = new Ticket(this.badgeTagBg);
+    this.homeAnims.push({ el: this.badge, fn: (t) => this.badge.anim(t) });
     pressable(this.heroTap, () => this.enterGame());
     this.heroTap.on("pointerdown", () => this.wheel.press());
   }
-  private badgeInner = new Container();
-  /** the ticket as the second slide's swap moves it (the hop turns `badgeInner` inside it; the badge's own tweens are the game's) */
-  private badgeBox = new Container({ label: "ticketBox" });
-  /** the ticket's picture (the tutorial lights it) */
-  private badgeBody!: Sprite;
   private heroK = 1;
-  private badgeTag = new Container({ label: "badgeTag" });
-  private badgeTagBg = jelly(H.badge.tag.minW, uiLook.tag.h, "green");
-  private badgeTagText!: Sticker;
-  /** the tag is as wide as its words */
-  private layoutTag(): void {
-    const TG = H.badge.tag;
-    const w = Math.max(TG.minW, Math.ceil(this.badgeTagText.textWidth) + uiLook.tag.pad * 2);
-    const grew = !!this.L && w !== this.tagW;
-    this.tagW = w;
-    this.badgeTagBg.resize(w, uiLook.tag.h);
-    this.badgeTagBg.position.set(-w / 2, -uiLook.tag.h / 2);
-    this.shapeTicket();
-    // a wider tag reaches lower on the tilted ticket: the home keeps the plate clear of it
-    if (grew && this.mode === "home" && !this.busy) this.layoutAll(this.L);
-  }
-  private tagW = 0;
-  private ticketWords(): TicketWords {
-    return { word: this.badgeText.style.size, tagWord: this.badgeTagText.style.size, tagW: this.tagW };
-  }
-  /** the light's shape: the ticket with its tag as it stands now */
-  private shapeTicket(): void {
-    const g = this.badgeTag, w = this.tagW * g.scale.x, h = uiLook.tag.h * g.scale.y;
-    this.badgeSheen.pic(this.badgeBody, { x: g.x - w / 2, y: g.y - h / 2, w, h });
-  }
 
   // ------------------------------------------------------------------ offer bar
   private buildOffer(): void {
@@ -593,7 +485,7 @@ class Home implements Scene {
     this.enterTl?.progress(1);
     this.L = l;
     const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
-    const words = this.ticketWords();
+    const words = this.badge.ticketWords();
     const fit = homeFit(l, { ticker: this.tick.tickOn || practice, plate: this.offer.has }, words);
     const { W, Hh, land, colW, x0, sideW, sideX, top, avS, tickY, gw, gh, heroTop, heroBot, hw, cx, k, compTop, oy, gy, appBottom, moreW, wc, hc, bp } = fit, s = fit.stageFit.s;
     // top bar
@@ -628,8 +520,8 @@ class Home implements Scene {
       this.edgeTab.edge = l.rtl ? 0 : W;
       this.edgeTab.y = wc.y;
     }
-    this.badgeTag.scale.set(tagK(k, words));
-    this.shapeTicket();
+    this.badge.badgeTag.scale.set(tagK(k, words));
+    this.badge.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
@@ -731,12 +623,14 @@ class Home implements Scene {
     const nx = nextSpin();
     // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken), the tag keeps the count
     const none = !w.free && nx === "none";
-    this.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
+    this.badge.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
     // the owner's practice spins for nothing: «БЕСПЛАТНО»
     const tag = w.free || spinsForNothing() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
-    if (this.badgeTagText.text !== tag) {
-      this.badgeTagText.text = tag;
-      this.layoutTag();
+    if (this.badge.badgeTagText.text !== tag) {
+      this.badge.badgeTagText.text = tag;
+      const grew = this.badge.layoutTag() && !!this.L;
+      // a wider tag reaches lower on the tilted ticket: the home keeps the plate clear of it
+      if (grew && this.mode === "home" && !this.busy) this.layoutAll(this.L);
     }
   }
 
@@ -994,13 +888,13 @@ class Home implements Scene {
     const r = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
     const n = this.night ? this.night.rects() : null;
     const rim = RO * this.wheel.root.scale.x;
-    const tag = tagEnds(this.badgeTag.scale.x, this.tagW), wt = this.badgeInner.worldTransform;
+    const tag = tagEnds(this.badge.badgeTag.scale.x, this.badge.tagW), wt = this.badge.badgeInner.worldTransform;
     // the round ends: circles under the ticket's turn and squash (half extents r·|(a, c)| and r·|(b, d)|)
-    const ends = tag.ends.map((p) => this.badgeInner.toGlobal(p));
+    const ends = tag.ends.map((p) => this.badge.badgeInner.toGlobal(p));
     const rx = tag.r * Math.hypot(wt.a, wt.c), ry = tag.r * Math.hypot(wt.b, wt.d);
     return {
       plate: this.offer.visible ? { x: this.offer.x, y: this.offer.y + this.page.y, w: this.offer.w, h: H.offerBar.h } : null,
-      ticket: box(bodyOutline().map((p) => this.badgeInner.toGlobal(p))),
+      ticket: box(bodyOutline().map((p) => this.badge.badgeInner.toGlobal(p))),
       tag: box(ends.flatMap((p) => [{ x: p.x - rx, y: p.y - ry }, { x: p.x + rx, y: p.y + ry }])),
       keyTag: n && r(n.keyTag),
       tab: this.edgeTab.visible ? r(this.edgeTab.body()) : null,
@@ -1575,7 +1469,7 @@ class Home implements Scene {
         });
       }
       const n = new NightSlide({
-        day: { wheel: this.wheel, ticket: this.badgeBox, lamps: this.tick.tickLampsOn },
+        day: { wheel: this.wheel, ticket: this.badge.badgeBox, lamps: this.tick.tickLampsOn },
         fx: this.fx,
         pageY: () => this.page.y,
         scrolled: () => this.dragging,
@@ -1673,7 +1567,7 @@ class Home implements Scene {
 
   /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled) */
   private wheelSpot(lit: typeof import("../ui/intro/lit"), padRim: number, padTicket: number): Spot {
-    const c = this.wheel.root.getGlobalPosition(), a = this.badgeBody.getBounds(), g = this.badgeTag.getBounds();
+    const c = this.wheel.root.getGlobalPosition(), a = this.badge.badgeBody.getBounds(), g = this.badge.badgeTag.getBounds();
     const x = Math.min(a.x, g.x), y = Math.min(a.y, g.y), b = { x, y, width: Math.max(a.x + a.width, g.x + g.width) - x, height: Math.max(a.y + a.height, g.y + g.height) - y };
     return [lit.ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), lit.box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
   }
