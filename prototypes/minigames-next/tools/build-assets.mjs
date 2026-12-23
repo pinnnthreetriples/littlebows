@@ -40,7 +40,8 @@ for (const [name, def] of Object.entries({ ...art, ...reelsArt, ...starArt })) {
   // «Барабаны» in the look that is on: its own pictures where it has them (design/reelsSkin.ts)
   const own = path.join(src, reelsSkin, base + ".png");
   const png = name in reelsArt && fs.existsSync(own) ? own : path.join(src, base + ".png");
-  const file = fs.existsSync(png) ? png : path.join(src, def.src);
+  const ownJpg = path.join(src, reelsSkin, def.src);
+  const file = fs.existsSync(png) ? png : name in reelsArt && fs.existsSync(ownJpg) ? ownJpg : path.join(src, def.src);
   const img = sharp(file);
   const m = await img.metadata();
   const want = Math.round(def.max * 2);
