@@ -95,18 +95,18 @@ export class Dial {
     this.out = 0;
     this.works.shut();
   }
-  /** a tap from (x, y): the key is turned, the dial is squeezed; `poke`: the glove's */
-  hit(x: number, y: number, poke: boolean): void {
+  /** a tap from (x, y): the key is turned, the dial is squeezed; `poke`: the glove's, which (-1: a finger) */
+  hit(x: number, y: number, poke: number): void {
     // it holds its breath: nothing moves it
     if (this.breathT >= 0) return;
     // while the parts are out nothing pushes them
     if (this.works.out) return;
     this.kv = D.push;
-    this.fuel = Math.max(this.fuel, F.tap);
+    this.fuel = Math.max(this.fuel, poke < 0 ? F.tap : L.glove.fire[poke % L.glove.fire.length]);
     const dx = x - this.x, dy = y - this.y, r = Math.hypot(dx, dy) || 1;
     this.leanX = dx / r;
     this.leanY = dy / r;
-    if (poke) this.works.poke();
+    if (poke >= 0) this.works.poke(poke);
     else this.works.tap();
   }
   /** a tap while it is thrown in: the key is turned as soon as it stands */

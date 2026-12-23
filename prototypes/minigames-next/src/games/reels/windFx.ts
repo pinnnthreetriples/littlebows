@@ -77,6 +77,8 @@ export class WindFx {
   private leaving = false;
   /** it is to say what to do as soon as it stands */
   private asks = false;
+  /** how many times the glove has shown it */
+  private pokes = 0;
   private clock = 0;
 
   constructor(private readonly h: FxHost, texts: Container) {
@@ -171,18 +173,19 @@ export class WindFx {
   /** what to do is said and shown once the clockwork stands: they never cross its way up */
   private ask(): void {
     this.asks = false;
+    this.pokes = 0;
     this.words.say("hint");
     this.hand.show();
   }
-  /** a finger at (x, y) of the stage; `calm`: it winds nothing; `poke`: it is the glove of the hint */
-  tap(x: number, y: number, calm: boolean, poke = false): void {
+  /** a finger at (x, y) of the stage; `calm`: it winds nothing; `poke`: it is the glove of the hint, which time */
+  tap(x: number, y: number, calm: boolean, poke = -1): void {
     this.blows.hit(x, y, calm ? T.calm : T.burst, 0, T.quick, T.soft);
     if (!this.dial.stands) {
       if (!calm) this.dial.wait();
       return;
     }
     this.dial.hit(x, y, poke);
-    this.words.hop();
+    this.words.hop(poke < 0 ? L.words.hop : L.words.poke);
     this.shed();
   }
   /** a tap that counts: the console's stone is punched */
@@ -410,7 +413,7 @@ export class WindFx {
   /** the glove pokes at the gear: it is thrown as it will be under the player's finger */
   private point(dt: number): void {
     const G = L.glove, x = this.x + G.x * this.dial.size, y = this.y + G.y * this.dial.size;
-    if (this.hand.step(dt, x, y) && this.dial.stands) this.tap(x, y, true, true);
+    if (this.hand.step(dt, x, y) && this.dial.stands) this.tap(x, y, true, this.pokes++);
   }
   private fly(dt: number): void {
     for (let i = 0; i < this.flyers.length; i++) {

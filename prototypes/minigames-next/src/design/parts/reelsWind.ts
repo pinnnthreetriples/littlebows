@@ -43,7 +43,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** at a stage a star of light flies from the dial to each lamp it lights, the lamp bursts */
   fly: { n: 4, s: 0.2, arc: 220, k: 0.18, trail: 0.5, wide: 1.2 }, pop: { n: 4, s: 0.26, glow: 2, star: 0.32 },
   /** light up the bars between the reels: a stage, the storm, the wave as the clockwork goes into the stone */
-  run: { x: [8, 291, 586, 876, 1162], s: 0.32, lag: 0.03, long: 1.4, wide: 0.7, a: [0.5, 0.6, 0.95] as readonly number[], grow: [0.8, 1, 1.6] as readonly number[] },
+  run: { x: [8, 291, 586, 876, 1162], /** gone before the first reel strikes */ s: 0.22, lag: 0.03, long: 1.4, wide: 0.7, a: [0.5, 0.6, 0.95] as readonly number[], grow: [0.8, 1, 1.6] as readonly number[] },
   /** a stage: a hoop out of the dial; what is thrown open is the blow */
   stage: { burst: 0, hoop: 2.8, streaks: 9, quick: 3, soft: 0.5 },
   /** the eye: nearer as it is wound; thrown by a tap, a stage, the blow; it trembles in the storm */
@@ -56,10 +56,10 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the stone it dives into; `weak`: not wound to the top */ dive: { burst: 1.7, hoop: 4.2, streaks: 18, quick: 2.4, soft: 0.6, bow: 75, turn: Math.PI * 2 / 3, weak: { burst: 0.8, hoop: 0, streaks: 6, quick: 2.4, soft: 0.5 } },
 
   /** the words, always under the clockwork (from its middle, in its own units): how wide, how big at most, how they are popped */
-  words: { ink: { stroke: "orange8", under: "orange9" }, y: 640, w: 860, k: 1.8, line: 112, from: 0.6, over: 2.4, inS: 0.12, hop: 0.03, hopS: 0.1, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
+  words: { ink: { stroke: "orange8", under: "orange9" }, y: 640, w: 860, k: 1.8, line: 112, from: 0.6, over: 2.4, inS: 0.12, hop: 0.03, /** as the glove pokes */ poke: 0.07, hopS: 0.12, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: it slams in from the glass */
     peak: { w: 1010, k: 2.7, line: 172, y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, w: 760, k: 1.1, line: 72, at: 1.02 } },
-  /** where the glove touches the gear, from its middle */ glove: { x: 118, y: 40 },
+  /** where the glove touches the gear, from its middle; what each next poke throws on the fire */ glove: { x: 118, y: 40, fire: [0.14, 0.26, 0.42] as readonly number[] },
 } as const, home.wind);
 
 // uRing: the radius it stands on, how far it reaches, its power;

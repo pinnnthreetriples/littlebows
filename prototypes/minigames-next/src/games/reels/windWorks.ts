@@ -12,7 +12,7 @@ import { A, K, type Kind, Part, R, smear, X } from "./windPart";
 
 const L = worksLook, G = L.gear, T = L.taps, F = L.fling, C = L.clap, M = L.move, Q = L.squash, D = L.land, P = L.lamps, U = L.quarter, TOOTH = TAU / G.teeth, UP = -TAU / 4;
 export type Mood = "wind" | "breath" | "storm";
-type Clap = typeof C.click | typeof C.great;
+type Clap = typeof C.click | typeof C.great | (typeof C.show)[number];
 
 export class Works extends Container {
   /** what of it is light, for the layer of the lights: the lamps' own, the light that runs round the rim, the glint */
@@ -201,15 +201,15 @@ export class Works extends Container {
     if (!this.owed) this.owedT = 0;
     this.owed += L.tap.teeth;
   }
-  /** the glove shows how: the key is turned as for a tap, and slips back, for nobody holds it */
-  poke(): void {
+  /** the glove shows how: the key is turned as for a tap, and slips back, for nobody holds it; the `nth` time the dial opens wider */
+  poke(nth: number): void {
     if (this.pokeT >= 0) return;
     this.key.goal[R] += L.poke.turn;
     this.key.v[R] += L.key.kick;
     this.pawl.v[R] += L.pawl.kick;
     this.goal += TOOTH;
     this.pokeT = L.poke.s;
-    this.clap(C.click);
+    this.clap(C.show[nth % C.show.length]);
   }
   /** it bursts from where it is */
   burst(): void {
