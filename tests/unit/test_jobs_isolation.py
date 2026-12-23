@@ -45,6 +45,7 @@ STEPS = (
     "start_repeats",
     "restore_menus",
     "check_payments",
+    "trim_journal",
 )
 
 

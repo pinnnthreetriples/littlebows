@@ -156,6 +156,7 @@ async def patch_prize(request: web.Request) -> web.Response:
     paid = _paid_weight(body)
     await editor.edit_prize(uow, prize, videos, weight, tries, paid, discount, _coupon(body))
     if "title" in body:
+        editor.note_title(uow, prize, title)
         await editor.set_title(uow, request.app[MAKER], request.app[CONFIG], prize, title)
     return await _pool_answer(uow)
 

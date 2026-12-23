@@ -10,6 +10,7 @@ from shop_bot.db.models.invoices import Invoice
 from shop_bot.payments.errors import BadReply, PaymentError
 from shop_bot.repos.uow import Uow
 from shop_bot.services import heartbeat
+from shop_bot.services.admin_journal import trim_journal
 from shop_bot.services.checkout import CRYPTO_GRACE, close_at_provider, provider
 from shop_bot.services.fulfil import check_crypto, complete, deliver_paid
 from shop_bot.services.games.chest_rest import expire as expire_rests
@@ -141,6 +142,7 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),
         ("restore_menus", lambda uow: restore_menus(uow, bot, config)),
         ("check_payments", lambda uow: check_payments(uow, bot, config)),
+        ("trim_journal", lambda uow: trim_journal(uow, utc_now())),
     ]
 
 

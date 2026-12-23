@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from shop_bot.config import Settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.notify import to_admins
@@ -133,13 +134,21 @@ async def add(uow: Uow, stars: StarsBot, shop: Bot, token: str) -> Spare:
         spare = replace(known, token=token, name=name) if known else Spare(token, name)
         pool = [spare if s is known else s for s in pool] if known else [*pool, spare]
         await uow.settings.set(POOL, dump(pool))
+        admin_journal.note(uow, uow.actor, "pool_add", _named(spare))
     return spare
+
+
+def _named(spare: Spare) -> str:
+    return f"@{spare.name}" if spare.name else f"бот {spare.bot_id}"
 
 
 async def remove(uow: Uow, spare_id: int) -> None:
     async with _changing(uow):
         pool = await spares(uow)
         await uow.settings.set(POOL, dump([s for s in pool if s.bot_id != spare_id]))
+        for spare in pool:
+            if spare.bot_id == spare_id:
+                admin_journal.note(uow, uow.actor, "pool_remove", _named(spare))
 
 
 async def rotate(uow: Uow, stars: StarsBot, shop: Bot, config: Settings) -> None:

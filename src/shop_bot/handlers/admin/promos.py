@@ -12,7 +12,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import Who
-from shop_bot.services import main_only
+from shop_bot.services import admin_journal, main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.pagination import paginate
@@ -157,6 +157,8 @@ async def _toggle(ctx: Ctx, promo: PromoCode, _data: AdmCb) -> Rendered:
     if not promo.active:
         main_only.require_discount(ctx.config, ctx.user_id, promo.percent)
     promo.active = not promo.active
+    states = ("выключен", "включён") if promo.active else ("включён", "выключен")
+    admin_journal.note(ctx.uow, ctx.user_id, "promo_edit", promo.code, *states)
     return await card_panel(ctx, promo)
 
 
@@ -165,7 +167,9 @@ async def _who(ctx: Ctx, promo: PromoCode, data: AdmCb) -> Rendered:
 
 
 async def _delete(ctx: Ctx, promo: PromoCode, _data: AdmCb) -> Rendered:
+    terms = f"{promo.code}, {promo.percent}%"
     await ctx.uow.promos.remove(promo)
+    admin_journal.note(ctx.uow, ctx.user_id, "promo_delete", terms)
     return await main_panel(ctx)
 
 

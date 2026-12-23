@@ -18,6 +18,19 @@ TRY = mark("🎟 Попытка")
 TRIES = mark("🎟 Попытки ×{count}")
 DISCOUNT = mark("Скидка {percent}%")
 COUPON = mark("Купон {percent}%")
+COUPON_WORD = "купон"
+
+
+def videos_word(n: int, tries: int = 0, discount: int = 0, coupon: bool = False) -> str:
+    """The prize as the admin reads it: «3 видео», «🎟 попытка», «🎟 попыток: 3», «скидка 25%»,
+    «купон 25%» or «пусто»."""
+    if n > 0:
+        return f"{n} видео"
+    if discount > 0:
+        return f"{COUPON_WORD if coupon else 'скидка'} {discount}%"
+    if tries > 1:
+        return f"🎟 попыток: {tries}"
+    return "🎟 попытка" if tries > 0 else "пусто"
 
 
 def prize_name(videos: int, tries: int = 0, discount: int = 0, coupon: bool = False) -> str:

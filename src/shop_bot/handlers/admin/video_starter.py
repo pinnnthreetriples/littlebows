@@ -27,6 +27,7 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.video_starter import COUNT, ENABLED
+from shop_bot.services import admin_journal
 from shop_bot.services.errors import Notice
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.video_starter_scan import ready_videos
@@ -93,11 +94,17 @@ async def starter_section(ctx: Ctx, data: AdmCb) -> Rendered:
         return await SCREENS[action](ctx, data)
     if action in ACTIONS:
         note = await ACTIONS[action](ctx, data)
+        if action in ORDER_ACTIONS:  # the others are settings: they tell of themselves
+            note_order(ctx)
         await ctx.uow.commit()
         if action in ORDER_ACTIONS:
             return await orders_screen(ctx, data, note)
         return await card(ctx, note)
     return await card(ctx)
+
+
+def note_order(ctx: Ctx) -> None:
+    admin_journal.note(ctx.uow, ctx.uow.actor, "starter", "изменён порядок видео")
 
 
 async def counts_screen(ctx: Ctx, _data: AdmCb) -> Rendered:
@@ -157,6 +164,7 @@ async def append_video(ctx: Ctx, item_id: int) -> None:
             raise Notice("Видео недоступно. Обновите список.")
         if item_id not in {v.id for v in links}:
             await ctx.uow.video_starter.set_sequence([*links, found[0]])
+            note_order(ctx)
 
 
 async def change_count(ctx: Ctx, count: int) -> None:
@@ -252,6 +260,8 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     action = str(payload["action"])
     if action == "import":
         added = await import_videos(ctx, message)
+        if added:
+            admin_journal.note(ctx.uow, ctx.user_id, "archive", f"добавлено видео: {added}")
         await ctx.uow.commit()
         await show(
             message,
@@ -266,6 +276,8 @@ async def on_value(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     if handler is None:
         raise Notice("Откройте «Видео › Новичкам» заново.")
     await handler(ctx, await read_input(ctx, message, action))
+    if action == "order":
+        note_order(ctx)
     await ctx.uow.commit()
     await finish_input(ctx)
     await show(message, await card(ctx, "✅ Сохранено."), ctx)
