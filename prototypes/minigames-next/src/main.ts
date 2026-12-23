@@ -119,7 +119,7 @@ async function main(): Promise<void> {
     void untilIdle().then(startReports);
     // (the home itself: a resting window of «Сапёр» over it is a rest too, and the room built under it stopped its picture for 0.6 s
     // on a slow phone, 2026-12-22)
-    // (behind the turbo: the first press needs it, scenes/home.ts `turboCame`)
+    // (behind the turbo: the first press needs it, scenes/homeTurbo.ts `turboCame`)
     void fetchTurbo().catch(() => undefined).then(() => untilIdle(() => activeScene()?.id === "home" && !navBusy())).then(() => {
       for (const s of later) void s.fetch().catch(() => undefined);
       // and the pieces the home opens, with what they are made of
