@@ -32,7 +32,6 @@ SETTING = "stars_bot_token"
 PREVIOUS = "stars_bot_previous"  # JSON: the replaced bots still listening, with their end time
 POOL = "stars_bot_pool"  # JSON: the spare bots that take over in turn (services/stars_pool.py)
 SINCE = "stars_bot_since"  # when the current bot began taking stars: its count starts there
-SECRET_KEYS = (SETTING, PREVIOUS, POOL)
 # Added to the last invoice's end: a payment started in its last minute still reaches the old bot.
 HANDOVER = timedelta(minutes=10)
 

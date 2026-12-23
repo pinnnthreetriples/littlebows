@@ -9,13 +9,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.admin_actions import TARGET_MAX, VALUE_MAX, AdminAction
 from shop_bot.repos.settings import DEFAULTS
+from shop_bot.repos.settings_list import SECRETS
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_journal
 from shop_bot.services.admin_journal_words import ACTIONS, SETTINGS, SILENT
 from shop_bot.services.entities import utf16_len
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.mailru_cloud import LOGIN_KEY, PASSWORD_KEY
-from shop_bot.services.stars_bot import SECRET_KEYS
+from shop_bot.services.mailru_cloud import LOGIN_KEY
 from tests.journal_rows import journal
 
 OWNER = 42
@@ -75,11 +75,11 @@ async def test_the_same_value_saved_again_is_no_news(sessionmaker: async_session
     assert await journal(sessionmaker) == []
 
 
-@pytest.mark.parametrize("key", [*SECRET_KEYS, LOGIN_KEY, PASSWORD_KEY])
+@pytest.mark.parametrize("key", [*SECRETS, LOGIN_KEY])
 async def test_no_secret_setting_gets_into_the_journal(
     sessionmaker: async_sessionmaker, key: str
 ) -> None:
-    old, new = "old-hidden-value@x", "new-hidden-value@x"
+    old, new = '"old-hidden-value@x"', '"new-hidden-value@x"'  # JSON too: some of them are
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.settings.set(key, old)
@@ -93,7 +93,7 @@ async def test_no_secret_setting_gets_into_the_journal(
 
 
 def test_every_secret_setting_is_hidden() -> None:
-    for key in (*SECRET_KEYS, LOGIN_KEY, PASSWORD_KEY):
+    for key in (*SECRETS, LOGIN_KEY):
         assert SETTINGS.get(key, ("", None))[1] is None, key
 
 
