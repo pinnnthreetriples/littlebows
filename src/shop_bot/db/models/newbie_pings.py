@@ -2,7 +2,7 @@
 written before it goes out, so nobody gets the same message twice, even across a restart.
 
 status: "sending" (row written, message on its way), "done" (sent), "failed" (the messenger
-refused: blocked bot), "retry" (Telegram asked to wait: sent on a later tick if still due),
+refused: blocked bot; or the bot broke on it), "retry" (Telegram asked to wait: sent on a later tick if still due),
 "skipped" (it would have given the discount, but the person had one; or no longer due).
 
 `message_id`: the message as sent, until it is deleted (services/ping_cleanup.py): then `GONE`;

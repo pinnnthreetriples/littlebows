@@ -128,7 +128,8 @@ class PackCard extends Container {
 }
 
 
-export async function openShop(): Promise<void> {
+/** `ways`: the owner's list of screens opens it on the choice of how to pay. */
+export async function openShop(ways = false): Promise<void> {
   const list: Pack[] = packs();
   const ms = methods();
   const s = await Sheet.open({ title: tk("shop.title"), tone: "legend", home: true });
@@ -183,11 +184,11 @@ export async function openShop(): Promise<void> {
     }
   };
 
-  const slot = y;
+  const slot = y, tap = payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void run(m));
   if (wantStars || wantCrypto) {
     // one button; with both ways on it opens the pay window (payChoice.ts). No price tag under it (owner 2026-12-16: «125 звёзд
     // убери»): the chosen pack's card says its price
-    cta = new LampButton(tk("sheets.starsBtn"), s.ctaW(SH.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void run(m)) });
+    cta = new LampButton(tk("sheets.starsBtn"), s.ctaW(SH.cta.w), { onTap: tap });
     const top = y + SH.cta.top;
     cta.position.set(cx, top + cta.h / 2);
     s.content.addChild(cta);
@@ -212,5 +213,6 @@ export async function openShop(): Promise<void> {
     cta?.update(t);
   });
   s.present(y + B);
+  if (ways) tap();
   return s.done;
 }

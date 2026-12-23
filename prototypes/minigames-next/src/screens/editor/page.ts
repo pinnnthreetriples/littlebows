@@ -14,6 +14,8 @@ export interface Host {
   moved(): boolean;
   /** the tab's height or its unsaved changes changed */
   changed(): void;
+  /** the owner is about to be taken off the editor: false when he stays with what is not saved */
+  mayLeave(): Promise<boolean>;
   /** brings the piece at `y`, `h` tall (the tab's own px) into view */
   show(y: number, h: number): void;
 }

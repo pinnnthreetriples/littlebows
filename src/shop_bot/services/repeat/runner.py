@@ -72,10 +72,18 @@ async def start_due(uow: Uow, bot: Bot, maker: async_sessionmaker, config: Setti
             uow, bot, config, f"🔁 Рассылка «{title}» дошла до даты окончания и выключилась."
         )
     started = 0
-    for slot in await uow.repeat.due_slots(now):
-        broadcast = await uow.repeat.get(slot.broadcast_id)
-        if broadcast is not None and await _claim(uow, bot, maker, config, broadcast, slot):
-            started += 1
+    # Ids, not rows: a rollback expires every loaded row.
+    for slot_id in [slot.id for slot in await uow.repeat.due_slots(now)]:
+        try:
+            slot = await uow.repeat.slot(slot_id)
+            if slot is None or slot.next_run_at is None or slot.next_run_at > now:
+                continue  # read again, and somebody has sent or stopped it meanwhile
+            broadcast = await uow.repeat.get(slot.broadcast_id)
+            if broadcast is not None and await _claim(uow, bot, maker, config, broadcast, slot):
+                started += 1
+        except Exception:  # one broken broadcast never stops the others
+            logger.exception("Repeating broadcast slot %s failed", slot_id)
+            await uow.rollback()
     return started
 
 

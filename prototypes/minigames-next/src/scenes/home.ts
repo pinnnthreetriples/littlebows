@@ -21,7 +21,7 @@ import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
-import { iconOf, prizeOf } from "../design/catalog";
+import { iconOf, prizeOf, samePrize } from "../design/catalog";
 import { edgeFade, halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
 import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
@@ -36,14 +36,13 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, sapperOpen, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
 import { reloadOnce } from "../services/reload";
-import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
@@ -73,6 +72,7 @@ import type { Spot } from "../ui/intro/lit";
 import { withdrawLook } from "../design/parts/withdraw";
 import { introWanted, markIntroDone } from "../services/intro";
 import { skipWhenClear } from "../ui/pixi/clear";
+import { stage, type Staged } from "./stage";
 
 type Mode = "home" | "game";
 
@@ -130,7 +130,7 @@ export function homeScene(): Scene {
 
 /** the room is found with the first key (written as it always was: once the wallet has one, or the room is known) */
 function markFound(): void {
-  if (getWallet().keys <= 0 && !roomKnown()) return;
+  if (pretending() || (getWallet().keys <= 0 && !roomKnown())) return;
   try {
     localStorage.setItem("lbRoom.found", "1");
   } catch {
@@ -369,6 +369,7 @@ class Home implements Scene {
     });
     this.stopPractice = onPractice(() => {
       this.wheel.pick = -1;
+      this.introTried = false; // another player may look at the home now: a newcomer has the lesson
       this.layoutAll(layout());
       this.night?.syncKeys();
     });
@@ -396,6 +397,16 @@ class Home implements Scene {
     if (dev("slide") === "night") this.dueNight();
     else gsap.delayedCall(H.timing.nightAfter, () => this.dueNight());
     this.syncNumbers(false);
+    stage.home = {
+      free: () => !this.taken() && !navBusy(),
+      win: (p) => this.stagedWin(p),
+      deck: (p) => this.resumeDeck(p),
+      play: () => this.enterGame(),
+      lesson: () => ((this.introTried = false), this.maybeIntro()),
+      door: async () => void (await this.maybeNight(true))?.goTo(1),
+      gifts: () => void (this.scroll.y = this.scroll.max),
+      land: this.gifts,
+    };
   }
 
   // ------------------------------------------------------------------ top bar
@@ -728,7 +739,7 @@ class Home implements Scene {
     wallet.x = colW - H.starsChip.w;
     // ticker
     let y = top + H.starsChip.h + H.comp.gap;
-    const practice = inPractice();
+    const practice = spinsForNothing(); // a made-up player sees his own page: the crown at the edge says whose it is
     this.tick.visible = (this.tickOn || practice) && !compact && !land;
     if (this.tick.visible) {
       this.tickRun.visible = !practice;
@@ -1037,7 +1048,7 @@ class Home implements Scene {
     const none = !w.free && nx === "none";
     this.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
     // the owner's practice spins for nothing: «БЕСПЛАТНО»
-    const tag = w.free || inPractice() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
+    const tag = w.free || spinsForNothing() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
     if (this.badgeTagText.text !== tag) {
       this.badgeTagText.text = tag;
       this.layoutTag();
@@ -1169,7 +1180,7 @@ class Home implements Scene {
   /** another scene stands over the home; its numbers wait */
   private covered = false;
   private stale = false;
-  enter(): void {
+  enter(params?: unknown): void {
     this.covered = false;
     if (this.stale) {
       this.stale = false;
@@ -1189,6 +1200,13 @@ class Home implements Scene {
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
     if (!this.entered) this.entrance();
     this.entered = true;
+    if ((params as Staged | undefined)?.staged) {
+      // the day's wheel from the top, and nothing opens by itself
+      this.introTried = this.visited = true;
+      this.scroll.y = this.scroll.v = 0;
+      this.night?.jump(0);
+      return;
+    }
     // the last day of the withdrawal window: after the tutorial, a deck or the three chests, never over a spin
     void this.maybeIntro().then(() => this.askWithdraw());
     const gift = streakGift();
@@ -1198,17 +1216,19 @@ class Home implements Scene {
       this.askGift();
     }
     this.stops.push(() => this.askCall?.kill(), () => this.giftCall?.kill());
-    const show = dev("show");
-    if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
-    // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
-    const streak = dev("streak");
-    if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
-    // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
-    // (?auto=room: through the door into the secret room, which spins by itself the same way)
-    const auto = dev("auto");
-    const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
-    if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
-    else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
+    if (DEMO) {
+      const show = dev("show");
+      if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
+      // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
+      const streak = dev("streak");
+      if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
+      // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
+      // (?auto=room: through the door into the secret room, which spins by itself the same way)
+      const auto = dev("auto");
+      const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
+      if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
+      else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
+    }
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
     const held = takeHeld();
     if (held) {
@@ -1232,8 +1252,8 @@ class Home implements Scene {
     document.addEventListener("visibilitychange", back);
     const idle = setInterval(back, 45_000);
     this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back), () => clearInterval(idle));
-    // the checks open the last video prize's chest again (memory over several chests in a row)
-    probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
+    // the demo's checks open the last video prize's chest again (memory over several chests in a row)
+    if (DEMO) probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
     probeHook("homeEntrance", () => ({ wheel: this.wheelHolder.scale.x, aura: this.bd.aura }));
     probeHook("spinShow", () => this.spinShow());
@@ -1776,10 +1796,32 @@ class Home implements Scene {
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
-    if (act === "again" || (dev("auto") !== null && dev("auto") !== "room")) {
+    if (act === "again" || (DEMO && dev("auto") !== null && dev("auto") !== "room")) {
       if (this.busy) this.againNext = true;
       else void this.spin();
     }
+  }
+
+  /** The owner's list of screens: the wheel stands on the prize (or on its first sector, when it has no such prize) and its window opens. */
+  private async stagedWin(prize: Prize): Promise<void> {
+    await this.enterGame();
+    if (this.busy || this.mode !== "game") return;
+    this.busy = true;
+    // the wallet and the arrow are away, as after a spin
+    gsap.to([this.hud, this.gameBack], { alpha: 0, ...playLook.hud });
+    this.gameBack.eventMode = "none";
+    try {
+      const index = Math.max(0, getSectors().findIndex((s) => samePrize(s.prize, prize)));
+      this.wheel.S.theta = index * this.wheel.g.step;
+      await this.showWin(index, { index, prize, play: null, paid: false, wallet: getWallet() });
+    } finally {
+      gsap.to([this.hud, this.gameBack], { alpha: 1, ...playLook.hud });
+      this.gameBack.eventMode = "static";
+      this.busy = false;
+    }
+    if (!this.againNext) return;
+    this.againNext = false;
+    void this.spin();
   }
 
   // ------------------------------------------------------------------ the secret room: the second slide

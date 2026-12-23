@@ -1,7 +1,7 @@
 """A paid invoice: the goods are given exactly once, then the buyer is told.
 
-Money first: the invoice moves to "paid" with one conditional UPDATE (services/checkout.py's
-providers call `mark_paid`), so a payment is never lost. `deliver` then moves it to "delivered"
+Money first: the invoice moves to "paid" with one conditional UPDATE (`mark_paid`; checkout.py
+creates a free one already paid), so a payment is never lost. `deliver` then moves it to "delivered"
 with another one in the same transaction that gives the goods: a second caller - the poller, the
 stars job, a double tap on «Проверить оплату», another process - finds nothing to claim, and a
 crash in between rolls both back so the next try starts again. The buyer's message is sent after
@@ -48,10 +48,18 @@ async def mark_paid(uow: Uow, invoice_id: int, charge_id: str | None = None) -> 
         return False
     invoice = await uow.invoices.get(invoice_id)
     if invoice is not None:
-        if invoice.kind == "video":
-            await uow.video_starter.freeze(invoice.user_id)
-        await consume(uow, invoice, utc_now())  # the promo code is used by a paid purchase only
+        await payment_effects(uow, invoice)  # money that came is honoured, even past a code's limit
     return True
+
+
+async def payment_effects(uow: Uow, invoice: Invoice) -> bool:
+    """What must happen at the moment an invoice is paid, whatever paid it: the beginner's set is
+    fixed as the owner offers it now, and the promo code is used. False when the code ran out
+    meanwhile. A failure is raised, so the payment is rolled back with it and tried again. The
+    caller commits."""
+    if invoice.kind == "video":
+        await uow.video_starter.freeze(invoice.user_id)
+    return await consume(uow, invoice, utc_now())
 
 
 async def deliver(uow: Uow, invoice_id: int) -> Invoice | None:
