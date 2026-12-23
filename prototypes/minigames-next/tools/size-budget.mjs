@@ -10,9 +10,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// KiB, as the bot sends them (brotli). Measured 2026-12-20 on main 27fe0246: main 238.9, js 282.9, pictures 2318.0.
+// KiB, as the bot sends them (brotli). Measured 2026-12-20 on main 27fe0246: main 238.9, js 282.9; the pictures 2026-12-23, once the
+// turbo's left the start (a bundle of their own): 2059.5.
 // Margin: about 3 % for the scripts (one small feature), about 2 % for the pictures (one more picture is a decision).
-export const BUDGET = { main: 246, js: 291, pictures: 2365 };
+export const BUDGET = { main: 246, js: 291, pictures: 2100 };
 /** the bundles main.ts loads before the home (acquire before `root("home")`) */
 export const START_BUNDLES = ["core", "wheel", "home"];
 

@@ -2,7 +2,7 @@
 // the tries (the price of one in cents, the reminder and its hour, the gifts for days in a row) and the hidden limits of the free
 // game. Every setting saves itself; a refusal of the server stands under its group.
 import {
-  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, wording,
+  admin, CAP_MAX, CENTS_MAX, GAMES_PATH, HOUR_MAX, SETTINGS_PATH, setsPrices, wording,
   type EditorState, type GameInfo, type Settings,
 } from "../../services/admin";
 import { notice } from "../../ui/notice";
@@ -50,10 +50,15 @@ export function buildSettings(state: EditorState, width: number, host: Host): Ta
     }, { err: said("games") });
 
     page.group(col, tk("editor.setTries"), (c, rw) => {
-      page.number(c, rw, {
-        id: "cents", title: tk("editor.cents"), sheet: tk("editor.centsShort"), hint: tk("editor.hintCents"), value: now.tries.price_cents, min: 1, max: CENTS_MAX,
-        note: dollars(now.tries.price_cents), mid: true, set: (n) => patch("tries", { price_cents: n }),
-      });
+      if (setsPrices(state)) {
+        page.number(c, rw, {
+          id: "cents", title: tk("editor.cents"), sheet: tk("editor.centsShort"), hint: tk("editor.hintCents"), value: now.tries.price_cents, min: 1, max: CENTS_MAX,
+          note: dollars(now.tries.price_cents), mid: true, set: (n) => patch("tries", { price_cents: n }),
+        });
+      } else {
+        c.put(infoRow(rw, tk("editor.cents"), String(now.tries.price_cents)));
+        c.put(noteBlock(rw, tk("editor.pricesMain")));
+      }
       page.toggle(c, rw, { id: "reminder", title: tk("editor.setReminder"), hint: tk("editor.hintReminder"), value: now.reminder_enabled, set: (on) => patch("tries", { reminder_enabled: on }) });
       page.number(c, rw, {
         id: "hour", title: tk("editor.hour"), sheet: tk("editor.hourShort"), hint: tk("editor.hintHour"), value: now.reminder_hour, min: 0, max: HOUR_MAX,

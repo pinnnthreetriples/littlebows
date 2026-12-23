@@ -301,7 +301,7 @@ export async function backHome(page: Page, timeout = 30_000): Promise<void> {
   }), { timeout, intervals: [250], message: "back to the home, one back at a time" }).toBe(true);
 }
 
-/** Waits for the home: html.ready, then the texts stop moving. */
+/** Waits for the home: html.ready, all its parts on the stage, then the texts stop moving. */
 export async function home(page: Page): Promise<void> {
   await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
   // the home's parts come in once the loading screen is off the page
@@ -309,6 +309,13 @@ export async function home(page: Page): Promise<void> {
   // its first texts are there: a home whose parts have not come in yet has none, and «no texts, nothing moves» would
   // pass for a home that holds still (CI 2026-12-21: the tiles were looked for on the bare background)
   await expect.poll(async () => (await texts(page)).length, { timeout: 15_000, message: "the home's texts are on the stage" }).toBeGreaterThan(0);
+  // and so are the others: the counters come first and the wheel, the tiles and the cards after them, and on a slow machine
+  // the counters alone held still long enough for `settle` (CI 2026-12-23: «0 ПОПЫТОК» was looked for before the wheel).
+  // The light behind the wheel comes last but for the cards, which are on their way by then; another scene has no such hook
+  await expect.poll(() => page.evaluate(() => {
+    const p = (window as unknown as { __probe: { hook(n: string): { aura: number } | undefined } }).__probe;
+    return p.hook("homeEntrance")?.aura ?? 1;
+  }), { timeout: 30_000, message: "the home's parts have come in" }).toBe(1);
   await settle(page);
 }
 
