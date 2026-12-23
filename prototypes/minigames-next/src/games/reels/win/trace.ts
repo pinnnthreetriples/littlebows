@@ -1,5 +1,6 @@
 // What a symbol leaves behind when it has become a prize and flown away: for a moment its own shape hangs in the empty place as star dust,
 // a faint light of its picture under it, and rises apart. Made once, a function of the time since it went.
+// It is laid over the dark cell, not added to it: added light among the symbols would cost two more draw calls.
 import { Container, type Sprite } from "pixi.js";
 import { tex } from "../../../core/assets";
 import type { ArtName } from "../../../design/art";
@@ -23,11 +24,9 @@ export class Trace extends Container {
   constructor() {
     super({ label: "winTrace" });
     this.ghost.tint = T.ghost.tint;
-    this.ghost.blendMode = "add";
     this.addChild(this.ghost);
     for (let i = 0; i < MOST; i++) {
       const s = middle(tex(i % T.dust.starEvery ? T.dust.art : T.dust.star));
-      s.blendMode = "add";
       s.tint = T.dust.tints[i % T.dust.tints.length];
       this.dust.push(s);
       this.addChild(s);
