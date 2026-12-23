@@ -262,6 +262,13 @@ describe("the withdrawal", () => {
     expect(game.getWithdraw()).toMatchObject({ state: "none", ask: false });
   });
 
+  it("stars won meanwhile stay his", async () => {
+    await start({ withdraw: ready });
+    server.answers["/api/withdraw"] = [{ body: { amount: 70, stars_balance: 45, withdraw: WITHDRAW } }];
+    await game.withdraw();
+    expect(accounts()).toEqual([30, 15, 45]);
+  });
+
   it("without an answer is asked again as it was: one withdrawal", async () => {
     await start({ withdraw: ready });
     server.answers["/api/withdraw"] = [{ status: 500 }, { body: { amount: 70, stars_balance: 30, withdraw: WITHDRAW } }];
@@ -351,6 +358,21 @@ describe("a deck", () => {
     expect(game.takeHeld()).toMatchObject({ play: { play_id: 7 }, prize: { kind: "video", n: 2 } });
     expect(game.last()?.play_id, "choose() answers for it").toBe(7);
     expect(game.takeHeld()).toBeNull();
+  });
+});
+
+describe("a play", () => {
+  it("is asked one at a time: a second one meanwhile is refused and not sent", async () => {
+    let free!: () => void;
+    server.answers["/api/play"] = [{ body: playBody(), wait: new Promise<void>((r) => (free = r)) }];
+    const told: boolean[] = [];
+    game.onWallet(() => told.push(game.unsettled()));
+    const first = game.spin();
+    expect(game.unsettled()).toBe(true);
+    await expect(game.spin()).rejects.toMatchObject({ code: "busy" });
+    free();
+    await first;
+    expect([bodies("/api/play").length, told, game.unsettled()], "not over while the screens are told").toEqual([1, [true], false]);
   });
 });
 

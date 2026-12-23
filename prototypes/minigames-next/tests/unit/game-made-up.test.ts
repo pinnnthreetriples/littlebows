@@ -1,11 +1,17 @@
 // What the page makes up by itself (services/game.ts): the demo, the owner's practice and the made-up player he puts on. None of it
 // may ask the server to change anything, and the owner's own numbers come back as they were.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bodies, changing, fresh, open, playBody, server, store, WITHDRAW, type Game } from "./game-server";
 
 const VIDEO = { kind: "video", n: 1 } as never, SALE = { kind: "discount", n: 20 } as never;
 let game: Game;
-beforeEach(fresh);
+/** what the events were told: true, nothing of the owner's looking around is a player's */
+const muted = vi.hoisted(() => [] as boolean[]);
+vi.mock("../../src/services/events", async (real) => ({ ...(await real<object>()), muteEvents: (on: boolean) => void muted.push(on) }));
+beforeEach(() => {
+  fresh();
+  muted.length = 0;
+});
 const numbers = () => {
   const { tries, keys, play, out, stars, free } = game.getWallet();
   return { tries, keys, play, out, stars, free, spent: game.giftsSpent(), withdraw: game.getWithdraw().state };
@@ -66,6 +72,7 @@ describe("the demo", () => {
     expect(game.giftOf("super")?.state).toBe("ready");
     expect(await game.roomSpin()).toMatchObject({ index: 1, res: null });
     expect(await refused(game.roomSpin())).toBe("no_keys");
+    expect([game.chestsOf(null, VIDEO), game.chestsOf(null, SALE)]).toMatchObject([{ count: 3, price: 120 }, null]);
     expect(await game.chooseChests("all", null)).toMatchObject({ outcome: "all", stars_balance: 585 });
     expect(await game.chooseChests("sell", null)).toMatchObject({ outcome: "sell", keys: 1 });
     expect(game.saleOf(null, SALE)).toMatchObject({ percent: 20, price: 80, unit: 64, state: "held" });
@@ -79,7 +86,10 @@ describe("the demo", () => {
     expect(await game.withdraw()).toBe(500);
     expect(numbers()).toMatchObject({ play: 100, out: 0, stars: 100, withdraw: "none" });
     expect((await game.history()).items[0]).toMatchObject({ kind: "withdraw", amount: -500 });
+    let told = 0;
+    game.onWallet(() => told++);
     expect(await game.takeGift("super")).toMatchObject({ state: "taken" });
+    expect(told, "the screens hear of the gift").toBe(1);
   });
 
   it("refuses for want of stars and as the address says", async () => {
@@ -151,6 +161,41 @@ describe("the owner's practice", () => {
     server.answers["/api/play/sale"] = [{ body: { ...sale, state: "rest", chest: 1, bought: 1, stars_balance: 11 } }];
     await game.chooseSale("one", 1);
     expect([bodies("/api/play/sale").length, numbers().stars]).toEqual([1, 11]);
+  });
+
+  it("a made-up sale is answered on the page even after a real play", async () => {
+    await owner();
+    await game.setPractice(false);
+    server.answers["/api/play"] = [{ body: playBody() }];
+    await game.spin();
+    await game.setPractice(true);
+    server.sent.length = 0;
+    game.saleOf(null, SALE);
+    expect(await game.chooseSale("one", 1)).toMatchObject({ state: "rest", taken: [1] });
+    expect(changing()).toEqual([]);
+  });
+
+  it("its deck and its last play go with it", async () => {
+    await owner();
+    const won = { index: 0, prize: VIDEO, play: null, paid: false, wallet: game.getWallet() };
+    game.keepHeld(won);
+    expect(game.takeHeld()).toMatchObject({ prize: { n: 1 } });
+    expect(game.last()).not.toBeNull();
+    game.keepHeld(won);
+    await game.setPractice(false);
+    expect([game.last(), game.takeHeld()]).toEqual([null, null]);
+  });
+
+  it("none of it is told as a player's, until it is over", async () => {
+    await owner();
+    expect(muted.at(-1)).toBe(true);
+    await game.setPractice(false);
+    expect(muted.at(-1)).toBe(false);
+    await game.setPractice(true);
+    expect(muted.at(-1)).toBe(true);
+    server.state = {};
+    await game.refresh();
+    expect(muted.at(-1), "the server no longer calls him the owner").toBe(false);
   });
 
   it("shows real pieces and prices, and the sector he picked", async () => {
@@ -228,6 +273,16 @@ describe("a made-up player", () => {
     expect([numbers(), told.at(-1), changing()]).toEqual([own, false, []]);
   });
 
+  it("has nothing of the owner's real game: his gift, his deck, his last play", async () => {
+    await owner();
+    const held = playBody({ videos: 2, held: true, cards: [{ id: 1, name: "a" }], streak_days: 3, streak_gift: { kind: "stars", amount: 5 } });
+    server.answers["/api/play"] = [{ body: held }];
+    game.keepHeld(await game.spin());
+    expect([game.streakGift()?.n, game.last()?.play_id]).toEqual([5, 7]);
+    await game.setPretend({ play: 500 });
+    expect([game.streakGift(), game.last(), game.takeHeld()]).toEqual([null, null, null]);
+  });
+
   it("opens the room's window as the server would: with a key, once", async () => {
     await owner();
     await game.setPretend({ keys: 0 });
@@ -253,6 +308,9 @@ describe("the start", () => {
     server.state = { keys: 0, won_total: 0 };
     game = await open();
     expect(game.isNewcomer()).toBe(true);
+    server.answers["/api/play"] = [{ body: playBody({ stars_balance: 75, keys: 0 }) }];
+    await game.spin();
+    expect(game.isNewcomer(), "after his first play").toBe(false);
     server.answers["/api/wallet/history"] = [{ body: { items: [{ id: 1 }], next: null } }];
     expect((await open()).isNewcomer()).toBe(false);
     server.answers["/api/plays/last"] = [{ body: playBody() }];
