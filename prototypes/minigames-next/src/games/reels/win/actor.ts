@@ -5,15 +5,16 @@ import { Container, Sprite, Texture, Rectangle } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { ONE, reelsLook, type Sym } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
-import { bell, clamp01, hump, lerp, outBack, outCubic, smooth } from "../../../fx/curves";
+import { bell, clamp01, hump, lerp, mixTint, outBack, outCubic, smooth } from "../../../fx/curves";
 import { Bird } from "../bird";
 import { middle, part, spr } from "../parts";
+import { theme } from "../theme";
 import type { Cell } from "../reel";
 import { Pose } from "./pose";
 import { Ring, shock } from "./ring";
 import { Gleam, Sheet } from "./sheet";
 
-const V = winLook, J = V.jump, H = V.halo, A = V.acts, G = V.gleam, P = V.prize, N = V.colors, SIZE = reelsLook.size;
+const V = winLook, J = V.jump, H = V.halo, A = V.acts, G = V.gleam, P = V.prize, N = V.colors, SIZE = reelsLook.size, NIGHT = mixTint(theme.dim, V.dusk.veil, V.dusk.a);
 /** the picture that is bent: two of them come in parts */
 const face = (id: Sym): ArtName => (id === "horse" ? "rl_w_horse" : id === "masks" ? "rl_w_masks" : `rl_s_${id}`) as ArtName;
 
@@ -25,7 +26,7 @@ function poleFoot(): Texture {
   return (foot = new Texture({ source: t.source, frame: new Rectangle(f.x, f.y + f.height * u, f.width, f.height * (1 - u)), orig: new Rectangle(0, 0, w, h * (1 - u)) }));
 }
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void }
 
 export class Actor {
@@ -70,6 +71,13 @@ export class Actor {
   private off = -1;
   private readonly stood = { x: 0, y: 0, fit: 1, kx: 1, ky: 1 };
   private gave: number = J.giveS;
+  /** its line is shown; how much of it is seen; when (by `t`) its own dance began anew */
+  private shown = true;
+  private ringed = true;
+  /** it has stood there before: it comes back out of the light, not out of the dark */
+  private fresh = false;
+  private seen = 1;
+  private since = 0;
   private dx = 0;
   private dy = 0;
   constructor(private readonly h: ActorHost) {
@@ -104,11 +112,17 @@ export class Actor {
     this.order = o.order;
     this.dx = o.dx;
     this.dy = o.dy;
+    this.ringed = o.hoop;
     this.on = true;
     this.up = this.turned = this.handed = false;
     this.beats = -1;
     this.off = -1;
     this.gave = J.giveS;
+    this.shown = true;
+    this.fresh = false;
+    this.seen = 1;
+    this.since = 0;
+    this.body.tint = N.white;
     this.sheet.texture = this.gleam.texture = part(face(id));
     this.sheet.visible = id !== "bird";
     this.bird.visible = id === "bird";
@@ -164,6 +178,20 @@ export class Actor {
     this.all = this.t + s;
     this.at += this.all - was;
   }
+  /** it stands in its frame as if it had been struck long ago: only its light comes up */
+  stand(): void {
+    this.t = V.recall.past;
+    this.all = this.t + V.recall.still;
+    this.seen = 0;
+    this.fresh = true;
+  }
+  /** While the lines are shown one by one: is one of its own shown? If not it lies in the dark like those that have not won. `lag`: s until its dance begins anew, none: it goes on. */
+  show(on: boolean, lag = -1): void {
+    this.shown = on;
+    if (lag < 0) return;
+    this.since = this.t + lag;
+    this.beats = -1;
+  }
   /** a star has left it */
   give(): void {
     this.gave = 0;
@@ -188,17 +216,22 @@ export class Actor {
     if (!this.up) this.rise();
     if (this.off >= 0) this.off += dt / V.beat.offS;
     if (this.off >= 1) return this.stop();
-    const gone = Math.max(0, this.off), stay = 1 - gone, life = t - this.all - this.order * winLook.prize.lag, live = this.at < Infinity ? 0 : smooth(0, J.liveS, life) * stay;
+    if (this.seen !== +this.shown) {
+      this.seen = clamp01(this.seen + (this.shown ? dt : -dt) / V.tour.s);
+      if (this.seen === 1) this.fresh = false;
+      this.body.tint = this.fresh ? N.white : mixTint(NIGHT, N.white, this.seen);
+    }
+    const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, life = t - Math.max(this.all + this.order * V.prize.lag, this.since), live = this.at < Infinity ? 0 : smooth(0, J.liveS, life) * lit;
     pose.set(this.id, life, live);
     this.count(life);
     this.place(t, stay, cell, dt);
-    this.light(t, stay);
-    this.ring.show(t, stay, this.few);
+    this.light(t, lit);
+    this.ring.show(t, lit, this.few);
     if (this.handed) return;
     if (this.id === "bird") this.bird.sing(Math.max(0, life), live);
     else this.sheet.bend(pose);
     if (this.id === "masks") this.pair();
-    this.shimmer(t, stay);
+    this.shimmer(t, lit);
   }
   /** the act's blow: once a beat */
   private count(life: number): void {
@@ -206,21 +239,22 @@ export class Actor {
     if (life <= 0 || this.at < Infinity || n === this.beats) return;
     const first = this.beats < 0;
     this.beats = n;
-    if (!first || a.at === 0) this.h.beat(this);
+    // nothing flies off one that is in the dark, or on its way out of it
+    if (this.seen === 1 && (!first || a.at === 0)) this.h.beat(this);
   }
   private place(t: number, stay: number, cell: Cell, dt: number): void {
     const { pose, body } = this, up = clamp01(t / J.upS), after = Math.max(0, t - J.upS), ring = Math.exp(-after * J.damp) * Math.cos(after * J.hz);
-    const all = hump((t - this.all) / J.allS) * this.power;
+    const all = hump((t - this.all) / J.allS) * this.power, lit = stay * this.seen;
     this.gave = Math.min(J.giveS, this.gave + dt);
     const u = clamp01((t - this.at) / P.s), turning = u > 0;
     let k = lerp(J.draw, J.near + (lerp(J.near, J.top, this.power) - J.near) * ring, up) + J.all * all + J.give * bell(this.gave / J.giveS);
-    k = lerp(k, 1, turning ? smooth(0, 1, u) : 1 - stay) + (turning ? P.grow * hump(u) : 0);
+    k = lerp(k, 1, turning ? smooth(0, 1, u) : 1 - lit) + (turning ? P.grow * hump(u) : 0);
     // what it has won breathes and sways, from nothing
     const won = Math.max(0, t - this.at - P.s), alive = smooth(0, P.liveS, won) * stay;
     k += alive * P.beat * Math.sin(won * P.hz);
     this.prize.rotation = alive * P.sway * Math.sin((won * P.hz) / 2);
     const gone = this.off >= 0, { stood } = this, cx = gone ? stood.x : cell.x, cy = gone ? stood.y : cell.y, fit = gone ? stood.fit : cell.fit;
-    const near = smooth(0, J.upS * 2, t) * stay, sx = lerp(gone ? stood.kx : cell.curve.x, 1, near) * k * fit, sy = lerp(gone ? stood.ky : cell.curve.y, 1, near) * k * fit;
+    const near = smooth(0, J.upS * 2, t) * lit, sx = lerp(gone ? stood.kx : cell.curve.x, 1, near) * k * fit, sy = lerp(gone ? stood.ky : cell.curve.y, 1, near) * k * fit;
     this.x = cx + pose.mx * fit + this.dx * near;
     this.y = cy + pose.my * fit - J.hop * all + this.dy * near;
     body.position.set(this.x, this.y);
@@ -243,7 +277,7 @@ export class Actor {
     const D = J.shadow, lift = (k - 1) * D.up;
     this.shadow.position.set(cx, cy + (SIZE[`rl_s_${this.id}` as ArtName]![1] * D.y + lift) * fit);
     this.shadow.scale.set(D.k * fit * wide, D.k * D.flat * fit);
-    this.shadow.alpha = D.a * stay;
+    this.shadow.alpha = D.a * lit;
   }
   /** the light behind it, the rings of the strike */
   private light(t: number, stay: number): void {
@@ -255,7 +289,7 @@ export class Actor {
     burst.scale.set(B.k * p * lerp(B.from, 1, outBack(on, 2)) * (1 + B.breath * Math.sin(t * B.hz) + B.over * (all + 1 - smooth(0, H.burst.over, t)) / 2));
     burst.alpha = B.a * stay * p;
     burst.rotation = B.turn * t + this.order;
-    this.wave(hoop, t / V.hoop.s, V.hoop.from, V.hoop.to * p, V.hoop.a * stay, this.x, this.y);
+    this.wave(hoop, this.ringed ? t / V.hoop.s : 1, V.hoop.from, V.hoop.to * p, V.hoop.a * stay, this.x, this.y);
     this.lit(stay);
   }
   private wave(s: Sprite, u: number, from: number, to: number, a: number, x: number, y: number): void {

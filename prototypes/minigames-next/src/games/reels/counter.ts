@@ -44,8 +44,6 @@ export class Counter extends Container {
   private force = 1;
   private dyed = 0;
   private readonly at = { d: 0, f: 0, whole: 0 };
-  /** nobody calls it any more: the lights at a new cell lay over its digit; it goes with its line in stage.ts */
-  onOpen: ((x: number) => void) | null = null;
   constructor() {
     super({ label: "counter" });
     this.position.set(C.x, C.y);
@@ -116,7 +114,8 @@ export class Counter extends Container {
         const s = this.slots[i];
         this.keep(i);
         digitAt(v, i, this.at);
-        s.drop = i < long(v) && s.old === this.at.d ? C.dropS : 0;
+        // into the empty counter the whole sum has flown: nothing rolls in
+        s.drop = !this.count || (i < long(v) && s.old === this.at.d) ? C.dropS : 0;
       }
     }
     this.hush();
@@ -180,7 +179,7 @@ export class Counter extends Container {
     burst.scale.set(L.burst.k * this.force * outCubic(4 * u) * (1 + u / 4));
     burst.alpha = L.burst.a * blow ** 2;
     burst.rotation = L.burst.turn * u;
-    hoop.visible = v < 1;
+    hoop.visible = v < 1 && this.force >= L.ring;
     hoop.scale.set(lerp(L.hoop.from, L.hoop.to * this.force, outCubic(v)));
     hoop.alpha = (1 - v) ** 2;
     const hotter = Math.min(1, this.warm);
@@ -197,6 +196,11 @@ export class Counter extends Container {
       this.scale.set(lerp(1, this.top, bell(Math.sqrt(clamp01(this.hit / C.punch.s))) ** 2) * (1 + K.knock.k * bell(this.knock / K.knock.s)));
     }
     this.shine(dt);
+    // the sum stands somewhere else: nothing is read here, only the two wheels turn
+    if (this.said && !this.count) {
+      this.turn += dt * C.spin * K.idle;
+      this.dirty = true;
+    }
     if (this.roll.moving) {
       this.roll.step(dt);
       this.turn += dt * C.spin;

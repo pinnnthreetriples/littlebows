@@ -47,6 +47,11 @@ export class WinShow {
   private all = 0;
   private many = 0;
   private readonly starts: number[] = [];
+  /** the lines are shown one by one: s since then (below 0: they stand together); which one is alone, -1 all; the lines each winner is on, a bit a line */
+  private touring = -1;
+  private lead = 0;
+  private alone = -1;
+  private readonly owners: number[] = [];
   private power = 1;
   /** how big the win is, 0..1; `power` is what is made of it */
   share = 1;
@@ -92,7 +97,7 @@ export class WinShow {
     const pace = lerp(B.small, 1, small) * (quick && prize === "stars" ? B.quick : 1);
     this.many = some.length;
     this.starts.length = this.live = 0;
-    const hits = new Map<Cell, number>();
+    const hits = new Map<Cell, number>(), owns = new Map<Cell, number>();
     let at = 0, last = 0;
     some.forEach((l, i) => {
       const k = pace * (i ? B.nextK : 1), beats = B.hits.map((s) => s * k), ys = this.h.reels.map((r, c) => r.row(l.path[c]).y);
@@ -101,6 +106,7 @@ export class WinShow {
       for (let c = 0; c < l.n; c++) {
         const cell = this.h.reels[c].row(l.path[c]);
         if (!hits.has(cell)) hits.set(cell, at + beats[c]);
+        owns.set(cell, (owns.get(cell) ?? 0) | (1 << i));
       }
       last = at + beats[l.n - 1];
       at = last + B.next;
@@ -109,9 +115,10 @@ export class WinShow {
     let x = 0, y = 0;
     for (const [cell, s] of hits) {
       const a = this.actors[this.live], order = this.live++;
+      this.owners[order] = owns.get(cell)!;
       x += cell.x / hits.size;
       y += cell.y / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell) });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: prize !== "stars" || small >= 1 || this.live === hits.size });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -133,12 +140,40 @@ export class WinShow {
     for (const l of this.lines) l.hurry();
     for (const a of this.actors) if (a.on) a.hurry(B.rush);
   }
-  /** The reels are back after a big win: the beam runs once more, quietly, and leaves the winners in their frames. */
+  /** The reels are back after a big win: the winners stand in their frames again, all at once and without a blow. */
   recall(): void {
     if (!this.kept) return;
     const [lines, stars, prize, size] = this.kept;
     this.begin(lines, stars, prize, size, true);
     this.hasty = this.again = this.struckAll = true;
+    for (const l of this.lines) l.stand();
+    for (const a of this.actors) if (a.on) a.stand();
+  }
+  /** Nobody spins on and there are several lines: all of them stand, then each alone, then all again. How long that takes, s; 0: there is one line. */
+  /** (`late`: s until the won stars are home: they are looked at first) */
+  tour(late: number): number {
+    const Q = V.tour;
+    if (!this.going || this.many < 2) return 0;
+    this.touring = 0;
+    this.lead = late + Q.all;
+    return this.lead + this.many * Q.each + Q.last;
+  }
+  /** any press: they stand together again */
+  together(): void {
+    if (this.touring < 0) return;
+    this.touring = -1;
+    this.single(-1);
+  }
+  /** the line `n` alone, or all of them */
+  private single(n: number): void {
+    if (n === this.alone) return;
+    this.alone = n;
+    for (let i = 0; i < this.many; i++) this.lines[i].hide(n >= 0 && i !== n);
+    if (n >= 0) this.lines[n].swell();
+    for (let i = 0, k = 0; i < this.live; i++) {
+      const mine = n < 0 || (this.owners[i] & (1 << n)) > 0;
+      this.actors[i].show(mine, mine && n >= 0 ? k++ * V.tour.lag : -1);
+    }
   }
   /** how long the sum counts, s */
   get counts(): number {
@@ -165,6 +200,7 @@ export class WinShow {
   leave(): void {
     if (!this.on) return;
     this.going = false;
+    this.touring = -1;
     for (const l of this.lines) l.fade();
     for (const a of this.actors) if (a.on) a.leave();
     this.calm();
@@ -185,6 +221,7 @@ export class WinShow {
   private rest(): void {
     for (const a of this.actors) a.stop();
     for (const l of this.lines) l.stop();
+    this.touring = this.alone = -1;
     this.forks.still();
     this.calm();
   }
@@ -277,10 +314,10 @@ export class WinShow {
       this.h.sparks.add({ art: "rl_w_petal", x: x + between(-P.size, P.size), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: P.tints[i % P.tints.length] });
   }
   private notes(x: number, y: number): void {
-    const Q = V.notes;
+    const Q = V.notes, low = Math.max(y, V.coin.ceil), most = Math.sqrt(2 * Q.g * (low - V.coin.ceil)); // not-look: under the arch, off its digits
     for (let i = 0; i < Q.n; i++)
-      this.h.coins.add({ art: "rl_star", x, y, vx: Q.vx * between(0.5, 1), vy: Q.vy * between(0.6, 1), g: Q.g, size: between(Q.size, Q.sizeMax), life: Q.life, fade: V.coin.fade, delay: i / 10 }); // not-look: they differ
-    fly(this.h.sparks, V.streak, x, y, 2, EXACT);
+      this.h.coins.add({ art: "rl_star", x, y: low, vx: Q.vx * between(0.5, 1), vy: Math.max(-most, Q.vy * between(0.6, 1)), g: Q.g, size: between(Q.size, Q.sizeMax), life: Q.life, fade: V.coin.fade, delay: i / 10 }); // not-look: they differ
+    fly(this.h.sparks, V.streak, x, low, 2, EXACT);
   }
 
   // ---- the wave through the neighbours ----
@@ -320,7 +357,12 @@ export class WinShow {
     this.t += dt;
     const { t, h, over } = this;
     if (this.going && t >= this.all && !this.struckAll) this.blow();
-    if (this.going) for (let i = 0; i < this.many - (this.again ? 0 : 1); i++) this.lines[i].dim(this.again || (!this.struckAll && t > this.starts[i + 1]));
+    if (this.touring >= 0) {
+      this.touring += dt;
+      const n = Math.floor((this.touring - this.lead) / V.tour.each);
+      this.single(n < this.many ? n : -1);
+    }
+    else if (this.going) for (let i = 0; i < this.many - (this.again ? 0 : 1); i++) this.lines[i].dim(this.again || (!this.struckAll && t > this.starts[i + 1]));
     for (let i = 0; i < this.lines.length; i++) this.lines[i].step(dt);
     for (let i = 0; i < this.actors.length; i++) this.actors[i].step(dt);
     this.forks.step(dt);

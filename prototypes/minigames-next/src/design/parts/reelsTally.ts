@@ -17,7 +17,7 @@ export const tallyLook = /* @__PURE__ */ skinned({
   dark: { tint: 0x0c0226, w: 1.75, h: 2.5, a: 0.86 }, glow: { w: 1.22, h: 1.75, a: [0.4, 0.85], pulse: 0.1, hz: 9 }, rays: { k: 1.55, a: [0.25, 0.7], turn: 0.5 },
   hoop: { /** it begins round the numbers, not across them */ from: 2.1, to: 4.2, s: 0.55, a: 0.85 },
   /** the flight: it crouches, then goes up quicker and quicker, smaller and smaller, light behind it; what is left of its size at the counter */
-  fly: { s: 0.44, crouch: 0.26, dip: 34, swell: 0.07, end: 0.3, pow: 2.1, tail: [1.5, 5.5], tailA: 0.9 },
+  fly: { s: 0.44, crouch: 0.26, dip: 34, swell: 0.07, end: 0.3, pow: 2.1, tail: [1.5, 5.5], tailA: 0.9, /** it begins under the numbers, not across them */ under: 190 },
   /** the winners' stars fall in at its two ends, never over the numbers: how far from its middle; s between two of them */
   pour: 455, every: 0.085,
 } as const, home.tally);

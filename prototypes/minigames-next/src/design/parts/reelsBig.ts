@@ -46,7 +46,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** how the reels go into the point of light: how far (a share), the whirl, when each begins (by how far it is), how the lights are drawn in */
   suck: { far: 0.94, whirl: 1.1, late: 0.3, pow: 1.6, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, /** before the last title they go out short of the sum */ short: 0.5, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
-  velvet: { lag: 0.34, inS: 0.26, outS: 0.3, leastS: 0.14, tints: [0xc49a6c, 0xcea06c, 0xe0ac70], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
+  velvet: { lag: 0.34, inS: 0.26, outS: 0.3, leastS: 0.14, tints: [0xc49a6c, 0xcea06c, 0xe0ac70], w: 760, x: -80, /** on a page wider than this its trim is seen: it ends with the board */ wide: 1250, side: -175, swell: 0.012, hz: 1.3, over: 90 },
   shade: { stops: [[0, "rgba(38,16,3,0)"], [0.35, "rgba(38,16,3,.1)"], [0.7, "rgba(28,11,2,.6)"], [1, "rgba(16,6,1,.94)"]] as Stops, size: 128, wide: 1.25, tall: 1.2, /** past the phone's width it melts into the hall: what is taken off it, from side to side */ melt: [[0, "rgba(0,0,0,1)"], [0.1, "rgba(0,0,0,0)"], [0.9, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,1)"]] as Stops },
   /** the light behind it all: a warm dark, so that the gold on it is read; rays that turn against each other,
    *  a burst at their heart, a glow that breathes; one number a step of the sum */
@@ -90,7 +90,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   },
   /** the grand frame: it opens out of the plate; the stones that glow in it; `wait`: how long after the title's blow */
   frame: {
-    wait: 0.26, from: 0.55, s: 0.5, over: 2.2, hot: 0.6, hotTint: 0xffe2a8, hotS: 0.42, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.25 },
+    wait: 0.26, from: 0.55, s: 0.5, over: 2.2, hot: 0.6, hotTint: 0xffe2a8, hotS: 0.42, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.25, /** the rows of the frame it runs over: its gold over and under the number, not the velvet behind it */ rows: [[0, 0.33], [0.73, 1]] },
     rubies: { at: [[0, 282], [-205, -170], [205, -170]], k: [1.9, 1, 1], tint: 0xffe2a8, a: 0.34, hz: 5.5, /** as the crown lands they light up one after another */ lag: 0.11, litS: 0.5, lit: 0.9 },
   },
   /** the numbers: 207x260 each; the star after them; a place that has changed hops; every hundred is a punch */
@@ -136,9 +136,10 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** a beat's handful out of both lower corners */
     beat: { x: 560, y: 120, lean: 0.3, spread: 0.24, v: 1700, vMax: 2700, size: 80, sizeMax: 140 },
   },
-  /** it gathers into a point where the sum stood */
-  gather: { /** smaller than this it is only the point */ least: 0.07, /** when the point of light begins to show (a share), how soon it is out after the stars have left */ from: 0.72, out: 0.24, /** how much sooner than the sum the title goes */ title: 1.7, /** how much of a blow's light the point is */ point: 0.72, burst: 190, turn: 0.5, back: 1.2, streaks: 14, /** they set off when so much of it has gone: the number is small already */ late: 0.6, flash: 0.35, coinPull: 9,
-    /** the point flies up into the counter: how long, quicker and quicker, how big as it leaves and as it comes, the light behind it (long, wide) */ fly: { s: 0.42, pow: 2, k: [0.55, 0.34], turn: 2.6, tail: [3.4, 1.7] } },
+  /** the title and the plate gather into a point behind the numbers */
+  gather: { /** smaller than this the plate is not seen */ least: 0.07, /** when the light behind the numbers begins to show (a share), how soon it is out after they have left it */ from: 0.72, out: 0.24, /** how much sooner than the sum the title goes */ title: 1.7, /** how much of a blow's light the point is */ point: 0.5, turn: 0.5, back: 1.2, coinPull: 9,
+    /** the numbers fly up into the counter: they crouch (a share of the time, how low, how much they swell), then go quicker and quicker; what is left of their size there; the light behind them (long, wide), how far under their middle it begins */
+    fly: { s: 0.46, crouch: 0.26, dip: 34, swell: 0.07, pow: 2.1, end: 0.3, tail: [2.6, 5.5], tailA: 0.9, under: 190 } },
   /** under this nothing is seen */
   few: 0.004,
   /** a hoop that runs out over the whole field is not drawn any more when it is as faint as this */

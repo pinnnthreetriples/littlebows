@@ -12,8 +12,9 @@ const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, N = T.nudge, V =
 export class Sheen extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
   private readonly uv: Float32Array;
-  constructor(t: Texture, private readonly w: number, private readonly lean: number = S.lean) {
-    const geometry = new MeshGeometry({ positions: new Float32Array(8), uvs: new Float32Array(8), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) }); // not-look: a quad's corners
+  /** `rows`: which rows of the picture the light runs over, shares of its height: what lies between them stays dark */
+  constructor(t: Texture, private readonly w: number, private readonly lean: number = S.lean, private readonly rows: readonly (readonly [number, number])[] = [[0, 1]]) {
+    const n = rows.length, geometry = new MeshGeometry({ positions: new Float32Array(8 * n), uvs: new Float32Array(8 * n), indices: new Uint32Array(rows.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((v) => v + 4 * i))) }); // not-look: a quad's corners
     geometry.batchMode = "batch";
     super({ geometry, texture: t, label: "sheen" });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
@@ -24,12 +25,12 @@ export class Sheen extends Mesh<MeshGeometry> {
   /** `u`: how far it has crossed the picture, 0..1 */
   lay(u: number): void {
     const { orig } = this.texture, { width: w, height: h } = orig, x = lerp(-this.w - this.lean, w, u), { pos, uv } = this;
-    for (let i = 0; i < 4; i++) {
-      const low = i > 1, right = i === 1 || i === 2, px = Math.max(0, Math.min(w, x + (low ? 0 : this.lean) + (right ? this.w : 0)));
+    for (let i = 0; i < pos.length / 2; i++) {
+      const c = i % 4, right = c === 1 || c === 2, v = this.rows[(i - c) / 4][c > 1 ? 1 : 0], px = Math.max(0, Math.min(w, x + this.lean * (1 - v) + (right ? this.w : 0)));
       pos[2 * i] = px - w / 2;
-      pos[2 * i + 1] = low ? h / 2 : -h / 2;
+      pos[2 * i + 1] = (v - 0.5) * h;
       uv[2 * i] = px / w;
-      uv[2 * i + 1] = low ? 1 : 0;
+      uv[2 * i + 1] = v;
     }
     this.geometry.getBuffer("aPosition").update();
     this.geometry.getBuffer("aUV").update();
