@@ -149,6 +149,23 @@ class WalletRepo:
             stmt = stmt.where(StarMove.id < before)
         return list(await self.session.scalars(stmt.order_by(StarMove.id.desc()).limit(limit)))
 
+    async def off_ledger(self) -> list[tuple[int, int, int]]:
+        """The players whose balance is not the sum of their moves: (user id, balance, sum)."""
+        moves = (
+            select(StarMove.user_id, func.sum(StarMove.amount).label("total"))
+            .group_by(StarMove.user_id)
+            .subquery()
+        )
+        total = func.coalesce(moves.c.total, 0)
+        stmt = (
+            select(User.id, User.game_stars, total)
+            .outerjoin(moves, moves.c.user_id == User.id)
+            .where(User.game_stars != total)
+            .order_by(User.id)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return [(user_id, stars, int(moved)) for user_id, stars, moved in rows]
+
     async def paid_total(self, user_id: int) -> int:
         """The Stars the player really paid in all: delivered invoices of any kind (stars, tries,
         videos), paid with money; won stars, promo codes and refunded payments do not count."""
