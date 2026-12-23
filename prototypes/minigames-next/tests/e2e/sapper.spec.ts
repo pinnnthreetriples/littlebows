@@ -11,7 +11,7 @@ interface Node { label?: string; visible: boolean; children: Node[]; getBounds()
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as Win).__probe.hook("sapper"));
 const tele = (page: Page) => page.evaluate(() => (window as unknown as Win).__tele.snapshot());
-/** the sapper's tile on the home is tapped and the field has arrived */
+/** the sapper's tile on the home is tapped, the field has arrived and takes taps (none while the change of scene plays) */
 async function enter(page: Page): Promise<void> {
   const at = await page.evaluate(() => {
     const find = (c: Node): Node | undefined => (c.label === "mines_sq" && c.children.length ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k), undefined));
@@ -19,7 +19,7 @@ async function enter(page: Page): Promise<void> {
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   });
   await page.mouse.click(at.x, Math.min(at.y, page.viewportSize()!.height - 8));
-  await page.waitForFunction(() => !!(window as unknown as Win).__probe.hook("sapper"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => !!(window as unknown as Win).__probe.hook("sapper") && !(window as unknown as { __probe: { busy(): boolean } }).__probe.busy(), null, { timeout: 30_000 });
   await page.waitForTimeout(1200);
 }
 const free = (page: Page) => page.waitForFunction(() => ((s) => !s!.busy || s!.win)((window as unknown as Win).__probe.hook("sapper")), null, { timeout: 60_000 });
