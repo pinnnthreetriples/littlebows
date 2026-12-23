@@ -12,6 +12,7 @@ import type { Acts } from "./acts";
 import { Roll } from "./digits";
 import { Money } from "./lettering";
 import { burst, part, spr } from "./parts";
+import { star } from "./price";
 
 const L = prizeLook.lack, H = L.head, O = L.goal, K = L.knock, [FROM, TO] = L.fill;
 const even = (u: number): number => smooth(0, 1, u);
@@ -49,9 +50,9 @@ export class Lack extends Container {
   private readonly tube = new Container({ label: "tube" });
   private readonly gold = new Gold();
   private readonly glow = spr("rl_glow");
-  private readonly head = spr("rl_star");
+  private readonly head = star(winLook.pour.star, 0, 1);
   /** the star at the tube's end: it is dull until the gold has come to it */
-  private readonly goal = spr("rl_star", O.x, 0, O.k);
+  private readonly goal = star(winLook.pour.star, O.x, O.k);
   private readonly roll = new Roll();
   private t = 0;
   /** s since the gold stopped, since the last spark */
