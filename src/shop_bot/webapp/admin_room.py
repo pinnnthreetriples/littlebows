@@ -4,7 +4,7 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
 /api/admin/* path); a save that changes the price or the packs is only the main admin's
 (services/main_only.py). The rules and the body are in services/games/room_editor.py.
 
-    GET /api/admin/room  -> room_wheel_json
+    GET /api/admin/room  -> room_wheel_json and main_admin (this admin may change the prices)
     PUT /api/admin/room  {sectors: [{stars, weight}] × 4..12 in order (an `id` may come along
                           and must be the sector's place 1..N), packs: [...], spin_price (only
                           when the owner changed it here: it is the live price of a try, which
@@ -14,12 +14,12 @@ Only admins get here: api_guard answers 403 to anyone else before a handler runs
                           stars a player must have bought to win the big sectors, and the
                           biggest sector the others win: both or none; room.py),
                           the four gift_* of gifts.py SETTINGS: all or none}
-                         -> room_wheel_json as saved; a refusal is {"message"} with 400 and
+                         -> the same as GET, as saved; a refusal is {"message"} with 400 and
                             writes nothing"""
 
 from aiohttp import web
 
-from shop_bot.services import main_only
+from shop_bot.services import admins, main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import room_editor
 from shop_bot.services.games.gifts import SETTINGS as GIFTS
@@ -34,7 +34,9 @@ GATE = ("top_deposit", "free_cap")
 
 
 async def get_room(request: web.Request) -> web.Response:
-    return web.json_response(await room_editor.room_wheel_json(request[UOW]))
+    main = admins.is_main(request.app[CONFIG], request[USER_ID])
+    body = await room_editor.room_wheel_json(request[UOW])
+    return web.json_response(body | {"main_admin": main})
 
 
 async def put_room(request: web.Request) -> web.Response:
@@ -54,7 +56,7 @@ async def put_room(request: web.Request) -> web.Response:
     if await room_editor.new_prices(uow, price, packs):
         main_only.require(request.app[CONFIG], request[USER_ID], main_only.PRICES)
     await room_editor.save_room_wheel(uow, sectors, price, packs, window, gate, gifts)
-    return web.json_response(await room_editor.room_wheel_json(uow))
+    return await get_room(request)
 
 
 def add_routes(app: web.Application) -> None:

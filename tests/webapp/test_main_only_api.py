@@ -132,6 +132,18 @@ async def test_another_admin_saves_the_rooms_wheel_but_not_its_prices(
     assert main.status == 200, await main.text()
 
 
+@pytest.mark.parametrize(("user_id", "main"), [(ADMIN, True), (HELPER, False), (ADDED, False)])
+async def test_the_editor_is_told_whether_this_admin_sets_the_prices(
+    web: TestClient, user_id: int, main: bool
+) -> None:
+    body, headers = await _room(web), auth(user_id)
+    editor = await web.get("/api/admin/editor", headers=headers)
+    assert (await editor.json())["main_admin"] is main
+    assert (await (await web.get(ROOM, headers=headers)).json())["main_admin"] is main
+    saved = await web.put(ROOM, json=body, headers=headers)
+    assert saved.status == 200 and (await saved.json())["main_admin"] is main
+
+
 def test_every_change_of_the_editor_is_in_one_list(
     config: Settings, sessionmaker: async_sessionmaker, bot: Bot
 ) -> None:

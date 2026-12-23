@@ -1,17 +1,20 @@
 // The tab «КОМНАТА»: the star wheel of the secret room. The owner edits the sectors (a table: stars, weight, the chance it makes),
 // the price of a spin, the star packs and the stars withdrawal (window in days, least balance), sees the average win of a key, and
-// saves everything at once with «СОХРАНИТЬ» (PUT /api/admin/room). Until then the changes live in the tab only.
+// saves everything at once with «СОХРАНИТЬ» (PUT /api/admin/room). Until then the changes live in the tab only. The price and the
+// packs are the main admin's: another one reads them, and his save sends them back as they came.
 import { Container } from "pixi.js";
 import { editorLook } from "../../design/parts/editor";
-import { admin, GIFT_VIDEOS_MAX, NEW_SECTOR, ROOM_PATH, wording, type RoomState } from "../../services/admin";
+import { admin, GIFT_VIDEOS_MAX, NEW_SECTOR, ROOM_PATH, setsPrices, wording, type RoomState } from "../../services/admin";
 import { notice } from "../../ui/notice";
 import { label } from "../../ui/pixi/kit";
 import { askNumber, askSure } from "./ask";
 import { one, pct } from "./fmt";
-import { errorBlock, infoRow, lines, roundButton, signButton, textButton, tk, valueBox, type Block } from "./kit";
+import { errorBlock, infoRow, lines, noteBlock, roundButton, signButton, textButton, tk, valueBox, type Block } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
 
 const E = editorLook.px;
+/** the packs another admin reads: so many on a line (four of any size have room on a narrow screen) */
+const PACKS_A_LINE = 4;
 
 interface Draft {
   sectors: { stars: number; weight: number }[];
@@ -34,7 +37,7 @@ const draftOf = (r: RoomState): Draft => ({
 
 /** Builds the tab from the server's answer ({ sectors, spin_price, packs, withdraw_days, withdraw_min, limits }). */
 export function buildRoom(state: RoomState, width: number, host: Host): Tab {
-  const L = state.limits;
+  const L = state.limits, main = setsPrices(state);
   let saved = JSON.stringify(draftOf(state));
   let d = draftOf(state);
   let err: string | null = null;
@@ -128,6 +131,12 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     if (packErr) c.put(infoRow(rw, packErr, "", true));
   }
 
+  /** the packs for an admin who does not change them */
+  function packsRead(c: Column, rw: number): void {
+    for (let i = 0; i < d.packs.length; i += PACKS_A_LINE) c.put(infoRow(rw, i ? "" : tk("editor.packsNow"), d.packs.slice(i, i + PACKS_A_LINE).join(" · ")));
+    c.put(noteBlock(rw, tk("editor.pricesMain")));
+  }
+
   function centred(w: number, b: Container & { w?: number }, h: number): Block {
     const root = new Container({ label: "centred" });
     b.position.set(w / 2, h / 2);
@@ -146,14 +155,19 @@ export function buildRoom(state: RoomState, width: number, host: Host): Tab {
     col.space(E.group - E.gap);
 
     page.group(col, tk("editor.roomSpin"), (c, rw) => {
-      page.number(c, rw, { id: "price", title: tk("editor.price"), sheet: tk("editor.priceShort"), hint: tk("editor.hintPrice"), value: d.spin_price, min: 1, max: L.price_max, set: (n) => ((d.spin_price = n), render()) });
+      if (main) page.number(c, rw, { id: "price", title: tk("editor.price"), sheet: tk("editor.priceShort"), hint: tk("editor.hintPrice"), value: d.spin_price, min: 1, max: L.price_max, set: (n) => ((d.spin_price = n), render()) });
+      else {
+        c.put(infoRow(rw, tk("editor.price"), String(d.spin_price)));
+        c.put(noteBlock(rw, tk("editor.pricesMain")));
+      }
       c.put(infoRow(rw, tk("editor.avg"), tk("editor.avgOf", { n: one(d.sectors.reduce((a, s) => a + (sum ? (s.stars * s.weight) / sum : 0), 0)) })));
     });
     page.group(col, tk("editor.roomTop"), (c, rw) => {
       page.number(c, rw, { id: "topDeposit", title: tk("editor.topDeposit"), sheet: tk("editor.topDepositShort"), hint: tk("editor.hintTopDeposit"), value: d.top_deposit, min: 0, max: L.stars_max, mid: true, set: (n) => ((d.top_deposit = n), render()) });
       page.number(c, rw, { id: "freeCap", title: tk("editor.freeCap"), sheet: tk("editor.freeCapShort"), hint: tk("editor.hintFreeCap"), value: d.free_cap, min: 0, max: L.stars_max, mid: true, set: (n) => ((d.free_cap = n), render()) });
     });
-    page.group(col, tk("editor.roomPacks"), packs, { hint: tk("editor.hintPacks") });
+    // the hint tells how to change them
+    page.group(col, tk("editor.roomPacks"), main ? packs : packsRead, { hint: main ? tk("editor.hintPacks") : undefined });
     page.group(col, tk("editor.roomWithdraw"), (c, rw) => {
       page.number(c, rw, { id: "days", title: tk("editor.withdrawDays"), sheet: tk("editor.withdrawDaysShort"), hint: tk("editor.hintDays"), value: d.withdraw_days, min: 1, max: L.withdraw_days_max, set: (n) => ((d.withdraw_days = n), render()) });
       page.number(c, rw, { id: "least", title: tk("editor.withdrawMin"), sheet: tk("editor.withdrawMinShort"), hint: tk("editor.hintLeast"), value: d.withdraw_min, min: 1, max: L.withdraw_min_max, mid: true, set: (n) => ((d.withdraw_min = n), render()) });
