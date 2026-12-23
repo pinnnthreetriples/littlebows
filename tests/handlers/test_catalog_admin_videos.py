@@ -15,6 +15,7 @@ from shop_bot.handlers.admin.video_link import on_video_link
 from shop_bot.handlers.admin.video_prices import on_setting, prices_section
 from shop_bot.handlers.admin.videos import videos_section
 from shop_bot.repos.uow import Uow
+from shop_bot.services import main_only
 from shop_bot.services.errors import Notice
 from tests.handlers.direct_messaging import Panel, labels, packed
 from tests.handlers.harness import ADMIN_ID
@@ -70,8 +71,7 @@ async def test_a_helper_does_not_get_the_premium_switch(panel: Panel) -> None:
     panel.ctx.user_id = ADMIN_ID + 1
     card = await videos_section(panel.ctx, packed("videos"))
     assert not any("продажи премиума" in label for label in labels(card))
-    with pytest.raises(Notice, match="только главный админ"):
-        await videos_section(panel.ctx, packed("videos", "premium_off"))
+    assert main_only.of_press(packed("videos", "premium_off")) == main_only.PREMIUM_SALES
 
 
 async def test_the_price_panel_shows_every_value_and_asks_for_each(panel: Panel) -> None:
