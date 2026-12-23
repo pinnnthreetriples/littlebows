@@ -10,16 +10,24 @@ const NEXT = "main-NEXT.js";
 const MINUTE = 61_000;
 const LOOK = 46_000;
 
-/** All that the page has asked for is drawn. Without a graphics card the drawing falls behind the page (CI 2026-12-23: 39 s after two
- *  spins), and a page that starts over comes up only after it. */
-const drawn = (page: Page) => page.evaluate(() => {
-  const gl = document.querySelector("canvas")!.getContext("webgl2")!;
-  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-});
+/** The fake clock with the browser's own frames. The clock's frames are a timer of 16 ms: they do not wait for the drawing, so without a
+ *  graphics card what is not drawn yet grew without end (CI 2026-12-23: 39 s behind after two spins), and the page that started over
+ *  came up only after it. The browser asks for the next frame when it can draw it, as it does for a player. */
+async function clock(page: Page): Promise<void> {
+  const ctx = page.context(); // the clock's own script is the context's: the three run in this order
+  type Frames = { __frames: [typeof requestAnimationFrame, typeof cancelAnimationFrame] };
+  await ctx.addInitScript(() => void ((window as unknown as Frames).__frames = [window.requestAnimationFrame.bind(window), window.cancelAnimationFrame.bind(window)]));
+  await page.clock.install();
+  await ctx.addInitScript(() => {
+    const [ask, cancel] = (window as unknown as Frames).__frames;
+    window.requestAnimationFrame = (cb) => ask(() => cb(performance.now()));
+    window.cancelAnimationFrame = cancel;
+  });
+}
 
 async function open(page: Page, state = stateBody(), query = QUERY) {
   let build = "";
-  await page.clock.install();
+  await clock(page);
   const w = watch(page), opened = entries(page);
   // what the page that is coming up waits for
   let loads = 0;
@@ -50,7 +58,6 @@ async function open(page: Page, state = stateBody(), query = QUERY) {
     startsOver: async (why: string, ms = LOOK) => {
       const n = opened.length, was = loads;
       if (ms) {
-        await drawn(page);
         await page.clock.fastForward(ms);
         const at = Date.now();
         while (opened.length === n && Date.now() - at < 5_000) await page.waitForTimeout(100);
