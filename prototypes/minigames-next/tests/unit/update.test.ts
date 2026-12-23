@@ -1,16 +1,17 @@
-// A new build of the game (scenes/homeUpdate.ts, services/reload.ts): each thing that keeps the page from starting over for it by
-// itself, the once that keeps it from a loop, and what of the address and the tab it leaves alone. In a browser: tests/bot/update.spec.ts.
+// A new build of the game and a wheel the owner edited (scenes/homeUpdate.ts, services/reload.ts): each thing that keeps the page from
+// starting over for them by itself, the once that keeps it from a loop, and what of the address and the tab it leaves alone. In a browser: tests/bot/update.spec.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("when a new build is taken", () => {
   const now = { ms: 0 };
-  const calm = { own: "main-A.js", served: "main-B.js", asleep: false, touching: false, still: 0, down: false, practice: false, unsettled: false, writes: false };
+  const calm = { own: "main-A.js", served: "main-B.js", asleep: false, touching: false, still: 0, down: false, practice: false, unsettled: false, writes: false, wheel: false };
   const is = { ...calm };
-  const reloadFor = vi.fn();
-  let takeBuild: typeof import("../../src/scenes/homeUpdate").takeBuild;
+  const reloadFor = vi.fn(), reloadOnce = vi.fn();
+  let startOver: typeof import("../../src/scenes/homeUpdate").startOver;
   beforeEach(async () => {
     vi.resetModules();
     reloadFor.mockClear();
+    reloadOnce.mockClear();
     Object.assign(is, calm, { still: 31_000 });
     now.ms = 61_000;
     vi.stubGlobal("document", { hidden: false });
@@ -18,13 +19,19 @@ describe("when a new build is taken", () => {
     vi.doMock("../../src/core/loop", () => ({ isSleeping: () => is.asleep, touching: () => is.touching, quietFor: (ms: number) => is.still > ms }));
     vi.doMock("../../src/ui/dom/down", () => ({ downShown: () => is.down }));
     vi.doMock("../../src/services/api", () => ({ servedBuild: () => is.served, writesOnWay: () => is.writes }));
-    vi.doMock("../../src/services/game", () => ({ inPractice: () => is.practice, unsettled: () => is.unsettled }));
-    vi.doMock("../../src/services/reload", () => ({ ownBuild: () => is.own, reloadFor }));
-    ({ takeBuild } = await import("../../src/scenes/homeUpdate"));
+    vi.doMock("../../src/services/game", () => ({ inPractice: () => is.practice, unsettled: () => is.unsettled, wheelChanged: () => is.wheel }));
+    vi.doMock("../../src/services/reload", () => ({ ownBuild: () => is.own, reloadFor, reloadOnce }));
+    ({ startOver } = await import("../../src/scenes/homeUpdate"));
   });
   const taken = (cameBack = -Infinity): boolean => {
-    takeBuild(cameBack);
+    startOver(cameBack);
     return reloadFor.mock.calls.length > 0;
+  };
+  /** the same moment, for the edited wheel */
+  const wheelTaken = (): boolean => {
+    is.wheel = true;
+    startOver(-Infinity);
+    return reloadOnce.mock.calls.length > 0;
   };
 
   it("half a minute without a touch, nothing open and nothing on its way", () => {
@@ -36,22 +43,36 @@ describe("when a new build is taken", () => {
     ["a server that names none", { served: "" }],
     ["a page that does not know its own (the demo, the lab)", { own: "" }],
     ["touched less than half a minute ago", { still: 29_000 }],
+  ])("not: %s; the edited wheel does not ask for that", (_, x) => {
+    Object.assign(is, x);
+    expect(taken()).toBe(false);
+    expect(wheelTaken()).toBe(true);
+  });
+  it.each<[string, Partial<typeof calm>]>([
     ["a finger that lies still", { touching: true }],
     ["the loop asleep (Telegram's «deactivated»)", { asleep: true }],
     ["the screen of a failure", { down: true }],
     ["the owner's practice", { practice: true }],
     ["a request without its answer, a payment on its way, a gift to show", { unsettled: true }],
     ["a change on its way to the server", { writes: true }],
-  ])("not: %s", (_, x) => {
+  ])("not, and not for the edited wheel: %s", (_, x) => {
     Object.assign(is, x);
     expect(taken()).toBe(false);
+    expect(wheelTaken()).toBe(false);
   });
-  it("not while the page is hidden, nor in its first minute", () => {
+  it("not while the page is hidden, nor a new build in its first minute", () => {
     vi.stubGlobal("document", { hidden: true });
     expect(taken()).toBe(false);
+    expect(wheelTaken()).toBe(false);
+    is.wheel = false;
     vi.stubGlobal("document", { hidden: false });
     now.ms = 59_000;
     expect(taken()).toBe(false);
+    expect(wheelTaken()).toBe(true);
+  });
+  it("one start at a time: the edited wheel comes with the new build", () => {
+    expect(wheelTaken()).toBe(true);
+    expect(reloadFor).not.toHaveBeenCalled();
   });
   it("at once when the page has just come back and was not touched since", () => {
     // back 2 s ago, the last touch a second before that; then a touch a second after the return

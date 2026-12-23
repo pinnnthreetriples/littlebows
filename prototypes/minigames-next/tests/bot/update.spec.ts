@@ -206,3 +206,44 @@ test("opened by the bot's «Вывести»: the sheet it asked for does not op
   await page.waitForTimeout(3000); // measures that nothing opens: a fixed wait on purpose
   expect(await probe(page, "depth")).toBe(1);
 });
+
+// ---- the wheel the owner edited meanwhile: the same quiet home, but no half minute of rest ----
+type State = ReturnType<typeof stateBody>;
+/** The owner's edit: the wheel's first sector gives one more try. */
+function editWheel(state: State): void {
+  const [tier] = state.games[0].tiers;
+  state.games[0].tiers = [{ ...tier, sectors: tier.sectors.map((x, i) => (i ? x : { ...x, videos: 0, tries: x.tries + 1 })) }];
+}
+
+test("the owner edited the wheel: the home starts over with it at its next look, never under an open sheet", async ({ page }) => {
+  const state = stateBody(), g = await open(page, state);
+  await g.start();
+  await page.mouse.click(367, 37); // the tries chip: «ПОПЫТКИ»
+  await expect.poll(() => probe(page, "depth"), { timeout: 10_000 }).toBe(2);
+  editWheel(state);
+  await g.stays("an open sheet");
+  await rest(page);
+  await page.mouse.click(195, 780); // a touch a moment before the look
+  await g.startsOver("the edited wheel");
+  await g.stays("the page has the new wheel");
+});
+
+test("the owner edited the wheel under a play the server has not answered: a new page would pay for it again", async ({ page }) => {
+  test.slow();
+  const state = stateBody(), g = await open(page, state);
+  let answers = false;
+  await page.route("**/api/play", (r) => (answers ? json(r, playBody({ videos: 0, order_id: null, held: false, cards: [], product_name: "Пусто", price_cents: 0 })) : undefined));
+  await g.start();
+  await spinOnce(page, () => g.w.count("/api/play") > 0);
+  await expect.poll(async () => {
+    await g.stays("a spin");
+    return (await toasts(page)).join();
+  }, { timeout: 60_000 }).toMatch(/Нет связи/);
+  await rest(page);
+  editWheel(state);
+  await g.stays("the unanswered play");
+  answers = true;
+  const before = g.w.count("/api/play");
+  await spinOnce(page, () => g.w.count("/api/play") > before);
+  expect(new Set(g.w.of("/api/play").map((h) => h.body!.request_id)).size, "one play however often it was sent").toBe(1);
+});
