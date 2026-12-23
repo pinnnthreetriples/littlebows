@@ -6,7 +6,7 @@ import { ONE, reelsLook } from "../../../design/parts/reels";
 import { tallyLook } from "../../../design/parts/reelsTally";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, inCubic, lerp, outBack, outCubic, smooth } from "../../../fx/curves";
-import { long, Roll } from "../digits";
+import { long, Places, Roll } from "../digits";
 import { ember } from "../ember";
 import { middle, part, spr } from "../parts";
 import { shock } from "./ring";
@@ -44,6 +44,7 @@ export class Tally {
   private stands: number = NEVER;
   private flight: number = NEVER;
   private done: (() => void) | null = null;
+  private readonly places = new Places(D.k, D.gap);
   /** `beat`: a whole fifty has come */
   constructor(private readonly beat: () => void) {
     this.dark.tint = T.dark.tint;
@@ -83,7 +84,8 @@ export class Tally {
     this.body.visible = this.shine.visible = true;
     this.roll.set(0);
     this.write(0);
-    this.wide = this.width(1);
+    this.places.clear();
+    this.wide = this.places.step(this.shown, 1) + D.starW;
     this.step(0);
     return this.roll.go(sum, s, ease);
   }
@@ -109,9 +111,6 @@ export class Tally {
     const { done } = this;
     this.done = null;
     done?.();
-  }
-  private width(n: number): number {
-    return n * D.step + D.starW;
   }
   private write(v: number): void {
     if (v === this.value) return;
@@ -144,7 +143,7 @@ export class Tally {
       this.write(Math.floor(this.roll.v));
     }
     const share = clamp01(this.roll.v / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / F.s) : 0;
-    this.wide = lerp(this.wide, this.width(Math.min(D.most, long(this.value))), fit);
+    this.wide = lerp(this.wide, this.places.step(this.shown, fit) + D.starW, fit);
     const hit = clamp01(1 - this.stands / L.s), punch = clamp01(1 - this.punch / T.punch.s), whole = lerp(D.grow[0], D.grow[1], share);
     const size = Math.min(whole, D.room / this.wide) * lerp(T.open.from, 1, outBack(this.t / T.open.s, T.open.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + L.k * hit * hit * hit + (this.stands < NEVER ? L.breath * Math.sin(this.stands * L.hz) : 0));
     // it crouches, then goes
@@ -170,7 +169,7 @@ export class Tally {
       this.since[i] += dt;
       h.visible = false;
       if (!s.visible) continue;
-      s.x = h.x = end - (i + 1 / 2) * D.step;
+      s.x = h.x = end - this.places.x[i];
       s.y = h.y = i ? -T.hop.y * Math.min(i, 2) * bell(this.since[i] / T.hop.s) : 0;
       const sheen = this.stands < NEVER ? S.a * bell((this.stands - (D.most - i) * S.lag) / S.s) : 0;
       h.alpha = Math.min(1, T.punch.white * punch * punch + L.white * hit * hit + sheen);

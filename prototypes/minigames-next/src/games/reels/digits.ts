@@ -51,6 +51,33 @@ export class Digits extends Mesh {
   }
 }
 
+/** The places of a number that is painted digit by digit, from its last digit to its first: each is as wide as its digit. A number that runs
+ * changes them many times a second, so they follow softly and it does not shake. */
+export class Places {
+  /** the middle of each place, so far left of the number's right edge */
+  readonly x: number[] = [];
+  private readonly w: number[] = [];
+  constructor(private readonly k: number, private readonly gap: number) {}
+  clear(): void {
+    this.w.fill(0);
+  }
+  /** `shown`: the digits from the right, under 0: none; `near`: how much of the way to their widths they go now. How wide it all is, with a gap at its end. */
+  step(shown: readonly number[], near: number): number {
+    let all = 0;
+    for (let i = 0; i < shown.length; i++) {
+      if (shown[i] < 0) {
+        this.w[i] = 0;
+        continue;
+      }
+      const to = D.wide[shown[i]] * this.k, was = this.w[i], w = was > 0 ? was + (to - was) * near : to;
+      this.w[i] = w;
+      this.x[i] = all + w / 2;
+      all += w + this.gap;
+    }
+    return all;
+  }
+}
+
 /** A number on its way to another: `v` is what the drums show now (12.4: the 2 is 0.4 of its way to the 3). */
 export class Roll {
   v = 0;

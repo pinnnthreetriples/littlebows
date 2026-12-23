@@ -9,7 +9,7 @@ type Spots = readonly (readonly [number, number])[];
 export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number] }
 type Titles = readonly (readonly BigWord[])[];
 const titles: Titles = [
-  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -272, at: 0, k: 0.9, lean: 0.14, cut: [9, 3], grow: [1.03, 1.03] }],
+  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -272, at: 0, k: 0.9, lean: 0.14, cut: [9, 3], grow: [1, 1] }],
   [
     { art: "rl_bw_t1a", halo: "rl_bw_h1a", x: -262, y: -424, at: 0, k: 0.5, lean: 0.24, cut: [5, 3], grow: [1, 1] },
     { art: "rl_bw_t1b", halo: "rl_bw_h1b", x: 262, y: -424, at: 0.22, k: 0.62, lean: -0.24, cut: [5, 3], grow: [1, 1] },
@@ -77,7 +77,7 @@ export const bigLook = {
     rubies: { at: [[0, 282], [-205, -170], [205, -170]], k: [1.9, 1, 1], tint: 0xff5a48, a: 0.5, hz: 5.5 },
   },
   /** the numbers: 207x260 each; the star after them; a place that has changed hops; every hundred is a punch */
-  digit: { step: 186, k: 1.12, most: 6, room: [780, 780, 880], star: 0.6, starW: 150, dy: [6, 6, 34], fit: 14, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.24, lastS: 0.5, breath: 0.012, breathHz: 3.4, lit: 0.5, white: 0.6, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
+  digit: { gap: 26, k: 1.12, most: 6, room: [740, 740, 820], star: 0.6, starW: 150, dy: [6, 6, 34], fit: 14, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.24, lastS: 0.5, breath: 0.012, breathHz: 3.4, lit: 0.5, white: 0.6, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
   /** the crown of the last step: it falls on the title, whose board it has left: how far over its middle it stands */
   crown: { up: 146, from: -900, at: 0.42, s: 0.26, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 1.3, power: 0.55, near: 2.1 },
   /** the count's own pulse: quicker and stronger as the next step comes near: a beat throws the light and the title out, coins jump up from the corners; it stands with a slow one */

@@ -11,7 +11,7 @@ import type { Acts } from "./acts";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, round, spr } from "./parts";
 
-const D = reelsLook.console, B = D.button, NINE = 10;
+const D = reelsLook.console, B = D.button, NINE = 10, STILL = 0.05; // not-look: ten digits; a width that is as good as reached
 export type ButtonName = keyof typeof D.buttons;
 type NumName = keyof typeof D.drums;
 const NUMS = Object.keys(D.drums) as NumName[], BUTTONS = Object.keys(D.buttons) as ButtonName[];
@@ -34,6 +34,8 @@ export class Desk extends Container {
   readonly bulbs: Sprite[] = [];
   private readonly digits = new Digits("rl_dl", 2 * NUMS.reduce((n, k) => n + D.drums[k].n, 0));
   private readonly rolls = { stars: new Roll(), bet: new Roll(), tickets: new Roll() } satisfies Record<NumName, Roll>;
+  /** how wide the place of each digit is now, from the right */
+  private readonly wide = { stars: new Float32Array(D.drums.stars.n), bet: new Float32Array(D.drums.bet.n), tickets: new Float32Array(D.drums.tickets.n) } satisfies Record<NumName, Float32Array>;
   private readonly at = { d: 0, f: 0, whole: 0 };
   readonly gem = new Container({ label: "gem" });
   readonly arrow: Sprite;
@@ -130,7 +132,10 @@ export class Desk extends Container {
   // ---- the numbers ----
   show(name: NumName, v: number, still = false): void {
     const r = this.rolls[name];
-    if (still) r.set(v);
+    if (still) {
+      r.set(v);
+      this.wide[name].fill(0);
+    }
     else if (r.goal !== v) void r.go(v, D.rollS[name], even);
     this.dirty = true;
   }
@@ -156,7 +161,7 @@ export class Desk extends Container {
     if (!this.dirty) return;
     this.dirty = false;
     this.digits.begin();
-    for (const k of NUMS) this.drum(k);
+    for (const k of NUMS) this.drum(k, dt);
     this.digits.end();
   }
   /** a light that is out is not drawn: the emerald's own is as wide as the console */
@@ -167,13 +172,31 @@ export class Desk extends Container {
       lamp.visible = lamp.alpha > 0;
     }
   }
-  private drum(name: NumName): void {
-    const N = D.drums[name], v = this.rolls[name].v, len = Math.min(N.n, long(v)), k = Math.min(1, N.fit / len), step = N.step * k, roll = D.roll * k, o = this.at, big = name === "stars" ? 1 + winLook.wallet.leap * bell(this.leapT / winLook.wallet.leapS) : 1;
-    const x0 = N.left + len * step - step / 2, size = N.digit * k;
+  /** Each digit takes the room of its own width: a «1» is half a «0», and in equal places they would stand pressed together or torn apart. */
+  private drum(name: NumName, dt: number): void {
+    const N = D.drums[name], v = this.rolls[name].v, len = Math.min(N.n, long(v)), W = this.wide[name], T = reelsLook.digit.drum, o = this.at, near = 1 - Math.exp(-dt / D.follow);
+    let sum = D.gap * (len - 1);
+    for (let i = 0; i < N.n; i++) {
+      if (i >= len) {
+        W[i] = 0;
+        continue;
+      }
+      digitAt(v, i, o);
+      const to = T[o.d] + (T[(o.d + 1) % NINE] - T[o.d]) * o.f;
+      // a drum that runs changes its width many times a second: the number follows it softly and does not shake
+      W[i] = W[i] > 0 ? W[i] + (to - W[i]) * near : to;
+      if (Math.abs(to - W[i]) > STILL) this.dirty = true;
+      else W[i] = to;
+      sum += W[i];
+    }
+    const k = Math.min(N.digit, N.room / sum), roll = (D.roll * k) / N.digit, big = name === "stars" ? 1 + winLook.wallet.leap * bell(this.leapT / winLook.wallet.leapS) : 1, size = k * big;
+    let x = N.x + (sum / 2) * size;
     for (let i = 0; i < len; i++) {
       digitAt(v, i, o);
-      this.digits.put(o.d, x0 - i * step, N.y - o.f * roll, size * big, size * big, N.from, N.to);
-      if (o.f > 0) this.digits.put((o.d + 1) % NINE, x0 - i * step, N.y + (1 - o.f) * roll, size * big, size * big, N.from, N.to);
+      const at = x - (W[i] / 2) * size;
+      x -= (W[i] + D.gap) * size;
+      this.digits.put(o.d, at, N.y - o.f * roll, size, size, N.from, N.to);
+      if (o.f > 0) this.digits.put((o.d + 1) % NINE, at, N.y + (1 - o.f) * roll, size, size, N.from, N.to);
     }
   }
 

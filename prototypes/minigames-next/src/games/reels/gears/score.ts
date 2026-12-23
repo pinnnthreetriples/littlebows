@@ -97,21 +97,23 @@ export class SumRow extends Container {
     for (const s of this.rows[1]) s.blendMode = "add";
   }
   write(v: number, plus: boolean): void {
-    const n = v >= 100 ? 3 : v >= TEN ? 2 : 1, all = (plus ? D.plus : 0) + n * D.step + D.pct;
+    const n = v >= 100 ? 3 : v >= TEN ? 2 : 1, WIDE = reelsLook.digit.wide;
+    let all = (plus ? D.plus : 0) + D.pct;
+    for (let i = 0, x = v; i < n; i++, x = Math.floor(x / TEN)) all += WIDE[x % TEN] + D.gap;
     for (let r = 0; r < 2; r++) {
       const row = this.rows[r];
-      let x = -all / 2, left = v;
+      // from the right to the left, each as wide as it is drawn
+      let x = all / 2 - D.pct, left = v;
       row[0].visible = plus;
-      row[0].x = x + D.plus / 2;
-      if (plus) x += D.plus;
+      row[0].x = -all / 2 + D.plus / 2;
       for (let i = 0; i < 3; i++) {
         const s = row[1 + i];
         s.visible = i < n;
         if (!s.visible) continue;
-        // from the right to the left
-        const at = n - 1 - i;
-        row[1 + at].texture = this.nums[left % TEN];
-        row[1 + at].x = x + (at + 0.5) * D.step;
+        const d = left % TEN, p = row[n - i];
+        p.texture = this.nums[d];
+        p.x = x - D.gap - WIDE[d] / 2;
+        x -= D.gap + WIDE[d];
         left = Math.floor(left / TEN);
       }
       row[4].x = all / 2 - D.pct / 2;

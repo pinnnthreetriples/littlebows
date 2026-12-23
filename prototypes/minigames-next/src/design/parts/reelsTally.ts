@@ -5,8 +5,8 @@ export const tallyLook = {
   from: 100, count: [1.05, 1.4], stand: 0.42, hold: 0.4,
   /** where it stands in the free rows: how near to the winners (0: in the row beside them, 1: in the middle of what is free) */
   far: 0.36,
-  /** the numbers: 207x260 each; how wide a place is; the star after them; how big the row is as it starts and with the whole sum on it; the widest it may be */
-  digit: { most: 4, step: 166, k: 1, starW: 156, star: 0.62, grow: [0.92, 1.22], room: 1040, fit: 13 },
+  /** the numbers: 207x260 each; between two of them; the star after them; how big the row is as it starts and with the whole sum on it; the widest it may be */
+  digit: { most: 4, gap: 26, k: 1, starW: 156, star: 0.62, grow: [0.88, 1.14], room: 1040, fit: 13 },
   /** it springs up; a number that has changed hops, a whole fifty is a punch, a star that has come knocks */
   open: { s: 0.34, from: 0.3, over: 2.2 }, hop: { y: 15, s: 0.14 }, punch: { each: 50, k: 0.1, s: 0.26, white: 0.45 }, knock: { k: 0.035, s: 0.12 },
   /** the whole sum: a blow, the white of it, the light that runs over the numbers, how it breathes */
