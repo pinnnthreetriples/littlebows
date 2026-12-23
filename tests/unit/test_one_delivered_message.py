@@ -66,6 +66,28 @@ async def test_the_job_does_not_repeat_a_message_on_its_way(filedb: async_sessio
     assert (await row(filedb, invoice_id)).notified_at is not None
 
 
+async def test_the_job_does_not_repeat_that_the_order_comes_later(
+    filedb: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("_told", "_alerted"):
+        monkeypatch.setattr(fulfil, name, set())  # invoice ids repeat between tests
+    invoice_id = await invoice(filedb, status="paid", count=99)  # more than there are
+    telegram = SlowFirst()
+    bot = Bot(TEST_TOKEN, session=telegram)
+
+    async def paid() -> None:
+        async with filedb() as session:
+            assert not await fulfil.complete(Uow(session), bot, CONFIG, invoice_id)
+
+    payment = asyncio.create_task(paid())
+    await telegram.asked.wait()
+    await _job(filedb, bot)
+    telegram.answer.set()
+    await payment
+    await _job(filedb, bot)
+    assert len(sent(bot, OWNER)) == 1
+
+
 async def test_the_job_looks_again_at_an_invoice_it_found_earlier(
     filedb: async_sessionmaker,
 ) -> None:
