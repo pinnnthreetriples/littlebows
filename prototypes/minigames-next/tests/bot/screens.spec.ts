@@ -2,7 +2,7 @@
 // list back. What it promises: a made-up player is on the page alone, so nothing that changes anything reaches the server.
 import { test, expect, type Page } from "@playwright/test";
 import { adminServer } from "./owner";
-import { backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, stateBody, tapText, texts, watch } from "./tg";
+import { HASH, QUERY, backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch } from "./tg";
 
 const LONG = { timeout: 30_000 };
 const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text.replace(/\s+/g, " ")));
@@ -100,15 +100,46 @@ test("screens: «Всегда как новичок» opens the game as a newcom
   expect(w.api.filter((h) => h.method !== "GET").map((h) => `${h.method} ${h.path}`)).toEqual([]);
 });
 
-test("screens: a player who writes the switches on his device gets the real game and nothing of the owner's", async ({ page }) => {
+test("screens: a player who writes the switches on his device, or comes by a link with switches in it, gets the real game", async ({ page }) => {
+  test.slow();
   const w = watch(page);
-  await page.addInitScript(() => (localStorage.setItem("lbPractice", "1"), localStorage.setItem("lbNewbie", "1")));
+  await page.addInitScript(() => ["lbPractice", "lbNewbie", "lbOwner", "lbDemo"].forEach((k) => (localStorage.setItem(k, "1"), sessionStorage.setItem(k, "1"))));
   await installTelegram(page);
   await mockServer(page, stateBody({ tries: 7, free: false }));
-  await openGame(page);
+  await page.goto(`next/${QUERY}&demo=1&owner=1&practice=1&newbie=1&lbPractice=1&tries=99&stars=999&keys=9&free=1&secret=1&sapper=1&edit=1&to=3${HASH}`);
   await home(page);
   expect(await shows(page, /^7$/), "his own tries").toBe(true);
-  expect(w.count("/api/admin/module"), "the owner's file is not asked for").toBe(0);
+  expect(await shows(page, /РЕЖИМ ВЛАДЕЛЬЦА/), "no owner's tag").toBe(false);
+  expect((await texts(page)).filter((t) => /^СКОРО$/.test(t.text)), "both games the server did not open stay closed").toHaveLength(2);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  expect(Object.keys(w.of("/api/play")[0].body as object).sort(), "the play says nothing of its prize").toEqual(["deck", "game_id", "request_id", "tier_id"]);
+  expect(w.api.filter((h) => h.path.startsWith("/api/admin/")), "the owner's side is not asked").toEqual([]);
+});
+
+test("screens: a player who alters the server's answer into an owner's gets a page of made-up numbers, no owner's file and nothing on the server", async ({ page }) => {
+  test.slow();
+  const w = watch(page), files: string[] = [];
+  page.on("request", (r) => void (new URL(r.url()).pathname.includes("/owner/") && files.push(r.url())));
+  await page.addInitScript(() => localStorage.getItem("lbPractice") ?? localStorage.setItem("lbPractice", "1"));
+  await installTelegram(page);
+  await mockServer(page, stateBody({ admin: true, tries: 0, stars: 0, free: false }));
+  await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администратору." }, 403));
+  await openGame(page);
+  await home(page);
+  // the wheel turns for him and shows a prize that nobody gave
+  await page.mouse.click(195, 376);
+  await expect.poll(async () => {
+    const s = await show(page);
+    if (!s.asked) await page.mouse.click(s.wheel.x, s.wheel.y);
+    return !!(await show(page)).asked;
+  }, { ...LONG, intervals: [1500] }).toBe(true);
+  await sees(page, /^(ВИДЕО!|ПОПЫТКИ!|СКИДКА|НЕ ПОВЕЗЛО)$/, "the window of the prize");
+  expect(files, "the owner's file is not even asked for without the server's key").toEqual([]);
+  expect(w.api.filter((h) => h.method !== "GET").map((h) => h.path), "a made-up play asks for nothing").toEqual([]);
+  await page.evaluate(() => localStorage.setItem("lbPractice", "0"));
+  await page.reload();
+  await home(page);
+  expect(await shows(page, /^0 ПОПЫТОК$/), "the account is as it was").toBe(true);
 });
 
 interface Show { asked: boolean; wheel: { x: number; y: number }; pickAt: { x: number; y: number }; pick: number; under: number }
