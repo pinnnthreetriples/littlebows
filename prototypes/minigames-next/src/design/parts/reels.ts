@@ -94,19 +94,12 @@ export const reelsLook = {
       thread: [[0, "rgba(178,112,34,0)"], [0.2, "rgba(178,112,34,.55)"], [0.5, "rgba(214,150,52,.9)"], [0.8, "rgba(178,112,34,.55)"], [1, "rgba(178,112,34,0)"]] as Stops, threadH: 3, bead: 9, beadRim: "#8a4f12", beadGold: "#ffd873", studs: 4, studX: 30, stud: 5 } },
   symbol: { w: 268, h: 0.84, k: 0.94, shadeX: 6, shadeY: 0.43, shadeW: 118, dim: 0x625a80 },
   reel: {
-    /** seconds between the starts of neighbours; the pull back, cells and s; the run up; the way the brake takes (s of the run's speed), its overshoot */
-    gap: { normal: 0.08, quick: 0.03 }, pull: 0.34, pullS: 0.17, upS: 0.22, smearFrom: 0.8, brakeS: 0.52, brakeK: 4.7, over: 1.7, least: 0.4,
+    /** the least way of the brake, cells (how it moves: design/parts/reelsSpin.ts) */
+    least: 0.4,
     /** the drum: how far a cell turns it, rad; where it is out of sight; how much a symbol turned away narrows; the silk while it runs */
     drum: { turn: 0.42, edge: 1.35, narrow: 0.3, smear: 0.35 },
-    /** the result crossed for the first time (a share of the brake): the blow; the symbols flatten under it and come back */
-    hit: 0.3704, squash: { x: 0.09, y: 0.13, s: 0.22 },
-    /** the smeared picture is drawn out by the speed: from `from` cells a second to `to` */
-    stretch: { from: 10, to: 36, k: 0.85 },
     /** the result is written into the strip this many cells above the picture */
     ahead: 5.5,
-    /** a blaze runs down the drum that has struck */
-    blaze: { w: 2.3, h: 0.011, a: 0.75, s: 0.45, tint: 0xffc766 },
-    thud: { y: 13, last: 22, s: 0.3 }, thudSparks: { n: 8, size: 0.5, v: 190, r: 120 }, thudUp: 70,
   },
   /** «Завод»: taps on the turning reels wind the theatre up. A tap clicks the gear, lights the next pair of the 24 lamps (from the emerald out
    *  along the console, then up the arch to the ruby) and speeds the reels; the twelfth is «ПОЛНЫЙ ЗАВОД!». The result does not depend on it. */
@@ -117,7 +110,7 @@ export const reelsLook = {
     /** the result has not come from the server yet: the reels run at least so long after it */
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
-    tense: { s: 0.95, seven: 1.35, quick: 0.35, v: 14, rate: 5, others: 0.62, beam: { w: 2.5, h: 0.011, tint: 0xffb347, low: 0.35, high: 0.6, hz: 15, fade: 6 }, pulse: 0.07, tickFrom: 0.17, tickTo: 0.07 },
+    tense: { s: 1.5, seven: 1.95, quick: 0.75, v: 13, rate: 4 },
     keep: 1, latest: 5, show: 0.85, hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.25, end: 0.15,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
