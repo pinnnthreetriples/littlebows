@@ -11,12 +11,11 @@ from shop_bot.handlers.admin.common import (
     SECTIONS,
     adm,
     attach_copy,
-    finish_input,
     panel,
     section,
 )
 from shop_bot.handlers.admin.stats import counted
-from shop_bot.handlers.context import Ctx, make_ctx
+from shop_bot.handlers.context import Ctx, finish_input, make_ctx
 from shop_bot.handlers.ui import refuse, show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, NavCb

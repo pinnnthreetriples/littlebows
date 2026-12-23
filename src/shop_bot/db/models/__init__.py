@@ -1,3 +1,4 @@
+from shop_bot.db import guards
 from shop_bot.db.base import Base
 from shop_bot.db.models import (
     admin_actions,
@@ -61,3 +62,4 @@ MODEL_MODULES = (
     web_chat,
 )
 metadata = Base.metadata
+guards.attach(metadata)
