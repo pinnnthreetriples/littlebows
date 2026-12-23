@@ -12,6 +12,8 @@ export class WindWords {
   private readonly all = new Map<Say, One>();
   private readonly list: [Say, One][] = [];
   private hopT = 1;
+  /** how much bigger it grows in a hop */
+  private high = 0;
   private clock = 0;
   private x = 0;
   private y = 0;
@@ -59,8 +61,9 @@ export class WindWords {
     }
     return stood;
   }
-  hop(): void {
+  hop(k: number): void {
     this.hopT = 0;
+    this.high = k;
   }
   step(dt: number): void {
     this.clock += dt;
@@ -78,7 +81,7 @@ export class WindWords {
       }
       const hit = o.t < inS ? 0 : ring(o.t - inS, 26, 9), beat = (peak ? P.beat : W.breath) * Math.sin(this.clock * W.hz * TAU); // not-look: how the glass rings
       // solid from its first frame to its last: it comes and goes by its size, straight, always under the clockwork
-      const s = this.fit * lerp(peak ? P.from : W.from, 1, outBack(u, W.over)) * (1 + beat + (peak ? 0 : W.hop) * bell(this.hopT)) * lerp(1, W.small, inCubic(q));
+      const s = this.fit * lerp(peak ? P.from : W.from, 1, outBack(u, W.over)) * (1 + beat + (peak ? 0 : this.high) * bell(this.hopT)) * lerp(1, W.small, inCubic(q));
       box.visible = true;
       box.position.set(this.x, this.y + this.fit * (peak ? P.y : k === "lasts" ? R.y : W.y));
       box.scale.set(s * (1 + W.ring * hit), s * (1 - W.ring * hit));

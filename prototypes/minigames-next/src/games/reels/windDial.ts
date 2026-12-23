@@ -1,5 +1,5 @@
-// The clockwork of «Завод» as a whole: its works (windWorks.ts: every part a sprite of its own), fire round it. It is thrown in from the glass, squeezed by every
-// tap, draws breath, bursts and dives into the console's stone. It stands straight: blows change its size, never its place. Every move is written here
+// The clockwork of «Завод» as a whole: its works (windWorks.ts: every part a sprite of its own), fire round it. It is thrown up out of the console's stone, squeezed by every
+// tap, draws breath, bursts and dives back into the stone. It stands straight: blows change its size, never its place. Every move is written here
 // as a function of the time or a spring; nothing is made after the constructor.
 import { Container } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
@@ -95,18 +95,18 @@ export class Dial {
     this.out = 0;
     this.works.shut();
   }
-  /** a tap from (x, y): the key is turned, the dial is squeezed; `poke`: the glove's */
-  hit(x: number, y: number, poke: boolean): void {
+  /** a tap from (x, y): the key is turned, the dial is squeezed; `poke`: the glove's, which (-1: a finger) */
+  hit(x: number, y: number, poke: number): void {
     // it holds its breath: nothing moves it
     if (this.breathT >= 0) return;
     // while the parts are out nothing pushes them
     if (this.works.out) return;
     this.kv = D.push;
-    this.fuel = Math.max(this.fuel, F.tap);
+    this.fuel = Math.max(this.fuel, poke < 0 ? F.tap : L.glove.fire[poke % L.glove.fire.length]);
     const dx = x - this.x, dy = y - this.y, r = Math.hypot(dx, dy) || 1;
     this.leanX = dx / r;
     this.leanY = dy / r;
-    if (poke) this.works.poke();
+    if (poke >= 0) this.works.poke(poke);
     else this.works.tap();
   }
   /** a tap while it is thrown in: the key is turned as soon as it stands */
@@ -171,23 +171,24 @@ export class Dial {
     return true;
   }
   private draw(dt: number, heat: number): void {
-    const u = clamp01(this.t / D.inS), q = clamp01((this.out - D.liftS) / (D.outS - D.liftS)), go = inCubic(q), up = D.lift * bell(this.out / (2 * D.liftS)), { body, lights, fire } = this;
-    const k = this.fit * lerp(D.from, 1, inCubic(u)) * (this.mood + this.k) * lerp(1, D.away, go) * (1 + up);
+    const u = clamp01(this.t / D.inS), low = 1 - Math.pow(u, D.rise), q = clamp01((this.out - D.liftS) / (D.outS - D.liftS)), go = inCubic(q), up = D.lift * bell(this.out / (2 * D.liftS)), { body, lights, fire } = this;
+    const k = this.fit * lerp(1, D.from, low) * (this.mood + this.k) * lerp(1, D.away, go) * (1 + up);
     // it crouches back and up a little before it dives
-    const x = lerp(this.x, this.toX, go) + this.leanX * D.lean * D.ring, y = lerp(this.y, this.toY, go) - L.dive.bow * outCubic(this.out / D.liftS) * (1 - go) + this.leanY * D.lean * D.ring + this.strain * Math.sin(this.clock * D.trembleHz);
+    const down = low + (1 - low) * go, x = lerp(this.x, this.toX, down) + this.leanX * D.lean * D.ring, y = lerp(this.y, this.toY, down) - L.dive.bow * outCubic(this.out / D.liftS) * (1 - go) + this.leanY * D.lean * D.ring + this.strain * Math.sin(this.clock * D.trembleHz);
     body.position.set(x, y);
     body.scale.set(k);
-    body.rotation = D.turnIn * (1 - outCubic(u)) + D.spinOut * go + D.crouch * outCubic(this.out / D.liftS) * (1 - go);
+    body.rotation = D.turnIn * low + D.spinOut * go + D.crouch * outCubic(this.out / D.liftS) * (1 - go);
     body.alpha = clamp01(u * 12); // not-look: solid at once; it goes into the stone as solid
     lights.position.copyFrom(body.position);
     lights.scale.set(k);
     lights.alpha = body.alpha;
     fire.position.copyFrom(body.position);
     fire.scale.set(k);
-    // drawn out along its way down
-    if (q > 0) {
+    // drawn out along its way, up or down
+    const far = q > 0 ? go : bell(u);
+    if (far > 0) {
       const dx = this.toX - this.x, dy = this.toY - this.y, r = Math.hypot(dx, dy) || 1;
-      smear(body, x, y, body.rotation, k, dx / r, dy / r, 1 + D.long * go, 1 - (D.long / 2) * go);
+      smear(body, x, y, body.rotation, k, dx / r, dy / r, 1 + D.long * far, 1 - (D.long / 2) * far);
     }
     this.heart.scale.set(D.heart.k * (1 + this.fuel / 2));
     this.glow = approach(this.glow, this.works.out ? D.heart.out : 0, D.heart.rate, dt);

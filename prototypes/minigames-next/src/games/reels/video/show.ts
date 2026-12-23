@@ -87,10 +87,6 @@ export class Show extends Container {
     for (const c of this.children) c.eventMode = "none";
     this.visible = false;
   }
-  steps(): (() => void)[] {
-    return this.dial.steps();
-  }
-
   begin(cells: readonly Cell[], beside: readonly Cell[], piece: Piece | null): void {
     const { kit } = this;
     this.frames = new Frames(piece);
@@ -116,7 +112,7 @@ export class Show extends Container {
     for (const c of cells) c.hide();
     this.setChildIndex(kit.over, this.children.length - 1);
     this.window.calm();
-    this.dial.alpha = 1;
+    this.dial.visible = true;
     this.clapper.visible = this.video.visible = this.key.visible = false;
     for (const s of this.ghosts) s.visible = false;
     for (const s of this.puffs) s.visible = false;
@@ -179,10 +175,11 @@ export class Show extends Container {
     kit.light(1 + stop + R.glow * pull * (1 - smooth(0, R.back, q)), N.gold, kit.mid.x, kit.mid.y, 1);
     this.glitter();
     if (this.at(C.at + R.s)) {
-      kit.bang(kit.mid.x, kit.mid.y, G.power, N.gold, G.coins);
+      kit.bang(kit.mid.x, kit.mid.y, G.power, N.gold);
       kit.dust(kit.mid.x, kit.mid.y, G.dust, R.dustV);
     }
     if (s >= R.s) this.play();
+    this.faint(q);
     this.signs(clamp01((s - R.signsAt) / S.s), 0, 0, 0, 0);
     return s >= R.end;
   }
@@ -241,7 +238,7 @@ export class Show extends Container {
     for (let i = 0; i < all; i++) if (i !== MID && this.at(C.fly + i * C.lag)) fly(kit.h.sparks, V.streak, x, y, C.gotStreaks);
     if (this.at(C.fly)) haptic("press");
     if (this.at(C.at)) {
-      kit.bang(x, y, C.power, N.gold, C.coins);
+      kit.bang(x, y, C.power, N.gold);
       kit.dust(x, y, C.dust, R.dustV);
     }
   }
@@ -303,9 +300,25 @@ export class Show extends Container {
     const K = V.revive, u = clamp01(t / K.s);
     if (t <= 0) return;
     for (const c of this.from) {
+      const faint = this.bare(c);
       c.seen();
-      c.alpha = smooth(0, 1, u);
-      c.scale.set(lerp(K.from, 1, outCubic(u)));
+      c.alpha = lerp(faint ? K.faint : 0, 1, smooth(0, 1, u));
+      c.scale.set(faint ? 1 : lerp(K.from, 1, outCubic(u)));
+    }
+  }
+  /** nothing of the show stands on the place this clapper left */
+  private bare(c: Cell): boolean {
+    return c !== this.from[MID] && !this.beside.includes(c);
+  }
+  /** the show has left holes in the picture: their symbols come back in little light, `t` s since the window stands */
+  private faint(t: number): void {
+    const K = V.revive;
+    if (t <= 0) return;
+    for (const c of this.from) {
+      if (!this.bare(c)) continue;
+      c.seen();
+      c.scale.set(1); // not-look: its own size
+      c.alpha = K.faint * smooth(0, K.faintS, t);
     }
   }
   /** what every way out has: the medals go, the red goes, the choice comes up whole on the window where the finger left it half way */
@@ -318,21 +331,28 @@ export class Show extends Container {
     this.play();
     return near;
   }
-  /** chosen: it turns quicker and quicker in the light, gold all over; on its edge it is the golden clapper or the key: that turns on to its
+  /** nothing is counted any more: the round of the seconds draws itself in at once */
+  private uncount(t: number): void {
+    const u = clamp01(t / V.clock.outS);
+    this.dial.visible = u < 1;
+    if (u < 1) this.dial.hang(this.pose, 1 - inCubic(u));
+  }
+  /** chosen: it turns quicker and quicker in the light, its rim aglow; on its edge it is the golden clapper or the key: that turns on to its
    *  face, hangs in the light and flies into the counter */
   private trade(t: number, side: -1 | 1): boolean {
-    const { kit, pose, letAt } = this, near = this.close(t, side), h = 1 - smooth(0, 1, t / Q.homeS), u = clamp01((t - Q.spinAt) / (Q.at - Q.spinAt)), spin = Math.pow(u, Q.pow), seen = t < Q.at ? 1 : 0;
-    pose.set(letAt.x * h + this.tremble(letAt.amp * h, 0), letAt.y * h + this.tremble(letAt.amp * h, 1) - Q.lift * smooth(0, 1, u), lerp(1 + (letAt.k - 1) * h, Q.small, spin), letAt.rx * h, letAt.ry * h - side * (Q.turns + 0.25) * TAU * spin, letAt.rz * h); // not-look: it ends on its edge
-    this.draw(seen);
-    this.window.light.show(pose, lerp(letAt.left, 1, 1 - h), 0, 0, seen);
-    this.window.choice(pose, side, near, 0, seen);
-    this.window.dye(mixTint(N.glass, N.gold, smooth(0, Q.goldAt, u)), seen * lerp(G.flood.a * near, 1, smooth(0, Q.goldAt, u)));
-    this.dial.alpha = seen;
-    this.dial.hang(pose);
+    const { kit, pose, letAt } = this, near = this.close(t, side), h = 1 - smooth(0, 1, t / Q.homeS), u = clamp01((t - Q.spinAt) / (Q.at - Q.spinAt)), spin = Math.pow(u, Q.pow), seen = t < Q.at ? 1 : 0, turned = (Q.turns + 0.25) * spin; // not-look: it ends on its edge
+    pose.set(letAt.x * h + this.tremble(letAt.amp * h, 0), letAt.y * h + this.tremble(letAt.amp * h, 1) - Q.lift * smooth(0, 1, u), lerp(1 + (letAt.k - 1) * h, Q.small, spin), letAt.rx * h, letAt.ry * h - side * TAU * turned, letAt.rz * h);
+    // half turns so far, from edge to edge: each time it faces the player a gleam runs over the glass
+    const halves = turned * 2 + 0.5, gold = smooth(0, Q.goldAt, u);
+    this.draw(seen, halves > 1 ? halves % 1 : 0);
+    this.window.light.show(pose, lerp(letAt.left, 1, 1 - h), 0, Q.rim * gold, seen);
+    this.window.choice(pose, side, near, Q.grow * smooth(0, 1, u), seen);
+    this.window.dye(mixTint(N.glass, N.gold, gold), seen * lerp(G.flood.a * near, Q.flood, gold));
+    this.uncount(t);
     const x0 = kit.mid.x, y0 = kit.mid.y - Q.lift * kit.k, b = t - Q.at;
     if (this.at(Q.pullAt)) kit.gather(x0, y0, Q.pull);
     if (this.at(Q.at)) {
-      kit.bang(x0, y0, Q.power, N.gold, Q.coins);
+      kit.bang(x0, y0, Q.power, N.gold);
       kit.dust(x0, y0, Q.dust);
       haptic("win");
     }
@@ -365,11 +385,8 @@ export class Show extends Container {
     this.draw(1 - out);
     this.window.light.show(pose, 1, 1, 0, 0);
     this.window.choice(pose, 0, 0, 0);
-    this.window.dye(N.white, X.paleA * nip * (1 - out));
-    this.dial.number(0);
-    this.dial.show(1, 1, 0);
-    this.dial.alpha = 1 - out;
-    this.dial.hang(pose);
+    this.window.dye(N.lilac, X.paleA * nip * (1 - out));
+    this.uncount(t);
     // it goes out before the blow, whose own light takes over
     kit.light(u < X.darkAt ? 1 : 0, N.ember, kit.mid.x, kit.mid.y);
     kit.dark(p > X.veilAt ? 0 : V.veil.hot);

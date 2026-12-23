@@ -28,8 +28,9 @@ const hoop = (): Texture => bake("rl:tenseHoop", 2 * X.hoop.r, 2 * X.hoop.r, (c)
   round(c, r, r, r, g);
 });
 export class TenseFx {
-  /** the dark on the other papers (under the symbols); the frame (over them); what is added to the picture */
-  readonly veil = middle(Texture.WHITE);
+  /** the dark on the other papers and the rays of the blow (under the symbols); the frame (over them); what is added to the picture */
+  readonly veil = new Container({ label: "tenseVeil" });
+  private readonly dark = middle(Texture.WHITE);
   readonly frame = new Container({ label: "tenseFrame" });
   readonly glare = new Container({ label: "tenseGlare" });
   private readonly sides: Sprite[] = [];
@@ -48,6 +49,13 @@ export class TenseFx {
   private pace = 1;
   private end: number = OFF;
   private won = false;
+  /** how grand the blow is: 0 a small win, 1 a big one */
+  private grand = 0;
+  /** s until the frame slams on: first the three are seen */
+  private late = 0;
+  /** what is coming is in sight (0..1); the breath before the drop (0..1) */
+  private near = 0;
+  private hushed = 0;
   private ticked = 0;
   private tickT = 0;
   private spark = 0;
@@ -55,20 +63,24 @@ export class TenseFx {
   /** how near the eye is, how quickly it goes (a s) */
   private lens = 0;
   private drift = 0;
+  /** how narrow the frame is for it */
+  private slim = 1;
   private phase = 0;
   private readonly at = { x: 0, y: 0 };
   /** how much what stands on the line swells now, 0..1 */
   beat = 0;
 
   constructor(private readonly h: TenseHost) {
-    this.veil.anchor.set(0);
-    this.veil.tint = N.night;
-    this.veil.alpha = 0;
+    this.dark.anchor.set(0);
+    this.dark.tint = N.night;
+    this.dark.alpha = 0;
+    this.burst.blendMode = "add";
+    this.veil.addChild(this.dark, this.burst);
     for (let n = 0; n < 2 * F.rows; n++) this.sides.push(spr("rl_tn_side")); // not-look: the left side, the right one
     this.up.anchor.set(0.5, F.up / this.up.texture.height);
     this.low.anchor.set(0.5, F.low / this.low.texture.height);
     this.frame.addChild(...this.sides, this.up, this.low);
-    this.glare.addChild(this.fire, this.flash, this.burst, ...this.rings);
+    this.glare.addChild(this.fire, this.flash, ...this.rings);
     for (const s of this.glare.children) s.blendMode = "add";
     this.flash.tint = N.gold;
     for (const c of [this.veil, this.frame, this.glare]) {
@@ -85,8 +97,8 @@ export class TenseFx {
   place(top: number, foot: number, deep: number): void {
     const y0 = top + F.top, y1 = foot + F.foot, h = (this.tall = y1 - y0), w = F.x[1] - F.x[0], k = w / F.wide;
     this.mid.y = (y0 + y1) / 2;
-    this.veil.position.set(0, top - reelsLook.paper.above);
-    this.veil.setSize(reelsLook.edges[LAST], deep - this.veil.y);
+    this.dark.y = top - reelsLook.paper.above;
+    this.dark.setSize(reelsLook.edges[LAST], deep - this.dark.y);
     this.frame.position.set(this.mid.x, this.mid.y);
     this.glare.position.copyFrom(this.frame);
     // so many whole pieces as fill the height, each stretched a little
@@ -113,38 +125,50 @@ export class TenseFx {
   /** the wait begins; it will last about `span` s; `quick`: its end does not hold up what comes after */
   begin(span: number, quick: boolean): void {
     this.pace = quick ? T.hurry : 1;
-    this.t = this.ticked = this.spark = this.phase = 0;
+    this.t = this.ticked = this.spark = this.phase = this.near = this.hushed = this.beat = 0;
     this.end = OFF;
-    this.span = span;
+    this.late = quick ? T.after.quick : T.after.s;
+    this.span = span - this.late;
     this.tickT = E.tickS;
     this.hush();
+  }
+  /** the frame slams on */
+  private slam(): void {
     this.veil.visible = this.frame.visible = this.glare.visible = this.fire.visible = true;
     this.fire.flow.fill(0);
-    this.h.jolt(X.jolt / 2);
-    fly(this.h.sparks, spinLook.blow.streaks, F.x[0], this.mid.y + this.tall / 3, X.streaks / 2); // not-look: from its foot
+    this.h.jolt(X.jolt[0] / 2);
   }
-  /** The last reel has struck: `won` with all four alike (at the row's height `y`), or it is only the three. */
-  finish(won: boolean, y: number): void {
-    this.end = 0;
+  /** The last reel has struck: `won` with all four alike (at the row's height `y`), or it is only the three; `grand`: how much was won, 0..1. */
+  finish(won: boolean, y: number, grand = 0): void {
+    this.end = this.late = 0;
     this.won = won;
+    this.grand = grand;
     if (!won) return;
     const x = reelsLook.cols[LAST];
     this.at.x = x - this.mid.x;
     this.at.y = y - this.mid.y;
     for (const s of [this.flash, this.burst, ...this.rings]) {
-      s.position.set(this.at.x, this.at.y);
+      s.position.copyFrom(this.at);
       s.visible = true;
       s.alpha = 0;
     }
-    this.h.jolt(X.jolt);
-    fly(this.h.sparks, X.streak, x, y, X.streaks);
-    fly(this.h.coins, X.coin, x, y, X.coins);
+    this.burst.position.set(x, y);
+    this.h.jolt(lerp(X.jolt[0], X.jolt[1], grand));
+    // from over the symbol and from under it: nothing crosses it
+    fly(this.h.sparks, X.streak, x, y - X.over, X.streaks / 2);
+    fly(this.h.sparks, X.streak, x, y + X.over, X.streaks / 2);
   }
 
   // ---- every frame ----
   step(dt: number): void {
     if (this.t === OFF) return;
+    if (this.late > 0) {
+      if ((this.late -= dt) > 0) return;
+      this.slam();
+    }
     this.t += dt;
+    if (this.h.reel.left < T.near.at) this.near = Math.min(1, this.near + dt / T.near.s);
+    this.hushed = clamp01(this.hushed + (this.h.reel.hung ? dt : -dt) / T.near.hushS);
     const e = this.end === OFF ? OFF : (this.end += dt * this.pace), u = clamp01(this.t / this.span);
     this.tick(dt, u, e);
     this.burn(dt, u, e);
@@ -166,13 +190,13 @@ export class TenseFx {
       this.ticked = n;
       this.tickT = 0;
     }
-    this.phase += dt * lerp(T.beat.from, T.beat.to, u * u);
-    this.beat = e === OFF ? (0.5 - 0.5 * Math.cos(this.phase * TAU)) * clamp01(this.t * 4) : this.beat * Math.max(0, 1 - 10 * dt); // not-look: it comes in a quarter of a second, goes sooner
+    this.phase += dt * lerp(T.beat.from, T.beat.to, Math.max(u * u, this.near));
+    this.beat = e === OFF ? (0.5 - 0.5 * Math.cos(this.phase * TAU)) * lerp(T.beat.low, 1, Math.max(u, this.near)) * (1 - this.hushed) * clamp01(this.t * 4) : this.beat * Math.max(0, 1 - 10 * dt); // not-look: it comes in a quarter of a second, goes sooner
     if (e !== OFF && this.beat < 0.02) this.beat = 0; // not-look: nobody sees it
   }
   private burn(dt: number, u: number, e: number): void {
     const f = this.fire.flow, tick = E.tick * Math.max(0, 1 - this.tickT / E.tickS), more = 1 + E.faster * u * u;
-    let k = smooth(0, E.inS, this.t) * (E.low + E.flare * (1 - clamp01(this.t / E.flareS)) ** 2 + E.more * u * u + E.beat * this.beat * (1 + u) + tick);
+    let k = smooth(0, E.inS, this.t) * (E.low + E.flare * (1 - clamp01(this.t / E.flareS)) ** 2 + E.more * u * u + E.near * this.near + E.beat * this.beat * (1 + u) + tick) * lerp(1, T.near.low, this.hushed);
     if (e !== OFF) k = this.won ? (1 + E.winK * bell(Math.min(1, e / E.winS + 0.25))) * (1 - smooth(0, E.winS, e)) : k * (1 - smooth(0, E.missS, e)); // not-look: it is already bursting out
     f[0] += dt * E.climb * E.reach * 10 * more; // not-look: ten of its lengths
     f[1] += dt * E.run * more;
@@ -184,7 +208,7 @@ export class TenseFx {
     // sparks rise from its foot and its sides
     this.spark += dt * (1 + T.sparks.more * u);
     const S = T.sparks;
-    if (this.spark < S.every) return;
+    if (this.spark < S.every || this.hushed) return;
     this.spark = 0;
     this.rise(Math.random() < S.wide * u ? Math.random() * F.x[0] : Math.random() < 0.5 ? F.x[0] : F.x[1], this.mid.y + this.tall * (0.5 - Math.random() * 0.9), S.v + (S.vMax - S.v) * Math.random()); // not-look: all the way up
   }
@@ -194,17 +218,17 @@ export class TenseFx {
   }
   /** the dark and the frame */
   private shape(e: number): void {
-    const v = this.veil, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
-    v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span)) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
+    const v = this.dark, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
+    v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span) ** 2) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
     v.visible = v.alpha > 0;
     if (e === OFF) {
       const beat = 1 + F.beat * this.beat * clamp01(this.t / this.span);
-      this.frame.scale.set(k * beat, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
-      this.fire.scale.x = beat;
+      this.frame.scale.set(k * beat * this.slim, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
+      this.fire.scale.x = beat * this.slim;
       this.frame.alpha = a;
     } else {
       const o = clamp01(e / F.outS);
-      this.frame.scale.set(lerp(1, this.won ? F.out : 1, outCubic(o)), lerp(1, this.won ? F.outY : 1, outCubic(o)));
+      this.frame.scale.set(lerp(1, this.won ? F.out : 1, outCubic(o)) * this.slim, lerp(1, this.won ? F.outY : 1, outCubic(o)));
       this.frame.alpha = 1 - smooth(0, 1, o);
       this.frame.visible = this.frame.alpha > 0;
     }
@@ -212,7 +236,7 @@ export class TenseFx {
   /** the eye; the lamps that race */
   private look(dt: number, u: number, e: number): void {
     this.eye(dt, u, e);
-    const L = T.lamps, b = this.h.bulbs, k = L.a * (e === OFF ? smooth(0, F.inS, this.t) : 1 - smooth(0, F.outS, e));
+    const L = T.lamps, b = this.h.bulbs, k = L.a * (e === OFF ? smooth(0, F.inS, this.t) * lerp(1, T.near.low, this.hushed) : 1 - smooth(0, F.outS, e));
     this.race += dt * (L.hz + L.faster * u);
     if (k <= 0) return;
     for (let i = 0; i < b.length; i++) b[i].alpha = Math.max(b[i].alpha, k * Math.max(0, Math.sin(this.race - (i * TAU) / L.waves / 2)) ** 2);
@@ -240,26 +264,27 @@ export class TenseFx {
     this.cam();
   }
   private cam(): void {
-    // the frame's right side stays where it is: the reel slips under it, not the frame off the screen
+    // the frame's right side stays where it is, not off the screen, its left one on the seam: it would come over what stands on the third reel. So it grows a hair narrower
     const off = ((F.x[1] - C.x) * this.lens) / (1 + this.lens);
-    this.frame.x = this.mid.x - off;
-    this.fire.x = -off;
+    this.slim = 1 - off / (F.x[1] - F.x[0]);
+    this.frame.x = this.mid.x - off / 2;
+    this.fire.x = -off / 2;
     this.h.camera(this.lens, C.x, this.mid.y + (C.y - 0.5) * this.tall); // not-look: from its middle
   }
   private blow(e: number): void {
     if (!this.won) return;
     const b = clamp01(e / X.burstS), f = clamp01(e / X.flashS);
-    this.burst.scale.set(lerp(X.burst[0], X.burst[1], outCubic(b)));
+    this.burst.scale.set(lerp(X.burst[0], lerp(X.burst[1], X.burst[2], this.grand), outCubic(b)));
     this.burst.rotation = X.turn * outCubic(b);
-    this.burst.alpha = X.burstA * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
-    this.flash.scale.set(X.burst[1] * 4); // not-look: over the whole field
-    this.flash.alpha = X.flash * clamp01(e / X.flashIn) * (1 - f) ** 2;
+    this.burst.alpha = lerp(X.burstA[0], X.burstA[1], this.grand) * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
+    this.flash.scale.set(X.flashK);
+    this.flash.alpha = lerp(X.flash[0], X.flash[1], this.grand) * clamp01(e / X.flashIn) * (1 - f) ** 2;
     this.burst.visible = b < 1;
     this.flash.visible = f < 1;
     for (let i = 0; i < this.rings.length; i++) {
       const r = clamp01((e - i * X.lag) / X.ringS), s = this.rings[i];
-      s.scale.set(lerp(X.ring[0], X.ring[1], outCubic(r)));
-      s.alpha = r > 0 ? (1 - r) ** 2 : 0;
+      s.scale.set(lerp(X.ring[0], i ? lerp(X.ring[1], X.ring[2], this.grand) : X.ring[1], outCubic(r)));
+      s.alpha = r > 0 ? (1 - r) ** 2 * (i ? this.grand : 1) : 0;
       s.visible = s.alpha > 0;
     }
     if (b >= 1 && f >= 1) this.hush();

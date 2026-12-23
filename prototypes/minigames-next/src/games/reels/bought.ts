@@ -1,5 +1,5 @@
 // What the discount's stage turns into once videos are bought: they fly up out of their chests, meet over the podium and become one big
-// clapper in a burst of light, coins falling round it, with how many it stands for; the podium's window shows the balance running down, the line under the podium
+// clapper in a burst of light, with how many it stands for; the podium's window shows the balance running down, the line under the podium
 // what was taken from it. Built ahead with the stage, its clock is one timeline.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
@@ -9,7 +9,7 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
-import { Emitter, fly, scaled } from "../../fx/particles";
+import { type Emitter, fly } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Chest } from "./chest";
@@ -37,16 +37,13 @@ export class Bought extends Container {
   readonly hoop = spr("rl_bw_hoop");
   /** s since the videos met */
   private since = Infinity;
-  private drop = 0;
-  /** the falling coins: behind the podium, the prize and all that is read */
-  readonly fall = new Emitter();
   private readonly shade: Sprite;
   private readonly roll = new Roll();
   private k = 1;
   /** there is no room for the line and the buttons at once */
   private tight = false;
   private t = 0;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; coins: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void) {
     super({ label: "bought" });
     this.eventMode = this.rays.eventMode = "none";
     this.halo = spr("rl_glow", 0, 0, B.halo.k);
@@ -93,23 +90,9 @@ export class Bought extends Container {
     acts.fromTo(this.flash, { alpha: 1 }, { alpha: 0, duration: F.s, overwrite: true });
     acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
   }
-  /** a coin of the fountain, or one that falls from above */
-  private coin(x: number, y: number, vx: number, vy: number, rain: boolean, behind = rain): void {
-    const C = winLook.coin, R = Y.rain.coins, a = Math.random(), b = Math.random();
-    (behind ? this.fall : this.h.coins).add({ art: "fx_coin", x, y, vx, vy, g: rain ? R.g : C.g, drag: C.drag, size: rain ? lerp(R.size, R.sizeMax, a * b) : lerp(C.size, C.sizeMax, a), life: rain ? R.life : C.life, fade: C.fade, vf: lerp(C.flip, C.flipMax, b), vr: 0 });
-  }
-  /** coins thrown up out of a place; `behind`: nothing that is read is under them */
-  fountain(x: number, y: number, n: number, behind = false): void {
-    const C = winLook.coin;
-    for (let i = 0, m = scaled(n); i < m; i++) {
-      const a = -Math.PI / 2 + (Math.random() * 2 - 1) * C.spread, v = lerp(C.v, C.vMax, Math.random());
-      this.coin(x, y, Math.cos(a) * v, Math.sin(a) * v, false, behind);
-    }
-  }
 
   /** The balance runs from `had` down by `price`. */
   pay(had: number, price: number): void {
-    this.fall.clear();
     const { acts } = this.h, P = B.pay;
     this.purse.visible = true;
     this.purse.set(had);
@@ -140,9 +123,8 @@ export class Bought extends Container {
     haptic("big");
     burst(sparks, x, y, B.bangs);
     fly(sparks, winLook.streak, x, y, Y.meet.streaks);
-    this.fountain(x, y, Y.meet.coins, true);
     this.h.lamps(1);
-    this.since = this.drop = 0;
+    this.since = 0;
     const F = B.flash, P = B.prize, k = P.k * this.k, r = this.k;
     acts.fromTo(this.flash, { alpha: 1 }, { alpha: 0, duration: F.s, overwrite: true });
     acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
@@ -151,8 +133,7 @@ export class Bought extends Container {
     acts.fromTo(this.prize, { rotation: P.turn }, { rotation: 0, duration: P.inS, ease: ease.spring, overwrite: true });
     acts.fromTo(this.prize.scale, { x: k * P.from, y: k * P.from }, { x: k, y: k, duration: P.inS, ease: ease.spring, overwrite: true });
     if (n > 1) this.slam();
-    Y.wells.at.forEach((s) => acts.call(s, () => this.wells()));
-    acts.fromTo(this.paid, { alpha: 0 }, { alpha: 1, duration: B.paid.inS, delay: B.paid.at, overwrite: true });
+    acts.fromTo(this.paid, { alpha: 0 }, { alpha: B.paid.a, duration: B.paid.inS, delay: B.paid.at, overwrite: true });
     await acts.wait(B.ready);
   }
   /** the buttons come: on a short field what was paid gives them its place */
@@ -175,17 +156,6 @@ export class Bought extends Container {
         this.since = 0;
       })
       .fromTo(count.scale, { x: k / C.squash, y: k * C.squash }, { x: k, y: k, duration: C.restS, ease: ease.spring, immediateRender: false });
-  }
-  /** coins are thrown up from both ends of the podium */
-  private wells(): void {
-    const W = Y.wells;
-    if (!this.visible) return;
-    haptic("tick");
-    for (let i = -1; i < 2; i += 2) {
-      const x = this.prize.x + i * W.x * this.k, y = this.prize.y + W.y * this.k;
-      this.fountain(x, y, W.coins, true);
-      fly(this.h.sparks, winLook.streak, x, y, W.streaks);
-    }
   }
   /** «×3»; one video needs no number */
   private write(n: number): void {
@@ -211,14 +181,6 @@ export class Bought extends Container {
       hoop.scale.set(lerp(K.from, K.to, outCubic(u)));
       hoop.alpha = K.a * (1 - clamp01(u)) ** 2;
     }
-    this.rain(dt);
     this.prize.pivot.y = B.prize.bob * Math.sin(this.t * B.prize.bobW);
-  }
-  private rain(dt: number): void {
-    const R = Y.rain;
-    this.drop -= dt;
-    if (this.since > R.s || this.drop > 0) return;
-    this.drop = R.every;
-    this.coin(Math.random() * reelsLook.stage.w, -R.coins.sizeMax, (Math.random() - 0.5) * R.coins.v, R.coins.v, true);
   }
 }

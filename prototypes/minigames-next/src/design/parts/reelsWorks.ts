@@ -15,7 +15,7 @@ export const worksLook = /* @__PURE__ */ skinned({
     { art: "rl_wd_pinion", teeth: 7, a: (5 * TURN) / 12 },
   ] as const,
   /** they hide behind the gear until their tap */ hidden: { x: 130, k: 0.8 },
-  quarter: { /** its middle */ x: 258, /** how far the four stand apart by the taps it holds: a step a tap, wide steps at the two great openings; jammed, they strain apart */ rest: [0, 2, 5, 8, 12, 14, 30, 33, 36, 39, 42, 56, 58, 60, 62, 64, 66] as const, jam: 104 },
+  quarter: { /** its middle */ x: 258, /** how far the four stand apart by the taps it holds: a step a tap, wide steps at the two great openings, under the words of the stages (`wind.stages`: the 4th tap, the 10th); jammed, they strain apart */ rest: [0, 6, 12, 18, 30, 32, 34, 36, 38, 40, 54, 56, 58, 60, 62, 64, 66] as const, jam: 104 },
   /** a screw: where it sits on its seam, in which order they go (opposite ones after one another), how many times it is turned out, how far it rises along the seam and to the eye */
   screw: { x: 296, a: SEAM, order: [0, 2, 1, 3] as const, turns: 2, out: 34, k: 1.42 },
   /** the pawl's axle, how the lever lies with its beak on the teeth; the kick of a tooth that passes under it */
@@ -24,8 +24,8 @@ export const worksLook = /* @__PURE__ */ skinned({
   stone: { low: 1, up: 1.1, high: 1.2, turn: -0.25 },
   /** the key is there from the start: every tap gives it a quarter of a turn on a spring of its own; the last tap jams it after so much */
   key: { k: 1.12, /** its barrel is seen while it is out: from its hub, all of it seen so far from its place */ shank: { from: 34, x: 240 }, turn: TURN / 4, kick: 16, stiff: 3400, damp: 72, jam: 0.98, unwind: -5.2, /** nobody taps: after so long it slips back so far, trembling */ slip: { at: 0.35, far: 0.42, rate: 7, hz: 55, a: 0.035 } },
-  /** which tap does what: screws one by one, the stone rises, the dial is thrown open, the small gears bite one by one, the spring is seen to tighten, it locks and all opens again; then a blow of its own for each, it jams */
-  taps: { screw: 1, stone: 5, open: 6, pinion: 7, tight: 10, lock: 11, late: 12, all: 16 },
+  /** which tap does what: screws one by one, with the last of them the dial is thrown open, the stone rises, the small gears bite one by one, the spring is seen to tighten, it locks and all opens again; then a blow of its own for each, it jams */
+  taps: { screw: 1, open: 4, stone: 5, pinion: 6, tight: 9, lock: 10, late: 12, all: 16 },
   /** the last taps: the stone rises, the pawl is thrown up, the gear leaps, the screws start */
   late: { pawl: -30, leap: 2, swell: 9, last: 3 },
   /** the metal: the great gear glows warmer as it is wound; the plate under it; the small ones */ tint: { cog: 0xffe0b4, hot: 0xffa861, small: 0xffeccb, plate: 0xe8c89c },
@@ -37,6 +37,7 @@ export const worksLook = /* @__PURE__ */ skinned({
    *  `click`: any tap; `great`: the two stages. What lies in the middle comes nearer by a unit of it */
   clap: {
     click: { far: [22, 36] as Pair, first: 0.7, openS: 0.022, shutAt: 0.034, shutS: 0.05, pow: 2, off: 0 }, great: { far: [66, 78] as Pair, first: 0.42, openS: 0.05, shutAt: 0.11, shutS: 0.08, pow: 3, off: 380 },
+    /** the glove's pokes: each shows more of how it comes apart */ show: [{ far: [22, 22] as Pair, first: 0.7, openS: 0.022, shutAt: 0.034, shutS: 0.05, pow: 2, off: 0 }, { far: [44, 44] as Pair, first: 0.42, openS: 0.06, shutAt: 0.15, shutS: 0.09, pow: 3, off: 120 }, { far: [72, 72] as Pair, first: 0.42, openS: 0.07, shutAt: 0.2, shutS: 0.09, pow: 3, off: 260 }],
     rise: { stone: 0.0009, spring: 0.0006, key: 0.0014, gear: 0.0003 } as Readonly<Record<string, number>>, stop: 0.033, /** a finger as late as this is not held up by the slam */ calm: 0.13,
   },
   /** the flights: how long, the curve (above 0: it gathers speed and strikes; below: it is shot off and brakes), how much nearer it comes on the way */

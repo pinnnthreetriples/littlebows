@@ -2,13 +2,14 @@
 // the counter to the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
-import { ONE, reelsLook } from "../../design/parts/reels";
+import { reelsLook } from "../../design/parts/reels";
 import { winLook } from "../../design/parts/reelsWin";
 import { clamp01, lerp, smooth } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
-import { burst, middle, part, spr } from "./parts";
+import { smooth as small } from "../../ui/pixi/smooth";
+import { burst, middle, spr } from "./parts";
 
-const P = winLook.pour, H = winLook.home, C = reelsLook.arch.counter;
+const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter;
 interface Point { readonly x: number; readonly y: number }
 type Kind = "none" | "pour" | "home";
 /** `t`: s since it left (below 0: it waits); its way is a bow through `mx`, `my` */
@@ -26,6 +27,8 @@ export class Flock extends Container {
   private spread: number = P.endX;
   private fast = 1;
   private busy = false;
+  /** drawn small: whole pixels at its edge */
+  private readonly star = small("rl_star", P.star, P.star);
   constructor(private readonly sparks: Emitter) {
     super({ label: "flock" });
     this.eventMode = this.tails.eventMode = "none";
@@ -46,37 +49,46 @@ export class Flock extends Container {
       o.t = t;
       o.n = n;
       o.coin = coin;
-      o.s.texture = coin ? tex("fx_coin") : part("rl_star");
-      o.k = coin ? P.coin / o.s.texture.orig.width : ONE.x;
+      o.s.texture = coin ? tex("fx_coin") : this.star;
+      o.k = (coin ? P.coin : STAR) / o.s.texture.orig.width;
       this.busy = this.visible = this.tails.visible = true;
       return o;
     }
     return null;
   }
-  /** `first`: called when the first of them has come; `each`: at every one that comes */
-  fly(x: number, y: number, toX: number, toY: number, first: () => void, k = 1): void {
+  /** `first`: called when the first of them has come; `stars`: how many were won */
+  fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number): void {
     this.first?.();
     this.first = first;
-    for (let i = 0, n = Math.round(lerp(H.least, H.n, k)); i < n; i++) {
-      const o = this.take("home", -H.wait - i * H.lag, i, false);
+    const [, n, size, lag] = H.by[Math.max(0, H.by.filter((b) => stars >= b[0]).length - 1)];
+    for (let i = 0; i < n; i++) {
+      const o = this.take("home", -H.wait - i * lag, i, false);
       if (!o) break;
       const down = toY > y;
       o.x0 = x + (Math.random() - 0.5) * 2 * H.spread - (down ? H.aside : 0);
       o.y0 = y;
+      o.k *= size * lerp(1 - H.differ, 1 + H.differ, Math.random());
       o.x1 = toX;
       o.y1 = toY;
       o.mx = down ? H.edge + H.vary * Math.random() : lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
-      o.my = down ? y - H.over * Math.random() : lerp(y, toY, 0.5) - H.bow / 2;
+      o.my = down ? y + H.under * Math.random() : lerp(y, toY, 0.5) - H.bow / 2;
     }
   }
-  /** `n` of them leave the winners over `s` seconds; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so far from its middle, on either side; `quick`: how much sooner */
+  /** `n` of them leave the winners; the last one is there in `s` seconds, with the last number of the sum; `from`: where the next one is; `came`: one has fallen into the counter, or where `to` says, so far from its middle, on either side; `quick`: how much sooner */
   pour(n: number, s: number, from: (n: number) => Point, came: () => void, to: Point = C, spread: number = P.endX, quick = 1): void {
     this.from = from;
     this.to = to;
     this.spread = spread;
     this.came = came;
     this.fast = quick;
-    for (let i = 0; i < n; i++) this.take("pour", (-i * s * quick) / n, i, i % 2 === 1);
+    const all = Math.max(P.leaveS, s * quick - P.s);
+    for (let i = 0; i < n; i++) this.take("pour", (-i * all) / n, i, i % 2 === 1);
+  }
+  /** s until the last of them is in the wallet */
+  get left(): number {
+    let s = 0;
+    for (const o of this.items) if (o.kind === "home") s = Math.max(s, H.s - o.t);
+    return s;
   }
   /** the counter is hurried: what has not left stays, what flies comes sooner */
   rush(): void {

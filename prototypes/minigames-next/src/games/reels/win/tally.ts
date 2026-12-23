@@ -43,6 +43,8 @@ export class Tally {
   private knock: number = NEVER;
   private stands: number = NEVER;
   private flight: number = NEVER;
+  /** s since the next spin took it away */
+  private left: number = NEVER;
   private done: (() => void) | null = null;
   private readonly places = new Places(D.k, D.gap);
   /** `beat`: a whole fifty has come */
@@ -67,7 +69,7 @@ export class Tally {
     this.body.addChild(this.dark, this.rays, this.glow, this.row);
     this.shine.addChild(this.tail, this.hoop, this.hotRow);
     this.body.eventMode = this.shine.eventMode = "none";
-    this.stop();
+    this.hide();
   }
   /** where the stars fall into it */
   get at(): { x: number; y: number } {
@@ -80,7 +82,8 @@ export class Tally {
     this.t = 0;
     this.value = -1;
     this.shown.fill(-1);
-    this.punch = this.knock = this.stands = this.flight = NEVER;
+    this.punch = this.knock = this.stands = this.flight = this.left = NEVER;
+    this.body.alpha = this.shine.alpha = 1;
     this.body.visible = this.shine.visible = true;
     this.roll.set(0);
     this.write(0);
@@ -92,22 +95,31 @@ export class Tally {
   hurry(): void {
     this.roll.hurry();
   }
-  /** a star has fallen into it */
+  /** a star has fallen into it; the whole sum stands still */
   tap(): void {
-    this.knock = 0;
+    if (this.stands === NEVER) this.knock = 0;
   }
-  /** the whole sum is here: its blow */
+  /** the whole sum is here: one blow, nothing else moves it */
   land(): void {
     this.stands = 0;
+    this.punch = this.knock = NEVER;
   }
   /** up into the counter; resolves when it is there */
   fly(): Promise<void> {
     this.flight = 0;
     return new Promise((done) => (this.done = done));
   }
+  /** the next spin takes it away wherever it is: it goes out in a moment */
   stop(): void {
+    if (this.left === NEVER) this.left = 0;
+    this.finish();
+  }
+  private hide(): void {
     this.body.visible = this.shine.visible = false;
     this.flight = NEVER;
+    this.finish();
+  }
+  private finish(): void {
     const { done } = this;
     this.done = null;
     done?.();
@@ -138,6 +150,8 @@ export class Tally {
     this.knock += dt;
     this.stands += dt;
     this.flight += dt;
+    this.left += dt;
+    if (this.left < NEVER) this.body.alpha = this.shine.alpha = Math.max(0, 1 - this.left / T.offS);
     if (this.roll.moving) {
       this.roll.step(dt);
       this.write(Math.floor(this.roll.v));
@@ -145,14 +159,14 @@ export class Tally {
     const share = clamp01(this.roll.v / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / F.s) : 0;
     this.wide = lerp(this.wide, this.places.step(this.shown, fit) + D.starW, fit);
     const hit = clamp01(1 - this.stands / L.s), punch = clamp01(1 - this.punch / T.punch.s), whole = lerp(D.grow[0], D.grow[1], share);
-    const size = Math.min(whole, D.room / this.wide) * lerp(T.open.from, 1, outBack(this.t / T.open.s, T.open.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + L.k * hit * hit * hit + (this.stands < NEVER ? L.breath * Math.sin(this.stands * L.hz) : 0));
+    const size = Math.min(D.inner / this.wide, Math.min(whole, D.room / this.wide) * lerp(T.open.from, 1, outBack(this.t / T.open.s, T.open.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + L.k * hit * hit * hit + (this.stands < NEVER ? L.breath * Math.sin(this.stands * L.hz) : 0)));
     // it crouches, then goes
     const down = clamp01(go / F.crouch), up = Math.pow(clamp01((go - F.crouch) / (1 - F.crouch)), F.pow), k = size * lerp(1 + F.swell * bell(down / 2), F.end, up), y = lerp(this.y + F.dip * bell(down / 2), C.y, up);
     this.place(k, y);
     this.numbers(dt, punch, hit);
     this.behind(k, y, share, hit, 1 - smooth(0, F.crouch * 2, go));
     this.trail(y, k, up);
-    if (go >= 1) this.stop();
+    if (go >= 1 || this.body.alpha <= 0) this.hide();
   }
   private place(k: number, y: number): void {
     const { row, hotRow } = this;
@@ -176,7 +190,7 @@ export class Tally {
       h.visible = h.alpha > 0.01; // not-look: under this it is not seen
     }
     this.star.x = end + D.starW / 2;
-    this.star.scale.set(D.star * (1 + T.punch.k * (punch + 2 * hit)));
+    this.star.scale.set(D.star * (1 + 2 * T.punch.k * hit));
     this.star.rotation = Math.sin(this.t * L.hz) * T.punch.k;
   }
   /** what it stands in the light of; `a`: how much of it is left as it leaves */
@@ -204,7 +218,7 @@ export class Tally {
     }
     tail.visible = up > 0;
     if (!tail.visible) return;
-    tail.position.set(MID, y);
+    tail.position.set(MID, y + F.under * k);
     tail.scale.set(F.tail[0] * bell(up * 0.75), F.tail[1] * k); // not-look: it is longest near the end of the way
     tail.alpha = F.tailA * inCubic(2 * up);
   }

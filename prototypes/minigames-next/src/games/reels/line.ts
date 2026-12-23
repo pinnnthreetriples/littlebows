@@ -117,6 +117,20 @@ export class WinLine extends Container {
   dim(on: boolean): void {
     this.want = on ? L.calm : 1;
   }
+  /** it is not seen while another line is shown alone */
+  hide(on: boolean): void {
+    this.want = on ? 0 : 1;
+  }
+  /** the light is at its end at once */
+  hurry(): void {
+    if (this.going) this.t = Math.max(this.t, this.times[this.times.length - 1]);
+  }
+  /** it is there already, and only its light comes up */
+  stand(): void {
+    this.hurry();
+    this.t += L.head.offS + L.swell.s;
+    this.level = 0;
+  }
   /** it swells once */
   swell(): void {
     this.beat = 0;
@@ -147,7 +161,8 @@ export class WinLine extends Container {
     this.beat += dt;
     this.level = approach(this.level, this.want, 1 / L.calmS, dt);
     const T = L.beat, S = L.swell, H = L.head, at = this.reach(), after = this.t - this.times[this.times.length - 1], m = Math.min(N - 1, Math.floor(at)), wide = 1 + S.k * (after < 0 ? 0 : Math.max(Math.sin(Math.PI * clamp01(after / S.s)), Math.sin(Math.PI * clamp01(this.beat / S.s))));
-    this.unroll(at, wide * this.gone);
+    this.mesh.visible = this.level > 0.01; // not-look: under this it is not seen
+    if (this.mesh.visible) this.unroll(at, wide * this.gone);
     this.mesh.alpha = (T.low + T.amp * Math.sin(this.t * T.w)) * this.level * this.gone;
     const h = this.head;
     h.alpha = (1 - clamp01(after / H.offS)) * this.gone;

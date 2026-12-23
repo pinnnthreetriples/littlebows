@@ -58,6 +58,10 @@ export class Puppet extends Mesh<MeshGeometry> {
     this.visible = true;
     this.pose();
   }
+  /** s since it began */
+  get age(): number {
+    return this.t;
+  }
   /** true when it has come to rest */
   step(dt: number): boolean {
     this.t += dt;
@@ -134,7 +138,8 @@ export class Puppet extends Mesh<MeshGeometry> {
     this.px += G.sway * this.w * (0.5 - y) * calm * Math.sin((u * G.beats * TAU) / 2) * 0.5;
   }
   private masks(x: number, u: number): void {
-    const M = S.masks, right = smooth(M.x - M.blend, M.x + M.blend, x), a = Math.sin(TAU * u) * Math.sqrt(bell(u));
+    // the merry one leans over to the sad one, which answers a little later
+    const M = S.masks, right = smooth(M.x - M.blend, M.x + M.blend, x), q = clamp01(u * (1 + M.late) - M.late * right), a = Math.sin(TAU * q) * Math.sqrt(bell(q));
     this.turn(M.turn * a * (2 * right - 1) * -1, lerp(-M.foot, M.foot, right) * this.w, M.foot * this.h);
     this.py += M.up * a * (2 * right - 1);
   }

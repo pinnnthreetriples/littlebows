@@ -7,7 +7,6 @@ import { spinLook } from "../../design/parts/reelsSpin";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
 import { bell, clamp01, flash, lerp, mixTint, outQuad, smooth } from "../../fx/curves";
-import { fly } from "../../fx/particles";
 import type { ReelsLine, ReelsPlay } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
@@ -19,7 +18,11 @@ import { theme } from "./theme";
 import { Visit } from "./visit";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
-const even = (u: number): number => smooth(0, 1, u);
+const even = (u: number): number => smooth(0, 1, u), SURE = 100; // not-look: per cent
+
+/** What the player chose, the chance the gears gave for the next spin, what his last spin stands on and the stars it brought if he did not wait for
+ *  them: it is all there when he comes back to the reels. */
+const kept: { pack: number; quick: boolean; chance: number; grid: ReelsPlay["grid"] | null; stars: number } = { pack: 0, quick: false, chance: 0, grid: null, stars: 0 };
 
 export interface MachineHost {
   acts: Acts;
@@ -59,6 +62,12 @@ export class Machine {
   private skip: (() => void) | null = null;
   /** the emerald was pressed while a win still stood: the next spin starts at once */
   private again = false;
+  /** the player has ended the row: this spin is its last */
+  private ended = false;
+  /** the win stands: a press starts the next spin */
+  private stands = false;
+  /** won in this spin and not in the wallet yet */
+  private owed = 0;
   /** the scene has gone: what comes from the server later is nobody's */
   private dead = false;
   /** the won stars are in the air: the wallet waits for them */
@@ -80,13 +89,19 @@ export class Machine {
   private sigh = Infinity;
   private stars = 0;
   private tries = 0;
+  /** a press without tickets: the shop is about to open */
+  private asks: ReturnType<Acts["call"]> | null = null;
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
-    this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, topup: (need) => h.topup(need), balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => this.clear(),
+    this.stage = new Stage(h.acts, kept.grid ?? h.start, {
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), gone: () => this.gone(), buy: h.buy, topup: (need) => h.topup(need), balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => {
+        this.clear();
+        this.stage.desk.sleep(false);
+      },
       touch: () => {
         const { wind } = this.stage, G = R.console;
-        if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
+        this.asks?.kill();
+        return wind.on && (wind.brisk || !this.rowGoes()) && wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
       },
     });
     const w = h.wallet();
@@ -94,29 +109,50 @@ export class Machine {
     this.tries = w.tries;
     this.stage.desk.show("stars", w.stars, true);
     this.stage.desk.show("tickets", w.tries, true);
-    this.stage.desk.show("bet", 1, true);
-    this.stage.desk.row(1, 1);
+    this.pack = kept.pack;
+    if (kept.quick) this.stage.desk.toggle("fast", (this.quick = true));
+    if (kept.chance) {
+      this.promised = true;
+      this.stage.counter.say([...(kept.chance < SURE ? ["+"] : []), ...String(kept.chance), "%"]);
+    } else if (kept.stars) this.stage.counter.set(kept.stars);
+    kept.stars = 0;
+    this.stage.desk.show("bet", this.chosen(), true);
+    this.showPack();
   }
   /** the wallet has changed */
   sync(): void {
     const w = this.h.wallet(), { desk } = this.stage;
     if (w.stars !== this.stars && !this.flying) {
-      desk.show("stars", w.stars);
-      if (w.stars > this.stars) desk.hop(desk.icons.star);
+      // won ones: it runs until the last of them has come
+      desk.show("stars", w.stars, false, this.stage.flock.left || undefined);
+      if (w.stars > this.stars) desk.hopIcon("star");
     }
     if (w.tries !== this.tries) {
       desk.show("tickets", w.tries);
-      desk.hop(desk.icons.ticket);
+      desk.hopIcon("ticket");
     }
     if (!this.flying) this.stars = w.stars;
     this.tries = w.tries;
     void this.stage.sale.funds();
     if (!this.busy && !this.left) this.showPack();
+    else this.mark();
   }
 
   // ---- the row ----
+  /** how many spins of the row come after this one */
+  private get more(): number {
+    return this.busy && !this.shown ? Math.max(0, this.left - 1) : this.left;
+  }
   private rowGoes(): boolean {
-    return this.left > 0 || this.auto;
+    return this.more > 0 || this.auto;
+  }
+  /** the emerald and the row's buttons show what they do now */
+  private mark(): void {
+    const { desk, wind, late } = this.stage, idle = !this.busy && !this.left, dry = this.tries < 1, auto = this.auto && !dry, row = auto || this.more > 0;
+    desk.mode(row ? (auto ? "auto" : "row") : idle && dry ? "none" : idle || (this.stands && !dry) ? "rest" : !wind.on ? "show" : this.ended ? "last" : late ? "wait" : "run", this.more);
+    desk.able("minus", idle && this.chosen(0) < this.chosen());
+    desk.able("auto", !dry || this.auto);
+    desk.able("plusB", idle && this.chosen(R.packs.length - 1) > this.chosen());
   }
   /** how many spins the emerald starts: never more than there are tickets */
   private chosen(at = this.pack): number {
@@ -126,72 +162,102 @@ export class Machine {
     const n = this.chosen(), { desk } = this.stage;
     if (desk.bet !== n) {
       desk.show("bet", n);
-      desk.hop(desk.icons.bet, R.console.icons.bet[2]);
+      desk.hopIcon("bet");
     }
-    if (!this.left) desk.row(n, n);
+    if (!this.left) desk.row(n, this.tries ? n : 0);
+    this.mark();
   }
   private setPack(d: 1 | -1): void {
     if (this.busy || this.left) return;
     const was = this.chosen();
     let n = this.pack + d;
     while (R.packs[n] !== undefined && this.chosen(n) === was) n += d;
-    if (R.packs[n] === undefined) return;
-    this.pack = n;
+    if (R.packs[n] === undefined) {
+      // a longer row there would be, but for the tickets
+      if (d > 0 && R.packs[this.pack + d]) this.wanting();
+      return;
+    }
+    this.pack = kept.pack = n;
     this.showPack();
   }
   private button(b: ButtonName): void {
+    this.stage.wind.meant();
+    this.stage.win.together();
     if (b === "minus") this.setPack(-1);
     else if (b === "plusB") this.setPack(1);
     else if (b === "plusS") this.h.topup();
     else if (b === "plusT") this.h.shop();
-    else if (b === "fast") this.stage.desk.toggle("fast", (this.quick = !this.quick));
+    else if (b === "fast") this.stage.desk.toggle("fast", (this.quick = kept.quick = !this.quick));
+    else if (this.auto) this.endRow();
+    else if (this.tries < 1) this.broke();
     else {
-      this.setAuto(!this.auto);
-      if (this.auto && !this.busy) this.press();
+      this.setAuto(true);
+      // a row that runs goes on by itself
+      if (!this.busy && !this.left) this.begin();
+      else this.mark();
     }
   }
   private setAuto(on: boolean): void {
     if (on !== this.auto) this.stage.desk.toggle("auto", (this.auto = on));
   }
-  /** The emerald starts the row. Pressed again it hurries the counter, or ends the row after this spin; a single spin it winds. */
+  /** The emerald starts the row. While the reels run it ends the row after this spin (a single spin it winds), while a win is shown it hurries it. */
   press(): void {
     const { wind, sale, film, gears } = this.stage;
     if (sale.on || film.visible || gears.on) return;
-    if (this.busy) {
-      if (this.skip) return void (wind.calmFinger && this.skip());
-      if (!this.rowGoes() || wind.slipped) return;
-      this.left = 0;
-      this.setAuto(false);
-      return;
-    }
+    if (wind.on) return void (this.rowGoes() && !wind.slipped && this.endRow());
     if (wind.drumming) return;
-    if (this.left) {
-      this.left = 0;
-      wind.reset();
-      this.showPack();
-      return;
-    }
+    if (this.skip) return this.skip();
+    if (this.rowGoes()) return this.endRow();
+    if (!this.busy) this.begin();
+  }
+  private begin(): void {
     this.left = this.total = this.chosen();
     void this.spin();
   }
-  /** a tap on the big win hurries it, but starts no spin */
+  /** The one way to end a row: no other spin of it comes, automatic or not, and it is seen at once. */
+  private endRow(): void {
+    this.stage.wind.meant();
+    this.left = 0;
+    this.setAuto(false);
+    this.ended = this.busy;
+    if (this.busy) {
+      this.stage.desk.row(this.total, 0);
+      return this.mark();
+    }
+    this.stage.wind.reset();
+    this.showPack();
+    this.rests();
+  }
+  /** nobody spins on: the light comes back by itself; several lines are shown one by one before that */
+  private rests(): void {
+    const { shown } = this, { win, flock } = this.stage;
+    if (this.dark > 0) this.acts.call(Math.max(F.glowS, win.tour(flock.left)), () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
+  }
+  /** a tap on the reels hurries the win on them, but starts no spin */
   private nudge(): void {
+    this.stage.win.together();
+    if (this.stage.wind.drumming) return;
     this.skip?.();
     this.again = false;
   }
   private next(): void {
-    const { acts } = this, { wind } = this.stage;
+    const { acts } = this, { wind } = this.stage, out = this.tries < 1 && (this.auto || this.again || this.left > 0);
     if (this.tries < 1) this.setAuto(false);
     if (this.auto && !this.left) this.left = this.total = this.chosen();
     if (this.again && !this.left) this.left = this.total = this.chosen();
     if (this.tries < 1) this.left = 0;
     const at = this.again;
     this.again = false;
+    this.mark();
     if (!this.left) {
       wind.reset();
+      // the tickets are gone before the player wanted it: the console says so
+      if (out) {
+        haptic("press");
+        this.wanting();
+      }
       acts.call(F.rest, () => void (this.busy || this.left || this.showPack()));
-      const { shown } = this;
-      if (this.dark > 0) acts.call(shown && shown.stars >= F.big ? F.bigGlowS : F.glowS, () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
+      this.rests();
       return;
     }
     const go = (): void => {
@@ -201,15 +267,26 @@ export class Machine {
     };
     acts.call(at ? 0 : this.quick ? F.nextQuick : wind.wound ? R.wind.rowPause : F.next, go);
   }
-  /** no tickets: the plus beside them calls for attention */
-  private broke(): void {
+  /** more tickets are wanted: the plus beside them calls for attention */
+  private wanting(): void {
     const { desk } = this.stage;
-    this.left = 0;
-    this.setAuto(false);
-    haptic("error");
-    desk.hop(desk.icons.ticket);
+    desk.hopIcon("ticket");
     desk.call("plusT");
-    this.showPack();
+  }
+  /** a press without tickets is refused, where it was made and where they are had */
+  private broke(): void {
+    this.endRow();
+    this.wanting();
+    haptic("error");
+    this.stage.desk.refuse();
+    // The stone shows a ticket with a plus: that is what a press on it gives. A finger that drums on would buy in the window that opens
+    // under it: it opens once the finger is still.
+    this.asks?.kill();
+    this.asks = this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && this.h.shop()));
+  }
+  /** nothing that waits for the finger, and no prize, may begin under a window */
+  private async clearView(): Promise<void> {
+    while (!this.h.free()) await this.acts.wait(F.rest);
   }
 
   // ---- one spin ----
@@ -217,20 +294,24 @@ export class Machine {
     if (this.busy) return;
     if (this.tries < 1) return this.broke();
     this.busy = true;
+    this.ended = this.stands = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
     // the reels start under the finger; what they will stand on comes while they run
-    const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), kept = this.promised;
+    const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised, { chance } = kept;
     this.pace = B.spin;
     this.clear();
     this.promised = false;
-    if (!kept && counter.speaks) counter.set(0);
+    kept.chance = 0;
+    if (!charged && counter.speaks) counter.set(0);
     else if (counter.value > 0) void counter.to(0, F.clearS, even);
     haptic("spinStart");
     desk.go();
-    this.stage.spin.launch(quick, gap, kept);
-    counter.burns = kept ? spinLook.charged.heat : 0;
+    this.stage.spin.launch(quick, gap, charged);
+    counter.burns = charged ? spinLook.charged.heat : 0;
     this.shown = null;
+    this.asking = 0;
     const over = wind.start(quick, next);
+    this.mark();
     reels.forEach((r, i) => r.start(i * gap));
     let show: ReelsPlay | null = null, wrong: unknown = null;
     try {
@@ -241,19 +322,31 @@ export class Machine {
     } catch (e) {
       wrong = e;
     }
-    if (this.dead) return;
+    // gone before it was known what came: the stars are the player's all the same
+    if (this.dead) return void (show?.stars && this.h.paid(show.stars));
     reels.forEach((r, i) => r.aim(show ? show.grid.map((g) => g[i]) : was[i]));
     this.shown = show;
+    this.asking = Infinity;
     if (show) {
+      kept.grid = show.grid;
       this.visit.spin(show, !next, quick, next || this.auto);
       this.waits = show.lines.filter((l) => l.n >= R.cols.length - 1);
-      desk.row(this.total, --this.left);
+      this.owed = show.stars;
+      // the row may have been ended before the answer came
+      this.left = Math.max(0, this.left - 1);
+      // one by one without an end: there is nothing to count
+      if (this.auto && this.total === 1) desk.row(0, 0);
+      else desk.row(this.total, this.left);
+      this.mark();
     }
     wind.aim(show ? this.strainS(show, quick) : 0);
     await over;
     this.pace = B.calm;
     counter.burns = 0;
     if (!show) {
+      // it was not spent: it is for the next one
+      this.promised = charged;
+      kept.chance = chance;
       this.busy = false;
       this.left = 0;
       this.setAuto(false);
@@ -261,7 +354,9 @@ export class Machine {
       return this.h.failed(wrong);
     }
     this.visit.tapped(wind.taps);
-    if (kept && !show.stars) counter.set(0);
+    this.mark();
+    if (charged && !show.stars) counter.set(0);
+    if (show.video || show.sale || show.stars >= F.big) await this.clearView();
     if (show.lines.length) await this.celebrate(show);
     if (show.video) await this.video(show.lines[0]);
     if (show.sale) await this.discount(show.sale);
@@ -270,7 +365,7 @@ export class Machine {
       await this.gears();
     }
     else if (!show.lines.length && !quick) this.breath();
-    this.busy = false;
+    this.busy = this.stands = false;
     this.next();
   }
 
@@ -286,8 +381,10 @@ export class Machine {
   /** The reel `i` has struck: what may still make a line lights up and leaps, the last one ends the wait. */
   private struck(i: number): void {
     const { reels, spin } = this.stage, show = this.shown, last = R.cols.length - 1;
+    // light, light, light, then heavier; the heaviest is for a line that is whole
+    haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
     if (i === last) return this.relax();
-    if (!show || !i || this.quick) return;
+    if (!show || !i || this.stage.wind.brisk) return;
     const up = (c: number, r: number, more: number, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, false, wait);
     if (i === 1) {
       // two alike side by side: the lines that are coming, else any pair
@@ -306,7 +403,7 @@ export class Machine {
   }
   /** what stands on a line burns and beats, the rest sinks into the night, the last reel is framed in fire */
   private strain(): void {
-    const { reels, spin, tense } = this.stage, last = reels.length - 1, L = spinLook.tense;
+    const { reels, spin, tense, wind } = this.stage, last = reels.length - 1, L = spinLook.tense, quick = wind.brisk;
     this.tense.on = true;
     this.tense.tick = 0;
     this.pace = B.win;
@@ -320,8 +417,8 @@ export class Machine {
       }
     this.stage.spot = 1;
     this.fade(L.others, L.dimS);
-    tense.begin(this.strained + (this.quick ? L.lead.quick : L.lead.s), this.quick);
-    haptic("spinStart");
+    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick);
+    this.acts.call(quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
   }
   private relax(): void {
     const { tense, reels, spin } = this.stage, last = reels.length - 1;
@@ -335,8 +432,7 @@ export class Machine {
       for (let c = 0; c <= last; c++) spin.hope(reels[c].row(l.path[c]), reels[c].rest(l.path[c]), 1, true, (last - c) * spinLook.hope.leap.lag);
     }
     // the middle of all that has come
-    tense.finish(full.length > 0, full.reduce((y, l) => y + reels[last].rest(l.path[last]) / full.length, 0));
-    haptic(full.length ? "big" : "press");
+    tense.finish(full.length > 0, full.reduce((y, l) => y + reels[last].rest(l.path[last]) / full.length, 0), Math.min(1, (this.shown?.stars ?? 0) / F.big));
   }
   /** every frame of the wait: a tick for every symbol that goes by */
   private hush(): void {
@@ -372,7 +468,9 @@ export class Machine {
   }
   /** nobody spins on: the winners step back into their places, the light comes back, the theatre lives again */
   private afterglow(): void {
-    const { win, spare } = this.stage;
+    const { win, spare, tally, wind } = this.stage;
+    wind.watched = false;
+    tally.stop();
     win.leave();
     for (const c of this.won) c.calm(spare);
     this.fade(0, F.dawn);
@@ -381,7 +479,6 @@ export class Machine {
   private clear(): void {
     const { stage } = this;
     stage.life.hush();
-    stage.big.rest();
     stage.tally.stop();
     stage.win.leave();
     this.fade(0, F.offS);
@@ -400,53 +497,69 @@ export class Machine {
     return ready;
   }
   private async celebrate(show: ReelsPlay): Promise<void> {
-    const { acts, stage } = this, { counter, win } = stage, free = this.room(show), big = show.stars >= F.big, K = winLook.count, ready = this.lay(show);
+    const { acts, stage } = this, { counter, win } = stage, free = this.room(show), big = show.stars >= F.big, K = winLook.count, ready = this.lay(show), said = big ? ready + winLook.beat.big : show.stars ? ready : F.say;
     this.pace = B.win;
     haptic(big ? "big" : "win");
-    await acts.wait(big ? ready + winLook.beat.big : show.stars ? ready : F.say);
+    // a tap while the beam runs: all is struck at once, and the whole sum comes with it
+    stage.wind.watched = !!show.stars;
+    const hasty = !!show.stars && await this.tapped(said);
+    if (hasty) win.hurry();
+    // all of them are seen to be struck before a big win takes them away
+    if (!show.stars || (hasty && big)) await acts.wait(hasty ? winLook.beat.big : said);
     if (show.sale) {
       // the tags become one with the sum on it; the sign will say it: the counter folds
       counter.say([]);
       this.h.arrow(false);
-      const s = stage.sale.born(show.sale, win);
+      stage.sale.born(show.sale, win);
       win.hand();
-      return acts.wait(s);
+      return stage.sale.shown();
     }
     if (show.video) {
-      counter.say(["video", "×", "1"]);
+      // it is said once it is his: until he has chosen the counter is folded
+      counter.say([]);
       return acts.wait(F.video);
     }
     if (big) {
+      // one sum at a time: until it comes the counter is empty
+      counter.say([]);
       // the winners step back into their places: the light takes them with all the others
       win.leave();
       for (const c of this.won) c.calm(stage.spare);
       const sum = stage.big.show(show.stars);
+      stage.desk.doze();
       this.skip = () => {
         // it stood already: the emerald asked for the next spin
         if (stage.big.hurry()) this.again = true;
       };
       await sum;
       this.skip = null;
-      this.pay(show.stars, stage.big.at);
       this.cheer(1);
-      await stage.big.away([...this.won]);
-      await this.hold(F.bigHold);
-    } else if (free > 0) await this.grow(show.stars, free);
+      stage.desk.wake();
+      await stage.big.away();
+      win.recall();
+      this.pay(show.stars, R.arch.counter);
+      if (!this.again) await this.hold(F.bigHold);
+    } else if (free > 0) await this.grow(show.stars, free, hasty);
     else {
-      const quick = this.quick ? K.quick : 1, s = lerp(K.least, K.full, win.share) * quick, P = winLook.pour;
+      const quick = this.quick ? K.quick : 1, s = hasty ? K.rush : win.counts * quick, P = winLook.pour, lead = P.s * lerp(P.lead[0], P.lead[1], win.share) * quick;
       this.skip = () => {
         counter.hurry();
         stage.flock.rush();
       };
       // the first star is in the counter as it begins to run
-      stage.flock.pour(Math.round(Math.min(P.most, Math.max(P.least, s / P.every)) * win.strength), s, (n) => win.give(n), () => counter.tap(), R.arch.counter, P.endX, 1 / quick);
-      await acts.wait(P.s * lerp(P.lead[0], P.lead[1], win.share) * quick);
+      if (!hasty) stage.flock.pour(Math.round(Math.min(P.most, Math.max(P.least, s / P.every)) * win.strength), lead + s, (n) => win.give(n), () => {
+        counter.tap();
+        haptic("tick");
+      }, R.arch.counter, P.endX, 1 / quick);
+      if (!hasty) await acts.wait(lead);
       await counter.to(show.stars, s, outQuad);
       haptic("land");
       this.pay(show.stars, R.arch.counter);
       this.cheer(win.strength);
       await this.hold(this.quick ? K.quickHold : K.hold);
     }
+    // while its lines are shown one by one a touch puts them together
+    stage.wind.watched = show.lines.length > 1;
     this.pace = B.calm;
   }
   /** Where the great sum of a good win may stand: the middle of the rows under the winners, or over them, that are free; 0 if none is. */
@@ -459,23 +572,32 @@ export class Machine {
     return lerp(reel.rest(under ? low + 1 : high - 1), reel.rest(under ? last : 0), tallyLook.far);
   }
   /** a good win: the sum grows on the field, what the winners give falls into it, and it goes up into the counter */
-  private async grow(stars: number, y: number): Promise<void> {
-    const { stage } = this, { tally, flock, win, counter } = stage, T = tallyLook, P = winLook.pour, s = lerp(T.count[0], T.count[1], win.share);
+  private async grow(stars: number, y: number, hasty: boolean): Promise<void> {
+    const { stage } = this, { tally, flock, win, counter } = stage, T = tallyLook, P = winLook.pour, s = hasty ? winLook.count.rush : lerp(T.count[0], T.count[1], win.share);
     this.skip = () => {
       tally.hurry();
       flock.rush();
     };
+    counter.say([]);
     const whole = tally.count(stars, y, s, outQuad);
-    flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s - P.s * P.lead[1], (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
+    if (!hasty) flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
     await whole;
     haptic("big");
     tally.land();
-    fly(stage.sparks, winLook.streak, tally.at.x, y, T.last.streaks);
+    win.lights(tally.at.x, y, T.last.streaks, T.last.side);
     win.coins(tally.at.x, y, T.last.coins, T.last.side);
     stage.shake(T.last.jolt, 0);
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
     await this.hold(T.stand);
-    await tally.fly();
+    // the next spin is asked for, or it is on the way up: nobody waits for it
+    if (!this.again || this.tries < 1) {
+      this.skip = () => {
+        this.again = true;
+        tally.stop();
+      };
+      await tally.fly();
+      this.skip = null;
+    }
     counter.set(stars);
     haptic("land");
     this.pay(stars, R.arch.counter);
@@ -486,12 +608,28 @@ export class Machine {
   private cheer(k: number): void {
     const { stage } = this, C = winLook.counter.last, A = R.arch.counter;
     stage.counter.finish(k);
-    fly(stage.sparks, winLook.streak, A.x, A.y, C.streaks * k);
+    stage.win.lights(A.x, A.y, C.streaks * k, C.side);
     stage.win.coins(A.x, A.y, C.coins * k, C.side);
     this.blaze = Math.max(this.blaze, winLook.lamps.last * k);
   }
+  /** waits `s` seconds, or for a tap; says whether it was one */
+  private async tapped(s: number): Promise<boolean> {
+    let was = false;
+    await new Promise<void>((done) => {
+      const end = this.acts.call(s, done);
+      this.skip = () => {
+        end.kill();
+        was = true;
+        done();
+      };
+    });
+    this.skip = null;
+    return was;
+  }
   /** the win stands for `s` seconds, or until the emerald asks for the next spin */
   private async hold(s: number): Promise<void> {
+    this.stands = true;
+    this.mark();
     await new Promise<void>((done) => {
       const end = this.acts.call(s, done);
       this.skip = () => {
@@ -506,12 +644,13 @@ export class Machine {
   private pay(stars: number, from: { x: number; y: number }): void {
     const { flock, wallet } = this.stage;
     this.flying = true;
+    this.owed = 0;
     this.h.paid(stars);
     flock.landed = () => this.arrive();
     flock.fly(from.x, from.y, wallet.x, wallet.y, () => {
       this.flying = false;
       this.sync();
-    }, this.stage.win.strength);
+    }, stars);
   }
   /** what was won is in the wallet and seen there before the next thing begins */
   private async savour(): Promise<void> {
@@ -523,7 +662,8 @@ export class Machine {
   private arrive(): void {
     const { desk, sparks, wallet } = this.stage, G = winLook.wallet.glow;
     desk.leap();
-    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
+    haptic("tick");
+    sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size * desk.shine, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
   /** the line goes and all the symbols step back a little: the video is alone in the light */
   private settle(): void {
@@ -537,22 +677,28 @@ export class Machine {
     this.stage.counter.say([f === "sell" ? "key" : "video", "×", "1"]);
     this.stage.counter.punch();
     this.fade(0, F.dawn);
+    this.stage.desk.sleep(false);
   }
   /** it is smoke: the counter is empty, and the light comes back under the smoke */
   private gone(): void {
     this.stage.counter.set(0);
     this.fade(0, F.dawn);
+    this.stage.desk.sleep(false);
   }
   private async video(line: ReelsLine): Promise<void> {
     const { film, desk, reels, wind } = this.stage;
     await wind.handsOff();
+    await this.clearView();
     desk.sleep(true);
+    // one slip on the arrow would lose it
+    this.h.arrow(false);
     this.settle();
     const beside = [reels[MIDDLE - 1], reels[MIDDLE + 1]].map((r) => r.row(line.path[MIDDLE])), around = reels.flatMap((r) => r.cells);
     this.pace = B.win;
     const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), beside, around, this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
+    this.h.arrow(true);
     desk.sleep(false);
     this.clear();
     this.pace = B.calm;
@@ -560,6 +706,7 @@ export class Machine {
   private async discount(percent: number): Promise<void> {
     const { sale, desk, wind, counter } = this.stage;
     await wind.handsOff();
+    await this.clearView();
     desk.sleep(true);
     this.stage.sink(true);
     this.h.staged(true);
@@ -574,20 +721,25 @@ export class Machine {
   /** the player has gone from the reels */
   quit(): void {
     this.dead = true;
+    if (this.owed) this.h.paid((kept.stars = this.owed));
     this.visit.end();
   }
   /** «Лови шестерёнки»: what was caught stands in the counter until the next spin's reels stop */
   private async gears(): Promise<void> {
     const { gears, desk, counter, wind } = this.stage;
     await wind.handsOff();
+    await this.clearView();
     this.again = false;
     this.clear();
     desk.interactiveChildren = false;
+    this.h.arrow(false);
     this.visit.offered();
     const n = await gears.open();
     this.visit.played(n);
-    desk.interactiveChildren = true;
+    this.h.arrow(true);
+    desk.sleep(false);
     this.promised = n > 0;
+    kept.chance = n < R.catch.n ? n * R.catch.percent : SURE;
     this.h.caught(n);
     if (!n) counter.set(0);
   }
@@ -598,13 +750,24 @@ export class Machine {
     this.stage.desk.breathe(2 * spinLook.sigh.way); // not-look: down the arch, along the console
   }
 
+  /** s what this spin gives has been waited for */
+  private asking = Infinity;
+  /** it is slow to come: the arch and the emerald say so */
+  private patience(dt: number): void {
+    this.asking += dt;
+    const late = this.asking > R.slow.at && this.asking < Infinity;
+    if (late === this.stage.late) return;
+    this.stage.late = late;
+    this.mark();
+  }
+
   // ---- every frame ----
   step(ms: number): void {
     const s = this.stage, dt = Math.min(ms, 100) / 1000;
+    this.patience(dt);
     this.lamps(dt);
     s.wind.step(dt);
     s.counter.step(dt);
-    s.desk.step(dt);
     s.win.step(dt);
     s.step(dt);
     this.hush();
@@ -617,9 +780,11 @@ export class Machine {
     s.sale.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
-    const calm = this.quiet && this.dark === 0 && !s.wind.drumming;
+    const calm = this.quiet && this.dark === 0;
     s.drums.rest(dt, calm);
     s.life.step(dt, calm);
+    // after the emerald's call: an arrow on its way home is not pulled upright by it
+    s.desk.step(dt);
   }
   private lamps(dt: number): void {
     this.clock += dt * this.pace;

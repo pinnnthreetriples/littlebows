@@ -110,7 +110,7 @@ export class Pose {
   }
   private gallop(x: number, y: number): void {
     const H = A.horse, leg = smooth(H.legY, 3 * H.legY, y), tail = smooth(H.tailX, 2 * H.tailX, x) * (1 - leg), head = smooth(0, -2 * H.tailX, x) * smooth(0, H.tailX, y);
-    const bx = x + this.c * H.legs * leg * (x < 0 ? -1 : 1), by = y + this.c * H.tail * tail - this.c * H.head * head;
+    const bx = x + this.c * H.legs * leg * Math.max(-1, Math.min(1, x / H.split)), by = y + this.c * H.tail * tail - this.c * H.head * head;
     this.x = bx - by * this.b;
     this.y = by + bx * this.b + this.a;
   }

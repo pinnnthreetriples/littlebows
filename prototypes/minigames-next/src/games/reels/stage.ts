@@ -7,7 +7,7 @@ import { reelsLook, type Sym } from "../../design/parts/reels";
 import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { mixTint } from "../../fx/curves";
+import { approach, lerp, mixTint } from "../../fx/curves";
 import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import { Big } from "./big/show";
@@ -21,7 +21,7 @@ import { Flock } from "./flock";
 import { Life } from "./life";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
-import { burst, middle, spr } from "./parts";
+import { middle, spr } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
 import { Sky } from "./sky";
@@ -30,7 +30,7 @@ import { Wind } from "./wind";
 const R = reelsLook, W = R.stage.w, ROWS = 4;
 
 export interface StageHost {
-  press: () => void; touch: () => void; button: (b: ButtonName) => void;
+  press: () => void; touch: () => boolean; button: (b: ButtonName) => void;
   /** a row of spins that the emerald would end */
   rowGoes: () => boolean;
   /** the reel `i` has struck its place; three alike stand and the last one still runs */
@@ -39,7 +39,7 @@ export interface StageHost {
   lamps: (k: number) => void;
   /** the velvet of the discount is shut over the reels for the last time */
   hidden: () => void;
-  /** a tap on the big win */
+  /** a tap on the reels, or on the big win over them, while a win is shown */
   hurry: () => void;
   /** the won video, or the key it was sold for, has flown into the counter */
   landed: (f: "keep" | "sell") => void;
@@ -119,7 +119,7 @@ export class Stage {
     this.birds = Array.from({ length: R.bird.most }, () => new Bird());
     this.spare = [...this.birds];
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
-      this.thud(i);
+      this.spin.blow(i);
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
@@ -132,6 +132,7 @@ export class Stage {
     this.word.addChild(top, this.counter, covers);
     for (const [x, y] of R.arch.bulbs) this.archLights.addChild(spr("rl_glow", x, y, R.arch.bulb));
     this.sky = new Sky(this.archLights.children as Sprite[]);
+    this.field.addChildAt(this.sky.wings, 0);
     arch.addChild(this.sky.body, this.word, this.bare);
     this.desk = new Desk(acts, on);
     this.foot.width = W;
@@ -142,7 +143,7 @@ export class Stage {
     lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights,
-      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense,
+      shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hurry: on.hurry,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
@@ -153,7 +154,14 @@ export class Stage {
     this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
     this.gears = new Catch({
       sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y),
-      turn: (by) => void (this.wind.gear += by), gem: () => this.desk.go(),
+      turn: (by) => void (this.wind.gear += by),
+      // the light leaves the emerald and the console sleeps under the gears; their sum strikes it awake
+      gem: () => {
+        const { desk } = this;
+        if (desk.dusk) desk.wake();
+        else desk.doze(1);
+        desk.go();
+      },
     });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
@@ -163,11 +171,10 @@ export class Stage {
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.gears.root, this.coins, this.big.near, this.tally.body, lights, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
-    this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.wind.steps(), ...this.film.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
+    return [...this.wind.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
   }
   /** where the reels stand from edge to edge and nothing behind them is seen: from the arch's foot to the console, units */
   get solid(): { from: number; to: number } {
@@ -189,7 +196,7 @@ export class Stage {
     this.foot.height = foot + 1;
     this.wind.place(top, this.deskY + C.over - top);
     this.sale.place(top, h, foot, over);
-    this.big.place(top, this.deskY + C.over);
+    this.big.place(top, this.deskY + C.over, wide);
     this.win.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);
     this.spin.place(top, this.deskY);
@@ -207,12 +214,74 @@ export class Stage {
   sink(on: boolean): void {
     this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
   }
+  /** the scene comes in, `wait` s from now: the theatre closes round the reels, they drop into their places */
+  arrive(wait: number): void {
+    const E = R.entry;
+    this.landing = -wait - E.drums.at;
+    this.hang();
+    this.acts.fromTo(this, { raised: 1 }, { raised: 0, duration: E.archS, delay: wait, ease: E.archEase, overwrite: "auto" });
+    this.acts.fromTo(this, { lowered: 1 }, { lowered: 0, duration: E.deskS, delay: wait + E.lag, ease: E.deskEase, overwrite: "auto" });
+  }
+  /** the scene goes: the arch and the console part again */
+  depart(): void {
+    const E = R.entry;
+    this.acts.to(this, { raised: 1, lowered: E.outDesk, duration: E.outS, ease: E.outEase, overwrite: "auto" });
+  }
+  /** s since the first drum was let go */
+  private landing = Infinity;
+  /** The drums over their places, each on its way into its own. Only their place moves: a spin may start meanwhile. */
+  private hang(): void {
+    const D = R.entry.drums;
+    for (let i = 0; i < ROWS; i++) {
+      const t = this.landing - i * D.lag, u = t / D.fallS, r = t - D.fallS;
+      this.reels[i].place(R.top + (u < 1 ? D.up * (Math.max(0, u) ** 2 - 1) : D.back * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s)), this.cell);
+    }
+  }
+  private land(dt: number): void {
+    const D = R.entry.drums, last = (ROWS - 1) * D.lag + D.fallS, was = this.landing;
+    if (was === Infinity) return;
+    this.landing += dt;
+    if (was < last && this.landing >= last) this.shake(D.jolt, D.joltS);
+    this.hang();
+    if (this.landing >= last + D.s) this.landing = Infinity;
+  }
+  /** what comes is not known for long: the arch says so */
+  late = false;
+  private seeks = 0;
+  private look = 0;
+  /** a light looks for it to and fro over the arch's lamps */
+  private seek(dt: number): void {
+    const S = R.slow, n = R.arch.bulbs.length;
+    if (!this.late && !this.seeks) return;
+    this.seeks = approach(this.seeks, this.late ? 1 : 0, S.rate, dt);
+    if (!this.late && this.seeks < 0.02) this.seeks = this.look = 0; // not-look: it is out
+    this.look += dt;
+    const at = ((n - 1) * (1 - Math.cos(this.look * S.w))) / 2;
+    for (let i = 0; i < n; i++) this.bulbs[i].alpha = lerp(this.bulbs[i].alpha, Math.max(S.low, 1 - Math.abs(i - at) / S.wide), this.seeks);
+  }
+  /** how far the arch and the console are from their places, shares */
+  private up = 0;
+  private drop = 0;
+  get raised(): number {
+    return this.up;
+  }
+  set raised(v: number) {
+    this.up = v;
+    this.word.y = this.archLights.y = -v * R.entry.arch;
+  }
+  get lowered(): number {
+    return this.drop;
+  }
+  set lowered(v: number) {
+    this.drop = v;
+    this.sunk = this.down;
+  }
   get sunk(): number {
     return this.down;
   }
   set sunk(v: number) {
     this.down = v;
-    this.low.y = this.desk.lights.y = this.deskY + v * this.depth;
+    this.low.y = this.desk.lights.y = this.deskY + v * this.depth + this.drop * R.entry.desk;
     this.low.visible = this.desk.lights.visible = v < 1;
   }
   shake(y: number, s: number): void {
@@ -220,9 +289,11 @@ export class Stage {
   }
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
+    this.land(dt);
     this.tense.step(dt);
     this.spin.heat = this.wind.heat;
     this.spin.step(dt, this.tense.beat, this.tense.on);
+    this.seek(dt);
     this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;
@@ -240,11 +311,7 @@ export class Stage {
   }
   /** where the wallet's star stands */
   get wallet(): { x: number; y: number } {
-    const [x, y] = R.console.icons.star, k = R.console.k;
+    const { x, y } = this.desk.icons.star, k = R.console.k;
     return { x: x * k, y: this.deskY + y * k };
-  }
-  private thud(i: number): void {
-    haptic(i === ROWS - 1 ? "land" : "press");
-    this.spin.blow(i);
   }
 }
