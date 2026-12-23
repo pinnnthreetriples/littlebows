@@ -73,10 +73,10 @@ export const home = {
     colors: { deep: 0x060a3a },
     gear: { rim: { dark: 0x6a58c4, ink: 0x080426 }, light: { dark: 0x8680bc, deep: 0x3c3a88 }, halo: { tints: [0x7466ff, 0xcfc4ff], a: 0.5 } },
     hall: {
-      tint: 0xb0b4e4, glow: { tint: 0x4a58e4, a: 0.3 },
+      tint: 0xb0b4e4, rays: { tint: 0x8a80ff }, glow: { tint: 0x4a58e4, a: 0.3 },
       hem: { dark: [[0, "rgba(2,3,24,.75)"], [0.4, "rgba(2,3,24,.35)"], [1, "rgba(2,3,24,0)"]] },
     },
-    /** behind the gears it is less seen through and darker: the number in it keeps its gold */ ring: { tint: 0x8c86cc, behind: { a: 0.62, lights: 0.32 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] }, seats: { tint: 0x2a2088 } },
+    /** behind the gears it is less seen through and darker: the number in it keeps its gold */ ring: { tint: 0x8c86cc, behind: { a: 0.38, lights: 0.32 }, count: { tint: 0xfff2d8, rest: 0.7 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] }, seats: { tint: 0x2a2088 } },
     start: { gem: { tint: 0x8c1c40 } },
     take: { apart: { dim: 0xb4acdc } },
     last: { burst: { tint: 0xb294ff, a: 0.24 }, glow: { a: 0.2 }, train: { shade: { tint: 0x0a0644 } }, shade: { tint: 0x0a0644 }, tint: 0xb4acff },

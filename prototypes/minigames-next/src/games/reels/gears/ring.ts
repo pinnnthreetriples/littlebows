@@ -56,6 +56,9 @@ export class ClockRing {
   private y = 0;
   private toY = 0;
   private filled = 0;
+  /** s since the last stone was set, which */
+  private chain = 1;
+  private newest = 0;
   constructor(private readonly sparks: Emitter, n: number) {
     this.set = new Float32Array(n);
     for (const s of this.quarters) s.scale.set(R.d / Q.whole);
@@ -148,6 +151,8 @@ export class ClockRing {
     if (this.gone >= 0) return;
     this.set[i] = 0;
     this.filled++;
+    this.chain = 0;
+    this.newest = i;
     this.struck = Math.min(this.struck, R.beat.s / 2);
   }
   /** caught them all, or the time is over */
@@ -160,6 +165,7 @@ export class ClockRing {
     this.t += dt;
     this.since += dt;
     this.struck += dt;
+    this.chain += dt;
     if (this.freed >= 0) this.freed += dt;
     const was = this.gone, over = was >= 0;
     if (over) this.gone += dt;
@@ -183,7 +189,7 @@ export class ClockRing {
   }
   /** the quarters: each is thrown in on a bow, strikes its place at full speed, is pressed in and springs; `apart`: how far they have flown out again, every one its own way */
   private frame(dt: number, hot: number, apart: number): void {
-    const tint = mixTint(R.tint, R.bright, Math.max(hot, apart, 1 - clamp01(Math.abs(this.t - R.inS) / R.beat.s))), out = outQuad(apart);
+    const tint = mixTint(R.tint, R.bright, Math.max(hot * lerp(1, G.glow, this.back), apart, 1 - clamp01(Math.abs(this.t - R.inS) / R.beat.s))), out = outQuad(apart);
     for (let q = 0; q < FOUR; q++) {
       const s = this.quarters[q], law = LAWS[q], since = this.t - Q.lags[q] - Q.s, u = clamp01(1 + since / Q.s), far = 1 - inQuad(u), a = (q / FOUR) * TAU, b = a + Q.turn * far + law.off * out;
       const r = Q.r * R.d + Q.from * far - Q.kick * ring(since, Q.hz, Q.damp) + Q.out * law.v * out, x = Math.sin(b) * r, y = -Math.cos(b) * r + Q.fall * apart * apart;
@@ -193,7 +199,7 @@ export class ClockRing {
       s.scale.set((R.d / Q.whole) * lerp(1, Q.big, far + out / 2));
       s.alpha = clamp01((1 - apart) / Q.melt);
       s.tint = tint;
-      this.trail(q, x, y, dt, s.alpha);
+      this.trail(q, x, y, dt, apart > 0 ? s.alpha * T.out : 1);
       if (since < 0 || this.struckAt[q] >= 0) continue;
       this.struckAt[q] = this.t;
       throwLights(this.sparks, this.body.x + x, this.body.y + y, Q.streaks);
@@ -241,13 +247,13 @@ export class ClockRing {
       stone.visible = shine.visible = on && gather < 1;
       if (!stone.visible) continue;
       this.set[i] += dt;
-      const u = clamp01(this.set[i] / S.lockS), r = S.r * (1 - g) + S.bulge * bell(gather);
+      const u = clamp01(this.set[i] / S.lockS), r = S.r * (1 - g) + S.bulge * bell(gather), run = i < this.newest ? bell((this.chain - (this.newest - i) * S.chain.lag) / S.chain.s) : 0;
       stone.position.set(Math.cos(a) * r, Math.sin(a) * r + this.toY * g);
       stone.rotation = S.turn * (1 - outBack(u, S.over));
-      stone.scale.set(S.k * lerp(S.big, 1, outBack(u, S.over)) * (1 + S.swell * g + S.flare.k * bell((this.gone - i * S.flare.lag) / S.flare.s)));
+      stone.scale.set(S.k * lerp(S.big, 1, outBack(u, S.over)) * (1 + S.swell * g + S.flare.k * bell((this.gone - i * S.flare.lag) / S.flare.s) + S.chain.k * run));
       shine.position.copyFrom(stone.position);
       shine.scale.set(S.glow.k * (1 + S.swell * g));
-      shine.alpha = S.glow.a + S.glow.amp * Math.sin(this.t * S.glow.hz + i);
+      shine.alpha = S.glow.a + S.glow.amp * Math.sin(this.t * S.glow.hz + i) + S.chain.a * run;
     }
   }
   private lit(left: number, hot: number): void {
@@ -291,7 +297,8 @@ export class ClockRing {
     const u = clamp01(this.since / N.inS), v = clamp01((this.since - N.inS) / N.fadeS), up = inQuad(u), tint = mixTint(N.tint, N.hot, Math.max(hot, 1 - v));
     num.scale.set(N.k * lerp(N.wide, 1, u), N.k * outBack(u, N.over));
     num.y = N.y * (1 - outCubic(u));
-    num.alpha = lerp(1, N.rest, v);
+    // in the last second the rays behind it are brighter: it stands out of them as the ones before it did
+    num.alpha = lerp(1, lerp(N.rest, 1, hot), v);
     num.tint = old.tint = tint;
     old.scale.set(N.k, N.k * (1 - up));
     old.y = -N.y * up;

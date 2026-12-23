@@ -1,5 +1,5 @@
-// Too few stars for the chosen chests: in the podium's window a tube fills with gold as far as the player's stars go, stops short with a knock, and what is
-// missing is struck over it. When stars come it runs on, to its end if they are enough now. Built ahead with the stage of the discount.
+// Too few stars for the chosen chests: in the podium's window a tube fills with gold as far as the player's stars go, stops short with a knock; what is
+// missing is said over it. When stars come it runs on, to its end if they are enough now. Built ahead with the stage of the discount.
 import { Container, Mesh, MeshGeometry } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { prizeLook } from "../../design/parts/reelsPrize";
@@ -12,6 +12,7 @@ import type { Acts } from "./acts";
 import { Roll } from "./digits";
 import { Money } from "./lettering";
 import { burst, part, spr } from "./parts";
+import { star } from "./price";
 
 const L = prizeLook.lack, H = L.head, O = L.goal, K = L.knock, [FROM, TO] = L.fill;
 const even = (u: number): number => smooth(0, 1, u);
@@ -49,9 +50,9 @@ export class Lack extends Container {
   private readonly tube = new Container({ label: "tube" });
   private readonly gold = new Gold();
   private readonly glow = spr("rl_glow");
-  private readonly head = spr("rl_star");
+  private readonly head = star(winLook.pour.star, 0, 1);
   /** the star at the tube's end: it is dull until the gold has come to it */
-  private readonly goal = spr("rl_star", O.x, 0, O.k);
+  private readonly goal = star(winLook.pour.star, O.x, O.k);
   private readonly roll = new Roll();
   private t = 0;
   /** s since the gold stopped, since the last spark */
@@ -72,7 +73,7 @@ export class Lack extends Container {
     this.addChild(this.tube, this.line);
     this.visible = false;
   }
-  /** Runs as far as `had` of `need` goes, then says how many are missing; resolves as it is read. */
+  /** Says how many are missing and runs as far as `had` of `need` goes; resolves as it stops short. */
   async show(had: number, need: number): Promise<void> {
     const { acts } = this.h, T = L.tube, W = L.line;
     this.visible = true;
@@ -87,13 +88,13 @@ export class Lack extends Container {
     acts.fromTo(this.tube.scale, { x: T.k * T.from, y: 0 }, { x: T.k, y: T.k, duration: T.s, ease: ease.pop, overwrite: true });
     await acts.wait(L.runAt);
     const share = Math.max(L.least, Math.min(1, had / need));
-    await this.roll.go(share, lerp(L.runS[0], L.runS[1], share), even);
-    this.knock();
-    await acts.wait(W.at);
+    // it is said as the gold sets off: the window is not empty while that runs
     this.line.set(need - had);
     const k = this.line.scale.x;
     acts.fromTo(this.line, { alpha: 0 }, { alpha: 1, duration: W.s / 3, overwrite: true });
-    await acts.end(acts.fromTo(this.line.scale, { x: k * W.from, y: k * W.from }, { x: k, y: k, duration: W.s, ease: ease.pop, overwrite: true }));
+    acts.fromTo(this.line.scale, { x: k * W.from, y: k * W.from }, { x: k, y: k, duration: W.s, ease: ease.pop, overwrite: true });
+    await this.roll.go(share, lerp(L.runS[0], L.runS[1], share), even);
+    this.knock();
   }
   /** Stars have come: `had` of `need` now. True: they are enough, the tube is full. */
   async more(had: number, need: number): Promise<boolean> {

@@ -9,7 +9,7 @@ import { scaled } from "../../fx/particles";
 import type { Bird } from "./bird";
 import { beam, type Cut } from "./cut";
 import type { Desk } from "./desk";
-import type { Drum } from "./field";
+import { type Drum, seen } from "./field";
 import { Glint } from "./glint";
 import { middle, part, spr } from "./parts";
 import { Puppet, stirs } from "./puppet";
@@ -20,8 +20,7 @@ import type { Wind } from "./wind";
 
 const R = reelsLook, L = lifeLook, D = R.console, ROWS = 4, PLACES = ROWS * ROWS;
 interface Star { s: Sprite; t: number; size: number; turn: number }
-interface Actor { p: Puppet; c: Cell | null }
-interface Mote { s: Sprite; x: number; at: number; fall: number; phase: number }
+interface Mote { s: Sprite; /** a small star, not dust */ spark: boolean; size: number; x: number; at: number; fall: number; phase: number }
 
 interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; desk: Desk; wind: Wind; birds: Bird[]; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
 
@@ -31,7 +30,10 @@ export class Life {
   readonly shine = new Container({ label: "lifeShine" });
   readonly glint = new Glint(PLACES + 2);
   private readonly stars: Star[];
-  private readonly actors: Actor[];
+  /** what stirs now: the picture that stands in for its symbol, the symbol's cell; the petal of a rose */
+  private readonly puppet = new Puppet(spr("rl_s_seven"));
+  private actor: Cell | null = null;
+  private readonly petal = spr("rl_w_petal");
   private readonly beams: Cut[];
   private readonly motes: Mote[];
   private readonly breath: Sprite;
@@ -47,10 +49,20 @@ export class Life {
   private eager = 0;
   /** seconds the reels have stood; how many runs of the light there were, how many have stirred since the last; when the next star flashes */
   private rest = 0;
+  /** how long it is to the first run: the way in is answered at once, a loss is left alone */
+  private first: number = L.sweep.enter;
+  /** when the light was last seen, when it last began; the heart's beat now, the one the last ring left with, whether this one has a ring */
+  private swept = 0;
+  private ran = 0;
+  private turn = 0;
+  private rang = -1;
+  private rings = false;
   private runs = 0;
   private acts = 0;
   private star = 0;
+  /** where the last one stirred, and what it was */
   private last = -1;
+  private kind = "";
   private still = false;
   constructor(private readonly host: LifeHost) {
     const H = L.haze, M = L.mote, T = L.star;
@@ -60,10 +72,10 @@ export class Life {
       s.tint = theme.haze.tints[i];
       return s;
     });
-    this.motes = Array.from({ length: scaled(M.n) }, () => {
-      const s = spr("rl_glow", 0, 0, lerp(M.sizeMin, M.sizeMax, Math.random()));
-      s.tint = theme.mote.tint;
-      return { s, x: Math.random() * R.stage.w, at: Math.random(), fall: 1 / lerp(M.sMin, M.sMax, Math.random()), phase: Math.random() * TAU };
+    this.motes = Array.from({ length: scaled(M.n) }, (_, i) => {
+      const spark = i % M.spark.each === 0, K = spark ? M.spark : M, size = lerp(K.sizeMin, K.sizeMax, Math.random()), s = spr(spark ? "rl_twinkle" : "rl_glow", 0, 0, size);
+      s.tint = spark ? M.spark.tint : theme.mote.tint;
+      return { s, spark, size, x: Math.random() * R.stage.w, at: Math.random(), fall: 1 / lerp(M.sMin, M.sMax, Math.random()), phase: Math.random() * TAU };
     });
     this.air.addChild(...this.beams, ...this.motes.map((m) => m.s));
     this.stars = Array.from({ length: T.n }, () => {
@@ -75,7 +87,7 @@ export class Life {
     this.shine.addChild(...this.stars.map((s) => s.s), this.glint);
     for (const s of [...this.air.children, ...this.shine.children]) s.blendMode = "add";
     this.shine.eventMode = this.air.eventMode = "none";
-    this.actors = Array.from({ length: L.act.most }, () => ({ p: new Puppet(spr("rl_s_seven")), c: null }));
+    this.petal.visible = false;
     this.breath = spr("rl_glow", D.gem.x, D.gem.y, L.gem.k);
     this.breath.tint = L.gem.tint;
     this.breath.blendMode = "add";
@@ -94,15 +106,18 @@ export class Life {
   }
   /** a spin starts, or a win is shown: the symbols stand as they stood, at once */
   hush(): void {
-    this.rest = this.star = this.runs = this.acts = 0;
+    this.first = L.sweep.first;
+    this.ran = this.swept = this.rest = this.star = this.runs = this.acts = 0;
     this.glint.stop();
-    for (const a of this.actors) if (a.c) this.home(a);
+    this.home();
     for (const s of this.stars) s.s.visible = false;
   }
-  private home(a: Actor): void {
-    a.c?.sit(a.p);
-    a.c = null;
-    a.p.visible = false;
+  private home(): void {
+    if (!this.actor) return;
+    this.actor.sit(this.puppet);
+    if (this.petal.visible) this.actor.removeChild(this.petal);
+    this.actor = null;
+    this.puppet.visible = this.petal.visible = false;
   }
   /** `calm`: nothing decisive moves and no win stands on the reels */
   step(dt: number, calm: boolean): void {
@@ -122,18 +137,23 @@ export class Life {
     this.still = true;
     this.rest += dt;
     this.glint.step(dt);
-    for (const a of this.actors) {
-      if (!a.c) continue;
-      if (a.p.step(dt)) this.home(a);
-      else a.c.throws(a.p.cast);
+    if (this.glint.visible) this.swept = this.rest;
+    if (this.actor) {
+      if (this.puppet.step(dt)) this.home();
+      else {
+        this.actor.throws(this.puppet.cast);
+        if (this.petal.visible) this.fall(this.actor);
+      }
     }
     this.flicker(dt);
-    const since = this.rest - L.sweep.first - (this.runs - 1) * L.sweep.every;
-    if (since > L.sweep.every) {
+    const since = this.rest - this.ran;
+    // one thing at a time: the light waits for the ring of the emerald and for the symbol that moves
+    if (since > (this.runs ? L.sweep.every : this.first) && !this.call.visible && !this.moves()) {
       this.runs++;
+      this.ran = this.rest;
       this.acts = 0;
       this.run();
-    } else if (this.acts < L.act.at.length && since > L.act.at[this.acts]) {
+    } else if (this.runs && this.acts < L.act.at.length && since > L.act.at[this.acts] && !this.moves()) {
       this.acts++;
       this.stir();
     }
@@ -148,15 +168,23 @@ export class Life {
   }
   /** «press me»: the heart of the emerald, as much of it as the reels are at rest */
   private beckon(dt: number, calm: boolean): void {
-    const G = L.gem, Q = G.ring, { call } = this;
+    const G = L.gem, Q = G.ring, { call } = this, { calls } = this.host.desk;
+    // no tickets: there is nothing to press for
+    if (!calls) calm = false;
     this.eager = clamp01(this.eager + (calm ? dt : -dt * 4)); // not-look: a spin starts, it is calm at once
     // a new heart begins with the rest
     this.pulse = calm ? this.pulse + dt : 0;
     const u = (this.pulse / G.s) % 1, one = Math.exp(-(((u - G.beat[0]) / G.soft) ** 2) * 4), two = G.second * Math.exp(-(((u - G.beat[1]) / G.soft) ** 2) * 4), k = Math.max(one, two) * this.eager;
-    this.breath.alpha = lerp(G.low, G.high, k);
+    this.breath.alpha = calls ? lerp(G.low, G.high, k) : 0;
     this.stone.scale.set(ONE.x + G.swell * k);
     const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), v = r - (turn * G.s) / Q.s;
-    call.visible = calm && turn % Q.every === 0 && v > 0 && v < 1;
+    if (!calm) this.rang = -1; // not-look: the first one comes a beat sooner
+    if (turn !== this.turn) {
+      this.turn = turn;
+      this.rings = turn - this.rang >= Q.every && !this.glint.visible && this.rest - this.swept > Q.after;
+      if (this.rings) this.rang = turn;
+    }
+    call.visible = calm && this.rings && v > 0 && v < 1;
     if (calm) this.host.desk.arrow.rotation = call.visible ? G.nudge.turn * Math.sin(v * TAU * G.nudge.waves) * (1 - v) ** 2 : 0;
     if (!call.visible) return;
     call.scale.set(lerp(Q.from, Q.to, outCubic(v)));
@@ -168,48 +196,71 @@ export class Life {
       const m = this.motes[i];
       m.at = (m.at + dt * m.fall) % 1;
       m.s.position.set(m.x + M.drift * Math.sin(this.clock * M.driftHz + m.phase), this.top + (M.from + M.fall * m.at) * this.tall);
-      m.s.alpha = theme.mote.a * bell(m.at) * (0.5 + 0.5 * Math.sin(this.clock * M.blink + m.phase));
+      const lit = 0.5 + 0.5 * Math.sin(this.clock * M.blink + m.phase);
+      if (m.spark) {
+        const k = bell(m.at) * lit ** M.spark.sharp;
+        m.s.alpha = M.spark.a * k;
+        m.s.scale.set(m.size * k);
+        m.s.rotation = M.spark.turn * Math.sin(this.clock * M.blink + m.phase);
+      } else m.s.alpha = theme.mote.a * bell(m.at) * lit;
     }
   }
   /** the light runs over the arch, the symbols, the emerald */
   private run(): void {
-    const S = L.sweep, g = this.glint;
+    // where each will stand: on the way in the drums still drop into their places
+    const S = L.sweep, g = this.glint, cell = (this.deskY + D.over - this.top) / ROWS;
     g.begin();
     for (let i = 0; i < PLACES; i++) {
       const col = i % ROWS, row = Math.floor(i / ROWS), c = this.host.reels[col].row(row);
       c.perch(this.host.birds);
-      if (c.pic.visible) g.add(c.pic.texture, c.x, c.y, c.curve.x * c.pic.scale.x, c.curve.y * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
+      if (c.pic.visible) g.add(c.pic.texture, c.x, this.top + (ROWS / 2 + seen(row + 0.5 - ROWS / 2)) * cell, c.curve.x * c.pic.scale.x, c.curve.y * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
     }
     const arch = part("rl_top");
     g.add(arch, arch.width / 2, arch.height / 2, ONE.x, ONE.y, 0, S.archS);
     g.add(part("rl_gem"), D.gem.x * D.k, this.deskY + D.gem.y * D.k, D.k, D.k, S.gemAt, S.gemS, S.gemA);
     g.run();
   }
-  /** one of the middle rows' symbols stirs; never the same place twice running */
+  /** one of them still moves: the next waits for it */
+  private moves(): boolean {
+    return !!this.actor || (this.last >= 0 && !!this.at(this.last).bird?.busy);
+  }
+  private at(i: number): Cell {
+    return this.host.reels[i % ROWS].row(Math.floor(i / ROWS));
+  }
+  /** a symbol stirs: neither a neighbour of the last one nor of its kind */
   private stir(): void {
-    const from = Math.floor(Math.random() * PLACES);
+    const from = Math.floor(Math.random() * PLACES), l = this.last;
     for (let n = 0; n < PLACES; n++) {
-      const i = (from + n) % PLACES, c = this.host.reels[i % ROWS].row(Math.floor(i / ROWS));
-      if (i === this.last || c.bird?.busy || !c.pic.visible) continue;
+      const i = (from + n) % PLACES, c = this.at(i);
+      if (c.id === this.kind || !c.pic.visible || (l >= 0 && Math.abs((i % ROWS) - (l % ROWS)) < 2 && Math.abs(Math.floor(i / ROWS) - Math.floor(l / ROWS)) < 2)) continue; // not-look: side by side, across a corner too
       if (c.id === "bird") {
         const b = c.wake(this.host.birds);
         if (!b) continue;
         b.twitch();
       } else {
-        const a = this.free();
-        if (!a || !stirs(c.id)) continue;
-        a.p.play(c.id, c.pic);
-        c.stir(a.p);
-        a.c = c;
+        if (!stirs(c.id)) continue;
+        this.puppet.play(c.id, c.pic);
+        c.stir(this.puppet);
+        this.actor = c;
+        if (c.id === "rose") {
+          c.addChild(this.petal);
+          this.petal.visible = true;
+          this.fall(c);
+        }
       }
       this.last = i;
+      this.kind = c.id;
       this.sparkle(c, true);
       return;
     }
   }
-  private free(): Actor | null {
-    for (let i = 0; i < this.actors.length; i++) if (!this.actors[i].c) return this.actors[i];
-    return null;
+  /** the rose lets a petal go: it sways down under the glass and lies there a moment */
+  private fall(c: Cell): void {
+    const P = L.stir.rose.petal, t = this.puppet.age, u = clamp01((t - P.at) / P.s), k = c.pic.scale.x, w = c.pic.texture.width * k * c.curve.x, h = c.pic.texture.height * k * c.curve.y, sway = Math.sin(u * P.waves * TAU) * (1 - u * u);
+    this.petal.position.set(w * (lerp(P.from[0], P.to[0], u) + P.sway * sway), h * lerp(P.from[1], P.to[1], u * (0.35 + 0.65 * u))); // not-look: it hangs in the air at first
+    this.petal.rotation = P.turn * sway + u;
+    this.petal.scale.set(P.k, P.k * lerp(1, 0.45, 0.5 - 0.5 * Math.cos(u * P.waves * TAU * 2))); // not-look: seen from its edge, it turns over
+    this.petal.alpha = clamp01((t - P.at) / P.inS) * clamp01((L.stir.rose.s - t) / P.outS);
   }
   // ---- the stars ----
   private flicker(dt: number): void {
@@ -236,12 +287,13 @@ export class Life {
       s.s.visible = u < 1;
     }
   }
-  private flash(x: number, y: number): void {
+  /** `late`: s until it comes */
+  private flash(x: number, y: number, late = 0): void {
     const T = L.star;
     for (let i = 0; i < this.stars.length; i++) {
       const s = this.stars[i];
       if (s.s.visible) continue;
-      s.t = 0;
+      s.t = -late;
       s.size = lerp(T.sizeMin, T.sizeMax, Math.random());
       s.turn = -T.turn / 2;
       s.s.position.set(x, y);
@@ -253,8 +305,10 @@ export class Life {
   private sparkle(c: Cell, first: boolean): void {
     const at = L.star.on[c.id];
     if (!at) return;
-    const p = at[first ? 0 : Math.floor(Math.random() * at.length)], t = c.pic.texture, k = c.pic.scale.x;
-    this.flash(c.x + p[0] * t.width * k * c.curve.x, c.y + p[1] * t.height * k * c.curve.y);
+    const p = at[first ? 0 : Math.floor(Math.random() * at.length)], t = c.pic.texture, k = c.pic.scale.x, x = p[0] * t.width, y = p[1] * t.height;
+    // the star of a key flashes as the lock gives: it has turned by then
+    const K = L.stir.key, a = first && c.id === "key" ? K.turn : 0;
+    this.flash(c.x + (x - y * a) * k * c.curve.x, c.y + (y + x * a) * k * c.curve.y, a ? K.s / 2 - L.star.s / 2 : 0); // not-look: half way through both
   }
   private crest(): void {
     const i = Math.floor(Math.random() * ROWS);

@@ -1,7 +1,7 @@
 // The hall of the discount's stage (sale.ts): a honey wall with clockwork, a floor that shines, white silk drapes at the sides, and behind the chests a great
 // white fan (saleFan.ts): it opens blade by blade as the velvet parts, feels every chest that falls and every purchase as a wave through its blades.
 // The drapes swing after the velvet and after the blows. The lights lie last: with the wheel of light of a purchase they are one draw call.
-import { Container } from "pixi.js";
+import { Container, Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { clamp01, flash, mixTint, outBack } from "../../fx/curves";
@@ -15,7 +15,12 @@ export class Hall {
   private readonly back = spr("rl_sc_back");
   private readonly floor = spr("rl_sc_floor");
   private readonly fan = new Fan(F, () => {});
-  private readonly drapes = [spr("rl_sl_drape"), spr("rl_sl_drape")] as const;
+  /** the left one, the right one; the same two mirrored at their outer edge: silk is there too when they swing inwards */
+  private readonly drapes = [spr("rl_sl_drape"), spr("rl_sl_drape"), spr("rl_sl_drape"), spr("rl_sl_drape")] as const;
+  /** The dark beside the stage: a wide screen would show the fan's ends there. It lies over the hall and its lights, with the podium's pictures (one draw call). */
+  readonly wings = new Container({ label: "wings" });
+  /** where the screen is wider than the stage, its sides sink into that dark */
+  private readonly edges = [spr("rl_shade"), spr("rl_shade", STAGE)];
   readonly light = spr("rl_glow");
   /** a slow wheel of light behind the chests */
   private readonly rays = spr("rl_bw_rays");
@@ -33,8 +38,20 @@ export class Hall {
     this.floor.anchor.set(0);
     this.drapes.forEach((s, i) => {
       s.anchor.set(1, 0);
-      s.x = i ? STAGE : 0;
+      s.x = i % 2 ? STAGE + D.out : -D.out;
     });
+    for (const s of this.edges) {
+      s.tint = reelsLook.stage.back;
+      s.alpha = H.edge.a;
+    }
+    // under the wings: only the half within the stage is seen
+    this.wings.addChild(...this.edges);
+    for (let i = 0; i < 2; i++) {
+      const s = new Sprite(Texture.WHITE);
+      s.tint = reelsLook.stage.back;
+      s.x = i ? STAGE : -H.wing;
+      this.wings.addChild(s);
+    }
     this.fan.body.tint = F.tint;
     this.light.tint = G.light.tint;
     this.pool.tint = G.pool.tint;
@@ -50,10 +67,11 @@ export class Hall {
     if (v === this.dark) return;
     this.dark = v;
     this.fan.body.tint = mixTint(F.tint, F.dusk, v);
-    this.back.tint = this.drapes[0].tint = this.drapes[1].tint = mixTint(0xffffff, H.dusk, v); // not-look: no tint
+    this.back.tint = mixTint(0xffffff, H.dusk, v); // not-look: no tint
+    for (const s of this.drapes) s.tint = this.back.tint;
   }
-  /** `top`: the arch's foot; `base`: the chests' feet; `low`: the foot of all; `k`: the stage's size of things */
-  place(top: number, base: number, low: number, k: number): void {
+  /** `top`: the arch's foot; `base`: the chests' feet; `low`: the foot of all; `k`: the stage's size of things; `wide`: the screen's width */
+  place(top: number, base: number, low: number, k: number, wide: number): void {
     const B = C.back, wall = B.h * (STAGE / B.w), edge = base - C.horizon * k;
     this.k = k;
     // the wall stands on the floor's far edge: on a short phone its top goes up behind the arch
@@ -64,8 +82,19 @@ export class Hall {
     const [w, h] = reelsLook.size.rl_sl_drape!, kx = STAGE / B.w, ky = this.back.height / h;
     this.drapes.forEach((s, i) => {
       s.y = this.back.y;
-      s.scale.set(((i ? 1 : -1) * kx * w) / s.texture.orig.width, (ky * h) / s.texture.orig.height);
+      s.scale.set(((i % 2 === i >> 1 ? -1 : 1) * kx * w) / s.texture.orig.width, (ky * h) / s.texture.orig.height);
     });
+    // from the silk's own top on: beside the stage none of it is seen over the arch's foot either
+    const from = Math.min(top, this.back.y);
+    for (const s of this.wings.children as Sprite[]) {
+      s.y = from;
+      s.setSize(H.wing, low - from);
+    }
+    for (const s of this.edges) {
+      s.visible = wide > STAGE + H.edge.w;
+      s.y = (top + low) / 2;
+      s.setSize(H.edge.w * 2, (low - top) * H.edge.h);
+    }
     this.fan.body.position.set(MID, base - F.y * k);
     this.light.position.set(MID, base - G.light.y * k);
     this.light.scale.set(G.light.k * k, G.light.ky * k);
@@ -102,7 +131,7 @@ export class Hall {
     fan.shine.alpha = lit * (1 - this.dark);
     hang.v += (-D.spring[0] * hang.a - D.spring[1] * hang.v) * dt;
     hang.a = Math.max(-D.most, Math.min(D.most, hang.a + hang.v * dt));
-    for (let i = 0; i < 2; i++) this.drapes[i].skew.x = (i ? 1 : -1) * (hang.a + D.breath * Math.sin(t * D.hz + i));
+    for (let i = 0; i < 4; i++) this.drapes[i].skew.x = (i % 2 ? 1 : -1) * (hang.a + D.breath * Math.sin(t * D.hz + (i % 2)));
     this.light.alpha = G.light.a * lit * (1 - C.light.breath * clamp01(flash(t * C.light.w0, 1)));
     this.pool.alpha = G.pool.a * lit * (1 - C.light.breath * 0.5 * (1 + Math.sin(t * C.light.w0))); // not-look: a slow wave
     this.rays.rotation = t * G.rays.turn;

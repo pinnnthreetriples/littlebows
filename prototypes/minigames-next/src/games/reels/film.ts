@@ -63,9 +63,6 @@ export class Film extends Container {
     this.on("pointerupoutside", this.lift);
     this.visible = false;
   }
-  steps(): (() => void)[] {
-    return this.scene.steps();
-  }
   /** The videos' moments, before the first show: they are drawn once with everything else (the scene's `warm`). */
   load(pieces: readonly Piece[]): void {
     this.pieces = pieces;

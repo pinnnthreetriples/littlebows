@@ -2,8 +2,10 @@
 // picture, written in place, so a sum that runs is no new picture and no new object. The word and the number beside it are the same letters.
 import { Container, Mesh, MeshGeometry } from "pixi.js";
 import { abcLook } from "../../design/parts/reelsAbc";
+import { winLook } from "../../design/parts/reelsWin";
 import { long } from "./digits";
-import { part, spr } from "./parts";
+import { part } from "./parts";
+import { star } from "./price";
 
 const A = abcLook, G = A.glyphs, CORNERS = 8, SIDES = [0, 1, 2, 0, 2, 3], TEN = 10; // not-look: numbers of one quad's four corners; its two triangles
 const DIGITS = Array.from({ length: TEN }, (_, i) => G[String(i)]);
@@ -93,7 +95,7 @@ export class Money extends Container {
   /** it is what leaps: the line itself has the size that fits its room */
   readonly body = new Container();
   private readonly letters: Lettering;
-  private readonly star = spr("rl_star", 0, 0, A.star.k);
+  private readonly star = star(winLook.pour.star, 0, A.star.k);
   constructor(words: string, private readonly k: number, private readonly room: number) {
     super({ label: "money" });
     this.letters = new Lettering(words.length + A.star.digits);

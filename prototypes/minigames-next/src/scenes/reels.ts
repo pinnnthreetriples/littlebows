@@ -7,13 +7,15 @@ import { acquire, addLazyBundles, drop, park, warm } from "../core/assets";
 import { dropLater, fetchLater, putLater, sizeLater } from "../core/later";
 import type { Layout } from "../core/layout";
 import { nextFrame, onFrame, quietFor, setIdle } from "../core/loop";
-import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene } from "../core/nav";
+import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
 import { probeHook } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS } from "../design/art";
+import { ease, time } from "../design/tokens";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
+import { shellLook } from "../design/parts/shell";
 import { topLook } from "../design/parts/reelsTop";
 import { dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
@@ -22,7 +24,7 @@ import { lineAhead } from "../games/reels/line";
 import { Machine } from "../games/reels/machine";
 import { dropParts, setUnit } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
-import { ApiError, DEMO } from "../services/api";
+import { ApiError, DEMO, dev } from "../services/api";
 import { getWallet, onWallet } from "../services/game";
 import { REELS_START, reelsBuy, reelsCaught, reelsPaid, reelsPlay, reelsSold, reelsVideo, reelsWant } from "../services/reels";
 import { noticeError } from "../ui/notice";
@@ -37,6 +39,8 @@ const DULL = 1;
 const SLICE = 6; // not-look: a share of the 16.7 ms frame
 /** the pictures of the rare shows go to the graphics card once the way in is over, s; if they did not come, they are asked for again after `again` s */
 const LATER = { rest: 1.8, again: 2 }; // not-look: the network's times
+/** ms the tickets' window that a press on the emerald has opened hears no finger, and again after each tap in that time: who taps on buys nothing by it */
+const DEAF = 600; // not-look: longer than the pause that opens it
 
 class Reels implements Scene {
   id = ID;
@@ -55,6 +59,11 @@ class Reels implements Scene {
   private made = false;
   /** a spin already waits for them */
   private hurry: (() => void) | null = null;
+  /** a press on the emerald has asked for the tickets' window; until when no finger is heard once it stands (`DEAF`) */
+  private asked = false;
+  private deaf = 0;
+  /** a prize waits for the finger: neither the arrow nor Telegram's Back leads away from it */
+  private kept = false;
   private scenery: Promise<void> = Promise.resolve();
 
   async prepare(): Promise<void> {
@@ -106,8 +115,10 @@ class Reels implements Scene {
     if (!gone()) this.made = true;
   }
   private build(): void {
+    /** `?late=6` in the demo: every answer comes so many seconds later */
+    const late = Number(dev("late"));
     this.built = true;
-    this.alone = false;
+    this.alone = this.kept = false;
     this.acts = new Acts();
     this.ground = Array.from({ length: 4 }, () => { // not-look: four sides
       const s = new Sprite(Texture.WHITE);
@@ -115,9 +126,9 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: reelsBuy,
+      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: reelsBuy,
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
-      shop: () => void openShop(), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
+      shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {
         this.hurry?.();
         return this.made ? null : this.scenery;
@@ -126,8 +137,9 @@ class Reels implements Scene {
         if (on) this.staged();
         else popOverlay(STAGED);
       },
-      // the cross is the way out of the discount: no arrow beside it
+      // the cross is the way out of the discount: no arrow beside it; a won video and the gears are not left by a slip
       arrow: (on) => {
+        this.kept = !on;
         this.arrow.interactiveChildren = on;
         this.acts.to(this.arrow, { alpha: on ? 1 : 0, duration: reelsLook.flow.arrowS, overwrite: true });
       },
@@ -157,7 +169,13 @@ class Reels implements Scene {
   }
 
   enter(): void {
-    const touch = (): void => this.machine.stage.wind.touch();
+    const touch = (e: Event): void => {
+      this.machine.stage.wind.touch();
+      const now = performance.now();
+      if (now > this.deaf) return;
+      this.deaf = now + DEAF;
+      e.stopPropagation();
+    };
     addEventListener("pointerdown", touch, true);
     this.stops.push(() => removeEventListener("pointerdown", touch, true), onFrame(this.frame), onLayout((l) => this.place(l)), onWallet(() => this.machine.sync()), setIdle(this.quiet));
     if (DEMO) {
@@ -173,7 +191,31 @@ class Reels implements Scene {
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
+    this.machine.stage.arrive(time.sceneOut);
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
+  }
+  holdsBack(): boolean {
+    return this.kept;
+  }
+  /** The way home: the arch and the console part at once, the page's colour comes over the reels, and the home out of it. */
+  outro(): Show | null {
+    if (!this.built) return null;
+    const { acts, root } = this, V = reelsLook.entry.veil, N = shellLook.nav, L = layout(), veil = this.ground[0];
+    this.machine.stage.depart();
+    return async (_, home) => {
+      root.addChild(veil);
+      veil.position.set(0);
+      veil.setSize(L.width, L.height);
+      await acts.end(acts.fromTo(veil, { alpha: 0 }, { alpha: 1, delay: V.at, duration: V.s, ease: ease.in }));
+      for (const c of root.children) c.visible = c === veil;
+      if (home) {
+        const settle = (): void => void home.position.set((L.width / 2) * (1 - home.scale.x), (L.height / 2) * (1 - home.scale.y));
+        home.alpha = 1;
+        acts.fromTo(home.scale, { x: N.sceneInScale, y: N.sceneInScale }, { x: N.sceneRestScale, y: N.sceneRestScale, duration: time.sceneIn, ease: ease.out, onUpdate: settle });
+        settle();
+      }
+      await acts.end(acts.to(veil, { alpha: 0, duration: time.sceneIn, ease: ease.out }));
+    };
   }
   leave(): void {
     for (const s of this.stops) s();
@@ -223,8 +265,13 @@ class Reels implements Scene {
   }
 
   // ---- what the machine asks for ----
+  private async shop(): Promise<void> {
+    this.asked = true;
+    await openShop();
+    this.asked = false;
+  }
   private failed(e: unknown): void {
-    if (e instanceof ApiError && e.code === "no_tries") return void openShop();
+    if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
     console.error(e);
     noticeError(e);
   }
@@ -241,6 +288,10 @@ class Reels implements Scene {
   private quiet = (): boolean => this.machine.quiet && quietFor(0);
   private frame = (dt: number): void => {
     this.machine.step(dt);
+    if (this.asked && top()?.id !== ID) {
+      this.asked = false;
+      this.deaf = performance.now() + DEAF;
+    }
     if (this.alone || navBusy()) return;
     this.alone = true;
     park(this.root); // frame-ok: once, in the first frame after the way in

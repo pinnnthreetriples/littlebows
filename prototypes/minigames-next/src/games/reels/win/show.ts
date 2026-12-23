@@ -47,10 +47,20 @@ export class WinShow {
   private all = 0;
   private many = 0;
   private readonly starts: number[] = [];
+  /** the lines are shown one by one: s since then (below 0: they stand together); which one is alone, -1 all; the lines each winner is on, a bit a line */
+  private touring = -1;
+  private lead = 0;
+  private alone = -1;
+  private readonly owners: number[] = [];
   private power = 1;
   /** how big the win is, 0..1; `power` is what is made of it */
   share = 1;
   private struckAll = false;
+  /** struck without a blow round itself: a tap was in a hurry, or it is only shown once more */
+  private hasty = false;
+  private again = false;
+  /** what the last win was made of */
+  private kept: Parameters<WinShow["begin"]> | null = null;
   private going = false;
   private readonly heart = { x: 0, y: 0 };
   /** the waves that run through the neighbours */
@@ -87,7 +97,7 @@ export class WinShow {
     const pace = lerp(B.small, 1, small) * (quick && prize === "stars" ? B.quick : 1);
     this.many = some.length;
     this.starts.length = this.live = 0;
-    const hits = new Map<Cell, number>();
+    const hits = new Map<Cell, number>(), owns = new Map<Cell, number>();
     let at = 0, last = 0;
     some.forEach((l, i) => {
       const k = pace * (i ? B.nextK : 1), beats = B.hits.map((s) => s * k), ys = this.h.reels.map((r, c) => r.row(l.path[c]).y);
@@ -96,6 +106,7 @@ export class WinShow {
       for (let c = 0; c < l.n; c++) {
         const cell = this.h.reels[c].row(l.path[c]);
         if (!hits.has(cell)) hits.set(cell, at + beats[c]);
+        owns.set(cell, (owns.get(cell) ?? 0) | (1 << i));
       }
       last = at + beats[l.n - 1];
       at = last + B.next;
@@ -104,9 +115,10 @@ export class WinShow {
     let x = 0, y = 0;
     for (const [cell, s] of hits) {
       const a = this.actors[this.live], order = this.live++;
+      this.owners[order] = owns.get(cell)!;
       x += cell.x / hits.size;
       y += cell.y / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell) });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: prize !== "stars" || small >= 1 || this.live === hits.size });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -114,10 +126,58 @@ export class WinShow {
     for (const c of this.cells) if (!hits.has(c)) this.free.push(c);
     this.t = 0;
     this.on = this.going = true;
-    this.struckAll = false;
+    this.struckAll = this.hasty = this.again = false;
+    this.kept = [lines, stars, prize, size, quick];
     this.over.alpha = 1;
     this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
     return this.all + B.count * pace;
+  }
+  /** A tap while the beam still runs: the line stands at once, all are struck together, and their one blow follows. */
+  hurry(): void {
+    if (!this.going || this.struckAll) return;
+    this.hasty = true;
+    this.all = this.t + B.rush;
+    for (const l of this.lines) l.hurry();
+    for (const a of this.actors) if (a.on) a.hurry(B.rush);
+  }
+  /** The reels are back after a big win: the winners stand in their frames again, all at once and without a blow. */
+  recall(): void {
+    if (!this.kept) return;
+    const [lines, stars, prize, size] = this.kept;
+    this.begin(lines, stars, prize, size, true);
+    this.hasty = this.again = this.struckAll = true;
+    for (const l of this.lines) l.stand();
+    for (const a of this.actors) if (a.on) a.stand();
+  }
+  /** Nobody spins on and there are several lines: all of them stand, then each alone, then all again. How long that takes, s; 0: there is one line. */
+  /** (`late`: s until the won stars are home: they are looked at first) */
+  tour(late: number): number {
+    const Q = V.tour;
+    if (!this.going || this.many < 2) return 0;
+    this.touring = 0;
+    this.lead = late + Q.all;
+    return this.lead + this.many * Q.each + Q.last;
+  }
+  /** any press: they stand together again */
+  together(): void {
+    if (this.touring < 0) return;
+    this.touring = -1;
+    this.single(-1);
+  }
+  /** the line `n` alone, or all of them */
+  private single(n: number): void {
+    if (n === this.alone) return;
+    this.alone = n;
+    for (let i = 0; i < this.many; i++) this.lines[i].hide(n >= 0 && i !== n);
+    if (n >= 0) this.lines[n].swell();
+    for (let i = 0, k = 0; i < this.live; i++) {
+      const mine = n < 0 || (this.owners[i] & (1 << n)) > 0;
+      this.actors[i].show(mine, mine && n >= 0 ? k++ * V.tour.lag : -1);
+    }
+  }
+  /** how long the sum counts, s */
+  get counts(): number {
+    return lerp(V.count.least, V.count.full, this.share ** V.count.bend);
   }
   /** 1 in the top row, under the arch's edge, else 0 */
   private high(cell: Cell): number {
@@ -140,6 +200,7 @@ export class WinShow {
   leave(): void {
     if (!this.on) return;
     this.going = false;
+    this.touring = -1;
     for (const l of this.lines) l.fade();
     for (const a of this.actors) if (a.on) a.leave();
     this.calm();
@@ -160,6 +221,7 @@ export class WinShow {
   private rest(): void {
     for (const a of this.actors) a.stop();
     for (const l of this.lines) l.stop();
+    this.touring = this.alone = -1;
     this.forks.still();
     this.calm();
   }
@@ -173,16 +235,18 @@ export class WinShow {
   // ---- what a strike does ----
   private struck(a: Actor): void {
     const { h, power } = this, { x, y } = a.cell!;
+    h.pass(a.cell!);
+    // struck all at once: what a blow does round itself is left to the one of them all
+    if (this.hasty) return;
     haptic("tick");
     fly(h.sparks, V.streak, x, y, S.hit * power);
     this.forks.strike(x, y, lerp(0.7, 1, power)); // not-look: the smallest win's share
     this.ripple(x, y, A.push * power);
     h.lamps(V.lamps.hit * power);
-    h.pass(a.cell!);
   }
   private blow(): void {
     const { h, power } = this;
-    haptic("big");
+    haptic(power < V.power.heavy ? "spinStart" : "big");
     this.struckAll = true;
     for (let i = 0; i < this.live; i++) {
       const a = this.actors[i];
@@ -202,8 +266,16 @@ export class WinShow {
   coins(x: number, y: number, n: number, side = 0): void {
     const C = V.coin;
     for (let i = 0, m = scaled(n); i < m; i++) {
-      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? d * between(0, C.spread) : between(-C.spread, C.spread)), v = between(C.v, C.vMax);
+      const d = i % 2 ? 1 : -1, a = -Math.PI / 2 + (side ? d * between(0, C.fan) : between(-C.spread, C.spread)), v = side ? between(C.v, C.vMax) : Math.min(between(C.v, C.vMax), Math.sqrt(2 * C.g * Math.max(C.sizeMax, y - C.ceil)));
       this.h.coins.add({ art: "fx_coin", x: x + d * side, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
+    }
+  }
+  /** lights that fly away to both sides of a number `side` wide each way: it stays readable */
+  lights(x: number, y: number, n: number, side: number): void {
+    const S = V.streak;
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const d = i % 2 ? 1 : -1, a = between(-V.fan, V.fan), v = between(S.vMin, S.vMax);
+      this.h.sparks.add({ art: S.arts[0], x: x + d * side, y, vx: d * Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: between(S.sizeMin, S.sizeMax), life: between(S.lifeMin, S.lifeMax), fade: S.fade, align: true });
     }
   }
   /** it has turned over into what was won */
@@ -218,6 +290,8 @@ export class WinShow {
   }
   /** the blow of a symbol's own act */
   private beat(a: Actor): void {
+    // shown once more it only lives: the stars on their way to the wallet are the news
+    if (this.again) return;
     const { h } = this, X = V.acts, k = a.body.scale.x, at = (p: readonly number[], n = 0): void => {
       const x = a.x + p[0] * k, y = a.y + p[1] * k;
       if (n) fly(h.sparks, V.streak, x, y, n);
@@ -240,10 +314,10 @@ export class WinShow {
       this.h.sparks.add({ art: "rl_w_petal", x: x + between(-P.size, P.size), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: P.tints[i % P.tints.length] });
   }
   private notes(x: number, y: number): void {
-    const Q = V.notes;
+    const Q = V.notes, low = Math.max(y, V.coin.ceil), most = Math.sqrt(2 * Q.g * (low - V.coin.ceil)); // not-look: under the arch, off its digits
     for (let i = 0; i < Q.n; i++)
-      this.h.coins.add({ art: "rl_star", x, y, vx: Q.vx * between(0.5, 1), vy: Q.vy * between(0.6, 1), g: Q.g, size: between(Q.size, Q.sizeMax), life: Q.life, fade: V.coin.fade, delay: i / 10 }); // not-look: they differ
-    fly(this.h.sparks, V.streak, x, y, 2, EXACT);
+      this.h.coins.add({ art: "rl_star", x, y: low, vx: Q.vx * between(0.5, 1), vy: Math.max(-most, Q.vy * between(0.6, 1)), g: Q.g, size: between(Q.size, Q.sizeMax), life: Q.life, fade: V.coin.fade, delay: i / 10 }); // not-look: they differ
+    fly(this.h.sparks, V.streak, x, low, 2, EXACT);
   }
 
   // ---- the wave through the neighbours ----
@@ -283,7 +357,12 @@ export class WinShow {
     this.t += dt;
     const { t, h, over } = this;
     if (this.going && t >= this.all && !this.struckAll) this.blow();
-    if (this.going) for (let i = 0; i < this.many - 1; i++) this.lines[i].dim(!this.struckAll && t > this.starts[i + 1]);
+    if (this.touring >= 0) {
+      this.touring += dt;
+      const n = Math.floor((this.touring - this.lead) / V.tour.each);
+      this.single(n < this.many ? n : -1);
+    }
+    else if (this.going) for (let i = 0; i < this.many - (this.again ? 0 : 1); i++) this.lines[i].dim(this.again || (!this.struckAll && t > this.starts[i + 1]));
     for (let i = 0; i < this.lines.length; i++) this.lines[i].step(dt);
     for (let i = 0; i < this.actors.length; i++) this.actors[i].step(dt);
     this.forks.step(dt);
@@ -302,7 +381,7 @@ export class WinShow {
   }
   private eye(): void {
     const C = V.camera, u = (this.t - this.all) / C.s;
-    if (!this.going || u <= 0 || (u >= 1 && !this.near)) return;
+    if (!this.going || this.again || u <= 0 || (u >= 1 && !this.near)) return;
     this.near = u < 1;
     this.h.camera(C.k * this.power * hump(u), this.heart.x, this.heart.y);
   }
