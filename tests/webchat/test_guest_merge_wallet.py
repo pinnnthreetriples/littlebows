@@ -20,9 +20,9 @@ from shop_bot.db.session import make_engine, make_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services import web_guests
 from shop_bot.services.games.play import play
-from shop_bot.services.games.scenarios import set_enabled
 from shop_bot.services.seed import seed
 from shop_bot.services.web_guests import Merged
+from tests.limits_off import set_enabled
 
 TG = 888
 NOW = datetime(2026, 12, 20, 12, 0)

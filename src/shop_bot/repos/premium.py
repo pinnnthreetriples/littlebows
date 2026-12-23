@@ -23,11 +23,6 @@ class PremiumRepo:
     async def get(self, offer_id: int) -> PremiumOffer | None:
         return await self.session.get(PremiumOffer, offer_id)
 
-    async def by_link(self, link_id: int) -> PremiumOffer | None:
-        return await self.session.scalar(
-            select(PremiumOffer).where(PremiumOffer.link_id == link_id)
-        )
-
     async def all(self) -> list[PremiumOffer]:
         stmt = select(PremiumOffer).order_by(PremiumOffer.position, PremiumOffer.id)
         return list((await self.session.scalars(stmt)).all())

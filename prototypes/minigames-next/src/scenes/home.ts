@@ -14,7 +14,7 @@ import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
 import { haptic, on as tgOn, user } from "../core/telegram";
 import { setScene as setTeleScene } from "../core/telemetry";
-import { acquire, preload, tex } from "../core/assets";
+import { acquire, fetchAhead, preload, tex } from "../core/assets";
 import type { Way } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
@@ -54,7 +54,7 @@ import { land, startSpin, giveBack, take, tickFast } from "../games/wheel/round"
 import type { TurboFx } from "../games/wheel/turbo";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest, runAhead, type Step } from "../core/ahead";
-import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, giftAway, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
@@ -1237,7 +1237,11 @@ class Home implements Scene {
     this.stops.push(setIdle(this.quiet));
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
-    void this.turboCame.then(() => preload("win", 3));
+    void this.turboCame.then(() => {
+      preload("win", 3);
+      // the gifts of «ДНИ ПОДРЯД» with them, but not onto the GPU: that is for their window (screens/sheets/streak.ts)
+      gsap.delayedCall(3, () => void fetchAhead("streak").catch(() => undefined)); // not-look: the wait of the line above
+    });
     // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)
@@ -2073,6 +2077,7 @@ class Home implements Scene {
     this.nightStop = null;
     this.bd.sleeping = true; // the game over the home does not pay for its lights
     this.covered = true;
+    if (streakGift()) giftAway();
   }
 
   dispose(): void {

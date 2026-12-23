@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.db.models.shop import Order
 from shop_bot.repos.uow import Uow
 from shop_bot.services import video_delivery
-from shop_bot.services.channel_posts import expand_ranges, is_channel_post, parse_post
+from shop_bot.services.channel_posts import extract_ranges, parse_post
 from shop_bot.services.goods import goods_screen
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import RecordingSession
@@ -24,13 +24,11 @@ def test_parse_post_recognizes_private_and_public_channels() -> None:
     assert parse_post("https://cloud.mail.ru/public/abc/123") is None
     assert parse_post("https://t.me/c/notanumber/42") is None
     assert parse_post("https://t.me/share/url?url=test") is None
-    assert is_channel_post("https://t.me/c/123/4") is True
-    assert is_channel_post("https://mega.nz/file/abc") is False
 
 
-def test_expand_ranges_expands_post_numbers() -> None:
+def test_extract_ranges_expands_post_numbers() -> None:
     text = "Канал: https://t.me/c/1234567890/ 1-3 и ещё https://t.me/my_chan/ 10..12"
-    expanded = expand_ranges(text)
+    expanded, _ = extract_ranges(text)
     assert expanded == [
         "https://t.me/c/1234567890/1",
         "https://t.me/c/1234567890/2",
@@ -39,7 +37,7 @@ def test_expand_ranges_expands_post_numbers() -> None:
         "https://t.me/my_chan/11",
         "https://t.me/my_chan/12",
     ]
-    assert expand_ranges("https://t.me/c/123/ 5-2") == []
+    assert extract_ranges("https://t.me/c/123/ 5-2")[0] == []
 
 
 async def test_goods_screen_copies_channel_posts_with_protection(

@@ -43,7 +43,7 @@ export async function initAssets(): Promise<void> {
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
 /** a picture of the sheet that is drawn at very different sizes: the gifts of «ДНИ ПОДРЯД» fly from far away up to the eyes */
-const MIPS: Readonly<Record<string, string>> = { win: "sk_ticket" };
+const MIPS: Readonly<Record<string, string>> = { streak: "sk_ticket" };
 /** Loads a bundle; the sheet named in MIPS gets its smaller copies on the graphics card: shrunk three times and more without them
  *  a picture's edges come out ragged. */
 async function loadBundle(bundle: string, onProgress?: (p: number) => void): Promise<Record<string, unknown>> {
