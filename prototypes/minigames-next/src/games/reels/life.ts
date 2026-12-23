@@ -108,7 +108,11 @@ export class Life {
     this.still = true;
     this.rest += dt;
     this.glint.step(dt);
-    for (const a of this.actors) if (a.c && a.p.step(dt)) this.home(a);
+    for (const a of this.actors) {
+      if (!a.c) continue;
+      if (a.p.step(dt)) this.home(a);
+      else a.c.throws(a.p.cast);
+    }
     this.flicker(dt);
     const since = this.rest - L.sweep.first - (this.runs - 1) * L.sweep.every;
     if (since > L.sweep.every) {
@@ -143,8 +147,9 @@ export class Life {
     const S = L.sweep, g = this.glint;
     g.begin();
     for (let i = 0; i < PLACES; i++) {
-      const col = i % ROWS, row = Math.floor(i / ROWS), c = this.host.reels[col].row(row), k = c.wide * c.pic.scale.x, ky = c.high * c.pic.scale.y;
-      if (c.pic.visible) g.add(c.pic.texture, c.x, c.y, k, ky, S.start + (col + row) * S.lag, S.s);
+      const col = i % ROWS, row = Math.floor(i / ROWS), c = this.host.reels[col].row(row);
+      c.perch(this.host.birds);
+      if (c.pic.visible) g.add(c.pic.texture, c.x, c.y, c.wide * c.pic.scale.x, c.high * c.pic.scale.y, S.start + (col + row) * S.lag, S.s);
     }
     const arch = part("rl_top");
     g.add(arch, arch.width / 2, arch.height / 2, ONE.x, ONE.y, 0, S.archS);

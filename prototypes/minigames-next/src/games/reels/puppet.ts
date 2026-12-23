@@ -37,6 +37,10 @@ export class Puppet extends Mesh<MeshGeometry> {
   /** where the point asked about stands now */
   private px = 0;
   private py = 0;
+  /** how far the fan is open now */
+  private fold = 1;
+  /** how much of its own outline it still fills (a folded fan throws less) */
+  cast = 1;
   constructor(s: Sprite) {
     super({ geometry: net(), texture: s.texture });
     this.pos = this.geometry.getBuffer("aPosition").data as Float32Array;
@@ -66,6 +70,8 @@ export class Puppet extends Mesh<MeshGeometry> {
   }
   private pose(): void {
     const p = this.pos, u = clamp01(this.t / S[this.id].s);
+    this.fold = this.id === "fan" ? folded(u) : 1;
+    this.cast = clamp01(1 - 2 * (1 - this.fold));
     for (let i = 0; i < N * N; i++) {
       this.px = RESTX[i] * this.w;
       this.py = RESTY[i] * this.h;
@@ -77,12 +83,12 @@ export class Puppet extends Mesh<MeshGeometry> {
   }
   private bend(x: number, y: number, u: number): void {
     switch (this.id) {
-      case "horse": return this.horse(x, y, u);
-      case "fan": return this.fan(x, y, u);
+      case "horse": return this.horse(x, u);
+      case "fan": return this.fan(y, u);
       case "key": return this.key(u);
       case "rose": return this.rose(x, y, u);
       case "gram": return this.gram(x, y, u);
-      case "masks": return this.masks(x, y, u);
+      case "masks": return this.masks(x, u);
       case "seven": return this.seven(y, u);
     }
   }
@@ -92,24 +98,22 @@ export class Puppet extends Mesh<MeshGeometry> {
     this.px = cx + dx * c - dy * s;
     this.py = cy + dx * s + dy * c;
   }
-  private horse(x: number, _y: number, u: number): void {
+  private horse(x: number, u: number): void {
     const H = S.horse, calm = Math.sqrt(bell(u)), a = u * H.beats * TAU, head = smooth(H.nodX, H.nodX * 3, x), tail = smooth(H.tailX, H.tailX * 2, x);
     if (head > 0) this.turn(H.nod * head * calm * Math.sin(a - 1), H.nodX * this.w, -H.nodX * this.h);
     this.py += H.tail * tail * calm * Math.sin(a - 2);
     this.turn(H.rock * calm * Math.sin(a), 0, 0);
     this.py -= H.up * calm * Math.sin(a + 1);
   }
-  private fan(x: number, y: number, u: number): void {
+  private fan(y: number, u: number): void {
     const F = S.fan, cx = F.x * this.w, cy = F.y * this.h, above = 1 - smooth(F.y - F.blend, F.y + F.blend, y);
-    const k = u < F.at ? lerp(1, F.fold, smooth(0, F.at, u)) : u < F.at + F.open ? lerp(F.fold, 1, outBack((u - F.at) / F.open, 1 + 1 / F.open)) : 1;
     if (above > 0) {
-      const dx = this.px - cx, dy = this.py - cy, r = Math.hypot(dx, dy) * lerp(1, 1 + F.wide * bell((u - F.at) / F.open), above), a = Math.atan2(dx, -dy) * lerp(1, k, above);
+      const dx = this.px - cx, dy = this.py - cy, r = Math.hypot(dx, dy) * lerp(1, 1 + F.wide * bell((u - F.at) / F.open), above), a = Math.atan2(dx, -dy) * lerp(1, this.fold, above);
       this.px = cx + r * Math.sin(a);
       this.py = cy - r * Math.cos(a);
     }
     const t = (u - F.at) * F.s;
     if (above < 1) this.turn((1 - above) * F.swing * (t < 0 ? 0 : (1 - u) * Math.exp(-t * F.damp) * Math.sin(t * F.hz)), cx, cy);
-    void x;
   }
   private key(u: number): void {
     const K = S.key;
@@ -129,9 +133,9 @@ export class Puppet extends Mesh<MeshGeometry> {
     this.py = this.h / 2 - (this.h / 2 - this.py) * (1 - G.bounce * beat);
     this.px += G.sway * this.w * (0.5 - y) * calm * Math.sin((u * G.beats * TAU) / 2) * 0.5;
   }
-  private masks(x: number, _y: number, u: number): void {
+  private masks(x: number, u: number): void {
     const M = S.masks, right = smooth(M.x - M.blend, M.x + M.blend, x), a = Math.sin(TAU * u) * Math.sqrt(bell(u));
-    this.turn(M.turn * a * (2 * right - 1) * -1, lerp(-0.25, 0.25, right) * this.w, 0.25 * this.h);
+    this.turn(M.turn * a * (2 * right - 1) * -1, lerp(-M.foot, M.foot, right) * this.w, M.foot * this.h);
     this.py += M.up * a * (2 * right - 1);
   }
   private seven(y: number, u: number): void {
@@ -140,5 +144,11 @@ export class Puppet extends Mesh<MeshGeometry> {
     this.px *= 1 - k;
     this.px += V.lean * this.h * up * Math.sin(TAU * u - 0.5) * bell(u);
   }
+}
+/** the fan folds, then snaps open, a little past its width */
+function folded(u: number): number {
+  const F = S.fan;
+  if (u < F.at) return lerp(1, F.fold, smooth(0, F.at, u));
+  return u < F.at + F.open ? lerp(F.fold, 1, outBack((u - F.at) / F.open)) : 1;
 }
 const hump01 = (u: number): number => bell(u) * (1 - 0.25 * bell(3 * u)); // not-look: a breath with a catch in it

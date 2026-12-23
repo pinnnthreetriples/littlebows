@@ -32,6 +32,8 @@ uniform float uTime;
 uniform vec4 uBand;
 uniform vec4 uWay;
 uniform vec3 uGold;
+uniform vec3 uEye;
+uniform float uSoft;
 void main() {
   float u = (uTime - vLight.z) / vLight.w;
   float at = mix(uWay.x, uWay.y, u * u * (3.0 - 2.0 * u));
@@ -39,10 +41,10 @@ void main() {
   float wide = exp(-d * d / (uBand.x * uBand.x));
   float thin = exp(-d * d / (uBand.y * uBand.y));
   vec4 own = texture(uTexture, vUV);
-  float lum = dot(own.rgb, vec3(0.42, 0.42, 0.16));
+  float lum = dot(own.rgb, uEye);
   float hit = smoothstep(uWay.w, uBand.w, lum);
   float on = step(0.0, u) * step(u, 1.0);
-  vec3 light = own.rgb * wide * uBand.z + uGold * hit * (thin + wide * 0.35);
+  vec3 light = own.rgb * wide * uBand.z + uGold * hit * (thin + wide * uSoft);
   finalColor = vec4(light * on, 0.0) * uWorldColorAlpha.a;
 }`;
 const CORNERS = 4, PLACE = 2, LIGHT = 4;
@@ -64,6 +66,7 @@ export class Glint extends Mesh<Geometry, Shader> {
     const group = new UniformGroup({
       uTime: { value: 0, type: "f32" }, uBand: { value: new Float32Array([L.wide, L.thin, L.gain, L.high]), type: "vec4<f32>" },
       uWay: { value: new Float32Array([L.from, L.to, L.slant, L.low]), type: "vec4<f32>" }, uGold: { value: new Float32Array(L.color.map((c) => c * L.glint)), type: "vec3<f32>" },
+      uEye: { value: new Float32Array(L.eye), type: "vec3<f32>" }, uSoft: { value: L.soft, type: "f32" },
     });
     super({
       geometry: new Geometry({ attributes: { aPosition: { buffer: pos, format: "float32x2" }, aUV: { buffer: uv, format: "float32x2" }, aLight: { buffer: light, format: "float32x4" } }, indexBuffer: idx }),

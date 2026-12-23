@@ -88,6 +88,11 @@ export class Cell extends Container {
   sit(p: Puppet): void {
     this.round.removeChild(p);
     this.pic.visible = true;
+    this.shade.alpha = theme.cast.a;
+  }
+  /** how much of its outline the picture that stirs still throws */
+  throws(k: number): void {
+    this.shade.alpha = theme.cast.a * k;
   }
   /** how much the drum's round leaves of its width and height */
   get wide(): number {
@@ -95,6 +100,21 @@ export class Cell extends Container {
   }
   get high(): number {
     return this.round.scale.y;
+  }
+  /** the nightingale has looked round: its picture is back, so that the light finds it */
+  perch(pool: Bird[]): void {
+    if (!this.bird || this.bird.busy) return;
+    this.free(pool);
+    this.pic.visible = true;
+  }
+  private free(pool: Bird[]): void {
+    const b = this.bird;
+    if (!b) return;
+    b.rest();
+    b.visible = false;
+    this.round.removeChild(b);
+    pool.push(b);
+    this.bird = null;
   }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {
@@ -129,13 +149,7 @@ export class Cell extends Container {
   }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
-    if (this.bird) {
-      this.bird.rest();
-      this.bird.visible = false;
-      this.round.removeChild(this.bird);
-      pool.push(this.bird);
-      this.bird = null;
-    }
+    this.free(pool);
     this.pic.visible = this.shade.visible = true;
     this.prize.visible = false;
     this.cast();

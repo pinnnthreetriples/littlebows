@@ -28,7 +28,7 @@ export interface FieldTheme {
 /** The new drums: dark violet velvet. */
 const velvet: FieldTheme = {
   cloth: "rl_dr_v", paper: "rl_paper_v", row: "rl_row_v", dusk: 0x7a62a6, dim: 0x5d4a86,
-  round: [[0, "rgba(7,0,20,.95)"], [0.09, "rgba(9,1,26,.72)"], [0.18, "rgba(14,2,38,.34)"], [0.3, "rgba(20,4,50,.05)"], [0.37, "rgba(255,196,240,.07)"], [0.46, "rgba(255,214,240,.17)"], [0.55, "rgba(255,196,240,.07)"], [0.64, "rgba(20,4,50,.05)"], [0.8, "rgba(14,2,38,.32)"], [0.92, "rgba(9,1,26,.7)"], [1, "rgba(7,0,20,.94)"]],
+  round: [[0, "rgba(7,0,20,.95)"], [0.09, "rgba(9,1,26,.72)"], [0.18, "rgba(14,2,38,.34)"], [0.3, "rgba(20,4,50,.05)"], [0.37, "rgba(214,96,255,.08)"], [0.46, "rgba(226,120,255,.17)"], [0.55, "rgba(214,96,255,.08)"], [0.64, "rgba(20,4,50,.05)"], [0.8, "rgba(14,2,38,.32)"], [0.92, "rgba(9,1,26,.7)"], [1, "rgba(7,0,20,.94)"]],
   shade: [[0, "rgba(8,0,18,.86)"], [0.05, "rgba(10,0,24,.5)"], [0.12, "rgba(14,2,32,.14)"], [0.2, "rgba(14,2,32,0)"], [0.84, "rgba(14,2,32,0)"], [0.92, "rgba(12,1,26,.26)"], [1, "rgba(8,0,16,.8)"]],
   cast: { tint: 0x05000f, a: 0.62, dx: 7, dy: 17 },
   haze: { tints: [0xe89cff, 0xffd9a0, 0xe89cff], a: 0.17 }, mote: { tint: 0xffdc9a, a: 0.85 },
@@ -52,7 +52,7 @@ export const fieldLook = {
   /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the crests are drawn out */
   smear: { cloth: 0.35, row: 0.4, crest: 0.3, k: 2.2 },
   /** the light that stays while the drums turn: on the hoops at the sides of every drum, the slit between two of them */
-  hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.45, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,226,120", a: 0.42, low: "50,14,2", lowA: 0.55 },
+  hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.3, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,214,90", a: 0.5, low: "50,14,2", lowA: 0.42 },
   roundH: 256, shadeUp: 10, shadeDown: 185,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { bird: [286, 0.76], seven: [252, 0.68], fan: [284, 0.7], gram: [274, 0.78], horse: [276, 0.86], key: [264, 0.75], rose: [252, 0.93], masks: [288, 0.72] },
@@ -64,7 +64,9 @@ export const lifeLook = {
   /** a band of light runs over the gold and the gems: over the arch, then symbol after symbol along the diagonal, last over the emerald. When it
    *  starts after the reels have stood still, how often; seconds a thing takes, between two neighbours; how wide the band is (a share of the thing),
    *  its slant, how much brighter it makes the picture and how much of its own light falls on what is bright already */
-  sweep: { first: 0.5, every: 6.4, archS: 1.5, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.95, glint: 1.1, color: [1, 0.9, 0.66], low: 0.34, high: 0.86 },
+  sweep: { first: 0.5, every: 6.4, archS: 1.5, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.95, glint: 1.1, color: [1, 0.9, 0.66], low: 0.34, high: 0.86,
+    /** how bright a colour is to the eye; the glow round the band's sharp heart */
+    eye: [0.42, 0.42, 0.16], soft: 0.35 },
   /** between two runs of the light some of them stir: seconds after its start, how many can move at once */
   act: { at: [2, 3.05, 4.1, 5.15], most: 3 },
   /** how each stirs; `s`: how long */
@@ -80,7 +82,7 @@ export const lifeLook = {
     /** the gramophone plays: its horn swells, the box bounces under it */
     gram: { s: 2.8, x: -0.12, y: -0.2, r: 0.46, beats: 6, swell: 0.075, bounce: 0.03, sway: 0.03 },
     /** the masks bow to each other */
-    masks: { s: 2.4, x: 0.05, blend: 0.16, turn: 0.13, up: 11 },
+    masks: { s: 2.4, x: 0.05, blend: 0.16, turn: 0.13, up: 11, foot: 0.25 },
     /** the seven draws itself up */
     seven: { s: 1.5, lean: 0.1, tall: 0.07 },
   },
