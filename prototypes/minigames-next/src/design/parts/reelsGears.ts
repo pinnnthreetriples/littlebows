@@ -36,7 +36,7 @@ export const gearsLook = {
     art: "rl_ct_ring", d: 1010, y: 0.5, from: 0.35, inS: 0.55, over: 1.3, turnIn: -1.6, turn: 0.1, hot: 0.55, tint: 0xe6d2f4, bright: 0xffffff, a: 0.96,
     lights: { n: 40, r: 0.432, k: 0.95, a: 1, off: 0.05, blow: 5, waveHz: 6, step: 0.5, hotK: 0.75 },
     head: { k: 0.46, beat: 0.18, hz: 23, glow: 2.4, every: 0.045 }, end: { s: 0.4 }, beat: { k: 0.07, s: 0.24 },
-    count: { k: 1.55, from: 2.1, inS: 0.2, a: 0.95, rest: 0.26, fadeS: 0.8, tint: 0xf0d8ff, hot: 0xffffff },
+    count: { k: 1.55, from: 2.1, inS: 0.2, a: 0.8, rest: 0.18, fadeS: 0.7, tint: 0xf0d8ff, hot: 0xffffff },
   },
   fuse: { arts: ["rl_glow", "rl_fm_streak"], vMin: 120, vMax: 620, sizeMin: 34, sizeMax: 110, lifeMin: 0.18, lifeMax: 0.42, fade: 5, g: 700, drag: 1.5, align: true },
   /** the last second: everything runs quicker, the heart beats */
@@ -44,7 +44,7 @@ export const gearsLook = {
   camera: { run: 0.035, hot: 0.03, punch: 0.035, damp: 6, ease: 7 },
 
   /** the way in: light is drawn into the emerald, the plate slams, flies to the arch, the emerald bursts */
-  start: { charge: { n: 5, r: 620, near: 0.5, life: 0.34, size: 150, sizeMax: 290, fade: 6 }, gem: { glow: 5.4, star: 1.15, tint: 0x9dffb8, turn: 3 }, turn: 9, shiver: 5, shiverHz: 60, flash: 2.6, streaks: 26, coins: 14, small: 10, shake: 16, spread: 1.25 },
+  start: { charge: { n: 5, r: 620, near: 0.5, life: 0.34, size: 150, sizeMax: 290, fade: 6 }, gem: { glow: 5.4, star: 1.15, tint: 0x9dffb8, turn: 3 }, turn: 9, shiver: 5, shiverHz: 60, flash: 3, streaks: 42, coins: 22, small: 16, shake: 16, spread: 1.25 },
   plate: {
     art: "rl_bw_plate", ay: 0.5166, y: 0.47, w: 830, titleY: -42, ruleY: 62, k: 1,
     hitAt: 0.34, fallS: 0.2, from: 2.5, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 1.5,
@@ -54,7 +54,7 @@ export const gearsLook = {
   },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {
-    swellS: 0.07, swell: 1.3, flash: [0.95, 1.7] as Pair, hoop: [1.5, 2.9] as Pair, streaks: [9, 22] as Pair, coins: [4, 12] as Pair, small: [4, 9] as Pair, wave: [0.35, 0.9] as Pair, lamps: [0.35, 1] as Pair,
+    swellS: 0.07, swell: 1.3, flash: [1.2, 2] as Pair, hoop: [1.8, 3.3] as Pair, streaks: [14, 26] as Pair, coins: [7, 14] as Pair, small: [5, 9] as Pair, wave: [0.35, 0.9] as Pair, lamps: [0.35, 1] as Pair,
     comet: { wait: 0.04, s: 0.44, side: 330, down: 160, pow: 1.7, head: 0.42, headEnd: 0.24, long: 1.25, wide: 2.6, spark: 0.022 },
     land: { flash: 0.95, streaks: 9, coins: 3, k: 0.7 },
   },
