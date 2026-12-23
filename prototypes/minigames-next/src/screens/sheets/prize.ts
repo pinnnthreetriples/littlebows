@@ -4,7 +4,6 @@
 // way to what was given: the chat with the bot, the archive. The screen behind is dimmed lightly.
 // Nothing is made in the frame it opens (docs/CODE-RULES.md): the home makes both windows while it rests (`prizesAhead`) and
 // they are kept between openings; one is made anew only when what it says changed (the stars left, its state) or the screen its size.
-import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { aheadAtRest, drawAhead, type Step } from "../../core/ahead";
 import { warm } from "../../core/assets";
@@ -24,7 +23,7 @@ import { notice, noticeError } from "../../ui/notice";
 import { pic } from "../../ui/pixi/kit";
 import { LampButton } from "../../ui/pixi/lampButton";
 import { Sticker } from "../../ui/pixi/sticker";
-import { Sheet } from "./base";
+import { Sheet, stopTree } from "./base";
 import { tk } from "./flows";
 import { glintMark, richLine } from "./parts";
 import { openTelegramOnly } from "./telegramOnly";
@@ -168,7 +167,7 @@ class Lines {
   destroy(): void {
     this.ticks.length = 0;
     for (const r of this.rows) {
-      gsap.killTweensOf([r, r.scale]);
+      stopTree(r);
       r.removeFromParent();
       r.destroy({ children: true });
     }

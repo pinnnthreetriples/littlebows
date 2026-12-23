@@ -28,8 +28,10 @@ let seq = 0;
 /** the cross's turn and size at a moment (written every frame, never made anew) */
 const FLIP = [0, 1];
 
-/** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame, and the whole game's clock stops with it) */
-function stopTree(c: Container): void {
+/** the tweens of a part and of everything in it end before it is destroyed (a tween that writes to a destroyed part throws on every frame,
+ *  and the whole game's clock stops with it). One target a call: given a list, gsap leaves alive the tweens of its targets that have not
+ *  begun yet (a line still waiting for its turn to rise). */
+export function stopTree(c: Container): void {
   gsap.killTweensOf(c);
   gsap.killTweensOf(c.scale);
   for (const k of c.children) stopTree(k as Container);
