@@ -322,7 +322,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_video: a("rl_fm_video.png", "reels", 200, STAGED), // the big one of the bought videos
   // three alike that give a video or a discount: the violet clapper, the violet tag, «−25 %» in gold; the cut through the old price
-  rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 200, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 118, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED), rl_sc_card: a("rl_sc_card.png", "reels", 130, STAGED),
+  rl_video: a("rl_video.png", "reels", 130), rl_tag: a("rl_tag.png", "reels", 124, STAGED), rl_tag_minus: a("rl_tag_minus.png", "reels", 66, STAGED), rl_tag_pct: a("rl_tag_pct.png", "reels", 118, STAGED), rl_cut: a("rl_cut.png", "reels", 90, STAGED), rl_sc_card: a("rl_sc_card.png", "reels", 130, STAGED),
+  // the great tag of a discount in three parts (its cord and its tassel swing), the board of the price, the far wheel of the stage
+  rl_sl_tag: a("rl_sl_tag.png", "reels", 250, STAGED), rl_sl_cord: a("rl_sl_cord.png", "reels", 125, STAGED), rl_sl_tassel: a("rl_sl_tassel.png", "reels", 99, STAGED), rl_sl_plaque: a("rl_sl_plaque.png", "reels", 330, STAGED), rl_sl_x: a("rl_sl_x.png", "reels", 104, STAGED), rl_sl_wheel: a("rl_sl_wheel.png", "reels", 206, STAGED),
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own

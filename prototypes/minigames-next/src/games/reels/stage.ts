@@ -136,7 +136,7 @@ export class Stage {
       acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights,
       shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
     });
-    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), balance: on.balance, stars: (x, y, toX, toY) => this.flock.fly(x, y, toX, toY, () => undefined), arch: (bare) => this.strip(bare) });
+    this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), balance: on.balance, arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, camera: (k, x, y) => this.nearer(k, x, y), jolt: (y) => this.spin.shake(y, 0) });
     this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
@@ -147,7 +147,7 @@ this.gears = new Catch({
       turn: (by) => void (this.wind.gear += by), gem: () => this.desk.go(), cells: () => this.reels.flatMap((r) => r.cells),
     });
     for (const l of this.archLights.children) l.blendMode = "add";
-    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
+    this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: () => this.counter.set(0), shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
     this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, birds: this.spare, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     lights.addChildAt(this.life.air, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.flock.tails, this.sparks, this.life.shine);

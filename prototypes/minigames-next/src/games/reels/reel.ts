@@ -133,6 +133,12 @@ export class Cell extends Container {
     this.away = true;
     this.pic.visible = this.shade.visible = false;
   }
+  /** seen again in its place, whatever hid it */
+  seen(): void {
+    this.away = false;
+    this.pic.visible = !this.bird;
+    this.shade.visible = true;
+  }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
     this.away = false;

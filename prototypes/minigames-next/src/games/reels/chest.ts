@@ -53,6 +53,7 @@ export class Chest extends Container {
     this.lock = spr("rl_sc_lock", 0, P.lock, P.lockK);
     this.leak = spr("rl_glow", 0, Q.leak.y);
     this.leak.scale.set(Q.leak.kx, Q.leak.ky);
+    this.peek.tint = prizeLook.film;
     this.card.addChild(this.peek, spr("rl_sc_card"));
     this.body.addChild(this.lining, this.glow, this.film, foot(spr("rl_sc_box"), 0), this.leak, this.lid, this.lock);
     this.addChild(shade, this.body, this.card);
@@ -149,7 +150,7 @@ export class Chest extends Container {
   go(wait: number): boolean {
     const { body, acts: A } = this, was = body.alpha > 0;
     this.away = true;
-    for (const p of this.children) if (p !== this.card) A.to(p, { alpha: 0, duration: G.s / 3, delay: wait + (G.s * 2) / 3, overwrite: "auto" });
+    for (const p of this.children) if (p !== this.card) A.to(p, { alpha: 0, duration: G.s * G.fade, delay: wait + G.s * (1 - G.fade), overwrite: "auto" });
     A.to(body.scale, { x: 0, y: 0, duration: G.s, delay: wait, ease: ease.windup, overwrite: true });
     return was;
   }

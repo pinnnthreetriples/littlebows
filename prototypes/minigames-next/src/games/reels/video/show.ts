@@ -298,6 +298,16 @@ export class Show extends Container {
   }
 
   // ---- the ways out ----
+  /** the places the clappers left are empty: `t` s since their symbols began to come back */
+  private revive(t: number): void {
+    const K = V.revive, u = clamp01(t / K.s);
+    if (t <= 0) return;
+    for (const c of this.from) {
+      c.seen();
+      c.alpha = smooth(0, 1, u);
+      c.scale.set(lerp(K.from, 1, outCubic(u)));
+    }
+  }
   /** what every way out has: the medals go, the red goes, the choice comes up whole on the window where the finger left it half way */
   private close(t: number, side: -1 | 0 | 1): number {
     const near = lerp(this.letAt.near, 1, smooth(0, 1, t / H.fullS));
@@ -328,9 +338,10 @@ export class Show extends Container {
     }
     const fly = clamp01((b - Q.hold - Q.windS / 2) / Q.flyS);
     this.prize(side, b, fly, x0, y0);
-    kit.light(1 - Math.pow(fly, V.rush), N.gold, x0, y0, 1);
+    kit.light(1 - smooth(0, Q.lightOut, fly), N.gold, x0, y0, 1);
     kit.dark(b > Q.hold ? 0 : V.veil.a);
     if (this.at(Q.at + Q.hold + Q.windS / 2 + Q.flyS)) kit.land(side < 0 ? "keep" : "sell");
+    this.revive(b - Q.hold - Q.windS / 2 - Q.flyS);
     return b >= Q.hold + Q.windS / 2 + Q.flyS + Q.restS;
   }
   /** what it has turned into, `b` s since then, `fly`: how much of its flight's time has gone */
@@ -365,10 +376,12 @@ export class Show extends Container {
     if (this.at(X.homeS / 2)) kit.gather(kit.mid.x, kit.mid.y, X.pull);
     if (this.at(X.at)) {
       kit.snuff();
+      kit.h.gone();
       kit.bang(kit.mid.x, kit.mid.y, X.power, N.lilac);
       kit.dust(kit.mid.x, kit.mid.y, X.dust, X.dustV);
     }
     this.smoke(p);
+    this.revive(p - V.revive.at);
     return p >= X.end;
   }
   /** the smoke has the window's shape at first; then it swells, turns and goes up */

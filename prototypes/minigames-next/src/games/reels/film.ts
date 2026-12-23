@@ -46,9 +46,9 @@ export class Film extends Container {
   private led = 0;
   private lesson: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void }) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; gone: () => void; shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void }) {
     super({ label: "film" });
-    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, camera: h.camera, landed: h.landed, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
+    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, camera: h.camera, landed: h.landed, gone: h.gone, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
     this.scene = new Show(this.kit);
     this.hand = spr("hd_hand", 0, 0, F.hand.k);
     this.hand.anchor.set(F.hand.ax, F.hand.ay);
