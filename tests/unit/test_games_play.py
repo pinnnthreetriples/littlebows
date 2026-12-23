@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from shop_bot.db.models.games import GamePlay, GameTier
+from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.shop import Order, User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -205,8 +205,7 @@ async def test_a_tier_other_than_the_pool_or_a_disabled_pool_is_unavailable(uow:
     await uow.games.add_prize(own.id, 2)
     with pytest.raises(Notice, match="недоступна"):
         await play(uow, USER, dice.id, "r1", NOW, _rng(), tz=UTC, tier_id=own.id)
-    (await uow.session.get_one(GameTier, tier_id)).enabled = False
-    await uow.flush()
+    await uow.games.update_tier(tier_id, enabled=False)
     with pytest.raises(Notice, match="недоступна"):
         await play(uow, USER, game_id, "r2", NOW, _rng(), tz=UTC, tier_id=tier_id)
     assert await _counts(uow) == (0, 0)
