@@ -3,6 +3,7 @@ is a few milliseconds on the server's one CPU."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from time import time
 
 import pytest
 from sqlalchemy import event
@@ -32,9 +33,6 @@ def counted() -> Iterator[list[str]]:
 
 
 async def test_a_menu_tap_reads_each_thing_once(web: Web, monkeypatch: pytest.MonkeyPatch) -> None:
-    # both taps are made within one second: `menu_used` keeps the whole second of the last one, and
-    # a tap in the next second writes it too
-    monkeypatch.setattr(live_screen, "time", lambda: 1_800_000_000.0)
     ops = await web.driver.say(web.user(), "/start")
     message_id, data = _button(ops, "🇷🇺 Русский")
     await web.driver.press(web.user(), message_id, data)
@@ -42,6 +40,8 @@ async def test_a_menu_tap_reads_each_thing_once(web: Web, monkeypatch: pytest.Mo
     assert rows
     key = rows[0][0]["text"]
     await web.driver.say(web.user(), key)  # the first visit of the section notes it
+    later = time() + 2  # people tap seconds apart, and the time alone is nothing to write
+    monkeypatch.setattr(live_screen, "time", lambda: later)
     with counted() as statements:
         await web.driver.say(web.user(), key)
     assert len(statements) <= MENU_TAP, "\n".join(statements)

@@ -12,6 +12,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb, nav_row
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import Who
+from shop_bot.services import main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.pagination import paginate
@@ -90,7 +91,7 @@ async def card_panel(ctx: Ctx, promo: PromoCode) -> Rendered:
     head = [f"🏷 Промокод {promo.code}", f"Статус: {STATUS[status(promo, now)]}"]
     item = promo.id
     switch = "⏸ Выключить" if promo.active else "▶️ Включить"
-    rows: Rows = [
+    edits: Rows = [
         [
             cb("✏️ Скидка", wizard_cb("step", item, "percent")),
             cb("✏️ На что", wizard_cb("step", item, "scopes")),
@@ -99,7 +100,13 @@ async def card_panel(ctx: Ctx, promo: PromoCode) -> Rendered:
             cb("✏️ Лимиты", wizard_cb("step", item, "uses")),
             cb("✏️ Срок", wizard_cb("step", item, "expiry")),
         ],
-        [cb(switch, promo_cb("toggle", item))],
+    ]
+    if promo.percent > main_only.top_discount(ctx.config, ctx.user_id):
+        edits = []  # another admin only reads the terms; switching the code off stays
+        lines.append(main_only.DISCOUNT)
+    rows: Rows = [
+        *edits,
+        *([[cb(switch, promo_cb("toggle", item))]] if edits or promo.active else []),
         [cb("📊 Кто использовал", promo_cb("who", item))],
         [cb("🗑 Удалить", promo_cb("del", item), "danger")],
         [cb("⬅️ Назад", promo_cb())],
@@ -147,6 +154,8 @@ async def _ask_delete(_ctx: Ctx, promo: PromoCode, _data: AdmCb) -> Rendered:
 
 
 async def _toggle(ctx: Ctx, promo: PromoCode, _data: AdmCb) -> Rendered:
+    if not promo.active:
+        main_only.require_discount(ctx.config, ctx.user_id, promo.percent)
     promo.active = not promo.active
     return await card_panel(ctx, promo)
 

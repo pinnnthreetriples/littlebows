@@ -1,5 +1,5 @@
 """What only the main admin does (owner, 2026-12-23): the payouts, the prices, the ways to pay, the
-copy of the database, and what was theirs before: the admins, the bots for stars, the cloud
+copy of the database, a discount over 50%, and what was theirs before: the admins, the bots for stars, the cloud
 account, the premium offers.
 
 This table is the one place that decides. The dispatcher of the sections (handlers/admin/menu.py)
@@ -25,6 +25,8 @@ CLOUD = "Аккаунт Облака меняет только главный а
 PREMIUM = "Выпуски меняет только главный админ."
 PREMIUM_SALES = "Продажи премиума переключает только главный админ."
 REFUNDS = "Отмечать возвраты обработанными может только главный админ."
+DISCOUNT = "Скидку больше 50% даёт только главный админ."
+DISCOUNT_FOR_ALL = 50  # the percent any admin may give with a promo code
 
 # A section of the panel -> the refusal of all of it, or of these actions only.
 SECTIONS: dict[str, str | dict[str, str]] = {
@@ -91,3 +93,13 @@ def of_input(payload: Mapping[str, object]) -> str | None:
 def require(config: Settings, user_id: int, refusal: str | None) -> None:
     if refusal and not admins.is_main(config, user_id):
         raise Notice(refusal)
+
+
+def top_discount(config: Settings, user_id: int) -> int:
+    """The biggest discount of a promo code this admin may give."""
+    return 100 if admins.is_main(config, user_id) else DISCOUNT_FOR_ALL
+
+
+def require_discount(config: Settings, user_id: int, percent: int | None) -> None:
+    if (percent or 0) > top_discount(config, user_id):
+        raise Notice(DISCOUNT)
