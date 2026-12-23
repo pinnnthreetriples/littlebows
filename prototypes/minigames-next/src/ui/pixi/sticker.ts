@@ -84,9 +84,23 @@ function ctx2d(): CanvasRenderingContext2D {
 type Face = Pick<TextLook, "face" | "weight">;
 const font = (size: number, f: Face) => `${f.weight} ${size}px ${f.face === "text" ? TEXT_FAMILY : FAMILY}`;
 
+interface Line { readonly out: readonly { str: string; x: number }[]; readonly width: number }
+/** Lines measured already: a label asks for the same words several times over (fitting, its cells, its place), and the start of the
+ *  game asked 509 times for 199 of them. Dropped when it grows past MEASURED (clocks) and when a font comes (other widths). */
+const measured = new Map<string, Line>();
+const MEASURED = 600; // not-look: how many lines are remembered
+if (typeof document !== "undefined") document.fonts?.addEventListener?.("loadingdone", () => measured.clear());
 /** A line in whole words: the words and where each starts, the line's width. A space is never narrower than `S.wordGap` of
  *  the size (the outline of a stamped letter would eat a plain one: «ВИДЕОВЧАТ»); right-to-left text is one piece. */
-function runs(text: string, size: number, track: number, face: Face): { out: { str: string; x: number }[]; width: number } {
+function runs(text: string, size: number, track: number, face: Face): Line {
+  const key = `${size}|${track}|${face.weight}|${face.face}|${text}`, had = measured.get(key);
+  if (had) return had;
+  if (measured.size >= MEASURED) measured.clear();
+  const line = measureLine(text, size, track, face);
+  measured.set(key, line);
+  return line;
+}
+function measureLine(text: string, size: number, track: number, face: Face): Line {
   const c = ctx2d();
   c.font = font(size, face);
   if (!SPACE_RE.test(text) || isRtlText(text)) return { out: [{ str: text, x: 0 }], width: c.measureText(text).width + Math.max(0, [...text].length - 1) * track };

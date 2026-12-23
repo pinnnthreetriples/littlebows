@@ -5,6 +5,7 @@ import pytest
 from aiohttp.test_utils import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.new_game import SWITCH
 from tests.webapp.conftest import ADMIN, PLAYER, auth, open_game
@@ -30,17 +31,17 @@ async def test_off_a_player_gets_404(
     assert (await _call(web, method, path, body, PLAYER)).status == 404
 
 
-@pytest.mark.parametrize("extra", [{"deck": True}, {"pay": "stars"}])
-async def test_off_the_new_plays_are_refused(
+@pytest.mark.parametrize("extra", [{}, {"deck": False}, {"deck": True}, {"pay": "stars"}])
+async def test_off_every_play_is_refused_and_costs_nothing(
     web: TestClient, sessionmaker: async_sessionmaker, extra: dict
 ) -> None:
     game_id, tier_id = await open_game(sessionmaker, tries=1)
     assert (await play(web, game_id, tier_id, **extra)).status == 404
-
-
-async def test_off_the_old_play_goes_on(web: TestClient, sessionmaker: async_sessionmaker) -> None:
-    game_id, tier_id = await open_game(sessionmaker, tries=1)
-    assert (await play(web, game_id, tier_id)).status == 200
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        user = await uow.users.get(PLAYER)
+        assert user is not None and user.game_tries == 1
+        assert await uow.games.play_by_request("deck-req-0001") is None
 
 
 async def test_off_an_admin_passes(web: TestClient, sessionmaker: async_sessionmaker) -> None:
@@ -77,11 +78,15 @@ def _tiers(state: dict) -> list[dict]:
     return [tier for game in state["games"] for tier in game["tiers"]]
 
 
-async def test_off_a_player_gets_the_old_state_and_play(
-    web: TestClient, sessionmaker: async_sessionmaker
+async def test_off_a_player_gets_the_old_state_and_last_play(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    state, played = await _seen(web, sessionmaker, PLAYER)
-    assert not NEW_STATE & set(state) and not NEW_PLAY & set(played)
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "1")
+    await _seen(web, sessionmaker, PLAYER)  # a play made before the owner turned the game off
+    monkeypatch.setitem(settings.DEFAULTS, SWITCH, "0")
+    state = await (await web.get("/api/state", headers=auth())).json()
+    last = await (await web.get("/api/plays/last", headers=auth())).json()
+    assert not NEW_STATE & set(state) and not NEW_PLAY & set(last)
     assert all(set(tier) == {"id", "level", "title", "prizes"} for tier in _tiers(state))
 
 

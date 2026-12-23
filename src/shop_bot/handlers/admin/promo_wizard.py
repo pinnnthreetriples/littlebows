@@ -27,6 +27,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
+from shop_bot.services import main_only
 from shop_bot.services import promo as codes
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
@@ -41,9 +42,11 @@ def _stamp(value: str | None) -> datetime | None:
 
 
 async def _promo(ctx: Ctx, item_id: int) -> PromoCode:
+    """The code whose terms change: a big discount's terms are the main admin's."""
     promo = await ctx.uow.promos.get(item_id)
     if promo is None or promo.owner_id is not None:
         raise Notice("Промокод не найден.")
+    main_only.require_discount(ctx.config, ctx.user_id, promo.percent)
     return promo
 
 
@@ -63,6 +66,7 @@ async def _values(ctx: Ctx, item_id: int) -> dict[str, Any]:
 
 
 async def _store(ctx: Ctx, item_id: int, **changes: Any) -> None:
+    main_only.require_discount(ctx.config, ctx.user_id, changes.get("percent"))
     if not item_id:
         await ctx.put(**{DRAFT: {**await _values(ctx, 0), **changes}})
         return
@@ -99,6 +103,7 @@ async def step_panel(ctx: Ctx, step: str, item_id: int) -> Rendered:
         )
     if step == "code":
         await _expect(ctx, "code", 0)  # a code is typed as well as generated
+    values["top"] = main_only.top_discount(ctx.config, ctx.user_id)  # for the ready percents
     head = "" if item_id else f"Шаг {STEPS.index(step) + 1} из {len(STEPS) - 1}. "
     return panel(f"{head}{QUESTIONS[step]}", [*ROWS[step](item_id, values), stop])
 
@@ -152,7 +157,10 @@ async def _ask(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.value not in ASKS:
         raise Notice("Нечего вводить.")
     await _expect(ctx, data.value, data.item_id)
-    return panel(ASKS[data.value], [[cb("Отмена", wizard_cb("step", data.item_id, data.value))]])
+    text = ASKS[data.value]
+    if data.value == "percent" and main_only.top_discount(ctx.config, ctx.user_id) < 100:
+        text = f"{text} {main_only.DISCOUNT}"
+    return panel(text, [[cb("Отмена", wizard_cb("step", data.item_id, data.value))]])
 
 
 async def _set(ctx: Ctx, data: AdmCb) -> Rendered:
@@ -169,6 +177,7 @@ async def _create(ctx: Ctx, _data: AdmCb) -> Rendered:
     code, percent, scopes = draft.get("code"), draft.get("percent"), draft.get("scopes")
     if not code or not percent or not scopes:
         raise Notice("Мастер устарел: начните создание заново.")
+    main_only.require_discount(ctx.config, ctx.user_id, percent)
     if await ctx.uow.promos.by_code(code) is not None:
         raise Notice("Такой промокод уже есть.")
     promo = PromoCode(

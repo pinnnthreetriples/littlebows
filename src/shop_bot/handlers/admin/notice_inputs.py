@@ -9,6 +9,7 @@ from shop_bot.db.models.notices import AutoNotice
 from shop_bot.handlers.admin.common import AdminInput, adm, panel
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
+from shop_bot.services import main_only
 from shop_bot.services.errors import Notice
 from shop_bot.services.notices import rules
 from shop_bot.services.notices.lines import line_text
@@ -149,4 +150,6 @@ async def ask_field(ctx: Ctx, notice: AutoNotice, name: str) -> Rendered:
     await ctx.put(admin_input={"kind": "notice_field", "field": name, "item_id": notice.id})
     back = adm("notices", "item", notice.id)
     text = f"{field.label}. Сейчас: {current}\n\n{field.prompt}"
+    if name == "promo_value" and main_only.top_discount(ctx.config, ctx.user_id) < 100:
+        text = f"{text}\n{main_only.DISCOUNT}"
     return panel(text, [[cb("Отмена", back)]])

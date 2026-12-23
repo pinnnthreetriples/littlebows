@@ -856,8 +856,13 @@ function numberPiece(l: { main: string; unit: string; unitFirst: boolean }, g: G
   };
   const room = (f: number) => (2 * ((g.numR - f * LK.numberPiece.k6 - NUM_POP * f * LK.numberPiece.k5) * Math.tan(g.step / 2) - g.numGap)) / (1 + NUM_POP);
   let F = LK.numberPiece.k8 * Math.max(1, Math.min(LK.numberPiece.k7, g.wide));
-  for (let i = 0; i < LK.for.k3 && widthAt(F) * LK.for.k2 > room(F); i++) F *= LK.for.k1;
-  const wOf = widthAt(F);
+  // smaller step by step until it fits. A size the page has not drawn yet is slow to measure, so the first width foretells the
+  // others (letters grow evenly) up to the step before the last; from there on every width is a measured one
+  const w0 = widthAt(F) / F;
+  let i = 0;
+  for (let next = F * LK.for.k1; i + 1 < LK.for.k3 && w0 * next * LK.for.k2 > room(next); i++) next = (F = next) * LK.for.k1;
+  let wOf = widthAt(F);
+  for (; i < LK.for.k3 && wOf * LK.for.k2 > room(F); i++) wOf = widthAt((F *= LK.for.k1));
   const sx = clamp01(Math.max(LK.for.k4, Math.min(1, room(F) / wOf)));
   const pad = F * LK.for.k5;
   const w = wOf * sx + pad * 2, h = F * LK.for.k6 + pad;
