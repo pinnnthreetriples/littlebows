@@ -40,8 +40,8 @@ export class Cell extends Container {
     if (id === this.id && size === this.size) return;
     this.id = id;
     this.size = size;
-    const t: Texture = part(art(id)), b = part(smeared(id));
-    this.k = Math.min(FIT[id][0] / t.width, (size * FIT[id][1]) / t.height);
+    const t: Texture = part(art(id)), b = part(smeared(id)), T = fieldLook.tight, tall = Math.min(Math.max(T.most, FIT[id][1]), FIT[id][1] * lerp(1, T.k, clamp01((T.from - size) / (T.from - T.to))));
+    this.k = Math.min(FIT[id][0] / t.width, (size * tall) / t.height);
     this.pic.texture = t;
     this.pic.scale.set(this.k);
     this.smear.texture = b;

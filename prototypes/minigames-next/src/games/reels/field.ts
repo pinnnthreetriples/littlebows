@@ -4,7 +4,7 @@
 import { Container, type Sprite, type Texture } from "pixi.js";
 import { fieldLook } from "../../design/parts/reelsField";
 import { reelsLook } from "../../design/parts/reels";
-import { lerp } from "../../fx/curves";
+import { clamp01, lerp } from "../../fx/curves";
 import { bake, down, middle, spr } from "./parts";
 import { theme } from "./theme";
 
@@ -85,7 +85,8 @@ export class Drum {
       r.alpha = lerp(1, S.row, smear);
       j.y = r.y + C.up * c;
       j.scale.set(size, size * long);
-      j.alpha = lerp(1, S.crest, smear);
+      // at rest the crests stand back, and those the arch and the console would cut are not there
+      j.alpha = lerp(C.a * clamp01((ROWS / 2 - Math.abs(v)) / C.in), S.crest, smear);
     }
   }
   /** it stands: the cloth of the play melts into the one of the rest, `by` of it now */

@@ -59,7 +59,7 @@ export const fieldLook = {
   /** the cloths change places: hidden in the run, from this much smear; back when the reels have stood `wait` s, a drum `lag` s after the one before, in `s` */
   change: { at: 0.6, wait: 1, lag: 0.16, s: 0.8 },
   /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
-  row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.84, cell: 443, least: 0.62 },
+  row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.66, cell: 443, least: 0.54, /** how strong it is at rest; within so many cells of the window's edge it is not seen */ a: 0.82, in: 0.3 },
   /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the bars and the crests are drawn out */
   smear: { cloth: 0.2, row: 0.2, crest: 0.26, k: 2.6 },
   /** the light that stays while the drums turn: on the hoops at the sides of every drum, the slit between two of them */
@@ -67,6 +67,8 @@ export const fieldLook = {
   roundH: 256, shadeUp: 10, shadeDown: 185,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { bird: [276, 0.78], seven: [256, 0.75], fan: [274, 0.74], gram: [268, 0.81], horse: [266, 0.86], key: [262, 0.79], rose: [250, 0.92], masks: [272, 0.75] },
+  /** in a cell this low, units, it takes so much more of its height, and no more than `most` of it: on a short phone the air goes first */
+  tight: { from: 420, to: 340, k: 1.11, most: 0.94 },
 } as const;
 
 /** a place on a symbol's picture, shares of its size from the middle: where a gem or a rim of gold catches the light */
@@ -75,7 +77,7 @@ export const lifeLook = /* @__PURE__ */ skinned({
   /** a band of light runs over the gold and the gems: over the arch, then symbol after symbol along the diagonal, last over the emerald. When it
    *  starts after the reels have stood still, how often; seconds a thing takes, between two neighbours; how wide the band is (a share of the thing),
    *  its slant, how much brighter it makes the picture and how much of its own light falls on what is bright already */
-  sweep: { /** the player has just come in; after a spin: a loss is quiet, the word over it does not shine */ enter: 0.6, first: 3.7, every: 6.4, archS: 1.5, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, /** the pale stone takes less of it, or its facets burn out */ gemA: 0.34, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.75, glint: 0.9, color: [1, 0.9, 0.66], low: 0.34, high: 0.86,
+  sweep: { /** a loss is quiet: the word over it does not shine at once */ first: 3.7, every: 6.4, archS: 1.5, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, /** the pale stone takes less of it, or its facets burn out */ gemA: 0.34, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.75, glint: 0.9, color: [1, 0.9, 0.66], low: 0.34, high: 0.86,
     /** how bright a colour is to the eye; the glow round the band's sharp heart */
     eye: [0.42, 0.42, 0.16], soft: 0.35 },
   /** between two runs of the light some of them stir: seconds after its start, how many can move at once */
