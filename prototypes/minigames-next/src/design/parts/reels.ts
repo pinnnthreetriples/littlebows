@@ -245,18 +245,18 @@ export const reelsLook = {
     tallAt: 2202, give: 0.6, most: 1.04,
     /** the chests' feet under the arch; the floor's far edge over them */
     base: 1330, horizon: 130, back: { w: 964, h: 855, over: 40 }, dim: 0.15, dimS: 0.4,
-    light: { k: 12, tint: 0x8a5cff, a: 0.75, breath: 0.25, w0: 1.6 },
-    wheel: { y: 510, k: 0.84, pivot: [0.4995, 0.4879], tint: 0x8d78c8, turnS: 40 },
-    beam: { x: 430, up: 60, w: 3.4, h: 256, a: 0.24, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
+    light: { breath: 0.25, w0: 1.6 },
+    wheel: { y: 510, k: 0.84, pivot: [0.4995, 0.4879], turnS: 40 },
+    beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
     /** the round podium, in the pixels of its drawing: where the chests stand on it, its window (the video's picture and the price), its lamps */
     podium: { k: 0.82, surface: 97, window: 334, icon: [-252, 0.5], price: 62, priceK: 1.35, room: 470, mirror: 0.45, mirrorA: 0.2, lampK: 0.75,
       lamps: [[25, 121], [54, 141], [120, 158], [207, 172], [305, 183], [420, 190], [934, 189], [1048, 181], [1147, 171], [1233, 157], [1300, 138], [1329, 120]] as readonly (readonly [number, number])[] },
     /** a chest, in the pixels of its drawing, its foot at 0 */
-    chest: { dx: 374, mid: 0.66, side: 0.55, midY: 34, sideY: -16, hit: [-340, -560, 680, 570], drop: 620, dustW: 260, wideK: 1.12, flatK: 0.82, shade: [5.4, 0.7, -8] },
+    chest: { dx: 374, mid: 0.66, side: 0.55, midY: 34, sideY: -16, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8] },
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { s: 0.42, lag: 0.12, glow: 0.85, k: 2.1, w: 300, h: 204, screenW: 276, screenH: 180, r: 26, hole: 18, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { s: 0.42, lag: 0.12, glow: 0.85, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
     take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.6, lagS: 0.12, wait: 1.1 },
     /** the empty chests go before the bought videos have met */
@@ -268,7 +268,7 @@ export const reelsLook = {
       purse: { most: 6, x: -10, k: 1.12, room: 590 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.5, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.14, s: 0.34, k: 0.4, turn: 1.6 },
       prize: { k: 0.94, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 230, y: 200, k: 1.8, step: 132, shade: 3.6, at: 0.3, inS: 0.4 },
-      rays: { n: 14, w: 1.5, h: 3.5, short: 2.7, tint: 0xffb84a, w0: 0.16, inS: 0.7, from: 0.2 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
+      rays: { inS: 0.7, from: 0.2 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
       flash: { from: 5.5, k: 16, s: 0.45, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
     },
     /** the sign that covers the arch's word, in the pixels of its drawing: where it stands in the arch, the glass and what is written on it, its
@@ -283,12 +283,11 @@ export const reelsLook = {
     } as const satisfies Record<string, { art: ArtName; k: number }>,
     bar: { y: 210, gap: 40, most: 1090, inner: 0.76, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
-    price: { digit: 0.72, step: 51, star: 0.67, gap: 16, bar: "#ff3348", barH: 10, turn: -0.07, strikeS: 0.3, asideAt: 0.36, nowAt: 0.5, nowS: 0.34, from: 1.9, keepK: 0.66, keepA: 0.75, keepGap: 36 },
+    price: { digit: 0.72, step: 51, star: 0.67, gap: 16, turn: -0.07, strikeS: 0.3, nowS: 0.34, keepA: 0.75 },
     /** how many, after a button's word */
     count: { k: 0.86, step: 62, gap: 22 },
-    /** the curtain's net; how the hem hangs after the rail (a spring); the waves on its folds */
-    curtain: { over: 18, net: [25, 13], hang: 1.4, half: 0.96, folds: 21, slant: 3.2, hz: 5.5, waveMost: 34, wave: 15, idle: 3, scallop: 14, lift: 34, liftMost: 90, hemMost: 1.03, pull: 95, drag: 9, tick: 0.008, most: 0.05, gone: 0.004,
-      shade: { a: 0.6, w: 190, h: 1.5 }, dust: { rows: 7, burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 1, endS: 0.62, awayS: 0.95 },
+    /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
+    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 1, endS: 0.62, awayS: 0.95 },
     enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
     burn: { goS: 0.24, waitS: 0.26 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },

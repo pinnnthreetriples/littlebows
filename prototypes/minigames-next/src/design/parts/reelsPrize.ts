@@ -4,7 +4,7 @@
 type P2 = readonly (readonly [number, number])[];
 
 export const prizeLook = {
-  colors: { gold: 0xffb84a, warm: 0xffdc96, amber: 0xff9a34, white: 0xffffff, violet: 0x9a5cff },
+  colors: { gold: 0xffb84a, warm: 0xffdc96, amber: 0xff9a34 },
 
   /** The velvet: its net (points across and down a tile, tiles on the height); the share of the picture that is the braid and how wide it is hung;
    *  the picture's repeated rows; the links of the chain it hangs by: [pull, drag]; the ripple of the folds; how the halves strike */
@@ -32,7 +32,7 @@ export const prizeLook = {
   },
   /** the blow and the tag it leaves */
   born: {
-    haptic: 1, flash: { a: 0.5, s: 0.26 }, burst: { from: 0.5, k: 2.35, inS: 0.26, turn: 0.32, breath: 0.05, hz: 4.6, a: 0.95 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.75 },
+    flash: { a: 0.5, s: 0.26 }, burst: { from: 0.5, k: 2.35, inS: 0.26, turn: 0.32, breath: 0.05, hz: 4.6, a: 0.95 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.75 },
     hoops: [[0, 0.4, 3.9, 0.55], [0.09, 0.3, 2.7, 0.6]] as readonly (readonly [number, number, number, number])[], hoopA: 0.95,
     streaks: 26, coins: 18, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
     tag: { k: 3.05, from: 0.55, y: -215, turns: 3, s: 0.62, hz: 13, damp: 6.5, amp: 0.2, sway: 0.05, swayHz: 2.4, bob: 9, edge: 0.05 },
@@ -43,7 +43,7 @@ export const prizeLook = {
     twinkle: { every: 0.13, x: 430, y: 170 },
   },
   /** up into the sign: it crouches, stretches, flies; what the sign does as it takes it */
-  rise: { s: 0.46, crouch: 0.16, down: 60, end: 0.42, arc: 150, pow: 2, tagS: 0.26, tagDrop: 260, stretch: 0.16, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, hz: 17, damp: 8, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
+  rise: { s: 0.46, crouch: 0.16, down: 60, end: 0.42, arc: 150, pow: 2, tagS: 0.26, tagDrop: 260, stretch: 0.16, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
 
   /** light of the stage: the ramp at the foot, the light that pours out between the halves */
   ramp: { n: 6, k: [4.4, 6.4], a: 0.5, y: 30, tint: 0xffa040, breath: 0.22, hz: 1.7, shut: 0.75, few: 0.01 },
@@ -51,7 +51,7 @@ export const prizeLook = {
 
   /** The stage. How the podium gives under a blow: units, how it rings out; the way each chest falls, how it stretches as it falls and is flattened */
   stage: {
-    dip: { most: 34, damp: 7, hz: 21, chest: 16, mid: 24, hit: 30 },
+    dip: { most: 34, damp: 7, hz: 21, chest: 16, mid: 24 },
     fall: { from: 1150, s: 0.36, gap: 0.2, stretch: 0.16, wide: 1.2, flat: 0.72, settleS: 0.75, tilt: 0.05 },
     /** what a landing throws up: dust to both sides, sparks along the foot, a ring of light on the podium, the lamps */
     dust: { n: 9, v: 420, up: 90, size: 170, sizeMax: 330, grow: 1.2, life: 0.95, fade: 1.7, drag: 2.6, a: 0.55, tint: 0xe0c0ff, wide: 150 },
@@ -67,7 +67,7 @@ export const prizeLook = {
     twinkle: { every: 0.24, at: [[-250, -400], [248, -400], [0, -440], [-180, -250], [190, -250], [0, -150], [-270, -90], [270, -90], [-300, -300], [300, -300]] as P2 },
   },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.16, cutW: 62, jolt: 0.13, joltS: 0.4, joltHz: 34, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 5, great: 2.55, wide: 1.16, flat: 0.82, greatS: 0.42, nowS: 0.34, nowK: 1.42, keepK: 0.62, keepGap: 26, keepY: -14, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.16, cutW: 62, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.4, slamS: 0.13, from: 5, great: 2.55, wide: 1.16, flat: 0.82, greatS: 0.42, nowS: 0.34, nowK: 1.42, keepK: 0.62, keepGap: 26, keepY: -14, streaks: 12, cutStreaks: 9,
     glow: { k: 3.6, ky: 1.35, a: 0.95 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 }, hoop: { k: 3.4 } },
   /** the button and the plate breathe, a light runs over them */
   button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.6 }, sheen: { every: 1.9, s: 0.85, a: 0.5 } },
@@ -76,7 +76,7 @@ export const prizeLook = {
   joy: {
     /** the light the videos fly into */
     core: { k: 5.5 },
-    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 1, inS: 0.12, tint: 0xffcf80 }, coins: 9, streaks: 14, lift: 900,
+    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 1, inS: 0.12, tint: 0xffcf80 }, coins: 9, streaks: 14,
     rays: { k: 2.7, k2: 3.5, a: 0.75, a2: 0.95, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
     rain: { every: 0.12, s: 3.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.4, to: 4, s: 0.6, a: 0.95 },
   },
