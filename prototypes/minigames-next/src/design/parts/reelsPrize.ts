@@ -5,7 +5,7 @@ type P2 = readonly (readonly [number, number])[];
 
 export const prizeLook = {
   /** Lights over honey cloth: there is blue in them, or red and green burn out first and the light turns lemon. */
-  colors: { gold: 0xffbc78, warm: 0xffdcb8, amber: 0xffa25c, cream: 0xfff0e0 },
+  colors: { gold: 0xffd6a4, warm: 0xffe8cc, amber: 0xffc896, cream: 0xfff4e8 },
 
   /** The velvet: its net (points across and down a tile, tiles on the height); the share of the picture that is the braid and how wide it is hung;
    *  the picture's repeated rows; the links of the chain it hangs by: [pull, drag]; the ripple of the folds; how the halves strike */
@@ -34,7 +34,7 @@ export const prizeLook = {
   /** the blow and the tag it leaves */
   born: {
     /** the light of the blow comes out of the point: a round light and a star of it, both gone before the edges */
-    flash: { a: 0.34, s: 0.24, from: 3, k: 17 }, flare: { from: 0.5, k: 4.4, s: 0.42, turn: 0.7, /** its heart is white already: all of it would burn out to a yellow disc */ a: 0.5 }, burst: { /** how much bigger it is in the blow, how quickly that goes, a s */ pop: 0.3, popOut: 5.5, from: 0.5, k: 2.35, inS: 0.26, turn: 0.55, breath: 0.07, hz: 6.2, a: 0.95 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.5 }, /** the reels go down behind it */ dusk: { tint: 0x1a0903, a: 0.82, kx: 15, ky: 13, inS: 0.18 },
+    flash: { a: 0.24, s: 0.24, from: 3, k: 17 }, flare: { from: 0.5, k: 4.4, s: 0.42, turn: 0.7, /** its heart is white already: all of it would burn out to a yellow disc */ a: 0.5 }, burst: { /** how much bigger it is in the blow, how quickly that goes, a s */ pop: 0.3, popOut: 5.5, from: 0.5, k: 2.35, inS: 0.26, turn: 0.55, breath: 0.07, hz: 6.2, a: 0.42 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.28 }, /** the reels go down behind it */ dusk: { tint: 0x1a0903, a: 0.82, kx: 15, ky: 13, inS: 0.18 },
     hoops: [[0, 0.5, 4.8, 0.6], [0.1, 0.4, 3.3, 0.6], [0.93, 0.9, 4.3, 0.5]] as readonly (readonly [number, number, number, number])[], hoopA: 0.85, hoopTurn: 0.5,
     streaks: 26, coins: 18, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
     /** The great fan (saleFan.ts): its blades; the pivot in a blade's picture (a share), under the middle of the sum (units); how far the outermost stand, rad;
@@ -66,12 +66,12 @@ export const prizeLook = {
   /** up into the sign: it crouches, stretches, flies; what the sign does as it takes it */
   rise: { s: 0.36, crouch: 0.32, /** the word on the sign makes room before the sum comes: s, so long before */ room: 0.16, before: 0.04, down: 60, end: 0.42, arc: 150, pow: 2, lightS: 0.22,
     /** its light goes with it: the glow and the star behind it (how big they get, how bright), a comet's tail that grows with its speed, sparks along the way */
-    glow: { k: 5.6, a: 0.85 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.95 },
+    glow: { k: 5.6, a: 0.5 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.6 },
     stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
 
   /** light of the stage: the ramp at the foot, the light that pours out between the halves */
-  ramp: { n: 6, k: [4.4, 6.4], a: 0.4, y: 30, tint: 0xffc070, breath: 0.22, hz: 1.7, shut: 0.75, /** over the open stage it is low: the buttons stand in it */ open: 0.2, few: 0.01 },
-  slit: { w: 5.2, a: 0.95, most: 700, tint: 0xffd2a8, h: 1.25 },
+  ramp: { n: 6, k: [4.4, 6.4], a: 0.22, y: 30, tint: 0xffe0b8, breath: 0.22, hz: 1.7, shut: 0.6, /** over the open stage it is low: the buttons stand in it */ open: 0.2, few: 0.01 },
+  slit: { w: 5.2, a: 0.55, most: 700, tint: 0xffead0, h: 1.25 },
 
   /** The stage. How the podium gives under a blow: units, how it rings out; the way each chest falls, how it stretches as it falls and is flattened */
   stage: {
@@ -79,27 +79,27 @@ export const prizeLook = {
     fall: { from: 1150, s: 0.36, gap: 0.2, stretch: 0.16, wide: 1.2, flat: 0.72, settleS: 0.75, tilt: 0.05 },
     /** what a landing throws up: dust to both sides, sparks along the foot, a ring of light on the podium, the lamps */
     dust: { n: 9, v: 420, up: 90, size: 170, sizeMax: 330, grow: 1.2, life: 0.95, fade: 1.7, drag: 2.6, a: 0.55, tint: 0xffe6bc, wide: 150 },
-    streaks: 14, ring: { from: 0.6, to: 3.6, flat: 0.24, s: 0.6, a: 1, y: -16 }, lamps: 0.7,
+    streaks: 14, ring: { from: 0.6, to: 3.6, flat: 0.24, s: 0.6, a: 1, y: -16 }, lamps: 0.35, /** the lamps of the sign and the podium burn at so much */ bulbs: 0.6,
     /** what shines behind the chests */
-    light: { a: 0.42, tint: 0xffa21e, k: 11, ky: 7, y: 330 }, rays: { k: 2.6, y: 340, a: 0.3, turn: 0.07, tint: 0xffb83c },
+    light: { a: 0.18, tint: 0xffdcae, k: 11, ky: 7, y: 330 }, rays: { k: 2.6, y: 340, a: 0.12, turn: 0.07, tint: 0xffe8c8 },
     /** the light that lies on the floor before the podium; the mist that creeps over it; embers that rise from it */
-    pool: { kx: 9, ky: 2, y: 470, a: 0.42, tint: 0xffa040 },
-    mist: { n: 5, size: 5.2, more: 2.4, y: 250, high: 260, v: 34, a: 0.07, tint: 0xffd9a0, breath: 0.5 },
-    embers: { every: 0.13, size: 26, more: 34, v: 210, up: 420, life: 2.6, fade: 1.5, sway: 40, tint: 0xffa23a }, beams: { a: 0.3, w: 5.2 },
+    pool: { kx: 9, ky: 2, y: 470, a: 0.18, tint: 0xffdcb0 },
+    mist: { n: 5, size: 5.2, more: 2.4, y: 250, high: 260, v: 34, a: 0.06, tint: 0xfff0dc, breath: 0.5 },
+    embers: { every: 0.32, size: 26, more: 34, v: 210, up: 420, life: 2.6, fade: 1.5, sway: 40, tint: 0xffd49a }, beams: { a: 0.16, w: 5.2 },
   },
   /** The hall (saleHall.ts): behind the chests the great white fan opens as the velvet parts: its numbers are the ones of born.fan, its pivot is `y` over the
    *  chests' feet. The two silk drapes at the sides swing after the velvet and after every blow: [pull, drag], how far at most; the wind of the velvet,
    *  a blow, their own breath */
   hall: {
     fan: {
-      n: 13, pivot: 0.957, y: 40, k: 1.86, spread: 1.4, tint: 0xfff0dc, dusk: 0x8a5a2a, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
+      n: 13, pivot: 0.957, y: 40, k: 1.86, spread: 1.4, tint: 0xe4ddd1, dusk: 0xaca191, born: { from: 0.4, s: 0.3 }, open: { at: 0.05, lag: 0.07, s: 0.5, over: 1.7, thin: 0.3, short: 0.6 },
       turn: [190, 6.5, 420], long: [320, 10, 300], most: 0.12, click: 0.7,
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.4, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
       shut: { s: 0.4, lag: 0.02, a: 0 },
     },
     /** a chest that falls, a kick from inside, a purchase: how hard the blades feel it, aside and outwards; how wide */
     blow: { turn: 0.55, long: -1.1, wide: 0.45 }, joy: { turn: 0.8, long: 1.7, wide: 2 },
-    /** what stands behind a purchase goes darker */ dusk: 0xb58a5a, duskS: 0.4,
+    /** what stands behind a purchase goes darker */ dusk: 0xcabfb0, duskS: 0.4,
     drape: { spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
   },
   /** At rest: a chest breathes; one after another something in them knocks on the lid (`thumps`: when, how hard), light leaks out under it; the gold glitters */
@@ -110,7 +110,7 @@ export const prizeLook = {
     twinkle: { every: 0.24, at: [[-250, -400], [248, -400], [0, -440], [-180, -250], [190, -250], [0, -150], [-270, -90], [270, -90], [-300, -300], [300, -300]] as P2 },
   },
   /** the discount burns: embers fly up from the words of the sign and from the price */
-  scorch: { /** what was written goes brown as it burns, then it is gone: s from the first spark, how long */ char: 0xa8622e, goneAt: 0.2, goneS: 0.26, n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xff8a2a, sway: 26 },
+  scorch: { /** what was written goes brown as it burns, then it is gone: s from the first spark, how long */ char: 0xa8622e, goneAt: 0.2, goneS: 0.26, n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xffb878, sway: 26 },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
   price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.12, slamS: 0.13, from: 1.95, great: 1.45, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
@@ -125,7 +125,7 @@ export const prizeLook = {
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
   /** the button and the plate breathe, a light runs over them */
-  button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.6 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
+  button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
   plate: { line: { k: 1, room: 868, word: 0.68, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
@@ -135,9 +135,9 @@ export const prizeLook = {
     core: { from: 2, k: 9, streaks: 12 },
     /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
     paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
-    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 1, inS: 0.12, tint: 0xffcfa0 }, coins: 9, streaks: 14,
+    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, tint: 0xffe6c6 }, coins: 9, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
-    rays: { pop: 0.6, popOut: 5, tint: 0xffb468, k: 2.7, k2: 3.5, a: 0.75, a2: 0.95, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
+    rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 2.7, k2: 3.5, a: 0.26, a2: 0.32, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
     /** «×3» strikes on it; then coins are thrown up from both ends of the podium, twice */
     slam: { streaks: 18, press: 30 }, wells: { at: [0.42, 0.8], x: 430, y: 470, coins: 12, streaks: 6 },
     rain: { every: 0.12, s: 3.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
