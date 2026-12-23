@@ -4,17 +4,14 @@ import { Container, type Sprite, type Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
-import type { ArtName } from "../../design/art";
-import { gearsLook } from "../../design/parts/reelsGears";
+import { windLook } from "../../design/parts/reelsWind";
 import { ease } from "../../design/tokens";
 import { approach } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
-import { Hand } from "./gears/hand";
-import { plaque } from "./gears/plate";
-import { bake, middle, round, spr, word } from "./parts";
+import { bake, middle, round, spr } from "./parts";
 import type { Reel } from "./reel";
 import { WindFx } from "./windFx";
 
@@ -23,8 +20,6 @@ const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
 /** the two lamps of pair `n`: the console's from the emerald to its ends, then the arch's from its ends to the ruby */
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
   n < SIDE ? [ARCH + SIDE - 1 - n, ARCH + SIDE + n] : [n - SIDE, ARCH - 1 - (n - SIDE)]);
-const PLATES = gearsLook.wind.plates;
-type Plate = keyof typeof PLATES;
 
 const coverTex = (r: number): Texture => bake(`rl:cover:${r}`, 2 * r, 2 * r, (c) => {
   round(c, r, r, r, W.cover.color);
@@ -38,6 +33,8 @@ export interface WindHost {
   /** over the reels, under the arch and the console; what is added to the picture */
   over: Container; lights: Container;
   shake: (y: number, s: number) => void;
+  /** the eye comes `k` nearer to a place on the reels */
+  camera: (k: number, x: number, y: number) => void;
   /** the emerald ends the row now (it does not wind) */
   rowGoes: () => boolean;
   /** three alike stand on a line and the last reel still runs */
@@ -51,7 +48,7 @@ export class Wind {
   wound = false;
   /** taps are counted (it takes them while the reels run) */
   readonly zone = new Container({ label: "windZone" });
-  /** its plates and the hand of the hint */
+  /** its words and the glove of the hint: over all the lights, or the storm burns them out */
   readonly words = new Container({ label: "windWords" });
   private gauge = false;
   private quick = false;
@@ -99,10 +96,6 @@ export class Wind {
   private readonly covers: Sprite[];
   private readonly glow: Sprite;
   private readonly streaks: Sprite[];
-  private readonly plates = {} as Record<Plate, Container>;
-  private readonly hand = new Hand();
-  private mid = 0;
-  private tall = 0;
   private readonly fx: WindFx;
   /** how fast the gear ring is turning towards its place */
   private spin = 0;
@@ -128,8 +121,7 @@ export class Wind {
       return s;
     });
     h.lights.addChild(...this.streaks);
-    this.fx = new WindFx(h);
-    h.over.addChild(this.words);
+    this.fx = new WindFx(h, this.words);
     this.words.eventMode = "none";
     this.zone.eventMode = "none";
     this.zone.on("pointerdown", (e) => {
@@ -139,38 +131,21 @@ export class Wind {
   }
   /** its words, made ahead one a step */
   steps(): (() => void)[] {
-    const make = (k: Exclude<Plate, "peak">, text: string) => () => {
-      const c = new Container({ label: k });
-      if (k === "lasts") {
-        const P = PLATES[k], w = word(text, "head", 0, P.grown);
-        w.scale.set(Math.min(P.grown, P.w / w.wide));
-        c.addChild(spr(gearsLook.wind.art as ArtName, 0, 0, P.k), w);
-      } else c.addChild(plaque(text, PLATES[k].k));
-      c.visible = false;
-      this.words.addChild(c);
-      this.plates[k] = c;
-      this.seat(k);
-    };
-    return [
-      make("hint", words.windHint), make("more", words.windMore), make("go", words.windGo), () => this.fx.dress(words.windFull),
-      () => void this.words.addChild(this.fx.peak), make("lasts", words.windRow),
-      () => void this.words.addChild(this.hand),
-    ];
-  }
-  private seat(k: Plate): void {
-    this.plates[k]?.position.set(STAGE / 2, this.mid + this.tall * PLATES[k].y + PLATES[k].dy);
+    const { words: say } = this.fx;
+    return [() => say.make("hint", words.windHint), () => say.make("more", words.windMore), () => say.make("go", words.windGo), () => say.make("peak", words.windFull), () => say.make("lasts", words.windRow)];
   }
   /** the reels' field: its top and height, units */
   place(top: number, tall: number): void {
-    this.mid = top + tall / 2;
-    this.tall = tall;
     this.zone.hitArea = { contains: (x, y) => x >= 0 && x <= STAGE && y >= top && y <= top + tall - W.zoneFoot };
     for (const s of this.streaks) {
-      s.y = this.mid;
+      s.y = top + tall / 2;
       s.scale.set(W.streak.w, tall * W.streak.h);
     }
-    for (const k of Object.keys(PLATES) as Plate[]) this.seat(k);
     this.fx.place(top, tall);
+  }
+  /** how hard the spin is driven, for the lines of speed on the reels */
+  get heat(): number {
+    return this.fx.heat;
   }
 
   // ---- fingers that still drum ----
@@ -206,6 +181,7 @@ export class Wind {
     this.t = this.boost = this.taps = this.beat = this.stopped = this.hits = 0;
     this.since = W.latest;
     this.full = this.locked = this.back = this.dimmed = false;
+    this.fx.fresh();
     this.gear = this.h.desk.ring.rotation;
     this.spins++;
     this.spun = true;
@@ -241,13 +217,18 @@ export class Wind {
   tap(x: number, y: number): void {
     if (!this.on || this.since < W.minTap) return;
     haptic("tap");
-    this.fx.tap(x, y, this.full || this.quick || this.locked, this.level);
+    if (this.quick || this.locked || this.wound) this.fx.tap(x, y, true);
+    else {
+      this.fx.open(false);
+      this.fx.tap(x, y, this.full);
+    }
     if (this.quick || this.locked) return;
     this.since = 0;
     this.taps++;
-    this.hintOff();
+    this.hinting = false;
     this.h.shake(W.tap.y, W.tap.s);
     if (this.full) return;
+    this.fx.wound();
     this.gear += TOOTH * W.tap.teeth;
     if (!this.wound) {
       this.boost = Math.min(W.top - W.base, this.boost + W.perTap);
@@ -255,35 +236,34 @@ export class Wind {
       this.v = Math.min(W.peak, this.v + W.tap.surge);
       this.brake = Math.max(this.brake, Math.min(W.latest, this.t + W.keep));
     }
-    this.level = Math.min(W.full, Math.floor(this.level) + 1);
-    const pair = PAIRS[this.level - 1];
-    this.fx.wound(x, y, pair[0], pair[1]);
+    const was = Math.floor(this.level);
+    this.level = Math.min(W.full, this.level + W.perLamp);
+    const now = Math.floor(this.level);
+    if (now === was) return;
+    const pair = PAIRS[now - 1];
+    this.fx.lamps(pair[0], pair[1]);
     if (this.wound) return;
-    const at = (W.stages as readonly number[]).indexOf(this.level);
+    const at = (W.stages as readonly number[]).indexOf(now);
     if (at >= 0 && this.seen <= at) this.stage(at);
-    if (this.level === W.full) this.top();
+    if (now === W.full) this.top();
   }
   private stage(i: number): void {
     const { acts } = this.h, S = W.streak;
     this.seen = i + 1;
     haptic("spinStart");
-    this.fx.stage();
+    this.fx.stage(i);
     acts.fromTo(this, { wave: 1 }, { wave: 0, duration: W.wave.s });
-    this.show(i ? "go" : "more", W.stageHold);
     for (const s of this.streaks) {
       acts.fromTo(s, { alpha: S.stage }, { alpha: S.rest * (i + 1), duration: S.stageS, overwrite: true });
     }
   }
-  /** the twelfth tap: the reels dim, the emerald draws in, the gear goes back a few teeth, and all of it strikes */
+  /** the last pair of lamps: the reels all but stop in the dark, the clockwork draws breath and runs back, then all of it bursts and drives them */
   private top(): void {
     const { acts, desk } = this.h, H = W.hit, row = this.h.rowGoes();
     this.full = this.back = this.dimmed = true;
     this.fulls++;
-    // the first reel strikes once the plate has gone (in a row it stands longer the first time)
-    const hold = row && this.fulls === 1 ? W.rowHold : W.peakHold;
-    this.brake = this.t + W.show + hold - W.peakHold;
-    this.hide("more");
-    this.hide("go");
+    // the reels brake once the storm has blown itself out
+    this.brake = this.t + H.backS + W.storm;
     this.gear -= TOOTH * H.back;
     this.fx.breath();
     haptic("press");
@@ -294,10 +274,11 @@ export class Wind {
       this.back = this.dimmed = false;
       haptic("big");
       if (row) this.wound = true;
-      this.fx.strike(hold);
+      this.v = W.peak;
+      this.fx.strike();
       if (row && !this.told) {
         this.told = true;
-        acts.call(gearsLook.wind.lastsAt, () => this.show("lasts", W.rowHold - gearsLook.wind.lastsAt, gearsLook.wind.lastsFrom));
+        acts.call(windLook.words.lasts.at, () => this.fx.words.say("lasts"));
       }
       acts.fromTo(desk.gem.scale, { x: up, y: up }, { ...ONE, duration: H.upS, ease: ease.popStrong, overwrite: true });
       acts.fromTo(desk.arrow.scale, { x: k * up, y: k * up }, { x: k, y: k, duration: H.upS, ease: ease.popStrong, overwrite: true });
@@ -317,12 +298,8 @@ export class Wind {
     if (this.on) this.turn(dt);
     this.wheel(dt);
     this.light(dt);
-    this.point(dt);
-    this.fx.step(dt, this.level, this.on && !this.quick, this.turns, this.on && this.full);
-  }
-  /** the great wheels are up: while the reels do not brake; wound to the top until the last of them strikes (or is waited for) */
-  private get turns(): boolean {
-    return this.on && !this.quick && (!this.locked || (this.full && this.hits < this.h.reels.length - (this.tense > 0 ? 1 : 0)));
+    const H = windLook.heat, share = this.level / W.full;
+    this.fx.step(dt, share, !this.on || this.quick || this.locked ? 0 : this.wound ? H.wound : H.rest + (H.top - H.rest) * share);
   }
   private turn(dt: number): void {
     this.t += dt;
@@ -334,14 +311,14 @@ export class Wind {
     }
     if (!this.full && !this.wound && !this.locked && this.since > W.quiet) this.level = Math.max(0, this.level - W.drain * dt);
     if (this.since > W.fadeAfter && !this.locked) this.boost = Math.max(0, this.boost - W.fade * dt);
-    const goal = this.full && !this.back ? W.peak : this.base + this.boost;
-    this.v += (goal - this.v) * Math.min(1, dt * W.follow);
+    const goal = this.back ? W.sink : this.full ? W.peak : this.base + this.boost;
+    this.v += (goal - this.v) * Math.min(1, dt * (this.back ? W.sinkRate : W.follow));
     if (!this.quick && !this.later && !this.taps && !this.locked && this.t > W.hintAt && this.fulls < 2 && this.hints < W.hintMost && this.brake > W.hintLeast) this.hintOn();
     if (!this.aimed) this.brake = Math.max(this.brake, this.t + W.grace);
     if (!this.locked && this.t > this.brake - W.lockAt) {
       this.locked = true;
       this.lit = Math.floor(this.level);
-      this.hintOff();
+      this.fx.close();
     }
     const reels = this.h.reels;
     const last = reels.length - 1, held = this.tense > 0 && this.hits === last, creep = this.tense ? (this.quick ? CREEP.quick : CREEP.s) : 0;
@@ -405,7 +382,6 @@ export class Wind {
   private over(): void {
     this.on = false;
     this.zone.eventMode = "none";
-    this.hintOff();
     if (!this.quick && !this.later) this.untapped = this.taps ? 0 : this.untapped + 1;
     if (!this.h.rowGoes()) this.reset();
     else if (this.wound && !this.quick) this.level = Math.max(0, Math.floor(this.level) - 1);
@@ -415,35 +391,11 @@ export class Wind {
     });
   }
 
-  // ---- its words and the hand ----
-  private show(k: Plate, hold = 0, from: number = W.from): void {
-    const c = this.plates[k], A = this.h.acts;
-    if (!c) return;
-    c.visible = true;
-    A.to(c, { alpha: 1, duration: 0, overwrite: true });
-    A.fromTo(c.scale, { x: from, y: from }, { ...ONE, duration: W.showS, ease: ease.popStrong, overwrite: true });
-    if (hold) A.to(c, { alpha: 0, duration: W.hideS, delay: hold, onComplete: () => void (c.visible = false) });
-  }
-  private hide(k: Plate): void {
-    const c = this.plates[k];
-    if (c?.visible) this.h.acts.to(c, { alpha: 0, duration: W.hideS, overwrite: true, onComplete: () => void (c.visible = false) });
-  }
+  /** nobody taps: the clockwork comes by itself and says what to do */
   private hintOn(): void {
-    if (this.hinting || !this.plates.hint) return;
+    if (this.hinting) return;
     this.hinting = true;
     this.hints++;
-    this.show("hint");
-    this.hand.show();
-  }
-  /** the glove pokes at the reels: a gear bites under its finger as it will under the player's */
-  private point(dt: number): void {
-    const P = gearsLook.wind.point, x = STAGE / 2 + P.x, y = this.mid + P.y;
-    if (this.hand.step(dt, x, y)) this.fx.tap(x, y, true);
-  }
-  private hintOff(): void {
-    if (!this.hinting) return;
-    this.hinting = false;
-    this.hide("hint");
-    this.hand.hide();
+    this.fx.open(true);
   }
 }

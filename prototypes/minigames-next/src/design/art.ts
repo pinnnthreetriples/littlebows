@@ -324,7 +324,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_frag3: a("rl_frag3.png", "reels", 148, FILMED), rl_frag4: a("rl_frag4.png", "reels", 148, FILMED),
   rl_sc_box: a("rl_sc_box.png", "reels", 134, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 134, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 134, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 48, STAGED),
   rl_sc_arch: a("rl_sc_arch.png", "reels", 390, STAGED),
-  rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
+  rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btns: a("rl_sc_btns.png", "reels", 180, STAGED), rl_sc_btnd: a("rl_sc_btnd.png", "reels", 180, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_video: a("rl_fm_video.png", "reels", 200, STAGED), // the big one of the bought videos
   // three alike that give a video or a discount: the violet clapper, the violet tag, «−25 %» in gold; the cut through the old price
@@ -340,7 +340,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_bird: a("rl_sh_bird.png", "reels", 40, DRUMS),  rl_sh_seven: a("rl_sh_seven.png", "reels", 40, DRUMS),  rl_sh_fan: a("rl_sh_fan.png", "reels", 40, DRUMS),
   rl_sh_gram: a("rl_sh_gram.png", "reels", 40, DRUMS),  rl_sh_horse: a("rl_sh_horse.png", "reels", 40, DRUMS),  rl_sh_key: a("rl_sh_key.png", "reels", 40, DRUMS),
   rl_sh_rose: a("rl_sh_rose.png", "reels", 40, DRUMS),  rl_sh_masks: a("rl_sh_masks.png", "reels", 40, DRUMS),
-  rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 135, FILMED),
+  rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),

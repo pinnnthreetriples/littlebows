@@ -14,7 +14,7 @@ type Keys = readonly (readonly [number, number])[];
 
 /** How big each picture stands on the stage at scale 1, units. */
 /** of the pieces whose size the scene counts with */
-const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 484], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
+const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 484], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...fieldSize, ...topSize,
   rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
@@ -29,7 +29,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_sc_video: [513, 570],
-  rl_fm_frame: [1002, 1341], rl_fm_timer: [310, 310],
+  rl_fm_frame: [864, 864], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
@@ -108,14 +108,14 @@ export const reelsLook = {
   /** «Завод»: taps on the turning reels wind the theatre up. A tap clicks the gear, lights the next pair of the 24 lamps (from the emerald out
    *  along the console, then up the arch to the ruby) and speeds the reels; the twelfth is «ПОЛНЫЙ ЗАВОД!». The result does not depend on it. */
   wind: {
-    full: 12, stages: [4, 8], quiet: 0.6, drain: 3, base: 25, perTap: 1.25, top: 36, peak: 40, wound: 34, fadeAfter: 0.3, fade: 4,
+    full: 12, /** lamps a tap lights */ perLamp: 0.75, stages: [4, 8], quiet: 0.8, drain: 2, base: 25, perTap: 1.1, top: 38, peak: 48, wound: 36, fadeAfter: 0.3, fade: 4,
     /** when the first reel brakes (s from the start) and the gap to the next ones: a spin of its own, a plain one of a row, a wound row, the quick mode */
-    first: 2.1, plain: 1.15, gap: 0.41, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09,
+    first: 2.9, plain: 1.15, gap: 0.41, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09,
     /** the result has not come from the server yet: the reels run at least so long after it */
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 1, latest: 5, show: 0.96, hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.25, end: 0.06,
+    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.5, sink: 7, sinkRate: 7, hintAt: 0.42, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.3, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
@@ -125,8 +125,8 @@ export const reelsLook = {
     ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
     tap: { y: 12, s: 0.18, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
-    hit: { back: 5, backS: 0.24, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 2, turnS: 1.2, flash: 1, flashS: 0.8 },
-    showS: 0.3, from: 0.4, hideS: 0.15, stageHold: 0.5, peakHold: 0.46, rowHold: 1.05, blink: 0.08,
+    hit: { back: 5, backS: 0.46, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
+    blink: 0.08,
   },
   arch: {
     counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },
@@ -247,13 +247,13 @@ export const reelsLook = {
     sign: { k: 0.64, x: 585, y: 183, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 344, glass: 960, titleK: 1.16, gap: 40, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
     now: { y: 138, plateK: 0.64, plate: 535, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
-    /** the buttons: the picture, how big */
+    /** the buttons: the picture, how big. Two that stand side by side are one frame: the first in bright enamel, the second in dark */
     btns: {
-      all: { art: "rl_sc_btn", k: 0.7 }, one: { art: "rl_sc_btn", k: 0.7 }, some: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.4 }, last: { art: "rl_sc_btn", k: 0.4 }, alone: { art: "rl_sc_btn", k: 0.54 },
-      stay: { art: "rl_sc_btn", k: 0.39 }, back: { art: "rl_sc_btn2", k: 0.48 }, closeSale: { art: "rl_sc_btn2", k: 0.48 },
+      all: { art: "rl_sc_btn", k: 0.7 }, one: { art: "rl_sc_btn", k: 0.7 }, some: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btns", k: 0.48 }, last: { art: "rl_sc_btns", k: 0.48 }, alone: { art: "rl_sc_btn", k: 0.54 },
+      stay: { art: "rl_sc_btns", k: 0.48 }, back: { art: "rl_sc_btnd", k: 0.48 }, closeSale: { art: "rl_sc_btnd", k: 0.48 },
       topup: { art: "rl_sc_btn", k: 0.7 },
     } as const satisfies Record<string, { art: ArtName; k: number }>,
-    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 30, most: 1110, inner: 0.7, /** the plain one has no rubies at its ends */ plain: 0.76, from: 50, inS: 0.35, outS: 0.15 },
+    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 56, most: 1110, /** how much of a button its word may take; the words of a row are of one size */ inner: 0.62, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
     price: { turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
