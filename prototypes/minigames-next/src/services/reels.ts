@@ -71,6 +71,11 @@ export async function reelsPlay(): Promise<ReelsPlay> {
 }
 /** The won stars are the player's. */
 export const reelsPaid = (stars: number): void => moveOut(stars);
+/** A video, a discount or the gears that a spin brought and the player left before he saw them: they wait for his next visit. The demo keeps
+ *  them while its page is open; in the game it is the server that knows what waits. */
+let waits: ReelsPlay | null = null;
+export const reelsWaits = (): ReelsPlay | null => waits;
+export const reelsKeep = (show: ReelsPlay | null): void => void (waits = show);
 /** The won video was sold for a key. */
 export const reelsSold = (): void => demoKeys(getWallet().keys + 1);
 /** what a video costs without a discount, stars */
