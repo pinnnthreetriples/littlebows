@@ -14,7 +14,7 @@ type Keys = readonly (readonly [number, number])[];
 
 /** How big each picture stands on the stage at scale 1, units. */
 /** of the pieces whose size the scene counts with */
-const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 484], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
+const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 484], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...fieldSize, ...topSize,
   rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
@@ -247,13 +247,13 @@ export const reelsLook = {
     sign: { k: 0.64, x: 585, y: 183, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 344, glass: 960, titleK: 1.16, gap: 40, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
     now: { y: 138, plateK: 0.64, plate: 535, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
-    /** the buttons: the picture, how big */
+    /** the buttons: the picture, how big. Two that stand side by side are one frame: the first in bright enamel, the second in dark */
     btns: {
-      all: { art: "rl_sc_btn", k: 0.7 }, one: { art: "rl_sc_btn", k: 0.7 }, some: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.4 }, last: { art: "rl_sc_btn", k: 0.4 }, alone: { art: "rl_sc_btn", k: 0.54 },
-      stay: { art: "rl_sc_btn", k: 0.39 }, back: { art: "rl_sc_btn2", k: 0.48 }, closeSale: { art: "rl_sc_btn2", k: 0.48 },
+      all: { art: "rl_sc_btn", k: 0.7 }, one: { art: "rl_sc_btn", k: 0.7 }, some: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btns", k: 0.48 }, last: { art: "rl_sc_btns", k: 0.48 }, alone: { art: "rl_sc_btn", k: 0.54 },
+      stay: { art: "rl_sc_btns", k: 0.48 }, back: { art: "rl_sc_btnd", k: 0.48 }, closeSale: { art: "rl_sc_btnd", k: 0.48 },
       topup: { art: "rl_sc_btn", k: 0.7 },
     } as const satisfies Record<string, { art: ArtName; k: number }>,
-    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 30, most: 1110, inner: 0.7, /** the plain one has no rubies at its ends */ plain: 0.76, from: 50, inS: 0.35, outS: 0.15 },
+    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 56, most: 1110, /** how much of a button its word may take; the words of a row are of one size */ inner: 0.62, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
     price: { turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */

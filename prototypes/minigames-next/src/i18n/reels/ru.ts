@@ -32,7 +32,8 @@ export const words = {
   lacks: "НЕ ХВАТАЕТ",
   wait: "Скидка подождёт",
   topup: "ПОПОЛНИТЬ",
-  back: "К БАРАБАНАМ",
+  back: "ГОТОВО",
+  alone: "К БАРАБАНАМ",
   stay: "ОСТАТЬСЯ",
   close: "ЗАКРЫТЬ",
 } as const;

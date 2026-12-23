@@ -324,7 +324,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_frag3: a("rl_frag3.png", "reels", 148, FILMED), rl_frag4: a("rl_frag4.png", "reels", 148, FILMED),
   rl_sc_box: a("rl_sc_box.png", "reels", 134, STAGED), rl_sc_lid: a("rl_sc_lid.png", "reels", 134, STAGED), rl_sc_open: a("rl_sc_open.png", "reels", 134, STAGED), rl_sc_lock: a("rl_sc_lock.png", "reels", 48, STAGED),
   rl_sc_arch: a("rl_sc_arch.png", "reels", 390, STAGED),
-  rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
+  rl_sc_sign: a("rl_sc_sign.png", "reels", 322, STAGED), rl_sc_podium: a("rl_sc_podium.png", "reels", 380, STAGED), rl_sc_btn: a("rl_sc_btn.png", "reels", 277, STAGED), rl_sc_btns: a("rl_sc_btns.png", "reels", 180, STAGED), rl_sc_btnd: a("rl_sc_btnd.png", "reels", 180, STAGED), rl_sc_btn2: a("rl_sc_btn2.png", "reels", 170, DRUMS), rl_sc_wheel: a("rl_sc_wheel.png", "reels", 292, STAGED),
   rl_sc_back: big("rl_sc_back.png", "reels", 390), rl_sc_floor: big("rl_sc_floor.png", "reels", 390),
   rl_sc_video: a("rl_fm_video.png", "reels", 200, STAGED), // the big one of the bought videos
   // three alike that give a video or a discount: the violet clapper, the violet tag, «−25 %» in gold; the cut through the old price
