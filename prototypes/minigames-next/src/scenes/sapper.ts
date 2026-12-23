@@ -5,7 +5,7 @@
 import gsap from "gsap";
 import { Container, Sprite, Texture } from "pixi.js";
 import { runAhead, type Step } from "../core/ahead";
-import { acquire, drop, park, release } from "../core/assets";
+import { acquire, cool, drop, park, release, warm } from "../core/assets";
 import type { Layout } from "../core/layout";
 import { onFrame, quietFor, setRest } from "../core/loop";
 import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
@@ -25,11 +25,12 @@ import { Board } from "../games/sapper/board";
 import { Coach } from "../games/sapper/coach";
 import type { Hat } from "../games/sapper/hat";
 import { Turns, type Line } from "../games/sapper/turns";
-import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
+import { winAhead, winLights, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
+import { heroLight } from "../screens/sheets/parts";
 import { ApiError, variant } from "../services/api";
 import { applyWin, chooseSale, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
@@ -270,6 +271,9 @@ class Sapper implements Scene {
     this.coach = null;
     this.board.dispose();
     dropRules();
+    // left from the win window: the sheets' light is back for the next screen, as it was before the window
+    warm(heroLight());
+    cool(winLights());
     for (const c of this.root.removeChildren()) c.destroy({ children: true, context: true });
     release("win", ID);
     drop("sapper", ID);
@@ -394,6 +398,7 @@ class Sapper implements Scene {
     else if (p.result.prize.kind === "discount" && saleOf(last(), p.result.prize)) void chooseSale("skip", null).catch(() => undefined);
     drop();
     if (this.left) return;
+    warm(heroLight()); // «не хватает звёзд» may be the next thing to open
     this.turns.play = null;
     gsap.to(this.hud, { alpha: 1, ...playLook.hud });
     await this.board.fresh();
@@ -414,6 +419,8 @@ class Sapper implements Scene {
     this.settled = true;
     gameEnded("sapper", p.bomb ? "bomb" : p.result.prize.kind);
     this.ahead = [];
+    // the window has a light of its own (the same rays with another edge), and no sheet opens over it: one of the two is enough
+    cool(heroLight());
     const f = this.winFit();
     const from = { x: (this.over.x + at.x * this.s - f.x) / f.s, y: (this.over.y + at.y * this.s - f.y) / f.s, s: (L.win.heroK * this.s) / f.s };
     const win = (this.win = new WinWindow(this.winInfo(p), this.L.width, this.L.height, from, f.s));
