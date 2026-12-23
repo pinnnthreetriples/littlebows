@@ -17,7 +17,7 @@ import { SumRow } from "./score";
 import { Title } from "./title";
 import { Train } from "./train";
 
-const L = gearsLook.last, D = L.digits, J = L.leap, B = L.words, X = L.crown, A = L.train, Q = L.shade, Y = gearsLook.sigh, K = gearsLook.colors, W = reelsLook.stage.w, FULL = 100;
+const L = gearsLook.last, D = L.digits, J = L.leap, B = L.words, X = L.crown, A = L.train, Q = L.shade, V = L.dive, Y = gearsLook.sigh, K = gearsLook.colors, W = reelsLook.stage.w, FULL = 100;
 type Say = "chance" | "all";
 
 const KINDS: readonly Say[] = ["chance", "all"];
@@ -56,6 +56,8 @@ export class Last {
   private t = -1;
   private struck = false;
   private crowned = false;
+  /** the emerald has it */
+  private fed = false;
   private landed = 1;
   /** how hard the last blow on the sum was */
   private power = 1;
@@ -132,7 +134,7 @@ export class Last {
     this.y = n ? this.sumY : this.lowY;
     this.all = n === of;
     this.t = this.fires = this.rain = this.strain = this.beat = 0;
-    this.struck = this.crowned = this.leapt = false;
+    this.struck = this.crowned = this.leapt = this.fed = false;
     this.landed = 1;
     this.ran = -1;
     this.body.visible = true;
@@ -160,18 +162,20 @@ export class Last {
   }
   step(dt: number): void {
     if (this.t < 0) return;
-    const was = this.t;
     this.t += dt;
     if (!this.n) return this.sigh(dt);
-    const t = this.t - this.full, out = clamp01((this.t - this.leave) / L.awayS);
+    const t = this.t - this.full, out = clamp01((this.t - this.leave) / L.awayS), after = clamp01((out - V.gears) / (1 - V.gears));
     // each of them strikes the sum: `bite`
-    this.train.step(this.t - L.at, dt, A.counter - this.y, this.leapt ? 0 : this.strain, out, this.gemX - this.x, this.gemY - this.y);
+    this.train.step(this.t - L.at, dt, A.counter - this.y, this.leapt ? 0 : this.strain, after, this.gemX - this.x, this.gemY - this.y);
     if (this.all && this.struck && !out) this.rise(t);
     this.landed += dt;
     this.light(t, dt, out);
     this.tell(t, dt, out);
     this.dive(out);
-    if (out >= 1 && was < this.whole) this.h.gem();
+    // the light of the sum in the stone: the gears run into it
+    if (out < V.to || this.fed) return;
+    this.fed = true;
+    this.h.gem();
   }
   /** the gear `i` has caught the others' teeth at x, y (from the middle of the sum): 5 % more; the last one is the blow */
   private bite(i: number, x: number, y: number): void {
@@ -202,8 +206,8 @@ export class Last {
     h.blows.hit(x, y, 0, V.hoop);
     for (let side = -1; side < 2; side += 2) {
       throwLights(h.sparks, x + side * V.side, y, L.streaks / 2);
-      throwCoins(h.coins, x + side * V.side, y, n / 2);
-      throwBits(h.coins, x + side * V.side, y, n / 4);
+      throwCoins(h.coins, x + side * V.side, y + V.low, n / 2, V.v);
+      throwBits(h.coins, x + side * V.side, y + V.low, n / 2, V.v);
     }
   }
   /** all eight: the sum trembles and leaps to the whole */
@@ -230,7 +234,7 @@ export class Last {
     }
     if (t < this.fires) return;
     this.fires = t + lerp(F.every[0], F.every[1], Math.random());
-    const x = this.x + (Math.random() * 2 - 1) * F.x, y = this.y - F.y * lerp(0.75, 1.1, Math.random()), k = lerp(F.k[0], F.k[1], Math.random()); // not-look: a share of the way
+    const x = this.x + lerp(F.near, F.x, Math.random()) * (Math.random() < 0.5 ? 1 : -1), y = this.y - F.y * lerp(0.75, 1.1, Math.random()), k = lerp(F.k[0], F.k[1], Math.random()); // not-look: a share of the way
     h.blows.hit(x, y, k, F.hoop * k);
     throwLights(h.sparks, x, y, F.streaks);
   }
@@ -262,10 +266,11 @@ export class Last {
     this.glow.scale.set(L.glow.k * swell);
     this.glow.alpha = L.glow.a * (1 - J.draw * this.strain);
     this.star.scale.set(L.burst.k * swell * (1 + L.blow.pop * pop));
-    this.star.alpha = lerp(L.burst.a, 1, pop);
+    this.star.alpha = lerp(L.burst.a, L.burst.hot, pop);
     this.star.rotation -= dt * L.burst.turn;
-    const last = (1 - clamp01(this.landed / D.landS)) * this.power, k = Math.min(D.k, D.room / this.sum.wide) * (1 + D.land * last * last * last + J.swell * this.strain + D.breath * Math.sin(t * D.hz)), hot = Math.max(this.strain * J.hot, last * last * D.lit);
-    this.sum.scale.set(k * (1 + D.squash * ring(this.landed, D.squashHz, D.squashDamp) * this.power), k * (1 - D.squash * ring(this.landed, D.squashHz, D.squashDamp) * this.power));
+    const last = (1 - clamp01(this.landed / D.landS)) * this.power, k = Math.min(D.most / this.sum.wide, Math.min(D.k, D.room / this.sum.wide) * (1 + D.land * last * last * last + J.swell * this.strain + D.breath * Math.sin(t * D.hz))), hot = Math.max(this.strain * J.hot, last * last * D.lit);
+    const press = D.squash * ring(this.landed, D.squashHz, D.squashDamp) * this.power;
+    this.sum.scale.set(Math.min(D.most / this.sum.wide, k * (1 + press)), k * (1 - press));
     this.sum.x = J.shiver * this.strain * Math.sin(t * J.hz);
     this.sum.hot.visible = hot > gearsLook.few;
     this.sum.hot.alpha = hot;
@@ -307,10 +312,13 @@ export class Last {
   }
   /** the words under the sum, the line under them, the crown */
   private tell(t: number, dt: number, out: number): void {
-    const c = this.says[this.all ? "all" : "chance"], { line } = this, u = this.all ? (t - B.allLine) / B.s : 0, { crown } = this, go = out * out * out;
+    const c = this.says[this.all ? "all" : "chance"], { line } = this, u = this.all ? (t - B.allLine) / B.s : 0, { crown } = this, away = clamp01(out / V.words), small = lerp(1, V.small, away);
     if (t >= (this.all ? B.allAt : B.at) && !c.on) c.say();
-    c.pose(this.x, this.y + B.y);
-    c.step(dt, go, this.gemY - this.y - B.y);
+    c.pose(this.x, this.y + B.y, small, 1 - away);
+    c.step(dt);
+    this.group.position.set(this.x, this.y);
+    this.group.scale.set(small);
+    this.group.alpha = 1 - away;
     line.visible = u > 0;
     line.y = B.line;
     line.scale.set(Math.min(B.lineK, B.w / line.wide) * lerp(B.from, 1, outBack(u, B.over)));
@@ -329,18 +337,18 @@ export class Last {
     throwLights(this.h.sparks, this.x, this.y + this.train.top + X.y, L.streaks / 2);
     this.h.shake(gearsLook.start.shake / 2, 0.3); // not-look: a lesser blow
   }
-  /** it goes into the emerald: a breath out, then in and down */
+  /** the sum goes into the emerald: a breath out, then in and down */
   private dive(out: number): void {
-    const V = L.dive, u = out * out * out, k = lerp(1 + V.back * bell(out * 2), V.end, u), { group, rays, stand, train, behind } = this, { hot } = this.sum;
+    const q = clamp01((out - V.from) / (V.to - V.from)), u = q * q * q, k = lerp(1 + V.back * bell(q * 2), V.end, u), { rays, stand, train, behind } = this, { hot } = this.sum;
     const x = lerp(this.x, this.gemX, u), y = lerp(this.y, this.gemY, u);
     stand.position.set(x, y);
-    group.position.set(x, y);
     behind.position.set(x, y);
     behind.scale.set(k);
     behind.rotation = V.spin * u;
     stand.scale.set(k);
-    group.scale.set(k);
-    stand.rotation = group.rotation = V.spin * u;
+    stand.rotation = V.spin * u;
+    stand.visible &&= q < 1;
+    behind.visible = q < 1;
     rays.position.set(x, y + L.sky * k);
     rays.scale.set(lerp(1, V.end, u));
     // the gears go by themselves, one after another

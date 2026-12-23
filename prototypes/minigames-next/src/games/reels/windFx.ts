@@ -75,6 +75,10 @@ export class WindFx {
   private eyeV = 0;
   private away = false;
   private leaving = false;
+  /** it is to say what to do as soon as it stands */
+  private asks = false;
+  /** how many times the glove has shown it */
+  private pokes = 0;
   private clock = 0;
 
   constructor(private readonly h: FxHost, texts: Container) {
@@ -153,29 +157,40 @@ export class WindFx {
   /** a new spin: nothing of the last one is left */
   fresh(): void {
     this.mood = "wind";
-    this.leaving = this.full = false;
+    this.leaving = this.full = this.asks = false;
   }
   /** the clockwork comes; `hint`: it says what to do, and the glove shows it */
   open(hint: boolean): void {
     if (this.leaving) return;
+    if (!this.dial.on) {
+      const S = L.rise;
+      this.blows.hit(this.gemX, this.gemY, S.burst, 0, S.quick, S.soft);
+      this.punch = 0;
+    }
     this.dial.open();
-    if (!hint) return;
+    this.asks = hint;
+  }
+  /** what to do is said and shown once the clockwork stands: they never cross its way up */
+  private ask(): void {
+    this.asks = false;
+    this.pokes = 0;
     this.words.say("hint");
     this.hand.show();
   }
-  /** a finger at (x, y) of the stage; `calm`: it winds nothing; `poke`: it is the glove of the hint */
-  tap(x: number, y: number, calm: boolean, poke = false): void {
+  /** a finger at (x, y) of the stage; `calm`: it winds nothing; `poke`: it is the glove of the hint, which time */
+  tap(x: number, y: number, calm: boolean, poke = -1): void {
     this.blows.hit(x, y, calm ? T.calm : T.burst, 0, T.quick, T.soft);
     if (!this.dial.stands) {
       if (!calm) this.dial.wait();
       return;
     }
     this.dial.hit(x, y, poke);
-    this.words.hop();
+    this.words.hop(poke < 0 ? L.words.hop : L.words.poke);
     this.shed();
   }
   /** a tap that counts: the console's stone is punched */
   wound(): void {
+    this.asks = false;
     this.hand.hide();
     this.punch = 0;
   }
@@ -287,6 +302,7 @@ export class WindFx {
   /** the clockwork has struck its place */
   private struck(): void {
     if (this.leaving) return;
+    if (this.asks) this.ask();
     this.shed();
     this.h.shake(W.tap.y, W.tap.s);
   }
@@ -309,7 +325,7 @@ export class WindFx {
     this.eyeV += worksLook.land.jolt;
     throwLights(this.h.sparks, this.x, this.y, B.lock.streaks);
     this.h.shake(B.jolt * 2, 0);
-    haptic("big");
+    haptic("spinStart");
   }
   /** the picture stood still on it; now all of it is let go in one beat: the light, the hoop, the fire, the rays, the words */
   private locked(): void {
@@ -397,7 +413,7 @@ export class WindFx {
   /** the glove pokes at the gear: it is thrown as it will be under the player's finger */
   private point(dt: number): void {
     const G = L.glove, x = this.x + G.x * this.dial.size, y = this.y + G.y * this.dial.size;
-    if (this.hand.step(dt, x, y) && this.dial.stands) this.tap(x, y, true, true);
+    if (this.hand.step(dt, x, y) && this.dial.stands) this.tap(x, y, true, this.pokes++);
   }
   private fly(dt: number): void {
     for (let i = 0; i < this.flyers.length; i++) {

@@ -15,7 +15,7 @@ export const worksLook = /* @__PURE__ */ skinned({
     { art: "rl_wd_pinion", teeth: 7, a: (5 * TURN) / 12 },
   ] as const,
   /** they hide behind the gear until their tap */ hidden: { x: 130, k: 0.8 },
-  quarter: { /** its middle */ x: 258, /** how far the four stand apart by the taps it holds: a step a tap, wide steps at the two great openings; jammed, they strain apart */ rest: [0, 2, 5, 8, 12, 14, 30, 33, 36, 39, 42, 56, 58, 60, 62, 64, 66] as const, jam: 104 },
+  quarter: { /** its middle */ x: 258, /** how far the four stand apart by the taps it holds: a step a tap, wide steps at the two great openings; jammed, they strain apart */ rest: [0, 6, 12, 18, 22, 25, 34, 36, 36, 39, 42, 56, 58, 60, 62, 64, 66] as const, jam: 104 },
   /** a screw: where it sits on its seam, in which order they go (opposite ones after one another), how many times it is turned out, how far it rises along the seam and to the eye */
   screw: { x: 296, a: SEAM, order: [0, 2, 1, 3] as const, turns: 2, out: 34, k: 1.42 },
   /** the pawl's axle, how the lever lies with its beak on the teeth; the kick of a tooth that passes under it */
@@ -37,6 +37,7 @@ export const worksLook = /* @__PURE__ */ skinned({
    *  `click`: any tap; `great`: the two stages. What lies in the middle comes nearer by a unit of it */
   clap: {
     click: { far: [22, 36] as Pair, first: 0.7, openS: 0.022, shutAt: 0.034, shutS: 0.05, pow: 2, off: 0 }, great: { far: [66, 78] as Pair, first: 0.42, openS: 0.05, shutAt: 0.11, shutS: 0.08, pow: 3, off: 380 },
+    /** the glove's pokes: each shows more of how it comes apart */ show: [{ far: [22, 22] as Pair, first: 0.7, openS: 0.022, shutAt: 0.034, shutS: 0.05, pow: 2, off: 0 }, { far: [44, 44] as Pair, first: 0.42, openS: 0.06, shutAt: 0.15, shutS: 0.09, pow: 3, off: 120 }, { far: [72, 72] as Pair, first: 0.42, openS: 0.07, shutAt: 0.2, shutS: 0.09, pow: 3, off: 260 }],
     rise: { stone: 0.0009, spring: 0.0006, key: 0.0014, gear: 0.0003 } as Readonly<Record<string, number>>, stop: 0.033, /** a finger as late as this is not held up by the slam */ calm: 0.13,
   },
   /** the flights: how long, the curve (above 0: it gathers speed and strikes; below: it is shot off and brakes), how much nearer it comes on the way */
