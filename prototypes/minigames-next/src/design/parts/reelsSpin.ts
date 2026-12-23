@@ -3,7 +3,7 @@
 type Stops = readonly (readonly [number, string])[];
 
 export const spinLook = {
-  colors: { gold: 0xffb52e, ember: 0xff7a1e, white: 0xfff4d6, emerald: 0x7dffae, mint: 0xd2ffe0, night: 0x14043c },
+  colors: { gold: 0xffb52e, ember: 0xff7a1e, white: 0xfff4d6, emerald: 0xffc45e, mint: 0xffeec4, night: 0x14043c },
 
   /** how a reel moves */
   reel: {

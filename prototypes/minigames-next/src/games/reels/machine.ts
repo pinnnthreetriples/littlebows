@@ -610,7 +610,9 @@ export class Machine {
     s.sale.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
-    s.life.step(dt, this.quiet && this.dark === 0 && !s.wind.drumming);
+    const calm = this.quiet && this.dark === 0 && !s.wind.drumming;
+    s.drums.rest(dt, calm);
+    s.life.step(dt, calm);
   }
   private lamps(dt: number): void {
     this.clock += dt * this.pace;

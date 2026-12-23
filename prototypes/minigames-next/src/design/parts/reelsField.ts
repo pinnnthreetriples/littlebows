@@ -1,20 +1,21 @@
 // The field of «Барабаны»: the drums the symbols stand on, in two finished themes, and how everything on them lives at rest
 // (games/reels/field.ts, theme.ts, life.ts). Sizes are units of the stage 1170 wide, times seconds, turns radians.
-// The pictures are painted by tools/make-drums.py (cloth, damask, embroidery, hoops; the ruby crest is off the discount's chest).
+// The pictures are painted by tools/make-drums.py (cloth, damask, embroidery, hoops; the crest is off the discount's chest); the
+// light cloths and the champagne stones by tools/make-champagne.py.
 import type { ArtName } from "../art";
 
 type Stops = readonly (readonly [number, string])[];
 
 /** how big the field's pictures stand at scale 1, units */
 export const fieldSize = {
-  rl_dr_v: [292, 400], rl_dr_i: [292, 400], rl_paper_v: [292, 32], rl_paper_i: [292, 32], rl_row_v: [292, 43], rl_row_i: [292, 43], rl_crest: [175, 103],
+  rl_dr_v: [292, 400], rl_dr_i: [292, 400], rl_dr_r: [292, 400], rl_paper_v: [292, 32], rl_paper_i: [292, 32], rl_row_v: [292, 43], rl_row_i: [292, 43], rl_crest: [175, 103],
   rl_sh_bird: [690, 715], rl_sh_seven: [355, 370], rl_sh_fan: [368, 363], rl_sh_gram: [351, 391], rl_sh_horse: [373, 433], rl_sh_key: [346, 384], rl_sh_rose: [362, 507], rl_sh_masks: [370, 352],
   rl_twinkle: [128, 128], rl_haze: [192, 384],
 } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 
 export interface FieldTheme {
   /** a cell of the drum; the same cloth run together, for a drum at speed; the bar between two rows */
-  readonly cloth: ArtName; readonly paper: ArtName; readonly row: ArtName;
+  readonly cloth: ArtName; /** the cloth while the reels turn and until they have stood a while; without it the first one stays */ readonly play?: ArtName; readonly paper: ArtName; readonly row: ArtName;
   /** round a win: the drums' colour, a symbol's that has not won */
   readonly dusk: number; readonly dim: number;
   /** the bars and the crests stand back a little, so that the symbols are the brightest things on the field */
@@ -38,13 +39,13 @@ const velvet: FieldTheme = {
   cast: { tint: 0x05000f, a: 0.62, dx: 7, dy: 17 },
   haze: { tints: [0xe89cff, 0xffd9a0, 0xe89cff], a: 0.17 }, mote: { tint: 0xffdc9a, a: 0.85 },
 };
-/** The cream silk made dear. */
+/** The light drums, white and gold (owner 2026-12-23): at rest the chased cloth, in play the one with rays. */
 const ivory: FieldTheme = {
-  cloth: "rl_dr_i", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, bar: 0xd2bcae, crest: 0xd2b8ac,
-  run: [[0, "rgba(62,28,8,.93)"], [0.2, "rgba(128,74,24,.78)"], [0.5, "rgba(204,152,80,.42)"], [0.8, "rgba(128,74,24,.78)"], [1, "rgba(62,28,8,.93)"]],
-  round: [[0, "rgba(40,6,14,.95)"], [0.09, "rgba(104,40,6,.66)"], [0.18, "rgba(156,82,8,.28)"], [0.3, "rgba(170,96,20,.08)"], [0.37, "rgba(255,246,216,.14)"], [0.46, "rgba(255,252,236,.34)"], [0.55, "rgba(255,246,216,.14)"], [0.64, "rgba(170,96,20,.07)"], [0.8, "rgba(156,82,8,.28)"], [0.92, "rgba(104,40,6,.66)"], [1, "rgba(40,6,14,.93)"]],
-  shade: [[0, "rgba(30,2,14,.78)"], [0.03, "rgba(44,8,12,.38)"], [0.08, "rgba(70,24,8,.1)"], [0.2, "rgba(70,24,8,0)"], [0.84, "rgba(70,24,8,0)"], [0.92, "rgba(50,10,10,.22)"], [1, "rgba(28,2,10,.74)"]],
-  cast: { tint: 0x3a1206, a: 0.46, dx: 8, dy: 18 },
+  cloth: "rl_dr_i", play: "rl_dr_r", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, bar: 0xffffff, crest: 0xffffff,
+  run: [[0, "rgba(112,62,22,.7)"], [0.2, "rgba(112,62,22,.32)"], [0.5, "rgba(112,62,22,.04)"], [0.8, "rgba(112,62,22,.32)"], [1, "rgba(112,62,22,.7)"]],
+  round: [[0, "rgba(112,62,22,.7)"], [0.09, "rgba(112,62,22,.34)"], [0.18, "rgba(112,62,22,.12)"], [0.3, "rgba(112,62,22,.04)"], [0.37, "rgba(255,240,200,.05)"], [0.46, "rgba(255,244,210,.16)"], [0.55, "rgba(255,240,200,.05)"], [0.64, "rgba(112,62,22,.04)"], [0.8, "rgba(112,62,22,.1)"], [0.92, "rgba(112,62,22,.32)"], [1, "rgba(112,62,22,.86)"]],
+  shade: [[0, "rgba(112,62,22,.74)"], [0.03, "rgba(112,62,22,.32)"], [0.08, "rgba(112,62,22,.08)"], [0.2, "rgba(112,62,22,0)"], [0.84, "rgba(112,62,22,0)"], [0.92, "rgba(112,62,22,.2)"], [1, "rgba(112,62,22,.72)"]],
+  cast: { tint: 0x2e1020, a: 0.8, dx: 5, dy: 13 },
   haze: { tints: [0xffd9a0, 0xffe9c4, 0xffd9a0], a: 0.13 }, mote: { tint: 0xffe2a0, a: 0.6 },
 };
 export const fieldThemes = { velvet, ivory } as const;
@@ -52,9 +53,11 @@ export type ThemeName = keyof typeof fieldThemes;
 
 export const fieldLook = {
   /** which drums the players see (`?reelsTheme=ivory|velvet` in the demo) */
-  theme: "velvet" as ThemeName,
+  theme: "ivory" as ThemeName,
+  /** the cloths change places: hidden in the run, from this much smear; back when the reels have stood `wait` s, a drum `lag` s after the one before, in `s` */
+  change: { at: 0.6, wait: 1, lag: 0.16, s: 0.8 },
   /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
-  row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 1, cell: 443, least: 0.62 },
+  row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.84, cell: 443, least: 0.62 },
   /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the bars and the crests are drawn out */
   smear: { cloth: 0.2, row: 0.2, crest: 0.26, k: 2.6 },
   /** the light that stays while the drums turn: on the hoops at the sides of every drum, the slit between two of them */
@@ -108,7 +111,7 @@ export const lifeLook = {
   mote: { n: 18, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.17, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03 },
   /** The emerald calls: it beats like a heart, two beats and a rest; the light round it, the stone itself swells (units of the console's drawing);
    *  now and then a ring of light runs out of it over the gold */
-  gem: { k: 5.4, tint: 0x4dff9a, low: 0.2, high: 1, s: 2.4, beat: [0.09, 0.26], second: 0.7, soft: 0.13, swell: 0.045, ring: { every: 2, at: 0.1, s: 1, from: 1.05, to: 3, a: 0.9, tint: 0xffe6a8 }, /** the arrow twitches with it: it wants to go round */ nudge: { turn: 0.5, waves: 1.25 } },
+  gem: { k: 5.4, tint: 0x9e6d2b, low: 0.2, high: 1, s: 2.4, beat: [0.09, 0.26], second: 0.7, soft: 0.13, swell: 0.045, ring: { every: 2, at: 0.1, s: 1, from: 1.05, to: 3, a: 0.9, tint: 0xffe6a8 }, /** the arrow twitches with it: it wants to go round */ nudge: { turn: 0.5, waves: 1.25 } },
   /** the gear ring round the emerald creeps, radians a second */
   ring: 0.05,
 } as const;

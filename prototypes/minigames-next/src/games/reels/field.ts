@@ -16,6 +16,9 @@ export const seen = (v: number): number => RADIUS * Math.sin(Math.max(-EDGE, Mat
 /** how much of its height what stands there keeps: the farther from the middle, the more the drum turns it away */
 export const turned = (v: number): number => Math.cos(Math.min(EDGE, Math.abs(v) * TURN)) / FRONT;
 
+/** a change that starts and ends softly */
+const ease = (u: number): number => u * u * (3 - 2 * u); // not-look: smoothstep
+
 /** one tint over another */
 const times = (a: number, b: number): number => {
   const c = (n: number): number => Math.round((((a >> n) & 255) * ((b >> n) & 255)) / 255) << n;
@@ -25,6 +28,9 @@ const times = (a: number, b: number): number => {
 /** One drum's cloth: a square a cell from the bottom up, one more than the cells, a bar and a crest on every seam. */
 export class Drum {
   private readonly cloth: Sprite[] = [];
+  /** the cloth of the play over the one of the rest; how much of it is seen, 0..1 */
+  private readonly play: Sprite[] = [];
+  private mood = 0;
   private readonly rows: Sprite[] = [];
   private readonly crests: Sprite[] = [];
   private wide = 1;
@@ -39,6 +45,14 @@ export class Drum {
       j.anchor.set(0.5, C.foot);
       this.wide = r.scale.y;
       cloths.addChild(c);
+      if (theme.play) {
+        const p = spr(theme.play, x);
+        p.anchor.set(0);
+        p.width = w;
+        p.visible = false;
+        cloths.addChild(p);
+        this.play.push(p);
+      }
       bars.addChild(r);
       crests.addChild(j);
       this.cloth.push(c);
@@ -50,18 +64,38 @@ export class Drum {
   /** `f`: how far the strip has gone into its cell; `smear`: 0 at rest, 1 when nothing on it can be made out */
   draw(f: number, top: number, cell: number, smear: number): void {
     this.paper.visible = smear > 0;
+    // the change is hidden in the run: a drum at speed is the play's already
+    if (smear > F.change.at) this.mood = 1;
+    const mood = ease(this.mood);
     const C = F.crest, S = F.smear, size = Math.max(C.least, Math.min(1, cell / C.cell)) * C.k;
     for (let i = 0; i < SEAMS; i++) {
       const v = ROWS / 2 - i + f, y = seen(v), at = top + (ROWS / 2 + y) * cell, c = turned(v), long = c * lerp(1, S.k, smear), s = this.cloth[i], r = this.rows[i], j = this.crests[i];
       s.y = at;
       s.height = Math.max(1, (seen(v + 1) - y) * cell + 1); // not-look: a unit over the next one, no crack between them
       s.alpha = lerp(1, S.cloth, smear);
+      const p = this.play[i];
+      if (p) {
+        p.y = s.y;
+        p.height = s.height;
+        p.alpha = s.alpha * mood;
+        p.visible = mood > 0;
+      }
       r.y = at + F.row.down * c;
       r.scale.y = this.wide * long;
       r.alpha = lerp(1, S.row, smear);
       j.y = r.y + C.up * c;
       j.scale.set(size, size * long);
       j.alpha = lerp(1, S.crest, smear);
+    }
+  }
+  /** it stands: the cloth of the play melts into the one of the rest, `by` of it now */
+  melt(by: number): void {
+    if (this.mood <= 0) return;
+    this.mood = Math.max(0, this.mood - by);
+    const mood = ease(this.mood);
+    for (const p of this.play) {
+      p.alpha = mood;
+      p.visible = mood > 0;
     }
   }
   /** the height its ruby stands at, on the seam `i` from the bottom */
@@ -73,6 +107,7 @@ export class Drum {
     const bar = times(t, theme.bar), crest = times(t, theme.crest);
     for (let i = 0; i < SEAMS; i++) {
       this.cloth[i].tint = t;
+      if (this.play[i]) this.play[i].tint = t;
       this.rows[i].tint = bar;
       this.crests[i].tint = crest;
     }
@@ -170,6 +205,13 @@ export class Field {
     this.shades[0].setSize(R.stage.w, tall * a);
     this.shades[1].setSize(R.stage.w, tall * (1 - b));
     this.shades[1].y = tall * b;
+  }
+  /** s the reels have stood */
+  private stood = 0;
+  /** every frame. `calm`: nothing turns, no win is shown: drum after drum goes back to the cloth of the rest */
+  rest(dt: number, calm: boolean): void {
+    this.stood = calm ? this.stood + dt : 0;
+    for (let i = 0; i < this.drums.length; i++) if (this.stood > F.change.wait + i * F.change.lag) this.drums[i].melt(dt / F.change.s);
   }
   /** they go dark round a win */
   set tint(t: number) {

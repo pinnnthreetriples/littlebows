@@ -403,6 +403,7 @@ def calm(t):
 
 
 def save():
+    # the light drums (c == "i") and the crest are painted over by make-champagne.py: run it after this one
     for th, c in (("velvet", "v"), ("ivory", "i")):
         t = tile(th)
         cell = t.resize((584, 800), Image.LANCZOS)

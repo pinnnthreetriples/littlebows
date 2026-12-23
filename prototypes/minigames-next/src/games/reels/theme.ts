@@ -1,4 +1,4 @@
-// Which drums stand in the theatre: the owner's choice, in the demo any (`?reelsTheme=ivory`).
+// Which drums stand in the theatre: the owner's choice, in the demo any (`?reelsTheme=velvet`).
 import { fieldLook, fieldThemes, type FieldTheme, type ThemeName } from "../../design/parts/reelsField";
 import { dev } from "../../services/api";
 

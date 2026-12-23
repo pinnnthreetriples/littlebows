@@ -96,7 +96,7 @@ export class Stage {
   private lastPaper(): void {
     this.drums.last = mixTint(this.dusk, 0xffffff, this.spot); // not-look: no tint
   }
-  private readonly drums: Field;
+  readonly drums: Field;
   /** the theatre's dark top behind the arch, up to the screen's edge */
   private readonly sky: Sky;
   private readonly foot = plain(R.stage.footColor);

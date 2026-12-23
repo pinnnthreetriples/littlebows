@@ -48,7 +48,7 @@ export const gearsLook = {
   camera: { run: 0.035, hot: 0.03, punch: 0.035, damp: 6, ease: 7 },
 
   /** the way in: light is drawn into the emerald, the plate slams, flies to the arch, the emerald bursts */
-  start: { charge: { n: 5, r: 620, near: 0.5, life: 0.34, size: 150, sizeMax: 290, fade: 6 }, gem: { glow: 5.4, star: 1.15, tint: 0x9dffb8, turn: 3 }, turn: 9, shiver: 5, shiverHz: 60, flash: 3, streaks: 42, coins: 22, small: 16, shake: 16, spread: 1.25 },
+  start: { charge: { n: 5, r: 620, near: 0.5, life: 0.34, size: 150, sizeMax: 290, fade: 6 }, gem: { glow: 5.4, star: 1.15, tint: 0x9e6d2b, turn: 3 }, turn: 9, shiver: 5, shiverHz: 60, flash: 3, streaks: 42, coins: 22, small: 16, shake: 16, spread: 1.25 },
   plate: {
     art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 640, k: 1.48, one: 2.2, oneY: 8, grown: 2, y: [-41, 50] as Pair },
     /** the ribbon with the rule: it drops out from under the plate */

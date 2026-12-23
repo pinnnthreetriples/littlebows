@@ -308,7 +308,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sky: a("rl_sky.png", "reels", 221, DRUMS), rl_sky_lit: a("rl_sky_lit.png", "reels", 195, DRUMS),
   rl_top: a("rl_top.png", "reels", 433), rl_cell: a("rl_cell.png", "reels", 40), rl_dw: a("rl_dw.png", "reels", 518),
   rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
-  rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 55), rl_plate: a("rl_plate.png", "reels", 65),
+  rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 68), rl_plate: a("rl_plate.png", "reels", 65),
   rl_star: a("rl_star.png", "reels", 72), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
   rl_btn_fast: a("rl_btn_fast.png", "reels", 74), rl_btn_auto: a("rl_btn_auto.png", "reels", 62), rl_i_minus: a("rl_i_minus.png", "reels", 23), rl_i_plus: a("rl_i_plus.png", "reels", 22),
   rl_i_fast: a("rl_i_fast.png", "reels", 27), rl_i_auto: a("rl_i_auto.png", "reels", 32), rl_dl: a("rl_dl.png", "reels", 216),
@@ -334,7 +334,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_tag_d0: a("rl_tag_d0.png", "reels", 104, STAGED), rl_tag_d1: a("rl_tag_d1.png", "reels", 104, STAGED), rl_tag_d2: a("rl_tag_d2.png", "reels", 104, STAGED), rl_tag_d3: a("rl_tag_d3.png", "reels", 104, STAGED), rl_tag_d4: a("rl_tag_d4.png", "reels", 104, STAGED),
   rl_tag_d5: a("rl_tag_d5.png", "reels", 104, STAGED), rl_tag_d6: a("rl_tag_d6.png", "reels", 104, STAGED), rl_tag_d7: a("rl_tag_d7.png", "reels", 104, STAGED), rl_tag_d8: a("rl_tag_d8.png", "reels", 104, STAGED), rl_tag_d9: a("rl_tag_d9.png", "reels", 104, STAGED),
   // the drums (design/parts/reelsField.ts): the cloth of a cell, the bar between two rows, the ruby crest, what each symbol throws on them, in a sheet of their own
-  rl_dr_v: a("rl_dr_v.png", "reels", 180, DRUMS), rl_dr_i: a("rl_dr_i.png", "reels", 180, DRUMS), rl_paper_v: a("rl_paper_v.png", "reels", 60, DRUMS), rl_paper_i: a("rl_paper_i.png", "reels", 60, DRUMS),
+  rl_dr_v: a("rl_dr_v.png", "reels", 180, DRUMS), rl_dr_i: a("rl_dr_i.png", "reels", 180, DRUMS), rl_dr_r: a("rl_dr_r.png", "reels", 180, DRUMS), rl_paper_v: a("rl_paper_v.png", "reels", 60, DRUMS), rl_paper_i: a("rl_paper_i.png", "reels", 60, DRUMS),
   rl_row_v: a("rl_row_v.png", "reels", 130, DRUMS), rl_row_i: a("rl_row_i.png", "reels", 130, DRUMS), rl_crest: a("rl_crest.png", "reels", 84, DRUMS),
   rl_twinkle: a("rl_twinkle.png", "reels", 60, DRUMS), rl_haze: a("rl_haze.png", "reels", 110, DRUMS),
   rl_sh_bird: a("rl_sh_bird.png", "reels", 40, DRUMS),  rl_sh_seven: a("rl_sh_seven.png", "reels", 40, DRUMS),  rl_sh_fan: a("rl_sh_fan.png", "reels", 40, DRUMS),

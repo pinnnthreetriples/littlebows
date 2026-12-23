@@ -120,7 +120,7 @@ export const reelsLook = {
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.5, slip: 0.35, again: 0.6, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
     cover: { archR: 13, deskR: 21, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
-    emerald: { k: 5, tint: 0x5dff9a }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
+    emerald: { k: 5, tint: 0x9e6d2b }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
     ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
@@ -150,9 +150,9 @@ export const reelsLook = {
     roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
     icons: { star: [134, 442, 1], bet: [286, 696, 0.8], ticket: [1490, 442, 1] },
     gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3 },
-    arrow: { x: 1000, y: 462, k: 1.08, ax: 0.54, ay: 0.504, s: 0.9 },
+    arrow: { x: 1000, y: 462, k: 1.34, ax: 0.4917, ay: 0.5098, s: 0.9 },
     teeth: 30,
-    flash: { x: 1000, y: 440, k: 4.6, tint: 0x8dffb0, press: 0.75, pressS: 0.5 },
+    flash: { x: 1000, y: 440, k: 4.6, tint: 0x9e6d2b, press: 0.75, pressS: 0.5 },
     plate: { x: 1000, y: 749 },
     lamps: { n: 10, row: 5, dx: 46, dy: 44, one: 1.5, size: 34, glow: 0.62, offS: 0.3, popS: 0.35, rim: "#8a4a12", off: "#2c0d10", on: ["#fff6d0", "#ffd45c", "#f0a01e"] },
     /** picture, sign, the sign's shift, place, the touch zone (x, y to x, y) */
