@@ -9,7 +9,7 @@ export const videoLook = {
   eye: 2400, think: 6, rush: 2.1, tailStep: 36, hot: 3.5, quick: 1.8, ease: 15, few: 0.004,
   colors: { gold: 0xffb84a, ember: 0xff8a2a, glass: 0x35105e, lilac: 0xd9b8ff, white: 0xffffff },
   /** how big the window is shown; how much room it takes over its middle (with the dial) and under it */
-  place: { k: 0.43, over: 340, under: 255 },
+  place: { k: 0.48, over: 340, under: 255 },
   /** the reels go dark only a little; darker as the time runs out */
   veil: { color: 0x14043c, a: 0.3, hot: 0.5 },
   edge: { from: 0.78, to: 1.36, stops: [[0, "rgba(255,120,20,0)"], [0.45, "rgba(255,120,20,.07)"], [1, "rgba(255,120,20,.42)"]] as Stops },
@@ -44,18 +44,20 @@ export const videoLook = {
     /** it sways a little as it hangs there: rad, how quickly */
     sway: 0.2, swayHold: 0.07, swayHz: 2.6, nod: 0.6, blinks: 3, blinkS: 0.2,
   },
-  /** the gold window; its opening is 0.79 of it; its lamps clockwise from the top */
+  /** the window: a slim gold rim with a dark groove within it (tools/make-video-frame.py) */
   gate: {
-    grid: 6, power: 1, dust: 14, coins: 12, art: { w: 1002, h: 1341, x: 0, y: -81 },
+    grid: 6, power: 1, dust: 14, coins: 12, art: { w: 864, h: 864, x: 0, y: 0 },
     flood: { a: 0.45, from: 0.2, to: 0.95, stops: [[0, "rgba(255,255,255,.4)"], [1, "rgba(255,255,255,.95)"]] as Stops },
     shade: { from: 0.55, to: 1.35, stops: [[0, "rgba(20,4,50,0)"], [0.6, "rgba(20,4,50,.18)"], [1, "rgba(20,4,50,.6)"]] as Stops },
     glint: { w: 190, lean: 220, a: 0.5, s: 0.9, stops: [[0, "rgba(255,255,255,0)"], [0.5, "rgba(255,250,235,.9)"], [1, "rgba(255,255,255,0)"]] as Stops },
-    lamps: { k: 0.42, halo: 1.7, haloA: 0.9, soft: 1.6, calm: 0xffd98a, warm: 0xff9a3a, hot: 0xff7a1e, spark: 0.35, beat: 0.35, chase: { dim: 0.12, hz: 13, step: 0.63, pow: 2, hold: 0.45 },
-      at: [[0, -422], [130, -422], [262, -422], [424, -260], [424, -129], [424, 0], [424, 132], [424, 262], [262, 422], [130, 422], [0, 422], [-130, 422], [-261, 422], [-423, 262], [-423, 132], [-423, 0], [-423, -129], [-423, -260], [-261, -422], [-130, -422]] as readonly (readonly [number, number])[] },
+    /** the line of the time in the groove: the way it goes (half the side, the corner's radius), how wide its light and its heart are; the spark at its end comes up in `sparkIn` of the time; the comet: a share of the way long, rounds a s */
+    line: { half: 377, corner: 95, points: 120, halo: 92, haloA: 1.1, core: 24, white: 0xffdf8c, dye: 0.6, spark: 1.1, sparkIn: 0.02, beat: 0.35, calm: 0xffb648, warm: 0xff9a3a, hot: 0xff6a1e,
+      stops: [[0, "rgba(255,255,255,0)"], [0.25, "rgba(255,255,255,.12)"], [0.42, "rgba(255,255,255,.7)"], [0.5, "rgba(255,255,255,1)"], [0.58, "rgba(255,255,255,.7)"], [0.75, "rgba(255,255,255,.12)"], [1, "rgba(255,255,255,0)"]] as Stops,
+      comet: { long: 0.4, wide: 60, dim: 0.25, hz: 1.1 } },
     stamp: { from: 0.15, clap: 0.78, key: 0.68, small: 0.7, ding: 0.1, clapTilt: -0.08, keyTilt: -0.6 },
   },
-  /** the dial in the window's crown: `y` over its middle; its light, the number */
-  clock: { n: 6, k: 1, y: 609, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 5, strike: 1.25, dim: 0.35, strikeS: 0.3, pie: { n: 48, r: 104, a: 0.5 }, hand: { w: 6 } },
+  /** the round on the window's upper side: `y` over its middle; its light, the number */
+  clock: { n: 6, k: 1, y: 486, glow: 3.2, glowA: 0.22, calm: 0xffc24a, hot: 0xff7a1e, cream: 0xfff3cf, hotDigit: 0xffe2b0, digit: 4.6, strike: 1.25, dim: 0.35, strikeS: 0.3 },
   /** the medals beside the window */
   sign: { x: 318, from: 0.3, over: 2, k: 0.74, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.2, ding: 0.12, beat: 0.05, shrink: 0.25, away: 0.6, low: 0.35 },
 

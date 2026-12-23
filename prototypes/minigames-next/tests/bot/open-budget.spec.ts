@@ -429,6 +429,27 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   expect.soft(all.drawsMax, `${line}\ndraw calls of a frame`).toBeLessThanOrEqual(8);
 });
 
+// «Тапай, заводи»: tapped to the top, the storm, the dive into the stone. All of it is made with the scene.
+test("«Барабаны»: winding the clockwork makes nothing and sends nothing to the graphics card", async ({ page }) => {
+  await reelsScene(page, 4);
+  await mark(page);
+  const from = Date.now();
+  await tapLabel(page, "gem");
+  const { width, height } = page.viewportSize()!;
+  // a finger that drums on the reels until they stand
+  await expect.poll(async () => {
+    await page.mouse.click(width / 2, height * 0.4);
+    return (await reels(page))!.still && Date.now() - from > 3000;
+  }, { timeout: 60_000, intervals: [100], message: "the reels stand" }).toBe(true);
+  const all = await take(page, Date.now() - from);
+  const line = `canvases ${all.canvases}, sent ${all.uploads} (${all.uploadList.join(" ")}), draw calls at most ${all.drawsMax}`;
+  console.log(`${line}; frames ${all.frames}, longest work ${all.jsMax} ms, over 16.7 ms ${all.jsOver16}`);
+  expect(all.frames, "frames were drawn").toBeGreaterThan(30);
+  expect.soft(all.canvases, `${line}\ncanvases made while it is wound`).toBe(0);
+  expect.soft(all.uploads, `${line}\npictures sent while it is wound`).toBe(0);
+  expect.soft(all.drawsMax, `${line}\ndraw calls of a frame`).toBeLessThanOrEqual(8);
+});
+
 for (const o of OPENINGS) {
   test(`opening within its budget: ${o.id}`, async ({ page }) => {
     const { open, over } = await DRIVERS[o.id](page);

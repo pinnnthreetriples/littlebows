@@ -1,12 +1,13 @@
-// The little window: a gold frame in the manner of the reels' arch and console, with lamps round it, a shade and a glint on its glass, the
-// colour of the choice that floods it, the clapper or the key on it. The lamps are the time: they go out one by one round the frame.
+// The little window: a slim gold rim as the medals beside it have, a shade and a glint on its glass, the colour of the choice that floods it,
+// the clapper or the key on it. The time is a line of light round it (rimLight.ts).
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { videoLook } from "../../../design/parts/reelsVideo";
-import { bell, clamp01, flash, lerp, mixTint, outCubic, smooth } from "../../../fx/curves";
-import { bake, middle, part, spr, whiteLight } from "../parts";
+import { bell, clamp01, lerp, outCubic, smooth } from "../../../fx/curves";
+import { bake, part, spr } from "../parts";
 import type { Pose } from "./pose";
+import { RimLight } from "./rimLight";
 
-const G = videoLook.gate, L = G.lamps, S = G.stamp, N = videoLook.colors, T = videoLook.strip;
+const G = videoLook.gate, S = G.stamp, N = videoLook.colors, T = videoLook.strip;
 
 /** a flat picture that turns with the window */
 class Slab extends Mesh<MeshGeometry> {
@@ -62,16 +63,12 @@ export class Window extends Container {
   private readonly glint = new Slab(band(), G.glint.w, 2 * T.open);
   private readonly flood = new Slab(round("rl:fmFlood", G.flood), 2 * T.open, 2 * T.open);
   private readonly rim = new Slab(part("rl_fm_frame"), G.art.w, G.art.h, G.art.x, G.art.y);
-  private readonly halos: Sprite[];
-  private readonly lit: Sprite[];
+  readonly light = new RimLight();
   private readonly stamps: Record<-1 | 1, Sprite>;
   constructor() {
     super({ label: "window" });
-    this.halos = L.at.map(() => middle(whiteLight(), 0, 0, L.halo));
-    this.lit = L.at.map(() => middle(whiteLight(), 0, 0, L.k));
-    for (const s of [...this.halos, ...this.lit]) s.blendMode = "add";
     this.stamps = { [-1]: spr("rl_fm_video"), 1: spr("rl_fm_key") } as Record<-1 | 1, Sprite>;
-    this.addChild(this.dark, this.glint, this.flood, this.stamps[-1], this.stamps[1], this.rim, ...this.halos, ...this.lit);
+    this.addChild(this.dark, this.glint, this.flood, this.stamps[-1], this.stamps[1], this.rim, this.light);
     this.eventMode = "none";
   }
   /** `a`: its strength; `glint`: how far the glint has crossed the glass, 0..1 */
@@ -85,26 +82,6 @@ export class Window extends Container {
     if (!this.glint.visible) return;
     this.glint.alpha = G.glint.a * bell(glint);
     this.glint.lay(p, lerp(-1, 1, smooth(0, 1, glint)) * (T.open - G.glint.w), G.glint.lean);
-  }
-  /** `left`: the share of the time left; `on`: how many of the lamps have been lit, 0..1; `heat`: 0 calm .. 1 the last second;
-   *  `run`: how much of a light runs round them, 0..1, `clock` its time */
-  lamps(p: Pose, left: number, on: number, heat: number, beat: number, a: number, run = 0, clock = 0): void {
-    const Q = L.chase, all = L.at.length, flat = Math.abs(Math.cos(p.ry)), tint = heat < 0.5 ? mixTint(L.calm, L.warm, heat * 2) : mixTint(L.warm, L.hot, heat * 2 - 1); // not-look: halves
-    for (let i = 0; i < all; i++) {
-      const [x, y] = L.at[i], h = this.halos[i], s = this.lit[i], out = clamp01((left * all - i) / L.soft), k = Math.min(out, clamp01((on * all - i) / L.soft)) * a * lerp(1, lerp(Q.dim, 1, flash(clock * Q.hz - i * Q.step, Q.pow)), run);
-      h.visible = s.visible = k > 0;
-      if (k <= 0) continue;
-      p.put(x, y);
-      h.position.set(p.px, p.py);
-      s.position.set(p.px, p.py);
-      const last = i > left * all - 2 ? L.spark : 1; // not-look: the one that is about to go out
-      h.scale.set(L.halo * p.ps * last * (1 + L.beat * beat));
-      s.scale.set(L.k * p.ps);
-      h.tint = tint;
-      // on its edge the lamps would lie one on another
-      h.alpha = L.haloA * k * flat * (1 + beat) * 0.5; // not-look: half without the beat
-      s.alpha = k;
-    }
   }
   /** the choice the finger leads it to: `side`, how far 0..1, `ding`: a swell when it has been led far enough; `a`: its strength */
   choice(p: Pose, side: -1 | 0 | 1, near: number, ding: number, a = 1): void {
