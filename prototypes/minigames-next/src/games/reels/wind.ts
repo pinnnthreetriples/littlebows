@@ -129,6 +129,10 @@ export class Wind {
       this.tap(p.x, p.y);
     });
   }
+  /** drawn once ahead: its shader is made then, not in the frame the clockwork comes */
+  get fire(): Container {
+    return this.fx.fire;
+  }
   /** its words, made ahead one a step */
   steps(): (() => void)[] {
     const { words: say } = this.fx;

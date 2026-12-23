@@ -114,6 +114,9 @@ export class WindFx {
     h.lights.addChild(this.flash, this.gale, glows, this.dial.lights, this.blows);
     texts.addChild(this.hand);
   }
+  get fire(): Container {
+    return this.dial.fire;
+  }
   place(top: number, tall: number): void {
     const S = L.seat, fit = clamp01(Math.max(S.least, tall / S.tall)), desk = top + tall - DESK.over;
     this.top = top;
