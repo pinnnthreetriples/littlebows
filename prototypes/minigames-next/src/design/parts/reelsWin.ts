@@ -43,6 +43,9 @@ export const winLook = /* @__PURE__ */ skinned({
     panel: { w: 292, h: 443, r: 44, a: 0.96, stops: [[0, "rgba(116,40,206,1)"], [0.35, "rgba(82,24,166,1)"], [0.7, "rgba(42,10,98,1)"], [1, "rgba(18,3,48,1)"]] as readonly (readonly [number, string])[] }, few: 6 },
   /** it turns over into what was won: when after the blow of all, the next one's lag */
   prize: { at: 0.1, lag: 0.07, s: 0.42, turns: 3, grow: 0.3, edge: 0.04, beat: 0.035, sway: 0.075, hz: 5.2, liveS: 0.6, streaks: 7, art: { video: "rl_video", sale: "rl_tag" } },
+  /** what a symbol that has become a prize leaves in its place: its shape in star dust, `hold` (a share of `s`) whole, then it rises apart; under it a faint light of its picture */
+  trace: { s: 1.05, inS: 0.07, hold: 0.45, lag: 0.05, ghost: { tint: 0x9d7dff, a: 0.95, grow: 1.05, off: 0.72 },
+    dust: { art: "rl_glow", star: "fx_glint", /** every so many a small star, not a grain */ starEvery: 5, tints: [0xffffff, 0xcdb8ff, 0xffe2a0, 0xb79aff], size: 14, sizeMax: 36, starSize: 26, starMax: 52, vary: 0.618, late: 0.72, out: 0.1, up: 90, sway: 14, turn: 1.6, flash: 0.8, flashS: 0.24, twinkle: 0.45, hz: 2.6 } },
   /** the grid a symbol's picture is bent on */
   grid: { x: 12, y: 14 },
   /** how each symbol lives; `s`: its beat, `at`: where in it the blow falls (a share) */

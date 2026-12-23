@@ -337,6 +337,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_dr_v: a("rl_dr_v.png", "reels", 180, DRUMS), rl_dr_i: a("rl_dr_i.png", "reels", 180, DRUMS), rl_dr_r: a("rl_dr_r.png", "reels", 180, DRUMS), rl_paper_v: a("rl_paper_v.png", "reels", 60, DRUMS), rl_paper_i: a("rl_paper_i.png", "reels", 60, DRUMS),
   rl_row_v: a("rl_row_v.png", "reels", 130, DRUMS), rl_row_i: a("rl_row_i.png", "reels", 130, DRUMS), rl_crest: a("rl_crest.png", "reels", 84, DRUMS),
   rl_twinkle: a("rl_twinkle.png", "reels", 60, DRUMS), rl_haze: a("rl_haze.png", "reels", 110, DRUMS),
+  rl_lit_bird: a("rl_lit_bird.png", "reels", 100, DRUMS), rl_lit_seven: a("rl_lit_seven.png", "reels", 100, DRUMS), rl_lit_fan: a("rl_lit_fan.png", "reels", 100, DRUMS), rl_lit_gram: a("rl_lit_gram.png", "reels", 100, DRUMS),
+  rl_lit_horse: a("rl_lit_horse.png", "reels", 100, DRUMS), rl_lit_key: a("rl_lit_key.png", "reels", 100, DRUMS), rl_lit_rose: a("rl_lit_rose.png", "reels", 100, DRUMS), rl_lit_masks: a("rl_lit_masks.png", "reels", 100, DRUMS),
   rl_sh_bird: a("rl_sh_bird.png", "reels", 40, DRUMS),  rl_sh_seven: a("rl_sh_seven.png", "reels", 40, DRUMS),  rl_sh_fan: a("rl_sh_fan.png", "reels", 40, DRUMS),
   rl_sh_gram: a("rl_sh_gram.png", "reels", 40, DRUMS),  rl_sh_horse: a("rl_sh_horse.png", "reels", 40, DRUMS),  rl_sh_key: a("rl_sh_key.png", "reels", 40, DRUMS),
   rl_sh_rose: a("rl_sh_rose.png", "reels", 40, DRUMS),  rl_sh_masks: a("rl_sh_masks.png", "reels", 40, DRUMS),

@@ -14,6 +14,7 @@ import { middle } from "../parts";
 import type { Cell, Reel } from "../reel";
 import { Actor } from "./actor";
 import { Forks } from "./forks";
+import { Trace } from "./trace";
 
 const V = winLook, R = reelsLook, B = V.beat, D = V.dusk, A = V.wave, S = V.streaks, J = V.jump, W = R.stage.w, EXACT = { exact: true };
 export type Prize = "stars" | "video" | "sale";
@@ -38,6 +39,7 @@ export class WinShow {
   readonly lines: WinLine[];
   private readonly actors: Actor[];
   private readonly forks = new Forks();
+  private readonly traces: Trace[];
   private readonly cells: readonly Cell[];
   private readonly free: Cell[] = [];
   private live = 0;
@@ -73,11 +75,12 @@ export class WinShow {
     this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
     const host = { struck: (a: Actor): void => this.struck(a), beat: (a: Actor): void => this.beat(a), born: (a: Actor): void => this.born(a) };
     this.actors = Array.from({ length: R.win.lines * R.cols.length }, () => new Actor(host));
+    this.traces = Array.from({ length: R.cols.length }, () => new Trace());
     this.veil.tint = D.veil;
     this.veil.alpha = 0;
     this.dark.addChild(this.veil, ...this.actors.map((a) => a.ring.back), ...this.actors.map((a) => a.burst));
     this.under.addChild(...this.actors.map((a) => a.under), ...this.lines, this.forks);
-    this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
+    this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body), ...this.traces);
     this.over.addChild(...this.actors.map((a) => a.over), ...this.lines.map((l) => l.pulse), ...this.lines.map((l) => l.head));
     for (const c of [this.dark, this.under, this.mid, this.over]) {
       c.eventMode = "none";
@@ -215,12 +218,19 @@ export class WinShow {
   hand(): void {
     this.going = false;
     for (const l of this.lines) l.fade();
-    for (const a of this.actors) if (a.on) a.hand();
+    let n = 0;
+    for (const a of this.actors) {
+      if (!a.on || !a.cell) continue;
+      if (n < this.traces.length) this.traces[n].start(a.cell, n);
+      n++;
+      a.hand();
+    }
     this.calm();
   }
   private rest(): void {
     for (const a of this.actors) a.stop();
     for (const l of this.lines) l.stop();
+    for (const c of this.traces) c.stop();
     this.touring = this.alone = -1;
     this.forks.still();
     this.calm();
@@ -365,6 +375,7 @@ export class WinShow {
     else if (this.going) for (let i = 0; i < this.many - (this.again ? 0 : 1); i++) this.lines[i].dim(this.again || (!this.struckAll && t > this.starts[i + 1]));
     for (let i = 0; i < this.lines.length; i++) this.lines[i].step(dt);
     for (let i = 0; i < this.actors.length; i++) this.actors[i].step(dt);
+    for (let i = 0; i < this.traces.length; i++) this.traces[i].step(dt);
     this.forks.step(dt);
     for (let j = 0; j < A.most; j++) {
       const w = this.waves[j];
@@ -388,6 +399,7 @@ export class WinShow {
   private busy(): boolean {
     for (let i = 0; i < this.actors.length; i++) if (this.actors[i].on) return true;
     for (let i = 0; i < this.lines.length; i++) if (this.lines[i].visible) return true;
+    for (let i = 0; i < this.traces.length; i++) if (this.traces[i].visible) return true;
     return false;
   }
   private end(): void {

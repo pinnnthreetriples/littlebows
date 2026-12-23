@@ -11,6 +11,7 @@ type Stops = readonly (readonly [number, string])[];
 /** how big the field's pictures stand at scale 1, units */
 export const fieldSize = {
   rl_dr_v: [292, 400], rl_dr_i: [292, 400], rl_dr_r: [292, 400], rl_paper_v: [292, 32], rl_paper_i: [292, 32], rl_row_v: [292, 43], rl_row_i: [292, 43], rl_crest: [175, 103],
+  rl_lit_seven: [315, 331], rl_lit_bird: [568, 594], rl_lit_gram: [307, 347], rl_lit_fan: [329, 324], rl_lit_horse: [319, 379], rl_lit_key: [303, 341], rl_lit_rose: [292, 435], rl_lit_masks: [331, 313],
   rl_sh_bird: [690, 715], rl_sh_seven: [355, 370], rl_sh_fan: [368, 363], rl_sh_gram: [351, 391], rl_sh_horse: [373, 433], rl_sh_key: [346, 384], rl_sh_rose: [362, 507], rl_sh_masks: [370, 352],
   rl_twinkle: [128, 128], rl_haze: [192, 384],
 } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
