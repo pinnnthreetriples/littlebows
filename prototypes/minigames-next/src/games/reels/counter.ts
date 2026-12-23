@@ -11,7 +11,7 @@ import { shock } from "./win/ring";
 const C = reelsLook.arch.counter, K = winLook.counter, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
 /** a sign or a digit of the word, or a picture in its cell */
 export type Glyph = string | "video" | "key";
-/** `old`: what stood in it before and rolls out as the new one rolls in (or folds with the cell); -1: nothing */
+/** `old`: what stood in it before and rolls out as the new one rolls in (also out of a cell that folds); -1: nothing */
 interface Slot { bg: Sprite; open: number; from: number; goal: number; t: number; x: number; glyph: number; drop: number; old: number }
 
 export class Counter extends Container {
@@ -106,14 +106,14 @@ export class Counter extends Container {
     digitAt(this.roll.v, i, this.at);
     s.old = s.open > C.minOpen && s.goal ? (this.said ? s.glyph : this.at.d) : -1;
   }
-  /** a sum in place of a word: its signs roll out of the cells or fold with them, the sum's digits roll in */
+  /** a sum in place of a word: its signs roll out of the cells, the sum's digits roll in */
   private leave(v: number): void {
     if (this.said) {
       for (let i = 0; i < C.most; i++) {
         const s = this.slots[i];
         this.keep(i);
         digitAt(v, i, this.at);
-        s.drop = i < long(v) && s.old !== this.at.d ? 0 : C.dropS;
+        s.drop = i < long(v) && s.old === this.at.d ? C.dropS : 0;
       }
     }
     this.hush();
@@ -127,7 +127,11 @@ export class Counter extends Container {
   /** a gift instead of a sum, a glyph a cell; said over another, only what differs falls in, and at once */
   say(glyphs: readonly Glyph[]): void {
     const over = this.said && !this.icon;
-    for (let i = 0; i < C.most; i++) this.keep(i);
+    for (let i = 0; i < C.most; i++) {
+      this.keep(i);
+      // what folds rolls out too: the rest of the old word is not read together with the new one
+      if (i >= glyphs.length) this.slots[i].drop = 0;
+    }
     this.hush();
     this.roll.set(0);
     this.said = true;
@@ -227,7 +231,7 @@ export class Counter extends Container {
       if (!s.bg.visible) continue;
       s.bg.x = s.x;
       s.bg.scale.x = open;
-      const k = C.digit * open, u = s.goal ? outBack(clamp01(s.drop / C.dropS)) : 0, y = C.dy - (s.goal ? C.roll * (1 - u) : 0);
+      const k = C.digit * open, u = outBack(clamp01(s.drop / C.dropS)), y = C.dy - (s.goal ? C.roll * (1 - u) : 0);
       if (s.old >= 0) D.put(s.old, s.x, C.dy + C.roll * u, k, C.digit, -h, h);
       if (!s.goal && (this.said || s.old >= 0)) continue;
       if (this.said) {
