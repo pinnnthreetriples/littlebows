@@ -3,11 +3,11 @@
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
-import { clamp01, lerp, outBack, outCubic, outQuad } from "../../fx/curves";
+import { clamp01, lerp, outBack, outQuad } from "../../fx/curves";
 import type { Bird } from "./bird";
 import { part, spr } from "./parts";
 
-const W = reelsLook.win, L = reelsLook.symbol, R = reelsLook.reel, ROWS = 4, CELLS = ROWS + 2;
+const L = reelsLook.symbol, R = reelsLook.reel, ROWS = 4, CELLS = ROWS + 2;
 /** the drum seen from the front: its radius in cells, so that four rows fill the window as they would lying flat */
 const TURN = R.drum.turn, RADIUS = ROWS / 2 / Math.sin((ROWS / 2) * TURN), FRONT = Math.cos(TURN / 2);
 /** `v`: cells from the middle of the window along the strip; how far from the middle it is seen, cells */
@@ -19,11 +19,8 @@ const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): Art
 export class Cell extends Container {
   readonly shade: Sprite = spr("rl_shade", L.shadeX);
   readonly pic: Sprite = spr("rl_s_bird");
-  /** the prize on the symbol's back */
-  readonly prize: Sprite = spr("rl_star");
   /** carries the drum's curve; the cell's own scale is for its leaps */
   private readonly round = new Container();
-  private coin = 1;
   id: Sym = "bird";
   bird: Bird | null = null;
   private k = 1;
@@ -31,8 +28,7 @@ export class Cell extends Container {
   private size = 0;
   constructor() {
     super({ label: "cell" });
-    this.prize.visible = false;
-    this.round.addChild(this.shade, this.pic, this.prize);
+    this.round.addChild(this.shade, this.pic);
     this.addChild(this.round);
   }
   show(id: Sym, blur: boolean, size: number): void {
@@ -63,7 +59,7 @@ export class Cell extends Container {
   }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {
-    this.pic.tint = this.prize.tint = tint;
+    this.pic.tint = tint;
     if (this.bird) this.bird.tint = tint;
   }
   /** `v`: cells from the middle of the window; the farther from it, the more the drum turns the symbol away */
@@ -71,25 +67,16 @@ export class Cell extends Container {
     const c = Math.cos(Math.min(R.drum.edge, Math.abs(v) * TURN)) / FRONT;
     this.round.scale.set(lerp(1, c, R.drum.narrow), c);
   }
-  /** the picture it will turn over to */
-  back(art: ArtName): void {
-    this.prize.texture = part(art);
-    this.coin = (Math.min(L.w, this.size * L.h) * W.flip.k) / Math.max(this.prize.texture.width, this.prize.texture.height);
+  /** how big its picture stands; how the drum has turned it away: what leaps out of it begins so */
+  get fit(): number {
+    return this.k;
   }
-  /** `t` s since the light came to it: it turns over and over about its upright axis and stops on the prize */
-  flip(t: number): void {
-    const P = W.flip, u = clamp01(t / P.s), a = outCubic(u) * P.turns * Math.PI, c = Math.cos(a), front = c > 0, hop = Math.sin(u * Math.PI), rest = Math.max(0, t - P.s);
-    const live = Math.min(1, rest / P.s), k = 1 + P.grow * hop + P.beat * live * Math.sin(rest * P.w), wide = Math.max(P.edge, Math.abs(c));
-    this.pic.visible = front;
-    this.prize.visible = !front;
-    this.pic.scale.set(this.k * k * wide, this.k * k);
-    this.prize.scale.set(this.coin * k * wide, this.coin * k);
-    this.pic.y = this.prize.y = -P.up * hop;
-    this.prize.rotation = P.sway * live * Math.sin((rest * P.w) / 2);
+  get curve(): { x: number; y: number } {
+    return this.round.scale;
   }
   /** nothing stands on the paper here */
   hide(): void {
-    this.pic.visible = this.shade.visible = this.prize.visible = false;
+    this.pic.visible = this.shade.visible = false;
   }
   /** as it stood before the win */
   calm(pool: Bird[]): void {
@@ -101,11 +88,12 @@ export class Cell extends Container {
       this.bird = null;
     }
     this.pic.visible = this.shade.visible = true;
-    this.prize.visible = false;
     this.pic.position.set(0);
     this.pic.rotation = 0;
     if (!this.blur) this.pic.scale.set(this.k);
     this.scale.set(ONE.x);
+    this.pivot.set(0);
+    this.rotation = 0;
     this.alpha = 1;
   }
 }

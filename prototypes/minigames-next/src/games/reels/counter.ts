@@ -2,11 +2,13 @@
 // a sum it can say a gift («−20%», a video, a key).
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
-import { bell, clamp01, lerp, outBack, outQuad } from "../../fx/curves";
+import { winLook } from "../../design/parts/reelsWin";
+import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad } from "../../fx/curves";
 import { Digits, digitAt, long, Roll } from "./digits";
-import { spr } from "./parts";
+import { middle, spr } from "./parts";
+import { shock } from "./win/ring";
 
-const C = reelsLook.arch.counter, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
+const C = reelsLook.arch.counter, K = winLook.counter, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
 /** a sign or a digit of the word, or a picture in its cell */
 export type Glyph = string | "video" | "key";
 interface Slot { bg: Sprite; open: number; from: number; goal: number; t: number; x: number; glyph: number; drop: number }
@@ -23,6 +25,18 @@ export class Counter extends Container {
   private said = false;
   private dirty = true;
   private hit: number = C.punch.s;
+  private top: number = C.punch.k;
+  /** the light on it, for the layer over the arch: it is warmer and warmer as it counts; the blow at its end */
+  readonly light = new Container({ label: "counterLight" });
+  private readonly glow = spr("rl_glow", C.x, C.y);
+  private readonly burst = spr("rl_vd_burst", C.x, C.y);
+  private readonly hoop = middle(shock(), C.x, C.y);
+  /** how warm it is, 0..1, and how warm it is to be; s since a star's knock, since the last blow */
+  private warm = 0;
+  private heat = 0;
+  private knock: number = K.knock.s;
+  private last = Infinity;
+  private force = 1;
   private readonly at = { d: 0, f: 0, whole: 0 };
   /** a new cell opens at the row's left end: x of that end */
   onOpen: ((x: number) => void) | null = null;
@@ -40,6 +54,14 @@ export class Counter extends Container {
     this.addChild(this.digits, this.icons.video, this.icons.key);
     this.icons.video.visible = this.icons.key.visible = false;
     this.count = 1;
+    this.glow.tint = K.heat.color;
+    this.hoop.tint = this.burst.tint = winLook.colors.warm;
+    for (const s of [this.glow, this.burst, this.hoop]) {
+      s.blendMode = "add";
+      s.visible = false;
+      this.light.addChild(s);
+    }
+    this.light.eventMode = "none";
     this.place();
   }
   get value(): number {
@@ -102,12 +124,46 @@ export class Counter extends Container {
   /** something has flown into it: it leaps */
   punch(): void {
     this.hit = 0;
+    this.top = C.punch.k;
+  }
+  /** a star has fallen into it while it counts */
+  tap(): void {
+    this.knock = 0;
+  }
+  /** the sum stands: the last blow, `k`: how strong */
+  finish(k: number): void {
+    this.hit = 0;
+    this.top = lerp(1, K.last.punch, k);
+    this.last = 0;
+    this.force = k;
+  }
+  /** the light on it: what is left of the heat, the blow */
+  private shine(dt: number): void {
+    const { glow, burst, hoop } = this, L = K.last, H = K.heat;
+    this.heat = this.roll.moving && this.roll.goal > 0 ? lerp(H.low, 1, this.roll.share) : 0;
+    this.warm = approach(this.warm, this.heat, 1 / (this.heat ? H.inS : H.outS), dt);
+    this.last += dt;
+    const blow = 1 - clamp01(this.last / L.burst.s), knock = bell(this.knock / K.knock.s), hot = Math.max(this.warm * (1 + knock / 4), blow * this.force);
+    glow.visible = hot > 0.01; // not-look: under this it is not seen
+    glow.alpha = H.a * Math.min(1, hot);
+    glow.scale.set(H.kx, H.ky * (1 + knock / 4));
+    const u = clamp01(this.last / L.burst.s), v = clamp01(this.last / L.hoop.s);
+    burst.visible = u < 1;
+    burst.scale.set(L.burst.k * this.force * outCubic(4 * u) * (1 + u / 4));
+    burst.alpha = blow ** 2;
+    burst.rotation = L.burst.turn * u;
+    hoop.visible = v < 1;
+    hoop.scale.set(lerp(L.hoop.from, L.hoop.to * this.force, outCubic(v)));
+    hoop.alpha = (1 - v) ** 2;
+    this.digits.tint = mixTint(winLook.colors.white, H.tint, Math.min(1, this.warm));
   }
   step(dt: number): void {
-    if (this.hit < C.punch.s) {
+    if (this.hit < C.punch.s || this.knock < K.knock.s) {
       this.hit += dt;
-      this.scale.set(lerp(1, C.punch.k, bell(Math.sqrt(clamp01(this.hit / C.punch.s))) ** 2));
+      this.knock += dt;
+      this.scale.set(lerp(1, this.top, bell(Math.sqrt(clamp01(this.hit / C.punch.s))) ** 2) * (1 + K.knock.k * bell(this.knock / K.knock.s)));
     }
+    this.shine(dt);
     if (this.roll.moving) {
       this.roll.step(dt);
       this.turn += dt * C.spin;

@@ -3,8 +3,9 @@
 import { Container, Rectangle, type Sprite, type Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
+import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { mixTint, smooth } from "../../fx/curves";
+import { bell, mixTint, smooth } from "../../fx/curves";
 import type { Acts } from "./acts";
 import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, round, spr } from "./parts";
@@ -142,6 +143,10 @@ export class Desk extends Container {
       r.step(dt);
       this.dirty = true;
     }
+    if (this.leapT < winLook.wallet.leapS) {
+      this.leapT += dt;
+      this.dirty = true;
+    }
     if (!this.dirty) return;
     this.dirty = false;
     this.digits.begin();
@@ -149,14 +154,21 @@ export class Desk extends Container {
     this.digits.end();
   }
   private drum(name: NumName): void {
-    const N = D.drums[name], v = this.rolls[name].v, len = Math.min(N.n, long(v)), k = Math.min(1, N.fit / len), step = N.step * k, roll = D.roll * k, o = this.at;
+    const N = D.drums[name], v = this.rolls[name].v, len = Math.min(N.n, long(v)), k = Math.min(1, N.fit / len), step = N.step * k, roll = D.roll * k, o = this.at, big = name === "stars" ? 1 + winLook.wallet.leap * bell(this.leapT / winLook.wallet.leapS) : 1;
     const x0 = N.left + len * step - step / 2, size = N.digit * k;
     for (let i = 0; i < len; i++) {
       digitAt(v, i, o);
-      this.digits.put(o.d, x0 - i * step, N.y - o.f * roll, size, size, N.from, N.to);
-      if (o.f > 0) this.digits.put((o.d + 1) % NINE, x0 - i * step, N.y + (1 - o.f) * roll, size, size, N.from, N.to);
+      this.digits.put(o.d, x0 - i * step, N.y - o.f * roll, size * big, size * big, N.from, N.to);
+      if (o.f > 0) this.digits.put((o.d + 1) % NINE, x0 - i * step, N.y + (1 - o.f) * roll, size * big, size * big, N.from, N.to);
     }
   }
+
+  /** the wallet's number leaps: a won star has come */
+  leap(): void {
+    this.leapT = 0;
+    this.dirty = true;
+  }
+  private leapT: number = winLook.wallet.leapS;
 
   // ---- its answers ----
   hop(o: Container, base = 1): void {

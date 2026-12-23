@@ -96,20 +96,6 @@ export function whiteLight(): Texture {
   });
 }
 
-/** the gold frame that snaps on round a winning place */
-export function winFrame(): Texture {
-  const W = R.win.frame, w = W.w + 2 * W.pad, h = W.h + 2 * W.pad;
-  return bake("rl:winFrame", w, h, (c) => {
-    for (const [line, color] of W.lines) {
-      c.beginPath();
-      c.roundRect(W.pad, W.pad, W.w, W.h, W.r);
-      c.lineWidth = line;
-      c.strokeStyle = color;
-      c.stroke();
-    }
-  });
-}
-
 /** A gold pill with coloured glass, its middle at the sprite's. */
 export function pill(w: number, h: number, tone: Tone): Sprite {
   const P = R.pill, p = P.pad;

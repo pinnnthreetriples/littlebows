@@ -1,0 +1,298 @@
+// A win on the lines: the reels go down into the dark, a beam of light leaps from one winning symbol to the next, each leaps out to the player
+// under its strike, a blow of all of them together, and they live on while the sum counts. Here is the order of it, what a blow does round
+// itself (lights, lightning, a wave through the neighbours, the lamps, the eye) and the layers it is drawn in: the light under the winners,
+// the winners, the light over them. Built once with the reels.
+import { Container, type Sprite, Texture } from "pixi.js";
+import { haptic } from "../../../core/telegram";
+import { reelsLook } from "../../../design/parts/reels";
+import { winLook } from "../../../design/parts/reelsWin";
+import { clamp01, hump, lerp } from "../../../fx/curves";
+import { type Emitter, fly, scaled } from "../../../fx/particles";
+import type { ReelsLine } from "../../../services/reels";
+import { WinLine } from "../line";
+import { middle } from "../parts";
+import type { Cell, Reel } from "../reel";
+import { Actor } from "./actor";
+import { Forks } from "./forks";
+
+const V = winLook, R = reelsLook, B = V.beat, D = V.dusk, A = V.wave, S = V.streaks, W = R.stage.w, EXACT = { exact: true };
+export type Prize = "stars" | "video" | "sale";
+const between = (a: number, b: number): number => a + Math.random() * (b - a);
+
+export interface WinHost {
+  sparks: Emitter; coins: Emitter; reels: readonly Reel[];
+  /** the field on which it all stands: the light over the winners moves with it */
+  field: Container;
+  shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void; lamps: (k: number) => void;
+}
+
+export class WinShow {
+  /** the dark over all, the dark of the winning places */
+  readonly dark = new Container({ label: "winDark" });
+  private readonly veil: Sprite = middle(Texture.WHITE);
+  readonly under = new Container({ label: "winLightUnder" });
+  readonly mid = new Container({ label: "winners" });
+  readonly over = new Container({ label: "winLightOver" });
+  readonly lines: WinLine[];
+  private readonly actors: Actor[];
+  private readonly forks = new Forks();
+  private readonly cells: readonly Cell[];
+  private readonly free: Cell[] = [];
+  private live = 0;
+  private on = false;
+  private t = 0;
+  /** when all of them are struck together; the lines of the win, when each of them begins */
+  private all = 0;
+  private many = 0;
+  private readonly starts: number[] = [];
+  private power = 1;
+  private struckAll = false;
+  private going = false;
+  private readonly heart = { x: 0, y: 0 };
+  /** the waves that run through the neighbours */
+  private readonly waves = Array.from({ length: A.most }, () => ({ x: 0, y: 0, k: 0, t: Infinity }));
+  private wave = 0;
+  private waving = false;
+  private near = false;
+  constructor(private readonly h: WinHost) {
+    this.cells = h.reels.flatMap((r) => r.cells);
+    this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
+    const host = { struck: (a: Actor): void => this.struck(a), beat: (a: Actor): void => this.beat(a), born: (a: Actor): void => this.born(a) };
+    this.actors = Array.from({ length: R.win.lines * R.cols.length }, () => new Actor(host));
+    this.veil.tint = D.veil;
+    this.veil.alpha = 0;
+    this.dark.addChild(this.veil, ...this.actors.map((a) => a.ring.back));
+    this.under.addChild(...this.actors.map((a) => a.under), ...this.lines, this.forks);
+    this.mid.addChild(...this.actors.map((a) => a.ring.face), ...this.actors.map((a) => a.shadow), ...this.actors.map((a) => a.body));
+    this.over.addChild(...this.actors.map((a) => a.over), ...this.lines.map((l) => l.head));
+    for (const c of [this.dark, this.under, this.mid, this.over]) {
+      c.eventMode = "none";
+      c.visible = false;
+    }
+  }
+  place(top: number, bottom: number): void {
+    this.veil.position.set(W / 2, (top + bottom) / 2);
+    this.veil.setSize(W * 1.2, bottom - top + 2 * R.paper.above); // not-look: wider than the eye may come near
+  }
+  /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
+  begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number): number {
+    const P = V.power, some = lines.slice(0, R.win.lines), small = prize === "stars" ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) : P.prize;
+    this.rest();
+    this.power = lerp(P.least, 1, small);
+    const pace = lerp(B.small, 1, small);
+    this.many = some.length;
+    this.starts.length = this.live = 0;
+    const hits = new Map<Cell, number>();
+    let at = 0, last = 0;
+    some.forEach((l, i) => {
+      const k = pace * (i ? B.nextK : 1), beats = B.hits.map((s) => s * k), ys = this.h.reels.map((r, c) => r.row(l.path[c]).y);
+      this.starts.push(at);
+      this.lines[i].lay(R.cols, ys, l.n, beats, at);
+      for (let c = 0; c < l.n; c++) {
+        const cell = this.h.reels[c].row(l.path[c]);
+        if (!hits.has(cell)) hits.set(cell, at + beats[c]);
+      }
+      last = at + beats[l.n - 1];
+      at = last + B.next;
+    });
+    this.all = last + B.all * pace;
+    let x = 0, y = 0;
+    for (const [cell, s] of hits) {
+      const a = this.actors[this.live], order = this.live++;
+      x += cell.x / hits.size;
+      y += cell.y / hits.size;
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size });
+    }
+    this.heart.x = x;
+    this.heart.y = y;
+    this.free.length = 0;
+    for (const c of this.cells) if (!hits.has(c)) this.free.push(c);
+    this.t = 0;
+    this.on = this.going = true;
+    this.struckAll = false;
+    this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
+    return this.all + B.count * pace;
+  }
+  get winners(): number {
+    return this.live;
+  }
+  /** a star leaves the winner `i`: where from */
+  give(i: number): Actor {
+    const a = this.actors[i % Math.max(1, this.live)];
+    a.give();
+    return a;
+  }
+  get strength(): number {
+    return this.power;
+  }
+  /** the winners go back into their places, the light goes out */
+  leave(): void {
+    if (!this.on) return;
+    this.going = false;
+    for (const l of this.lines) l.fade();
+    for (const a of this.actors) if (a.on) a.leave();
+    this.calm();
+  }
+  /** at once: what they have become is somebody else's now */
+  hand(): void {
+    this.going = false;
+    for (const l of this.lines) l.fade();
+    for (const a of this.actors) a.stop();
+    this.calm();
+  }
+  private rest(): void {
+    for (const a of this.actors) a.stop();
+    for (const l of this.lines) l.stop();
+    this.forks.still();
+    this.calm();
+  }
+  private calm(): void {
+    for (const w of this.waves) w.t = Infinity;
+    this.sway();
+    if (this.near) this.h.camera(0, 0, 0);
+    this.near = false;
+  }
+
+  // ---- what a strike does ----
+  private struck(a: Actor): void {
+    const { h, power } = this, { x, y } = a.cell!;
+    haptic("tick");
+    fly(h.sparks, V.streak, x, y, S.hit * power);
+    this.forks.strike(x, y, lerp(0.7, 1, power)); // not-look: the smallest win's share
+    this.ripple(x, y, A.push * power);
+    h.lamps(V.lamps.hit * power);
+  }
+  private blow(): void {
+    const { h, power } = this;
+    haptic("big");
+    this.struckAll = true;
+    for (let i = 0; i < this.live; i++) {
+      const a = this.actors[i];
+      if (!a.cell) continue;
+      fly(h.sparks, V.streak, a.x, a.y, S.all * power);
+      this.coins(a.x, a.y, V.pour.coins * power);
+    }
+    for (let i = 0; i < this.many; i++) {
+      this.lines[i].dim(false);
+      this.lines[i].swell();
+    }
+    this.ripple(this.heart.x, this.heart.y, A.all * power);
+    h.lamps(V.lamps.all * power);
+  }
+  coins(x: number, y: number, n: number): void {
+    const C = V.coin;
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const a = -Math.PI / 2 + between(-C.spread, C.spread), v = between(C.v, C.vMax);
+      this.h.coins.add({ art: "fx_coin", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
+    }
+  }
+  /** it has turned over into what was won */
+  private born(a: Actor): void {
+    haptic("tick");
+    fly(this.h.sparks, V.streak, a.x, a.y, V.prize.streaks);
+    this.glint(a.x, a.y);
+  }
+  private glint(x: number, y: number): void {
+    const Q = V.glint;
+    this.h.sparks.add({ art: "fx_glint", x, y, vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow, life: Q.life, fade: Q.fade, vr: Q.turn });
+  }
+  /** the blow of a symbol's own act */
+  private beat(a: Actor): void {
+    const { h } = this, X = V.acts, k = a.body.scale.x, at = (p: readonly number[], n = 0): void => {
+      const x = a.x + p[0] * k, y = a.y + p[1] * k;
+      if (n) fly(h.sparks, V.streak, x, y, n);
+      else this.glint(x, y);
+    };
+    if (a.id === "seven") {
+      at([0, X.seven.foot], S.beat);
+      for (let i = 0; i < 3; i++) at(X.seven.gems[Math.floor(Math.random() * X.seven.gems.length)]);
+    } else if (a.id === "gram") at(X.gram.horn, a.pose.lead ? S.beat : 1);
+    else if (a.id === "key") at(X.key.star, S.beat);
+    else if (a.id === "horse") at(X.horse.hoof, 2);
+    else if (a.id === "fan") at([X.fan.pivot[0], X.fan.pivot[1]]);
+    else if (a.id === "masks") at(X.masks.merry);
+    else if (a.id === "rose") this.petals(a.x + X.rose.mid[0] * k, a.y + X.rose.mid[1] * k);
+    else this.notes(a.x + X.bird.mouth[0] * k * 2, a.y + X.bird.mouth[1] * k * 2);
+  }
+  private petals(x: number, y: number): void {
+    const P = V.petal;
+    for (let i = 0; i < V.acts.rose.petals; i++)
+      this.h.coins.add({ art: "rl_w_petal", x: x + between(-P.size, P.size), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: P.tints[i % P.tints.length] });
+  }
+  private notes(x: number, y: number): void {
+    const Q = V.notes;
+    for (let i = 0; i < Q.n; i++)
+      this.h.coins.add({ art: "rl_star", x, y, vx: Q.vx * between(0.5, 1), vy: Q.vy * between(0.6, 1), g: Q.g, size: between(Q.size, Q.sizeMax), life: Q.life, fade: V.coin.fade, delay: i / 10 }); // not-look: they differ
+    fly(this.h.sparks, V.streak, x, y, 2, EXACT);
+  }
+
+  // ---- the wave through the neighbours ----
+  private ripple(x: number, y: number, k: number): void {
+    const w = this.waves[this.wave++ % A.most];
+    w.x = x;
+    w.y = y;
+    w.k = k;
+    w.t = 0;
+    this.waving = true;
+  }
+  private sway(): void {
+    if (!this.waving) return;
+    this.waving = false;
+    for (let i = 0; i < this.free.length; i++) {
+      const c = this.free[i];
+      let px = 0, py = 0, turn = 0;
+      for (let j = 0; j < A.most; j++) {
+        const w = this.waves[j];
+        if (w.t === Infinity) continue;
+        const dx = c.x - w.x, dy = c.y - w.y, r = Math.hypot(dx, dy) || 1, t = w.t - r / A.speed;
+        if (t < 0) continue;
+        const v = w.k * Math.exp(-t * A.damp) * Math.sin(t * A.hz) * Math.max(0, 1 - r / A.reach);
+        px -= (dx / r) * v;
+        py -= (dy / r) * v;
+        turn += (dx / r) * v * A.turn;
+      }
+      c.pivot.set(px, py);
+      c.rotation = turn;
+    }
+    for (let j = 0; j < A.most; j++) if (this.waves[j].t < Infinity) this.waving = true;
+  }
+
+  // ---- every frame ----
+  step(dt: number): void {
+    if (!this.on) return;
+    this.t += dt;
+    const { t, h, over } = this;
+    if (this.going && t >= this.all && !this.struckAll) this.blow();
+    if (this.going) for (let i = 0; i < this.many - 1; i++) this.lines[i].dim(!this.struckAll && t > this.starts[i + 1]);
+    for (let i = 0; i < this.lines.length; i++) this.lines[i].step(dt);
+    for (let i = 0; i < this.actors.length; i++) this.actors[i].step(dt);
+    this.forks.step(dt);
+    for (let j = 0; j < A.most; j++) {
+      const w = this.waves[j];
+      w.t += dt;
+      if (w.t > 1) w.t = Infinity;
+    }
+    this.sway();
+    this.veil.alpha = this.going ? Math.min(D.a, this.veil.alpha + (dt * D.a) / D.s) : Math.max(0, this.veil.alpha - (dt * D.a) / D.outS);
+    this.eye();
+    over.position.copyFrom(h.field.position);
+    over.scale.copyFrom(h.field.scale);
+    over.pivot.copyFrom(h.field.pivot);
+    if (!this.going && this.veil.alpha <= 0 && !this.busy()) this.end();
+  }
+  private eye(): void {
+    const C = V.camera, u = (this.t - this.all) / C.s;
+    if (!this.going || u <= 0 || (u >= 1 && !this.near)) return;
+    this.near = u < 1;
+    this.h.camera(C.k * this.power * hump(u), this.heart.x, this.heart.y);
+  }
+  private busy(): boolean {
+    for (let i = 0; i < this.actors.length; i++) if (this.actors[i].on) return true;
+    for (let i = 0; i < this.lines.length; i++) if (this.lines[i].visible) return true;
+    return false;
+  }
+  private end(): void {
+    this.on = false;
+    this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = false;
+  }
+}
