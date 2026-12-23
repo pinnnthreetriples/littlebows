@@ -1,38 +1,8 @@
 // The editor's tab «ЭКРАНЫ» (owner 2026-12-23): every state of every screen a tap away, «Всегда как новичок», the crown that brings the
 // list back. What it promises: a made-up player is on the page alone, so nothing that changes anything reaches the server.
 import { test, expect, type Page } from "@playwright/test";
-import { adminServer } from "./owner";
+import { LONG, list, open, sees, shows, start } from "./ownerList";
 import { HASH, QUERY, backHome, errors, go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, watch } from "./tg";
-
-const LONG = { timeout: 30_000 };
-const shows = async (page: Page, re: RegExp): Promise<boolean> => (await texts(page)).some((t) => re.test(t.text.replace(/\s+/g, " ")));
-const sees = (page: Page, re: RegExp, what = String(re)) => expect.poll(() => shows(page, re), { ...LONG, message: what }).toBe(true);
-/** the crown at the left edge, on a 390×844 screen */
-async function list(page: Page): Promise<void> {
-  await page.mouse.click(14, 253);
-  await sees(page, /^ЭКРАНЫ$/, "the list of screens");
-  await settle(page);
-}
-/** scrolls the list to the button and taps it */
-async function open(page: Page, re: RegExp): Promise<void> {
-  await expect.poll(async () => {
-    const t = (await texts(page)).find((x) => re.test(x.text));
-    if (!t) return false;
-    if (t.y > 60 && t.y + t.h < 780) return true;
-    await page.mouse.move(195, 420);
-    await page.mouse.wheel(0, t.y - 420);
-    await settle(page);
-    return false;
-  }, { ...LONG, message: `the button ${re}` }).toBe(true);
-  await tapText(page, re);
-}
-async function start(page: Page, storage: Record<string, string>, state = stateBody({ admin: true, tries: 7, stars: 30, free: false })): Promise<void> {
-  await page.addInitScript((o) => Object.entries(o).forEach(([k, v]) => localStorage.getItem(k) ?? localStorage.setItem(k, v)), storage);
-  await adminServer(page, state);
-  await page.route("**/api/admin/practice", (r) => json(r, { peeks: [], chest_price: 120, video_stars: 60 }));
-  await openGame(page);
-  await home(page);
-}
 
 test("screens: the days in a row, a purchase and a withdrawal are seen and pressed, and nothing reaches the server", async ({ page }) => {
   test.slow();
@@ -260,6 +230,7 @@ test("screens: a real game still unanswered is waited for: its answer does not c
   await open(page, /^Ничего нет$/);
   await sees(page, /^0 ПОПЫТОК$/, "the made-up player");
   expect(answered, "the answer came before him").toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), "the wait is said").toContain("Жду ответа сервера, это до полминуты…");
   const before = w.api.filter((h) => h.method !== "GET").length;
   await page.waitForTimeout(3000);
   expect(await shows(page, /^0 ПОПЫТОК$/), "he keeps his numbers").toBe(true);

@@ -882,8 +882,8 @@ let fakeSale: Sale | null = null;
 export function saleOf(play: Play | null, prize: Prize): Sale | null {
   if (prize.kind !== "discount" || prize.coupon) return null;
   if (practice || DEMO || !play) {
-    const price = videoStars();
-    fakeSale = { percent: prize.n, price, unit: takeOff(price, prize.n), state: "held", chest: null, bought: 0, taken: [], count: 3, peeks: practice ? practicePeeks(3) : [] };
+    const price = videoStars(), taken = prize.had ?? [];
+    fakeSale = { percent: prize.n, price, unit: takeOff(price, prize.n), state: taken.length ? "rest" : "held", chest: null, bought: taken.length, taken, count: 3, peeks: practice ? practicePeeks(3) : [] };
     return fakeSale;
   }
   fakeSale = null;

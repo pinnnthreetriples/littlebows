@@ -4,15 +4,17 @@
 // the screen's edge (crown.ts) brings the list back. Nothing of it reaches the server.
 import { Container } from "pixi.js";
 import { acquire } from "../../core/assets";
-import { go, jump, ready } from "../../core/nav";
+import { layers } from "../../core/app";
+import { back, go, jump, ready, register } from "../../core/nav";
 import { layout } from "../../core/viewport";
 import { prizeOf, samePrize, type Prize } from "../../design/catalog";
 import { editorLook } from "../../design/parts/editor";
 import { stage, type HomeStage } from "../../scenes/stage";
-import { alwaysNewcomer, getRoom, getSectors, getWallet, inPractice, pretending, setAlwaysNewcomer, setPractice, setPretend, type Pretend } from "../../services/game";
+import { alwaysNewcomer, getRoom, getSectors, getWallet, inPractice, methods, pretending, setAlwaysNewcomer, setPractice, setPretend, type Pretend } from "../../services/game";
 import { reloadNow } from "../../services/reload";
+import { loadSamples, samplesPage, takeSamples } from "../../services/samples";
 import { sapperEnds } from "../../services/sapper";
-import { DECK_VIDEOS, NEXT_WEEK, SALE_PERCENT, SPARE, WEEK, WHO, wonInRoom } from "../../services/shots";
+import { daysLeft, DECK_VIDEOS, NEXT_WEEK, SALE_PERCENT, SPARE, WEEK, WHO, wonInRoom } from "../../services/shots";
 import { peekDown, type DownKind } from "../../ui/dom/down";
 import { notice, noticeError } from "../../ui/notice";
 import { plate } from "../../ui/pixi/frames";
@@ -20,6 +22,7 @@ import { screenHit } from "../../ui/pixi/hit";
 import { label, pressable } from "../../ui/pixi/kit";
 import { openAlmost, openFreeVideo, openNoKey, openOffer, openPrize, openRoomLure, openShop, openStreak, openTelegramOnly, openTopup } from "../sheets";
 import { giftName, giftOn, giftPic } from "../sheets/streakGift";
+import { onCrown, tapCrown } from "./crown";
 import { noteBlock, textButton, tk, type Block, type Control } from "./kit";
 import { Page, type Column, type Host, type Tab } from "./page";
 
@@ -35,11 +38,16 @@ const failed = (e: unknown): void => {
   console.error(e);
   noticeError(e);
 };
+/** Switching the mode waits for a real request still on its way: a long wait is said, not left looking stuck. */
+function waited<T>(p: Promise<T>): Promise<T> {
+  const said = setTimeout(() => notice("wait", tk("editor.slow")), E.slowMs);
+  return p.finally(() => clearTimeout(said));
+}
 /** Puts the player on the screen and goes to the scene; false: there is no game under the editor (an empty wheel stopped it). */
 async function arrive(who: Pretend | null, scene: string): Promise<boolean> {
   // no home was built: the editor stands over an empty game
   if (stage.home) {
-    await setPretend(who);
+    await waited(setPretend(who));
     if (await jump(scene, { staged: true })) return true;
   }
   notice("alert", tk("editor.shNoGame"));
@@ -60,6 +68,39 @@ const sapper = (who: Pretend, end: "win" | "bomb" | null) => async (): Promise<v
   sapperEnds(end);
   await arrive(who, "sapper");
 };
+/** The list of the previews as a page of the game: without the owner's tools (they change the real ones) and the hidden ones. */
+async function previews(): Promise<void> {
+  const [{ samplesScene }] = await Promise.all([import("../samples"), waited(loadSamples())]);
+  takeSamples({ samples: samplesPage().samples.filter((s) => s.visible !== false), admin: false, game: true });
+  const page = samplesScene(), dom = page.dom!;
+  // it lies over the canvas: the crown's taps and the arrow's are taken here
+  dom.addEventListener("click", (e) => {
+    const arrow = (e.target as Element).closest(".dm-back"), sign = onCrown(e.clientX, e.clientY);
+    if (!arrow && !sign) return;
+    e.stopPropagation();
+    if (sign) tapCrown();
+    else back();
+  }, true);
+  register({
+    ...page,
+    async prepare() {
+      await page.prepare?.();
+      // the covers leave the crown its strip of the screen
+      dom.querySelector<HTMLElement>(".sm-list")!.style.paddingInline = `${E.crown.shown + E.gap}px`;
+    },
+    enter() {
+      page.enter();
+      // the head goes with its page, not over the scene that comes after it
+      const head = layers.flight.getChildByLabel("pageHead");
+      if (head) page.root!.addChild(head);
+    },
+    leave() {
+      page.leave();
+      dom.remove();
+    },
+  });
+  await arrive(WHO.tries, page.id);
+}
 const profile = (who: Pretend) => async (): Promise<void> => void (await arrive(who, "profile"));
 const down = (kind: DownKind) => home(null, () => peekDown(kind));
 /** The window's code comes first: late, it would open over the list the owner has gone back to. */
@@ -133,11 +174,15 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
       shot("chests.poor", "editor.shThreePoor", home(WHO.empty, (h) => h.deck(prizeOf({ videos: 1 })))),
       shot("chests.deck", "editor.shDeck", home(WHO.key, (h) => h.deck(prizeOf({ videos: DECK_VIDEOS })))),
       shot("chests.sale", "editor.shSale", home(WHO.rich, (h) => h.deck(prizeOf({ discount: SALE_PERCENT })))),
+      shot("chests.rest", "editor.shSaleRest", home(WHO.rich, (h) => h.deck({ ...prizeOf({ discount: SALE_PERCENT }), had: [1] }))),
       shot("chests.key", "editor.shFirstKey", home(WHO.firstKey, firstKey)),
     ] },
     { title: "editor.shWindows", shots: [
-      shot("win.shop", "editor.shShop", home(WHO.empty, openShop)),
+      shot("win.shop", "editor.shShop", home(WHO.empty, () => openShop())),
+      // with one way to pay the game asks nothing
+      ...(methods().length > 1 ? [shot("win.pay", "editor.shPayWays", home(WHO.empty, () => openShop(true)))] : []),
       shot("win.topup", "editor.shTopup", home(WHO.empty, () => openTopup())),
+      shot("win.own", "editor.shOwnSum", home(WHO.empty, () => openTopup(0, true))),
       shot("win.need", "editor.shNeed", home(WHO.empty, () => openTopup(getWallet().price))),
       shot("win.almost", "editor.shAlmost", home(WHO.empty, () => openAlmost(getWallet().price))),
       shot("win.key", "editor.shNoKey", home(WHO.tries, () => openNoKey())),
@@ -156,7 +201,7 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
     ] },
     { title: "editor.shWithdraw", shots: [
       shot("wd.none", "editor.shWdNone", withdraw(WHO.wdNone)),
-      shot("wd.run", "editor.shWdRun", withdraw(WHO.wdRun)),
+      { id: "wd.run", text: tk("editor.shWdRun", { n: daysLeft() }), open: withdraw(WHO.wdRun) },
       shot("wd.last", "editor.shWdLast", withdraw(WHO.wdLast)),
       shot("wd.festive", "editor.shWdFestive", withdraw(WHO.wdReady, true)),
       shot("wd.ready", "editor.shWdReady", withdraw(WHO.wdReady)),
@@ -173,13 +218,15 @@ function groups(): { title: string; hint?: string; shots: Shot[] }[] {
     ] },
     { title: "editor.shSapper", shots: [
       shot("sapper.any", "editor.shSapperAny", sapper(WHO.tries, null)),
+      shot("sapper.none", "editor.shSapperNone", sapper(WHO.empty, null)),
       shot("sapper.win", "editor.shSapperWin", sapper(WHO.tries, "win")),
       shot("sapper.bomb", "editor.shSapperBomb", sapper(WHO.tries, "bomb")),
     ] },
-    { title: "editor.shProfile", shots: [
+    { title: "editor.shProfile", hint: "editor.hintProfile", shots: [
       shot("profile.full", "editor.shProfileFull", profile(WHO.wdRun)),
       shot("profile.empty", "editor.shProfileEmpty", profile(WHO.newcomer)),
     ] },
+    { title: "editor.shPreviews", hint: "editor.hintPreviews", shots: [shot("previews", "editor.shPreviewsList", previews)] },
     { title: "editor.shDown", hint: "editor.hintDown", shots: [
       shot("down.net", "editor.shDownNet", down("net")),
       shot("down.empty", "editor.shDownEmpty", down("empty")),
@@ -286,21 +333,21 @@ export function buildScreens(width: number, host: Host): Tab {
     if (said) notice("done", tk(said));
     if (!page.root.destroyed) page.render();
   };
+  /** a switch of the mode: the list takes no taps until it is done */
+  const flip = (p: Promise<void>, said: string): void => {
+    last = null;
+    page.busy(true);
+    void waited(p).finally(() => page.busy(false)).then(again(said));
+  };
   function draw(col: Column): void {
     page.group(col, tk("editor.shWho"), (c, rw) => {
       page.toggle(c, rw, {
         id: "practice", title: tk("editor.setPractice"), hint: tk("editor.hintPractice"), value: inPractice(),
-        set: (on) => {
-          if (!on) last = null;
-          void setPractice(on).then(again(on ? "editor.practiceOn" : "editor.practiceOff"));
-        },
+        set: (on) => flip(setPractice(on), on ? "editor.practiceOn" : "editor.practiceOff"),
       });
       page.toggle(c, rw, {
         id: "newbie", title: tk("editor.setNewbie"), hint: tk("editor.hintNewbie"), value: alwaysNewcomer(),
-        set: (on) => {
-          last = null;
-          void setAlwaysNewcomer(on).then(again(on ? "editor.newbieOn" : "editor.newbieOff"));
-        },
+        set: (on) => flip(setAlwaysNewcomer(on), on ? "editor.newbieOn" : "editor.newbieOff"),
       });
       if (last && pretending()) {
         c.space(E.gap);

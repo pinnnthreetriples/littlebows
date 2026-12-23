@@ -1,0 +1,1 @@
+import{Bt as e,On as t,Ss as n,Tt as r,Vt as i}from"./main-BtvswnlT.js";import{i as a}from"./rulesLines-Bseo5nJ0.js";var o=t.starsChip.h;function s(t){let s=new n({label:`help`}),c=i(`cx_base`,o);return c.label=`helpRound`,s.addChild(c,new r({text:`?`,role:`btn`,zoom:o/a.rules.help.sign})),e(s,t,{hit:{x:-o/2,y:-o/2,w:o,h:o}}),s}export{s as n,o as t};

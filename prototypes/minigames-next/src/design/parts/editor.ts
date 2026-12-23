@@ -60,8 +60,11 @@ export const editorLook = {
       day: { perRow: 4, minW: 64, h: 96, pad: space[1], numY: 16, picY: 42, pic: 28, nameY: 74 },
     },
     /** the crown that brings the list back: a capsule `shown` out of the screen's left edge, `at` of the free height from the top;
-     *  a game under way is looked at `tries` times, `stepMs` apart, before it is asked to wait */
-    crown: { w: 64, h: 40, shown: 36, sign: 24, signX: 16, at: 0.3, tries: 40, stepMs: 120 },
+     *  a game under way is looked at `tries` times, `stepMs` apart, before it is asked to wait; the way into another scene (the first
+     *  key's is a scene of its own) is waited out, `most` looks at most */
+    crown: { w: 64, h: 40, shown: 36, sign: 24, signX: 16, at: 0.3, tries: 40, most: 250, stepMs: 120 },
+    /** a switch or a state that waits for the server says so after this long, ms */
+    slowMs: 1000,
     /** a step of a newbie's scenario: its three choices are a strip this wide, before the «?» column */
     step: { w: 192 },
     /** the round up / down buttons and «УБРАТЬ» of a prize (a line `h` tall), «+ ПРИЗ» under the list */
