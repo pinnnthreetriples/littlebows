@@ -31,6 +31,9 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
+  rl_bw_t0: [1040, 319], rl_bw_t1: [1040, 318], rl_bw_t2: [1040, 342], rl_bw_plate: [1060, 565], rl_bw_crown: [330, 309], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
+  rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
+  rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100], rl_bw_n0: [100, 100], rl_bw_n1: [100, 100],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -201,7 +204,7 @@ export const reelsLook = {
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, winS: 1.7, bigS: 3.6, big: 500, hold: 0.7, bigHold: 1.3, sale: 1.4, video: 0.5,
+  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, winS: 1.7, big: 500, hold: 0.7, bigHold: 0.5, sale: 1.4, video: 0.5,
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
     say: 1.25, bigLine: 1.7, offS: 0.2,
     /** how dark the reels behind a won video are */
@@ -214,14 +217,6 @@ export const reelsLook = {
     prize: { stars: "rb_star", video: "ic_video", sale: "ic_discount" } satisfies Record<string, ArtName>,
     /** the gold frame round a winning place */
     frame: { w: 256, h: 360, r: 40, pad: 22, lines: [[20, "rgba(255,170,40,.28)"], [11, "#7a3d08"], [7, "#ffd35e"], [2.5, "#fffbe0"]] as readonly (readonly [number, string])[], k: 1, from: 1.4, s: 0.35, low: 0.65, high: 0.35, w0: 6 },
-  },
-  /** a big win has the screen to itself: a dark veil, rays, a title that slams in at each step of the sum, big digits, salvos from the sides */
-  big: {
-    veil: 0x12041a, veilA: 0.78, inS: 0.25, outS: 0.25, tiers: [0, 500, 1000], title: { y: -250, w: 1040, k: 1.5 }, digit: { y: 10, k: 2.1, most: 6, gap: -6, star: 1.7, starGap: 26 },
-    /** the way to each step of the sum and the breath after it */
-    stepS: 1.05, pauseS: 0.4, slam: { from: 1.9, s: 0.3, over: 2.4, fadeS: 0.08 }, kick: 0.16, kickS: 0.35, beat: 0.02, beatHz: 7,
-    rays: { r: 1150, a: 0.55, turn: 0.35 }, light: { k: 11, tint: 0xff9a2c, a: 0.75 }, flash: { tint: 0xffc860, a: 0.3, s: 0.25 }, shake: { y: 18, s: 0.4 },
-    salvo: { n: 16, side: 60, up: 480, vx: 900, vy: 1750, g: 1900, k: 105, life: 1.7 }, bangs: { n: 22, size: 1.1, v: 620 },
   },
   /** the won stars fly to the wallet */
   flock: { n: 10, s: 0.55, lag: 0.045, k: 0.95, end: 0.55, spread: 150, bow: 260, turn: 5, sparks: { n: 2, size: 0.5, v: 130 } },

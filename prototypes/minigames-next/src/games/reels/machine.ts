@@ -369,12 +369,16 @@ export class Machine {
     }
     if (big) {
       const sum = stage.big.show(show.stars);
-      this.skip = () => stage.big.hurry();
+      this.skip = () => {
+        // it stood already: the emerald asked for the next spin
+        if (stage.big.hurry()) this.again = true;
+      };
       await sum;
+      this.skip = null;
       this.pay(show.stars, stage.big.at);
       cheer();
-      await this.hold(F.bigHold);
       await stage.big.away();
+      await this.hold(F.bigHold);
     } else {
       this.skip = () => stage.counter.hurry();
       await stage.counter.to(show.stars, F.winS, outQuad);

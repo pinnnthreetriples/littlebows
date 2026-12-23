@@ -6,7 +6,7 @@ import { haptic } from "../../core/telegram";
 import { reelsLook, type Sym } from "../../design/parts/reels";
 import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
-import { Big } from "./big";
+import { Big } from "./big/show";
 import { Bird } from "./bird";
 import { Catch } from "./catch";
 import { Counter } from "./counter";
@@ -236,13 +236,14 @@ export class Stage {
     this.beam.tint = R.wind.tense.beam.tint;
     this.beam.blendMode = "add";
     this.beam.alpha = 0;
-    lights.addChild(this.sale.crownLights, this.beam, this.sparks);
+    lights.addChild(this.sale.crownLights, this.beam);
     this.flock = new Flock(this.sparks);
-    this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
+    this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), marks: [...this.shines, ...this.frames], camera: (k, x, y) => this.nearer(k, x, y) });
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, lights, this.flock);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, this.big.near, lights, this.flock);
+    lights.addChild(this.big.over, this.sparks);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
   }

@@ -85,7 +85,7 @@ class Reels implements Scene {
   /** Everything the theatre can show is drawn once where nobody sees it: its pictures and letters are on the graphics card. */
   private async warm(): Promise<void> {
     const { sale, film, wind, big, gears } = this.machine.stage, stand = new Container();
-    for (const c of [sale.root, sale.curtain, sale.crown, film, wind.words, big, gears.veil, gears.root]) {
+    for (const c of [sale.root, sale.curtain, sale.crown, film, wind.words, big, big.over, big.near, gears.veil, gears.root]) {
       const p = c.parent!, at = p.getChildIndex(c);
       const hid: Container[] = [];
       const show = (n: Container): void => {
