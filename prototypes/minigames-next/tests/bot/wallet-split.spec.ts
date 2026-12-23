@@ -7,7 +7,7 @@ import { backHome, go, home, installTelegram, json, mockServer, openGame, playBo
 
 const PRICE = 25;
 const shown = async (page: Page) => (await texts(page)).filter((t) => !t.off).map((t) => t.text.replace(/\s+/g, " "));
-const has = (page: Page, re: RegExp) => expect.poll(async () => (await shown(page)).some((t) => re.test(t)), { timeout: 20_000, message: `a text ${re} on the stage` }).toBe(true);
+const has = (page: Page, re: RegExp, timeout = 20_000) => expect.poll(async () => (await shown(page)).some((t) => re.test(t)), { timeout, message: `a text ${re} on the stage` }).toBe(true);
 
 /** The profile's card of the stars: the sum, the line of the stars only to play with (none: no line), the chip «К выводу». */
 async function split(page: Page, play: number, out: number): Promise<void> {
@@ -42,7 +42,7 @@ for (const [name, before, after] of [
     await settle(page);
     await spinOnce(page, () => w.count("/api/play") > 0);
     expect(w.of("/api/play")[0].body).toMatchObject({ pay: "stars", price: PRICE });
-    await has(page, /^НЕ ПОВЕЗЛО$/);
+    await has(page, /^НЕ ПОВЕЗЛО$/, 60_000); // the whole turn of the wheel: about 20 s where the drawing is slow (CI)
     await backHome(page);
     await go(page, "profile");
     await split(page, after.play, after.out);
