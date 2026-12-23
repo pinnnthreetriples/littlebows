@@ -45,6 +45,11 @@ async def all_ids(uow: Uow, config: Settings) -> list[int]:
     return [*config.admin_ids, *extra]
 
 
+async def own(uow: Uow, config: Settings) -> frozenset[int]:
+    """Whom the owner's numbers leave out: the admins only check the shop (repos/span.py)."""
+    return frozenset(await all_ids(uow, config))
+
+
 def is_main(config: Settings, user_id: int) -> bool:
     return user_id == config.main_admin_id
 

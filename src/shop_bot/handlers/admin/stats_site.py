@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from shop_bot.handlers.admin.common import adm, panel, section
-from shop_bot.handlers.admin.stats import DAYS_BACK, PERIODS, money, span_of
+from shop_bot.handlers.admin.stats import DAYS_BACK, PERIODS, counted, money
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -61,7 +61,7 @@ def site_rows(period: str) -> Rows:
 
 async def site_funnel(ctx: Ctx, period: str, now: datetime) -> SiteFunnel:
     tz, site = ctx.config.tz, ctx.uow.site
-    span = span_of(period, now, tz)
+    span = await counted(ctx, period, now)
     first_day = now.astimezone(tz).date() - timedelta(days=DAYS_BACK[period])
     buyers, paid = await site.buyers(span)
     return SiteFunnel(

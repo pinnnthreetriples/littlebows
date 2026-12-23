@@ -25,7 +25,7 @@ from shop_bot.middlewares.context import ContextMiddleware
 from shop_bot.middlewares.pings import PingCleanup
 from shop_bot.redact import RedactTokens, mask
 from shop_bot.repos.uow import Uow
-from shop_bot.services import bot_api
+from shop_bot.services import admins, bot_api
 from shop_bot.services.commands import refresh_menus
 from shop_bot.services.jobs import run_forever
 from shop_bot.services.live_screen import SLOTS
@@ -183,6 +183,7 @@ async def open_database(config: Settings, clock: Clock):
     sessionmaker = make_sessionmaker(engine)
     async with sessionmaker() as session:
         await seed(session)
+        await admins.own(Uow(session), config)  # remembered: analytics.py asks who the admins are
     clock.lap("seed")
     return engine, sessionmaker
 

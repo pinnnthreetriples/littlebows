@@ -8,6 +8,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
+from shop_bot.repos.span import others
 
 # The plays the limits watch: the day's free try and won (or gifted) tries.
 WATCHED = ("free", "bonus")
@@ -60,13 +61,16 @@ class GameLimitsRepo:
         )
         return int(await self.session.scalar(stmt) or 0)
 
-    async def watched_plays(self, since: datetime, game_id: int) -> tuple[int, int]:
-        """(plays, videos) of the game's free and won plays since `since`: what such a play
-        really gave, the hidden limits included."""
+    async def watched_plays(
+        self, since: datetime, game_id: int, without: frozenset[int] = frozenset()
+    ) -> tuple[int, int]:
+        """(plays, videos) of the game's free and won plays since `since`, those of `without`
+        left out: what such a play really gave, the hidden limits included."""
         stmt = select(func.count(), func.coalesce(func.sum(GamePlay.videos_count), 0)).where(
             GamePlay.game_id == game_id,
             GamePlay.created_at >= since,
             GamePlay.source.in_(WATCHED),
+            *others(GamePlay.user_id, without),
         )
         plays, videos = (await self.session.execute(stmt)).one()
         return int(plays), int(videos)

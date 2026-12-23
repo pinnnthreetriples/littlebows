@@ -59,7 +59,8 @@ class SiteFunnelRepo:
     async def guests(self, span: Span) -> int:
         """«Начать» pressed: guests made in the span, moved to Telegram since or not."""
         stmt = select(func.count()).select_from(WebGuest)
-        return await self._count(stmt.where(*span.bounds(WebGuest.created_at)))
+        now_is = func.coalesce(WebGuest.merged_into, WebGuest.id)
+        return await self._count(stmt.where(*span.bounds(WebGuest.created_at, now_is)))
 
     async def signed_in(self, span: Span) -> int:
         """Telegram users who signed in on the site (a code or the bot's link) in the span. Only
@@ -67,12 +68,12 @@ class SiteFunnelRepo:
         guest = and_(WebAccess.user_id >= GUEST_MIN, WebAccess.user_id < GUEST_MAX)
         stmt = select(func.count()).select_from(WebAccess).where(not_(guest))
         signed = WebAccess.last_login_at.is_not(None)
-        return await self._count(stmt.where(signed, *span.bounds(LOGIN_AT)))
+        return await self._count(stmt.where(signed, *span.bounds(LOGIN_AT, WebAccess.user_id)))
 
     async def players(self, span: Span) -> int:
         """People who played on the site in the span."""
         stmt = select(func.count(distinct(GamePlay.user_id))).where(GamePlay.site.is_(True))
-        return await self._count(stmt.where(*span.bounds(GamePlay.created_at)))
+        return await self._count(stmt.where(*span.bounds(GamePlay.created_at, GamePlay.user_id)))
 
     async def mark_played(self, play_id: int) -> None:
         """The play was made on the site."""
@@ -81,7 +82,7 @@ class SiteFunnelRepo:
     async def to_telegram(self, span: Span) -> int:
         """Telegram accounts that took a guest of the site in the span."""
         stmt = select(func.count(distinct(WebGuest.merged_into))).where(
-            WebGuest.merged_into.is_not(None), *span.bounds(MOVED_AT)
+            WebGuest.merged_into.is_not(None), *span.bounds(MOVED_AT, WebGuest.merged_into)
         )
         return await self._count(stmt)
 
@@ -100,7 +101,7 @@ class SiteFunnelRepo:
                 *kept(),
                 Invoice.method.in_(("stars", *CRYPTO_METHODS)),
                 PAID_AT >= accounts.c.since,
-                *span.bounds(PAID_AT),
+                *span.bounds(PAID_AT, Invoice.user_id),
             )
         )
         people, stars, cents = (await self.session.execute(stmt)).one()
