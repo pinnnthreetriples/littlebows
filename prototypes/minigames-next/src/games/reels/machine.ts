@@ -516,11 +516,11 @@ export class Machine {
   }
   /** nobody spins on: the winners step back into their places, the light comes back, the theatre lives again */
   private afterglow(): void {
-    const { win, spare, tally, wind } = this.stage;
+    const { win, tally, wind } = this.stage;
     wind.watched = false;
     tally.stop();
     win.leave();
-    for (const c of this.won) c.calm(spare);
+    for (const c of this.won) c.calm();
     this.fade(0, F.dawn);
   }
   /** the lines and what stood on them are gone */
@@ -532,7 +532,7 @@ export class Machine {
     this.fade(0, F.offS);
     for (const r of stage.reels)
       for (const c of r.cells) {
-        c.calm(stage.spare);
+        c.calm();
       }
   }
   /** The beam sets off along the lines, what has not won goes into the dark. When (s) the counter may begin. */
@@ -573,7 +573,7 @@ export class Machine {
       counter.say([]);
       // the winners step back into their places: the light takes them with all the others
       win.leave();
-      for (const c of this.won) c.calm(stage.spare);
+      for (const c of this.won) c.calm();
       const sum = stage.big.show(show.stars);
       stage.desk.doze();
       this.skip = () => {
@@ -829,7 +829,6 @@ export class Machine {
     s.tally.step(dt);
     s.big.step(dt);
     s.gears.step(dt);
-    for (const b of s.birds) b.step(dt);
     if (s.film.visible) s.film.step(dt);
     s.sale.step(dt);
     s.sparks.step(ms);

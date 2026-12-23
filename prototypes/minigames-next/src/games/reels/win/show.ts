@@ -4,7 +4,9 @@
 // the winners, the light over them. Built once with the reels.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../../core/telegram";
+import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
+import { actLook } from "../../../design/parts/reelsRigs";
 import { winLook } from "../../../design/parts/reelsWin";
 import { clamp01, hump, lerp } from "../../../fx/curves";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
@@ -16,7 +18,7 @@ import { Actor } from "./actor";
 import { Forks } from "./forks";
 import { Trace } from "./trace";
 
-const V = winLook, R = reelsLook, B = V.beat, D = V.dusk, A = V.wave, S = V.streaks, J = V.jump, W = R.stage.w, EXACT = { exact: true };
+const V = winLook, R = reelsLook, B = V.beat, D = V.dusk, A = V.wave, S = V.streaks, J = V.jump, W = R.stage.w;
 export type Prize = "stars" | "video" | "sale";
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -302,32 +304,39 @@ export class WinShow {
   private beat(a: Actor): void {
     // shown once more it only lives: the stars on their way to the wallet are the news
     if (this.again) return;
-    const { h } = this, X = V.acts, k = a.body.scale.x, at = (p: readonly number[], n = 0): void => {
+    const { h } = this, X = actLook, k = a.body.scale.x, first = a.beats === 1, F = V.flies, at = (p: readonly [number, number], n = 0): void => {
       const x = a.x + p[0] * k, y = a.y + p[1] * k;
       if (n) fly(h.sparks, V.streak, x, y, n);
       else this.glint(x, y);
-    };
-    if (a.id === "seven") {
-      at([0, X.seven.foot], S.beat);
-      for (let i = 0; i < 3; i++) at(X.seven.gems[Math.floor(Math.random() * X.seven.gems.length)]);
-    } else if (a.id === "gram") at(X.gram.horn, a.pose.lead ? S.beat : 1);
-    else if (a.id === "key") at(X.key.star, S.beat);
-    else if (a.id === "horse") at(X.horse.hoof, 2);
-    else if (a.id === "fan") at([X.fan.pivot[0], X.fan.pivot[1]]);
-    else if (a.id === "masks") at(X.masks.merry);
-    else if (a.id === "rose") this.petals(a.x + X.rose.mid[0] * k, a.y + X.rose.mid[1] * k);
-    else this.notes(a.x + X.bird.mouth[0] * k * 2, a.y + X.bird.mouth[1] * k * 2);
+    }; // frame-ok: once a beat
+    const some = (of: readonly (readonly [number, number])[]): void => at(of[Math.floor(Math.random() * of.length)]);
+    switch (a.id) {
+      case "hat":
+        this.coins(a.x + X.hat.mouth[0] * k, a.y + X.hat.mouth[1] * k, first ? F.coins : 1);
+        if (first) at(X.hat.mouth, S.beat);
+        return;
+      case "seven":
+        at([0, X.seven.foot], first ? S.hit : S.beat);
+        for (let i = 0; i < 3; i++) some(X.seven.gems);
+        return;
+      case "cards": return some(F.tips);
+      case "orb":
+        at(X.orb.mid);
+        if (first) for (let i = 0; i < 3; i++) this.forks.strike(a.x + X.orb.mid[0] * k, a.y + X.orb.mid[1] * k, F.fork);
+        return;
+      case "horse": return at(X.horse.hoof, first ? S.hit : 2);
+      case "watch": return some(X.watch.gems);
+      case "heart": return this.bits(a.x, a.y, "rl_w_love", first ? F.hearts : 2, F.pinks);
+      case "jester":
+        some(X.jester.bells);
+        if (first) this.bits(a.x, a.y, "rl_w_bit", F.bits, F.colours);
+    }
   }
-  private petals(x: number, y: number): void {
-    const P = V.petal;
-    for (let i = 0; i < V.acts.rose.petals; i++)
-      this.h.sparks.add({ art: "rl_w_petal", x: x + between(-P.size, P.size), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: P.tints[i % P.tints.length] });
-  }
-  private notes(x: number, y: number): void {
-    const Q = V.notes, low = Math.max(y, V.coin.ceil), most = Math.sqrt(2 * Q.g * (low - V.coin.ceil)); // not-look: under the arch, off its digits
-    for (let i = 0; i < Q.n; i++)
-      this.h.coins.add({ art: "rl_star", x, y: low, vx: Q.vx * between(0.5, 1), vy: Math.max(-most, Q.vy * between(0.6, 1)), g: Q.g, size: between(Q.size, Q.sizeMax), life: Q.life, fade: V.coin.fade, delay: i / 10 }); // not-look: they differ
-    fly(this.h.sparks, V.streak, x, low, 2, EXACT);
+  /** small light things thrown up that turn and sway down: hearts, confetti */
+  private bits(x: number, y: number, art: ArtName, n: number, tints: readonly number[]): void {
+    const P = V.bit;
+    for (let i = 0; i < n; i++)
+      this.h.coins.add({ art, x: x + between(-P.wide, P.wide), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: tints[i % tints.length] });
   }
 
   // ---- the wave through the neighbours ----

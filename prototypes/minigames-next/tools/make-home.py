@@ -782,21 +782,8 @@ def glass(m):
 
 
 def fan():
-    """the great fan in the home's violet, its brilliants as they were, a ruby at the tip of a blade"""
+    """the numbers of the discount's sum (its cards: make-symbols.py)"""
     numbers()
-    m = script("make-fan.py", [
-        ("np.array([214, 132, 30.0])", "np.array([14, 12, 74.0])"),
-        ('st = Image.open(READ / "rl_bw_scroll.png").convert("RGBA").crop((57, 179, 123, 245)).resize((34 * FINE, 34 * FINE), Image.LANCZOS)', 'st = Image.open(READ / "rl_gem.png").convert("RGBA").resize((34 * FINE, 34 * FINE), Image.LANCZOS)'),
-        ("rgb[..., :3] = rgb[..., :3] * (1 - pink) + ramp(rgb[..., 1] / 255, STONE) * pink", "pass"),
-    ], SILK=SILKY, DARK=INK, STONE=[(0, "#4a0014"), (0.3, "#b4002e"), (0.6, "#f01c48"), (0.85, "#ff6a86"), (1, "#ffffff")])
-    m.fan(m.blade())
-    # its palmette is the gold of the rims, not cream
-    a = np.asarray(Image.open(HOME / "rl_sl_blade.png")).astype(float)
-    r, g, b = rgb(a)
-    y, x = grid(a)
-    k = on((r - b * 1.05) / 24) * (y > 92) * (y < 215) * (np.abs(x - a.shape[1] / 2) < 56)
-    put(a, k, ramp(on(lum(a) * 0.98 - 0.22), GOLD))
-    save(a, "rl_sl_blade")
 
 
 def numbers():
@@ -991,39 +978,6 @@ def lights():
     save(a, "rl_sc_wheel")
 
 
-def symbols():
-    """what is teal, red, green or violet in a symbol a little lighter in its middle tones, so that it is clear of the cloth; the same px, the same colour, in the
-    whole symbol, in its parts and in its smear. The horn goes from violet towards the home's magenta"""
-    for name in ("rl_s_bird", "rl_s_bird_b", "rl_tail", "rl_body", "rl_wing", "rl_head", "rl_s_rose", "rl_s_rose_b"):
-        a = was(name, RED)
-        r, g, b = rgb(a)
-        k = on((np.minimum(g, b) - r - 6) / 30) if "rose" not in name else on((r - np.maximum(g, b) * 1.55 - 6) / 30) * on((b - g * 0.8 + 6) / 14)
-        top = np.maximum(np.maximum(r, g), b) / 255
-        a[..., :3] *= (1 + 0.58 * k * np.clip(top * (1 - top), 0, 0.25))[..., None]
-        save(a, name)
-    for name, how in SYMBOLS.items():
-        for twin in (name, name + "_b"):
-            a = was(twin, RED)
-            r, g, b = rgb(a)
-            if how == "green":
-                k, by, add = on((g - np.maximum(r, b) * 1.15 - 6) / 24), (1.0, 1.0, 1.0), (10, 34, 16)
-            elif how == "red":
-                k, by, add = on((r - np.maximum(g, b) * 1.55 - 6) / 30) * on((b - g * 0.8 + 6) / 14), (1.0, 1.0, 1.0), (34, 6, 16)
-            else:
-                k, by = on((b - g * 1.2 - 8) / 24) * on((b - r * 0.8) / 20), (1.2, 1.0, 0.98) if how == "magenta" else (1.08, 1.0, 1.0)
-                add = (46, 22, 40)
-            top = np.maximum(np.maximum(r, g), b) / 255
-            mid = np.clip(4 * top * (1 - top), 0, 1)
-            lit = a[..., :3] * (1 + 0.3 * mid[..., None] * np.array(by)) * np.array(by) + mid[..., None] * np.array(add)
-            # in the smear the colours have run into the gold: there it is soft
-            k = 0.62 * k if twin == name else 0.42 * blur(k, 7)
-            a[..., :3] = a[..., :3] * (1 - k[..., None]) + np.clip(lit, 0, 255) * k[..., None]
-            save(a, twin)
-
-
-SYMBOLS = {"rl_s_gram": "magenta", "rl_s_key": "violet", "rl_s_seven": "red", "rl_s_fan": "green"}
-
-
 def tile():
     """the card on the home, reels_sq: the frame, its lamps and its ground as they were; in it the drums as they are now. It is laid of their pictures, so it comes last"""
     n = 2  # drawn so many times bigger
@@ -1059,10 +1013,10 @@ def tile():
         layer.paste(Image.fromarray(np.uint8(q)), at)
         over.alpha_composite(layer)
 
-    for m, up, down in zip(mids, ("rl_s_fan", "rl_s_horse", "rl_s_gram"), ("rl_s_rose", "rl_s_masks", "rl_s_fan")):
+    for m, up, down in zip(mids, ("rl_s_hat", "rl_s_horse", "rl_s_watch"), ("rl_s_orb", "rl_s_heart", "rl_s_cards")):
         lay(up, m, 112, 160, 0.72)
-        lay(down, m, 494 if down != "rl_s_rose" else 502, 160, 0.72)
-        lay("rl_s_seven", m, 304, 156)
+        lay(down, m, 494, 160, 0.72)
+        lay("rl_s_seven", m, 304, 176)
     o = np.asarray(over).astype(float)
     o[..., 3] *= window
     page.alpha_composite(Image.fromarray(np.uint8(o)))
@@ -1084,7 +1038,7 @@ def tile():
     page.convert("RGB").resize((640, 640), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=89)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "desk": desk, "buttons": buttons, "lettering": lettering, "gem": gem, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "words": words, "frames": frames, "film": film, "lights": lights, "rays": rays, "symbols": symbols, "tile": tile}
+PARTS = {"field": field, "arch": arch, "sky": sky, "desk": desk, "buttons": buttons, "lettering": lettering, "gem": gem, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "words": words, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

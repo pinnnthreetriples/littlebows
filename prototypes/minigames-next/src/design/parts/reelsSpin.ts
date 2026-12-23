@@ -90,7 +90,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     fire: { pad: 150, inner: 130, reach: 30, low: 0.4, more: 1.3, near: 0.6, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 0.9, flareS: 0.3, tick: 0.3, tickS: 0.22, winS: 0.32, winK: 0.6, missS: 0.22, pulse: 0.0052, run: 9, bolt: 7 },
     /** the eye is thrown nearer on a spring (w: rad/s; damp: 1 = it never swings over) and hangs there. The point that stays; `lag` s after the blow it goes `k` near, `more` by
      *  the end; every symbol that goes by pushes it, harder and harder. It ends: held at `win` for `winS` s, then let go: past `rest`, back to it, and home by `restS` s.
-     *  `x` times the nearest it comes is cut off the left reel, whose bird has no room to spare: no more than 35 units. Never under 0: the edge of the paper is seen */
+     *  `x` times the nearest it comes is cut off the left reel, whose symbol has no room to spare: no more than 35 units. Never under 0: the edge of the paper is seen */
     camera: { x: 760, y: 0.36, lag: 0.04, k: 0.025, more: 0.008, push: { w: 18, damp: 0.38 }, tick: [0.001, 0.01], tickS: 0.2, win: 0.0435, winS: 0.17, back: { w: 19, damp: 0.42 }, rest: 0.009, restS: 0.7 },
     sparks: { every: 0.06, more: 2.4, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.55, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 1.7, to: 4.6, /** how much of its swell it has at first */ low: 0.5 }, tail: 1.6,

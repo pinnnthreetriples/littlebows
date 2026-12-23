@@ -4,30 +4,27 @@
 import type { ArtName } from "../art";
 import { ease } from "../tokens";
 import { fieldSize } from "./reelsField";
+import { symbolSize } from "./reelsParts";
 import { topSize } from "./reelsTop";
 import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
 
 /** the eight symbols, in the order of nothing in particular */
-export const SYMBOLS = ["bird", "seven", "fan", "gram", "horse", "key", "rose", "masks"] as const;
+export const SYMBOLS = ["hat", "seven", "cards", "orb", "horse", "watch", "heart", "jester"] as const;
 export type Sym = (typeof SYMBOLS)[number];
-/** [time in the call, value]: read by fx/curves.ts `keyed` */
-type Keys = readonly (readonly [number, number])[];
 
 /** How big each picture stands on the stage at scale 1, units. */
 /** of the pieces whose size the scene counts with */
 const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
-  ...counted, ...fieldSize, ...topSize,
+  ...counted, ...symbolSize, ...fieldSize, ...topSize,
   rl_top: [1170, 352], rl_cell: [96, 108], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_base: [2000, 797], rl_gem: [450, 450], rl_ring: [580, 580], rl_arrow: [240, 255], rl_plate: [302, 146], rl_star: [116, 116], rl_ticket: [124, 112], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_btn_minus: [186, 186], rl_btn_plus: [186, 186], rl_btn_fast: [344, 191], rl_btn_auto: [287, 191],
   rl_i_minus: [106, 34], rl_i_plus: [103, 102], rl_i_fast: [89, 125], rl_i_auto: [149, 147], rl_dl: [1000, 130],
-  rl_s_bird: [520, 546], rl_s_seven: [267, 283], rl_s_fan: [281, 276], rl_s_gram: [259, 299], rl_s_horse: [271, 331], rl_s_key: [255, 293], rl_s_rose: [244, 387], rl_s_masks: [283, 265],
-  rl_s_bird_b: [255, 378], rl_s_seven_b: [267, 393], rl_s_fan_b: [281, 386], rl_s_gram_b: [259, 409], rl_s_horse_b: [271, 441], rl_s_key_b: [255, 403], rl_s_rose_b: [244, 497], rl_s_masks_b: [283, 375],
-  rl_tail: [205, 241], rl_leg_b: [144, 184], rl_leg_f: [155, 197], rl_wkey: [167, 199], rl_body: [365, 395], rl_gear_g: [83, 83], rl_gear_c: [52, 52], rl_wing: [232, 195],
-  rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521], rl_w_horse: [271, 331], rl_w_pole: [61, 331], rl_w_masks: [283, 265], rl_w_merry: [156, 184], rl_w_petal: [44, 52],
-  rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
+  rl_gear_g: [83, 83], rl_gear_c: [52, 52],
+  rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
+  rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_sc_video: [513, 570],
@@ -38,36 +35,14 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_t0: [1020, 178], rl_bw_t1a: [482, 157], rl_bw_t1b: [482, 154], rl_bw_t1c: [617, 251], rl_bw_t2: [908, 104], rl_bw_board: [1130, 510], rl_bw_scroll: [204, 240], rl_bw_cloth: [600, 1200], rl_bw_crown: [355, 218], rl_bw_case: [1170, 785], rl_bw_h0: [1264, 422], rl_bw_h1a: [598, 273], rl_bw_h1b: [598, 269], rl_bw_h1c: [858, 492], rl_bw_h2: [1189, 385], rl_bw_plate: [1060, 565], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
-  rl_video: [260, 255], rl_tag: [282, 190], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
+  rl_video: [260, 255], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_sl_blade: [176, 560], rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855], rl_sl_cross: [180, 180],
+  rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855], rl_sl_cross: [180, 180],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
   rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [181, 181], rl_wd_wheel: [200, 200], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [384, 212], rl_wd_shank: [84, 168], rl_wd_screw: [66, 66], rl_wd_lamp: [40, 40], rl_wd_chip: [34, 18], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
   rl_ct_w0: [700, 166], rl_ct_h0: [941, 407], rl_ct_w1: [1080, 129], rl_ct_h1: [1321, 370], rl_ct_w2: [1070, 175], rl_ct_h2: [1311, 416], rl_ct_w3: [960, 122], rl_ct_h3: [1201, 363], rl_ct_w4: [1060, 94], rl_ct_h4: [1301, 335], rl_ct_w5: [1080, 106], rl_ct_h5: [1321, 347],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
-
-/** One part of the nightingale: its picture, its corner on the drawing, the point it turns about. */
-const bird = {
-  /** the middle of the drawing: where the whole symbol's picture has its own */
-  pivot: [305, 307],
-  tail: ["rl_tail", 356, 335, 385, 362], legB: ["rl_leg_b", 77, 353, 200, 370], legF: ["rl_leg_f", 151, 363, 285, 385],
-  stem: { at: [322, 238], turn: 0.6, pic: ["rl_wkey", 293, 56, 322, 238] },
-  body: ["rl_body", 73, 50, 255, 430], g1: ["rl_gear_g", 195, 219, 236.5, 260.5], g2: ["rl_gear_c", 241, 282, 267, 308], wing: ["rl_wing", 270, 220, 306, 256],
-  neck: [190, 185], head: ["rl_head", 92, 38, 179, 124], low: ["rl_beak_l", 49, 103, 130, 116], up: ["rl_beak_u", 53, 59, 130, 100],
-  /** the beak shut */
-  shut: { low: 0.28, up: -0.2 },
-  /** the small gear turns so much faster than the big one */
-  gearK: 1.6,
-  /** at rest one of them looks round and flutters now and then */
-  twitch: {
-    time: 1.3,
-    neck: [[0, 0], [0.1, 0], [0.32, -0.1], [0.55, -0.1], [0.8, 0.1], [1, 0.1], [1.25, 0], [1.3, 0]] as Keys, wing: [[0, 0], [0.5, 0], [0.64, -0.28], [0.88, 0], [1.3, 0]] as Keys,
-    tail: [[0, 0], [0.3, 0], [0.42, -0.09], [0.54, 0], [0.66, -0.09], [0.78, 0], [1.3, 0]] as Keys,
-  },
-  /** how many can be awake at once */
-  most: 3,
-} as const;
 
 /** a gold pill and its glass: [offset, colour] from the top down */
 type Stops = readonly (readonly [number, string])[];
@@ -83,7 +58,7 @@ export interface Burst { readonly n: number; readonly size: number; readonly v: 
 export const ONE = { x: 1, y: 1 } as const;
 
 export const reelsLook = /* @__PURE__ */ skinned({
-  size, bird,
+  size,
   stage: {
     w: 1170,
     /** the stage is as wide as the screen, or this share of its height */

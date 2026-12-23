@@ -38,8 +38,9 @@ let n = 0;
 for (const [name, def] of Object.entries({ ...art, ...reelsArt, ...starArt })) {
   const base = def.src.replace(/\.(webp|jpg|png)$/, "");
   // «Барабаны» in the look that is on: its own pictures where it has them (design/reelsSkin.ts)
-  const own = path.join(src, reelsSkin, base + ".png");
-  const png = name in reelsArt && fs.existsSync(own) ? own : path.join(src, base + ".png");
+  const own = path.join(src, reelsSkin, base + ".png"), every = path.join(src, base + ".png"), home = path.join(src, "home", base + ".png");
+  // (the symbols are the same in both looks: they lie with the home's alone)
+  const png = name in reelsArt && fs.existsSync(own) ? own : name in reelsArt && !fs.existsSync(every) && fs.existsSync(home) ? home : every;
   const ownJpg = path.join(src, reelsSkin, def.src);
   const file = fs.existsSync(png) ? png : name in reelsArt && fs.existsSync(ownJpg) ? ownJpg : path.join(src, def.src);
   const img = sharp(file);

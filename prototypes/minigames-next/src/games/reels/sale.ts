@@ -1,5 +1,5 @@
 // The discount: the winners become one tag with «−25 %» (saleReveal.ts), a velvet curtain closes behind it, the sign drops over the arch's word and takes the sum in; behind the velvet a honey hall with white silk (saleHall.ts): a
-// great white fan opens in the light, three chests on one round podium with the sum in its window, and one button. A tapped chest opens, its
+// great fan of cards opens in the light, three chests on one round podium with the sum in its window, and one button. A tapped chest opens, its
 // video leaps out and stays; the button takes the opened ones, or all of them while none is open, and the sum is counted anew each time. The offer lives only while the stage is open, and closing it
 // untouched asks once. Built once, ahead, in steps. Every picture is drawn for it; its numbers are on the digit drums.
 import { Container, type FederatedPointerEvent, Rectangle, type Sprite } from "pixi.js";

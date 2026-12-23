@@ -11,7 +11,6 @@ import { approach, lerp, mixTint } from "../../fx/curves";
 import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import { Big } from "./big/show";
-import { Bird } from "./bird";
 import { Catch } from "./catch";
 import { Counter } from "./counter";
 import { Desk, type ButtonName } from "./desk";
@@ -65,9 +64,6 @@ export class Stage {
   /** a win on the lines: the beam, the winners in their light */
   readonly win: WinShow;
   readonly reels: Reel[];
-  readonly birds: Bird[];
-  /** nightingales not on the reels now */
-  readonly spare: Bird[];
   readonly counter = new Counter();
   readonly desk: Desk;
   readonly wind: Wind;
@@ -119,8 +115,6 @@ export class Stage {
     const ground = new Container({ label: "ground" }), cells = new Container({ label: "cells" }), over = new Container({ label: "over" });
     const arch = new Container({ label: "arch" }), covers = new Container({ label: "archCovers" }), lights = new Container({ label: "lights" });
     this.drums = new Field(ground, new Container({ label: "cloths" }), new Container({ label: "bars" }), new Container({ label: "crests" }));
-    this.birds = Array.from({ length: R.bird.most }, () => new Bird());
-    this.spare = [...this.birds];
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.drums.drums[i], { hit: () => {
       this.spin.blow(i);
       this.wind.struck();
@@ -168,7 +162,7 @@ export class Stage {
     });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
-    this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, birds: this.spare, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
+    this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);

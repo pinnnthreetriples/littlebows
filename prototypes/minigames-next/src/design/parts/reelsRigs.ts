@@ -1,0 +1,109 @@
+// The eight symbols of «Барабаны» as things with moving parts (games/reels/rig.ts): what each is put together from, how it stirs at rest and how it
+// lives when it has won (games/reels/win/pose.ts). A place is units from the middle of the symbol's picture, times are s, turns rad. The pictures: tools/make-symbols.py.
+import type { ArtName } from "../art";
+import type { Sym } from "./reels";
+
+type Spot = readonly [number, number];
+/** [time, value, how it comes there]: read by `track` (games/reels/track.ts); without a word it eases both ways, "in" gathers speed, "out" loses it, "hit" falls, "over" goes past and comes back */
+export type Bend = "in" | "out" | "hit" | "over";
+export type Track = readonly (readonly [number, number, Bend?])[];
+
+/** `pivot`: what it turns about; `at`, `k`: it stands elsewhere than it was painted, and so big; `off`: not seen at rest */
+export interface Piece { readonly art: ArtName; readonly pivot: Spot; readonly at?: Spot; readonly k?: number; readonly off?: true }
+export interface RigLook {
+  /** the piece whose net bends, and what it turns into when it is upside down */
+  readonly main: ArtName; readonly turned?: ArtName;
+  /** what lies under it, from the back, and over it */
+  readonly low: readonly Piece[]; readonly top: readonly Piece[];
+  /** the colour of its own light */
+  readonly light: number;
+}
+
+/** the places the pieces turn about */
+const foot: Spot = [0, 128], hub: Spot = [-3.5, 15.3], ball: Spot = [0, -49.6], cog: Spot = [-4.2, 17.9], coil: Spot = [-13.6, 60];
+/** At most four pieces under the main one and three over it (games/reels/rig.ts LOW, TOP); pose.ts names them by their places here. */
+export const rigs: Readonly<Record<Sym, RigLook>> = {
+  hat: {
+    main: "rl_s_hat", turned: "rl_p_hat_front", light: 0xb45cff, top: [],
+    low: [
+      { art: "rl_p_hat_mouth", pivot: [0, -60], off: true }, { art: "rl_p_cards_moon", pivot: [-64, 0], at: [-18, 6], k: 0.62, off: true },
+      { art: "rl_p_cards_back", pivot: [64, 0], at: [18, 6], k: 0.62, off: true }, { art: "rl_p_cards_star", pivot: [0, -36], at: [0, 8], k: 0.62, off: true },
+    ],
+  },
+  seven: { main: "rl_s_seven", light: 0xff2e4d, low: [], top: [{ art: "rl_p_seven_gear", pivot: [26, -32] }] },
+  cards: { main: "rl_p_cards_star", light: 0xffe2b0, low: [{ art: "rl_p_cards_moon", pivot: foot }, { art: "rl_p_cards_back", pivot: foot }], top: [{ art: "rl_p_cards_clasp", pivot: [0, 84] }] },
+  orb: { main: "rl_p_orb_ball", light: 0x35e0ff, low: [], top: [{ art: "rl_p_orb_whirl", pivot: ball }, { art: "rl_p_orb_gloss", pivot: ball }, { art: "rl_p_orb_stand", pivot: [0, 150] }] },
+  horse: { main: "rl_p_horse_body", light: 0xffc04a, low: [{ art: "rl_p_horse_pole", pivot: [6, 0] }], top: [{ art: "rl_p_horse_pole", pivot: [6, 0], off: true }] },
+  watch: { main: "rl_p_watch_case", light: 0x4f9cff, low: [], top: [{ art: "rl_p_watch_short", pivot: hub }, { art: "rl_p_watch_long", pivot: hub }] },
+  heart: { main: "rl_p_heart_body", light: 0xff5fae, low: [{ art: "rl_p_heart_key", pivot: [72, -66] }], top: [{ art: "rl_p_heart_gear", pivot: cog }] },
+  jester: { main: "rl_p_jester_cap", light: 0x2be38a, low: [{ art: "rl_p_jester_box", pivot: [-13.6, 168] }], top: [{ art: "rl_p_jester_spring", pivot: coil }, { art: "rl_p_jester_front", pivot: [-13.6, 168] }, { art: "rl_p_jester_crank", pivot: [50, 82] }] },
+};
+
+type Tracks = Readonly<Record<string, Track | number | readonly number[]>>;
+type Act = Tracks & { readonly s: number; readonly hit: number };
+const none: Track = [[0, 0], [1, 0]], whole: Track = [[0, 1], [1, 1]];
+/** What each does. `rest`: once, at rest; `win`: once when it has won, then `loop` over and over. `s`: how long, `hit`: when its blow falls (`at`: the same in the loop, a share of it). */
+export const actLook = {
+  /** Tips itself. Won: crouches, leaps and turns over, slams down on its crown, cards shoot out of it and stay peeping; it rocks. */
+  hat: {
+    foot: 122, hop: 92, thin: 0.05, wide: 0.55,
+    /** each card: how far it goes sideways, up, how it leans; how much later than the one before */
+    cards: [[-52, 104, -0.36], [54, 98, 0.34], [0, 132, 0.02]] as const, lag: 0.045, /** the light in its mouth */ mouth: [0, -84] as Spot,
+    rest: { s: 1.05, hit: 0.44, press: [[0, 1], [0.13, 0.86], [0.24, 1.08, "out"], [0.42, 1.02, "in"], [0.48, 0.88, "out"], [0.6, 1.05], [0.74, 0.985], [1.05, 1]], up: [[0, 0], [0.13, 0], [0.28, 0.36, "out"], [0.44, 0, "in"], [1.05, 0]], turn: [[0, 0], [0.13, 0.05], [0.3, -0.24, "out"], [0.46, 0.06, "in"], [0.6, -0.045], [0.78, 0.018], [1.05, 0]], flip: none, rise: none, glow: none },
+    win: {
+      s: 1.15, hit: 0.4, press: [[0, 1], [0.12, 0.76, "out"], [0.2, 1.16, "out"], [0.38, 1.06, "in"], [0.43, 0.68, "out"], [0.54, 1.14, "out"], [0.68, 0.94], [0.84, 1.02], [1, 1]], up: [[0, 0], [0.12, 0], [0.27, 1, "out"], [0.4, 0, "in"], [1, 0]],
+      turn: [[0, 0], [0.12, 0.1], [0.28, -0.16], [0.4, 0, "in"], [0.52, 0.05], [0.7, -0.03], [1, 0]], flip: [[0, 0], [0.13, 0], [0.33, 1], [1, 1]], rise: [[0, 0], [0.45, 0], [0.62, 1.3, "out"], [0.8, 0.86], [0.98, 1], [1.2, 1]], glow: [[0, 0], [0.38, 0], [0.5, 1, "out"], [1.1, 0.45]],
+    },
+    loop: { s: 1.6, at: 0.5, rock: 0.09, bob: 12, sway: 0.07 },
+  },
+  /** Draws itself up. Won: crouches, leaps, slams; the blow runs up it like a jelly, its small gear spins. */
+  seven: {
+    foot: 138, gear: -32, hop: 118, wide: 0.7, jelly: 0.2, hz: 24, damp: 7,
+    gems: [[-112, -118], [-60, -128], [10, -122], [78, -128], [118, -118], [100, -70], [58, 10], [26, 80], [12, 126], [-50, 126], [-98, 122], [-80, 60], [-38, -8], [-104, -52]] as readonly Spot[],
+    rest: { s: 0.95, hit: 0.46, press: [[0, 1], [0.13, 0.9], [0.34, 1.13, "out"], [0.46, 1.06, "in"], [0.52, 0.93, "out"], [0.66, 1.03], [0.95, 1]], up: none, turn: [[0, 0], [0.13, 0.03], [0.34, -0.07, "out"], [0.5, 0.02], [0.7, -0.01], [0.95, 0]], spin: [[0, 0], [0.12, -0.3], [0.8, 6.283, "out"]] },
+    win: { s: 0.95, hit: 0.43, press: [[0, 1], [0.14, 0.78, "out"], [0.24, 1.22, "out"], [0.36, 1.12], [0.43, 1.04, "in"], [0.47, 0.7, "out"], [0.58, 1.12, "out"], [0.72, 0.95], [0.95, 1]], up: [[0, 0], [0.14, 0], [0.32, 1, "out"], [0.43, 0, "hit"], [1, 0]], turn: [[0, 0], [0.14, 0.05], [0.33, -0.2, "out"], [0.43, 0, "in"], [1, 0]], spin: [[0, 0], [0.12, -0.4], [0.95, 12.566, "out"]] },
+    loop: { s: 1.15, at: 0.42, hop: 0.5, spin: 6.283 },
+  },
+  /** The cards riffle: shut, then snap open one after another. */
+  cards: {
+    shut: 0.4, lag: 0.05, hop: 34, tilt: 0.05, ripple: 7, foot: 100,
+    rest: { s: 1.05, hit: 0.36, open: [[0, 0], [0.16, 0.9], [0.26, 1], [0.42, -0.42, "out"], [0.56, 0.16], [0.7, -0.06], [0.9, 0]], hop: [[0, 0], [0.24, 0.12], [0.4, -1, "out"], [0.56, 0.14, "in"], [0.7, 0]] },
+    win: { s: 1, hit: 0.34, open: [[0, 0], [0.12, 1], [0.2, 1], [0.36, -0.62, "out"], [0.5, -0.1], [0.64, -0.3], [0.9, -0.22]], hop: [[0, 0], [0.2, 0.2], [0.36, -1.5, "out"], [0.54, 0.2, "in"], [0.7, 0]] },
+    loop: { s: 1.4, at: 0.5, wave: 0.07, bob: 0.3 },
+  },
+  /** The mist in the ball turns and glows. */
+  orb: {
+    mid: ball, r: 112, float: 10,
+    rest: { s: 1.2, hit: 0.55, spin: [[0, 0], [0.16, -0.35], [1.15, 6.283]], swell: [[0, 0], [0.16, -0.03], [0.55, 0.065], [0.8, 0.02], [1.2, 0]], glow: [[0, 0], [0.2, 0], [0.6, 1], [1.2, 0]], up: none },
+    win: { s: 1.05, hit: 0.7, spin: [[0, 0], [0.12, -0.5], [1.05, 12.566, "in"]], swell: [[0, 0], [0.12, -0.06], [0.68, 0.12, "in"], [0.76, 0.02], [1.05, 0.04]], glow: [[0, 0], [0.12, 0.1], [0.68, 1.3, "in"], [1.05, 0.7]], up: [[0, 0], [0.7, 0], [1.05, 1]] },
+    loop: { s: 1.6, at: 0.5, spin: 9 },
+  },
+  /** Gallops up and down its pole. Won: rears, leaps, whirls round the pole, lands and gallops on. */
+  horse: {
+    pole: 6, rise: 84, hoof: [-60, 134] as Spot, legs: 17, split: 60, legY: 30, tail: 20, tailX: -50, head: 10, nod: [70, -40] as Spot,
+    rest: { s: 1.15, hit: 0.98, up: [[0, 0], [0.12, -0.1], [0.32, 0.3, "out"], [0.52, 0, "in"], [0.58, -0.07], [0.78, 0.24, "out"], [0.98, 0, "in"], [1.04, -0.05], [1.15, 0]], rock: [[0, 0], [0.13, 0.07], [0.3, -0.11, "out"], [0.54, 0.07], [0.76, -0.08], [1, 0.03], [1.15, 0]], whirl: none },
+    win: { s: 1.05, hit: 0.9, up: [[0, 0], [0.14, -0.14], [0.42, 1, "out"], [0.72, 0.9], [0.9, 0, "hit"], [0.96, -0.14, "out"], [1.05, 0]], rock: [[0, 0], [0.16, -0.16], [0.4, -0.2], [0.78, 0.05], [0.9, 0.1], [1.05, 0]], whirl: [[0, 0], [0.36, 0], [0.84, 1]] },
+    loop: { s: 0.76, at: 0.75, rise: 0.33, rock: 0.11 },
+  },
+  /** Its hands jump and it swings. Won: the hands race to twelve, it rings. */
+  watch: {
+    hub, bow: [-3.5, -160] as Spot, chain: 14, stop: { long: -0.92, short: 0.92 }, turns: [3, 1], /** a jump of the hands: how much of it is over at once, how it rings */ jump: { s: 0.09, hz: 34, damp: 11, over: 0.4 }, gems: [[-94, -60], [88, -60], [-4, 132]] as readonly Spot[],
+    rest: { s: 1.2, hit: 0.7, press: whole, swing: [[0, 0], [0.12, -0.05], [0.3, 0.12], [0.55, -0.1], [0.8, 0.055], [1, -0.02], [1.2, 0]], /** when the hands jump */ jumps: [0.1, 0.32, 0.54, 0.76], race: none, glow: none },
+    win: { s: 1.2, hit: 0.86, press: [[0, 1], [0.1, 0.93, "out"], [0.2, 1.02], [0.82, 1.04], [0.86, 0.95], [0.92, 1.18, "out"], [1.06, 0.98], [1.2, 1]], swing: [[0, 0], [0.86, 0], [0.91, 0.12, "out"], [0.97, -0.11], [1.03, 0.08], [1.1, -0.05], [1.2, 0]], jumps: [], race: [[0, 0], [0.14, -0.04], [0.86, 1, "in"]], glow: [[0, 0], [0.84, 0.1, "in"], [0.88, 1, "out"], [1.2, 0.2]] },
+    loop: { s: 1, at: 0.5, swing: 0.1, ticks: 2 },
+  },
+  /** Beats twice; its gear and its key turn. Won: two hard beats, the gear races, a clap. */
+  heart: {
+    mid: [-4, 20] as Spot, key: 3.1416, r: 150,
+    rest: { s: 1.15, hit: 0.14, beat: [[0, 0], [0.07, -0.04], [0.15, 0.13, "out"], [0.27, 0], [0.35, 0.17, "out"], [0.52, -0.015], [0.62, -0.03], [0.7, 0.1, "out"], [0.84, 0], [0.9, 0.12, "out"], [1.15, 0]], gear: [[0, 0], [0.1, -0.15], [0.4, 1.7, "out"], [0.62, 1.6], [1, 3.1416, "out"]], key: [[0, 0], [0.3, 0.04], [0.8, 2]], glow: [[0, 0], [0.15, 0.8, "out"], [0.3, 0.2], [0.36, 1, "out"], [0.8, 0.3], [1.1, 0]] },
+    win: { s: 1.15, hit: 0.9, beat: [[0, 0], [0.08, -0.08], [0.18, 0.18, "out"], [0.3, 0], [0.38, 0.25, "out"], [0.54, 0.02], [0.82, -0.12, "in"], [0.9, 0.34, "out"], [1.02, 0.03], [1.15, 0]], gear: [[0, 0], [0.3, 0.5], [0.9, 12, "in"], [1.15, 12.566, "out"]], key: [[0, 0], [0.36, 0], [0.86, 4, "in"]], glow: [[0, 0], [0.18, 0.7, "out"], [0.3, 0.3], [0.38, 1, "out"], [0.6, 0.4], [0.9, 1.5, "in"], [1.15, 0.5]] },
+    loop: { s: 0.95, at: 0.34, beat: [[0, 0], [0.08, -0.03], [0.16, 0.09, "out"], [0.27, 0.01], [0.35, 0.16, "out"], [0.6, 0], [0.95, 0]], gear: 3.1416 },
+  },
+  /** The cap bobs on its spring, its bells ring. Won: the box trembles, holds its breath, the cap flies out. */
+  jester: {
+    coil, box: 168, long: 72, /** the horns and their bells come after the cap: from so far from its hoop, how far they swing */ horns: { at: [-13.6, -44] as Spot, from: 40, reach: 120, k: 0.4 }, /** pressed into its box the cap is so small */ least: 0.6, bells: [[-108, -46], [82, -40], [14, -110]] as readonly Spot[], /** of the crank, a rest and a win */ crank: [6.283, 12.566], tremble: { a: 5, hz: 74 },
+    rest: { s: 1.2, hit: 0.3, spring: [[0, 1], [0.15, 0.68], [0.3, 1.34, "out"], [0.46, 0.86], [0.62, 1.12], [0.78, 0.94], [0.95, 1.03], [1.2, 1]], lean: [[0, 0], [0.15, 0.04], [0.34, -0.13], [0.54, 0.1], [0.74, -0.06], [0.95, 0.02], [1.2, 0]], shake: none },
+    win: { s: 1.3, hit: 0.5, spring: [[0, 1], [0.14, 1.1], [0.32, 0.12, "in"], [0.43, 0.06], [0.53, 2.35, "out"], [0.68, 0.98], [0.82, 1.62], [0.98, 1.16], [1.14, 1.4], [1.3, 1.28]], lean: [[0, 0], [0.43, 0], [0.56, -0.12], [0.76, 0.16], [0.98, -0.1], [1.3, 0]], shake: [[0, 0], [0.1, 0.4], [0.32, 1], [0.41, 0.2], [0.44, 0]] },
+    loop: { s: 1.2, at: 0.25, spring: 0.12, lean: 0.17, stand: 1.28 },
+  },
+} as const satisfies Readonly<Record<Sym, Readonly<Record<string, unknown>> & { readonly rest: Act; readonly win: Act; readonly loop: Tracks & { readonly s: number; readonly at: number } }>>;

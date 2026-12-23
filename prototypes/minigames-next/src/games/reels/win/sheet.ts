@@ -30,6 +30,9 @@ function geometry(points: number, tris: number): MeshGeometry {
 /** The picture itself. */
 export class Sheet extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
+  /** where the middle of the picture stands from the middle of the symbol */
+  ox = 0;
+  oy = 0;
   constructor(t: Texture) {
     const g = geometry((NX + 1) * (NY + 1), NX * NY);
     quads(g.getIndex().data as Uint32Array, 0, 0, NX, NY);
@@ -46,7 +49,7 @@ export class Sheet extends Mesh<MeshGeometry> {
     const w = this.texture.orig.width, h = this.texture.orig.height, { pos } = this;
     for (let j = 0, k = 0; j <= NY; j++)
       for (let i = 0; i <= NX; i++) {
-        p.put((i / NX - 0.5) * w, (j / NY - 0.5) * h);
+        p.put(this.ox + (i / NX - 0.5) * w, this.oy + (j / NY - 0.5) * h);
         pos[k++] = p.x;
         pos[k++] = p.y;
       }
@@ -63,6 +66,9 @@ export class Sheet extends Mesh<MeshGeometry> {
 export class Gleam extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
   private readonly uv: Float32Array;
+  /** as of the sheet under it */
+  ox = 0;
+  oy = 0;
   constructor(t: Texture) {
     const g = geometry(STRIPS * (ROWS + 1) * 2, STRIPS * ROWS), idx = g.getIndex().data as Uint32Array;
     for (let s = 0, k = 0; s < STRIPS; s++) k = quads(idx, k, s * (ROWS + 1) * 2, 1, ROWS);
@@ -82,7 +88,7 @@ export class Gleam extends Mesh<MeshGeometry> {
         const y = (j / ROWS - 0.5) * h, mid = c - G.lean * y;
         for (let e = -1; e <= 1; e += 2) {
           const x = Math.max(-w / 2, Math.min(w / 2, mid + e * half));
-          p.put(x, y);
+          p.put(this.ox + x, this.oy + y);
           uv[k] = x / w + 0.5;
           pos[k++] = p.x;
           uv[k] = j / ROWS;

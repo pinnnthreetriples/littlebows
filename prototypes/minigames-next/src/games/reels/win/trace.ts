@@ -4,7 +4,7 @@
 import { Container, type Sprite } from "pixi.js";
 import { tex } from "../../../core/assets";
 import type { ArtName } from "../../../design/art";
-import { reelsDust } from "../../../design/parts/reelsDust";
+import { reelsDust } from "../../../design/parts/reelsParts";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, lerp, outCubic, smooth, TAU } from "../../../fx/curves";
 import { scaled } from "../../../fx/particles";

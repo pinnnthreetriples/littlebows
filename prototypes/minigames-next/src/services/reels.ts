@@ -19,18 +19,18 @@ const rows = (...r: string[]): Sym[][] => r.map((x) => x.split(" ") as Sym[]);
 const line = (path: string, n: number): ReelsLine => ({ path: [...path].map(Number), n });
 const NONE = { stars: 0, video: false, sale: 0 };
 /** what stands on the reels before the first spin */
-export const REELS_START = rows("rose fan bird key", "seven bird gram masks", "horse key rose bird", "fan masks seven gram");
+export const REELS_START = rows("heart cards hat watch", "seven hat orb jester", "horse watch heart hat", "cards jester seven orb");
 const SHOWS: readonly ReelsPlay[] = [
-  { ...NONE, grid: rows("fan bird bird seven", "bird key rose bird", "horse masks gram key", "rose seven fan masks"), stars: 250, lines: [line("1001", 4)] },
-  { ...NONE, grid: rows("gram bird key rose", "seven gram horse fan", "fan rose gram bird", "key horse seven masks"), video: true, lines: [line("0123", 3)] },
-  { ...NONE, grid: rows("key bird rose horse", "masks rose seven gram", "fan horse key bird", "gram fan fan seven"), sale: 25, lines: [line("2332", 3)] },
-  { ...NONE, grid: rows("key bird fan rose", "masks horse key horse", "horse gram horse masks", "bird rose seven key"), stars: 50, lines: [line("2121", 4)] },
-  { ...NONE, grid: rows("key bird fan horse", "masks rose seven gram", "bird fan key rose", "gram horse masks seven"), lines: [] },
-  { ...NONE, grid: rows("bird rose key fan", "seven seven seven seven", "seven seven seven seven", "masks gram horse bird"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
-  { ...NONE, grid: rows("gram seven horse rose", "fan key masks bird", "rose gram fan seven", "bird horse key masks"), lines: [] },
+  { ...NONE, grid: rows("cards hat hat seven", "hat watch heart hat", "horse jester orb watch", "heart seven cards jester"), stars: 250, lines: [line("1001", 4)] },
+  { ...NONE, grid: rows("orb hat watch heart", "seven orb horse cards", "cards heart orb hat", "watch horse seven jester"), video: true, lines: [line("0123", 3)] },
+  { ...NONE, grid: rows("watch hat heart horse", "jester heart seven orb", "cards horse watch hat", "orb cards cards seven"), sale: 25, lines: [line("2332", 3)] },
+  { ...NONE, grid: rows("watch hat cards heart", "jester horse watch horse", "horse orb horse jester", "hat heart seven watch"), stars: 50, lines: [line("2121", 4)] },
+  { ...NONE, grid: rows("watch hat cards horse", "jester heart seven orb", "hat cards watch heart", "orb horse jester seven"), lines: [] },
+  { ...NONE, grid: rows("hat heart watch cards", "seven seven seven seven", "seven seven seven seven", "jester orb horse hat"), stars: 1000, lines: [line("1111", 4), line("2222", 4)] },
+  { ...NONE, grid: rows("orb seven horse heart", "cards watch jester hat", "heart orb cards seven", "hat horse watch jester"), lines: [] },
 ];
 /** what the caught gears bring: only a small prize is added */
-const BONUS: ReelsPlay = { ...NONE, grid: rows("key bird fan rose", "horse horse horse gram", "masks gram key bird", "bird rose seven fan"), stars: 5, lines: [line("1111", 3)] };
+const BONUS: ReelsPlay = { ...NONE, grid: rows("watch hat cards heart", "horse horse horse orb", "jester orb watch hat", "hat heart seven cards"), stars: 5, lines: [line("1111", 3)] };
 /** the demo's rules of the gears: the first time at once, then after every fourth plain spin; `base`: how often a spin wins without them */
 const CATCH = { all: 8, percent: 5, first: 1, every: 4, base: 0.59, notAfter: 500 };
 let caught = 0, wait = CATCH.first;

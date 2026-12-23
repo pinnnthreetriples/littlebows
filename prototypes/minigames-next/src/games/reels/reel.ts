@@ -7,28 +7,26 @@ import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
 import { fieldLook } from "../../design/parts/reelsField";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { clamp01, lerp, outQuad, smooth } from "../../fx/curves";
-import type { Bird } from "./bird";
 import { type Drum, seen, turned } from "./field";
 import { part, spr } from "./parts";
-import type { Puppet } from "./puppet";
+import type { Rig } from "./rig";
 import { theme } from "./theme";
 
 const FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)], back = (n: number): number => (n + RING) % RING;
 const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): ArtName => `rl_s_${s}_b` as ArtName, thrown = (s: Sym): ArtName => `rl_sh_${s}` as ArtName;
 
-/** One place on a reel: a symbol, its shadow on the paper, a live nightingale when it sings. */
+/** One place on a reel: a symbol, its shadow on the paper. */
 export class Cell extends Container {
-  readonly shade: Sprite = spr("rl_sh_bird");
-  readonly pic: Sprite = spr("rl_s_bird");
+  readonly shade: Sprite = spr("rl_sh_hat");
+  readonly pic: Sprite = spr("rl_s_hat");
   /** the smeared picture: the sharp one gives way to it as the reel gathers speed */
-  private readonly smear: Sprite = spr("rl_s_bird_b");
+  private readonly smear: Sprite = spr("rl_s_hat_b");
   /** the same once more, longer and thinner, over it: at speed one symbol runs into the next */
-  private readonly trail: Sprite = spr("rl_s_bird_b");
+  private readonly trail: Sprite = spr("rl_s_hat_b");
   /** carries the drum's curve; the cell's own scale is for its leaps */
   private readonly round = new Container();
-  id: Sym = "bird";
-  bird: Bird | null = null;
+  id: Sym = "hat";
   private k = 1;
   private smearK = 1;
   private size = 0;
@@ -74,54 +72,25 @@ export class Cell extends Container {
     this.trail.alpha = T.a * m;
     this.trail.scale.set(this.smearK * T.wide, this.smearK * long * T.long);
   }
-  /** a live nightingale in place of the picture */
-  wake(pool: Bird[]): Bird | null {
-    if (this.id !== "bird") return null;
-    if (this.bird) return this.bird;
-    const b = pool.pop();
-    if (!b) return null;
-    this.bird = b;
-    b.scale.set(this.k);
-    b.visible = true;
-    this.round.addChild(b);
-    this.pic.visible = false;
-    return b;
-  }
-  /** the picture stirs: `p` stands in for it */
-  stir(p: Puppet): void {
-    this.round.addChild(p);
-    p.tint = this.pic.tint;
+  /** the picture stirs: `rig` stands in for it */
+  stir(rig: Rig): void {
+    rig.tint = this.pic.tint;
+    this.round.addChild(rig);
     this.pic.visible = false;
   }
   /** it stands still again */
-  sit(p: Puppet): void {
-    this.round.removeChild(p);
+  sit(rig: Rig): void {
+    this.round.removeChild(rig);
     this.pic.visible = true;
     this.shade.alpha = theme.cast.a;
   }
-  /** how much of its outline the picture that stirs still throws */
+  /** how much of its shadow the picture that stirs still throws */
   throws(k: number): void {
     this.shade.alpha = theme.cast.a * k;
-  }
-  /** the nightingale has looked round: its picture is back, so that the light finds it */
-  perch(pool: Bird[]): void {
-    if (!this.bird || this.bird.busy) return;
-    this.free(pool);
-    this.pic.visible = true;
-  }
-  private free(pool: Bird[]): void {
-    const b = this.bird;
-    if (!b) return;
-    b.rest();
-    b.visible = false;
-    this.round.removeChild(b);
-    pool.push(b);
-    this.bird = null;
   }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {
     this.pic.tint = tint;
-    if (this.bird) this.bird.tint = tint;
   }
   /** `v`: cells from the middle of the window; the farther from it, the more the drum turns the symbol away */
   bend(v: number): void {
@@ -144,13 +113,12 @@ export class Cell extends Container {
   /** seen again in its place, whatever hid it */
   seen(): void {
     this.away = false;
-    this.pic.visible = !this.bird;
+    this.pic.visible = true;
     this.shade.visible = true;
   }
   /** as it stood before the win */
-  calm(pool: Bird[]): void {
+  calm(): void {
     this.away = false;
-    this.free(pool);
     this.pic.visible = this.shade.visible = true;
     this.cast();
     this.pic.position.set(0);

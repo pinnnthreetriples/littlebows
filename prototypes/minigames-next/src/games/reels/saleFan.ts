@@ -1,10 +1,12 @@
-// The great white fan of a won discount (saleReveal.ts): it leaps out of the blow shut, opens from the middle outwards blade by blade, each clicks into its
+// The great fan of cards of a won discount (saleReveal.ts): it leaps out of the blow shut, opens from the middle outwards card by card (a blade), each clicks into its
 // place. The blades are springs tied to their neighbours, so a sign that strikes before it sends a wave through them; a light runs from edge to edge.
 // Then it shuts behind the sum. Built once; nothing is made while it runs.
 import { Container, type Sprite } from "pixi.js";
 import { clamp01, lerp, outBack, smooth } from "../../fx/curves";
+import { prizeLook } from "../../design/parts/reelsPrize";
 import { spr } from "./parts";
 
+const CARDS = prizeLook.cards;
 type Pull = readonly [number, number, number];
 /** The numbers of a fan: the one behind the sum (prizeLook.born.fan), the great one of the hall (prizeLook.hall.fan). */
 export interface FanLook {
@@ -40,7 +42,7 @@ export class Fan {
     this.open = new Float32Array(F.n);
     for (let i = 0; i < F.n; i++)
       for (const [set, home] of [[this.blades, this.body], [this.lit, this.shine]] as const) {
-        const s = spr("rl_sl_blade");
+        const s = spr(CARDS[Math.abs(Math.round(i - MID)) % CARDS.length]);
         s.anchor.set(0.5, F.pivot);
         if (home === this.shine) s.blendMode = "add";
         set.push(s);

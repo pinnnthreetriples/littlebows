@@ -1,31 +1,23 @@
 // One winning symbol of «Барабаны»: struck by the beam it leaps out of its place towards the player, over the dark, in a burst of light and a
 // gold frame, and lives there its own life (pose.ts) until the next spin; or it turns over into the prize it has won. The cell under it is empty meanwhile. Every value is a function
 // of the time since the strike; made once, a pool of them.
-import { Container, Sprite, Texture, Rectangle } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../../design/art";
-import { ONE, reelsLook, type Sym } from "../../../design/parts/reels";
+import { ONE, reelsLook, type Sym, SYMBOLS } from "../../../design/parts/reels";
+import { rigs } from "../../../design/parts/reelsRigs";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, hump, lerp, mixTint, outBack, outCubic, smooth } from "../../../fx/curves";
-import { Bird } from "../bird";
 import { middle, part, spr } from "../parts";
-import { theme } from "../theme";
 import type { Cell } from "../reel";
-import { Pose } from "./pose";
+import { Rig } from "../rig";
+import { theme } from "../theme";
+import { blows, Pose } from "./pose";
 import { Ring, shock } from "./ring";
-import { Gleam, Sheet } from "./sheet";
+import { Gleam } from "./sheet";
 
-const V = winLook, J = V.jump, H = V.halo, A = V.acts, G = V.gleam, P = V.prize, N = V.colors, SIZE = reelsLook.size, NIGHT = mixTint(theme.dim, V.dusk.veil, V.dusk.a);
-/** the picture that is bent: two of them come in parts */
-const face = (id: Sym): ArtName => (id === "horse" ? "rl_w_horse" : id === "masks" ? "rl_w_masks" : `rl_s_${id}`) as ArtName;
-
-/** the pole's foot: it stands before the hoof that the horse hides behind it */
-let foot: Texture | null = null;
-function poleFoot(): Texture {
-  const t = part("rl_w_pole"), [w, h] = SIZE.rl_w_pole!, u = A.horse.low, f = t.frame;
-  if (foot && foot.source === t.source && !foot.destroyed) return foot;
-  return (foot = new Texture({ source: t.source, frame: new Rectangle(f.x, f.y + f.height * u, f.width, f.height * (1 - u)), orig: new Rectangle(0, 0, w, h * (1 - u)) }));
-}
-
+const V = winLook, J = V.jump, H = V.halo, G = V.gleam, P = V.prize, N = V.colors, SIZE = reelsLook.size, NIGHT = mixTint(theme.dim, V.dusk.veil, V.dusk.a);
+/** the whole picture of a symbol */
+const FACES = Object.fromEntries(SYMBOLS.map((s) => [s, `rl_s_${s}`])) as Record<Sym, ArtName>;
 export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void }
 
@@ -42,16 +34,10 @@ export class Actor {
   readonly burst = spr("rl_vd_burst");
   private readonly hoop = middle(shock());
   private readonly echo = middle(shock());
-  private readonly act = new Container({ label: "winAct" });
-  private readonly sheet: Sheet;
+  private readonly rig = new Rig();
   private readonly gleam: Gleam;
-  private readonly pole = spr("rl_w_pole", A.horse.pole);
-  private readonly low: Sprite;
-  private readonly merry = spr("rl_w_merry");
-  private readonly shine = spr("rl_w_merry");
   private readonly lamp = spr("rl_glow");
   private readonly prize = spr("rl_video");
-  private readonly bird = new Bird();
   cell: Cell | null = null;
   id: Sym = "seven";
   on = false;
@@ -67,7 +53,10 @@ export class Actor {
   private up = false;
   private turned = false;
   private handed = false;
-  private beats = 0;
+  /** how many blows of its act there have been, s since the last one; it did its act before and does it again */
+  beats = 0;
+  private rang = Infinity;
+  private again = false;
   private off = -1;
   private readonly stood = { x: 0, y: 0, fit: 1, kx: 1, ky: 1 };
   private gave: number = J.giveS;
@@ -82,21 +71,15 @@ export class Actor {
   private dy = 0;
   constructor(private readonly h: ActorHost) {
     const t = part("rl_s_seven");
-    this.sheet = new Sheet(t);
     this.gleam = new Gleam(t);
-    this.low = new Sprite(poleFoot());
-    this.low.anchor.set(0.5, 1);
-    this.low.position.set(A.horse.pole, SIZE.rl_w_pole![1] / 2);
-    this.act.addChild(this.pole, this.sheet, this.low, this.merry, this.bird);
-    this.body.addChild(this.act, this.prize);
-    for (const s of [this.glow, this.hoop, this.echo, this.shine, this.lamp]) s.blendMode = "add";
+    this.body.addChild(this.rig, this.prize);
+    for (const s of [this.glow, this.hoop, this.echo, this.lamp]) s.blendMode = "add";
     this.glow.tint = N.amber;
     this.burst.tint = N.warm;
     this.hoop.tint = this.echo.tint = N.warm;
-    this.lamp.tint = N.gold;
     this.shadow.tint = J.shadow.tint;
     this.under.addChild(this.glow);
-    this.over.addChild(this.gleam, this.shine, this.lamp, this.hoop, this.echo, this.ring.lights);
+    this.over.addChild(this.gleam, this.lamp, this.hoop, this.echo, this.ring.lights);
     this.hide();
   }
   start(o: Struck): void {
@@ -115,7 +98,9 @@ export class Actor {
     this.ringed = o.hoop;
     this.on = true;
     this.up = this.turned = this.handed = false;
-    this.beats = -1;
+    this.beats = 0;
+    this.rang = Infinity;
+    this.again = false;
     this.off = -1;
     this.gave = J.giveS;
     this.shown = true;
@@ -123,13 +108,9 @@ export class Actor {
     this.seen = 1;
     this.since = 0;
     this.body.tint = N.white;
-    this.sheet.texture = this.gleam.texture = part(face(id));
-    this.sheet.visible = id !== "bird";
-    this.bird.visible = id === "bird";
-    this.bird.rest();
-    this.pole.visible = this.low.visible = id === "horse";
-    this.merry.visible = id === "masks";
-    this.act.visible = true;
+    this.rig.dress(id);
+    this.rig.visible = true;
+    this.lamp.tint = this.echo.tint = rigs[id].light;
     this.prize.visible = false;
     if (o.prize) this.prize.texture = part(o.prize);
     this.ring.place(cell.x, cell.y, o.w, o.h);
@@ -189,8 +170,9 @@ export class Actor {
   show(on: boolean, lag = -1): void {
     this.shown = on;
     if (lag < 0) return;
+    this.again = this.beats > 0;
     this.since = this.t + lag;
-    this.beats = -1;
+    this.beats = 0;
   }
   /** a star has left it */
   give(): void {
@@ -221,26 +203,27 @@ export class Actor {
       if (this.seen === 1) this.fresh = false;
       this.body.tint = this.fresh ? N.white : mixTint(NIGHT, N.white, this.seen);
     }
-    const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, life = t - Math.max(this.all + this.order * V.prize.lag, this.since), live = this.at < Infinity ? 0 : smooth(0, J.liveS, life) * lit;
-    pose.set(this.id, life, live);
-    this.count(life);
+    const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, life = t - Math.max(this.all + this.order * V.prize.lag, this.since), live = this.at < Infinity || life < 0 ? 0 : lit;
+    pose.set(this.id, life, this.again && life < 0 ? lit : live, this.again);
+    this.count(life, dt);
     this.place(t, stay, cell, dt);
     this.light(t, lit);
     this.ring.show(t, lit, this.few);
     if (this.handed) return;
-    if (this.id === "bird") this.bird.sing(Math.max(0, life), live);
-    else this.sheet.bend(pose);
-    if (this.id === "masks") this.pair();
+    this.rig.take(pose);
     this.shimmer(t, lit);
   }
-  /** the act's blow: once a beat */
-  private count(life: number): void {
-    const a = A[this.id], n = Math.floor(life / a.s - a.at + 1);
-    if (life <= 0 || this.at < Infinity || n === this.beats) return;
-    const first = this.beats < 0;
+  /** the blows of its act */
+  private count(life: number, dt: number): void {
+    this.rang += dt;
+    if (this.at < Infinity || life <= 0) return;
+    const n = blows(this.id, life);
+    if (n === this.beats) return;
     this.beats = n;
     // nothing flies off one that is in the dark, or on its way out of it
-    if (this.seen === 1 && (!first || a.at === 0)) this.h.beat(this);
+    if (this.seen < 1) return;
+    this.rang = 0;
+    this.h.beat(this);
   }
   private place(t: number, stay: number, cell: Cell, dt: number): void {
     const { pose, body } = this, up = clamp01(t / J.upS), after = Math.max(0, t - J.upS), ring = Math.exp(-after * J.damp) * Math.cos(after * J.hz);
@@ -264,7 +247,7 @@ export class Actor {
     if (turning) {
       const c = Math.cos(outCubic(u) * P.turns * Math.PI);
       wide = Math.max(P.edge, Math.abs(c));
-      this.act.visible = c > 0;
+      this.rig.visible = c > 0;
       this.prize.visible = c <= 0;
       this.prize.scale.set(ONE.x / fit);
       if (c <= 0 && !this.turned) {
@@ -275,7 +258,7 @@ export class Actor {
     }
     body.scale.set(sx * pose.kx * wide, sy * pose.ky);
     const D = J.shadow, lift = (k - 1) * D.up;
-    this.shadow.position.set(cx, cy + (SIZE[`rl_s_${this.id}` as ArtName]![1] * D.y + lift) * fit);
+    this.shadow.position.set(cx, cy + (SIZE[FACES[this.id]]![1] * D.y + lift) * fit);
     this.shadow.scale.set(D.k * fit * wide, D.k * D.flat * fit);
     this.shadow.alpha = D.a * lit;
   }
@@ -299,59 +282,35 @@ export class Actor {
     s.scale.set(lerp(from, to, outCubic(u)));
     s.alpha = a * (1 - u) ** 2;
   }
-  /** what shines in the symbol itself: the horn's sound, the rose's heart, the key's star */
+  /** what shines in the symbol itself, in its own colour, and the ring that runs out of the blow of its act */
   private lit(stay: number): void {
-    const { id, pose, lamp, echo } = this, on = this.at < Infinity ? 0 : stay;
-    echo.visible = lamp.visible = false;
-    if (id === "gram") {
-      const Q = A.gram.hoop, [x, y] = A.gram.horn;
-      this.wave(echo, (pose.q * A.gram.s) / Q.s, Q.from, Q.to, pose.lead > 0 || pose.q > 0 ? Q.a * on : 0, this.x + x * this.body.scale.x, this.y + y * this.body.scale.y);
-    } else if (id === "rose") {
-      const [x, y] = A.rose.mid;
-      lamp.visible = true;
-      lamp.tint = N.rose;
-      lamp.position.set(this.x + x, this.y + y * this.body.scale.y);
-      lamp.scale.set(V.roseGlow.k * (1 + pose.lead / 4));
-      lamp.alpha = V.roseGlow.a * on * (1 + 2 * pose.lead) * (1 / 3);
-    } else if (id === "key" && pose.lead > 0 && pose.lead < 1) {
-      const [x, y] = A.key.star;
-      lamp.visible = true;
-      lamp.tint = N.warm;
-      lamp.position.set(this.x + x * this.body.scale.x, this.y + y * this.body.scale.y);
-      lamp.scale.set(V.keyGlow.k * (1 - pose.lead / 2));
-      lamp.alpha = V.keyGlow.a * on * (1 - pose.lead) ** 2;
+    const { id, pose, lamp, echo } = this, on = this.at < Infinity ? 0 : stay, L = V.lamp, E = V.echo, [x, y] = L.at[id], a = pose.glow * L.a * on, kx = this.body.scale.x, ky = Math.abs(this.body.scale.y);
+    lamp.visible = a > 0;
+    if (lamp.visible) {
+      lamp.position.set(this.x + x * kx, this.y + y * ky);
+      lamp.scale.set(L.k * (1 + pose.glow / 4));
+      lamp.alpha = Math.min(1, a);
     }
+    this.wave(echo, this.rang / E.s, E.from, this.beats > 1 ? E.next : E.to, (this.beats > 1 ? E.low : E.a) * on, this.x + x * kx, this.y + y * ky);
   }
   /** the light that runs over it, or over its prize; the white of the strike */
   private shimmer(t: number, stay: number): void {
-    const { gleam, body, act, prize } = this, flash = 1 - clamp01(t / G.flashS), again = 1 - clamp01((t - this.all) / G.flashS), born = this.turned ? 1 - clamp01((t - this.at - P.s / 2) / G.flashS) : 0;
-    const hot = this.turned ? born : t < this.all ? flash : again, run = ((t - this.all) % G.every) / G.s, white = hot > 0, seen = this.turned ? prize.visible : act.visible;
-    gleam.visible = seen && (white || ((this.turned || this.id !== "bird") && t > this.all && run < 1));
-    this.shine.visible = this.id === "masks" && white && act.visible && !this.turned;
-    if (this.shine.visible) {
-      this.stick(this.shine);
-      this.shine.alpha = hot;
-    }
+    const { gleam, body, rig, prize } = this, flash = 1 - clamp01(t / G.flashS), again = 1 - clamp01((t - this.all) / G.flashS), born = this.turned ? 1 - clamp01((t - this.at - P.s / 2) / G.flashS) : 0;
+    const hot = this.turned ? born : t < this.all ? flash : again, run = ((t - this.all) % G.every) / G.s, white = hot > 0, seen = this.turned ? prize.visible : rig.visible;
+    gleam.visible = seen && (white || (t > this.all && run < 1));
     if (!gleam.visible) return;
     const k = this.turned ? prize.scale.x : ONE.x;
     gleam.position.copyFrom(body.position);
     gleam.scale.set(body.scale.x * k, body.scale.y * k);
     gleam.rotation = body.rotation + (this.turned ? prize.rotation : 0);
     gleam.alpha = (white ? G.flash * hot : G.a) * stay;
+    if (!this.turned) {
+      // till its act begins all of it flashes, then its main piece, bent as that is
+      const whole = t < this.all, { net } = rig;
+      gleam.texture = whole ? part(FACES[this.id]) : net.texture;
+      gleam.ox = whole ? 0 : net.ox;
+      gleam.oy = whole ? 0 : net.oy;
+    } else gleam.ox = gleam.oy = 0;
     gleam.run(this.pose, run, white);
-  }
-  /** the merry mask, before the sad one or behind it */
-  private pair(): void {
-    const M = A.masks, m = this.merry, f = Math.max(0, this.pose.lead);
-    m.position.set(M.merry[0] - M.out * f, M.merry[1] - M.up * f);
-    m.scale.set(ONE.x + M.grow * f);
-    m.rotation = -M.tilt * f;
-  }
-  /** a light over the merry mask, wherever it is */
-  private stick(s: Sprite): void {
-    const { body, merry: m } = this, c = Math.cos(body.rotation), n = Math.sin(body.rotation), x = m.x * body.scale.x, y = m.y * body.scale.y;
-    s.position.set(body.x + x * c - y * n, body.y + x * n + y * c);
-    s.scale.set(m.scale.x * body.scale.x, m.scale.y * body.scale.y);
-    s.rotation = body.rotation + m.rotation;
   }
 }

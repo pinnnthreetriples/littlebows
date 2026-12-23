@@ -1,4 +1,4 @@
-// A won discount: the three small fans wind into one place and strike together, a great white fan leaps out of the blow in a burst of light and opens
+// A won discount: the three small fans wind into one place and strike together, a great fan of cards leaps out of the blow in a burst of light and opens
 // blade by blade (saleFan.ts), «−25 %» is hammered before it in gold, sign by sign, with no plate under it. They stand there while the velvet closes
 // behind them, then the fan shuts and the sum flies up into the sign over the arch. Every value is a function of the time since the fans set off.
 import { Container, Rectangle, type Sprite } from "pixi.js";

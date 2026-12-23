@@ -1,5 +1,5 @@
 // The hall of the discount's stage (sale.ts): a honey wall with clockwork, a floor that shines, white silk drapes at the sides, and behind the chests a great
-// white fan (saleFan.ts): it opens blade by blade as the velvet parts, feels every chest that falls and every purchase as a wave through its blades.
+// fan of cards (saleFan.ts): it opens card by card as the velvet parts, feels every chest that falls and every purchase as a wave through its blades.
 // The drapes swing after the velvet and after the blows. The lights lie last: with the wheel of light of a purchase they are one draw call.
 import { Container, Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";

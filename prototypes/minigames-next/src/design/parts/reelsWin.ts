@@ -2,6 +2,7 @@
 // one after another, how each of the eight symbols lives while the sum counts, the frame of a winning place, what pours into the counter.
 // Units of the stage 1170 wide, times in s, turns in rad.
 import { skinned } from "../reelsSkin";
+import type { Sym } from "./reels";
 import { home } from "./reelsHome";
 export const winLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffd98a, amber: 0xff8f2a, rose: 0xff9a78, white: 0xffffff },
@@ -21,7 +22,7 @@ export const winLook = /* @__PURE__ */ skinned({
   /** the eye comes a little nearer at the blow of all */
   camera: { k: 0.024, s: 0.6 }, jolt: { y: 9, s: 0.34 },
   /** the way of a symbol out to the player: drawn in before the strike, thrown out, how near it stays; the hop of all of them; the shadow it leaves */
-  jump: { /** the ones at the field's edges step in, those under the arch step down */ in: { x: 24, y: 34 }, drawS: 0.12, draw: 0.88, upS: 0.075, top: 1.5, near: 1.2, hz: 15, damp: 7.5, hop: 34, all: 0.17, allS: 0.42, liveS: 0.35, give: 0.07, giveS: 0.16,
+  jump: { /** the ones at the field's edges step in, those under the arch step down */ in: { x: 24, y: 34 }, drawS: 0.12, draw: 0.88, upS: 0.075, top: 1.5, near: 1.2, hz: 15, damp: 7.5, hop: 34, all: 0.17, allS: 0.42, give: 0.07, giveS: 0.16,
     shadow: { k: 2.3, flat: 0.52, y: 0.4, a: 0.75, tint: 0x0c0220, up: 24 } },
   /** the light behind a winner and the turning burst in it */
   halo: { glow: { k: 3, a: 0.16, breath: 0.14, hz: 5.2 }, burst: { from: 0.35, k: 0.72, over: 0.5, a: 0.8, inS: 0.16, turn: 0.55, breath: 0.06, hz: 6.6 }, fadeS: 0.18 },
@@ -48,29 +49,12 @@ export const winLook = /* @__PURE__ */ skinned({
     dust: { art: "rl_glow", star: "fx_glint", /** every so many a small star, not a grain */ starEvery: 5, tints: [0xffffff, 0xcdb8ff, 0xffe2a0, 0xb79aff], size: 14, sizeMax: 36, starSize: 26, starMax: 52, vary: 0.618, late: 0.72, out: 0.1, up: 90, sway: 14, turn: 1.6, flash: 0.8, flashS: 0.24, twinkle: 0.45, hz: 2.6 } },
   /** the grid a symbol's picture is bent on */
   grid: { x: 12, y: 14 },
-  /** how each symbol lives; `s`: its beat, `at`: where in it the blow falls (a share) */
-  acts: {
-    /** jumps and slams, its gems glitter */
-    seven: { s: 1.2, at: 0.42, up: 0.26, fall: 0.3, hop: 62, lean: -0.15, grow: 0.07, squash: 0.15, damp: 8, hz: 24, jelly: 0.16, foot: 125,
-      gems: [[-112, -118], [-60, -128], [10, -122], [78, -128], [122, -118], [104, -70], [60, 10], [28, 80], [14, 126], [-50, 126], [-104, 122], [-84, 60], [-40, -8], [-104, -52]] },
-    /** flutters three times about its ruby, then opens wide; the tassel swings */
-    fan: { s: 1.45, at: 0.66, beats: 3, shut: 0.36, wide: 0.07, pivot: [-1, 45], soft: 26, ripple: 0.045, rippleK: 7, rippleHz: 11, tilt: 0.12, lift: 12, tassel: 26, tasselHz: 7.5, stretch: 0.05 },
-    /** its horn swells with the beat, the box gives under it, sound runs out of it */
-    gram: { s: 0.5, at: 0, horn: [-39, -52], r: 84, soft: 0.62, swell: 0.21, weak: 0.55, damp: 5.2, squash: 0.09, floor: 146, tilt: 0.05, twist: 0.1, hoop: { from: 0.3, to: 1.15, s: 0.5, a: 0.8 } },
-    /** gallops up and down its pole */
-    horse: { s: 0.8, at: 0.75, rise: 29, rock: 0.12, legs: 16, /** the legs part here: nearer to the pole they swing less, so that it does not tear the hoof behind it */ split: 80, legY: 40, tail: 28, tailX: -60, head: 11, pole: 1.5, low: 0.76, hoof: [-20, 150] },
-    /** turns about its own shaft like in a lock, clicks, its star flashes */
-    key: { s: 1.25, at: 0.62, from: 0.12, axis: [0.617, -0.787], off: -10.7, thin: 0.2, back: 0.14, kick: 0.13, damp: 7, hz: 19, star: [50, -81], bob: 10 },
-    /** opens and closes under the glass in its own light, petals of light fall */
-    rose: { s: 1.5, at: 0.3, mid: [0, -63], r: 62, soft: 34, swell: 0.17, swirl: 0.17, breath: 0.02, bob: 7, petals: 5 },
-    /** the merry one comes forward, then the sad one */
-    masks: { s: 1.3, at: 0.12, merry: [-63.7, -10.2], sad: [54, 6], r: 92, soft: 60, grow: 0.24, tilt: 0.16, out: 17, up: 9, ribbon: 8, ribbonK: 0.03, ribbonHz: 7, sway: 0.06 },
-    /** sings: the beak trills, the wing beats, the tail keeps time */
-    bird: { s: 1.15, at: 0.16, trill: 6, sing: 0.7, beak: 0.58, neck: 0.32, nod: 0.13, wing: -1.25, flaps: 5, tail: -0.3, hop: 62, tilt: 0.14, gears: 1.1, mouth: [-128, -100] },
-  },
-  petal: { v: 260, up: 210, g: 330, drag: 1.5, size: 34, sizeMax: 58, life: 1.8, fade: 1.6, sway: 90, flip: 2.4, flipMax: 5, tints: [0xffffff, 0xffd9b0, 0xffc8c0] },
-  roseGlow: { k: 1.75, a: 0.75 }, keyGlow: { k: 2.2, a: 1, s: 0.34 },
-  notes: { n: 2, vx: -330, vy: -520, g: 520, size: 30, sizeMax: 52, life: 0.75 },
+  /** what a symbol's act shines and throws (how it moves: reelsRigs.ts): its own light, where from the middle; the ring that runs out of its blow, the later ones smaller;
+   *  the coins of the hat, the lightning of the ball, the tips of the cards, the small hearts and the confetti */
+  lamp: { k: 2.1, a: 0.5, at: { hat: [0, -84], seven: [0, 120], cards: [0, -40], orb: [0, -50], horse: [0, 0], watch: [-4, 15], heart: [-4, 18], jester: [-14, 30] } as Readonly<Record<Sym, readonly [number, number]>> },
+  echo: { from: 0.35, to: 1.5, next: 0.85, s: 0.5, a: 0.85, low: 0.4 },
+  flies: { coins: 7, fork: 0.8, tips: [[-112, -96], [0, -128], [112, -96]] as readonly (readonly [number, number])[], hearts: 9, pinks: [0xffffff, 0xffc4e0, 0xff9ccc], bits: 14, colours: [0xffcf4a, 0x2be38a, 0xff4668, 0xb45cff, 0xffffff] },
+  bit: { wide: 40, v: 520, up: 980, g: 1250, drag: 1.3, size: 24, sizeMax: 40, life: 1.5, fade: 2.4, sway: 90, flip: 3, flipMax: 9 },
   /** the beam: its light, tube and heart (rgb); the width; two thin strands wound about it; what runs along it when it stands */
   line: {
     rays: [["255,140,16", "255,196,70", "255,252,230"], ["255,96,40", "255,170,96", "255,246,226"], ["196,70,255", "255,170,214", "255,240,250"]],

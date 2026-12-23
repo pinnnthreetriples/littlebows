@@ -1,7 +1,7 @@
 # The discount's stage of «Барабаны» in white enamel, silk and pale old gold: python3 tools/make-sale.py [name ...]   (numpy, Pillow, scipy, opencv)
 # It reads the violet and ruby pictures as they were at the commit WAS, so it can be run again. What it makes, all in art/:
 #   rl_sc_box, rl_sc_lid, rl_sc_open, rl_sc_lock, rl_sc_card, rl_sc_podium, rl_sl_plaque, rl_sl_tube, rl_cut, rl_sc_arch: the same things, recoloured;
-#   rl_sc_btn, rl_sc_btns (dark glass with embers under it), rl_sc_btnd (cognac glass); rl_velvet: the curtain, honey; rl_sc_video: the clapper of a purchase; rl_sl_cross; rl_sl_blade, rl_tag;
+#   rl_sc_btn, rl_sc_btns (dark glass with embers under it), rl_sc_btnd (cognac glass); rl_velvet: the curtain, honey; rl_sc_video: the clapper of a purchase; rl_sl_cross;
 #   rl_sc_back, rl_sc_floor: the hall; rl_sl_drape: its white silk by itself, the great fan opens between the two.
 import io
 import pathlib
@@ -493,18 +493,7 @@ def ribbon():
     save(over(np.dstack([np.broadcast_to(FAN.DARK, (h, w, 3)), k]), im), "rl_sc_btn2")
 
 
-def fans():
-    """the fans of make-fan.py in the same quiet gold"""
-    for name in ("rl_sl_blade", "rl_tag"):
-        a = was(name)
-        # the enamel loses its amber foot: only its lightness stays
-        grey = a[..., :3] @ np.array([0.35, 0.5, 0.15])
-        sat = (a[..., 0] - a[..., 2]) / np.maximum(a[..., 0], 1)
-        put(a, 0.8 * smooth(grey, 120, 175) * smooth(sat, 0.05, 0.3), np.stack([grey * 1.03, grey * 0.985, grey * 0.9], -1).clip(0, 255))
-        save(a, name)
-
-
-JOBS = {"fans": fans, "canopy": canopy, "ribbon": ribbon, "chest": chest, "podium": podium, "buttons": buttons, "velvet": velvet, "hall": hall}
+JOBS = {"canopy": canopy, "ribbon": ribbon, "chest": chest, "podium": podium, "buttons": buttons, "velvet": velvet, "hall": hall}
 if __name__ == "__main__":
     for job in sys.argv[1:] or JOBS:
         JOBS[job]()
