@@ -195,7 +195,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   },
   /** «Лови шестерёнки»: eight gears jump out of the machine, three seconds to tap them; each makes a prize of the next spin more likely (how it
    *  looks: design/parts/reelsGears.ts). `fly`: the counter, where a caught one goes */
-  catch: { n: 8, percent: 5, ready: 2.05, time: 3, clockK: 12, over: 60, fly: { x: 585, y: 270 } },
+  catch: { n: 8, percent: 5, ready: 1.62, time: 3, clockK: 12, over: 60, fly: { x: 585, y: 270 } },
   /** sparks: the glow thrown about (units a second), the coins of a big win */
   spark: { art: "rl_glow", unit: 128, sizeMin: 0.6, sizeMax: 1.3, lifeMin: 0.4, lifeMax: 0.8, g: 160, lift: 0.6, fade: 3, drag: 1.6 },
   coins: { n: 46, k: 114, sizeMin: 0.5, sizeMax: 1.25, side: 60, vxMin: 80, vxMax: 560, vyMin: 1500, vyMax: 2500, g: 2100, flipMin: 9, flipMax: 16, life: 2.6, up: 330, fade: 4 },

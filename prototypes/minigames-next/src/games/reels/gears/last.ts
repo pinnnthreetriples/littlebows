@@ -262,9 +262,9 @@ export class Last {
     this.glow.scale.set(L.glow.k * swell);
     this.glow.alpha = L.glow.a * (1 - J.draw * this.strain);
     this.star.scale.set(L.burst.k * swell * (1 + L.blow.pop * pop));
-    this.star.alpha = lerp(L.burst.a, 1, pop);
+    this.star.alpha = lerp(L.burst.a, L.burst.hot, pop);
     this.star.rotation -= dt * L.burst.turn;
-    const last = (1 - clamp01(this.landed / D.landS)) * this.power, k = Math.min(D.k, D.room / this.sum.wide) * (1 + D.land * last * last * last + J.swell * this.strain + D.breath * Math.sin(t * D.hz)), hot = Math.max(this.strain * J.hot, last * last * D.lit);
+    const last = (1 - clamp01(this.landed / D.landS)) * this.power, k = Math.min(D.most / this.sum.wide, Math.min(D.k, D.room / this.sum.wide) * (1 + D.land * last * last * last + J.swell * this.strain + D.breath * Math.sin(t * D.hz))), hot = Math.max(this.strain * J.hot, last * last * D.lit);
     this.sum.scale.set(k * (1 + D.squash * ring(this.landed, D.squashHz, D.squashDamp) * this.power), k * (1 - D.squash * ring(this.landed, D.squashHz, D.squashDamp) * this.power));
     this.sum.x = J.shiver * this.strain * Math.sin(t * J.hz);
     this.sum.hot.visible = hot > gearsLook.few;
@@ -307,10 +307,10 @@ export class Last {
   }
   /** the words under the sum, the line under them, the crown */
   private tell(t: number, dt: number, out: number): void {
-    const c = this.says[this.all ? "all" : "chance"], { line } = this, u = this.all ? (t - B.allLine) / B.s : 0, { crown } = this, go = out * out * out;
+    const c = this.says[this.all ? "all" : "chance"], { line } = this, u = this.all ? (t - B.allLine) / B.s : 0, { crown } = this;
     if (t >= (this.all ? B.allAt : B.at) && !c.on) c.say();
     c.pose(this.x, this.y + B.y);
-    c.step(dt, go, this.gemY - this.y - B.y);
+    c.step(dt, out, this.gemY - this.y - B.y);
     line.visible = u > 0;
     line.y = B.line;
     line.scale.set(Math.min(B.lineK, B.w / line.wide) * lerp(B.from, 1, outBack(u, B.over)));

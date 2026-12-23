@@ -20,7 +20,7 @@ import { ClockRing } from "./gears/ring";
 import { Scores } from "./gears/score";
 import { spr } from "./parts";
 
-const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.title, F = L.flight, H = L.hot, E = L.ring.end, R = L.sigh.roll, W = reelsLook.stage.w, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
+const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.title, F = L.flight, H = L.hot, E = L.ring.end, R = L.sigh.roll, Q = L.haste, W = reelsLook.stage.w, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
 type Phase = "off" | "start" | "go" | "end";
 /** a gear: not out yet, out, caught (its light is on the way to the counter), leaving when the time is over */
 type Where = "in" | "out" | "comet" | "leaves" | "gone";
@@ -65,6 +65,8 @@ export class Catch {
   /** the way round the dial */
   private readonly way: Oval = { x: W / 2, y: 0, rx: 0, ry: 0 };
   private phase: Phase = "off";
+  /** a tap has hurried what is only show */
+  private hasty = false;
   private t = 0;
   private lit = 0;
   caught = 0;
@@ -173,7 +175,7 @@ export class Catch {
     this.shuffle();
     this.phase = "start";
     this.t = this.caught = this.beats = this.charge = this.punch = this.eye = 0;
-    this.said = this.thrown = false;
+    this.said = this.thrown = this.hasty = false;
     this.late = L.hand.late;
     this.lit = C.clockK;
     this.last.hide();
@@ -215,8 +217,8 @@ export class Catch {
     this.blows.hit(C.fly.x, C.fly.y, T.land.flash, T.land.flash * 2);
   }
   private touch(e: FederatedPointerEvent): void {
-    if (this.phase !== "go") return;
     const p = this.field.toLocal(e.global);
+    if (this.phase !== "go") return this.hurry(p.x, p.y);
     let best: Gear | null = null, near = Infinity;
     for (const o of this.gears) {
       if (o.where !== "out" || !within(o.run)) continue;
@@ -226,6 +228,16 @@ export class Catch {
     }
     if (best) this.take(best);
     else this.miss(p.x, p.y);
+  }
+  /** nothing is to be caught: the rest of the show runs quicker */
+  private hurry(x: number, y: number): void {
+    if (this.phase === "end" && this.t < Q.end) return;
+    this.hasty = true;
+    this.blows.hit(x, y, T.miss.flash, 0);
+    haptic("tick");
+  }
+  private get hurried(): boolean {
+    return this.hasty && (this.phase === "end" || (this.phase === "start" && this.t > Q.start));
   }
   /** the finger found nothing: a small ring, the gears round it whirl */
   private miss(x: number, y: number): void {
@@ -270,6 +282,7 @@ export class Catch {
   private burst(): void {
     const { sparks, coins } = this.h, x = W / 2, y = this.eyeY;
     this.phase = "go";
+    this.hasty = false;
     this.t = 0;
     this.punch = 1;
     this.gem[0].visible = this.gem[1].visible = false;
@@ -334,6 +347,11 @@ export class Catch {
       if (this.phase === "off" && !this.blows.burning) this.over.visible = false;
     }
     if (this.phase === "off") return;
+    this.go(dt);
+    // the same steps, only more of them: no spring is thrown by a long one
+    for (let n = 1; n < Q.times && this.hurried; n++) this.go(dt);
+  }
+  private go(dt: number): void {
     this.t += dt;
     if (this.phase === "start") this.begin(dt);
     else if (this.phase === "go") this.play(dt);

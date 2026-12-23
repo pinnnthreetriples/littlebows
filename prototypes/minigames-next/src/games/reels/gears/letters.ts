@@ -66,7 +66,7 @@ export class Letters {
       hot.tint = HOT;
       // from both ends to the middle, one from the left, one from the right
       const nth = 2 * far + (i < n / 2 ? 0 : 1);
-      this.all.push({ s, hot, x: ((ends[i] + ends[i + 1]) * HALF - HALF) * wide * w.k * w.grow[0], y: w.y, k: w.k, tall: w.grow[1] / w.grow[0], at: w.at + nth * L.lag, side: i < n / 2 ? -1 : 1, up: nth % 4 < 2 ? -1 : 1, in: false, oy: 0, vy: 0, ok: 0, vk: 0, or: 0, vr: 0, lit: 1 }); // not-look: two from above, two from below
+      this.all.push({ s, hot, x: ((ends[i] + ends[i + 1]) * HALF - HALF) * wide * w.k * w.grow[0], y: w.y, k: w.k, tall: w.grow[1] / w.grow[0], at: w.at + nth * L.lag, side: i < n / 2 ? -1 : 1, up: !w.low && nth % 4 < 2 ? -1 : 1, in: false, oy: 0, vy: 0, ok: 0, vk: 0, or: 0, vr: 0, lit: 1 }); // not-look: two from above, two from below
     });
   }
   get on(): boolean {
