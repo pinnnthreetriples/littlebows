@@ -36,6 +36,11 @@ export class Blows extends Container {
     o.box.visible = true;
     this.draw(o);
   }
+  /** one of them still burns */
+  get burning(): boolean {
+    for (let i = 0; i < this.all.length; i++) if (this.all[i].t >= 0) return true;
+    return false;
+  }
   clear(): void {
     for (const o of this.all) {
       o.t = -1;

@@ -291,6 +291,7 @@ export class Catch {
       // the last flash and the wave outlive the game
       this.blows.step(dt);
       this.wave.step(dt);
+      if (this.phase === "off" && !this.blows.burning && !this.wave.on) this.over.visible = false;
     }
     if (this.phase === "off") return;
     this.t += dt;

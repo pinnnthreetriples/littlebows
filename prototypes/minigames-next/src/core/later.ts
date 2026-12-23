@@ -46,6 +46,7 @@ export async function fetchLater(sheets: readonly string[]): Promise<void> {
 /** A sheet's frames get their pixels: the source to put on the graphics card. */
 export function putLater(sheet: string): TextureSource {
   const from = Assets.get<Texture>(files.get(sheet)!.src).source, to: TextureSource = blankOf(sheet).source;
+  if (Object.keys(to._gpuData).length) console.error(`drawn before it came: the sheet «${sheet}» (its picture belongs on another one, src/design/art.ts)`);
   to.resource = from.resource;
   to.alphaMode = from.alphaMode;
   to.uploadMethodId = from.uploadMethodId;
