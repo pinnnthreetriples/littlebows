@@ -395,7 +395,7 @@ def watch():
     case = lined(lit(a, rim=0.6, bounce=0.55), 3.8)
     long, short = hand((859, 1080), 90, 1045, cx, cy), hand((407, 1021), 64, 679, cx, cy)
     at = TURN["watch"]
-    case = shaded(shaded(case, spun(long, cx, cy, at["long"]), 2, 4, 3, 0.5), spun(short, cx, cy, at["short"]), 2, 4, 3, 0.5)
+    # (no shadow of the hands is painted on the dial: they move, and it would stay)
     return [["case", case], ["short", short, at["short"]], ["long", over(long, lined(ruby, 2)), at["long"]]]
 
 

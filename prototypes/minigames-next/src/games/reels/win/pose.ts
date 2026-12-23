@@ -281,12 +281,13 @@ export class Pose {
 
   // ---- the watch: its hands jump and it swings on its bow; or the hands race to twelve and it rings ----
   private watch(t: number, won: boolean): void {
-    const W = A.watch, L = won ? W.win : W.rest, p = track(L.press, t), race = this.of(L.race, t), jumps = L.jumps.length;
+    const W = A.watch, L = won ? W.win : W.rest, p = track(L.press, t), race = track(L.race, t), back = this.late * end(L.race), jumps = L.jumps.length;
     this.hang(track(L.swing, t) * this.live, track(L.swing, Math.max(0, t - W.chain.lag)) * this.live);
     this.kx = this.ky = lerp(1, p, this.live);
     let long = 0;
     for (let i = 0; i < jumps; i++) long += (TAU / jumps) * this.jump(t - L.jumps[i]);
-    this.hands(race * (W.stop.short + W.turns[1] * TAU), long + race * (W.stop.long + W.turns[0] * TAU));
+    // begun once more they go back from twelve the short way
+    this.hands(race * (W.stop.short + W.turns[1] * TAU) + back * W.stop.short, long + race * (W.stop.long + W.turns[0] * TAU) + back * W.stop.long);
     this.glow = this.of(L.glow, t);
   }
   /** a hand goes on at once, a little past its place, and trembles there */
