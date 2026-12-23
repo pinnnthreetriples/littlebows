@@ -594,7 +594,7 @@ def sale():
     hung()
     # the ribbon is the ticket's blue
     # so dark that the small gold letters stand on it, a light only along its rim
-    m.SILK = [(0, "#041444"), (0.4, "#0b2a68"), (0.62, "#0f3a86"), (0.98, "#1a55b0"), (1, "#2a6ac8")]
+    m.SILK = [(0, "#041444"), (0.4, "#0d347e"), (0.62, "#1446a0"), (0.98, "#1f63c4"), (1, "#3a86e4")]
     m.ribbon()
     # the close button: the home's violet glass with its white cross
     m.GLASS, m.SILK = ENAMEL, [(0, "#a48be6"), (0.5, "#e4daff"), (1, "#ffffff")]
@@ -690,7 +690,7 @@ def glass(m):
         put(a, v, jelly(d, (y - ys[0]) / (ys[-1] - ys[0]), 2 * (x - xs[0]) / (xs[-1] - xs[0]) - 1, stops, 42))
         if stops is GREEN:
             # deep behind the gold letters, bright along its rim
-            put(a, v * smooth(d, 10, 46) , ramp((y - ys[0]) / (ys[-1] - ys[0]), [(0, "#116f3b"), (0.45, "#0d6033"), (1, "#0a4d29")]))
+            put(a, v * smooth(d, 10, 46) , ramp((y - ys[0]) / (ys[-1] - ys[0]), [(0, "#0b7a30"), (0.45, "#0a7f32"), (1, "#0f9a40")]))
         save(a, name)
     a = was("rl_sl_cross")
     y, x = grid(a)
@@ -896,6 +896,13 @@ def film():
     save(a, "rl_vs_flare")
 
 
+def rays():
+    """the great rays: cream over navy goes khaki, so they are lilac"""
+    a = was("rl_bw_rays")
+    put(a, np.ones(a.shape[:2]), lum(a)[..., None] * np.array([190, 182, 255.0]))
+    save(a, "rl_bw_rays")
+
+
 def lights():
     """the star of light that every tint is laid on: a small warm heart, lilac rays; the great wheel behind the last title in one cool grey, for its tint"""
     a = was("rl_vd_burst")
@@ -921,7 +928,7 @@ def symbols():
         save(a, name)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "desk": desk, "buttons": buttons, "lettering": lettering, "gem": gem, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "words": words, "frames": frames, "film": film, "lights": lights, "symbols": symbols}
+PARTS = {"field": field, "arch": arch, "sky": sky, "desk": desk, "buttons": buttons, "lettering": lettering, "gem": gem, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "words": words, "frames": frames, "film": film, "lights": lights, "rays": rays, "symbols": symbols}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()
