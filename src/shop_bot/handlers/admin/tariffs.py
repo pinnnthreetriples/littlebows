@@ -18,7 +18,7 @@ from shop_bot.handlers.admin.tariff_ask import (
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins
+from shop_bot.services import admin_journal, admins
 from shop_bot.services.errors import Notice
 from shop_bot.services.notify import who
 from shop_bot.services.pricing import usd
@@ -129,6 +129,9 @@ async def _card(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rendered:
 
 async def _toggle(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rendered:
     tariff.enabled = not tariff.enabled
+    states = ("выключена", "включена") if tariff.enabled else ("включена", "выключена")
+    target = f"«{name_of(tariff)}»: продажа"
+    admin_journal.note(ctx.uow, ctx.user_id, "tariff_edit", target, *states)
     screen = await card_panel(ctx, tariff)
     screen.toast = "Продажа включена" if tariff.enabled else "Продажа приостановлена"
     return screen
@@ -182,6 +185,7 @@ async def _delete_ask(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rende
 
 
 async def _delete(ctx: Ctx, tariff: FullAccessTariff, _data: AdmCb) -> Rendered:
+    admin_journal.note(ctx.uow, ctx.user_id, "tariff_delete", f"«{name_of(tariff)}»")
     await ctx.uow.tariffs.delete(tariff)
     screen = await list_panel(ctx)
     screen.toast = "Тариф удалён"

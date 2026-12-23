@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
-from shop_bot.services import live_screen
+from shop_bot.services import day_visits, live_screen
 from tests.webchat.conftest import WEB_USER, Web
 from tests.webchat.test_driver import _button
 
@@ -40,6 +40,7 @@ async def test_a_menu_tap_reads_each_thing_once(web: Web, monkeypatch: pytest.Mo
     assert rows
     key = rows[0][0]["text"]
     await web.driver.say(web.user(), key)  # the first visit of the section notes it
+    await day_visits.drain()  # the day's first visit is written beside the answers
     later = time() + 2  # people tap seconds apart, and the time alone is nothing to write
     monkeypatch.setattr(live_screen, "time", lambda: later)
     with counted() as statements:

@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
+export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -101,26 +101,26 @@ export const art = {
   pp_mount: a("pp_mount.webp", "wheel", 104),
   pp_crown: a("pp_crown.webp", "wheel", 48),
   // the turbo (carnival salute, 2026-12-14): the button's layers, the big word's plaque and wing, the confetti cannon,
-  // the firework streak; in "wheel" but on their own atlas sheet: it goes to the GPU only when the turbo is drawn, the
-  // home's wheel pages (and memory budget) stay as they were
-  tb_frame: a("tb_frame.webp", "wheel", 346, { sheet: "turbo" }), // the turbo button in layers (tools/make-turbo.py)
-  tb_glass: a("tb_glass.webp", "wheel", 224, { sheet: "turbo" }),
-  tb_glitter: a("tb_glitter.webp", "wheel", 320, { sheet: "turbo" }),
-  tb_shine: a("tb_shine.webp", "wheel", 224, { sheet: "turbo" }),
-  tb_front: a("tb_front.webp", "wheel", 50, { sheet: "turbo" }),
-  tb_shard: a("tb_shard.webp", "wheel", 64, { sheet: "turbo" }),
-  tb_disc: a("tb_disc.webp", "wheel", 80, { sheet: "turbo" }),
-  tb_bolt: a("tb_bolt.webp", "wheel", 80, { sheet: "turbo" }),
-  tb_bulb: a("tb_bulb.webp", "wheel", 14, { sheet: "turbo" }),
-  tb_ruby: a("tb_ruby.webp", "wheel", 11, { sheet: "turbo" }),
-  tb_gem: a("tb_gem.webp", "wheel", 24, { sheet: "turbo" }),
-  tb_arc1: a("tb_arc1.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_arc2: a("tb_arc2.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_arc3: a("tb_arc3.webp", "wheel", 220, { sheet: "turbo" }),
-  tb_plate: a("tb_plate.webp", "wheel", 370, { sheet: "turbo" }),
-  tb_wing: a("tb_wing.webp", "wheel", 130, { sheet: "turbo" }),
-  tb_cannon: a("tb_cannon.webp", "wheel", 150, { sheet: "turbo" }),
-  fx_streak: a("fx_streak.webp", "wheel", 90, { sheet: "turbo" }),
+  // the firework streak. A bundle of their own: nobody sees them before the first spin, so the start does not wait for them (the
+  // home asks for them right after it, scenes/home.ts), and they are on the GPU only around a turbo
+  tb_frame: a("tb_frame.webp", "turbo", 346), // the turbo button in layers (tools/make-turbo.py)
+  tb_glass: a("tb_glass.webp", "turbo", 224),
+  tb_glitter: a("tb_glitter.webp", "turbo", 320),
+  tb_shine: a("tb_shine.webp", "turbo", 224),
+  tb_front: a("tb_front.webp", "turbo", 50),
+  tb_shard: a("tb_shard.webp", "turbo", 64),
+  tb_disc: a("tb_disc.webp", "turbo", 80),
+  tb_bolt: a("tb_bolt.webp", "turbo", 80),
+  tb_bulb: a("tb_bulb.webp", "turbo", 14),
+  tb_ruby: a("tb_ruby.webp", "turbo", 11),
+  tb_gem: a("tb_gem.webp", "turbo", 24),
+  tb_arc1: a("tb_arc1.webp", "turbo", 220),
+  tb_arc2: a("tb_arc2.webp", "turbo", 220),
+  tb_arc3: a("tb_arc3.webp", "turbo", 220),
+  tb_plate: a("tb_plate.webp", "turbo", 370),
+  tb_wing: a("tb_wing.webp", "turbo", 130),
+  tb_cannon: a("tb_cannon.webp", "turbo", 150),
+  fx_streak: a("fx_streak.webp", "turbo", 90),
   st_base: a("st_base.webp", "core", 560), // with the other stand parts: in "wheel" it alone put that 14 MiB atlas on the GPU
   // ---- home ----
   // the backdrop (the midnight-blue big top): the far tent and its frame (poles, valance, ring band; a keyed PNG of the far

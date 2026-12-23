@@ -6,7 +6,11 @@ the caller.
 
 The return days are shop-local calendar dates: a person's day 0 is the date he joined, he is
 «active» on a date when he played or a paid invoice of his came in that date. A return day is
-known only once it has ended, so the people whose day has not ended yet are left out of it."""
+known only once it has ended, so the people whose day has not ended yet are left out of it.
+
+The days a person at least came (`seen1`, `seen7`: the same return days, but looking around is
+enough) are recorded since `Cohort.seen_since` only (services/day_visits.py): whoever had a return
+day before it or on it is left out too, as nobody knows whether he came."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -20,7 +24,7 @@ KINDS = ("video", "full_access", "game_tries", "premium", "game_stars")
 # The stable keys of the steps, in the order of the screen: a list of the people behind a step
 # is opened by its key.
 PLAY_STEPS = {"free": "free", "bonus": "bonus", "bought": "bought"}  # key: GamePlay.source
-DOING = ("free", "bonus", "bought", "bill", "paid", "day1", "week", "block")
+DOING = ("free", "bonus", "bought", "bill", "paid", "day1", "seen1", "week", "seen7", "block")
 # «Куда зашли»: the sections a person first opened, and «nowhere» for none of them.
 SECTIONS = ("videos", "games", "full_access")
 VISITS = (*SECTIONS, "nowhere")
@@ -66,11 +70,23 @@ class Visit:
 
 
 @dataclass(frozen=True)
+class Seen:
+    """The person came to the bot, the game or the site: the first moment of a day there."""
+
+    user_id: int
+    at: datetime
+
+
+@dataclass(frozen=True)
 class Cohort:
+    """`seen_since`: when `seen` began to be recorded (naive UTC), None when it always was."""
+
     people: tuple[Joined, ...] = ()
     plays: tuple[Play, ...] = ()
     bills: tuple[Bill, ...] = ()
     visits: tuple[Visit, ...] = ()
+    seen: tuple[Seen, ...] = ()
+    seen_since: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -100,9 +116,13 @@ class Doers:
 
 @dataclass(frozen=True)
 class Funnel:
+    """`seen_from`: the shop date `seen1` and `seen7` are known since, when some of the cohort
+    joined before it and are left out of them; None when everyone is known."""
+
     came: int
     steps: dict[str, Step]
     paid_kinds: dict[str, int]  # distinct payers per kind of goods, the kinds nobody paid left out
+    seen_from: date | None = None
 
 
 def delta(now: Step, before: Step | None) -> int | None:
@@ -125,23 +145,29 @@ def _who(items: Iterable[Play | Bill | Visit]) -> frozenset[int]:
     return frozenset(item.user_id for item in items)
 
 
-def _active_days(cohort: Cohort, tz: ZoneInfo) -> dict[int, set[date]]:
-    """The local dates each person played or had a paid invoice come in."""
-    found: dict[int, set[date]] = {}
-    moments = [*cohort.plays, *(bill for bill in cohort.bills if bill.kept)]
-    for item in moments:
+Days = dict[int, set[date]]
+
+
+def _days(items: Iterable[Play | Bill | Seen], tz: ZoneInfo) -> Days:
+    """The local dates each person has something on."""
+    found: Days = {}
+    for item in items:
         found.setdefault(item.user_id, set()).add(local_day(item.at, tz))
     return found
 
 
-def _returned(cohort: Cohort, tz: ZoneInfo, today: date, last: int) -> Doers:
-    """The people active on any of days 1..`last`, of those whose day `last` has ended."""
-    active = _active_days(cohort, tz)
+def _returned(
+    cohort: Cohort, active: Days, tz: ZoneInfo, today: date, last: int, after: date | None = None
+) -> Doers:
+    """The people with something in `active` on any of days 1..`last`, of those whose day `last`
+    has ended and, with `after`, whose day 1 is later than it."""
     did: set[int] = set()
     base: set[int] = set()
     for person in cohort.people:
         start = local_day(person.at, tz)
         if start + timedelta(days=last) >= today:
+            continue
+        if after is not None and start + timedelta(days=1) <= after:
             continue
         base.add(person.user_id)
         days = active.get(person.user_id, set())
@@ -165,8 +191,12 @@ def step_people(cohort: Cohort, tz: ZoneInfo, today: date) -> dict[str, Doers]:
         did[section] = _who(visit for visit in cohort.visits if visit.section == section)
     did["nowhere"] = everyone - _who(v for v in cohort.visits if v.section in SECTIONS)
     found = {key: Doers(people & everyone, everyone) for key, people in did.items()}
-    found["day1"] = _returned(cohort, tz, today, 1)
-    found["week"] = _returned(cohort, tz, today, WEEK)
+    active = _days([*cohort.plays, *(bill for bill in cohort.bills if bill.kept)], tz)
+    seen, since = _days(cohort.seen, tz), cohort.seen_since
+    after = local_day(since, tz) if since is not None else None
+    for played, came, last in (("day1", "seen1", 1), ("week", "seen7", WEEK)):
+        found[played] = _returned(cohort, active, tz, today, last)
+        found[came] = _returned(cohort, seen, tz, today, last, after)
     return {key: found[key] for key in STEPS}
 
 
@@ -178,4 +208,7 @@ def funnel(cohort: Cohort, tz: ZoneInfo, today: date) -> Funnel:
     }
     paid = [bill for bill in cohort.bills if _paid(bill)]
     kinds = {kind: len(_who(bill for bill in paid if bill.kind == kind)) for kind in KINDS}
-    return Funnel(len(cohort.people), steps, {kind: n for kind, n in kinds.items() if n})
+    since = local_day(cohort.seen_since, tz) if cohort.seen_since is not None else None
+    if since is not None and all(local_day(person.at, tz) >= since for person in cohort.people):
+        since = None
+    return Funnel(len(cohort.people), steps, {kind: n for kind, n in kinds.items() if n}, since)

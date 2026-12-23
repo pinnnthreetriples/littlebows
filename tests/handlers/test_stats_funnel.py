@@ -37,10 +37,14 @@ YESTERDAY_TEXT = """📈 Воронка Telegram 📅 Вчера
    🎬 видео 1 🍀 попытки 1
 
 🔁 Вернулись на след. день ещё рано
+👣 Хотя бы зашли на след. день ещё рано
 📅 Вернулись за неделю ещё рано
+👟 Хотя бы зашли за неделю ещё рано
 🚫 Заблокировали бота 1 (17%)
 
 ▲▼ в п.п. к позавчера, свежие пришедшие ещё дозревают
+🔁 📅 — играли или платили, 👣 👟 — хотя бы открыли бота, игру или сайт
+👣 👟 считаются с {today}, раньше данных нет
 🚫 — бот не смог им написать в последний раз"""
 
 
@@ -125,12 +129,14 @@ async def test_yesterday_funnel_against_the_day_before(
     since = await track(sessionmaker, config, day(config, 1, 12))
     await open_funnel(admin, "Вчера")
     # the day before began before the tracking did: its zeros are not real, so no arrows there
-    assert admin.text() == YESTERDAY_TEXT.format(since=since)
+    today = day(config, 0).strftime("%d.%m.%Y")  # the visits of the day are known since the seed
+    assert admin.text() == YESTERDAY_TEXT.format(since=since, today=today)
     assert rows(admin) == [
         ["🎬 3", "🍀 2", "💎 1", "💤 2"],
         ["🎮 1", "🎁 1", "🎟 1"],
         ["🧾 3", "💵 1"],
         ["🔁 0", "📅 0", "🚫 1"],
+        ["👣 0", "👟 0"],
         ["Сегодня", "✅ Вчера"],
         ["7 дней", "30 дней", "Всего"],
         ["🔄 Обновить", "📄 Текстом"],

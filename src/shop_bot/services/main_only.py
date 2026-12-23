@@ -8,6 +8,7 @@ button and an answer to an old question are refused too; the Mini App's editor a
 A new section or typed answer goes either here or into the lists
 of tests/handlers/test_main_only_table.py."""
 
+import logging
 from collections.abc import Mapping
 
 from shop_bot.config import Settings
@@ -15,6 +16,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services import admins
 from shop_bot.services.errors import Notice
 
+logger = logging.getLogger(__name__)
 PAYOUTS = "Выплатами звёзд занимается только главный админ."
 PRICES = "Цены меняет только главный админ."
 PAYMENT = "Способы оплаты меняет только главный админ."
@@ -92,6 +94,7 @@ def of_input(payload: Mapping[str, object]) -> str | None:
 
 def require(config: Settings, user_id: int, refusal: str | None) -> None:
     if refusal and not admins.is_main(config, user_id):
+        logger.info("Admin %s was refused: %s", user_id, refusal)
         raise Notice(refusal)
 
 

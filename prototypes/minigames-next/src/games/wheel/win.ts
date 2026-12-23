@@ -552,7 +552,7 @@ export class WinWindow {
         }, [], L + at);
       tl.call(() => popper(this.back, CX, this.hy + J.popper.dy, J.popper.w, J.popper.n), [], L);
       for (let k = 0; k < SV.n; k++)
-        tl.call(() => salvo(this.back, SV.x + Math.random() * SV.xSpan, SV.y + Math.random() * SV.ySpan, SV.pieces, palette[SV.colors[k % SV.colors.length]]), [], L + SV.at + k * SV.step);
+        tl.call(() => salvo(this.back, SV.x + Math.random() * SV.xSpan, SV.y + Math.random() * SV.ySpan, SV.pieces, palette[SV.colors[k % SV.colors.length]], "sk_streak"), [], L + SV.at + k * SV.step);
       const papers = ["c0", "c1", "c2", "c3", "c4", "c5"] as ArtName[];
       const rn = scaled(RN.n);
       for (let k = 0; k < rn; k++)

@@ -17,6 +17,7 @@ _NOT_A_PERSON = "not a person's id"
 
 # Integer columns that look like a person's id and stay as they are: "table.column" -> why.
 NOT_MOVED = {
+    "admin_actions.admin_id": _ADMIN,
     "admins.added_by": _ADMIN,
     "one_off_broadcasts.chat_id": _ADMIN,
     "one_off_broadcasts.cursor": "how far in id order a broadcast got, nobody's own data",

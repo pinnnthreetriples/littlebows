@@ -60,7 +60,7 @@ test("screens: «Всегда как новичок» opens the game as a newcom
     await page.reload();
     await home(page);
     await sees(page, /^ДОБРО ПОЖАЛОВАТЬ$/, `the lesson, the ${time} time`);
-    expect(await shows(page, /^БЕСПЛАТНО$/), "the day's free try").toBe(true);
+    await sees(page, /^БЕСПЛАТНО$/, "the day's free try");
     expect(await shows(page, /РЕЖИМ ВЛАДЕЛЬЦА/), "the page is a newcomer's").toBe(false);
   }
   await list(page);
@@ -78,7 +78,7 @@ test("screens: a player who writes the switches on his device, or comes by a lin
   await mockServer(page, stateBody({ tries: 7, free: false }));
   await page.goto(`next/${QUERY}&demo=1&owner=1&practice=1&newbie=1&lbPractice=1&tries=99&stars=999&keys=9&free=1&secret=1&sapper=1&edit=1&to=3${HASH}`);
   await home(page);
-  expect(await shows(page, /^7$/), "his own tries").toBe(true);
+  await sees(page, /^7$/, "his own tries");
   expect(await shows(page, /РЕЖИМ ВЛАДЕЛЬЦА/), "no owner's tag").toBe(false);
   expect((await texts(page)).filter((t) => /^СКОРО$/.test(t.text)), "both games the server did not open stay closed").toHaveLength(2);
   await spinOnce(page, () => w.count("/api/play") > 0);
@@ -109,7 +109,8 @@ test("screens: a player who alters the server's answer into an owner's gets a pa
   await page.evaluate(() => localStorage.setItem("lbPractice", "0"));
   await page.reload();
   await home(page);
-  expect(await shows(page, /^0 ПОПЫТОК$/), "the account is as it was").toBe(true);
+  // waited for: the home's parts come in one after another (CI 2026-12-23: one look right after `home` found no tag)
+  await sees(page, /^0 ПОПЫТОК$/, "the account is as it was");
 });
 
 interface Show { asked: boolean; wheel: { x: number; y: number }; pickAt: { x: number; y: number }; pick: number; under: number }
