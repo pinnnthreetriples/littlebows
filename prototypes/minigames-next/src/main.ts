@@ -109,7 +109,8 @@ async function main(): Promise<void> {
     const later = [
       lazy("profile", async () => (await import("./screens/profile")).profileScene()),
       lazy("staking", async () => (await import("./screens/staking")).stakingScene()),
-      lazy("room", async () => (await import("./scenes/room")).roomScene()),
+      // (the room makes its night turbo with itself: the turbo's pictures come first)
+      lazy("room", async () => (await Promise.all([import("./scenes/room"), acquire("turbo", "app")]))[0].roomScene()),
     ];
     later.forEach(register);
     await root("home");
