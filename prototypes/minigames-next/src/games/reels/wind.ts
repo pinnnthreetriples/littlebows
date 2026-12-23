@@ -236,8 +236,9 @@ export class Wind {
   set watched(on: boolean) {
     this.zone.eventMode = on ? "static" : "none";
   }
-  tap(x: number, y: number): void {
-    if (!this.on || this.since < W.minTap) return;
+  /** false: it was not felt as one */
+  tap(x: number, y: number): boolean {
+    if (!this.on || this.since < W.minTap) return false;
     haptic("tap");
     // nothing to wind in the quick mode: the reels brake as soon as it is known what they stand on
     if (this.quick) this.asked = true;
@@ -246,12 +247,12 @@ export class Wind {
       this.fx.open(false);
       this.fx.tap(x, y, this.full);
     }
-    if (this.quick || this.locked) return;
+    if (this.quick || this.locked) return true;
     this.since = 0;
     this.taps++;
     this.hinting = false;
     this.h.shake(W.tap.y, W.tap.s);
-    if (this.full) return;
+    if (this.full) return true;
     this.fx.wound();
     this.gear += TOOTH * W.tap.teeth;
     if (!this.wound) {
@@ -263,14 +264,14 @@ export class Wind {
     const was = Math.floor(this.level);
     this.level = Math.min(W.full, this.level + W.perLamp);
     const now = Math.floor(this.level);
-    if (now === was) return;
-    if (this.wound) return;
+    if (now === was || this.wound) return true;
     const at = (W.stages as readonly number[]).indexOf(now), pair = PAIRS[now - 1];
     if (at >= 0 && this.seen <= at) {
       this.stage(at);
       this.fx.lamps(pair[0], pair[1]);
     }
     if (now === W.full) this.top();
+    return true;
   }
   private stage(i: number): void {
     const { acts } = this.h, S = W.streak;

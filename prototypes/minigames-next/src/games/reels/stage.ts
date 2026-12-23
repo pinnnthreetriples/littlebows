@@ -7,7 +7,7 @@ import { reelsLook, type Sym } from "../../design/parts/reels";
 import { SpinFx } from "./spinFx";
 import { TenseFx } from "./tenseFx";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { mixTint } from "../../fx/curves";
+import { approach, lerp, mixTint } from "../../fx/curves";
 import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import { Big } from "./big/show";
@@ -30,7 +30,7 @@ import { Wind } from "./wind";
 const R = reelsLook, W = R.stage.w, ROWS = 4;
 
 export interface StageHost {
-  press: () => void; touch: () => void; button: (b: ButtonName) => void;
+  press: () => void; touch: () => boolean; button: (b: ButtonName) => void;
   /** a row of spins that the emerald would end */
   rowGoes: () => boolean;
   /** the reel `i` has struck its place; three alike stand and the last one still runs */
@@ -213,11 +213,50 @@ export class Stage {
   sink(on: boolean): void {
     this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
   }
-  /** the scene comes in, `wait` s from now: the theatre closes round the reels */
+  /** the scene comes in, `wait` s from now: the theatre closes round the reels, they drop into their places */
   arrive(wait: number): void {
     const E = R.entry;
+    this.landing = -wait - E.drums.at;
+    this.hang();
     this.acts.fromTo(this, { raised: 1 }, { raised: 0, duration: E.archS, delay: wait, ease: E.archEase, overwrite: "auto" });
     this.acts.fromTo(this, { lowered: 1 }, { lowered: 0, duration: E.deskS, delay: wait + E.lag, ease: E.deskEase, overwrite: "auto" });
+  }
+  /** the scene goes: the arch and the console part again */
+  depart(): void {
+    const E = R.entry;
+    this.acts.to(this, { raised: 1, lowered: E.outDesk, duration: E.outS, ease: E.outEase, overwrite: "auto" });
+  }
+  /** s since the first drum was let go */
+  private landing = Infinity;
+  /** The drums over their places, each on its way into its own. Only their place moves: a spin may start meanwhile. */
+  private hang(): void {
+    const D = R.entry.drums;
+    for (let i = 0; i < ROWS; i++) {
+      const t = this.landing - i * D.lag, u = t / D.fallS, r = t - D.fallS;
+      this.reels[i].place(R.top + (u < 1 ? D.up * (Math.max(0, u) ** 2 - 1) : D.back * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s)), this.cell);
+    }
+  }
+  private land(dt: number): void {
+    const D = R.entry.drums, last = (ROWS - 1) * D.lag + D.fallS, was = this.landing;
+    if (was === Infinity) return;
+    this.landing += dt;
+    if (was < last && this.landing >= last) this.shake(D.jolt, D.joltS);
+    this.hang();
+    if (this.landing >= last + D.s) this.landing = Infinity;
+  }
+  /** what comes is not known for long: the arch says so */
+  late = false;
+  private seeks = 0;
+  private look = 0;
+  /** a light looks for it to and fro over the arch's lamps */
+  private seek(dt: number): void {
+    const S = R.slow, n = R.arch.bulbs.length;
+    if (!this.late && !this.seeks) return;
+    this.seeks = approach(this.seeks, this.late ? 1 : 0, S.rate, dt);
+    if (!this.late && this.seeks < 0.02) this.seeks = this.look = 0; // not-look: it is out
+    this.look += dt;
+    const at = ((n - 1) * (1 - Math.cos(this.look * S.w))) / 2;
+    for (let i = 0; i < n; i++) this.bulbs[i].alpha = lerp(this.bulbs[i].alpha, Math.max(S.low, 1 - Math.abs(i - at) / S.wide), this.seeks);
   }
   /** how far the arch and the console are from their places, shares */
   private up = 0;
@@ -249,9 +288,11 @@ export class Stage {
   }
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
+    this.land(dt);
     this.tense.step(dt);
     this.spin.heat = this.wind.heat;
     this.spin.step(dt, this.tense.beat, this.tense.on);
+    this.seek(dt);
     this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;
