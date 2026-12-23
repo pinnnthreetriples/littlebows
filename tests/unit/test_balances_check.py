@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from shop_bot.db.models.content import Setting
 from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
@@ -82,7 +83,6 @@ async def test_a_merged_guest_is_not_told(shop: Shop) -> None:
 
 @pytest.mark.parametrize("raw", ["broken", "[]", '{"day": "2026-12-25"}', "null"])
 async def test_a_damaged_memory_reads_as_an_empty_one(shop: Shop, raw: str) -> None:
-    await shop.set(payments_check.KEY, raw)
-    await shop.add(User(id=OWNER, game_stars=5))
+    await shop.add(Setting(key=payments_check.KEY, value=raw), User(id=OWNER, game_stars=5))
     await shop.check()
     assert len(shop.told) == 1

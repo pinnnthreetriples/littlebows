@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.prize import prize_value_stars
 from shop_bot.webapp.keys import CONFIG
+from tests.stored_setting import stored
 from tests.webapp.conftest import auth, open_game
 from tests.webapp.deck_helpers import play
 
@@ -15,7 +16,7 @@ pytestmark = pytest.mark.usefixtures("new_game_on")
 
 async def _price(maker: async_sessionmaker, stars: str) -> None:
     async with maker() as session:
-        await Uow(session).settings.set("video_price_stars", stars)
+        await stored(Uow(session), "video_price_stars", stars)
         await session.commit()
 
 

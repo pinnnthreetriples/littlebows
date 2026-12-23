@@ -15,9 +15,8 @@ import aiohttp
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
+from shop_bot.repos.settings_list import SECRETS
 from shop_bot.repos.uow import Uow
-from shop_bot.services.mailru_cloud import PASSWORD_KEY
-from shop_bot.services.stars_bot import SECRET_KEYS
 
 logger = logging.getLogger(__name__)
 MANIFEST = "manifest.json"
@@ -36,9 +35,8 @@ def _snapshot(source: Path) -> bytes:
     ):
         conn.backup(target)
         # The archive goes to every admin and may be restored elsewhere: no bot tokens or passwords in it.
-        secrets = (*SECRET_KEYS, PASSWORD_KEY)
-        marks = ", ".join("?" * len(secrets))
-        target.execute(f"DELETE FROM settings WHERE key IN ({marks})", secrets)  # noqa: S608
+        marks = ", ".join("?" * len(SECRETS))
+        target.execute(f"DELETE FROM settings WHERE key IN ({marks})", SECRETS)  # noqa: S608
         # A broadcast half sent by then would be sent again by the restored bot.
         if target.execute(_HAS_BROADCASTS).fetchone():
             target.execute("DELETE FROM one_off_broadcasts")

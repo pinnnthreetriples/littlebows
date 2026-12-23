@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from shop_bot.config import Settings
 from shop_bot.db.base import Base
 from shop_bot.db.session import make_engine, make_sessionmaker
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services import day_visits, throttle, translate
 from shop_bot.services.games import wins_feed
@@ -50,6 +51,17 @@ def no_built_wins_feed() -> None:
 def no_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests never read the real .env: its tokens, admins and database are not theirs."""
     monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
+@pytest.fixture(autouse=True)
+def wrong_settings_raise(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A setting with a name, a kind or a value that is not in repos/settings_list.py fails the
+    test; the bot itself only logs it."""
+
+    def fail(key: str, what: str) -> None:
+        raise AssertionError(f"setting {key}: {what}")
+
+    monkeypatch.setattr(settings, "mistake", fail)
 
 
 @pytest.fixture(autouse=True)
