@@ -8,6 +8,7 @@ import { clamp01, lerp, outBack, outCubic, outQuad } from "../../fx/curves";
 import type { Bird } from "./bird";
 import { type Drum, seen, turned } from "./field";
 import { part, spr } from "./parts";
+import type { Puppet } from "./puppet";
 import { theme } from "./theme";
 
 const W = reelsLook.win, L = reelsLook.symbol, FIT = fieldLook.fit, R = reelsLook.reel, ROWS = 4, CELLS = ROWS + 2;
@@ -76,6 +77,24 @@ export class Cell extends Container {
     this.round.addChild(b);
     this.pic.visible = false;
     return b;
+  }
+  /** the picture stirs: `p` stands in for it */
+  stir(p: Puppet): void {
+    this.round.addChild(p);
+    p.tint = this.pic.tint;
+    this.pic.visible = false;
+  }
+  /** it stands still again */
+  sit(p: Puppet): void {
+    this.round.removeChild(p);
+    this.pic.visible = true;
+  }
+  /** how much the drum's round leaves of its width and height */
+  get wide(): number {
+    return this.round.scale.x;
+  }
+  get high(): number {
+    return this.round.scale.y;
   }
   /** its colour (a symbol that has not won goes dark) */
   mute(tint: number): void {

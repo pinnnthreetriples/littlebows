@@ -65,7 +65,6 @@ export class Machine {
   private readonly shines: Shine[] = Array.from({ length: W.most }, () => ({ t: 0, on: false, cell: null, dances: false }));
   private pace: number = B.calm;
   private clock = 0;
-  private rest = 0;
   private stars = 0;
   private tries = 0;
   constructor(private readonly h: MachineHost) {
@@ -244,7 +243,6 @@ export class Machine {
     if (show.sale) await this.discount(show.sale);
     if (show.catch) await this.gears();
     this.busy = false;
-    this.rest = 0;
     this.next();
   }
 
@@ -318,6 +316,7 @@ export class Machine {
   /** the lines and what stood on them are gone */
   private clear(): void {
     const { stage } = this;
+    stage.life.hush();
     for (const l of stage.lines) if (l.visible) this.acts.to(l, { alpha: 0, duration: F.offS, overwrite: true, onComplete: () => l.clear() });
     this.fade(0, F.offS);
     for (const s of this.shines) {
@@ -516,7 +515,7 @@ export class Machine {
     s.sale.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
-    if (!this.busy) this.idle(dt);
+    s.life.step(dt, this.quiet && this.dark === 0 && !s.wind.drumming);
   }
   private lamps(dt: number): void {
     this.clock += dt * this.pace;
@@ -544,20 +543,6 @@ export class Machine {
         f.alpha = clamp01(s.t / Q.s) * (Q.low + Q.high * Math.abs(Math.cos(s.t * Q.w0)));
       }
       g.alpha = s.t < G.inS ? G.high * clamp01(s.t / G.inS) : G.low + half * (1 + Math.cos(((s.t - G.inS) / G.breath) * Math.PI));
-    }
-  }
-  /** at rest: now and then a nightingale looks round and the emerald glints */
-  private idle(dt: number): void {
-    this.rest += dt;
-    if (this.rest < R.bird.twitch.every) return;
-    this.rest = 0;
-    this.stage.desk.glint();
-    const rows = R.cols.length, from = Math.floor(Math.random() * rows * rows);
-    for (let k = 0; k < rows * rows; k++) {
-      const i = (from + k) % (rows * rows), c = this.stage.reels[i % rows].row(Math.floor(i / rows));
-      if (c.id !== "bird" || c.bird?.busy) continue;
-      c.wake(this.stage.spare)?.twitch();
-      return;
     }
   }
   /** nothing decisive moves (the pace may fall to 30 frames a second) */

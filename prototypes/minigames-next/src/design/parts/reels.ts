@@ -49,7 +49,7 @@ const bird = {
   gearK: 1.6,
   /** at rest one of them looks round and flutters now and then */
   twitch: {
-    time: 1.3, every: 3.2,
+    time: 1.3,
     neck: [[0, 0], [0.1, 0], [0.32, -0.1], [0.55, -0.1], [0.8, 0.1], [1, 0.1], [1.25, 0], [1.3, 0]] as Keys, wing: [[0, 0], [0.5, 0], [0.64, -0.28], [0.88, 0], [1.3, 0]] as Keys,
     tail: [[0, 0], [0.3, 0], [0.42, -0.09], [0.54, 0], [0.66, -0.09], [0.78, 0], [1.3, 0]] as Keys,
   },
@@ -176,7 +176,7 @@ export const reelsLook = {
     gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3 },
     arrow: { x: 1000, y: 462, k: 1.08, ax: 0.54, ay: 0.504, s: 0.9 },
     teeth: 30,
-    flash: { x: 1000, y: 440, k: 4.6, tint: 0x8dffb0, press: 0.75, pressS: 0.5, idle: 0.35, idleS: 1.1 },
+    flash: { x: 1000, y: 440, k: 4.6, tint: 0x8dffb0, press: 0.75, pressS: 0.5 },
     plate: { x: 1000, y: 749 },
     lamps: { n: 10, row: 5, dx: 46, dy: 44, one: 1.5, size: 34, glow: 0.62, offS: 0.3, popS: 0.35, rim: "#8a4a12", off: "#2c0d10", on: ["#fff6d0", "#ffd45c", "#f0a01e"] },
     /** picture, sign, the sign's shift, place, the touch zone (x, y to x, y) */

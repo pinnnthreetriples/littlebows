@@ -31,7 +31,7 @@ const velvet: FieldTheme = {
   round: [[0, "rgba(7,0,20,.95)"], [0.09, "rgba(9,1,26,.72)"], [0.18, "rgba(14,2,38,.34)"], [0.3, "rgba(20,4,50,.05)"], [0.37, "rgba(255,196,240,.07)"], [0.46, "rgba(255,214,240,.17)"], [0.55, "rgba(255,196,240,.07)"], [0.64, "rgba(20,4,50,.05)"], [0.8, "rgba(14,2,38,.32)"], [0.92, "rgba(9,1,26,.7)"], [1, "rgba(7,0,20,.94)"]],
   shade: [[0, "rgba(8,0,18,.86)"], [0.05, "rgba(10,0,24,.5)"], [0.12, "rgba(14,2,32,.14)"], [0.2, "rgba(14,2,32,0)"], [0.84, "rgba(14,2,32,0)"], [0.92, "rgba(12,1,26,.26)"], [1, "rgba(8,0,16,.8)"]],
   cast: { tint: 0x05000f, a: 0.62, dx: 7, dy: 17 },
-  haze: { tints: [0xffc878, 0xffe2b0, 0xffc878], a: 0.3 }, mote: { tint: 0xffdc9a, a: 0.85 },
+  haze: { tints: [0xe89cff, 0xffd9a0, 0xe89cff], a: 0.17 }, mote: { tint: 0xffdc9a, a: 0.85 },
 };
 /** The cream silk made dear. */
 const ivory: FieldTheme = {
@@ -47,13 +47,59 @@ export type ThemeName = keyof typeof fieldThemes;
 export const fieldLook = {
   /** which drums the players see (`?reelsTheme=ivory|velvet` in the demo) */
   theme: "velvet" as ThemeName,
-  /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least` */
-  row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, up: 4, k: 1, cell: 443, least: 0.62 },
+  /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
+  row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 1, cell: 443, least: 0.62 },
   /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the crests are drawn out */
   smear: { cloth: 0.35, row: 0.4, crest: 0.3, k: 2.2 },
   /** the light that stays while the drums turn: on the hoops at the sides of every drum, the slit between two of them */
-  hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.45, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,240,170", a: 0.85, low: "46,14,4", lowA: 0.72 },
+  hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.45, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,226,120", a: 0.42, low: "50,14,2", lowA: 0.55 },
   roundH: 256, shadeUp: 10, shadeDown: 185,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
   fit: { bird: [286, 0.76], seven: [252, 0.68], fan: [284, 0.7], gram: [274, 0.78], horse: [276, 0.86], key: [264, 0.75], rose: [252, 0.93], masks: [288, 0.72] },
+} as const;
+
+/** a place on a symbol's picture, shares of its size from the middle: where a gem or a rim of gold catches the light */
+type Spot = readonly [number, number];
+export const lifeLook = {
+  /** a band of light runs over the gold and the gems: over the arch, then symbol after symbol along the diagonal, last over the emerald. When it
+   *  starts after the reels have stood still, how often; seconds a thing takes, between two neighbours; how wide the band is (a share of the thing),
+   *  its slant, how much brighter it makes the picture and how much of its own light falls on what is bright already */
+  sweep: { first: 0.5, every: 6.4, archS: 1.5, s: 0.85, lag: 0.13, start: 0.35, gemS: 1, gemAt: 1.5, wide: 0.17, thin: 0.05, slant: 0.42, from: -0.35, to: 1.75, gain: 0.95, glint: 1.1, color: [1, 0.9, 0.66], low: 0.34, high: 0.86 },
+  /** between two runs of the light some of them stir: seconds after its start, how many can move at once */
+  act: { at: [2, 3.05, 4.1, 5.15], most: 3 },
+  /** how each stirs; `s`: how long */
+  stir: {
+    /** the horse rides: it rises and falls on its pole, rocks, nods, its tail comes after */
+    horse: { s: 2.9, beats: 3, up: 15, rock: 0.055, nod: 0.09, nodX: 0.12, tail: 11, tailX: -0.2 },
+    /** the fan folds a little, opens wider than it was; the tassel swings after it */
+    fan: { s: 2.1, x: 0.013, y: 0.15, fold: 0.42, wide: 0.05, at: 0.3, open: 0.36, blend: 0.07, swing: 0.34, hz: 9, damp: 2.2 },
+    /** the key turns in a lock one cannot see */
+    key: { s: 1.9, turn: 0.2, back: 0.07 },
+    /** the rose breathes under its glass */
+    rose: { s: 2.4, x: 0, y: -0.2, r: 0.3, grow: 0.12, leaf: 0.05 },
+    /** the gramophone plays: its horn swells, the box bounces under it */
+    gram: { s: 2.8, x: -0.12, y: -0.2, r: 0.46, beats: 6, swell: 0.075, bounce: 0.03, sway: 0.03 },
+    /** the masks bow to each other */
+    masks: { s: 2.4, x: 0.05, blend: 0.16, turn: 0.13, up: 11 },
+    /** the seven draws itself up */
+    seven: { s: 1.5, lean: 0.1, tall: 0.07 },
+  },
+  /** small stars of light on the gems: how often, how long, how big; on the arch and the console (units of the stage; of the console's drawing) */
+  star: {
+    n: 7, every: 0.3, s: 0.85, sizeMin: 0.55, sizeMax: 1.05, turn: 0.7, a: 0.95, crest: 0.16, arch: 0.22, tint: 0xfff0c8,
+    on: {
+      bird: [[-0.25, -0.31], [0.22, -0.3], [-0.03, -0.02]], seven: [[0.4, -0.42], [-0.38, -0.3], [-0.02, 0.42], [0.1, 0]], fan: [[0.03, 0.15], [0, -0.44], [-0.4, -0.1], [0.42, -0.1]],
+      gram: [[-0.28, -0.42], [-0.06, -0.15], [-0.18, 0.3], [-0.44, -0.16]], horse: [[-0.03, -0.44], [0.24, 0.02], [-0.2, 0.08]], key: [[0.17, -0.27], [-0.02, -0.01], [0.42, -0.22]],
+      rose: [[0, -0.46], [-0.18, -0.24], [0, 0.42], [0.2, -0.36]], masks: [[-0.3, -0.2], [0.26, -0.12], [-0.36, 0.22]],
+    } as Readonly<Record<string, readonly Spot[]>>,
+    archAt: [[582, 62], [235, 104], [931, 107], [452, 116], [716, 116], [585, 14]] as readonly Spot[], deskAt: [[103, 263], [1895, 263], [695, 307], [1306, 307], [880, 330], [1130, 610]] as readonly Spot[], deskShare: 0.3,
+  },
+  /** the lamps of the stage: where each hangs, how far it swings, how its light breathes */
+  haze: { x: [250, 585, 925], y: 300, k: [3.1, 3.6, 3.1], tall: 1.02, lean: [-0.1, 0, 0.1], sway: 0.05, hz: 0.42, breath: 0.22, breathHz: 0.75, rate: 3 },
+  /** the dust in that light: how long a mote falls, how far it drifts */
+  mote: { n: 18, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.17, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03 },
+  /** the emerald's breath (units of the console's drawing) */
+  gem: { k: 4.4, tint: 0x4dff9a, low: 0.06, high: 0.3, s: 3.2 },
+  /** the gear ring round the emerald creeps, radians a second */
+  ring: 0.05,
 } as const;

@@ -55,6 +55,11 @@ export class Drum {
       j.alpha = lerp(1, S.crest, smear);
     }
   }
+  /** the height its ruby stands at, on the seam `i` from the bottom */
+  ruby(i: number): number {
+    const j = this.crests[i];
+    return j.y - j.texture.height * j.scale.y * F.crest.ruby;
+  }
   set tint(t: number) {
     for (let i = 0; i < SEAMS; i++) this.cloth[i].tint = this.rows[i].tint = this.crests[i].tint = t;
   }

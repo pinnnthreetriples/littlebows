@@ -14,6 +14,7 @@ import { Desk, type ButtonName } from "./desk";
 import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
+import { Life } from "./life";
 import { WinLine } from "./line";
 import { burst, middle, spr, winFrame } from "./parts";
 import { Reel } from "./reel";
@@ -63,6 +64,8 @@ export class Stage {
   readonly big: Big;
   readonly gears: Catch;
   readonly flock: Flock;
+  /** how the theatre lives while nobody spins */
+  readonly life: Life;
   /** the light down the fourth reel while everything waits for it */
   readonly beam: Sprite;
   readonly sparks = new Emitter(true);
@@ -150,6 +153,9 @@ export class Stage {
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
     for (const l of this.archLights.children) l.blendMode = "add";
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
+    this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, birds: this.spare, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
+    lights.addChildAt(this.life.air, 0);
+    lights.addChild(this.life.shine);
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.low, this.gears.root, this.coins, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
@@ -165,6 +171,7 @@ export class Stage {
     this.cell = (this.deskY + C.over - top) / ROWS;
     const low = this.deskY + F.down;
     this.drums.place(top, low, this.deskY);
+    this.life.place(top, low, this.deskY);
     for (const r of this.reels) r.place(top, this.cell);
     const Z = R.reel.blaze;
     for (const b of this.blazes) {
