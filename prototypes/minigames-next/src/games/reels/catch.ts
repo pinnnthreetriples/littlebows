@@ -10,7 +10,7 @@ import { bell, clamp01, inCubic, lerp, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import type { Glyph } from "./counter";
 import { away, jolt, leave, type Oval, oval, type Runner, run, runner, setOff, shove, shut, within } from "./gearRun";
-import { Blows, drawIn, throwCoins, throwLights, throwScrews } from "./gears/blow";
+import { Blows, drawIn, throwLights, throwScrews } from "./gears/blow";
 import { Cog } from "./gears/cog";
 import { Hall } from "./gears/hall";
 import { Hand } from "./gears/hand";
@@ -597,7 +597,6 @@ export class Catch {
     h.punch();
     this.blows.hit(C.fly.x, C.fly.y, F.flash * k, F.flash * k * 2);
     throwLights(h.sparks, C.fly.x, C.fly.y, F.streaks * k);
-    throwCoins(h.coins, C.fly.x, C.fly.y, F.coins, F.k);
     h.blaze(k);
     haptic("tick");
   }

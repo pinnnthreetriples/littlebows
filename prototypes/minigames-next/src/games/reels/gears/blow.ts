@@ -1,5 +1,5 @@
 // The blows of «Лови шестерёнки» and «Завод»: a painted burst, a hoop that runs out, a soft light under them. A few of them made ahead and used
-// in turn, and the handfuls that fly out of a blow: lights with tails, coins, small gears.
+// in turn, and the handfuls that fly out of a blow: lights with tails, small gears, screws.
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { gearsLook } from "../../../design/parts/reelsGears";
@@ -7,7 +7,7 @@ import { clamp01, lerp, outCubic, TAU } from "../../../fx/curves";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
 import { spr } from "../parts";
 
-const B = gearsLook.blow, C = gearsLook.coin, S = gearsLook.small, V = gearsLook.screw;
+const B = gearsLook.blow, S = gearsLook.small, V = gearsLook.screw;
 interface One { box: Container; burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number; quick: number; soft: number }
 
 export class Blows extends Container {
@@ -73,13 +73,6 @@ export class Blows extends Container {
   }
 }
 
-/** gold coins thrown out of a place; `lift`: how much more of them go up, `spread`: rad round up (all round without it) */
-export function throwCoins(e: Emitter, x: number, y: number, n: number, k = 1, spread = Math.PI): void {
-  for (let i = 0, all = scaled(n); i < all; i++) {
-    const a = -Math.PI / 2 + lerp(-spread, spread, Math.random()), v = lerp(C.v, C.vMax, Math.random()) * k;
-    e.add({ art: "fx_coin", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, vf: lerp(C.flip, C.flipMax, Math.random()), size: lerp(C.size, C.sizeMax, Math.random()), life: C.life * lerp(0.6, 1, Math.random()), fade: C.fade }); // not-look: they do not go out all at once
-  }
-}
 /** small gears and stars, as if something had come apart */
 export function throwBits(e: Emitter, x: number, y: number, n: number, k = 1, spread = Math.PI): void {
   for (let i = 0, all = scaled(n); i < all; i++) {

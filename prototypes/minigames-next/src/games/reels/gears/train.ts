@@ -22,6 +22,7 @@ export class Train {
   private speed = 0;
   /** s since something sat down on it */
   private dipped = -1;
+  private dips = 0;
   constructor(most: number, /** the `nth` gear has caught the teeth of the others, there */ private readonly bite: (nth: number, x: number, y: number) => void) {
     const shades = this.body.addChild(new Container());
     for (let i = 0; i < most; i++) {
@@ -91,11 +92,16 @@ export class Train {
   /** something sits down on the middle of the arch */
   dip(): void {
     this.dipped = 0;
+    this.dips = T.dips - 1;
   }
   /** `t`: s since the first one set off; `fromY`: where the counter is; `race` 0 to 1: how it races; `out`: how far it is on its way to `x`, `y` */
   step(t: number, dt: number, fromY: number, race: number, out: number, x: number, y: number): void {
     this.speed = lerp(T.spin, this.speed, Math.exp(-dt * T.calm)) + (out * T.rush + race * T.race) * dt;
     if (this.dipped >= 0) this.dipped += dt;
+    if (this.dips && this.dipped > T.dipEvery) {
+      this.dips--;
+      this.dipped = 0;
+    }
     this.angle += this.speed * dt;
     for (let i = 0; i < this.n; i++) {
       const q = this.gears[i], { s, hot, shade } = q, v = t - q.at, u = clamp01(v / T.s), left = 1 - u;

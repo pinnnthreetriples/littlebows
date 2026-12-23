@@ -11,7 +11,7 @@ import type { Emitter } from "../../../fx/particles";
 import { words } from "../../../i18n/reels/ru";
 import { Lettering } from "../lettering";
 import { spr } from "../parts";
-import { type Blows, throwBits, throwCoins, throwLights } from "./blow";
+import { type Blows, throwBits, throwLights } from "./blow";
 import { Letters } from "./letters";
 import { SumRow } from "./score";
 import { Title } from "./title";
@@ -67,7 +67,6 @@ export class Last {
   /** which of the numbers on the way to the whole it shows */
   private ran = -1;
   private rain = 0;
-  private fires = 0;
   private glint = 0;
   /** s since the numbers last leapt */
   private beat = 0;
@@ -133,7 +132,7 @@ export class Last {
     this.n = n;
     this.y = n ? this.sumY : this.lowY;
     this.all = n === of;
-    this.t = this.fires = this.rain = this.strain = this.beat = 0;
+    this.t = this.rain = this.strain = this.beat = 0;
     this.struck = this.crowned = this.leapt = this.fed = false;
     this.landed = 1;
     this.ran = -1;
@@ -185,7 +184,7 @@ export class Last {
     this.stand.visible = true;
     this.landed = 0;
     this.power = last ? 1 : lerp(A.blow[0], A.blow[1], i / Math.max(1, this.n - 1));
-    h.blows.hit(this.x + x, this.y + y, A.flash * this.power, last ? 0 : A.hoop);
+    h.blows.hit(this.x + x, this.y + y, A.flash * this.power, A.hoop);
     throwLights(h.sparks, this.x + x, this.y + y, A.streaks);
     if (last) return this.strike();
     haptic("land");
@@ -196,17 +195,16 @@ export class Last {
     this.struck = true;
     this.beat = 0;
     haptic("big");
-    this.blow(L.coins);
+    this.blow(L.bits, 0);
     h.shake(gearsLook.start.shake, 0.4); // not-look: as long as its own rings
     h.lamps(1);
   }
-  /** the hoop runs out over it, sparks, `n` coins and small gears fly from its two ends */
-  private blow(n: number): void {
+  /** sparks, `n` small gears and stars fly from its two ends; `hoop`: how wide one runs out over it */
+  private blow(n: number, hoop: number): void {
     const { h, x, y } = this, V = L.blow;
-    h.blows.hit(x, y, 0, V.hoop);
+    if (hoop) h.blows.hit(x, y, 0, hoop);
     for (let side = -1; side < 2; side += 2) {
       throwLights(h.sparks, x + side * V.side, y, L.streaks / 2);
-      throwCoins(h.coins, x + side * V.side, y + V.low, n / 2, V.v);
       throwBits(h.coins, x + side * V.side, y + V.low, n / 2, V.v);
     }
   }
@@ -222,21 +220,14 @@ export class Last {
     if (left <= 0 && !this.leapt) this.leap();
     this.festive(t);
   }
-  /** all eight: coins rain at the sides and small fireworks go off over it while it stands, no two alike */
+  /** all eight: small gears and stars fall at the sides while it stands */
   private festive(t: number): void {
-    const F = L.fire, { h } = this;
     if (t < X.at) return;
     this.rain += L.rain / 10;
-    if (this.rain >= 1) {
-      this.rain = 0;
-      const x = Math.random() * L.side;
-      throwCoins(h.coins, W * (Math.random() < 0.5 ? x : 1 - x), this.y - W / 2, 1, 0.2); // not-look: they only fall
-    }
-    if (t < this.fires) return;
-    this.fires = t + lerp(F.every[0], F.every[1], Math.random());
-    const x = this.x + lerp(F.near, F.x, Math.random()) * (Math.random() < 0.5 ? 1 : -1), y = this.y - F.y * lerp(0.75, 1.1, Math.random()), k = lerp(F.k[0], F.k[1], Math.random()); // not-look: a share of the way
-    h.blows.hit(x, y, k, F.hoop * k);
-    throwLights(h.sparks, x, y, F.streaks);
+    if (this.rain < 1) return;
+    this.rain = 0;
+    const x = Math.random() * L.side;
+    throwBits(this.h.coins, W * (Math.random() < 0.5 ? x : 1 - x), this.y - W / 2, 1, 0.2); // not-look: they only fall
   }
   private leap(): void {
     const { h } = this;
@@ -246,13 +237,13 @@ export class Last {
     this.sum.write(FULL, false);
     this.beat = 0;
     haptic("big");
-    this.blow(L.coins * 2);
+    this.blow(L.bits * 2, L.blow.hoop);
     h.shake(gearsLook.start.shake, 0.4); // not-look: as long as its own rings
     h.lamps(1);
     h.whole();
   }
   private light(t: number, dt: number, out: number): void {
-    const a = clamp01((t + this.train.whole - A.s) / L.rays.inS) * (1 - out), swell = 1 + D.land * (1 - clamp01(this.landed / D.landS)) ** 2 / 2 - J.draw * this.strain; // not-look: the light swells half as much as the numbers
+    const a = clamp01((t + this.train.whole - A.s) / L.rays.inS) * (1 - out) * lerp(1, L.rays.calm, clamp01(t - (this.all ? B.allAt : B.at) - L.rays.calmAt)), swell = 1 + D.land * (1 - clamp01(this.landed / D.landS)) ** 2 / 2 - J.draw * this.strain; // not-look: the light swells half as much as the numbers
     this.rays.alpha = a;
     this.rays.visible = a > 0;
     for (let i = 0; i < 2; i++) {
