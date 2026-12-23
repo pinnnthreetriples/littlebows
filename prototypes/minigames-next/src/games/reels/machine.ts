@@ -383,7 +383,10 @@ export class Machine {
     const { reels, spin } = this.stage, show = this.shown, last = R.cols.length - 1;
     // light, light, light, then heavier; the heaviest is for a line that is whole
     haptic(i < last ? "press" : this.waits.some((l) => l.n > last) ? "big" : "spinStart");
-    if (i === last) return this.relax();
+    if (i === last) {
+      this.stage.counter.burns = 0;
+      return this.relax();
+    }
     if (!show || !i || this.stage.wind.brisk) return;
     const up = (c: number, r: number, more: number, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, false, wait);
     if (i === 1) {

@@ -43,9 +43,12 @@ export const spinLook = /* @__PURE__ */ skinned({
   /** a running drum is in the dusk (its colours: the theme's `run`), a standing one in the light */
   dusk: { a: 0.76 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
-  charged: { heat: 1, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
-    /** embers that rise off the counter's plate while the reels run: s between two, half of the plate, how they fly */
-    ember: { every: 0.055, x: 340, y: 46, v: 170, up: 330, size: 44, sizeMax: 96, life: 0.75, fade: 1.8, sway: 40 } },
+  charged: { heat: 0.5, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
+    /** the counter's gold edge: its middle, its size, its line from the soft to the sharp ([width, light]), room round it; light runs once round it as the reels are
+     *  thrown (`wait` after the press), then it beats between `low` and `a`, the last time (`outS`) as the fourth reel strikes; the light's length and width, shorter in the bends */
+    edge: { x: 584.5, y: 266.5, w: 743, h: 129, line: [[24, 0.12], [13, 0.22], [5, 0.9]], pad: 14, wait: 0.12, runS: 0.5, beat: 0.9, a: 0.6, low: 0.18, outS: 0.55, tail: [0.36, 0.7], bend: 0.4 },
+    /** embers that rise off the counter's upper edge while the reels run: s between two, half of the plate, how far over its middle, how they fly */
+    ember: { every: 0.055, x: 340, y: 62, v: 170, up: 330, size: 44, sizeMax: 96, life: 0.75, fade: 1.8, sway: 40 } },
   rushStops: [[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,.75)"], [0.92, "rgba(255,255,255,1)"], [1, "rgba(255,255,255,0)"]] as Stops,
 
   /** a blow, one reel after another stronger: the gold that shoots up the paper, the flash along the foot, sparks and dust to the sides */
