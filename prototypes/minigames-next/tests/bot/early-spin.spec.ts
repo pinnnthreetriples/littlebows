@@ -1,0 +1,136 @@
+// A player quicker than the turbo's pictures. The start does not wait for them (art.ts, the bundle "turbo"): the home asks for them
+// right after it (scenes/home.ts `build`), and the first press on the ruby waits for them if they are still on their way
+// (`turboReady`). Here they are held back: the camera comes into the game all the same, no play is asked and nothing turns before
+// they are in, and then the spin shows the whole button «ЖМИ!» as soon as its camera stands, as in any other spin. What the home fetches
+// for later (the prize window's pictures, the secret room's slide) waits behind them: side by side they made the first play 9 s later.
+import { test, expect, type Page } from "@playwright/test";
+import { entries, errors, installTelegram, mockServer, openGame, toasts, watch } from "./tg";
+
+interface Show { camSettled: boolean; z: number; meterVisible: boolean; wheel: { x: number; y: number } }
+/** one drawn frame: the camera of the spin (0 before it), whether it stands, the button, the wheel's middle */
+interface Frame { t: number; z: number; settled: boolean; bar: boolean; y: number }
+type Win = { __probe?: { hook(n: string): Show | undefined; stage(): Node }; __rec: Frame[] };
+interface Node { label?: string; visible: boolean; children?: Node[]; texture?: { source?: { width: number; destroyed: boolean; resource: unknown } } }
+
+/** The turbo's pictures wait for `free()`; `held` says whether the page has asked for them. */
+async function holdTurbo(page: Page): Promise<{ held(): boolean; free(): void }> {
+  let free = (): void => {}, asked = false;
+  const gate = new Promise<void>((go) => (free = go));
+  await page.route("**/assets/turbo/**", async (r) => {
+    asked = true;
+    await gate;
+    await r.continue().catch(() => undefined); // the page may be closed by then
+  });
+  return { held: () => asked, free: () => free() };
+}
+
+const show = (page: Page) => page.evaluate(() => (window as unknown as Win).__probe?.hook("spinShow"));
+/** Taps the wheel the moment the loading screen is off the page; from then on every frame is written down. */
+async function tapAtOnce(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.documentElement.classList.contains("ready") && !document.getElementById("lb-boot"), null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const w = window as unknown as Win;
+    w.__rec = [];
+    const look = (): void => {
+      const s = w.__probe?.hook("spinShow");
+      if (s) w.__rec.push({ t: performance.now(), z: s.z, settled: s.camSettled, bar: s.meterVisible, y: s.wheel.y });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.mouse.click(195, 376);
+}
+/** The camera has come into the game: the wheel's middle no longer moves and is off its home place. */
+async function inGame(page: Page): Promise<void> {
+  const from = (await show(page))!.wheel.y;
+  let last = from, still = 0;
+  await expect.poll(async () => {
+    const y = (await show(page))!.wheel.y;
+    still = Math.abs(y - last) < 0.5 && Math.abs(y - from) > 1 ? still + 1 : 0;
+    last = y;
+    return still >= 3;
+  }, { timeout: 15_000, intervals: [100], message: "the camera is in the game" }).toBe(true);
+}
+const press = async (page: Page): Promise<void> => {
+  const at = (await show(page))!.wheel;
+  await page.mouse.click(at.x, at.y);
+};
+
+test("a tap right after the opening, the turbo's pictures on a slow net: the camera comes in, the spin waits for them and shows the whole button", async ({ page }) => {
+  const errs = errors(page), w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  const turbo = await holdTurbo(page);
+  const later: string[] = [];
+  page.on("request", (r) => /\/assets\/(win|night|room|portal)\//.test(r.url()) && later.push(r.url()));
+  await openGame(page);
+  await tapAtOnce(page);
+  expect(turbo.held(), "the home has asked for the turbo's pictures by itself").toBe(true);
+  await inGame(page);
+  await press(page);
+  // measures that nothing begins without them: a fixed wait on purpose
+  await page.waitForTimeout(1500);
+  expect(w.count("/api/play"), "no play before the button can be shown").toBe(0);
+  expect((await show(page))!.z, "the spin's camera has not begun").toBe(0);
+  expect(later, "pictures for later that take the turbo's place on the line").toEqual([]);
+  turbo.free();
+  await expect.poll(() => w.count("/api/play"), { timeout: 10_000 }).toBe(1);
+  await expect.poll(async () => (await show(page))!.meterVisible, { timeout: 15_000, message: "the button is on the screen" }).toBe(true);
+  // every layer of the button has its picture (its source: the charge's own frame is 1 px wide while it is empty)
+  const layers = await page.evaluate(() => {
+    const out = { all: 0, empty: [] as string[] };
+    const find = (n: Node): Node | undefined => (n.label === "turboButton" ? n : (n.children ?? []).map(find).find(Boolean));
+    const walk = (n: Node, path = ""): void => {
+      // (a Graphics has a method of this name, not a picture)
+      if (typeof n.texture === "object") {
+        const src = n.texture.source;
+        out.all++;
+        if (!src || src.width <= 1 || src.destroyed || !src.resource) out.empty.push(path);
+      }
+      (n.children ?? []).forEach((c, i) => walk(c, `${path}/${c.label || i}`));
+    };
+    walk(find((window as unknown as Win).__probe!.stage())!);
+    return out;
+  });
+  expect(layers.all, "the button's layers").toBeGreaterThan(40);
+  expect(layers.empty, "layers without a picture").toEqual([]);
+  // the frames of the spin: its camera goes from its first step to its rest without a stop, and the button follows at once
+  const rec = await page.evaluate(() => (window as unknown as Win).__rec);
+  const go = rec.findIndex((f) => !f.settled), stand = rec.findIndex((f, i) => i > go && f.settled), bar = rec.findIndex((f) => f.bar);
+  expect(go, "the camera of the spin moved").toBeGreaterThan(0);
+  expect(bar, "the button comes once the camera stands").toBeGreaterThanOrEqual(stand);
+  expect(rec[bar].t - rec[stand].t, "ms from the camera's rest to the button").toBeLessThan(700);
+  expect(errs).toEqual([]);
+});
+
+test("the turbo's pictures do not come at all: the press says there is no connection, no try is spent, and the next press spins", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page);
+  const turbo = await holdTurbo(page);
+  await openGame(page);
+  await tapAtOnce(page);
+  await inGame(page);
+  await press(page);
+  await expect.poll(async () => (await toasts(page)).join(" | "), { timeout: 15_000 }).toMatch(/Нет связи/);
+  expect(w.count("/api/play"), "no try spent").toBe(0);
+  turbo.free();
+  await expect.poll(async () => {
+    if (!w.count("/api/play")) await press(page);
+    return w.count("/api/play");
+  }, { timeout: 15_000, intervals: [1000] }).toBe(1);
+  await expect.poll(async () => (await show(page))!.meterVisible, { timeout: 15_000 }).toBe(true);
+});
+
+test("the turbo's pictures fail: no play is asked, the page starts over like for any lost piece", async ({ page }) => {
+  const w = watch(page), opened = entries(page);
+  await installTelegram(page);
+  await mockServer(page);
+  await page.route("**/assets/turbo/**", (r) => r.abort("failed"));
+  await openGame(page);
+  await tapAtOnce(page);
+  await inGame(page);
+  await press(page);
+  await expect.poll(() => opened.length, { timeout: 30_000, message: "the page opens again" }).toBe(2);
+  expect(w.count("/api/play"), "no try spent").toBe(0);
+});
