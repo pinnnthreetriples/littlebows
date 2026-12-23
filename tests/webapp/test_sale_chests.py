@@ -19,6 +19,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games import sale
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.keys import TASKS
+from tests.stored_setting import stored
 from tests.webapp.conftest import PLAYER, auth, open_game
 from tests.webapp.deck_helpers import choose, give, moves, play, user_row
 
@@ -262,7 +263,7 @@ async def test_the_coupon_when_chests_cannot_be_offered(
 ) -> None:
     if why == "no stars price":
         async with sessionmaker() as session:
-            await Uow(session).settings.set("video_price_stars", "0")
+            await stored(Uow(session), "video_price_stars", "0")
             await session.commit()
     body = await _won(
         web, sessionmaker, coupon=why == "coupon sector", links=2 if why == "too few videos" else 10

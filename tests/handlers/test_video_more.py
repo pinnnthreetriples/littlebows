@@ -14,6 +14,7 @@ from shop_bot.services.personal_discount import SCENARIO, grant
 from shop_bot.services.videos import more_rows, order_screen
 from tests.handlers.cryptobot_fake import CB_API, CB_TOKEN, FakeCryptoBot
 from tests.handlers.harness import ADMIN_ID, TEST_TOKEN, USER_ID, Chatter
+from tests.stored_setting import stored
 
 LINKS = [f"https://mega.nz/file/v{n}#key" for n in range(1, 4)]
 CRYPTO = "💲 Оплатить CryptoBot"
@@ -82,7 +83,7 @@ async def test_the_price_is_the_one_the_buyer_will_pay(sessionmaker: async_sessi
         assert [[b.text for b in row] for row in await more_rows(uow, USER_ID)] == [[MORE]]
         assert await grant(uow, USER_ID, utc_now(), SCENARIO)  # 50% off the first purchase
         assert (await more_rows(uow, USER_ID))[0][0].text == "🎬 Ещё 2 видео — 80⭐"
-        await uow.settings.set("video_price_stars", "0")
+        await stored(uow, "video_price_stars", "0")
         assert await more_rows(uow, USER_ID) == []  # no Stars price, nothing to promise
         await uow.settings.set("video_price_stars", "80")
 

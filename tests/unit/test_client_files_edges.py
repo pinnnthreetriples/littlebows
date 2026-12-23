@@ -14,6 +14,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import peek_queue, sample_files, sample_intake
 from shop_bot.services.sample_intake import Incoming, Outcome, Sender, Wait
 from tests.handlers.harness import TEST_TOKEN
+from tests.stored_setting import stored
 from tests.unit.pings_fakes import bot as bot
 from tests.unit.test_peek_queue import LIMIT, POST, LocalBot, add, peek_of
 
@@ -49,7 +50,7 @@ def config(tmp_path: Path) -> Settings:
 
 
 async def test_a_wait_that_is_not_a_wait_is_none(uow: Uow) -> None:
-    await uow.settings.set("sample_wait:7", "not a wait at all")
+    await stored(uow, "sample_wait:7", "not a wait at all")
     assert await sample_intake.get_wait(uow, OWNER) is None
 
 

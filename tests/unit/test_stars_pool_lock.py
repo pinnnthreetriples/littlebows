@@ -94,7 +94,7 @@ async def test_a_change_during_a_rotation_is_kept(
     async def admin() -> None:
         async with filedb() as session:
             uow = Uow(session)
-            await uow.settings.set("touched", "1")  # what the admin's update wrote before
+            await uow.settings.set("video_min", "7")  # what the admin's update wrote before
             await change(uow, stars, shop)
             await uow.commit()
 
