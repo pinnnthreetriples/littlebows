@@ -4,7 +4,7 @@
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import { untilBootGone } from "../ui/dom/down";
 import gsap from "gsap";
-import { Container, type Point, RenderLayer, Sprite } from "pixi.js";
+import { Container, RenderLayer, Sprite } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { back, navBusy, pushOverlay, popOverlay } from "../core/nav";
 import { onFrame, setIdle } from "../core/loop";
@@ -28,7 +28,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, getSectors, getWallet, inPractice, spinsForNothing, onPractice, pickSector, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, streakGift, streakLanded, spinForStars, getOffer, getSectors, getWallet, inPractice, spinsForNothing, onPractice, pickSector, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
@@ -44,7 +44,7 @@ import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast } from "../games/wheel/round";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest } from "../core/ahead";
-import { openAlmost, openPrize, openGift, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openPrize, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import type { WinInfo } from "../games/wheel/win";
@@ -58,6 +58,7 @@ import { MoreCards, type PrizeKind } from "./homeMore";
 import { Ticker } from "./homeTicker";
 import { Ticket } from "./homeTicket";
 import { HomeAsk } from "./homeAsk";
+import { HomeGifts } from "./homeGifts";
 import { HomeIntro } from "./homeIntro";
 import { HomeNow, type Mode } from "./homeNow";
 import { HomeRoom } from "./homeRoom";
@@ -66,7 +67,6 @@ import { HomeTurbo } from "./homeTurbo";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
 import { noticeError } from "../ui/notice";
-import { withdrawLook } from "../design/parts/withdraw";
 import { markIntroDone } from "../services/intro";
 import { skipWhenClear } from "../ui/pixi/clear";
 import { stage, type Staged } from "./stage";
@@ -171,6 +171,7 @@ class Home implements Scene {
   private stopPractice: (() => void) | null = null;
   private lesson!: HomeIntro;
   private ask!: HomeAsk;
+  private days!: HomeGifts;
 
   async prepare(): Promise<void> {
     if (!this.built) this.build();
@@ -234,6 +235,7 @@ class Home implements Scene {
     this.more.sync();
     this.uiGlow.attach(...this.sheens, ...this.tick.tickLampsOn);
     this.lesson = new HomeIntro(this.now, this.root, this.wheel, this.badge, this.room);
+    this.days = new HomeGifts({ now: this.now, wallet: this.wallet, gameWallet: this.gameWallet, gameBack: this.gameBack, room: this.room, offer: this.offer, syncOffer: () => this.syncOffer() });
     this.ask = new HomeAsk(this.now, () => this.enterGame());
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.room.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
@@ -321,7 +323,7 @@ class Home implements Scene {
       lesson: () => ((this.lesson.introTried = false), this.lesson.maybeIntro()),
       door: async () => void (await this.room.maybeNight(true))?.goTo(1),
       gifts: () => void (this.scroll.y = this.scroll.max),
-      land: this.gifts,
+      land: this.days.gifts,
     };
   }
 
@@ -460,62 +462,6 @@ class Home implements Scene {
     this.winLayer.scale.set(s);
   }
 
-  // ------------------------------------------------------------------ the gifts of «ДНИ ПОДРЯД»
-  /** Where each lands: a try and stars in their counters, a key on the room's tab, a coupon on the discount's plate (it takes its
-   *  place unseen while the gift flies, and shows when it is there). In the wheel's game the tab and the plate are not on the screen:
-   *  the way home is, and they wait there. */
-  private giftMark(kind: string): Container {
-    const away = this.now.mode !== "home", row = away ? this.gameWallet : this.wallet;
-    if (kind === "try") return row.tries.mark;
-    if (kind === "stars") return row.stars.mark;
-    if (away) return this.gameBack;
-    return kind === "key" ? this.room.edgeTab.mark : this.offer.mark;
-  }
-  private readonly gifts = {
-    at: (g: { kind: string; n: number }): Point => {
-      if (g.kind === "coupon" && this.now.mode === "home") {
-        streakCoupon();
-        demoGift(g.kind, g.n);
-        this.syncOffer();
-        this.offer.alpha = 0;
-      }
-      return this.giftMark(g.kind).getGlobalPosition();
-    },
-    landed: (g: { kind: string; n: number }): void => {
-      streakLanded();
-      if (g.kind !== "coupon" || this.offer.alpha) demoGift(g.kind, g.n);
-      this.offer.alpha = 1;
-      const place = this.giftMark(g.kind), k = place.scale.x;
-      gsap.fromTo(place.scale, { x: k * H.bump.from, y: k * H.bump.from }, { x: k, y: k, duration: time.xlong1, ease: ease.spring });
-    },
-  };
-  /** The gift that came with the last play: its window, once all of the play is over. */
-  private async showGift(): Promise<void> {
-    const g = takeStreakGift();
-    if (!g) return;
-    this.now.busy = true;
-    try {
-      await openGift(g, this.gifts);
-    } catch (e) {
-      // its window could not open: the gift is the player's all the same
-      console.error(e);
-      streakLanded();
-    } finally {
-      this.now.busy = false;
-    }
-  }
-  private giftCall: gsap.core.Tween | null = null;
-  private giftMade = false;
-  /** a gift of another game («Сапёр») is shown here, once the home is free */
-  private askGift(tries = 0): void {
-    this.giftCall?.kill();
-    this.giftCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
-      if (!this.now.here() || !streakGift()) return;
-      // its window is made first, or for so many looks at most
-      if (this.now.taken() || (!this.giftMade && tries < withdrawLook.ask.giftLooks)) return this.askGift(tries + 1);
-      void this.showGift();
-    });
-  }
   // ------------------------------------------------------------------ numbers
   private syncNumbers(bump: boolean): void {
     const w = getWallet();
@@ -704,17 +650,17 @@ class Home implements Scene {
     void this.lesson.maybeIntro().then(() => this.ask.askWithdraw());
     const gift = streakGift();
     if (gift) {
-      this.giftMade = false;
-      void giftAhead(gift).then(() => (this.giftMade = true));
-      this.askGift();
+      this.days.giftMade = false;
+      void giftAhead(gift).then(() => (this.days.giftMade = true));
+      this.days.askGift();
     }
-    this.stops.push(() => this.ask.askCall?.kill(), () => this.giftCall?.kill());
+    this.stops.push(() => this.ask.askCall?.kill(), () => this.days.giftCall?.kill());
     if (DEMO) {
       const show = dev("show");
       if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
       // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
       const streak = dev("streak");
-      if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
+      if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.days.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
       // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
       // (?auto=room: through the door into the secret room, which spins by itself the same way)
       const auto = dev("auto");
@@ -736,7 +682,7 @@ class Home implements Scene {
       if (document.hidden) return;
       void onReturn(() => this.now.busy || this.wheel.S.spinning || !!this.now.win || this.now.chestOpen || this.now.resuming).then((yes) => {
         const h = yes ? takeHeld() : null;
-        if (streakGift()) this.askGift();
+        if (streakGift()) this.days.askGift();
         if (h) void this.resumeDeck(h.prize);
         // (at the room's door too it waits: the new page stands at the day's wheel)
         else if (!this.now.taken() && this.quiet() && (!this.room.night || this.room.night.atDay)) startOver(cameBack);
@@ -1116,7 +1062,7 @@ class Home implements Scene {
     }
     // the gift for days in a row comes after all of the play, before the next spin. A deck that led on into the room keeps it for the
     // way back (`askGift`): until its window the player can use it, as another game's
-    if (this.now.here() && !navBusy()) await this.showGift();
+    if (this.now.here() && !navBusy()) await this.days.showGift();
     else if (streakGift()) streakLanded();
     if (this.shopLink !== null) {
       toChat(this.shopLink);
@@ -1135,7 +1081,7 @@ class Home implements Scene {
   /** After a failed spin or chest: the wallet and the last play are read again; a deck still waiting opens. */
   private async afterFail(): Promise<void> {
     const deck = await resync();
-    if (streakGift()) this.askGift();
+    if (streakGift()) this.days.askGift();
     const h = deck ? takeHeld() : null;
     if (h) gsap.delayedCall(H.timing.resumeDelay, () => void this.resumeDeck(h.prize));
   }
