@@ -263,6 +263,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
     s.busy(true);
     try {
       done = await withdraw();
+      if (s.isClosed) return; // closed before the answer: no lines to lay out
       doneAt = performance.now();
       haptic("win");
       rebuild();

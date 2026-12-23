@@ -8,7 +8,7 @@
 //   is thrown by a drag there as well (owner 2026-12-14: the hand shows the swipe, never a press of «КРУТИТЬ»).
 // - TapHint: during the cruise, when nobody tapped for a while, «ТАПАЙ — РАЗГОНЯЙ!» and a hand poking a ring.
 import gsap from "gsap";
-import { Container, Sprite } from "pixi.js";
+import { Container, Sprite, type TextureSource } from "pixi.js";
 import { ring as ringTex } from "../../fx/textures";
 import { navBusy, top } from "../../core/nav";
 import { onFrame } from "../../core/loop";
@@ -191,6 +191,10 @@ export class SwipeHint extends Container {
       .to(p, { press: 0, ...T.lift }, T.liftAt)
       .to(this.hand.c, { alpha: 0, ...T.handOut }, T.outAt)
       .to(p, { tail: 0, line: 0, ...T.fadeTail }, T.outAt);
+  }
+  /** the line's picture, to put on the graphics card before the hint first shows */
+  get lineSource(): TextureSource {
+    return this.trail.texture.source;
   }
   /** a finger touched the screen: the hint goes and waits a while */
   seen(t: number): void {
