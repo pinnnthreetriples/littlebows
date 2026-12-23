@@ -42,6 +42,19 @@ export async function initAssets(): Promise<void> {
 
 export const bundles = (): string[] => manifest.bundles.map((b) => b.name);
 
+/** a picture of the sheet that is drawn at very different sizes: the gifts of «ДНИ ПОДРЯД» fly from far away up to the eyes */
+const MIPS: Readonly<Record<string, string>> = { win: "sk_ticket" };
+/** Loads a bundle; the sheet named in MIPS gets its smaller copies on the graphics card: shrunk three times and more without them
+ *  a picture's edges come out ragged. */
+async function loadBundle(bundle: string, onProgress?: (p: number) => void): Promise<Record<string, unknown>> {
+  const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
+  const src = MIPS[bundle] ? Assets.get<Texture | undefined>(MIPS[bundle])?.source : undefined;
+  if (src && !src.autoGenerateMipmaps) {
+    src.autoGenerateMipmaps = true;
+    src.style.maxAnisotropy = 4; // not-look: a picture turned edge-on stays clean
+  }
+  return res;
+}
 function own(bundle: string, owner: string): Set<string> {
   let set = owners.get(bundle);
   if (!set) owners.set(bundle, (set = new Set()));
@@ -57,13 +70,13 @@ export async function acquire(bundle: string, owner: string, onProgress?: (p: nu
   await going.get(bundle);
   try {
     if (!loaded.has(bundle)) {
-      const res = (await Assets.loadBundle(bundle, onProgress)) as Record<string, unknown>;
+      const res = (await loadBundle(bundle, onProgress)) as Record<string, unknown>;
       loaded.add(bundle);
       offGpu.delete(bundle);
       if (spread) spreadOf(bundle, res);
     } else if (spread && offGpu.has(bundle)) {
       offGpu.delete(bundle);
-      spreadOf(bundle, (await Assets.loadBundle(bundle)) as Record<string, unknown>);
+      spreadOf(bundle, (await loadBundle(bundle)) as Record<string, unknown>);
     }
     // its pictures may still be on their way to the GPU for somebody else (the home's preload): a window that did not wait for them
     // sent them in its own first frames («КАК ИГРАТЬ» for a player quick to enter on a slow net, 2026-12-22)
@@ -125,7 +138,7 @@ export function preload(bundle: string, delayS = 0, also: string[] = []): void {
   if (loaded.has(bundle)) return;
   const go = async () => {
     if (loaded.has(bundle)) return;
-    const res = (await Assets.loadBundle(bundle)) as Record<string, unknown>;
+    const res = (await loadBundle(bundle)) as Record<string, unknown>;
     loaded.add(bundle);
     own(bundle, "preload");
     stay(bundle, true);
@@ -140,7 +153,7 @@ export function preload(bundle: string, delayS = 0, also: string[] = []): void {
 export function fetchAhead(bundle: string, delayS = 0): void {
   const go = async () => {
     if (loaded.has(bundle)) return;
-    await Assets.loadBundle(bundle);
+    await loadBundle(bundle);
     if (loaded.has(bundle)) return;
     loaded.add(bundle);
     offGpu.add(bundle);

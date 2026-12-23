@@ -94,6 +94,13 @@ export function buildMoney(width: number, host: Host): Tab {
       c.put(infoRow(rw, tk("editor.moneyDiscWon"), num(r.discounts.won)));
       c.put(infoRow(rw, tk("editor.moneyDiscUsed"), num(r.discounts.used)));
     });
+    page.group(col, tk("editor.moneyGifts"), (c, rw) => {
+      c.put(infoRow(rw, tk("editor.moneyGiftStars"), num(r.gifts.stars)));
+      c.put(infoRow(rw, tk("editor.moneyGiftTries"), num(r.gifts.tries)));
+      c.put(infoRow(rw, tk("editor.moneyGiftKeys"), num(r.gifts.keys)));
+      c.put(infoRow(rw, tk("editor.moneyGiftCoupons"), num(r.gifts.coupons)));
+      c.put(infoRow(rw, tk("editor.moneyGiftUsed"), num(r.gifts.used)));
+    });
   }
 
   void load();

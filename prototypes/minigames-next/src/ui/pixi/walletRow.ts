@@ -6,12 +6,13 @@ import gsap from "gsap";
 import { Container, Rectangle, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { homeLook } from "../../design/parts/home";
+import { sheenLook } from "../../design/parts/sheen";
 import { D2R } from "../../fx/curves";
 import { chipIcon, rowRight, ValueChip } from "./chip";
-import { Sheen } from "./frames";
+import { Sheen } from "./sheen";
 import { pic, pressable } from "./kit";
 
-const H = homeLook, S = H.starsChip, T = H.triesChip, SH = H.sheens;
+const H = homeLook, S = H.starsChip, T = H.triesChip;
 /** the star and the plus: round, inside the glass, at their largest breath (chipIcon) */
 const starD = chipIcon(S.h, S.scaleBase + S.scaleAmp), plusD = chipIcon(S.h, T.plusBase + T.plusAmp);
 
@@ -22,12 +23,11 @@ abstract class WalletChip extends Container {
   onResize: (() => void) | null = null;
   protected constructor(label: string, readonly chip: ValueChip, tap?: () => void) {
     super({ label });
-    this.sheen = new Sheen(chip.w, S.h, SH.chipPeriod, SH.chipDelay, SH.chipAlpha);
-    chip.cap.addChild(this.sheen);
-    this.addChild(chip);
+    this.sheen = new Sheen().box(0, 0, chip.w, S.h);
+    this.addChild(chip, this.sheen);
     chip.onResize = () => {
       this.hitArea = new Rectangle(0, 0, chip.w, S.h);
-      this.sheen.resize(chip.w, S.h);
+      this.sheen.box(0, 0, chip.w, S.h);
       this.onResize?.();
     };
     this.hitArea = new Rectangle(0, 0, chip.w, S.h);
@@ -50,6 +50,10 @@ export class StarsChip extends WalletChip {
     const star = pic("rb_star", starD);
     super("starsChip", new ValueChip({ h: S.h, minW: S.w, role: "num", lead: star, leadW: starD }), tap);
     this.star = star;
+  }
+  /** its star: won ones fly there */
+  get mark(): Container {
+    return this.star;
   }
   live(t: number): void {
     const u = Math.sin((t / S.starS) * Math.PI * 2);
@@ -82,6 +86,10 @@ export class TriesChip extends WalletChip {
     plus.addChild(this.plus, this.cross);
     this.y0 = ticket.y + H.top.tries.ticketDy;
   }
+  /** its ticket: a won one flies there */
+  get mark(): Container {
+    return this.ticket;
+  }
   live(t: number): void {
     const u = Math.sin((t / T.period) * Math.PI * 2);
     this.ticket.y = this.y0 + u;
@@ -102,13 +110,15 @@ export class ChipRow<A extends WalletChip, B extends WalletChip> extends Contain
     const row = () => rowRight([first, second], H.walletRow.gap, S.w);
     first.onResize = second.onResize = row;
     row();
+    // the light passes from the one to the other
+    [first.sheen.delay, second.sheen.delay] = sheenLook.row;
     this.addChild(first, second);
   }
   /** the icons' life and the sheens (`t`: seconds) */
   live(t: number): void {
     for (const c of [this.first, this.second]) {
       c.live(t);
-      c.sheen.tick(t * 1000);
+      c.sheen.tick(t);
     }
   }
 }

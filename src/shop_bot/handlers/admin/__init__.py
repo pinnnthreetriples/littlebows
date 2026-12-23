@@ -62,7 +62,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     videos,
     widget_test,
 )
-from shop_bot.handlers.user.start import ADMIN_BUTTON
+from shop_bot.services.menu_keys import ADMIN_BUTTON
 
 
 def register(root: Router) -> None:

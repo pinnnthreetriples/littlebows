@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
@@ -22,11 +23,13 @@ import { payTap } from "./payChoice";
 import { check, note, smallButton, type SmallButton } from "./parts";
 import { ownField, type Cell } from "./topupOwn";
 
-const K = sheetsLook, U = K.topup, B = K.layout.border;
+const K = sheetsLook, U = sheetsLateLook.topup, B = K.layout.border;
 
 /** `need`: what the player was buying when the stars ran short: the sheet stands on the smallest amount that covers the missing
- *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). */
-export async function openTopup(need = 0): Promise<void> {
+ *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). Answers how the player went to pay; null: the
+ *  sheet was closed without it. */
+export async function openTopup(need = 0): Promise<"stars" | "cryptobot" | null> {
+  let went: "stars" | "cryptobot" | null = null;
   const list = topupPacks(), miss = need && Math.max(1, need - getWallet().stars);
   const s = await Sheet.open({ title: tk("topup.title"), tone: "epic" });
   const cx = s.bw / 2, cw = s.inner;
@@ -41,7 +44,7 @@ export async function openTopup(need = 0): Promise<void> {
   const ms = methods();
   const wantStars = ms.includes("stars"), wantCrypto = ms.includes("cryptobot") || DEMO;
   const cta = wantStars || wantCrypto
-    ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m)) })
+    ? new LampButton(tk("topup.pay"), s.ctaW(U.cta.w), { onTap: payTap(s, { stars: wantStars, crypto: wantCrypto }, (m) => void runTopup(amount(), s, m).then((ok) => ok && (went = m))) })
     : null;
   // over the amounts: the note and the honest line (bought stars are to play with, what is won can be taken out)
   const nt = note(tk("topup.note"), cw), fair = note(tk("topup.play"), cw);
@@ -171,5 +174,6 @@ export async function openTopup(need = 0): Promise<void> {
     field.tick(t);
   });
   s.present(y + B, [rSub, rPacks]);
-  return s.done;
+  await s.done;
+  return went;
 }

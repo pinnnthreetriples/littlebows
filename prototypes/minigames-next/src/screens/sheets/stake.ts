@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { Container } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { stakingLook } from "../../design/parts/staking";
 import { ease } from "../../design/tokens";
 import { getWallet } from "../../services/game";
@@ -167,7 +168,7 @@ export async function openStake(way: StakeWay): Promise<void> {
         : tr(put ? "stake.incDay" : "stake.incAfter", { n: num(day) });
     if (put) keep.text = tr("stake.keep", { n: num(bal - v) });
     if (enough) cta.word.text = tr(put ? "stake.putN" : "stake.outN", { n: num(v) });
-    if (animate) gsap.fromTo(field.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: K.topup.on.duration, ease: ease.pop });
+    if (animate) gsap.fromTo(field.scale, { x: S.on.pop, y: S.on.pop }, { ...K.rest, duration: sheetsLateLook.topup.on.duration, ease: ease.pop });
   }
 
   // «ВЛОЖИТЬ 500» / «ВЕРНУТЬ 500», or «ПОНЯТНО» while there is nothing to stake (a top-up is not staked: nothing to offer)
@@ -211,7 +212,7 @@ function cell(text: string, role: "btnS" | "numS", w: number, h: number, onPick:
 /** the pill `i` lit (it pops when `animate`), the others quiet; -1: none */
 function light(cells: Cell[], i: number, animate: boolean): void {
   cells.forEach((c, j) => {
-    const on = j === i, d = animate ? K.topup.on.duration : 0;
+    const on = j === i, d = animate ? sheetsLateLook.topup.on.duration : 0;
     gsap.killTweensOf(c.on);
     gsap.to(c.on, { alpha: on ? 1 : 0, duration: d, ease: ease.out });
     gsap.killTweensOf(c.node.scale);

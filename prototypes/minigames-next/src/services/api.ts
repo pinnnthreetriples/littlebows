@@ -182,6 +182,8 @@ export interface ServerOffer {
   /** the newbie's discount instead (services/newbie_offer.py `offer_json`): its pack of `count` videos and the pack's
    * price before the discount in stars (0: Stars do not pay) and cents; it has no `options` */
   pack?: { count: number; stars: number; cents: number };
+  /** opens the bot on its videos («»: the bot's name was not known) */
+  videos_url?: string;
 }
 export interface Play {
   play_id: number; prize_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
@@ -199,6 +201,10 @@ export interface Play {
   cards?: { id: number; name: string; peek?: string | null }[];
   /** the newbie's three closed chests instead of the cards (the server says nothing of what they hold) */
   chests?: Chests;
+  /** the gift of the daily streak that came with the play, and the days in a row it is for (services/games/streak.py) */
+  streak_gift?: ServerStreakGift | null; streak_days?: number;
+  /** the keys the player has now, a gift's key too */
+  keys?: number;
   /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
   offer: ServerOffer | null;
 }
@@ -219,4 +225,6 @@ export interface Sale {
 }
 export type SaleAction = "one" | "all" | "rest" | "skip";
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number }
+/** `amount`: tries, stars, keys or percent; `left`: the seconds a coupon has */
+export interface ServerStreakGift { kind: "try" | "key" | "coupon" | "stars"; amount: number; left?: number }
 export interface HistoryItem { id: string | number; kind: string; amount: number; at: string }

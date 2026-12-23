@@ -200,5 +200,5 @@ async def test_the_migration_adds_and_drops_the_tables(tmp_path: Path) -> None:
 
     await asyncio.to_thread(command.upgrade, config, "ze2linked")
     assert tables() == {"linked_groups", "linked_members"}
-    await asyncio.to_thread(command.downgrade, config, "zd1gifts")
+    await asyncio.to_thread(command.downgrade, config, "ze1streakgifts")
     assert tables() == set()

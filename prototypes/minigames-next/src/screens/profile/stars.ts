@@ -174,10 +174,10 @@ export function starsBlock(on: StarsActions, staking: boolean): StarsBlock {
   const out = way(chest, on.withdraw), stake = staking ? way((w) => pic("st_heap", w), on.staking) : null;
   root.addChild(out.root);
   if (stake) root.addChild(stake.root);
-  anims.push((t, now) => {
+  anims.push((t) => {
     fan.turn = (t / H.rays.turn) * TAU;
     star.scale.set(star0 * (M.beat.from + (M.beat.to - M.beat.from) * unit(t, M.beat.period)));
-    if (btn) tickSmall(btn, now);
+    if (btn) tickSmall(btn, t);
     out.tick(t);
     stake?.tick(t);
   });

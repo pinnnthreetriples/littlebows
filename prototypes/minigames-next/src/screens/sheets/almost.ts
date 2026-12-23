@@ -7,6 +7,7 @@
 import type { Container } from "pixi.js";
 import { warm } from "../../core/assets";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { DEMO } from "../../services/api";
 import { buyTries, freeLeft, getWallet, packs, topupPacks } from "../../services/game";
 import { warmLetters } from "../../ui/pixi/kit";
@@ -15,7 +16,7 @@ import { Sheet } from "./base";
 import { paid, pay, refuse, runTopup, tk } from "./flows";
 import { layAlmostIn, type Ask, type Buy } from "./almostLead";
 
-const K = sheetsLook, A = K.almost;
+const K = sheetsLook, A = sheetsLateLook.almost;
 
 /** what the sheet is about: the buys, what the player has, how far from the cheapest he is */
 function planOf(need: number): { have: number; buys: Buy[]; short: boolean; near: boolean } {
@@ -76,6 +77,7 @@ function* build(s: Sheet, plan: Plan): Generator<void, { h: number; rows: Contai
         if (b.count === 1) return s.close();
         const was = getWallet().tries;
         const r = await buyTries(b.count, "stars");
+        if (r.url && s.isClosed) return; // closed before the answer: no invoice comes over another screen
         if (!r.url) {
           paid("tries");
           s.close();

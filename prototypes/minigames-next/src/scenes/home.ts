@@ -4,7 +4,7 @@
 //   game: burst glow and rays behind the wheel, the wheel at its game place (the ruby in its hub spins), the wallet capsules.
 import { untilBootGone } from "../ui/dom/down";
 import gsap from "gsap";
-import { Container, Graphics, RenderLayer, Sprite, type Texture } from "pixi.js";
+import { Container, Graphics, type Point, RenderLayer, Sprite, type Texture } from "pixi.js";
 import type { Scene } from "../core/nav";
 import { activeScene, back, navBusy, pushOverlay, popOverlay, top } from "../core/nav";
 import { app } from "../core/app";
@@ -18,14 +18,16 @@ import { acquire, preload, tex } from "../core/assets";
 import type { Way } from "../fx/portal";
 import { ease, grid, hex, palette, rgba, time, touch } from "../design/tokens";
 import { homeLook as H } from "../design/parts/home";
+import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
 import { pedestalLook } from "../design/parts/pedestal";
 import { iconOf, prizeOf } from "../design/catalog";
-import { edgeFade, halo as haloTex, rays as raysTex, sheen as sheenTex, vignette } from "../fx/textures";
+import { edgeFade, halo as haloTex, rays as raysTex, vignette } from "../fx/textures";
 import { approach, clamp01, keyed, lerp, smooth, sprung, sprungPeak, sprungRest, D2R } from "../fx/curves";
 import { Emitter, sparks } from "../fx/particles";
 import { Backdrop } from "../ui/pixi/backdrop";
-import { capsule, jelly, panel, Sheen } from "../ui/pixi/frames";
+import { capsule, jelly, panel } from "../ui/pixi/frames";
+import { Sheen } from "../ui/pixi/sheen";
 import { label, legibleScale, pic, pressable } from "../ui/pixi/kit";
 import { atlasPiece } from "../ui/pixi/atlas";
 import { screenHit } from "../ui/pixi/hit";
@@ -34,7 +36,8 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { toChat } from "../services/session";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
@@ -50,7 +53,7 @@ import { wheelLook } from "../design/parts/wheel";
 import { camera, settleBack, type Spin } from "../games/wheel/spin";
 import { land, startSpin, giveBack, take, tickFast, wireTurbo } from "../games/wheel/round";
 import { TurboFx } from "../games/wheel/turbo";
-import { openAlmost, openFreeVideo, openNoKey, openPrize, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openFreeVideo, openNoKey, openPrize, openGift, giftAhead, openStreak, prizesAtRest, openRoomLure, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { go, ready } from "../core/nav";
 import { Rectangle } from "pixi.js";
@@ -201,6 +204,9 @@ class Home implements Scene {
   private homeAnims: { el: Container; fn: (t: number) => void }[] = [];
   private gameAnims: ((t: number) => void)[] = [];
   private sheens: Sheen[] = [];
+  private tickSheen = new Sheen(sheenLook.home.ticker);
+  /** the light on the ticket: its picture, «КРУТИТЬ» and the green tag as one */
+  private badgeSheen = new Sheen(sheenLook.home.ticket);
   private tickRun = new Container({ label: "tickRun" });
   /** the names fade softly into the band's ends (owner 2026-12-15: they were cut off there) */
   private tickMask = new Sprite();
@@ -530,9 +536,8 @@ class Home implements Scene {
       lamps[1].alpha = ph(t);
       lamps[3].alpha = ph(t + H.tickerBar.lampPhase);
     } });
-    const sh = new Sheen(H.tickerBar.w, H.tickerBar.h, H.sheens.tickerPeriod, H.sheens.tickerDelay, H.sheens.tickerAlpha);
-    cap.addChild(sh);
-    this.sheens.push(sh);
+    this.tick.addChild(this.tickSheen);
+    this.sheens.push(this.tickSheen);
   }
 
   // ------------------------------------------------------------------ hero: halo, ticket badge
@@ -545,9 +550,6 @@ class Home implements Scene {
     // the free-try ticket stuck on the rim
     const body = pic("tk_body", H.badge.bodyW);
     this.badgeBody = body;
-    const bandS = new Sprite(sheenTex());
-    bandS.anchor.set(0.5);
-    bandS.blendMode = "add";
     // the home's main button (owner 2026-12-15): «КРУТИТЬ» big on the ticket, what it costs on a small tag at its corner
     this.badgeText = new Sticker({ text: tr("wheel.spin"), role: "btn", fit: H.badge.textFit });
     this.badgeText.y = H.badge.wordY;
@@ -570,15 +572,10 @@ class Home implements Scene {
       this.badgeInner.y = ty;
       const pr = k < H.hop.t1 ? lerp(-H.hopStar.rotA, H.hopStar.rotB, k / H.hop.len1) : k < H.hop.t2 ? lerp(H.hopStar.rotB, -H.hopStar.rotA, (k - H.hop.t1) / H.hop.len2) : k < H.hop.t4 ? lerp(-H.hopStar.rotA, H.hopStar.peak, (k - H.hop.t2) / H.hopStar.len3) : k < H.hopStar.t5 ? lerp(H.hopStar.peak, -H.hopStar.rotD, (k - H.hop.t4) / H.hopStar.len4) : lerp(-H.hopStar.rotD, -H.hopStar.rotA, (k - H.hopStar.t5) / H.hopStar.len5);
       star.rotation = (pr * Math.PI) / 180;
-      const u = ((t % H.badge.hopPeriod) / H.badge.hopPeriod);
-      bandS.visible = u > H.badge.bandFrom && u < H.badge.bandTo;
-      bandS.x = lerp(-H.badge.bandX, H.badge.bandX, (u - H.badge.bandFrom) / H.badge.bandLen);
-      bandS.width = H.hero.band.w;
-      bandS.height = H.hero.band.h;
-      bandS.alpha = H.hero.band.alpha;
+      this.badgeSheen.tick(t);
     } });
     const inner = new Container();
-    inner.addChild(body, bandS, this.badgeText, star, this.badgeTag);
+    inner.addChild(body, this.badgeText, this.badgeTag, this.badgeSheen, star);
     inner.pivot.set(H.badge.bodyW * (H.badge.pivotX - 0.5), H.badge.bodyH * (H.badge.pivotY - 0.5));
     inner.position.copyFrom(inner.pivot);
     this.badgeInner = inner;
@@ -590,7 +587,7 @@ class Home implements Scene {
   private badgeInner = new Container();
   /** the ticket as the second slide's swap moves it (the hop turns `badgeInner` inside it; the badge's own tweens are the game's) */
   private badgeBox = new Container({ label: "ticketBox" });
-  /** the ticket's picture (the tutorial lights it, not the sheen band around it) */
+  /** the ticket's picture (the tutorial lights it) */
   private badgeBody!: Sprite;
   private heroK = 1;
   private badgeTag = new Container({ label: "badgeTag" });
@@ -604,14 +601,20 @@ class Home implements Scene {
     this.tagW = w;
     this.badgeTagBg.resize(w, uiLook.tag.h);
     this.badgeTagBg.position.set(-w / 2, -uiLook.tag.h / 2);
+    this.shapeTicket();
     // a wider tag reaches lower on the tilted ticket: the home keeps the plate clear of it
     if (grew && this.mode === "home" && !this.busy) this.layoutAll(this.L);
   }
   private tagW = 0;
+  /** the light's shape: the ticket with its tag as it stands now */
+  private shapeTicket(): void {
+    const g = this.badgeTag, w = this.tagW * g.scale.x, h = uiLook.tag.h * g.scale.y;
+    this.badgeSheen.pic(this.badgeBody, { x: g.x - w / 2, y: g.y - h / 2, w, h });
+  }
 
   // ------------------------------------------------------------------ offer bar
   private buildOffer(): void {
-    this.offer = new OfferPlate(this.uiGlow);
+    this.offer = new OfferPlate();
     this.homeAnims.push({ el: this.offer, fn: (t) => this.offer.anim(t) });
     this.sheens.push(this.offer.sheen);
     this.syncOffer();
@@ -727,6 +730,7 @@ class Home implements Scene {
       this.tick.position.set(Math.round(x0), Math.round(y));
       const cap = this.tick.children[0] as ReturnType<typeof capsule>;
       cap.resize(colW, H.tickerBar.h);
+      this.tickSheen.box(0, 0, colW, H.tickerBar.h);
       this.tickBand = colW;
       this.tickX = Math.round(x0);
       this.tickRun.y = H.layout.ticker.midY;
@@ -802,6 +806,7 @@ class Home implements Scene {
       this.edgeTab.y = wc.y;
     }
     this.badgeTag.scale.set(this.tagK(k));
+    this.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
     this.bd.resize(W, Hh, cx, wc.y - H.comp.bdLift, k);
@@ -940,6 +945,67 @@ class Home implements Scene {
     return { ends: [-1, 1].map((sx) => ({ x: TG.x + sx * e * tc, y: TG.y + sx * e * ts })), r };
   }
 
+  // ------------------------------------------------------------------ the gifts of «ДНИ ПОДРЯД»
+  /** Where each lands: a try and stars in their counters, a key on the room's tab, a coupon on the discount's plate (it takes its
+   *  place unseen while the gift flies, and shows when it is there). In the wheel's game the tab and the plate are not on the screen:
+   *  the way home is, and they wait there. */
+  private giftMark(kind: string): Container {
+    const away = this.mode !== "home", row = away ? this.gameWallet : this.wallet;
+    if (kind === "try") return row.tries.mark;
+    if (kind === "stars") return row.stars.mark;
+    if (away) return this.gameBack;
+    return kind === "key" ? this.edgeTab.mark : this.offer.mark;
+  }
+  private readonly gifts = {
+    at: (g: { kind: string; n: number }): Point => {
+      if (g.kind === "coupon" && this.mode === "home") {
+        streakCoupon();
+        demoGift(g.kind, g.n);
+        this.syncOffer();
+        this.offer.alpha = 0;
+      }
+      return this.giftMark(g.kind).getGlobalPosition();
+    },
+    landed: (g: { kind: string; n: number }): void => {
+      streakLanded();
+      if (g.kind !== "coupon" || this.offer.alpha) demoGift(g.kind, g.n);
+      this.offer.alpha = 1;
+      const place = this.giftMark(g.kind), k = place.scale.x;
+      gsap.fromTo(place.scale, { x: k * H.bump.from, y: k * H.bump.from }, { x: k, y: k, duration: time.xlong1, ease: ease.spring });
+    },
+  };
+  /** The gift that came with the last play: its window, once all of the play is over. */
+  private async showGift(): Promise<void> {
+    const g = takeStreakGift();
+    if (!g) return;
+    this.busy = true;
+    try {
+      await openGift(g, this.gifts);
+    } catch (e) {
+      // its window could not open: the gift is the player's all the same
+      console.error(e);
+      streakLanded();
+    } finally {
+      this.busy = false;
+    }
+  }
+  private giftCall: gsap.core.Tween | null = null;
+  private giftMade = false;
+  /** a gift of another game («Сапёр») is shown here, once the home is free */
+  private askGift(tries = 0): void {
+    this.giftCall?.kill();
+    this.giftCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
+      if (activeScene() !== this || !streakGift()) return;
+      // its window is made first, or for so many looks at most
+      if (this.taken() || (!this.giftMade && tries < withdrawLook.ask.giftLooks)) return this.askGift(tries + 1);
+      void this.showGift();
+    });
+  }
+  /** something stands over the home or goes on in it: nothing opens by itself */
+  private taken(): boolean {
+    return top()?.id !== this.id || this.mode !== "home" || this.busy || !!this.win || this.chestOpen || this.resuming || !!this.intro;
+  }
+
   // ------------------------------------------------------------------ numbers
   private syncNumbers(bump: boolean): void {
     const w = getWallet();
@@ -1018,7 +1084,7 @@ class Home implements Scene {
     }
     if (this.ui.visible) for (const a of this.homeAnims) a.fn(t);
     if (this.ui.visible) this.more.update(t, -this.page.y, -this.page.y + this.L.height);
-    if (this.ui.visible) for (const s of this.sheens) s.tick(now);
+    if (this.ui.visible) for (const s of this.sheens) s.tick(t);
     // game life
     // under an open win window the dark cover hides these anyway: switching them off keeps the full-screen layers in budget
     this.burst.alpha = q * this.under.v;
@@ -1112,9 +1178,18 @@ class Home implements Scene {
     this.entered = true;
     // the last day of the withdrawal window: after the tutorial, a deck or the three chests, never over a spin
     void this.maybeIntro().then(() => this.askWithdraw());
-    this.stops.push(() => this.askCall?.kill());
+    const gift = streakGift();
+    if (gift) {
+      this.giftMade = false;
+      void giftAhead(gift).then(() => (this.giftMade = true));
+      this.askGift();
+    }
+    this.stops.push(() => this.askCall?.kill(), () => this.giftCall?.kill());
     const show = dev("show");
     if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
+    // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
+    const streak = dev("streak");
+    if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
     // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
     // (?auto=room: through the door into the secret room, which spins by itself the same way)
     const auto = dev("auto");
@@ -1135,6 +1210,7 @@ class Home implements Scene {
       if (document.hidden) return;
       void onReturn(() => this.busy || this.wheel.S.spinning || !!this.win || this.chestOpen || this.resuming).then((yes) => {
         const h = yes ? takeHeld() : null;
+        if (streakGift()) this.askGift();
         if (h) void this.resumeDeck(h.prize);
         // the owner edited the wheel since this one was built: on the idle home the page starts over with the new one
         else if (wheelChanged() && this.mode === "home" && !this.busy && !this.chestOpen && !this.win && !this.resuming) reloadOnce();
@@ -1536,6 +1612,8 @@ class Home implements Scene {
       const r = await askSpin();
       if (r.play) gameStarted("wheel", r.paid);
       void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.stageFit.s, "wheelGame")).catch(() => undefined);
+      const gift = streakGift();
+      if (gift) void giftAhead(gift);
       // whoever has spun does not need the tutorial
       markIntroDone();
       // a throw glided on while the server answered: the spin goes on from the speed it has now
@@ -1584,16 +1662,27 @@ class Home implements Scene {
       this.root.eventMode = "passive";
       this.root.hitArea = null;
     }
+    // the gift for days in a row comes after all of the play, before the next spin
+    await this.showGift();
+    if (this.shopLink !== null) {
+      toChat(this.shopLink);
+      this.shopLink = null;
+    }
     if (this.againNext) {
       this.againNext = false;
       void this.spin();
     }
   }
 
+  /** the coupon's «КУПИТЬ»: the bot opens on the payment of so many videos (its /start videos_<count>; "": just the chat) once the play is
+   *  over, the day's gift too; the owner's practice and the demo have none */
+  private shopLink: string | null = null;
+
   /** After a failed spin or chest: the wallet and the last play are read again; a deck still waiting opens. */
   private async afterFail(): Promise<void> {
-    if (!(await resync())) return;
-    const h = takeHeld();
+    const deck = await resync();
+    if (streakGift()) this.askGift();
+    const h = deck ? takeHeld() : null;
     if (h) gsap.delayedCall(H.timing.resumeDelay, () => void this.resumeDeck(h.prize));
   }
   /** The chest could not open (its pictures, the deck): the deck still waits on the server and comes back once by
@@ -1622,7 +1711,7 @@ class Home implements Scene {
   /** what the window says, by the wallet as it is now (`more`: tries it does not have yet) */
   private winInfo(p: Prize, more = 0): WinInfo {
     const w = getWallet();
-    return { prize: p, total: p.kind === "ticket" ? w.tries + more : w.stars, againPrice: nextSpin() === "stars" ? w.price : undefined };
+    return { prize: p, total: p.kind === "ticket" ? w.tries + more : w.stars, againPrice: spinForStars() ? w.price : undefined };
   }
   private async showWin(index: number, r?: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
     const p = r?.prize ?? getSectors()[index].prize;
@@ -1647,7 +1736,7 @@ class Home implements Scene {
     gsap.to(this.wheel.root, { alpha: H.timing.dimAlpha, duration: P.wheelDim.duration, ease: ease.wave, delay: P.wheelDim.delay });
     this.gameUI.alpha = 0;
     gsap.to(this.under, { v: 0, duration: P.underOut.duration, delay: P.underOut.delay, overwrite: true });
-    const act = await win.result;
+    const act = await win.result, count = win.count;
     popOverlay("win");
     this.win = null;
     setTeleScene("wheel");
@@ -1661,6 +1750,10 @@ class Home implements Scene {
     if (act === "open" && (p.kind === "video" || sale)) await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
     else if (sale) void chooseSale("skip", null).catch(() => undefined);
     drop();
+    if (act === "buy" && r?.play) {
+      const url = getOffer()?.url;
+      this.shopLink = url ? `${url}_${count}` : "";
+    }
     // overwrite: a window closed at once must not let its dim (it starts late) come after this
     gsap.to(this.wheel.root, { alpha: 1, duration: P.back, overwrite: true });
     gsap.to(this.under, { v: 1, duration: P.back, overwrite: true });
@@ -1757,7 +1850,7 @@ class Home implements Scene {
       // the last day's sheet (once a window), or the sheet the bot's «Вывести» asked for
       const w = getWithdraw(), ask = w.ask && w.state === "ready";
       if (activeScene() !== this || (!ask && !wantsWithdraw() && !wantsFreeVideo())) return;
-      if (top()?.id !== this.id || this.mode !== "home" || this.busy || this.win || this.chestOpen || this.resuming || this.intro) return this.askWithdraw();
+      if (this.taken() || streakGift()) return this.askWithdraw();
       // the bot's «🎞 Пробники»: «ВИДЕО БЕСПЛАТНО», whose «КРУТИТЬ» goes to the wheel
       if (!ask && !wantsWithdraw()) {
         freeVideoOpened();

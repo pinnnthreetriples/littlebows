@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 
 from aiogram import Bot
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -17,6 +18,7 @@ from shop_bot.services.games.reminder import send_reminders
 from shop_bot.services.games.sale import expire as expire_sales
 from shop_bot.services.games.withdraw_notice import send_notices as send_withdraw_notices
 from shop_bot.services.lifetime import deadline, utc_now
+from shop_bot.services.menu_keys import restore as restore_menus
 from shop_bot.services.newbie_pings import run_pings
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
@@ -30,6 +32,7 @@ from shop_bot.services.video_delivery import alert as alert_deliveries
 from shop_bot.services.video_delivery import run as send_videos
 
 logger = logging.getLogger(__name__)
+Step = Callable[[Uow], Awaitable[object]]
 TICK_SECONDS = 30
 PROVIDER_NAMES = {
     "cryptobot": ("CryptoBot", "в @CryptoBot"),
@@ -57,6 +60,44 @@ async def _unknown_at_last_chance(uow: Uow, bot: Bot, config: Settings, invoice:
         )
 
 
+async def _poll_one(
+    uow: Uow,
+    bot: Bot,
+    config: Settings,
+    invoice: Invoice,
+    last_chance: bool,
+    down: set[str],
+) -> None:
+    """Asks the provider about one unpaid invoice; `down` collects the providers that fail."""
+    client = provider(config, invoice.method)
+    if client is None or invoice.method in down:
+        return
+    # Every write is committed right away: no SQLite write lock is held across HTTP calls.
+    invoice_id, cancelled = invoice.id, invoice.status == "cancelled"
+    try:
+        done = await check_crypto(uow, client, invoice)
+    except BadReply as error:
+        logger.warning("%s answered oddly for invoice %s: %s", invoice.method, invoice_id, error)
+        return
+    except PaymentError as error:
+        logger.warning("%s poll failed: %s", invoice.method, error)
+        down.add(invoice.method)
+        return
+    if done == "paid":
+        await complete(uow, bot, config, invoice_id)
+    elif done is None and last_chance:
+        # Asked one last time and still unpaid: only now the invoice expires. The lifetime
+        # is the invoice's own: shortening the setting never drops a live invoice.
+        await uow.invoices.expire(invoice_id)
+        await uow.commit()
+    elif done == "unknown" and last_chance:
+        await _unknown_at_last_chance(uow, bot, config, invoice)
+    elif done is None and cancelled and client.can_cancel:
+        # Still unpaid and still open at the provider: its deletion failed when the buyer
+        # left it, so it is tried again (it stays cancelled, and honoured, until it works).
+        await close_at_provider(uow, client, invoice)
+
+
 async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
     minutes = await uow.settings.get_int("invoice_minutes")
     now = utc_now()
@@ -64,64 +105,55 @@ async def poll_crypto(uow: Uow, bot: Bot, config: Settings) -> None:
     # Ids first, rows read one by one: delivering an invoice rolls the session back, which
     # expires every row loaded before it.
     for pending_id in [i.id for i in await uow.invoices.pending_crypto()]:
-        invoice = await uow.invoices.get(pending_id)
-        if invoice is None:
-            continue
-        client = provider(config, invoice.method)
-        if client is None or invoice.method in down:
-            continue
-        # Every write is committed right away: no SQLite write lock is held across HTTP calls.
-        invoice_id, last_chance = invoice.id, now > deadline(invoice, minutes) + CRYPTO_GRACE
-        cancelled = invoice.status == "cancelled"
         try:
-            done = await check_crypto(uow, client, invoice)
-        except BadReply as error:
-            logger.warning(
-                "%s answered oddly for invoice %s: %s", invoice.method, invoice_id, error
-            )
-            continue
-        except PaymentError as error:
-            logger.warning("%s poll failed: %s", invoice.method, error)
-            down.add(invoice.method)
-            continue
-        if done == "paid":
-            await complete(uow, bot, config, invoice_id)
-        elif done is None and last_chance:
-            # Asked one last time and still unpaid: only now the invoice expires. The lifetime
-            # is the invoice's own: shortening the setting never drops a live invoice.
-            await uow.invoices.expire(invoice_id)
-            await uow.commit()
-        elif done == "unknown" and last_chance:
-            await _unknown_at_last_chance(uow, bot, config, invoice)
-        elif done is None and cancelled and client.can_cancel:
-            # Still unpaid and still open at the provider: its deletion failed when the buyer
-            # left it, so it is tried again (it stays cancelled, and honoured, until it works).
-            await close_at_provider(uow, client, invoice)
+            invoice = await uow.invoices.get(pending_id)
+            if invoice is not None:
+                last_chance = now > deadline(invoice, minutes) + CRYPTO_GRACE
+                await _poll_one(uow, bot, config, invoice, last_chance, down)
+        except Exception:  # one broken invoice never stops the others
+            logger.exception("Invoice %s: the poll failed", pending_id)
+            await uow.rollback()
+
+
+def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[str, Step]]:
+    """The job's steps, in the order they run."""
+    return [
+        # money that already arrived goes first
+        ("settle_stars", lambda uow: settle_stars(uow, bot, config)),
+        ("expire_stars", lambda uow: uow.invoices.expire_stars(utc_now())),
+        ("poll_crypto", lambda uow: poll_crypto(uow, bot, config)),
+        ("deliver_paid", lambda uow: deliver_paid(uow, bot, config)),
+        # after the paid ones: a payment in flight takes its hold first
+        ("release_expired", release_expired),
+        ("backfill_drafts", lambda uow: backfill_drafts(uow, bot, config)),
+        ("announce_premium", lambda uow: announce_premium(uow, bot, config)),
+        ("send_videos", lambda uow: send_videos(uow, bot)),
+        ("alert_deliveries", lambda uow: alert_deliveries(uow, bot, config)),
+        ("run_notices", lambda uow: run_notices(uow, bot, config)),
+        ("run_pings", lambda uow: run_pings(uow, bot, config)),
+        ("settle_decks", lambda uow: settle_decks(uow, bot, maker, config)),
+        ("expire_rests", lambda uow: expire_rests(uow, utc_now())),
+        ("expire_sales", lambda uow: expire_sales(uow, utc_now())),
+        ("send_reminders", lambda uow: send_reminders(uow, bot, config)),
+        ("send_withdraw_notices", lambda uow: send_withdraw_notices(uow, bot, config)),
+        ("announce_linked", lambda uow: announce_linked(uow, bot, config)),
+        ("report_suspicious", lambda uow: report_suspicious(uow, bot, config)),
+        ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),
+        ("restore_menus", lambda uow: restore_menus(uow, bot, config)),
+    ]
 
 
 async def tick(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:
-    async with maker() as session:
-        uow = Uow(session)
-        await settle_stars(uow, bot, config)  # money that already arrived goes first
-        await uow.invoices.expire_stars(utc_now())
-        await uow.commit()
-        await poll_crypto(uow, bot, config)
-        await deliver_paid(uow, bot, config)
-        await release_expired(uow)  # after the paid ones: a payment in flight takes its hold first
-        await backfill_drafts(uow, bot, config)
-        await announce_premium(uow, bot, config)
-        await send_videos(uow, bot)
-        await alert_deliveries(uow, bot, config)
-        await run_notices(uow, bot, config)
-        await run_pings(uow, bot, config)
-        await settle_decks(uow, bot, maker, config)
-        await expire_rests(uow, utc_now())
-        await expire_sales(uow, utc_now())
-        await send_reminders(uow, bot, config)
-        await send_withdraw_notices(uow, bot, config)
-        await announce_linked(uow, bot, config)
-        await report_suspicious(uow, bot, config)
-        await start_repeats(uow, bot, maker, config)
+    """One run of the job. Every step has a session and a guard of its own: a step that fails is
+    logged and the others still run. A cancellation is no Exception: it ends the run."""
+    for name, step in _steps(bot, maker, config):
+        try:
+            async with maker() as session:
+                uow = Uow(session)
+                await step(uow)
+                await uow.commit()  # a step's last write may have no commit of its own
+        except Exception:
+            logger.exception("Background job step %s failed", name)
 
 
 async def run_forever(bot: Bot, maker: async_sessionmaker, config: Settings) -> None:

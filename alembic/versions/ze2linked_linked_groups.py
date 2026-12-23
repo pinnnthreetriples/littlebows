@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "ze2linked"
-down_revision = "zd1gifts"
+down_revision = "ze1streakgifts"
 branch_labels = None
 depends_on = None
 

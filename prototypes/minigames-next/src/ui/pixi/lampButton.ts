@@ -1,5 +1,5 @@
 // The game's button (owner's pick 2026-12-16, round 2, variant C; no lamps): a bevelled gold frame with a star at each end,
-// green (or violet, red) glass, a light passing over the glass, a glint on each star of the frame, the label in sticker text. Origin at its
+// green (or violet, red) glass, the running light over it all, a glint on each star of the frame, the label in sticker text. Origin at its
 // centre; its box (w, h) is the old lamp frame's, so nothing around it moved.
 // Variant «choice» (the deck's ПРОДАТЬ / ОСТАВИТЬ): the same rim as a rounded box, a violet or blue glass,
 // a medal with an icon on the left, the word and a line under it; it leans (grows, lights up) while the card is dragged
@@ -16,7 +16,8 @@ import { ease, palette } from "../../design/tokens";
 import { brandInto } from "../../design/brand";
 import { uiLook } from "../../design/parts/ui";
 import { glow } from "../../fx/textures";
-import { deckLook } from "../../design/parts/deck";
+import { sheenLook } from "../../design/parts/sheen";
+import { Sheen } from "./sheen";
 import { canvasSource } from "./canvasSource";
 
 const L = uiLook.lampButton;
@@ -89,7 +90,8 @@ export class LampButton extends Container {
   readonly h: number;
   /** the glass (other layers go just above it) */
   readonly glass: Sprite;
-  private band: Sprite;
+  /** the running light over the frame, the glass and the word */
+  private light = new Sheen();
   /** the glass, its light and the gold frame: set on whole device pixels while the button stands (keepSharp) */
   private art = new Container({ label: "art" });
   private corner = { x: 0, y: 0 };
@@ -112,7 +114,7 @@ export class LampButton extends Container {
     this.w = w;
     if (opts.choice) {
       this.h = (w * CH.ratio.h) / CH.ratio.w;
-      [this.glass, this.band, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
+      [this.glass, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);
       this.stop = keepSharp(this, this.art, () => this.corner);
       if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: -this.h / 2, w, h: this.h });
       return;
@@ -142,12 +144,6 @@ export class LampButton extends Container {
     this.under.height = fh * G.h;
     this.under.y = y0 + fh * G.dy;
     this.addChild(this.under);
-    this.band = new Sprite(glassT);
-    this.band.anchor.set(0.5);
-    this.band.blendMode = "add";
-    this.band.tint = palette.white;
-    this.band.alpha = 0;
-    this.band.y = this.glass.y;
     this.corner = { x: -fr.texture.width / 2, y: y0 - fr.texture.height / 2 };
     // the button's box is its gold frame: the shadow and the light under it are not part of it
     fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
@@ -156,8 +152,9 @@ export class LampButton extends Container {
     this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word), letters: true, hot: true, shown: opts.shown } as const;
     this.word = new Sticker({ text, ...this.wordOpts, short: opts.short });
     this.word.y = this.glass.y - 1;
-    this.art.addChild(this.glass, this.band, fr);
-    this.addChild(this.art, ...this.glints, this.word);
+    this.art.addChild(this.glass, fr);
+    this.light.box(-w / 2, y0 - fh / 2, w, fh, fh * sheenLook.lampEnd.x, fh * sheenLook.lampEnd.y);
+    this.addChild(this.art, this.word, this.light, ...this.glints);
     this.stop = keepSharp(this, this.art, () => this.corner);
     // the zone is the gold frame (the box's rest is its shadow and light: two buttons one above the other would overlap there)
     if (opts.onTap) this.tap(opts.onTap, { x: -w / 2, y: y0 - fh / 2, w, h: fh });
@@ -171,18 +168,13 @@ export class LampButton extends Container {
 
   /** the choice variant: rim, glass, medal + icon and the word on the glass's middle line (owner 2026-12-18: no line
    *  under the word), the gold light */
-  private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sprite, Sticker, Omit<StickerOpts, "text">] {
+  private buildChoice(text: string, o: ChoiceOpts): [Sprite, Sticker, Omit<StickerOpts, "text">] {
     const w = this.w, h = this.h;
     const gb = CH.glass[o.glass], name = o.glass === "violet" ? "bt_choice_violet" : "bt_choice_blue";
     const cw = w * gb[2], ch = h * gb[3], glassT = smooth(name, cw, ch);
     const glass = new Sprite(glassT);
     glass.anchor.set(0.5);
     glass.position.set(w * (gb[0] + gb[2] / 2) - w / 2, h * (gb[1] + gb[3] / 2) - h / 2);
-    const band = new Sprite(glassT);
-    band.anchor.set(0.5);
-    band.blendMode = "add";
-    band.alpha = 0;
-    band.position.copyFrom(glass.position);
     const fr = new Sprite(smooth("bt_rim_box", cw * L.rimBox.w, ch * L.rimBox.h, { shadow: L.shadow }));
     fr.anchor.set(0.5);
     fr.position.copyFrom(glass.position);
@@ -207,31 +199,34 @@ export class LampButton extends Container {
     const wordOpts = { role: "btnS", fit: w * (bare ? W.bareFit : W.fit), letters: true, hot: true } as const;
     const word = new Sticker({ text, ...wordOpts, short: o.short });
     word.position.set(bare ? 0 : w * W.x, glass.y);
-    this.art.addChild(glass, band, fr);
-    this.addChild(this.art, fl, ...this.glints, medal, icon, word);
-    return [glass, band, word, wordOpts];
+    this.art.addChild(glass, fr);
+    const lh = ch * L.rimBox.h, lw = cw * L.rimBox.w - 2 * lh * sheenLook.choice.side;
+    this.light.box(glass.x - lw / 2, glass.y - lh / 2, lw, lh, lh * sheenLook.choice.end);
+    this.addChild(this.art, fl, medal, icon, word, this.light, ...this.glints);
+    return [glass, word, wordOpts];
   }
 
   /** choice variant: the card is dragged towards this button, `k` 0..1 (it grows, its light comes up) */
   lean(k: number): void {
-    this.scale.set(deckLook.motion.unit.x + k * CH.leanGrow);
+    this.scale.set(L.unit.x + k * CH.leanGrow);
     if (this.flashSp) this.flashSp.alpha = k * CH.flash.lean;
   }
 
   /** choice variant: its side was chosen (a gold flash and a pop) */
   flash(): void {
-    const P = deckLook.motion.press;
+    const P = L.press;
     if (this.flashSp) gsap.fromTo(this.flashSp, { alpha: P.flash }, { alpha: 0, duration: P.t });
-    gsap.fromTo(this.scale, { x: P.from, y: P.from }, { ...deckLook.motion.unit, duration: P.popT, ease: ease.popStrong });
+    gsap.fromTo(this.scale, { x: P.from, y: P.from }, { ...L.unit, duration: P.popT, ease: ease.popStrong });
   }
 
 
   private dimmed = false;
-  /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no sweep */
+  /** «off» (old .spin.off, the «УДАЧИ!» state): a dim glass, no light over it */
   setOff(on: boolean): void {
     this.dimmed = on;
     this.glass.tint = on ? palette[uiLook.lampButton.off.tint] : palette.white;
     if (this.under) this.under.visible = !on;
+    this.light.visible = !on;
   }
 
   /** switches the glass between green and violet (the quantity chips of the discount window) */
@@ -267,16 +262,11 @@ export class LampButton extends Container {
 
   update(t: number): void {
     const tt = t + this.t0;
-    // sweep band: a slow period, crosses in part of it
-    const B = L.sweep;
-    const p = ((tt - B.delay) % B.period + B.period) % B.period / B.period;
-    const k = p < B.from ? 0 : p > B.to ? 0 : (p - B.from) / B.span;
-    this.band.alpha = k > 0 && !this.dimmed ? Math.sin(Math.PI * k) * B.alpha : 0;
-    this.band.visible = this.band.alpha > L.minAlpha;
+    this.light.tick(tt);
     // the frame's stars catch the light one after the other: a fine four-ray glint opens, turns a little and closes
     const G = L.glint;
     this.glints.forEach((g, i) => {
-      const q = (((tt - B.delay) / B.period - G.at[i]) % 1 + 1) % 1;
+      const q = ((tt / sheenLook.period - G.at[i]) % 1 + 1) % 1;
       const gk = q < G.span && !this.dimmed ? Math.sin((Math.PI * q) / G.span) : 0;
       g.visible = gk > L.minAlpha;
       g.alpha = gk;

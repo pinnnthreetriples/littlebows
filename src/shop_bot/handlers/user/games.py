@@ -1,5 +1,4 @@
 from shop_bot.handlers.context import Ctx, view
-from shop_bot.handlers.user.menu import menu_keyboard
 from shop_bot.handlers.user.pay import pay_screen
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import SysCb
@@ -8,6 +7,7 @@ from shop_bot.services.games.pool import any_playable
 from shop_bot.services.games.profile import profile_tail, withdrawal
 from shop_bot.services.i18n import mark, t
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.menu_keys import menu_keyboard
 from shop_bot.services.render import Rendered, Rows
 from shop_bot.services.screens import compose, rebind
 
@@ -91,7 +91,7 @@ async def web_play_view(ctx: Ctx) -> Rendered:
         return await soon_screen(ctx)
     rendered = await compose(ctx.uow, WEB_PLAY, admin=ctx.edit_mode)
     rendered.rows = _opens(rendered.rows, WEB_PLAY_BUTTON, game)
-    rendered.reply_keyboard = await menu_keyboard(ctx)
+    rendered.reply_keyboard = await menu_keyboard(ctx.uow, ctx.is_admin)
     return rendered
 
 

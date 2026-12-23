@@ -7,11 +7,12 @@ import { winLook } from "../../design/parts/win";
 import { rgba, touch } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { atlasPiece } from "../../ui/pixi/atlas";
-import { Sheen } from "../../ui/pixi/frames";
+import { Sheen } from "../../ui/pixi/sheen";
+import { sheenLook } from "../../design/parts/sheen";
 import { pill } from "../../screens/sheets/parts";
 import { pic, pressable } from "../../ui/pixi/kit";
 import { Stopwatch } from "../../ui/pixi/stopwatch";
-import { shine, slam, stamp } from "../../ui/pixi/letters";
+import { slam, stamp } from "../../ui/pixi/letters";
 import { clockCells } from "../../ui/pixi/clock";
 import { Price } from "../../ui/pixi/starLine";
 import { strikeBar } from "../../ui/pixi/strike";
@@ -63,7 +64,8 @@ export class DiscountRows {
   private cells: Cell[] = [];
   private left: number = D.timer.start;
   private chips: Chip[] = [];
-  private pick: number = D.chip.pick;
+  /** how many videos are picked */
+  pick: number = D.chip.pick;
   private tot = new Container({ label: "prices" });
   private oldP: Price;
   private newP: Price;
@@ -73,6 +75,9 @@ export class DiscountRows {
   /** the glint on the new price's star; the star sways once it has popped in */
   private starGlint = pic("fx_glint", D.price.star.glint.size);
   private starLive = false;
+  /** the light over the new price's number, once it has landed */
+  private priceLight: Sheen | null = null;
+  private t = 0;
   private priceTl: gsap.core.Timeline | null = null;
   private cellW = 0;
   private colonW = 0;
@@ -183,13 +188,12 @@ export class DiscountRows {
       holder.position.set(CX + (i - (C.values.length - 1) / 2) * C.pitch, D.y.chips);
       // the game's button body: violet at rest, green when picked, both in the gold rim
       const rest = pill(C.w, C.h, "cap"), on = pill(C.w, C.h, "jelly");
-      const sheen = new Sheen(C.w, C.h, C.sheen.period, C.sheen.delay, C.sheen.alpha);
-      on.addChild(sheen);
+      const sheen = new Sheen().box(-C.w / 2, -C.h / 2, C.w, C.h);
       const btn = new Container({ label: "plate" });
       btn.addChild(rest, on);
       btn.position.set(-C.w / 2, -C.h / 2);
       pressable(holder, () => this.setQty(n, 1), { hit: { x: -C.pitch / 2, y: -hitH / 2, w: C.pitch, h: hitH } });
-      holder.addChild(btn, new Sticker({ text: String(n), role: "num", shown: this.stage }));
+      holder.addChild(btn, new Sticker({ text: String(n), role: "num", shown: this.stage }), sheen);
       this.chips.push({ n, holder, rest, on, sheen });
       this.later.push(holder);
     });
@@ -272,7 +276,8 @@ export class DiscountRows {
       gsap.fromTo(star.scale, { x: SP.from, y: SP.from }, { ...winLook.rest, duration: SP.duration, ease: SP.ease, onComplete: () => (this.starLive = true) });
       gsap.fromTo(star, { rotation: SP.turn * D2R }, { rotation: 0, duration: SP.duration, ease: SP.turnEase });
       this.onLand();
-      this.loops.push(shine(this.newP.num, P.shine));
+      this.priceLight?.destroy();
+      this.priceLight = new Sheen(this.t + sheenLook.word).word(this.newP.num);
     }, [], P.land.at);
     this.loops.push(tl);
   }
@@ -294,7 +299,9 @@ export class DiscountRows {
   }
 
   update(t: number): void {
-    for (const c of this.chips) if (c.on.visible) c.sheen.tick(t);
+    for (const c of this.chips) if ((c.sheen.visible = c.on.visible)) c.sheen.tick(t);
+    this.priceLight?.tick(t);
+    this.t = t;
     if (this.starLive) {
       const S = D.price.star, star = this.newP.star;
       star.rotation = S.sway.deg * D2R * Math.sin((t / S.sway.period) * Math.PI * 2);

@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { sheetsLook } from "../../design/parts/sheets";
+import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { ease, palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
@@ -22,7 +23,7 @@ import { paid, pay, payCrypto, refuse, tk } from "./flows";
 import { payTap } from "./payChoice";
 import { check, note } from "./parts";
 
-const K = sheetsLook, SH = K.shop, P = SH.pack, B = K.layout.border;
+const K = sheetsLook, SH = sheetsLateLook.shop, P = SH.pack, B = K.layout.border;
 type Pack = { count: number; stars: number; cents: number };
 
 /** One pack: the drawn panel, a stack of tickets, the count and the price pill; chosen = lifted, green, with a tick. */
@@ -164,6 +165,7 @@ export async function openShop(): Promise<void> {
     const was = getWallet().tries;
     try {
       const r = await buyTries(p.count, method);
+      if (r.url && s.isClosed) return; // closed before the answer: no invoice comes over another screen
       if (!r.url) {
         paid("tries"); // demo: the wallet already changed
         s.close();
