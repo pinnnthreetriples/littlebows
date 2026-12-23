@@ -6,7 +6,7 @@ import { type BigWord, bigLook } from "../../../design/parts/reelsBig";
 import { bell, clamp01, lerp, outBack, smooth, TAU } from "../../../fx/curves";
 import { part, spr } from "../parts";
 
-const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, N = T.nudge, V = T.wave;
+const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, N = T.nudge, V = T.wave, SWALLOW = bigLook.swallow;
 
 /** a slanted window through which a brighter copy of the picture is seen */
 export class Sheen extends Mesh<MeshGeometry> {
@@ -222,6 +222,7 @@ export class Word {
     for (const s of this.trims) s.visible = false;
     this.on = true;
     this.broken = -1;
+    this.dark(0xffffff); // not-look: no tint
     this.body.visible = this.shine.visible = false;
     for (const s of this.under.children) s.visible = false;
     this.word.visible = true;
@@ -262,8 +263,13 @@ export class Word {
     // one that was thrown is pressed by the blow, one that has grown goes past its size
     return 1 + (from < 1 ? 1 : -1) * T.ring * this.look.k * Math.sin(u * T.ringHz) * Math.exp(-u * T.ringDamp);
   }
-  /** `heat`: how near the next step is; `thump`: what is left of a beat; `out`: how far it has gone into the point where the sum stands, 0..1; `toY`: that point */
-  step(dt: number, heat: number, thump: number, out: number, toY: number): void {
+  /** the lamps are out: it stands there as a shadow */
+  dark(tint: number, left = 1): void {
+    this.body.tint = tint;
+    this.shine.alpha = left;
+  }
+  /** `heat`: how near the next step is; `thump`: what is left of a beat; `out`: how far it has gone into a point, 0..1; `toY`: that point; `thin`, `tall`: how it is drawn out as it goes */
+  step(dt: number, heat: number, thump: number, out: number, toY: number, thin = 1, tall = 1): void {
     if (!this.on) return;
     if (this.broken >= 0) {
       this.broken += dt * (this.look.haste ?? 1);
@@ -278,7 +284,7 @@ export class Word {
     this.body.visible = this.shine.visible = true;
     this.body.alpha = clamp01(t / T.inS);
     const since = Math.max(0, t - look.hit), still = smooth(0, 1, since), way = clamp01(t / look.hit), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
-    const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * (1 - out) * swell;
+    const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * swell;
     let hop = 0, tilt = 0;
     if (this.nudged >= 0) {
       this.nudged += dt;
@@ -288,13 +294,13 @@ export class Word {
     }
     if (this.waved >= 0) this.waved += dt;
     word.wave(this.waved, look.wave, this.high);
-    // one that grows comes up out of the light
-    const rise = look.from < 1 ? (1 - way) * (bigLook.light.y - look.y) : 0;
+    // one that rises shoots up and slows down under its place
+    const rise = (look.rise ?? 0) * (1 - way) * (1 - way);
     // the words of one title move apart as they swell: the space between them stays
     word.position.set(lerp(look.x * swell, 0, Math.max(0, out)), lerp(look.y + this.lift + hop + rise + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
-    word.rotation = look.lean * (1 - way) + tilt + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * bigLook.gather.turn;
+    word.rotation = look.lean * (1 - way) + tilt + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * SWALLOW.turn;
     const { grow } = look, big = k * this.size(t);
-    word.scale.set(big * grow[0], big * grow[1]);
+    word.scale.set(big * grow[0] * Math.pow(1 - out, thin), big * grow[1] * Math.pow(1 - out, tall));
     for (let i = 0; i < this.ghosts.length; i++) {
       const g = this.ghosts[i], late = t - (i + 1) * T.ghosts.lag;
       g.visible = late > 0 && since < T.ghosts.lag * (i + 1);
@@ -339,7 +345,7 @@ export class Word {
     halo.rotation = word.rotation;
     const wide = 1 + H.swell * (hot + thump / 2);
     halo.scale.set(word.scale.x * wide, word.scale.y * wide);
-    halo.tint = hot > 0 ? H.hot : H.tint;
+    halo.tint = hot > 0 ? (this.look.hot ?? H.hot) : H.tint;
     halo.alpha = (hot > 0 ? hot : smooth(0, H.nightS, since - H.hotS) * (H.a + H.breath * Math.sin(since * H.hz))) * (1 - Math.max(0, out));
   }
   private follow(s: Container, a: number): void {

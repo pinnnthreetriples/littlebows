@@ -1,14 +1,14 @@
-// The coins of a big win: thrown up from the lower corners, falling from above, a few thrown past the player at a blow. A coin turns in
-// space: eight painted pictures of a half turn, the other half is the same (it has a star on both sides). A pool made once; a frame only moves it.
+// The coins of a big win: a fountain out of the hat, handfuls out of the lower corners, a rain from above. A coin turns in space (eight painted pictures of a half turn, the
+// other half is the same: it has a star on both sides), takes the light as it turns, and jumps off the console's edge. A pool made once; a frame only moves it.
 import { Container, Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { D2R, lerp, mod, TAU } from "../../../fx/curves";
+import { D2R, lerp, mixTint, mod, TAU } from "../../../fx/curves";
 import { scaled } from "../../../fx/particles";
 import { part } from "../parts";
+import { rnd } from "./flying";
 
 const C = bigLook.coins, W = reelsLook.stage.w, HALF = Math.PI / 2;
-const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 /** the angles from which on the next picture is nearer */
 const edges = C.at.map((a, i) => ((a + (C.at[i + 1] ?? 180)) / 2) * D2R); // not-look: a half turn ends where it began
 
@@ -17,6 +17,8 @@ class Coin {
   x = 0; y = 0; vx = 0; vy = 0; g = 0;
   size = 1; grow = 0; spin = 0; vs = 0; tilt = 0; vt = 0;
   star = false;
+  /** how many times it has jumped off the console; its colour in full light, out of it */
+  hops = 0; lit = 0; dark = 0;
   constructor(readonly s: Sprite, readonly behind: boolean) {}
 }
 
@@ -29,7 +31,6 @@ export class Coins {
   private readonly star = part("rb_star");
   /** what is owed of each kind: they come by the time, not by the frame */
   private readonly owed = { jet: 0, rain: 0 };
-  private side = 1;
   private flown = 0;
   /** how much of them is seen: in the hush they go out */
   private seen = 1;
@@ -39,10 +40,12 @@ export class Coins {
   private top = 0;
   private bottom = 0;
   private wide = 0;
+  /** the show's colour on those behind */
+  hue: number = C.back.tints[0];
   constructor() {
     this.back.eventMode = this.front.eventMode = "none";
     for (let i = 0; i < C.most; i++) {
-      const s = new Sprite(this.faces[0]), behind = i % 2 === 0;
+      const s = new Sprite(this.faces[0]), behind = i % 5 > 1; // not-look: three of five, the fountain is there
       s.anchor.set(0.5);
       s.visible = false;
       (behind ? this.back : this.front).addChild(s);
@@ -83,7 +86,9 @@ export class Coins {
     c.tilt = rnd(-C.tilt, C.tilt);
     c.vt = rnd(-C.turn, C.turn);
     c.star = this.flown++ % C.starEvery === 0;
-    c.s.tint = c.behind ? C.back.tint : 0xffffff; // not-look: no tint
+    c.hops = 0;
+    c.lit = c.behind ? this.hue : 0xffffff; // not-look: no tint
+    c.dark = mixTint(C.shade, c.lit, c.behind ? 0.1 : 0); // not-look: those behind are a little nearer to one colour
     return c;
   }
   /** a handful thrown out of a point */
@@ -94,14 +99,12 @@ export class Coins {
       this.put(behind || i % 2 === 0, x + Math.cos(a) * B.r, y + Math.sin(a) * B.r, Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
     }
   }
-  /** a few that fly past the player: they start at the title's edge, away from it */
-  close(y: number, n: number, rx: number, ry: number): void {
-    const N = C.close;
-    for (let i = 0, m = scaled(n); i < m; i++) {
-      const a = (i / m) * TAU + Math.random(), v = rnd(N.v, N.vMax), c = this.put(false, Math.cos(a) * rx * N.r * 2, y + Math.sin(a) * ry * 2, Math.cos(a) * v, Math.sin(a) * v, rnd(N.size, N.sizeMax), C.g / 4, N.grow);
-      if (!c || c.behind) continue;
-      c.vs *= N.spin;
-      c.star = false;
+  /** the fountain out of the hat's mouth at `y`: `n` coins at once, in a column that opens; `k`: how high */
+  jet(y: number, n: number, k: number): void {
+    const J = C.jet;
+    for (; n >= 1; n--) {
+      const a = rnd(-J.lean, J.lean) * Math.random() ** 0.5 - HALF, v = rnd(J.v, J.vMax) * k; // not-look: more of them near the middle
+      this.put(true, rnd(-J.wide, J.wide), y, Math.cos(a) * v, Math.sin(a) * v, rnd(J.size, J.sizeMax), C.g);
     }
   }
   /** a beat: a handful out of both lower corners */
@@ -109,20 +112,19 @@ export class Coins {
     const B = C.beat;
     for (let i = 0, m = scaled(n * 2); i < m; i++) {
       const d = i % 2 ? 1 : -1, a = -HALF - d * (B.lean + rnd(-B.spread, B.spread)), v = rnd(B.v, B.vMax);
-      this.put(false, d * B.x, this.half + B.y, Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
+      this.put(false, d * (B.x + rnd(-B.wide, B.wide)), this.half + B.y + rnd(0, B.deep), Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
     }
   }
-  /** they come all the time; `tier`: how many */
-  pour(dt: number, tier: number, k: number): void {
-    const { owed } = this, J = C.jet, R = C.rain, few = scaled(100) / 100;
-    owed.jet += dt * J.rate[tier] * few * k;
-    owed.rain += dt * R.rate[tier] * few * k;
-    for (; owed.jet >= 1; owed.jet--) {
-      this.side = -this.side;
-      const behind = Math.random() < C.back.share;
-      this.put(behind, this.side * J.x, this.half + J.y * Math.random(), -this.side * rnd(J.vx, behind ? J.vxMax : J.side), -rnd(J.vy, J.vyMax), rnd(J.size, J.sizeMax), C.g);
-    }
-    for (; owed.rain >= 1; owed.rain--) {
+  /** the fountain runs on; `rate`: coins a second */
+  stream(dt: number, y: number, rate: number, k: number): void {
+    this.owed.jet += (dt * rate * scaled(100)) / 100;
+    this.jet(y, Math.floor(this.owed.jet), k);
+    this.owed.jet %= 1;
+  }
+  /** they come from above all the time; `rate`: how many a second */
+  rain(dt: number, rate: number): void {
+    const R = C.rain;
+    for (this.owed.rain += (dt * rate * scaled(100)) / 100; this.owed.rain >= 1; this.owed.rain--) {
       const u = Math.random();
       this.put(false, rnd(-W / 2, W / 2), -this.half - C.over, rnd(-R.vx, R.vx), lerp(R.vy, R.vyMax, u), lerp(R.size, R.sizeMax, u), C.g / 4);
     }
@@ -137,21 +139,32 @@ export class Coins {
     }
     this.back.alpha = this.front.alpha = this.seen;
   }
-  /** `out`: how far they have gone into a point, 0..1 (the end of it all) */
-  step(dt: number, out: number, px: number, py: number): void {
-    const low = this.half + C.foot, u = 1 - Math.exp(-bigLook.gather.coinPull * out * dt);
+  /** the console's upper edge under `x` */
+  private edge(x: number): number {
+    return this.half + C.floor.y + C.floor.side * Math.pow(Math.min(1, Math.abs(x) / (W / 2)), C.floor.pow);
+  }
+  step(dt: number): void {
+    const low = this.half + C.foot, E = C.floor;
     for (let i = 0; i < this.all.length; i++) {
       const c = this.all[i], { s } = c;
       if (!c.on) continue;
       c.vy += c.g * dt;
       c.x += c.vx * dt;
       c.y += c.vy * dt;
-      if (out > 0) {
-        c.x = lerp(c.x, px, u);
-        c.y = lerp(c.y, py, u);
+      if (!c.behind && c.vy > 0 && c.hops < E.n) {
+        const y = this.edge(c.x) - c.size / 2;
+        if (c.y > y && c.y - c.vy * dt <= y) {
+          // it jumps off to the side, the second time lower
+          c.hops++;
+          c.y = y;
+          c.vy *= -E.up * (0.7 + 0.6 * Math.random()); // not-look: not all alike
+          c.vx = Math.sign(c.x || 1) * rnd(E.vx[0], E.vx[1]) + c.vx / 2;
+          c.g = C.g;
+          c.vs *= E.spin;
+        }
       }
       c.size *= 1 + c.grow * dt;
-      if ((c.y > low + c.size && c.vy > 0) || c.size > C.close.most || Math.abs(c.x) > W / 2 + c.size) {
+      if ((c.y > low + c.size && c.vy > 0) || Math.abs(c.x) > W / 2 + c.size) {
         c.on = s.visible = false;
         continue;
       }
@@ -160,12 +173,13 @@ export class Coins {
       s.visible = true;
       s.position.set(c.x, c.y);
       s.rotation = c.tilt;
-      this.turn(c, 1 - out);
+      this.turn(c);
     }
   }
   /** the picture of this moment of its turn, drawn out to the width the coin has just now */
-  private turn(c: Coin, left: number): void {
-    const { s } = c, k = (c.size * left) / C.unit;
+  private turn(c: Coin): void {
+    const { s } = c, k = c.size / C.unit, facing = Math.abs(Math.cos(c.spin - C.from));
+    s.tint = mixTint(c.dark, c.lit, facing);
     if (c.star) {
       s.texture = this.star;
       s.scale.set(k * C.starK * Math.cos(c.spin), k * C.starK);

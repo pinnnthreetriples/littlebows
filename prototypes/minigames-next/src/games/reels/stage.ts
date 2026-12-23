@@ -169,7 +169,10 @@ export class Stage {
     this.field.addChild(this.shaft, ground, this.tense.veil, this.win.ground, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.tally = new Tally(() => haptic("tick"));
-    this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
+    this.big = new Big({
+      sparks: this.sparks, flakes: this.coins, tap: on.hurry, value: (v) => this.counter.set(v), follow: (v) => this.counter.follow(v), quake: (a) => this.quake.hit(a), lamps: on.lamps, bulbs: () => this.bulbs, room: (tint) => void (arch.tint = this.low.tint = tint),
+      field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y),
+    });
     this.gears = new Catch({
       sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y),
       turn: (by) => void (this.wind.gear += by),

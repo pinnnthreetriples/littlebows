@@ -55,18 +55,10 @@ export const home = {
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
-    velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
+    /** (of the clockwork's hall) */ velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },
-    light: {
-      warm: { tint: 0x060a3a }, rays: { 0: { tint: 0x7062e4, a: [0.32, 0.26, 0.3] }, 1: { tint: 0x5450dc, a: [0.1, 0.14, 0.2] }, 2: { tint: 0xa494ff, a: [0, 0.03, 0.08] } },
-      /** behind the gold letters it stays deep violet, in a blow too */ heart: { tint: 0xa08cff, a: [0.1, 0.1, 0.12] }, glow: { tint: 0x3c30a8, a: [0.26, 0.22, 0.26] },
-    },
-    wheel: { tints: [0x2c2280, 0x32268a, 0x3a2a90] },
     /** `hot`: the light of its blow; it covers what is behind it, so it is the violet as it is seen on the navy at a third of its strength */
-    title: { halo: { tint: 0x0c0644, hot: 0x33268c } }, pulse: { ring: { tint: 0x8a78ff, a: [0.25, 0.5] } },
-    blow: { flash: { a: [0.34, 0.3, 0.3], tint: 0x4a34c0, over: 0.1 }, burst: { tint: 0x8270f0, a: 0.3 }, hoop: { tint: 0x9a88ff, a: 0.5 } },
-    fire: { tints: [0xffd97a, 0x8fdcff, 0xff94bc], flashTint: 0xc0b2ff, flashA: 0.45 },
-    coins: { back: { tint: 0xb0a4d4 } },
+    title: { halo: { tint: 0x0c0644, hot: 0x33268c } },
   },
   gears: {
     colors: { deep: 0x060a3a },

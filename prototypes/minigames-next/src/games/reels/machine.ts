@@ -607,7 +607,7 @@ export class Machine {
       return acts.wait(F.video);
     }
     if (big) {
-      // one sum at a time: until it comes the counter is empty
+      // one sum at a time: until it runs on the field the counter is empty, then it repeats it dimly
       counter.say([]);
       // the winners step back into their places: the light takes them with all the others
       win.leave();
