@@ -28,6 +28,7 @@ from shop_bot.db.models.web_chat import WebAccess, WebGuest
 from shop_bot.repos.uow import Uow
 from shop_bot.services.identity import GUEST_MAX, GUEST_MIN, is_web_guest
 from shop_bot.services.web_access import sign
+from shop_bot.services.web_guest_ids import move_codes
 
 PREFIX = "web_"
 PLAY_PREFIX = "play_web_"
@@ -127,7 +128,8 @@ class Merged(Enum):
 
 def _user_columns() -> list[Column]:
     """Every column that holds a user's id, but the users' own and the web version's access: the
-    guest's code and sessions never come to the Telegram account (`merge` drops them)."""
+    guest's code and sessions never come to the Telegram account (`merge` drops them). A person's
+    id in any other column: web_guest_ids.py."""
     found = []
     for table in Base.metadata.sorted_tables:
         if table.name in {User.__tablename__, WebGuest.__tablename__, WebAccess.__tablename__}:
@@ -244,6 +246,7 @@ async def merge(uow: Uow, guest_id: int, user_id: int) -> Merged:
     await uow.flush()
     uow.session.expunge(guest)
     await uow.session.execute(delete(WebAccess).where(WebAccess.user_id == guest_id))
+    await move_codes(uow, guest_id, user_id)
     await _move_all(uow.session, guest_id, user_id)
     await uow.session.execute(delete(User).where(User.id == guest_id))
     return Merged.MOVED

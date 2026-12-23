@@ -157,7 +157,7 @@ jobs:
       - run: test -f .coverage.unit-1 && test -f .coverage.unit-2 && test -f .coverage.dispatch && test -f .coverage.rest
       - run: uv run coverage combine
       # Coverage only goes up: raise the floor when it grows, never lower it.
-      - run: uv run coverage report --fail-under=79
+      - run: uv run coverage report --fail-under=97
 
   # Only the game changed: the bot's tests that read its build and its source (the API contract, the routes).
   python-game:

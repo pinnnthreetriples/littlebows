@@ -28,7 +28,7 @@ export function bootPage(): Plugin {
     const data = {
       // what src/main.ts loads before the home: asked at once (loader.js)
       art: "./assets/", ahead: bundleFiles(list, ["core", "wheel", "home"]), pics, soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
-      steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, key: B.keep.key, near: B.keep.near, far: B.keep.far, v: look(), fadeMs: B.end.fadeS * 1000,
+      steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, key: B.keep.key, near: B.keep.near, far: B.keep.far, sheetW: B.sheetW, v: look(), fadeMs: B.end.fadeS * 1000,
     };
     return code("loader.js").replace("__BOOT__", () => JSON.stringify(data));
   };
