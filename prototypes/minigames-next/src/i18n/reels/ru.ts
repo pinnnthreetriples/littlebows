@@ -7,9 +7,6 @@ export const words = {
   windFull: "ПОЛНЫЙ ЗАВОД!",
   windRow: "ЗАВОДА ХВАТИТ НА ВЕСЬ РЯД",
   // «ЛОВИ ШЕСТЕРЁНКИ!», «ШЕСТЕРЁНКИ УБЕЖАЛИ», «ШАНС НА ПРИЗ» and «ВСЕ 8 ПОЙМАНЫ!» are painted (rl_ct_w*, tools/make-gears.py)
-  /** the painted plus stands between the first two */
-  catchRule: [["КАЖДАЯ", "5%"], "К ШАНСУ НА ПРИЗ"],
-  catchNext: "В СЛЕДУЮЩЕЙ ПРОКРУТКЕ",
   catchSure: "СЛЕДУЮЩАЯ ТОЧНО С ПРИЗОМ",
   big: ["ОТЛИЧНО!", "ВОТ ЭТО ДА!", "СУПЕРПРИЗ!"],
   video: "ВИДЕО!",

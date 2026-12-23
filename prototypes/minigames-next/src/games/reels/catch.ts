@@ -5,11 +5,9 @@
 import { Container, type FederatedPointerEvent, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
-import { bigLook } from "../../design/parts/reelsBig";
 import { gearsLook } from "../../design/parts/reelsGears";
-import { bell, clamp01, inCubic, lerp, outBack, smooth } from "../../fx/curves";
+import { bell, clamp01, inCubic, lerp, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
-import { words } from "../../i18n/reels/ru";
 import type { Glyph } from "./counter";
 import { away, jolt, leave, type Oval, oval, type Runner, run, runner, setOff, shove, shut, within } from "./gearRun";
 import { Blows, drawIn, throwCoins, throwLights, throwScrews } from "./gears/blow";
@@ -17,10 +15,9 @@ import { Cog } from "./gears/cog";
 import { Hall } from "./gears/hall";
 import { Hand } from "./gears/hand";
 import { Last } from "./gears/last";
+import { Letters } from "./gears/letters";
 import { ClockRing } from "./gears/ring";
 import { Scores } from "./gears/score";
-import { Title } from "./gears/title";
-import { Lettering } from "./lettering";
 import { spr } from "./parts";
 
 const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.title, F = L.flight, H = L.hot, E = L.ring.end, R = L.sigh.roll, W = reelsLook.stage.w, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
@@ -62,9 +59,7 @@ export class Catch {
   /** when the glove may come again */
   private late = 0;
   private hall!: Hall;
-  private intro!: Title;
-  /** the two lines of the rule under it */
-  private readonly rule = new Container({ label: "rule" });
+  private intro!: Letters;
   private readonly last: Last;
   private readonly gears: Gear[] = [];
   /** the way round the dial */
@@ -131,25 +126,9 @@ export class Catch {
         this.root.addChild(this.scores, this.hand, this.last.body);
       },
       () => {
-        const c = (this.intro = new Title(P.intro, (i, y) => this.threw(i, y)));
+        const c = (this.intro = new Letters(P.intro, (x, y) => this.threw(x, y), () => this.titled()));
         this.root.addChild(c.under, c.body);
         this.over.addChildAt(c.shine, 0);
-      },
-      () => {
-        const [first, second] = words.catchRule, R = P.rule, a = new Lettering(first[0].length), plus = spr("rl_ct_plus", 0, 0, R.plus), b = new Lettering(first[1].length), low = new Lettering(second.length);
-        a.text(first[0]);
-        b.text(first[1]);
-        low.text(second);
-        // a word, the painted plus, the share: one line, its middle at 0
-        const all = a.wide + plus.width + b.wide + R.gap[0] + R.gap[1];
-        a.x = (a.wide - all) / 2;
-        plus.x = a.wide + R.gap[0] + plus.width / 2 - all / 2;
-        b.x = (all - b.wide) / 2;
-        low.y = (R.y[1] - R.y[0]) / R.k;
-        this.rule.addChild(a, plus, b, low);
-        this.rule.eventMode = "none";
-        this.rule.visible = false;
-        this.root.addChild(this.rule);
       },
       ...this.last.steps(),
       () => this.seat(),
@@ -206,7 +185,6 @@ export class Catch {
     this.root.visible = this.veil.visible = this.over.visible = true;
     this.hall.open();
     this.intro.hide();
-    this.rule.visible = false;
     this.h.lamps(C.clockK);
     this.h.shake(S.shiver, L.hall.inS);
     haptic("spinStart");
@@ -217,7 +195,7 @@ export class Catch {
   private shuffle(): void {
     const turn = Math.random() * Math.PI * 2;
     this.gears.forEach((o, i) => {
-      setOff(o.run, i, C.n, turn, this.way);
+      setOff(o.run, i, turn, this.way);
       o.where = "in";
       o.t = o.owed = 0;
       o.seat = -1;
@@ -365,13 +343,23 @@ export class Catch {
     this.scores.step(dt);
     this.lens(dt);
   }
-  /** a word of the title has struck */
-  private threw(i: number, y: number): void {
-    const { h } = this, at = this.titleY + y;
-    this.blows.hit(W / 2, at, P.flash, P.flash * (i + 2)); // not-look: the second hoop runs farther
-    throwLights(h.sparks, W / 2, at, P.streaks);
-    h.shake(P.shake, 0.35); // not-look: as long as it rings
+  /** a letter of the title has struck */
+  private threw(x: number, y: number): void {
+    const { h } = this, M = P.letter, at = this.titleY + y;
+    this.blows.hit(W / 2 + x, at, M.flash, 0);
+    throwLights(h.sparks, W / 2 + x, at, M.streaks);
+    h.shake(M.shake, 0.12); // not-look: till the next one
+    haptic("tick");
+  }
+  /** all of them are in */
+  private titled(): void {
+    const { h } = this;
+    this.blows.hit(W / 2, this.titleY, P.flash, P.hoop);
+    throwLights(h.sparks, W / 2, this.titleY, P.streaks);
+    throwScrews(h.coins, W / 2, this.titleY, S.screws, 1.3); // not-look: a little stronger than out of a gear
+    h.shake(P.shake, 0.4); // not-look: as long as it rings
     h.blaze(1);
+    this.punch = 1;
     haptic("big");
   }
   private get titleY(): number {
@@ -379,7 +367,7 @@ export class Catch {
   }
   /** the cloth falls, light goes into the emerald, the title is thrown and drawn into the dial, the light flies after it */
   private begin(dt: number): void {
-    const { t, h, intro, rule } = this, y = this.titleY, out = clamp01((t - P.leaveAt) / P.leaveS), u = inCubic(out), R = P.rule;
+    const { t, h, intro } = this;
     this.hall.step(dt, t, 0, L.hall.rays.a);
     h.turn(-dt * S.turn * clamp01(t / C.ready));
     this.charge += dt;
@@ -391,19 +379,15 @@ export class Catch {
       this.thrown = true;
       intro.say();
     }
-    intro.pose(W / 2, y, 1, 1);
+    intro.pose(W / 2, this.titleY);
+    if (t >= P.leaveAt) intro.break();
     intro.step(dt, 0, 0);
-    if (out > 0) intro.break();
-    const v = (t - R.at) / R.s;
-    rule.visible = v > 0 && out < 1;
-    rule.position.set(W / 2, lerp(y + R.y[0], this.eyeY, u));
-    rule.scale.set(R.k * lerp(R.from, 1, outBack(v, R.over)) * (1 - u));
     if (t >= P.ringAt && !this.ring.body.visible) this.ring.open();
     const was = this.ring.locked;
     this.ring.step(dt, 0, 1, 0);
     if (!was && this.ring.locked) this.locks();
     this.gather(dt, clamp01(t / (C.ready - P.beam)), inCubic((t - C.ready + P.beam) / P.beam));
-    if (out >= 1 && !this.said) {
+    if (t >= P.ringAt && !this.said) {
       this.said = true;
       // nothing is caught yet: no number, or it would be read as a lost win
       h.say([]);
@@ -446,9 +430,6 @@ export class Catch {
     if (lit !== this.lit) this.h.lamps((this.lit = lit));
     this.hall.step(dt, L.hall.inS, 0, L.hall.rays.a + L.hall.rays.hot * hot);
     this.hall.dust(dt, this.eyeY, hot);
-    // its last pieces fall
-    if (t < L.few + bigLook.title.shards.s) this.intro.step(dt, 0, 0);
-    else if (this.intro.on) this.intro.hide();
     this.ring.step(dt, Math.ceil(C.time - t), left, hot);
     if (t >= H.beats[this.beats]) {
       this.beats++;
@@ -549,11 +530,11 @@ export class Catch {
     if (over) stone.position.set(lerp(o.sx, x, q), lerp(o.sy, y, q));
     else {
       // round the dial, not over its number
-      const a = Math.atan2(o.sy - cy, o.sx - cx), turn = Math.atan2(y - cy, x - cx) - a, near = a + Math.atan2(Math.sin(turn), Math.cos(turn)) * q, r = lerp(Math.max(L.ring.seats.r, Math.hypot(o.sx - cx, o.sy - cy)), L.ring.seats.r, q);
+      const a = Math.atan2(o.sy - cy, o.sx - cx), turn = Math.atan2(y - cy, x - cx) - a, near = a + Math.atan2(Math.sin(turn), Math.cos(turn)) * q, reach = this.ring.reach, r = lerp(Math.max(reach, Math.hypot(o.sx - cx, o.sy - cy)), reach, q);
       stone.position.set(cx + Math.cos(near) * r, cy + Math.sin(near) * r);
     }
     stone.rotation = M.spin * q;
-    stone.scale.set(lerp(o.sk * o.cog.own * this.size * G.parts.hub.k, L.ring.seats.k * L.ring.seats.big, q) * (1 + M.swell * bell(u)));
+    stone.scale.set(lerp(o.sk * o.cog.own * this.size * G.parts.hub.k, L.ring.seats.k * L.ring.seats.big * this.ring.grown, q) * (1 + M.swell * bell(u)));
     if (u < 1) return;
     o.seat = -1;
     this.ring.fill(seat);

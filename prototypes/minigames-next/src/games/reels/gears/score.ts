@@ -3,7 +3,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { approach, clamp01, lerp, outBack, outCubic } from "../../../fx/curves";
+import { approach, bell, clamp01, lerp, outBack, outCubic } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
 
 const S = gearsLook.score, D = gearsLook.last.digits, W = reelsLook.stage.w, TEN = 10;
@@ -114,6 +114,18 @@ export class SumRow extends Container {
   constructor() {
     super({ label: "sum" });
     for (const s of this.rows[1]) s.blendMode = "add";
+  }
+  /** its numbers leap one after another: `t` s ago the first one did, `k`: how high */
+  leap(t: number, k: number): void {
+    const J = D.leap;
+    for (let r = 0; r < 2; r++)
+      for (let i = 0, nth = 0; i < this.rows[r].length; i++) {
+        const s = this.rows[r][i];
+        if (!s.visible) continue;
+        const u = k * bell((t - J.lag * nth++) / J.s);
+        s.y = -J.y * u;
+        s.scale.set(1 + J.k * u); // not-look: as big as it stands, and the leap
+      }
   }
   write(v: number, plus: boolean): void {
     const n = v >= 100 ? 3 : v >= TEN ? 2 : 1, WIDE = reelsLook.digit.wide;
