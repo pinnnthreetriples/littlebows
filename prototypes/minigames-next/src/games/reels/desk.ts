@@ -341,7 +341,7 @@ export class Desk extends Container {
       if (this.turned >= TAU) this.turned = 0;
     }
     const lean = this.turned + this.whirl;
-    if (lean !== this.lean) arrow.rotation = this.lean = lean;
+    if (lean || lean !== this.lean) arrow.rotation = this.lean = lean;
   }
   private see(o: Container, on: boolean, near: number): void {
     const to = on ? 1 : 0;

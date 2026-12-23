@@ -705,7 +705,6 @@ export class Machine {
     this.lamps(dt);
     s.wind.step(dt);
     s.counter.step(dt);
-    s.desk.step(dt);
     s.win.step(dt);
     s.step(dt);
     this.hush();
@@ -721,6 +720,8 @@ export class Machine {
     const calm = this.quiet && this.dark === 0 && !s.wind.drumming;
     s.drums.rest(dt, calm);
     s.life.step(dt, calm);
+    // after the emerald's call: an arrow on its way home is not pulled upright by it
+    s.desk.step(dt);
   }
   private lamps(dt: number): void {
     this.clock += dt * this.pace;
