@@ -10,8 +10,8 @@ from shop_bot.handlers.admin.common import section
 from shop_bot.handlers.admin.stats import period_of, stats_text
 from shop_bot.handlers.admin.stats_picture import (
     Frame,
+    counted_frame,
     dress,
-    frame_of,
     look_of,
     money_change,
     money_value,
@@ -72,5 +72,5 @@ async def stats_section(ctx: Ctx, data: AdmCb) -> Rendered:
     period = period_of(data.value)
     look = await look_of(ctx, data)
     screen = await stats_text(ctx, period, look.button)
-    frame = frame_of(period, datetime.now(UTC), ctx.config.tz)
+    frame = await counted_frame(ctx, period, datetime.now(UTC))
     return await dress(look, screen, lambda: stats_card(ctx, frame))

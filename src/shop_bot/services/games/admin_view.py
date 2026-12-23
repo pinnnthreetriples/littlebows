@@ -69,9 +69,10 @@ def _prize_json(prize: GamePrize, total: int, pool: Pool, active: bool) -> dict[
     }
 
 
-async def game_json(uow: Uow, game: Game) -> dict[str, Any]:
+async def game_json(uow: Uow, game: Game, own: frozenset[int]) -> dict[str, Any]:
+    """`own`: the admins, whose plays are not in the week's numbers."""
     week_ago = datetime.now(UTC).replace(tzinfo=None) - WEEK  # created_at is naive UTC
-    plays, videos = await uow.game_limits.watched_plays(week_ago, game.id)
+    plays, videos = await uow.game_limits.watched_plays(week_ago, game.id, own)
     return {
         "id": game.id,
         "kind": game.kind,
@@ -124,8 +125,8 @@ async def settings_json(uow: Uow) -> dict[str, Any]:
     }
 
 
-async def editor_state(uow: Uow) -> dict[str, Any]:
-    games = [await game_json(uow, g) for g in await uow.games.games()]
+async def editor_state(uow: Uow, own: frozenset[int]) -> dict[str, Any]:
+    games = [await game_json(uow, g, own) for g in await uow.games.games()]
     pool = await pool_json(uow)
     return {
         "games": games,
