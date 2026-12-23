@@ -28,6 +28,10 @@ export class Title {
     for (const c of this.parts) c.visible = false;
     for (const w of this.words) w.hide();
   }
+  /** they break into pieces, one after another */
+  break(): void {
+    for (const w of this.words) w.break();
+  }
   say(): void {
     this.t = this.struck = 0;
     for (const w of this.words) w.throwIn(w.look.at);

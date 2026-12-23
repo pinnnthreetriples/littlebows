@@ -63,16 +63,17 @@ describe("the loose gears", () => {
       expect(o.x).toBeLessThan(W);
     }
   });
-  it("when the time is over they all go, past the player or home", () => {
+  it("when the time is over they all go, past the player or down in pieces", () => {
     for (const past of [true, false]) {
       const o = runner(), at = way(330, 2091);
       setOff(o, 0, C.n, 0, at);
       for (let t = 0; t < 1; t += DT) run(o, DT, at);
       leave(o, past, 0.1);
-      for (let t = 0; t < 0.1 + Math.max(F.fleeS, F.homeS) + DT; t += DT) run(o, DT, at);
+      for (let t = 0; t < 0.1 + F.hold + Math.max(F.fleeS, F.dropS) + 2 * DT; t += DT) run(o, DT, at);
       expect(away(o)).toBe(true);
       expect(o.alpha).toBe(0);
       expect(o.k > 3).toBe(past);
+      expect(o.open).toBeGreaterThan(0.5);
     }
   });
 });

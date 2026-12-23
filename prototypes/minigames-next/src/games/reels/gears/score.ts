@@ -7,21 +7,18 @@ import { approach, clamp01, lerp, outBack, outCubic } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
 
 const S = gearsLook.score, D = gearsLook.last.digits, W = reelsLook.stage.w, TEN = 10;
-interface Pop { box: Container; t: number; x: number; y: number; k: number; turn: number; push: number; up: number }
+interface Pop { box: Container; /** its number, two digits at the most */ plus: Sprite; nums: Sprite[]; pct: Sprite; v: number; /** half of its width */ half: number; since: number; t: number; x: number; y: number; k: number; turn: number; push: number; up: number }
 
 export class Scores extends Container {
   private readonly pops: Pop[] = [];
-  constructor(n: number, value: number) {
+  private readonly nums = Array.from({ length: TEN }, (_, i) => part(`rl_bw_d${i}` as ArtName));
+  constructor(n: number, private readonly value: number) {
     super({ label: "scores" });
     for (let i = 0; i < n; i++) {
-      const box = new Container(), plus = spr("rl_ct_plus", 0, 0, S.plus), num = spr(`rl_bw_d${value}` as ArtName), pct = spr("rl_ct_pct", 0, 0, S.pct);
-      const a = plus.width, b = num.width, c = pct.width, all = a + b + c + 2 * S.gap;
-      plus.x = -all / 2 + a / 2;
-      num.x = -all / 2 + a + S.gap + b / 2;
-      pct.x = all / 2 - c / 2;
-      box.addChild(plus, pct, num);
+      const box = new Container(), plus = spr("rl_ct_plus", 0, 0, S.plus), nums = [middle(this.nums[0]), middle(this.nums[0])], pct = spr("rl_ct_pct", 0, 0, S.pct);
+      box.addChild(plus, pct, ...nums);
       box.visible = false;
-      this.pops.push({ box, t: -1, x: 0, y: 0, k: 1, turn: 0, push: 0, up: 0 });
+      this.pops.push({ box, plus, nums, pct, v: value, half: 0, since: 1, t: -1, x: 0, y: 0, k: 1, turn: 0, push: 0, up: 0 });
       this.addChild(box);
     }
   }
@@ -38,14 +35,33 @@ export class Scores extends Container {
   }
   /** `u` 0 to 1: how late a catch it is, the later the bigger; `roof`: no higher than this */
   leap(i: number, x: number, y: number, u: number, roof: number): void {
-    const p = this.pops[i % this.pops.length];
-    p.t = 0;
-    p.x = Math.max(S.edge, Math.min(W - S.edge, x + (x < W / 2 ? S.aside : -S.aside)));
+    const p = this.pops[i % this.pops.length], last = i > 0 ? this.pops[(i - 1) % this.pops.length] : null, more = last !== null && last.t >= 0 && last.since < S.join;
+    // caught one after another at once: one number that grows
+    this.write(p, this.value + (more ? last.v : 0));
+    if (more) {
+      last.t = -1;
+      last.box.visible = false;
+    }
+    p.t = p.since = 0;
+    p.k = lerp(S.k[0], S.k[1], u) * (more ? 1 + S.joined : 1);
+    const edge = Math.max(S.edge, p.half * p.k + S.air);
+    p.x = Math.max(edge, Math.min(W - edge, x < W / 2 ? Math.min(x - S.aside, W / 2 - S.clear) : Math.max(x + S.aside, W / 2 + S.clear)));
     p.y = Math.max(roof + S.roof + S.rise, y - S.up);
     p.push = p.up = 0;
-    p.k = lerp(S.k[0], S.k[1], u);
     p.turn = (i % 2 ? 1 : -1) * S.tilt;
     this.part(i, roof);
+  }
+  private write(p: Pop, v: number): void {
+    const { plus, nums, pct } = p, ten = v >= TEN, d = v % TEN, WIDE = reelsLook.digit.wide, tens = Math.floor(v / TEN), a = plus.width, b = ten ? WIDE[tens] + D.gap : 0, c = WIDE[d], e = pct.width, all = a + b + c + e + 2 * S.gap;
+    p.v = v;
+    p.half = all / 2;
+    plus.x = -all / 2 + a / 2;
+    nums[0].visible = ten;
+    nums[0].texture = this.nums[tens];
+    nums[0].x = -all / 2 + a + S.gap + WIDE[tens] / 2;
+    nums[1].texture = this.nums[d];
+    nums[1].x = -all / 2 + a + S.gap + b + c / 2;
+    pct.x = all / 2 - e / 2;
   }
   /** those that stand in the way of the new one go up over it, the newest first */
   private part(i: number, roof: number): void {
@@ -70,6 +86,7 @@ export class Scores extends Container {
       const p = this.pops[i];
       if (p.t < 0) continue;
       p.t += dt;
+      p.since += dt;
       const { box } = p, out = clamp01((S.s - p.t) / S.fade);
       box.visible = p.t < S.s;
       if (!box.visible) p.t = -1;

@@ -224,6 +224,18 @@ export class Word {
     this.body.visible = this.shine.visible = false;
     for (const s of this.under.children) s.visible = false;
     this.word.visible = true;
+    if (!this.look.pieces) return;
+    this.shards.break();
+    this.shards.visible = false;
+  }
+  /** its pieces fly together, `u` 0 to 1: it is whole as it strikes */
+  private gather(u: number): void {
+    const { shards, look } = this, k = T.k * look.from;
+    shards.position.set(look.x, look.y + this.lift);
+    shards.rotation = look.lean;
+    shards.scale.set(k * look.grow[0], k * look.grow[1]);
+    shards.fly(X.back * (1 - u) * (1 - u));
+    shards.alpha = u;
   }
   /** a wave runs through its letters */
   wave(k: number): void {
@@ -244,6 +256,7 @@ export class Word {
     for (const g of this.ghosts) g.visible = false;
     this.shards.position.copyFrom(this.word.position);
     this.shards.scale.copyFrom(this.word.scale);
+    this.shards.rotation = this.word.rotation;
     this.shards.break();
   }
   hide(): void {
@@ -272,7 +285,11 @@ export class Word {
     }
     this.t += dt;
     const { t, word, look } = this;
-    if (t <= 0) return;
+    if (t <= 0) {
+      if (look.pieces && t > -look.pieces) this.gather(1 + t / look.pieces);
+      return;
+    }
+    if (look.pieces) this.shards.visible = false;
     this.body.visible = this.shine.visible = true;
     this.body.alpha = clamp01(t / T.inS);
     const since = Math.max(0, t - look.hit), still = smooth(0, 1, since), way = clamp01(t / look.hit), Q = T.tremble, shiver = smooth(Q.from, 1, heat);

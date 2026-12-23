@@ -7,7 +7,7 @@ import { clamp01, lerp, outCubic, TAU } from "../../../fx/curves";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
 import { spr } from "../parts";
 
-const B = gearsLook.blow, C = gearsLook.coin, S = gearsLook.small;
+const B = gearsLook.blow, C = gearsLook.coin, S = gearsLook.small, V = gearsLook.screw;
 interface One { box: Container; burst: Sprite; hoop: Sprite; glow: Sprite; t: number; k: number; wide: number }
 
 export class Blows extends Container {
@@ -83,6 +83,13 @@ export function throwBits(e: Emitter, x: number, y: number, n: number, k = 1, sp
   for (let i = 0, all = scaled(n); i < all; i++) {
     const a = -Math.PI / 2 + lerp(-spread, spread, Math.random()), v = lerp(S.v, S.vMax, Math.random()) * k;
     e.add({ art: S.arts[i % S.arts.length] as ArtName, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, vr: lerp(-S.spin, S.spin, Math.random()), size: lerp(S.size, S.sizeMax, Math.random()), life: S.life * lerp(0.6, 1, Math.random()), fade: S.fade }); // not-look: as above
+  }
+}
+/** the screws of what has come apart */
+export function throwScrews(e: Emitter, x: number, y: number, n: number, k = 1): void {
+  for (let i = 0, all = scaled(n); i < all; i++) {
+    const a = -Math.PI / 2 + lerp(-V.fan, V.fan, Math.random()), v = lerp(V.v, V.vMax, Math.random()) * k;
+    e.add({ art: "rl_pt_screw", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: V.g, drag: V.drag, vr: lerp(-V.spin, V.spin, Math.random()), size: lerp(V.size, V.sizeMax, Math.random()), life: V.life * lerp(0.6, 1, Math.random()), fade: V.fade }); // not-look: they do not go out all at once
   }
 }
 export const throwLights = (e: Emitter, x: number, y: number, n: number): void => fly(e, gearsLook.streak, x, y, n);
