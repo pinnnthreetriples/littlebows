@@ -45,8 +45,9 @@ from tests.webapp.contract_shapes import (
     shapes,
 )
 from tests.webapp.deck_helpers import choose, give, play
-from tests.webapp.test_game_discount_api import _game as discount_game
-from tests.webapp.test_game_discount_api import _play as play_discount
+from tests.webapp.test_game_discount_api import _game as coupon_game
+from tests.webapp.test_game_discount_api import _play as play_coupon
+from tests.webapp.test_sale_chests import _game as discount_game
 
 pytestmark = pytest.mark.usefixtures("new_game_on")
 
@@ -133,7 +134,7 @@ async def test_a_won_discount_fits_server_offer(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     """The plate on the home and the «ЛИЧНАЯ СКИДКА» sheet read the play's and the state's `offer`."""
-    body = await play_discount(web, await discount_game(sessionmaker, percent=25))
+    body = await play_coupon(web, await coupon_game(sessionmaker, percent=25))
     check(body, "Play")
     state = await (await web.get("/api/state", headers=auth())).json()
     check(state, "ServerState")
@@ -212,7 +213,7 @@ async def test_the_choices_of_the_three_chests_fit_chest_answer(
 async def test_the_choices_of_a_discounts_chests_fit_sale(
     web: TestClient, sessionmaker: async_sessionmaker, actions: tuple[str, ...]
 ) -> None:
-    game_id = await discount_game(sessionmaker)
+    game_id, _ = await discount_game(sessionmaker)
     await give(sessionmaker, stars=500)
     body = await (await play(web, game_id, None, deck=True)).json()
     check(body, "Play")
