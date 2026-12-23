@@ -234,7 +234,7 @@ export class Word {
     shards.position.set(look.x, look.y + this.lift);
     shards.rotation = look.lean;
     shards.scale.set(k * look.grow[0], k * look.grow[1]);
-    shards.fly(X.back * (1 - u) * (1 - u));
+    shards.fly(X.back * (1 - u * u));
     shards.alpha = u;
   }
   /** a wave runs through its letters */
@@ -277,7 +277,7 @@ export class Word {
   step(dt: number, heat: number, thump: number, out: number, toY: number): void {
     if (!this.on) return;
     if (this.broken >= 0) {
-      this.broken += dt;
+      this.broken += dt * (this.look.haste ?? 1);
       this.shards.fly(this.broken);
       this.dress(this.t, 0, clamp01(this.broken / T.fold));
       if (!this.shards.visible) this.hide();

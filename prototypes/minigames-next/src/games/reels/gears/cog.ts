@@ -4,13 +4,16 @@
 // The glow and the tail lie under all the gears, the gleam and the ring that says «tap me» over them. A frame only turns what is made.
 import { Container, type Sprite } from "pixi.js";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { bell, clamp01, lerp, mixTint, outCubic, TAU } from "../../../fx/curves";
+import { bell, clamp01, lerp, mixTint, outCubic, outQuad, TAU } from "../../../fx/curves";
 import { spr } from "../parts";
 
 const G = gearsLook.gear, H = G.halo, T = G.tail, C = G.call, L = G.light, R = G.rim, Q = G.royal, P = G.parts, B = gearsLook.take.apart, FOUR = 4;
 
-/** a piece: its picture, the way it flies out (rad from the top of the wheel), how far its middle is from the wheel's, a sign of its own */
-interface Piece { s: Sprite; way: number; r: number; sign: number }
+/** how a piece flies: how fast, how far off its own way, how it turns, how much sooner it is home */
+interface Law { v: number; off: number; turn: number; soon: number }
+/** a piece: its picture, the way it flies out (rad from the top of the wheel), how far its middle is from the wheel's */
+interface Piece { s: Sprite; way: number; r: number; law: Law }
+const LAWS: readonly Law[] = P.laws;
 
 export class Cog {
   /** the wheel itself; what shines under it; what shines over it */
@@ -51,15 +54,15 @@ export class Cog {
         const s = spr(face ? "rl_pt_rim" : "rl_pt_side");
         if (!face) s.tint = j ? mixTint(R.dark, R.tint, j / R.n) : R.ink;
         flat.addChild(s);
-        set.push({ s, way: (q / FOUR) * TAU, r: face ? P.rim : P.side, sign: q % 2 ? 1 : -1 });
+        set.push({ s, way: (q / FOUR) * TAU, r: face ? P.rim : P.side, law: LAWS[q] });
       }
       this.rims.push(set);
       this.flats.push(flat);
       this.box.addChild(flat);
     }
     const face = this.flats[R.n], top = new Container();
-    this.enamel = royal ? [{ s: spr("rl_pt_ring1"), way: 0, r: 0, sign: 1 }] : [0, 1].map((h) => ({ s: spr("rl_pt_band"), way: h * Math.PI, r: P.band, sign: h ? 1 : -1 }));
-    this.screws = Array.from({ length: FOUR }, (_, q) => ({ s: spr("rl_pt_screw"), way: ((q + 0.5) / FOUR) * TAU, r: P.screw.r, sign: q % 2 ? 1 : -1 }));
+    this.enamel = royal ? [{ s: spr("rl_pt_ring1"), way: 0, r: 0, law: LAWS[0] }] : [0, 1].map((h) => ({ s: spr("rl_pt_band"), way: h * Math.PI, r: P.band, law: LAWS[h * 3] }));
+    this.screws = Array.from({ length: FOUR }, (_, q) => ({ s: spr("rl_pt_screw"), way: ((q + 0.5) / FOUR) * TAU, r: P.screw.r, law: LAWS[FOUR - 1 - q] }));
     // the enamel is under the rim: the rim's edge holds it
     for (const o of this.enamel) face.addChildAt(o.s, 0);
     for (const o of this.screws) face.addChild(o.s);
@@ -131,11 +134,18 @@ export class Cog {
     this.hub.tint = tint;
     if (this.crown) this.crown.tint = tint;
   }
-  /** a piece at its place, so far out of it and turned about itself */
-  private set(o: Piece, turn: number, far: number, tumble: number): void {
-    const a = o.way + turn, r = o.r + far;
-    o.s.position.set(Math.sin(a) * r, -Math.cos(a) * r);
-    o.s.rotation = a + tumble * o.sign;
+  /** a piece on its way out, `u` 0 at its place, 1 `far` out of it: on a bow, as fast as its own law says */
+  private set(o: Piece, turn: number, u: number, far: number, tumble: number): void {
+    const { law } = o, a = o.way + turn, b = a + law.off * u, r = o.r + far * law.v * u;
+    o.s.position.set(Math.sin(b) * r, -Math.cos(b) * r);
+    o.s.rotation = a + law.turn * tumble * u;
+  }
+  /** all the quarters, through the depth */
+  private quarters(turn: number, u: number, far: number, tumble: number, soon: number): void {
+    for (let q = 0; q < FOUR; q++) {
+      const late = LAWS[q].soon * soon, w = clamp01((u - late) / (1 - late));
+      for (let j = 0; j <= R.n; j++) this.set(this.rims[j][q], turn, w, far, tumble);
+    }
   }
   private wear(crown: Sprite, a: number, far: number): void {
     crown.position.set(Math.sin(a) * (P.crown.r + far), -Math.cos(a) * (P.crown.r + far));
@@ -144,23 +154,23 @@ export class Cog {
   private spread(turn: number, open: number): void {
     // whole again after a catch
     if (this.rims[0][0].s.scale.x !== 1) for (let j = 0; j <= R.n; j++) for (let q = 0; q < FOUR; q++) this.rims[j][q].s.scale.set(1); // not-look: its own size
-    const { enamel, screws } = this, rim = clamp01((open - P.rimLate) / (1 - P.rimLate)), band = clamp01((open - P.bandLate) / (1 - P.bandLate)), out = clamp01(open * P.screw.early);
-    for (let j = 0; j <= R.n; j++) for (let q = 0; q < FOUR; q++) this.set(this.rims[j][q], turn, rim * P.rimFar, rim * P.tumble);
-    for (let h = 0; h < enamel.length; h++) this.set(enamel[h], enamel.length > 1 ? turn : -turn * P.hub.turn, band * P.bandFar, band * P.tumble);
+    const { enamel, screws } = this, band = clamp01((open - P.bandLate) / (1 - P.bandLate)), out = clamp01(open * P.screw.early);
+    this.quarters(turn, open, P.rimFar, P.tumble, 1);
+    for (let h = 0; h < enamel.length; h++) this.set(enamel[h], enamel.length > 1 ? turn : -turn * P.hub.turn, band, P.bandFar, P.tumble);
     for (let q = 0; q < FOUR; q++) {
       const o = screws[q];
-      this.set(o, turn, out * P.screw.far, out * P.screw.turn);
+      this.set(o, turn, out, P.screw.far, P.screw.turn);
       o.s.scale.set(P.screw.k * (1 + out));
     }
   }
-  /** Caught, `t` s ago: it is pressed, its joints blaze, the screws shoot out, then the quarters, the enamel and the crown; the stone has gone to the dial. False: nothing of it is left. */
-  burst(x: number, y: number, k: number, t: number, asks = false): boolean {
-    const u = clamp01((t - B.at) / B.s), press = 1 - B.press * bell(t / B.at), far = outCubic(u), gone = clamp01((1 - u) / B.fade), { box, over, crown } = this, turn = this.spin - box.rotation;
+  /** Caught, `t` s ago: it stands pressed for two frames, its joints blaze, the screws shoot out, then the quarters, the enamel and the crown; the stone has gone to the dial. `awayX`, `awayY`: the way from the dial. False: nothing of it is left. */
+  burst(x: number, y: number, k: number, t: number, awayX: number, awayY: number): boolean {
+    const u = clamp01((t - B.at) / B.s), press = u > 0 ? 1 : 1 - B.press * bell(t / B.at), far = outQuad(u), s = u * B.s, push = far * B.away, gone = clamp01((1 - u) / B.fade), { box, over, crown } = this, turn = this.spin - box.rotation;
     box.visible = u < 1;
-    this.under.visible = asks;
+    this.under.visible = false;
     over.visible = t < B.at + B.glow;
     if (u >= 1) return false;
-    box.position.set(x, y);
+    box.position.set(x + awayX * push, y + awayY * push + (B.g * s * s) / 2);
     box.scale.set(k * press);
     box.alpha = gone;
     over.position.set(x, y);
@@ -170,18 +180,18 @@ export class Cog {
     this.gleam.visible = true;
     this.gleam.alpha = 1 - clamp01((t - B.at) / B.glow);
     // it is seen from the front as it goes: the pieces are read
-    this.lean(0, lerp(this.flats[0].scale.x, 1, far));
+    this.lean(0, 1);
     this.paint(mixTint(L.full, B.dim, u));
     this.hub.visible = u <= 0;
-    for (let j = 0; j <= R.n; j++) for (let q = 0; q < FOUR; q++) this.set(this.rims[j][q], turn, far * B.rim, far * B.tumble);
+    this.quarters(turn, far, B.rim, B.turn, 0);
     for (let j = 0; j <= R.n; j++) for (let q = 0; q < FOUR; q++) this.rims[j][q].s.scale.set(lerp(1, B.small, far));
-    for (let h = 0; h < this.enamel.length; h++) this.set(this.enamel[h], turn, far * B.band, far * B.tumble);
+    for (let h = 0; h < this.enamel.length; h++) this.set(this.enamel[h], turn, far, B.band, B.turn * 2);
     for (let q = 0; q < FOUR; q++) {
       const o = this.screws[q];
-      this.set(o, turn, outCubic(u * 2) * B.screw, u * P.screw.turn);
+      this.set(o, turn, far, B.screw, P.screw.turn);
       o.s.scale.set(P.screw.k * lerp(1, 2, far));
     }
-    if (crown) this.wear(crown, -box.rotation + u * B.tumble, far * B.crown);
+    if (crown) this.wear(crown, -box.rotation + u * B.turn, far * B.crown);
     return true;
   }
   fade(a: number): void {

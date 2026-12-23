@@ -11,7 +11,7 @@ export interface BigTrim { art: ArtName; flip: 1 | -1; ax: number; ay: number; x
 /** a word of a title: its picture, the light in its shape, where it stands, how many s after the first one it strikes and how hard, how long it flies and how big it sets off (under 1: it grows
  *  out of the point of light), how it leans as it comes, how many pieces it breaks into; `grow`: how much bigger than its drawing it stands, across and up; `high`: how far over its middle it
  *  all reaches; `wave`: from where a wave runs through its letters after the blow (-1 its left end, 0 its middle, 1 its right end) */
-export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; trims: readonly BigTrim[]; /** it comes in pieces that fly together, so many s before it strikes */ pieces?: number }
+export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; hit: number; from: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number]; high: number; wave: number; trims: readonly BigTrim[]; /** it comes in pieces that fly together, so many s before it strikes */ pieces?: number; /** how much sooner its pieces are gone as it breaks */ haste?: number }
 type Titles = readonly (readonly BigWord[])[];
 const leaf = { art: "rl_bw_scroll", ax: 0.85, ay: 0.6, y: 24, at: 0.06, s: 0.42, over: 2.4, turn: 1.5, from: 0.2, sway: 0.035 } as const;
 const titles: Titles = [
