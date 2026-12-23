@@ -53,7 +53,7 @@ export const windLook = {
   /** the stone it dives into; `weak`: not wound to the top */ dive: { burst: 1.7, hoop: 4.2, streaks: 18, quick: 2.4, soft: 0.6, bow: 75, turn: Math.PI * 2 / 3, weak: { burst: 0.8, hoop: 0, streaks: 6, quick: 2.4, soft: 0.5 } },
 
   /** the words, always under the clockwork (from its middle, in its own units): how wide, how big at most, how they are popped */
-  words: { ink: { stroke: "orange8", under: "orange9" }, y: 640, w: 860, k: 1.8, line: 112, from: 0.6, over: 2.4, inS: 0.12, hop: 0.03, hopS: 0.1, breath: 0.012, hz: 2.2, outS: 0.05, small: 0.55, ring: 0.05,
+  words: { ink: { stroke: "orange8", under: "orange9" }, y: 640, w: 860, k: 1.8, line: 112, from: 0.6, over: 2.4, inS: 0.12, hop: 0.03, hopS: 0.1, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: it slams in from the glass */
     peak: { w: 1010, k: 2.7, line: 172, y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, w: 760, k: 1.1, line: 72, at: 1.02 } },
   /** where the glove touches the gear, from its middle */ glove: { x: 118, y: 40 },

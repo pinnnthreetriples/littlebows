@@ -41,7 +41,7 @@ export const worksLook = {
   move: {
     enter: { s: 0.15, pow: 3, near: 0, turns: false }, screw: { s: 0.11, pow: -3, near: 0.7, turns: true }, rise: { s: 0.085, pow: 2.5, near: 0.3, turns: true }, pinion: { s: 0.085, pow: 2.5, near: 0.26, turns: false },
     leap: { s: 0.08, pow: 3, near: 0.16, turns: false }, jam: { s: 0.055, pow: -2, near: 0.06, turns: true }, turn: { s: 0.095, pow: -3, near: 0.1, turns: true }, home: { s: 0.09, pow: 3, near: 0.2, turns: true },
-    suck: { s: 0.12, pow: 3, near: 0, turns: false }, shut: { s: 0.07, pow: 2, near: 0, turns: false }, back: { s: 0.105, pow: 3, near: 0, turns: false }, last: { s: 0.085, pow: 3.4, near: 0, turns: true }, tuck: { s: 0.11, pow: -2, near: 0, turns: false },
+    suck: { s: 0.12, pow: 3, near: 0, turns: false }, shut: { s: 0.07, pow: 2, near: 0, turns: false }, back: { s: 0.105, pow: 3, near: 0, turns: false }, last: { s: 0.15, pow: 2.4, near: 0, turns: true }, tuck: { s: 0.11, pow: -2, near: 0, turns: false },
   },
   /** where it strikes a part is crushed along its way, by so much, and rings out: metal, so only a little */ squash: { part: 0.055, clap: 0.04, key: 0.06, across: 0.5, s: 0.12, hz: 62, damp: 30 },
   /** what flies quicker than `from` units in `s` leaves its picture behind: how many there are for all, how far apart, how faint; how far it is drawn out */
@@ -60,7 +60,7 @@ export const worksLook = {
     s: 0.12, pow: 4, drift: 28, pull: 16, pullS: 0.07,
     quarter: { x: 488, k: 1.3, turns: 0 }, pinion: { x: 352, k: 1.35, turns: 0.5 }, screw: { x: 640, k: 2.5, turns: 3, /** opposite ones alike */ each: [1.1, 0.86] as const }, pawl: { x: 395, k: 1.2, turns: 0 }, gear: { x: 0, k: 0.84, turns: 0.25 }, spring: { x: 0, k: 1.22, turns: -0.5 }, stone: { x: 0, k: 1.02, turns: 0 }, /** under the dial, its barrel to the middle, a little askew */ key: { x: 800, k: 1.5, turns: 0, tilt: -0.16, /** half of it, with a hair to spare: on a low field it stays nearer */ half: 150 },
     /** when each strikes its place: the core, the small gears one by one, the dial in two claps, the pawl with all the screws, a silence, the key; how long it flies there */
-    at: { gear: [0.3], spring: [0.33], stone: [0.35], pinion: [0.4, 0.44, 0.48], quarter: [0.56, 0.63, 0.56, 0.63], pawl: [0.71], screw: [0.71, 0.71, 0.71, 0.71], key: [0.85] } as Readonly<Record<string, readonly number[]>>, hushAt: 0.73,
+    at: { gear: [0.3], spring: [0.33], stone: [0.35], pinion: [0.4, 0.44, 0.48], quarter: [0.56, 0.63, 0.56, 0.63], pawl: [0.71], screw: [0.71, 0.71, 0.71, 0.71], key: [0.88] } as Readonly<Record<string, readonly number[]>>, hushAt: 0.73,
   },
   /** all of it runs again: how fast the great gear goes (slower than half a tooth a frame, or it seems to run back) */
   run: { from: 2.6, to: 6.2, s: 0.4, /** once more it swells, and a light runs round its rim */ beat: { at: 0.34, push: 5 } },
