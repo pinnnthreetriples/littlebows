@@ -235,17 +235,6 @@ async def values(
     return {"bought": bought, "stock": shown(stock_raw)}
 
 
-async def regular_body(
-    uow: Uow, tz: ZoneInfo = DEFAULT_TZ, now: datetime | None = None
-) -> Body | None:
-    """The text of the regular videos screen in the current language with the numbers in."""
-    screen = await uow.screens.get(SCREEN)
-    if screen is None:
-        return None
-    text, raw = screen_body(screen)
-    return fill(text, load_entities(raw), await values(uow, tz=tz, now=now))
-
-
 async def regular_parts(
     uow: Uow, tz: ZoneInfo = DEFAULT_TZ, now: datetime | None = None
 ) -> tuple[Body, Body] | None:

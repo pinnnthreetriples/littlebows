@@ -17,10 +17,6 @@ class SysCb(CallbackData, prefix="s"):
     arg: Id = 0
 
 
-class PageCb(CallbackData, prefix="pg"):
-    page: Id
-
-
 class NoopCb(CallbackData, prefix="noop"):
     pass
 

@@ -14,7 +14,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import fulfil, promo, stars_paid
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
-from shop_bot.services.video_counts import regular_body
+from shop_bot.services.video_counts import regular_parts
 from shop_bot.services.video_starter import pick, pick_gifts
 from tests.handlers.harness import ADMIN_ID
 from tests.outbox import left
@@ -107,13 +107,13 @@ async def test_the_videos_text_has_the_owners_numbers_and_none_without_the_scree
     uow: Uow,
 ) -> None:
     await uow.settings.set("video_bought_month", "1240")
-    body = await regular_body(uow)
+    body = await regular_parts(uow)
     assert body is not None
     screen = await uow.screens.get("videos_regular")
     assert screen is not None
     await uow.session.delete(screen)
     await uow.commit()
-    assert await regular_body(uow) is None
+    assert await regular_parts(uow) is None
 
 
 async def test_a_pick_that_finds_fewer_videos_than_were_in_stock_says_so(

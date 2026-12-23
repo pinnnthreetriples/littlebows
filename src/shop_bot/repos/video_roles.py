@@ -68,20 +68,6 @@ def in_starter_plan() -> ColumnElement[bool]:
     return VideoLink.id.in_(select(VideoStarterSlot.link_id)) | VideoLink.id.in_(pending)
 
 
-async def promote(session: AsyncSession, link: VideoLink, role: str) -> bool:
-    """Raises the role of a link; never lowers it. False when a beginner's plan holds the video
-    and the role would be premium: the role stays and the admin is told."""
-    if stronger(link.channel_role, role) != role or link.channel_role == role:
-        return True
-    if role == PREMIUM and await session.scalar(
-        select(VideoLink.id).where(VideoLink.id == link.id, in_starter_plan())
-    ):
-        return False
-    link.channel_role = role
-    await session.flush()
-    return True
-
-
 async def absorb(session: AsyncSession, survivor: VideoLink, duplicate: VideoLink) -> None:
     """The survivor of a merge of two copies of one file takes the stronger role of the two,
     even when a beginners' plan holds it: a copy that is already premium must not be sold."""
