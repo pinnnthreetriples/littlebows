@@ -417,7 +417,7 @@ export class Machine {
       };
       // the first star is in the counter as it begins to run
       stage.flock.pour(Math.round(Math.min(P.most, Math.max(P.least, s / P.every)) * win.strength), s, (n) => win.give(n), () => counter.tap(), R.arch.counter, P.endX, 1 / quick);
-      await acts.wait(P.s * P.lead * quick);
+      await acts.wait(P.s * lerp(P.lead[0], P.lead[1], win.share) * quick);
       await counter.to(show.stars, s, outQuad);
       haptic("land");
       this.pay(show.stars, R.arch.counter);
@@ -443,7 +443,7 @@ export class Machine {
       flock.rush();
     };
     const whole = tally.count(stars, y, s, outQuad);
-    flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s - P.s * P.lead, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
+    flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s - P.s * P.lead[1], (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
     await whole;
     haptic("big");
     tally.land();

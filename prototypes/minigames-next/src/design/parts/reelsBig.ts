@@ -31,7 +31,7 @@ export const bigLook = {
   /** the show's course: the reels are drawn in; a word is thrown (it strikes `hit` later, the title before it breaks `part` after the throw); the count to the
    *  first step and on to the whole sum (`more` s for each ten times over the last step); the breath in which the second title's words strike; the hush before
    *  the last title (`quick`: after a tap); how long the whole sum stands, a number a step; it gathers; the reels come back */
-  course: { suck: 0.6, hit: 0.15, part: 0.07, wait: 0.24, count: [1.35, 1.5], more: 0.6, breath: 1.08, hush: 0.42, quick: 0.2, stand: [2, 2.2, 2.7], gather: 0.42, away: 0.5 },
+  course: { suck: 0.6, hit: 0.15, part: 0.07, wait: 0.24, count: [1.35, 1.5], more: 0.6, breath: 1.08, hush: 0.42, quick: 0.2, stand: [2, 2.1, 2.2], gather: 0.42, away: 0.5 },
   /** how the reels go into the point of light: how far (a share), the whirl, when each begins (by how far it is), how the lights are drawn in */
   suck: { far: 0.94, whirl: 1.1, late: 0.35, pow: 1.9, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, /** before the last title they go out short of the sum */ short: 0.5, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
@@ -55,14 +55,14 @@ export const bigLook = {
   wheel: { k: [0.86, 0.95, 1.22], from: 0.3, tints: [0x5a3a50, 0x6a4632, 0x7a4c2a], a: [0, 0.8, 0.85], turn: 0.22, y: -20, kick: 2.4, rate: 6 },
   /** a word: thrown in from the player's side; it rings after the blow; how it floats; the light that runs over it; the light in its own shape behind it */
   title: {
-    k: 1, from: 3.4, pow: 2.2, ring: 0.12, ringHz: 21, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.01, breathHz: 3.1,
+    k: 1, from: 3.4, pow: 2.2, ring: 0.12, ringHz: 21, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.018, breathHz: 3.6,
     hot: 0.42, hotS: 0.14, ghosts: { n: 2, lag: 0.026, a: 0.34 },
     /** the halo: a blow makes it bigger and brighter */
     /** (at rest a night in the word's own shape, so that its gold rim stands clear of the rays) */
     halo: { tint: 0x2c0416, hot: 0xff9a28, a: 0.8, breath: 0.05, hz: 4.1, swell: 0.16, /** the gold of the blow goes out, then the night comes: how long each */ hotS: 0.26, nightS: 0.3 },
     /** a beat of the count throws it out a little; as the next step comes near it swells and trembles */
     thump: 0.06, near: 0.06, tremble: { from: 0.45, y: 4, turn: 0.006, hz: 63, hzY: 71 },
-    sheen: { every: 1.35, s: 0.7, w: 170, lean: 130, a: 0.55, soft: 0.42, tint: 0xb4c6ff },
+    sheen: { every: 1, s: 0.7, w: 170, lean: 130, a: 0.55, soft: 0.42, tint: 0xb4c6ff },
     /** it breaks: pieces across and down, how they fly */
     shards: { s: 0.75, v: 1500, up: 420, g: 2600, turn: 9, near: 0.9, jitter: 0.3 },
   },
@@ -81,7 +81,7 @@ export const bigLook = {
   /** the crown of the last step: it falls on the title, whose board it has left: how far over its middle it stands */
   crown: { up: 146, from: -900, at: 0.42, s: 0.26, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 1.3, power: 0.55, near: 2.1 },
   /** the count's own pulse: quicker and stronger as the next step comes near: a beat throws the light and the title out, coins jump up from the corners; it stands with a slow one */
-  pulse: { hz: [1.5, 2, 1.55], fast: [5.2, 6.4, 1.55], damp: 7, light: [0.35, 1.15], coins: [2, 7], /** the ring of light that runs out from behind the plate */ ring: { n: 5, from: 1.2, to: [4.6, 6.6], s: 0.5, a: [0.4, 0.95], tint: 0xffb04a }, stand: 0.6, /** how hot a beat is when the whole sum stands; how much the last step pours at each */ after: [0.2, 0.4, 0.8], gush: 0.5 },
+  pulse: { hz: [1.5, 2, 2.1], fast: [5.2, 6.4, 2.1], damp: 7, light: [0.35, 1.15], coins: [2, 7], /** the ring of light that runs out from behind the plate */ ring: { n: 5, from: 1.2, to: [4.6, 6.6], s: 0.5, a: [0.4, 0.95], tint: 0xffb04a }, stand: 0.85, /** how hot a beat is when the whole sum stands; how much the last step pours at each */ after: [0.2, 0.4, 0.9], gush: 0.8 },
   /** a blow: one number a step of the sum. Its light is behind the title: the title is read from the first frame; over everything there is only a breath of it */
   blow: {
     flash: { a: [0.75, 0.72, 0.6], s: 0.5, tint: 0xff8838, k: [20, 22, 27], over: 0.16, overS: 0.1 }, burst: { from: 2.6, to: [5.5, 6.5, 8.5], s: [0.6, 0.65, 0.95], turn: 0.5, a: 0.75, tint: 0xffb478 },
