@@ -186,6 +186,9 @@ class Home implements Scene {
    *  it on a slow phone): the home does when it rests, or the way into the game, if the player is quicker (`readyGame`), or the first
    *  press, if he is quicker than the turbo's pictures too (`turboReady`) */
   private turboMade: TurboFx | null = null;
+  /** the turbo's pictures came (or did not). The first press needs them, so what the home fetches for later waits behind them: side by
+   *  side on a slow net they came after 15 s instead of 5, and the first play with them (2026-12-23) */
+  private turboCame = Promise.resolve();
   private get turbo(): TurboFx {
     return this.turboMade ?? this.makeTurbo();
   }
@@ -381,7 +384,7 @@ class Home implements Scene {
     });
     // the turbo's pictures: the start did not wait for them. They are asked for now, the first after it, and have the loading screen's
     // ending, the way into the game and the camera's to come in
-    void fetchAhead("turbo").then(() => aheadAtRest((q) => this.readyGame(q)), () => undefined);
+    this.turboCame = fetchAhead("turbo").then(() => aheadAtRest((q) => this.readyGame(q)), () => undefined);
     this.layoutStop = onLayout((l) => this.layoutAll(l));
     this.layoutAll(layout());
     onWallet(() => {
@@ -398,7 +401,7 @@ class Home implements Scene {
     // the night slide comes a moment after the home shows: its pictures must not hold up the home's own (the demo's
     // ?slide=night and ?auto=room, and the checks, ask for it at once)
     if (dev("slide") === "night") this.dueNight();
-    else gsap.delayedCall(H.timing.nightAfter, () => this.dueNight());
+    else gsap.delayedCall(H.timing.nightAfter, () => void this.turboCame.then(() => this.dueNight()));
     this.syncNumbers(false);
     stage.home = {
       free: () => !this.taken() && !navBusy(),
@@ -747,9 +750,7 @@ class Home implements Scene {
    *  (a thrown one turns on) as it does while the server answers, nothing has begun to move, and pictures that do not come cost no try. */
   private async turboReady(): Promise<void> {
     if (this.turboMade) return;
-    let timer = 0;
-    const late = new Promise<never>((_, no) => (timer = window.setTimeout(() => no(new ApiError("network", "network")), TURBO_WAIT_MS)));
-    await Promise.race([acquire("turbo", "home"), late]).finally(() => clearTimeout(timer));
+    await Promise.race([acquire("turbo", "home"), new Promise((_, no) => setTimeout(() => no(new ApiError("network", "network")), TURBO_WAIT_MS))]);
     this.readyGame();
   }
 
@@ -1232,7 +1233,7 @@ class Home implements Scene {
     this.stops.push(setIdle(this.quiet));
     this.listenNight();
     // the win pictures come in the background while the player looks at the home
-    preload("win", 3);
+    void this.turboCame.then(() => preload("win", 3));
     // the parts arrive one by one only when the game opens. Back from the profile or the room the home is already whole:
     // the scenes' own cross-fade shows it (played again, the entrance left it half empty under that fade, its plates
     // and cards still rising: owner 2026-12-16, «странная анимация перехода из профиля на главный экран»)

@@ -1,7 +1,8 @@
 // A player quicker than the turbo's pictures. The start does not wait for them (art.ts, the bundle "turbo"): the home asks for them
 // right after it (scenes/home.ts `build`), and the first press on the ruby waits for them if they are still on their way
 // (`turboReady`). Here they are held back: the camera comes into the game all the same, no play is asked and nothing turns before
-// they are in, and then the spin shows the whole button «ЖМИ!» as soon as its camera stands, as in any other spin.
+// they are in, and then the spin shows the whole button «ЖМИ!» as soon as its camera stands, as in any other spin. What the home fetches
+// for later (the prize window's pictures, the secret room's slide) waits behind them: side by side they made the first play 9 s later.
 import { test, expect, type Page } from "@playwright/test";
 import { entries, errors, installTelegram, mockServer, openGame, toasts, watch } from "./tg";
 
@@ -60,6 +61,8 @@ test("a tap right after the opening, the turbo's pictures on a slow net: the cam
   await installTelegram(page);
   await mockServer(page);
   const turbo = await holdTurbo(page);
+  const later: string[] = [];
+  page.on("request", (r) => /\/assets\/(win|night|room|portal)\//.test(r.url()) && later.push(r.url()));
   await openGame(page);
   await tapAtOnce(page);
   expect(turbo.held(), "the home has asked for the turbo's pictures by itself").toBe(true);
@@ -69,6 +72,7 @@ test("a tap right after the opening, the turbo's pictures on a slow net: the cam
   await page.waitForTimeout(1500);
   expect(w.count("/api/play"), "no play before the button can be shown").toBe(0);
   expect((await show(page))!.z, "the spin's camera has not begun").toBe(0);
+  expect(later, "pictures for later that take the turbo's place on the line").toEqual([]);
   turbo.free();
   await expect.poll(() => w.count("/api/play"), { timeout: 10_000 }).toBe(1);
   await expect.poll(async () => (await show(page))!.meterVisible, { timeout: 15_000, message: "the button is on the screen" }).toBe(true);
