@@ -27,7 +27,8 @@ import { probeHook } from "../core/probe";
 import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
-import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, keysShown, onWallet, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
+import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, spinsForNothing, keysShown, onWallet, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
+import { stage } from "./stage";
 import { WindowOpened } from "./roomWindow";
 import { runAhead, type Step } from "../core/ahead";
 import { withdrawLook } from "../design/parts/withdraw";
@@ -213,6 +214,7 @@ class Room implements Scene {
     this.place(layout());
     onWallet(() => this.sync());
     this.sync();
+    stage.room = { free: () => !this.busy && !this.win && !navBusy(), win: (i) => this.stagedWin(i) };
   }
 
   private place(l: Layout): void {
@@ -478,7 +480,7 @@ class Room implements Scene {
       void openTelegramOnly("room");
       return;
     }
-    if (getWallet().keys <= 0 && !inPractice()) {
+    if (getWallet().keys <= 0 && !spinsForNothing()) {
       if (this.grab.release()) this.grab.settle();
       haptic("error");
       void openNoKey();
@@ -486,12 +488,12 @@ class Room implements Scene {
     }
     this.busy = true;
     let again = false;
-    const s = this.st.s, Sp = R.spin, info = (prize: Prize): WinInfo => ({ prize, total: getWallet().stars, room: true });
+    const s = this.st.s, Sp = R.spin;
     try {
       this.asked++;
       const r = await roomSpin();
       if (r.res) gameStarted("room", false);
-      void winDuring(info(r.prize), s, "room").catch(() => undefined);
+      void winDuring(this.winInfo(r.prize), s, "room").catch(() => undefined);
       // a throw glided on while the server answered: the spin goes on from the speed it has now
       flick = this.grab.release() || flick;
       // the wallet and the arrow step aside while the wheel turns; the lamp says «УДАЧИ!»
@@ -506,34 +508,11 @@ class Room implements Scene {
       this.spinCtl = sp;
       await sp.done;
       this.spinCtl = null;
-      const S = this.wheel.S;
       const p = this.wheel.prizePoint(r.index), root = this.wheel.root;
       const sx = root.x + p.x * root.scale.x, sy = root.y + p.y * root.scale.y;
       await land(this.wheel, r.index, r.prize, this.fx, { x: sx, y: sy });
-      const st = this.st;
-      take(this.wheel);
-      this.turbo.show(false);
-      // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
-      const at = this.wheel.prizeAt(r.index);
-      const from = { x: (root.x + at.x * root.scale.x - st.x) / st.s, y: (root.y + at.y * root.scale.y - st.y) / st.s, s: (at.k * root.scale.x) / st.s, rot: at.rot, rig: true };
       gameEnded("room", r.prize.kind);
-      const win = new WinWindow(info(r.prize), this.L.width, this.L.height, from, st.s);
-      this.win = win;
-      // Back closes the window (as its cross does), it does not leave the room
-      pushOverlay("modal", "roomWin", () => win.close("close"));
-      this.winLayer.addChild(win.dark, win.root);
-      gsap.to(this.wheel.root, Sp.wheelDim);
-      gsap.to(this.under, { v: 0, duration: HL.prize.underOut.duration, delay: HL.prize.underOut.delay, overwrite: true });
-      const act = await win.result;
-      popOverlay("roomWin");
-      win.dispose();
-      this.win = null;
-      giveBack(this.wheel);
-      // overwrite: a window closed at once must not let its dim (it starts late) come after this
-      gsap.to(this.wheel.root, { ...Sp.wheelBack, overwrite: true });
-      gsap.to(this.under, { v: 1, duration: HL.prize.back, overwrite: true });
-      await settleBack(S, this.wheel.g.n);
-      again = act === "again";
+      again = await this.showWin(r.index, r.prize);
     } catch (e) {
       gameLeft("room"); // a spin the server took that did not reach its prize
       if (this.grab.release()) this.grab.settle();
@@ -554,6 +533,52 @@ class Room implements Scene {
     }
     // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended
     if (again || dev("auto") === "room") void this.spin();
+  }
+
+  private winInfo = (prize: Prize): WinInfo => ({ prize, total: getWallet().stars, room: true });
+  /** The window of the prize on the sector `index`; true: «КРУТИТЬ ЕЩЁ». */
+  private async showWin(index: number, prize: Prize): Promise<boolean> {
+    const st = this.st, root = this.wheel.root, Sp = R.spin;
+    take(this.wheel);
+    this.turbo.show(false);
+    // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
+    const at = this.wheel.prizeAt(index);
+    const from = { x: (root.x + at.x * root.scale.x - st.x) / st.s, y: (root.y + at.y * root.scale.y - st.y) / st.s, s: (at.k * root.scale.x) / st.s, rot: at.rot, rig: true };
+    const win = new WinWindow(this.winInfo(prize), this.L.width, this.L.height, from, st.s);
+    this.win = win;
+    // Back closes the window (as its cross does), it does not leave the room
+    pushOverlay("modal", "roomWin", () => win.close("close"));
+    this.winLayer.addChild(win.dark, win.root);
+    gsap.to(this.wheel.root, Sp.wheelDim);
+    gsap.to(this.under, { v: 0, duration: HL.prize.underOut.duration, delay: HL.prize.underOut.delay, overwrite: true });
+    const act = await win.result;
+    popOverlay("roomWin");
+    win.dispose();
+    this.win = null;
+    giveBack(this.wheel);
+    // overwrite: a window closed at once must not let its dim (it starts late) come after this
+    gsap.to(this.wheel.root, { ...Sp.wheelBack, overwrite: true });
+    gsap.to(this.under, { v: 1, duration: HL.prize.back, overwrite: true });
+    await settleBack(this.wheel.S, this.wheel.g.n);
+    return act === "again";
+  }
+  /** The owner's list of screens: the wheel stands on the sector and its window opens. */
+  private async stagedWin(index: number): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    let again = false;
+    // the wallet and the arrow are away, as after a spin
+    gsap.to([this.backBtn, this.hud], { alpha: 0, ...R.spin.ui });
+    this.backBtn.eventMode = this.help.eventMode = "none";
+    try {
+      this.wheel.S.theta = index * this.wheel.g.step;
+      again = await this.showWin(index, getRoom()[index]);
+    } finally {
+      gsap.to([this.backBtn, this.hud], { alpha: 1, ...R.spin.ui });
+      this.backBtn.eventMode = this.help.eventMode = "static";
+      this.busy = false;
+    }
+    if (again) void this.spin();
   }
 
   leave(): void {

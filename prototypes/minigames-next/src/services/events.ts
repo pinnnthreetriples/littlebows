@@ -40,6 +40,9 @@ const able = BOT && !DEMO && inClient();
 const sampled = able && ((globalThis as { __lbSample?: unknown }).__lbSample === true || Math.random() < SAMPLE);
 const queue: { name: string; props: Record<string, Value>; at: number }[] = [];
 let taken: boolean | null = null;
+/** the owner looks at the screens as somebody else (services/game.ts, his practice): nothing of it is a player's */
+let muted = false;
+export const muteEvents = (on: boolean): void => void (muted = on);
 let here = "boot";
 const begun: Partial<Record<Game, number>> = {};
 let frames: (() => { p95: number; frames: number }) | null = null;
@@ -50,7 +53,7 @@ export const platform = (): string => (PLATFORMS.has(tg?.platform ?? "") ? tg!.p
 const took = (since: number): number => Math.min(MAX_MS, Math.round(performance.now() - since));
 
 export function track(name: string, props: Record<string, Value> = {}): void {
-  if (!able || taken === false || queue.length >= KEEP) return;
+  if (!able || muted || taken === false || queue.length >= KEEP) return;
   queue.push({ name, props, at: performance.now() });
   if (taken && queue.length >= BATCH) flush();
 }
