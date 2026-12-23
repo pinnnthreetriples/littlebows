@@ -379,15 +379,20 @@ export class Machine {
       return acts.wait(F.video);
     }
     if (big) {
-      win.dim(true);
+      // the winners step back into their places: the light takes them with all the others
+      win.leave();
+      for (const c of this.won) c.calm(stage.spare);
       const sum = stage.big.show(show.stars);
-      this.skip = () => stage.big.hurry();
+      this.skip = () => {
+        // it stood already: the emerald asked for the next spin
+        if (stage.big.hurry()) this.again = true;
+      };
       await sum;
+      this.skip = null;
       this.pay(show.stars, stage.big.at);
       this.cheer(1);
-      await this.hold(F.bigHold);
-      win.dim(false);
       await stage.big.away();
+      await this.hold(F.bigHold);
     } else {
       const s = lerp(K.least, K.full, win.share), P = winLook.pour;
       this.skip = () => {

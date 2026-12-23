@@ -16,6 +16,8 @@ const DRUMS = { sheet: "drums" };
 const STAGED = { sheet: "sale" };
 /** the rare video of «Барабаны»: its film, window, clapper and key on a sheet of their own */
 const FILMED = { sheet: "film" };
+/** the big win of «Барабаны»: its titles, numbers, plate, coin and light on a sheet of their own */
+const GRAND = { sheet: "grand" };
 
 export const art = {
   // ---- core: shared by every scene (fx, frames, buttons, rig parts of prizes, icons) ----
@@ -335,6 +337,13 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_w_frame: a("rl_w_frame.png", "reels", 158), rl_w_horse: a("rl_w_horse.png", "reels", 143), rl_w_pole: a("rl_w_pole.png", "reels", 143),
   rl_w_masks: a("rl_w_masks.png", "reels", 123), rl_w_merry: a("rl_w_merry.png", "reels", 80), rl_w_petal: a("rl_w_petal.png", "reels", 22),
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
+  // the big win (games/reels/big/): three titles, ten numbers, the plate, the crown; a coin turned in eight steps from its face to its edge, two very near ones out of focus; rays, a shock
+  rl_bw_t0: a("rl_bw_t0.png", "reels", 318, GRAND), rl_bw_t1: a("rl_bw_t1.png", "reels", 318, GRAND), rl_bw_t2: a("rl_bw_t2.png", "reels", 318, GRAND),
+  rl_bw_d0: a("rl_bw_d0.png", "reels", 76, GRAND), rl_bw_d1: a("rl_bw_d1.png", "reels", 76, GRAND), rl_bw_d2: a("rl_bw_d2.png", "reels", 76, GRAND), rl_bw_d3: a("rl_bw_d3.png", "reels", 76, GRAND), rl_bw_d4: a("rl_bw_d4.png", "reels", 76, GRAND),
+  rl_bw_d5: a("rl_bw_d5.png", "reels", 76, GRAND), rl_bw_d6: a("rl_bw_d6.png", "reels", 76, GRAND), rl_bw_d7: a("rl_bw_d7.png", "reels", 76, GRAND), rl_bw_d8: a("rl_bw_d8.png", "reels", 76, GRAND), rl_bw_d9: a("rl_bw_d9.png", "reels", 76, GRAND),
+  rl_bw_c0: a("rl_bw_c0.png", "reels", 46, GRAND), rl_bw_c1: a("rl_bw_c1.png", "reels", 46, GRAND), rl_bw_c2: a("rl_bw_c2.png", "reels", 46, GRAND), rl_bw_c3: a("rl_bw_c3.png", "reels", 46, GRAND), rl_bw_c4: a("rl_bw_c4.png", "reels", 46, GRAND), rl_bw_c5: a("rl_bw_c5.png", "reels", 46, GRAND), rl_bw_c6: a("rl_bw_c6.png", "reels", 46, GRAND), rl_bw_c7: a("rl_bw_c7.png", "reels", 46, GRAND),
+  rl_bw_n0: a("rl_bw_n0.png", "reels", 40, GRAND), rl_bw_n1: a("rl_bw_n1.png", "reels", 40, GRAND), rl_bw_plate: a("rl_bw_plate.png", "reels", 320, GRAND), rl_bw_crown: a("pp_crown.png", "reels", 96, GRAND),
+  rl_bw_rays: a("rl_bw_rays.png", "reels", 180, GRAND), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, GRAND),
   reels_sq: big("reels_sq.jpg", "reelsTile", 200), // its tile on the home
 }) satisfies Record<string, ArtDef>)();
 

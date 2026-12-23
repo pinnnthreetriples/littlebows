@@ -6,7 +6,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import { reelsLook } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
-import { approach, clamp01, hump, lerp } from "../../../fx/curves";
+import { clamp01, hump, lerp } from "../../../fx/curves";
 import { type Emitter, fly, scaled } from "../../../fx/particles";
 import type { ReelsLine } from "../../../services/reels";
 import { WinLine } from "../line";
@@ -113,7 +113,7 @@ export class WinShow {
     this.t = 0;
     this.on = this.going = true;
     this.struckAll = false;
-    this.over.alpha = this.lit = 1;
+    this.over.alpha = 1;
     this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
     return this.all + B.count * pace;
   }
@@ -129,11 +129,6 @@ export class WinShow {
   get strength(): number {
     return this.power;
   }
-  /** the big win's veil lies over it all: the light, which is over the veil, goes out for so long */
-  dim(on: boolean): void {
-    this.lit = on ? 0 : 1;
-  }
-  private lit = 1;
   /** the winners go back into their places, the light goes out */
   leave(): void {
     if (!this.on) return;
@@ -208,7 +203,6 @@ export class WinShow {
   }
   /** the blow of a symbol's own act */
   private beat(a: Actor): void {
-    if (!this.lit) return;
     const { h } = this, X = V.acts, k = a.body.scale.x, at = (p: readonly number[], n = 0): void => {
       const x = a.x + p[0] * k, y = a.y + p[1] * k;
       if (n) fly(h.sparks, V.streak, x, y, n);
@@ -286,7 +280,6 @@ export class WinShow {
     this.sway();
     this.veil.alpha = this.going ? Math.min(D.a, this.veil.alpha + (dt * D.a) / D.s) : Math.max(0, this.veil.alpha - (dt * D.a) / D.outS);
     this.eye();
-    over.alpha = approach(over.alpha, this.lit, 1 / D.outS, 2 * dt);
     over.position.copyFrom(h.field.position);
     over.scale.copyFrom(h.field.scale);
     over.pivot.copyFrom(h.field.pivot);
