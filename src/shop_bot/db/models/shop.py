@@ -82,6 +82,9 @@ class Order(Base):
     # prize); "shop" is what an order made by hand gets.
     source: Mapped[str] = mapped_column(String(8), default="shop", server_default="shop")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # When the player was told of a game's prize or an admin's gift (services/games/deliver.py);
+    # a purchase has this on its invoice.
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class StarsPayment(Base):

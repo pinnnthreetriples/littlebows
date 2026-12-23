@@ -86,6 +86,9 @@ export const untilBootGone = (): Promise<void> => cover;
 /** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
 let fatalKind: DownKind | null = null;
 
+/** The screen is up. */
+export const downShown = (): boolean => screen !== null;
+
 /** The owner's way out of an empty wheel: whether this player has the editor, and what opens it (main.ts). */
 let door: { may(): Promise<boolean>; open(): Promise<void> } | null = null;
 export const setEditorDoor = (d: typeof door): void => void (door = d);

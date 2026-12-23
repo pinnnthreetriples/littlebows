@@ -59,8 +59,10 @@ class StarMove(Base):
 
 class Payout(Base):
     """Stars a player withdrew (services/games/withdraw.py), to be sent to them by hand until the
-    sending is automatic (services/games/pay_out.py). `status`: «new» (waits for the owner), «sent».
-    `request_id` makes a retried request return the same payout."""
+    sending is automatic (services/games/pay_out.py). `status`: «new» (waits for the owner), «sent»,
+    «rejected» (`sent_at` is then the time of it). `request_id` makes a retried request return the
+    same payout. `notified_at`: when the player was told that the stars of a rejected one are back;
+    a rejected one with nothing to tell (no stars returned) has it from the start."""
 
     __tablename__ = "payouts"
     __table_args__ = (Index("ix_payouts_status_id", "status", "id"),)
@@ -72,3 +74,4 @@ class Payout(Base):
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime)
