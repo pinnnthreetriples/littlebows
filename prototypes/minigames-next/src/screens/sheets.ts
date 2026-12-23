@@ -6,7 +6,7 @@
 // rests): the start does not download what no one has tapped yet.
 import { aheadAtRest } from "../core/ahead";
 import { shortOpened } from "../services/events";
-import { getWallet } from "../services/game";
+import { getWallet, type StreakGift } from "../services/game";
 
 export type { TgReason } from "./sheets/telegramOnly";
 
@@ -18,6 +18,7 @@ const topup = () => import("./sheets/topup");
 const lure = () => import("./sheets/lure");
 const freeVideo = () => import("./sheets/freeVideo");
 const prize = () => import("./sheets/prize");
+const streak = () => import("./sheets/streak");
 const telegramOnly = () => import("./sheets/telegramOnly");
 
 type M<T extends () => Promise<unknown>> = Awaited<ReturnType<T>>;
@@ -39,6 +40,13 @@ export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) 
 export const openRoomLure = async (...a: Parameters<M<typeof lure>["openRoomLure"]>) => (await lure()).openRoomLure(...a);
 export const openFreeVideo = async (...a: Parameters<M<typeof freeVideo>["openFreeVideo"]>) => (await freeVideo()).openFreeVideo(...a);
 export const openPrize = async (...a: Parameters<M<typeof prize>["openPrize"]>) => (await prize()).openPrize(...a);
+export const openStreak = async (ask: string, land: Parameters<M<typeof streak>["openStreak"]>[1]) => {
+  const m = await streak();
+  return m.openStreak(m.streakOf(ask), land);
+};
+/** the gift of the daily streak that came with a play: its window made ahead, then opened */
+export const giftAhead = (g: StreakGift): Promise<void> => streak().then((m) => m.streakAhead(g)).catch(() => undefined);
+export const openGift = async (...a: Parameters<M<typeof streak>["openGift"]>) => (await streak()).openGift(...a);
 /** Both windows of the home's saving cards are made while the home rests; asked again when a card is full. */
 export const prizesAtRest = (): void => void prize().then((m) => aheadAtRest(m.prizesAhead), () => undefined);
 export const openTelegramOnly = async (...a: Parameters<M<typeof telegramOnly>["openTelegramOnly"]>) =>
@@ -46,5 +54,5 @@ export const openTelegramOnly = async (...a: Parameters<M<typeof telegramOnly>["
 
 /** Fetches every sheet's piece now (a failure waits for the tap that needs it). */
 export function fetchSheets(): void {
-  for (const f of [almost, key, offer, shop, topup, lure, freeVideo, prize, telegramOnly]) void f().catch(() => undefined);
+  for (const f of [almost, key, offer, shop, topup, lure, freeVideo, prize, streak, telegramOnly]) void f().catch(() => undefined);
 }

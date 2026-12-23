@@ -76,6 +76,8 @@ export const uiLook = {
   /** the plate of a «tap here» hint (ui/pixi/hintPlate.ts): its height, the room from its end to the first letter, its widest */
   hint: { h: 46, pad: 20, maxW: 330, star: 22, starGap: 5 },
   lampButton: {
+    /** a choice button at rest; the one of the chosen side flashes and pops */
+    unit: { x: 1, y: 1 }, press: { flash: 0.45, t: 0.5, from: 1.1, popT: 0.45 },
     /** «off» (old .spin.off): the glass at 70 % brightness, no sweep or glints */
     off: { tint: "dim7" },
     /** the picture's proportions */

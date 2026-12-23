@@ -197,13 +197,13 @@ function paper(e: Emitter, C: Paper, i: number, x: number, y: number, a: number,
     });
 }
 /** A coloured firework at (x, y): streaks of `color` that point where they fly, white glints between them. */
-export function salvo(e: Emitter, x: number, y: number, n: number, color: number): void {
+export function salvo(e: Emitter, x: number, y: number, n: number, color: number, streak: ArtName = "fx_streak"): void {
   const C = F.salvo;
   for (let i = 0, m = many(n); i < m; i++) {
     const a = (i / m) * Math.PI * 2 + Math.random() * C.jitter, v = rnd(C.vMin, C.vMax);
     const glint = i % C.glintEvery === 0;
     e.add({
-      art: glint ? "fx_glint" : "fx_streak", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
+      art: glint ? "fx_glint" : streak, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag,
       size: glint ? C.glintSize : rnd(C.sizeMin, C.sizeMax), life: C.life, fade: C.fade, tint: glint ? palette.white : color, align: !glint, vr: 0,
     });
   }

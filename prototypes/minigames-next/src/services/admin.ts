@@ -170,6 +170,8 @@ export interface EconomyReport {
   free: EconomyPlays;
   room: { spins: number; stars: number; average: number | null };
   discounts: { won: number; used: number };
+  /** what the days in a row gave (services/games/streak.py) */
+  gifts: { stars: number; tries: number; keys: number; coupons: number; used: number };
   /** the chests of a «Скидка» sector: offered, sold anything, videos and stars they sold */
   sale: { given: number; sold: number; videos: number; stars: number };
 }

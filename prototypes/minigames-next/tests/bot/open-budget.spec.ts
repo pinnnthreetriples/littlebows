@@ -6,7 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
-import { go, home, installTelegram, json, mockServer, openGame, settle, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
+import { go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
 /** the window's way in (the sheet rises in under a second), with room for a slow runner */
@@ -131,6 +131,36 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
+/** A play that brings the gift of the third day: its window opens by itself once the win is taken. */
+async function streakGift(page: Page): Promise<Cost> {
+  await install(page);
+  await installTelegram(page);
+  await mockServer(page);
+  let asked = false;
+  await page.route("**/api/play", (r) => {
+    asked = true;
+    return json(r, playBody({ videos: 0, held: false, cards: [], order_id: null, product_name: "", won_tries: 2, tries: 5, streak_bonus: 1, streak_days: 3, streak_gift: { kind: "try", amount: 1 } }));
+  });
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => asked);
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made)) , { timeout: 30_000, message: "the window is made ahead" }).toBe(true);
+  await expect.poll(has(page, "КРУТИТЬ ЕЩЁ"), { timeout: 20_000, message: "the win window" }).toBe(true);
+  await settle(page);
+  if (CPU) await slowCpu(page, CPU);
+  await markAtOpening(page, 0, "week");
+  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  await expect.poll(() => opened(page), { timeout: 20_000 }).toBe(true);
+  // the whole way of the third day: the medal drops in, the ticket grows in the middle
+  const open = await take(page, SPAN * 2);
+  const withIt = await draws(page);
+  await tapText(page, /^ЗАБРАТЬ$/);
+  await expect.poll(has(page, "ДНИ ПОДРЯД"), { timeout: 10_000 }).toBe(false);
+  await expect.poll(has(page, "5"), { timeout: 15_000, message: "the try has landed in its counter" }).toBe(true);
+  await settle(page);
+  return { open, over: withIt - (await draws(page)) };
+}
+
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -228,6 +258,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   },
   "prize-super": (page) => prize(page, "superPrize"),
   "prize-full": (page) => prize(page, "fullAccess"),
+  "streak-gift": streakGift,
 };
 
 // The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a

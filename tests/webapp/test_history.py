@@ -104,6 +104,7 @@ async def test_pages_cover_both_lists_once_and_only_the_callers(
     assert [i["at"] for i in items] == sorted((i["at"] for i in items), reverse=True)
 
 
+@pytest.mark.usefixtures("no_streak")
 async def test_a_real_play_and_a_sold_deck_are_in_the_history(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
