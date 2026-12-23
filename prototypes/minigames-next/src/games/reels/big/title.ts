@@ -1,11 +1,12 @@
 // A title of a big win: painted words, each thrown in from the player's side. A word strikes, rings, floats before a light of its own shape
-// with a gleam running over its letters, swells and trembles as the next step comes near, and breaks into pieces under it. The light and the pieces are meshes of the same picture: no mask, nothing made in a frame.
+// with a gleam running over its letters, swells and trembles as the next step comes near, and breaks into pieces under it. After the blow a wave runs
+// through its letters and its ornaments open. The word, its light and its pieces are meshes of the same picture: no mask, nothing made in a frame.
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { type BigWord, bigLook } from "../../../design/parts/reelsBig";
-import { bell, clamp01, lerp, smooth } from "../../../fx/curves";
+import { bell, clamp01, lerp, outBack, smooth, TAU } from "../../../fx/curves";
 import { part, spr } from "../parts";
 
-const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, HIT = bigLook.course.hit;
+const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, N = T.nudge, V = T.wave;
 
 /** a slanted window through which a brighter copy of the picture is seen */
 export class Sheen extends Mesh<MeshGeometry> {
@@ -32,6 +33,46 @@ export class Sheen extends Mesh<MeshGeometry> {
     }
     this.geometry.getBuffer("aPosition").update();
     this.geometry.getBuffer("aUV").update();
+  }
+  override destroy(): void {
+    const g = this.geometry;
+    super.destroy();
+    g.destroy(true);
+  }
+}
+
+/** the picture in upright strips: a wave can run through it */
+class Bend extends Mesh<MeshGeometry> {
+  private readonly pos: Float32Array;
+  private still = true;
+  constructor(t: Texture) {
+    const n = V.strips, { width: w, height: h } = t.orig, pos = new Float32Array((n + 1) * 4), uvs = new Float32Array(pos.length), idx = new Uint32Array(n * 6); // not-look: two points a line, two triangles a strip
+    for (let i = 0; i <= n; i++) {
+      const o = i * 4, u = i / n;
+      pos[o] = pos[o + 2] = (u - 0.5) * w;
+      pos[o + 1] = -h / 2;
+      pos[o + 3] = h / 2;
+      uvs[o] = uvs[o + 2] = u;
+      uvs[o + 3] = 1;
+      if (i < n) idx.set([2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3], i * 6); // not-look: as above
+    }
+    const geometry = new MeshGeometry({ positions: pos, uvs, indices: idx });
+    geometry.batchMode = "batch";
+    super({ geometry, texture: t, label: "bend" });
+    this.pos = geometry.getBuffer("aPosition").data as Float32Array;
+    this.eventMode = "none";
+  }
+  /** `t` s after the wave set off at `from` (-1 the left end, 0 the middle, 1 the right end), `k`: how high */
+  wave(t: number, from: number, k: number): void {
+    const run = t >= 0 && t < V.s + V.run * 2, n = V.strips, h = this.texture.orig.height / 2; // not-look: from one end the way is twice as long
+    if (!run && this.still) return;
+    this.still = !run;
+    for (let i = 0; i <= n; i++) {
+      const late = Math.abs((i / n) * 2 - 1 - from) * V.run, u = clamp01((t - late) / V.s), y = run ? -V.y * k * Math.sin(u * TAU) * (1 - u) : 0;
+      this.pos[i * 4 + 1] = y - h;
+      this.pos[i * 4 + 3] = y + h;
+    }
+    this.geometry.getBuffer("aPosition").update();
   }
   override destroy(): void {
     const g = this.geometry;
@@ -133,9 +174,11 @@ export class Word {
   /** what lies behind the plate, so that the sum is read: the light of its shape, the trail of its flight, its pieces */
   readonly under = new Container({ label: "bigTitleUnder" });
   private readonly shards: Shards;
-  readonly word: Sprite;
+  readonly word: Bend;
   private readonly halo: Sprite;
-  private readonly hot: Sprite;
+  /** the white of the blow: the same strips */
+  private readonly hot: Mesh<MeshGeometry>;
+  private readonly trims: Sprite[];
   private readonly ghosts: Sprite[];
   private readonly bands: Sheen[];
   /** how much farther from the plate it stands, units */
@@ -144,35 +187,60 @@ export class Word {
   private t = 0;
   private on = false;
   private broken = -1;
+  /** s since the wave set off, how high it is; since it was thrown aside, which way */
+  private waved = -1;
+  private high = 1;
+  private nudged = -1;
+  private aside = 1;
   constructor(readonly look: BigWord) {
     const name = look.art, t = part(name);
-    this.word = spr(name);
+    this.word = new Bend(t);
     this.halo = spr(look.halo);
-    this.hot = spr(name);
+    this.hot = new Mesh({ geometry: this.word.geometry, texture: t });
+    this.hot.tint = T.hotTint;
+    this.trims = look.trims.map((o) => {
+      const s = spr(o.art);
+      s.anchor.set(o.ax, o.ay);
+      return s;
+    });
     this.ghosts = Array.from({ length: T.ghosts.n }, () => spr(name));
     this.bands = [new Sheen(t, S.w), new Sheen(t, S.w * S.soft)];
     this.shards = new Shards(t, look.cut[0], look.cut[1]);
     this.hot.blendMode = "add";
     for (const b of this.bands) b.tint = S.tint;
     this.under.addChild(this.halo, ...this.ghosts, this.shards);
-    this.body.addChild(this.word);
+    this.body.addChild(...this.trims, this.word);
     this.shine.addChild(this.hot, ...this.bands);
     this.hide();
   }
   /** it will be thrown in `wait` s */
   throwIn(wait: number): void {
     this.t = -wait;
+    this.waved = this.nudged = -1;
+    this.word.wave(-1, 0, 0);
+    for (const s of this.trims) s.visible = false;
     this.on = true;
     this.broken = -1;
     this.body.visible = this.shine.visible = false;
     for (const s of this.under.children) s.visible = false;
     this.word.visible = true;
   }
+  /** a wave runs through its letters */
+  wave(k: number): void {
+    this.waved = 0;
+    this.high = k;
+  }
+  /** another blow throws it aside: `d` 1 up, -1 down; it leans away from the middle */
+  nudge(d: number): void {
+    this.nudged = 0;
+    this.aside = d;
+  }
   break(): void {
     if (!this.on || this.broken >= 0) return;
     if (this.t <= 0) return this.hide();
     this.broken = 0;
     this.word.visible = this.halo.visible = this.shine.visible = false;
+    this.t = Math.max(this.t, this.look.hit);
     for (const g of this.ghosts) g.visible = false;
     this.shards.position.copyFrom(this.word.position);
     this.shards.scale.copyFrom(this.word.scale);
@@ -186,9 +254,11 @@ export class Word {
   }
   /** its size `t` s after it was thrown, before the show's own */
   private size(t: number): number {
-    if (t < HIT) return lerp(T.from, 1, Math.pow(clamp01(t / HIT), T.pow));
-    const u = t - HIT;
-    return 1 - T.ring * this.look.k * Math.sin(u * T.ringHz) * Math.exp(-u * T.ringDamp);
+    const { hit, from } = this.look;
+    if (t < hit) return lerp(from, 1, Math.pow(clamp01(t / hit), T.pow));
+    const u = t - hit;
+    // one that was thrown is pressed by the blow, one that has grown goes past its size
+    return 1 + (from < 1 ? 1 : -1) * T.ring * this.look.k * Math.sin(u * T.ringHz) * Math.exp(-u * T.ringDamp);
   }
   /** `heat`: how near the next step is; `thump`: what is left of a beat; `out`: how far it has gone into the point where the sum stands, 0..1; `toY`: that point */
   step(dt: number, heat: number, thump: number, out: number, toY: number): void {
@@ -196,6 +266,7 @@ export class Word {
     if (this.broken >= 0) {
       this.broken += dt;
       this.shards.fly(this.broken);
+      this.dress(this.t, 0, clamp01(this.broken / T.fold));
       if (!this.shards.visible) this.hide();
       return;
     }
@@ -204,11 +275,22 @@ export class Word {
     if (t <= 0) return;
     this.body.visible = this.shine.visible = true;
     this.body.alpha = clamp01(t / T.inS);
-    const since = Math.max(0, t - HIT), still = smooth(0, 1, since), way = clamp01(t / HIT), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
+    const since = Math.max(0, t - look.hit), still = smooth(0, 1, since), way = clamp01(t / look.hit), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
     const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * (1 - out) * swell;
+    let hop = 0, tilt = 0;
+    if (this.nudged >= 0) {
+      this.nudged += dt;
+      const swing = Math.sin(this.nudged * N.hz) * Math.exp(-this.nudged * N.damp);
+      hop = -this.aside * N.y * swing;
+      tilt = Math.sign(look.x) * N.turn * swing;
+    }
+    if (this.waved >= 0) this.waved += dt;
+    word.wave(this.waved, look.wave, this.high);
+    // one that grows comes up out of the light
+    const rise = look.from < 1 ? (1 - way) * (bigLook.light.y - look.y) : 0;
     // the words of one title move apart as they swell: the space between them stays
-    word.position.set(lerp(look.x * swell, 0, Math.max(0, out)), lerp(look.y + this.lift + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
-    word.rotation = look.lean * (1 - way) + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * bigLook.gather.turn;
+    word.position.set(lerp(look.x * swell, 0, Math.max(0, out)), lerp(look.y + this.lift + hop + rise + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
+    word.rotation = look.lean * (1 - way) + tilt + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * bigLook.gather.turn;
     const { grow } = look, big = k * this.size(t);
     word.scale.set(big * grow[0], big * grow[1]);
     for (let i = 0; i < this.ghosts.length; i++) {
@@ -221,6 +303,7 @@ export class Word {
       g.scale.set(near * grow[0], near * grow[1]);
       g.alpha = T.ghosts.a / (i + 1);
     }
+    this.dress(t, thump, 0);
     this.glow(since, thump, out);
     const hot = since > 0 ? clamp01(1 - since / T.hotS) : 0;
     this.follow(this.hot, T.hot * hot * hot);
@@ -229,6 +312,20 @@ export class Word {
       const b = this.bands[i];
       this.follow(b, u > 0 && out <= 0 ? S.a * bell(u) : 0);
       if (b.visible) b.lay(smooth(0, 1, u));
+    }
+  }
+  /** its ornaments: they open after the blow, sway, and fold as the word breaks (`gone`: how far they have) */
+  private dress(t: number, thump: number, gone: number): void {
+    const { word, look, trims } = this, s = Math.sin(word.rotation), c = Math.cos(word.rotation);
+    for (let i = 0; i < trims.length; i++) {
+      const o = look.trims[i], p = trims[i], since = t - look.hit - o.at, u = clamp01(since / o.s);
+      p.visible = u > 0 && gone < 1;
+      if (!p.visible) continue;
+      const open = lerp(o.from, 1, outBack(u, o.over)), kx = word.scale.x * (1 - gone), ky = word.scale.y * (1 - gone), x = o.x * word.scale.x, y = o.y * word.scale.y;
+      p.position.set(word.x + x * c - y * s, word.y + x * s + y * c);
+      p.rotation = word.rotation + o.flip * (o.turn * (1 - open) + o.sway * Math.sin(since * T.floatHz) + (o.turn ? T.trimThump * thump : 0));
+      p.scale.set(o.flip * kx * open, o.turn ? ky * open : ky);
+      p.alpha = clamp01(since / T.inS);
     }
   }
   /** the light of its own shape behind it */
