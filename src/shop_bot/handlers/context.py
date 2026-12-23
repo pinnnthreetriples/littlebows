@@ -1,9 +1,11 @@
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
@@ -92,6 +94,15 @@ def make_ctx(event: Message | CallbackQuery, data: dict, arg: int = 0) -> Ctx:
         maker=data.get("sessionmaker"),
         stars=data.get("stars") or StarsBot(),
     )
+
+
+async def finish_input(ctx: Ctx) -> None:
+    await ctx.state.set_state(None)
+    copy_id = await ctx.get("copy_message_id")
+    await ctx.put(admin_input=None, copy_message_id=None)
+    if copy_id:
+        with suppress(TelegramAPIError):
+            await ctx.bot.delete_message(ctx.user_id, copy_id)
 
 
 async def bring_back(event: Message | CallbackQuery, ctx: Ctx, key: str, screen: Rendered) -> None:

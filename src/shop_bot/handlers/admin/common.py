@@ -1,13 +1,12 @@
 import logging
 from collections.abc import Awaitable, Callable
-from contextlib import suppress
 from typing import Any
 
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from shop_bot.handlers.context import Ctx, make_ctx
+from shop_bot.handlers.context import Ctx, finish_input, make_ctx
 from shop_bot.handlers.ui import reply_hint, send, show
 from shop_bot.keyboards.builder import admin_colored, cb
 from shop_bot.keyboards.callbacks import AdmCb
@@ -159,15 +158,6 @@ async def handle_input(message: Message, **data: Any) -> None:
 async def _hint(message: Message, ctx: Ctx, text: str) -> None:
     await ctx.uow.commit()  # before Telegram is asked, as in `show`
     await reply_hint(message, text)
-
-
-async def finish_input(ctx: Ctx) -> None:
-    await ctx.state.set_state(None)
-    copy_id = await ctx.get("copy_message_id")
-    await ctx.put(admin_input=None, copy_message_id=None)
-    if copy_id:
-        with suppress(TelegramAPIError):
-            await ctx.bot.delete_message(ctx.user_id, copy_id)
 
 
 async def reply_panel(message: Message, ctx: Ctx, screen: Rendered) -> None:

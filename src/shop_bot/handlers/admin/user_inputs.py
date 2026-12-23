@@ -4,10 +4,10 @@ from typing import Any
 
 from aiogram.types import Message
 
-from shop_bot.handlers.admin.common import finish_input, on_input
+from shop_bot.handlers.admin.common import on_input
 from shop_bot.handlers.admin.game_ask import parse_videos
 from shop_bot.handlers.admin.users import card_panel, get_user
-from shop_bot.handlers.context import Ctx
+from shop_bot.handlers.context import Ctx, finish_input
 from shop_bot.handlers.ui import show
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.deliver import send_prize
