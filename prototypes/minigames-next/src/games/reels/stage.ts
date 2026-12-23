@@ -229,6 +229,10 @@ export class Stage {
   }
   /** s since the first drum was let go */
   private landing = Infinity;
+  /** every drum hangs in its place */
+  get landed(): boolean {
+    return this.landing === Infinity;
+  }
   /** The drums over their places, each on its way into its own. Only their place moves: a spin may start meanwhile. */
   private hang(): void {
     const D = R.entry.drums;

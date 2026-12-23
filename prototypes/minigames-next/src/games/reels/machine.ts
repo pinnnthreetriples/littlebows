@@ -31,6 +31,8 @@ export interface MachineHost {
   play: () => Promise<ReelsPlay>;
   failed: (e: unknown) => void;
   paid: (stars: number) => void;
+  /** a video, a discount or the gears he left before he saw them: what waits for him, and what is to wait */
+  waits: () => ReelsPlay | null; keep: (show: ReelsPlay | null) => void;
   /** how many gears were caught: the next spin's chance */
   caught: (n: number) => void;
   fate: (f: Fate) => void;
@@ -68,6 +70,8 @@ export class Machine {
   private stands = false;
   /** won in this spin and not in the wallet yet */
   private owed = 0;
+  /** what this spin brought besides stars, until it is before the player's eyes */
+  private due: ReelsPlay | null = null;
   /** the scene has gone: what comes from the server later is nobody's */
   private dead = false;
   /** the won stars are in the air: the wallet waits for them */
@@ -211,6 +215,7 @@ export class Machine {
     if (!this.busy) this.begin();
   }
   private begin(): void {
+    if (this.owes()) return;
     this.left = this.total = this.chosen();
     void this.spin();
   }
@@ -289,15 +294,47 @@ export class Machine {
     while (!this.h.free()) await this.acts.wait(F.rest);
   }
 
+  // ---- what he left before he saw it ----
+  /** It comes before any other spin, and for no ticket. It says whether there was something. */
+  private owes(): boolean {
+    const show = this.h.waits();
+    if (!show || this.busy) return false;
+    this.h.keep(null);
+    // the reels stand on it, unless he was back before the answer came: then they run to it
+    if (this.stage.reels.every((r, c) => show.grid.every((g, row) => r.row(row).id === g[c]))) void this.resume(show);
+    else {
+      this.left = this.total = 1;
+      void this.spin(show);
+    }
+    return true;
+  }
+  private async resume(show: ReelsPlay): Promise<void> {
+    this.busy = true;
+    this.shown = this.due = show;
+    this.clear();
+    this.mark();
+    const late = this.h.scenery();
+    if (late) await Promise.race([late, this.acts.wait(F.patience)]);
+    while (!this.stage.landed) await this.acts.wait(F.rest);
+    await this.give(show);
+  }
+  /** he goes before he has seen what the spin brought; its stars are paid, the rest waits for him */
+  private leave(show: ReelsPlay): void {
+    if (!show.video && !show.sale && !show.catch) return;
+    kept.grid = show.grid;
+    this.h.keep(show.stars ? { ...show, stars: 0, lines: [] } : show);
+  }
+
   // ---- one spin ----
-  private async spin(): Promise<void> {
+  /** `ready`: what it brings is known already, and paid for */
+  private async spin(ready: ReelsPlay | null = null): Promise<void> {
     if (this.busy) return;
-    if (this.tries < 1) return this.broke();
+    if (this.tries < 1 && !ready) return this.broke();
     this.busy = true;
     this.ended = this.stands = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
     // the reels start under the finger; what they will stand on comes while they run
-    const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised, { chance } = kept;
+    const asked = ready ?? this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised, { chance } = kept;
     this.pace = B.spin;
     this.clear();
     this.promised = false;
@@ -322,8 +359,11 @@ export class Machine {
     } catch (e) {
       wrong = e;
     }
-    // gone before it was known what came: the stars are the player's all the same
-    if (this.dead) return void (show?.stars && this.h.paid(show.stars));
+    // gone before it was known what came: it is the player's all the same
+    if (this.dead) {
+      if (show?.stars) this.h.paid(show.stars);
+      return void (show && this.leave(show));
+    }
     reels.forEach((r, i) => r.aim(show ? show.grid.map((g) => g[i]) : was[i]));
     this.shown = show;
     this.asking = Infinity;
@@ -332,6 +372,7 @@ export class Machine {
       this.visit.spin(show, !next, quick, next || this.auto);
       this.waits = show.lines.filter((l) => l.n >= R.cols.length - 1);
       this.owed = show.stars;
+      this.due = show;
       // the row may have been ended before the answer came
       this.left = Math.max(0, this.left - 1);
       // one by one without an end: there is nothing to count
@@ -356,6 +397,10 @@ export class Machine {
     this.visit.tapped(wind.taps);
     this.mark();
     if (charged && !show.stars) counter.set(0);
+    await this.give(show);
+  }
+  /** what it gave is shown, one thing after another, and the next spin comes */
+  private async give(show: ReelsPlay): Promise<void> {
     if (show.video || show.sale || show.stars >= F.big) await this.clearView();
     if (show.lines.length) await this.celebrate(show);
     if (show.video) await this.video(show.lines[0]);
@@ -364,7 +409,7 @@ export class Machine {
       await this.savour();
       await this.gears();
     }
-    else if (!show.lines.length && !quick) this.breath();
+    else if (!show.lines.length && !this.stage.wind.brisk) this.breath();
     this.busy = this.stands = false;
     this.next();
   }
@@ -513,6 +558,7 @@ export class Machine {
       // the tags become one with the sum on it; the sign will say it: the counter folds
       counter.say([]);
       this.h.arrow(false);
+      this.due = null;
       stage.sale.born(show.sale, win);
       win.hand();
       return stage.sale.shown();
@@ -695,6 +741,7 @@ export class Machine {
     desk.sleep(true);
     // one slip on the arrow would lose it
     this.h.arrow(false);
+    this.due = null;
     this.settle();
     const beside = [reels[MIDDLE - 1], reels[MIDDLE + 1]].map((r) => r.row(line.path[MIDDLE])), around = reels.flatMap((r) => r.cells);
     this.pace = B.win;
@@ -725,6 +772,7 @@ export class Machine {
   quit(): void {
     this.dead = true;
     if (this.owed) this.h.paid((kept.stars = this.owed));
+    if (this.due) this.leave(this.due);
     this.visit.end();
   }
   /** «Лови шестерёнки»: what was caught stands in the counter until the next spin's reels stop */
@@ -736,6 +784,7 @@ export class Machine {
     this.clear();
     desk.interactiveChildren = false;
     this.h.arrow(false);
+    this.due = null;
     this.visit.offered();
     const n = await gears.open();
     this.visit.played(n);
@@ -783,6 +832,7 @@ export class Machine {
     s.sale.step(dt);
     s.sparks.step(ms);
     s.coins.step(ms);
+    if (!this.busy && !this.left && this.h.waits() && this.h.free()) this.owes(); // frame-ok: once, when he is back
     const calm = this.quiet && this.dark === 0;
     s.drums.rest(dt, calm);
     s.life.step(dt, calm);
