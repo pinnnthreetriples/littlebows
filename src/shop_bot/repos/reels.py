@@ -3,13 +3,15 @@ of the games that share the common pool."""
 
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, case, func, select
+from sqlalchemy import ColumnElement, and_, case, func, or_, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.reels import KIND, ReelConfig, ReelPrize, ReelRefusal, ReelSpin
+from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import User
+from shop_bot.repos.sale import DONE
 
 
 def pool_plays() -> ColumnElement[bool]:
@@ -26,6 +28,22 @@ class ReelRepo:
 
     async def spin(self, play_id: int) -> ReelSpin | None:
         return await self.session.get(ReelSpin, play_id)
+
+    async def waiting(
+        self, user_id: int, held_since: datetime, offered_since: datetime
+    ) -> list[GamePlay]:
+        """The user's spins whose prize still waits for him, the oldest first: videos held after
+        `held_since` with no choice made, a discount's chests offered after `offered_since`."""
+        held = and_(GamePlay.deck_sold.is_(None), GamePlay.held_at > held_since)
+        offered = and_(SaleChest.state != DONE, SaleChest.created_at > offered_since)
+        stmt = (
+            select(GamePlay)
+            .join(ReelSpin, ReelSpin.play_id == GamePlay.id)
+            .outerjoin(SaleChest, SaleChest.play_id == GamePlay.id)
+            .where(ReelSpin.user_id == user_id, or_(held, offered))
+            .order_by(GamePlay.id)
+        )
+        return list(await self.session.scalars(stmt))
 
     async def config(self, digest: str) -> ReelConfig | None:
         return await self.session.scalar(select(ReelConfig).where(ReelConfig.digest == digest))

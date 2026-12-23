@@ -62,6 +62,7 @@ async def test_the_page_lists_what_can_be_won(
     assert body == {
         "prizes": [{"kind": "stars", "amount": 7, "symbol": "horse", "length": 3, "rows": 1}],
         "choice_seconds": 6,
+        "waits": [],
     }
 
 
