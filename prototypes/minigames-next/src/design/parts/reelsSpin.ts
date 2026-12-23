@@ -45,7 +45,7 @@ export const spinLook = {
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.55, s: 0.3, a: 0.9, turn: 0.4 },
     streaks: { n: 10, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.2, lifeMax: 0.42, fade: 6, g: 2600, drag: 2.2, align: true, spread: 0.75, side: 0.3 },
     dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.7, tint: 0xd8a45c },
-    jolt: { y: 15, s: 0.05 }, lamps: { a: 0.95, s: 0.5 },
+    jolt: { y: 15, s: 0.05 }, lamps: { a: 1, s: 0.55 },
   },
   /** symbols that may make a line: gold behind them, rays that turn, a leap */
   hope: {
@@ -69,7 +69,7 @@ export const spinLook = {
     /** the eye comes nearer: the point that stays, how much, by the end; a tick of the reel; the push at a win; how it goes back */
     camera: { x: 1170, k: 0.075, tick: 0.004, win: 0.035, rate: 5, back: 11 },
     sparks: { every: 0.045, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },
-    lamps: { hz: 7, faster: 13, waves: 3, a: 0.95 }, pulse: 0.075, beat: { from: 2.2, to: 5.5 }, tail: 1.6,
+    lamps: { hz: 7, faster: 13, waves: 3, a: 1 }, pulse: 0.075, beat: { from: 2.2, to: 5.5 }, tail: 1.6,
     /** the blow that ends it well: a burst, two rings, light over the field, sparks, coins */
     win: { flash: 0.32, flashS: 0.32, burst: [0.7, 4.2], burstS: 0.62, turn: 0.7, ring: [0.3, 4.4], ringS: 0.62, lag: 0.1, jolt: 20, streaks: 30, coins: 22,
       hoop: { r: 220, stops: [[0, "rgba(255,150,30,0)"], [0.55, "rgba(255,130,20,.05)"], [0.8, "rgba(255,160,40,.4)"], [0.9, "rgba(255,240,190,.95)"], [0.94, "rgba(255,190,80,.5)"], [1, "rgba(255,120,20,0)"]] as Stops },

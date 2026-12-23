@@ -308,6 +308,7 @@ export class Stage {
   step(dt: number): void {
     this.tense.step(dt);
     this.spin.step(dt, this.tense.beat);
+    this.wind.glass();
     this.field.y = this.spin.sag;
     if (!this.spot || this.tense.on) return;
     this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);

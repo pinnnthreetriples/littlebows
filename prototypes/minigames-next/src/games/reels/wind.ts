@@ -365,6 +365,11 @@ export class Wind {
       }
     }
   }
+  /** a lamp that something else has lit (a blow, the wait) shines through its dark glass */
+  glass(): void {
+    const B = this.h.bulbs;
+    for (let i = 0; i < B.length; i++) this.covers[i].alpha = Math.min(this.covers[i].alpha, Math.max(0, 1 - B[i].alpha));
+  }
   /** a reel has struck its place */
   struck(): void {
     if (++this.hits === this.h.reels.length - 1 && this.tense) this.h.tense();
