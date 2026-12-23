@@ -78,6 +78,29 @@ export class Price extends Container {
     this.now.visible = false;
     this.t = 0;
   }
+  /** where the new price's middle stands */
+  get middle(): number {
+    return this.now.x;
+  }
+  /** how far to each side of it it reaches now */
+  get reach(): number {
+    return (this.now.bare * this.now.scale.x * this.scale.x) / 2;
+  }
+  /** Other chests are taken: both prices stand in their places at once, the new one with a small leap. What it costs is read all the time. */
+  renew(tl: gsap.core.Timeline): void {
+    const all = this.wide, { old, now, cut, glow } = this, S = Q.short;
+    old.star.alpha = 0;
+    cut.width = old.bare * Q.cutK;
+    old.position.set((old.wide * Q.keepK - all) / 2, Q.keepY);
+    old.scale.set(Q.keepK);
+    old.alpha = P.keepA;
+    now.x = glow.x = (all - now.wide * Q.nowK) / 2;
+    now.alpha = 1;
+    now.visible = true;
+    glow.scale.set(G.k, G.ky);
+    glow.alpha = G.a / 3; // not-look: as `strike` leaves it
+    tl.fromTo(now.scale, { x: Q.nowK * S.k, y: Q.nowK * S.k }, { ...BIG, duration: S.s, ease: ease.out });
+  }
   /** The full price is cut through and falls aside, small; the new one is struck in beside it. `blow`: 0 as it is cut, 1 as the new one strikes, with its place. */
   strike(tl: gsap.core.Timeline, at: number, blow: (n: 0 | 1, x: number) => void): void {
     const all = this.wide, { old, now, cut, glow } = this, x = (all - now.wide * Q.nowK) / 2, slam = at + Q.nowAt + Q.slamS, great = Math.min(Q.great, Q.room / now.wide / this.scale.x);

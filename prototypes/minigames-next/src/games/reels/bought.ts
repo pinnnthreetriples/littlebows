@@ -152,7 +152,7 @@ export class Bought extends Container {
     acts.fromTo(this.prize.scale, { x: k * P.from, y: k * P.from }, { x: k, y: k, duration: P.inS, ease: ease.spring, overwrite: true });
     if (n > 1) this.slam();
     Y.wells.at.forEach((s) => acts.call(s, () => this.wells()));
-    acts.fromTo(this.paid, { alpha: 0 }, { alpha: 1, duration: B.paid.inS, delay: B.paid.at, overwrite: true });
+    acts.fromTo(this.paid, { alpha: 0 }, { alpha: B.paid.a, duration: B.paid.inS, delay: B.paid.at, overwrite: true });
     await acts.wait(B.ready);
   }
   /** the buttons come: on a short field what was paid gives them its place */
@@ -219,6 +219,7 @@ export class Bought extends Container {
     this.drop -= dt;
     if (this.since > R.s || this.drop > 0) return;
     this.drop = R.every;
-    this.coin(Math.random() * reelsLook.stage.w, -R.coins.sizeMax, (Math.random() - 0.5) * R.coins.v, R.coins.v, true);
+    const a = Math.random(), x = this.since < R.clearAt ? a : a < 0.5 ? a * 2 * R.side : 1 - (a * 2 - 1) * R.side; // not-look: half of them on each side
+    this.coin(x * reelsLook.stage.w, -R.coins.sizeMax, (Math.random() - 0.5) * R.coins.v, R.coins.v, true);
   }
 }

@@ -21,6 +21,9 @@ export const prizeLook = /* @__PURE__ */ skinned({
     settleS: 0.2, throwS: 0.5,
   },
 
+  /** a tap anywhere on the way in: it runs so much quicker, comes to that softly, a s */
+  hurry: { k: 2.3, ease: 14 },
+
   /** three become one */
   unite: {
     /** where: a share of the height between the arch and the foot */
@@ -99,10 +102,11 @@ export const prizeLook = /* @__PURE__ */ skinned({
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.4, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
       shut: { s: 0.4, lag: 0.02, a: 0 },
     },
+    /** how much of the dark beside the stage lies over the fan's ends; the soft dark on the stage's sides there */ wing: 620, edge: { w: 190, h: 1.7, a: 0.95 },
     /** a chest that falls, a kick from inside, a purchase: how hard the blades feel it, aside and outwards; how wide */
     blow: { turn: 0.55, long: -1.1, wide: 0.45 }, joy: { turn: 0.8, long: 1.7, wide: 2 },
     /** what stands behind a purchase goes darker */ dusk: 0xcabfb0, duskS: 0.4,
-    drape: { spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
+    drape: { /** its outer edge hangs out of sight, units */ out: 10, spring: [34, 3.2], most: 0.09, wind: 0.5, blow: 0.12, breath: 0.006, hz: 0.9 },
   },
   /** At rest: a chest breathes; one after another something in them knocks on the lid (`thumps`: when, how hard), light leaks out under it; the gold glitters */
   chest: {
@@ -114,10 +118,10 @@ export const prizeLook = /* @__PURE__ */ skinned({
   /** the discount burns: embers fly up from the words of the sign and from the price */
   scorch: { /** what was written goes brown as it burns, then it is gone: s from the first spark, how long */ char: 0xa8622e, goneAt: 0.2, goneS: 0.26, n: 30, signW: 620, priceW: 460, up: 340, more: 520, vx: 130, g: -260, size: 60, sizeMax: 170, life: 0.8, fade: 2.6, tint: 0xffb878, sway: 26 },
   /** the price: the old one is cut through with a blow, falls aside; the new one is struck in gold */
-  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.12, slamS: 0.13, from: 1.95, great: 1.45, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
+  price: { cutS: 0.09, cutK: 1.18, cutW: 30, jolt: 0.13, joltS: 0.4, asideAt: 0.34, nowAt: 0.46, /** the old one is gone before it strikes, s */ clearS: 0.12, slamS: 0.13, from: 1.5, great: 1.2, /** other chests are taken: the sum changes at once and leaps so far, s, sparks */ short: { k: 1.16, s: 0.24, sparks: 4 }, /** great as it is, it stays between the window's stones, units */ room: 800, wide: 1.12, flat: 0.82, greatS: 0.36, nowS: 0.3, nowK: 0.86, oldK: 0.86, keepK: 0.63, keepGap: 58, keepY: 4, streaks: 12, cutStreaks: 9,
     /** the new one's digits, its star, the old one's colour */
     digits: { most: 5, between: 27, star: 1.5, gap: 22 }, dull: 0xd8c4a4,
-    glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 }, hoop: { k: 3.4 } },
+    glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
   /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go, stops short with a knock, and what is missing is
    *  struck over it. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
    *  the tube, a s); the star at its head, the dull one that waits at the end; when a top-up has come: the wait for the sheet to go, the run, the stand */
@@ -126,9 +130,11 @@ export const prizeLook = /* @__PURE__ */ skinned({
     knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.56, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.5, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
+  /** «Закрыть?»: all but the question and its buttons goes so much darker */
+  asks: { dark: 0.5, s: 0.22 },
   /** the button and the plate breathe, a light runs over them */
-  button: { breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
-  plate: { line: { k: 1, room: 868, word: 0.68, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
+  button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
+  plate: { line: { k: 1, room: 780, word: 0.68, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
   /** a purchase: a column of light and a fountain of coins out of each chest; the blow where the videos meet; coins go on falling */
@@ -142,6 +148,6 @@ export const prizeLook = /* @__PURE__ */ skinned({
     rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 2.7, k2: 3.5, a: 0.26, a2: 0.32, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
     /** «×3» strikes on it; then coins are thrown up from both ends of the podium, twice */
     slam: { streaks: 18, press: 30 }, wells: { at: [0.42, 0.8], x: 430, y: 470, coins: 12, streaks: 6 },
-    rain: { every: 0.12, s: 3.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
+    rain: { every: 0.12, s: 3.2, /** then only at the sides (a share of the width), so that what is read stays free */ clearAt: 1.1, side: 0.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
   },
 } as const, home.prize);

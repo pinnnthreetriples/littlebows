@@ -72,7 +72,7 @@ export class Lack extends Container {
     this.addChild(this.tube, this.line);
     this.visible = false;
   }
-  /** Runs as far as `had` of `need` goes, then says how many are missing; resolves as it is read. */
+  /** Runs as far as `had` of `need` goes, then says how many are missing; resolves as it is said. */
   async show(had: number, need: number): Promise<void> {
     const { acts } = this.h, T = L.tube, W = L.line;
     this.visible = true;
@@ -93,7 +93,7 @@ export class Lack extends Container {
     this.line.set(need - had);
     const k = this.line.scale.x;
     acts.fromTo(this.line, { alpha: 0 }, { alpha: 1, duration: W.s / 3, overwrite: true });
-    await acts.end(acts.fromTo(this.line.scale, { x: k * W.from, y: k * W.from }, { x: k, y: k, duration: W.s, ease: ease.pop, overwrite: true }));
+    acts.fromTo(this.line.scale, { x: k * W.from, y: k * W.from }, { x: k, y: k, duration: W.s, ease: ease.pop, overwrite: true });
   }
   /** Stars have come: `had` of `need` now. True: they are enough, the tube is full. */
   async more(had: number, need: number): Promise<boolean> {
