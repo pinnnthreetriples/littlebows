@@ -334,8 +334,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   // a win on the lines: the frame of a winning place, the horse without its pole, the merry mask and what lies under it, a petal
-  rl_w_frame: a("rl_w_frame.png", "reels", 158), rl_w_horse: a("rl_w_horse.png", "reels", 143), rl_w_pole: a("rl_w_pole.png", "reels", 143),
+  rl_w_frame: a("rl_w_frame.png", "reels", 150), rl_w_horse: a("rl_w_horse.png", "reels", 143), rl_w_pole: a("rl_w_pole.png", "reels", 143),
   rl_w_masks: a("rl_w_masks.png", "reels", 123), rl_w_merry: a("rl_w_merry.png", "reels", 80), rl_w_petal: a("rl_w_petal.png", "reels", 22),
+  rl_tn_top: a("rl_tn_top.png", "reels", 118), rl_tn_low: a("rl_tn_low.png", "reels", 118), rl_tn_side: a("rl_tn_side.png", "reels", 122), // the frame of a wait: its top, its foot, a piece of its sides
   rl_big_g: a("rl_big_g.png", "reels", 74), rl_big_c: a("rl_big_c.png", "reels", 74), // the gears to catch
   // the big win (games/reels/big/): three titles, ten numbers, the plate, the crown; a coin turned in eight steps from its face to its edge, two very near ones out of focus; rays, a shock
   rl_bw_t0: a("rl_bw_t0.png", "reels", 318, GRAND), rl_bw_t1: a("rl_bw_t1.png", "reels", 318, GRAND), rl_bw_t2: a("rl_bw_t2.png", "reels", 318, GRAND),

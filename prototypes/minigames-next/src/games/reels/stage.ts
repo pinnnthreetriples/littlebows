@@ -113,7 +113,7 @@ export class Stage {
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k) });
+    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), pass: (cell) => this.spin.pass(cell) });
 
     const top = spr("rl_top");
     top.anchor.set(0);
@@ -202,7 +202,7 @@ export class Stage {
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
     this.tense.step(dt);
-    this.spin.step(dt, this.tense.beat);
+    this.spin.step(dt, this.tense.beat, this.tense.on);
     this.wind.glass();
     this.field.y = this.spin.sag;
     if (!this.spot || this.tense.on) return;

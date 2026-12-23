@@ -161,6 +161,8 @@ export class Reel {
   private pos = 0;
   /** cells a second now */
   private vel = 0;
+  /** how smeared it is seen now: the blow stops it at once, the smear settles after it */
+  private haze = 0;
   private phase: Phase = "still";
   private t = 0;
   private wait = 0;
@@ -209,7 +211,7 @@ export class Reel {
   /** The strip runs down as `pos` grows; the tape's cell `pos` stands in the bottom row. Once it has struck its cells keep their symbols. */
   private draw(): void {
     const base = this.phase === "ring" ? this.end : Math.floor(this.pos), f = this.pos - base, S = M.smear;
-    const m = smooth(S.from, S.to, this.vel), long = 1 + S.stretch * clamp01((this.vel - S.from) / (S.reach - S.from));
+    const m = this.haze, long = this.phase === "ring" ? 1 + (S.stretch * m) / 2 : 1 + S.stretch * clamp01((this.vel - S.from) / (S.reach - S.from));
     this.drum.draw(f, this.top, this.cell, m);
     for (let i = 0; i < CELLS; i++) {
       const c = this.cells[i];
@@ -275,6 +277,7 @@ export class Reel {
         this.ring();
     }
     this.vel = this.phase === "pull" || this.phase === "ring" ? 0 : dt > 0 ? (this.pos - was) / dt : 0;
+    this.haze = Math.max(smooth(M.smear.from, M.smear.to, this.vel), this.haze - dt / M.smear.outS);
     this.draw();
   }
   /** the blow, `late` s ago */

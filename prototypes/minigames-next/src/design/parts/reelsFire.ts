@@ -37,10 +37,10 @@ void main() {
   float f = clamp(1.0 - a / max(len, 1.0), 0.0, 1.0);
   f = f * f * (0.55 + 0.9 * n) * (1.0 - bar) * smoothstep(uBox.z, uBox.z * 0.7, d);
   // the thread along the edge and the bolt that jumps about it
-  float thread = exp(-a * a / (8.0 + 40.0 * stream)) * (0.35 + 0.9 * stream) * mix(1.0, 0.6, on) * (1.0 - bar * 0.7);
+  float thread = exp(-a * a / (8.0 + 40.0 * stream)) * (0.35 + 0.9 * stream) * mix(1.0, 0.07, on) * (1.0 - bar * 0.8);
   float jag = 14.0 + (noise(vec2(vAt.y * 0.02 + side, uFlow.z)) - 0.5) * 80.0 + (noise(vec2(vAt.y * 0.075, uFlow.z + side)) - 0.5) * 34.0;
   float bolt = exp(-abs(d - jag) * 0.45) * step(0.5, hash(vec2(floor(uFlow.z), side)));
-  float halo = exp(-a / (uBox.w * mix(1.1, 0.5, on))) * mix(0.42, 0.3, on) * (1.0 - bar * 0.55) * smoothstep(1.0, 0.45, abs(d) / mix(uBox.z, uBar.z + uBox.z * 0.55, on));
+  float halo = exp(-a / (uBox.w * mix(1.1, 0.5, on))) * mix(0.42, 0.3, on) * (1.0 - bar * 0.88) * smoothstep(1.0, 0.45, abs(d) / mix(uBox.z, uBar.z + uBox.z * 0.55, on));
   // the frame's own lamps: a wave runs up them
   float at = (vAt.y + uBar.x) / uBar.y, lamp = floor(at);
   vec2 r = vec2(d + uBar.z * 0.5, (fract(at) - 0.5) * uBar.y);

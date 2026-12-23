@@ -55,14 +55,15 @@ export class Flock extends Container {
     this.first?.();
     this.first = first;
     for (let i = 0, n = Math.round(lerp(H.least, H.n, k)); i < n; i++) {
-      const o = this.take("home", -i * H.lag, i, false);
+      const o = this.take("home", -H.wait - i * H.lag, i, false);
       if (!o) break;
-      o.x0 = x + (Math.random() - 0.5) * 2 * H.spread;
+      const down = toY > y;
+      o.x0 = x + (Math.random() - 0.5) * 2 * H.spread - (down ? H.aside : 0);
       o.y0 = y;
       o.x1 = toX;
       o.y1 = toY;
-      o.mx = lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
-      o.my = lerp(y, toY, 0.5) - H.bow / 2;
+      o.mx = down ? H.edge + H.vary * Math.random() : lerp(o.x0, toX, 0.5) + (i % 2 ? 1 : -0.5) * H.bow * Math.random();
+      o.my = down ? y - H.over * Math.random() : lerp(y, toY, 0.5) - H.bow / 2;
     }
   }
   /** `n` of them leave the winners over `s` seconds; `from`: where the next one is; `came`: one has fallen into the counter */

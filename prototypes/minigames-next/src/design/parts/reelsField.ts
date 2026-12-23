@@ -17,6 +17,10 @@ export interface FieldTheme {
   readonly cloth: ArtName; readonly paper: ArtName; readonly row: ArtName;
   /** round a win: the drums' colour, a symbol's that has not won */
   readonly dusk: number; readonly dim: number;
+  /** the bars and the crests stand back a little, so that the symbols are the brightest things on the field */
+  readonly bar: number; readonly crest: number;
+  /** the shadow a drum at speed runs in, from side to side */
+  readonly run: Stops;
   /** the light on the round of the drums (over the cloth, under the symbols), from the arch down; the shadow of the arch and of the console over everything */
   readonly round: Stops; readonly shade: Stops;
   /** what a symbol throws on the cloth */
@@ -27,17 +31,19 @@ export interface FieldTheme {
 
 /** The new drums: dark violet velvet. */
 const velvet: FieldTheme = {
-  cloth: "rl_dr_v", paper: "rl_paper_v", row: "rl_row_v", dusk: 0x7a62a6, dim: 0x5d4a86,
+  cloth: "rl_dr_v", paper: "rl_paper_v", row: "rl_row_v", dusk: 0x6f5aa0, dim: 0x5d4a86, bar: 0xc4aec0, crest: 0xc0a4b4,
+  run: [[0, "rgba(24,4,48,.96)"], [0.2, "rgba(50,12,92,.9)"], [0.5, "rgba(84,28,140,.8)"], [0.8, "rgba(50,12,92,.9)"], [1, "rgba(24,4,48,.96)"]],
   round: [[0, "rgba(7,0,20,.95)"], [0.09, "rgba(9,1,26,.72)"], [0.18, "rgba(14,2,38,.34)"], [0.3, "rgba(20,4,50,.05)"], [0.37, "rgba(214,96,255,.08)"], [0.46, "rgba(226,120,255,.17)"], [0.55, "rgba(214,96,255,.08)"], [0.64, "rgba(20,4,50,.05)"], [0.8, "rgba(14,2,38,.32)"], [0.92, "rgba(9,1,26,.7)"], [1, "rgba(7,0,20,.94)"]],
-  shade: [[0, "rgba(8,0,18,.86)"], [0.05, "rgba(10,0,24,.5)"], [0.12, "rgba(14,2,32,.14)"], [0.2, "rgba(14,2,32,0)"], [0.84, "rgba(14,2,32,0)"], [0.92, "rgba(12,1,26,.26)"], [1, "rgba(8,0,16,.8)"]],
+  shade: [[0, "rgba(8,0,18,.8)"], [0.03, "rgba(10,0,24,.42)"], [0.08, "rgba(14,2,32,.12)"], [0.2, "rgba(14,2,32,0)"], [0.84, "rgba(14,2,32,0)"], [0.92, "rgba(12,1,26,.26)"], [1, "rgba(8,0,16,.8)"]],
   cast: { tint: 0x05000f, a: 0.62, dx: 7, dy: 17 },
   haze: { tints: [0xe89cff, 0xffd9a0, 0xe89cff], a: 0.17 }, mote: { tint: 0xffdc9a, a: 0.85 },
 };
 /** The cream silk made dear. */
 const ivory: FieldTheme = {
-  cloth: "rl_dr_i", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x45286e, dim: 0x5d4a86,
+  cloth: "rl_dr_i", paper: "rl_paper_i", row: "rl_row_i", dusk: 0x31156c, dim: 0x4e3a86, bar: 0xe0ccbc, crest: 0xe2cabc,
+  run: [[0, "rgba(48,6,22,.95)"], [0.2, "rgba(98,18,38,.88)"], [0.5, "rgba(158,54,56,.66)"], [0.8, "rgba(98,18,38,.88)"], [1, "rgba(48,6,22,.95)"]],
   round: [[0, "rgba(40,6,14,.95)"], [0.09, "rgba(104,40,6,.66)"], [0.18, "rgba(156,82,8,.28)"], [0.3, "rgba(170,96,20,.08)"], [0.37, "rgba(255,246,216,.14)"], [0.46, "rgba(255,252,236,.34)"], [0.55, "rgba(255,246,216,.14)"], [0.64, "rgba(170,96,20,.07)"], [0.8, "rgba(156,82,8,.28)"], [0.92, "rgba(104,40,6,.66)"], [1, "rgba(40,6,14,.93)"]],
-  shade: [[0, "rgba(30,2,14,.8)"], [0.05, "rgba(44,8,12,.42)"], [0.12, "rgba(70,24,8,.12)"], [0.2, "rgba(70,24,8,0)"], [0.84, "rgba(70,24,8,0)"], [0.92, "rgba(50,10,10,.22)"], [1, "rgba(28,2,10,.74)"]],
+  shade: [[0, "rgba(30,2,14,.78)"], [0.03, "rgba(44,8,12,.38)"], [0.08, "rgba(70,24,8,.1)"], [0.2, "rgba(70,24,8,0)"], [0.84, "rgba(70,24,8,0)"], [0.92, "rgba(50,10,10,.22)"], [1, "rgba(28,2,10,.74)"]],
   cast: { tint: 0x3a1206, a: 0.46, dx: 8, dy: 18 },
   haze: { tints: [0xffd9a0, 0xffe9c4, 0xffd9a0], a: 0.13 }, mote: { tint: 0xffe2a0, a: 0.6 },
 };
@@ -55,7 +61,7 @@ export const fieldLook = {
   hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.3, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,206,70", a: 0.5, low: "50,14,2", lowA: 0.36 },
   roundH: 256, shadeUp: 10, shadeDown: 185,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
-  fit: { bird: [286, 0.8], seven: [256, 0.75], fan: [286, 0.76], gram: [276, 0.83], horse: [278, 0.89], key: [266, 0.8], rose: [252, 0.94], masks: [290, 0.78] },
+  fit: { bird: [276, 0.78], seven: [256, 0.75], fan: [274, 0.74], gram: [268, 0.81], horse: [266, 0.86], key: [262, 0.79], rose: [250, 0.92], masks: [272, 0.75] },
 } as const;
 
 /** a place on a symbol's picture, shares of its size from the middle: where a gem or a rim of gold catches the light */

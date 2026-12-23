@@ -4,7 +4,7 @@ import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
-import { flash, lerp, mixTint, outQuad, smooth } from "../../fx/curves";
+import { bell, clamp01, flash, lerp, mixTint, outQuad, smooth } from "../../fx/curves";
 import { fly } from "../../fx/particles";
 import type { ReelsLine, ReelsPlay } from "../../services/reels";
 import type { Acts } from "./acts";
@@ -68,6 +68,8 @@ export class Machine {
   /** the lamps blaze at a blow and go out softly */
   private blaze = 0;
   private clock = 0;
+  /** s since nothing came: the lamps' sigh */
+  private sigh = Infinity;
   private stars = 0;
   private tries = 0;
   constructor(private readonly h: MachineHost) {
@@ -248,6 +250,7 @@ export class Machine {
     if (show.video) await this.video(show.lines[0]);
     if (show.sale) await this.discount(show.sale);
     if (show.catch) await this.gears();
+    else if (!show.lines.length && !quick) this.breath();
     this.busy = false;
     this.next();
   }
@@ -306,11 +309,11 @@ export class Machine {
     if (!this.tense.on) return;
     this.tense.on = false;
     const full = this.waits.filter((l) => l.n > last);
-    spin.dim();
+    // their light stays until the beam of the win takes each of them
     for (const l of full) {
       this.won.add(reels[last].row(l.path[last]));
       // a leap runs along the line from the blow
-      for (let c = 0; c <= last; c++) spin.hope(reels[c].row(l.path[c]), reels[c].rest(l.path[c]), 1, false, (last - c) * spinLook.hope.leap.lag);
+      for (let c = 0; c <= last; c++) spin.hope(reels[c].row(l.path[c]), reels[c].rest(l.path[c]), 1, true, (last - c) * spinLook.hope.leap.lag);
     }
     // the middle of all that has come
     tense.finish(full.length > 0, full.reduce((y, l) => y + reels[last].rest(l.path[last]) / full.length, 0));
@@ -510,6 +513,12 @@ export class Machine {
     if (!n) counter.set(0);
   }
 
+  /** nothing has come: the lamps breathe out, the emerald answers; nobody waits for it */
+  private breath(): void {
+    this.sigh = 0;
+    this.stage.desk.breathe(2 * spinLook.sigh.way); // not-look: down the arch, along the console
+  }
+
   // ---- every frame ----
   step(ms: number): void {
     const s = this.stage, dt = Math.min(ms, 100) / 1000;
@@ -534,8 +543,14 @@ export class Machine {
     this.clock += dt * this.pace;
     this.blaze = Math.max(0, this.blaze - dt * winLook.lamps.fade);
     const b = this.stage.bulbs, d = this.stage.sale.bulbs;
-    for (let i = 0; i < b.length; i++) b[i].alpha = Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
+    this.sigh += dt;
+    for (let i = 0; i < b.length; i++) b[i].alpha = Math.min(1, B.base + this.blaze + this.sighs(i) + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
     if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = B.base + B.amp * flash(this.clock * B.speed - i * B.step, B.power);
+  }
+  /** the lamp `i`: the breath comes to it down the arch from its crown, then along the console to the emerald */
+  private sighs(i: number): number {
+    const S = spinLook.sigh, arch = R.arch.bulbs.length, n = this.stage.bulbs.length - arch, far = i < arch ? Math.abs((2 * i + 1) / arch - 1) : 2 - Math.abs((2 * (i - arch) + 1) / n - 1);
+    return S.a * bell(clamp01((this.sigh - far * S.way) / S.s));
   }
   /** nothing decisive moves (the pace may fall to 30 frames a second) */
   get quiet(): boolean {

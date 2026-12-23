@@ -8,8 +8,10 @@ import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
+import { ember } from "./ember";
 import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
 import type { Cell, Reel } from "./reel";
+import { theme } from "./theme";
 
 const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, REELS = reelsLook.cols.length;
 const EDGES = reelsLook.edges, SIDES = [-1, 1] as const;
@@ -42,21 +44,22 @@ const lineTex = (): Texture => bake("rl:spinRush", U.w * 2, U.h, (c) => {
 /** the dusk over a running drum: deep at its sides, thin along its middle */
 const duskTex = (): Texture => bake("rl:spinDusk", 128, 8, (c) => { // not-look: a strip to be stretched
   const g = c.createLinearGradient(0, 0, 128, 0); // not-look: all of it
-  for (const [o, color] of L.dusk.stops) g.addColorStop(o, color);
+  for (const [o, color] of theme.run) g.addColorStop(o, color);
   c.fillStyle = g;
   c.fillRect(0, 0, 128, 8); // not-look: as above
 }, 1); // not-look: a unit left off the picture's clear edge
 
-/** violet velvet behind a symbol on a paper in the light: the drum's own dusk, soft at its top and foot */
-const velvetTex = (): Texture => bake("rl:spinVelvet", 128, 128, (c) => { // not-look: a square to be stretched
-  c.fillStyle = down(c, 0, 128, H.dark.up); // not-look: all of it
-  c.fillRect(0, 0, 128, 128); // not-look: as above
-  c.globalCompositeOperation = "source-atop";
-  const g = c.createLinearGradient(0, 0, 128, 0); // not-look: as above
-  for (const [o, color] of H.dark.across) g.addColorStop(o, color);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 128, 128); // not-look: as above
-}, 1); // not-look: a unit left off the picture's clear edge
+/** the dark box a hopeful symbol shines in: near black inside, a thin gold edge */
+const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
+  const { w, h, r, pad, line, fill, edge } = H.box;
+  c.beginPath();
+  c.roundRect(pad, pad, w - 2 * pad, h - 2 * pad, r);
+  c.fillStyle = down(c, 0, h, fill);
+  c.fill();
+  c.lineWidth = line;
+  c.strokeStyle = down(c, 0, h, edge);
+  c.stroke();
+});
 
 interface Light { box: readonly Sprite[]; t: number; k: number }
 interface Hope { cell: Cell | null; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
@@ -91,6 +94,8 @@ export class SpinFx {
   private clock = 0;
   /** what may make a line: how it is counted */
   private used = 0;
+  /** how high the lights behind them burn, 0..1 */
+  private fuel = 1;
   private jolt = 0;
   private joltT: number = OFF;
   private joltS = 1;
@@ -114,7 +119,7 @@ export class SpinFx {
       s.anchor.set(0, 1);
       return { box: [s], t: OFF, k: 1 };
     });
-    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(velvetTex()), 0xffffff), halo: gold(spr("rl_glow"), N.gold), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
+    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.dusks, ...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
       const s = gold(middle(lineTex()), i % 2 ? N.white : N.gold);
@@ -231,9 +236,9 @@ export class SpinFx {
     o.held = held;
     o.out = 0;
   }
-  /** they are let go: a win or nothing comes now */
-  dim(): void {
-    for (const o of this.hopes) o.held = false;
+  /** the light of a win has come for this one: it lets it go */
+  pass(cell: Cell): void {
+    for (let i = 0; i < this.hopes.length; i++) if (this.hopes[i].cell === cell) this.hopes[i].held = false;
   }
   private quit(o: Hope): void {
     if (o.cell && o.t !== OFF) {
@@ -247,9 +252,10 @@ export class SpinFx {
   }
 
   // ---- every frame ----
-  /** `beat`: how much what is held swells now, 0..1 */
-  step(dt: number, beat: number): void {
+  /** `beat`: how much what is held swells now, 0..1; `wait`: the fourth reel is waited for (after it they burn evenly, until the win takes them) */
+  step(dt: number, beat: number, wait: boolean): void {
     this.clock += dt;
+    this.fuel = approach(this.fuel, wait ? beat : 1, H.rate * 2, dt);
     this.pressed(dt);
     this.lit(dt);
     this.rush(dt);
@@ -390,19 +396,19 @@ export class SpinFx {
       o.lit = Math.min(1, o.lit + dt / (3 * H.inS));
       o.sure = approach(o.sure, o.more, H.rate, dt);
       const on = clamp01(3 * o.lit) * clamp01(1 - o.out), a = on * lerp(H.pair, 1, o.sure), k = 1 + H.breath * beat, grow = outCubic(o.lit); // not-look: it opens three times as long as it lights up
-      o.halo.visible = o.rays.visible = true;
-      // on a paper in the light gold is not seen: a violet shade is laid under it
-      o.dark.visible = o.sure < 1;
-      o.dark.setSize(H.dark.w, this.cell * H.dark.h * (0.6 + 0.4 * grow)); // not-look: it opens from its middle
+      o.dark.visible = o.halo.visible = o.rays.visible = true;
+      const wide = EDGES[1] * H.box.k, tall = this.cell * H.box.k, open = lerp(H.box.from, 1, grow);
+      o.dark.setSize(wide * open, tall * open);
       o.dark.position.set(c.x, o.y);
-      o.dark.alpha = on * (1 - o.sure);
+      o.dark.alpha = on * H.box.a;
       o.halo.position.set(c.x, o.y);
       o.rays.position.set(c.x, o.y);
-      o.halo.scale.set(H.halo * grow * k);
+      o.halo.setSize(wide * H.ember.kx * grow * k, tall * H.ember.ky * grow * k);
       o.rays.scale.set(H.rays * grow * k);
       o.rays.rotation = this.clock * H.turn + i;
-      o.halo.alpha = a * H.a * lerp(H.dark.halo, 1, o.sure);
-      o.rays.alpha = a;
+      // it burns lower and higher with the heart of the wait
+      o.halo.alpha = a * lerp(H.low, H.high, this.fuel);
+      o.rays.alpha = a * H.rayA;
       const g = o.t / H.glint.s;
       o.glint.visible = g < 1;
       if (g < 1) {
@@ -412,7 +418,7 @@ export class SpinFx {
       }
       // it is pressed by the blow, leaps, lands soft
       const t = o.t - J.at, u = clamp01(t / J.s), up = bell(u), press = u > J.down ? bell((u - J.down) / (1 - J.down)) : 0; // not-look: it gives a little as it comes down
-      if (t < 0 || (u >= 1 && !o.held)) {
+      if (t < 0 || (u >= 1 && (!o.held || beat <= 0))) {
         if (u >= 1) c.pivot.y = 0;
         continue;
       }

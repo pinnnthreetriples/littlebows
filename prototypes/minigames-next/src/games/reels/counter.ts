@@ -151,7 +151,7 @@ export class Counter extends Container {
     const u = clamp01(this.last / L.burst.s), v = clamp01(this.last / L.hoop.s);
     burst.visible = u < 1;
     burst.scale.set(L.burst.k * this.force * outCubic(4 * u) * (1 + u / 4));
-    burst.alpha = blow ** 2;
+    burst.alpha = L.burst.a * blow ** 2;
     burst.rotation = L.burst.turn * u;
     hoop.visible = v < 1;
     hoop.scale.set(lerp(L.hoop.from, L.hoop.to * this.force, outCubic(v)));

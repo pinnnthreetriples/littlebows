@@ -16,6 +16,12 @@ export const seen = (v: number): number => RADIUS * Math.sin(Math.max(-EDGE, Mat
 /** how much of its height what stands there keeps: the farther from the middle, the more the drum turns it away */
 export const turned = (v: number): number => Math.cos(Math.min(EDGE, Math.abs(v) * TURN)) / FRONT;
 
+/** one tint over another */
+const times = (a: number, b: number): number => {
+  const c = (n: number): number => Math.round((((a >> n) & 255) * ((b >> n) & 255)) / 255) << n;
+  return c(16) | c(8) | c(0); // not-look: red, green, blue
+};
+
 /** One drum's cloth: a square a cell from the bottom up, one more than the cells, a bar and a crest on every seam. */
 export class Drum {
   private readonly cloth: Sprite[] = [];
@@ -38,6 +44,7 @@ export class Drum {
       this.rows.push(r);
       this.crests.push(j);
     }
+    this.tint = 0xffffff; // not-look: no tint
   }
   /** `f`: how far the strip has gone into its cell; `smear`: 0 at rest, 1 when nothing on it can be made out */
   draw(f: number, top: number, cell: number, smear: number): void {
@@ -61,7 +68,12 @@ export class Drum {
     return j.y - j.texture.height * j.scale.y * F.crest.ruby;
   }
   set tint(t: number) {
-    for (let i = 0; i < SEAMS; i++) this.cloth[i].tint = this.rows[i].tint = this.crests[i].tint = t;
+    const bar = times(t, theme.bar), crest = times(t, theme.crest);
+    for (let i = 0; i < SEAMS; i++) {
+      this.cloth[i].tint = t;
+      this.rows[i].tint = bar;
+      this.crests[i].tint = crest;
+    }
   }
 }
 
@@ -147,6 +159,8 @@ export class Field {
   /** they go dark round a win */
   set tint(t: number) {
     for (const s of this.papers) s.tint = t;
+    // the light on their round goes out with them
+    this.round.tint = t;
     for (const d of this.drums) d.tint = t;
   }
   /** the last one alone */

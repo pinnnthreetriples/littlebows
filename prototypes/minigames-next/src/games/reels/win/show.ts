@@ -15,7 +15,7 @@ import type { Cell, Reel } from "../reel";
 import { Actor } from "./actor";
 import { Forks } from "./forks";
 
-const V = winLook, R = reelsLook, B = V.beat, D = V.dusk, A = V.wave, S = V.streaks, W = R.stage.w, EXACT = { exact: true };
+const V = winLook, R = reelsLook, B = V.beat, D = V.dusk, A = V.wave, S = V.streaks, J = V.jump, W = R.stage.w, EXACT = { exact: true };
 export type Prize = "stars" | "video" | "sale";
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -24,6 +24,8 @@ export interface WinHost {
   /** the field on which it all stands: the light over the winners moves with it */
   field: Container;
   shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void; lamps: (k: number) => void;
+  /** the beam has struck this one: what lit it before goes out */
+  pass: (cell: Cell) => void;
 }
 
 export class WinShow {
@@ -104,7 +106,7 @@ export class WinShow {
       const a = this.actors[this.live], order = this.live++;
       x += cell.x / hits.size;
       y += cell.y / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell) });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -116,6 +118,11 @@ export class WinShow {
     this.over.alpha = 1;
     this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
     return this.all + B.count * pace;
+  }
+  /** 1 in the top row, under the arch's edge, else 0 */
+  private high(cell: Cell): number {
+    for (const r of this.h.reels) if (r.row(0) === cell) return 1;
+    return 0;
   }
   get winners(): number {
     return this.live;
@@ -165,6 +172,7 @@ export class WinShow {
     this.forks.strike(x, y, lerp(0.7, 1, power)); // not-look: the smallest win's share
     this.ripple(x, y, A.push * power);
     h.lamps(V.lamps.hit * power);
+    h.pass(a.cell!);
   }
   private blow(): void {
     const { h, power } = this;

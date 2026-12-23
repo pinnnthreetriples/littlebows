@@ -24,7 +24,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_s_bird_b: [255, 378], rl_s_seven_b: [267, 393], rl_s_fan_b: [281, 386], rl_s_gram_b: [259, 409], rl_s_horse_b: [271, 441], rl_s_key_b: [255, 403], rl_s_rose_b: [244, 497], rl_s_masks_b: [283, 375],
   rl_tail: [205, 241], rl_leg_b: [144, 184], rl_leg_f: [155, 197], rl_wkey: [167, 199], rl_body: [365, 395], rl_gear_g: [83, 83], rl_gear_c: [52, 52], rl_wing: [232, 195],
   rl_big_g: [220, 220], rl_big_c: [220, 220],
-  rl_w_frame: [300, 451], rl_w_horse: [271, 331], rl_w_pole: [61, 331], rl_w_masks: [283, 265], rl_w_merry: [156, 184], rl_w_petal: [44, 52],
+  rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521], rl_w_horse: [271, 331], rl_w_pole: [61, 331], rl_w_masks: [283, 265], rl_w_merry: [156, 184], rl_w_petal: [44, 52],
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],

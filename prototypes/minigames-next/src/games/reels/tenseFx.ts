@@ -1,7 +1,6 @@
 // Three alike stand and the fourth reel still runs: the rest sinks into violet night, a gold frame with rubies slams on round the reel and burns,
 // light runs up its sides, sparks rise, the lamps race, the eye comes nearer. Then the blow: the frame bursts outwards, or its fire sinks softly.
-import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
-import { tex } from "../../core/assets";
+import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
@@ -28,20 +27,14 @@ const hoop = (): Texture => bake("rl:tenseHoop", 2 * X.hoop.r, 2 * X.hoop.r, (c)
   for (const [o, color] of X.hoop.stops) g.addColorStop(o, color);
   round(c, r, r, r, g);
 });
-/** a piece of the frame's drawing: x, y, w, h in its px */
-function piece(cut: readonly number[]): Texture {
-  const t = tex("rl_fm_frame"), kx = t.frame.width / F.art[0], ky = t.frame.height / F.art[1];
-  return new Texture({ source: t.source, frame: new Rectangle(t.frame.x + cut[0] * kx, t.frame.y + cut[1] * ky, cut[2] * kx, cut[3] * ky), orig: new Rectangle(0, 0, cut[2] * F.unit, cut[3] * F.unit) });
-}
-
 export class TenseFx {
   /** the dark on the other papers (under the symbols); the frame (over them); what is added to the picture */
   readonly veil = middle(Texture.WHITE);
   readonly frame = new Container({ label: "tenseFrame" });
   readonly glare = new Container({ label: "tenseGlare" });
-  private readonly cuts = [piece(F.side), piece(F.corner), piece(F.low)];
   private readonly sides: Sprite[] = [];
-  private readonly corners: Sprite[] = [];
+  private readonly up = spr("rl_tn_top");
+  private readonly low = spr("rl_tn_low");
   private readonly fire = new Fire();
   private readonly flash = middle(whiteLight());
   private readonly burst = spr("rl_vd_burst");
@@ -71,11 +64,10 @@ export class TenseFx {
     this.veil.anchor.set(0);
     this.veil.tint = N.night;
     this.veil.alpha = 0;
-    for (let i = 0; i < 2; i++) { // not-look: the left side, the right one
-      for (let n = 0; n < F.rows; n++) this.sides.push(middle(this.cuts[0]));
-      for (let n = 0; n < 2; n++) this.corners.push(middle(this.cuts[1 + n]));
-    }
-    this.frame.addChild(...this.sides, ...this.corners);
+    for (let n = 0; n < 2 * F.rows; n++) this.sides.push(spr("rl_tn_side")); // not-look: the left side, the right one
+    this.up.anchor.set(0.5, F.up / this.up.texture.height);
+    this.low.anchor.set(0.5, F.low / this.low.texture.height);
+    this.frame.addChild(...this.sides, this.up, this.low);
     this.glare.addChild(this.fire, this.flash, this.burst, ...this.rings);
     for (const s of this.glare.children) s.blendMode = "add";
     this.flash.tint = N.gold;
@@ -91,28 +83,26 @@ export class TenseFx {
   }
   /** `deep`: where the field ends */
   place(top: number, foot: number, deep: number): void {
-    const y0 = top + F.top, y1 = foot + F.foot, h = (this.tall = y1 - y0), w = F.x[1] - F.x[0], k = F.k, side = F.side[3] * F.unit * k;
+    const y0 = top + F.top, y1 = foot + F.foot, h = (this.tall = y1 - y0), w = F.x[1] - F.x[0], k = w / F.wide;
     this.mid.y = (y0 + y1) / 2;
     this.veil.position.set(0, top - reelsLook.paper.above);
     this.veil.setSize(reelsLook.edges[LAST], deep - this.veil.y);
     this.frame.position.set(this.mid.x, this.mid.y);
     this.glare.position.copyFrom(this.frame);
     // so many whole pieces as fill the height, each stretched a little
-    const rows = Math.max(1, Math.min(F.rows, Math.round(h / side))), step = h / rows;
+    const from = -h / 2 + (F.upTo - F.up) * k, len = h / 2 - F.lowTo * k - from, rows = Math.max(1, Math.min(F.rows, Math.round(len / (F.piece * k)))), step = len / rows;
     this.sides.forEach((s, i) => {
       const right = i >= F.rows, n = i % F.rows;
       s.visible = n < rows;
-      s.position.set(right ? w / 2 : -w / 2, -h / 2 + (n + 0.5) * step);
-      s.scale.set(right ? -k : k, (k * step) / side);
+      s.position.set(right ? w / 2 : -w / 2, from + (n + 0.5) * step);
+      s.scale.set(right ? -k : k, step / F.piece);
     });
-    this.corners.forEach((s, i) => {
-      const right = i > 1, low = i % 2 === 1;
-      s.anchor.set(F.cx / F.corner[2], low ? 1 - F.cy / F.corner[3] : F.cy / F.corner[3]);
-      s.position.set(right ? w / 2 : -w / 2, low ? h / 2 : -h / 2);
-      s.scale.set(right ? -k : k, k);
-    });
-    const bar = F.side[2] * F.unit * k;
-    this.fire.fit(w + bar, h + 2 * F.hid, h, step / F.lamps, bar);
+    this.up.position.set(0, -h / 2);
+    this.low.position.set(0, h / 2);
+    this.up.scale.set(k);
+    this.low.scale.set(k);
+    const bar = F.bar * k;
+    this.fire.fit(w + bar, h + bar, -2 * from, step / F.leaves, bar);
     this.cam();
   }
   get on(): boolean {
@@ -177,10 +167,11 @@ export class TenseFx {
     }
     this.phase += dt * lerp(T.beat.from, T.beat.to, u * u);
     this.beat = e === OFF ? (0.5 - 0.5 * Math.cos(this.phase * TAU)) * clamp01(this.t * 4) : this.beat * Math.max(0, 1 - 10 * dt); // not-look: it comes in a quarter of a second, goes sooner
+    if (e !== OFF && this.beat < 0.02) this.beat = 0; // not-look: nobody sees it
   }
   private burn(dt: number, u: number, e: number): void {
     const f = this.fire.flow, tick = E.tick * Math.max(0, 1 - this.tickT / E.tickS), more = 1 + E.faster * u * u;
-    let k = smooth(0, E.inS, this.t) * (1 + E.flare * (1 - clamp01(this.t / E.flareS)) ** 2 + (E.more / E.reach) * u * u + tick);
+    let k = smooth(0, E.inS, this.t) * (E.low + E.flare * (1 - clamp01(this.t / E.flareS)) ** 2 + E.more * u * u + E.beat * this.beat * (1 + u) + tick);
     if (e !== OFF) k = this.won ? (1 + E.winK * bell(Math.min(1, e / E.winS + 0.25))) * (1 - smooth(0, E.winS, e)) : k * (1 - smooth(0, E.missS, e)); // not-look: it is already bursting out
     f[0] += dt * E.climb * E.reach * 10 * more; // not-look: ten of its lengths
     f[1] += dt * E.run * more;
@@ -190,7 +181,7 @@ export class TenseFx {
     this.fire.visible = k > 0;
     if (e !== OFF) return;
     // sparks rise from its foot and its sides
-    this.spark += dt * (1 + u);
+    this.spark += dt * (1 + T.sparks.more * u);
     const S = T.sparks;
     if (this.spark < S.every) return;
     this.spark = 0;
@@ -203,7 +194,7 @@ export class TenseFx {
   /** the dark and the frame */
   private shape(e: number): void {
     const v = this.veil, a = clamp01(this.t / F.inS), k = lerp(F.from, 1, outBack(a, 2)); // not-look: it bites a little too far and lets go
-    v.alpha = T.veil.a * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
+    v.alpha = (T.veil.a + T.veil.more * clamp01(this.t / this.span)) * smooth(0, T.veil.inS, this.t) * (e === OFF ? 1 : 1 - smooth(0, T.veil.outS, e));
     if (e === OFF) {
       this.frame.scale.set(k, lerp(k, 1, 0.75)); // not-look: it is tall: it closes from the sides
       this.frame.alpha = a;
@@ -228,14 +219,14 @@ export class TenseFx {
     for (let i = 0; i < b.length; i++) b[i].alpha = Math.max(b[i].alpha, k * Math.max(0, Math.sin(this.race - (i * TAU) / L.waves / 2)) ** 2);
   }
   private cam(): void {
-    this.h.camera(this.lens, C.x, this.mid.y);
+    this.h.camera(this.lens, C.x, this.mid.y + (C.y - 0.5) * this.tall); // not-look: from its middle
   }
   private blow(e: number): void {
     if (!this.won) return;
     const b = clamp01(e / X.burstS), f = clamp01(e / X.flashS);
     this.burst.scale.set(lerp(X.burst[0], X.burst[1], outCubic(b)));
     this.burst.rotation = X.turn * outCubic(b);
-    this.burst.alpha = (1 - b) ** 1.3; // not-look: it lets the symbol be seen soon
+    this.burst.alpha = X.burstA * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon
     this.flash.scale.set(X.burst[1] * 4); // not-look: over the whole field
     this.flash.alpha = X.flash * (1 - f) ** 2;
     for (let i = 0; i < this.rings.length; i++) {

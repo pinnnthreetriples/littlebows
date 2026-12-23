@@ -25,7 +25,7 @@ function poleFoot(): Texture {
   return (foot = new Texture({ source: t.source, frame: new Rectangle(f.x, f.y + f.height * u, f.width, f.height * (1 - u)), orig: new Rectangle(0, 0, w, h * (1 - u)) }));
 }
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; w: number; h: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void }
 
 export class Actor {
@@ -68,6 +68,8 @@ export class Actor {
   private beats = 0;
   private off = -1;
   private gave: number = J.giveS;
+  private dx = 0;
+  private dy = 0;
   constructor(private readonly h: ActorHost) {
     const t = part("rl_s_seven");
     this.sheet = new Sheet(t);
@@ -98,6 +100,8 @@ export class Actor {
     this.power = o.power;
     this.few = o.few;
     this.order = o.order;
+    this.dx = o.dx;
+    this.dy = o.dy;
     this.on = true;
     this.up = this.turned = this.handed = false;
     this.beats = -1;
@@ -191,8 +195,8 @@ export class Actor {
     k += alive * P.beat * Math.sin(won * P.hz);
     this.prize.rotation = alive * P.sway * Math.sin((won * P.hz) / 2);
     const fit = cell.fit, near = smooth(0, J.upS * 2, t) * stay, sx = lerp(cell.curve.x, 1, near) * k * fit, sy = lerp(cell.curve.y, 1, near) * k * fit;
-    this.x = cell.x + pose.mx * fit;
-    this.y = cell.y + pose.my * fit - J.hop * all;
+    this.x = cell.x + pose.mx * fit + this.dx * near;
+    this.y = cell.y + pose.my * fit - J.hop * all + this.dy * near;
     body.position.set(this.x, this.y);
     body.rotation = pose.turn;
     body.alpha = stay;

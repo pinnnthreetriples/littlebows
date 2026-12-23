@@ -3,6 +3,7 @@
 import { Container, Rectangle, type Sprite, type Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
+import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { bell, mixTint, smooth } from "../../fx/curves";
@@ -194,6 +195,11 @@ export class Desk extends Container {
     const F = D.flash;
     this.acts.fromTo(this.flash, { alpha: F.press }, { alpha: 0, duration: F.pressS, overwrite: true });
     this.acts.fromTo(this.arrow, { rotation: 0 }, { rotation: Math.PI * 2, duration: D.arrow.s, ease: ease.inOut, overwrite: "auto" });
+  }
+  /** the emerald breathes once: it waits for the next press */
+  breathe(after: number): void {
+    const S = spinLook.sigh;
+    this.acts.fromTo(this.flash, { alpha: 0 }, { alpha: S.gem, duration: S.gemS, delay: after, ease: ease.wave, yoyo: true, repeat: 1, overwrite: true });
   }
   /** the lamps under the emerald: one a spin of the row, they go out one by one */
   row(total: number, lit: number): void {

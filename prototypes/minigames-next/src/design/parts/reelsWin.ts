@@ -15,7 +15,7 @@ export const winLook = {
   /** the eye comes a little nearer at the blow of all */
   camera: { k: 0.024, s: 0.6 }, jolt: { y: 9, s: 0.34 },
   /** the way of a symbol out to the player: drawn in before the strike, thrown out, how near it stays; the hop of all of them; the shadow it leaves */
-  jump: { drawS: 0.12, draw: 0.88, upS: 0.075, top: 1.46, near: 1.13, hz: 15, damp: 7.5, hop: 34, all: 0.17, allS: 0.42, liveS: 0.35, give: 0.07, giveS: 0.16,
+  jump: { /** the ones at the field's edges step in, those under the arch step down */ in: { x: 12, y: 22 }, drawS: 0.12, draw: 0.88, upS: 0.075, top: 1.46, near: 1.13, hz: 15, damp: 7.5, hop: 34, all: 0.17, allS: 0.42, liveS: 0.35, give: 0.07, giveS: 0.16,
     shadow: { k: 2.3, flat: 0.52, y: 0.4, a: 0.75, tint: 0x0c0220, up: 24 } },
   /** the light behind a winner and the turning burst in it */
   halo: { glow: { k: 3.3, a: 0.42, breath: 0.14, hz: 5.2 }, burst: { from: 0.35, k: 0.86, over: 0.5, a: 0.95, inS: 0.16, turn: 0.55, breath: 0.06, hz: 6.6 }, fadeS: 0.18 },
@@ -28,11 +28,11 @@ export const winLook = {
   /** a blow runs through the neighbours: each is thrown away from it and swings back */
   wave: { push: 46, all: 60, turn: 0.0026, speed: 2600, reach: 900, hz: 16, damp: 6.2, most: 6 },
   /** light that runs over a symbol's own picture: strips one in another, the way across; the flash of a strike */
-  gleam: { strips: 6, rows: 9, half: 46, lean: 0.42, a: 0.3, s: 0.62, every: 1.55, flash: 0.26, flashS: 0.3 },
+  gleam: { strips: 6, rows: 9, half: 46, lean: 0.42, a: 0.3, s: 0.62, every: 1.55, flash: 0.13, flashS: 0.26 },
   /** the painted frame of a winning place, the lights that run round it */
-  frame: { w: 0.985, h: 0.985, from: 1.5, s: 0.32, over: 2.2, delay: 0.03, inset: 26, comet: { n: 2, parts: 14, lag: 0.0125, turns: 0.58, k: 0.52, thin: 0.12, a: 1 },
+  frame: { w: 0.99, h: 0.985, from: 1.5, s: 0.32, over: 2.2, delay: 0.03, inset: 18, /** in px of its drawing: a ruby with its bar, a crest with its bars */ corner: [128, 170], comet: { n: 2, parts: 14, lag: 0.0125, turns: 0.58, k: 0.52, thin: 0.12, a: 1 },
     /** the dark velvet in it, that the light burns brighter on */
-    panel: { w: 292, h: 443, r: 44, a: 0.82, stops: [[0, "rgba(92,20,120,1)"], [0.55, "rgba(48,8,84,1)"], [1, "rgba(22,2,46,1)"]] as readonly (readonly [number, string])[] }, few: 6 },
+    panel: { w: 292, h: 443, r: 44, a: 0.96, stops: [[0, "rgba(206,104,14,1)"], [0.3, "rgba(150,54,10,1)"], [0.62, "rgba(66,12,28,1)"], [1, "rgba(24,3,36,1)"]] as readonly (readonly [number, string])[] }, few: 6 },
   /** it turns over into what was won: when after the blow of all, the next one's lag */
   prize: { at: 0.1, lag: 0.07, s: 0.42, turns: 3, grow: 0.3, edge: 0.04, beat: 0.035, sway: 0.075, hz: 5.2, liveS: 0.6, streaks: 7, art: { video: "ic_video", sale: "ic_discount" } },
   /** the grid a symbol's picture is bent on */
@@ -70,18 +70,18 @@ export const winLook = {
     /** how thin it gets where it goes into a symbol, how far from it */
     neck: { k: 0.22, from: 90, to: 225 },
     beat: { low: 0.82, amp: 0.18, w: 9 }, swell: { k: 0.9, s: 0.35 }, calm: 0.4, calmS: 0.16,
-    runners: { n: 3, s: 1.05, sx: 1.9, sy: 0.36, core: 0.5, a: 0.8 }, head: { k: 3.6, burst: 0.62, spin: 9, offS: 0.22, tail: 0.95, tailH: 1.5 },
+    runners: { n: 3, s: 1.05, sx: 1.9, sy: 0.36, core: 0.5, a: 0.8 }, head: { k: 2.5, burst: 0.5, spin: 9, offS: 0.22, tail: 0.95, tailH: 1.5 },
     /** lightning that jumps from a strike */
     fork: { n: 6, points: 9, len: [110, 235], w: 46, s: 0.34, jag: 26, hz: 26, most: 4 },
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
   pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 1.02, end: 0.3, born: 0.3, thin: 2, spin: 4, flip: 11, coin: 88, coins: 2, from: 60, lead: 0.62, tail: 0.62, tailH: 0.8, tailA: 0.8, spreadX: 170, fast: 3 },
-  home: { n: 14, least: 7, s: 0.58, lag: 0.036, bow: 330, k: 0.95, end: 0.5, born: 0.16, thin: 1, spread: 150, rush: 1.7, sparks: { n: 2, size: 0.55, v: 170 } },
+  home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 190, n: 14, least: 7, s: 0.58, lag: 0.036, /** down to the wallet they go round the symbols: over the arch, along the field's edge */ edge: -190, vary: 120, over: 110, bow: 330, k: 0.95, end: 0.5, born: 0.16, thin: 1, spread: 150, rush: 1.7, sparks: { n: 2, size: 0.55, v: 170 } },
   flock: { pool: 44 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */
   counter: {
-    knock: { k: 0.05, s: 0.13, sparks: { n: 1, size: 0.55, v: 230 } }, heat: { tint: 0xffc872, tile: 0xffc24a, kx: 6.8, ky: 2.7, a: 1, low: 0.55, inS: 0.25, outS: 0.7, color: 0xff9a2e },
-    last: { punch: 1.34, burst: { k: 1.9, s: 0.62, turn: 0.5 }, hoop: { from: 0.5, to: 3, s: 0.55 }, streaks: 14, coins: 12, power: 0.62 },
+    knock: { k: 0.05, s: 0.13, sparks: { n: 1, size: 0.55, v: 230 } }, heat: { tint: 0xffffff, tile: 0xffd98c, kx: 6.8, ky: 2.7, a: 0.6, low: 0.5, inS: 0.25, outS: 0.7, color: 0xff9a2e },
+    last: { punch: 1.34, burst: { a: 0.55, k: 1.9, s: 0.62, turn: 0.5 }, hoop: { from: 0.5, to: 3, s: 0.55 }, streaks: 14, coins: 12, power: 0.62 },
   },
   /** the arch's lamps blaze at the blows and go out softly */
   lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9 },
