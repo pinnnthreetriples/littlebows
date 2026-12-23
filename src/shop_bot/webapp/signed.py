@@ -6,6 +6,8 @@ import hashlib
 import hmac
 import time
 
+DIGITS = 18  # no user id or time of ours is longer; int() raises on more than 4300 digits
+
 
 def _signature(purpose: bytes, token: str, user_id: int, until: int) -> str:
     key = hashlib.sha256(purpose + token.encode()).digest()
@@ -22,7 +24,7 @@ def verify(purpose: bytes, token: str, signed: str) -> int | None:
     parts = signed.split(".")
     if not signed.isascii() or len(parts) != 3:  # compare_digest raises on other letters
         return None
-    if not parts[0].isdigit() or not parts[1].isdigit():
+    if not all(part.isdigit() and len(part) <= DIGITS for part in parts[:2]):
         return None
     user_id, until = int(parts[0]), int(parts[1])
     if until < time.time():
