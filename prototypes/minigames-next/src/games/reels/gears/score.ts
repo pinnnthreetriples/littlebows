@@ -25,6 +25,11 @@ export class Scores extends Container {
       this.addChild(box);
     }
   }
+  /** is any of them seen */
+  get read(): boolean {
+    for (let i = 0; i < this.pops.length; i++) if (this.pops[i].t >= 0) return true;
+    return false;
+  }
   clear(): void {
     for (const p of this.pops) {
       p.t = -1;

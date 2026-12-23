@@ -59,6 +59,8 @@ export class Big extends Container {
   /** the pulse: where in a beat it is, what is left of the last one */
   private beat = 0;
   private thump = 0;
+  /** the same as the title and the plate show it: a beat swells in a few frames, not in one */
+  private felt = 0;
   /** what still comes down after the last title, 1..0; rockets that wait to go up */
   private gush = 0;
   private salvo = 0;
@@ -322,13 +324,14 @@ export class Big extends Container {
     else if (this.act === "back" && this.give()) return;
     if (this.falling) this.fall(dt);
     const { act, heat, level } = this, out = act === "gather" ? this.closing : act === "stood" || act === "back" ? 1 : 0;
-    const to = act === "suck" ? smooth(0, 1, (this.t - B.velvet.lag) / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / K.away) : 1;
+    const to = act === "suck" ? smooth(0, 1, (this.t - B.velvet.lag) / B.velvet.inS) : act === "back" ? 1 - smooth(0, 1, this.t / B.velvet.outS) : 1;
     // a tap that cuts the way in short does not make it jump
     const dark = (this.gloom = Math.min(to, this.gloom + dt / B.velvet.leastS));
     if (act === "count" || act === "stand") this.throb(dt, level);
     this.light.step(dt, dark, this.charge, this.lit ? this.sumY : B.light.y, this.hushed, out);
-    this.sum.step(dt, level, heat, this.thump, out);
-    for (let i = 0; i < this.titles.length; i++) for (let j = 0; j < this.titles[i].length; j++) this.titles[i][j].step(dt, i < this.tier || !this.hushed ? heat : 0, this.thump, out, this.plateY(level));
+    const felt = (this.felt = lerp(this.felt, this.thump, 1 - Math.exp(-dt * Q.soft)));
+    this.sum.step(dt, level, heat, felt, out);
+    for (let i = 0; i < this.titles.length; i++) for (let j = 0; j < this.titles[i].length; j++) this.titles[i][j].step(dt, i < this.tier || !this.hushed ? heat : 0, felt, out, this.plateY(level));
     this.crowning(dt, out);
     this.coins.step(dt, act === "gather" ? Math.max(0, out) : 0, 0, this.sumY);
     if (act === "count" || act === "stand") this.alive(dt, level);

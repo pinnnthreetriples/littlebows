@@ -35,7 +35,7 @@ export const bigLook = {
   /** how the reels go into the point of light: how far (a share), the whirl, when each begins (by how far it is), how the lights are drawn in */
   suck: { far: 0.94, whirl: 1.1, late: 0.35, pow: 1.9, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, /** before the last title they go out short of the sum */ short: 0.5, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
-  velvet: { lag: 0.16, inS: 0.42, leastS: 0.14, tints: [0x3a2478, 0x34185c, 0x3a1434], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
+  velvet: { lag: 0.16, inS: 0.42, outS: 0.3, leastS: 0.14, tints: [0x3a2478, 0x34185c, 0x3a1434], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
   shade: { stops: [[0, "rgba(16,2,40,0)"], [0.35, "rgba(16,2,40,.16)"], [0.7, "rgba(12,1,30,.72)"], [1, "rgba(7,0,18,.96)"]] as Stops, size: 128, wide: 1.25, tall: 1.2 },
   /** the light behind it all: a warm dark that takes the violet out of the velvet, so that the gold on it stays gold; rays that turn against each other,
    *  a burst at their heart, a glow that breathes; one number a step of the sum */
@@ -73,7 +73,7 @@ export const bigLook = {
   },
   /** the grand frame: it opens out of the plate; the rubies that glow in it */
   frame: {
-    from: 0.86, s: 0.5, over: 2.6, hot: 0.7, hotS: 0.3, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.42 },
+    from: 0.8, s: 0.5, over: 2.6, hot: 1, hotS: 0.42, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.42 },
     rubies: { at: [[0, 282], [-205, -170], [205, -170]], k: [1.9, 1, 1], tint: 0xff5a48, a: 0.5, hz: 5.5 },
   },
   /** the numbers: 207x260 each; the star after them; a place that has changed hops; every hundred is a punch */
@@ -81,7 +81,7 @@ export const bigLook = {
   /** the crown of the last step: it falls on the title, whose board it has left: how far over its middle it stands */
   crown: { up: 146, from: -900, at: 0.42, s: 0.26, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 1.3, power: 0.55, near: 2.1 },
   /** the count's own pulse: quicker and stronger as the next step comes near: a beat throws the light and the title out, coins jump up from the corners; it stands with a slow one */
-  pulse: { hz: [1.5, 2, 2.1], fast: [5.2, 6.4, 2.1], damp: 7, light: [0.35, 1.15], coins: [2, 7], /** the ring of light that runs out from behind the plate */ ring: { n: 5, from: 1.2, to: [4.6, 6.6], s: 0.5, a: [0.4, 0.95], tint: 0xffb04a }, stand: 0.85, /** how hot a beat is when the whole sum stands; how much the last step pours at each */ after: [0.2, 0.4, 0.9], gush: 0.8 },
+  pulse: { soft: 26, hz: [1.5, 2, 2.1], fast: [5.2, 6.4, 2.1], damp: 7, light: [0.35, 1.15], coins: [2, 7], /** the ring of light that runs out from behind the plate */ ring: { n: 5, from: 1.2, to: [4.6, 6.6], s: 0.5, a: [0.4, 0.95], tint: 0xffb04a }, stand: 0.85, /** how hot a beat is when the whole sum stands; how much the last step pours at each */ after: [0.2, 0.4, 0.9], gush: 0.8 },
   /** a blow: one number a step of the sum. Its light is behind the title: the title is read from the first frame; over everything there is only a breath of it */
   blow: {
     flash: { a: [0.75, 0.72, 0.6], s: 0.5, tint: 0xff8838, k: [20, 22, 27], over: 0.16, overS: 0.1 }, burst: { from: 2.6, to: [5.5, 6.5, 8.5], s: [0.6, 0.65, 0.95], turn: 0.5, a: 0.75, tint: 0xffb478 },
@@ -118,7 +118,7 @@ export const bigLook = {
     beat: { x: 560, y: 120, lean: 0.3, spread: 0.24, v: 1700, vMax: 2700, size: 80, sizeMax: 140 },
   },
   /** it gathers into a point where the sum stood */
-  gather: { /** smaller than this it is only the point */ least: 0.07, /** when the point of light begins to show (a share), how soon it is out after the stars have left */ from: 0.55, out: 0.2, turn: 0.5, back: 1.2, streaks: 26, flash: 0.55, coinPull: 9 },
+  gather: { /** smaller than this it is only the point */ least: 0.07, /** when the point of light begins to show (a share), how soon it is out after the stars have left */ from: 0.55, out: 0.38, turn: 0.5, back: 1.2, streaks: 26, flash: 0.55, coinPull: 9 },
   /** the reels are back: the winners glow once more, one after another, as the stars leave for the wallet */
   after: { at: 0.3, lag: 0.075, s: 0.62, grow: 0.2, most: 16, burst: { k: 0.85, a: 0.6, turn: 1.4, tint: 0xffb84a }, glow: { k: 3.2, a: 0.5, tint: 0xff9a2a }, streaks: 5 },
   /** under this nothing is seen */

@@ -388,6 +388,7 @@ export class Catch {
   private play(dt: number): void {
     const { t } = this, left = clamp01(1 - t / C.time), hot = smooth(H.at, C.time, t), lit = Math.ceil(C.clockK * left);
     if (lit !== this.lit) this.h.lamps((this.lit = lit));
+    this.ring.shaded = this.scores.read;
     this.ring.step(dt, Math.ceil(C.time - t), left, hot);
     if (t >= H.beats[this.beats]) {
       this.beats++;

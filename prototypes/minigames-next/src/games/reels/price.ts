@@ -112,7 +112,7 @@ export class Price extends Container {
       .fromTo(now.scale, { x: Q.from, y: Q.from }, { x: Q.great, y: Q.great, duration: Q.slamS, ease: ease.in, immediateRender: false }, at + Q.nowAt)
       // while it is great nothing stands under it
       .to(old, { alpha: 0, duration: Q.slamS / 2 }, slam - Q.slamS / 2)
-      .to(old, { alpha: P.keepA, duration: Q.nowS }, slam + Q.greatS)
+      .to(old, { alpha: P.keepA, duration: Q.nowS / 2 }, slam + Q.greatS + Q.nowS / 2)
       .add(() => blow(1, 0), slam)
       .fromTo(now.scale, { x: Q.great * Q.wide, y: Q.great * Q.flat }, { x: Q.great, y: Q.great, duration: Q.greatS, ease: ease.spring, immediateRender: false }, slam)
       .to([now, glow], { x, duration: Q.nowS, ease: ease.inOut }, slam + Q.greatS)

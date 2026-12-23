@@ -173,7 +173,7 @@ export const reelsLook = {
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, glowS: 2.6, big: 500, bigHold: 0.5, video: 0.25,
+  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.05, s: 0.3 }, glowS: 2.6, bigGlowS: 0.3, big: 500, bigHold: 0.5, video: 0.25,
     /** the prize is in the counter, or the video is smoke: the light comes back to the reels */
     dawn: 0.55,
     /** the back arrow goes for the discount and comes again */
@@ -235,7 +235,7 @@ export const reelsLook = {
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
       gap: 34, y: 480, foot: 430, word: 1.35, tint: 0xffa63a, wheel: 0x40347c, signS: 0.16, sayS: 0.3, ready: 0.75,
-      pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.14, popS: 0.4 },
+      pay: { at: 0.3, s: 0.85, inAt: 0.12, inS: 0.16, pop: 1.14, popS: 0.4 },
       purse: { most: 6, x: 0, k: 1.5, room: 740 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.44, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
       prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 215, y: 205, k: 1.12, step: 158, shade: 4.4, at: 0.3, inS: 0.16, from: 1.65, squash: 0.86, restS: 0.6 },
@@ -259,7 +259,7 @@ export const reelsLook = {
     count: { k: 0.86, step: 62, gap: 22 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.84, endS: 0.46, awayS: 0.8 },
-    enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
+    enter: { wait: 0.35, cross: 0.6, now: 1.12, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
     /** the sign is not empty while the velvet closes: its words go dark */ burn: { goS: 0.24, waitS: 0.02, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const;

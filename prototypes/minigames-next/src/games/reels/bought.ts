@@ -143,7 +143,7 @@ export class Bought extends Container {
     this.purse.visible = true;
     this.purse.fit(had);
     this.roll.set(had);
-    acts.fromTo(this.purse, { alpha: 0 }, { alpha: 1, duration: P.inS, overwrite: true });
+    acts.fromTo(this.purse, { alpha: 0 }, { alpha: 1, duration: P.inS, delay: P.inAt, overwrite: true });
     acts.call(P.at, () => void this.roll.go(had - price, P.s, even).then(() => {
       haptic("land");
       this.purse.fit(had - price);

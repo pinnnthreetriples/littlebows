@@ -187,7 +187,7 @@ export class Machine {
       wind.reset();
       acts.call(F.rest, () => void (this.busy || this.left || this.showPack()));
       const { shown } = this;
-      if (this.dark > 0) acts.call(F.glowS, () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
+      if (this.dark > 0) acts.call(shown && shown.stars >= F.big ? F.bigGlowS : F.glowS, () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
       return;
     }
     const go = (): void => {
@@ -261,7 +261,10 @@ export class Machine {
     if (show.lines.length) await this.celebrate(show);
     if (show.video) await this.video(show.lines[0]);
     if (show.sale) await this.discount(show.sale);
-    if (show.catch) await this.gears();
+    if (show.catch) {
+      await this.savour();
+      await this.gears();
+    }
     else if (!show.lines.length && !quick) this.breath();
     this.busy = false;
     this.next();
@@ -501,6 +504,12 @@ export class Machine {
       this.flying = false;
       this.sync();
     }, this.stage.win.strength);
+  }
+  /** what was won is in the wallet and seen there before the next thing begins */
+  private async savour(): Promise<void> {
+    if (!this.flying) return;
+    while (this.flying) await this.acts.wait(F.savour.look);
+    await this.acts.wait(F.savour.s);
   }
   /** a star is in the wallet: its number leaps, a light over it */
   private arrive(): void {

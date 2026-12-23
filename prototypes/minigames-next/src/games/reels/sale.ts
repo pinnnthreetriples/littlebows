@@ -443,7 +443,7 @@ export class Sale {
     const tl = this.h.acts.line({ delay: wait });
     // whoever takes a chest before the new price has struck stops it
     this.counting = tl;
-    tl.to(this.now, { alpha: 1, duration: E.fadeS }, E.now).to(this.cross, { alpha: 1, duration: E.fadeS }, E.now);
+    tl.to(this.now, { alpha: 1, duration: E.fadeS }, E.now).to(this.cross, { alpha: 1, duration: E.fadeS }, E.cross);
     this.chests.forEach((c, i) => {
       const F = G.fall, at = E.chest + i * F.gap, k = c.home.k;
       c.alpha = 0;

@@ -41,7 +41,7 @@ export const prizeLook = {
      *  swing, the cord's, the tassel's: [pull, drag]; what a strike and the velvet's blow give them, rad a s; how much of the turning before it each is dragged */
     hang: { ring: [0.5108, 0.0688], cord: [0.0622, 0.4538], knob: [0.414, 0.01], at: [330.5, 192], swing: [[90, 5], [70, 4.5], [46, 2.6]] as P2, strike: [0.5, -1.1, 2.6], velvet: [1.5, 2.6, -5], born: [2.2, -3.4, 7], drag: 0.6, most: 0.9 },
     /** «−25 %»: when after the blow the first one strikes, the next one's lag; the middles' advance; how it comes down; what each strike does to the tag */
-    sum: { at: 0.3, lag: 0.085, s: 0.13, from: 2.5, inU: 0.2, side: 0.35, k: 1.2, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, w: { minus: 146, digit: 166, pct: 250 }, over: 0.16, overS: 0.3, knock: 0.05, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
+    sum: { at: 0.3, lag: 0.1, s: 0.13, from: 1.75, inU: 0.2, side: 0.7, k: 1.2, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, w: { minus: 146, digit: 166, pct: 250 }, over: 0.16, overS: 0.3, knock: 0.05, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
     /** it stands so long before the velvet starts */
     hold: 0.06,
     twinkle: { every: 0.07, x: 430, y: 170 },

@@ -3,7 +3,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
+import { approach, clamp01, lerp, mixTint, outBack, outCubic, TAU } from "../../../fx/curves";
 import { type Emitter, fly } from "../../../fx/particles";
 import { middle, part, spr } from "../parts";
 
@@ -57,6 +57,9 @@ export class ClockRing {
     this.body.visible = this.lights.visible = true;
     this.step(0, 0, 1, 0);
   }
+  /** something is read over the number: it steps back */
+  shaded = false;
+  private shade = 0;
   /** a heartbeat of the last second */
   beat(): void {
     this.struck = 0;
@@ -91,7 +94,8 @@ export class ClockRing {
     this.second = sec;
     const u = clamp01(this.since / N.inS), v = clamp01((this.since - N.inS) / N.fadeS);
     this.num.scale.set(N.k * lerp(N.from, 1, outCubic(u)));
-    this.num.alpha = u * lerp(N.a, N.rest, v);
+    this.shade = approach(this.shade, this.shaded ? 1 : 0, N.underRate, dt);
+    this.num.alpha = u * lerp(N.a, N.rest, v) * lerp(1, N.under, this.shade);
     this.num.tint = mixTint(N.tint, N.hot, Math.max(hot, 1 - v));
     this.num.visible &&= this.gone < 0;
   }

@@ -40,7 +40,7 @@ export const gearsLook = {
     art: "rl_ct_ring", d: 1130, y: 0.5, from: 0.35, inS: 0.5, over: 1.2, turnIn: -1.6, tint: 0x8f74b4, bright: 0xffffff, a: 0.9,
     lights: { n: 48, r: 0.428, k: 0.8, a: 1, off: 0.05, blow: 5, waveHz: 6, step: 0.5, hotK: 0.75 },
     head: { k: 0.46, beat: 0.18, hz: 23, glow: 2.4, every: 0.045 }, end: { s: 0.4 }, beat: { k: 0.07, s: 0.24 },
-    count: { k: 1.55, from: 2.1, inS: 0.2, a: 0.8, rest: 0.18, fadeS: 0.7, tint: 0xf0d8ff, hot: 0xffffff },
+    count: { k: 1.55, from: 2.1, inS: 0.2, a: 0.8, rest: 0.18, /** while a «+5 %» is read: what is left of it, how fast */ under: 0.12, underRate: 18, fadeS: 0.7, tint: 0xf0d8ff, hot: 0xffffff },
   },
   fuse: { arts: ["rl_glow", "rl_fm_streak"], vMin: 120, vMax: 620, sizeMin: 34, sizeMax: 110, lifeMin: 0.18, lifeMax: 0.42, fade: 5, g: 700, drag: 1.5, align: true },
   /** the last second: everything runs quicker, the heart beats */
@@ -53,7 +53,7 @@ export const gearsLook = {
     art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 640, k: 1.48, one: 2.2, oneY: 8, grown: 2, y: [-41, 50] as Pair },
     /** the ribbon with the rule: it drops out from under the plate */
     rule: { y: 196, wordY: 8, face: 0.84, w: 760, at: 0.05, s: 0.24, over: 1.7 },
-    hitAt: 0.32, fallS: 0.2, from: 2.5, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 0.8,
+    hitAt: 0.32, fallS: 0.2, from: 1.7, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 0.8,
     leaveAt: 1.1, backS: 0.12, back: 0.06, flyS: 0.26, end: 0.08, spin: 0.35,
     cogs: { x: 392, y: -96, k: 0.94, spin: 1.5 },
     /** a light runs round its gold rim and through the two rubies */
@@ -68,7 +68,7 @@ export const gearsLook = {
     land: { flash: 0.42, streaks: 6, coins: 3, k: 0.7 },
   },
   /** «+5 %» that leaps up from it: the later the bigger */
-  score: { gap: -34, plus: 0.8, pct: 0.78, k: [0.62, 0.88] as Pair, from: 0.3, inS: 0.16, over: 2.6, up: 40, aside: 150, rise: 90, s: 0.72, fade: 0.2, last: 0.1, edge: 215, tilt: 0.07, roof: 130,
+  score: { gap: -34, plus: 0.8, pct: 0.78, k: [0.62, 0.88] as Pair, from: 0.3, inS: 0.16, over: 2.6, up: 110, aside: 150, rise: 90, s: 0.8, fade: 0.2, last: 0.1, edge: 215, tilt: 0.07, roof: 130,
     /** one that stands where a new one leaps up is pushed over it (how near they may come, how fast it goes) or, under the roof, goes out */
     w: 360, h: 206, push: 16, most: 3 },
   comet: { arts: ["rl_glow"], vMin: 0, vMax: 90, sizeMin: 60, sizeMax: 130, lifeMin: 0.16, lifeMax: 0.3, fade: 4, g: 0, drag: 0 },
@@ -82,7 +82,7 @@ export const gearsLook = {
   /** the end. Caught: the sum strikes tick by tick on the plate, rays behind it; then all of it dives into the emerald */
   fall: { hopS: 0.16, hop: 60, g: 5200, vx: 150, fadeY: 260 },
   last: {
-    at: 0.14, all: 0.22, stay: 1.75, allStay: 2.45, awayS: 0.42, y: 0.46, from: 1.9, inS: 0.2,
+    at: 0.36, all: 0.36, stay: 1.7, allStay: 2.45, awayS: 0.42, y: 0.46, from: 1.45, inS: 0.2,
     digits: { y: 0, k: 0.92, step: 160, plus: 160, pct: 215, land: 0.42, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
     /** all eight: «+40 %» stands, trembles hotter and hotter, and leaps to «100 %», here and on the arch at once */
     leap: { at: 0.56, from: 0.22, shiver: 7, hz: 70, swell: 0.1, hot: 0.55 },

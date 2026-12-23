@@ -204,8 +204,9 @@ export class Word {
     if (t <= 0) return;
     this.body.visible = this.shine.visible = true;
     const since = Math.max(0, t - HIT), still = smooth(0, 1, since), way = clamp01(t / HIT), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
-    const k = T.k * (1 - out) * (1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump));
-    word.position.set(lerp(look.x, 0, Math.max(0, out)), lerp(look.y + this.lift + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
+    const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * (1 - out) * swell;
+    // the words of one title move apart as they swell: the space between them stays
+    word.position.set(lerp(look.x * swell, 0, Math.max(0, out)), lerp(look.y + this.lift + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
     word.rotation = look.lean * (1 - way) + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * bigLook.gather.turn;
     const { grow } = look, big = k * this.size(t);
     word.scale.set(big * grow[0], big * grow[1]);
