@@ -341,7 +341,7 @@ export class Reel {
     this.pos = this.from + C.v * this.t + (C.drop * this.t * this.t) / 2;
     if (this.pos < this.end) return;
     this.hit = C.v + C.drop * this.t;
-    this.struck(0);
+    this.struck((this.pos - this.end) / this.hit);
   }
   /** its cells gone by, for the ticks; how fast it runs */
   get gone(): number {

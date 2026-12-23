@@ -232,7 +232,7 @@ export class TenseFx {
     const b = clamp01(e / X.burstS), f = clamp01(e / X.flashS);
     this.burst.scale.set(lerp(X.burst[0], X.burst[1], outCubic(b)));
     this.burst.rotation = X.turn * outCubic(b);
-    this.burst.alpha = 1 - b * b;
+    this.burst.alpha = (1 - b) ** 1.3; // not-look: it lets the symbol be seen soon
     this.flash.scale.set(X.burst[1] * 4); // not-look: over the whole field
     this.flash.alpha = X.flash * (1 - f) ** 2;
     for (let i = 0; i < this.rings.length; i++) {

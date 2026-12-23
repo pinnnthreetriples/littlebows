@@ -12,7 +12,7 @@ export const spinLook = {
     /** the symbols are pressed as it draws back, drawn out as it is thrown */
     crouch: 0.07,
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
-    brakeS: 0.17, strike: 0.5, spring: { w: 34, damp: 11.5, s: 0.36 },
+    brakeS: 0.17, strike: 0.5, spring: { w: 34, damp: 13, s: 0.36 },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
     smear: { from: 8, to: 19, stretch: 1.25, reach: 34, thin: 0.12 },
     /** the blow flattens the symbols on the same spring */
@@ -44,12 +44,14 @@ export const spinLook = {
     wash: { h: 1700, a: 1, s: 0.55, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.55, s: 0.3, a: 0.9, turn: 0.4 },
     streaks: { n: 10, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.2, lifeMax: 0.42, fade: 6, g: 2600, drag: 2.2, align: true, spread: 0.75, side: 0.3 },
-    dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.7, tint: 0xf6d3a0 },
+    dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.7, tint: 0xd8a45c },
     jolt: { y: 15, s: 0.05 }, lamps: { a: 0.95, s: 0.5 },
   },
   /** symbols that may make a line: gold behind them, rays that turn, a leap */
   hope: {
-    most: 10, halo: 4.8, rays: 0.95, turn: 0.9, a: 0.95, pair: 0.62, pairS: 0.95, inS: 0.12, outS: 0.28, breath: 0.09,
+    most: 10, halo: 4.8, rays: 0.95, turn: 0.9, a: 0.95, dark: { w: 262, h: 1.06, halo: 0.62,
+      up: [[0, "rgba(60,16,104,0)"], [0.16, "rgba(60,16,104,.92)"], [0.84, "rgba(60,16,104,.92)"], [1, "rgba(60,16,104,0)"]] as Stops,
+      across: [[0, "rgba(28,4,56,1)"], [0.5, "rgba(104,40,170,1)"], [1, "rgba(28,4,56,1)"]] as Stops }, pair: 0.8, pairS: 0.95, rate: 9, inS: 0.12, outS: 0.28, breath: 0.09,
     leap: { at: 0.07, s: 0.46, up: 58, upMore: 30, k: 0.16, kMore: 0.08, squash: 0.12, down: 0.72, lag: 0.05 }, glint: { k: 1.1, s: 0.34 },
   },
 
@@ -72,6 +74,6 @@ export const spinLook = {
     win: { flash: 0.32, flashS: 0.32, burst: [0.7, 4.2], burstS: 0.62, turn: 0.7, ring: [0.3, 4.4], ringS: 0.62, lag: 0.1, jolt: 20, streaks: 30, coins: 22,
       hoop: { r: 220, stops: [[0, "rgba(255,150,30,0)"], [0.55, "rgba(255,130,20,.05)"], [0.8, "rgba(255,160,40,.4)"], [0.9, "rgba(255,240,190,.95)"], [0.94, "rgba(255,190,80,.5)"], [1, "rgba(255,120,20,0)"]] as Stops },
       streak: { arts: ["rl_fm_streak"], vMin: 1100, vMax: 2800, sizeMin: 170, sizeMax: 420, lifeMin: 0.28, lifeMax: 0.55, fade: 5, g: 600, drag: 2.6, align: true },
-      coin: { arts: ["fx_coin", "rl_star"], vMin: 900, vMax: 2300, sizeMin: 64, sizeMax: 130, lifeMin: 0.8, lifeMax: 1.3, fade: 4, g: 2300, drag: 0.5, aMin: -2.9, aMax: -0.9 } },
+      coin: { arts: ["fx_coin", "rl_star"], vMin: 1100, vMax: 3000, sizeMin: 64, sizeMax: 130, lifeMin: 0.6, lifeMax: 1, fade: 5, g: 4600, drag: 0.6, aMin: -2.9, aMax: -0.9 } },
   },
 } as const;

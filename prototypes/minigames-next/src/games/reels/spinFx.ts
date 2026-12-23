@@ -6,7 +6,7 @@ import { Container, type Sprite, type Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { bell, clamp01, lerp, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
+import { approach, bell, clamp01, lerp, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
 import type { Cell, Reel } from "./reel";
@@ -47,8 +47,19 @@ const duskTex = (): Texture => bake("rl:spinDusk", 128, 8, (c) => { // not-look:
   c.fillRect(0, 0, 128, 8); // not-look: as above
 }, 1); // not-look: a unit left off the picture's clear edge
 
+/** violet velvet behind a symbol on a paper in the light: the drum's own dusk, soft at its top and foot */
+const velvetTex = (): Texture => bake("rl:spinVelvet", 128, 128, (c) => { // not-look: a square to be stretched
+  c.fillStyle = down(c, 0, 128, H.dark.up); // not-look: all of it
+  c.fillRect(0, 0, 128, 128); // not-look: as above
+  c.globalCompositeOperation = "source-atop";
+  const g = c.createLinearGradient(0, 0, 128, 0); // not-look: as above
+  for (const [o, color] of H.dark.across) g.addColorStop(o, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128); // not-look: as above
+}, 1); // not-look: a unit left off the picture's clear edge
+
 interface Light { box: readonly Sprite[]; t: number; k: number }
-interface Hope { cell: Cell | null; halo: Sprite; rays: Sprite; glint: Sprite; t: number; more: number; held: boolean; out: number; y: number }
+interface Hope { cell: Cell | null; dark: Sprite; halo: Sprite; rays: Sprite; glint: Sprite; t: number; more: number; /** how lit and how sure it is seen now: both come to where they are told to go */ lit: number; sure: number; held: boolean; out: number; y: number }
 interface Drop { s: Sprite; y: number; v: number; far: number }
 
 export class SpinFx {
@@ -74,6 +85,7 @@ export class SpinFx {
   private gap = 0;
   private top = 0;
   private foot = 0;
+  private cell = 0;
   private gemX = 0;
   private gemY = 0;
   private clock = 0;
@@ -102,8 +114,8 @@ export class SpinFx {
       s.anchor.set(0, 1);
       return { box: [s], t: OFF, k: 1 };
     });
-    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, halo: gold(spr("rl_glow"), N.gold), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, held: false, out: 0, y: 0 })); // not-look: no tint
-    this.behind.addChild(...this.dusks, ...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
+    this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(velvetTex()), 0xffffff), halo: gold(spr("rl_glow"), N.gold), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
+    this.behind.addChild(...this.dusks, ...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
       const s = gold(middle(lineTex()), i % 2 ? N.white : N.gold);
       s.anchor.set(0.5, 1);
@@ -129,6 +141,7 @@ export class SpinFx {
   place(top: number, foot: number): void {
     this.top = top;
     this.foot = foot;
+    this.cell = (foot + G.over - top) / REELS;
     this.gemX = G.gem.x * G.k;
     this.gemY = foot + G.gem.y * G.k;
     this.washes.forEach((w, i) => {
@@ -209,6 +222,8 @@ export class SpinFx {
       o = this.hopes[this.used++ % this.hopes.length];
       this.quit(o);
     }
+    if (!o.cell) o.sure = more;
+    o.lit *= 1 - o.out;
     o.cell = cell;
     o.y = y;
     o.t = -wait;
@@ -229,8 +244,9 @@ export class SpinFx {
       o.cell.scale.set(ONE.x);
     }
     o.t = OFF;
+    o.lit = o.out = 0;
     o.cell = null;
-    o.halo.visible = o.rays.visible = o.glint.visible = false;
+    o.dark.visible = o.halo.visible = o.rays.visible = o.glint.visible = false;
   }
 
   // ---- every frame ----
@@ -374,14 +390,21 @@ export class SpinFx {
         this.quit(o);
         continue;
       }
-      const a = clamp01(o.t / H.inS) * clamp01(1 - o.out) * lerp(H.pair, 1, o.more), k = 1 + H.breath * beat, grow = outCubic(o.t / (3 * H.inS)); // not-look: it opens three times as long as it lights up
+      o.lit = Math.min(1, o.lit + dt / (3 * H.inS));
+      o.sure = approach(o.sure, o.more, H.rate, dt);
+      const on = clamp01(3 * o.lit) * clamp01(1 - o.out), a = on * lerp(H.pair, 1, o.sure), k = 1 + H.breath * beat, grow = outCubic(o.lit); // not-look: it opens three times as long as it lights up
       o.halo.visible = o.rays.visible = true;
+      // on a paper in the light gold is not seen: a violet shade is laid under it
+      o.dark.visible = o.sure < 1;
+      o.dark.setSize(H.dark.w, this.cell * H.dark.h * (0.6 + 0.4 * grow)); // not-look: it opens from its middle
+      o.dark.position.set(c.x, o.y);
+      o.dark.alpha = on * (1 - o.sure);
       o.halo.position.set(c.x, o.y);
       o.rays.position.set(c.x, o.y);
       o.halo.scale.set(H.halo * grow * k);
-      o.rays.scale.set(H.rays * grow * k * lerp(0.75, 1, o.more)); // not-look: a weak hope is a smaller one
+      o.rays.scale.set(H.rays * grow * k);
       o.rays.rotation = this.clock * H.turn + i;
-      o.halo.alpha = a * H.a;
+      o.halo.alpha = a * H.a * lerp(H.dark.halo, 1, o.sure);
       o.rays.alpha = a;
       const g = o.t / H.glint.s;
       o.glint.visible = g < 1;

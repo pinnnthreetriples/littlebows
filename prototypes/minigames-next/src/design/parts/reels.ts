@@ -110,7 +110,7 @@ export const reelsLook = {
     /** the result has not come from the server yet: the reels run at least so long after it */
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
-    tense: { s: 1.5, seven: 1.95, quick: 0.75, v: 13, rate: 4 },
+    tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
     keep: 1, latest: 5, show: 0.85, hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.25, end: 0.15,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
