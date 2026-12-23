@@ -12,11 +12,16 @@ export const bootLook = {
    *  lower than `squatBelow` heights per width (a desktop pane, a tablet: the home's wheel stands higher there), one lying
    *  on its side. Measured on the home 2026-12-20: 0.397 / 0.32–0.33 / 0.46; tests/e2e/boot-handoff.spec.ts keeps them
    *  honest when the home's layout changes (a first opening may slide only a little) */
-  focusY: { portrait: 0.4, squat: 0.33, squatBelow: 1.7, landscape: 0.46 },
+  /*  whole: a phone where Telegram gives the game the whole screen: its buttons push the home down a little (measured
+   *  2026-12-23 on 13 phones: 0.401–0.413; on a short one, under `shortBelow` heights per width, 0.42–0.44) */
+  focusY: { portrait: 0.4, squat: 0.33, squatBelow: 1.7, landscape: 0.46, whole: { tall: 0.408, short: 0.44, shortBelow: 1.9 } },
   /** where the home had the scene the last time, kept by the loading screen under this name for the same window size;
    *  the two places closer than `near` px are one place (no slide at the end); a kept place farther than `far` px from
    *  the usual one of the window is not believed */
   keep: { key: "lb.foyer", near: 0.5, far: 120 },
+  /** Telegram's sheet on a phone is at least this share of the screen's width; it then grows to the whole screen, and the
+   *  scene is hung for that from the start (a narrower window is a split screen: it stays as it is) */
+  sheetW: 0.9,
   /** the light's way, as shares of the loading: where each step of the start stands (0 is the full dark, 1 the full light) */
   /*  (the language and the engine come in the first second: they give only a little light, so the start stays dark; most of
    *  the way is the pictures) */

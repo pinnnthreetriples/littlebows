@@ -141,6 +141,8 @@ async function streakGift(page: Page): Promise<Cost> {
     asked = true;
     return json(r, playBody({ videos: 0, held: false, cards: [], order_id: null, product_name: "", won_tries: 2, tries: 5, streak_bonus: 1, streak_days: 3, streak_gift: { kind: "try", amount: 1 } }));
   });
+  // the home reads the state again every 45 s: on a slow runner that comes in the middle of this, and the server knows the play by then
+  await page.route("**/api/state", (r) => json(r, stateBody(asked ? { tries: 5, free: false } : {})));
   await openGame(page);
   await home(page);
   await spinOnce(page, () => asked);
