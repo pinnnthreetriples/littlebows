@@ -7,6 +7,8 @@ export const winLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffd98a, amber: 0xff8f2a, rose: 0xff9a78, white: 0xffffff },
   /** the losers and their paper as the win stands; the dark over them, under the winners: from the middle of the winners out */
   dusk: { veil: 0x12032e, a: 0.3, s: 0.28, outS: 0.2 },
+  /** several lines on a board nobody spins: they stand together so long, then each of them alone, then together again; how quickly the others go into the dark; its winners hop one after another */
+  tour: { all: 0.9, each: 1.25, last: 0.7, s: 0.2, lag: 0.07, hop: 0.6 },
   /** how strong a win is: `least` for the smallest, 1 from `full` stars on; a prize that is not stars */
   power: { /** from here on its blow is a heavy one in the hand */ heavy: 0.8, least: 0.45, from: 5, full: 250, prize: 0.8, bend: 1.5 },
   /** when the beam strikes the 1st, 2nd .. symbol: quicker and quicker; the next line's start after the last strike and how much quicker it runs;
@@ -80,7 +82,7 @@ export const winLook = /* @__PURE__ */ skinned({
   },
   /** what flies: out of the winners into the counter while it counts, then to the wallet; the light under each */
   pour: { every: 0.052, least: 8, most: 26, s: 0.52, lift: [120, 260], side: 130, rush: 1.65, k: 0.86, end: 0.3, born: 0.42, thin: 2, spin: 4, flip: 11, coin: 88, coins: 2, from: 128, /** of the first one's way the count waits so much, the smallest win and the full one */ lead: [0.34, 0.62], tail: 0.62, tailH: 0.8, tailA: 0.8, /** they fall in at the plate's two ends, never over its digits: how far from its middle, how far that varies */ endX: 265, vary: 50, fast: 3, /** they leave over so long at least */ leaveS: 0.12 },
-  home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 320, n: 12, least: 7, s: 0.58, lag: 0.036, /** down to the wallet they go along the field's edge, under the back arrow */ edge: -40, vary: 80, under: 90, bow: 330, k: 0.8, /** they differ in size by so much */ differ: 0.15, end: 0.5, born: 0.16, thin: 1, spread: 60, rush: 1.7, sparks: { n: 2, size: 0.34, v: 190 } },
+  home: { /** the sum is read first, and they leave beside it */ wait: 0.2, aside: 290, n: 12, least: 7, s: 0.58, /** one behind another, not in a heap */ lag: 0.06, /** down to the wallet they go along the field's edge, under the back arrow */ edge: -40, vary: 80, under: 90, bow: 330, k: 0.8, /** they differ in size by so much */ differ: 0.15, end: 0.5, born: 0.16, thin: 1, spread: 60, rush: 1.7, sparks: { n: 2, size: 0.34, v: 190 } },
   flock: { pool: 44 },
   /** the counter: warmer and warmer as it counts, a knock at each star, the last blow */
   counter: {
