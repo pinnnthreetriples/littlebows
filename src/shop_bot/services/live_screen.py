@@ -182,7 +182,8 @@ async def notify(
     **kw: Any,
 ) -> bool:
     """A message that arrives on its own (a report, a payment): it takes the screen's place,
-    with a way back to the menu. False when the chat is unreachable."""
+    with a way back to the menu. False when Telegram could not answer now (passing.py): worth
+    another try. True when there is nothing to try again: it went out, or the chat refused it."""
     rows = [*(rows or []), [cb(t(MENU_BUTTON), NavCb(key="main").pack())]]
     try:
         message = await bot.send_message(
@@ -190,6 +191,6 @@ async def notify(
         )
     except TelegramAPIError as error:
         logger.info("Chat %s unreachable: %s", chat_id, error)
-        return False
+        return not is_passing(error)
     await take_over(bot, chat_id, message.message_id)
     return True
