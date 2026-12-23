@@ -214,12 +214,35 @@ export class Stage {
   sink(on: boolean): void {
     this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
   }
+  /** the scene comes in, `wait` s from now: the theatre closes round the reels */
+  arrive(wait: number): void {
+    const E = R.entry;
+    this.acts.fromTo(this, { raised: 1 }, { raised: 0, duration: E.archS, delay: wait, ease: E.archEase, overwrite: "auto" });
+    this.acts.fromTo(this, { lowered: 1 }, { lowered: 0, duration: E.deskS, delay: wait + E.lag, ease: E.deskEase, overwrite: "auto" });
+  }
+  /** how far the arch and the console are from their places, shares */
+  private up = 0;
+  private drop = 0;
+  get raised(): number {
+    return this.up;
+  }
+  set raised(v: number) {
+    this.up = v;
+    this.word.y = this.archLights.y = -v * R.entry.arch;
+  }
+  get lowered(): number {
+    return this.drop;
+  }
+  set lowered(v: number) {
+    this.drop = v;
+    this.sunk = this.down;
+  }
   get sunk(): number {
     return this.down;
   }
   set sunk(v: number) {
     this.down = v;
-    this.low.y = this.desk.lights.y = this.deskY + v * this.depth;
+    this.low.y = this.desk.lights.y = this.deskY + v * this.depth + this.drop * R.entry.desk;
     this.low.visible = this.desk.lights.visible = v < 1;
   }
   shake(y: number, s: number): void {

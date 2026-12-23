@@ -11,6 +11,7 @@ import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene }
 import { probeHook } from "../core/probe";
 import { layout, onLayout } from "../core/viewport";
 import { LATER_SHEETS } from "../design/art";
+import { time } from "../design/tokens";
 import { homeLook } from "../design/parts/home";
 import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
@@ -176,6 +177,7 @@ class Reels implements Scene {
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
+    this.machine.stage.arrive(time.sceneOut);
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
   }
   holdsBack(): boolean {

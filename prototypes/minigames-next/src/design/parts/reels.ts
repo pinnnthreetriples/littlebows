@@ -140,6 +140,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
   digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [95, 56, 87, 88, 91, 85, 88, 83, 92, 88], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
   bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
+  /** the way in: under the veil that goes off the arch comes down to its place, the console up to its own (never farther than the drums go under them) */
+  entry: { arch: 58, archS: 0.42, archEase: ease.pop, desk: 120, deskS: 0.4, lag: 0.05, deskEase: ease.out },
   /** the console sinks out of sight under the discount */
   sink: { s: 0.4, wait: 0.62, more: 120 },
   console: {
