@@ -216,6 +216,7 @@ export class Sheet {
 
   /** Greys the content out and stops its taps while a request runs. */
   busy(on: boolean): void {
+    if (this.content.destroyed) return; // the answer came after Back
     if (on) this.showError(null);
     this.content.alpha = on ? M.busyAlpha : 1;
     this.content.interactiveChildren = !on;
@@ -230,6 +231,7 @@ export class Sheet {
 
   /** Says the server's refusal inside the sheet, in red (the panel grows); `null` takes it away. */
   showError(text: string | null): void {
+    if (this.closed) return;
     const E = K.err;
     if (this.errBox) {
       this.errBox.destroy({ children: true, context: true });
