@@ -1,38 +1,45 @@
-// The velvet curtain of «Барабаны»: two halves of patterned cloth, each one small net. Its rail is drawn by a tween (`shut`), the hem hangs
-// after it on a spring: it lags, swings past and comes to rest, and waves run down the folds the faster it goes. A frame only moves the points.
+// The velvet curtain of «Барабаны»: two halves of damask in folds with a gold braid, each one net of points. Its rail is drawn by a tween
+// (`shut`); the cloth hangs after it link by link, as a chain: the middle after the rail, the hem after the middle, so that it bends like an S,
+// swings past and comes to rest, the heavier the lower. The braid keeps its width while the folds are pressed together. The halves that meet
+// strike each other and spring apart a little. A frame only moves the points.
 import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
-import { lerp } from "../../fx/curves";
+import { prizeLook } from "../../design/parts/reelsPrize";
+import { clamp01, lerp } from "../../fx/curves";
 import { part, spr } from "./parts";
 
-const V = reelsLook.sale.curtain, STAGE = reelsLook.stage.w, MID = STAGE / 2, NX = V.net[0], NY = V.net[1];
+const V = prizeLook.curtain, STAGE = reelsLook.stage.w, MID = STAGE / 2, NX = V.net[0], NY = V.net[1], TILES = V.tiles, FULL = MID + V.over;
+/** the net's rows: each tile has its own first and last one, the picture begins anew in it */
+const ROWS = NY * TILES, LINKS = V.links.length;
 
 /** a net of cloth; `side` 1 hangs from the left, -1 from the right */
 class Half extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
   constructor(private readonly side: 1 | -1) {
-    const n = NX * NY, uvs = new Float32Array(n * 2), idx = new Uint32Array((NX - 1) * (NY - 1) * 6); // not-look: two triangles a square
-    for (let j = 0, k = 0; j < NY; j++)
+    const n = NX * ROWS, uvs = new Float32Array(n * 2), idx = new Uint32Array((NX - 1) * (NY - 1) * TILES * 6); // not-look: two triangles a square
+    for (let j = 0, k = 0; j < ROWS; j++)
       for (let i = 0; i < NX; i++) {
-        const at = j * NX + i;
-        uvs[at * 2] = i / (NX - 1);
-        uvs[at * 2 + 1] = j / (NY - 1);
-        if (j < NY - 1 && i < NX - 1) for (const v of [at, at + 1, at + NX, at + NX, at + 1, at + NX + 1]) idx[k++] = v;
+        const at = j * NX + i, row = j % NY;
+        uvs[at * 2] = i === NX - 1 ? 1 : (i / (NX - 2)) * (1 - V.braid);
+        uvs[at * 2 + 1] = lerp(V.wrap, 1 - V.wrap, row / (NY - 1));
+        if (row < NY - 1 && i < NX - 1) for (const v of [at, at + 1, at + NX, at + NX, at + 1, at + NX + 1]) idx[k++] = v;
       }
     const geometry = new MeshGeometry({ positions: new Float32Array(n * 2), uvs, indices: idx });
     geometry.batchMode = "batch";
     super({ geometry, texture: part("rl_velvet") });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
   }
-  /** `top`, `low`: how far the leading edge is drawn at the rail and at the hem; `wave`: how high the folds ripple; `lift`: the hem's rise */
-  hang(top: number, low: number, tall: number, t: number, wave: number, lift: number): void {
+  /** `reach`: how far the leading edge is drawn at a row (0..1); `wave`: how high the folds ripple; `lift`: the hem's rise; `press`: how the braid gives in a blow */
+  hang(reach: Float32Array, tall: number, t: number, wave: number, lift: number, press: number): void {
     const p = this.pos, from = this.side > 0 ? 0 : STAGE;
-    for (let j = 0, o = 0; j < NY; j++) {
-      const v = j / (NY - 1), reach = lerp(top, low, v ** V.hang) * (MID + V.over);
+    for (let j = 0, o = 0; j < ROWS; j++) {
+      const v = (Math.floor(j / NY) + (j % NY) / (NY - 1)) / TILES, far = reach[j] * FULL, braid = Math.min(far, V.braidW * (1 - press)), cloth = far - braid, stir = wave * (V.waveTop + (1 - V.waveTop) * v);
+      // what ripples in the cloth stirs its edge too
+      const edge = Math.sin(v * V.slant * 2 - t * V.hz) * stir * V.edge * clamp01(1 - reach[j]);
       for (let i = 0; i < NX; i++, o += 2) {
-        const u = i / (NX - 1), free = Math.sin(u * Math.PI * V.half), ripple = Math.sin(u * V.folds + v * V.slant - t * V.hz) * wave * v * free;
-        p[o] = from + this.side * (u * reach + ripple);
-        p[o + 1] = v * tall - lift * v * u * u + V.scallop * v * Math.sin(u * V.folds + t * V.hz) * wave / V.waveMost;
+        const u = Math.min(1, i / (NX - 2)), free = Math.sin(u * Math.PI * V.half), ripple = Math.sin(u * V.folds + v * V.slant - t * V.hz) * stir * free;
+        p[o] = from + this.side * (i === NX - 1 ? far + edge : u * (cloth + edge) + ripple);
+        p[o + 1] = v * tall - lift * v * u * u + (V.scallop * v * Math.sin(u * V.folds + t * V.hz) * wave) / V.waveMost;
       }
     }
     this.geometry.getBuffer("aPosition").update();
@@ -46,18 +53,23 @@ class Half extends Mesh<MeshGeometry> {
 
 export class Curtain extends Container {
   private readonly halves = [new Half(1), new Half(-1)];
-  /** the soft shadow each leading edge throws on what is behind it */
+  /** the soft shadow each leading edge throws on what is behind it; the dark under the arch and at the foot */
   private readonly shades: Sprite[] = [spr("rl_shade"), spr("rl_shade")];
+  private readonly dusk: Sprite[] = [spr("rl_shade"), spr("rl_shade")];
   private tall = 0;
-  private hem = 0;
-  private speed = 0;
+  /** the chain: where each link hangs, how fast it goes */
+  private readonly at = new Float32Array(LINKS);
+  private readonly speed = new Float32Array(LINKS);
+  private readonly reach = new Float32Array(ROWS);
+  private rail = 0;
   private t = 0;
   /** where the rail stands: 0 is open, 1 is shut */
   shut = 0;
   constructor() {
     super({ label: "curtain" });
     for (const s of this.shades) s.alpha = V.shade.a;
-    this.addChild(...this.shades, ...this.halves);
+    for (const s of this.dusk) s.tint = V.dusk.tint;
+    this.addChild(...this.shades, ...this.halves, ...this.dusk);
     this.eventMode = "none";
     this.visible = false;
   }
@@ -68,31 +80,63 @@ export class Curtain extends Container {
       s.y = this.tall / 2;
       s.setSize(V.shade.w, this.tall * V.shade.h);
     }
+    this.dusk.forEach((s, i) => {
+      s.position.set(MID, i ? this.tall : 0);
+      s.setSize(STAGE * V.dusk.w, V.dusk.h[i]);
+    });
     this.drape();
   }
   /** the hem is where the rail is, and nothing moves */
   settle(): void {
-    this.hem = this.shut;
-    this.speed = 0;
+    this.rail = this.shut;
+    this.at.fill(this.shut);
+    this.speed.fill(0);
     this.drape();
   }
+  get high(): number {
+    return this.tall;
+  }
+  /** how far the halves stand apart in the middle of their height, units */
+  get gap(): number {
+    return Math.max(0, (1 - this.reach[Math.floor(ROWS / 2)]) * 2 * FULL);
+  }
   private drape(): void {
-    const wave = Math.min(V.waveMost, V.idle + Math.abs(this.speed) * V.wave), low = Math.min(V.hemMost, Math.max(0, this.hem));
-    this.halves[0].hang(this.shut, low, this.tall, this.t, wave, Math.min(V.liftMost, Math.abs(this.speed) * V.lift));
-    this.halves[1].hang(this.shut, low, this.tall, this.t, wave, Math.min(V.liftMost, Math.abs(this.speed) * V.lift));
-    const edge = ((this.shut + low) / 2) * (MID + V.over);
+    const { at, speed, reach } = this, low = Math.abs(speed[LINKS - 1]), wave = Math.min(V.waveMost, V.idle + low * V.wave), lift = Math.min(V.liftMost, low * V.lift);
+    let press = 0;
+    for (let j = 0; j < ROWS; j++) {
+      const v = (Math.floor(j / NY) + (j % NY) / (NY - 1)) / TILES, q = v * LINKS, k = Math.min(LINKS - 1, Math.floor(q)), a = k ? at[k - 1] : this.shut, b = at[k], before = k > 1 ? at[k - 2] : this.shut, after = at[Math.min(LINKS - 1, k + 1)], u = q - k;
+      // a smooth line through the links
+      const m0 = (b - before) / 2, m1 = (after - a) / 2, u2 = u * u, u3 = u2 * u, x = (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b + (u3 - u2) * m1; // not-look: Hermite's numbers
+      press = Math.max(press, x - 1);
+      reach[j] = Math.min(1, Math.max(0, x));
+    }
+    press = Math.min(V.pressMost, press * V.press);
+    this.halves[0].hang(reach, this.tall, this.t, wave, lift, press);
+    this.halves[1].hang(reach, this.tall, this.t, wave, lift, press);
+    const edge = reach[Math.floor(ROWS / 2)] * FULL, a = clamp01(this.shut * 1.5 - 0.5) * V.dusk.a; // not-look: it comes when the curtain is half shut
     this.shades[0].x = edge;
     this.shades[1].x = STAGE - edge;
+    for (let i = 0; i < 2; i++) this.dusk[i].alpha = a;
   }
   step(dt: number): void {
-    this.visible = this.shut > V.gone || this.hem > V.gone;
+    const { at, speed } = this;
+    let most = this.shut;
+    for (let i = 0; i < LINKS; i++) most = Math.max(most, at[i]);
+    this.visible = most > V.gone;
     if (!this.visible) return;
     this.t += dt;
-    for (let left = Math.min(dt, V.most); left > 0; left -= V.tick) {
-      const d = Math.min(left, V.tick);
-      this.speed += ((this.shut - this.hem) * V.pull - this.speed * V.drag) * d;
-      this.hem += this.speed * d;
+    const from = this.rail, all = Math.min(dt, V.most);
+    for (let left = all; left > 0; left -= V.tick) {
+      const d = Math.min(left, V.tick), rail = lerp(from, this.shut, 1 - (left - d) / all);
+      for (let i = 0; i < LINKS; i++) {
+        const L = V.links[i], up = i ? at[i - 1] : rail;
+        speed[i] += ((up - at[i]) * L[0] - speed[i] * L[1]) * d;
+        at[i] += speed[i] * d;
+        // cloth meets cloth: it springs back
+        if (at[i] > 1 && speed[i] > 0) speed[i] *= -V.bounce;
+      }
     }
+    this.rail = this.shut;
     this.drape();
   }
 }

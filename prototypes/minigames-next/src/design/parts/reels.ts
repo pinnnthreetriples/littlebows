@@ -28,7 +28,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
-  rl_beam: [128, 256], rl_sc_video: [570, 560],
+  rl_beam: [128, 256], rl_sc_video: [513, 570],
   rl_fm_frame: [1002, 1341], rl_fm_timer: [310, 310],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
@@ -36,6 +36,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_t0: [1040, 321], rl_bw_t1: [1040, 350], rl_bw_t2: [1040, 367], rl_bw_plate: [1060, 565], rl_bw_crown: [330, 309], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100], rl_bw_n0: [100, 100], rl_bw_n1: [100, 100],
+  rl_video: [260, 255], rl_tag: [251, 260], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
+  rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -263,7 +265,7 @@ export const reelsLook = {
     bought: {
       gap: 34, y: 480, foot: 422, tint: 0xffa63a, wheel: 0x54418f, signS: 0.16, sayS: 0.3, ready: 0.75,
       pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.35, popS: 0.4 },
-      purse: { most: 6, x: -10, k: 1.12, room: 590, ink: 0x8a4a20 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
+      purse: { most: 6, x: -10, k: 1.12, room: 590 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.5, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.14, s: 0.34, k: 0.4, turn: 1.6 },
       prize: { k: 0.94, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 230, y: 200, k: 1.8, step: 132, shade: 3.6, at: 0.3, inS: 0.4 },
       rays: { n: 14, w: 1.5, h: 3.5, short: 2.7, tint: 0xffb84a, w0: 0.16, inS: 0.7, from: 0.2 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
@@ -286,7 +288,7 @@ export const reelsLook = {
     count: { k: 0.86, step: 62, gap: 22 },
     /** the curtain's net; how the hem hangs after the rail (a spring); the waves on its folds */
     curtain: { over: 18, net: [25, 13], hang: 1.4, half: 0.96, folds: 21, slant: 3.2, hz: 5.5, waveMost: 34, wave: 15, idle: 3, scallop: 14, lift: 34, liftMost: 90, hemMost: 1.03, pull: 95, drag: 9, tick: 0.008, most: 0.05, gone: 0.004,
-      shade: { a: 0.6, w: 190, h: 1.5 }, dust: { rows: 7, burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.85, openS: 1.15, endS: 0.75, awayS: 1.05, pause: 0.32 },
+      shade: { a: 0.6, w: 190, h: 1.5 }, dust: { rows: 7, burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 1, endS: 0.62, awayS: 0.95 },
     enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, chestGap: 0.16, chestS: 0.3, settleS: 0.6, strike: 1.45, bar: 1.35, ready: 2.3 },
     burn: { goS: 0.28, waitS: 0.55 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },

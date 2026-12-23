@@ -1,4 +1,4 @@
-// The discount: a velvet curtain closes over the reels, the sign with the won percent drops over the arch's word, behind it a small clockwork theatre: a
+// The discount: the winners become one tag with «−25 %» (saleReveal.ts), a velvet curtain closes behind it, the sign drops over the arch's word and takes the sum in; behind the velvet a small clockwork theatre: a
 // great wheel turning in the light, three chests on one round podium with the sum in its window, and one button. A tapped chest opens, its
 // video leaps out and stays; the button takes the opened ones, or all of them while none is open, and the sum is counted anew each time. The offer lives only while the stage is open, and closing it
 // untouched asks once. Built once, ahead, in steps. Every picture is drawn for it; its numbers are on the digit drums.
@@ -6,25 +6,33 @@ import { Container, Rectangle, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { prizeLook } from "../../design/parts/reelsPrize";
+import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { clamp01, flash } from "../../fx/curves";
-import type { Emitter } from "../../fx/particles";
+import { clamp01, flash, lerp } from "../../fx/curves";
+import { type Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import { Bought } from "./bought";
-import { Chest, chestAhead } from "./chest";
+import { Chest } from "./chest";
 import { Curtain } from "./curtain";
 import { Digits } from "./digits";
 import { burst, part, spr, word } from "./parts";
 import { Price } from "./price";
+import { SaleLight, Sheen } from "./saleLight";
+import { Reveal } from "./saleReveal";
+import type { WinShow } from "./win/show";
 
-const C = reelsLook.sale, E = C.enter, STAGE = reelsLook.stage.w, MID = STAGE / 2, SIGNS = reelsLook.digit.signs, TEN = 10, ALL = [0, 1, 2];
+const C = reelsLook.sale, E = C.enter, Z = prizeLook, G = Z.stage, K = Z.chest, BT = Z.button, PL = Z.plate, STAGE = reelsLook.stage.w, MID = STAGE / 2, SIGNS = reelsLook.digit.signs, TEN = 10, ALL = [0, 1, 2];
 type Word = ReturnType<typeof word>;
 type BtnName = keyof typeof C.btns;
 interface Btn { box: Container; label: Word; count: Digits | null }
 
 export interface SaleHost {
-  acts: Acts; sparks: Emitter;
+  acts: Acts; sparks: Emitter; coins: Emitter;
+  shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void;
+  /** the lamps blaze, how much */
+  lamps: (k: number) => void;
   /** pays for `n` videos; false: not enough stars */
   buy: (n: number, price: number) => Promise<boolean>;
   /** the stars the player has */
@@ -33,11 +41,17 @@ export interface SaleHost {
   stars: (x: number, y: number, toX: number, toY: number) => void;
   /** the arch loses its word and counter, or has them back */
   arch: (bare: boolean) => void;
+  /** the velvet is shut over the reels for the last time: they may be as they were */
+  hidden: () => void;
 }
 
 export class Sale {
   readonly root = new Container({ label: "sale" });
   readonly curtain = new Curtain();
+  /** three tags become one with its sum; the light of the stage and of the velvet */
+  readonly reveal: Reveal;
+  readonly air = new SaleLight();
+  private readonly sheens: { button: Sheen; plate: Sheen }[] = [];
   /** the lamps of the sign and of the podium: they run with the arch's */
   readonly bulbs: Sprite[] = [];
   private readonly show = new Container({ label: "stage" });
@@ -48,6 +62,12 @@ export class Sale {
   private readonly wheel = spr("rl_sc_wheel");
   private readonly light = spr("rl_glow");
   private readonly beams: { s: Sprite; d: number }[] = [];
+  /** how the podium gives under what falls on it: units, units a second */
+  private readonly dip = { y: 0, v: 0 };
+  /** s to the next knock out of a chest and whose it is; to the next glitter of the gold, of the plate */
+  private readonly next = { knock: 0, who: 0, gold: 0, plate: 0 };
+  /** the button's aura */
+  private readonly halo = spr("rl_glow");
   private readonly motes: { s: Sprite; x: number; d: number }[] = [];
   private readonly podium = new Container({ label: "podium" });
   private readonly podiumLamps = new Container();
@@ -72,6 +92,8 @@ export class Sale {
   private readonly bar = new Container({ label: "bar" });
   private readonly btns = {} as Record<BtnName, Btn>;
   private readonly got = [false, false, false];
+  /** the middle of the percent on the sign */
+  private percentX = 0;
   private unit = 0;
   private full = 0;
   private busy = true;
@@ -79,6 +101,7 @@ export class Sale {
   private readonly corner = { x: 0, y: 0 };
   private barY = 0;
   private barK = 1;
+  private barS = 1;
   private t = 0;
   private swung = 0;
   private top = 0;
@@ -88,12 +111,13 @@ export class Sale {
   /** «КУПЛЕНО» stands, or is on its way */
   sold = false;
   constructor(private readonly h: SaleHost) {
+    this.reveal = new Reveal(h);
     this.back.anchor.set(0);
     this.floor.anchor.set(0);
     this.wheel.anchor.set(...C.wheel.pivot);
-    this.wheel.tint = C.wheel.tint;
-    this.light.tint = C.light.tint;
-    this.light.alpha = C.light.a;
+    this.wheel.tint = G.wheel;
+    this.light.tint = G.light.tint;
+    this.light.alpha = G.light.a;
     this.far.addChild(this.back, this.floor, this.light, this.wheel);
     this.glows.eventMode = "none";
     this.bought = new Bought(h);
@@ -118,7 +142,6 @@ export class Sale {
       this.lines[key] = w;
     };
     return [
-      ...chestAhead(),
       () => this.scenery(),
       ...[0, 2, 1].map((i) => () => {
         const c = new Chest(this.h.acts);
@@ -129,11 +152,14 @@ export class Sale {
       () => this.board(),
       ...this.bought.steps(),
       () => void this.only.addChild(spr("rl_sc_btn2", 0, 0, N.plateK)),
+      () => this.shine(),
       text("sure", words.sure),
       text("bought", words.bought), text("all", words.boughtAll),
       () => void this.only.addChild(word(words.only, "head", N.plate)),
       () => {
         this.now.addChild(this.only);
+        this.halo.scale.set(BT.halo.kx, BT.halo.ky);
+        this.bar.addChild(this.halo);
         this.show.addChild(this.bought, this.now, this.bar);
         this.crossButton();
       },
@@ -145,6 +171,11 @@ export class Sale {
       () => this.button("stay", words.stay, () => this.stay()),
       () => this.button("closeSale", words.close, () => void this.leave(true)),
     ];
+  }
+  /** a light that runs over the big button and the plate */
+  private shine(): void {
+    this.sheens.push({ button: new Sheen("rl_sc_btn", this.bar, BT.sheen), plate: new Sheen("rl_sc_btn2", this.only, PL.sheen, 1) });
+    this.glows.addChild(this.sheens[0].button.gleam, this.sheens[0].plate.gleam);
   }
   private lamps(at: readonly (readonly [number, number])[], k: number, into: Container): void {
     for (const [x, y] of at) {
@@ -158,16 +189,16 @@ export class Sale {
     const D = C.podium, [w, h] = reelsLook.size.rl_sc_podium, mirror = spr("rl_sc_podium", 0, h + (h * D.mirror) / 2);
     mirror.scale.y = -D.mirror;
     mirror.alpha = D.mirrorA;
-    this.icon = spr("ic_video", D.icon[0], D.window, D.icon[1]);
+    this.icon = spr("rl_video", D.icon[0], D.window, D.icon[1]);
     this.podium.addChild(mirror, spr("rl_sc_podium", 0, h / 2), this.icon, this.sum, this.bought.purse);
     this.bought.purse.position.set(C.bought.purse.x, D.window);
     this.sum.position.set(D.price, D.window);
     this.show.addChild(this.podium);
     this.lamps(D.lamps.map(([x, y]) => [x - w / 2, y] as const), D.lampK, this.podiumLamps);
     for (const d of [-1, 1]) {
-      const s = spr("rl_beam");
+      const s = spr("rl_haze");
       s.anchor.set(0.5, 0);
-      s.alpha = C.beam.a;
+      s.alpha = G.beams.a;
       s.tint = C.beam.tint;
       s.blendMode = "add";
       this.beams.push({ s, d });
@@ -180,7 +211,7 @@ export class Sale {
       this.motes.push({ s, x: Math.random() * STAGE, d: Math.random() });
       this.glows.addChild(s);
     }
-    this.glows.addChild(this.podiumLamps, this.bought.flash);
+    this.glows.addChild(this.podiumLamps, this.air.under, this.bought.flash, this.bought.hoop);
   }
   private board(): void {
     const S = C.sign, [w, h] = reelsLook.size.rl_sc_sign;
@@ -238,6 +269,8 @@ export class Sale {
   place(top: number, bottom: number, foot: number): void {
     const low = bottom + foot + C.low, tall = bottom - top, f = tall / C.tallAt, k = Math.min(C.most, f * C.give + 1 - C.give);
     this.curtain.fit(top - reelsLook.paper.above, low);
+    this.reveal.place(top, bottom, foot);
+    this.air.place(top, low, bottom + foot);
     if (!this.cross) return;
     const base = top + C.base * f, B = C.back, wall = B.h * (STAGE / B.w);
     this.top = top;
@@ -251,10 +284,10 @@ export class Sale {
     this.wheel.position.set(MID, base - C.wheel.y * k);
     this.wheel.scale.set(C.wheel.k * k);
     this.light.position.copyFrom(this.wheel.position);
-    this.light.scale.set(C.light.k * k);
+    this.light.scale.set(G.light.k * k);
     for (const { s, d } of this.beams) {
       s.position.set(MID + d * C.beam.x, top - C.beam.up);
-      s.scale.set(C.beam.w, (base - top + C.beam.up) / C.beam.h);
+      s.scale.set(G.beams.w, (base - top + C.beam.up) / reelsLook.size.rl_haze![1]);
     }
     const H = C.chest, D = C.podium;
     for (const p of [this.podium, this.podiumLamps]) {
@@ -277,6 +310,10 @@ export class Sale {
   }
 
   // ---- the show ----
+  /** The winners' tags wind into one, the sum is struck on it. When (s from now) the velvet may close behind it. */
+  born(percent: number, win: WinShow): number {
+    return this.reveal.begin(percent, win);
+  }
   /** Opens at `percent` off `full` stars a video. Resolves with how many were bought once the curtain has gone. */
   async open(percent: number, full: number): Promise<number> {
     const { acts } = this.h, V = C.curtain;
@@ -291,7 +328,12 @@ export class Sale {
     this.sign.rotation = 0;
     this.swung = -1;
     this.page(false);
-    this.title.alpha = this.percent.alpha = 1;
+    this.title.alpha = 1;
+    // the sum itself is still in the air
+    this.percent.alpha = this.reveal.on ? 0 : 1;
+    this.air.still();
+    this.dip.y = this.dip.v = 0;
+    this.next.knock = Infinity;
     this.crown.visible = this.crownLights.visible = true;
     this.now.alpha = this.cross.alpha = 0;
     this.say();
@@ -303,8 +345,13 @@ export class Sale {
     acts.fromTo(this.only.scale, { ...ONE }, { x: C.now.beat, y: C.now.beat, duration: C.now.beatS, yoyo: true, repeat: -1, ease: ease.wave, overwrite: true });
     this.drop();
     await this.close(V.shutS);
+    this.reveal.struck();
+    await acts.wait(Z.curtain.settleS);
     this.root.visible = true;
-    await acts.wait(V.pause);
+    await this.reveal.fly(...this.inSign);
+    this.percent.alpha = 1;
+    this.swung = 0;
+    acts.fromTo(this.sign.scale, { x: C.sign.k * (1 + Z.rise.hit.k), y: C.sign.k * (1 + Z.rise.hit.k) }, { x: C.sign.k, y: C.sign.k, duration: Z.rise.hit.s, ease: ease.popStrong, overwrite: true });
     void this.draw(0, V.openS, ease.inOut);
     const result = new Promise<number>((done) => (this.done = done));
     this.enter();
@@ -320,12 +367,24 @@ export class Sale {
       burst(sparks, S.x, S.y, S.thud, S.thudW);
     } });
   }
+  /** where the percent stands on the sign, on the stage */
+  private get inSign(): [number, number] {
+    return [C.sign.x + this.percentX * C.sign.k, C.sign.y + this.percent.y * C.sign.k];
+  }
   /** the halves meet: gold dust along the seam */
   private async close(s: number): Promise<void> {
     await this.draw(1, s, ease.in);
     haptic("land");
-    const { y } = this.curtain, D = C.curtain.dust;
-    for (let i = 0; i < D.rows; i++) burst(this.h.sparks, MID, y + this.curtain.height * ((i + 0.5) / D.rows), D.burst);
+    this.h.lamps(G.lamps);
+    // the hem comes after the rail: the seam shuts from the top down
+    const { sparks, acts } = this.h, D = Z.curtain.dust;
+    for (let i = 0; i < D.rows; i++) {
+      const at = this.curtain.y + this.curtain.high * ((i + 0.5) / D.rows);
+      acts.call(i * D.lag, () => {
+        burst(sparks, MID, at, C.curtain.dust.burst, D.wide);
+        fly(sparks, winLook.streak, MID, at, D.n);
+      });
+    }
   }
   private draw(to: number, s: number, e: string): Promise<void> {
     return this.h.acts.end(this.h.acts.to(this.curtain, { shut: to, duration: s, ease: e, overwrite: true }));
@@ -336,27 +395,59 @@ export class Sale {
     const wide = this.title.wide * S.titleK, all = wide + S.gap + num, k = Math.min(1, S.glass / all);
     this.title.scale.set(S.titleK * k);
     this.title.x = (-all / 2 + wide / 2) * k;
+    this.percentX = ((all - num) / 2) * k;
     this.percent.begin();
     glyphs.forEach((g, i) => this.percent.put(g, (all / 2 - num + (i + 0.5) * S.step) * k, 0, S.digit * k, S.digit * k, -D.h, D.h));
     this.percent.end();
   }
   private enter(): void {
-    const { acts, sparks } = this.h, tl = acts.line({ delay: C.curtain.openS * E.wait }), H = C.chest;
+    const tl = this.h.acts.line({ delay: C.curtain.openS * E.wait });
     tl.to(this.now, { alpha: 1, duration: E.fadeS }, E.now).to(this.cross, { alpha: 1, duration: E.fadeS }, E.now);
     this.chests.forEach((c, i) => {
-      const at = E.chest + i * E.chestGap, k = c.home.k;
+      const F = G.fall, at = E.chest + i * F.gap, k = c.home.k;
       c.alpha = 0;
-      c.y = c.home.y - H.drop;
-      tl.to(c, { alpha: 1, duration: E.fadeS }, at).to(c, { y: c.home.y, duration: E.chestS, ease: ease.in }, at)
-        .add(() => {
-          haptic("land");
-          burst(sparks, c.x, c.home.y, C.bangs, H.dustW);
-        }, at + E.chestS)
-        .fromTo(c.scale, { x: k * H.wideK, y: k * H.flatK }, { x: k, y: k, duration: E.settleS, ease: ease.spring, immediateRender: false }, at + E.chestS);
+      c.y = c.home.y - F.from;
+      tl.set(c, { alpha: 1, rotation: (i - 1 || 1) * F.tilt }, at).to(c, { y: c.home.y, rotation: 0, duration: F.s, ease: ease.in }, at)
+        .fromTo(c.scale, { x: k, y: k }, { x: k * (1 - F.stretch), y: k * (1 + F.stretch), duration: F.s, ease: ease.in, immediateRender: false }, at)
+        .add(() => this.thud(i), at + F.s)
+        .fromTo(c.scale, { x: k * F.wide, y: k * F.flat }, { x: k, y: k, duration: F.settleS, ease: ease.spring, immediateRender: false }, at + F.s);
     });
-    this.sum.strike(tl, E.strike);
+    this.sum.strike(tl, E.strike, (n, x) => this.struck(n, x));
+    tl.add(() => {
+      this.next.knock = K.first;
+      this.next.who = 1;
+    }, E.bar);
     tl.add(() => this.offer(), E.bar);
     tl.add(() => (this.busy = false), E.ready);
+  }
+  /** the chest `i` has come down: the podium gives, dust and sparks fly, a ring of light runs out from under it */
+  private thud(i: number): void {
+    const { h } = this, c = this.chests[i], D = G.dust, { x, y, k } = c.home;
+    haptic("land");
+    this.press(i === 1 ? G.dip.mid : G.dip.chest);
+    this.air.ring(i, x, y, k);
+    burst(h.sparks, x, y, C.bangs, C.chest.dustW);
+    for (let j = 0; j < 2; j++) fly(h.sparks, winLook.streak, x + (j ? 1 : -1) * D.wide, y, G.streaks / 2);
+    for (let j = 0, n = scaled(D.n); j < n; j++) {
+      const side = j % 2 ? 1 : -1, a = Math.random();
+      h.coins.add({ art: "rl_smoke", x: x + side * D.wide * a, y: y - D.up * a, vx: side * D.v * (1 + a), vy: -D.up * a, g: 0, drag: D.drag, size: lerp(D.size, D.sizeMax, a), grow: D.grow, life: D.life, fade: D.fade, alpha: D.a, tint: D.tint, vr: side * a });
+    }
+    h.lamps(G.lamps);
+  }
+  /** the podium gives, `y` units a blow */
+  private press(y: number): void {
+    this.dip.v += y * G.dip.hz;
+  }
+  /** the old price is cut (0), the new one strikes (1) at `x` in the window */
+  private struck(n: 0 | 1, x: number): void {
+    const { h, sum, podium: p } = this, Q = Z.price, at = p.x + (sum.x + x * sum.scale.x) * p.scale.x, y = p.y + sum.y * p.scale.y;
+    haptic(n ? "big" : "tick");
+    fly(h.sparks, winLook.streak, at, y, n ? Q.streaks : Q.cutStreaks);
+    if (!n) return void this.press(G.dip.chest / 2);
+    burst(h.sparks, at, y, C.bangs);
+    this.press(G.dip.chest);
+    this.air.ring(1, at, y, Q.hoop.k / G.ring.to);
+    h.lamps(G.lamps);
   }
   /** a line of words, or with none the plate «ТОЛЬКО СЕЙЧАС», under the sign */
   private say(line = ""): void {
@@ -366,7 +457,7 @@ export class Sale {
   private dim(on: boolean, s: number = C.dimS): void {
     const { acts } = this.h, a = on ? C.dim : 1;
     acts.to(this.glows, { alpha: a, duration: s, overwrite: true });
-    acts.to(this.light, { alpha: C.light.a * a, duration: s, overwrite: true });
+    acts.to(this.light, { alpha: G.light.a * a, duration: s, overwrite: true });
   }
 
   // ---- the row of buttons ----
@@ -394,7 +485,7 @@ export class Sale {
   private recount(): void {
     this.total();
     this.counting = this.h.acts.line();
-    this.sum.strike(this.counting, 0);
+    this.sum.strike(this.counting, 0, (n, x) => this.struck(n, x));
   }
   private arrange(names: BtnName[]): void {
     const wide = (n: BtnName): number => part(C.btns[n].art).width * C.btns[n].k, gap = C.bar.gap, all = names.reduce((s, n) => s + wide(n) + gap, -gap);
@@ -406,8 +497,10 @@ export class Sale {
       box.x = x + w / 2;
       x += w + gap;
     }
+    this.halo.visible = names[0] === "all" || names[0] === "take";
     if (!names.length) return;
-    this.bar.scale.set(Math.min(this.barK, C.bar.most / all));
+    this.barS = Math.min(this.barK, C.bar.most / all);
+    this.bar.scale.set(this.barS);
     this.h.acts.fromTo(this.bar, { alpha: 0, y: this.barY + C.bar.from }, { alpha: 1, y: this.barY, duration: C.bar.inS, ease: ease.pop, overwrite: true });
   }
 
@@ -442,7 +535,8 @@ export class Sale {
       const c = this.chests[i], at = n * T.lagS;
       this.got[i] = true;
       c.take(i - 1, at);
-      acts.call(at + T.lockS, () => burst(this.h.sparks, c.x, c.y - C.bangY * c.home.k, C.bangs));
+      this.air.column(i, c.home.x, c.home.y - C.bangY * c.home.k * 0.8, c.home.k, at + T.lockS); // not-look: out of its mouth
+      acts.call(at + T.lockS, () => this.opened(c));
     });
     await acts.wait(T.wait);
     this.chests.forEach((c, i) => c.go(G.at + i * G.lag));
@@ -454,6 +548,16 @@ export class Sale {
     if (this.left) this.counted("more", this.left);
     this.arrange(this.left ? ["more", "back"] : ["alone"]);
     this.busy = false;
+  }
+  /** a lid has flown open: coins and lights are thrown up out of the chest */
+  private opened(c: Chest): void {
+    const { h } = this, J = Z.joy, y = c.home.y - C.bangY * c.home.k;
+    haptic("land");
+    burst(h.sparks, c.home.x, y, C.bangs);
+    fly(h.sparks, winLook.streak, c.home.x, y, J.streaks);
+    this.bought.fountain(c.home.x, y, J.coins);
+    this.press(-G.dip.chest);
+    h.lamps(1);
   }
   /** what is written on the sign turns over: «КУПЛЕНО» */
   private flip(): void {
@@ -474,8 +578,8 @@ export class Sale {
   private page(bought: boolean): void {
     this.name(bought);
     this.icon.visible = this.sum.visible = !bought;
-    this.light.tint = bought ? C.bought.tint : C.light.tint;
-    this.wheel.tint = bought ? C.bought.wheel : C.wheel.tint;
+    this.light.tint = bought ? C.bought.tint : G.light.tint;
+    this.wheel.tint = bought ? C.bought.wheel : G.wheel;
     this.cross.visible = !bought;
     if (bought) return;
     this.sold = false;
@@ -525,7 +629,9 @@ export class Sale {
       await acts.wait(B.waitS);
     }
     await this.close(V.endS);
+    await acts.wait(Z.curtain.settleS);
     this.root.visible = false;
+    this.h.hidden();
     // the arch's word is back, the sign flies up off it
     this.h.arch(false);
     burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
@@ -538,7 +644,9 @@ export class Sale {
     void this.draw(0, V.awayS, ease.inOut).then(() => this.done?.(bought));
   }
   step(dt: number): void {
+    this.reveal.step(dt);
     this.curtain.step(dt);
+    this.air.step(dt, this.curtain, this.root.visible);
     if (this.crown.visible) this.shudder(dt);
     if (!this.root.visible) return;
     this.t += dt;
@@ -550,9 +658,52 @@ export class Sale {
       m.s.scale.set(M.k * (1 + m.d));
       m.s.alpha = M.a * Math.sin(u * Math.PI);
     }
-    this.light.alpha = C.light.a * this.glows.alpha * (1 - C.light.breath * clamp01(flash(this.t * C.light.w0, 1)));
+    this.light.alpha = G.light.a * this.glows.alpha * (1 - C.light.breath * clamp01(flash(this.t * C.light.w0, 1)));
     this.bought.step(dt);
-    for (const c of this.chests) c.step(dt);
+    this.sum.step(dt);
+    for (const c of this.chests) if (c.step(dt)) this.kicked(c);
+    this.give(dt);
+    this.alive(dt);
+  }
+  /** the podium and all on it give under a blow and swing back */
+  private give(dt: number): void {
+    const { dip } = this, D = G.dip;
+    dip.v += (-dip.y * D.hz * D.hz - dip.v * D.damp) * dt;
+    dip.y = Math.max(-D.most, Math.min(D.most, dip.y + dip.v * dt));
+    this.show.y = this.glows.y = dip.y;
+  }
+  /** something in a chest has thrown its lid up: lights fly out from under it */
+  private kicked(c: Chest): void {
+    haptic("tick");
+    burst(this.h.sparks, c.home.x, c.home.y + K.sparkY * c.home.k, K.sparks, K.sparkW * c.home.k);
+  }
+  /** what the stage does while the player thinks */
+  private alive(dt: number): void {
+    const { next, chests, bar, only, now } = this, idle = !this.sold && !this.asking && this.curtain.shut < 1, breath = 1 + BT.breath * Math.sin(this.t * BT.breathHz);
+    if (idle && (next.knock -= dt) < 0) {
+      next.knock = K.every;
+      next.who = (next.who + 1) % C.n;
+      chests[next.who].rattle();
+    }
+    if (idle && (next.gold -= dt) < 0) {
+      const c = chests[Math.floor(Math.random() * C.n)], [x, y] = K.twinkle.at[Math.floor(Math.random() * K.twinkle.at.length)];
+      next.gold = K.twinkle.every;
+      if (c.alpha === 1 && !c.open && c.y === c.home.y) this.glint(c.x + x * c.home.k, c.y + y * c.home.k);
+    }
+    bar.scale.set(this.barS * breath);
+    this.halo.alpha = BT.halo.a * (0.6 + 0.4 * Math.sin(this.t * BT.breathHz)); // not-look: how deep it breathes
+    const big = this.btns.all?.box.visible ? this.btns.all : this.btns.take, S = this.sheens[0], on = this.glows.alpha;
+    S.button.step(dt, bar.x + big.box.x * bar.scale.x, bar.y, bar.scale.x * big.box.scale.x * C.btns.all.k, 0, big.box.visible && !this.busy ? bar.alpha * on : 0);
+    only.rotation = PL.swing * Math.sin(this.t * PL.swingHz);
+    S.plate.step(dt, now.x, now.y, now.scale.x * only.scale.x * C.now.plateK, only.rotation, now.alpha * on);
+    if (!only.visible || now.alpha < 1 || (next.plate -= dt) > 0) return;
+    next.plate = PL.twinkle.every;
+    const W = PL.twinkle, side = Math.random() < 0.5 ? -1 : 1;
+    this.glint(now.x + side * W.x * now.scale.x, now.y + (Math.random() - 0.5) * W.y);
+  }
+  private glint(x: number, y: number): void {
+    const Q = winLook.glint;
+    this.h.sparks.add({ art: "fx_glint", x, y, vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow, life: Q.life, fade: Q.fade, vr: Q.turn });
   }
   /** the sign shakes from its fall, less and less; its lamps go with it */
   private shudder(dt: number): void {

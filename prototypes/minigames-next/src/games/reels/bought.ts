@@ -1,20 +1,23 @@
 // What the discount's stage turns into once videos are bought: they fly up out of their chests, meet over the podium and become one big
-// clapper in a wheel of light with how many it stands for; the podium's window shows the balance running down, the line under the podium
+// clapper in a burst of light, coins falling round it, with how many it stands for; the podium's window shows the balance running down, the line under the podium
 // what was taken from it. Built ahead with the stage, its clock is one timeline.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { prizeLook } from "../../design/parts/reelsPrize";
+import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { smooth } from "../../fx/curves";
-import type { Emitter } from "../../fx/particles";
+import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
+import { type Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Chest } from "./chest";
 import { Digits, Roll } from "./digits";
-import { burst, spr, word } from "./parts";
+import { burst, middle, spr, word } from "./parts";
 import { Sum } from "./price";
+import { shock } from "./win/ring";
 
-const B = reelsLook.sale.bought, SIGNS = reelsLook.digit.signs, SIGN0 = 10, D = reelsLook.digit;
+const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors, SIGNS = reelsLook.digit.signs, SIGN0 = 10, D = reelsLook.digit;
 const even = (u: number): number => smooth(0, 1, u);
 
 /** a word and a sum in stars beside it, their middle at 0 */
@@ -27,9 +30,8 @@ class Line extends Container {
     this.sum.scale.set(sumK);
     this.addChild(this.sum);
   }
-  write(text: string, tint?: number): void {
+  write(text: string): void {
     this.word = this.addChild(word(text, "head"));
-    if (tint !== undefined) this.word.tint = tint;
   }
   /** the size of the biggest sum it will show keeps it from jumping about */
   fit(v: number): void {
@@ -51,32 +53,33 @@ export class Bought extends Container {
   private readonly paid = new Line(B.paid.most, B.paid.k, B.paid.room);
   private readonly prize = new Container({ label: "prize" });
   private readonly count = new Digits("rl_dw", 2);
-  /** it lies with the other lights: one draw call for all of them */
+  private readonly halo: Sprite;
+  private readonly star = spr("rl_vd_burst");
+  private readonly fan = spr("rl_bw_rays");
+  /** they lie with the other lights: one draw call for all of them */
   readonly flash: Sprite;
+  readonly hoop = middle(shock());
+  /** s since the videos met */
+  private since = Infinity;
+  private drop = 0;
   private readonly shade: Sprite;
   private readonly roll = new Roll();
   private k = 1;
   private t = 0;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter }) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; coins: Emitter; lamps: (k: number) => void }) {
     super({ label: "bought" });
     this.eventMode = this.rays.eventMode = "none";
-    for (let i = 0; i < B.rays.n; i++) {
-      const s = spr("rl_beam");
-      s.anchor.set(0.5, 0);
-      s.scale.set(B.rays.w, i % 2 ? B.rays.h : B.rays.short);
-      s.rotation = (i / B.rays.n) * Math.PI * 2;
-      s.tint = B.rays.tint;
-      s.blendMode = "add";
-      this.rays.addChild(s);
-    }
-    const halo = spr("rl_glow", 0, 0, B.halo.k);
-    halo.tint = B.halo.tint;
-    halo.alpha = B.halo.a;
-    halo.blendMode = "add";
-    this.rays.addChild(halo);
+    this.halo = spr("rl_glow", 0, 0, B.halo.k);
+    this.halo.tint = B.halo.tint;
+    this.halo.alpha = B.halo.a;
+    this.star.tint = J.warm;
+    this.fan.tint = J.gold;
+    this.rays.addChild(this.halo, this.fan, this.star);
+    for (const s of this.rays.children) s.blendMode = "add";
     this.flash = spr("rl_glow");
     this.flash.tint = B.flash.tint;
-    this.flash.blendMode = "add";
+    this.flash.blendMode = this.hoop.blendMode = "add";
+    this.hoop.tint = J.warm;
     this.count.position.set(B.count.x, B.count.y);
     const shade = spr("rl_shade", B.count.x, B.count.y, B.count.shade);
     this.prize.addChild(spr("rl_sc_video"), shade, this.count);
@@ -85,18 +88,33 @@ export class Bought extends Container {
     this.hide();
   }
   steps(): (() => void)[] {
-    return [() => this.purse.write(words.balance, B.purse.ink), () => this.paid.write(words.paid)];
+    return [() => this.purse.write(words.balance), () => this.paid.write(words.paid)];
   }
   /** where the videos meet, and how much smaller than laid out all of it is */
   place(x: number, y: number, k: number, foot: number): void {
     this.k = k;
-    for (const c of [this.rays, this.flash]) c.position.set(x, y);
+    for (const c of [this.rays, this.flash, this.hoop]) c.position.set(x, y);
     this.prize.position.set(x, y);
     this.paid.position.set(x, foot);
   }
   hide(): void {
     this.visible = this.rays.visible = this.purse.visible = false;
     this.flash.alpha = 0;
+    this.hoop.visible = false;
+    this.since = Infinity;
+  }
+  /** a coin of the fountain, or one that falls from above */
+  private coin(x: number, y: number, vx: number, vy: number, rain: boolean): void {
+    const C = winLook.coin, R = Y.rain.coins, a = Math.random(), b = Math.random();
+    this.h.coins.add({ art: "fx_coin", x, y, vx, vy, g: rain ? R.g : C.g, drag: C.drag, size: rain ? lerp(R.size, R.sizeMax, a * b) : lerp(C.size, C.sizeMax, a), life: rain ? R.life : C.life, fade: C.fade, vf: lerp(C.flip, C.flipMax, b), vr: 0 });
+  }
+  /** coins thrown up out of a place */
+  fountain(x: number, y: number, n: number): void {
+    const C = winLook.coin;
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const a = -Math.PI / 2 + (Math.random() * 2 - 1) * C.spread, v = lerp(C.v, C.vMax, Math.random());
+      this.coin(x, y, Math.cos(a) * v, Math.sin(a) * v, false);
+    }
   }
 
   /** The balance runs from `had` down by `price`. */
@@ -122,6 +140,10 @@ export class Bought extends Container {
     this.visible = this.rays.visible = true;
     haptic("big");
     burst(sparks, x, y, B.bangs);
+    fly(sparks, winLook.streak, x, y, Y.meet.streaks);
+    this.fountain(x, y, Y.meet.coins);
+    this.h.lamps(1);
+    this.since = this.drop = 0;
     const F = B.flash, P = B.prize, k = P.k * this.k, r = this.k;
     acts.fromTo(this.flash, { alpha: 1 }, { alpha: 0, duration: F.s, overwrite: true });
     acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
@@ -148,7 +170,26 @@ export class Bought extends Container {
     }
     if (!this.visible) return;
     this.t += dt;
-    this.rays.rotation += dt * B.rays.w0;
+    const R = Y.rays, K = Y.hoops, { star, fan, hoop } = this, u = (this.since += dt) / K.s;
+    star.rotation += dt * R.turn;
+    fan.rotation += dt * R.turn2;
+    star.scale.set(R.k * (1 + R.breath * Math.sin(this.t * R.hz)));
+    fan.scale.set(R.k2 * (1 - R.breath * Math.sin(this.t * R.hz)));
+    star.alpha = R.a2;
+    fan.alpha = R.a;
+    hoop.visible = u < 1;
+    if (hoop.visible) {
+      hoop.scale.set(lerp(K.from, K.to, outCubic(u)));
+      hoop.alpha = K.a * (1 - clamp01(u)) ** 2;
+    }
+    this.rain(dt);
     this.prize.pivot.y = B.prize.bob * Math.sin(this.t * B.prize.bobW);
+  }
+  private rain(dt: number): void {
+    const R = Y.rain;
+    this.drop -= dt;
+    if (this.since > R.s || this.drop > 0) return;
+    this.drop = R.every;
+    this.coin(Math.random() * reelsLook.stage.w, -R.coins.sizeMax, (Math.random() - 0.5) * R.coins.v, R.coins.v, true);
   }
 }

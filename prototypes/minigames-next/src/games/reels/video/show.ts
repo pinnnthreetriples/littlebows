@@ -77,7 +77,7 @@ export class Show extends Container {
     this.arm.anchor.set(C.arm.ax, C.arm.ay);
     this.arm.position.set(C.arm.x, C.arm.y);
     this.clapper.addChild(spr("rl_fm_clap_body", 0, C.arm.body), this.arm);
-    this.ghosts = Array.from({ length: C.most }, () => spr("ic_video"));
+    this.ghosts = Array.from({ length: C.most }, () => spr("rl_video"));
     // four pictures of smoke, each row of puffs begins with another one
     this.puffs = X.puffs.map((_, i) => spr(`rl_vd_smoke${(i + Math.floor(i / 4)) % 4}` as ArtName)); // not-look: as above
     this.world.addChild(this.window);

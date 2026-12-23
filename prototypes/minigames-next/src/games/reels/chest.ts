@@ -1,26 +1,24 @@
-// A chest of the discount's stage: a tap throws its lid back and the video's blurred pieces leap out in a gold frame and hover over it; it
+// A chest of the discount's stage: it breathes, and now and then what is in it knocks on the lid (light leaks out under it). A tap throws its lid back and the video's blurred pieces leap out in a gold frame and hover over it; it
 // stays open. A purchase turns the lock, the video grows, flies up and meets the others (bought.ts). The lid is two pictures of one thing: its front till it
 // stands on edge, then its velvet lining. Its units are the pixels of the drawing (design/parts/reels.ts `sale.chest`).
-import { Container, Rectangle, type Sprite, type Texture } from "pixi.js";
+import { Container, Rectangle, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
+import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
-import { lerp } from "../../fx/curves";
+import { bell, lerp } from "../../fx/curves";
 import type { Acts } from "./acts";
 import { Peek } from "./cuts";
-import { bake, down, middle, rounded, spr } from "./parts";
+import { spr } from "./parts";
 
 const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take, B = C.bought, G = C.gone;
 interface At { x: number; y: number }
 
-/** the card's gold frame, its middle cut out */
-const cardTex = (): Texture => bake("rl:peekFrame", L.w, L.h, (c) => {
-  rounded(c, 0, 0, L.w, L.h, L.r, down(c, 0, L.h, reelsLook.film.frame.gold));
-  c.globalCompositeOperation = "destination-out";
-  rounded(c, (L.w - L.screenW) / 2, (L.h - L.screenH) / 2, L.screenW, L.screenH, L.hole, "black");
-});
-export const chestAhead = (): (() => void)[] => [() => void cardTex()];
+const Q = prizeLook.chest;
 
 export class Chest extends Container {
+  /** everything but its shadow and its video: it breathes and hops as one */
+  private readonly body = new Container();
+  private readonly leak: Sprite;
   private readonly glow: Sprite;
   private readonly lid: Sprite;
   private readonly lining: Sprite;
@@ -29,6 +27,9 @@ export class Chest extends Container {
   private readonly card = new Container();
   private readonly peek = new Peek(L.screenW, L.screenH);
   private turned = 0;
+  /** s since the knocking began */
+  private knock = Infinity;
+  private raised = false;
   private t = Math.random() * Math.PI * 2;
   open = false;
   looks = false;
@@ -45,11 +46,14 @@ export class Chest extends Container {
     shade.scale.set(C.chest.shade[0], C.chest.shade[1]);
     this.lining = foot(spr("rl_sc_open"), P.lining);
     this.glow = spr("rl_glow", 0, P.glowY, P.glow);
-    this.film = spr("ic_video", 0, K.rest, P.filmK);
+    this.film = spr("rl_video", 0, K.rest, P.filmK);
     this.lid = foot(spr("rl_sc_lid", 0, 0, P.lidK), P.lid);
     this.lock = spr("rl_sc_lock", 0, P.lock, P.lockK);
-    this.card.addChild(this.peek, middle(cardTex()));
-    this.addChild(shade, this.lining, this.glow, this.film, foot(spr("rl_sc_box"), 0), this.lid, this.lock, this.card);
+    this.leak = spr("rl_glow", 0, Q.leak.y);
+    this.leak.scale.set(Q.leak.kx, Q.leak.ky);
+    this.card.addChild(this.peek, spr("rl_sc_card"));
+    this.body.addChild(this.lining, this.glow, this.film, foot(spr("rl_sc_box"), 0), this.leak, this.lid, this.lock);
+    this.addChild(shade, this.body, this.card);
     const [x, y, w, h] = C.chest.hit;
     this.hitArea = new Rectangle(x, y, w, h);
     this.eventMode = "static";
@@ -74,7 +78,8 @@ export class Chest extends Container {
     this.card.x = 0;
     this.open = this.looks = false;
     this.lift = 0;
-    this.lock.rotation = this.glow.alpha = 0;
+    this.lock.rotation = this.glow.alpha = this.leak.alpha = 0;
+    this.still();
     this.lock.scale.set(P.lockK);
     this.film.visible = this.card.visible = false;
     this.peek.stop();
@@ -151,8 +156,51 @@ export class Chest extends Container {
     this.film.visible = true;
     this.film.scale.set(P.filmK * K.k);
   }
-  step(dt: number): void {
+  /** what is in it wants out */
+  rattle(): void {
+    if (!this.open && !this.looks && !this.turned) this.knock = 0;
+  }
+  private still(): void {
+    this.knock = Infinity;
+    this.raised = false;
+    this.body.position.set(0);
+    this.body.rotation = this.lid.rotation = this.leak.alpha = 0;
+    this.body.scale.set(1); // not-look: its own size
+  }
+  /** How high the lid has been knocked up now. True as a thump throws it up. */
+  private thump(dt: number): boolean {
+    const { lid, body, lock, leak } = this;
+    this.knock += dt;
+    let up = 0, side = 1, kick = false;
+    for (let i = 0; i < Q.thumps.length; i++) {
+      const [at, k] = Q.thumps[i], u = (this.knock - at) / Q.thumpS;
+      if (u <= 0) continue;
+      if (u < 1) {
+        up = k * bell(u);
+        side = i % 2 ? -1 : 1;
+      }
+      if (u * Q.thumpS <= dt) kick = true;
+    }
+    lid.y = P.lid - Q.lid * up;
+    lid.rotation = Q.tilt * up * side;
+    body.y = -Q.hop * up;
+    lock.rotation = up ? Q.lock * up * Math.sin(this.knock * Q.lockHz) : 0;
+    leak.alpha = Math.max(up * Q.leak.a, leak.alpha - dt / Q.leak.out);
+    const b = 1 + Q.breath * Math.sin(this.t * Q.breathHz);
+    body.scale.set((2 - b) * (1 - Q.squash * up), b * (1 + Q.squash * up));
+    return kick;
+  }
+  /** True in the frame when something in it throws its lid up. */
+  step(dt: number): boolean {
     this.t += dt;
+    const idle = !this.open && !this.looks && !this.turned;
+    if (idle) this.raised = true;
+    else if (this.raised) this.still();
+    const kick = idle && this.thump(dt);
+    this.swing(dt);
+    return kick;
+  }
+  private swing(dt: number): void {
     if (!this.card.visible) return;
     this.peek.step(dt);
     this.card.pivot.y = L.bob * Math.sin(this.t * L.bobW);

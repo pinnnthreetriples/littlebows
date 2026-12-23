@@ -73,7 +73,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), lamps: (k) => void (this.blaze = Math.max(this.blaze, k)), hurry: () => this.nudge(), hidden: () => this.clear(),
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
@@ -370,9 +370,11 @@ export class Machine {
     haptic(big ? "big" : "win");
     await acts.wait(big ? ready + winLook.beat.big : show.stars ? ready : F.say);
     if (show.sale) {
-      counter.say([..."−", ...String(show.sale), "%"]);
-      this.cheer(winLook.power.prize);
-      return acts.wait(F.sale);
+      // the tags become one with the sum on it; the sign will say it: the counter folds
+      counter.say([]);
+      const s = stage.sale.born(show.sale, win);
+      win.hand();
+      return acts.wait(s);
     }
     if (show.video) {
       counter.say(["video", "×", "1"]);
@@ -480,8 +482,6 @@ export class Machine {
     desk.sleep(true);
     this.stage.sink(true);
     this.h.staged(true);
-    // the sign says the percent: the counter folds, so that it is not said twice
-    counter.say([]);
     await sale.open(percent, this.h.price());
     counter.set(0);
     this.h.staged(false);
@@ -535,7 +535,7 @@ export class Machine {
     this.blaze = Math.max(0, this.blaze - dt * winLook.lamps.fade);
     const b = this.stage.bulbs, d = this.stage.sale.bulbs;
     for (let i = 0; i < b.length; i++) b[i].alpha = Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
-    if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = B.base + B.amp * flash(this.clock * B.speed - i * B.step, B.power);
+    if (this.stage.sale.on) for (let i = 0; i < d.length; i++) d[i].alpha = Math.min(1, B.base + this.blaze + B.amp * flash(this.clock * B.speed - i * B.step, B.power));
   }
   /** nothing decisive moves (the pace may fall to 30 frames a second) */
   get quiet(): boolean {

@@ -1,0 +1,307 @@
+// A won discount: the three tags wind into one place and strike together, one great tag spins out of the blow in a burst of light and «−25 %»
+// is hammered on to it in gold, sign by sign. It hangs there while the velvet closes behind it, then crouches and flies up into the sign over
+// the arch. Every value is a function of the time since the tags set off; built once with the stage of the discount.
+import { Container, type Sprite, Texture } from "pixi.js";
+import { haptic } from "../../core/telegram";
+import type { ArtName } from "../../design/art";
+import { reelsLook } from "../../design/parts/reels";
+import { prizeLook } from "../../design/parts/reelsPrize";
+import { bell, clamp01, hump, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
+import { type Emitter, fly, scaled } from "../../fx/particles";
+import { burst, middle, part, spr } from "./parts";
+import type { WinShow } from "./win/show";
+import { shock } from "./win/ring";
+import { winLook } from "../../design/parts/reelsWin";
+
+const L = prizeLook, U = L.unite, B = L.born, S = B.sum, T = B.tag, R = L.rise, N = L.colors, STAGE = reelsLook.stage.w, MOST = 4, TAGS = reelsLook.cols.length;
+const OFF = -1;
+const between = (a: number, b: number): number => a + Math.random() * (b - a);
+
+export interface RevealHost {
+  sparks: Emitter; coins: Emitter;
+  shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void; lamps: (k: number) => void;
+}
+interface Tag { s: Sprite; x: number; y: number; k: number; turn: number; lx: number; ly: number; way: number }
+
+export class Reveal {
+  /** the light behind, the tag and its sum; the light over all lies with the other lights */
+  readonly back = new Container({ label: "revealBack" });
+  readonly body = new Container({ label: "reveal" });
+  readonly lights = new Container({ label: "revealLights" });
+  private readonly tags: Tag[] = Array.from({ length: TAGS }, () => ({ s: spr("rl_tag"), x: 0, y: 0, k: 1, turn: 0, lx: 0, ly: 0, way: 0 }));
+  private readonly great = new Container({ label: "greatTag" });
+  private readonly tag = spr("rl_tag");
+  private readonly row = new Container({ label: "greatSum" });
+  private readonly signs: Sprite[] = [];
+  private readonly hot: Sprite[] = [];
+  private readonly at: number[] = [];
+  private readonly glow = spr("rl_glow");
+  private readonly rays = spr("rl_bw_rays");
+  private readonly burst = spr("rl_vd_burst");
+  private readonly core = spr("rl_glow");
+  private readonly spark = spr("rl_vd_burst");
+  private readonly flash = middle(Texture.WHITE);
+  private readonly hoops = B.hoops.map(() => middle(shock()));
+  private n = 0;
+  private used = 0;
+  private t = OFF;
+  private was = OFF;
+  private blown = false;
+  /** s since it was told to fly up; what takes it there */
+  private up = OFF;
+  private readonly to = { x: 0, y: 0 };
+  private taken: (() => void) | null = null;
+  private pull = 0;
+  private glint = 0;
+  /** s since the velvet struck behind it */
+  private hit = OFF;
+  x = STAGE / 2;
+  y = 0;
+  constructor(private readonly h: RevealHost) {
+    const adds = [this.glow, this.rays, this.burst, this.core, this.spark, this.flash, ...this.hoops];
+    for (const s of adds) s.blendMode = "add";
+    this.glow.tint = this.flash.tint = N.amber;
+    this.rays.tint = N.gold;
+    this.core.tint = this.burst.tint = this.spark.tint = N.warm;
+    for (const s of this.hoops) s.tint = N.warm;
+    this.back.addChild(this.glow, this.rays, this.burst);
+    this.great.addChild(this.tag);
+    this.body.addChild(...this.tags.map((q) => q.s), this.great, this.row);
+    this.lights.addChild(this.core, this.spark, ...this.hoops, this.flash);
+    for (let i = 0; i < MOST; i++) {
+      const s = spr("rl_tag_minus"), g = spr("rl_tag_minus");
+      g.blendMode = "add";
+      this.signs.push(s);
+      this.hot.push(g);
+      this.at.push(0);
+      this.row.addChild(s);
+      this.lights.addChild(g);
+    }
+    this.back.eventMode = this.body.eventMode = this.lights.eventMode = "none";
+    this.show(false);
+  }
+  /** `foot`: what the screen has under the stage */
+  place(top: number, bottom: number, foot: number): void {
+    this.y = lerp(top, bottom, U.y);
+    this.flash.position.set(STAGE / 2, (bottom + foot) / 2);
+    this.flash.setSize(STAGE * 2, (bottom + foot) * 2);
+  }
+  private show(on: boolean): void {
+    this.back.visible = this.body.visible = this.lights.visible = on;
+  }
+  get on(): boolean {
+    return this.t >= 0;
+  }
+  /** The winners' tags are its own now. When (s from now) the velvet may start to close. */
+  begin(percent: number, win: WinShow): number {
+    this.n = win.prizes((i, x, y, k, turn) => {
+      const q = this.tags[i];
+      q.x = q.lx = x;
+      q.y = q.ly = y;
+      q.k = k;
+      q.turn = turn;
+      q.way = 0;
+    });
+    this.write(percent);
+    this.t = this.was = 0;
+    this.up = this.hit = OFF;
+    this.pull = this.glint = 0;
+    this.blown = false;
+    this.show(true);
+    this.step(0);
+    return U.s + S.at + this.used * S.lag + B.hold;
+  }
+  private write(percent: number): void {
+    const W = S.w, digits = String(percent), all = W.minus + digits.length * W.digit + W.pct;
+    let x = -all / 2;
+    this.used = digits.length + 2;
+    const put = (i: number, art: ArtName, wide: number): void => {
+      this.signs[i].texture = this.hot[i].texture = part(art);
+      this.at[i] = x + wide / 2;
+      x += wide;
+    };
+    put(0, "rl_tag_minus", W.minus);
+    for (let i = 0; i < digits.length; i++) put(i + 1, `rl_tag_d${digits[i]}` as ArtName, W.digit);
+    put(this.used - 1, "rl_tag_pct", W.pct);
+  }
+  /** the velvet has struck behind it: it jumps */
+  struck(): void {
+    if (this.on) this.hit = 0;
+  }
+  /** Up into the sign at x, y; resolves as it goes in. */
+  fly(x: number, y: number): Promise<void> {
+    if (!this.on) return Promise.resolve();
+    this.to.x = x;
+    this.to.y = y;
+    this.up = 0;
+    return new Promise((done) => (this.taken = done));
+  }
+  stop(): void {
+    this.t = OFF;
+    this.show(false);
+    this.h.camera(0, 0, 0);
+    this.taken?.();
+    this.taken = null;
+  }
+
+  // ---- every frame ----
+  step(dt: number): void {
+    if (this.t < 0) return;
+    this.was = this.t;
+    this.t += dt;
+    const { t } = this, b = t - U.s;
+    if (this.up >= 0) this.up += dt;
+    if (this.hit >= 0) this.hit += dt;
+    if (b < 0) this.gather(t, dt);
+    else if (!this.blown) this.blow();
+    const on = b >= 0, u = this.up < 0 ? 0 : clamp01((this.up - R.crouch) / R.s);
+    for (let i = 0; i < TAGS; i++) this.tags[i].s.visible = !on && i < this.n;
+    this.great.visible = this.row.visible = on;
+    this.light(t, b, u);
+    if (!on) return;
+    const x = lerp(this.x, this.to.x, u) + R.arc * hump(u) * (this.to.x > this.x ? -1 : 0), crouch = this.up < 0 ? 0 : bell(clamp01(this.up / R.crouch)), y = lerp(this.y, this.to.y, u ** R.pow) + R.down * crouch;
+    this.hang(b, x, u);
+    this.sum(b, x, y, u, crouch);
+    this.gleams(b, dt, u);
+    if (u >= 1) this.land();
+  }
+  /** each draws back, then they wind into the middle, quicker and quicker */
+  private gather(t: number, dt: number): void {
+    const { h } = this, D = U.tail;
+    for (let i = 0; i < this.n; i++) {
+      const q = this.tags[i], { s } = q, from = i * U.lag, w = clamp01((t - from) / (U.s - from)), back = hump(clamp01((t - from) / (2 * U.backS))) * (1 - w), go = w ** U.pow;
+      const dx = q.x - this.x, dy = q.y - this.y, a = U.turns * TAU * go, r = (1 + U.back * back) * (1 - go), c = Math.cos(a), n = Math.sin(a);
+      const x = this.x + (dx * c - dy * n) * r, y = this.y + (dx * n + dy * c) * r, k = q.k * lerp(1 + U.swell * smooth(0, 0.6, w), U.end, smooth(0.6, 1, w)); // not-look: it swells first, then is drawn in
+      s.position.set(x, y);
+      s.scale.set(k * (1 - U.squeeze * go), k * (1 + U.squeeze * go));
+      s.rotation = q.turn + U.spin * go;
+      s.alpha = 1;
+      q.way += Math.hypot(x - q.lx, y - q.ly);
+      q.lx = x;
+      q.ly = y;
+      if (q.way < D.step) continue;
+      q.way = 0;
+      fly(h.sparks, D.streak, x, y, 1);
+      burst(h.sparks, x, y, D.dust);
+    }
+    this.pull -= dt;
+    if (this.pull > 0) return;
+    const G = U.pull, a = Math.random() * TAU, r = G.r * between(0.6, 1); // not-look: they come from not one ring
+    this.pull = G.every;
+    h.sparks.add({ art: "rl_fm_streak", x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, vx: (-Math.cos(a) * r) / G.life, vy: (-Math.sin(a) * r) / G.life, g: 0, size: G.size, life: G.life, fade: G.fade, align: true });
+  }
+  private blow(): void {
+    const { h, x, y } = this;
+    this.blown = true;
+    haptic("big");
+    fly(h.sparks, winLook.streak, x, y, B.streaks);
+    this.coins(x, y, B.coins);
+    h.lamps(1);
+    h.shake(B.shake.y, B.shake.s);
+  }
+  private coins(x: number, y: number, n: number): void {
+    const C = winLook.coin;
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const a = -Math.PI / 2 + between(-C.spread, C.spread), v = between(C.v, C.vMax);
+      this.h.coins.add({ art: "fx_coin", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
+    }
+  }
+  /** the light it gathers in, the burst it hangs before, the rings, the eye */
+  private light(t: number, b: number, u: number): void {
+    const { glow, burst: star, rays, core, spark, flash, x, y } = this, C = U.core, on = clamp01(b / B.burst.inS), go = 1 - smooth(0, R.tagS, this.up), w = b < 0 ? (t / U.s) ** 2 : 0, beat = 1 + 0.2 * Math.sin(t * C.hz) * w; // not-look: it trembles a fifth
+    core.visible = spark.visible = b < 0;
+    if (b < 0) {
+      core.position.set(x, y);
+      spark.position.set(x, y);
+      core.scale.set(C.k * w * beat);
+      core.alpha = C.a * w;
+      spark.scale.set(C.burst * w * beat);
+      spark.rotation = -t * C.hz * w * 0.1; // not-look: slowly
+    }
+    glow.visible = star.visible = rays.visible = b >= 0 && go > 0;
+    if (glow.visible) {
+      for (const s of this.back.children) s.position.set(x, y + T.y / 2);
+      glow.scale.set(B.glow.k * (1 + B.burst.breath * Math.sin(t * B.burst.hz)));
+      glow.alpha = B.glow.a * on * go;
+      star.scale.set(B.burst.k * lerp(B.burst.from, 1, outBack(on)) * (1 + B.burst.breath * Math.sin(t * B.burst.hz)) * lerp(0.6, 1, go)); // not-look: it shrinks as it goes out
+      star.rotation = t * B.burst.turn;
+      star.alpha = B.burst.a * go;
+      rays.scale.set(B.rays.k * lerp(B.rays.from, 1, outCubic(b / B.rays.s)));
+      rays.rotation = t * B.rays.turn;
+      rays.alpha = B.rays.a * on * go;
+    }
+    flash.visible = b >= 0 && b < B.flash.s;
+    flash.alpha = B.flash.a * (1 - clamp01(b / B.flash.s)) ** 2;
+    for (let i = 0; i < this.hoops.length; i++) {
+      const s = this.hoops[i], H = B.hoops[i], q = (b - H[0]) / H[3];
+      s.visible = q > 0 && q < 1;
+      if (!s.visible) continue;
+      s.position.set(x, y);
+      s.scale.set(lerp(H[1], H[2], outCubic(q)));
+      s.alpha = B.hoopA * (1 - q) ** 2;
+    }
+    if (b >= 0 && b < B.camera.s + dtMost) this.h.camera(B.camera.k * bell(Math.sqrt(clamp01(b / B.camera.s))), x, y);
+    this.lights.visible = u < 1;
+  }
+  /** the great tag: it spins out of the blow, rings, sways; every sign that strikes it makes it jump; it falls away as the sum leaves it */
+  private hang(b: number, x: number, u: number): void {
+    const { great, tag } = this, q = clamp01(b / T.s), a = (1 - outCubic(q)) * T.turns * Math.PI, ringing = T.amp * Math.exp(-b * T.damp) * Math.cos(b * T.hz), gone = this.up < 0 ? 0 : clamp01((this.up - R.crouch / 2) / R.tagS);
+    let knock = 0;
+    for (let i = 0; i < this.used; i++) knock += bell((b - S.at - i * S.lag - S.s) / (2 * S.s)) * (b > S.at + i * S.lag + S.s ? 1 : 0);
+    if (this.hit >= 0) knock += 2 * Math.exp(-this.hit * T.damp) * Math.cos(this.hit * T.hz);
+    const k = T.k * lerp(T.from, 1, outBack(q * 2)) * (1 + ringing - S.knock * knock), wide = Math.cos(a);
+    great.visible = gone < 1 && u < 1;
+    great.position.set(this.up < 0 ? x : this.x, this.y + T.y + T.bob * Math.sin(b * T.swayHz) + R.tagDrop * gone * gone);
+    great.scale.set(k * (Math.abs(wide) < T.edge ? T.edge : wide) * (1 - gone / 2), k * (1 - gone / 2));
+    great.rotation = T.sway * Math.sin(b * T.swayHz) + gone;
+    great.alpha = 1 - gone * gone;
+    tag.alpha = 1;
+  }
+  /** the signs of the sum come down one after another, stand, breathe */
+  private sum(b: number, x: number, y: number, u: number, crouch: number): void {
+    const { row, h } = this, k = S.k * lerp(1, R.end, smooth(0, 1, u)) * (1 + S.breath * Math.sin(b * S.breathHz)) * (this.hit < 0 ? 1 : 1 + 0.1 * Math.exp(-this.hit * T.damp) * Math.cos(this.hit * T.hz)); // not-look: a tenth
+    row.position.set(x, y + S.y * (1 - u));
+    row.scale.set(k * (1 + R.stretch * crouch - R.stretch * bell(u)), k * (1 - R.stretch * crouch + R.stretch * bell(u)));
+    for (let i = 0; i < MOST; i++) {
+      const s = this.signs[i], v = b - S.at - i * S.lag, q = clamp01(v / S.s), after = Math.max(0, v - S.s);
+      s.visible = i < this.used && v > 0;
+      if (!s.visible) continue;
+      s.position.set(this.at[i], 0);
+      s.scale.set(lerp(S.from, 1, q * q) * (1 - S.over * Math.sin(Math.PI * clamp01(after / S.overS)) * (1 - clamp01(after / S.overS))));
+      s.alpha = smooth(0, 0.5, q);
+      if (q < 1 || v - S.s >= this.t - this.was) continue;
+      const last = i === this.used - 1;
+      haptic(last ? "land" : "tick");
+      fly(h.sparks, winLook.streak, x + this.at[i] * k, row.y, last ? S.last : S.streaks);
+      if (last) h.lamps(0.6); // not-look: a weaker blow
+    }
+  }
+  /** the light of each strike on its sign; then a light that runs over all of them; the gold glitters */
+  private gleams(b: number, dt: number, u: number): void {
+    const { row, h } = this, G = S.gleam, all = S.at + this.used * S.lag + S.s, run = b > all ? (((b - all) % G.every) / G.s) * 2 - 1 : 2, half = (this.at[this.used - 1] - this.at[0]) / 2 + S.w.pct;
+    for (let i = 0; i < MOST; i++) {
+      const s = this.signs[i], g = this.hot[i], v = b - S.at - i * S.lag - S.s, hot = v < 0 ? 0 : 1 - clamp01(v / S.hot), d = (this.at[i] / half - run * G.wide) / 0.4; // not-look: how wide the light is
+      g.visible = s.visible && u < 1;
+      if (!g.visible) continue;
+      g.alpha = Math.min(1, hot + G.a * Math.exp(-d * d) + u);
+      g.position.set(row.x + s.x * row.scale.x, row.y);
+      g.scale.set(s.scale.x * row.scale.x, s.scale.y * row.scale.y);
+    }
+    this.glint -= dt;
+    if (this.glint > 0 || u > 0 || b < all) return;
+    const W = B.twinkle, Q = winLook.glint;
+    this.glint = W.every;
+    h.sparks.add({ art: "fx_glint", x: this.x + between(-W.x, W.x), y: this.y + S.y + between(-W.y, W.y), vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow * between(0.4, 1), life: Q.life, fade: Q.fade, vr: Q.turn }); // not-look: they differ
+  }
+  private land(): void {
+    const { h, to } = this, H = R.hit;
+    fly(h.sparks, winLook.streak, to.x, to.y, H.streaks);
+    this.coins(to.x, to.y, H.coins);
+    h.sparks.add({ art: "rl_glow", x: to.x, y: to.y, vx: 0, vy: 0, g: 0, size: H.glow.size, grow: H.glow.grow, life: H.glow.life, fade: H.glow.fade, tint: N.gold });
+    h.lamps(1);
+    haptic("win");
+    this.stop();
+  }
+}
+/** the eye is let go in the frame after its move */
+const dtMost = 0.1; // not-look: the longest frame
