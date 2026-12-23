@@ -27,6 +27,7 @@ export async function initAssets(): Promise<void> {
   // the list is in the script (tools/asset-list.ts); a copy (Chrome 79 has no structuredClone), `soften` changes it
   manifest = JSON.parse(JSON.stringify(list)) as Manifest;
   soften(manifest);
+  for (const b of manifest.bundles) later(b);
   await Assets.init({
     basePath: base,
     manifest,
@@ -45,6 +46,8 @@ function soften(m: Manifest): void {
       if (typeof name === "string" && soft.has(name) && Array.isArray(a.src) && a.src.length > 1) a.src = (a.src as string[]).filter((s) => !s.includes("@2x"));
     }
 }
+/** «Барабаны» do not wait for the sheets of their rare shows */
+const later = (b: Manifest["bundles"][number]): void => void (b.name === "reels" && markLater(b.assets, LATER_SHEETS));
 /** The bundles of the scenes the bot's build has not got yet (tools/asset-list.ts LAZY) join the list; the bot's build has neither. */
 export async function addLazyBundles(): Promise<void> {
   if (import.meta.env.MODE === "bot") return;
@@ -53,7 +56,7 @@ export async function addLazyBundles(): Promise<void> {
   for (const b of more.bundles) {
     if (manifest.bundles.some((x) => x.name === b.name)) continue;
     manifest.bundles.push(b);
-    markLater(b.assets, LATER_SHEETS);
+    later(b);
     Assets.addBundle(b.name, b.assets);
   }
 }
