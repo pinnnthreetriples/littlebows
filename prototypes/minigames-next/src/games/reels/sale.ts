@@ -104,7 +104,6 @@ export class Sale {
   private readonly percent = new Lettering(3, true);
   private readonly now = new Container();
   private readonly lines: Record<string, Container> = {};
-  private readonly told: Lettering[] = [];
   private readonly only = new Container();
   private cross!: Container;
   private readonly bar = new Container({ label: "bar" });
@@ -151,7 +150,7 @@ export class Sale {
     this.glows.eventMode = "none";
     this.bought = new Bought(h, (y) => this.press(y));
     this.lack = new Lack(h, (x, y) => ({ x: this.podium.x + x * this.podium.scale.x, y: this.podium.y + (C.podium.window + y) * this.podium.scale.y }));
-    this.root.addChild(this.hall.body, this.bought.rays, this.hall.wings, this.bought.fall, this.show, this.glows);
+    this.root.addChild(this.hall.body, this.bought.rays, this.hall.wings, this.show, this.glows);
     // a tap anywhere hurries the way in
     for (const c of [this.root, this.reveal.body]) {
       c.eventMode = "static";
@@ -176,7 +175,7 @@ export class Sale {
       const w = new Lettering(s.length, true);
       w.text(s);
       w.y = PL.line.y;
-      this.told.push(w);
+      w.scale.set(Math.min(PL.line.word, PL.line.room / w.wide));
       c.addChild(spr("rl_sc_btn2", 0, 0, PL.line.k), w);
       c.visible = false;
       this.now.addChild(c);
@@ -203,11 +202,6 @@ export class Sale {
       () => this.shine(),
       text("sure", words.sure), text("wait", words.wait),
       text("bought", words.bought), text("all", words.boughtAll),
-      () => {
-        // the plate speaks in letters of one size, whatever it says
-        const most = this.told.reduce<number>((k, w) => Math.min(k, PL.line.room / w.wide), PL.line.word);
-        for (const w of this.told) w.scale.set(most);
-      },
       () => {
         const w = new Lettering(words.only.length, true);
         w.text(words.only);
@@ -794,14 +788,12 @@ export class Sale {
       this.h.coins.add({ art: "rl_star", x, y: y0, vx: (home.x - x) / P.s, vy: (y - y0) / P.s - (P.g * P.s) / 2, g: P.g, vr: P.flip * (a - 0.5), size: P.size + P.more * Math.random(), life: P.s, fade: 1 / (P.s * 0.2), delay: i * P.every }); // not-look: it goes out in the last fifth of its way
     }
   }
-  /** a lid has flown open: coins and lights are thrown up out of the chest */
+  /** a lid has flown open: lights are thrown up out of the chest */
   private opened(c: Chest): void {
     const { h } = this, J = Z.joy, y = c.home.y - C.bangY * c.home.k;
     haptic("land");
     burst(h.sparks, c.home.x, y, C.bangs);
     fly(h.sparks, winLook.streak, c.home.x, y, J.streaks);
-    // behind the chests: none falls over the balance
-    this.bought.fountain(c.home.x, y, J.coins, true);
     this.press(-G.dip.chest);
     this.hall.joy();
     h.lamps(1);
@@ -898,7 +890,6 @@ export class Sale {
     await this.close(V.endS);
     await acts.wait(Z.curtain.settleS);
     this.root.visible = false;
-    this.bought.fall.clear();
     this.h.hidden();
     // the arch's word is back, the sign flies up off it
     this.h.arch(false);
@@ -952,7 +943,6 @@ export class Sale {
     this.hall.step(dt, this.glows.alpha, !this.bought.rays.visible);
     this.floorAir(dt);
     this.bought.step(dt);
-    this.bought.fall.step(dt * 1000); // not-look: s to ms
     this.sum.step(dt);
     this.lack.step(dt);
     for (const c of this.chests) if (c.step(dt)) this.kicked(c);

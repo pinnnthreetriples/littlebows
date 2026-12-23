@@ -219,12 +219,10 @@ export class Kit {
     this.starT = 0;
     this.h.sparks.add({ art: "fx_glint", x, y, g: 0, size: Z.size, grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn });
   }
-  /** `coins`: how many of them it throws up */
-  bang(x: number, y: number, power: number, color: number, coins = 0): void {
+  bang(x: number, y: number, power: number, color: number): void {
     this.blow = 0;
     this.wave(x, y, power);
     fly(this.h.sparks, V.streak, x, y, Math.round(B.streaks * power));
-    if (coins) this.coins(x, y, coins, 1);
     this.power = power;
     this.flare.position.set(x, y);
     this.flash.tint = color;
@@ -276,15 +274,6 @@ export class Kit {
     }
   }
 
-  /** gold coins thrown up in all directions, turning over */
-  private coins(x: number, y: number, n: number, power: number): void {
-    const M = V.coin, e = this.h.flakes;
-    for (let i = 0, all = scaled(n); i < all; i++) {
-      const a = (i % 2 ? 1 : -1) * lerp(M.clear, M.spread, Math.random()) - Math.PI / 2, v = lerp(M.v, M.vMax, Math.random()) * power;
-      e.add({ art: "fx_coin", x: x + Math.cos(a) * M.r, y: y + Math.sin(a) * M.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: M.g, drag: M.drag, vf: lerp(M.flip, M.flipMax, Math.random()), size: lerp(M.size, M.sizeMax, Math.random()), life: M.life, fade: M.fade });
-    }
-  }
-
   // ---- the medals ----
   /** `come`: how far they have come up; `side`, `near`: where the finger leads it, how far; `beat` 0..1: on every second */
   signsAt(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number): void {
@@ -309,7 +298,6 @@ export class Kit {
     const { sparks } = this.h;
     burst(sparks, L.x, L.y, L.sparks);
     fly(sparks, V.streak, L.x, L.y, L.streaks);
-    this.coins(L.x, L.y, L.coins, L.power);
     sparks.add({ art: "rl_glow", x: L.x, y: L.y, g: 0, vr: 0, size: L.glow.size, grow: L.glow.grow, life: L.glow.life, fade: L.glow.fade, alpha: L.glow.a, tint: N.gold });
     sparks.add({ art: "rl_vd_burst", x: L.x, y: L.y, g: 0, vr: L.star.turn, size: L.star.size, grow: L.star.grow, life: L.star.life, fade: L.star.fade, alpha: L.star.a });
     this.wave(L.x, L.y, L.wave);

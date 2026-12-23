@@ -41,7 +41,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** the light of the blow comes out of the point: a round light and a star of it, both gone before the edges */
     flash: { a: 0.24, s: 0.24, from: 3, k: 17 }, flare: { from: 0.5, k: 4.4, s: 0.42, turn: 0.7, /** its heart is white already: all of it would burn out to a yellow disc */ a: 0.5 }, burst: { /** how much bigger it is in the blow, how quickly that goes, a s */ pop: 0.3, popOut: 5.5, from: 0.5, k: 2.35, inS: 0.26, turn: 0.55, breath: 0.07, hz: 6.2, a: 0.42 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.28 }, /** the reels go down behind it */ dusk: { tint: 0x1a0903, a: 0.82, kx: 15, ky: 13, inS: 0.18 },
     hoops: [[0, 0.5, 4.8, 0.6], [0.1, 0.4, 3.3, 0.6], [0.93, 0.9, 4.3, 0.5]] as readonly (readonly [number, number, number, number])[], hoopA: 0.85, hoopTurn: 0.5,
-    streaks: 26, coins: 18, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
+    streaks: 26, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
     /** The great fan (saleFan.ts): its blades; the pivot in a blade's picture (a share), under the middle of the sum (units); how far the outermost stand, rad;
      *  shut it leaps out of the blow (from, s, over), then opens from the middle outwards: when, how much later each next pair, how long one takes, how far it
      *  goes over; edge on it is so narrow and so short */
@@ -57,8 +57,8 @@ export const prizeLook = /* @__PURE__ */ skinned({
       gleam: { every: 1.05, s: 0.7, a: 0.55, wide: 1.3, thin: 0.3, open: 0.9, fadeS: 0.3 },
       /** the click of a blade: sparks at its stone */
       tip: 506, sparks: 2,
-      /** it shuts, the outer ones first, sinks behind the sum and bursts into sparks there; how small, over which share it goes out, its light */
-      shut: { s: 0.26, lag: 0.012, end: 0.42, gone: [0.55, 0.85], a: 0.12, sparks: 14 },
+      /** it shuts as the sum leaves, the outer ones first, and bursts into sparks; in how many s it is gone, how small, over which share it goes out, its light */
+      shut: { s: 0.16, lag: 0.008, all: 0.2, end: 0.42, gone: [0.55, 0.85], a: 0.12, sparks: 14 },
       /** the soft dark under the sum, so that the gold is read on the white */
       shade: { kx: 9.4, ky: 3.5, a: 0.62, tint: 0x2a1203 },
     },
@@ -72,7 +72,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   rise: { s: 0.36, crouch: 0.32, /** the word on the sign makes room before the sum comes: s, so long before */ room: 0.16, before: 0.04, down: 60, end: 0.42, arc: 150, pow: 2, lightS: 0.22,
     /** its light goes with it: the glow and the star behind it (how big they get, how bright), a comet's tail that grows with its speed, sparks along the way */
     glow: { k: 5.6, a: 0.5 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.6 },
-    stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
+    stretch: 0.1, hit: { streaks: 22, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
 
   /** light of the stage: the ramp at the foot, the light that pours out between the halves */
   ramp: { n: 6, k: [4.4, 6.4], a: 0.22, y: 30, tint: 0xffe0b8, breath: 0.22, hz: 1.7, shut: 0.6, /** over the open stage it is low: the buttons stand in it */ open: 0.2, few: 0.01 },
@@ -122,11 +122,11 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** the new one's digits, its star, the old one's colour */
     digits: { most: 5, between: 27, star: 1.5, gap: 22 }, dull: 0xd8c4a4,
     glow: { k: 5.4, ky: 2.1, a: 0.8 }, pulse: { first: 3, every: 1.7, s: 0.42, k: 0.09 } },
-  /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go, stops short with a knock, and what is missing is
-   *  struck over it. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
+  /** Too few stars: the price folds away, in its window a tube fills with gold as far as the stars go and stops short with a knock; what is missing is
+   *  said over it as it sets off. Where the line and the tube stand in the window; the gold's inside of the tube: from, to; how long it runs; how it knocks back (a share of
    *  the tube, a s); the star at its head, the dull one that waits at the end; when a top-up has come: the wait for the sheet to go, the run, the stand */
   lack: {
-    line: { y: -40, k: 0.86, room: 780, at: 0.03, from: 1.6, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
+    line: { y: -40, k: 0.86, room: 780, from: 1.6, s: 0.3 }, tube: { y: 66, k: 1.02, from: 0.7, s: 0.34 }, fill: [22, 738], foldS: 0.14, runAt: 0.12, runS: [0.3, 0.6],
     knock: { k: 0.05, damp: 7, hz: 19, s: 0.8 }, head: { k: 0.56, glow: 2.1, a: 0.9, turn: 3, breath: 0.12, hz: 3.4 }, goal: { x: 354, k: 0.5, dull: 0x8a6a44, pop: 1.7, popS: 0.5 }, spark: { every: 0.03, art: { n: 1, size: 0.6, v: 160, r: 12 } }, streaks: 9, least: 0.03, dim: 0.5,
     back: { waitS: 0.45, s: 0.8, standS: 0.35, streaks: 24 },
   },
@@ -134,20 +134,20 @@ export const prizeLook = /* @__PURE__ */ skinned({
   asks: { dark: 0.5, s: 0.22 },
   /** the button and the plate breathe, a light runs over them */
   button: { /** the payment takes longer: it goes dim, s after the tap */ wait: { a: 0.55, s: 0.2, at: 0.25 }, breath: 0.016, breathHz: 3.4, halo: { kx: 9.6, ky: 3, a: 0.28 }, sheen: { every: 2.4, s: 0.85, a: 0.08 } },
-  plate: { line: { k: 1, room: 780, word: 0.68, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
+  plate: { line: { k: 1, /** a short line is written large, a long one as large as this room lets it */ room: 800, word: 0.85, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
-  /** a purchase: a column of light and a fountain of coins out of each chest; the blow where the videos meet; coins go on falling */
+  /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
   joy: {
     /** the light the videos fly into */
     core: { from: 2, k: 9, streaks: 12 },
     /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
     paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
-    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, tint: 0xffe6c6 }, coins: 9, streaks: 14,
+    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, tint: 0xffe6c6 }, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
-    rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 2.7, k2: 3.5, a: 0.26, a2: 0.32, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
-    /** «×3» strikes on it; then coins are thrown up from both ends of the podium, twice */
-    slam: { streaks: 18, press: 30 }, wells: { at: [0.42, 0.8], x: 430, y: 470, coins: 12, streaks: 6 },
-    rain: { every: 0.12, s: 3.2, /** then only at the sides (a share of the width), so that what is read stays free */ clearAt: 1.1, side: 0.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
+    rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 2.7, k2: 3.5, a: 0.26, a2: 0.32, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30 },
+    /** «×3» strikes on it */
+    slam: { streaks: 18, press: 30 },
+    hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
   },
 } as const, home.prize);
