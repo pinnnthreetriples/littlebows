@@ -59,6 +59,15 @@ class NoticeRepo:
         await self.session.flush()
         return send
 
+    async def send(self, send_id: int) -> NoticeSend | None:
+        return await self.session.get(NoticeSend, send_id)
+
+    async def send_of(self, notice_id: int, user_id: int) -> NoticeSend | None:
+        stmt = select(NoticeSend).where(
+            NoticeSend.notice_id == notice_id, NoticeSend.user_id == user_id
+        )
+        return await self.session.scalar(stmt)
+
     async def live(self, limit: int) -> list[NoticeSend]:
         """Sends whose timer runs, the longest untouched first."""
         stmt = (

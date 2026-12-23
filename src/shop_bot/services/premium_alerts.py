@@ -4,6 +4,9 @@ reminder every day until an admin marks it handled. The job runs in every tick; 
 keeps it from repeating itself."""
 
 import logging
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from functools import partial
 
 from aiogram import Bot
 
@@ -60,20 +63,17 @@ async def _sale_text(uow: Uow, alert: Alert) -> str:
     return text
 
 
-async def _sold_out(uow: Uow, offer_ids: set[int]) -> list[str]:
-    texts = []
-    for offer_id in sorted(offer_ids):
-        offer = await uow.premium.get(offer_id)
-        if offer is None or not offer.stock_total:
-            continue
-        if await uow.premium.sold_count(offer_id) >= offer.stock_total:
-            texts.append(
-                f"🔥 Выпуск «{offer.name}» распродан: все {offer.stock_total} копий проданы."
-            )
-    return texts
+async def _sold_out(uow: Uow, offer_id: int) -> str:
+    """The text about the last copy of the offer sold; "" while some are left."""
+    offer = await uow.premium.get(offer_id)
+    if offer is None or not offer.stock_total:
+        return ""
+    if await uow.premium.sold_count(offer_id) < offer.stock_total:
+        return ""
+    return f"🔥 Выпуск «{offer.name}» распродан: все {offer.stock_total} копий проданы."
 
 
-def striker_text(found: Striker) -> str:
+async def striker_text(found: Striker) -> str:
     name = f"@{found.username}" if found.username else " ".join((found.first_name or "").split())
     return (
         f"⚠️ {name or '—'}: {found.expired} неоплаченных резервов премиума за сутки. "
@@ -81,33 +81,58 @@ def striker_text(found: Striker) -> str:
     )
 
 
+async def _tell(
+    uow: Uow,
+    bot: Bot,
+    config: Settings,
+    about: str,
+    text: Callable[[], Awaitable[str]],
+    purchase_ids: list[int],
+    now: datetime,
+) -> int:
+    """Sends one text and remembers its copies at once: one that breaks later never makes the
+    admins hear this one again. How many copies were told; a broken text is logged and tells none."""
+    try:
+        body = await text()
+        if not body or not await to_admins(uow, bot, config, body):
+            return 0
+        await uow.premium.mark_alerted(purchase_ids, now)
+        await uow.commit()
+        return len(purchase_ids)
+    except Exception:
+        logger.exception("Premium: the admins were not told about %s", about)
+        await uow.rollback()
+        return 0
+
+
 async def announce(uow: Uow, bot: Bot, config: Settings) -> int:
     """Sends what is due and remembers it; the number of copies announced."""
     now = utc_now()
+    tell = partial(_tell, uow, bot, config, now=now)
     sales = await uow.settings.get_bool("premium_notify_sales")
     alerts = await uow.premium.alerts_due(now)
-    told, sold_offers = [], set()
+    told, sold_offers = 0, set()
     for alert in alerts:
         sale = alert.status == "sold"
-        if sale and not sales:
-            told.append(alert.purchase_id)  # switched off: remembered, so it is not announced later
+        if sale and not sales:  # switched off: remembered, so it is not announced later
+            await uow.premium.mark_alerted([alert.purchase_id], now)
+            await uow.commit()
+            told += 1
             continue
-        text = await _sale_text(uow, alert) if sale else await owed_text(uow, alert)
-        if await to_admins(uow, bot, config, text):
-            told.append(alert.purchase_id)
+        text = partial(_sale_text if sale else owed_text, uow, alert)
+        if await tell(f"copy {alert.purchase_id}", text, [alert.purchase_id]):
+            told += 1
             if sale:
                 sold_offers.add(alert.offer_id)
-    for text in await _sold_out(uow, sold_offers):
-        await to_admins(uow, bot, config, text)
+    for offer_id in sorted(sold_offers):
+        await tell(f"sold-out offer {offer_id}", partial(_sold_out, uow, offer_id), [])
     strikes = await uow.settings.get_int("premium_hold_strikes")
     for found in await uow.premium.strikers(now, strikes):
-        if await to_admins(uow, bot, config, striker_text(found)):
-            told += found.purchase_ids
+        ids = found.purchase_ids
+        told += await tell(f"unpaid holds {ids}", partial(striker_text, found), ids)
     if told:
-        await uow.premium.mark_alerted(told, now)
-        await uow.commit()
-        logger.info("Premium: %s copies announced to the admins", len(told))
-    return len(told)
+        logger.info("Premium: %s copies announced to the admins", told)
+    return told
 
 
 async def mark_handled(uow: Uow, purchase_id: int) -> bool:

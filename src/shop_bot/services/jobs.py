@@ -22,6 +22,7 @@ from shop_bot.services.menu_keys import restore as restore_menus
 from shop_bot.services.newbie_pings import run_pings
 from shop_bot.services.notices import run_notices
 from shop_bot.services.notify import to_admins, who
+from shop_bot.services.payments_check import check_payments
 from shop_bot.services.premium_alerts import announce as announce_premium
 from shop_bot.services.premium_draft import backfill as backfill_drafts
 from shop_bot.services.premium_hold import release_expired
@@ -137,6 +138,7 @@ def _steps(bot: Bot, maker: async_sessionmaker, config: Settings) -> list[tuple[
         ("send_withdraw_notices", lambda uow: send_withdraw_notices(uow, bot, config)),
         ("start_repeats", lambda uow: start_repeats(uow, bot, maker, config)),
         ("restore_menus", lambda uow: restore_menus(uow, bot, config)),
+        ("check_payments", lambda uow: check_payments(uow, bot, config)),
     ]
 
 
