@@ -183,6 +183,7 @@ export class Show extends Container {
       kit.dust(kit.mid.x, kit.mid.y, G.dust, R.dustV);
     }
     if (s >= R.s) this.play();
+    this.faint(q);
     this.signs(clamp01((s - R.signsAt) / S.s), 0, 0, 0, 0);
     return s >= R.end;
   }
@@ -303,9 +304,25 @@ export class Show extends Container {
     const K = V.revive, u = clamp01(t / K.s);
     if (t <= 0) return;
     for (const c of this.from) {
+      const faint = this.bare(c);
       c.seen();
-      c.alpha = smooth(0, 1, u);
-      c.scale.set(lerp(K.from, 1, outCubic(u)));
+      c.alpha = lerp(faint ? K.faint : 0, 1, smooth(0, 1, u));
+      c.scale.set(faint ? 1 : lerp(K.from, 1, outCubic(u)));
+    }
+  }
+  /** nothing of the show stands on the place this clapper left */
+  private bare(c: Cell): boolean {
+    return c !== this.from[MID] && !this.beside.includes(c);
+  }
+  /** the show has left holes in the picture: their symbols come back in little light, `t` s since the window stands */
+  private faint(t: number): void {
+    const K = V.revive;
+    if (t <= 0) return;
+    for (const c of this.from) {
+      if (!this.bare(c)) continue;
+      c.seen();
+      c.scale.set(1); // not-look: its own size
+      c.alpha = K.faint * smooth(0, K.faintS, t);
     }
   }
   /** what every way out has: the medals go, the red goes, the choice comes up whole on the window where the finger left it half way */
