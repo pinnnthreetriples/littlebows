@@ -1,6 +1,6 @@
 // Parts the sheets share (old funnel kit.js small() / bar() / put() / rigHTML(), the lamp button, the star mark, the glint).
 import gsap from "gsap";
-import { Container, Sprite, Texture } from "pixi.js";
+import { Container, Sprite, Texture, type TextureSource } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import type { Rig } from "../../design/catalog";
 import { sheetsLook } from "../../design/parts/sheets";
@@ -323,6 +323,11 @@ export function roundRays(name: ArtName): Texture {
   t = new Texture({ source: canvasSource(cv) });
   rayCache.set(name, t);
   return t;
+}
+/** The light behind the sheets' hero, once it is made: a scene keeps it off the graphics card while something else covers the screen */
+export function heroLight(): TextureSource[] {
+  const t = rayCache.get("winrays");
+  return t ? [t.source] : [];
 }
 
 /** One row of the pay window: a glass pill with the method's picture and its word (left-aligned, so the two rows read as a
