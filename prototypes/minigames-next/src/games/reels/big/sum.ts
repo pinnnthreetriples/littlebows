@@ -38,6 +38,8 @@ export class Sum {
   /** how small the row is and how wide: they come to their new values softly */
   private fit = 1;
   private wide = 0;
+  /** how much farther from the title it stands in a tall field, a number a step */
+  air = 0;
   private long = 0;
   /** where the plate stands and how big it is */
   private y: number = P.y[0];
@@ -88,7 +90,7 @@ export class Sum {
   }
   open(): void {
     this.t = this.clock = 0;
-    this.y = P.y[0];
+    this.y = P.y[0] + this.air * bigLook.fit.plate[0];
     this.k = P.step[0];
     this.long = 0;
     this.body.visible = this.shine.visible = true;
@@ -148,12 +150,13 @@ export class Sum {
     if (this.hundred >= 0) this.hundred += dt;
     if (this.stands >= 0) this.stands += dt;
     const come = outBack((this.t - P.lag) / P.s, P.over), dip = this.hit < 0 ? 0 : P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp), soft = 1 - Math.exp(-dt * P.rate);
-    this.y = lerp(this.y, P.y[tier], soft);
+    const at = P.y[tier] + this.air * bigLook.fit.plate[tier];
+    this.y = lerp(this.y, at, soft);
     this.k = lerp(this.k, P.step[tier], soft);
     const { body, shine } = this, k = P.k * this.k * lerp(P.from, 1, come) * (1 + P.thump * thump) * (1 - out);
     body.alpha = clamp01((this.t - P.lag) / P.lag);
     shine.alpha = body.alpha * (1 - out);
-    body.position.set(0, lerp(this.y + dip, P.y[tier], clamp01(out)));
+    body.position.set(0, lerp(this.y + dip, at, clamp01(out)));
     body.scale.set(k);
     body.rotation = shine.rotation = -out * bigLook.gather.turn;
     shine.position.copyFrom(body.position);

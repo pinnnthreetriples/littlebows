@@ -37,7 +37,8 @@ export class Actor {
   readonly over = new Container({ label: "winOver" });
   readonly pose = new Pose();
   private readonly glow = spr("rl_glow");
-  private readonly burst = spr("rl_vd_burst");
+  /** the burst it stands in: drawn over the dark velvet of its frame, not added to it, so that its gold stays gold */
+  readonly burst = spr("rl_vd_burst");
   private readonly hoop = middle(shock());
   private readonly echo = middle(shock());
   private readonly act = new Container({ label: "winAct" });
@@ -79,13 +80,13 @@ export class Actor {
     this.low.position.set(A.horse.pole, SIZE.rl_w_pole![1] / 2);
     this.act.addChild(this.pole, this.sheet, this.low, this.merry, this.bird);
     this.body.addChild(this.act, this.prize);
-    for (const s of [this.glow, this.burst, this.hoop, this.echo, this.shine, this.lamp]) s.blendMode = "add";
+    for (const s of [this.glow, this.hoop, this.echo, this.shine, this.lamp]) s.blendMode = "add";
     this.glow.tint = N.amber;
     this.burst.tint = N.warm;
     this.hoop.tint = this.echo.tint = N.warm;
     this.lamp.tint = N.gold;
     this.shadow.tint = J.shadow.tint;
-    this.under.addChild(this.glow, this.burst);
+    this.under.addChild(this.glow);
     this.over.addChild(this.gleam, this.shine, this.lamp, this.hoop, this.echo, this.ring.lights);
     this.hide();
   }
@@ -119,7 +120,7 @@ export class Actor {
     this.ring.place(cell.x, cell.y, o.w, o.h);
   }
   private hide(): void {
-    this.under.visible = this.body.visible = this.over.visible = this.shadow.visible = false;
+    this.under.visible = this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = false;
     this.ring.hide();
   }
   /** gone at once */
@@ -155,7 +156,7 @@ export class Actor {
     this.up = true;
     cell!.scale.set(ONE.x);
     cell!.hide();
-    this.under.visible = this.body.visible = this.over.visible = this.shadow.visible = true;
+    this.under.visible = this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = true;
     this.h.struck(this);
   }
   step(dt: number): void {

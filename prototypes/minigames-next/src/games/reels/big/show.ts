@@ -72,6 +72,8 @@ export class Big extends Container {
   private low = 0;
   /** how big it all is: a low field takes it in smaller */
   private fit = 1;
+  /** how much of a tall field's room there is between the title and the plate, 0..1 */
+  private air = 0;
   private done: (() => void) | null = null;
   constructor(private readonly h: BigHost) {
     super({ label: "big" });
@@ -118,6 +120,8 @@ export class Big extends Container {
     this.hitArea = new Rectangle(-W / 2, -tall / 2, W, tall);
     this.low = Math.max(0, (tall - B.fit.tall) * B.fit.low);
     this.fit = Math.min(1, tall / B.fit.tall);
+    this.sum.air = this.air = clamp01((tall - B.fit.tall) / B.fit.more);
+    this.titles.forEach((words, i) => words.forEach((w) => void (w.lift = this.air * B.fit.title[i])));
     this.light.place(tall);
     this.coins.half = tall / 2;
   }
@@ -127,7 +131,14 @@ export class Big extends Container {
   }
   /** the middle of the sum on the plate, from the show's middle */
   private get sumY(): number {
-    return this.low + B.plate.y[this.level] * this.fit;
+    return this.low + this.plateY(this.level) * this.fit;
+  }
+  /** where the plate of a step stands, the title's word */
+  private plateY(tier: number): number {
+    return B.plate.y[tier] + this.air * B.fit.plate[tier];
+  }
+  private wordY(tier: number, y: number): number {
+    return y + this.air * B.fit.title[tier];
   }
   /** Counts to `sum`, step by step. Resolves when it has stood and gathered into the point `at`; then `away`. */
   show(sum: number): Promise<void> {
@@ -224,7 +235,7 @@ export class Big extends Container {
   }
   /** a word strikes */
   private strike(word: Word): void {
-    const { tier, sum, light, coins, fit } = this, { x, y, k } = word.look, words = this.titles[tier], whole = ++this.struck === words.length, at = this.low + y * fit;
+    const { tier, sum, light, coins, fit } = this, { x, y, k } = word.look, words = this.titles[tier], whole = ++this.struck === words.length, at = this.low + this.wordY(tier, y) * fit;
     this.level = tier;
     this.falling = !whole;
     light.bang(tier, x * fit, at, k);
@@ -251,8 +262,8 @@ export class Big extends Container {
   /** nothing flies before the title and the sum */
   private guard(words: readonly Word[]): void {
     let top = 0;
-    for (const { word, look } of words) top = Math.min(top, look.y - word.texture.orig.height / 2);
-    this.coins.keep(this.low + top * this.fit, this.low + (B.plate.y[this.level] + B.twinkle.plateH) * this.fit, this.fit);
+    for (const { word, look } of words) top = Math.min(top, this.wordY(this.tier, look.y) - (word.texture.orig.height * look.grow[1]) / 2);
+    this.coins.keep(this.low + top * this.fit, this.low + (this.plateY(this.level) + B.twinkle.plateH) * this.fit, this.fit);
   }
   /** lights that fly from the title's rim, away from its middle: they do not cover its letters */
   private spray(x: number, y: number, n: number, k: number): void {
@@ -317,7 +328,7 @@ export class Big extends Container {
     if (act === "count" || act === "stand") this.throb(dt, level);
     this.light.step(dt, dark, this.charge, this.lit ? this.sumY : B.light.y, this.hushed, out);
     this.sum.step(dt, level, heat, this.thump, out);
-    for (let i = 0; i < this.titles.length; i++) for (let j = 0; j < this.titles[i].length; j++) this.titles[i][j].step(dt, i < this.tier || !this.hushed ? heat : 0, this.thump, out, B.plate.y[level]);
+    for (let i = 0; i < this.titles.length; i++) for (let j = 0; j < this.titles[i].length; j++) this.titles[i][j].step(dt, i < this.tier || !this.hushed ? heat : 0, this.thump, out, this.plateY(level));
     this.crowning(dt, out);
     this.coins.step(dt, act === "gather" ? Math.max(0, out) : 0, 0, this.sumY);
     if (act === "count" || act === "stand") this.alive(dt, level);
@@ -443,7 +454,7 @@ export class Big extends Container {
     if (owed.glint > Z.every) {
       owed.glint = 0;
       const up = Math.random() < 0.6; // not-look: more of them on the title
-      h.sparks.add({ art: "fx_glint", x: this.x + rnd(-1, 1) * (up ? Z.w : Z.plateW), y: this.y + this.low + (up ? B.titles[tier][0].y + rnd(-Z.h, Z.h) : B.plate.y[tier] + (Math.random() < 0.5 ? -Z.plateH : Z.plateH)) * this.fit, g: 0, size: rnd(Z.size, Z.sizeMax), grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn }); // frame-ok: a glint is born
+      h.sparks.add({ art: "fx_glint", x: this.x + rnd(-1, 1) * (up ? Z.w : Z.plateW), y: this.y + this.low + (up ? this.wordY(tier, B.titles[tier][0].y) + rnd(-Z.h, Z.h) : this.plateY(tier) + (Math.random() < 0.5 ? -Z.plateH : Z.plateH)) * this.fit, g: 0, size: rnd(Z.size, Z.sizeMax), grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn }); // frame-ok: a glint is born
     }
     if (this.act !== "stand" || this.falling) return;
     owed.fire += dt;

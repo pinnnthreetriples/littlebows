@@ -2,7 +2,7 @@
 // with a gleam running over its letters, swells and trembles as the next step comes near, and breaks into pieces under it. The light and the pieces are meshes of the same picture: no mask, nothing made in a frame.
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { type BigWord, bigLook } from "../../../design/parts/reelsBig";
-import { bell, clamp01, lerp, mixTint, smooth } from "../../../fx/curves";
+import { bell, clamp01, lerp, smooth } from "../../../fx/curves";
 import { part, spr } from "../parts";
 
 const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, HIT = bigLook.course.hit;
@@ -138,6 +138,8 @@ export class Word {
   private readonly hot: Sprite;
   private readonly ghosts: Sprite[];
   private readonly bands: Sheen[];
+  /** how much farther from the plate it stands, units */
+  lift = 0;
   /** s since it was thrown (below 0: it waits), since it broke */
   private t = 0;
   private on = false;
@@ -203,19 +205,21 @@ export class Word {
     this.body.visible = this.shine.visible = true;
     const since = Math.max(0, t - HIT), still = smooth(0, 1, since), way = clamp01(t / HIT), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
     const k = T.k * (1 - out) * (1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump));
-    word.position.set(lerp(look.x, 0, Math.max(0, out)), lerp(look.y + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
+    word.position.set(lerp(look.x, 0, Math.max(0, out)), lerp(look.y + this.lift + T.float * still * Math.sin(since * T.floatHz) + Q.y * shiver * Math.sin(since * Q.hzY), toY, out));
     word.rotation = look.lean * (1 - way) + T.sway * still * Math.sin(since * T.swayHz) + Q.turn * shiver * Math.sin(since * Q.hz) - out * bigLook.gather.turn;
-    word.scale.set(k * this.size(t));
+    const { grow } = look, big = k * this.size(t);
+    word.scale.set(big * grow[0], big * grow[1]);
     for (let i = 0; i < this.ghosts.length; i++) {
       const g = this.ghosts[i], late = t - (i + 1) * T.ghosts.lag;
       g.visible = late > 0 && since < T.ghosts.lag * (i + 1);
       if (!g.visible) continue;
       g.position.copyFrom(word.position);
       g.rotation = word.rotation;
-      g.scale.set(k * this.size(late));
+      const near = k * this.size(late);
+      g.scale.set(near * grow[0], near * grow[1]);
       g.alpha = T.ghosts.a / (i + 1);
     }
-    this.glow(since, thump, heat, out);
+    this.glow(since, thump, out);
     const hot = since > 0 ? clamp01(1 - since / T.hotS) : 0;
     this.follow(this.hot, T.hot * hot * hot);
     const u = ((since % S.every) - (S.every - S.s)) / S.s;
@@ -226,15 +230,16 @@ export class Word {
     }
   }
   /** the light of its own shape behind it */
-  private glow(since: number, thump: number, heat: number, out: number): void {
-    const { halo, word } = this, hot = since > 0 ? clamp01(1 - since / H.hotS) ** 2 : 0;
+  private glow(since: number, thump: number, out: number): void {
+    const { halo, word } = this, hot = since > 0 ? clamp01(1 - since / H.hotS) : 0;
     halo.visible = since > 0 && out < 1;
     if (!halo.visible) return;
     halo.position.copyFrom(word.position);
     halo.rotation = word.rotation;
-    halo.scale.set(word.scale.x * (1 + H.swell * (hot + thump / 2)));
-    halo.tint = mixTint(H.tint, H.hot, Math.max(hot, thump * heat));
-    halo.alpha = Math.min(1, H.a + H.breath * Math.sin(since * H.hz) + hot + thump / 2) * (1 - Math.max(0, out));
+    const wide = 1 + H.swell * (hot + thump / 2);
+    halo.scale.set(word.scale.x * wide, word.scale.y * wide);
+    halo.tint = hot > 0 ? H.hot : H.tint;
+    halo.alpha = (hot > 0 ? hot : smooth(0, H.nightS, since - H.hotS) * (H.a + H.breath * Math.sin(since * H.hz))) * (1 - Math.max(0, out));
   }
   private follow(s: Container, a: number): void {
     s.visible = a > bigLook.few;

@@ -106,8 +106,9 @@ export const lifeLook = {
   haze: { x: [250, 585, 925], y: 300, k: [3.1, 3.6, 3.1], tall: 1.02, lean: [-0.1, 0, 0.1], sway: 0.05, hz: 0.42, breath: 0.22, breathHz: 0.75, rate: 3 },
   /** the dust in that light: how long a mote falls, how far it drifts */
   mote: { n: 18, sMin: 7, sMax: 13, sizeMin: 0.07, sizeMax: 0.17, drift: 46, driftHz: 0.5, blink: 1.7, fall: 0.8, from: 0.03 },
-  /** the emerald's breath (units of the console's drawing) */
-  gem: { k: 4.4, tint: 0x4dff9a, low: 0.06, high: 0.3, s: 3.2 },
+  /** The emerald calls: it beats like a heart, two beats and a rest; the light round it, the stone itself swells (units of the console's drawing);
+   *  now and then a ring of light runs out of it over the gold */
+  gem: { k: 5.4, tint: 0x4dff9a, low: 0.1, high: 0.95, s: 2.4, beat: [0.09, 0.26], second: 0.62, soft: 0.13, swell: 0.045, ring: { every: 2, at: 0.1, s: 1, from: 1.05, to: 3, a: 0.9, tint: 0xffe6a8 }, /** the arrow twitches with it: it wants to go round */ nudge: { turn: 0.5, waves: 1.25 } },
   /** the gear ring round the emerald creeps, radians a second */
   ring: 0.05,
 } as const;

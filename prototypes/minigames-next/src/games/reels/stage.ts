@@ -20,6 +20,7 @@ import { Film } from "./film";
 import { Flock } from "./flock";
 import { Life } from "./life";
 import { WinShow } from "./win/show";
+import { Tally } from "./win/tally";
 import { burst, middle, spr } from "./parts";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
@@ -69,6 +70,8 @@ export class Stage {
   readonly big: Big;
   readonly gears: Catch;
   readonly flock: Flock;
+  /** the sum of a good win as it grows on the field */
+  readonly tally: Tally;
   /** the light and the weight of a spin; the wait for the fourth reel */
   readonly spin: SpinFx;
   readonly tense: TenseFx;
@@ -141,6 +144,7 @@ export class Stage {
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, camera: (k, x, y) => this.nearer(k, x, y), jolt: (y) => this.spin.shake(y, 0) });
     this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
+    this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
 this.gears = new Catch({
       sparks: this.sparks, coins: this.coins, say: (g) => this.counter.say(g), punch: () => this.counter.punch(), lamps: (n) => this.wind.clockwork(n), blaze: on.lamps, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y),
@@ -150,8 +154,8 @@ this.gears = new Catch({
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y) });
     this.life = new Life({ reels: this.reels, drums: this.drums.drums, desk: this.desk, wind: this.wind, birds: this.spare, covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on });
     lights.addChildAt(this.life.air, 0);
-    lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.gears.root, this.coins, this.big.near, lights, this.flock);
+    lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.sale.root, this.sale.curtain, this.gears.veil, arch, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.low, this.gears.root, this.coins, this.big.near, this.tally.body, lights, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
     this.counter.onOpen = (x) => burst(this.sparks, x, R.arch.counter.y, R.arch.openSparks);
   }

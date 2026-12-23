@@ -5,17 +5,17 @@ import type { ArtName } from "../art";
 type Stops = readonly (readonly [number, string])[];
 type Spots = readonly (readonly [number, number])[];
 
-/** a word of a title: its picture, the light in its shape, where it stands, how many s after the first one it strikes and how hard, how it leans as it comes, how many pieces it breaks into */
-export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; lean: number; cut: readonly [number, number] }
+/** a word of a title: its picture, the light in its shape, where it stands, how many s after the first one it strikes and how hard, how it leans as it comes, how many pieces it breaks into; `grow`: how much bigger than its drawing it stands, across and up */
+export interface BigWord { art: ArtName; halo: ArtName; x: number; y: number; at: number; k: number; lean: number; cut: readonly [number, number]; grow: readonly [number, number] }
 type Titles = readonly (readonly BigWord[])[];
 const titles: Titles = [
-  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -215, at: 0, k: 0.8, lean: 0.14, cut: [9, 3] }],
+  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -272, at: 0, k: 0.9, lean: 0.14, cut: [9, 3], grow: [1.05, 1.42] }],
   [
-    { art: "rl_bw_t1a", halo: "rl_bw_h1a", x: -227, y: -352, at: 0, k: 0.5, lean: 0.24, cut: [5, 3] },
-    { art: "rl_bw_t1b", halo: "rl_bw_h1b", x: 235, y: -352, at: 0.27, k: 0.62, lean: -0.24, cut: [5, 3] },
-    { art: "rl_bw_t1c", halo: "rl_bw_h1c", x: 0, y: -106, at: 0.68, k: 1, lean: 0.1, cut: [9, 3] },
+    { art: "rl_bw_t1a", halo: "rl_bw_h1a", x: -239, y: -424, at: 0, k: 0.5, lean: 0.24, cut: [5, 3], grow: [1.06, 1.2] },
+    { art: "rl_bw_t1b", halo: "rl_bw_h1b", x: 247, y: -424, at: 0.22, k: 0.62, lean: -0.24, cut: [5, 3], grow: [1.06, 1.2] },
+    { art: "rl_bw_t1c", halo: "rl_bw_h1c", x: 0, y: -136, at: 0.54, k: 1, lean: 0.1, cut: [9, 3], grow: [1.08, 1.2] },
   ],
-  [{ art: "rl_bw_t2", halo: "rl_bw_h2", x: 0, y: -248, at: 0, k: 1.25, lean: -0.1, cut: [9, 3] }],
+  [{ art: "rl_bw_t2", halo: "rl_bw_h2", x: 0, y: -248, at: 0, k: 1.25, lean: -0.1, cut: [9, 3], grow: [1, 1] }],
 ];
 
 /** the lamps of the plate, on its drawing 1017 wide with the plate's middle at 508, 280 */
@@ -27,11 +27,11 @@ export const bigLook = {
   tiers: [0, 500, 1000],
   titles,
   /** the field it was laid out for: in a lower one it is smaller, in a taller one it stands lower by this share of the difference */
-  fit: { tall: 1240, low: 0.1 },
+  fit: { tall: 1240, low: 0.1, /** in a field taller by `more` the title and the plate of each step stand so much farther from each other */ more: 480, title: [-52, -46, 0], plate: [46, 62, 0] },
   /** the show's course: the reels are drawn in; a word is thrown (it strikes `hit` later, the title before it breaks `part` after the throw); the count to the
    *  first step and on to the whole sum (`more` s for each ten times over the last step); the breath in which the second title's words strike; the hush before
    *  the last title (`quick`: after a tap); how long the whole sum stands, a number a step; it gathers; the reels come back */
-  course: { suck: 0.6, hit: 0.15, part: 0.07, wait: 0.3, count: [1.7, 1.95], more: 0.6, breath: 1.35, hush: 0.46, quick: 0.2, stand: [2.4, 2.6, 3.5], gather: 0.42, away: 0.5 },
+  course: { suck: 0.6, hit: 0.15, part: 0.07, wait: 0.24, count: [1.35, 1.5], more: 0.6, breath: 1.08, hush: 0.42, quick: 0.2, stand: [2, 2.2, 2.9], gather: 0.42, away: 0.5 },
   /** how the reels go into the point of light: how far (a share), the whirl, when each begins (by how far it is), how the lights are drawn in */
   suck: { far: 0.94, whirl: 1.1, late: 0.35, pow: 1.9, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, /** before the last title they go out short of the sum */ short: 0.5, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
@@ -41,9 +41,9 @@ export const bigLook = {
    *  a burst at their heart, a glow that breathes; one number a step of the sum */
   light: {
     y: -40, warm: { tint: 0x2c0d02, k: [10.5, 12, 14.5], tall: 1.45, rate: 3, a: [0.9, 0.94, 0.97] }, rays: [
-      { tint: 0xff961e, k: 4.2, turn: 0.13, a: [0.6, 0.74, 0.86] }, { tint: 0xff7216, k: 4.7, turn: -0.09, a: [0.42, 0.52, 0.6] }, { tint: 0xffae50, k: 3.5, turn: -0.21, a: [0.12, 0.4, 0.72] },
+      { tint: 0xff961e, k: 4.2, turn: 0.13, a: [0.58, 0.68, 0.7] }, { tint: 0xff7216, k: 4.7, turn: -0.09, a: [0.4, 0.46, 0.52] }, { tint: 0xffae50, k: 3.5, turn: -0.21, a: [0.12, 0.26, 0.4] },
     ],
-    heart: { tint: 0xff9a50, k: 4, a: [0.2, 0.3, 0.44], turn: 0.3 }, glow: { tint: 0xff7c20, k: 15, a: [0.32, 0.42, 0.52], breath: 0.09, hz: 3.4 },
+    heart: { tint: 0xff9a50, k: 4, a: [0.12, 0.16, 0.24], turn: 0.3 }, glow: { tint: 0xff7c20, k: 15, a: [0.24, 0.28, 0.34], breath: 0.09, hz: 3.4 },
     /** how much a blow swells it, how quickly that is over; how quickly it comes to the next step's light */
     kick: 0.42, damp: 3.2, rate: 5,
     /** what is left of it in the hush before the last title; how quickly it goes out and comes back */
@@ -58,7 +58,8 @@ export const bigLook = {
     k: 1, from: 3.4, pow: 2.2, ring: 0.12, ringHz: 21, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.01, breathHz: 3.1,
     hot: 0.42, hotS: 0.14, ghosts: { n: 2, lag: 0.026, a: 0.34 },
     /** the halo: a blow makes it bigger and brighter */
-    halo: { tint: 0xff9a10, hot: 0xffcf50, a: 0.66, breath: 0.12, hz: 4.1, swell: 0.16, hotS: 0.5 },
+    /** (at rest a night in the word's own shape, so that its gold rim stands clear of the rays) */
+    halo: { tint: 0x1c0440, hot: 0xff9a28, a: 0.8, breath: 0.05, hz: 4.1, swell: 0.16, /** the gold of the blow goes out, then the night comes: how long each */ hotS: 0.26, nightS: 0.3 },
     /** a beat of the count throws it out a little; as the next step comes near it swells and trembles */
     thump: 0.06, near: 0.06, tremble: { from: 0.45, y: 4, turn: 0.006, hz: 63, hzY: 71 },
     sheen: { every: 1.35, s: 0.7, w: 170, lean: 130, a: 0.55, soft: 0.42, tint: 0xb4c6ff },
@@ -67,7 +68,7 @@ export const bigLook = {
   },
   /** the plate with the sum: it springs up under the title; a blow presses it down; its lamps. A number a step; the last step has the grand frame in its place */
   plate: {
-    y: [128, 200, 150], ax: 0.4995, ay: 0.5166, k: 1, from: 0.25, s: 0.5, over: 2.1, lag: 0.05, dip: 26, dipHz: 17, dipDamp: 7, step: [0.94, 0.97, 1], rate: 11, thump: 0.026,
+    y: [128, 200, 150], ax: 0.4995, ay: 0.5166, k: 1, from: 0.25, s: 0.5, over: 2.1, lag: 0.05, dip: 26, dipHz: 17, dipDamp: 7, step: [1.02, 1.04, 1], rate: 11, thump: 0.026,
     lamps: { at: lampsAt, k: 0.5, halo: 1.35, haloA: 0.75, tint: 0xffd27a, hot: 0xfff0c0, hz: [7, 10, 15], step: 0.571, pow: 2, dim: 0.12, blink: 9 },
   },
   /** the grand frame: it opens out of the plate; the rubies that glow in it */
@@ -83,7 +84,7 @@ export const bigLook = {
   pulse: { hz: [1.5, 2, 1.55], fast: [5.2, 6.4, 1.55], damp: 7, light: [0.35, 1.15], coins: [2, 7], /** the ring of light that runs out from behind the plate */ ring: { n: 5, from: 1.2, to: [4.6, 6.6], s: 0.5, a: [0.4, 0.95], tint: 0xffb04a }, stand: 0.6, /** how hot a beat is when the whole sum stands; how much the last step pours at each */ after: [0.2, 0.4, 0.8], gush: 0.5 },
   /** a blow: one number a step of the sum. Its light is behind the title: the title is read from the first frame; over everything there is only a breath of it */
   blow: {
-    flash: { a: [0.8, 0.85, 0.9], s: 0.5, tint: 0xff8838, k: [20, 22, 27], over: 0.16, overS: 0.1 }, burst: { from: 2.6, to: [5.5, 6.5, 8.5], s: [0.6, 0.65, 0.95], turn: 0.5, a: 0.75, tint: 0xffb478 },
+    flash: { a: [0.75, 0.75, 0.75], s: 0.5, tint: 0xff8838, k: [20, 22, 27], over: 0.16, overS: 0.1 }, burst: { from: 2.6, to: [5.5, 6.5, 8.5], s: [0.6, 0.65, 0.95], turn: 0.5, a: 0.75, tint: 0xffb478 },
     hoop: { n: 3, from: 0.9, to: [6.5, 7.5, 9.5], s: 0.66, lag: 0.1, a: 0.9, tint: 0xffc468 },
     streaks: [26, 34, 56], coins: [22, 30, 60], close: [2, 4, 9], shake: { y: [8, 9, 14], turn: 0.004, hz: 31, damp: 6.5 }, camera: { k: [0.05, 0.06, 0.1], damp: [5, 5, 3.2] }, creep: 0.045,
     /** where its lights start: on this ring round the title */
