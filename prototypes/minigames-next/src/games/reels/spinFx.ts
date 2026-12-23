@@ -89,8 +89,7 @@ export class SpinFx {
   private readonly rails: Light[];
   private readonly drops: Drop[][];
   private readonly dusks: Sprite[];
-  /** the light that stays on the round of a drum while it turns; the flash of a whole reel, the bar that runs up it */
-  private readonly sheens: Sprite[];
+  /** the flash of a whole reel, the bar that runs up it */
   private readonly sheets: Light[];
   private readonly bars: Light[];
   private readonly hopes: Hope[];
@@ -149,10 +148,9 @@ export class SpinFx {
     });
     this.hopes = Array.from({ length: H.most }, () => ({ cell: null, dark: gold(middle(boxTex()), 0xffffff), halo: gold(middle(ember()), 0xffffff), rays: gold(spr("rl_vd_burst"), 0xffffff), glint: gold(middle(tex("fx_glint")), N.white), t: OFF, more: 0, lit: 0, sure: 0, held: false, out: 0, y: 0 })); // not-look: no tint
     this.behind.addChild(...this.washes.map((w) => w.box[0]), ...this.hopes.map((o) => o.dark), ...this.hopes.map((o) => o.halo), ...this.hopes.map((o) => o.rays));
-    this.sheens = reelsLook.cols.map((x) => gold(light("sheen", x), L.sheen.tint));
     this.sheets = reelsLook.cols.map((x) => ({ box: [gold(light("sheet", x), B.sheet.tint)], t: OFF, k: 1 }));
     this.bars = reelsLook.cols.map((x) => ({ box: [gold(light("bar", x), B.bar.tint)], t: OFF, k: 1 }));
-    this.over.addChild(...this.dusks, ...this.sheens);
+    this.over.addChild(...this.dusks);
     this.drops = reelsLook.cols.map(() => Array.from({ length: U.n }, (_, i) => {
       const s = gold(middle(lineTex()), i % 2 ? N.rose : N.gold);
       s.anchor.set(0.5, 1);
@@ -190,10 +188,6 @@ export class SpinFx {
       s.setSize(EDGES[i + 1] - EDGES[i], foot + reelsLook.field.down - s.y);
     });
     const from = top - reelsLook.paper.above, tall = foot + reelsLook.field.down - from;
-    this.sheens.forEach((s, i) => {
-      s.position.set((EDGES[i] + EDGES[i + 1]) / 2, from + tall / 2);
-      s.setSize((EDGES[i + 1] - EDGES[i]) * L.sheen.wide, tall);
-    });
     this.sheets.forEach((l, i) => {
       l.box[0].position.set((EDGES[i] + EDGES[i + 1]) / 2, from + tall / 2);
       l.box[0].setSize(EDGES[i + 1] - EDGES[i], tall);
@@ -440,10 +434,9 @@ export class SpinFx {
     if (this.gilt > 1 && this.h.reels[REELS - 1].speed > U.from) this.glow(dt);
     const low = this.foot + L.foot[0] + U.h;
     for (let i = 0; i < REELS; i++) {
-      const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i], sheen = this.sheens[i], own = i === REELS - 1 ? 1 - this.lone : 1;
-      dusk.visible = sheen.visible = k * own > 0;
+      const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i], own = i === REELS - 1 ? 1 - this.lone : 1;
+      dusk.visible = k * own > 0;
       dusk.alpha = L.dusk.a * k * own;
-      sheen.alpha = L.sheen.a * k * own;
       for (let n = 0; n < all.length; n++) {
         const d = all[n];
         if (d.s.visible !== k > 0) d.s.visible = k > 0;

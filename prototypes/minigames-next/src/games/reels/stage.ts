@@ -24,7 +24,7 @@ import { Flock } from "./flock";
 import { Life } from "./life";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
-import { middle, spr } from "./parts";
+import { bake, down, middle, spr } from "./parts";
 import { Quake } from "./quake";
 import { Reel } from "./reel";
 import { Sale } from "./sale";
@@ -106,6 +106,11 @@ export class Stage {
     this.drums.last = mixTint(this.dusk, 0xffffff, this.spot); // not-look: no tint
   }
   readonly drums: Field;
+  /** what is behind the drums until they hang: nothing else is drawn there */
+  private readonly shaft = middle(bake("rl:shaft", 8, 256, (c) => { // not-look: a strip to be stretched
+    c.fillStyle = down(c, 0, 256, R.entry.shaft); // not-look: all of it
+    c.fillRect(0, 0, 8, 256); // not-look: as above
+  }, 1)); // not-look: a unit left off the picture's clear edge
   /** the theatre's dark top behind the arch, up to the screen's edge */
   private readonly sky: Sky;
   private readonly foot = plain(R.stage.footColor);
@@ -162,7 +167,9 @@ export class Stage {
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, jolt: (y) => this.quake.hit(y), snapped: () => haptic("press") });
     this.magic = new Magic(this.bulbs);
     this.lamps = new Lamps(this.bulbs);
-    this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
+    this.shaft.anchor.set(0);
+    this.shaft.visible = false;
+    this.field.addChild(this.shaft, ground, this.tense.veil, this.spin.behind, cells, this.spin.over, this.drums.shade, this.win.dark, this.win.under, this.win.mid, this.tense.frame, this.tense.glare, this.spin.glare);
     this.flock = new Flock(this.sparks);
     this.tally = new Tally(() => haptic("tick"));
     this.big = new Big({ sparks: this.sparks, tap: on.hurry, value: (v) => this.counter.set(v), field: this.field, cells: () => this.reels.flatMap((r) => r.cells), camera: (k, x, y) => this.nearer(k, x, y) });
@@ -203,6 +210,9 @@ export class Stage {
     this.drums.place(top, low, this.deskY);
     this.life.place(top, low, this.deskY);
     for (const r of this.reels) r.place(top, this.cell);
+    // down to the console's edge where it hangs before it claps shut
+    this.shaft.y = top - R.paper.above;
+    this.shaft.setSize(R.stage.w, low + R.entry.desk - this.shaft.y);
     this.sky.place(over, wide);
     this.depth = h + foot - this.deskY + R.sink.more;
     this.sunk = this.down;
@@ -262,6 +272,7 @@ export class Stage {
   /** The scene comes in, `wait` s from now: the drums fall from behind the arch, each with a blow, the arch and the console clap shut round them, a run of light goes down the lamps. */
   arrive(wait: number): void {
     this.landing = -wait;
+    this.shaft.visible = true;
     this.fallen = 0;
     this.hang();
     this.close();
@@ -313,7 +324,10 @@ export class Stage {
     }
     this.hang();
     this.close();
-    if (this.landing >= Math.max(D.at + (ROWS - 1) * D.lag + D.fallS + D.s, E.clap.at + E.clap.s)) this.landing = Infinity;
+    if (this.landing >= Math.max(D.at + (ROWS - 1) * D.lag + D.fallS + D.s, E.clap.at + E.clap.s)) {
+      this.landing = Infinity;
+      this.shaft.visible = false;
+    }
   }
   /** what comes is not known for long: the arch says so */
   late = false;

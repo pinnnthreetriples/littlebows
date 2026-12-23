@@ -1,5 +1,5 @@
-// How the soft lights of a spin fall off («Барабаны», games/reels/lights.ts): the comet a symbol is at speed, the flash of a whole reel, the bar that runs up it, the
-// sheen on the round of a drum, the ribbon of magic. Each is painted once, light by light, on one small page of its own. A fall is all look, so it lives here (as the
+// How the soft lights of a spin fall off («Барабаны», games/reels/lights.ts): the comet a symbol is at speed, the flash of a whole reel, the bar that runs up it,
+// the ribbon of magic. Each is painted once, light by light, on one small page of its own. A fall is all look, so it lives here (as the
 // shader of the fire does). `x`: -1..1 across, `y`: 0..1 down (of the ribbon: from its tail to its head); `out`: red, green, blue (0..1) and how much the light hides.
 type Out = Float32Array;
 interface Light { readonly w: number; readonly h: number; readonly paint: (x: number, y: number, out: Out) => void }
@@ -47,8 +47,6 @@ export const lights = {
     const edge = Math.abs(x);
     grey(out, (0.34 + 0.66 * edge ** 5) * up(0, 0.06, y) * (0.62 + 0.38 * up(0.1, 1, y)));
   } },
-  /** the light that stays on the round of a drum while it turns: brightest along the middle of its height */
-  sheen: { w: 32, h: 128, paint: (x, y, out) => grey(out, bump(y, 0.47, 0.2) * (0.72 + 0.28 * bump(x, 0, 0.6))) },
   /** a bar of light across a reel: a white line, its glow, more of it under than over (it goes up) */
   bar: { w: 128, h: 64, paint: (x, y, out) => {
     const d = (y - 0.34) * 2, side = 1 - up(0.6, 1, Math.abs(x)) * 0.75;
@@ -57,4 +55,4 @@ export const lights = {
 } as const satisfies Record<string, Light>;
 export type LightName = keyof typeof lights;
 /** the page they stand on, px, and the clear room round each */
-export const lightPage = { w: 268, h: 328, gap: 2 } as const;
+export const lightPage = { w: 256, h: 328, gap: 2 } as const;

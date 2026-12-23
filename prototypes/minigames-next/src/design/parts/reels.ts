@@ -33,7 +33,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_sc_video: [513, 570],
   rl_fm_frame: [864, 864], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
-  rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [152, 211], rl_cd_back: [152, 211],
+  rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [152, 211], rl_cd_back: [152, 211], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   rl_bw_t0: [1020, 178], rl_bw_t1a: [482, 157], rl_bw_t1b: [482, 154], rl_bw_t1c: [617, 251], rl_bw_t2: [908, 104], rl_bw_board: [1130, 510], rl_bw_scroll: [204, 240], rl_bw_cloth: [600, 1200], rl_bw_crown: [355, 218], rl_bw_case: [1170, 785], rl_bw_h0: [1264, 422], rl_bw_h1a: [598, 273], rl_bw_h1b: [598, 269], rl_bw_h1c: [858, 492], rl_bw_h2: [1189, 385], rl_bw_plate: [1060, 565], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
@@ -143,6 +143,8 @@ export const reelsLook = /* @__PURE__ */ skinned({
    *  wider); the arch comes down from so far over its place and the console up from so far under it, faster and faster, and they clap shut round them (`hit`: the share of the time when;
    *  `back`: how far they spring open again); the lamps blaze and a run of light goes down them. The way out: both go apart again while the veil comes */
   entry: {
+    /** the shaft the drums fall into: dark, violet light deep in it; seen until they hang */
+    shaft: [[0, "#03031c"], [0.3, "#0b0a3c"], [0.62, "#241070"], [0.8, "#140a4a"], [1, "#03031c"]] as readonly (readonly [number, string])[],
     arch: 130, desk: 190, power: 0.72,
     drums: { up: 1500, at: 0.02, lag: 0.075, fallS: 0.3, pow: 2.4, back: 46, more: 0.22, w: 30, damp: 9.5, s: 0.36 },
     clap: { at: 0.3, s: 0.42, hit: 0.6, back: 0.12, flare: 1, run: 0.08, give: 0.8 },

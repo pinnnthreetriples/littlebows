@@ -7,7 +7,7 @@ import { spinLook } from "../../design/parts/reelsSpin";
 import { bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { Fire } from "./fire";
-import { bake, down, middle, round, spr, whiteLight } from "./parts";
+import { bake, down, middle, part, round, spr, whiteLight } from "./parts";
 import type { Reel } from "./reel";
 
 const T = spinLook.tense, F = T.frame, N = spinLook.colors, X = T.win, E = T.fire, P = T.step, V = T.glove, M = T.miss;
@@ -48,7 +48,11 @@ export class TenseFx {
   private readonly box = new Container({ label: "tenseBox" });
   private readonly bed = middle(bedTex());
   private readonly shadow = middle(shadeTex());
-  private readonly glove = spr("rl_ct_glove");
+  private readonly glove = spr("rl_gv_a");
+  /** its picture before and after the snap; from its wrist to where its fingers meet, units */
+  private readonly held = part("rl_gv_a");
+  private readonly open = part("rl_gv_b");
+  private readonly reach = [(V.grip[0] - V.wrist[0]) * this.held.width * V.k, (V.grip[1] - V.wrist[1]) * this.held.height * V.k] as const;
   private readonly star = spr("rl_vd_burst");
   readonly glare = new Container({ label: "tenseGlare" });
   private readonly sides: Sprite[] = [];
@@ -104,6 +108,7 @@ export class TenseFx {
     this.up.anchor.set(0.5, F.up / this.up.texture.height);
     this.low.anchor.set(0.5, F.low / this.low.texture.height);
     this.box.addChild(...this.sides, this.up, this.low);
+    this.glove.anchor.set(V.wrist[0], V.wrist[1]);
     this.glove.visible = this.star.visible = false;
     this.frame.addChild(this.box, this.glove);
     this.glare.addChild(this.fire, this.flash, ...this.rings, this.star);
@@ -311,22 +316,25 @@ export class TenseFx {
     if (this.gloveT === OFF) {
       if (!this.hasGlove || e !== OFF || lets > V.inAt) return;
       this.gloveT = 0;
+      g.texture = this.held;
       g.visible = true;
     }
     this.gloveT += dt;
     if (this.snapT !== OFF) this.snapT += dt;
     else if (lets <= V.snap || e !== OFF) {
       this.snapT = 0;
+      g.texture = this.open;
       this.star.visible = true;
       this.h.snapped();
     }
     const c = clamp01(this.gloveT / V.inS), come = outBack(c, 1.4), out = e === OFF ? 0 : clamp01((e - V.wait) / V.outS), away = 1 - come + out * out; // not-look: it leans a little too far and settles
-    // drawn back as the reel hangs, thrown forward as it snaps
-    const draw = this.snapT === OFF ? V.back * smooth(V.inAt - V.inS, V.snap, lets) : -V.kick * Math.exp(-this.snapT / V.kickS) * Math.cos((this.snapT / V.kickS) * 4); // not-look: it rings out
-    const x = V.x, y = this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y;
-    g.position.set(x + V.from[0] * away, y + up * V.from[1] * away);
-    g.rotation = up * (V.turn * away + draw);
-    g.scale.set(-V.k, V.k * up);
+    // drawn back and trembling as the reel hangs, thrown forward as it snaps
+    const wound = smooth(V.inAt - V.inS, V.snap, lets), draw = this.snapT === OFF ? V.shiver * wound * Math.sin(this.gloveT * 90) - V.back * wound : V.kick * Math.exp(-this.snapT / V.kickS) * Math.cos((this.snapT / V.kickS) * 4); // not-look: it rings out
+    const x = V.x, y = this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y, L = V.lean, [rx, ry] = this.reach;
+    // its wrist stands so that its fingers meet at the place as it leans at rest; from above it is the same hand upside down
+    g.position.set(x - rx * Math.cos(L) + ry * Math.sin(L) + V.from[0] * away, y + up * (rx * Math.sin(L) + ry * Math.cos(L) + V.from[1] * away));
+    g.rotation = -up * (L + V.turn * away + draw);
+    g.scale.set(V.k, -V.k * up);
     if (out >= 1) (g.visible = false), (this.hasGlove = false);
     if (this.snapT === OFF) return;
     const S = V.star, q = clamp01(this.snapT / S.s);

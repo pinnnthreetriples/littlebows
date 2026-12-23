@@ -49,9 +49,8 @@ export const spinLook = /* @__PURE__ */ skinned({
   rail: { w: 0.62, h: 3.4, s: 0.42, a: 1, heart: 0.42 },
   /** lines of speed: how many a reel, their size, how much quicker than the reel they fall */
   rush: { n: 6, w: 9, h: 340, wide: 2.1, v: 105, vary: 0.5, /** so much brighter when the clockwork drives them */ heat: 1.1, /** the ember ones, the gold ones: never white, white lines are the scratches of an old film */ a: 0.26, gold: 0.4, from: 13, to: 26, edge: 30, up: 220 },
-  /** The round of a running drum: dark at its top and its foot and a little at its sides (from the arch down: [place, how dark]; `side`), the light that stays along its middle */
+  /** The round of a running drum: dark at its top and its foot and a little at its sides (from the arch down: [place, how dark]; `side`) */
   dusk: { a: 1, color: "3,4,30", stops: [[0, 0.86], [0.12, 0.62], [0.3, 0.14], [0.46, 0], [0.62, 0.1], [0.84, 0.6], [1, 0.9]] as readonly (readonly [number, number])[], side: 0.42 },
-  sheen: { a: 0.1, tint: 0x8c7cff, wide: 0.9 },
   /** the spin on a chance won with the gears: how hot the counter that says it burns, how much more gold rushes by, how brightly the lamps stay lit */
   charged: { heat: 0.5, rush: 2.3, wide: 2.2, lamps: 0.34, /** the arch's lamps run in to the counter from both sides: never darker than `low`, rad a s, rad from lamp to lamp */ arch: { low: 0.55, w: 9, step: 1.1 },
     /** the counter's gold edge: its middle, its size, its line from the soft to the sharp ([width, light]), room round it; light runs once round it as the reels are
@@ -67,9 +66,9 @@ export const spinLook = /* @__PURE__ */ skinned({
     wash: { h: 1700, a: 0.5, s: 0.5, /** so long it lights up */ inS: 0.05, from: 0.55, stops: [[0, "rgba(255,170,20,0)"], [0.45, "rgba(255,170,30,.28)"], [0.8, "rgba(255,160,20,.75)"], [1, "rgba(255,236,170,1)"]] as Stops },
     line: { w: 3.4, h: 0.8, heart: [3, 0.16], s: 0.38, a: 1 }, star: { k: 1.3, s: 0.24, a: 0.8, turn: 0.4 },
     /** the whole reel flashes: how bright, how long, its colour; then a bar of light runs up it: how high it is, how bright, how long */
-    sheet: { a: 0.85, s: 0.15, tint: 0xfff1c8, quick: 0.55 }, bar: { h: 150, a: 1, s: 0.24, tint: 0xffe6b4, late: 0.02 },
-    streaks: { n: 9, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.16, lifeMax: 0.34, fade: 6, g: 2600, drag: 2.2, align: true, /** how far from straight up they fly, rad: along the foot, not over the symbols */ out: [0.75, 1.4], side: 0.4 },
-    /** beside them glowing sparks, every other one rose */ embers: { n: 7, vMin: 500, vMax: 1700, sizeMin: 34, sizeMax: 92, lifeMin: 0.3, lifeMax: 0.62, fade: 3, g: 3000, drag: 1.4, out: [0.15, 1.1] },
+    sheet: { a: 1, s: 0.17, tint: 0xcf9aff, quick: 0.6 }, bar: { h: 150, a: 1, s: 0.24, tint: 0xffd070, late: 0.02 },
+    streaks: { n: 12, arts: ["rl_fm_streak"], vMin: 900, vMax: 2300, sizeMin: 110, sizeMax: 290, lifeMin: 0.16, lifeMax: 0.34, fade: 6, g: 2600, drag: 2.2, align: true, /** how far from straight up they fly, rad: along the foot, not over the symbols */ out: [0.75, 1.4], side: 0.4 },
+    /** beside them glowing sparks, every other one rose */ embers: { n: 10, vMin: 500, vMax: 1700, sizeMin: 34, sizeMax: 92, lifeMin: 0.3, lifeMax: 0.62, fade: 3, g: 3000, drag: 1.4, out: [0.15, 1.1] },
     dust: { n: 7, size: 150, sizeMax: 290, v: 520, up: 110, life: 0.7, fade: 1.8, drag: 3.4, grow: 0.9, a: 0.42, tint: 0xe8cfa0 },
     jolt: { y: 5, s: 0.05 }, /** the clockwork was wound to the top (its heat went over `from`): the reels strike heavier, not brighter */ wound: { from: 1.2, jolt: 1.35, dust: 1.45 }, lamps: { a: 1, s: 0.55 },
   },
@@ -103,12 +102,12 @@ export const spinLook = /* @__PURE__ */ skinned({
     fire: { pad: 150, inner: 130, reach: 30, low: 0.4, more: 1.3, near: 0.6, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 0.9, flareS: 0.3, tick: 0.3, tickS: 0.22, winS: 0.32, winK: 0.6, missS: 0.22, pulse: 0.0052, run: 9, bolt: 7 },
     /** The last reel steps out to the player: at once `k` nearer as the frame slams on (s, how it swings), then `more` till the end, faster and faster, a hair more as it hangs; the
      *  frame is so much wider and only a little taller; the shadow it throws on its neighbour. It ends with a blow (`hit` nearer, back in s) or drops back (`miss`). */
-    step: { k: 0.055, s: 0.24, w: 24, damp: 9, more: 0.05, hang: 0.015, tall: 0.25, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
+    step: { k: 0.075, s: 0.24, w: 24, damp: 9, more: 0.06, hang: 0.015, tall: 0.25, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
     /** what the last reel turns before: its own violet light, from the arch down */
     bed: { stops: [[0, "#05062a"], [0.2, "#150f58"], [0.42, "#3b23b4"], [0.5, "#4a2ed0"], [0.6, "#3820a8"], [0.82, "#140e54"], [1, "#05062a"]] as Stops, inS: 0.14, outS: 0.24 },
     /** the glove that snaps its fingers over it: how long before the reel is let go it comes and it snaps; where its fingers are (x; units from the arch's foot down, or from the console up
      *  when the winner beside it stands high); how big, how it leans in, how far it draws back; the star of the snap */
-    glove: { inAt: 0.62, inS: 0.3, snap: 0.06, x: 836, y: 250, low: 300, k: 1.15, from: [-210, -430], turn: -0.5, back: 0.16, kick: 0.34, kickS: 0.2, outS: 0.22, wait: 0.12, star: { k: 1.1, s: 0.26, ring: 1.4 } },
+    glove: { inAt: 0.62, inS: 0.3, snap: 0.06, x: 800, y: 430, low: 345, k: 1.22, /** in its picture: the wrist it turns about, where its fingers meet */ wrist: [0.6, 0.84], grip: [0.73, 0.17], from: [-150, -520], lean: 0.2, turn: -0.55, back: 0.22, /** it trembles as it is drawn back */ shiver: 0.018, kick: 0.42, kickS: 0.2, outS: 0.22, wait: 0.12, star: { k: 1.1, s: 0.26, ring: 1.4 } },
     sparks: { every: 0.06, more: 2.4, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.55, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13 }, /** the heart of the wait: how much it swells, s from beat to beat at first and at last, s up, s down; how much of its swell it has at first */ pulse: 0.12, beat: { from: 0.52, to: 0.24, up: 0.085, down: 0.17, low: 0.62 }, tail: 1.6,
     /** it was for nothing: the frame goes grey, drops, is gone */ miss: { tint: 0x9c99c8, greyS: 0.07, drop: 420, dropS: 0.4, turn: -0.07, fadeAt: 0.22, fadeS: 0.16 },
