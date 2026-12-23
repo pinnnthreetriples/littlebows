@@ -206,6 +206,12 @@ found: function () { root.classList.remove("lost"); }
       try {
         var tg = window.Telegram.WebApp, bg = "#362167";
         tg.expand();
+        // on a phone the game takes the whole screen (8.0): Telegram's panel goes, only its buttons float over the game, and what
+        // they cover comes as the safe areas (core/viewport.ts). Asked here, so the panel is gone while the loading screen
+        // stands. A computer keeps its window. A refusal is an event, the game then stays as it is.
+        if (["android", "android_x", "ios"].indexOf(tg.platform) >= 0 && tg.isVersionAtLeast("8.0") && !tg.isFullscreen) {
+          try { tg.requestFullscreen(); } catch (e) { /* stays in the sheet */ }
+        }
         // the same versions as core/telegram.ts: a hex header from 6.9, the background from 6.1, the bottom bar from 7.10
         // (an older client throws on a hex header or logs an unknown method)
         [["setHeaderColor", "6.9"], ["setBackgroundColor", "6.1"], ["setBottomBarColor", "7.10"]].forEach(function (c) {
