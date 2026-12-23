@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "ze2playstats"
-down_revision = "zf1adminjournal"
+down_revision = "zg1adminalerts"
 branch_labels = None
 depends_on = None
 

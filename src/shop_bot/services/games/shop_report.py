@@ -27,11 +27,11 @@ async def shop_report(uow: Uow, days: int, now: datetime, without: frozenset[int
     """The report of the `days` days before `now` (naive UTC); `without`: the admins."""
     since = now - timedelta(days=days)
     span = Span(since, now, without)
-    repo = uow.shop_report
+    repo = uow.reports.shop
     return ShopReport(
         opened=await repo.opened(span),
         invoices=await repo.invoices(span),
-        withdrawals=await uow.game_report.refusals("withdraw", span),
+        withdrawals=await uow.reports.game.refusals("withdraw", span),
         log=await repo.log(span),
         reminded=await repo.reminded(span),
         edits=await repo.edits(Span(since, now), EDITS),

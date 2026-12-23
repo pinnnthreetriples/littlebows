@@ -49,20 +49,20 @@ def _expected(groups: list[RoomGroup], configs: dict[int, GameConfig]) -> dict[i
 async def room_report(uow: Uow, days: int, now: datetime) -> RoomReport:
     """The report of the `days` days before `now` (naive UTC)."""
     span = Span(now - timedelta(days=days), now)
-    groups = await uow.room_report.groups(span)
-    configs = await uow.game_report.configs({g.config_id for g in groups})
+    groups = await uow.reports.room.groups(span)
+    configs = await uow.reports.game.configs({g.config_id for g in groups})
     counts: dict[int, int] = defaultdict(int)
     for g in groups:
         counts[g.stars] += g.spins
     expected = _expected(groups, configs)
     return RoomReport(
-        players=await uow.room_report.players(span),
+        players=await uow.reports.room.players(span),
         spins=sum(g.spins for g in groups),
         limited=sum(g.spins for g in groups if g.limited),
         stars=sum(g.spins * g.stars for g in groups),
         planned=sum(stars * n for stars, n in expected.items()),
         sectors=[(s, counts[s], expected[s]) for s in sorted(counts.keys() | expected.keys())],
-        origins=await uow.room_report.origins(span),
-        refusals=await uow.game_report.refusals(KIND, span),
-        visits=await uow.game_report.visits(KIND, span),
+        origins=await uow.reports.room.origins(span),
+        refusals=await uow.reports.game.refusals(KIND, span),
+        visits=await uow.reports.game.visits(KIND, span),
     )

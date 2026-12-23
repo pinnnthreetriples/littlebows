@@ -170,16 +170,16 @@ def _edits(groups: list[Group], configs: dict[int, GameConfig]) -> list[Edit]:
 
 
 async def _hats(uow: Uow, game_id: int, span: Span) -> Hats | None:
-    games, opened, first = await uow.room_report.hats(game_id, span)
+    games, opened, first = await uow.reports.room.hats(game_id, span)
     if not games:
         return None
-    return Hats(games, opened, await uow.room_report.unfinished(game_id, span), first)
+    return Hats(games, opened, await uow.reports.room.unfinished(game_id, span), first)
 
 
 async def report(uow: Uow, game_id: int, kind: str, days: int, now: datetime) -> Report:
     """The report of the `days` days before `now` (naive UTC) on the game `game_id` of `kind`."""
     span = Span(now - timedelta(days=days), now)
-    repo = uow.game_report
+    repo = uow.reports.game
     groups = await repo.groups(game_id, span)
     configs = await repo.configs({g.config_id for g in groups})
     since = now - COHORT

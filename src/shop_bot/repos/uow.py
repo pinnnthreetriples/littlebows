@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shop_bot import analytics
 from shop_bot.db.models.room import StarMove
 from shop_bot.repos.admin_actions import AdminActionRepo
+from shop_bot.repos.admin_alerts import AdminAlertRepo
 from shop_bot.repos.admins import AdminRepo
 from shop_bot.repos.antifraud import AntifraudRepo
 from shop_bot.repos.chests import ChestRepo
@@ -14,7 +15,6 @@ from shop_bot.repos.discounts import DiscountRepo
 from shop_bot.repos.economy import EconomyRepo
 from shop_bot.repos.funnel import FunnelRepo
 from shop_bot.repos.game_limits import GameLimitsRepo
-from shop_bot.repos.game_report import GameReportRepo
 from shop_bot.repos.game_streak import GameStreakRepo
 from shop_bot.repos.games import GameRepo
 from shop_bot.repos.gifts import GiftRepo
@@ -29,13 +29,12 @@ from shop_bot.repos.play_stats import PlayStatsRepo
 from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.repeat import RepeatRepo
-from shop_bot.repos.room_report import RoomReportRepo
+from shop_bot.repos.reports import ReportRepos
 from shop_bot.repos.sale import SaleRepo
 from shop_bot.repos.samples import SampleRepo
 from shop_bot.repos.scenarios import ScenarioRepo
 from shop_bot.repos.screens import ScreenRepo
 from shop_bot.repos.settings import SettingsRepo
-from shop_bot.repos.shop_report import ShopReportRepo
 from shop_bot.repos.site_funnel import SiteFunnelRepo
 from shop_bot.repos.stars_payments import StarsPaymentRepo
 from shop_bot.repos.stats import StatsRepo
@@ -61,6 +60,7 @@ class Uow:
         self.session = session
         self.screens = ScreenRepo(session)
         self.admin_actions = AdminActionRepo(session)
+        self.admin_alerts = AdminAlertRepo(session)
         self.admins = AdminRepo(session)
         self.antifraud = AntifraudRepo(session)
         self.users = UserRepo(session)
@@ -86,9 +86,7 @@ class Uow:
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)
         self.sale = SaleRepo(session)
-        self.game_report = GameReportRepo(session)
-        self.room_report = RoomReportRepo(session)
-        self.shop_report = ShopReportRepo(session)
+        self.reports = ReportRepos(session)
         self.play_stats = PlayStatsRepo(session)
         self.wallet = WalletRepo(session, on_move=self._star_moved)
         self.gifts = GiftRepo(session)
