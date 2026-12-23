@@ -12,8 +12,9 @@ export const topLook = /* @__PURE__ */ skinned({
   foot: 262,
   /** the lit cloth's upper edge in the painting; the halves overlap by a hair and go as much past the screen, so that no light line shows */
   lit: 129.5, seam: 1.2, spare: 8,
-  /** the most it is widened for a wide screen: past it the painting goes on as in a mirror */
-  most: 1.3, /** so many halves on each side: enough for a screen as wide as they come */ pairs: 3,
+  /** the most it is widened: a wider screen than that has the painting round the whole theatre. How much larger and longer it hangs there, so many halves on each side
+   *  (enough for a screen as wide as they come), over how much of its foot it sinks into the page's colour */
+  most: 1.3, pairs: 1, beside: { k: 1.9, up: 2.3, pairs: 3, hem: 900, /** the halves lie over one another by so much */ lap: 4 },
   /** beside the arch its lower edge fades into the page's colour (tinted): over so many units */
   edge: 150, edgeStops: [[0, "rgba(255,255,255,0)"], [0.55, "rgba(255,255,255,.6)"], [1, "rgba(255,255,255,1)"]] as readonly (readonly [number, string])[],
   /** with no room over the arch it is drawn so much taller that no sliver of a fringe looks in; from `room` units on it hangs as painted */
