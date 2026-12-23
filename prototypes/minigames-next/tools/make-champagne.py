@@ -1,8 +1,9 @@
-# The light drums of «Барабаны» and the champagne stones: python3 tools/make-champagne.py [cloth] [stones] [arrow]   (numpy, Pillow, scipy)
+# The light drums of «Барабаны» and the champagne stones: python3 tools/make-champagne.py [cloth] [stones] [arrow] [clockwork]   (numpy, Pillow, scipy)
 # cloth: the white-gold cloth of a cell, chased (the reels at rest) and with rays (in play), and its run-together strip, on make-drums.py's tools.
 # stones: every red or green stone of the arch, the console, the bars and the crest in honey champagne. It reads the pictures as they were with
 #         the ruby and the emerald, from the commit RED, so it can be run again.
 # arrow: the button's arrow, one clean cut silhouette.
+# clockwork: the dial and the gear of «Тапай, заводи» out of those of «Лови шестерёнки»: white enamel, the button's stone in the gear, honey on the dial.
 import importlib.util
 import inspect
 import io
@@ -160,6 +161,35 @@ def arrow():
     save(np.dstack([(c[..., :3] + np.array([50, 22, 8]) * under[..., None]) / np.maximum(full, 1e-3)[..., None], full * 255]), "rl_arrow.png")
 
 
+# ---- the clockwork ----
+def clockwork():
+    ivory = ["#8a5a1e", "#d8b878", "#f4e4c0", "#fffaf0", "#ffffff"]
+    gem = Image.open(ART / "rl_gem.png").convert("RGBA")
+    # where its stones are: the middle of the box they are looked for in, half that box, how big a stone lies there
+    dial, gear = [((380, 40), 30, 24), ((380, 717), 30, 24), ((40, 372), 30, 24), ((722, 372), 30, 24)], [((280, 280), 105, 97)]
+    for old, new, places in (("rl_ct_ring.png", "rl_wd_dial.png", dial), ("rl_ct_gear0.png", "rl_wd_gear.png", gear)):
+        a = np.asarray(Image.open(ART / old).convert("RGBA")).astype(float)
+        r, g, b = a[..., 0].copy(), a[..., 1].copy(), a[..., 2].copy()
+        lum = (0.35 * r + 0.25 * g + 0.4 * b) / 255
+        enamel = np.clip((b - g - 14) / 26, 0, 1) * np.clip((b - r * 0.86) / 18, 0, 1)
+        a[..., :3] = a[..., :3] * (1 - enamel[..., None]) + ramp(lum, ivory, [0, 0.07, 0.16, 0.36, 0.7]) * enamel[..., None]
+        # the enamel's violet edge along the gold: brown
+        edge = np.clip((a[..., 2] - a[..., 1] * 0.75) / 12, 0, 1) * (a.max(-1, where=[True, True, True, False], initial=0) < 150)
+        a[..., :3] = a[..., :3] * (1 - edge[..., None]) + (np.array([112, 60, 14]) + (lum * 255)[..., None] * np.array([1, 0.7, 0.3])) * edge[..., None]
+        h, w = r.shape
+        y, x = np.mgrid[0:h, 0:w]
+        for (mx, my), box, R in places:
+            red = (r > 110) & (g < 70) & (b < 120) & (r > g * 2.6) & (b > g * 0.8) & (np.abs(x - mx) < box) & (np.abs(y - my) < box)
+            cx, cy = (np.percentile(v[red], 1) / 2 + np.percentile(v[red], 99) / 2 for v in (x, y))
+            full = Image.new("RGBA", (w, h))
+            full.paste(gem.resize((R * 2, R * 2), Image.LANCZOS), (round(cx) - R, round(cy) - R))
+            s, q = np.asarray(full).astype(float), np.hypot(x - cx, y - cy)
+            k = (np.clip(R - 2 - q, 0, 1) * s[..., 3] / 255)[..., None]
+            shade = (1 - 0.45 * np.clip((q / R - 0.82) / 0.16, 0, 1) ** 2)[..., None]  # it sits deep in its collar
+            a[..., :3] = a[..., :3] * (1 - k) + np.clip(s[..., :3] * 1.08, 0, 255) * shade * k
+        save(a, new)
+
+
 if __name__ == "__main__":
-    for job in sys.argv[1:] or ["cloth", "stones", "arrow"]:
-        {"cloth": cloth, "stones": stones, "arrow": arrow}[job]()
+    for job in sys.argv[1:] or ["cloth", "stones", "arrow", "clockwork"]:
+        {"cloth": cloth, "stones": stones, "arrow": arrow, "clockwork": clockwork}[job]()

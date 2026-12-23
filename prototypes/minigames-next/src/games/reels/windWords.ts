@@ -1,4 +1,4 @@
-// The words of «Завод»: bare letters with no plate under them, thrown at the glass one after another; each tap makes the one that stands hop.
+// The words of «Завод»: bare letters with no plate under them, edged in dark honey, thrown at the glass one after another; each tap makes the one that stands hop.
 import { Container } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
 import { bell, clamp01, inCubic, lerp, ring, TAU } from "../../fx/curves";
@@ -22,7 +22,7 @@ export class WindWords {
     const box = new Container({ label: `wind:${k}` }), L = k === "peak" ? P : k === "lasts" ? R : W, cut = text.lastIndexOf(" ", k === "lasts" ? text.length * 0.6 : text.length); // not-look: a long one is broken near its middle
     const lines = cut < 0 ? [text] : [text.slice(0, cut).replace(/\s*—$/, ""), text.slice(cut + 1)], high = L.line;
     lines.forEach((line, i) => {
-      const w = word(line, "big", 0, L.k);
+      const w = word(line, "big", 0, L.k, W.ink);
       w.scale.set(Math.min(L.k, L.w / w.wide));
       w.y = (i - (lines.length - 1) / 2) * high;
       box.addChild(w);

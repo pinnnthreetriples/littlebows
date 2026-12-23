@@ -8,7 +8,7 @@ import type { TextRole } from "../../design/type-set";
 import type { Emitter } from "../../fx/particles";
 import { scaled } from "../../fx/particles";
 import { atlasPiece } from "../../ui/pixi/atlas";
-import { Sticker } from "../../ui/pixi/sticker";
+import { type RibbonInk, Sticker } from "../../ui/pixi/sticker";
 
 const R = reelsLook, BAKE = R.stage.bake;
 type Stops = readonly (readonly [number, string])[];
@@ -114,8 +114,8 @@ export function pill(w: number, h: number, tone: Tone): Sprite {
 let unit = 1 / BAKE;
 export const setUnit = (u: number): void => void (unit = u);
 /** A word of the game's set of lettering on the stage of units; `fit`: units it must stand in; `grown`: how much bigger it will be shown. */
-export function word(text: string, role: TextRole, fit?: number, grown = 1): Container & { label2: Sticker; wide: number } {
-  const label2 = new Sticker({ text, role, shown: BAKE * unit, ...(grown > 1 ? { bake: BAKE * unit * grown } : {}), ...(fit ? { fit: fit / BAKE } : {}) });
+export function word(text: string, role: TextRole, fit?: number, grown = 1, ink?: RibbonInk): Container & { label2: Sticker; wide: number } {
+  const label2 = new Sticker({ text, role, shown: BAKE * unit, ...(grown > 1 ? { bake: BAKE * unit * grown } : {}), ...(fit ? { fit: fit / BAKE } : {}), ...(ink ? { ink } : {}) });
   const c = Object.assign(new Container({ label: "word" }), { label2, wide: label2.textWidth * BAKE });
   label2.scale.set(BAKE);
   c.addChild(label2);
