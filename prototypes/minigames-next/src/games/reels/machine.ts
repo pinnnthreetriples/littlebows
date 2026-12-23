@@ -66,7 +66,7 @@ export class Machine {
   private promised = false;
   private readonly won = new Set<Cell>();
   private dark = 0;
-  /** it is a big win: the night round it is warm, as its show is */
+  /** it is a big win or a discount: the night round it is warm, as its show is */
   private big = false;
   private readonly tense = { on: false, tick: 0 };
   /** what this spin gives, as soon as it is known */
@@ -393,7 +393,7 @@ export class Machine {
   private lay(show: ReelsPlay): number {
     const { stage } = this, ready = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell, this.quick);
     this.won.clear();
-    this.big = show.stars >= F.big;
+    this.big = show.stars >= F.big || !!show.sale;
     for (const l of show.lines) for (let c = 0; c < l.n; c++) this.won.add(stage.reels[c].row(l.path[c]));
     this.fade(1, W.duskS);
     return ready;

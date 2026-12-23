@@ -1,0 +1,112 @@
+// The hall of the discount's stage (sale.ts): a honey wall with clockwork, a floor that shines, white silk drapes at the sides, and behind the chests a great
+// white fan (saleFan.ts): it opens blade by blade as the velvet parts, feels every chest that falls and every purchase as a wave through its blades.
+// The drapes swing after the velvet and after the blows. The lights lie last: with the wheel of light of a purchase they are one draw call.
+import { Container } from "pixi.js";
+import { reelsLook } from "../../design/parts/reels";
+import { prizeLook } from "../../design/parts/reelsPrize";
+import { clamp01, flash, mixTint, outBack } from "../../fx/curves";
+import { spr } from "./parts";
+import { Fan } from "./saleFan";
+
+const C = reelsLook.sale, G = prizeLook.stage, H = prizeLook.hall, F = H.fan, D = H.drape, STAGE = reelsLook.stage.w, MID = STAGE / 2;
+
+export class Hall {
+  readonly body = new Container({ label: "far" });
+  private readonly back = spr("rl_sc_back");
+  private readonly floor = spr("rl_sc_floor");
+  private readonly fan = new Fan(F, () => {});
+  private readonly drapes = [spr("rl_sl_drape"), spr("rl_sl_drape")] as const;
+  readonly light = spr("rl_glow");
+  /** a slow wheel of light behind the chests */
+  private readonly rays = spr("rl_bw_rays");
+  /** the light on the floor before the podium */
+  private readonly pool = spr("rl_glow");
+  /** s since the fan began to open; below 0 it waits */
+  private since = 0;
+  private t = 0;
+  private k = 1;
+  private dark = 0;
+  /** how the silk hangs: rad, rad a second */
+  private readonly hang = { a: 0, v: 0 };
+  constructor() {
+    this.back.anchor.set(0);
+    this.floor.anchor.set(0);
+    this.drapes.forEach((s, i) => {
+      s.anchor.set(1, 0);
+      s.x = i ? STAGE : 0;
+    });
+    this.fan.body.tint = F.tint;
+    this.light.tint = G.light.tint;
+    this.pool.tint = G.pool.tint;
+    this.rays.tint = G.rays.tint;
+    for (const s of [this.light, this.rays, this.pool]) s.blendMode = "add";
+    this.body.addChild(this.back, this.floor, this.fan.body, ...this.drapes, this.light, this.rays, this.fan.shine, this.pool);
+  }
+  /** 0: the hall in its own light, 1: it stands back in the shade behind a purchase */
+  get dusk(): number {
+    return this.dark;
+  }
+  set dusk(v: number) {
+    if (v === this.dark) return;
+    this.dark = v;
+    this.fan.body.tint = mixTint(F.tint, F.dusk, v);
+    this.back.tint = this.drapes[0].tint = this.drapes[1].tint = mixTint(0xffffff, H.dusk, v); // not-look: no tint
+  }
+  /** `top`: the arch's foot; `base`: the chests' feet; `low`: the foot of all; `k`: the stage's size of things */
+  place(top: number, base: number, low: number, k: number): void {
+    const B = C.back, wall = B.h * (STAGE / B.w), edge = base - C.horizon * k;
+    this.k = k;
+    // the wall stands on the floor's far edge: on a short phone its top goes up behind the arch
+    this.back.setSize(STAGE, Math.max(wall, edge - top + B.over));
+    this.back.y = edge - this.back.height;
+    this.floor.position.set(0, edge - 1);
+    this.floor.setSize(STAGE, low - edge + 1);
+    const [w, h] = reelsLook.size.rl_sl_drape!, kx = STAGE / B.w, ky = this.back.height / h;
+    this.drapes.forEach((s, i) => {
+      s.y = this.back.y;
+      s.scale.set(((i ? 1 : -1) * kx * w) / s.texture.orig.width, (ky * h) / s.texture.orig.height);
+    });
+    this.fan.body.position.set(MID, base - F.y * k);
+    this.light.position.set(MID, base - G.light.y * k);
+    this.light.scale.set(G.light.k * k, G.light.ky * k);
+    this.rays.position.set(MID, base - G.rays.y * k);
+    this.rays.scale.set(G.rays.k * k);
+    this.pool.position.set(MID, base + G.pool.y * k);
+    this.pool.scale.set(G.pool.kx * k, G.pool.ky * k);
+  }
+  /** the velvet begins to part: the fan is shut, the silk is drawn after the velvet */
+  start(): void {
+    this.fan.start();
+    this.since = 0;
+    this.hang.a = 0;
+    this.hang.v = -D.wind;
+  }
+  /** something heavy has come down on the podium, `side` -1..1 from its middle */
+  blow(side: number): void {
+    const B = H.blow;
+    this.fan.strike(side * F.spread * 0.5, B.turn, B.long, B.wide); // not-look: the side chests stand before the half of the fan
+    this.hang.v += D.blow;
+  }
+  /** a purchase: the whole fan leaps outwards */
+  joy(): void {
+    this.fan.strike(0, H.joy.turn, H.joy.long, H.joy.wide);
+    this.hang.v -= D.blow * 2;
+  }
+  /** `lit`: how much light the stage has; `rays`: the slow wheel of light is there */
+  step(dt: number, lit: number, rays: boolean): void {
+    this.t += dt;
+    this.since += dt;
+    const { t, fan, hang } = this, N = F.born, u = clamp01(this.since / N.s);
+    fan.body.scale.set(F.k * this.k * (N.from + (1 - N.from) * outBack(u)));
+    fan.step(this.since, dt, -1);
+    fan.shine.alpha = lit * (1 - this.dark);
+    hang.v += (-D.spring[0] * hang.a - D.spring[1] * hang.v) * dt;
+    hang.a = Math.max(-D.most, Math.min(D.most, hang.a + hang.v * dt));
+    for (let i = 0; i < 2; i++) this.drapes[i].skew.x = (i ? 1 : -1) * (hang.a + D.breath * Math.sin(t * D.hz + i));
+    this.light.alpha = G.light.a * lit * (1 - C.light.breath * clamp01(flash(t * C.light.w0, 1)));
+    this.pool.alpha = G.pool.a * lit * (1 - C.light.breath * 0.5 * (1 + Math.sin(t * C.light.w0))); // not-look: a slow wave
+    this.rays.rotation = t * G.rays.turn;
+    this.rays.alpha = G.rays.a * lit;
+    this.rays.visible = rays;
+  }
+}

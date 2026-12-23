@@ -199,6 +199,7 @@ export class Stage {
   private strip(bare: boolean): void {
     this.bare.visible = bare;
     this.word.visible = !bare;
+    this.sky.warm = bare ? 1 : 0;
     if (!bare) this.sink(false);
     this.archLights.children.forEach((l, i) => (l.visible = !bare || (R.sale.sign.arch as readonly number[]).includes(i)));
   }
