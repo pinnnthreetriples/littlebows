@@ -18,7 +18,7 @@ describe("the loose gears", () => {
       for (const [top, low] of FIELDS)
         for (let n = 0; n < 50; n++) {
           const o = runner(), at = way(top, low);
-          setOff(o, i, C.n, Math.random() * 7, at);
+          setOff(o, i, Math.random() * 7, at);
           let most = 0, slow = Infinity;
           for (let t = gearsLook.out[i]; t < C.time; t += DT) {
             const x = o.x, y = o.y, k = o.k;
@@ -43,7 +43,7 @@ describe("the loose gears", () => {
     let s = 0;
     for (let i = 0; i < C.n; i++) {
       const o = runner(), at = way(330, 2091);
-      setOff(o, i, C.n, 0, at);
+      setOff(o, i, 0, at);
       for (let t = gearsLook.out[i]; t < C.time; t += DT) {
         run(o, DT, at);
         if (within(o)) s += DT;
@@ -51,9 +51,20 @@ describe("the loose gears", () => {
     }
     expect(s).toBeGreaterThan(19.6);
   });
+  it("hang all over the field: in each quarter of it and near each of its edges", () => {
+    for (const [top, low] of FIELDS)
+      for (let turn = 0.5; turn < 7; turn++) {
+        const at = way(top, low), all = Array.from({ length: C.n }, () => runner()), tall = low - top;
+        all.forEach((o, i) => setOff(o, i, turn, at));
+        const xs = all.map((o) => o.hx), ys = all.map((o) => o.hy);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(W / 2);
+        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(tall / 2);
+        for (const x of [-1, 1]) for (const y of [-1, 1]) expect(all.some((o) => o.hx * x > 0 && o.hy * y > 0)).toBe(true);
+      }
+  });
   it("a slow frame does not lose one, a blow does not throw it out", () => {
     const o = runner(), at = way(330, 1500);
-    setOff(o, 0, C.n, 0, at);
+    setOff(o, 0, 0, at);
     for (let i = 0; i < 60; i++) {
       if (i % 4 === 0) shove(o, at.x, at.y, 0.9);
       run(o, 0.05, at);
@@ -65,7 +76,7 @@ describe("the loose gears", () => {
   });
   it("comes out in pieces and snaps shut at the glass within a few frames, once", () => {
     const o = runner(), at = way(330, 2091);
-    setOff(o, 0, 8, 0, at);
+    setOff(o, 0, 0, at);
     let snaps = 0, closing = 0, held = 0;
     for (let t = 0; t < 0.5; t += 1 / 60) {
       const was = o.open;
@@ -82,7 +93,7 @@ describe("the loose gears", () => {
   it("when the time is over they all go, past the player or down in pieces", () => {
     for (const past of [true, false]) {
       const o = runner(), at = way(330, 2091);
-      setOff(o, 0, C.n, 0, at);
+      setOff(o, 0, 0, at);
       for (let t = 0; t < 1; t += DT) run(o, DT, at);
       leave(o, past, 0.1);
       for (let t = 0; t < 0.1 + F.hold + Math.max(F.fleeS, F.dropS) + 2 * DT; t += DT) run(o, DT, at);

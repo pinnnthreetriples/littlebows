@@ -1,5 +1,5 @@
-// How a loose gear flies: out of the dial's depth right at the player's face, back to its working size, then it glides nearer round the dial and at last
-// goes past the glass and comes out of the depth again. All of them go round one way, each in a place of its own, so they never lie in a heap. It only
+// How a loose gear flies: out of the dial's depth right at the player's face, back to its working size, then it glides nearer round a place of its own and at last
+// goes past the glass and comes out of the depth again. The places are spread over the whole field, so they never lie in a heap. It only
 // moves numbers: nothing is made in a frame.
 import { gearsLook } from "../../design/parts/reelsGears";
 import { bell, clamp01, inQuad, lerp, outBack, outCubic, outQuad } from "../../fx/curves";
@@ -9,8 +9,8 @@ const F = gearsLook.flight, S = F.spring, J = F.open;
 export type Leg = "rush" | "glide" | "pass" | "gap" | "flee" | "drop";
 export interface Runner {
   leg: Leg; /** s in this leg, how long it lasts */ t: number; s: number; lap: number;
-  /** its place round the dial, rad; how far out it goes, a share of the oval */
-  a: number; reach: number;
+  /** its place from the dial's middle; how it goes round it: where it is now, rad, which way, how far */
+  hx: number; hy: number; a: number; dir: number; rx: number; ry: number;
   /** where it is, how big (1: its working size), how much of it is seen, how fast it goes */
   x: number; y: number; k: number; alpha: number; vx: number; vy: number;
   /** how near: 0 deep in the dial, 1 at its working place */
@@ -24,9 +24,9 @@ export interface Runner {
 }
 export interface Oval { x: number; y: number; rx: number; ry: number }
 
-export const runner = (): Runner => ({ leg: "gap", t: 0, s: 0, lap: 0, a: 0, reach: 1, x: 0, y: 0, k: 0, alpha: 0, vx: 0, vy: 0, near: 0, ox: 0, oy: 0, ovx: 0, ovy: 0, whirl: 0, open: 0, jolt: 0, loose: 0, own: 1, k0: 1, r0: 1, age: 0 });
+export const runner = (): Runner => ({ leg: "gap", t: 0, s: 0, lap: 0, hx: 0, hy: 0, a: 0, dir: 1, rx: 0, ry: 0, x: 0, y: 0, k: 0, alpha: 0, vx: 0, vy: 0, near: 0, ox: 0, oy: 0, ovx: 0, ovy: 0, whirl: 0, open: 0, jolt: 0, loose: 0, own: 1, k0: 1, r0: 1, age: 0 });
 
-/** The oval round the dial's middle that a field from `top` to `low` has room for. */
+/** How far from the dial's middle a field from `top` to `low` has room for them. */
 export function oval(out: Oval, x: number, y: number, top: number, low: number): void {
   out.x = x;
   out.y = y;
@@ -38,13 +38,17 @@ function begin(o: Runner, leg: Leg, s: number): void {
   o.t = 0;
   o.s = s;
 }
-/** It sets off out of the depth for the first time: the `i`th of `n`, `turn`: how far the whole ring of places is turned. */
-export function setOff(o: Runner, i: number, n: number, turn: number, o2: Oval): void {
+/** It sets off out of the depth for the first time: the `i`th, `turn`: how this game is dealt. */
+export function setOff(o: Runner, i: number, turn: number, o2: Oval): void {
   // one after another they go to opposite sides
-  const seat = F.seats[i % F.seats.length];
-  // the ring of places has turned on while it waited
-  o.a = turn + (seat / n) * Math.PI * 2 + F.drift * gearsLook.out[i];
-  o.reach = seat % 2 ? 1 : F.inner;
+  const [x, y] = F.seats[i % F.seats.length], deal = Math.floor(turn), R = F.round;
+  // the places are mirrored from game to game
+  o.rx = Math.min(R.x, o2.rx * R.most);
+  o.ry = Math.min(R.y, o2.ry * R.most);
+  o.hx = (deal & 1 ? -x : x) * (o2.rx - o.rx);
+  o.hy = (deal & 2 ? -y : y) * (o2.ry - o.ry);
+  o.dir = i % 2 ? 1 : -1;
+  o.a = turn + i * F.vary * Math.PI * 2;
   o.own = F.glideS[0] + (F.glideS[1] - F.glideS[0]) * ((i * F.vary) % 1);
   o.ox = o.oy = o.ovx = o.ovy = o.whirl = o.jolt = o.loose = o.age = o.lap = 0;
   o.open = F.open.first;
@@ -97,7 +101,7 @@ export function run(o: Runner, dt: number, at: Oval): void {
   o.t += dt;
   while (o.t >= o.s && o.leg !== "flee" && o.leg !== "drop") next(o);
   const ends = o.leg === "flee" || o.leg === "drop";
-  if (!ends || o.t >= 0) o.a += F.drift * dt;
+  if (!ends || o.t >= 0) o.a += o.dir * F.round.rate * dt;
   o.loose += (o.jolt - o.loose) * Math.min(1, J.quick * dt);
   o.jolt *= Math.exp(-J.calm * dt);
   if (o.leg === "gap") {
@@ -146,9 +150,9 @@ export function run(o: Runner, dt: number, at: Oval): void {
   o.ox += o.ovx * dt;
   o.oy += o.ovy * dt;
   o.whirl *= Math.exp(-S.calm * dt);
-  const a = o.a + swirl, r = o.near * o.reach, bob = F.bob * Math.min(1, o.near);
-  o.x = at.x + Math.cos(a) * r * at.rx + o.ox + bob * Math.sin(o.age * F.bobHz + o.a);
-  o.y = at.y + Math.sin(a) * r * at.ry + o.oy + fall + bob * Math.cos(o.age * F.bobHz * F.bobY + o.a);
+  const x = o.hx + Math.cos(o.a) * o.rx, y = o.hy + Math.sin(o.a) * o.ry, c = Math.cos(swirl) * o.near, s = Math.sin(swirl) * o.near, bob = F.bob * Math.min(1, o.near);
+  o.x = at.x + x * c - y * s + o.ox + bob * Math.sin(o.age * F.bobHz);
+  o.y = at.y + x * s + y * c + o.oy + fall + bob * Math.cos(o.age * F.bobHz * F.bobY);
   if (dt <= 0) return;
   o.vx = (o.x - x0) / dt;
   o.vy = (o.y - y0) / dt;
