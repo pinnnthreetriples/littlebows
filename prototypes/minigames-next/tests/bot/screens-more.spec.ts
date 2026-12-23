@@ -46,7 +46,7 @@ test("screens: how to pay, one's own amount, one chest bought of three, «Сап
 test("screens: with one way to pay there is no choice to show", async ({ page }) => {
   await start(page, { lbPractice: "1" }, owners());
   await list(page);
-  expect(await shows(page, /^Купить попытки$/)).toBe(true);
+  await sees(page, /^Купить попытки$/);
   expect(await shows(page, /^Чем оплатить$/)).toBe(false);
 });
 
