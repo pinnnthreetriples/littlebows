@@ -3,7 +3,10 @@
 `pay_out` writes the payout (status «new») and the request to the admins in one commit, and then
 sends the request with an antifraud dossier (best-effort, so a dossier failure never blocks the
 withdrawal; a request nobody got is sent by the job: services/admin_alerts.py). The main admin can mark
-it «sent», reject & refund back to `game_stars_out`, or reject & ban once asked again."""
+it «sent», reject & refund back to `game_stars_out`, or reject & ban once asked again.
+
+The player hears of a refund once, after its commit (`notified_at`); a message Telegram did not take is
+sent again by the job (`tell_refunded`), as the goods' one is (services/fulfil.py)."""
 
 import logging
 
@@ -15,9 +18,11 @@ from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_alerts
+from shop_bot.services.fulfil import ANNOUNCE_WINDOW
 from shop_bot.services.games.antifraud import build_dossier, format_dossier
 from shop_bot.services.i18n import BASE, mark, t, using
-from shop_bot.services.messenger import MessengerError, send_screen
+from shop_bot.services.lifetime import utc_now
+from shop_bot.services.messenger import SendFailed, Unreachable, send_screen
 from shop_bot.services.notify import who
 from shop_bot.services.render import Rendered, Rows
 
@@ -25,6 +30,7 @@ logger = logging.getLogger(__name__)
 SECTION = "payouts"
 OTHERS = "Звёзды отправляет главный админ."  # what the other admins read instead of the buttons
 REFUNDED_NOTICE = mark("Заявка на вывод {amount} ⭐ отклонена — звёзды возвращены на игровой счёт.")
+_telling: set[int] = set()  # payouts whose player is being told right now
 
 
 def sent_button(payout_id: int) -> str:
@@ -40,16 +46,49 @@ def ban_button(payout_id: int) -> str:
     return AdmCb(section=SECTION, action="ban", item_id=payout_id).pack()
 
 
-async def notify_refunded(uow: Uow, bot: Bot, user_id: int, amount: int) -> None:
-    """Informs the player that a rejected withdrawal was returned to their balance."""
+async def notify_refunded(uow: Uow, bot: Bot, payout_id: int) -> None:
+    """Informs the player, once, that a rejected withdrawal was returned to their balance; a send
+    that failed for a passing reason is tried again by `tell_refunded`."""
+    if payout_id in _telling:  # the job comes every 30 seconds, also in the middle of a send
+        return
+    _telling.add(payout_id)
+    try:
+        await _notify_refunded(uow, bot, payout_id)
+    finally:
+        _telling.discard(payout_id)
+
+
+async def _notify_refunded(uow: Uow, bot: Bot, payout_id: int) -> None:
+    payout = await uow.wallet.payout(payout_id)
+    if payout is None:
+        return
+    await uow.refresh(payout)  # loaded before another send ended, it would look untold
+    if payout.notified_at is not None:
+        return
+    user_id, amount = payout.user_id, payout.amount
     user = await uow.users.get(user_id)
     lang = user.lang if user is not None and user.lang else BASE
     await uow.commit()  # no connection is held while Telegram answers
     try:
         with using(lang):
             await send_screen(bot, user_id, Rendered(text=t(REFUNDED_NOTICE, amount=amount)))
-    except (MessengerError, OSError) as error:
+    except Unreachable as error:  # the player blocked the bot: no point in retrying
+        logger.info("Payout %s: the player cannot be reached: %s", payout_id, error)
+    except (SendFailed, OSError) as error:
         logger.warning("Failed to notify %s about refunded payout: %s", user_id, error)
+        return
+    payout.notified_at = utc_now()
+    await uow.commit()
+
+
+async def tell_refunded(uow: Uow, bot: Bot) -> None:
+    """The job's step: every message about a refund not sent yet."""
+    for payout_id in await uow.wallet.untold_refunds(utc_now() - ANNOUNCE_WINDOW):
+        try:
+            await notify_refunded(uow, bot, payout_id)
+        except Exception:  # one broken message never stops the others
+            logger.exception("Payout %s: the job failed to tell of the refund", payout_id)
+            await uow.rollback()
 
 
 async def _request_text(uow: Uow, payout: Payout) -> str:
