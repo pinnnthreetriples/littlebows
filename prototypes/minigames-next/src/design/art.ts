@@ -361,6 +361,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_bw_t2a: a("rl_bw_t2a.png", "reels", 385, SHOW), rl_bw_t2b: a("rl_bw_t2b.png", "reels", 365, SHOW), rl_bw_h2a: a("rl_bw_h2a.png", "reels", 50, SHOW), rl_bw_h2b: a("rl_bw_h2b.png", "reels", 50, SHOW),
   rl_bw_f0: a("rl_bw_f0.png", "reels", 128, SHOW), rl_bw_f1: a("rl_bw_f1.png", "reels", 128, SHOW), rl_bw_f2: a("rl_bw_f2.png", "reels", 128, SHOW), rl_bw_velvet: a("rl_bw_velvet.png", "reels", 213, SHOW), rl_bw_hat: a("rl_bw_hat.png", "reels", 213, SHOW),
   rl_bw_k0: a("rl_bw_k0.png", "reels", 90, SHOW), rl_bw_k1: a("rl_bw_k1.png", "reels", 90, SHOW), rl_bw_k2: a("rl_bw_k2.png", "reels", 90, SHOW), rl_bw_horse: a("rl_bw_horse.png", "reels", 140, SHOW),
+  // the magician's hand before the snap and after it; the tent's curtain in its corners
+  rl_bw_g0: a("rl_bw_g0.png", "reels", 210, SHOW), rl_bw_g1: a("rl_bw_g1.png", "reels", 210, SHOW), rl_bw_drape: a("rl_bw_drape.png", "reels", 195, SHOW),
   rl_bw_n0: a("rl_bw_n0.png", "reels", 42, SHOW), rl_bw_n1: a("rl_bw_n1.png", "reels", 48, SHOW),
   rl_bw_d0: a("rl_bw_d0.png", "reels", 76, DRUMS), rl_bw_d1: a("rl_bw_d1.png", "reels", 76, DRUMS), rl_bw_d2: a("rl_bw_d2.png", "reels", 76, DRUMS), rl_bw_d3: a("rl_bw_d3.png", "reels", 76, DRUMS), rl_bw_d4: a("rl_bw_d4.png", "reels", 76, DRUMS),
   rl_bw_d5: a("rl_bw_d5.png", "reels", 76, DRUMS), rl_bw_d6: a("rl_bw_d6.png", "reels", 76, DRUMS), rl_bw_d7: a("rl_bw_d7.png", "reels", 76, DRUMS), rl_bw_d8: a("rl_bw_d8.png", "reels", 76, DRUMS), rl_bw_d9: a("rl_bw_d9.png", "reels", 76, DRUMS),

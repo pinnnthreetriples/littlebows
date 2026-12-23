@@ -98,6 +98,7 @@ export class Sum {
     }
     this.hotFrame.blendMode = "add";
     this.hotFrame.tint = F.hotTint;
+    this.frame.tint = F.tint;
     this.shine.addChild(this.round, this.hotFrame, this.sheen, ...this.rubies);
     this.hide();
   }
@@ -216,7 +217,8 @@ export class Sum {
     const come = outBack(this.t / P.s, P.over), dip = this.hit < 0 ? 0 : P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp);
     this.y = lerp(this.y, P.y[tier] * this.stretch[tier], soft);
     this.k = lerp(this.k, P.step[tier], soft);
-    const { body, shine } = this, k = P.k * this.k * lerp(P.from, 1, come) * (1 + P.thump * thump), y = this.y + dip + P.rise * (1 - outCubic(this.t / P.s));
+    const punch = this.hundred < 0 ? 0 : clamp01(1 - this.hundred / D.punchS), land = this.stands < 0 ? 0 : clamp01(1 - this.stands / D.lastS);
+    const { body, shine } = this, k = P.k * this.k * lerp(P.from, 1, come) * (1 + P.thump * thump + P.slam * land * land), y = this.y + dip + P.rise * (1 - outCubic(this.t / P.s));
     body.alpha = clamp01((this.t * 2) / P.lagS);
     shine.alpha = body.alpha * (1 - out) * (1 - this.hush);
     body.tint = mixTint(WHITE, P.dark, this.hush);
@@ -225,7 +227,6 @@ export class Sum {
     body.rotation = shine.rotation = S.turn * out;
     shine.position.copyFrom(body.position);
     shine.scale.copyFrom(body.scale);
-    const punch = this.hundred < 0 ? 0 : clamp01(1 - this.hundred / D.punchS), land = this.stands < 0 ? 0 : clamp01(1 - this.stands / D.lastS);
     this.numbers(dt, punch, land);
     if (!this.flies) this.stand(k, y, last, mouth);
     if (this.grand >= 0) this.show(dt, thump, land);

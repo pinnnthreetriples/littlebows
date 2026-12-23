@@ -11,7 +11,7 @@ import type { Emitter } from "../../../fx/particles";
 import { spr } from "../parts";
 import type { Cell } from "../reel";
 import { Air } from "./air";
-import { Crown, Glove, Horses, Ribbon } from "./circus";
+import { Crown, Drapes, Glove, Horses, Ribbon } from "./circus";
 import { Coins } from "./coins";
 import { Count } from "./count";
 import { Curtain } from "./fan";
@@ -43,6 +43,7 @@ export class Big extends Container {
   private curtain!: Curtain;
   private glove!: Glove;
   private horses!: Horses;
+  private drapes!: Drapes;
   private crown!: Crown;
   private ribbon!: Ribbon;
   private cards!: Cards;
@@ -117,6 +118,7 @@ export class Big extends Container {
       },
       () => {
         this.glove = new Glove();
+        this.drapes = new Drapes();
         this.horses = new Horses();
         this.crown = new Crown();
         this.ribbon = new Ribbon();
@@ -132,7 +134,7 @@ export class Big extends Container {
   }
   /** from the back to the front */
   private build(): void {
-    const { light, hat, curtain, glove, horses, crown, ribbon, cards, close, sum, coins, titles, far, first, heart, shine, bits } = this;
+    const { light, hat, curtain, glove, horses, drapes, crown, ribbon, cards, close, sum, coins, titles, far, first, heart, shine, bits } = this;
     titles.forEach((words, i) => {
       for (const w of words) {
         bits[i ? 1 : 0].addChild(w.under);
@@ -141,8 +143,8 @@ export class Big extends Container {
     });
     far.addChild(horses.far);
     first.addChild(bits[0], ...titles[0].map((w) => w.body));
-    heart.addChild(bits[1], ...titles.slice(1).flat().map((w) => w.body), sum.body, sum.seat, crown.body, glove.body, horses.near, ribbon.body);
-    this.addChild(light.ground, light.rays, this.air.fires, far, hat.body, coins.back, hat.lips[0], first, curtain.body, this.air.papers, cards.body, heart, hat.lips[1]);
+    heart.addChild(bits[1], ...titles.slice(1).flat().map((w) => w.body), glove.body, sum.body, sum.seat, crown.body, horses.near, ribbon.body);
+    this.addChild(light.ground, light.rays, this.air.fires, drapes.body, far, hat.body, coins.back, hat.lips[0], first, curtain.body, this.air.papers, cards.body, heart, hat.lips[1]);
     this.near.addChild(coins.front, close.body);
     shine.addChildAt(glove.shine, 0);
     shine.addChild(sum.shine, sum.glow, ribbon.shine);
@@ -165,6 +167,7 @@ export class Big extends Container {
     this.hat.place(this.half + B.coins.floor.y - B.hat.over);
     this.curtain.place(tall + 2 * B.curtain.over, side);
     this.light.place(this.half, side);
+    this.drapes.place(this.half, side);
     this.light.size(1, ky);
     this.coins.half = this.air.half = this.half;
     this.air.x = this.x;
@@ -208,7 +211,7 @@ export class Big extends Container {
     for (const words of this.titles) for (const w of words) w.hide();
     for (const p of [this.sum, this.hat, this.curtain, this.glove, this.horses, this.ribbon, this.light]) p.hide();
     for (const p of [this.coins, this.cards, this.close, this.air]) p.clear();
-    this.crown.body.visible = this.tail.visible = false;
+    this.crown.body.visible = this.drapes.body.visible = this.tail.visible = false;
   }
   /** A tap: the last title at once, the sum with it; when the whole sum stands already, on. Says whether it stood. */
   hurry(): boolean {
@@ -280,12 +283,12 @@ export class Big extends Container {
     air.fire(whole ? B.fire.salvo[tier] : 1);
     if (!whole) return;
     if (tier === 1) air.paper(B.paper.n[1]);
-    if (tier === TOP || this.hasty || this.total === B.tiers[1]) this.settle(true);
+    if (tier === TOP || this.hasty || this.total === B.tiers[1]) this.settle(false);
     else if (this.last === TOP) this.count.go(this.total - K.three.clicks, K.two.onward[1] + K.two.more * Math.log10(this.total / B.tiers[TOP]), K.pow);
     else this.count.go(this.total * K.two.held, lerp(K.two.onward[0], K.two.onward[1], (this.total - B.tiers[1]) / (B.tiers[TOP] - B.tiers[1])), K.pow);
   }
-  /** the whole sum stands; `over`: its last places turn over to it */
-  private settle(over: boolean): void {
+  /** the whole sum stands: its last places turn over to it; `alone`: no word has struck with it, the blow is its own */
+  private settle(alone: boolean): void {
     if (this.landed) return;
     const { coins, sum, light, air } = this, i = this.level;
     this.landed = true;
@@ -293,9 +296,9 @@ export class Big extends Container {
     this.count.set(this.total);
     sum.write(this.total);
     this.h.follow(this.total);
-    sum.land(over);
+    sum.land(true);
     coins.jump(B.coins.cannon[i]);
-    if (over && this.struck) return;
+    if (!alone) return;
     light.bang(0, this.plateY(i), H.land);
     air.spray(0, this.plateY(i), H.streaks[i], 1); // not-look: as wide as a title
     air.fire(B.fire.salvo[i]);
@@ -427,7 +430,10 @@ export class Big extends Container {
     this.glove.step(t < T.white && !this.hasty ? t - T.spot : -1, T.snap - T.spot, -this.half / this.k, glove / this.k);
     if (this.cue(T.spot)) haptic("press");
     if (this.cue(T.snap) && !this.hasty) {
-      air.spray(B.glove.x, glove, B.glove.streaks, 1 / 2); // not-look: from the fingers
+      const [x, y] = B.glove.snap;
+      air.spray(B.glove.x + x * this.k, glove + y * this.k, B.glove.streaks, 0);
+      this.h.sparks.add({ art: "fx_glint", x: this.x + (B.glove.x + x) * this.k, y: this.y + glove + y * this.k, g: 0, size: B.glove.star, life: B.glove.starS, fade: 1 / B.glove.starS, vr: B.twinkle.turn }); // frame-ok: once
+      this.h.quake(SHAKE.sum);
       haptic("land");
     }
     if (this.cue(T.words)) this.raise(TOP);
@@ -440,6 +446,7 @@ export class Big extends Container {
       coins.hush(0, false);
       coins.hue = B.coins.back.tints[TOP];
       light.begin(TOP, true);
+      this.drapes.open();
       light.blind(B.white.a);
       if (!sum.on) sum.open(TOP);
       sum.move(TOP, true);
@@ -510,6 +517,7 @@ export class Big extends Container {
       for (const words of this.titles) for (const w of words) w.hide(); // frame-ok: once, when all is in
       this.crown.body.visible = false;
       this.horses.hide();
+      this.drapes.body.visible = false;
       this.ribbon.hide();
       haptic("land");
     }
@@ -629,11 +637,11 @@ export class Big extends Container {
     const { act, t, hat, light, sum, titles, felt, gloom, k } = this, O = K.out, I = K.in, i = this.level, out = act === "out", mouth = hat.mouth / k, words = this.gone(S.lag[0]);
     if (act === "in") hat.step(dt, (t - I.fall) / (I.land - I.fall), 1, 0, 0, 0);
     else if (act === "one") hat.step(dt, 1, 1, felt, K.one.burn, 0);
-    else if (out) hat.step(dt, 1, t < O.drop ? t / O.up : 1 - (t - O.drop) / O.dropS, 0, 0, 1);
+    else if (out) hat.step(dt, 1, t < O.drop ? t / O.up : 1 - (t - O.drop) / O.dropS, 0, 0, this.gone(S.lag[2]) > S.sinks ? 1 : 0);
     else if (hat.body.visible) hat.step(dt, 1, 1, 0, K.one.burn, 0);
     if (act === "two") this.curtain.step(t, K.two.shut, K.two.tear, K.two.torn, 0);
     else if (this.curtain.body.visible) this.curtain.step(K.two.tear + K.two.torn + t, K.two.shut, K.two.tear, K.two.torn, act === "three" ? 0 : words);
-    light.step(dt, gloom > 0, this.gone(S.lag[1]), hat.mouth, felt);
+    light.step(dt, gloom > 0 || (act === "two" && !this.landed && sum.shiver > 0), this.gone(S.lag[1]), hat.mouth, felt);
     const night = mixTint(WHITE, B.title.night, gloom);
     for (let a = 0; a < titles.length; a++) for (let b = 0; b < titles[a].length; b++) {
       const w = titles[a][b];
@@ -647,7 +655,8 @@ export class Big extends Container {
     this.circus(dt, out ? words : 0, mouth);
   }
   private circus(dt: number, out: number, mouth: number): void {
-    const T = K.three, { t, k, ky, horses, crown, ribbon } = this, on = this.act === "three" ? t : T.end + t, { word } = this.titles[TOP][0], left = 1 - out;
+    const T = K.three, { t, k, ky, horses, crown, ribbon, drapes } = this, on = this.act === "three" ? t : T.end + t, { word } = this.titles[TOP][0], left = 1 - out;
+    drapes.step(dt, this.felt, out);
     horses.step(dt, on - T.horses, this.reared, (B.horses.y * ky) / k);
     crown.step(on - T.crown, word.x, word.y, word.rotation, word.scale.x);
     const flies = ribbon.step(on - T.ribbon);

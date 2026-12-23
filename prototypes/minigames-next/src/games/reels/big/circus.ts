@@ -7,11 +7,13 @@ import { beam } from "../cut";
 import { middle, part, spr, whiteLight } from "../parts";
 import { CardFace } from "./flying";
 
-const G = bigLook.glove, H = bigLook.horses, X = bigLook.crown, R = bigLook.ribbon;
+const G = bigLook.glove, H = bigLook.horses, X = bigLook.crown, R = bigLook.ribbon, V = bigLook.drape;
 
-/** the magician's hand: it comes into the light, draws back and strikes */
+/** the magician's hand: it rises into the light from behind the plate, gathers itself and snaps its fingers */
 export class Glove {
-  readonly body = spr("rl_ct_glove");
+  readonly body = spr("rl_bw_g0");
+  private readonly before = part("rl_bw_g0");
+  private readonly after = part("rl_bw_g1");
   readonly shine = new Container({ label: "bigSpot" });
   private readonly spot = beam();
   private readonly pool = middle(whiteLight());
@@ -32,10 +34,11 @@ export class Glove {
     const { body, spot, pool } = this;
     body.visible = this.shine.visible = t >= 0;
     if (t < 0) return;
-    const come = outBack(t / G.inS, G.over), back = smooth(strike - G.backS - G.hitS, strike - G.hitS, t), hit = inCubic(clamp01((t - strike + G.hitS) / G.hitS));
-    body.position.set(G.x, y + G.from * (1 - come) - G.down * back + G.down * 2 * hit);
+    const come = outBack(t / G.inS, G.over), back = smooth(strike - G.backS, strike, t), hit = t < strike ? 0 : outBack((t - strike) / G.hitS, G.over);
+    body.texture = t < strike ? this.before : this.after;
+    body.position.set(G.x, y + G.from * (1 - come) + G.down * back - G.down * 2 * hit);
     body.rotation = G.back * back + (G.hit - G.back) * hit;
-    body.scale.set(G.k * (1 + 0.1 * back)); // not-look: a breath before the blow
+    body.scale.set(G.k * (1 + 0.06 * back), G.k * (1 - 0.06 * (back - 2 * hit))); // not-look: it is pressed, then drawn up
     const lit = clamp01(t / (G.inS / 2));
     spot.position.set(0, top);
     spot.scale.set(G.spot.k, ((y - top) / spot.texture.height) * G.spot.tall * 1.4); // not-look: the light ends under the hand
@@ -46,6 +49,40 @@ export class Glove {
     pool.position.set(G.x, y);
     pool.scale.set(G.spot.pool);
     pool.alpha = G.spot.poolA * lit;
+  }
+}
+
+/** the tent's curtain in the upper corners of the last show */
+export class Drapes {
+  readonly body = new Container({ label: "bigDrapes" });
+  private readonly pair = [spr("rl_bw_drape"), spr("rl_bw_drape")] as const;
+  private clock = 0;
+  private top = 0;
+  constructor() {
+    for (const s of this.pair) s.anchor.set(0);
+    this.body.addChild(...this.pair);
+    this.body.visible = false;
+  }
+  /** `half`: half the field's height; `wide`: half the screen's width */
+  place(half: number, wide: number): void {
+    this.pair.forEach((s, i) => void (s.x = (i ? 1 : -1) * (wide + V.side)));
+    this.top = -half - V.up;
+  }
+  open(): void {
+    this.body.visible = true;
+    this.clock = 0;
+  }
+  /** `gone`: how far they have been drawn up again, 0..1 */
+  step(dt: number, beat: number, gone: number): void {
+    if (!this.body.visible) return;
+    this.clock += dt;
+    const come = lerp(V.from, 1, outBack(this.clock / V.inS));
+    for (let i = 0; i < 2; i++) {
+      const s = this.pair[i], d = i ? -1 : 1;
+      s.y = this.top - s.texture.height * V.k * 1.1 * gone; // not-look: out of sight
+      s.scale.set(d * V.k * come, V.k * (come + beat * V.sway));
+      s.rotation = d * V.sway * Math.sin(this.clock * V.hz + i);
+    }
   }
 }
 

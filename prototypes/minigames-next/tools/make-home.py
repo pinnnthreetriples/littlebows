@@ -818,17 +818,17 @@ def cooled(*names):
 
 # ---- the big win ----
 def big():
+    """after it `make-show.py frame` puts the crest on the grand frame again"""
     m = script("make-big.py", HONEY=RUBY, SILK=SILKY, NIGHT=NIGHT, CLOTH=NAVY)
     m.was = lambda name: was(name, "b66e2cfa9")
     m.plate()
     m.case()
-    m.board()
     m.scroll()
     m.cloth()
     m.SILK = CLARET
     m.crown()
     dimmed()
-    cooled("rl_bw_plate", "rl_bw_case", "rl_bw_board", "rl_bw_scroll", "rl_bw_crown")
+    cooled("rl_bw_plate", "rl_bw_case", "rl_bw_scroll", "rl_bw_crown")
 
 
 def dimmed():
@@ -861,7 +861,6 @@ def dimmed():
 FINER = 4  # the letters are gilded so many times bigger, then brought down: no steps along a slanting edge
 # a word that is a picture: its text, the capitals' height, px, the air between its letters, how much it is arched
 WORDS = {
-    "rl_bw_t0": ("ОТЛИЧНО!", 153, 0.23, 0.26), "rl_bw_t1a": ("ВОТ", 202, 0.23, 0), "rl_bw_t1b": ("ЭТО", 196, 0.23, 0), "rl_bw_t1c": ("ДА!", 254, 0.23, 0), "rl_bw_t2": ("СУПЕРПРИЗ!", 148, 0.15, 0),
     "rl_ct_w0": ("ЛОВИ", 0, 0.23, 0), "rl_ct_w1": ("ШЕСТЕРЁНКИ!", 0, 0.17, 0), "rl_ct_w2": ("ШЕСТЕРЁНКИ", 0, 0.17, 0.26), "rl_ct_w3": ("УБЕЖАЛИ", 0, 0.19, 0), "rl_ct_w4": ("ШАНС НА ПРИЗ", 0, 0.17, 0), "rl_ct_w5": ("ВСЕ 8 ПОЙМАНЫ!", 0, 0.15, 0),
 }
 WIDE = {"rl_ct_w0": 700, "rl_ct_w1": 1080, "rl_ct_w2": 1070, "rl_ct_w3": 960, "rl_ct_w4": 1060, "rl_ct_w5": 1080}  # units, as in make-gears.py

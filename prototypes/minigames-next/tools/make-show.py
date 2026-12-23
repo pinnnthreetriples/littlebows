@@ -354,19 +354,13 @@ def frame():
 
 # ---- the painted things ----
 def crop(name, box=None):
+    """to its own edges, or to `box` as it is"""
     im = Image.open(PAINTED / f"{name}.png").convert("RGBA")
     im = im.crop(box) if box else im
     a = np.asarray(im).copy()
     a[a[..., 3] < 10] = 0
     im = Image.fromarray(a)
-    return im.crop(im.getbbox())
-
-
-def lively(im, light=1.0, sat=1.0):
-    a = np.asarray(im).astype(float)
-    l = lum(a)[..., None] * 255
-    a[..., :3] = np.clip((l + (a[..., :3] - l) * sat) * light, 0, 255)
-    return Image.fromarray(np.uint8(a))
+    return im if box else im.crop(im.getbbox())
 
 
 def cut():
@@ -378,6 +372,28 @@ def cut():
     # a figure of the carousel with its pole
     horse = crop("s_horse")
     save(small(horse, 400, 400 * horse.height / horse.width), "rl_bw_horse")
+    # the magician's hand before the snap and after it: both in one box, so that only the fingers move
+    hands = [crop(n, (300, 24, 844, 1206)) for n in ("p_glove_a", "p_glove_b")]
+    for i, im in enumerate(hands):
+        save(small(im, 270, 270 * im.height / im.width), f"rl_bw_g{i}")
+    drape()
+
+
+def drape():
+    """The tent's curtain in the upper left corner: cut along its gold hem, with its own shadow."""
+    hem = [(324, -4), (313, 20), (300, 42), (283, 68), (262, 96), (240, 123), (221, 143), (201, 163), (180, 178), (160, 190), (152, 197), (150, 212), (145, 229), (137, 251), (129, 272), (121, 293), (112, 316), (100, 338), (87, 359), (72, 382), (56, 403), (40, 420), (22, 437), (-4, 458)]
+    K, w, h, soft = 4, 344, 480, 9
+    im = Image.open(PAINTED / "p_rays_stage.png").convert("RGB").crop((0, 0, w, h))
+    m = Image.new("L", (w * K, h * K), 0)
+    ImageDraw.Draw(m).polygon([(x * K, y * K) for x, y in [(-4, -4), *hem]], fill=255)
+    m = np.asarray(m.resize((w, h), Image.LANCZOS), np.float32) / 255
+    under = np.zeros_like(m)
+    under[soft:, :] = m[:-soft, :]
+    under = blur(under, soft) * 0.62
+    a = m + under * (1 - m)
+    rgb = np.asarray(im, np.float32) * (m / np.maximum(a, 1e-4))[..., None]
+    out = np.dstack([np.clip(rgb, 0, 255), np.clip(a, 0, 1) * 255]).astype(np.uint8)
+    save(small(Image.fromarray(out, "RGBA"), w, h), "rl_bw_drape")
 
 
 def near():

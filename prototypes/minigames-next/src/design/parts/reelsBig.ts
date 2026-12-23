@@ -49,9 +49,9 @@ export const bigLook = /* @__PURE__ */ skinned({
     /** each leg of the count is quicker towards its end */ pow: 1.45,
     one: { count: [0.24, 2.1], plate: 0.14, /** the first part of the way for a sum that ends in the second show */ share: 0.8, /** how hot the hat's mouth stays */ burn: 0.55 },
     /** the curtain shuts, holds, is torn; the first word is thrown */
-    two: { shut: 0.15, tear: 0.42, torn: 0.2, words: 0.5, /** how much of what is left is climbed while the words come */ share: 0.2, onward: [0.8, 1.7], more: 0.5, breath: 0.16, /** so near the sum it holds its breath */ held: 0.97, stand: 2.1 },
+    two: { shut: 0.15, tear: 0.42, torn: 0.2, words: 0.5, /** how much of what is left is climbed while the words come */ share: 0.2, onward: [0.8, 1.7], more: 0.5, breath: 0.3, /** so near the sum it holds its breath */ held: 0.97, stand: 2.1 },
     /** the lamps die, the light falls on the glove, it gives the sign, white, the words */
-    three: { die: 0.5, /** how many lamps go out together; how much of the light on the theatre goes */ at: 4, left: 0.8, /** the last stars before the sum: they click over one by one in the hush */ clicks: 9, spot: 0.52, snap: 1.12, white: 1.2, words: 1.16, frame: 1.62, horses: 1.95, crown: 2.35, ribbon: 3.5, rear: 4.1, paper: 4.3, lap: 4.7, end: 5.6 },
+    three: { die: 0.5, /** how many lamps go out together; how much of the light on the theatre goes */ at: 4, left: 0.8, /** the last stars before the sum: they click over one by one in the hush */ clicks: 9, spot: 0.52, snap: 1.12, white: 1.2, words: 1.21, frame: 1.62, horses: 1.95, crown: 2.35, ribbon: 3.5, rear: 4.1, paper: 4.3, lap: 4.7, end: 5.6 },
     out: { hat: 0, up: 0.22, suck: [0.22, 0.56], gulp: 0.56, spit: 0.68, fly: 0.26, drop: 0.78, dropS: 0.26, cells: 0.4, cellS: 0.24, cellLag: 0.026, end: 1.1 },
     brisk: 2.4,
     /** a tap: how soon the number is there */ rush: 0.3,
@@ -63,7 +63,7 @@ export const bigLook = /* @__PURE__ */ skinned({
     { art: "rl_bw_f1", y: -150, n: 30, vary: 0.55, turn: -0.16 },
     { art: "rl_bw_f2", y: -40, n: 24, vary: 0, turn: 0.2 },
   ],
-  fan: { blades: 2, r: 1000, /** where its rings lie: closer to the heart they are denser */ rings: [0.02, 0.09, 0.22, 0.45, 1], reach: 1.12, open: 0.24, /** a blow makes it swell, and turns it on */ swell: 0.06, kick: 3.2, damp: 5, dark: 0x120a30, pulse: 0.012 },
+  fan: { blades: 2, r: 1000, /** where its rings lie: closer to the heart they are denser */ rings: [0, 0.09, 0.22, 0.45, 1], reach: 1.12, open: 0.24, /** a blow makes it swell, and turns it on */ swell: 0.06, kick: 3.2, damp: 5, dark: 0x120a30, pulse: 0.012 },
   /** the night at the screen's edges, and how it lies in each show */
   edge: { a: [0.8, 0.62, 0.7], tint: [0x4a1a02, 0x3a0438, 0x2a0420], stops: [[0, "rgba(255,255,255,0)"], [0.45, "rgba(255,255,255,.06)"], [0.75, "rgba(255,255,255,.5)"], [1, "rgba(255,255,255,.95)"]] as Stops },
   shade: { stops: [[0, "rgba(38,16,3,0)"], [0.35, "rgba(38,16,3,.1)"], [0.7, "rgba(28,11,2,.6)"], [1, "rgba(16,6,1,.94)"]] as Stops, size: 128, wide: 1.25, tall: 1.2, /** past the phone's width it melts into the hall: what is taken off it, from side to side */ melt: [[0, "rgba(0,0,0,1)"], [0.1, "rgba(0,0,0,0)"], [0.9, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,1)"]] as Stops },
@@ -92,9 +92,9 @@ export const bigLook = /* @__PURE__ */ skinned({
 
   /** the hat: how big, where it stands (its middle over the console's crest), its mouth (from its middle), the line of its lip: what comes out of it is behind it; how it falls, is pressed, gulps, bursts */
   hat: {
-    k: 1, over: 262, mouth: -192, wide: 150, from: -1500, turn: -0.5, squash: 0.3, w: 19, damp: 7.5, gulp: 0.2, burst: 0.34, tremble: 0.012, hz: 47, thump: 0.05,
+    k: 1, over: 272, mouth: -188, wide: 150, from: -1500, turn: -0.5, squash: 0.3, w: 19, damp: 7.5, gulp: 0.2, burst: 0.34, tremble: 0.012, hz: 47, thump: 0.05,
     /** the lip's points on the picture, shares: under them the hat hides what comes out */
-    lip: [[0.03, 0.2], [0.18, 0.185], [0.25, 0.2], [0.33, 0.228], [0.42, 0.244], [0.5, 0.25], [0.58, 0.244], [0.67, 0.228], [0.75, 0.2], [0.82, 0.185], [0.97, 0.2]] as Spots,
+    lip: [[0.03, 0.2], [0.15, 0.212], [0.2, 0.245], [0.27, 0.276], [0.38, 0.302], [0.5, 0.311], [0.62, 0.302], [0.73, 0.276], [0.8, 0.245], [0.85, 0.212], [0.97, 0.2]] as Spots,
     /** the light in its mouth, the column of light over it */
     glow: { w: 620, h: 300, a: 0.95, tint: 0xffc65a }, column: { w: 520, h: 1900, a: 0.5, tint: 0xffb648 },
   },
@@ -121,27 +121,29 @@ export const bigLook = /* @__PURE__ */ skinned({
   },
   /** the plate with the sum: it springs up out of the hat; a blow presses it down; its lamps. A number a show; the last one has the grand frame in its place */
   plate: {
-    y: [62, 316, 224], ax: 0.4995, ay: 0.5166, k: 1, from: 0.2, rise: 330, s: 0.42, over: 2.4, /** it is not there in one frame */ lagS: 0.08, /** its colour when the lamps are out */ dark: 0x5a4a9c, dip: 30, dipHz: 19, dipDamp: 8, step: [0.98, 1.06, 1], rate: 16, thump: 0.03,
+    y: [62, 316, 224], ax: 0.4995, ay: 0.5166, k: 1, from: 0.2, rise: 330, s: 0.42, over: 2.4, /** it is not there in one frame */ lagS: 0.08, /** its colour when the lamps are out */ dark: 0x5a4a9c, dip: 30, dipHz: 19, dipDamp: 8, step: [0.98, 1.06, 1], rate: 16, thump: 0.03, /** the whole sum lands: it all swells so much */ slam: 0.09,
     lamps: { at: lampsAt, k: 0.5, halo: 1.35, haloA: 0.75, tint: 0xffd27a, hot: 0xfff0c0, hz: [7, 10, 15], step: 0.571, pow: 2, dim: 0.12, blink: 9, /** the light that runs once round it as the whole sum stands: how long, its tail in lamps */ lap: 0.8, tail: 7 },
   },
   /** the grand frame: it opens out of the plate; the stones that glow in it */
   frame: {
-    from: 0.4, s: 0.42, over: 2.4, hot: 0.75, hotTint: 0xffe2a8, hotS: 0.42, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.3, /** the rows of the frame it runs over: its gold over and under the number, not the velvet behind it */ rows: [[0.08, 0.31], [0.76, 1]] },
-    rubies: { at: [[0, 282], [0, -246], [-302, -210], [302, -210]], k: [1.9, 1.5, 1, 1], tint: 0xffe2a8, a: 0.3, hz: 5.5, /** as the crown lands they light up one after another */ lag: 0.11, litS: 0.5, lit: 0.9 },
+    from: 0.7, s: 0.36, over: 2.6, /** its gold is a little darker than the number's */ tint: 0xe2d2ca, hot: 0.75, hotTint: 0xffe2a8, hotS: 0.42, sheen: { every: 1.7, s: 0.95, w: 230, a: 0.3, /** the rows of the frame it runs over: its gold over and under the number, not the velvet behind it */ rows: [[0.08, 0.31], [0.76, 1]] },
+    rubies: { at: [[0, 282], [0, -246], [-302, -210], [302, -210]], k: [1.9, 1.5, 1, 1], tint: 0xff5a34, a: 0.26, hz: 5.5, /** as the crown lands they light up one after another */ lag: 0.11, litS: 0.5, lit: 0.9 },
   },
   /** The numbers: 207x260 each, drawn a little narrower; the star after them; a place that has changed hops; every hundred is a punch. `size`, `room`: how big they are in each show, how wide they and
    *  the star may stand; what a punch adds never brings them to the frame. */
-  digit: { gap: 12, k: 1.04, narrow: 0.92, size: [1, 1, 1.24], most: 6, room: [800, 800, 850], star: 0.44, starW: 128, starY: 4, dy: [4, 4, 12], fit: 14, hop: 14, hopS: 0.14, punch: 0.055, punchS: 0.22, last: 0.3, lastS: 0.32, /** the whole sum: its places lock one after another from the left; the star turns once */ lock: 0.1, lockS: 0.34, lockLag: 0.06, spinS: 0.7, hot: 0xffdf9a, breath: 0.01, breathHz: 3.4, lit: 0.4, white: 0.6,
+  digit: { gap: 12, k: 1.04, narrow: 0.92, size: [1, 1, 1.24], most: 6, room: [800, 800, 850], star: 0.44, starW: 128, starY: 4, dy: [4, 4, 34], fit: 14, hop: 14, hopS: 0.14, punch: 0.055, punchS: 0.22, last: 0.3, lastS: 0.32, /** the whole sum: its places lock one after another from the left; the star turns once */ lock: 0.1, lockS: 0.34, lockLag: 0.06, spinS: 0.7, hot: 0xffdf9a, breath: 0.01, breathHz: 3.4, lit: 0.4, white: 0.6,
     /** it holds its breath: how it trembles, units, rad a s */ shiver: 3.5, shiverHz: 95, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 },
     /** the last places turn over to the whole sum */ flip: { s: 0.2, lag: 0.03, from: 0.35 }, /** a number that is narrow for its plate is drawn so much higher at most; how high it may stand in each show */ tall: 1.2, high: [272, 272, 372], dark: 0x9a86d8 },
   /** the crown: how far over the first word's middle it stands; how long it sinks to `hover` over its place, hangs there, falls */
   crown: { up: 262, from: -640, sink: 0.34, hang: 0.14, hover: 170, drawn: 26, s: 0.12, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 0.98, power: 0.8, near: 1.5 },
   /** the glove in its light: where it stands, how it comes, how it draws back and strikes */
-  glove: { x: 40, y: -190, k: 1.25, from: 420, inS: 0.2, over: 1.8, back: 0.28, backS: 0.14, hit: -0.5, hitS: 0.06, down: 60, spot: { k: 4.6, tall: 1.05, a: 0.62, tint: 0xd8ccff, pool: 7.5, poolA: 0.26, /** the lamp it comes from, at the arch's edge */ lamp: 2.6, lampA: 0.9 }, streaks: 14 },
+  glove: { x: 0, y: -196, k: 1, from: 640, inS: 0.24, over: 1.9, back: -0.14, backS: 0.16, hit: 0.12, hitS: 0.07, down: 46, /** where its fingers meet, from its middle; the star that flies out of them */ snap: [80, -227], star: 430, starS: 0.36, spot: { k: 4.6, tall: 1.05, a: 0.46, tint: 0xd8ccff, pool: 7.5, poolA: 0.12, /** the lamp it comes from, at the arch's edge */ lamp: 2.6, lampA: 0.9 }, streaks: 14 },
+  /** the tent's curtain in both upper corners: how far over the field's edge it hangs, how it sways */
+  drape: { k: 1, up: 40, side: 24, sway: 0.018, hz: 1.7, from: 1.5, inS: 0.4 },
   /** the horses of the carousel: the ring they go round on, how big the near and the far ones are, how they leap */
   horses: { n: 4, y: 668, rx: 480, ry: 74, w: 1.5, k: [0.42, 0.78], leap: 26, leapHz: 5.2, tint: 0x8a6ac8, inS: 0.4, from: 420, lag: 0.07, rear: { s: 0.62, y: 90, turn: -0.3 }, thin: 0.22 },
   /** the ribbon of magic round the frame: how many points, how wide, how fast its head goes and how long it is (turns); the cards that fly in it */
-  ribbon: { n: 84, s: 2, turns: 2.2, long: 0.72, /** round the frame, then round the title: how wide, where its middle is, how far under it and over it goes; when it climbs from one to the other */ rx: [590, 560], y: [224, -390], low: [440, 270], high: [345, 330], climb: [0.3, 0.6], w: [120, 20], tint: 0xc850ff, core: 0xffc0f4, coreK: 0.32, a: 0.8, cards: 5, card: 0.62, /** how often its head throws a glint, a share of the frames */ often: 0.5 },
+  ribbon: { n: 84, s: 2, turns: 2.2, long: 0.72, /** round the frame, then round the title: how wide, where its middle is, how far under it and over it goes; when it climbs from one to the other */ rx: [590, 560], y: [224, -390], low: [440, 270], high: [345, 330], climb: [0.47, 0.68], w: [120, 20], tint: 0xc850ff, core: 0xffc0f4, coreK: 0.32, a: 0.8, cards: 5, card: 0.62, /** how often its head throws a glint, a share of the frames */ often: 0.5 },
 
   /** the count's own pulse: quicker and stronger as the next step comes near: a beat throws the light and the title out, coins jump up from the corners */
   pulse: { soft: 26, hz: [2.2, 2.4, 2.1], fast: [6, 7, 2.1], damp: 7, light: [0.25, 0.7], coins: [2, 6], ring: { n: 5, from: 1.2, to: [4.6, 6.6], s: 0.5, a: [0.3, 0.6], tint: [0xffd48a, 0xffa0d8, 0xffd0a0] }, stand: 0.7, after: [0.1, 0.3, 0.5] },
@@ -151,7 +153,7 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** at a whole hundred, or thousand of a sum over `big`: sparks from the plate's edge */
   hundred: { streaks: 6, big: 3000 },
   /** a rocket: it rises with a tail and opens */
-  fire: { /** on their way at once, at most */ most: 8, every: [0, 0.42, 0.5], n: 26, x: [120, 540], y: [-860, -300], up: { s: 0.34, from: 900, size: 260 }, tints: [0xffd97a, 0xff6ab8, 0x8fdcff, 0xffa04a, 0xc89aff], v: 1500, vMin: 620, size: 120, sizeMax: 270, life: 0.9, fade: 2.2, g: 620, drag: 2.3, flash: 620, flashA: 0.75, glints: 9, glint: 74, /** those that go up at once after a blow, `lag` apart */ salvo: [0, 6, 8], lag: 0.11 },
+  fire: { /** on their way at once, at most */ most: 8, every: [0, 0.42, 0.5], n: 26, x: [120, 540], y: [-860, -300], near: [[330, 560], [-900, -740]], up: { s: 0.34, from: 900, size: 260 }, tints: [0xffd97a, 0xff6ab8, 0x8fdcff, 0xffa04a, 0xc89aff], v: 1500, vMin: 620, size: 120, sizeMax: 270, life: 0.9, fade: 2.2, g: 620, drag: 2.3, flash: 620, flashA: 0.75, glints: 9, glint: 74, /** those that go up at once after a blow, `lag` apart */ salvo: [0, 6, 8], lag: 0.11 },
   twinkle: { every: 0.11, size: 44, sizeMax: 110, grow: 0.7, life: 0.5, fade: 4, turn: 2.6, w: 480, h: 130, plateW: 520, plateH: 230 },
   /** paper in the air: out of both lower corners */
   paper: { n: [0, 46, 60], arts: ["c0", "c2", "c3", "c5", "c0", "c2"] as const satisfies readonly ArtName[], v: 2300, vMin: 1100, lean: 0.34, spread: 0.34, /** of every five two fly before the words, straight up at the sides: so far aside */ front: 5, side: 0.09, g: 1050, drag: 1.1, size: 54, sizeMax: 100, life: 2.8, fade: 2, flip: 9, sway: 130 },
@@ -173,14 +175,14 @@ export const bigLook = /* @__PURE__ */ skinned({
     rain: { rate: [2, 12, 30], vy: 420, vyMax: 950, vx: 60, size: 62, sizeMax: 150 },
     burst: { r: 160, v: 900, vMax: 2500, spread: 1.5, size: 80, sizeMax: 170 },
     /** a beat's handful out of both lower corners; a cannon's at the end of the count */
-    beat: { x: 560, y: 120, lean: 0.3, spread: 0.24, v: 1700, vMax: 2700, size: 80, sizeMax: 140 }, cannon: [0, 22, 34],
+    beat: { x: 560, y: 120, /** they do not start as one lump */ wide: 90, deep: 260, lean: 0.3, spread: 0.24, v: 1700, vMax: 2700, size: 80, sizeMax: 140 }, cannon: [0, 22, 34],
   },
   /** cards thrown about: a card turns over in the air, its back is violet */
   cards: { /** a short word's throw them from so far to its side */ from: 220, faces: ["rl_bw_k0", "rl_bw_k1"] as const satisfies readonly ArtName[], back: "rl_bw_k2" as ArtName, most: 18, blow: [0, 9, 8], v: 1300, vMax: 2500, up: 700, g: 1500, drag: 1.2, size: 0.5, sizeMax: 0.86, flip: 5, flipMax: 11, turn: 3, sway: 90, swayHz: 4, dark: 0x8a6ab8 },
   /** what flies by right before the eye, out of focus: a coin, a card */
   close: { most: 8, coin: [0.9, 1.5], card: [0.9, 1.35], blow: [2, 4, 5], v: 1500, vMax: 2700, grow: 1.7, life: 0.46, fade: 7, x: 400, y: 160, g: 2100, /** they fly up and aside, not down over the number */ lean: [-1, 0.1], turn: 4, a: 0.95, every: [0.75, 0.6, 0.62], fall: { x: [610, 700], vy: 1500, vyMax: 2300 } },
   /** it goes into the hat: how the parts wait for one another, how they are drawn out and turned */
-  swallow: { lag: [0, 0.18, 0.3], thin: 1.6, tall: 0.75, turn: 0.7 },
+  swallow: { lag: [0, 0.18, 0.3], /** the hat's lip comes before the number only when it has gone so far in */ sinks: 0.4, thin: 1.6, tall: 0.75, turn: 0.7 },
   /** the number flies up out of the hat into the counter: how big it is as it leaves, on its way, there; the light under it */
   fly: { from: 0.4, way: 1.25, end: 0.3, pow: 1.7, tail: [2.6, 5.5], tailA: 0.9, under: 190 },
   /** under this nothing is seen; a hoop that runs out over the whole field is not drawn any more when it is as faint as this */

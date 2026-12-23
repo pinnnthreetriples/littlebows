@@ -112,7 +112,7 @@ export class Coins {
     const B = C.beat;
     for (let i = 0, m = scaled(n * 2); i < m; i++) {
       const d = i % 2 ? 1 : -1, a = -HALF - d * (B.lean + rnd(-B.spread, B.spread)), v = rnd(B.v, B.vMax);
-      this.put(false, d * B.x, this.half + B.y, Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
+      this.put(false, d * (B.x + rnd(-B.wide, B.wide)), this.half + B.y + rnd(0, B.deep), Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
     }
   }
   /** the fountain runs on; `rate`: coins a second */
