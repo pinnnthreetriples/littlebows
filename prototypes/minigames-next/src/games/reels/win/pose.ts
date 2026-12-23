@@ -155,6 +155,11 @@ export class Pose {
     const H = A.hat, on = this.upside ? 1 : 0;
     this.bits[0].a = on;
     this.glow = glow * on;
+    if (on) {
+      this.kx *= H.least;
+      this.ky *= H.least;
+      this.my += H.foot * (1 - H.least);
+    }
     for (let i = 0; i < H.cards.length; i++) {
       const [dx, dy, lean] = H.cards[i], b = this.bits[i + 1], k = Math.max(0, up);
       b.a = on && k > 0 ? 1 : 0;

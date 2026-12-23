@@ -46,15 +46,15 @@ const none: Track = [[0, 0], [1, 0]], whole: Track = [[0, 1], [1, 1]];
 export const actLook = {
   /** Tips itself. Won: crouches, leaps and turns over, slams down on its crown, cards shoot out of it and stay peeping; it rocks. */
   hat: {
-    foot: 122, hop: 92, thin: 0.05, wide: 0.55,
+    foot: 122, hop: 92, thin: 0.2, wide: 0.55,
     /** each card: how far it goes sideways, up, how it leans; how much later than the one before */
-    cards: [[-52, 104, -0.36], [54, 98, 0.34], [0, 132, 0.02]] as const, lag: 0.045, /** the light in its mouth */ mouth: [0, -84] as Spot,
+    cards: [[-54, 92, -0.4], [56, 86, 0.38], [0, 112, 0.02]] as const, /** it stands on its crown so big: its cards have to clear the arch */ least: 0.92, /** the light in its mouth */ mouth: [0, -84] as Spot,
     rest: { s: 1.05, hit: 0.44, press: [[0, 1], [0.13, 0.86], [0.24, 1.08, "out"], [0.42, 1.02, "in"], [0.48, 0.88, "out"], [0.6, 1.05], [0.74, 0.985], [1.05, 1]], up: [[0, 0], [0.13, 0], [0.28, 0.36, "out"], [0.44, 0, "in"], [1.05, 0]], turn: [[0, 0], [0.13, 0.05], [0.3, -0.24, "out"], [0.46, 0.06, "in"], [0.6, -0.045], [0.78, 0.018], [1.05, 0]], flip: none, rise: none, glow: none },
     win: {
       s: 1.15, hit: 0.4, press: [[0, 1], [0.12, 0.76, "out"], [0.2, 1.16, "out"], [0.38, 1.06, "in"], [0.43, 0.68, "out"], [0.54, 1.14, "out"], [0.68, 0.94], [0.84, 1.02], [1, 1]], up: [[0, 0], [0.12, 0], [0.27, 1, "out"], [0.4, 0, "in"], [1, 0]],
       turn: [[0, 0], [0.12, 0.1], [0.28, -0.16], [0.4, 0, "in"], [0.52, 0.05], [0.7, -0.03], [1, 0]], flip: [[0, 0], [0.13, 0], [0.33, 1], [1, 1]], rise: [[0, 0], [0.43, 0], [0.58, 1.24, "out"], [0.76, 0.84], [0.92, 1.05], [1.06, 1]], glow: [[0, 0], [0.38, 0], [0.5, 1, "out"], [1.1, 0.45]],
     },
-    loop: { s: 1.6, at: 0.5, rock: 0.11, bob: 20, sway: 0.13 },
+    loop: { s: 1.6, at: 0.5, rock: 0.11, bob: 15, sway: 0.13 },
   },
   /** Draws itself up. Won: crouches, leaps, slams; the blow runs up it like a jelly, its small gear spins. */
   seven: {

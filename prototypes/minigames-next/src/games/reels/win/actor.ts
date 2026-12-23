@@ -4,7 +4,7 @@
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { ONE, reelsLook, type Sym, SYMBOLS } from "../../../design/parts/reels";
-import { rigs } from "../../../design/parts/reelsRigs";
+import { actLook, rigs } from "../../../design/parts/reelsRigs";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, hump, lerp, mixTint, outBack, outCubic, smooth } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
@@ -203,7 +203,8 @@ export class Actor {
       if (this.seen === 1) this.fresh = false;
       this.body.tint = this.fresh ? N.white : mixTint(NIGHT, N.white, this.seen);
     }
-    const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, life = t - Math.max(this.all + this.order * V.prize.lag, this.since), live = this.at < Infinity || life < 0 ? 0 : lit;
+    const gone = Math.max(0, this.off), stay = 1 - gone, lit = stay * this.seen, gift = this.at < Infinity;
+    const life = gift ? this.eve(t) : t - Math.max(this.all + this.order * V.prize.lag, this.since), live = life < 0 ? 0 : lit;
     pose.set(this.id, life, this.again && life < 0 ? lit : live, this.again);
     this.count(life, dt);
     this.place(t, stay, cell, dt);
@@ -212,6 +213,11 @@ export class Actor {
     if (this.handed) return;
     this.rig.take(pose);
     this.shimmer(t, lit);
+  }
+  /** What turns into a prize does its act up to the blow, and the blow is the turn. How far its act is, `t` s after the strike. */
+  private eve(t: number): number {
+    const hit = actLook[this.id].win.hit, lead = Math.min(this.at, hit);
+    return t < this.at ? hit * clamp01(1 - (this.at - t) / lead) : hit + t - this.at;
   }
   /** the blows of its act */
   private count(life: number, dt: number): void {
@@ -284,7 +290,7 @@ export class Actor {
   }
   /** what shines in the symbol itself, in its own colour, and the ring that runs out of the blow of its act */
   private lit(stay: number): void {
-    const { id, pose, lamp, echo } = this, on = this.at < Infinity ? 0 : stay, L = V.lamp, E = V.echo, [x, y] = L.at[id], a = pose.glow * L.a * on, kx = this.body.scale.x, ky = Math.abs(this.body.scale.y);
+    const { id, pose, lamp, echo } = this, on = this.turned ? 0 : stay, L = V.lamp, E = V.echo, [x, y] = L.at[id], a = pose.glow * L.a * on, kx = this.body.scale.x, ky = Math.abs(this.body.scale.y);
     lamp.visible = a > 0;
     if (lamp.visible) {
       lamp.position.set(this.x + x * kx, this.y + y * ky);
