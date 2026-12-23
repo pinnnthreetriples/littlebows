@@ -172,13 +172,14 @@ export class Desk extends Container {
   }
 
   // ---- the numbers ----
-  show(name: NumName, v: number, still = false): void {
+  /** `s`: how long it runs, if not as long as ever */
+  show(name: NumName, v: number, still = false, s: number = D.rollS[name]): void {
     const r = this.rolls[name];
     if (still) {
       r.set(v);
       this.wide[name].fill(0);
     }
-    else if (r.goal !== v) void r.go(v, D.rollS[name], even);
+    else if (r.goal !== v) void r.go(v, s, even);
     this.dirty = true;
   }
   get bet(): number {
@@ -334,7 +335,7 @@ export class Desk extends Container {
     if (arrow.alpha !== M.arrow) arrow.alpha = Math.abs(M.arrow - arrow.alpha) < NEAR ? M.arrow : arrow.alpha + (M.arrow - arrow.alpha) * near;
     this.see(count, M.count, near);
     this.see(this.stop, "stop" in M, near);
-    if (M.turn) this.turned = (this.turned + A.rate * dt) % TAU;
+    if (M.turn) this.turned = (this.turned + A.rate * ("quick" in M ? M.quick : 1) * dt) % TAU;
     else if (this.turned) {
       // on round to where it stands upright
       this.turned += (TAU - this.turned + A.homeLeast) * A.home * dt;

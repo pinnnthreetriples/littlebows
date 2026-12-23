@@ -140,8 +140,17 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
   digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [95, 56, 87, 88, 91, 85, 88, 83, 92, 88], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
   bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
-  /** the way in: under the veil that goes off the arch comes down to its place, the console up to its own (never farther than the drums go under them) */
-  entry: { arch: 58, archS: 0.42, archEase: ease.pop, desk: 120, deskS: 0.4, lag: 0.05, deskEase: ease.out },
+  /** The way in: under the veil that goes off the arch comes down to its place, the console up to its own (never farther than the drums go under them).
+   *  The drums hang so far over theirs and drop into them one after another: the first `at` s after the arch sets off, how long they fall, the spring they
+   *  hang on then; the jolt of the last one. `call`: then the lamps breathe down to the emerald. The way out: both go apart again while the veil comes */
+  entry: {
+    arch: 58, archS: 0.42, archEase: ease.pop, desk: 120, deskS: 0.4, lag: 0.05, deskEase: ease.out,
+    drums: { up: 74, at: 0.05, lag: 0.07, fallS: 0.24, back: 15, w: 30, damp: 11, s: 0.4, jolt: 7, joltS: 0.2 }, call: 0.12,
+    outS: 0.2, outEase: ease.in, /** the console goes down less: under it the drums' dark ends */ outDesk: 0.5, veil: { at: 0.05, s: 0.17 },
+  },
+  /** The answer is slow to come: after `at` s a light goes to and fro over the arch's lamps, the rest of them low, and the emerald's arrow turns bright
+   *  in the dark stone. How wide the light is, lamps; rad a s of its way; how soon it comes and goes */
+  slow: { at: 2.5, low: 0.1, wide: 1.7, w: 3.4, rate: 6 },
   /** the console sinks out of sight under the discount */
   sink: { s: 0.4, wait: 0.62, more: 120 },
   console: {
@@ -161,11 +170,12 @@ export const reelsLook = /* @__PURE__ */ skinned({
     icons: { star: [442, 0.76], bet: [696, 0.6], ticket: [442, 0.86] },
     gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3, /** how dark it is under the finger */ held: 0.4 },
     arrow: { x: 1000, y: 462, k: 1.34, ax: 0.4917, ay: 0.5098, s: 0.9, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 1.7, home: 7, homeLeast: 0.4 },
-    /** What a press does, seen on the emerald: it starts the reels; they run; a win stands; a row or the automatic ones run and a press ends them; this
-     *  spin is the last; no tickets. `dull`: how dark the stone is, `arrow`: how bright its arrow, `count`: the spins still to come stand in the arrow, `stop`: the sign does */
+    /** What a press does, seen on the emerald: it starts the reels; they run; a win stands; a row or the automatic ones run and a press ends them; what
+     *  comes is not known for long (`quick`: the arrow turns so much faster); this spin is the last; no tickets. `dull`: how dark the stone is, `arrow`: how bright its arrow, `count`: the spins still to come stand in the arrow, `stop`: the sign does */
     modes: {
       rest: { dull: 0, arrow: 1, turn: false, count: false }, run: { dull: 0.3, arrow: 0.6, turn: true, count: false }, show: { dull: 0.3, arrow: 0.6, turn: false, count: false },
       row: { dull: 0, arrow: 1, turn: true, count: true }, auto: { dull: 0, arrow: 1, turn: true, count: false, stop: true },
+      wait: { dull: 0.75, arrow: 1, turn: true, count: false, quick: 2.4 },
       last: { dull: 0.7, arrow: 0.4, turn: false, count: false }, none: { dull: 1, arrow: 0.4, turn: false, count: false },
     }, modeRate: 16,
     /** that number: how much room it has, its digits at their biggest */
