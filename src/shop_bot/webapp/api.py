@@ -217,8 +217,8 @@ async def post_play(request: web.Request) -> web.Response:
     if not isinstance(deck, bool) or pay not in (None, "stars"):
         raise Notice(t(BAD_REQUEST))
     new = await new_game.is_open(uow, request[IS_ADMIN])
-    if (deck or pay) and not new:
-        raise web.HTTPNotFound()  # the new game's plays wait for the owner's switch
+    if not new:
+        raise web.HTTPNotFound()  # every play waits for the owner's switch
     if not await _is_replay(uow, user_id, request_id):  # a replay is answered, never throttled
         cooldown("web_play", user_id)
     now = local_now(request.app[CONFIG])

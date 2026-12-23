@@ -16,6 +16,8 @@ from shop_bot.webapp.keys import TASKS
 from tests.handlers.harness import RecordingSession
 from tests.webapp.conftest import ADMIN, LINKS, PLAYER, auth, open_game
 
+pytestmark = pytest.mark.usefixtures("new_game_on")
+
 
 def _body(game_id: int, tier_id: int | None, request_id: str = "req-00001") -> dict:
     return {"game_id": game_id, "tier_id": tier_id, "request_id": request_id}
@@ -209,7 +211,7 @@ async def test_an_old_play_is_not_offered_again_on_entry(
     assert await (await web.get("/api/plays/last", headers=auth())).json() is None
 
 
-@pytest.mark.usefixtures("new_game_on", "no_streak")
+@pytest.mark.usefixtures("no_streak")
 async def test_the_page_says_nothing_about_who_plays_or_what_is_won(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
