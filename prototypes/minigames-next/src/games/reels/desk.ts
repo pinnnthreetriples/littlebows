@@ -22,10 +22,11 @@ type NumName = keyof typeof D.drums;
 const NUMS = Object.keys(D.drums) as NumName[], BUTTONS = Object.keys(D.buttons) as ButtonName[];
 const even = (u: number): number => soft(0, 1, u);
 
-const lamp = (lit: boolean): Texture => {
+/** `rim`: the ring round its glass */
+const lamp = (lit: boolean, rim: string = D.lamps.rim): Texture => {
   const P = D.lamps, r = P.size / 2;
-  return bake(`rl:lamp:${lit}`, P.size, P.size, (c) => {
-    round(c, r, r, r, P.rim);
+  return bake(`rl:lamp:${lit}:${rim}`, P.size, P.size, (c) => {
+    round(c, r, r, r, rim);
     if (!lit) return round(c, r, r, r * 0.85, P.off); // not-look: the ring round the glass
     const g = c.createRadialGradient(r * 0.8, r * 0.7, 0, r, r, r * 0.85); // not-look: the light's middle in the glass
     P.on.forEach((color, i) => g.addColorStop(i / 2, color));
@@ -200,11 +201,11 @@ export class Desk extends Container {
     this.addChild(box, hit);
     let mark: Container | null = null;
     if ("lamp" in L) {
-      const [x, y] = L.lamp, off = middle(lamp(false), x, y, B.mark);
+      const [x, y] = L.lamp, gold = D.lamps.on[2], off = middle(lamp(false, gold), x, y, B.mark); // not-look: the deepest of its gold
       mark = new Container();
       mark.alpha = 0;
       mark.position.set(x, y);
-      mark.addChild(spr("rl_glow", 0, 0, D.lamps.glow), middle(lamp(true), 0, 0, B.mark));
+      mark.addChild(spr("rl_glow", 0, 0, D.lamps.glow), middle(lamp(true, gold), 0, 0, B.mark));
       box.addChild(off, mark);
     }
     this.buttons[name] = { box, face, sign, lamp: glow, mark, able: true };
@@ -390,7 +391,8 @@ export class Desk extends Container {
     if (arrow.alpha !== M.arrow) arrow.alpha = Math.abs(M.arrow - arrow.alpha) < NEAR ? M.arrow : arrow.alpha + (M.arrow - arrow.alpha) * near;
     this.see(count, M.count ? 1 : 0, near);
     this.see(this.stop, "stop" in M ? M.stop : 0, near);
-    this.see(this.want, "want" in M ? 1 : 0, near);
+    // the ticket comes once the arrow has gone: two signs are never half seen together
+    this.see(this.want, "want" in M && arrow.alpha < D.want.after ? 1 : 0, near);
     if (M.turn) this.turned = (this.turned + A.rate * ("quick" in M ? M.quick : 1) * dt) % TAU;
     else if (this.turned) {
       // on round to where it stands upright
