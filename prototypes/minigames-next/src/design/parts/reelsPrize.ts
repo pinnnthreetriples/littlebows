@@ -102,7 +102,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
       breath: { a: 0.012, hz: 1.7, lag: 0.5, all: 0.012 }, gleam: { every: 3.2, s: 1.3, a: 0.4, wide: 1.4, thin: 0.22, open: 0.55, fadeS: 0.4 },
       shut: { s: 0.4, lag: 0.02, a: 0 },
     },
-    /** how much of the dark beside the stage lies over the fan's ends */ wing: 620,
+    /** how much of the dark beside the stage lies over the fan's ends; the soft dark on the stage's sides there */ wing: 620, edge: { w: 190, h: 1.7, a: 0.95 },
     /** a chest that falls, a kick from inside, a purchase: how hard the blades feel it, aside and outwards; how wide */
     blow: { turn: 0.55, long: -1.1, wide: 0.45 }, joy: { turn: 0.8, long: 1.7, wide: 2 },
     /** what stands behind a purchase goes darker */ dusk: 0xcabfb0, duskS: 0.4,

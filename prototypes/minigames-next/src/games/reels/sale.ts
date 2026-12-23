@@ -5,6 +5,7 @@
 import { Container, type FederatedPointerEvent, Rectangle, type Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
 import { haptic } from "../../core/telegram";
+import { layout } from "../../core/viewport";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
@@ -351,7 +352,8 @@ export class Sale {
     const base = top + C.base * f;
     this.top = top;
     this.tall = base - top;
-    this.hall.place(top, base, low, k);
+    const l = layout();
+    this.hall.place(top, base, low, k, l.width * (over + bottom + foot) / l.height);
     this.low = bottom + foot;
     for (const { s, d } of this.beams) {
       s.position.set(MID + d * C.beam.x, top - C.beam.up);
