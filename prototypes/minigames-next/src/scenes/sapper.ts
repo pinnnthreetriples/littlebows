@@ -188,11 +188,10 @@ class Sapper implements Scene {
     const back = () => void this.returned();
     document.addEventListener("visibilitychange", back);
     addEventListener("pointerdown", this.stir);
-    this.stops.push(() => document.removeEventListener("visibilitychange", back), () => removeEventListener("pointerdown", this.stir), tgOn("activated", back));
+    addEventListener("pagehide", this.gone);
+    this.stops.push(() => document.removeEventListener("visibilitychange", back), () => removeEventListener("pointerdown", this.stir), () => removeEventListener("pagehide", this.gone), tgOn("activated", back));
     setRest(this.still);
     this.stops.push(() => setRest(null));
-    addEventListener("pagehide", this.gone);
-    this.stops.push(() => removeEventListener("pagehide", this.gone));
     probeHook("sapper", () => this.report());
     this.stops.push(() => probeHook("sapper", null));
     this.stir();
@@ -362,15 +361,13 @@ class Sapper implements Scene {
   };
   /** The owner's statistics learn which hats were opened, in order («481»: places 0…8), in the server's play; `done`: the
    *  last one was among them. The server keeps the longest story of a play, so it may be told twice (the page hidden, then the end). */
-  private tell(p: SapperPlay, done: boolean): void {
-    const play = p.result.play?.play_id;
-    if (this.hats && play !== undefined) track("sapper_round", { hats: this.hats, play, done });
+  private tell(p: SapperPlay | null, done: boolean): void {
+    const play = p?.result.play?.play_id;
+    if (this.hats && play) track("sapper_round", { hats: this.hats, play, done });
   }
   /** The page goes away in the middle of a game: what was opened so far. */
   private gone = (): void => {
-    const p = this.turns.play;
-    if (!p || this.settled) return;
-    this.tell(p, false);
+    if (!this.settled) this.tell(this.turns.play, false);
     flush();
   };
   /** The prize is counted in, the server learns it was shown. */

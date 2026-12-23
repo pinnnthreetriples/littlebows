@@ -24,7 +24,6 @@ import { Words } from "../../ui/intro/words";
 import { Sheet } from "./base";
 import { refuse, tk } from "./flows";
 import { Bar, glintMark, note, smallButton, tickSmall } from "./parts";
-import { shopOpened } from "../../services/events";
 import { openTopup } from "./topup";
 
 const W = withdrawLook.sheet, B = sheetsLook.layout.border;
@@ -190,7 +189,6 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       if (w.needDeposit) {
         button(tk("wd.topup"), tk("wd.topup"), false, () => {
           s.close();
-          shopOpened("stars");
           void openTopup();
         });
         button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());

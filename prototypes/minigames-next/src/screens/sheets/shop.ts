@@ -9,6 +9,7 @@ import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { ease, palette } from "../../design/tokens";
 import { D2R } from "../../fx/curves";
 import { glow } from "../../fx/textures";
+import { track, whereNow } from "../../services/events";
 import { buyTries, getWallet, methods, packs } from "../../services/game";
 import { num } from "../../services/i18n";
 import { Frame, panel, plate } from "../../ui/pixi/frames";
@@ -129,6 +130,7 @@ class PackCard extends Container {
 
 /** `ways`: the owner's list of screens opens it on the choice of how to pay. */
 export async function openShop(ways = false): Promise<void> {
+  track("shop_open", { what: "tries", scene: whereNow() });
   const list: Pack[] = packs();
   const ms = methods();
   const s = await Sheet.open({ title: tk("shop.title"), tone: "legend", home: true });

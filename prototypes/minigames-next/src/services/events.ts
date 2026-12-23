@@ -3,7 +3,7 @@
 // not in the demo), and only when the server takes them (/api/state `events`): until it says so they wait here (a few),
 // and a «no» drops them. They go in batches: every FLUSH_MS, when the page hides, when a batch is full. Nothing runs per
 // frame, except the frame look of a sampled session (perf_summary) for one spin.
-import type { Application, Container, FederatedPointerEvent } from "pixi.js";
+import type { Application, Container } from "pixi.js";
 import { tg, inClient } from "../core/telegram";
 import { watchFrames } from "../core/telemetry";
 import { current } from "../core/quality";
@@ -21,11 +21,6 @@ const BATCH = 20;
 const KEEP = 60;
 /** dead taps and the frame look: one session in ten */
 const SAMPLE = 0.1;
-/** a tap: the finger moved less than this (px) and was up within TAP_MS */
-const TAP_PX = 12;
-const TAP_MS = 500;
-/** dead taps a session sends at most */
-const DEAD_MAX = 20;
 /** the server dates an event by its age up to 10 minutes and plays up to 10 minutes long (webapp/events.py) */
 const MAX_MS = 600_000;
 /** the same «не хватает» again within this long is the same moment (taps on a door without a key), ms */
@@ -60,8 +55,8 @@ const took = (since: number): number => Math.min(MAX_MS, Math.round(performance.
 
 /** the screen the player is on: what a purchase was asked for from */
 export const whereNow = (): string => here;
-/** which build this page is: the hash in its main file's name */
-export const build = (): string => /-([\w-]{8})\.js/.exec(import.meta.url)?.[1] ?? "";
+/** which build this page is: the hash in its main file's name, «main-<8 characters>.js» (the server drops anything else) */
+export const build = (): string => import.meta.url.slice(-11, -3);
 
 export function track(name: string, props: Record<string, Value> = {}): void {
   if (!able || muted || taken === false || queue.length >= KEEP) return;
@@ -149,9 +144,6 @@ export function shortOpened(what: "stars" | "tries" | "keys", need: number): voi
   track("short_open", { what, need, scene: here });
 }
 
-/** A shop of the game opened: the stars' or the tries'. */
-export const shopOpened = (what: "stars" | "tries"): void => track("shop_open", { what, scene: here });
-
 /** A play begun and left unfinished (the player went away from it). */
 export function gameLeft(game: Game): void {
   const was = begun[game];
@@ -172,28 +164,7 @@ export function inertWhen(c: Container, when: (x: number, y: number) => boolean)
   inert.set(c, when);
 }
 
-/** A sampled session: a tap on nothing that answers (where the player expected a button), as % of the screen. Pixi's
- *  boundary reports every pointer event, the ones that hit nothing too (target null or the stage); a drag is not a tap. */
+/** A sampled session: the taps on nothing (taps.ts, a piece of its own: nine sessions in ten never download it). */
 export function watchTaps(app: Application): void {
-  if (!sampled) return;
-  let armed = false, id = 0, x = 0, y = 0, at = 0, left = DEAD_MAX;
-  const d = app.renderer.events.rootBoundary.dispatch;
-  d.on("pointerdown", (e: FederatedPointerEvent) => {
-    const t = e.target as Container | null;
-    armed = !t || t === app.stage || inert.get(t)?.(e.global.x, e.global.y) === true;
-    id = e.pointerId;
-    x = e.global.x;
-    y = e.global.y;
-    at = performance.now();
-  });
-  d.on("pointerup", (e: FederatedPointerEvent) => {
-    if (!armed || !left || e.pointerId !== id) return;
-    const still = Math.abs(e.global.x - x) + Math.abs(e.global.y - y) < TAP_PX && performance.now() - at < TAP_MS;
-    if (still) {
-      left--;
-      const s = app.screen;
-      track("dead_tap", { scene: here, x: Math.round((x / s.width) * 100), y: Math.round((y / s.height) * 100) });
-    }
-    armed = false;
-  });
+  if (sampled) void import("./taps").then((m) => m.watchTaps(app, inert)).catch(() => undefined);
 }

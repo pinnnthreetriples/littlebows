@@ -11,6 +11,7 @@ import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import { palette } from "../../design/tokens";
 import { glow } from "../../fx/textures";
 import { DEMO } from "../../services/api";
+import { track, whereNow } from "../../services/events";
 import { getWallet, methods, topupMax, topupMin, topupPacks } from "../../services/game";
 import { num } from "../../services/i18n";
 import { screenHit } from "../../ui/pixi/hit";
@@ -29,6 +30,7 @@ const K = sheetsLook, U = sheetsLateLook.topup, B = K.layout.border;
  *  ones (its words stay the same: owner 2026-12-22, no «Не хватает 177 ★» here). Answers how the player went to pay; null: the
  *  sheet was closed without it. `typing`: the owner's list of screens opens it on one's own amount. */
 export async function openTopup(need = 0, typing = false): Promise<"stars" | "cryptobot" | null> {
+  track("shop_open", { what: "stars", scene: whereNow() });
   let went: "stars" | "cryptobot" | null = null;
   const list = topupPacks(), miss = need && Math.max(1, need - getWallet().stars);
   const s = await Sheet.open({ title: tk("topup.title"), tone: "epic" });

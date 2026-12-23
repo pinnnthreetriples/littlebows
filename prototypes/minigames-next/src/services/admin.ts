@@ -119,7 +119,13 @@ export interface Settings {
 export const CAP_MAX = 10_000;
 export const CENTS_MAX = 10_000_000;
 export const HOUR_MAX = 23;
-export interface EditorState extends Settings {
+/** Whether this admin is the main one. The others are shown the prices and cannot change them (the server's services/main_only.py);
+ *  a server that does not say (an old one, during a deploy) counts as «yes»: it refuses by itself. */
+interface Asker {
+  main_admin?: boolean;
+}
+export const setsPrices = (a: Asker): boolean => a.main_admin !== false;
+export interface EditorState extends Settings, Asker {
   pool: Pool;
   games: GameInfo[];
   scenarios: Scenario[];
@@ -137,7 +143,7 @@ export interface RoomLimits {
   withdraw_days_max: number;
   withdraw_min_max: number;
 }
-export interface RoomState {
+export interface RoomState extends Asker {
   sectors: { stars: number; weight: number }[];
   spin_price: number;
   packs: number[];
