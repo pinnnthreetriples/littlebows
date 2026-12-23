@@ -1,10 +1,10 @@
-// The look of a won discount in «Барабаны» (games/reels/saleReveal.ts, sale.ts, saleLight.ts, curtain.ts, chest.ts): three tags gather into
-// one, «−25 %» is born on it, the velvet closes behind it, it flies up into the sign; then the stage of chests: how they land, knock and
+// The look of a won discount in «Барабаны» (games/reels/saleReveal.ts, sale.ts, saleLight.ts, curtain.ts, chest.ts): three fans gather into
+// a great one that opens blade by blade, «−25 %» is struck before it, the velvet closes behind them, the fan shuts and the sum flies up into the sign; then the stage of chests: how they land, knock and
 // glitter, how the price is cut, what a purchase looks like. Units of the stage 1170 wide, times in s, turns in rad.
 type P2 = readonly (readonly [number, number])[];
 
 export const prizeLook = {
-  colors: { gold: 0xffb84a, warm: 0xffdc96, amber: 0xff9a34 },
+  colors: { gold: 0xffb84a, warm: 0xffdc96, amber: 0xff9a34, cream: 0xfff0d2 },
 
   /** The velvet: its net (points across and down a tile, tiles on the height); the share of the picture that is the braid and how wide it is hung;
    *  the picture's repeated rows; the links of the chain it hangs by: [pull, drag]; the ripple of the folds; how the halves strike */
@@ -14,8 +14,8 @@ export const prizeLook = {
     folds: 21, slant: 3.2, hz: 5.5, waveMost: 40, wave: 13, waveTop: 0.18, idle: 4, edge: 0.55, scallop: 14, lift: 30, liftMost: 90, tick: 0.008, most: 0.05, gone: 0.004,
     shade: { a: 0.75, w: 240, h: 1.5 }, dusk: { tint: 0x14002c, a: 0.95, w: 1.7, h: [760, 520] },
     dust: { rows: 9, n: 2, wide: 40, lag: 0.028 },
-    /** the hem has come to rest after the rail; the sum springs up from the blow of the halves */
-    settleS: 0.2, throwS: 0.05,
+    /** the hem has come to rest after the rail; so long the fan and its sum stand on the shut velvet, to be read */
+    settleS: 0.2, throwS: 0.5,
   },
 
   /** three become one */
@@ -27,30 +27,46 @@ export const prizeLook = {
     /** its tail: how far apart its lights are */
     tail: { step: 26, v: 240, size: 330, life: 0.24, fade: 4.5, a: 0.8, dust: { n: 1, size: 0.55, v: 120, r: 30 } },
     /** the light that gathers where they meet: how big, how it shines at the last */
-    core: { k: 5.5, a: 0.9, burst: 0.9, hz: 26 },
+    core: { k: 5.5, a: 0.9, burst: 0.9, hz: 26, /** before the blow it draws in to so much and holds its breath: s before the blow */ breath: [0.12, 0.045], least: 0.22 },
     pull: { every: 0.055, r: 560, life: 0.32, size: 190, fade: 6 },
   },
   /** the blow and the tag it leaves */
   born: {
     /** the light of the blow comes out of the point: a round light and a star of it, both gone before the edges */
-    flash: { a: 0.95, s: 0.36, from: 4, k: 17 }, flare: { from: 0.8, k: 4.4, s: 0.42, turn: 0.7 }, burst: { /** how much bigger it is in the blow, how quickly that goes, a s */ pop: 0.75, popOut: 5.5, from: 0.5, k: 2.35, inS: 0.26, turn: 0.55, breath: 0.07, hz: 6.2, a: 0.95 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.75 },
-    hoops: [[0, 0.5, 4.8, 0.6], [0.1, 0.4, 3.3, 0.6], [0.685, 0.9, 4.3, 0.5]] as readonly (readonly [number, number, number, number])[], hoopA: 0.85, hoopTurn: 0.5,
+    flash: { a: 0.34, s: 0.24, from: 3, k: 17 }, flare: { from: 0.5, k: 4.4, s: 0.42, turn: 0.7, /** its heart is white already: all of it would burn out to a yellow disc */ a: 0.5 }, burst: { /** how much bigger it is in the blow, how quickly that goes, a s */ pop: 0.3, popOut: 5.5, from: 0.5, k: 2.35, inS: 0.26, turn: 0.55, breath: 0.07, hz: 6.2, a: 0.95 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.5 }, /** the reels go down behind it */ dusk: { tint: 0x12021f, a: 0.82, kx: 15, ky: 13, inS: 0.18 },
+    hoops: [[0, 0.5, 4.8, 0.6], [0.1, 0.4, 3.3, 0.6], [0.93, 0.9, 4.3, 0.5]] as readonly (readonly [number, number, number, number])[], hoopA: 0.85, hoopTurn: 0.5,
     streaks: 26, coins: 18, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
-    tag: { k: 0.92, from: 0.5, y: -500, turns: 3, s: 0.62, hz: 13, damp: 6.5, amp: 0.2, sway: 0.05, swayHz: 3.4, bob: 9, edge: 0.05 },
-    /** The painted tag hangs by its ring: where the ring is in each part's picture (shares of it), the tassel's knob from the ring. Springs: the tag's own
-     *  swing, the cord's, the tassel's: [pull, drag]; what a strike and the velvet's blow give them, rad a s; how much of the turning before it each is dragged */
-    hang: { ring: [0.5108, 0.0688], cord: [0.0622, 0.4538], knob: [0.414, 0.01], at: [330.5, 192], swing: [[90, 5], [70, 4.5], [46, 2.6]] as P2, strike: [0.5, -1.1, 2.6], velvet: [1.5, 2.6, -5], born: [2.2, -3.4, 7], drag: 0.6, most: 0.9 },
-    /** «−25 %»: when after the blow the first one strikes, the next one's lag; the middles' advance; how it comes down; what each strike does to the tag */
-    sum: { at: 0.3, lag: 0.1, s: 0.13, from: 1.75, inU: 0.2, side: 0.7, k: 1.2, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, w: { minus: 130, digit: 218, pct: 266 }, over: 0.16, overS: 0.3, knock: 0.05, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
+    /** The great fan (saleFan.ts): its blades; the pivot in a blade's picture (a share), under the middle of the sum (units); how far the outermost stand, rad;
+     *  shut it leaps out of the blow (from, s, over), then opens from the middle outwards: when, how much later each next pair, how long one takes, how far it
+     *  goes over; edge on it is so narrow and so short */
+    fan: {
+      n: 11, pivot: 0.957, y: 34, k: 0.97, spread: 1.27, born: { from: 0.25, s: 0.2, over: 2.4, turn: -0.5 }, open: { at: 0.07, lag: 0.035, s: 0.34, over: 2.1, thin: 0.3, short: 0.72 },
+      /** the blades are springs, each tied to its neighbours: [pull, drag, tie]: a blow runs through them as a wave. `turn`: aside, `long`: outwards */
+      turn: [260, 9, 420], long: [420, 13, 300], most: 0.16,
+      /** what a sign that strikes gives the blades over it (aside, outwards; how wide it is felt), the opening's click, the velvet */
+      strike: { turn: 0.9, long: -1.9, wide: 0.42 }, click: 1.1, velvet: { turn: 1.5, long: 2.2 },
+      /** it breathes: how far, how quick, how much later each blade */
+      breath: { a: 0.022, hz: 3.1, lag: 0.55, all: 0.02 },
+      /** a light runs over it; the blade's flash as it opens */
+      gleam: { every: 1.05, s: 0.7, a: 0.55, wide: 1.3, thin: 0.3, open: 0.9, fadeS: 0.3 },
+      /** the click of a blade: sparks at its stone */
+      tip: 506, sparks: 2,
+      /** it shuts, the outer ones first, sinks behind the sum and bursts into sparks there; how small, over which share it goes out, its light */
+      shut: { s: 0.26, lag: 0.012, end: 0.42, gone: [0.55, 0.85], a: 0.12, sparks: 14 },
+      /** the soft dark under the sum, so that the gold is read on the white */
+      shade: { kx: 9.4, ky: 3.5, a: 0.62, tint: 0x2a1203 },
+    },
+    /** «−25 %»: when after the blow the first one strikes, the next one's lag; the middles' advance; how it comes down; what the velvet does to it */
+    sum: { at: 0.5, lag: 0.1, s: 0.13, from: 1.75, inU: 0.2, side: 0.7, k: 1.2, y: 150, /** it comes nearer and nearer while the velvet closes, so much, in so many s */ near: 0.04, nearS: 0.75, jolt: 0.02, w: { minus: 130, digit: 218, pct: 266 }, over: 0.16, overS: 0.3, damp: 6.5, hz: 13, streaks: 6, hot: 0.42, breath: 0.022, breathHz: 5, gleam: { every: 0.62, s: 0.5, a: 0.8, wide: 1.6 }, last: 14 },
     /** it stands so long before the velvet starts */
-    hold: 0.06,
+    hold: 0.12,
     twinkle: { every: 0.07, x: 430, y: 170 },
   },
   /** up into the sign: it crouches, stretches, flies; what the sign does as it takes it */
-  rise: { s: 0.36, crouch: 0.12, down: 60, end: 0.42, arc: 150, pow: 2, tagS: 0.22,
+  rise: { s: 0.36, crouch: 0.32, /** the word on the sign makes room before the sum comes: s, so long before */ room: 0.16, before: 0.04, down: 60, end: 0.42, arc: 150, pow: 2, lightS: 0.22,
     /** its light goes with it: the glow and the star behind it (how big they get, how bright), a comet's tail that grows with its speed, sparks along the way */
     glow: { k: 5.6, a: 0.85 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.95 },
-    tagDrop: 260, stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
+    stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
 
   /** light of the stage: the ramp at the foot, the light that pours out between the halves */
   ramp: { n: 6, k: [4.4, 6.4], a: 0.5, y: 30, tint: 0xffa040, breath: 0.22, hz: 1.7, shut: 0.75, few: 0.01 },

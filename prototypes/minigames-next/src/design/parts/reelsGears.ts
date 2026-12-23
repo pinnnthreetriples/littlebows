@@ -76,13 +76,6 @@ export const gearsLook = {
     at: 0.08, y: 0.5, flash: 1.1, streaks: 16, shake: 10, rule: { y: [190, 282] as Pair, k: 0.56, gap: 14, /** the plus is as high as the letters */ plus: 0.52, at: 0.5, s: 0.26, from: 0.4, over: 1.8 }, leaveAt: 1.12, leaveS: 0.24,
     /** the emerald's light flies up to the dial */ beam: 0.2,
   },
-  /** the white frame with lamps under the sum (reelsBig.ts), gold wheels turn behind it */
-  plate: {
-    art: "rl_bw_plate", ax: 0.4995, ay: 0.5166, k: 0.94, turn: -0.09, squash: 0.09, damp: 9, hz: 24,
-    cogs: { x: 330, y: -190, k: 0.62, spin: 1.5 },
-    /** a light runs round its lamps */
-    lamps: { k: 0.5, halo: 1.35, haloA: 0.7, hz: 9, step: 0.571, pow: 3, dim: 0.14 },
-  },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {
     swellS: 0.1, swell: 1.45, /** a finger that finds nothing: a small spark */ miss: { streaks: 4, flash: 0.3, hoop: 0.7, whirl: 0.5 }, flash: [1, 1.6] as Pair, hoop: [1.6, 3] as Pair, streaks: [14, 26] as Pair, coins: [6, 12] as Pair, small: [3, 6] as Pair, /** how hard it throws the others aside */ shove: [0.5, 0.9] as Pair, lamps: [0.35, 1] as Pair,
@@ -101,20 +94,26 @@ export const gearsLook = {
   /** a blow: the burst, the hoop, the soft light under them */
   blow: { n: 10, s: 0.5, turn: 0.7, from: 0.35, hoopS: 0.46, hoopFrom: 0.3, hoopA: 0.95, glow: 4.6, glowA: 0.85 },
 
-  /** the end. Caught: the sum strikes on the frame, rays behind it, the words under it; then all of it dives into the emerald */
+  /** the end. Caught: the gears come back and mesh over the sum, each strikes more into it, rays behind it, the words under it; then all of it dives into the emerald */
   last: {
-    at: 0.36, all: 0.36, stay: 1.7, allStay: 2.45, awayS: 0.42, y: 0.46, from: 1.45, inS: 0.2,
-    digits: { y: 0, k: 1, gap: 24, plus: 160, pct: 245, land: 0.42, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
-    /** all eight: «+40 %» stands, trembles hotter and hotter, and leaps to «100 %», here and on the arch at once */
-    leap: { at: 0.56, from: 0.22, shiver: 7, hz: 70, swell: 0.1, hot: 0.55 },
-    /** the words under the frame and the line under them */
-    words: { y: 326, at: 0.2, line: 440, lineK: 0.56, w: 980, lineAt: 0.42, s: 0.3, from: 0.3, over: 1.6 },
-    rays: { k: 2.5, a: 0.56, turn: 0.28, inS: 0.07 }, glow: { k: 11, a: 0.6 }, burst: { k: 1.7, a: 0.7, turn: 0.4 },
-    /** a blow on it: all its light bursts out from behind the plate, so much bigger, and settles (a s); before it only the hoop. The sum stays clean: sparks and coins fly from the plate's two ends */
+    at: 0.06, most: 8, stay: 1.75, allStay: 3.5, awayS: 0.5, y: 0.5,
+    /** the caught gears over the sum (gears/train.ts), units from its middle: how wide one is at the most, the room of them all, the round of the arch, where the
+     *  lowest tooth is; the teeth, how near two middles are (a share of the width); one comes in `s`, the next so much later: quicker and quicker, the last one is waited for */
+    train: { d: 215, room: 1050, r: 860, foot: -128, teeth: 14, mesh: 0.925, /** how much higher every second one stands, half of it, a share of its width */ zig: 0.17, s: 0.34, lag: [0.18, 0.09] as Pair, wait: 0.13, counter: 270, from: 0.2, near: 0.5, sag: 190, wide: 1.4, turns: 5,
+      /** a bite: how it springs, the kick it gives the train, how soon that is over, its light */ over: 0.2, hz: 24, damp: 9, spin: 0.55, kick: 5.5, calm: 5, hotOut: 5, flash: 0.75, hoop: 1.1, streaks: 5, blow: [0.35, 0.7] as Pair,
+      /** the way into the emerald: they run faster, the last so much later, aside */ rush: 60, late: 0.5, bow: 150, end: 0.12, /** the leap to the whole: they race; the crown sits down on them: how deep, from the middle outwards, s */ race: 26, dip: 26, dipLag: 0.045, dipS: 0.3, shade: { tint: 0x3c1602, a: 0.55, x: 8, y: 20 } },
+    /** the soft brown behind the numbers: warm, else the yellow under it turns green */ shade: { tint: 0x3a1802, a: 0.66, kx: 9.4, ky: 3.3 },
+    digits: { k: 1.22, /** the widest it stands */ room: 965, squash: 0.055, squashHz: 25, squashDamp: 9, gap: 24, plus: 160, pct: 245, land: 0.08, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
+    /** all eight: «+40 %» stands, trembles hotter and hotter while the light draws in and the gears race, runs up and leaps to «100 %», here and on the arch at once */
+    leap: { at: 1.06, from: 0.35, shiver: 9, hz: 70, swell: 0.07, hot: 0.4, draw: 0.45, /** what it runs through, how long each stands */ run: [55, 70, 85], runS: 0.085 },
+    /** the words under the sum and the line under them */
+    words: { y: 250, at: 0.2, /** all eight: after the leap */ allAt: 1.5, allLine: 1.72, slam: 1.05, line: 362, lineK: 0.56, w: 980, lineAt: 0.42, s: 0.3, from: 0.3, over: 1.6 },
+    /** the light is behind the gears, over the numbers */ sky: -215, tint: 0xffdfa8, rays: { k: 2.5, a: 0.56, turn: 0.28, inS: 0.07 }, glow: { k: 11, a: 0.42 }, burst: { k: 1.9, a: 0.4, turn: 0.4, /** without it its heart goes green-yellow */ tint: 0xffc48c },
+    /** a blow on it: all its light bursts out from behind it, so much bigger, and settles (a s); before it only the hoop. The sum stays clean: sparks and coins fly from its two ends */
     blow: { pop: 1.15, out: 6.5, hoop: 4, side: 500 },
-    crown: { y: -322, k: 1, from: -760, at: 0.66, s: 0.24, ring: 0.1, ringHz: 26, ringDamp: 8 },
+    crown: { /** it comes up from behind the gears and sits down on them */ y: -505, k: 1, from: -240, small: 0.5, at: 1.26, s: 0.34, over: 2.6, ring: 0.09, ringHz: 26, ringDamp: 8 },
     twinkle: { every: 0.11, w: 520, h: 230, size: 60, sizeMax: 130, life: 0.45, fade: 4, turn: 2.4 },
-    streaks: 28, coins: 20, rain: 1.6, fire: { every: 0.24, x: 430, y: 620, k: 0.95, hoop: 1.5, streaks: 8 }, dive: { back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.7, streaks: 16, turn: 6 },
+    streaks: 28, coins: 20, rain: 1.6, /** the coins fall at the sides, so wide */ side: 0.15, fire: { every: [0.26, 0.55] as Pair, x: 430, y: 700, k: [0.5, 1.15] as Pair, hoop: 1.5, streaks: 8 }, dive: { back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.7, streaks: 16, turn: 6 },
   },
   /** the glove: where its finger tip is in the picture; a poke lasts `every` s and its shares: it hangs, drops, presses, lifts off */
   hand: { k: 1, ax: 0.012, ay: 0.985, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, inS: 0.14, outS: 0.1,
