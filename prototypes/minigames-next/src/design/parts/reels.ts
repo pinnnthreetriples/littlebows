@@ -33,12 +33,12 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
-  rl_bw_t0: [1020, 295], rl_bw_t1a: [482, 236], rl_bw_t1b: [482, 231], rl_bw_t1c: [607, 287], rl_bw_t2: [971, 179], rl_bw_board: [1130, 510], rl_bw_scroll: [204, 240], rl_bw_cloth: [600, 1200], rl_bw_crown: [355, 218], rl_bw_case: [1170, 785], rl_bw_h0: [1265, 540], rl_bw_h1a: [598, 352], rl_bw_h1b: [598, 347], rl_bw_h1c: [848, 528], rl_bw_h2: [1252, 460], rl_bw_plate: [1060, 565], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
+  rl_bw_t0: [1020, 178], rl_bw_t1a: [482, 157], rl_bw_t1b: [482, 154], rl_bw_t1c: [617, 251], rl_bw_t2: [908, 104], rl_bw_board: [1130, 510], rl_bw_scroll: [204, 240], rl_bw_cloth: [600, 1200], rl_bw_crown: [355, 218], rl_bw_case: [1170, 785], rl_bw_h0: [1264, 422], rl_bw_h1a: [598, 273], rl_bw_h1b: [598, 269], rl_bw_h1c: [858, 492], rl_bw_h2: [1189, 385], rl_bw_plate: [1060, 565], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
   rl_video: [260, 255], rl_tag: [251, 260], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_sl_tag: [557, 756], rl_sl_cord: [378, 357], rl_sl_tassel: [140, 299], rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 790], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_wheel: [1217, 1197],
+  rl_sl_tag: [557, 756], rl_sl_cord: [378, 357], rl_sl_tassel: [140, 299], rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_wheel: [1217, 1197],
   rl_ct_gear0: [285, 285], rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_ct_ring: [1010, 1010], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300], rl_ct_plate: [1100, 306],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
@@ -134,19 +134,21 @@ export const reelsLook = {
     bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
-  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [167, 90, 152, 152, 160, 147, 153, 142, 161, 153] },
+  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [85, 44, 76, 78, 81, 75, 78, 72, 82, 78], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
   bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
   /** the console sinks out of sight under the discount */
   sink: { s: 0.4, wait: 0.62, more: 120 },
   console: {
     k: 0.585, h: 857, baseY: 60, over: 72,
     bulbs: [[244, 203], [323, 197], [408, 187], [494, 169], [574, 143], [651, 101], [732, 64], [822, 44]], bulbK: 1.066, bulb: 1.5,
-    /** a number: its middle when it has one digit, how much room it has in digits, its window */
+    /** a number: its middle, how much room it has, its digits at their biggest, its window */
     drums: {
-      stars: { left: 224, y: 443, fit: 3.5, n: 6, step: 61, digit: 0.98, from: 342, to: 540 },
-      bet: { left: 350, y: 696, fit: 2.3, n: 3, step: 62, digit: 0.92, from: 594, to: 794 },
-      tickets: { left: 1589, y: 443, fit: 2.6, n: 3, step: 61, digit: 0.98, from: 342, to: 540 },
+      stars: { x: 331, y: 443, room: 238, n: 6, digit: 0.9, from: 342, to: 540 },
+      bet: { x: 412, y: 696, room: 150, n: 3, digit: 0.86, from: 594, to: 794 },
+      tickets: { x: 1656, y: 443, room: 196, n: 3, digit: 0.9, from: 342, to: 540 },
     },
+    /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
+    gap: 14, follow: 0.07,
     roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
     icons: { star: [134, 442, 1], bet: [286, 696, 0.8], ticket: [1490, 442, 1] },
     gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3 },

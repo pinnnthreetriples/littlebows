@@ -4,7 +4,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { bell, clamp01, flash, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
-import { long } from "../digits";
+import { long, Places } from "../digits";
 import { middle, part, spr, whiteLight } from "../parts";
 import { Sheen } from "./title";
 
@@ -29,6 +29,7 @@ export class Sum {
   /** what each place shows (from the right), s since it changed */
   private readonly shown: number[] = [];
   private readonly since: number[] = [];
+  private readonly places = new Places(D.k, D.gap);
   private readonly star = spr("rb_star", 0, 0, D.star);
   private readonly halos: Sprite[] = [];
   private readonly lamps: Sprite[] = [];
@@ -94,6 +95,7 @@ export class Sum {
     this.t = this.hit = this.hundred = this.stands = this.grand = this.wait = this.lit = this.value = -1;
     this.share = 0;
     this.shown.fill(-1);
+    this.places.clear();
     this.dress();
   }
   open(): void {
@@ -137,7 +139,6 @@ export class Sum {
     const was = this.value, n = Math.min(D.most, long(v));
     this.value = v;
     this.count = n;
-    this.wide = n * D.step + D.starW;
     let x = v;
     for (let i = 0; i < D.most; i++) {
       const s = this.digits[i], h = this.hot[i], g = i < n ? x % TEN : -1;
@@ -189,6 +190,7 @@ export class Sum {
   }
   private numbers(dt: number, tier: number, punch: number, last: number): void {
     const { row, glow } = this, soft = this.long ? 1 - Math.exp(-dt * D.fit) : 1;
+    this.wide = this.places.step(this.shown, soft) + D.starW;
     // a new place makes the row longer: it moves over, it does not jump
     this.long = lerp(this.long, this.wide, soft);
     this.fit = lerp(this.fit, Math.min(1, D.room[tier] / this.wide), soft);
@@ -201,7 +203,7 @@ export class Sum {
       const s = this.digits[i], h = this.hot[i];
       this.since[i] += dt;
       if (!s.visible) continue;
-      s.x = h.x = end - (i + 1 / 2) * D.step;
+      s.x = h.x = end - this.places.x[i];
       s.y = h.y = this.hop(i);
       const own = this.stands < 0 ? -1 : (this.stands - (this.count - 1 - i) * D.lockLag) / D.lockS, lock = own < 0 || own >= 1 ? 0 : 1 - own;
       s.scale.set(D.k * (1 + D.lock * lock * lock));
@@ -210,7 +212,7 @@ export class Sum {
       h.alpha = Math.min(1, D.lit * punch * punch + D.white * lock * lock + sheen);
       h.visible = h.alpha > bigLook.few;
     }
-    this.star.x = end + D.starW / 2;
+    this.star.x = end + D.starW / 2; // the gap of the last digit stands before it
     this.star.scale.set(D.star * (1 + D.punch * (punch + last)));
     this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch + (this.stands < 0 ? 0 : TAU * outCubic(this.stands / D.spinS));
   }

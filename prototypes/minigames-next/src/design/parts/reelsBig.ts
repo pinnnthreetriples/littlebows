@@ -16,12 +16,12 @@ type Titles = readonly (readonly BigWord[])[];
 const leaf = { art: "rl_bw_scroll", ax: 0.85, ay: 0.6, y: 24, at: 0.06, s: 0.42, over: 2.4, turn: 1.5, from: 0.2, sway: 0.035 } as const;
 const titles: Titles = [
   // «ОТЛИЧНО!» grows out of the stone that opens
-  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -272, at: 0, k: 0.9, hit: 0.24, from: 0.12, lean: 0, cut: [6, 2], grow: [0.97, 0.97], high: 152, wave: 0, trims: [] }],
+  [{ art: "rl_bw_t0", halo: "rl_bw_h0", x: 0, y: -272, at: 0, k: 0.9, hit: 0.24, from: 0.12, lean: 0, cut: [6, 2], grow: [1, 1], high: 96, wave: 0, trims: [] }],
   // «ВОТ ЭТО ДА!»: three blows, each throws those before it; the scrolls unfold after the last one
   [
-    { art: "rl_bw_t1a", halo: "rl_bw_h1a", x: -262, y: -424, at: 0, k: 0.5, hit: 0.15, from: 2.2, lean: 0.24, cut: [4, 2], grow: [1, 1], high: 118, wave: 1, trims: [] },
-    { art: "rl_bw_t1b", halo: "rl_bw_h1b", x: 262, y: -424, at: 0.26, k: 0.62, hit: 0.15, from: 2.2, lean: -0.24, cut: [4, 2], grow: [1, 1], high: 118, wave: -1, trims: [] },
-    { art: "rl_bw_t1c", halo: "rl_bw_h1c", x: 0, y: -136, at: 0.62, k: 1, hit: 0.15, from: 1.65, lean: 0.08, cut: [6, 2], grow: [1.12, 1.12], high: 160, wave: 0, trims: [{ ...leaf, flip: 1, x: -312 }, { ...leaf, flip: -1, x: 312 }] },
+    { art: "rl_bw_t1a", halo: "rl_bw_h1a", x: -262, y: -424, at: 0, k: 0.5, hit: 0.15, from: 2.2, lean: 0.24, cut: [4, 2], grow: [1, 1], high: 80, wave: 1, trims: [] },
+    { art: "rl_bw_t1b", halo: "rl_bw_h1b", x: 262, y: -424, at: 0.26, k: 0.62, hit: 0.15, from: 2.2, lean: -0.24, cut: [4, 2], grow: [1, 1], high: 80, wave: -1, trims: [] },
+    { art: "rl_bw_t1c", halo: "rl_bw_h1c", x: 0, y: -136, at: 0.62, k: 1, hit: 0.15, from: 1.65, lean: 0.08, cut: [6, 2], grow: [1.12, 1.12], high: 142, wave: 0, trims: [{ ...leaf, flip: 1, x: -322 }, { ...leaf, flip: -1, x: 322 }] },
   ],
   // «СУПЕРПРИЗ!»: the word alone, then its board opens behind it, then the frame, then the crown
   [{ art: "rl_bw_t2", halo: "rl_bw_h2", x: 0, y: -210, at: 0, k: 1.25, hit: 0.17, from: 2.1, lean: -0.08, cut: [6, 2], grow: [1, 1], high: 250, wave: 0, trims: [{ art: "rl_bw_board", flip: 1, ax: 0.5, ay: 0.6, x: 0, y: 0, at: 0.04, s: 0.36, over: 1.5, turn: 0, from: 0.3, sway: 0 }] }],
@@ -92,7 +92,7 @@ export const bigLook = {
     rubies: { at: [[0, 282], [-205, -170], [205, -170]], k: [1.9, 1, 1], tint: 0xffe2a8, a: 0.34, hz: 5.5, /** as the crown lands they light up one after another */ lag: 0.11, litS: 0.5, lit: 0.9 },
   },
   /** the numbers: 207x260 each; the star after them; a place that has changed hops; every hundred is a punch */
-  digit: { step: 186, k: 1.12, most: 6, room: [780, 780, 880], star: 0.6, starW: 150, dy: [6, 6, 34], fit: 14, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.12, lastS: 0.5, /** the whole sum: its places lock one after another from the left; the star turns once */ lock: 0.13, lockS: 0.34, lockLag: 0.08, spinS: 0.7, hot: 0xffdf9a, breath: 0.012, breathHz: 3.4, lit: 0.28, white: 0.42, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
+  digit: { gap: 26, k: 1.12, most: 6, room: [740, 740, 820], star: 0.6, starW: 150, dy: [6, 6, 34], fit: 14, hop: 16, hopS: 0.16, punch: 0.13, punchS: 0.26, last: 0.12, lastS: 0.5, /** the whole sum: its places lock one after another from the left; the star turns once */ lock: 0.13, lockS: 0.34, lockLag: 0.08, spinS: 0.7, hot: 0xffdf9a, breath: 0.012, breathHz: 3.4, lit: 0.28, white: 0.42, sheen: { every: 1.35, lag: 0.09, s: 0.42, a: 0.42 } },
   /** the crown of the last step: how far over the title's middle it stands; when it comes, how long it sinks to `hover` over its place, hangs there, falls */
   crown: { up: 224, from: -900, at: 0.72, sink: 0.34, hang: 0.14, hover: 150, drawn: 22, s: 0.13, turn: -0.4, ring: 0.16, ringHz: 18, ringDamp: 6, k: 1.3, power: 0.7, near: 1.35 },
   /** the count's own pulse: quicker and stronger as the next step comes near: a beat throws the light and the title out, coins jump up from the corners; it stands with a slow one */
