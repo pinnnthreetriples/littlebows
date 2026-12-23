@@ -4,6 +4,8 @@
 export const abcLook = {
   /** the box's height, the capitals' and where their middle is under the box's top; between two letters; the space between words */
   h: 158, cap: 90, mid: 81, gap: 16, space: 40, /** the star after a sum; how many digits a sum may have */ star: { k: 0.9, gap: 20, digits: 6 },
+  /** a line on a light ground: the same letters under it, pushed so far aside and down, widen the dark edge */
+  edge: [[-6, -4], [6, -4], [-7, 5], [7, 5], [0, 9]] as readonly (readonly [number, number])[],
   glyphs: {
   "А": [0, 0, 141, 114.8],
   "Б": [141, 0, 118, 91.8],
@@ -49,5 +51,7 @@ export const abcLook = {
   "9": [906, 632, 119, 93.0],
   "%": [0, 790, 152, 125.8],
   "!": [152, 790, 54, 27.2],
+  "Ё": [312, 790, 110, 83.8],
+  "?": [206, 790, 106, 80.0],
   } as Readonly<Record<string, readonly [number, number, number, number]>>,
 } as const;

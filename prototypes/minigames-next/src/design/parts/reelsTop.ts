@@ -16,6 +16,8 @@ export const topLook = {
   low: { tall: 1.32, room: 170 },
   /** how much of the arch's lamps falls on the cloth; its own slow breath, the two sides apart; how fast the light comes and goes, a s */
   light: { rest: 0.1, lamps: 0.9, power: 1.8, breath: 0.09, breathHz: 0.55, apart: 2.1, up: 14, down: 2.4 },
+  /** while the discount's sign hangs there the cloth is in its warm light; how long it takes to come, s */
+  honey: { tint: 0xffa23c, s: 0.5 },
   /** the way back under Telegram's buttons: its middle, px under them; the arch's lamps stay in sight */
   back: 22,
   /** specks of gold dust that hang in it: how far under the arch's crest they come */

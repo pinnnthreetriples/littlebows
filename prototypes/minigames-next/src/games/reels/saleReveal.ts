@@ -29,7 +29,7 @@ export class Reveal {
   readonly body = new Container({ label: "reveal" });
   readonly lights = new Container({ label: "revealLights" });
   private readonly tags: Tag[] = Array.from({ length: TAGS }, () => ({ s: spr("rl_tag"), x: 0, y: 0, k: 1, turn: 0, lx: 0, ly: 0, way: 0 }));
-  private readonly fan = new Fan((i) => this.click(i));
+  private readonly fan = new Fan(prizeLook.born.fan, (i) => this.click(i));
   /** the dark that the reels go down in; the soft dark between the fan and the sum */
   private readonly dusk = spr("rl_glow");
   private readonly shade = spr("rl_glow");
@@ -71,7 +71,8 @@ export class Reveal {
     this.glow.tint = N.amber;
     this.flash.tint = N.cream;
     this.rays.tint = N.gold;
-    this.core.tint = this.burst.tint = this.spark.tint = this.tail.tint = N.warm;
+    this.core.tint = this.burst.tint = this.spark.tint = N.warm;
+    this.tail.tint = N.amber;
     this.tail.anchor.x = R.tail.ax;
     for (const s of this.hoops) s.tint = N.gold;
     this.dusk.tint = B.dusk.tint;

@@ -104,7 +104,7 @@ export class SaleLight {
   }
   step(dt: number, curtain: Curtain, stage: boolean): void {
     this.t += dt;
-    const R = L.ramp, S = L.slit, shut = curtain.visible ? curtain.shut : 0, want = stage || curtain.visible ? lerp(1, R.shut, shut) : 0;
+    const R = L.ramp, S = L.slit, shut = curtain.visible ? curtain.shut : 0, want = stage || curtain.visible ? lerp(R.open, R.shut, shut) : 0;
     this.lit += (want - this.lit) * Math.min(1, dt * 4);
     this.over.visible = this.lit > L.ramp.few;
     if (this.over.visible) for (let i = 0; i < R.n; i++) this.ramp[i].alpha = R.a * this.lit * (1 - R.breath * (0.5 + 0.5 * Math.sin(this.t * R.hz + i * 2))); // not-look: each in its own time

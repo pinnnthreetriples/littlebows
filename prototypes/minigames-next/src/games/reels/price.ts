@@ -80,7 +80,7 @@ export class Price extends Container {
   }
   /** The full price is cut through and falls aside, small; the new one is struck in beside it. `blow`: 0 as it is cut, 1 as the new one strikes, with its place. */
   strike(tl: gsap.core.Timeline, at: number, blow: (n: 0 | 1, x: number) => void): void {
-    const all = this.wide, { old, now, cut, glow } = this, x = (all - now.wide * Q.nowK) / 2, slam = at + Q.nowAt + Q.slamS;
+    const all = this.wide, { old, now, cut, glow } = this, x = (all - now.wide * Q.nowK) / 2, slam = at + Q.nowAt + Q.slamS, great = Math.min(Q.great, Q.room / now.wide / this.scale.x);
     tl.to(cut, { width: old.bare * Q.cutK, duration: Q.cutS, ease: ease.linear }, at)
       .add(() => blow(0, 0), at + Q.cutS / 2)
       .fromTo(old, { rotation: -Q.jolt }, { rotation: 0, duration: Q.joltS, ease: ease.spring, immediateRender: false }, at + Q.cutS)
@@ -95,16 +95,16 @@ export class Price extends Container {
       }, at + Q.nowAt)
       // it comes down great, before the window, stands so for a moment and goes into its place
       .fromTo(now, { alpha: 0 }, { alpha: 1, duration: Q.slamS / 2, immediateRender: false }, at + Q.nowAt)
-      .fromTo(now.scale, { x: Q.from, y: Q.from }, { x: Q.great, y: Q.great, duration: Q.slamS, ease: ease.in, immediateRender: false }, at + Q.nowAt)
+      .fromTo(now.scale, { x: Q.from, y: Q.from }, { x: great, y: great, duration: Q.slamS, ease: ease.in, immediateRender: false }, at + Q.nowAt)
       // while it is great nothing stands under it
-      .to(old, { alpha: 0, duration: Q.slamS / 2 }, slam - Q.slamS / 2)
+      .to(old, { alpha: 0, duration: Q.clearS }, slam - Q.slamS - Q.clearS)
       .to(old, { alpha: P.keepA, duration: Q.nowS / 2 }, slam + Q.greatS + Q.nowS / 2)
       .add(() => blow(1, 0), slam)
-      .fromTo(now.scale, { x: Q.great * Q.wide, y: Q.great * Q.flat }, { x: Q.great, y: Q.great, duration: Q.greatS, ease: ease.spring, immediateRender: false }, slam)
+      .fromTo(now.scale, { x: great * Q.wide, y: great * Q.flat }, { x: great, y: great, duration: Q.greatS, ease: ease.spring, immediateRender: false }, slam)
       .to([now, glow], { x, duration: Q.nowS, ease: ease.inOut }, slam + Q.greatS)
       .to(now.scale, { ...BIG, duration: Q.nowS, ease: ease.pop }, slam + Q.greatS)
       .fromTo(glow, { alpha: G.a }, { alpha: G.a / 3, duration: Q.greatS + Q.nowS, immediateRender: false }, slam)
-      .fromTo(glow.scale, { x: G.k * Q.great, y: G.ky * Q.great }, { x: G.k, y: G.ky, duration: Q.greatS + Q.nowS, ease: ease.in, immediateRender: false }, slam);
+      .fromTo(glow.scale, { x: G.k * great, y: G.ky * great }, { x: G.k, y: G.ky, duration: Q.greatS + Q.nowS, ease: ease.in, immediateRender: false }, slam);
   }
   /** the new price beats now and then */
   step(dt: number): void {

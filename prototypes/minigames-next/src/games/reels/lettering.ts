@@ -8,6 +8,7 @@ import { part, spr } from "./parts";
 const A = abcLook, G = A.glyphs, CORNERS = 8, SIDES = [0, 1, 2, 0, 2, 3], TEN = 10; // not-look: numbers of one quad's four corners; its two triangles
 const DIGITS = Array.from({ length: TEN }, (_, i) => G[String(i)]);
 /** every digit has the place of the widest: a sum that runs does not shake its line */
+const EDGE = A.edge;
 const PLACE = Math.max(...DIGITS.map((g) => g[3]));
 
 export class Lettering extends Mesh<MeshGeometry> {
@@ -18,10 +19,11 @@ export class Lettering extends Mesh<MeshGeometry> {
   wide = 0;
   private words = 0;
   private after = 0;
-  constructor(private readonly most: number) {
-    const idx = new Uint32Array(most * SIDES.length);
+  /** `most`: letters; `bold`: its dark edge is wider, for a light ground */
+  constructor(private readonly most: number, private readonly bold = false) {
+    const all = most * (bold ? EDGE.length + 1 : 1), idx = new Uint32Array(all * SIDES.length);
     for (let i = 0; i < idx.length; i++) idx[i] = Math.floor(i / SIDES.length) * 4 + SIDES[i % SIDES.length];
-    const geometry = new MeshGeometry({ positions: new Float32Array(most * CORNERS), uvs: new Float32Array(most * CORNERS), indices: idx });
+    const geometry = new MeshGeometry({ positions: new Float32Array(all * CORNERS), uvs: new Float32Array(all * CORNERS), indices: idx });
     geometry.batchMode = "batch";
     super({ geometry, texture: part("rl_abc"), label: "lettering" });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
@@ -31,16 +33,22 @@ export class Lettering extends Mesh<MeshGeometry> {
   /** a letter with its left edge at `x`; where the next one begins */
   private put(g: (typeof G)[string], x: number): number {
     if (this.n >= this.most) return x;
-    const [gx, gy, box, ink] = g, { width: w, height: h } = this.texture.orig, { pos: p, uv: t } = this, o = this.n++ * CORNERS, left = x - (box - ink) / 2;
+    const left = x - (g[2] - g[3]) / 2, i = this.n++;
+    // the same letter pushed a little to every side lies under all the others: only its dark enamel looks out
+    if (this.bold) for (let e = 0; e < EDGE.length; e++) this.quad(g, i + e * this.most, left + EDGE[e][0], EDGE[e][1]);
+    this.quad(g, i + (this.bold ? EDGE.length * this.most : 0), left, 0);
+    return x + g[3] + A.gap;
+  }
+  private quad(g: (typeof G)[string], at: number, left: number, down: number): void {
+    const [gx, gy, box] = g, { width: w, height: h } = this.texture.orig, { pos: p, uv: t } = this, o = at * CORNERS;
     p[o] = p[o + 4 + 2] = left;
     p[o + 2] = p[o + 4] = left + box;
-    p[o + 1] = p[o + 3] = -A.mid;
-    p[o + 4 + 1] = p[o + 4 + 3] = A.h - A.mid;
+    p[o + 1] = p[o + 3] = down - A.mid;
+    p[o + 4 + 1] = p[o + 4 + 3] = down + A.h - A.mid;
     t[o] = t[o + 4 + 2] = gx / w;
     t[o + 2] = t[o + 4] = (gx + box) / w;
     t[o + 1] = t[o + 3] = gy / h;
     t[o + 4 + 1] = t[o + 4 + 3] = (gy + A.h) / h;
-    return x + ink + A.gap;
   }
   /** The words, or a number's sign; a number may be written after them. */
   text(s: string): void {
@@ -69,7 +77,7 @@ export class Lettering extends Mesh<MeshGeometry> {
   private end(x: number): void {
     this.wide = Math.max(0, x - A.gap);
     this.pivot.x = this.wide / 2;
-    this.pos.fill(0, this.n * CORNERS);
+    for (let from = 0; from < this.pos.length; from += this.most * CORNERS) this.pos.fill(0, from + this.n * CORNERS, from + this.most * CORNERS);
     this.geometry.getBuffer("aPosition").update();
     this.geometry.getBuffer("aUV").update();
   }
