@@ -53,7 +53,7 @@ const ivory: FieldTheme = /* @__PURE__ */ skinned<FieldTheme>({
 export const fieldThemes = { velvet, ivory } as const;
 export type ThemeName = keyof typeof fieldThemes;
 
-export const fieldLook = {
+export const fieldLook = /* @__PURE__ */ skinned({
   /** which drums the players see (`?reelsTheme=ivory|velvet` in the demo) */
   theme: "ivory" as ThemeName,
   /** the cloths change places: hidden in the run, from this much smear; back when the reels have stood `wait` s, a drum `lag` s after the one before, in `s` */
@@ -69,7 +69,7 @@ export const fieldLook = {
   fit: { bird: [276, 0.78], seven: [256, 0.75], fan: [274, 0.74], gram: [268, 0.81], horse: [266, 0.86], key: [262, 0.79], rose: [250, 0.92], masks: [272, 0.75] },
   /** in a cell this low, units, it takes so much more of its height, and no more than `most` of it: on a short phone the air goes first */
   tight: { from: 420, to: 340, k: 1.11, most: 0.94 },
-} as const;
+} as const, home.field);
 
 /** a place on a symbol's picture, shares of its size from the middle: where a gem or a rim of gold catches the light */
 type Spot = readonly [number, number];

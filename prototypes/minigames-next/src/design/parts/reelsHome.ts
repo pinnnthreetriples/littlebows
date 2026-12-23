@@ -11,23 +11,29 @@ export const home = {
   theme: {
     dusk: 0x646297, dim: 0x74709e, grand: { dusk: 0x4c4c88, dim: 0x666294 }, bar: 0xd8cdea, crest: 0xe2d6ea,
     run: [[0, shade(0.8)], [0.2, shade(0.5)], [0.5, shade(0.2)], [0.8, shade(0.5)], [1, shade(0.8)]],
-    round: [[0, shade(0.9)], [0.09, shade(0.6)], [0.18, shade(0.26)], [0.3, shade(0.04)], [0.37, light(0.04)], [0.46, light(0.1)], [0.55, light(0.04)], [0.64, shade(0.04)], [0.8, shade(0.24)], [0.92, shade(0.56)], [1, shade(0.88)]],
+    round: [[0, shade(0.62)], [0.09, shade(0.34)], [0.18, shade(0.12)], [0.3, shade(0.02)], [0.37, light(0.02)], [0.46, light(0.05)], [0.55, light(0.02)], [0.64, shade(0.02)], [0.8, shade(0.12)], [0.92, shade(0.32)], [1, shade(0.6)]],
     shade: [[0, shade(0.72)], [0.03, shade(0.34)], [0.08, shade(0.08)], [0.2, shade(0)], [0.84, shade(0)], [0.92, shade(0.22)], [1, shade(0.7)]],
     /** on the dark cloth a symbol throws no shadow: a soft blue light stands round it, so that the teal, the green and the violet ones are clear of it */
     cast: { tint: 0xa8a8ff, a: 0.42, dx: 0, dy: 0 },
     haze: { tints: [0x6f8cff, 0xb294ff, 0x6f8cff], a: 0.12 }, mote: { tint: 0xffdc9a, a: 0.6 },
   },
+  /** between two drums one round gold bar: no slit in it, the light down its middle; nothing under the symbols */
+  field: { hoop: { slitColor: "rgba(0,0,0,0)", nearA: 0, mid: [30], r: 9, color: "255,238,170", a: 0.5, low: "30,8,50", lowA: 0.3 } },
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
     stage: { back: 0x02061a, footColor: 0x2a1284 },
-    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
+    /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { color: "rgba(38,22,120,.97)", shine: "rgba(190,172,255,.55)" }, emerald: { tint: 0x8c1c40 } },
     console: {
       flash: { tint: 0x8c1c40 }, lamps: { rim: "#2b1580", off: "#1b0f5c" }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
+      /** a little smaller: they stand inside the round frames of the numbers */ buttons: { minus: { k: 0.8 }, plusB: { k: 0.8 }, plusS: { k: 0.8, x: 547 }, plusT: { k: 0.8 } },
+      /** no sockets of bigger buttons are painted on this one */ mend: [],
     },
+    /** two stars roll beside the sum, not gears */ arch: { counter: { mark: "rl_star", gear: 0.42, /** two stars with nothing between them would read as a sum */ alone: false } },
     win: { dusk: 0x060a30 },
     tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
     pill: { shadow: "rgba(4,2,26,.55)", groove: "#1d0b5a" },
     sale: {
+      /** the medal lies on the ruby of the home's chest */ parts: { lock: -204 },
       beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },
       bought: { tint: 0x7c62ff, halo: { tint: 0x6a58ff }, flash: { tint: 0xd8ccff } },
     },
@@ -56,6 +62,7 @@ export const home = {
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
+    /** the stones of the grand frame as they lie on this one */ frame: { /** the light runs over its two rails only */ sheen: { rows: [[0.205, 0.266], [0.864, 0.924]] }, rubies: { at: [[0, 293], [-330, 311], [330, 311]] } },
     velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },
     light: {
@@ -109,5 +116,6 @@ export const home = {
     ["vec3(1.0, 0.36, 0.05) *", "vec3(0.3, 0.14, 1.0) *"], ["vec3(0.12, 0.42, 0.06) *", "vec3(0.12, 0.16, 0.0) *"], ["vec3(0.1, 0.3, 0.6) *", "vec3(0.1, 0.1, 0.0) *"],
     ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.7, 0.5, 0.21) * glow"],
   ],
-  works: { shade: { color: 0x050424 }, lamps: { off: 0x2a2070 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
+  /** the violet round a letter is one thick line, not thin ones side by side */ abc: { edge: [[-2.5, 0], [2.5, 0], [-1.8, 2.5], [1.8, 2.5], [0, 4]] },
+  works: { shade: { color: 0x050424 }, lamps: { off: 0x3c34c0 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
 } as const;
