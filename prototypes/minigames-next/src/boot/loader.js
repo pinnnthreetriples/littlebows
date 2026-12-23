@@ -78,14 +78,14 @@
   var slow = +q.get("slow") || 1, T = D.chaseMs * slow;
   var dark = root.querySelector(".dark"), anims = [], ended = 0, endMs = 0;
   var bulbs = [].slice.call(root.querySelectorAll(".b")).sort(function (a, b) { return a.dataset.k - b.dataset.k; });
-  var pop = [{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: "scale(" + D.halo + ")" }];
-  function popAt(el, delay) {
-    return el.animate(pop, { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
+  var wide = "scale(" + D.halo + ")";
+  function popAt(el, delay, size) {
+    return el.animate([{ opacity: 0, transform: "scale(" + D.popFrom + ")" }, { opacity: 1, transform: size }], { duration: D.popMs, delay: delay, fill: "both", easing: "ease-out" });
   }
   var chase = []; // [bulb, its animation, its delay]
   bulbs.forEach(function (el) {
     if (+el.dataset.k > D.cap) return;
-    var delay = (+el.dataset.k / D.cap) * T - D.popMs, a = popAt(el, delay);
+    var delay = (+el.dataset.k / D.cap) * T - D.popMs, a = popAt(el, delay, wide);
     anims.push(a);
     chase.push([el, a, delay]);
   });
@@ -139,24 +139,32 @@
   // the game is up
   function finish() {
     go();
-    // the bulbs the chase has not reached yet come on now, one pair every bulbMs, after those it has; the room comes to full light
-    // over that time, then the halos go back to the home's size
-    var started = [], k = null, n = 0;
+    // the bulbs the chase has not reached yet come on now, one pair after another, all in litMs at most; the room comes to full
+    // light over that time, and the halos go back to the home's size over the end of it
+    var started = [], rest = [], pairs = [];
     chase.forEach(function (c) { if (at(c[1]) >= c[2]) started.push(c[0]); else c[1].cancel(); });
     bulbs.forEach(function (el) {
       if (started.indexOf(el) >= 0) return;
-      if (el.dataset.k !== k) { n++; k = el.dataset.k; }
-      popAt(el, n * D.bulbMs);
+      rest.push(el);
+      if (pairs.indexOf(el.dataset.k) < 0) pairs.push(el.dataset.k);
+    });
+    var every = Math.min(D.bulbMs, (D.litMs - D.popMs) / (pairs.length || 1)), run = pairs.length * every + D.popMs;
+    // (a bulb still coming on when the halos begin to go comes on without one)
+    var calm = Math.max(D.popMs, run - D.haloMs);
+    rest.forEach(function (el) {
+      var delay = (pairs.indexOf(el.dataset.k) + 1) * every, halo = delay + D.popMs <= calm;
+      popAt(el, delay, halo ? wide : "none");
+      if (halo) started.push(el);
     });
     // the room's light where the screen has it (its animation is linear), not the style of the page's last frame
-    var run = n * D.bulbMs + D.popMs, op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
+    var op = D.dark0 + (D.darkCap - D.dark0) * Math.min(1, at(room) / T);
     room.cancel();
     dark.style.opacity = "0";
     dark.animate([{ opacity: op }, { opacity: 0 }], { duration: run, easing: "ease-in-out" });
-    bulbs.forEach(function (el) {
-      el.animate([{ opacity: 1, transform: "scale(" + D.halo + ")" }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: run, fill: "forwards", easing: "ease-in-out" });
+    started.forEach(function (el) {
+      el.animate([{ opacity: 1, transform: wide }, { opacity: 1, transform: "none" }], { duration: D.haloMs, delay: calm, fill: "forwards", easing: "ease-in-out" });
     });
-    endMs = run + D.haloMs;
+    endMs = Math.max(run, calm + D.haloMs);
   }
 
   window.lbBoot = {

@@ -11,7 +11,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from tests.unit.test_migrations import _migrate
 
-BEFORE, REVISION = "ze1streakgifts", "zf1adminjournal"
+BEFORE, REVISION = "ze2dayvisits", "zf1adminjournal"
 
 
 async def test_the_table_comes_and_goes_and_nothing_else_is_touched(tmp_path: Path) -> None:

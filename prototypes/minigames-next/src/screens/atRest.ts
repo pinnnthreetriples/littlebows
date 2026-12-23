@@ -6,6 +6,7 @@ import { sapperOpen } from "../services/game";
 import { lampBakes, violetGlassSteps } from "../ui/pixi/lampButton";
 import { warmLetters } from "../ui/pixi/kit";
 import { PlateLine, type NoticeKind } from "../ui/pixi/plateLine";
+import { forgetWays } from "../ui/pixi/smooth";
 import { fetchSheets, prizesAtRest } from "./sheets";
 
 export function homeRests(): void {
@@ -22,7 +23,7 @@ export function homeRests(): void {
   // «Сапёр» shows «КАК ИГРАТЬ» at every entry: its letters and baked pictures are made while the home rests, a step a frame
   const rules = sapperOpen() ? import("./sheets/sapperRules").then((m) => aheadAtRest(m.rulesLetters), () => undefined) : undefined;
   // the plates of the short messages, the last: before the rules they kept a quick player's «КАК ИГРАТЬ» from being made in time (CI 2026-12-22)
-  void Promise.all([sheets, rules]).then(() => aheadAtRest((q) => void q.push(...plateSteps())));
+  void Promise.all([sheets, rules]).then(() => aheadAtRest((q) => void q.push(...plateSteps(), forgetWays)));
 }
 
 const PLATES: readonly NoticeKind[] = ["stars", "tries", "done", "wait", "net", "alert", "soon"];

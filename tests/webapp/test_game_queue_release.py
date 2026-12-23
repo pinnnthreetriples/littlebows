@@ -1,3 +1,4 @@
+import pytest
 from aiogram.methods import CopyMessage, EditMessageMedia
 from sqlalchemy import select
 
@@ -8,6 +9,8 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import api
 from shop_bot.webapp.server import _finish_deliveries
 from tests.webapp.conftest import auth, open_game
+
+pytestmark = pytest.mark.usefixtures("new_game_on")
 
 
 async def test_server_cleanup_preserves_unrevealed_prize_until_durable_deadline(

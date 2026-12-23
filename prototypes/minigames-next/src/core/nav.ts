@@ -236,14 +236,15 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   } else {
     if (from && from !== to) await through(from, to);
     else {
-      // the first scene (nothing under it but the page): it comes up out of the page's own colour
-      const tl = gsap.timeline();
+      // the first scene stands whole at once: the loading screen is still over it (main.ts bootDone), and a fade and a settle
+      // under it were only 0.3 s more of loading. Its first drawing (the longest frame of the start) is over before the screen goes
       if (to.root) {
-        settle(to.root, tl, 0);
-        tl.to(to.root, { alpha: 1, duration: time.sceneIn, ease: ease.out }, 0);
+        to.root.renderable = true;
+        to.root.alpha = 1;
       }
-      if (to.dom) tl.to(to.dom, { opacity: 1, duration: time.sceneIn, ease: ease.out }, 0);
-      await tl;
+      if (to.dom) to.dom.style.opacity = "1";
+      await nextFrame();
+      await nextFrame();
     }
     if (to.root) {
       to.root.renderable = true;

@@ -9,14 +9,16 @@ from sqlalchemy.exc import IntegrityError
 
 from shop_bot import sentry
 from shop_bot.db.models.shop import User
+from shop_bot.repos.day_visits import GAME
 from shop_bot.repos.uow import Uow
-from shop_bot.services import admin_journal, admins
+from shop_bot.services import admin_journal, admins, day_visits
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.antifraud import signal_hash
 from shop_bot.services.i18n import BASE, guess, mark, t, using
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp import web_session
 from shop_bot.webapp.auth import InitDataError, WebUser, validate_init_data
+from shop_bot.webapp.events import PATH as EVENTS_PATH
 from shop_bot.webapp.keys import CONFIG, IS_ADMIN, MAKER, ON_SITE, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
@@ -156,7 +158,10 @@ async def api_guard(request: web.Request, handler) -> web.StreamResponse:
                 return web.json_response(
                     {"error": "telegram_only", "message": t(PLAY_IN_TELEGRAM)}, status=403
                 )
-            return await _answer(request, handler, uow, token)
+            response = await _answer(request, handler, uow, token)
+    if request.path != EVENTS_PATH:  # the page sends those by itself, also as it is being closed
+        day_visits.came(app[MAKER], app[CONFIG].tz, web_user.id, GAME)
+    return response
 
 
 async def _answer(request: web.Request, handler, uow: Uow, secret: str) -> web.StreamResponse:
