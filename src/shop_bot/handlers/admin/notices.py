@@ -13,6 +13,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb, EditCb
+from shop_bot.services import main_only
 from shop_bot.services.entities import dump_entities
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import LANGS, current
@@ -235,6 +236,9 @@ async def notices_section(ctx: Ctx, data: AdmCb) -> Rendered:
         screen.toast = toast
         return screen
     notice = await rules.create(ctx.uow) if data.action == "new" else await _get(ctx, data.item_id)
+    # An example gives the admin a real code too; switching the notification off stays open to all.
+    if data.action in {*SWITCHES, "test"} and not (data.action == "toggle" and notice.enabled):
+        main_only.require_discount(ctx.config, ctx.user_id, notice.promo_value)
     if data.action in PANELS:
         return await PANELS[data.action](ctx, notice, data)
     if data.action == "test":
@@ -251,6 +255,8 @@ async def on_notice_field(message: Message, ctx: Ctx, payload: dict[str, Any]) -
     notice = await _get(ctx, int(payload["item_id"]))
     field = FIELDS[str(payload["field"])]
     value = field.parse(message.text or "", notice)
+    if field.attr == "promo_value":
+        main_only.require_discount(ctx.config, ctx.user_id, max(value, notice.promo_value))
     if field.attr in rules.LINES:
         set_line(notice, field.attr, str(value), dump_entities(message.entities))
         ctx.translate("line", notice.id, field.attr)

@@ -15,6 +15,7 @@ from shop_bot.db.models.scenarios import NewbieChest
 from shop_bot.db.models.shop import Order
 from shop_bot.db.models.videos import VideoIssue, VideoLink
 from shop_bot.repos.uow import Uow
+from shop_bot.repos.video_sequence import NEVER
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.award import SOURCE
 from shop_bot.services.i18n import mark, t
@@ -25,7 +26,6 @@ REST, SKIP = "rest", "skip"
 ACTIONS = (REST, SKIP)
 HELD, TAKEN, GONE = "held", "taken", "gone"
 REST_TIMEOUT = timedelta(minutes=10)
-NEVER = datetime(9999, 1, 1)  # the queue rows of a held offer wait for the answer, not a time
 GONE_NOW = mark("Предложение больше не действует.")
 NO_STARS = mark("Не хватает звёзд. Пополните счёт.")
 
