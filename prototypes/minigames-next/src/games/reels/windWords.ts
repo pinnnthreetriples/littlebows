@@ -1,16 +1,18 @@
-// The words of «Завод»: bare letters with no plate under them, edged in dark honey, thrown at the glass one after another; each tap makes the one that stands hop.
-import { Container } from "pixi.js";
+// The words of «Завод»: gold titles in enamel (tools/make-words.py), thrown at the glass one after another; each tap makes the one that stands hop.
+import type { Container, Sprite } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
 import { bell, clamp01, inCubic, lerp, outBack, ring, TAU } from "../../fx/curves";
-import { word } from "./parts";
+import { spr } from "./parts";
 
 const W = windLook.words, P = W.peak, R = W.lasts;
-export type Say = "hint" | "more" | "go" | "peak" | "lasts";
-interface One { box: Container; on: boolean; t: number; out: number }
+/** «ТАПАЙ ЗАВОДИ!», «ЕЩЁ!», «ДАВАЙ!», «ПОЛНЫЙ ЗАВОД!», «ЗАВОДА ХВАТИТ НА ВЕСЬ РЯД» */
+const SAYS = ["hint", "more", "go", "peak", "lasts"] as const;
+export type Say = (typeof SAYS)[number];
+interface One { box: Sprite; on: boolean; t: number; out: number }
 
 export class WindWords {
-  private readonly all = new Map<Say, One>();
-  private readonly list: [Say, One][] = [];
+  private readonly list = SAYS.map((k): [Say, One] => [k, { box: spr(`rl_ww_${k}`), on: false, t: 0, out: -1 }]);
+  private readonly all = new Map<Say, One>(this.list);
   private hopT = 1;
   /** how much bigger it grows in a hop */
   private high = 0;
@@ -18,22 +20,11 @@ export class WindWords {
   private x = 0;
   private y = 0;
   private fit = 1;
-  constructor(private readonly parent: Container) {}
-  /** `text` on a line, or on two if it is of two words or has a dash (which does not end a line) */
-  make(k: Say, text: string): void {
-    const box = new Container({ label: `wind:${k}` }), L = k === "peak" ? P : k === "lasts" ? R : W, cut = text.lastIndexOf(" ", k === "lasts" ? text.length * 0.6 : text.length); // not-look: a long one is broken near its middle
-    const lines = cut < 0 ? [text] : [text.slice(0, cut).replace(/\s*—$/, ""), text.slice(cut + 1)], high = L.line;
-    lines.forEach((line, i) => {
-      const w = word(line, "big", 0, L.k, W.ink);
-      w.scale.set(Math.min(L.k, L.w / w.wide));
-      w.y = (i - (lines.length - 1) / 2) * high;
-      box.addChild(w);
-    });
-    box.visible = false;
-    this.parent.addChild(box);
-    const one = { box, on: false, t: 0, out: -1 };
-    this.all.set(k, one);
-    this.list.push([k, one]);
+  constructor(parent: Container) {
+    for (const [, { box }] of this.list) {
+      box.visible = false;
+      parent.addChild(box);
+    }
   }
   place(x: number, y: number, fit: number): void {
     this.x = x;

@@ -20,10 +20,10 @@ export const home = {
   },
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
-    stage: { back: 0x02061a, footColor: 0x2a1284 },
+    stage: { back: 0x02061a, footColor: 0x1a0c14 },
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { /** the arch's lamps are painted out there */ archR: 0, color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
     console: {
-      flash: { tint: 0x8c1c40 }, lamps: { rim: "#2b1580", off: "#1b0f5c" }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
+      flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
     },
     win: { dusk: 0x060a30 },
     tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
@@ -96,7 +96,6 @@ export const home = {
   },
   wind: {
     veil: { color: 0x090a46 }, pool: { color: 0x070838 }, gale: { tints: [0x9db6ff, 0xc2aaff, 0xfff3d2] }, rays: { tint: 0x6c62ff, back: 0xd8d0ff },
-    words: { ink: { stroke: "violet14", under: "ink5" } },
   },
   /** the fires: indigo and violet, blue at the tips, a warm white heart; the lamps on the frame stay warm */
   windFire: [

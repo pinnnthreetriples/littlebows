@@ -174,7 +174,7 @@ export class Stage {
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
-    return [...this.wind.steps(), ...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
+    return [...this.sale.steps(), ...this.big.steps(), ...this.gears.steps()];
   }
   /** where the reels stand from edge to edge and nothing behind them is seen: from the arch's foot to the console, units */
   get solid(): { from: number; to: number } {

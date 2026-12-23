@@ -3,6 +3,7 @@
 // (`console.k` of a stage unit each), times in seconds, turns in radians.
 import type { ArtName } from "../art";
 import { ease } from "../tokens";
+import { deskSize } from "./reelsDesk";
 import { fieldSize } from "./reelsField";
 import { symbolSize } from "./reelsParts";
 import { topSize } from "./reelsTop";
@@ -17,11 +18,9 @@ export type Sym = (typeof SYMBOLS)[number];
 /** of the pieces whose size the scene counts with */
 const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
-  ...counted, ...symbolSize, ...fieldSize, ...topSize,
+  ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize,
   rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_axle: [120, 40], rl_lamp: [144, 144], rl_back: [76, 76], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
-  rl_base: [2000, 797], rl_gem: [450, 450], rl_ring: [580, 580], rl_arrow: [240, 255], rl_plate: [302, 146], rl_star: [116, 116], rl_ticket: [124, 112], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
-  rl_btn_minus: [186, 186], rl_btn_plus: [186, 186], rl_btn_fast: [344, 191], rl_btn_auto: [287, 191],
-  rl_i_minus: [106, 34], rl_i_plus: [103, 102], rl_i_fast: [89, 125], rl_i_auto: [149, 147], rl_dl: [1000, 130],
+  rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
   rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200],
@@ -98,12 +97,12 @@ export const reelsLook = /* @__PURE__ */ skinned({
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.3, slip: 0.35, again: 0.6, /** so long after the reels stand at the most */ over: 0.8, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
-    cover: { archR: 13, deskR: 21, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
+    cover: { archR: 13, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
     emerald: { k: 5, tint: 0x9e6d2b }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
     ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
-    tap: { y: 3, s: 0.1, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
+    tap: { y: 3, s: 0.1, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, /** a press throws the ring so many teeth on */ throws: 2, spring: { stiff: 520, damp: 17 },
     hit: { back: 5, backS: 0.34, /** the clockwork is in the stone: cells a second more */ leap: 12, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
     blink: 0.08,
   },
@@ -143,59 +142,59 @@ export const reelsLook = /* @__PURE__ */ skinned({
   sink: { s: 0.4, wait: 0.62, more: 120 },
   console: {
     k: 0.585, h: 857, baseY: 60, over: 72,
-    bulbs: [[244, 203], [323, 197], [408, 187], [494, 169], [574, 143], [651, 101], [732, 64], [822, 44]], bulbK: 1.066, bulb: 1.5,
+    /** the middles of its lamps on the drawing, the left half (tools/make-desk.py `seated`) */
+    bulbs: [[259.9, 215.1], [344, 209.4], [435, 198.9], [527.1, 180.4], [612.6, 153.4], [694.2, 108.3], [779.9, 67.7], [876.1, 47.5]], bulb: 1.5,
     /** A number and its icon stand as one group in the middle of what is free between its two neighbours, `left` to `right`: its digits at their
      *  biggest, its window. `pad`: the least air at the group's sides, `gap`: between the icon and the digits; from `bare` digits on the star gives them its place */
     drums: {
-      stars: { icon: "star", left: 68, right: 484, y: 443, n: 7, digit: 0.74, from: 342, to: 540 },
-      bet: { icon: "bet", left: 230, right: 486, y: 696, n: 3, digit: 0.74, from: 594, to: 794 },
-      tickets: { icon: "ticket", left: 1350, right: 1770, y: 443, n: 4, digit: 0.74, from: 342, to: 540 },
+      stars: { icon: "star", left: 70, right: 476, y: 441, n: 7, digit: 0.98, from: 346, to: 532 },
+      bet: { icon: "bet", left: 218, right: 484, y: 695, n: 3, digit: 0.98, from: 606, to: 786 },
+      tickets: { icon: "ticket", left: 1376, right: 1772, y: 441, n: 4, digit: 0.98, from: 346, to: 532 },
     },
-    group: { pad: 18, gap: 20, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 26, from: 5,
+    group: { pad: 8, gap: 16, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 24, from: 5,
       /** a long balance leaves the star no room beside it: there it is a seal on the well's frame */ seal: { x: 84, y: 352, k: 0.66, r: 46, rim: 5 }, /** the light of a star that comes there */ sealGlow: 0.6 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
-    gap: 8, follow: 0.07,
-    roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
-    icons: { star: [442, 0.76], bet: [696, 0.6], ticket: [442, 0.86] },
-    gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3, /** how dark it is under the finger */ held: 0.4 },
-    arrow: { x: 1000, y: 462, k: 1.34, ax: 0.4917, ay: 0.5098, s: 0.9, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 1.7, home: 7, homeLeast: 0.4 },
+    gap: 9, follow: 0.035,
+    rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
+    icons: { star: [440, 0.76], bet: [695, 1], ticket: [440, 1] },
+    /** `fall`: how far the stone sinks into its bed for the whole of its size */
+    gem: { x: 1000, y: 474, r: 300, hitY: 462, down: 0.9, downS: 0.05, upS: 0.34, /** how dark it is under the finger */ held: 0.3, fall: 90 },
+    arrow: { x: 1000, y: 474, k: 1.06, ax: 0.5, ay: 0.5, s: 0.8, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 3.4, home: 7, homeLeast: 0.4, /** its gold while a press does nothing new */ spent: 0xb0968a },
     /** the bed of the stone: seen as it goes down */
-    bed: { r: 236, rim: 14 },
-    /** the painted sockets of bigger buttons, beside the tickets' «+» and the «−»: over them the well's own ground from so far left of them; the pieces: x, y, width, height on the console's picture */
-    mend: [
-      { from: 140, at: [[1854, 289, 58, 29], [1904, 314, 32, 28], [1924, 338, 19, 84], [1908, 418, 28, 22], [1856, 436, 60, 33]] },
-      { from: -130, at: [[88, 540, 56, 32], [70, 568, 30, 26], [57, 590, 20, 88], [64, 676, 32, 27], [87, 700, 57, 24]] },
-    ] as readonly { readonly from: number; readonly at: readonly (readonly [number, number, number, number])[] }[],
-    /** What a press does, seen on the emerald: it starts the reels; they run; a win stands; a row or the automatic ones run and a press ends them; what
-     *  comes is not known for long (`quick`: the arrow turns so much faster); this spin is the last; no tickets. `dull`: how dark the stone is, `arrow`: how bright its arrow, `count`: the spins still to come stand in the arrow, `stop`: the sign does, how bright; `want`: a ticket with a plus does */
+    bed: { r: 236, rim: 0, color: "#0a0420", line: "#8a5a1c" },
+    /** What a press does, seen on the ruby: it starts the reels; they run; a win stands; a row or the automatic ones run and a press ends them; what
+     *  comes is not known for long (`quick`: the arrow turns so much faster); this spin is the last; no tickets. `dull`: how dark the stone is; `arrow`: whether its arrow is seen,
+     *  `spent`: how far the signs have gone to their duller gold; `frame`: the square of «stop», in it the spins still to come (`count`) or the full square (`full`);
+     *  `want`: a ticket with a plus; `heat`: the fire in its heart; `glint`: how strongly its facets flash as the light goes round, `pace`: how quickly, facets a second */
     modes: {
-      rest: { dull: 0, arrow: 1, turn: false, count: false }, run: { dull: 0.3, arrow: 0.6, turn: true, count: false }, show: { dull: 0.3, arrow: 0.6, turn: false, count: false },
-      row: { dull: 0, arrow: 1, turn: true, count: true }, auto: { dull: 0, arrow: 1, turn: true, count: false, stop: 1 },
-      wait: { dull: 0.75, arrow: 1, turn: true, count: false, quick: 2.4 },
-      last: { dull: 0.55, arrow: 0, turn: false, count: false, stop: 0.6 }, none: { dull: 0.45, arrow: 0, turn: false, count: false, want: true },
+      rest: { dull: 0, arrow: 1, spent: 0, turn: false, quick: 1, count: false, frame: 0, full: 0, want: 0, heat: 0.4, glint: 0.55, pace: 1.3 },
+      run: { dull: 0.56, arrow: 1, spent: 1, turn: true, quick: 1, count: false, frame: 0, full: 0, want: 0, heat: 0.05, glint: 0.4, pace: 9 },
+      show: { dull: 0.3, arrow: 1, spent: 0.6, turn: false, quick: 1, count: false, frame: 0, full: 0, want: 0, heat: 0.2, glint: 0.45, pace: 2 },
+      row: { dull: 0.12, arrow: 0, spent: 0, turn: true, quick: 1, count: true, frame: 1, full: 0, want: 0, heat: 0.22, glint: 0.4, pace: 4 },
+      auto: { dull: 0.12, arrow: 0, spent: 0, turn: true, quick: 1, count: false, frame: 1, full: 1, want: 0, heat: 0.22, glint: 0.4, pace: 4 },
+      wait: { dull: 0.7, arrow: 1, spent: 0, turn: true, quick: 2.4, count: false, frame: 0, full: 0, want: 0, heat: 0, glint: 0.6, pace: 14 },
+      last: { dull: 0.6, arrow: 0, spent: 1, turn: false, quick: 1, count: false, frame: 1, full: 1, want: 0, heat: 0, glint: 0.2, pace: 2 },
+      none: { dull: 0.72, arrow: 0, spent: 0, turn: false, quick: 1, count: false, frame: 0, full: 0, want: 1, heat: 0, glint: 0.1, pace: 0.8 },
     }, modeRate: 16,
     /** that number: how much room it has, its digits at their biggest */
-    count: { most: 4, room: 150, digit: 1.15 },
-    /** in its place while the automatic spins run: a small «stop» */
-    stop: { side: 76, r: 18, rim: 6 },
+    count: { most: 4, room: 118, digit: 1.12 },
     /** no tickets: one with a small plus, the way to them; a press shakes the stone and opens it once the finger has been still so long; `after`: it comes when no more than this is left of the arrow */
-    want: { k: 1.5, after: 0.12, x: -8, y: -8, turn: -0.12, plus: { k: 0.62, x: 82, y: 58 }, s: 0.5 },
+    want: { k: 1.42, after: 0.12, x: -10, y: -8, turn: 0, plus: { k: 0.62, x: 84, y: 66 }, s: 0.5 },
     /** a press that is refused: how far the stone shakes, how often */
     nay: { x: 26, stone: 0.4, s: 0.4, waves: 3 },
     teeth: 30,
-    flash: { x: 1000, y: 440, k: 4.6, tint: 0x9e6d2b, press: 0.75, pressS: 0.5 },
-    plate: { x: 1000, y: 749 },
-    lamps: { n: 10, row: 5, dx: 46, dy: 44, one: 1.5, size: 34, glow: 0.62, /** how bright while the row runs */ going: 0.6, offS: 0.3, popS: 0.35, rim: "#8a4a12", off: "#7a4a18", on: ["#fff6d0", "#ffd45c", "#f0a01e"] },
-    /** picture, sign, the sign's shift, the lamp that says it is on, place, the touch zone (x, y to x, y) */
+    flash: { x: 1000, y: 474, k: 5.2, tint: 0x9e6d2b, press: 0.55, pressS: 0.4 },
+    /** the scroll with a small ruby that holds the two sides together under the ring */ plate: { x: 1000, y: 801 },
+    /** picture, sign, the sign's shift, the lamp in its lower rim that says it is on, place, the touch zone (x, y to x, y) */
     buttons: {
-      minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, k: 0.86, x: 143, y: 695, zone: [0, 574, 300, 857] },
-      plusB: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 572, y: 695, zone: [442, 574, 752, 857] },
-      plusS: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 564, y: 441, zone: [12, 318, 672, 566] },
-      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, k: 0.86, x: 1850, y: 441, zone: [1328, 318, 1988, 566] },
-      fast: { art: "rl_btn_fast", sign: "rl_i_fast", dx: 24, lamp: [128, -50], x: 1454, y: 694.5, zone: [1255, 574, 1640, 857] },
-      auto: { art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, lamp: [102, -50], x: 1792.5, y: 694.5, zone: [1640, 574, 2000, 857] },
+      minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, x: 142, y: 695, zone: [0, 574, 300, 857] },
+      plusB: { art: "rl_btn_minus", sign: "rl_i_plus", dx: 0, x: 556, y: 695, zone: [442, 574, 752, 857] },
+      plusS: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 556, y: 441, zone: [12, 318, 672, 566] },
+      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 1848, y: 441, zone: [1328, 318, 1988, 566] },
+      fast: { art: "rl_btn_fast", sign: "rl_i_fast", dx: 22, lamp: [0, 72], x: 1460, y: 695, zone: [1255, 574, 1640, 857] },
+      auto: { art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, lamp: [0, 72], x: 1794, y: 695, zone: [1640, 574, 2000, 857] },
     },
-    button: { down: 0.92, downS: 0.06, upS: 0.32, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, breath: 0.8, /** its lamp */ mark: 1.2, offS: 0.25, call: 0.9, callS: 1.4, autoTurnS: 3, /** the sign of a dull one; the plus that invites */ off: 0.4, invite: 0.6, inviteS: 1.1 },
+    button: { down: 0.95, /** and so far into its socket */ fall: 7, downS: 0.05, upS: 0.3, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, /** the sign of a dull one; the plus that invites */ off: 0.4, invite: 0.6, inviteS: 1.1 },
     hop: { k: 1.35, s: 0.5, ease: ease.spring },
     /** the console behind a stage or a video */
     asleep: 0x8c8088, asleepS: 0.5, /** under a big win it only stands back */ doze: 0.65,

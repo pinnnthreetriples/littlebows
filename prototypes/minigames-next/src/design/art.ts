@@ -14,6 +14,8 @@ const big = (src: string, bundle: Bundle, max: number): ArtDef => ({ src, bundle
 const DRUMS = { sheet: "drums" };
 /** the parts of the symbols that move by themselves, their smeared pictures, the cards of the great fan: not beside the symbols, which stay on one page with the arch */
 const ACTS = { sheet: "acts" };
+/** the console, a page of its own: with the symbols beside it the two would not fit one */
+const DESK = { sheet: "desk" };
 /** the discount's stage: a sheet of its own, so that the reels stay on one page */
 const STAGED = { sheet: "sale" };
 /** its velvet, as big as the stage: alone, or it takes a second page as big as the whole of the discount */
@@ -311,11 +313,15 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // the columns between the drums (tools/home_theatre.py): three links of the shaft, the ruby at a row's joint, the capital, the base
   rl_col: a("rl_col.png", "reels", 42), rl_col_joint: a("rl_col_joint.png", "reels", 23), rl_col_cap: a("rl_col_cap.png", "reels", 29), rl_col_base: a("rl_col_base.png", "reels", 26),
   rl_dw: a("rl_dw.png", "reels", 518),
-  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 433),
-  rl_gem: a("rl_gem.png", "reels", 97), rl_ring: a("rl_ring.png", "reels", 126), rl_arrow: a("rl_arrow.png", "reels", 68), rl_plate: a("rl_plate.png", "reels", 65),
-  rl_star: a("rl_star.png", "reels", 72), rl_ticket: a("rl_ticket.png", "reels", 27), rl_btn_minus: a("rl_btn_minus.png", "reels", 40), rl_btn_plus: a("rl_btn_plus.png", "reels", 40),
-  rl_btn_fast: a("rl_btn_fast.png", "reels", 74), rl_btn_auto: a("rl_btn_auto.png", "reels", 62), rl_i_minus: a("rl_i_minus.png", "reels", 23), rl_i_plus: a("rl_i_plus.png", "reels", 22),
-  rl_i_fast: a("rl_i_fast.png", "reels", 27), rl_i_auto: a("rl_i_auto.png", "reels", 32), rl_dl: a("rl_dl.png", "reels", 216),
+  rl_shade: a("rl_shade.png", "reels", 47), rl_glow: a("rl_glow.png", "reels", 64), rl_base: a("rl_base.png", "reels", 585, DESK),
+  // the console (tools/make-desk.py, make-ruby.py): the ruby, its fire, what flashes on it as the light goes round; the ring, the bezel, the signs in the stone
+  rl_gem: a("rl_gem.png", "reels", 135, DESK), rl_gem_hot: a("rl_gem_hot.png", "reels", 70, DESK), rl_gem_a: a("rl_gem_a.png", "reels", 100, DESK), rl_gem_b: a("rl_gem_b.png", "reels", 100, DESK), rl_gem_c: a("rl_gem_c.png", "reels", 100, DESK),
+  rl_ring: a("rl_ring.png", "reels", 184, DESK), rl_bezel: a("rl_bezel.png", "reels", 184, DESK), rl_arrow: a("rl_arrow.png", "reels", 90, DESK), rl_stop: a("rl_stop.png", "reels", 74, DESK), rl_stop_in: a("rl_stop_in.png", "reels", 38, DESK), rl_pip: a("rl_pip.png", "reels", 12, DESK), rl_lamp_off: a("rl_lamp_off.png", "reels", 12, DESK), rl_plate: a("rl_plate.png", "reels", 104, DESK),
+  rl_star: a("rl_star.png", "reels", 72), rl_ticket: a("rl_ticket.png", "reels", 55, DESK), rl_btn_minus: a("rl_btn_minus.png", "reels", 46, DESK), rl_btn_plus: a("rl_btn_plus.png", "reels", 46, DESK),
+  rl_btn_fast: a("rl_btn_fast.png", "reels", 112, DESK), rl_btn_auto: a("rl_btn_auto.png", "reels", 86, DESK), rl_i_minus: a("rl_i_minus.png", "reels", 25, DESK), rl_i_plus: a("rl_i_plus.png", "reels", 25, DESK), rl_i_play: a("rl_i_play.png", "reels", 18, DESK), rl_i_spin: a("rl_i_spin.png", "reels", 27, DESK),
+  rl_i_fast: a("rl_i_fast.png", "reels", 40, DESK), rl_i_auto: a("rl_i_auto.png", "reels", 39, DESK), rl_dl: a("rl_dl.png", "reels", 272, DESK),
+  // the words of «Завод» (tools/make-words.py): shown for a moment and on the move, so a little under their full sharpness
+  rl_ww_hint: a("rl_ww_hint.png", "reels", 365, DESK), rl_ww_more: a("rl_ww_more.png", "reels", 256, DESK), rl_ww_go: a("rl_ww_go.png", "reels", 356, DESK), rl_ww_peak: a("rl_ww_peak.png", "reels", 424, DESK), rl_ww_lasts: a("rl_ww_lasts.png", "reels", 365, DESK),
   rl_s_hat: a("rl_s_hat.png", "reels", 151), rl_s_hat_b: a("rl_s_hat_b.png", "reels", 129, ACTS),
   rl_s_seven: a("rl_s_seven.png", "reels", 154), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 140, ACTS),
   rl_s_cards: a("rl_s_cards.png", "reels", 169), rl_s_cards_b: a("rl_s_cards_b.png", "reels", 142, ACTS),

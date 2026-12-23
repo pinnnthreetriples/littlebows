@@ -13,14 +13,15 @@ export class Digits extends Mesh {
   private pos: Float32Array;
   private uv: Float32Array;
   private readonly glyphs: number;
-  constructor(art: ArtName, private readonly most: number) {
+  /** `box`: how wide the box of a digit is in its picture, if not as ever */
+  constructor(art: ArtName, private readonly most: number, private readonly box: number = D.w) {
     const idx = new Uint32Array(most * SIDES.length);
     for (let i = 0; i < idx.length; i++) idx[i] = Math.floor(i / SIDES.length) * 4 + SIDES[i % SIDES.length];
     const geometry = new MeshGeometry({ positions: new Float32Array(most * CORNERS), uvs: new Float32Array(most * CORNERS), indices: idx });
     geometry.batchMode = "batch";
     const texture = part(art);
     super({ geometry, texture, label: "digits" });
-    this.glyphs = Math.round(texture.orig.width / D.w);
+    this.glyphs = Math.round(texture.orig.width / box);
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
     this.uv = geometry.getBuffer("aUV").data as Float32Array;
     this.eventMode = "none";
@@ -32,7 +33,7 @@ export class Digits extends Mesh {
   put(glyph: number, x: number, y: number, kx: number, ky: number, from: number, to: number): void {
     const h = D.h * ky, top = y - h / 2, a = Math.max(top, from), b = Math.min(top + h, to);
     if (b <= a || this.n >= this.most) return;
-    const w = (D.w * kx) / 2, p = this.pos, t = this.uv, o = this.n++ * CORNERS;
+    const w = (this.box * kx) / 2, p = this.pos, t = this.uv, o = this.n++ * CORNERS;
     const u0 = glyph / this.glyphs, u1 = (glyph + 1) / this.glyphs, v0 = (a - top) / h, v1 = (b - top) / h;
     p[o] = x - w; p[o + 1] = a; p[o + 2] = x + w; p[o + 3] = a;
     p[o + 4] = x + w; p[o + 4 + 1] = b; p[o + 4 + 2] = x - w; p[o + 4 + 3] = b;

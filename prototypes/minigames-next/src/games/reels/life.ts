@@ -188,6 +188,8 @@ export class Life {
     const u = (this.pulse / G.s) % 1, one = Math.exp(-(((u - G.beat[0]) / G.soft) ** 2) * 4), two = G.second * Math.exp(-(((u - G.beat[1]) / G.soft) ** 2) * 4), k = Math.max(one, two) * this.eager;
     this.breath.alpha = calls ? lerp(G.low, G.high, k) : 0;
     this.stone.scale.set(ONE.x + G.swell * k);
+    // the fire in its heart beats with it
+    this.host.desk.ruby.beat = calls ? k : 0;
     const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), v = r - (turn * G.s) / Q.s;
     if (!calm) this.rang = -1; // not-look: the first one comes a beat sooner
     if (turn !== this.turn) {
