@@ -4,17 +4,17 @@ import { ApiError, call, DEMO, dev, photo, requestId, type HistoryItem, type Gif
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
 import { askLast, checkHeld, dropHeld } from "./game/deck";
-import { DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
-import { demoRoom, giftHere, giftSlow, pretendRoom, topupHere, triesHere, withdrawHere } from "./game/madeUp";
+import { DEMO_GIFTS, DEMO_HOURS, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
+import { demoRoom, giftHere, giftSlow, pretendRoom, withdrawHere } from "./game/madeUp";
 import { DAY, fromState, giftsNow, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
-import { clock, getOffer, setOffer,  } from "./game/offer";
+import { clock, setOffer,  } from "./game/offer";
 import { isAsking, setLast, setPast,  } from "./game/plays";
-import { asNewcomer, dropPicks, inPractice, practiceLoad, practiceNow, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
+import { asNewcomer, dropPicks, inPractice, practiceLoad, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
 import { paid, requestsOpen, wrote } from "./game/requests";
 import { isOwner, refresh, remember, serverState, setState, telegramOnly } from "./game/state";
 import { dropStreak, streakGift,  } from "./game/streak";
 import { emit, NOTHING, setHidden, setOut, setWallet, wallet } from "./game/wallet";
-import { buildWheels, getSectors,  } from "./game/wheel";
+import { buildWheels,  } from "./game/wheel";
 
 export { chestsOf, chooseChests, chooseSale, saleOf } from "./game/chests";
 export { checkHeld, choose, keepHeld, takeHeld } from "./game/deck";
@@ -26,31 +26,13 @@ export { applyWin, askPlay, nextSpin, roomSpin, spin, spinForStars } from "./gam
 export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays";
 export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, pretending, spinsForNothing, type Pretend } from "./game/practice";
 export { payBegun } from "./game/requests";
+export { buyTries, methods, packs, topup, topupMax, topupMin, topupPacks, videoUnit } from "./game/shop";
 export { gameOf, isNewcomer, isOwner, playerName, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
 export { streakCoupon, streakGift, streakLanded, takeStreakGift, type StreakGift } from "./game/streak";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 
 let lastWake = 0;
-
-export const packs = () => serverState()?.tries.packs ?? DEMO_PACKS;
-export const topupPacks = () => serverState()?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
-/** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
-export const topupMin = () => serverState()?.topup.min ?? 10;
-export const topupMax = () => serverState()?.topup.max ?? 10_000;
-export const methods = () => serverState()?.tries.methods ?? ["stars"];
-
-/** The shop's price of one video in stars for the discount window: the offer's, else in the owner's practice the shop's own
- * (a practice win reaches no server and brings no offer: the window had no price row and no struck-out price, owner
- * 2026-12-21), else the price the wheel's own video prizes carry (an offer without counts: the bot's name was not known
- * to the server); 0: no star price anywhere. */
-export function videoUnit(): number {
-  const u = getOffer()?.unit;
-  if (u) return u;
-  if (inPractice() && practiceNow().video_stars > 0) return practiceNow().video_stars;
-  for (const s of getSectors()) if (s.prize.kind === "video" && s.prize.n > 0 && s.prize.priceStars) return s.prize.priceStars / s.prize.n;
-  return 0;
-}
 
 export async function load(): Promise<void> {
   if (DEMO) {
@@ -229,15 +211,6 @@ export async function onReturn(busy: () => boolean): Promise<boolean> {
   lastWake = Date.now();
   await refresh().catch(() => undefined);
   return checkHeld();
-}
-
-export async function buyTries(count: number, method: string): Promise<{ url?: string }> {
-  if (DEMO || inPractice()) return triesHere(count);
-  return call<{ url: string }>("/api/tries/buy", { count, method });
-}
-export async function topup(stars: number, method: string): Promise<{ url?: string }> {
-  if (DEMO || inPractice()) return topupHere(stars);
-  return call<{ url: string }>("/api/wallet/topup", { stars, method });
 }
 
 /** Takes the gift: the videos go to the chat, the archive's link comes back. The server gives it once, a repeat answers the
