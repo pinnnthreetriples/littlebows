@@ -2,7 +2,8 @@
 // result is known before the reels start; everything here only shows it.
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
-import { ONE, reelsLook } from "../../design/parts/reels";
+import { reelsLook } from "../../design/parts/reels";
+import { spinLook } from "../../design/parts/reelsSpin";
 import { clamp01, flash, lerp, mixTint, outQuad, smooth } from "../../fx/curves";
 import type { ReelsLine, ReelsPlay } from "../../services/reels";
 import type { Acts } from "./acts";
@@ -60,7 +61,9 @@ export class Machine {
   private promised = false;
   private readonly won = new Set<Cell>();
   private dark = 0;
-  private readonly tense = { on: false, t: 0, tick: 0, k: 0 };
+  private readonly tense = { on: false, tick: 0 };
+  /** what this spin gives, as soon as it is known */
+  private shown: ReelsPlay | null = null;
   private readonly shines: Shine[] = Array.from({ length: W.most }, () => ({ t: 0, on: false, cell: null, dances: false }));
   private pace: number = B.calm;
   private clock = 0;
@@ -70,7 +73,7 @@ export class Machine {
   constructor(private readonly h: MachineHost) {
     this.acts = h.acts;
     this.stage = new Stage(h.acts, h.start, {
-      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => i === R.cols.length - 1 && this.relax(), tense: () => this.strain(), hurry: () => this.nudge(),
+      press: () => this.press(), button: (b) => this.button(b), rowGoes: () => this.rowGoes(), landed: (f) => this.landed(f), buy: h.buy, balance: () => h.wallet().stars, hit: (i) => this.struck(i), tense: () => this.strain(), hurry: () => this.nudge(),
       touch: () => {
         const { wind } = this.stage, G = R.console;
         if (wind.on && !this.rowGoes()) wind.tap(MID, this.stage.deskY + G.gem.hitY * G.k);
@@ -201,7 +204,7 @@ export class Machine {
     if (this.busy) return;
     if (this.tries < 1) return this.broke();
     this.busy = true;
-    const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? R.reel.gap.quick : R.reel.gap.normal;
+    const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
     // the reels start under the finger; what they will stand on comes while they run
     const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), kept = this.promised;
     this.pace = B.spin;
@@ -211,6 +214,8 @@ export class Machine {
     else if (counter.value > 0) void counter.to(0, F.clearS, even);
     haptic("spinStart");
     desk.go();
+    this.stage.spin.launch(quick, gap);
+    this.shown = null;
     const over = wind.start(quick, next);
     reels.forEach((r, i) => r.start(i * gap));
     let show: ReelsPlay | null = null, wrong: unknown = null;
@@ -221,6 +226,7 @@ export class Machine {
     }
     if (this.dead) return;
     reels.forEach((r, i) => r.aim(show ? show.grid.map((g) => g[i]) : was[i]));
+    this.shown = show;
     if (show) {
       this.visit.spin(show, !next, quick, next || this.auto);
       this.waits = show.lines.filter((l) => l.n >= R.cols.length - 1);
@@ -249,55 +255,75 @@ export class Machine {
 
   // ---- three alike, and the fourth reel still runs ----
   private waits: readonly ReelsLine[] = [];
+  /** how long the wait lasts */
+  private strained = 0;
   private strainS(show: ReelsPlay, quick: boolean): number {
     const T = R.wind.tense;
     if (!this.waits.length) return 0;
-    return quick ? T.quick : this.waits.some((l) => show.grid[l.path[0]][0] === "seven") ? T.seven : T.s;
+    return this.strained = quick ? T.quick : this.waits.some((l) => show.grid[l.path[0]][0] === "seven") ? T.seven : T.s;
   }
-  /** what stands on a line glows and beats, the rest steps back, a light falls on the last reel */
+  /** The reel `i` has struck: what may still make a line lights up and leaps, the last one ends the wait. */
+  private struck(i: number): void {
+    const { reels, spin } = this.stage, show = this.shown, last = R.cols.length - 1;
+    if (i === last) return this.relax();
+    if (!show || !i || this.quick) return;
+    const up = (c: number, r: number, more: number, wait: number): void => spin.hope(reels[c].row(r), reels[c].rest(r), more, false, wait);
+    if (i === 1) {
+      // two alike side by side: the lines that are coming, else any pair
+      for (const l of this.waits) {
+        up(0, l.path[0], 0, 0);
+        up(1, l.path[1], 0, spinLook.hope.leap.lag);
+      }
+      if (this.waits.length) return;
+      const near = (r: number, q: number): boolean => show.grid[r][0] === show.grid[q][1] && Math.abs(r - q) < 2;
+      let r = 0, q = 0;
+      while (r < R.cols.length && !near(r, q)) if (++q === R.cols.length) (q = 0), r++;
+      if (r === R.cols.length) return;
+      up(0, r, 0, 0);
+      up(1, q, 0, spinLook.hope.leap.lag);
+    }
+  }
+  /** what stands on a line burns and beats, the rest sinks into the night, the last reel is framed in fire */
   private strain(): void {
-    const { reels } = this.stage, T = this.tense;
-    T.on = true;
-    T.t = T.tick = 0;
+    const { reels, spin, tense } = this.stage, last = reels.length - 1, L = spinLook.tense;
+    this.tense.on = true;
+    this.tense.tick = 0;
     this.pace = B.win;
     this.won.clear();
-    let n = 0;
     for (const l of this.waits)
-      for (let c = 0; c < reels.length - 1; c++) {
+      for (let c = 0; c < last; c++) {
         const cell = reels[c].row(l.path[c]);
         if (this.won.has(cell)) continue;
         this.won.add(cell);
-        this.shine(n++, cell, 0, false);
+        spin.hope(cell, reels[c].rest(l.path[c]), 1, true, c * spinLook.hope.leap.lag);
       }
-    for (const c of reels[reels.length - 1].cells) this.won.add(c);
-    this.fade(R.wind.tense.others, W.duskS);
+    this.stage.spot = 1;
+    this.fade(L.others, L.dimS);
+    tense.begin(this.strained + (this.quick ? L.lead.quick : L.lead.s), this.quick);
+    haptic("spinStart");
   }
   private relax(): void {
-    const T = this.tense;
-    if (!T.on) return;
-    T.on = false;
-    for (const c of this.won) c.scale.set(ONE.x);
-    haptic("big");
+    const { tense, reels, spin } = this.stage, last = reels.length - 1;
+    if (!this.tense.on) return;
+    this.tense.on = false;
+    const full = this.waits.filter((l) => l.n > last);
+    spin.dim();
+    for (const l of full) {
+      this.won.add(reels[last].row(l.path[last]));
+      // a leap runs along the line from the blow
+      for (let c = 0; c <= last; c++) spin.hope(reels[c].row(l.path[c]), reels[c].rest(l.path[c]), 1, false, (last - c) * spinLook.hope.leap.lag);
+    }
+    // the middle of all that has come
+    tense.finish(full.length > 0, full.reduce((y, l) => y + reels[last].rest(l.path[last]) / full.length, 0));
+    haptic(full.length ? "big" : "press");
   }
-  /** every frame of the wait: the beat, the light, the ticks quicker and quicker */
-  private hush(dt: number): void {
-    const T = this.tense, L = R.wind.tense, b = this.stage.beam;
-    if (!T.on) {
-      if (b.alpha > 0) b.alpha = Math.max(0, b.alpha - dt * L.beam.fade);
-      return;
-    }
-    T.t += dt;
-    T.tick += dt;
-    if (T.tick > lerp(L.tickFrom, L.tickTo, clamp01(T.t / L.s))) {
-      T.tick = 0;
-      haptic("tick");
-    }
-    const beat = Math.abs(Math.sin(T.t * L.beam.hz));
-    b.alpha = clamp01(T.t * L.beam.fade) * (L.beam.low + (L.beam.high - L.beam.low) * beat);
-    for (let i = 0; i < this.shines.length; i++) {
-      const s = this.shines[i];
-      if (s.on && s.cell) s.cell.scale.set(ONE.x + L.pulse * beat);
-    }
+  /** every frame of the wait: a tick for every symbol that goes by */
+  private hush(): void {
+    if (this.stage.spot > 0) this.lastReel();
+    const T = this.tense, n = this.stage.reels[R.cols.length - 1].gone;
+    if (!T.on || n === T.tick) return;
+    T.tick = n;
+    haptic("tick");
   }
 
   // ---- what it gave ----
@@ -309,7 +335,13 @@ export class Machine {
     this.dark = v;
     const tint = mixTint(0xffffff, R.symbol.dim, v), { reels } = this.stage; // not-look: from no tint
     for (const r of reels) for (const c of r.cells) c.mute(this.won.has(c) ? 0xffffff : tint); // not-look: no tint
+    if (this.stage.spot > 0) this.lastReel();
     this.stage.ground = mixTint(0xffffff, W.paper, v); // not-look: from no tint
+  }
+  /** the reel everything waited for goes dark a little later than the rest */
+  private lastReel(): void {
+    const { reels, spot } = this.stage, all = reels[reels.length - 1].cells, tint = mixTint(mixTint(0xffffff, R.symbol.dim, this.dark), 0xffffff, spot); // not-look: no tint
+    for (let i = 0; i < all.length; i++) all[i].mute(this.won.has(all[i]) ? 0xffffff : tint); // not-look: no tint
   }
   private fade(to: number, s: number): void {
     this.acts.to(this, { shade: to, duration: s, overwrite: "auto" });
@@ -505,7 +537,8 @@ export class Machine {
     s.counter.step(dt);
     s.desk.step(dt);
     for (const l of s.lines) l.step(dt);
-    this.hush(dt);
+    s.step(dt);
+    this.hush();
     this.glow(dt);
     s.flock.step(dt);
     s.big.step(dt);

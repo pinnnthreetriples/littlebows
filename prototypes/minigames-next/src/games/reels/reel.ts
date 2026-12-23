@@ -1,13 +1,15 @@
 // One reel: a drum with a strip of symbols on six pooled cells, the silk between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
-// up, an even run on smeared pictures, a brake with a small overshoot): a slow frame lands further along the same way, never late.
+// up that throws it past its speed, an even run on smeared pictures, a brake, a blow and the spring it hangs on): a slow frame lands further along
+// the same way, never late, and the speed never jumps but at the blow. The last reel of a wait creeps to its place instead (`creep`).
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
-import { clamp01, lerp, outBack, outCubic, outQuad } from "../../fx/curves";
+import { spinLook } from "../../design/parts/reelsSpin";
+import { clamp01, lerp, outCubic, outQuad, smooth } from "../../fx/curves";
 import type { Bird } from "./bird";
 import { part, spr } from "./parts";
 
-const W = reelsLook.win, L = reelsLook.symbol, R = reelsLook.reel, ROWS = 4, CELLS = ROWS + 2;
+const W = reelsLook.win, L = reelsLook.symbol, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
 /** the drum seen from the front: its radius in cells, so that four rows fill the window as they would lying flat */
 const TURN = R.drum.turn, RADIUS = ROWS / 2 / Math.sin((ROWS / 2) * TURN), FRONT = Math.cos(TURN / 2);
 /** `v`: cells from the middle of the window along the strip; how far from the middle it is seen, cells */
@@ -19,6 +21,8 @@ const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): Art
 export class Cell extends Container {
   readonly shade: Sprite = spr("rl_shade", L.shadeX);
   readonly pic: Sprite = spr("rl_s_bird");
+  /** the smeared picture: the sharp one gives way to it as the reel gathers speed */
+  private readonly smear: Sprite = spr("rl_s_bird_b");
   /** the prize on the symbol's back */
   readonly prize: Sprite = spr("rl_star");
   /** carries the drum's curve; the cell's own scale is for its leaps */
@@ -27,26 +31,34 @@ export class Cell extends Container {
   id: Sym = "bird";
   bird: Bird | null = null;
   private k = 1;
-  private blur = false;
+  private wide = 1;
   private size = 0;
   constructor() {
     super({ label: "cell" });
-    this.prize.visible = false;
-    this.round.addChild(this.shade, this.pic, this.prize);
+    this.prize.visible = this.smear.visible = false;
+    this.round.addChild(this.shade, this.smear, this.pic, this.prize);
     this.addChild(this.round);
   }
-  show(id: Sym, blur: boolean, size: number): void {
-    if (id === this.id && blur === this.blur && size === this.size) return;
+  show(id: Sym, size: number): void {
+    if (id === this.id && size === this.size) return;
     this.id = id;
-    this.blur = blur;
     this.size = size;
-    const t: Texture = part(art(id)), b = part(blur ? smeared(id) : art(id));
+    const t: Texture = part(art(id)), b = part(smeared(id));
     this.k = Math.min(L.w / t.width, (size * L.h) / t.height, id === "bird" ? 1 : L.k);
-    this.pic.texture = b;
-    this.pic.scale.set(blur ? (this.k * t.width) / b.width : this.k);
-    this.shade.visible = !blur;
+    this.pic.texture = t;
+    this.pic.scale.set(this.k);
+    this.smear.texture = b;
+    this.wide = (this.k * t.width) / b.width;
     this.shade.y = t.height * this.k * L.shadeY;
     this.shade.scale.set((t.width * this.k) / L.shadeW, 0.5);
+  }
+  /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out */
+  rush(m: number, long: number): void {
+    this.smear.visible = m > 0;
+    this.pic.alpha = this.shade.alpha = 1 - m;
+    if (m <= 0) return;
+    this.smear.alpha = Math.min(1, 2 * m) * (1 - M.smear.thin * m);
+    this.smear.scale.set(this.wide, this.wide * long);
   }
   /** a live nightingale in place of the picture */
   wake(pool: Bird[]): Bird | null {
@@ -104,7 +116,7 @@ export class Cell extends Container {
     this.prize.visible = false;
     this.pic.position.set(0);
     this.pic.rotation = 0;
-    if (!this.blur) this.pic.scale.set(this.k);
+    this.pic.scale.set(this.k);
     this.scale.set(ONE.x);
     this.alpha = 1;
   }
@@ -112,7 +124,7 @@ export class Cell extends Container {
 
 /** the strip is written round and round one buffer: nothing is made while it runs */
 const RING = 32; // not-look: a power of two over the cells on the screen and the result ahead of them
-type Phase = "still" | "wait" | "pull" | "run" | "land";
+type Phase = "still" | "wait" | "pull" | "run" | "creep" | "drop" | "brake" | "ring";
 
 export class Reel {
   readonly cells: Cell[] = [];
@@ -120,17 +132,20 @@ export class Reel {
   /** the tape is written up to this cell */
   private made = 0;
   private pos = 0;
-  private fast = false;
+  /** cells a second now */
+  private vel = 0;
   private phase: Phase = "still";
   private t = 0;
   private wait = 0;
   private ramp = 0;
-  private speed = 1;
-  private left = 0;
+  /** the speed it strikes with; how long the brake, the creep or the drop takes; the bend of the creep's speed */
+  private hit = 1;
+  private long = 1;
+  private pow = 1;
+  private from = 0;
+  private v0 = 0;
   private end = -1;
   private target: readonly Sym[] | null = null;
-  private struck = false;
-  private stretch = 1;
   private top = 0;
   private cell = 1;
   /** `silks`: the squares of the drum's silk from the bottom up, one more than the cells */
@@ -165,24 +180,29 @@ export class Reel {
     this.cell = cell;
     this.draw();
   }
-  /** The strip runs down as `pos` grows; the tape's cell `pos` stands in the bottom row. */
+  /** where the middle of the row `r` is when the reel stands */
+  rest(r: number): number {
+    return this.top + (ROWS / 2 + seen(r + 0.5 - ROWS / 2)) * this.cell;
+  }
+  /** The strip runs down as `pos` grows; the tape's cell `pos` stands in the bottom row. Once it has struck its cells keep their symbols. */
   private draw(): void {
-    const base = Math.floor(this.pos), f = this.pos - base;
+    const base = this.phase === "ring" ? this.end : Math.floor(this.pos), f = this.pos - base, S = M.smear;
+    const m = smooth(S.from, S.to, this.vel), long = 1 + S.stretch * clamp01((this.vel - S.from) / (S.reach - S.from));
     for (let i = 0; i < this.silks.length; i++) {
       const s = this.silks[i], v = ROWS / 2 - i + f, y = seen(v);
       s.y = this.top + (ROWS / 2 + y) * this.cell;
       s.height = Math.max(1, (seen(v + 1) - y) * this.cell);
-      s.alpha = this.fast ? R.drum.smear : 1;
+      s.alpha = lerp(1, R.drum.smear, m);
     }
     for (let i = 0; i < CELLS; i++) {
       const c = this.cells[i];
       const v = ROWS / 2 - i + f + 0.5;
       c.y = this.top + (ROWS / 2 + seen(v)) * this.cell;
       c.bend(v);
-      c.visible = f > 0 || (i > 0 && i <= ROWS);
+      c.visible = f !== 0 || (i > 0 && i <= ROWS);
       if (!c.visible) continue;
-      c.show(this.tape[Math.max(0, base + i - 1) % RING], this.fast, this.cell);
-      if (this.fast) c.pic.scale.y = c.pic.scale.x * this.stretch;
+      c.show(this.tape[Math.max(0, base + i - 1) % RING], this.cell);
+      c.rush(m, long);
     }
   }
   /** what it will stand on (the column from the top); it runs until it is told */
@@ -192,78 +212,143 @@ export class Reel {
   /** Off after `wait` s, to stand on its aim when `step` is told to brake. */
   start(wait: number): void {
     this.target = null;
-    this.struck = false;
     this.wait = wait;
     this.end = -1;
-    this.t = this.ramp = 0;
+    this.t = this.ramp = this.vel = 0;
     this.phase = "wait";
   }
-  /** One frame of the spin: `t` s since its start, the speed `v` (cells a second), when to brake. */
-  step(dt: number, t: number, v: number, brake: number): void {
+  /** One frame of the spin: `t` s since its start, the speed `v` (cells a second), when to brake; `creep`: how long before that it begins to creep, 0 if it does not. */
+  step(dt: number, t: number, v: number, brake: number, creep = 0): void {
+    const was = this.pos;
     switch (this.phase) {
       case "still": return;
       case "wait":
         if (t < this.wait) return;
-        this.left = this.pos;
+        this.from = this.pos;
         this.phase = "pull";
         return;
-      case "pull":
+      case "pull": {
         this.t += dt;
-        this.pos = this.left - R.pull * outQuad(this.t / R.pullS);
-        if (this.t >= R.pullS) this.phase = "run";
-        break;
-      case "run":
-        this.run(dt, t, v, brake);
-        break;
-      case "land": {
-        this.t += dt;
-        const u = (this.t * this.speed) / (this.left * R.brakeK);
-        this.pos = u >= 1 ? this.end : this.end - this.left + this.left * outBack(u, R.over);
-        const H = R.squash, after = this.t - (R.hit * this.left * R.brakeK) / this.speed;
-        if (after >= 0 && !this.struck) {
-          this.struck = true;
-          this.on.hit();
+        // drawn back like a spring, it trembles, and is let go
+        const u = clamp01(this.t / M.pullS), held = Math.max(0, this.t - M.pullS);
+        this.pos = this.from - M.pull * outQuad(u) - M.shiver * clamp01(held / M.holdS) * Math.sin(held * M.shiverHz);
+        this.press(M.crouch * outQuad(u));
+        if (held >= M.holdS) {
+          this.phase = "run";
+          this.t = 0;
         }
-        this.dent(after >= 0 && u < 1 ? clamp01(1 - after / H.s) : 0);
-        if (u >= 1) {
-          this.phase = "still";
-          // the numbers of the cells start over, the picture stays
-          const k = this.end - (this.end % RING);
-          this.pos = this.end -= k;
-          this.made -= k;
-          this.on.stand();
-        }
+        break;
       }
+      case "run":
+        this.run(dt, t, v, brake, creep);
+        break;
+      case "creep":
+      case "drop":
+        this.fall(dt);
+        break;
+      case "brake": {
+        this.t += dt;
+        const x = Math.min(this.t, this.long);
+        this.pos = this.from + this.v0 * x - ((this.v0 - this.hit) * x * x) / (2 * this.long);
+        if (this.t >= this.long) this.struck(this.t - this.long);
+        break;
+      }
+      case "ring":
+        this.t += dt;
+        this.ring();
     }
+    this.vel = this.phase === "pull" || this.phase === "ring" ? 0 : dt > 0 ? (this.pos - was) / dt : 0;
     this.draw();
   }
-  /** the blow presses the symbols flat, `k` 1 to 0 */
-  private dent(k: number): void {
-    const H = R.squash;
-    for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + H.x * k, ONE.y - H.y * k);
+  /** the blow, `late` s ago */
+  private struck(late: number): void {
+    this.phase = "ring";
+    this.t = late;
+    this.pos = this.end;
+    this.on.hit();
+    this.ring();
   }
-  private run(dt: number, t: number, v: number, brake: number): void {
-    this.ramp = Math.min(1, this.ramp + dt / R.upS);
-    this.fast = this.ramp > R.smearFrom;
-    const S = R.stretch;
-    this.stretch = 1 + S.k * clamp01((v - S.from) / (S.to - S.from));
-    this.pos += v * this.ramp * dt;
-    const way = (v * R.brakeS) / R.brakeK;
+  /** it hangs on a spring after the blow, its symbols flattened and drawn out in turn */
+  private ring(): void {
+    const S = M.spring, D = M.dent, t = this.t, k = Math.exp(-t * D.damp) * Math.cos(t * D.w) * (1 - clamp01(t / S.s)) * Math.min(1, t * 60);
+    this.pos = this.end + (this.hit / S.w) * Math.exp(-t * S.damp) * Math.sin(t * S.w) * (1 - clamp01(t / S.s));
+    for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + D.x * k, ONE.y - D.y * k);
+    if (t < S.s) return;
+    this.phase = "still";
+    this.press(0);
+    // the numbers of the cells start over, the picture stays
+    const k0 = this.end - (this.end % RING);
+    this.pos = this.end -= k0;
+    this.made -= k0;
+    this.on.stand();
+  }
+  private press(k: number): void {
+    for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + k / 2, ONE.y - k);
+  }
+  private run(dt: number, t: number, v: number, brake: number, creep: number): void {
+    this.t += dt;
+    this.ramp = Math.min(1, this.t / M.upS);
+    // thrown past its speed, it comes to it
+    const u = this.ramp, now = v * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((M.upS - this.t) * M.calm));
+    this.press(M.crouch * (1 - this.ramp));
+    this.pos += now * dt;
+    this.vel = now;
+    if (creep && this.target && this.ramp >= 1 && t >= brake + M.brakeS - creep) return this.lead(now, creep);
+    const way = (now * (1 + M.strike) * M.brakeS) / 2;
     if (this.end < 0) {
       this.more(Math.floor(this.pos) + CELLS);
-      if (!this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
-      const n = Math.ceil(this.pos) + ROWS + 1;
-      this.more(n - 1);
-      this.write(n, this.target);
-      this.end = n;
+      if (creep || !this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
+      this.goal(Math.ceil(this.pos) + ROWS + 1);
     }
     if (this.pos < this.end - way) return;
-    this.phase = "land";
-    this.fast = false;
-    this.left = Math.max(R.least, this.end - this.pos);
-    this.pos = this.end - this.left;
-    this.speed = v;
+    this.phase = "brake";
+    this.from = this.pos;
+    this.v0 = now;
+    this.hit = now * M.strike;
+    this.long = (2 * Math.max(R.least, this.end - this.pos)) / (now + this.hit);
     this.t = 0;
+  }
+  /** the result goes into the strip from its cell `n` */
+  private goal(n: number): void {
+    this.more(n - 1);
+    this.write(n, this.target!);
+    this.end = n;
+  }
+  /** The last way of a wait: slower and slower for `s` seconds until it all but stands just over its place. */
+  private lead(v: number, s: number): void {
+    const C = M.creep;
+    this.goal(Math.ceil(this.pos + C.hang) + C.way);
+    const way = this.end - C.hang - this.pos, mean = way / s;
+    this.phase = "creep";
+    this.from = this.pos;
+    this.v0 = v;
+    this.pow = Math.max(C.soft, (v - C.v) / Math.max(C.v, mean - C.v));
+    this.long = way / (C.v + (v - C.v) / this.pow);
+    this.t = 0;
+  }
+  private fall(dt: number): void {
+    const C = M.creep;
+    this.t += dt;
+    if (this.phase === "creep") {
+      const u = clamp01(this.t / this.long);
+      this.pos = this.from + C.v * this.t + (((this.v0 - C.v) * this.long) / this.pow) * (1 - (1 - u) ** this.pow);
+      if (this.t < this.long) return;
+      // it hangs over its place, and lets go
+      this.t -= this.long;
+      this.phase = "drop";
+      this.from = this.end - C.hang;
+    }
+    this.pos = this.from + C.v * this.t + (C.drop * this.t * this.t) / 2;
+    if (this.pos < this.end) return;
+    this.hit = C.v + C.drop * this.t;
+    this.struck((this.pos - this.end) / this.hit);
+  }
+  /** its cells gone by, for the ticks; how fast it runs */
+  get gone(): number {
+    return Math.floor(this.pos + 0.5);
+  }
+  get speed(): number {
+    return this.vel;
   }
   get still(): boolean {
     return this.phase === "still";

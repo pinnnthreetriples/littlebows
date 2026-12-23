@@ -4,6 +4,10 @@ import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { ease } from "../../design/tokens";
 import { haptic } from "../../core/telegram";
 import { reelsLook, type Sym } from "../../design/parts/reels";
+import { SpinFx } from "./spinFx";
+import { TenseFx } from "./tenseFx";
+import { spinLook } from "../../design/parts/reelsSpin";
+import { mixTint } from "../../fx/curves";
 import { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import { Big } from "./big";
@@ -112,7 +116,6 @@ export class Stage {
   readonly shines: Sprite[];
   /** the frames of the winning places, one a glow */
   readonly frames: Sprite[];
-  private readonly blazes: Sprite[];
   readonly lines: WinLine[];
   readonly reels: Reel[];
   readonly birds: Bird[];
@@ -126,8 +129,12 @@ export class Stage {
   readonly big: Big;
   readonly gears: Catch;
   readonly flock: Flock;
-  /** the light down the fourth reel while everything waits for it */
-  readonly beam: Sprite;
+  /** the light and the weight of a spin; the wait for the fourth reel */
+  readonly spin: SpinFx;
+  readonly tense: TenseFx;
+  /** how much the last reel's paper is kept in the light when the others go dark */
+  spot = 0;
+  private dusk = 0xffffff; // not-look: no tint
   readonly sparks = new Emitter(true);
   readonly coins = new Emitter();
   /** the arch's eight lamps, then the console's sixteen */
@@ -135,8 +142,15 @@ export class Stage {
   private readonly papers: Sprite[];
   /** the papers' colour: they go dark round a win */
   set ground(tint: number) {
+    this.dusk = tint;
     for (const p of this.papers) p.tint = tint;
     for (const p of this.silks) p.tint = tint;
+    if (this.spot > 0) this.lastPaper();
+  }
+  private lastPaper(): void {
+    const tint = mixTint(this.dusk, 0xffffff, this.spot), n = this.silks.length; // not-look: no tint
+    this.papers[ROWS - 1].tint = tint;
+    for (let i = n - ROWS - 2; i < n; i++) this.silks[i].tint = tint;
   }
   /** the silk on them, a square a cell: each drum turns its own */
   private readonly silks: Sprite[] = [];
@@ -195,22 +209,15 @@ export class Stage {
       s.visible = false;
       return s;
     });
-    this.blazes = R.cols.map((x) => {
-      const s = spr("rl_glow", x);
-      s.tint = R.reel.blaze.tint;
-      s.blendMode = "add";
-      s.visible = false;
-      return s;
-    });
     this.lines = Array.from({ length: R.win.lines }, (_, i) => new WinLine(i));
     this.birds = Array.from({ length: R.bird.most }, () => new Bird());
     this.spare = [...this.birds];
     this.reels = R.cols.map((x, i) => new Reel(x, start.map((r) => r[i]), cells, this.silks.slice(i * (ROWS + 2), (i + 1) * (ROWS + 2)), { hit: () => {
-      this.thud(x, i);
+      this.thud(i);
+      this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    ground.addChild(...this.papers, ...this.silks, ...this.blazes, ...this.lines, ...this.shines, ...this.frames);
-    this.field.addChild(ground, cells, ...this.rails, this.shade);
+    ground.addChild(...this.papers, ...this.silks, ...this.lines, ...this.shines, ...this.frames);
 
     const top = spr("rl_top");
     top.anchor.set(0);
@@ -232,11 +239,10 @@ export class Stage {
       shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price), balance: on.balance, stars: (x, y, toX, toY) => this.flock.fly(x, y, toX, toY, () => undefined), arch: (bare) => this.strip(bare) });
-    this.beam = spr("rl_glow", R.cols[ROWS - 1]);
-    this.beam.tint = R.wind.tense.beam.tint;
-    this.beam.blendMode = "add";
-    this.beam.alpha = 0;
-    lights.addChild(this.sale.crownLights, this.beam, this.sparks);
+    this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
+    this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, camera: (k, x, y) => this.nearer(k, x, y), jolt: (y) => this.spin.shake(y, 0) });
+    this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, ...this.rails, this.shade, this.tense.frame, this.tense.glare, this.spin.glare);
+    lights.addChild(this.sale.crownLights, this.spin.air, this.sparks);
     this.flock = new Flock(this.sparks);
     this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
     this.gears = new Catch({ acts, sparks: this.sparks, say: (g) => this.counter.say(g), lamps: (n) => this.wind.clockwork(n), shake: (y, s) => this.shake(y, s) });
@@ -263,11 +269,6 @@ export class Stage {
     this.shade.y = top - P.shadeUp;
     this.shade.setSize(W, this.deskY + P.shadeDown - top);
     for (const r of this.reels) r.place(top, this.cell);
-    const Z = R.reel.blaze;
-    for (const b of this.blazes) {
-      b.y = (top + this.deskY) / 2;
-      b.scale.set(Z.w, (this.deskY - top) * Z.h);
-    }
     this.roof.y = -over;
     this.roof.height = over + 1;
     this.depth = h + foot - this.deskY + R.sink.more;
@@ -278,9 +279,8 @@ export class Stage {
     this.sale.place(top, h, foot);
     this.big.place(top, this.deskY + C.over);
     this.gears.place(top, this.deskY, h);
-    const B = R.wind.tense.beam;
-    this.beam.y = (top + this.deskY) / 2;
-    this.beam.scale.set(B.w, (this.deskY - top) * B.h);
+    this.spin.place(top, this.deskY);
+    this.tense.place(top, this.deskY, low);
   }
   /** the arch without its word and counter: the discount's sign stands over it; with them the console comes back */
   private strip(bare: boolean): void {
@@ -302,7 +302,17 @@ export class Stage {
     this.low.visible = this.desk.lights.visible = v < 1;
   }
   shake(y: number, s: number): void {
-    this.acts.fromTo(this.field, { y }, { y: 0, duration: s, overwrite: true });
+    this.spin.shake(y, s);
+  }
+  /** every frame, after the lamps and the reels */
+  step(dt: number): void {
+    this.tense.step(dt);
+    this.spin.step(dt, this.tense.beat);
+    this.wind.glass();
+    this.field.y = this.spin.sag;
+    if (!this.spot || this.tense.on) return;
+    this.spot = Math.max(0, this.spot - dt / spinLook.tense.spotS);
+    this.lastPaper();
   }
   /** the eye comes `k` nearer to a place on the reels: it stays where it is, the rest moves away from it */
   private nearer(k: number, x: number, y: number): void {
@@ -315,13 +325,8 @@ export class Stage {
     const [x, y] = R.console.icons.star, k = R.console.k;
     return { x: x * k, y: this.deskY + y * k };
   }
-  private thud(x: number, i: number): void {
-    const T = R.reel, last = i === ROWS - 1;
-    haptic(last ? "land" : "press");
-    this.shake(last ? T.thud.last : T.thud.y, T.thud.s);
-    const blaze = this.blazes[i];
-    blaze.visible = true;
-    this.acts.fromTo(blaze, { alpha: T.blaze.a }, { alpha: 0, duration: T.blaze.s, overwrite: true, onComplete: () => (blaze.visible = false) });
-    burst(this.sparks, x, R.top + ROWS * this.cell - T.thudUp, T.thudSparks);
+  private thud(i: number): void {
+    haptic(i === ROWS - 1 ? "land" : "press");
+    this.spin.blow(i);
   }
 }

@@ -3,6 +3,7 @@
 import { Container, type Sprite, type Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { spinLook } from "../../design/parts/reelsSpin";
 import { ease } from "../../design/tokens";
 import { approach } from "../../fx/curves";
 import type { TextRole } from "../../design/type-set";
@@ -14,7 +15,7 @@ import { bake, middle, pill, round, spr, word } from "./parts";
 import type { Reel } from "./reel";
 import { WindFx } from "./windFx";
 
-const W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w;
+const CREEP = spinLook.reel.creep, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w;
 const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
 /** the two lamps of pair `n`: the console's from the emerald to its ends, then the arch's from its ends to the ruby */
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
@@ -68,6 +69,8 @@ export class Wind {
   private dimmed = false;
   private locked = false;
   private lit = 0;
+  /** the reels that have struck, those that stand */
+  private hits = 0;
   private stopped = 0;
   /** the player's taps on the turning reels in this spin */
   taps = 0;
@@ -196,7 +199,7 @@ export class Wind {
     this.on = true;
     this.quick = quick;
     this.gauge = !quick;
-    this.t = this.boost = this.taps = this.beat = this.stopped = 0;
+    this.t = this.boost = this.taps = this.beat = this.stopped = this.hits = 0;
     this.since = W.latest;
     this.full = this.locked = this.back = this.dimmed = false;
     this.gear = this.h.desk.ring.rotation;
@@ -331,12 +334,12 @@ export class Wind {
       this.hintOff();
     }
     const reels = this.h.reels;
-    const last = reels.length - 1, held = this.tense > 0 && this.stopped === last;
+    const last = reels.length - 1, held = this.tense > 0 && this.hits === last, creep = this.tense ? (this.quick ? CREEP.quick : CREEP.s) : 0;
     this.lastV = held ? approach(this.lastV, W.tense.v, W.tense.rate, dt) : this.v;
     let still = true;
     for (let i = 0; i < reels.length; i++) {
       const end = i === last;
-      reels[i].step(dt, this.t, end ? this.lastV : this.v, this.brake + i * this.gap + (end ? this.tense : 0));
+      reels[i].step(dt, this.t, end ? this.lastV : this.v, this.brake + i * this.gap + (end ? this.tense : 0), end ? creep : 0);
       still &&= reels[i].still;
     }
     if (still) this.over();
@@ -362,10 +365,18 @@ export class Wind {
       }
     }
   }
+  /** a lamp that something else has lit (a blow, the wait) shines through its dark glass */
+  glass(): void {
+    const B = this.h.bulbs;
+    for (let i = 0; i < B.length; i++) this.covers[i].alpha = Math.min(this.covers[i].alpha, Math.max(0, 1 - B[i].alpha));
+  }
+  /** a reel has struck its place */
+  struck(): void {
+    if (++this.hits === this.h.reels.length - 1 && this.tense) this.h.tense();
+  }
   /** a reel stands: it takes a quarter of the winding, a wound row only blinks; the same before a win and before nothing */
   stand(): void {
     this.stopped++;
-    if (this.tense && this.stopped === this.h.reels.length - 1) this.h.tense();
     for (const s of this.streaks) this.h.acts.to(s, { alpha: 0, duration: W.streak.offS, overwrite: true });
     if (this.quick) return;
     if (this.h.rowGoes() && (this.wound || this.level)) {
