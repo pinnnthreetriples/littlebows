@@ -164,7 +164,7 @@ export class SpinFx {
     this.quick = quick;
     this.gap = gap;
     this.used = 0;
-    for (const o of this.hopes) o.held = false;
+    for (const o of this.hopes) this.quit(o);
     this.pressT = 0;
     this.core.visible = this.star.visible = this.ring.visible = true;
     fly(this.h.sparks, B.streaks, this.gemX, this.gemY, P.sparks.n);
@@ -234,9 +234,6 @@ export class SpinFx {
   /** they are let go: a win or nothing comes now */
   dim(): void {
     for (const o of this.hopes) o.held = false;
-  }
-  get hoping(): number {
-    return this.hopes.reduce((n, o) => n + (o.held ? 1 : 0), 0);
   }
   private quit(o: Hope): void {
     if (o.cell && o.t !== OFF) {

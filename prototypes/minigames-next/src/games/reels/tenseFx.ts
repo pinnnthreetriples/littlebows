@@ -51,6 +51,8 @@ export class TenseFx {
   /** s since it began; how long it will last; since it ended */
   private t: number = OFF;
   private span = 1;
+  /** how much quicker its end goes by (the quick mode) */
+  private pace = 1;
   private end: number = OFF;
   private won = false;
   private ticked = 0;
@@ -118,8 +120,9 @@ export class TenseFx {
   }
 
   // ---- what happens ----
-  /** the wait begins; it will last about `span` s */
-  begin(span: number): void {
+  /** the wait begins; it will last about `span` s; `quick`: its end does not hold up what comes after */
+  begin(span: number, quick: boolean): void {
+    this.pace = quick ? T.hurry : 1;
     this.t = this.ticked = this.spark = this.phase = 0;
     this.end = OFF;
     this.span = span;
@@ -152,7 +155,7 @@ export class TenseFx {
   step(dt: number): void {
     if (this.t === OFF) return;
     this.t += dt;
-    const e = this.end === OFF ? OFF : (this.end += dt), u = clamp01(this.t / this.span);
+    const e = this.end === OFF ? OFF : (this.end += dt * this.pace), u = clamp01(this.t / this.span);
     this.tick(dt, u, e);
     this.burn(dt, u, e);
     this.shape(e);

@@ -58,14 +58,14 @@ export const spinLook = {
   /** three alike stand and the last reel still runs */
   tense: {
     /** how dark the other reels go; how soon */
-    others: 1, dimS: 0.3, spotS: 0.35, lead: { s: 0.5, quick: 0.16 }, veil: { a: 0.44, inS: 0.28, outS: 0.3 },
+    others: 1, hurry: 2.1, dimS: 0.3, spotS: 0.35, lead: { s: 0.5, quick: 0.16 }, veil: { a: 0.44, inS: 0.28, outS: 0.3 },
     /** the gold frame of the video's window cut to the reel: its bar, how far it stands from the edges, how it slams on; cuts of the drawing, px of 668x892 */
     frame: {
       k: 0.36, x: [872, 1147], top: 10, foot: 176, from: 1.35, inS: 0.2, art: [668, 892], unit: 1.5,
       side: [10, 283, 88, 433], corner: [0, 170, 112, 116], low: [0, 716, 112, 116], cx: 53, cy: 46, rows: 9, lamps: 5, hid: 120, out: 1.3, outY: 1.07, outS: 0.32,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
-    fire: { pad: 150, inner: 130, reach: 76, more: 30, climb: 1.5, faster: 1.6, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.35, tickS: 0.22, winS: 0.5, winK: 2, missS: 0.7, pulse: 0.0052, run: 9, bolt: 7 },
+    fire: { pad: 150, inner: 130, reach: 66, more: 62, climb: 1.5, faster: 1.6, inS: 0.16, flare: 1.1, flareS: 0.35, tick: 0.35, tickS: 0.22, winS: 0.5, winK: 2, missS: 0.7, pulse: 0.0052, run: 9, bolt: 7 },
     /** the eye comes nearer: the point that stays, how much, by the end; a tick of the reel; the push at a win; how it goes back */
     camera: { x: 1170, k: 0.075, tick: 0.004, win: 0.035, rate: 5, back: 11 },
     sparks: { every: 0.045, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.9, sway: 60, drag: 0.7 },

@@ -299,7 +299,7 @@ export class Machine {
       }
     this.stage.spot = 1;
     this.fade(L.others, L.dimS);
-    tense.begin(this.strained + (this.quick ? L.lead.quick : L.lead.s));
+    tense.begin(this.strained + (this.quick ? L.lead.quick : L.lead.s), this.quick);
     haptic("spinStart");
   }
   private relax(): void {

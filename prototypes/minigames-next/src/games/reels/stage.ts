@@ -241,7 +241,7 @@ export class Stage {
     this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price), balance: on.balance, stars: (x, y, toX, toY) => this.flock.fly(x, y, toX, toY, () => undefined), arch: (bare) => this.strip(bare) });
     this.spin = new SpinFx({ reels: this.reels, sparks: this.sparks, bulbs: this.bulbs });
     this.tense = new TenseFx({ reel: this.reels[ROWS - 1], sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, camera: (k, x, y) => this.nearer(k, x, y), jolt: (y) => this.spin.shake(y, 0) });
-    this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, ...this.rails, this.shade, this.tense.frame, this.spin.glare, this.tense.glare);
+    this.field.addChild(ground, this.tense.veil, this.spin.behind, cells, this.spin.over, ...this.rails, this.shade, this.tense.frame, this.tense.glare, this.spin.glare);
     lights.addChild(this.sale.crownLights, this.spin.air, this.sparks);
     this.flock = new Flock(this.sparks);
     this.big = new Big({ acts, sparks: this.sparks, shake: (y, s) => this.shake(y, s), tap: on.hurry, value: (v) => this.counter.set(v) });
