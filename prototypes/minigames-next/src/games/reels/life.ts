@@ -182,7 +182,7 @@ export class Life {
     }
     const arch = part("rl_top");
     g.add(arch, arch.width / 2, arch.height / 2, ONE.x, ONE.y, 0, S.archS);
-    g.add(part("rl_gem"), D.gem.x * D.k, this.deskY + D.gem.y * D.k, D.k, D.k, S.gemAt, S.gemS);
+    g.add(part("rl_gem"), D.gem.x * D.k, this.deskY + D.gem.y * D.k, D.k, D.k, S.gemAt, S.gemS, S.gemA);
     g.run();
   }
   /** one of the middle rows' symbols stirs; never the same place twice running */

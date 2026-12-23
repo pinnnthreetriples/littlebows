@@ -10,8 +10,10 @@ const VERT = `
 in vec2 aPosition;
 in vec2 aUV;
 in vec4 aLight;
+in float aPower;
 out highp vec2 vUV;
 out highp vec4 vLight;
+out highp float vPower;
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
@@ -19,6 +21,7 @@ uniform float uTime;
 void main() {
   vUV = aUV;
   vLight = aLight;
+  vPower = aPower;
   // a picture the band is not on now is not drawn at all: its corners fall into one point off the screen
   float u = (uTime - aLight.z) / aLight.w;
   if (u < 0.0 || u > 1.0) {
@@ -32,6 +35,7 @@ const FRAG = `
 precision highp float;
 in highp vec2 vUV;
 in highp vec4 vLight;
+in highp float vPower;
 out vec4 finalColor;
 uniform vec4 uWorldColorAlpha;
 uniform sampler2D uTexture;
@@ -52,7 +56,7 @@ void main() {
   float hit = smoothstep(uWay.w, uBand.w, lum);
   float on = step(0.0, u) * step(u, 1.0);
   vec3 light = own.rgb * wide * uBand.z + uGold * hit * (thin + wide * uSoft);
-  finalColor = vec4(light * on, 0.0) * uWorldColorAlpha.a;
+  finalColor = vec4(light * on * vPower, 0.0) * uWorldColorAlpha.a;
 }`;
 const CORNERS = 4, PLACE = 2, LIGHT = 4;
 
@@ -60,6 +64,7 @@ export class Glint extends Mesh<Geometry, Shader> {
   private readonly pos: Buffer;
   private readonly uv: Buffer;
   private readonly light: Buffer;
+  private readonly power: Buffer;
   private readonly time: { uTime: number };
   private readonly page = part("rl_top").source;
   private n = 0;
@@ -68,7 +73,7 @@ export class Glint extends Mesh<Geometry, Shader> {
   /** `most`: how many things it can light at once */
   constructor(private readonly most: number) {
     const make = (size: number): Buffer => new Buffer({ data: new Float32Array(most * CORNERS * size), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
-    const pos = make(PLACE), uv = make(PLACE), light = make(LIGHT), idx = new Uint32Array(most * (CORNERS + 2));
+    const pos = make(PLACE), uv = make(PLACE), light = make(LIGHT), power = make(1), idx = new Uint32Array(most * (CORNERS + 2));
     for (let i = 0; i < most; i++) [0, 1, 2, 0, 2, 3].forEach((c, k) => (idx[i * (CORNERS + 2) + k] = i * CORNERS + c));
     const group = new UniformGroup({
       uTime: { value: 0, type: "f32" }, uBand: { value: new Float32Array([L.wide, L.thin, L.gain, L.high]), type: "vec4<f32>" },
@@ -76,12 +81,13 @@ export class Glint extends Mesh<Geometry, Shader> {
       uEye: { value: new Float32Array(L.eye), type: "vec3<f32>" }, uSoft: { value: L.soft, type: "f32" },
     });
     super({
-      geometry: new Geometry({ attributes: { aPosition: { buffer: pos, format: "float32x2" }, aUV: { buffer: uv, format: "float32x2" }, aLight: { buffer: light, format: "float32x4" } }, indexBuffer: idx }),
+      geometry: new Geometry({ attributes: { aPosition: { buffer: pos, format: "float32x2" }, aUV: { buffer: uv, format: "float32x2" }, aLight: { buffer: light, format: "float32x4" }, aPower: { buffer: power, format: "float32" } }, indexBuffer: idx }),
       shader: new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: "reelsGlint" }), resources: { uTexture: part("rl_top").source, group } }),
     });
     this.pos = pos;
     this.uv = uv;
     this.light = light;
+    this.power = power;
     this.time = group.uniforms;
     this.label = "glint";
     this.blendMode = "add";
@@ -93,14 +99,15 @@ export class Glint extends Mesh<Geometry, Shader> {
     this.n = 0;
     this.end = 0;
   }
-  /** a picture whose middle stands at x, y, this many times its size: the band comes to it `at` s from now and crosses it in `s` */
-  add(t: Texture, x: number, y: number, kx: number, ky: number, at: number, s: number): void {
+  /** a picture whose middle stands at x, y, this many times its size: the band comes to it `at` s from now and crosses it in `s`, this strong */
+  add(t: Texture, x: number, y: number, kx: number, ky: number, at: number, s: number, power = 1): void {
     if (this.n >= this.most || t.source !== this.page) return;
     const w = (t.width * kx) / 2, h = (t.height * ky) / 2, q = t.uvs, i = this.n * CORNERS;
     this.corner(i, x - w, y - h, q.x0, q.y0, 0, 0, at, s);
     this.corner(i + 1, x + w, y - h, q.x1, q.y1, 1, 0, at, s);
     this.corner(i + 2, x + w, y + h, q.x2, q.y2, 1, 1, at, s);
     this.corner(i + 3, x - w, y + h, q.x3, q.y3, 0, 1, at, s);
+    this.power.data.fill(power, i, i + CORNERS);
     this.end = Math.max(this.end, at + s);
     this.n++;
   }
@@ -120,6 +127,7 @@ export class Glint extends Mesh<Geometry, Shader> {
     this.pos.update();
     this.uv.update();
     this.light.update();
+    this.power.update();
     this.t = this.time.uTime = 0;
     this.visible = this.n > 0;
   }
