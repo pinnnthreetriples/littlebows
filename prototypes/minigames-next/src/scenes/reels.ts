@@ -80,8 +80,8 @@ class Reels implements Scene {
     const more = this.machine.stage.steps();
     while (!runAhead(more, SLICE)) await nextFrame();
     this.place(layout());
-    const { wind, spin, tense, win, tally, life, root } = this.machine.stage;
-    await this.warm([wind.words, wind.fire, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, life.shine]);
+    const { wind, spin, tense, magic, win, tally, life, root } = this.machine.stage;
+    await this.warm([wind.words, wind.fire, spin.behind, spin.over, spin.glare, spin.air, magic.body, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, tally.body, tally.shine, life.shine]);
     // and what stands there from the first frame: that frame sends nothing
     const stand = new Container();
     for (const c of [root, this.arrow]) {

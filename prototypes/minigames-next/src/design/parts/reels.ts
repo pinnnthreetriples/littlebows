@@ -33,7 +33,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_sc_video: [513, 570],
   rl_fm_frame: [864, 864], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
-  rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
+  rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [152, 211], rl_cd_back: [152, 211],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   rl_bw_t0: [1020, 178], rl_bw_t1a: [482, 157], rl_bw_t1b: [482, 154], rl_bw_t1c: [617, 251], rl_bw_t2: [908, 104], rl_bw_board: [1130, 510], rl_bw_scroll: [204, 240], rl_bw_cloth: [600, 1200], rl_bw_crown: [355, 218], rl_bw_case: [1170, 785], rl_bw_h0: [1264, 422], rl_bw_h1a: [598, 273], rl_bw_h1b: [598, 269], rl_bw_h1c: [858, 492], rl_bw_h2: [1189, 385], rl_bw_plate: [1060, 565], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
@@ -139,13 +139,14 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
   digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [95, 56, 87, 88, 91, 85, 88, 83, 92, 88], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
   bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
-  /** The way in: under the veil that goes off the arch comes down to its place, the console up to its own (never farther than the drums go under them).
-   *  The drums hang so far over theirs and drop into them one after another: the first `at` s after the arch sets off, how long they fall, the spring they
-   *  hang on then; the jolt of the last one. The way out: both go apart again while the veil comes */
+  /** The way in, all of it in about a second: the drums fall from behind the arch, one after another, faster and faster (`pow`), each strikes and swings on its spring (`more`: the later the
+   *  wider); the arch comes down from so far over its place and the console up from so far under it, faster and faster, and they clap shut round them (`hit`: the share of the time when;
+   *  `back`: how far they spring open again); the lamps blaze and a run of light goes down them. The way out: both go apart again while the veil comes */
   entry: {
-    arch: 58, archS: 0.42, archEase: ease.pop, desk: 120, deskS: 0.4, lag: 0.05, deskEase: ease.out,
-    drums: { up: 74, at: 0.05, lag: 0.07, fallS: 0.24, back: 15, w: 30, damp: 11, s: 0.4, jolt: 7, joltS: 0.2 },
-    outS: 0.2, outEase: ease.in, /** the console goes down less: under it the drums' dark ends */ outDesk: 0.5, veil: { at: 0.05, s: 0.17 },
+    arch: 130, desk: 190, power: 0.72,
+    drums: { up: 1500, at: 0.02, lag: 0.075, fallS: 0.3, pow: 2.4, back: 46, more: 0.22, w: 30, damp: 9.5, s: 0.36 },
+    clap: { at: 0.3, s: 0.42, hit: 0.6, back: 0.12, flare: 1, run: 0.08, give: 0.8 },
+    outS: 0.2, outEase: ease.in, /** so much of their way in; the console goes down less: under it the drums' dark ends */ outArch: 0.45, outDesk: 0.3, veil: { at: 0.05, s: 0.17 },
   },
   /** The answer is slow to come: after `at` s a light goes to and fro over the arch's lamps, the rest of them low, and the emerald's arrow turns bright
    *  in the dark stone. How wide the light is, lamps; rad a s of its way; how soon it comes and goes */

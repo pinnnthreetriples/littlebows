@@ -7,5 +7,7 @@ export const quakeLook = {
   /** a blow from so strong on holds the picture still first, s */
   stop: { from: 26, s: 0.066 },
   /** how strong each blow is: the four reels, the last one after the wait, all the winners at once, the titles of the three big wins, the crown, the sum in the counter */
-  at: { launch: 8, reels: [6, 8, 10, 16], tense: 26, win: 18, titles: [28, 36, 48], crown: 30, sum: 14 },
+  /** the quick mode, a spin of a row: so much of it */
+  quick: 0.6,
+  at: { launch: 9, clap: 15, reels: [6, 8, 10, 16], tense: 26, win: 18, titles: [28, 36, 48], crown: 30, sum: 14 },
 } as const;

@@ -61,8 +61,8 @@ export const fieldLook = {
   change: { at: 0.6, wait: 1, lag: 0.16, s: 0.8 },
   /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
   row: { mid: 0.37, down: 8 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.66, cell: 443, least: 0.54, /** how strong it is at rest; within so many cells of the window's edge it is not seen */ a: 0.82, in: 0.3 },
-  /** the drum at speed: how much of the cloth, the bars and the crests is still made out, how far the bars and the crests are drawn out */
-  smear: { cloth: 0.2, row: 0.2, crest: 0.26, k: 2.6 },
+  /** the drum at speed: how much of the cloth, the bars and the crests is still made out (the lines between the cells are not: they made mud of the colours), how far the bars and the crests are drawn out */
+  smear: { cloth: 0.2, row: 0, crest: 0, k: 2.6 },
   /** the light that stays while the drums turn: on the hoops at the sides of every drum, the slit between two of them */
   hoop: { w: 60, h: 256, slit: 5, slitColor: "rgba(6,0,12,.94)", near: 12, nearColor: "10,0,18", nearA: 0.3, mid: [21, 39], r: 8, at: 0.44, spread: 0.16, color: "255,206,70", a: 0.5, low: "50,14,2", lowA: 0.36 },
   roundH: 256, shadeUp: 10, shadeDown: 185,
