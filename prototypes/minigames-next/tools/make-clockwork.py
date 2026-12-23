@@ -23,6 +23,7 @@ PAINTED = "8c2d8012"  # the last commit that has the painted dial and gear
 SCALE, S = 560 / 470, 3  # px a unit; drawn so many times bigger
 TEETH, PITCH, ADD, DED = 24, 215, 17, 17  # the great gear; how far a tooth stands over and under the pitch circle (units)
 GOLD = ["#4a1c02", "#9a4c06", "#dc860c", "#ffb41e", "#ffd95a", "#fff4c0"]
+PALE = ["#5a2604", "#a45c0a", "#e8a42c", "#ffd878", "#fff0bc", "#ffffff"]  # the key: lighter than all it lies on
 IVORY = ["#8a5a1e", "#d8b878", "#f4e4c0", "#fffaf0", "#ffffff"]
 GEM = Image.open(ART / "rl_gem.png").convert("RGBA")
 
@@ -185,11 +186,11 @@ def stone():
 def pinion(n, name, spokes):
     pitch = PITCH * n / TEETH
     p = Pic(2 * (pitch + ADD) + 22)
-    hub, wide = 30, pitch - DED - 15
+    hub, wide = 21, pitch - DED - 10
     ring = cog(p, n, pitch)
     if spokes:
-        arm = np.abs((p.a * spokes + np.pi) % (2 * np.pi) - np.pi) / spokes * p.r < 7.5
-        p.relief(ring & ((p.r > wide) | arm | (p.r < hub + 4)), 6)
+        arm = np.abs((p.a * spokes + np.pi) % (2 * np.pi) - np.pi) / spokes * p.r < 5.5
+        p.relief(ring & ((p.r > wide) | arm | (p.r < hub + 4)), 5)
     else:
         p.relief(ring, 6)
         en = p.r < wide
@@ -198,8 +199,8 @@ def pinion(n, name, spokes):
         petal = np.abs((p.a * 6 + np.pi) % (2 * np.pi) - np.pi) / 6 * p.r < 4.2 * np.clip((wide - 4 - p.r) / 14, 0, 1)
         p.relief(petal & (p.r > hub), 3)
     p.shade(p.r < hub, 4, 0.7)
-    p.relief(p.r < hub, 8)
-    p.stone(20)
+    p.relief(p.r < hub, 6)
+    p.stone(14)
     p.save(name)
 
 
@@ -251,24 +252,58 @@ def pawl():
 
 
 def key():
-    """the winding key, looked at from the front: two wings and a hub"""
-    p = Pic(372, 172)
-    x, y = np.abs(p.x), p.y
-    grow = 1 + 0.16 * np.clip((x - 60) / 100, 0, 1)
-    wing = ((x - 108) / 68) ** 2 + (y / (62 * grow)) ** 2
-    hole = ((x - 113) / 37) ** 2 + (y / (35 * grow)) ** 2 < 1
-    neck = (x < 70) & (np.abs(y) < 23 + 0.004 * x * x)
-    on = blur((((wing < 1) | neck) & ~hole).astype(float), 2.4 * p.k) > 0.5
-    p.relief(on, 13)
-    # a line of beads on the wings
-    ang = np.arctan2(y / (62 * grow), (x - 108) / 68)
-    bead = np.abs((ang * 16 + np.pi) % (2 * np.pi) - np.pi) / 16 * 56
-    p.relief((np.hypot(bead, (np.sqrt(wing) - 0.8) * 60) < 3.9) & (x > 72), 3.6)
-    p.shade(p.r < 44, 5, 0.8)
-    p.relief(p.r < 44, 11)
-    p.shade(p.r < 31, 3, 0.6)
-    p.stone(30)
-    p.save("rl_wd_key.png", 10, 0.65)
+    """the winding key of a clock, looked at from the front: two butterfly wings, a wide hub, the square of its shank in the middle"""
+    p = Pic(384, 212)
+    x, y = np.abs(p.x), np.abs(p.y)
+    # a wing: two lobes with a shallow cleft between them, flowing into the hub
+    c, z = np.cos(0.5), np.sin(0.5)
+    u, v = (x - 116) * c + (y - 32) * z, -(x - 116) * z + (y - 32) * c
+    lobe = (u / 64) ** 2 + (v / 48) ** 2 < 1
+    neck = (x < 128) & (y < 30 + 0.0026 * np.clip(x - 20, 0, 99) ** 2)
+    body = blur((lobe | neck).astype(float), 7 * p.k) > 0.5
+    hole = np.hypot(x - 116, y) < 16
+    on = body & ~hole
+    p.relief(on, 11, 1.15, PALE, 3.6)
+    # ivory enamel let into the wings, a dark line and a gold edge round it
+    deep = edt(body) / p.k
+    seat = (deep > 16.5) & (x > 66) & (np.hypot(x - 116, y) > 29)
+    seat = blur(seat.astype(float), 1.6 * p.k) > 0.5
+    ring = (np.hypot(x - 116, y) < 25) & ~hole
+    p.relief(ring, 5, 1.0, GOLD, 1.4)
+    p.shade(seat, 2.2, 1.1)
+    p.lay(ramp(np.clip(0.8 - 0.34 * (p.y + 40) / 110 - 0.1 * (x - 110) / 60, 0, 1), IVORY, [0, 0.12, 0.3, 0.6, 1]), p.soft(seat))
+    # a line engraved along the edge
+    leaf = np.abs(deep - 24) < 1.1
+    p.lay(np.full((*p.r.shape, 3), 1.0) * np.array([176, 104, 22]), p.soft(leaf & seat) * 0.8)
+    # the hub: a collar, a dark well, the square shank in it, a gem on its end
+    p.shade(p.r < 53, 6, 1.0)
+    p.relief(p.r < 53, 9, 1.0, GOLD, 2.6)
+    p.relief((p.r < 46) & (p.r > 38), 4, 1.0, PALE, 1.4)
+    p.lay(np.full((*p.r.shape, 3), 1.0) * np.array([66, 28, 5]), p.soft(p.r < 38))
+    square = np.maximum(x, y) < 25.5
+    p.shade(square, 5, 1.0)
+    p.relief(square, 6, 1.0, PALE, 1.8)
+    p.stone(15)
+    p.save("rl_wd_key.png", 15, 0.92)
+
+
+def shank():
+    """the key's square barrel, seen from the side while the key is out: its hollow end is up"""
+    p = Pic(84, 168)
+    y = p.y
+    wide = np.where(y > 44, 31, np.where(y > 30, 25, 21))
+    on = (np.abs(p.x) < wide) & (np.abs(y) < 74)
+    on = blur(on.astype(float), 1.2 * p.k) > 0.5
+    p.relief(on, 5, 1.0, PALE, 2.4)
+    # two faces of the square: the right one in the shade
+    side = on & (p.x > 4) & (y < 30)
+    p.lay(np.full((*p.r.shape, 3), 1.0) * np.array([120, 58, 8]), p.soft(side) * 0.42)
+    for at in (37, 52):
+        p.relief(on & (np.abs(y - at) < 4.5), 4, 1.0, GOLD, 1.2)
+    # the mouth that takes the square of the clock
+    mouth = (np.abs(p.x) < 13) & (y < -60) & (y > -90)
+    p.lay(np.full((*p.r.shape, 3), 1.0) * np.array([52, 20, 3]), p.soft(mouth & on))
+    p.save("rl_wd_shank.png", 9, 0.85)
 
 
 def screw():
@@ -282,14 +317,35 @@ def screw():
     p.save("rl_wd_screw.png", 7, 0.7)
 
 
+def lamp():
+    """a tick of the gauge: a drop of honey glass in a gold rim, painted lit"""
+    p = Pic(40)
+    p.relief(p.r < 15.5, 6, 1.0, GOLD, 1.8)
+    glass = p.r < 10.5
+    q = np.hypot(p.x + 2, p.y + 2.5) / 12
+    p.shade(glass, 1.2, 0.8)
+    p.lay(ramp(np.clip(1.08 - 0.62 * q, 0, 1), ["#e07a08", "#ffa81c", "#ffd45c", "#fff6d2"], [0, 0.35, 0.65, 1]), p.soft(glass))
+    p.save("rl_wd_lamp.png", 4, 0.75)
+
+
+def chip():
+    """a chip of brass that flies off a seam"""
+    p = Pic(34, 18)
+    p.relief((np.abs(p.y - 0.012 * p.x * p.x + 1) < 4.6 - 0.016 * p.x * p.x) & (np.abs(p.x) < 14), 4)
+    p.save("rl_wd_chip.png", 2, 0.5)
+
+
 if __name__ == "__main__":
     dial()
     gear()
     stone()
-    pinion(9, "rl_wd_pinion.png", 0)
-    pinion(12, "rl_wd_wheel.png", 5)
+    pinion(7, "rl_wd_pinion.png", 0)
+    pinion(8, "rl_wd_wheel.png", 4)
     plate()
     spring()
     pawl()
     key()
+    shank()
     screw()
+    lamp()
+    chip()

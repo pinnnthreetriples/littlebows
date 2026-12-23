@@ -1,109 +1,39 @@
-// The works of the clockwork of «Завод»: every part of it is a sprite of its own. What a tap does to them depends on how far it is wound (`beat`, the taps
-// it holds), not on the time, so a slow finger sees the same as a quick one. A tap throws all of it open at once and it slams shut (`gap`, over the places of
-// the parts); the part the tap changes flies to its new place on an arc of its own. A flight home gathers speed all the way: it ends in a blow, never in a brake;
-// what is left of the speed goes into the squash, the recoil and the neighbours. In the storm the parts are blown apart, hang, and slam home faster and faster,
-// the key last. Nothing is made after the constructor.
-import { Container, Matrix, type Sprite } from "pixi.js";
+// The works of the clockwork of «Завод»: every part of it is a sprite of its own over a shadow of its own. What a tap does to them depends on how far it is wound
+// (`beat`, the taps it holds), not on the time, so a slow finger sees the same as a quick one. Every tap turns the key, the great gear follows it by a tooth, the
+// dial clicks open and shut (`gap`, over the places of the parts), and the part that this tap changes makes the one great move. At two of the taps the
+// whole dial is thrown open. In the storm it stands apart as in a drawing of its parts, each on its own axis, and comes together in beats, the key last.
+// Nothing is made after the constructor.
+import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { worksLook } from "../../design/parts/reelsWorks";
-import { bell, clamp01, lerp, outQuad, ring, TAU } from "../../fx/curves";
+import { approach, bell, clamp01, inCubic, lerp, mixTint, outCubic, outQuad, ring, smooth, TAU } from "../../fx/curves";
 import { spr } from "./parts";
+import { A, K, type Kind, Part, R, smear, X } from "./windPart";
 
-const L = worksLook, G = L.gear, T = L.taps, F = L.fling, C = L.clap, M = L.move, Q = L.squash, TOOTH = TAU / G.teeth;
+const L = worksLook, G = L.gear, T = L.taps, F = L.fling, C = L.clap, M = L.move, Q = L.squash, D = L.land, P = L.lamps, U = L.quarter, TOOTH = TAU / G.teeth, UP = -TAU / 4;
 export type Mood = "wind" | "breath" | "storm";
-/** how far from the middle, where round it, its own turn, its size */
-const X = 0, A = 1, R = 2, K = 3, N = 4;
-type Kind = "quarter" | "screw" | "pinion" | "pawl" | "gear" | "spring" | "stone" | "key";
-type Pose = readonly [number, number, number, number];
-type Move = (typeof M)[keyof typeof M];
-
-const MAT = new Matrix();
-/** puts a picture there, stretched `long` times along the way (dx, dy) and `wide` times across it */
-export function smear(s: Container, x: number, y: number, r: number, k: number, dx: number, dy: number, long: number, wide: number): void {
-  const c = Math.cos(r) * k, n = Math.sin(r) * k, e = long - wide, xx = wide + e * dx * dx, xy = e * dx * dy, yy = wide + e * dy * dy;
-  s.setFromMatrix(MAT.set(xx * c + xy * n, xy * c + yy * n, xy * c - xx * n, yy * c - xy * n, x, y));
-}
-
-class Part {
-  readonly goal = new Float32Array(N);
-  readonly at = new Float32Array(N);
-  readonly v = new Float32Array(N);
-  /** where its flight began */
-  readonly from = new Float32Array(N);
-  /** where it was drawn in the frame before */
-  readonly was = new Float32Array(N);
-  /** when it is to be home in the storm, how long it flies there; it is blown out */
-  back = 0;
-  flight = 0;
-  home = true;
-  /** its flight: its age (-1: none), how long, its curve, how far it swings out, how near it comes on the way, how hard it strikes */
-  mt = -1;
-  private move: Move = M.home;
-  private s = 1;
-  blow = 0;
-  /** since it struck; how hard */
-  sq = 1;
-  sqK = 0;
-  constructor(readonly s2d: Sprite, readonly kind: Kind, readonly i: number, readonly out: Pose) {
-    this.goal[K] = 1;
-  }
-  jump(): void {
-    this.at.set(this.goal);
-    this.was.set(this.goal);
-    this.v.fill(0);
-    this.mt = -1;
-    this.sq = 1;
-  }
-  /** it sets out for its goal; `late`: it should have started so long ago */
-  go(m: Move, blow = 0, s: number = m.s, late = 0): void {
-    // whole turns are not unwound on the way
-    for (let i = A; i <= R; i++) {
-      const n = i === R && m.turns ? 0 : Math.round((this.at[i] - this.goal[i]) / TAU) * TAU;
-      this.at[i] -= n;
-      this.was[i] -= n;
-    }
-    this.from.set(this.at);
-    this.move = m;
-    this.s = s;
-    this.blow = blow;
-    this.mt = late;
-    this.home = true;
-  }
-  /** true: it has struck its place */
-  fly(dt: number): boolean {
-    const { from, goal, at, move: m } = this;
-    this.mt += dt;
-    const u = clamp01(this.mt / this.s), e = m.pow > 0 ? u ** m.pow : 1 - (1 - u) ** -m.pow, w = m.pow > 0 ? u ** L.hook : e, b = bell(u);
-    at[X] = lerp(from[X], goal[X], e);
-    at[A] = lerp(from[A], goal[A], w) + m.arc * b;
-    at[R] = lerp(from[R], goal[R], w);
-    at[K] = lerp(from[K], goal[K], e) + m.near * b;
-    if (u < 1) return false;
-    this.mt = -1;
-    this.v.fill(0);
-    return true;
-  }
-  spring(h: number): void {
-    const { goal, at, v } = this;
-    for (let i = 0; i < N; i++) {
-      v[i] += ((goal[i] - at[i]) * L.stiff - v[i] * L.damp) * h;
-      at[i] += v[i] * h;
-    }
-  }
-}
+type Clap = typeof C.click | typeof C.great;
 
 export class Works extends Container {
-  /** the glint, for the layer of the lights */
-  readonly glint = spr("rl_twinkle");
-  /** where parts have struck in this frame, from the middle, and how hard (0: only sparks; 1: the last of them); read by its owner */
+  /** what of it is light, for the layer of the lights: the lamps' own, the light that runs round the rim, the glint */
+  readonly shine: Sprite[] = [];
+  /** where parts have struck in this frame, from the middle, and how hard (0: only sparks; 1: the key, the last of them); read by its owner */
   readonly hitX = new Float32Array(L.hits);
   readonly hitY = new Float32Array(L.hits);
   readonly hitK = new Float32Array(L.hits);
   hits = 0;
-  /** in this frame the dial has slammed shut */
-  clapped = false;
+  /** the seams of the dial (rad) that throw out dust in this frame */
+  readonly seams = new Float32Array(L.hits);
+  seamN = 0;
+  /** what all of it feels in this frame: the speed its size takes; the key has been turned to its end */
+  feel = 0;
+  locked = false;
   /** how far the dial is open, for what burns round it */
   open = 0;
+  /** how far under its middle the console begins, in its own units: the key does not go under it */
+  floor = Infinity;
+  /** how hard it burns round it: a shadow does not lie on fire */
+  blaze = 0;
   private readonly parts: Part[] = [];
   private readonly ghosts: Sprite[] = [];
   private readonly quarters: Part[];
@@ -114,78 +44,124 @@ export class Works extends Container {
   private readonly spring: Part;
   private readonly stone: Part;
   private readonly key: Part;
-  /** the great gear: where it is to be, where it is, how fast */
+  private readonly shank = spr("rl_wd_shank");
+  private readonly paper: Sprite;
+  private readonly lamps: Sprite[] = [];
+  private readonly glows: Sprite[] = [];
+  private readonly lit = new Float32Array(T.all);
+  private readonly popT = new Float32Array(T.all).fill(1);
+  /** as they are painted now: a colour is mixed only when it changes; the great gear's too */
+  private readonly seen = new Float32Array(T.all).fill(-1);
+  private hot = -1;
+  /** how many burn; it goes with them */
+  private lamped = 0;
+  private readonly flare = spr("rl_glow");
+  private flareT = 1;
+  private readonly star = spr("rl_vd_burst");
+  private starT = 1;
+  private readonly sheens = [spr("rl_glow"), spr("rl_glow")] as const;
+  private sheenT = 1;
+  private readonly glint = spr("rl_twinkle");
+  /** the great gear: where it is to be, where it is, how fast; the teeth it still owes the key, since when */
   private goal = 0;
   private turn = 0;
   private v = 0;
+  private owed = 0;
+  private owedT = 0;
   private beat = 0;
   private mood: Mood = "wind";
   private t = 0;
   private clock = 0;
   private tickT = 0;
-  private slipT = -1;
-  private float = 0;
+  private pokeT = -1;
+  /** since the last tap; how far the key has slipped back */
+  private idle = 0;
+  private slip = 0;
   private glintT = 0;
   private glintOn: Part;
-  private strain = 0;
   private shutting = false;
-  private poked = 0;
-  /** the dial thrown open: how far now, how far it was and is to be, since when (-1: shut), from which side */
+  /** the dial thrown open: how far now, how far it was and is to be, since when (-1: shut), how */
   private gap = 0;
   private gapFrom = 0;
   private gapTo = 0;
   private gapT = -1;
-  private sideX = 0;
-  private sideY = 0;
+  private how: Clap = C.click;
   /** all stands still for so long */
   private stop = 0;
   private sucked = false;
   private turned = false;
-  private clasped = false;
+  private turnT = 0;
 
   constructor() {
     super({ label: "windWorks" });
-    const put = (art: ArtName, kind: Kind, i: number, out: Pose): Part => {
-      const p = new Part(spr(art), kind, i, out);
+    const S = L.shade, ghost = "ghost", tint = L.tint;
+    const put = (art: ArtName, kind: Kind, i: number): Part => {
+      const p = new Part(spr(art), spr(art), kind, i);
+      p.shade.tint = S.color;
+      p.shade.label = ghost;
       this.parts.push(p);
-      this.addChild(p.s2d);
       return p;
     };
-    const plate = spr("rl_wd_plate"), tint = L.tint, trail = new Container({ label: "ghost" });
+    const lay = (...all: readonly Part[]): void => {
+      for (const p of all) this.addChild(p.shade);
+      for (const p of all) this.addChild(p.s2d);
+    };
+    const paper = (this.paper = spr("rl_wd_plate", S.dial.x, S.dial.y, S.dial.k)), plate = spr("rl_wd_plate"), trail = new Container({ label: ghost }), lamps = new Container({ label: ghost });
+    paper.tint = S.color;
+    paper.label = this.flare.label = this.star.label = this.shank.label = ghost;
     plate.tint = tint.plate;
-    this.addChild(plate, trail);
+    this.addChild(paper, plate, trail);
     for (let i = 0; i < L.ghost.n; i++) {
       const g = spr("rl_wd_screw");
       g.visible = false;
       this.ghosts.push(g);
       trail.addChild(g);
     }
-    this.quarters = F.quarter.map((o, i) => put("rl_wd_quarter", "quarter", i, o));
-    this.pinions = F.pinion.map((o, i) => put(L.pinions[i].art, "pinion", i, o));
-    this.screws = F.screw.map((o, i) => put("rl_wd_screw", "screw", i, o));
-    this.gear = put("rl_wd_cog", "gear", 0, F.gear);
-    this.pawl = put("rl_wd_pawl", "pawl", 0, F.pawl);
-    this.pawl.s2d.anchor.x = L.pawl.axle;
-    this.spring = put("rl_wd_spring", "spring", 0, F.spring);
-    this.stone = put("rl_wd_stone", "stone", 0, F.stone);
-    this.key = put("rl_wd_key", "key", 0, F.key);
-    this.gear.s2d.tint = tint.cog;
+    this.pinions = L.pinions.map((o, i) => put(o.art, "pinion", i));
+    this.gear = put("rl_wd_cog", "gear", 0);
+    this.quarters = [0, 1, 2, 3].map((i) => put("rl_wd_quarter", "quarter", i));
+    this.screws = [0, 1, 2, 3].map((i) => put("rl_wd_screw", "screw", i));
+    this.pawl = put("rl_wd_pawl", "pawl", 0);
+    this.pawl.s2d.anchor.x = this.pawl.shade.anchor.x = L.pawl.axle;
+    this.spring = put("rl_wd_spring", "spring", 0);
+    this.stone = put("rl_wd_stone", "stone", 0);
+    this.key = put("rl_wd_key", "key", 0);
+    lay(...this.pinions);
+    lay(this.gear);
+    lay(...this.quarters);
+    this.addChild(lamps);
+    lay(...this.screws, this.pawl);
+    lay(this.spring);
+    lay(this.stone);
+    // the light of the last blow lies behind the key: it never hides it
+    this.flare.tint = D.flare.color;
+    this.star.tint = D.flare.color;
+    this.shank.anchor.y = 1; // not-look: it turns about its lower end
+    this.addChild(this.flare, this.star, this.shank);
+    lay(this.key);
     for (const p of [...this.pinions, this.pawl]) p.s2d.tint = tint.small;
+    for (let i = 0; i < T.all; i++) {
+      const s = spr("rl_wd_lamp"), g = spr("rl_glow");
+      this.lamps.push(s);
+      this.glows.push(g);
+      lamps.addChild(s);
+    }
     this.glintOn = this.stone;
-    this.glint.blendMode = "add";
+    this.shine.push(...this.glows, ...this.sheens, this.glint);
     this.fresh();
   }
   /** it is thrown in: unwound, its parts still on their way to their places */
   fresh(): void {
     this.mood = "wind";
-    this.beat = this.goal = this.turn = this.v = this.t = this.tickT = this.float = this.hits = this.strain = this.open = this.gap = this.stop = 0;
-    this.slipT = this.gapT = -1;
-    this.shutting = this.key.s2d.visible = this.clapped = false;
+    this.beat = this.goal = this.turn = this.v = this.t = this.tickT = this.hits = this.seamN = this.open = this.gap = this.stop = this.idle = this.slip = this.owed = 0;
+    this.pokeT = this.gapT = -1;
+    this.flareT = this.sheenT = this.starT = 1;
+    this.shutting = this.sucked = this.turned = this.locked = false;
+    this.lit.fill(0);
+    this.popT.fill(1);
+    this.key.goal[R] = 0;
     this.pose(false);
-    for (const p of this.parts) {
-      p.jump();
-      p.home = true;
-    }
+    for (const p of this.parts) p.jump();
     for (const q of this.quarters) {
       q.at[X] += L.enter.quarter;
       q.go(M.enter);
@@ -195,165 +171,167 @@ export class Works extends Container {
       s.go(M.enter);
     }
   }
-  /** all of it is thrown open and slams shut; again in the middle of it: from where it is */
-  clap(k: number): void {
-    const to = lerp(C.far[0], C.far[1], Math.min(1, this.beat / T.all)) * k;
-    this.gapFrom = Math.max(this.gap, to * C.first);
-    // the blow that was to come comes now
-    if (this.gapT > 0) this.slam();
+  /** the dial opens and slams shut; again in the middle of it: from where it is, and a click does not cut a great one short */
+  private clap(how: Clap): void {
+    const to = lerp(how.far[0], how.far[1], Math.min(1, this.beat / T.all));
+    this.stop = 0;
+    if (this.gapT >= 0 && this.how === C.great && how === C.click) return;
+    this.gapFrom = Math.max(this.gap, to * how.first);
     this.gapTo = Math.max(to, this.gapFrom);
     this.gap = this.gapFrom;
     this.gapT = 0;
-    this.stop = 0;
+    this.how = how;
   }
-  /** a tap from the side (dx, dy): it is thrown open under the finger, the gear on, the pawl jumps */
-  tap(dx: number, dy: number): void {
+  /** a tap: the key is turned, the gear follows, the pawl jumps, the dial clicks; `n` of them came while it was thrown in */
+  tap(n = 1): void {
+    const { key } = this, Z = L.key;
+    this.idle = 0;
     // nothing disturbs the breath, nor the parts on their way home
-    if (this.mood === "breath" || (this.mood === "storm" && !this.whole)) return;
-    this.goal += TOOTH * L.tap.teeth;
+    if (this.mood === "breath" || (this.mood === "storm" && !this.turned)) return;
+    this.clap(C.click);
+    if (this.mood === "storm") return;
+    key.at[R] -= this.slip;
+    key.was[R] -= this.slip;
+    this.slip = 0;
+    if (this.pokeT >= 0) key.goal[R] -= L.poke.turn;
+    this.pokeT = -1;
+    key.goal[R] += Z.turn * n;
+    key.v[R] += Z.kick;
     this.pawl.v[R] += L.pawl.kick;
-    this.slipT = -1;
-    this.sideX = dx;
-    this.sideY = dy;
-    this.clap(this.mood === "storm" ? C.calm : 1);
+    if (!this.owed) this.owedT = 0;
+    this.owed += L.tap.teeth;
   }
-  /** the glove shows how: it opens as for a tap, the gear goes a tooth on, and slips back, for nobody winds it */
+  /** the glove shows how: the key is turned as for a tap, and slips back, for nobody holds it */
   poke(): void {
-    this.goal += TOOTH * L.slip.teeth;
+    if (this.pokeT >= 0) return;
+    this.key.goal[R] += L.poke.turn;
+    this.key.v[R] += L.key.kick;
     this.pawl.v[R] += L.pawl.kick;
-    this.slipT = L.slip.s;
-    // and a screw starts: this is what a tap does
-    const s = this.screws[this.poked++ % this.screws.length];
-    s.v[R] -= L.slip.screw;
-    s.v[K] += L.slip.swell;
-    this.clap(1);
+    this.goal += TOOTH;
+    this.pokeT = L.poke.s;
+    this.clap(C.click);
   }
   /** it bursts from where it is */
   burst(): void {
+    const { key } = this;
     this.mood = "storm";
-    this.t = this.gap = this.stop = 0;
+    this.t = this.gap = this.stop = this.slip = this.owed = 0;
     this.gapT = -1;
-    this.sideX = this.sideY = 0;
-    this.turned = this.clasped = false;
+    this.turned = this.locked = false;
     this.pose(true);
-    // the key falls a quarter short: it is turned when it is in
-    this.key.goal[R] = -L.key.turn;
+    // the key hangs under the dial, its wings level, and falls in as it stands: it is turned when it is in
+    key.goal[A] = -UP;
+    key.goal[R] = Math.round(key.at[R] / Math.PI) * Math.PI;
     for (const p of this.parts) {
       p.from.set(p.at);
       p.home = false;
       p.mt = -1;
       p.back = F.at[p.kind][p.i];
-      p.flight = F.home[p.kind];
     }
+    this.sheenT = 1;
   }
-  /** it is to go: whatever is open shuts, the screws go in, the small gears under the great one; the key stays if it is in */
+  /** it is to go: whatever is open shuts, the screws go in, the small gears under the great one; the key stays */
   shut(): void {
-    this.shutting = true;
+    this.shutting = this.turned = true;
     this.mood = "wind";
     this.beat = 0;
     this.ungap();
     this.pose(false);
+    this.key.goal.set(this.key.at);
+    this.key.goal[X] = 0;
+    this.key.goal[K] = L.key.k;
     for (const p of this.parts) p.go(M.shut);
   }
-  /** in the storm: the last part has come home */
+  /** in the storm: the key is in, all of it runs */
   get whole(): boolean {
-    return this.key.home && this.key.mt < 0;
+    return this.turned;
+  }
+  /** its parts are out, or on their way home */
+  get out(): boolean {
+    return this.mood === "storm" && !this.turned;
   }
   private side(i: number): number {
     return (i - 1) * (TAU / 4);
   }
   /** the goals: by the taps it holds, or all of it together and running (`whole`) */
   private pose(whole: boolean): void {
-    const b = whole ? 0 : this.beat, breath = this.mood === "breath", B = L.breath, U = L.quarter, S = L.screw;
-    for (const p of this.quarters) {
-      const { goal: g, i } = p, wide = b >= T.key;
-      g[X] = U.x + (breath ? B.quarter : wide ? U.out[1] + U.out[2] * (Math.min(b, T.all) - T.key) : b >= T.open ? U.out[0] : 0);
+    const tight = this.mood === "breath" && this.sucked, b = whole || tight ? 0 : this.beat, S = L.screw, rest = U.rest[Math.min(b, T.all)];
+    for (let i = 0; i < this.quarters.length; i++) {
+      const { goal: g } = this.quarters[i];
+      g[X] = U.x + rest;
       g[A] = this.side(i);
-      g[R] = i * (TAU / 4) + (wide && !breath ? U.tilt * (i % 2 ? 1 : -1) : 0);
-      g[K] = 1;
+      g[R] = i * (TAU / 4);
     }
-    for (const p of this.screws) {
-      const { goal: g, i } = p, out = b >= T.screw + i;
-      g[X] = !out ? S.x : breath ? B.screw : b >= T.all - 1 ? S.wide : S.out;
-      g[A] = S.a + this.side(i) + (out ? this.float : 0);
+    for (let i = 0; i < this.screws.length; i++) {
+      const { goal: g } = this.screws[i], out = b >= T.screw + S.order[i];
+      g[X] = S.x + rest + (out ? S.out : 0);
+      g[A] = S.a + this.side(i);
       g[R] = out ? -S.turns * TAU : 0;
-      g[K] = out && !breath ? S.k : 1;
+      g[K] = out ? S.k : 1;
     }
-    for (const p of this.pinions) {
-      const { goal: g, i } = p, P = L.pinions[i], out = whole || b >= T.pinion + i, far = G.pitch * (1 + P.teeth / G.teeth);
-      g[X] = out ? far * (breath ? B.pinion : 1) : L.hidden.x;
-      g[A] = P.a;
-      g[R] = 0;
+    for (let i = 0; i < this.pinions.length; i++) {
+      const { goal: g } = this.pinions[i], O = L.pinions[i], out = whole || b >= T.pinion + i;
+      g[X] = out ? G.pitch * (1 + O.teeth / G.teeth) : L.hidden.x;
+      g[A] = O.a;
       g[K] = out ? 1 : L.hidden.k;
     }
-    const p = this.pawl.goal, w = this.spring.goal, s = this.stone.goal, k = this.key.goal, Z = L.spring, H = L.key;
+    const p = this.pawl.goal, w = this.spring.goal, Z = L.spring, steps = b < T.tight ? 0 : Math.min(b, T.all) - T.tight + 1;
     p[X] = L.pawl.x;
     p[A] = L.pawl.a;
     p[R] = L.pawl.rot;
-    p[K] = 1;
-    const tight = b < T.tight ? 0 : Math.min(b, T.all) - T.tight + 1;
-    w[R] = -Z.turn * tight - (breath ? Z.turn * 2 : 0);
-    w[K] = breath ? Z.tight : Z.k[Math.min(Z.k.length - 1, Math.ceil(tight / 2))];
-    s[K] = b < T.stone || breath ? L.stone.low : b >= T.turn ? L.stone.high : L.stone.up;
-    const on = whole || b >= T.key || (this.shutting && this.key.s2d.visible);
-    k[K] = on ? 1 : H.from;
-    if (!this.shutting) k[R] = whole ? 0 : H.turn * clamp01(b - T.turn + 1) + H.turn * Math.max(0, Math.min(b, T.all - 1) - T.turn) + (b >= T.all ? H.jam : 0);
-    if (on && !this.key.s2d.visible) {
-      this.key.jump();
-      this.key.at[K] = this.key.was[K] = H.from;
-    }
-    this.key.s2d.visible = on;
+    w[R] = -Z.turn * steps;
+    w[K] = tight ? Z.tight : Z.k[Math.min(Z.k.length - 1, steps)];
+    this.stone.goal[K] = tight || b < T.stone ? L.stone.low : b >= T.late ? L.stone.high : L.stone.up;
+    this.key.goal[K] = L.key.k;
   }
   /** it holds `taps` now: what each new one sets off */
   private wind(taps: number): void {
-    const now = Math.floor(taps + 0.05), was = this.beat; // not-look: the rounding of a share
+    const now = Math.min(T.all, Math.floor(taps + 0.05)), was = this.beat; // not-look: the rounding of a share
     // it runs down a tap later than it was wound, so that a part does not flutter on the edge
     if (now > was) this.beat = now;
     else if (taps < was - 1.2) this.beat = was - 1; // not-look: as above
     else return;
     this.pose(false);
     if (this.beat < was) {
-      // what comes loose last goes home first, with a blow
+      // what comes loose last goes home first, with a blow; the key and the gear run back
       const p = this.changed(was);
-      if (p) p.go(M.home, L.land.bite);
+      if (p) p.go(M.home, D.bite);
+      this.key.goal[R] -= L.key.turn;
+      this.goal -= TOOTH;
+      this.pawl.v[R] += L.pawl.tick;
       return;
     }
     for (let b = was + 1; b <= now; b++) {
-      const p = this.changed(b), B = L.land.bite;
-      if (p && p.kind === "screw") p.go(M.screw);
-      else if (p && p.kind === "pinion") p.go(M.pinion, B);
-      else if (p && p.kind === "key") {
-        // the dial shuts on it as it strikes
-        this.clap(C.wide);
-        p.go(M.key, L.land.key);
+      const p = this.changed(b);
+      if (p) p.go(p.kind === "screw" ? M.screw : p.kind === "pinion" ? M.pinion : M.rise, p.kind === "screw" ? 0 : D.bite);
+      if (b === T.open || b === T.lock) this.clap(C.great);
+      if (b === T.lock) {
+        this.spring.go(M.rise, D.bite);
+        this.spring.v[K] += L.spring.coil;
       }
-      else if (p) p.go(M.rise, B);
-      else if (b === T.open) this.clap(C.wide);
-      else this.late(b - T.turn);
+      this.late(b - T.late);
     }
   }
   /** the part that this tap sets loose, or puts in */
   private changed(b: number): Part | null {
-    if (b < T.screw + this.screws.length) return this.screws[b - T.screw];
+    if (b < T.screw + this.screws.length) return this.screws[L.screw.order.indexOf((b - T.screw) as 0)]; // not-look: which of the four has this number
     if (b === T.stone) return this.stone;
     if (b >= T.pinion && b < T.pinion + this.pinions.length) return this.pinions[b - T.pinion];
-    return b === T.tight ? this.spring : b === T.key ? this.key : null;
+    return b === T.tight ? this.spring : null;
   }
-  /** the taps that turn the key: a blow of its own to each */
+  /** the last taps: a blow of its own to each */
   private late(i: number): void {
-    const E = L.late, B = L.land.bite;
+    const E = L.late;
     if (i < 0 || i > E.last) return;
-    this.key.go(M.turn);
-    this.spring.go(M.rise);
-    if (i === 0) this.stone.go(M.rise, B);
+    if (i === 0) this.stone.go(M.rise, D.bite);
     else if (i === 1) {
       this.pawl.v[R] += E.pawl;
       this.pawl.v[K] += E.swell;
-      this.strike(this.pawl, B);
+      this.strike(this.pawl, D.bite);
     } else if (i === 2) {
       this.goal += TOOTH * E.leap;
-      for (const p of this.pinions) p.go(M.leap, B);
-    } else if (i === E.last) for (const p of this.screws) p.go(M.rise, B);
+      for (const p of this.pinions) p.go(M.leap, D.bite);
+    } else for (const p of this.screws) p.go(M.rise, D.screw);
   }
   private strike(p: Part, k: number): void {
     if (this.hits >= this.hitK.length) return;
@@ -363,43 +341,64 @@ export class Works extends Container {
     this.hitY[i] = Math.sin(p.at[A]) * x;
     this.hitK[i] = k;
   }
-  /** a part is in its place: it is crushed, springs off, and its neighbours feel it */
+  private seam(a: number): void {
+    if (this.seamN < this.seams.length) this.seams[this.seamN++] = a;
+  }
+  /** a part is in its place: it is crushed, springs off, and all of it feels the blow */
   private struck(p: Part): void {
+    if (p.kind === "screw") p.v[R] += D.wobble;
     if (!p.blow) return;
     this.strike(p, p.blow);
     p.sq = 0;
     p.sqK = p.kind === "key" ? Q.key : Q.part;
-    if (p.at[X] && p.kind !== "screw") p.v[X] += L.land.off;
-    for (let i = 0; i < this.quarters.length; i++) {
-      const q = this.quarters[i], near = Math.max(0, Math.cos(q.at[A] - p.at[A]));
-      if (q !== p && q.home && q.mt < 0) q.v[X] += L.land.nudge * near;
+    this.feel += p.kind === "key" ? D.key : p.kind === "quarter" ? D.half : D.push;
+    if (p.kind === "pinion") this.v -= D.recoil;
+    else if (p.kind === "quarter") {
+      p.v[X] += D.off;
+      this.seam(p.at[A] + TAU / 8); // not-look: half of a quarter
+      this.seam(p.at[A] - TAU / 8); // not-look: as above
+      this.sheenT = 0;
+      if (this.mood === "storm" && p.i === this.quarters.length - 1) this.tuck();
+    } else if (p.kind === "key") {
+      this.stop = D.stop;
+      this.flareT = 0;
+      for (const s of this.screws) this.seam(s.at[A]);
     }
-    if (p.kind === "pinion") this.v -= L.land.recoil;
-    if (p.kind === "key") this.stop = this.mood === "storm" ? L.land.stopLast : L.land.stopKey;
+  }
+  /** the dial has shut over the small gears: they go in under the great one, what is left is round */
+  private tuck(): void {
+    for (const p of this.pinions) {
+      p.goal[X] = L.hidden.x;
+      p.goal[K] = L.hidden.k;
+      p.go(M.tuck);
+    }
   }
   /** the dial slams shut */
   private slam(): void {
+    const { how } = this;
     this.gapT = -1;
     this.gap = 0;
-    this.clapped = true;
+    if (how === C.click) return;
+    this.feel += D.clap;
+    // the key under a drumming finger never waits for the dial
+    if (this.idle > C.calm) this.stop = C.stop;
+    this.sheenT = 0;
     for (let i = 0; i < this.quarters.length; i++) {
       const q = this.quarters[i];
       if (!q.home) continue;
       q.sq = 0;
       q.sqK = Q.clap;
-      q.v[X] += C.off;
-      // sparks out of two of the seams
-      if (i % 2 === this.beat % 2 && this.screws[i].home) this.strike(this.screws[i], 0);
+      q.v[X] += how.off;
+      this.seam(this.screws[i].at[A]);
+      this.strike(this.screws[i], 0);
+      this.screws[i].v[R] += D.wobble;
     }
   }
   /** what is thrown open sets out from where it is seen */
   private ungap(): void {
-    if (this.gap) {
-      for (const p of this.parts) {
-        p.at[X] = p.was[X];
-        p.at[A] = p.was[A];
-        if (p.kind === "quarter") p.at[R] = p.was[R];
-      }
+    if (this.gap) for (let i = 0; i < this.quarters.length; i++) {
+      this.quarters[i].at[X] = this.quarters[i].was[X];
+      this.screws[i].at[X] = this.screws[i].was[X];
     }
     this.gapT = -1;
     this.gap = 0;
@@ -407,39 +406,41 @@ export class Works extends Container {
   private gaped(dt: number): void {
     if (this.gapT < 0) return;
     this.gapT += dt;
-    const u = (this.gapT - C.shutAt) / C.shutS;
+    const H = this.how, u = (this.gapT - H.shutAt) / H.shutS;
     if (u >= 1) this.slam();
-    else this.gap = u <= 0 ? lerp(this.gapFrom, this.gapTo, outQuad(this.gapT / C.openS)) : this.gapTo * (1 - u ** C.pow);
+    else this.gap = u <= 0 ? lerp(this.gapFrom, this.gapTo, outQuad(this.gapT / H.openS)) : this.gapTo * (1 - u ** H.pow);
   }
   /** `taps`: how many it holds; `heat` 0..1: how hard it is strained */
   step(dt: number, mood: Mood, taps: number, heat: number): void {
-    this.hits = 0;
-    this.clapped = false;
+    this.hits = this.seamN = this.feel = 0;
+    this.locked = false;
     this.clock += dt;
     if (!this.shutting && mood !== this.mood && mood !== "storm") {
       this.mood = mood;
       this.t = 0;
-      if (mood === "breath") {
-        this.beat = T.all;
-        this.sucked = false;
-      }
+      if (mood === "breath") this.jam();
     }
-    // a hard blow stops the picture
-    if (this.stop > 0) {
-      this.stop -= dt;
-      return this.draw(dt, heat);
-    }
-    this.t += dt;
     const storm = this.mood === "storm", breath = this.mood === "breath";
-    // the key jams: for a moment nothing moves
-    if (breath && this.t < L.jam) return this.draw(dt, heat);
-    if (!storm) {
-      if (!breath && !this.shutting) this.wind(taps);
-      this.float += (this.beat ? L.screw.float * (1 + 3 * heat) : 0) * dt;
-      this.pose(false);
+    // a hard blow stops the picture
+    if (this.stop > 0) this.stop -= dt;
+    else {
+      this.t += dt;
+      // the key jams, and for a moment nothing moves; then all is drawn in at once, and is still
+      if (breath && !this.sucked && this.t >= L.breath.jam + L.breath.hold) this.suck();
+      if (!breath || this.sucked || this.t < L.breath.jam + dt) this.move(dt, taps, storm, breath);
     }
-    if (breath && !this.sucked) this.suck();
-    this.run(dt, storm, breath, heat);
+    this.draw(dt, heat);
+    if (!this.shutting) this.lamped = storm || breath ? T.all : Math.floor(taps + 0.05); // not-look: the rounding of a share
+    this.light(dt, this.lamped);
+    this.gleam(dt, heat);
+  }
+  private move(dt: number, taps: number, storm: boolean, breath: boolean): void {
+    if (!storm && !breath && !this.shutting) {
+      this.wind(taps);
+      this.pose(false);
+      this.wait(dt);
+    }
+    if (storm) this.run(dt);
     this.gaped(dt);
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
@@ -453,99 +454,134 @@ export class Works extends Container {
       this.turn += this.v * h;
       for (let i = 0; i < this.parts.length; i++) if (this.parts[i].home && this.parts[i].mt < 0) this.parts[i].spring(h);
     }
-    this.strain = breath || storm ? 0 : lerp(L.strain.far[0], L.strain.far[1], heat * heat);
-    this.draw(dt, heat);
-    this.shine(dt, heat);
   }
-  /** all is drawn in at once, and is still */
+  /** the last tap: the key goes on for a part of its turn and is stuck, the dial strains apart */
+  private jam(): void {
+    const { key } = this;
+    this.beat = T.all;
+    this.sucked = false;
+    this.owed = 0;
+    this.ungap();
+    this.pose(false);
+    key.goal[R] += L.key.jam - L.key.turn;
+    key.go(M.jam);
+    this.pawl.v[R] += L.pawl.kick;
+    for (const q of this.quarters) {
+      q.goal[X] = U.x + U.jam;
+      q.go(M.jam);
+    }
+    for (const s of this.screws) {
+      s.goal[X] = L.screw.x + U.jam + L.screw.out;
+      s.go(M.jam);
+    }
+  }
   private suck(): void {
     this.sucked = true;
-    this.ungap();
+    this.pose(false);
     this.goal = this.turn - L.breath.back;
     for (const p of this.parts) p.go(M.suck);
   }
-  /** the great gear: ticks as a clock, runs in the storm once it is whole */
-  private run(dt: number, storm: boolean, breath: boolean, heat: number): void {
-    if (breath) return;
-    if (storm) {
-      const { key } = this, u = this.whole ? clamp01((this.t - key.back) / L.run.s) : 0;
-      // for the key to fall in it stands
-      if (this.gear.home && (this.whole || this.t < F.hushAt)) this.goal += lerp(L.run.from, L.run.to, u) * dt;
-      // the dial opens for the key and shuts on it in the same blow
-      if (!this.clasped && this.t >= key.back - C.shutAt - C.shutS) {
-        this.clasped = true;
-        this.clap(C.last);
+  /** between two taps: the gear follows the key, the clock ticks before the first of them; nobody taps: the key slips back a little */
+  private wait(dt: number): void {
+    const S = L.key.slip;
+    this.idle += dt;
+    this.owedT += dt;
+    if (this.owed && this.owedT >= L.gearLag) {
+      this.goal += TOOTH * this.owed;
+      this.owed = 0;
+    }
+    if (this.pokeT >= 0) {
+      this.pokeT -= dt;
+      if (this.pokeT < 0) {
+        this.key.goal[R] -= L.poke.turn;
+        this.goal -= TOOTH;
       }
-      if (!this.whole) return;
-      if (!this.turned) {
-        this.turned = true;
-        key.goal[R] += L.key.turn;
-        key.go(M.turn);
-      } else if (key.mt < 0) key.goal[R] += L.key.unwind * u * dt;
-      return;
     }
-    if (this.slipT >= 0) {
-      this.slipT -= dt;
-      if (this.slipT < 0) this.goal -= TOOTH * L.slip.teeth;
-    }
+    if (this.beat && this.idle > S.at) this.slip = approach(this.slip, S.far, S.rate, dt);
     this.tickT += dt;
-    if (this.tickT < lerp(L.tick.every[0], L.tick.every[1], heat)) return;
+    if (this.beat || this.tickT < L.tick.every) return;
     this.tickT = 0;
     this.goal += TOOTH * L.tick.teeth;
     this.pawl.v[R] += L.pawl.tick;
   }
-  /** blown out, a short hang, a pull outwards, and it goes home */
+  /** the storm: the gear stands while the parts are out, turns slowly for the small ones to bite, stands for the key; the key is turned, and all of it runs */
+  private run(dt: number): void {
+    const { key } = this;
+    if (!this.turned) {
+      if (this.gear.home && this.t < F.hushAt) this.goal += L.run.from * dt;
+      if (!key.home || key.mt >= 0) return;
+      this.turned = true;
+      this.turnT = -1;
+      key.goal[R] += L.key.turn;
+      key.go(M.turn);
+      // all of it is let go at once
+      this.locked = true;
+      this.blaze = 1;
+      this.sheenT = this.starT = 0;
+      return;
+    }
+    if (key.mt >= 0) return;
+    if (this.turnT < 0) {
+      this.turnT = 0;
+    }
+    const { at, push } = L.run.beat, was = this.turnT;
+    this.turnT += dt;
+    if (was < at && this.turnT >= at) {
+      this.feel += push;
+      this.sheenT = 0;
+    }
+    const u = clamp01(this.turnT / L.run.s);
+    this.goal += lerp(L.run.from, L.run.to, u) * dt;
+    key.goal[R] += L.key.unwind * u * dt;
+  }
+  /** blown out along its own axis, a hang, a small pull outwards, and it goes home */
   private flung(p: Part): void {
-    const { from, at, out: O } = p, t = this.t, u = 1 - (1 - clamp01(t / F.s)) ** F.pow, hang = Math.max(0, t - F.s), leave = p.back - p.flight, pull = clamp01((t - leave + F.pullS) / F.pullS);
-    // what stood in the middle has no side of its own to leave from
-    const side = from[X] ? O[1] + Math.round((from[A] - O[1]) / TAU) * TAU : O[1];
-    at[X] = lerp(from[X], O[0], u) + F.drift * hang + F.pull * pull * pull;
-    at[A] = (from[X] ? lerp(from[A], side, u) : side) + F.orbit * t;
-    at[R] = from[R] + O[2] * outQuad(t / F.turnS) + Math.sign(O[2]) * F.spin * t;
-    at[K] = lerp(from[K], O[3], u) + F.near * hang;
-    if (t < leave) return;
-    // what belongs in the middle falls straight in
-    if (!p.goal[X]) p.goal[A] = at[A];
-    p.go(p.kind === "key" ? M.last : M.back, p.kind === "key" ? 1 : p.kind === "quarter" ? L.land.big : L.land.burst, p.flight, t - leave);
+    const { from, at, goal } = p, O = F[p.kind], far = p.kind === "key" ? Math.min(O.x, this.floor - F.key.half) : O.x, t = this.t, u = 1 - (1 - clamp01(t / F.s)) ** F.pow, m = p.kind === "key" ? M.last : M.back, leave = p.back - m.s, pull = inCubic((t - leave + F.pullS) / F.pullS);
+    at[X] = lerp(from[X], far, u) + (far ? F.drift * clamp01((t - F.s) / F.s) + F.pull * pull : 0);
+    at[A] = goal[A];
+    at[R] = lerp(from[R], goal[R] + (p.kind === "key" ? F.key.tilt : 0), p.kind === "screw" ? 0 : u) + O.turns * TAU * outCubic(t / Math.max(F.s, leave));
+    at[K] = lerp(from[K], O.k * (p.kind === "screw" ? F.screw.each[p.i % 2] : 1), u);
+    if (t >= leave) p.go(m, p.kind === "key" ? D.last : p.kind === "quarter" ? D.quarter : p.kind === "pinion" ? D.small : p.kind === "screw" ? D.screw : D.core, t - leave);
+  }
+  /** the part's own turn as it is drawn: what runs with the great gear, what is meshed with it */
+  private turnOf(p: Part): number {
+    const { turn } = this, r = p.at[R];
+    if (p.kind === "gear" || p.kind === "spring") return r + turn;
+    if (p.kind === "stone") return r + turn * L.stone.turn;
+    if (p.kind === "key") return this.slip ? r - this.slip + L.key.slip.a * Math.sin(this.clock * L.key.slip.hz) * clamp01(this.slip) : r;
+    if (p.kind !== "pinion" || !p.home) return r;
+    // its gap stands where the tooth of the great gear is
+    const O = L.pinions[p.i];
+    return r + O.a + Math.PI - (Math.PI + G.teeth * (turn - O.a)) / O.teeth;
   }
   private draw(dt: number, heat: number): void {
-    const { parts, turn, gap } = this, shutter = L.ghost.s / Math.max(dt, L.ghost.s);
+    const { parts, gap } = this, H = L.ghost, S = L.shade, shutter = H.s / Math.max(dt, H.s);
     let open = 0, ghost = 0;
     for (let i = 0; i < parts.length; i++) {
-      const p = parts[i], { s2d: s, at, was, kind, i: n } = p, z = this.strain * Math.sin(this.clock * L.strain.hz * (1 + 0.13 * i) + i * 2); // not-look: not one like another
-      let x = at[X], a = at[A], r = at[R], k = at[K];
-      if (p.home && gap && (p.mt < 0 || this.mood !== "storm")) {
-        // it opens the most under the finger, and on an arc
-        const own = C.share[kind], near = 1 + C.lean * (Math.cos(a) * this.sideX + Math.sin(a) * this.sideY);
-        if (x) x += gap * own * near;
-        else k *= 1 + gap * C.rise * own;
-        if (kind !== "pinion" && kind !== "gear") a += gap * C.swirl * own;
-        if (kind === "quarter") r += gap * C.tilt * (n % 2 ? 1 : -1);
+      const p = parts[i], { s2d: s, at, was, kind, goal } = p, a = at[A], r = this.turnOf(p);
+      let x = at[X], k = at[K];
+      if (gap && p.home && (p.mt < 0 || this.mood !== "storm")) {
+        // the dial goes straight out, all of it by the same
+        if (kind === "quarter" || kind === "screw") x += gap;
+        else k *= 1 + gap * (C.rise[kind] ?? 0);
       }
-      if (kind === "gear" || kind === "spring") r += turn;
-      else if (kind === "stone") {
-        r += turn * L.stone.turn;
-        k *= 1 + L.stone.bob * (1 + 2 * heat) * Math.sin(this.clock * L.strain.beat);
-      } else if (kind === "pinion" && p.home) {
-        // its gap stands where the tooth of the great gear is
-        const P = L.pinions[n];
-        r += P.a + Math.PI - (Math.PI + G.teeth * (turn - P.a)) / P.teeth;
-      } else if (kind === "quarter") open += x - L.quarter.x;
+      if (kind === "quarter") open += x - U.x;
       k = Math.max(0, k); // not-look: the spring may throw it past nothing
       const px = Math.cos(a) * x, py = Math.sin(a) * x, dx = px - Math.cos(was[A]) * was[X], dy = py - Math.sin(was[A]) * was[X], far = Math.hypot(dx, dy) * shutter;
       // crushed along the way it came
       const q = p.sq < Q.s ? p.sqK * ring(p.sq, Q.hz, Q.damp) : 0;
-      if (q) smear(s, px + z, py + z, r, k, x ? Math.cos(a) : 1, x ? Math.sin(a) : 0, 1 - q, 1 + q * Q.across);
-      else if (far > L.ghost.from) {
-        const long = 1 + Math.min(L.ghost.long, far * L.ghost.grow), d = Math.hypot(dx, dy);
-        smear(s, px, py, r, k, dx / d, dy / d, long, 1 / Math.sqrt(long));
-      } else {
+      if (q) smear(s, px, py, r, k, x ? Math.cos(a) : 1, x ? Math.sin(a) : 0, 1 - q, 1 + q * Q.across);
+      else if (far > H.from) smear(s, px, py, r, k, dx / Math.hypot(dx, dy), dy / Math.hypot(dx, dy), 1 + Math.min(H.long, far * H.grow), 1);
+      else {
         if (s.skew.x || s.skew.y) s.skew.set(0);
-        s.position.set(px + z, py + z * (i % 2 ? 1 : -1));
+        s.position.set(px, py);
         s.rotation = r;
         s.scale.set(k);
       }
-      if (far > L.ghost.from && s.visible) ghost = this.trail(p, ghost, x, a, r, k, shutter);
+      const base = kind === "pinion" ? 1 : kind === "key" ? L.key.k : 1, away = p.home && p.mt < 0 ? gap && kind === "quarter" ? gap : 0 : Math.abs(x - goal[X]);
+      p.cast(Math.max(0, k / base - 1) * S.size + away * S.way, k, r);
+      if (kind === "quarter") this.carry(p.i, px, py, r, k);
+      if (far > H.from && s.visible) ghost = this.trail(p, ghost, x, a, r, k, shutter);
       was[X] = x;
       was[A] = a;
       was[R] = r;
@@ -553,18 +589,73 @@ export class Works extends Container {
     }
     for (let i = ghost; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
     this.open = open / this.quarters.length;
+    this.paper.alpha = S.dial.a * clamp01(1 - this.blaze * S.dial.fire);
+    this.barrel();
+    const hot = this.mood === "wind" ? heat : 1;
+    if (hot !== this.hot) this.gear.s2d.tint = mixTint(L.tint.cog, L.tint.hot, (this.hot = hot));
+    this.starT += dt / D.star.s;
+    const E = D.flare, { flare, star } = this, u = this.flareT, w = this.starT;
+    star.visible = w < 1;
+    if (star.visible) {
+      star.alpha = D.star.a * (1 - w * w);
+      star.scale.set(D.star.k * lerp(0.6, 1, outCubic(w))); // not-look: it opens as it goes
+      star.rotation = D.star.turn * w;
+    }
+    flare.visible = u < 1;
+    if (!flare.visible) return;
+    this.flareT += dt / E.s;
+    flare.alpha = E.a * (1 - u * u);
+    flare.scale.set(E.k * lerp(0.7, 1, u)); // not-look: it opens as it goes
+  }
+  /** the key's barrel looks at the middle; the nearer the key, the more of it is in the clock */
+  private barrel(): void {
+    const { shank: s, key } = this, k = key.was[K], x = key.was[X], tilt = key.was[R] - key.goal[R], long = clamp01(x / L.key.shank.x);
+    s.visible = this.mood === "storm" && !this.turned && long > 0.02; // not-look: as good as in
+    if (!s.visible) return;
+    s.position.set(key.s2d.x + Math.sin(tilt) * L.key.shank.from * k, key.s2d.y - Math.cos(tilt) * L.key.shank.from * k);
+    s.rotation = tilt;
+    s.scale.set(k, k * long);
+  }
+  /** four lamps lie on the rim of each quarter and go with it */
+  private carry(q: number, px: number, py: number, r: number, k: number): void {
+    const n = T.all / this.quarters.length, c = Math.cos(r) * k, z = Math.sin(r) * k;
+    for (let j = 0; j < n; j++) {
+      // the first of them stands to the right of the top one's middle: they go round as a clock does
+      const i = (q * n + j + T.all - n / 2) % T.all, da = ((j + 0.5) / n - 0.5) * (TAU / 4), lx = Math.sin(da) * P.r, ly = U.x - Math.cos(da) * P.r, s = this.lamps[i], g = this.glows[i];
+      s.position.set(px + c * lx - z * ly, py + z * lx + c * ly);
+      s.rotation = r;
+      s.scale.set(P.k * k * (1 + P.pop * bell(this.popT[i])));
+      g.position.copyFrom(s.position);
+    }
+  }
+  /** a lamp a tap, from the top round; the last one flickers before it goes out */
+  private light(dt: number, on: number): void {
+    const run = this.idle > L.key.slip.at && this.mood === "wind" && !this.shutting;
+    for (let i = 0; i < T.all; i++) {
+      const lit = i < on;
+      if (lit && !this.lit[i]) this.popT[i] = 0;
+      this.popT[i] = Math.min(1, this.popT[i] + dt / P.popS);
+      let v = approach(this.lit[i], lit ? 1 : 0, lit ? 1 / dt : P.rate, dt);
+      if (v < 0.01) v = 0; // not-look: as good as out
+      this.lit[i] = v;
+      const f = Math.fround(run && i === on - 1 ? v * (0.6 + 0.4 * Math.sin(this.clock * P.flicker)) : v), g = this.glows[i]; // not-look: it never goes out while it flickers
+      if (f !== this.seen[i]) this.lamps[i].tint = mixTint(P.off, P.on, (this.seen[i] = f));
+      g.visible = f > 0;
+      g.alpha = f * (P.a + P.burst * (1 - this.popT[i]));
+      g.scale.set(P.glow * (1 + P.pop * (1 - this.popT[i])));
+    }
   }
   /** where it has just been: fainter and fainter; returns how many of them are in use */
   private trail(p: Part, used: number, x: number, a: number, r: number, k: number, shutter: number): number {
-    const H = L.ghost, { was, s2d } = p, n = p.kind === "quarter" ? H.a.length : H.a.length - 1;
+    const H = L.ghost, { was, s2d } = p;
     // a turn too quick to follow is not drawn as one
     const spun = Math.max(-H.turn, Math.min(H.turn, r - was[R]));
-    for (let j = 0; j < n && used < this.ghosts.length; j++, used++) {
-      const g = this.ghosts[used], u = (j + 1) * H.gap * shutter, gx = x - (x - was[X]) * u, ga = a - (a - was[A]) * u;
+    for (let j = 0; j < H.a.length && used < this.ghosts.length; j++, used++) {
+      const g = this.ghosts[used], u = (j + 1) * H.gap * shutter, gx = x - (x - was[X]) * u;
       g.texture = s2d.texture;
       g.anchor.copyFrom(s2d.anchor);
       g.tint = s2d.tint;
-      g.position.set(Math.cos(ga) * gx, Math.sin(ga) * gx);
+      g.position.set(Math.cos(a) * gx, Math.sin(a) * gx);
       g.rotation = r - spun * u;
       g.scale.set(k - (k - was[K]) * u);
       g.alpha = H.a[j];
@@ -572,8 +663,20 @@ export class Works extends Container {
     }
     return used;
   }
-  private shine(dt: number, heat: number): void {
-    const S = L.glint, { glint } = this;
+  /** the light that runs round the rim, the glint on a part */
+  private gleam(dt: number, heat: number): void {
+    const S = L.glint, H = L.sheen, { glint } = this;
+    this.sheenT += dt / H.s;
+    if (this.sheenT * H.s > H.every && this.mood !== "breath") this.sheenT = 0;
+    for (let i = 0; i < this.sheens.length; i++) {
+      const s = this.sheens[i], u = this.sheenT - i * H.lag, a = UP + smooth(0, 1, u) * TAU - i * H.lag, r = H.r + this.open;
+      s.visible = u > 0 && u < 1;
+      if (!s.visible) continue;
+      s.position.set(Math.cos(a) * r, Math.sin(a) * r);
+      s.rotation = a + TAU / 4;
+      s.scale.set(H.long, H.wide);
+      s.alpha = H.a * bell(u) * (i ? 0.5 : 1);
+    }
     this.glintT += dt;
     const u = this.glintT / S.s;
     if (this.glintT > S.s + lerp(S.every[0], S.every[1], heat)) {
@@ -582,8 +685,8 @@ export class Works extends Container {
     }
     glint.visible = u < 1 && this.glintOn.s2d.visible;
     if (!glint.visible) return;
-    const { was } = this.glintOn, x = was[X];
-    glint.position.set(Math.cos(was[A]) * x, Math.sin(was[A]) * x);
+    const { was } = this.glintOn;
+    glint.position.set(Math.cos(was[A]) * was[X], Math.sin(was[A]) * was[X]);
     glint.scale.set(S.k * bell(u));
     glint.rotation = S.turn * u;
   }

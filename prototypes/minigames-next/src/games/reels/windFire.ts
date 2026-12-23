@@ -28,7 +28,7 @@ function hoop(): MeshGeometry {
 }
 
 export class WindFire extends Mesh<MeshGeometry, Shader> {
-  /** the radius, the reach, how much is alight, the power */
+  /** the radius, the reach, the power */
   readonly ring: Float32Array;
   /** climbed, swirled, how hot, how much of it is seen */
   readonly flow: Float32Array;

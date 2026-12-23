@@ -1,7 +1,7 @@
 // The words of «Завод»: bare letters with no plate under them, edged in dark honey, thrown at the glass one after another; each tap makes the one that stands hop.
 import { Container } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
-import { bell, clamp01, inCubic, lerp, ring, smooth, TAU } from "../../fx/curves";
+import { bell, clamp01, inCubic, lerp, outBack, ring, TAU } from "../../fx/curves";
 import { word } from "./parts";
 
 const W = windLook.words, P = W.peak, R = W.lasts;
@@ -77,12 +77,11 @@ export class WindWords {
         continue;
       }
       const hit = o.t < inS ? 0 : ring(o.t - inS, 26, 9), beat = (peak ? P.beat : W.breath) * Math.sin(this.clock * W.hz * TAU); // not-look: how the glass rings
-      const low = peak ? smooth(P.stands, P.stands + P.goS, o.t) : 0, s = this.fit * lerp(1, P.lowK, low) * lerp(peak ? P.from : W.from, 1, inCubic(u)) * (1 + beat + (peak ? W.hop / 3 : W.hop) * bell(this.hopT)) * lerp(1, W.small, q);
+      // solid from its first frame to its last: it comes and goes by its size, straight, always under the clockwork
+      const s = this.fit * lerp(peak ? P.from : W.from, 1, outBack(u, W.over)) * (1 + beat + (peak ? 0 : W.hop) * bell(this.hopT)) * lerp(1, W.small, inCubic(q));
       box.visible = true;
-      box.position.set(this.x, this.y + this.fit * (peak ? lerp(P.y, P.low, low) : k === "lasts" ? R.y : W.y));
-      box.scale.set(s * (1 + W.hop * hit / 2), s * (1 - W.hop * hit / 2));
-      box.rotation = W.turn * (1 - u);
-      box.alpha = clamp01(u * 3) * (1 - q);
+      box.position.set(this.x, this.y + this.fit * (peak ? P.y : k === "lasts" ? R.y : W.y));
+      box.scale.set(s * (1 + W.ring * hit), s * (1 - W.ring * hit));
     }
   }
 }
