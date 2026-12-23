@@ -134,7 +134,7 @@ export const reelsLook = {
     bulbs: [[48, 229], [125, 195], [208, 171], [296, 153], [868, 152], [956, 173], [1044, 196], [1121, 229]], bulb: 0.95,
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
-  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [85, 44, 76, 78, 81, 75, 78, 72, 82, 78], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
+  digit: { w: 100, h: 130, signs: "−%+×", /** how wide each digit of the console is in its box */ drum: [95, 56, 87, 88, 91, 85, 88, 83, 92, 88], /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
   bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
   /** the console sinks out of sight under the discount */
   sink: { s: 0.4, wait: 0.62, more: 120 },
@@ -148,7 +148,7 @@ export const reelsLook = {
       tickets: { x: 1656, y: 443, room: 196, n: 3, digit: 0.9, from: 342, to: 540 },
     },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
-    gap: 14, follow: 0.07,
+    gap: 8, follow: 0.07,
     roll: 170, rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
     icons: { star: [134, 442, 1], bet: [286, 696, 0.8], ticket: [1490, 442, 1] },
     gem: { x: 1000, y: 466, r: 285, hitY: 450, down: 0.93, downS: 0.07, upS: 0.3 },
