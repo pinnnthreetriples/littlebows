@@ -1,19 +1,20 @@
 // The game's data: wheel sectors, wallet, keys, and the actions that change them. Every result comes from the
 // server (or the demo) FIRST and is stored; the screens only show what is already decided.
 import { prizeOf, samePrize, type Prize } from "../design/catalog";
-import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type ServerState, type ServerWin, type ServerWithdraw, type TelegramOnly, writesDone } from "./api";
+import { ApiError, call, DEMO, dev, isRetryable, once, photo, requestId, type ChestAnswer, type Chests, type HistoryItem, type Play, type Sale, type SaleAction, type RoomSpin, type GiftKind, type ServerStreakGift, type ServerGift, type ServerGifts, type ServerState, type ServerWithdraw, writesDone } from "./api";
 import { landOn } from "./retry";
 import { setReportsTaken } from "./errors";
 import { setEventsTaken } from "./events";
-import { DEMO_FEED, DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoDeck, demoHeld, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
+import { DEMO_GIFTS, DEMO_HOURS, DEMO_PACKS, demoDeck, demoHeld, demoHistory, demoNumbers, demoPhoto, demoWorld } from "./game/demo";
 import { demoChests, demoChoice, demoPlay, demoRoom, demoSell, fakeChoice, giftHere, giftSlow, noSaleHere, practiceChests, practiceChoice, practicePlay, practiceSell, pretendRoom, roomForNothing, roomHere, saleHere, saleIsHere, spinHere, topupHere, triesHere, winHere, withdrawHere } from "./game/madeUp";
 import { countSpent, DAY, fromState, giftsNow, giftsSpent, setFreeEnd, setGifts, setWithdraw, tookGift, wdOf } from "./game/numbers";
 import { better, clock, getOffer, offerOf, setOffer, type Offer } from "./game/offer";
-import { dropDeck, isAsking, last, past, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./game/plays";
-import { asNewcomer, dropPicks, inPractice, practiceGone, practiceLoad, practiceNow, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
-import { forgetPlays, paid, requestsOpen, writesSoFar, wrote } from "./game/requests";
+import { dropDeck, isAsking, last, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } from "./game/plays";
+import { asNewcomer, dropPicks, inPractice, practiceLoad, practiceNow, pretending, setPlayer, spinsForNothing, switchPractice, tellPractice, videoStars, type Pretend } from "./game/practice";
+import { forgetPlays, paid, requestsOpen, wrote } from "./game/requests";
+import { isOwner, refresh, remember, serverState, setState, telegramOnly } from "./game/state";
 import { emit, gain, hidden, NOTHING, setCounts, setHidden, setOut, setTotal, setWallet, tryComing, wallet } from "./game/wallet";
-import { buildWheels, compareWheels, getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./game/wheel";
+import { buildWheels, getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./game/wheel";
 
 export { demoKeys } from "./game/demo";
 export { demoGift } from "./game/madeUp";
@@ -22,10 +23,10 @@ export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays";
 export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, pretending, spinsForNothing, type Pretend } from "./game/practice";
 export { payBegun } from "./game/requests";
+export { gameOf, isNewcomer, isOwner, playerName, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";
 
-let state: ServerState | null = null;
 let lastWake = 0;
 
 // ---- «ДНИ ПОДРЯД»: the gift of the daily streak (server: services/games/streak.py), given with a play's answer ----
@@ -94,16 +95,12 @@ export function streakLanded(): void {
   streakCoupon();
   emit();
 }
-/** A game of the state by its kind; null while it is closed for this player. */
-export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;
-/** «Сапёр» is open to this player: a game the owner closed is not in the state. Demo: with ?sapper. */
-export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!gameOf("mines")?.tiers.length);
-export const packs = () => state?.tries.packs ?? DEMO_PACKS;
-export const topupPacks = () => state?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
+export const packs = () => serverState()?.tries.packs ?? DEMO_PACKS;
+export const topupPacks = () => serverState()?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
 /** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
-export const topupMin = () => state?.topup.min ?? 10;
-export const topupMax = () => state?.topup.max ?? 10_000;
-export const methods = () => state?.tries.methods ?? ["stars"];
+export const topupMin = () => serverState()?.topup.min ?? 10;
+export const topupMax = () => serverState()?.topup.max ?? 10_000;
+export const methods = () => serverState()?.tries.methods ?? ["stars"];
 
 /** The shop's price of one video in stars for the discount window: the offer's, else in the owner's practice the shop's own
  * (a practice win reaches no server and brings no offer: the window had no price row and no struck-out price, owner
@@ -135,7 +132,7 @@ export async function load(): Promise<void> {
       return null;
     }),
   ]);
-  state = s;
+  setState(s);
   setPast({ historyEmpty: !!hist && Array.isArray(hist.items) && hist.items.length === 0 && !hist.next });
   buildWheels(s);
   fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
@@ -146,24 +143,6 @@ export async function load(): Promise<void> {
   lastWake = Date.now();
   await checkHeld(lastAsked);
 }
-
-/** Never played: no spin, no key, no stars won, an empty wallet history (so no paid spin or top-up either). The demo has
- * no past: it stands in for a newcomer only when asked (`&intro=auto`). */
-export function isNewcomer(demoAsNew = false): boolean {
-  if (pretending()) return asNewcomer();
-  if (DEMO) return demoAsNew && !past.played;
-  return past.historyEmpty && !past.played && wallet.keys === 0 && wallet.won === 0;
-}
-/** The latest wins of other players for the home's ticker (newest first); empty when the server sent none (an older
- * server, the new game off for the player) — the ticker is then not shown. */
-export const winsFeed = (): ServerWin[] => (DEMO ? DEMO_FEED : state?.wins_feed ?? []);
-
-/** The player's first name in the bot (the server's), if it said one. */
-export const playerName = (): string | undefined => state?.name || undefined;
-
-/** The player's language in the bot (the server's), if it said one. */
-export const serverLang = (): string | undefined => state?.lang || undefined;
-export const telegramOnly = (): TelegramOnly | null => state?.telegram_only ?? null;
 
 // ---- a deck left undecided (the app was closed or reloaded in the middle of it) ----
 let held: Play | null = null;
@@ -265,6 +244,7 @@ function wear(p: Pretend): void {
 }
 /** the owner's own numbers again, as the server said them last */
 function ownNumbers(): void {
+  const state = serverState();
   setPlayer(null);
   if (DEMO) demoNumbers();
   else if (state) fromState(state, state.games.find((x) => x.kind === "wheel")?.free_available ?? false);
@@ -294,43 +274,6 @@ function keepNewbie(on: boolean): void {
   } catch {
     /* storage off: it lasts this page */
   }
-}
-
-// ---- the owner sees the editor's gear (/api/state says `admin` to him alone) ----
-function remember(owner: boolean): void {
-  try {
-    localStorage.setItem("lbOwner", owner ? "1" : "0");
-  } catch {
-    /* storage off */
-  }
-}
-export async function isOwner(): Promise<boolean> {
-  if (DEMO) return dev("owner") !== null;
-  return state?.admin === true;
-}
-export const wasOwner = (): boolean => {
-  try {
-    return !DEMO && localStorage.getItem("lbOwner") === "1";
-  } catch {
-    return false;
-  }
-};
-
-export async function refresh(): Promise<void> {
-  if (DEMO) return emit();
-  const mine = ++reads, before = writesSoFar();
-  const s = await call<ServerState>("/api/state");
-  // an answer older than what the page already knows never comes back over it: a later read is on its way (it will
-  // tell), or an action's answer wrote the numbers since this was asked (the state is read once more)
-  if (mine !== reads) return;
-  if (before !== writesSoFar()) return refresh();
-  state = s;
-  if (inPractice() && s.admin !== true) practiceGone();
-  // a made-up player keeps his numbers: the server's wait in `state`
-  if (!pretending()) fromState(s, s.games.find((x) => x.kind === "wheel")?.free_available ?? false);
-  remember(s.admin === true);
-  // the wheel itself, while no spin is asked: an edited (or emptied) wheel is noted; the idle home starts the page over
-  if (!isAsking()) compareWheels(s);
 }
 
 /** After a failed action: the confirmed numbers and an undecided deck are read again (the server may have done it all
@@ -387,8 +330,6 @@ export function nextSpin(): "try" | "stars" | "none" {
   if (wallet.stars >= wallet.price) return "stars";
   return "none";
 }
-
-let reads = 0;
 
 /** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
