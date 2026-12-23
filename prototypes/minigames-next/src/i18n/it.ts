@@ -198,7 +198,7 @@ const it: Messages = {
   "intro.tap": "La *stanza segreta*, dove puoi vincere _stelle_. Tocca qui!",
   "intro.room": "La stanza segreta. In palio solo *stelle*. Si entra con la *chiave*: la ricevi per un video venduto.",
   "intro.ok": "CAPITO",
-  "trio.title": "SCEGLI UN FORZIERE",
+  "trio.title": "SCEGLI IL FORZIERE",
   "trio.hint": "Un forziere è gratis",
   "trio.all": "APRI TUTTI",
   "trio.sell": "VENDI",
