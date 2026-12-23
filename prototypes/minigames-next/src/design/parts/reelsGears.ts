@@ -53,7 +53,7 @@ export const gearsLook = {
     art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 640, k: 1.56, one: 2.2, oneY: 8, grown: 2, y: [-38, 57] as Pair },
     /** the ribbon with the rule: it drops out from under the plate */
     rule: { y: 196, wordY: 8, face: 0.84, w: 760, at: 0.05, s: 0.24, over: 1.7 },
-    hitAt: 0.32, fallS: 0.2, from: 2.5, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 1.5,
+    hitAt: 0.32, fallS: 0.2, from: 2.5, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 0.8,
     leaveAt: 1.1, backS: 0.12, back: 0.06, flyS: 0.26, end: 0.08, spin: 0.35,
     cogs: { x: 392, y: -96, k: 0.94, spin: 1.5 },
     /** a light runs round its gold rim and through the two rubies */
@@ -65,7 +65,7 @@ export const gearsLook = {
     swellS: 0.1, swell: 1.45, /** a finger that finds nothing: a small spark */ miss: { streaks: 3, flash: 0.2 }, flash: [1.2, 2] as Pair, hoop: [1.8, 3.3] as Pair, streaks: [14, 26] as Pair, coins: [7, 14] as Pair, small: [5, 9] as Pair, wave: [0.35, 0.9] as Pair, lamps: [0.35, 1] as Pair,
     /** it goes up along the near edge and turns in at the top: past the number, not over it; the farther the longer */
     comet: { s: [0.24, 0.36] as Pair, far: 1700, edge: 40, bow: 0.2, pow: 1.45, head: 0.42, headEnd: 0.24, long: 1.25, wide: 2.6, spark: 0.022 },
-    land: { flash: 0.95, streaks: 9, coins: 3, k: 0.7 },
+    land: { flash: 0.42, streaks: 6, coins: 3, k: 0.7 },
   },
   /** «+5 %» that leaps up from it: the later the bigger */
   score: { gap: -34, plus: 0.8, pct: 0.78, k: [0.62, 0.88] as Pair, from: 0.3, inS: 0.16, over: 2.6, up: 40, aside: 150, rise: 90, s: 0.72, fade: 0.2, last: 0.1, edge: 215, tilt: 0.07, roof: 130,
@@ -82,12 +82,14 @@ export const gearsLook = {
   /** the end. Caught: the sum strikes tick by tick on the plate, rays behind it; then all of it dives into the emerald */
   fall: { hopS: 0.16, hop: 60, g: 5200, vx: 150, fadeY: 260 },
   last: {
-    at: 0.3, all: 0.3, stay: 1.7, allStay: 2.45, awayS: 0.42, y: 0.46, from: 1.9, inS: 0.2,
-    digits: { y: 0, k: 0.92, step: 160, plus: 160, pct: 215, land: 0.42, landS: 0.4, lit: 0.9, breath: 0.02, hz: 5 },
+    at: 0.14, all: 0.22, stay: 1.75, allStay: 2.45, awayS: 0.42, y: 0.46, from: 1.9, inS: 0.2,
+    digits: { y: 0, k: 0.92, step: 160, plus: 160, pct: 215, land: 0.42, landS: 0.4, lit: 0.5, breath: 0.02, hz: 5 },
     /** all eight: «+40 %» stands, trembles hotter and hotter, and leaps to «100 %», here and on the arch at once */
     leap: { at: 0.56, from: 0.22, shiver: 7, hz: 70, swell: 0.1, hot: 0.55 },
     ribbon: { art: "rl_sc_btn2", y: 236, k: 0.92, w: 850, line1: -29, line2: 36, grown: [1.1, 1.2] as Pair, at: 0.3, s: 0.32, from: 0.3, over: 1.6 },
-    rays: { k: 2.5, a: 0.8, turn: 0.28, inS: 0.3 }, glow: { k: 11, a: 0.6 }, burst: { k: 1.7, a: 0.7, turn: 0.4 },
+    rays: { k: 2.5, a: 0.8, turn: 0.28, inS: 0.07 }, glow: { k: 11, a: 0.6 }, burst: { k: 1.7, a: 0.7, turn: 0.4 },
+    /** a blow on it: all its light bursts out from behind the plate, so much bigger, and settles (a s); before it only the hoop. The sum stays clean: sparks and coins fly from the plate's two ends */
+    blow: { pop: 1.15, out: 6.5, hoop: 4, side: 470 },
     crown: { y: -212, k: 0.95, from: -760, at: 0.66, s: 0.24, ring: 0.1, ringHz: 26, ringDamp: 8 },
     twinkle: { every: 0.11, w: 520, h: 230, size: 60, sizeMax: 130, life: 0.45, fade: 4, turn: 2.4 },
     streaks: 28, coins: 20, rain: 1.6, fire: { every: 0.24, x: 430, y: 620, k: 0.95, hoop: 1.5, streaks: 8 }, dive: { back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.7, streaks: 16, turn: 6 },
@@ -126,8 +128,8 @@ export const gearsLook = {
     /** two pairs of jewelled wheels rise from behind the console, higher and faster with each stage (none, a tap, 4, 8, full), and sink as the reels brake */
     cogs: { rise: [-240, 20, 80, 135, 190], speed: [0.6, 1.4, 2.4, 3.8, 9], x: 72, y: 84, k: 1.06, smallX: 262, smallY: 118, smallK: 0.62, kick: 7, damp: 4.5, stiff: 210, ease: 16, shadow: 0x14032c, shadowA: 0.6, dx: 10, dy: 16 },
     /** the climax: the reels sink into the night while the theatre draws breath, then the emerald bursts, the plate slams, the key turns over it */
-    veil: { color: 0x1c0440, a: 0.62, inS: 0.2, outS: 0.3, stay: 0.34 },
+    veil: { color: 0x1c0440, a: 0.62, inS: 0.2, outS: 0.24, stay: 0.3 },
     blast: { k: 3.8, hoop: 7, streaks: 30, coins: 16, bits: 12, spread: 1.15 },
-    peak: { at: 0.06, from: 2.4, fallS: 0.15, outS: 0.16, away: 0.7, flash: 1.9, hoop: 4.2, streaks: 24, coins: 14, keyY: -246, keyK: 1.6, twist: 7, rays: 2.5, raysTint: 0xffc04a, raysA: 0.95, raysTurn: 0.5, raysS: 0.22 },
+    peak: { at: 0.06, from: 2.4, fallS: 0.15, outS: 0.16, away: 0.7, flash: 0.8, hoop: 4.2, streaks: 24, coins: 14, keyY: -246, keyK: 1.6, twist: 7, rays: 2.5, raysTint: 0xffc04a, raysA: 0.95, raysTurn: 0.5, raysS: 0.22 },
   },
 } as const;

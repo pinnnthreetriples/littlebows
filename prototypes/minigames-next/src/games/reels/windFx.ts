@@ -59,6 +59,8 @@ export class WindFx {
   private readonly key = spr("rl_wkey", 0, F.peak.keyY, F.peak.keyK);
   private peakT = -1;
   private hold = 0;
+  /** how far the plate has gone, 0..1 */
+  private going = 0;
   private struckIt = false;
   private stampAt = 0;
   private flyAt = 0;
@@ -248,6 +250,7 @@ export class WindFx {
     this.punch = -1;
     this.peakT = 0;
     this.hold = hold;
+    this.going = 0;
     this.struckIt = false;
     this.hot = true;
     this.race(2);
@@ -258,7 +261,7 @@ export class WindFx {
   }
 
   // ---- every frame ----
-  /** `level`: pairs alight; `on`: the reels turn and the winding is shown; `live`: not yet braking; `full`: wound to the top */
+  /** `level`: pairs alight; `on`: the reels turn and the winding is shown; `live`: the great wheels are up; `full`: wound to the top */
   step(dt: number, level: number, on: boolean, live: boolean, full: boolean): void {
     this.clock += dt;
     const lit = Math.floor(level);
@@ -357,7 +360,7 @@ export class WindFx {
       on = true;
     } else if (this.veil.visible) {
       // a part of the night stays behind the plate
-      this.veil.alpha = Math.max(this.peakT >= 0 ? F.veil.stay : 0, this.veil.alpha - (F.veil.a * dt) / F.veil.outS);
+      this.veil.alpha = Math.max(this.peakT >= 0 ? F.veil.stay * (1 - this.going) : 0, this.veil.alpha - (F.veil.a * dt) / F.veil.outS);
       this.veil.visible = this.veil.alpha > 0;
       on = true;
     }
@@ -428,6 +431,7 @@ export class WindFx {
     if (!plate) return;
     this.peakT += dt;
     const t = this.peakT - P.at, out = clamp((t - P.fallS - this.hold) / P.outS), lit = clamp((t - P.fallS) / P.raysS);
+    this.going = out;
     peak.visible = t > 0 && out < 1;
     plate.slam(t, P.from, P.fallS, dt);
     peak.alpha = (1 - out) * (1 - out);

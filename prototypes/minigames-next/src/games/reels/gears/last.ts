@@ -144,13 +144,20 @@ export class Last {
     this.struck = true;
     this.landed = 0;
     haptic("big");
-    h.blows.hit(this.x, this.y, this.all ? 3 : 2, 4);
-    throwLights(h.sparks, this.x, this.y, L.streaks);
-    throwCoins(h.coins, this.x, this.y, L.coins);
-    throwBits(h.coins, this.x, this.y, L.coins / 2);
+    this.blow(L.coins);
     h.shake(gearsLook.start.shake, 0.4); // not-look: as long as its own rings
     h.wave(this.x, this.y, 1);
     h.lamps(1);
+  }
+  /** the hoop runs out over it, sparks, `n` coins and small gears fly from its two ends */
+  private blow(n: number): void {
+    const { h, x, y } = this, V = L.blow;
+    h.blows.hit(x, y, 0, V.hoop);
+    for (let side = -1; side < 2; side += 2) {
+      throwLights(h.sparks, x + side * V.side, y, L.streaks / 2);
+      throwCoins(h.coins, x + side * V.side, y, n / 2);
+      throwBits(h.coins, x + side * V.side, y, n / 4);
+    }
   }
   /** all eight: the sum trembles and leaps to the whole */
   private rise(t: number): void {
@@ -178,9 +185,7 @@ export class Last {
     this.landed = 0;
     this.sum.write(FULL, false);
     haptic("big");
-    h.blows.hit(this.x, this.y, 2, 4);
-    throwLights(h.sparks, this.x, this.y, L.streaks);
-    throwCoins(h.coins, this.x, this.y, L.coins * 2);
+    this.blow(L.coins * 2);
     h.shake(gearsLook.start.shake, 0.4); // not-look: as long as its own rings
     h.lamps(1);
     h.whole();
@@ -195,10 +200,12 @@ export class Last {
       f.rotation += dt * L.rays.turn * (i ? -1 : 1);
       f.alpha = L.rays.a;
     }
+    // the light of a blow is behind the plate: the sum is read at once
+    const pop = Math.exp(-this.landed * L.blow.out);
     this.glow.scale.set(L.glow.k * swell);
     this.glow.alpha = L.glow.a;
-    this.star.scale.set(L.burst.k * swell);
-    this.star.alpha = L.burst.a;
+    this.star.scale.set(L.burst.k * swell * (1 + L.blow.pop * pop));
+    this.star.alpha = lerp(L.burst.a, 1, pop);
     this.star.rotation -= dt * L.burst.turn;
     const last = 1 - clamp01(this.landed / D.landS), k = D.k * (1 + D.land * last * last * last + J.swell * this.strain + D.breath * Math.sin(t * D.hz)), hot = Math.max(this.strain * J.hot, last * last * D.lit);
     this.sum.scale.set(k);
