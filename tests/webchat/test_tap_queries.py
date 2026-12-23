@@ -4,9 +4,11 @@ is a few milliseconds on the server's one CPU."""
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from shop_bot.services import live_screen
 from tests.webchat.conftest import WEB_USER, Web
 from tests.webchat.test_driver import _button
 
@@ -29,7 +31,10 @@ def counted() -> Iterator[list[str]]:
         event.remove(Engine, "before_cursor_execute", note)
 
 
-async def test_a_menu_tap_reads_each_thing_once(web: Web) -> None:
+async def test_a_menu_tap_reads_each_thing_once(web: Web, monkeypatch: pytest.MonkeyPatch) -> None:
+    # both taps are made within one second: `menu_used` keeps the whole second of the last one, and
+    # a tap in the next second writes it too
+    monkeypatch.setattr(live_screen, "time", lambda: 1_800_000_000.0)
     ops = await web.driver.say(web.user(), "/start")
     message_id, data = _button(ops, "🇷🇺 Русский")
     await web.driver.press(web.user(), message_id, data)
