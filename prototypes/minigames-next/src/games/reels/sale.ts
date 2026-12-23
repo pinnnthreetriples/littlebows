@@ -136,7 +136,7 @@ export class Sale {
     this.far.addChild(this.back, this.floor, this.wheel, this.light, this.rays, this.pool);
     this.glows.eventMode = "none";
     this.bought = new Bought(h, (y) => this.press(y));
-    this.root.addChild(this.far, this.bought.rays, this.show, this.glows);
+    this.root.addChild(this.far, this.bought.rays, this.bought.fall, this.show, this.glows);
     this.root.visible = this.crown.visible = this.crownLights.visible = false;
   }
   private get left(): number {
@@ -579,7 +579,7 @@ export class Sale {
     const { acts } = this.h, T = C.take, X = C.gone, L = C.bought, chests = want.map((i) => this.chests[i]);
     acts.to([this.bar, this.cross, this.now], { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.counting?.kill();
-    this.sum.visible = false;
+    acts.to(this.sum, { alpha: 0, duration: C.bar.outS, overwrite: "auto" });
     this.bought.pay(had, price);
     this.payStars(chests);
     want.forEach((i, n) => {
@@ -640,6 +640,7 @@ export class Sale {
   private page(bought: boolean): void {
     this.name(bought);
     this.sum.visible = !bought;
+    this.sum.alpha = 1;
     this.light.tint = bought ? C.bought.tint : G.light.tint;
     this.wheel.tint = bought ? C.bought.wheel : G.wheel;
     this.cross.visible = !bought;
@@ -743,6 +744,7 @@ export class Sale {
     this.rays.visible = !this.bought.rays.visible;
     this.floorAir(dt);
     this.bought.step(dt);
+    this.bought.fall.step(dt * 1000); // not-look: s to ms
     this.sum.step(dt);
     for (const c of this.chests) if (c.step(dt)) this.kicked(c);
     this.give(dt);

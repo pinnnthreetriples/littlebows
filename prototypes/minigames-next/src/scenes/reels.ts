@@ -124,7 +124,8 @@ class Reels implements Scene {
       },
       staged: (on) => {
         // the cross is the way out of the discount: no arrow beside it
-        this.arrow.visible = !on;
+        this.arrow.interactiveChildren = !on;
+        this.acts.to(this.arrow, { alpha: on ? 0 : 1, duration: reelsLook.flow.arrowS, overwrite: true });
         if (on) this.staged();
         else popOverlay(STAGED);
       },

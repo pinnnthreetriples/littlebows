@@ -108,7 +108,7 @@ export const bigLook = {
     /** the ones behind the plate are smaller and darker */
     back: { share: 0.42, k: 0.72, tint: 0xe8c088 },
     /** before the title and the sum nothing flies: a coin whose way would cross them goes behind. Half as wide as this; how far ahead its way is looked at, in how many steps */
-    clear: { x: 500, ahead: 1.6, steps: 16 },
+    clear: { x: 500, ahead: 3, steps: 30 },
     jet: { rate: [20, 34, 58], x: 640, y: 330, vx: 60, vxMax: 1050, /** those before the plate keep to the sides */ side: 420, vy: 1500, vyMax: 2550, size: 74, sizeMax: 150 },
     rain: { rate: [14, 24, 46], vy: 420, vyMax: 950, vx: 60, size: 56, sizeMax: 150 },
     /** a blow throws a few past the player: they grow as they come (times a s) */

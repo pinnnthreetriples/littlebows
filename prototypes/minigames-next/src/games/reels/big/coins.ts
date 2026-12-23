@@ -53,10 +53,10 @@ export class Coins {
     this.wide = C.clear.x * k;
   }
   /** would it fly before what must be read */
-  private crosses(x: number, y: number, vx: number, vy: number, g: number, r: number): boolean {
+  private crosses(x: number, y: number, vx: number, vy: number, g: number, size: number, grow: number): boolean {
     const { ahead, steps } = C.clear;
     for (let i = 0; i <= steps; i++) {
-      const t = (i / steps) * ahead, px = x + vx * t, py = y + vy * t + (g * t * t) / 2;
+      const t = (i / steps) * ahead, px = x + vx * t, py = y + vy * t + (g * t * t) / 2, r = (size / 2) * Math.exp(grow * t);
       if (Math.abs(px) < this.wide + r && py > this.top - r && py < this.bottom + r) return true;
     }
     return false;
@@ -65,8 +65,8 @@ export class Coins {
     for (const c of this.all) if (!c.on && c.behind === behind) return c;
     return null;
   }
-  private put(behind: boolean, x: number, y: number, vx: number, vy: number, size: number, g: number): Coin | null {
-    const c = this.take(behind || this.crosses(x, y, vx, vy, g, size / 2));
+  private put(behind: boolean, x: number, y: number, vx: number, vy: number, size: number, g: number, grow = 0): Coin | null {
+    const c = this.take(behind || this.crosses(x, y, vx, vy, g, size, grow));
     if (!c) return null;
     c.on = true;
     c.x = x;
@@ -74,7 +74,7 @@ export class Coins {
     c.vx = vx;
     c.vy = vy;
     c.g = g;
-    c.grow = 0;
+    c.grow = grow;
     c.size = size * (c.behind ? C.back.k : 1);
     c.spin = Math.random() * TAU;
     c.vs = rnd(C.spin, C.spinMax) * (Math.random() < 0.5 ? -1 : 1);
@@ -96,9 +96,8 @@ export class Coins {
   close(y: number, n: number, rx: number, ry: number): void {
     const N = C.close;
     for (let i = 0, m = scaled(n); i < m; i++) {
-      const a = (i / m) * TAU + Math.random(), v = rnd(N.v, N.vMax), c = this.put(false, Math.cos(a) * rx * N.r * 2, y + Math.sin(a) * ry * 2, Math.cos(a) * v, Math.sin(a) * v, rnd(N.size, N.sizeMax), C.g / 4);
+      const a = (i / m) * TAU + Math.random(), v = rnd(N.v, N.vMax), c = this.put(false, Math.cos(a) * rx * N.r * 2, y + Math.sin(a) * ry * 2, Math.cos(a) * v, Math.sin(a) * v, rnd(N.size, N.sizeMax), C.g / 4, N.grow);
       if (!c || c.behind) continue;
-      c.grow = N.grow;
       c.vs *= N.spin;
       c.star = false;
     }

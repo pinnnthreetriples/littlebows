@@ -149,7 +149,7 @@ export class Film extends Container {
   private unlearn(): void {
     this.lesson?.kill();
     this.lesson = null;
-    this.hand.visible = false;
+    this.h.acts.to(this.hand, { alpha: 0, duration: F.hand.fadeS / 2, overwrite: true });
   }
 
   // ---- the time ----

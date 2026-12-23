@@ -184,6 +184,8 @@ export class Machine {
     if (!this.left) {
       wind.reset();
       acts.call(F.rest, () => void (this.busy || this.left || this.showPack()));
+      const { shown } = this;
+      if (this.dark > 0) acts.call(F.glowS, () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
       return;
     }
     const go = (): void => {
@@ -355,6 +357,13 @@ export class Machine {
   }
   private fade(to: number, s: number): void {
     this.acts.to(this, { shade: to, duration: s, overwrite: "auto" });
+  }
+  /** nobody spins on: the winners step back into their places, the light comes back, the theatre lives again */
+  private afterglow(): void {
+    const { win, spare } = this.stage;
+    win.leave();
+    for (const c of this.won) c.calm(spare);
+    this.fade(0, F.dawn);
   }
   /** the lines and what stood on them are gone */
   private clear(): void {
@@ -604,6 +613,6 @@ export class Machine {
   }
   /** nothing decisive moves (the pace may fall to 30 frames a second) */
   get quiet(): boolean {
-    return !this.busy && !this.left;
+    return !this.busy && !this.left && !this.stage.sparks.count && !this.stage.coins.count;
   }
 }

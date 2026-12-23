@@ -9,7 +9,7 @@ import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
 import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
-import { type Emitter, fly, scaled } from "../../fx/particles";
+import { Emitter, fly, scaled } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Chest } from "./chest";
@@ -64,6 +64,8 @@ export class Bought extends Container {
   /** s since the videos met */
   private since = Infinity;
   private drop = 0;
+  /** the falling coins: behind the podium, the prize and all that is read */
+  readonly fall = new Emitter();
   private readonly shade: Sprite;
   private readonly roll = new Roll();
   private k = 1;
@@ -123,7 +125,7 @@ export class Bought extends Container {
   /** a coin of the fountain, or one that falls from above */
   private coin(x: number, y: number, vx: number, vy: number, rain: boolean): void {
     const C = winLook.coin, R = Y.rain.coins, a = Math.random(), b = Math.random();
-    this.h.coins.add({ art: "fx_coin", x, y, vx, vy, g: rain ? R.g : C.g, drag: C.drag, size: rain ? lerp(R.size, R.sizeMax, a * b) : lerp(C.size, C.sizeMax, a), life: rain ? R.life : C.life, fade: C.fade, vf: lerp(C.flip, C.flipMax, b), vr: 0 });
+    (rain ? this.fall : this.h.coins).add({ art: "fx_coin", x, y, vx, vy, g: rain ? R.g : C.g, drag: C.drag, size: rain ? lerp(R.size, R.sizeMax, a * b) : lerp(C.size, C.sizeMax, a), life: rain ? R.life : C.life, fade: C.fade, vf: lerp(C.flip, C.flipMax, b), vr: 0 });
   }
   /** coins thrown up out of a place */
   fountain(x: number, y: number, n: number): void {
@@ -136,6 +138,7 @@ export class Bought extends Container {
 
   /** The balance runs from `had` down by `price`. */
   pay(had: number, price: number): void {
+    this.fall.clear();
     const { acts } = this.h, P = B.pay;
     this.purse.visible = true;
     this.purse.fit(had);

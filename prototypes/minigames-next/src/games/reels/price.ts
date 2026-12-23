@@ -100,7 +100,7 @@ export class Price extends Container {
       .fromTo(old, { rotation: -Q.jolt }, { rotation: 0, duration: Q.joltS, ease: ease.spring, immediateRender: false }, at + Q.cutS)
       // its star goes out: the one beside the new price is enough
       .to(old.star, { alpha: 0, duration: P.nowS / 2 }, at + Q.asideAt)
-      .to(old, { x: (old.wide * Q.keepK - all) / 2, y: Q.keepY, alpha: P.keepA, duration: P.nowS, ease: ease.pop }, at + Q.asideAt)
+      .to(old, { x: (old.wide * Q.keepK - all) / 2, y: Q.keepY, duration: P.nowS, ease: ease.pop }, at + Q.asideAt)
       .to(old.scale, { x: Q.keepK, y: Q.keepK, duration: P.nowS, ease: ease.pop }, at + Q.asideAt)
       .add(() => {
         now.x = glow.x = 0;
@@ -110,6 +110,9 @@ export class Price extends Container {
       // it comes down great, before the window, stands so for a moment and goes into its place
       .fromTo(now, { alpha: 0 }, { alpha: 1, duration: Q.slamS / 2, immediateRender: false }, at + Q.nowAt)
       .fromTo(now.scale, { x: Q.from, y: Q.from }, { x: Q.great, y: Q.great, duration: Q.slamS, ease: ease.in, immediateRender: false }, at + Q.nowAt)
+      // while it is great nothing stands under it
+      .to(old, { alpha: 0, duration: Q.slamS / 2 }, slam - Q.slamS / 2)
+      .to(old, { alpha: P.keepA, duration: Q.nowS }, slam + Q.greatS)
       .add(() => blow(1, 0), slam)
       .fromTo(now.scale, { x: Q.great * Q.wide, y: Q.great * Q.flat }, { x: Q.great, y: Q.great, duration: Q.greatS, ease: ease.spring, immediateRender: false }, slam)
       .to([now, glow], { x, duration: Q.nowS, ease: ease.inOut }, slam + Q.greatS)
