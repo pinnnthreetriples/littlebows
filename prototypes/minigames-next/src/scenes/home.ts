@@ -28,7 +28,7 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, getSectors, getWallet, getWithdraw, inPractice, spinsForNothing, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, getSectors, getWallet, inPractice, spinsForNothing, onPractice, pickSector, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { Prize } from "../design/catalog";
 import { ApiError, DEMO, dev } from "../services/api";
@@ -45,7 +45,7 @@ import { land, startSpin, giveBack, take, tickFast } from "../games/wheel/round"
 import type { TurboFx } from "../games/wheel/turbo";
 import { fetchTurbo, turboPiece } from "../games/wheel/turboPiece";
 import { aheadAtRest, runAhead, type Step } from "../core/ahead";
-import { openAlmost, openFreeVideo, openPrize, openGift, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
+import { openAlmost, openPrize, openGift, giftAhead, giftAway, openStreak, prizesAtRest, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { gameEnded, gameLeft, gameStarted, inertWhen, sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import type { WinInfo } from "../games/wheel/win";
@@ -58,15 +58,16 @@ import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
 import { Ticker } from "./homeTicker";
 import { Ticket } from "./homeTicket";
+import { HomeAsk } from "./homeAsk";
+import { HomeIntro } from "./homeIntro";
 import { HomeNow, type Mode } from "./homeNow";
 import { HomeRoom } from "./homeRoom";
 import { PageScroll } from "./homeScroll";
 import { startOver } from "./homeUpdate";
 import { OfferPlate } from "./offerPlate";
 import { noticeError } from "../ui/notice";
-import type { Spot } from "../ui/intro/lit";
 import { withdrawLook } from "../design/parts/withdraw";
-import { introWanted, markIntroDone } from "../services/intro";
+import { markIntroDone } from "../services/intro";
 import { skipWhenClear } from "../ui/pixi/clear";
 import { stage, type Staged } from "./stage";
 
@@ -185,7 +186,8 @@ class Home implements Scene {
   private heroTapOn = true;
   private layoutStop: (() => void) | null = null;
   private stopPractice: (() => void) | null = null;
-  private introTried = false;
+  private lesson!: HomeIntro;
+  private ask!: HomeAsk;
 
   async prepare(): Promise<void> {
     if (!this.built) this.build();
@@ -247,6 +249,8 @@ class Home implements Scene {
     this.ui.addChild(this.more, this.tick, this.offer, this.games, this.top);
     this.more.sync();
     this.uiGlow.attach(...this.sheens, ...this.tick.tickLampsOn);
+    this.lesson = new HomeIntro(this.now, this.root, this.wheel, this.badge, this.room);
+    this.ask = new HomeAsk(this.now, () => this.enterGame());
     this.page.addChild(this.hero, this.wheelHolder, this.heroTap, this.badge, this.room.edgeLayer, this.ui, this.uiGlow);
     // the back arrow's own layer, above everything of the game (it is hidden for the spin and the win window)
     this.root.addChild(this.bd, this.burst, this.page, this.vig, this.gameUI, this.fx, this.front, this.turboTop, this.winLayer, this.backLayer);
@@ -294,7 +298,7 @@ class Home implements Scene {
     });
     this.stopPractice = onPractice(() => {
       this.wheel.pick = -1;
-      this.introTried = false; // another player may look at the home now: a newcomer has the lesson
+      this.lesson.introTried = false; // another player may look at the home now: a newcomer has the lesson
       this.layoutAll(layout());
       this.room.night?.syncKeys();
     });
@@ -330,7 +334,7 @@ class Home implements Scene {
       win: (p) => this.stagedWin(p),
       deck: (p) => this.resumeDeck(p),
       play: () => this.enterGame(),
-      lesson: () => ((this.introTried = false), this.maybeIntro()),
+      lesson: () => ((this.lesson.introTried = false), this.lesson.maybeIntro()),
       door: async () => void (await this.room.maybeNight(true))?.goTo(1),
       gifts: () => void (this.scroll.y = this.scroll.max),
       land: this.gifts,
@@ -753,20 +757,20 @@ class Home implements Scene {
     this.entered = true;
     if ((params as Staged | undefined)?.staged) {
       // the day's wheel from the top, and nothing opens by itself
-      this.introTried = this.visited = true;
+      this.lesson.introTried = this.visited = true;
       this.scroll.y = this.scroll.v = 0;
       this.room.night?.jump(0);
       return;
     }
     // the last day of the withdrawal window: after the tutorial, a deck or the three chests, never over a spin
-    void this.maybeIntro().then(() => this.askWithdraw());
+    void this.lesson.maybeIntro().then(() => this.ask.askWithdraw());
     const gift = streakGift();
     if (gift) {
       this.giftMade = false;
       void giftAhead(gift).then(() => (this.giftMade = true));
       this.askGift();
     }
-    this.stops.push(() => this.askCall?.kill(), () => this.giftCall?.kill());
+    this.stops.push(() => this.ask.askCall?.kill(), () => this.giftCall?.kill());
     if (DEMO) {
       const show = dev("show");
       if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
@@ -1298,77 +1302,6 @@ class Home implements Scene {
     if (!this.againNext) return;
     this.againNext = false;
     void this.spin();
-  }
-
-  // ------------------------------------------------------------------ the last day of the withdrawal window
-  private askCall: gsap.core.Tween | null = null;
-  /** The window's days are over and its sheet was not shown yet: «21 ДЕНЬ ПРОШЁЛ» opens once the home is free (no tutorial,
-   *  spin, win, deck, chests or other sheet); the server remembers it was shown, once a window. The bot's «Вывести»
-   *  (?open=withdraw) opens the sheet the same way, in the state the window is in. */
-  private askWithdraw(): void {
-    this.askCall?.kill();
-    this.askCall = gsap.delayedCall(withdrawLook.ask.retry, () => {
-      // the last day's sheet (once a window), or the sheet the bot's «Вывести» asked for
-      const w = getWithdraw(), ask = w.ask && w.state === "ready";
-      if (!this.now.here() || (!ask && !wantsWithdraw() && !wantsFreeVideo())) return;
-      if (this.now.taken() || streakGift()) return this.askWithdraw();
-      // the bot's «🎞 Пробники»: «ВИДЕО БЕСПЛАТНО», whose «КРУТИТЬ» goes to the wheel
-      if (!ask && !wantsWithdraw()) {
-        freeVideoOpened();
-        void openFreeVideo().then(async (spin) => {
-          if (spin) await this.enterGame();
-        });
-        return;
-      }
-      withdrawOpened();
-      if (ask) withdrawSeen();
-      void import("../screens/sheets/withdraw").then((m) => m.openWithdraw({ festive: ask }));
-    });
-  }
-
-  // ------------------------------------------------------------------ the first-visit tutorial
-  /** Opens the tutorial for a newcomer who has not seen it, once the home's entrance has played. */
-  private async maybeIntro(): Promise<void> {
-    if (this.introTried) return;
-    this.introTried = true;
-    if (!(await introWanted().catch(() => false))) return;
-    // the tutorial's code is a piece of its own: only a newcomer downloads it, while the home's entrance plays
-    // (its look and its shapes come with it: nothing of it is in the first download)
-    const asked = performance.now();
-    const { Intro, introLook, lit } = await import("../ui/intro/intro");
-    await new Promise<void>((r) => gsap.delayedCall(Math.max(0, introLook.openDelay - (performance.now() - asked) / 1000), r));
-    // a deck waiting, a game under way or another screen: the tutorial stays out of the way (the flag is not set)
-    if (!this.now.here() || this.now.mode !== "home" || this.now.busy || this.now.win || this.now.chestOpen || this.now.resuming || this.now.intro) return;
-    const W = introLook.window;
-    this.now.intro = new Intro({
-      parent: this.root,
-      wheel: () => this.wheelSpot(lit, W.padWheel, W.pad),
-      night: async () => (void this.room.maybeNight(), true),
-      nightSpot: () => {
-        const spots = this.room.night ? this.room.night.spots() : this.room.tabSpots();
-        return spots.length ? spots.map((r) => lit.box(r, W.padTab)) : null;
-      },
-      toDoor: async () => {
-        const n = await this.room.maybeNight(true);
-        if (!n || !this.now.here()) return false;
-        await n.goTo(1);
-        return true;
-      },
-      doorSpot: () => (this.room.night ? [lit.arch(this.room.night.doorSpot(), W.padDoor)] : null),
-      closed: () => {
-        this.now.intro = null;
-        // the player starts at the wheel
-        if (this.room.night && !this.room.night.atDay) void this.room.night.goTo(0);
-      },
-    });
-    this.now.intro.open();
-  }
-
-  /** the wheel's rim and its ticket on the screen now (the wheel springs, the ticket hops, the page may be scrolled) */
-  private wheelSpot(lit: typeof import("../ui/intro/lit"), padRim: number, padTicket: number): Spot {
-    const c = this.wheel.root.getGlobalPosition(), a = this.badge.badgeBody.getBounds(), g = this.badge.badgeTag.getBounds();
-    const x = Math.min(a.x, g.x), y = Math.min(a.y, g.y), b = { x, y, width: Math.max(a.x + a.width, g.x + g.width) - x, height: Math.max(a.y + a.height, g.y + g.height) - y };
-    return [lit.ring(c.x, c.y, RO * this.wheel.root.worldTransform.a, padRim), lit.box({ x: b.x, y: b.y, w: b.width, h: b.height }, padTicket)];
   }
 
   leave(): void {
