@@ -101,11 +101,12 @@ export class Hall {
   }
   /** the two halves are drawn from the sides to the middle, `u`: how far */
   private draw(u: number): void {
-    const k = lerp(H.bunch, 1, u), lean = Math.asin((G.most * Math.max(-1, Math.min(1, ((u - this.hung) * V.w) / G.most))) / this.tall);
+    const k = lerp(H.bunch, 1, u), wide = V.w * k + 2 * G.most, lean = Math.asin((G.most * Math.max(-1, Math.min(1, ((u - this.hung) * V.w) / G.most))) / this.tall);
     for (let i = 0; i < 2; i++) {
       const s = this.folds[i], side = i ? 1 : -1;
-      s.scale.x = side * this.full * k;
-      s.x = W / 2 + side * (V.x + V.w - (V.w * k) / 2);
+      // its outer edge hangs past the field's side: the lean never bares it
+      s.scale.x = (side * this.full * wide) / V.w;
+      s.x = W / 2 + side * (V.x + V.w * (1 - k) + wide / 2);
       s.skew.x = side * lean;
       const m = this.hems[i];
       m.visible = u < 1 && V.x + V.w * (1 - k) > -M.braid; // the two lie under one another once they have met
