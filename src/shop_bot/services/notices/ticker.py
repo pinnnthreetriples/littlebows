@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timedelta
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramServerError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.notices import AutoNotice, NoticeSend
@@ -27,6 +28,8 @@ MAX_FAST_MINUTES = 60
 SCAN = 200
 BROKEN_REST = timedelta(minutes=1)
 _broken: dict[int, datetime] = {}  # timers the bot broke on, and when each is tried again
+LOST_REST = timedelta(seconds=10)
+_lost: dict[int, datetime] = {}  # timers whose edit Telegram did not answer, the same way
 Due = tuple[NoticeSend, str, Rendered]
 
 
@@ -38,6 +41,15 @@ def _broke(send_id: int, now: datetime) -> None:
     _broken[send_id] = now + BROKEN_REST
 
 
+def _unanswered(errors: dict[int, TelegramAPIError], now: datetime) -> None:
+    """The connection broke or Telegram's server failed: these timers rest a little and are edited
+    again. One line for all of them, and none for those that were lost before already."""
+    new = [send_id for send_id in errors if send_id not in _lost]
+    if new:
+        logger.warning("Notification timers %s wait for Telegram: %s", new, errors[new[0]])
+    _lost.update(dict.fromkeys(errors, now + LOST_REST))
+
+
 async def _due(uow: Uow, now: datetime) -> list[Due]:
     """Ticking timers whose text changed, with their new screens: the longest untouched first, at
     most PER_SECOND. Only reads, so one that breaks leaves nothing to roll back."""
@@ -45,7 +57,7 @@ async def _due(uow: Uow, now: datetime) -> list[Due]:
     due: list[Due] = []
     reach = timedelta(minutes=MAX_FAST_MINUTES + 1)
     for row in await uow.notices.near_edges(now, reach, SCAN):
-        if _broken.get(row.id, now) > now:
+        if max(_broken.get(row.id, now), _lost.get(row.id, now)) > now:
             continue
         try:
             if row.notice_id not in notices:
@@ -66,24 +78,34 @@ async def _due(uow: Uow, now: datetime) -> list[Due]:
 
 async def _edit(
     bot: Bot, row: NoticeSend, screen: Rendered, now: datetime
-) -> tuple[bool, float] | None:
-    """What `edit_notice` says; None when it broke."""
+) -> tuple[bool, float] | TelegramAPIError | None:
+    """What `edit_notice` says; the error when Telegram could not be reached, None when it broke."""
     try:
         return await edit_notice(bot, row, screen)
+    except (TelegramNetworkError, TelegramServerError) as error:
+        return error
     except Exception:
         _broke(row.id, now)
         return None
 
 
 async def tick_second(uow: Uow, bot: Bot, now: datetime) -> float:
-    """One second's edits, sent together. Returns how long Telegram asked to wait, if it did."""
+    """One second's edits, sent together. Returns how long all the timers have to wait: Telegram
+    asked for it, or not one edit reached it."""
     due = await _due(uow, now)
     await uow.commit()  # no connection is held while Telegram answers
     results = await asyncio.gather(*(_edit(bot, row, screen, now) for row, _, screen in due))
-    pause = 0.0
+    errors = {
+        row.id: result
+        for (row, _, _), result in zip(due, results, strict=True)
+        if isinstance(result, TelegramAPIError)
+    }
+    _unanswered(errors, now)
+    pause = LOST_REST.total_seconds() if errors and len(errors) == len(due) else 0.0
     for (row, shown, _), result in zip(due, results, strict=True):
-        if result is None:
+        if result is None or isinstance(result, TelegramAPIError):
             continue
+        _lost.pop(row.id, None)
         edited, wait = result
         if wait:
             pause = max(pause, wait)  # not edited: tried again after the pause
@@ -98,14 +120,16 @@ async def tick_second(uow: Uow, bot: Bot, now: datetime) -> float:
 
 
 async def run_ticker(bot: Bot, maker: async_sessionmaker) -> None:
+    pause = 0.0
     while True:
         await asyncio.sleep(1 - time.time() % 1)  # on the turn of the second
-        pause = 0.0
+        paused, pause = pause, 0.0
         try:
             async with maker() as session:
                 pause = await tick_second(Uow(session), bot, utc_now())
         except Exception as error:
             logger.exception("Notification timers failed: %s", error)
         if pause:
-            logger.warning("Telegram asked to slow down timers for %.0f s", pause)
+            if not paused:  # pauses in a row are one piece of news
+                logger.warning("Notification timers pause for %.0f s", pause)
             await asyncio.sleep(pause)

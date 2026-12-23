@@ -19,6 +19,7 @@ from aiogram.types import ReplyKeyboardMarkup
 from shop_bot.keyboards.builder import cb, to_markup
 from shop_bot.keyboards.callbacks import NavCb
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.passing import is_passing
 from shop_bot.services.render import Rows
 from shop_bot.services.web_scope import in_web
 
@@ -121,8 +122,11 @@ async def drop(bot: Bot, chat_id: int, ids: list[int]) -> None:
         if await SLOTS.pinned(chat_id, message_id):
             continue
         # Bots cannot delete messages older than 48 hours; such a leftover simply stays.
-        with suppress(TelegramAPIError):
+        try:
             await bot.delete_message(chat_id, message_id)
+        except TelegramAPIError as error:
+            if is_passing(error):  # not a refusal: it leaves with the next screen
+                await SLOTS.add(chat_id, message_id)
 
 
 async def carry_menu(bot: Bot, chat_id: int, message_id: int) -> None:
