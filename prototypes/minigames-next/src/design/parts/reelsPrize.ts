@@ -41,7 +41,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
     /** the light of the blow comes out of the point: a round light and a star of it, both gone before the edges */
     flash: { a: 0.24, s: 0.24, from: 3, k: 17 }, flare: { from: 0.5, k: 4.4, s: 0.42, turn: 0.7, /** its heart is white already: all of it would burn out to a yellow disc */ a: 0.5 }, burst: { /** how much bigger it is in the blow, how quickly that goes, a s */ pop: 0.3, popOut: 5.5, from: 0.5, k: 2.35, inS: 0.26, turn: 0.55, breath: 0.07, hz: 6.2, a: 0.42 }, rays: { from: 0.4, k: 1.9, a: 0.55, turn: -0.2, s: 0.4 }, glow: { k: 13, a: 0.28 }, /** the reels go down behind it */ dusk: { tint: 0x1a0903, a: 0.82, kx: 15, ky: 13, inS: 0.18 },
     hoops: [[0, 0.5, 4.8, 0.6], [0.1, 0.4, 3.3, 0.6], [0.93, 0.9, 4.3, 0.5]] as readonly (readonly [number, number, number, number])[], hoopA: 0.85, hoopTurn: 0.5,
-    streaks: 26, coins: 18, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
+    streaks: 26, shake: { y: 15, s: 0.4 }, camera: { k: 0.05, s: 0.55 },
     /** The great fan (saleFan.ts): its blades; the pivot in a blade's picture (a share), under the middle of the sum (units); how far the outermost stand, rad;
      *  shut it leaps out of the blow (from, s, over), then opens from the middle outwards: when, how much later each next pair, how long one takes, how far it
      *  goes over; edge on it is so narrow and so short */
@@ -72,7 +72,7 @@ export const prizeLook = /* @__PURE__ */ skinned({
   rise: { s: 0.36, crouch: 0.32, /** the word on the sign makes room before the sum comes: s, so long before */ room: 0.16, before: 0.04, down: 60, end: 0.42, arc: 150, pow: 2, lightS: 0.22,
     /** its light goes with it: the glow and the star behind it (how big they get, how bright), a comet's tail that grows with its speed, sparks along the way */
     glow: { k: 5.6, a: 0.5 }, star: 0.7, tail: { ax: 0.93, long: 3.3, wide: 7, a: 0.6 },
-    stretch: 0.1, hit: { streaks: 22, coins: 8, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
+    stretch: 0.1, hit: { streaks: 22, k: 0.16, s: 0.5, glow: { size: 900, grow: 0.8, life: 0.4, fade: 3 } } },
 
   /** light of the stage: the ramp at the foot, the light that pours out between the halves */
   ramp: { n: 6, k: [4.4, 6.4], a: 0.22, y: 30, tint: 0xffe0b8, breath: 0.22, hz: 1.7, shut: 0.6, /** over the open stage it is low: the buttons stand in it */ open: 0.2, few: 0.01 },
@@ -137,17 +137,17 @@ export const prizeLook = /* @__PURE__ */ skinned({
   plate: { line: { k: 1, room: 780, word: 0.68, /** the letters stand in the band, over the picture's middle */ y: -18 }, swing: 0.022, swingHz: 2.3, sheen: { every: 2.9, s: 0.8, a: 0.05 }, twinkle: { every: 0.5, x: 372, y: 30 } },
   /** the blurred pieces of the videos on the stage are in its warm light */
   film: 0xffd2a4,
-  /** a purchase: a column of light and a fountain of coins out of each chest; the blow where the videos meet; coins go on falling */
+  /** a purchase: a column of light out of each chest; the blow where the videos meet. Coins are for stars that are won: none here */
   joy: {
     /** the light the videos fly into */
     core: { from: 2, k: 9, streaks: 12 },
     /** the paid stars leap off the podium's rim, `lift` over the window (the balance in it is read all the time), each into one of the chests, one after another */
     paid: { lift: 205, n: 18, every: 0.028, s: 0.5, g: 5200, wide: 520, size: 74, more: 50, flip: 9 },
-    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, tint: 0xffe6c6 }, coins: 9, streaks: 14,
+    column: { kx: 4.4, ky: 3.6, s: 1.25, a: 0.55, inS: 0.12, tint: 0xffe6c6 }, streaks: 14,
     /** `pop`: how much bigger the star of light is at each blow, how quickly that goes, a s */
-    rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 2.7, k2: 3.5, a: 0.26, a2: 0.32, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30, coins: 26 },
-    /** «×3» strikes on it; then coins are thrown up from both ends of the podium, twice */
-    slam: { streaks: 18, press: 30 }, wells: { at: [0.42, 0.8], x: 430, y: 470, coins: 12, streaks: 6 },
-    rain: { every: 0.12, s: 3.2, /** then only at the sides (a share of the width), so that what is read stays free */ clearAt: 1.1, side: 0.2, coins: { v: 260, size: 60, sizeMax: 120, g: 900, life: 2.3 } }, hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
+    rays: { pop: 0.6, popOut: 5, tint: 0xffecd4, k: 2.7, k2: 3.5, a: 0.26, a2: 0.32, turn: 0.17, turn2: -0.11, breath: 0.05, hz: 3.1 }, meet: { streaks: 30 },
+    /** «×3» strikes on it */
+    slam: { streaks: 18, press: 30 },
+    hoops: { from: 0.5, to: 4.8, s: 0.65, a: 0.9 },
   },
 } as const, home.prize);

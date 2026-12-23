@@ -179,7 +179,7 @@ export class Show extends Container {
     kit.light(1 + stop + R.glow * pull * (1 - smooth(0, R.back, q)), N.gold, kit.mid.x, kit.mid.y, 1);
     this.glitter();
     if (this.at(C.at + R.s)) {
-      kit.bang(kit.mid.x, kit.mid.y, G.power, N.gold, G.coins);
+      kit.bang(kit.mid.x, kit.mid.y, G.power, N.gold);
       kit.dust(kit.mid.x, kit.mid.y, G.dust, R.dustV);
     }
     if (s >= R.s) this.play();
@@ -242,7 +242,7 @@ export class Show extends Container {
     for (let i = 0; i < all; i++) if (i !== MID && this.at(C.fly + i * C.lag)) fly(kit.h.sparks, V.streak, x, y, C.gotStreaks);
     if (this.at(C.fly)) haptic("press");
     if (this.at(C.at)) {
-      kit.bang(x, y, C.power, N.gold, C.coins);
+      kit.bang(x, y, C.power, N.gold);
       kit.dust(x, y, C.dust, R.dustV);
     }
   }
@@ -354,7 +354,7 @@ export class Show extends Container {
     const x0 = kit.mid.x, y0 = kit.mid.y - Q.lift * kit.k, b = t - Q.at;
     if (this.at(Q.pullAt)) kit.gather(x0, y0, Q.pull);
     if (this.at(Q.at)) {
-      kit.bang(x0, y0, Q.power, N.gold, Q.coins);
+      kit.bang(x0, y0, Q.power, N.gold);
       kit.dust(x0, y0, Q.dust);
       haptic("win");
     }

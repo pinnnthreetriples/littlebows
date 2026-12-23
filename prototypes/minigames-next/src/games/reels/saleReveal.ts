@@ -7,7 +7,7 @@ import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { bell, clamp01, hump, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
-import { type Emitter, fly, scaled } from "../../fx/particles";
+import { type Emitter, fly } from "../../fx/particles";
 import { burst, part, spr } from "./parts";
 import { Fan } from "./saleFan";
 import type { WinShow } from "./win/show";
@@ -18,7 +18,7 @@ const OFF = -1;
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
 export interface RevealHost {
-  sparks: Emitter; coins: Emitter;
+  sparks: Emitter;
   shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void; lamps: (k: number) => void;
 }
 interface Tag { s: Sprite; x: number; y: number; k: number; turn: number; lx: number; ly: number; way: number }
@@ -242,16 +242,8 @@ export class Reveal {
     this.blown = true;
     haptic("big");
     fly(h.sparks, winLook.streak, x, y, B.streaks);
-    this.coins(x, y, B.coins);
     h.lamps(1);
     h.shake(B.shake.y, B.shake.s);
-  }
-  private coins(x: number, y: number, n: number): void {
-    const C = winLook.coin;
-    for (let i = 0, m = scaled(n); i < m; i++) {
-      const a = -Math.PI / 2 + between(-C.spread, C.spread), v = between(C.v, C.vMax);
-      this.h.coins.add({ art: "fx_coin", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: C.g, drag: C.drag, size: between(C.size, C.sizeMax), life: C.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0 });
-    }
   }
   /** the light it gathers in, the burst it hangs before, the rings, the eye */
   private light(t: number, b: number, u: number): void {
@@ -399,7 +391,6 @@ export class Reveal {
   private land(): void {
     const { h, to } = this, H = R.hit;
     fly(h.sparks, winLook.streak, to.x, to.y, H.streaks);
-    this.coins(to.x, to.y, H.coins);
     h.sparks.add({ art: "rl_glow", x: to.x, y: to.y, vx: 0, vy: 0, g: 0, size: H.glow.size, grow: H.glow.grow, life: H.glow.life, fade: H.glow.fade, tint: N.gold });
     h.lamps(1);
     haptic("win");
