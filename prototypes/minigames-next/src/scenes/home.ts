@@ -1883,12 +1883,13 @@ class Home implements Scene {
     this.nightLoading = true;
     this.nightLoad = Promise.all([acquire("room", "home", undefined, true), acquire("night", "home"), acquire("portal", "home")]).then(async () => {
       markFound();
-      // built a moment after the home, not on its first frames: the wheel's pictures are baked then (skipped on an explicit tap)
+      // built a moment after the home, not on its first frames: the wheel's pictures are baked then (skipped on an explicit tap); and never
+      // under another scene: a player quick to enter «Сапёр» had it built under its «КАК ИГРАТЬ» (CI 2026-12-23)
       if (!this.nightUrgent) {
         await new Promise<void>((r) => {
           const call = gsap.delayedCall(slideLook.swipe.build, () => {
-            this.nightBuildWake = null;
-            r();
+            if (activeScene() === this && !navBusy()) this.nightBuildWake?.();
+            else call.restart(true);
           });
           this.nightBuildWake = () => {
             call.kill();
