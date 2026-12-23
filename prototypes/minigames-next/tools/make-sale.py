@@ -1,7 +1,7 @@
-# The discount's stage of «Барабаны» in white enamel, silk, honey and champagne stones: python3 tools/make-sale.py [name ...]   (numpy, Pillow, scipy, opencv)
+# The discount's stage of «Барабаны» in white enamel, silk and pale old gold: python3 tools/make-sale.py [name ...]   (numpy, Pillow, scipy, opencv)
 # It reads the violet and ruby pictures as they were at the commit WAS, so it can be run again. What it makes, all in art/:
 #   rl_sc_box, rl_sc_lid, rl_sc_open, rl_sc_lock, rl_sc_card, rl_sc_podium, rl_sl_plaque, rl_sl_tube, rl_cut, rl_sc_arch: the same things, recoloured;
-#   rl_sc_btn, rl_sc_btns (dark glass with embers under it), rl_sc_btnd (cognac glass); rl_velvet: the curtain, honey; rl_sc_video: the clapper of a purchase; rl_sl_cross;
+#   rl_sc_btn, rl_sc_btns (dark glass with embers under it), rl_sc_btnd (cognac glass); rl_velvet: the curtain, honey; rl_sc_video: the clapper of a purchase; rl_sl_cross; rl_sl_blade, rl_tag;
 #   rl_sc_back, rl_sc_floor: the hall; rl_sl_drape: its white silk by itself, the great fan opens between the two.
 import io
 import pathlib
@@ -18,19 +18,31 @@ from scipy.ndimage import gaussian_filter as blur
 
 ART = pathlib.Path(__file__).resolve().parent.parent / "art"
 WAS = "b8c1a6a9"
-HONEY = [(0, "#5e2e06"), (0.3, "#b4701a"), (0.63, "#eab652"), (0.98, "#ffdf92"), (1.38, "#fff8dc")]
-SILK = [(0, "#5f4322"), (0.12, "#93703f"), (0.28, "#cfb37e"), (0.45, "#eddcb6"), (0.65, "#faf1dc"), (1, "#ffffff")]
-NIGHT = [(0, "#120601"), (0.3, "#2f1605"), (0.6, "#52290b"), (1, "#8a4d18")]
-CLOTH = [(0, "#1d0b01"), (0.25, "#5e300a"), (0.5, "#a4621c"), (0.75, "#dc9f45"), (1, "#f8d58c")]
-EMBER = [(0, "#150701"), (0.25, "#35170a"), (0.5, "#6b3210"), (0.75, "#b4641c"), (1, "#f0b85c")]
-GLASS = [(0, "#4a1f03"), (0.25, "#8c4708"), (0.5, "#c8760f"), (0.72, "#f0a92f"), (0.9, "#ffd980"), (1, "#fff6d8")]
-SATIN = [(0, "#4a2006"), (0.2, "#8a4c10"), (0.42, "#c98425"), (0.62, "#ecb657"), (0.82, "#fbdc96"), (1, "#fff3cf")]
-WALL = [(0, "#1a0a02"), (0.2, "#4a2408"), (0.45, "#96591a"), (0.7, "#d79a45"), (1, "#fbe3ad")]
+HONEY = [(0, "#4f3a22"), (0.3, "#9c7d4f"), (0.63, "#d6bd8c"), (0.98, "#f1e2bf"), (1.38, "#fffaf0")]
+SILK = [(0, "#5b4a36"), (0.12, "#8d7a5f"), (0.28, "#c4b394"), (0.45, "#e2d6bd"), (0.65, "#f4ecdc"), (1, "#fffdf8")]
+NIGHT = [(0, "#140d08"), (0.3, "#2c1f15"), (0.6, "#4a3625"), (1, "#7d6144")]
+CLOTH = [(0, "#1e140c"), (0.25, "#54402b"), (0.5, "#93775a"), (0.75, "#c9b08a"), (1, "#ecdcbb")]
+EMBER = [(0, "#160d07"), (0.25, "#33211a"), (0.5, "#5a3f2b"), (0.75, "#94714a"), (1, "#dcc191")]
+GLASS = [(0, "#3a2818"), (0.25, "#6b4f33"), (0.5, "#97774f"), (0.72, "#bf9f72"), (0.9, "#e2cda4"), (1, "#faf2de")]
+SATIN = [(0, "#564431"), (0.2, "#8a7355"), (0.42, "#bda683"), (0.62, "#dac8a7"), (0.82, "#ede2cb"), (1, "#faf5ea")]
+WALL = [(0, "#2a2018"), (0.2, "#4d3e31"), (0.45, "#806d5a"), (0.7, "#b3a18a"), (1, "#e6dac6")]
 
 
 def ramp(v, stops):
     at = [s[0] for s in stops]
     return np.stack([np.interp(v, at, [int(s[1][i:i + 2], 16) for s in stops]) for i in (1, 3, 5)], -1)
+
+
+# old gold, paler and quieter than the lettering: the eye goes to the words, the price and the button
+CHAMPAGNE = [(0, "#23170d"), (0.22, "#5b4329"), (0.45, "#9a7a4c"), (0.65, "#c6a873"), (0.82, "#e3cda0"), (1, "#faf0da")]
+
+
+def calm(a, much=0.74):
+    """what is gold in the picture goes over to champagne, each spot as light as it was"""
+    r, b = a[..., 0], a[..., 2]
+    k = much * np.clip((r - b) / np.maximum(r, 1) * 1.7 - 0.25, 0, 1)
+    put(a, k, ramp(np.clip((0.4 * r + 0.5 * a[..., 1] + 0.1 * b) / 255 * 1.02, 0, 1), CHAMPAGNE))
+    return a
 
 
 def was(name):
@@ -39,7 +51,7 @@ def was(name):
 
 
 def save(a, name):
-    a = np.clip(a, 0, 255)
+    a = calm(np.clip(a, 0, 255))
     a[a[..., 3] < 1] = 0
     Image.fromarray(np.uint8(a)).save(ART / f"{name}.png", optimize=True)
 
@@ -162,7 +174,7 @@ def podium():
     put(a, v, enamel(a, v, 0.72, 26, 12))
     # honey light lies on its top
     top = v * np.exp(-(((x - 677) / 420) ** 2 + ((y - 92) / 46) ** 2)) * (y < 180)
-    put(a, top * 0.35, np.array([255, 205, 110.0]))
+    put(a, top * 0.35, np.array([245, 226, 190.0]))
     stones(a)
     save(a, "rl_sc_podium")
 
@@ -218,7 +230,7 @@ def buttons():
             # dark as the window of the price, with embers under it: the gold letters burn on it
             c = ramp(np.clip(0.3 - 0.2 * smooth(u, 0.1, 0.55) + 0.62 * glow + 0.7 * shine - 0.2 * np.exp(-d / 7), 0, 1), EMBER)
         else:
-            c = ramp(np.clip(0.42 - 0.2 * smooth(u, 0.2, 0.55) + 0.3 * smooth(u, 0.6, 1) + 0.24 * shine - 0.3 * np.exp(-d / 6), 0, 1), GLASS)
+            c = ramp(np.clip(0.29 - 0.15 * smooth(u, 0.2, 0.55) + 0.2 * smooth(u, 0.6, 1) + 0.24 * shine - 0.3 * np.exp(-d / 6), 0, 1), GLASS)
         put(a, v, c)
         stones(a)
         save(a, name)
@@ -314,9 +326,9 @@ def hall():
     base = blur(l, 34)
     relief = np.clip((l - base) * 3.2, -0.3, 0.42)
     lit = np.exp(-(((x - half) / 360) ** 2 + ((y - 520) / 330) ** 2))
-    v = 0.2 + 0.36 * lit + relief - 0.14 * np.exp(-y / 70)
+    v = 0.34 + 0.3 * lit + 0.8 * relief - 0.14 * np.exp(-y / 70)
     below = smooth(y, 742, 760)
-    v = v * (1 - below) + below * (0.16 + 0.4 * np.exp(-((x - half) / 330) ** 2) + (l - base) * 2)
+    v = v * (1 - below) + below * (0.26 + 0.3 * np.exp(-((x - half) / 330) ** 2) + (l - base) * 2)
     out = np.dstack([ramp(np.clip(v, 0, 1), WALL), np.full(v.shape, 255.0)])
     # a damask in the cloth of the wall: lozenges with a small lily
     save(out, "rl_sc_back")
@@ -327,7 +339,7 @@ def hall():
     l = (l + l[:, ::-1]) / 2
     y, x = np.mgrid[0:H, 0:W]
     base = blur(l, 30)
-    v = 0.1 + 0.52 * base + (l - base) * 1.4 + 0.1 * np.exp(-(((x - W / 2) / 300) ** 2)) * (1 - y / H)
+    v = 0.2 + 0.45 * base + (l - base) * 1.4 + 0.1 * np.exp(-(((x - W / 2) / 300) ** 2)) * (1 - y / H)
     save(np.dstack([ramp(np.clip(v, 0, 1), WALL), np.full(v.shape, 255.0)]), "rl_sc_floor")
 
 
@@ -393,7 +405,7 @@ def canopy():
     FAN.put(s, on(d), FAN.DARK)
     FAN.put(s, on(d - 1.5), FAN.ramp(np.clip(lit, 0, 1), SILK))
     warm = np.exp(-(((Yp - 206) / 40) ** 2)) * 0.35
-    FAN.put(s, on(d - 1.5) * warm, np.array([224, 150, 50.0]))
+    FAN.put(s, on(d - 1.5) * warm, np.array([205, 178, 138.0]))
     low = smooth(R, 1890, 1930)
     FAN.put(s, on(1.6 - np.abs(d - 23)) * low, FAN.relief(np.sqrt(np.clip(1 - ((d - 23) / 1.6) ** 2, 0, 1)) * 2.6, 0.3))
     rim = on(d - 1.5) * on(17 - d) * np.maximum(low, 0)
@@ -473,7 +485,7 @@ def ribbon():
     b = sheet(Yp, 78.0, 66.0, band, 0.82)
     roll = np.exp(-((side - 462) / 16) ** 2)
     FAN.put(b, 0.4 * roll * (b[..., 3] > 0), FAN.DARK * 3)
-    FAN.put(b, 0.5 * np.exp(-((side / 380) ** 4)) * (np.abs(Yp - 78) < 46) * np.exp(-(((Yp - 82) / 34) ** 4)) * (b[..., 3] > 0), np.array([240, 214, 158.0]))
+    FAN.put(b, 0.5 * np.exp(-((side / 380) ** 4)) * (np.abs(Yp - 78) < 46) * np.exp(-(((Yp - 82) / 34) ** 4)) * (b[..., 3] > 0), np.array([233, 220, 192.0]))
     FAN.put(b, 0.3 * np.exp(-(((side - 428) / 9) ** 2)) * (b[..., 3] > 0), np.array([255, 255, 255.0]))
     c = over(over(t, f), b)
     im = np.asarray(Image.fromarray(np.uint8(np.clip(c, 0, 255))).convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")).astype(float)
@@ -481,7 +493,18 @@ def ribbon():
     save(over(np.dstack([np.broadcast_to(FAN.DARK, (h, w, 3)), k]), im), "rl_sc_btn2")
 
 
-JOBS = {"canopy": canopy, "ribbon": ribbon, "chest": chest, "podium": podium, "buttons": buttons, "velvet": velvet, "hall": hall}
+def fans():
+    """the fans of make-fan.py in the same quiet gold"""
+    for name in ("rl_sl_blade", "rl_tag"):
+        a = was(name)
+        # the enamel loses its amber foot: only its lightness stays
+        grey = a[..., :3] @ np.array([0.35, 0.5, 0.15])
+        sat = (a[..., 0] - a[..., 2]) / np.maximum(a[..., 0], 1)
+        put(a, 0.8 * smooth(grey, 120, 175) * smooth(sat, 0.05, 0.3), np.stack([grey * 1.03, grey * 0.985, grey * 0.9], -1).clip(0, 255))
+        save(a, name)
+
+
+JOBS = {"fans": fans, "canopy": canopy, "ribbon": ribbon, "chest": chest, "podium": podium, "buttons": buttons, "velvet": velvet, "hall": hall}
 if __name__ == "__main__":
     for job in sys.argv[1:] or JOBS:
         JOBS[job]()
