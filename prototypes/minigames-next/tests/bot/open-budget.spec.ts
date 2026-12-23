@@ -400,6 +400,18 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
   expect((await reels(page))!.made).toBe(true);
 });
 
+// He goes while the reels still run: what the spin brought is not lost with it, it comes by itself when he is back.
+for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
+  test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, async ({ page }) => {
+    await reelsScene(page, first);
+    await tapLabel(page, "gem");
+    await tapLabel(page, "back");
+    await expect.poll(async () => !(await reels(page)) && (await quiet(page)), { timeout: 60_000, message: "the home is back" }).toBe(true);
+    await settle(page);
+    await tapLabel(page, "reels_sq");
+    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came without a press" }).toBe(true);
+  });
+
 // Every result one after another by themselves: a win and the gears after it, a video that goes up in smoke, the discount's stage, the big win.
 test("«Барабаны»: a row of spins makes nothing and sends nothing to the graphics card", async ({ page }) => {
   await reelsScene(page, 0);
