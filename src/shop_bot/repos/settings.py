@@ -1,77 +1,39 @@
+import logging
 from collections.abc import Callable, Iterable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.content import Setting
+from shop_bot.repos.settings_list import KNOWN, Kind, Known, known
 
-DEFAULTS: dict[str, str] = {
-    "cryptobot_enabled": "1",
-    "stars_enabled": "1",
-    "video_starter_count": "5",
-    "video_starter_enabled": "0",
-    "video_price_cents": "100",
-    "video_price_stars": "80",
-    "video_options": "1,5",
-    "video_min": "1",
-    "video_max": "50",
-    "invoice_minutes": "60",
-    # Premium videos (services/premium.py). 0 stops every new hold: clients see «раскуплено», the
-    # copies already held or paid are still given. A CryptoBot invoice of a premium video lives
-    # `premium_hold_minutes`; the defaults of a new draft offer are 0 until the owner sets them.
-    # A buyer with `premium_hold_strikes` holds ended unpaid in a day waits (0: no pause); the sale
-    # notices to the admins are `premium_notify_sales`.
-    "premium_sales": "1",
-    "premium_hold_minutes": "15",
-    "premium_notify_sales": "1",
-    "premium_hold_strikes": "3",
-    "premium_default_price_stars": "0",
-    "premium_default_price_cents": "0",
-    "premium_default_stock": "0",
-    "game_try_price_cents": "50",
-    "game_try_price_stars": "25",  # also what a play costs in game stars (the room's spin_price)
-    "game_star_packs": "50,100,250,500",  # the game stars a player can buy (games/wallet.py)
-    # the weekly correction of the paid wheel (games/stoploss.py): off until the owner turns it on
-    "stoploss_enabled": "0",
-    "stoploss_factor": "1000",  # thousandths; the videos' paid weights are multiplied by it
-    "stoploss_at": "",  # the last recount
-    "stoploss_min_plays": "2500",  # fewer bought plays in a week are not judged
-    # the room's big sectors (games/room.py): a player who paid fewer stars than this in all …
-    "room_top_deposit": "200",  # 0: everyone may win any sector
-    "room_free_cap": "200",  # … wins no sector above this many stars
-    # a player's first bought plays draw «1 видео» and «+1 попытка» more often (games/first_paid.py)
-    "first_paid_plays": "0",  # how many; 0: off until the owner turns it on
-    "first_paid_boost_pct": "180",  # their weights × this / 100
-    "new_games_enabled": "0",  # the games Mini App for the players (games/new_game.py)
-    "sapper_enabled": "0",  # «Сапёр» for the players (games/sapper.py)
-    "newbie_chests_price": "120",  # «open all» of the chests, in game stars
-    "withdraw_days": "21",  # the stars withdrawal's window, in days (services/games/withdraw.py)
-    "withdraw_min": "500",  # the least balance that can be withdrawn, in game stars
-    "withdraw_require_deposit": "1",  # require at least one deposit/try purchase before withdrawal
-    "withdraw_wager_x": "2",  # wagering multiplier (0: off, N: wager >= N * withdrawal)
-    # the gifts for the stars spent in the games (services/games/gifts.py); a goal of 0: no such gift
-    "gift_super_stars": "1000",
-    "gift_super_videos": "50",
-    "gift_full_stars": "3000",
-    "gift_full_tariff": "0",  # the tariff of «Полный доступ» it gives; 0: the owner chose none
-    "luck_reminder_enabled": "1",
-    # The newbie's timed messages (services/newbie_pings.py), each switched on its own.
-    "newbie_ping_no_luck": "1",
-    "newbie_ping_free_try": "1",
-    "newbie_ping_luck_discount": "1",
-    "newbie_ping_left_try": "1",
-    "newbie_ping_burns": "1",
-    "luck_reminder_hour": "11",  # shop time: the reminder goes out from this hour of the day
-    "game_streak_bonus_enabled": "1",  # services/games/streak.py
-    # Hidden limits of the free game (services/games/policy.py); 0 is no limit.
-    "game_week_video_cap": "3",
-    "game_day_bonus_cap": "3",
-    "game_week_video_budget": "0",
-}
+logger = logging.getLogger(__name__)
+DEFAULTS: dict[str, str] = {line.name: line.default for line in KNOWN if line.default is not None}
+_told: set[str] = set()  # the names `mistake` has logged
+
+
+def mistake(key: str, what: str) -> None:
+    """A wrong name, kind or value of a setting is an error in the code. A purchase must not break
+    on it, so the log gets one line for a name, never with the value, and all goes on as if it were
+    right. The tests put a function that raises in its place (tests/conftest.py)."""
+    if key not in _told:
+        _told.add(key)
+        logger.error("Setting %s: %s", key, what)
+
+
+def _line(key: str, kind: Kind | None = None) -> Known | None:
+    """The setting's line of the list; `kind` is what it is about to be read as."""
+    line = known(key)
+    if line is None:
+        mistake(key, "there is no such name in repos/settings_list.py")
+    elif kind is not None and line.kind is not kind:
+        mistake(key, f"it is read as a {kind}, but it is a {line.kind}")
+    return line
 
 
 def int_of(key: str, value: str) -> int:
     """A setting's text as a whole number; a broken one reads as the key's default."""
+    _line(key, Kind.NUMBER)
     return int(value) if value.lstrip("-").isdigit() else int(DEFAULTS.get(key, "0") or 0)
 
 
@@ -82,6 +44,7 @@ class SettingsRepo:
         self.on_change: Callable[[str, str, str], None] | None = None
 
     async def get(self, key: str, *, fresh: bool = False) -> str:
+        _line(key)
         row = await self.session.get(Setting, key, populate_existing=fresh)
         return row.value if row else DEFAULTS.get(key, "")
 
@@ -89,9 +52,13 @@ class SettingsRepo:
         return int_of(key, await self.get(key, fresh=fresh))
 
     async def get_bool(self, key: str, *, fresh: bool = False) -> bool:
+        _line(key, Kind.SWITCH)
         return (await self.get(key, fresh=fresh)) == "1"
 
     async def set(self, key: str, value: str) -> None:
+        line = _line(key)
+        if line is not None and not line.fits(value):
+            mistake(key, "a value was saved that does not fit its kind or its bounds")
         row = await self.session.get(Setting, key)
         before = row.value if row else DEFAULTS.get(key, "")
         if self.on_change is not None and before != value:
@@ -104,6 +71,8 @@ class SettingsRepo:
     async def many(self, keys: Iterable[str]) -> dict[str, str]:
         """These settings in one query; a key with no row has its default."""
         wanted = set(keys)
+        for key in wanted:
+            _line(key)
         rows = (await self.session.scalars(select(Setting).where(Setting.key.in_(wanted)))).all()
         return {key: DEFAULTS.get(key, "") for key in wanted} | {r.key: r.value for r in rows}
 
