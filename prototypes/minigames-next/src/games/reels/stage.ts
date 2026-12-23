@@ -213,11 +213,10 @@ export class Stage {
   sink(on: boolean): void {
     this.acts.to(this, { sunk: on ? 1 : 0, duration: R.sink.s, delay: on ? R.sink.wait : 0, ease: on ? ease.in : ease.out, overwrite: "auto" });
   }
-  /** the scene comes in, `wait` s from now: the theatre closes round the reels, they drop into their places; `ready`: they stand */
-  arrive(wait: number, ready: () => void): void {
+  /** the scene comes in, `wait` s from now: the theatre closes round the reels, they drop into their places */
+  arrive(wait: number): void {
     const E = R.entry;
     this.landing = -wait - E.drums.at;
-    this.ready = ready;
     this.hang();
     this.acts.fromTo(this, { raised: 1 }, { raised: 0, duration: E.archS, delay: wait, ease: E.archEase, overwrite: "auto" });
     this.acts.fromTo(this, { lowered: 1 }, { lowered: 0, duration: E.deskS, delay: wait + E.lag, ease: E.deskEase, overwrite: "auto" });
@@ -227,9 +226,8 @@ export class Stage {
     const E = R.entry;
     this.acts.to(this, { raised: 1, lowered: E.outDesk, duration: E.outS, ease: E.outEase, overwrite: "auto" });
   }
-  /** s since the first drum was let go; what is done when they all stand */
+  /** s since the first drum was let go */
   private landing = Infinity;
-  private ready: (() => void) | null = null;
   /** The drums over their places, each on its way into its own. Only their place moves: a spin may start meanwhile. */
   private hang(): void {
     const D = R.entry.drums;
@@ -243,12 +241,8 @@ export class Stage {
     if (was === Infinity) return;
     this.landing += dt;
     if (was < last && this.landing >= last) this.shake(D.jolt, D.joltS);
-    if (this.landing >= last + D.s) {
-      this.landing = Infinity;
-      this.ready?.();
-    }
-    if (this.landing < Infinity) return this.hang();
-    for (const r of this.reels) r.place(R.top, this.cell);
+    this.hang();
+    if (this.landing >= last + D.s) this.landing = Infinity;
   }
   /** what comes is not known for long: the arch says so */
   late = false;

@@ -180,7 +180,7 @@ class Reels implements Scene {
     probeHook(ID, () => this.report());
     this.stops.push(() => probeHook(ID, null));
     this.machine.sync();
-    this.machine.enter(time.sceneOut);
+    this.machine.stage.arrive(time.sceneOut);
     this.scenery = this.bring().catch((e: unknown) => console.error(e));
   }
   holdsBack(): boolean {

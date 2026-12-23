@@ -80,6 +80,12 @@ export class Flock extends Container {
     const all = Math.max(P.leaveS, s * quick - P.s);
     for (let i = 0; i < n; i++) this.take("pour", (-i * all) / n, i, i % 2 === 1);
   }
+  /** s until the last of them is in the wallet */
+  get left(): number {
+    let s = 0;
+    for (const o of this.items) if (o.kind === "home") s = Math.max(s, H.s - o.t);
+    return s;
+  }
   /** the counter is hurried: what has not left stays, what flies comes sooner */
   rush(): void {
     this.fast = P.fast;
