@@ -36,7 +36,7 @@ export class Cog {
     this.tail.anchor.x = T.ax;
     this.under.addChild(this.halo, this.tail);
     for (let j = 0; j <= R.n; j++) {
-      const flat = new Container(), face = spr(art);
+      const flat = new Container(), face = spr(j < R.n ? "rl_ct_rim" : art);
       if (j < R.n) face.tint = mixTint(R.dark, R.tint, j / (R.n - 1));
       flat.addChild(face);
       this.flats.push(flat);
@@ -46,7 +46,7 @@ export class Cog {
     this.gleam = spr(art);
     this.shine.addChild(this.gleam);
     // the crown is over its circle: it turns about the middle of the wheel
-    if (royal) for (const s of [...this.faces, this.gleam]) s.anchor.set(Q.ax, Q.ay);
+    if (royal) for (const s of [this.faces[R.n], this.gleam]) s.anchor.set(Q.ax, Q.ay);
     this.over.addChild(this.shine, this.call);
     for (const s of [this.halo, this.tail, this.gleam, this.call]) s.blendMode = "add";
     this.box.cursor = "pointer";

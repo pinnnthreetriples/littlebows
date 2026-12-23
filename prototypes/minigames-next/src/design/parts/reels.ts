@@ -37,7 +37,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
   rl_video: [260, 255], rl_tag: [251, 260], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_ct_gear0: [285, 285], rl_ct_gear1: [283, 326], rl_ct_ring: [1010, 1010], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300], rl_ct_plate: [1100, 306],
+  rl_ct_gear0: [285, 285], rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_ct_ring: [1010, 1010], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300], rl_ct_plate: [1100, 306],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 

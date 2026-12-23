@@ -52,8 +52,8 @@ export class Scores extends Container {
         if (n.t < 0 || Math.abs(n.x - old.x) > S.w || Math.abs(n.y - n.push - (old.y - old.push)) > tall) continue;
         old.push = old.y - (n.y - n.push - tall);
       }
-      // there is no more room over it
-      if (old.y - old.push < roof + S.roof + S.rise) old.t = Math.max(old.t, S.s - S.fade);
+      // there is no more room over it, or newer ones are enough
+      if (i - a >= S.most || old.y - old.push < roof + S.roof + S.rise) old.t = Math.max(old.t, S.s - S.fade);
     }
   }
   /** the plate is coming: they make room for it */

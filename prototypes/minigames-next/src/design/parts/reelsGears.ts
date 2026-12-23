@@ -21,8 +21,9 @@ export const gearsLook = {
   /** a gear: the pictures, its size (the near ones are bigger), how it sways about an axis that turns, how thick it is */
   gear: {
     art: ["rl_ct_gear0", "rl_ct_gear1"] as const, royalEvery: 4, far: 0.96, near: 1.2, /** on a short field they are smaller */ short: { tall: 1500, least: 0.8 }, grow: { from: 0.2, s: 0.32, over: 1.9 }, touch: 235,
-    tilt: 0.85, tiltHz: [2.1, 3.1] as Pair, axisHz: 0.45, spin: 1.7, flips: 1, flipS: 0.85, flat: 0.16, run: 700,
-    rim: { n: 5, depth: 44, tint: 0xdc8a1e, dark: 0x6e2c0a },
+    tilt: 0.85, tiltHz: [2.1, 3.1] as Pair, axisHz: 0.45, spin: 1.7, flips: 1, flipS: 0.85, flat: 0.2, run: 700,
+    /** its side: the plain edge laid so many times through its depth, a little darker at the back */
+    rim: { n: 6, depth: 40, tint: 0xffffff, dark: 0xc08a78 },
     /** the crowned ones: the middle of their wheel in the picture, how they rock and lean the way they fly */
     royal: { ax: 0.5007, ay: 0.5586, near: 1.12, rock: 0.2, hz: 4.2, lean: 0.16 },
     /** the lamp up on the left: the face as it looks away from it and at it; the flash on the way */
@@ -49,7 +50,7 @@ export const gearsLook = {
   /** the way in: light is drawn into the emerald, the plate slams, flies to the arch, the emerald bursts */
   start: { charge: { n: 5, r: 620, near: 0.5, life: 0.34, size: 150, sizeMax: 290, fade: 6 }, gem: { glow: 5.4, star: 1.15, tint: 0x9dffb8, turn: 3 }, turn: 9, shiver: 5, shiverHz: 60, flash: 3, streaks: 42, coins: 22, small: 16, shake: 16, spread: 1.25 },
   plate: {
-    art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 660, k: 1.75, one: 2.3, oneY: 8, grown: 2, y: [-45, 58] as Pair },
+    art: "rl_ct_plate", y: 0.45, k: 1.03, title: { w: 640, k: 1.56, one: 2.2, oneY: 8, grown: 2, y: [-38, 57] as Pair },
     /** the ribbon with the rule: it drops out from under the plate */
     rule: { y: 196, wordY: 8, face: 0.84, w: 760, at: 0.05, s: 0.24, over: 1.7 },
     hitAt: 0.32, fallS: 0.2, from: 2.5, turn: -0.09, squash: 0.09, damp: 9, hz: 24, streaks: 18, flash: 1.5,
@@ -61,7 +62,7 @@ export const gearsLook = {
   },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {
-    swellS: 0.1, swell: 1.45, miss: 3, flash: [1.2, 2] as Pair, hoop: [1.8, 3.3] as Pair, streaks: [14, 26] as Pair, coins: [7, 14] as Pair, small: [5, 9] as Pair, wave: [0.35, 0.9] as Pair, lamps: [0.35, 1] as Pair,
+    swellS: 0.1, swell: 1.45, /** a finger that finds nothing: a small spark */ miss: { streaks: 3, flash: 0.2 }, flash: [1.2, 2] as Pair, hoop: [1.8, 3.3] as Pair, streaks: [14, 26] as Pair, coins: [7, 14] as Pair, small: [5, 9] as Pair, wave: [0.35, 0.9] as Pair, lamps: [0.35, 1] as Pair,
     /** it goes up along the near edge and turns in at the top: past the number, not over it; the farther the longer */
     comet: { s: [0.24, 0.36] as Pair, far: 1700, edge: 40, bow: 0.2, pow: 1.45, head: 0.42, headEnd: 0.24, long: 1.25, wide: 2.6, spark: 0.022 },
     land: { flash: 0.95, streaks: 9, coins: 3, k: 0.7 },
@@ -69,7 +70,7 @@ export const gearsLook = {
   /** «+5 %» that leaps up from it: the later the bigger */
   score: { gap: -34, plus: 0.8, pct: 0.78, k: [0.62, 0.88] as Pair, from: 0.3, inS: 0.16, over: 2.6, up: 40, aside: 150, rise: 90, s: 0.72, fade: 0.2, last: 0.1, edge: 215, tilt: 0.07, roof: 130,
     /** one that stands where a new one leaps up is pushed over it (how near they may come, how fast it goes) or, under the roof, goes out */
-    w: 360, h: 206, push: 16 },
+    w: 360, h: 206, push: 16, most: 3 },
   comet: { arts: ["rl_glow"], vMin: 0, vMax: 90, sizeMin: 60, sizeMax: 130, lifeMin: 0.16, lifeMax: 0.3, fade: 4, g: 0, drag: 0 },
   streak: { arts: ["rl_fm_streak"], vMin: 700, vMax: 2300, sizeMin: 120, sizeMax: 330, lifeMin: 0.2, lifeMax: 0.46, fade: 5.5, g: 0, drag: 3, align: true },
   coin: { v: 520, vMax: 1500, g: 2400, drag: 0.5, flip: 7, flipMax: 16, size: 48, sizeMax: 100, life: 1.25, fade: 4 },

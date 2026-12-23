@@ -219,7 +219,11 @@ export class Catch {
       if (d < near) [best, near] = [o, d];
     }
     if (best) this.take(best);
-    else throwLights(this.h.sparks, p.x, p.y, T.miss);
+    else this.spark(p.x, p.y);
+  }
+  private spark(x: number, y: number): void {
+    this.blows.hit(x, y, T.miss.flash, 0);
+    throwLights(this.h.sparks, x, y, T.miss.streaks);
   }
   /** it bursts under the finger, in the same frame; its light leaves at once and the wheel goes out white in the blow */
   private take(o: Gear): void {
@@ -419,7 +423,7 @@ export class Catch {
     const { aim } = this;
     if (!aim || !hand.visible && !hand.shown) return;
     const k = 1 - Math.exp(-dt * H.follow), x = aim.where === "out" ? lerp(hand.x, aim.run.x, k) : hand.x, y = aim.where === "out" ? lerp(hand.y, aim.run.y, k) : hand.y;
-    if (hand.step(dt, x, y) && this.t > 0) throwLights(this.h.sparks, x, y, T.miss);
+    if (hand.step(dt, x, y) && this.t > 0) this.spark(x, y);
   }
   private close(dt: number): void {
     const { last, t } = this, out = clamp01((t - last.leave) / (last.whole - last.leave));
