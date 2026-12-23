@@ -23,7 +23,6 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_s_bird: [520, 546], rl_s_seven: [267, 283], rl_s_fan: [281, 276], rl_s_gram: [259, 299], rl_s_horse: [271, 331], rl_s_key: [255, 293], rl_s_rose: [244, 387], rl_s_masks: [283, 265],
   rl_s_bird_b: [255, 378], rl_s_seven_b: [267, 393], rl_s_fan_b: [281, 386], rl_s_gram_b: [259, 409], rl_s_horse_b: [271, 441], rl_s_key_b: [255, 403], rl_s_rose_b: [244, 497], rl_s_masks_b: [283, 375],
   rl_tail: [205, 241], rl_leg_b: [144, 184], rl_leg_f: [155, 197], rl_wkey: [167, 199], rl_body: [365, 395], rl_gear_g: [83, 83], rl_gear_c: [52, 52], rl_wing: [232, 195],
-  rl_big_g: [220, 220], rl_big_c: [220, 220],
   rl_w_frame: [300, 451], rl_w_horse: [271, 331], rl_w_pole: [61, 331], rl_w_masks: [283, 265], rl_w_merry: [156, 184], rl_w_petal: [44, 52],
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
@@ -36,7 +35,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_t0: [1040, 321], rl_bw_t1: [1040, 350], rl_bw_t2: [1040, 367], rl_bw_plate: [1060, 565], rl_bw_crown: [330, 309], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100], rl_bw_n0: [100, 100], rl_bw_n1: [100, 100],
-  rl_ct_gear0: [250, 250], rl_ct_gear1: [250, 250], rl_ct_ring: [1010, 1010], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260],
+  rl_ct_gear0: [285, 285], rl_ct_gear1: [285, 285], rl_ct_ring: [1010, 1010], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [185, 243],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -121,32 +120,8 @@ export const reelsLook = {
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
     tap: { y: 12, s: 0.18, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, spring: { stiff: 520, damp: 17 },
     hit: { back: 5, backS: 0.24, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 2, turnS: 1.2, flash: 1, flashS: 0.8 },
-    /** a plate: width, height, how far from the middle of the field it stands (a share of the field's height) */
-    plates: { hint: [760, 124, 0.02], more: [380, 130, 0.3], go: [460, 130, 0.3], peak: [1010, 196, -0.02], lasts: [900, 108, 0.2] }, pad: 110,
-    showS: 0.3, from: 0.4, peakFrom: 1.6, hideS: 0.15, stageHold: 0.5, peakHold: 0.72, rowHold: 1.05, blink: 0.08,
-    /** what a tap and the winding look like (games/reels/windFx.ts) */
-    fx: {
-      /** under the finger: a cog stamped into the paper, the winding key twisting on it, a gold ring running out, small gears and stars thrown */
-      stamp: { n: 5, s: 0.3, k: 1.05, small: 0.55, from: 0.45, over: 1.22, inS: 0.1, turn: 1.5, keyK: 0.95, keyTwist: 16, shadow: 0x3a1208, shadowA: 0.42, shadowDy: 16, out: 0.45 },
-      shock: { r: 100, line: 16, edge: 6, pad: 10, gold: "#ffd34d", rim: "#7a1226", from: 0.55, to: 1.75, s: 0.26 },
-      shard: { arts: ["rl_star", "rl_gear_g", "rl_star", "rl_gear_c"], n: 6, vMin: 480, vMax: 920, sizeMin: 66, sizeMax: 108, lifeMin: 0.34, lifeMax: 0.55, g: 2300, drag: 1.4, spin: 9, fade: 4, lift: 320 },
-      /** a star flies from the finger to each of the two lamps the tap lights: its arc, its trail; the lamp bursts when it lands */
-      fly: { n: 8, s: 0.22, arc: 240, k: 0.7, spin: 9, trail: 2.2, trailA: 0.85, tint: 0xffb52e },
-      pop: { n: 8, s: 0.3, glow: 2.6, star: 1.15, tint: 0xffc445 },
-      /** the crown round the emerald: a jewel a tap, gold, then amber, then ruby; the 4th, 8th and 12th are bigger (console units) */
-      crown: { r: 322, from: 194, to: 346, size: 68, big: 1.32, pop: 1.1, popS: 0.3, rate: 10, beat: 0.1, beatHz: 3.2, rim: "#6b3306", gold: "#ffd873",
-        off: ["#4a1c22", "#22070d"], on: [["#fffbd0", "#ffcc22", "#c77a00"], ["#fff0c0", "#ff8a1e", "#b43c00"], ["#ffd9d0", "#ff2f4e", "#8a0420"]] },
-      /** two pairs of cogs rise from behind the console, higher and faster with each stage (none, a tap, 4, 8, full), and sink as the reels brake */
-      cogs: { rise: [-200, 30, 80, 125, 170], speed: [0.6, 1.4, 2.4, 3.8, 9], x: 66, y: 70, k: 1.25, smallX: 222, smallY: 96, smallK: 0.78, kick: 7, damp: 4.5, stiff: 210, ease: 16, shadow: 0x2a0c14, shadowA: 0.5, dx: 10, dy: 14 },
-      /** at a stage a band of light runs up the reels */
-      sweep: { s: 0.42, h: 2.4, w: 12, a: 0.85, tint: 0xfff0b0 },
-      /** the climax: the reels dim while the theatre draws breath, then a flash, a ring from the emerald, a fountain, rays behind the words */
-      veil: { color: 0x1a0612, a: 0.5, inS: 0.2, outS: 0.14 }, flash: { color: 0xfff2c8, a: 0.45, s: 0.22 }, blast: { from: 1, to: 5.2, s: 0.36, a: 0.85 },
-      fountain: { n: 26, vMin: 900, vMax: 1900, spread: 1.05, sizeMin: 70, sizeMax: 130, life: 0.85, g: 2600 },
-      rays: { r: 360, n: 14, k: 1.55, turn: 0.9, color: "rgba(255,206,84,.95)", edge: "rgba(255,150,40,0)" },
-      peak: { cogX: 470, cogK: 1.05, keyY: -168, keyK: 1.15, twist: 9, spin: 3.4 },
-    },
-    hand: { k: 1.36, x: 700, y: 150, toX: 610, toY: 60, inS: 0.2, press: 0.82, pressS: 0.07, upS: 0.14, awayX: 660, awayY: 110, awayS: 0.16, pokeX: 600 },
+    showS: 0.3, from: 0.4, hideS: 0.15, stageHold: 0.5, peakHold: 0.72, rowHold: 1.05, blink: 0.08,
+    hand: { k: 1, ax: 0.09, ay: 0.06, x: 740, y: 260, toX: 620, toY: 120, inS: 0.2, press: 0.82, pressS: 0.07, upS: 0.14, awayX: 680, awayY: 190, awayS: 0.16, pokeX: 612 },
   },
   arch: {
     counter: { x: 583.5, y: 270, most: 6, step: 103, digit: 0.78, roll: 108, dy: 1, h: 108, open: 0.42, shut: 0.22, gear: 0.56, gearX: 24, gearY: 3, gearR: 24, spin: 110, openEase: ease.pop, icon: 78, dropS: 0.45, dropGap: 0.1, minOpen: 0.02, punch: { k: 1.3, s: 0.55 } },

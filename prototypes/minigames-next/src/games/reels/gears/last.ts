@@ -47,6 +47,9 @@ export class Last {
   private since = 1;
   private landed = 1;
   private rain = 0;
+  private fires = 0;
+  private glint = 0;
+  private bright = 0;
   private x = W / 2;
   private y = 0;
   private gemX = 0;
@@ -58,12 +61,13 @@ export class Last {
     for (const s of [this.glow, ...this.fans, this.star]) s.blendMode = "add";
     this.rays.addChild(this.glow, ...this.fans, this.star);
     this.shine.addChild(this.sum.hot);
+    this.sum.hot.visible = false;
     this.hide();
   }
   /** what it is made of, a piece a step */
   steps(): (() => void)[] {
     const say = (k: Say, first: string, second: string) => () => {
-      const c = new Container({ label: k }), face = spr((second ? B.art : Y.art) as ArtName), a = word(first, second ? "big" : "head", second ? B.w * 0.8 : Y.w); // not-look: the first line is a little shorter
+      const c = new Container({ label: k }), face = spr((second ? B.art : Y.art) as ArtName), a = word(first, second ? "big" : "btn", second ? B.w * 0.8 : Y.w); // not-look: the first line is a little shorter
       c.addChild(face, a);
       if (second) {
         const b = word(second, "head", B.w * 0.8); // not-look: as above
@@ -78,6 +82,7 @@ export class Last {
     return [
       () => {
         this.plate = new Plate("lastPlate");
+        this.shine.addChildAt(this.plate.lights, 0);
         this.sum.y = D.y;
         this.plate.addChild(this.sum);
         this.group.addChild(this.crown);
@@ -100,7 +105,7 @@ export class Last {
     this.n = n;
     this.all = n === of;
     this.percent = percent;
-    this.shown = this.t = 0;
+    this.shown = this.t = this.fires = this.rain = 0;
     this.struck = this.crowned = false;
     this.since = this.landed = 1;
     this.body.visible = true;
@@ -131,7 +136,7 @@ export class Last {
     this.landed += dt;
     this.light(t - L.inS, dt, out);
     this.ribbon(t - L.inS);
-    this.dive(out);
+    this.dive(out, dt);
     if (out >= 1 && was < this.whole) this.h.gem();
   }
   private strike(): void {
@@ -157,10 +162,21 @@ export class Last {
       if (this.shown === this.n) this.land();
     }
     if (!this.all) return;
-    this.rain += scaledRain(t);
-    if (this.rain < 1) return;
-    this.rain = 0;
-    throwCoins(this.h.coins, Math.random() * W, this.y - W / 2, 1, 0.3); // not-look: they only fall
+    this.festive(t);
+  }
+  /** all eight: coins rain and small fireworks go off round the plate while it stands */
+  private festive(t: number): void {
+    const F = L.fire, { h } = this, at = Math.floor((t - X.at) / F.every);
+    if (t > X.at) this.rain += L.rain / 10;
+    if (this.rain >= 1) {
+      this.rain = 0;
+      throwCoins(h.coins, Math.random() * W, this.y - W / 2, 1, 0.3); // not-look: they only fall
+    }
+    if (at <= this.fires) return;
+    this.fires = at;
+    const x = this.x + (at % 2 ? 1 : -1) * F.x * lerp(0.5, 1, Math.random()), y = this.y - F.y * lerp(0.6, 1, Math.random()); // not-look: a share of the way
+    h.blows.hit(x, y, F.k, F.hoop);
+    throwLights(h.sparks, x, y, F.streaks);
   }
   private land(): void {
     const { h } = this;
@@ -187,10 +203,20 @@ export class Last {
     this.star.scale.set(L.burst.k * swell);
     this.star.alpha = L.burst.a;
     this.star.rotation -= dt * L.burst.turn;
-    const tick = 1 - clamp01(this.since / D.punchS), last = 1 - clamp01(this.landed / D.landS), k = D.k * (1 + D.punch * tick * tick + D.land * last * last * last), hot = Math.max(tick * tick / 2, last * last) * D.lit;
+    const tick = 1 - clamp01(this.since / D.punchS), last = 1 - clamp01(this.landed / D.landS), k = D.k * (1 + D.punch * tick * tick + D.land * last * last * last + D.breath * Math.sin(t * D.hz)), hot = Math.max(tick * tick / 2, last * last) * D.lit;
     this.sum.scale.set(k);
-    this.shine.visible = hot > gearsLook.few;
+    this.sum.hot.visible = hot > gearsLook.few;
     this.sum.hot.alpha = hot;
+    this.bright = Math.max(tick, last);
+    this.twinkle(dt, out);
+  }
+  /** the gold catches the light, now here, now there */
+  private twinkle(dt: number, out: number): void {
+    const Z = L.twinkle;
+    this.glint += dt;
+    if (!this.struck || out > 0 || this.glint < Z.every) return;
+    this.glint = 0;
+    this.h.sparks.add({ art: "fx_glint", x: this.x + lerp(-Z.w, Z.w, Math.random()), y: this.y + lerp(-Z.h, Z.h, Math.random()), g: 0, size: lerp(Z.size, Z.sizeMax, Math.random()), life: Z.life, fade: Z.fade, vr: Z.turn });
   }
   private ribbon(t: number): void {
     const c = this.says[this.all ? "all" : "chance"], u = (t - B.at) / B.s, { crown } = this;
@@ -211,8 +237,8 @@ export class Last {
     this.h.shake(gearsLook.start.shake / 2, 0.3); // not-look: a lesser blow
   }
   /** it goes into the emerald: a breath out, then in and down */
-  private dive(out: number): void {
-    const V = L.dive, u = out * out * out, k = lerp(1 + V.back * bell(out * 2), V.end, u), { plate, group, shine, rays } = this;
+  private dive(out: number, dt: number): void {
+    const V = L.dive, u = out * out * out, k = lerp(1 + V.back * bell(out * 2), V.end, u), { plate, group, rays } = this, { hot } = this.sum;
     const x = lerp(this.x, this.gemX, u), y = lerp(this.y, this.gemY, u);
     plate.position.set(x, y);
     group.position.set(x, y);
@@ -224,9 +250,10 @@ export class Last {
       plate.scale.set(plate.k * k);
       plate.rotation = V.spin * u;
     }
-    shine.position.set(x + D.y * Math.sin(plate.rotation) * -plate.scale.x, y + D.y * plate.scale.y);
-    shine.rotation = plate.rotation;
-    shine.scale.set(plate.scale.x * this.sum.scale.x, plate.scale.y * this.sum.scale.y);
+    plate.glow(dt, this.bright);
+    hot.position.set(x + D.y * Math.sin(plate.rotation) * -plate.scale.x, y + D.y * plate.scale.y);
+    hot.rotation = plate.rotation;
+    hot.scale.set(plate.scale.x * this.sum.scale.x, plate.scale.y * this.sum.scale.y);
   }
   private sigh(): void {
     const c = this.says.none, t = this.t - Y.at, u = clamp01(t / Y.inS), out = clamp01((this.t - this.leave) / Y.outS);
@@ -236,5 +263,3 @@ export class Last {
     c.alpha = u * (1 - out);
   }
 }
-/** the rain of coins under the crown, coins a frame */
-const scaledRain = (t: number): number => (t > X.at ? L.rain.n / 10 : 0);

@@ -66,8 +66,8 @@ export function keepApart(all: readonly Runner[], loose: readonly boolean[], dt:
       const k = clamp01(Math.min(a.age, b.age) / R.young), nx = d > 1 ? dx / d : 1, ny = d > 1 ? dy / d : 0, push = R.push * k * (1 - d / R.apart) * dt;
       a.vx -= nx * push;
       b.vx += nx * push;
-      a.vy -= ny * push * 0.5;
-      b.vy += ny * push * 0.5;
+      a.vy -= ny * push;
+      b.vy += ny * push;
       if (d >= R.core) continue;
       const off = ((R.core - d) / 2) * k * Math.min(1, R.coreK * dt);
       a.x -= nx * off;

@@ -24,6 +24,8 @@ export class ClockRing {
   private since = 1;
   private owed = 0;
   private gone = -1;
+  /** s since a heartbeat */
+  private struck = 1;
   private k = 1;
   constructor(private readonly sparks: Emitter) {
     this.k = R.d / this.rim.texture.width;
@@ -50,10 +52,14 @@ export class ClockRing {
   open(): void {
     this.t = this.second = 0;
     this.gone = -1;
-    this.since = 1;
+    this.since = this.struck = 1;
     this.num.visible = false;
     this.body.visible = this.lights.visible = true;
     this.step(0, 0, 1, 0);
+  }
+  /** a heartbeat of the last second */
+  beat(): void {
+    this.struck = 0;
   }
   /** all of it blazes and goes: caught them all, or the time is over */
   close(): void {
@@ -64,14 +70,15 @@ export class ClockRing {
     if (!this.body.visible) return;
     this.t += dt;
     this.since += dt;
+    this.struck += dt;
     if (this.gone >= 0) this.gone += dt;
-    const come = outBack(this.t / R.inS, R.over), out = this.gone < 0 ? 0 : clamp01(this.gone / R.end.s), k = lerp(R.from, 1, come) * (1 + out / 4), a = clamp01((this.t / R.inS) * 2) * (1 - out);
+    const come = outBack(this.t / R.inS, R.over), out = this.gone < 0 ? 0 : clamp01(this.gone / R.end.s), k = lerp(R.from, 1, come) * (1 + out / 4) * (1 + R.beat.k * (1 - clamp01(this.struck / R.beat.s)) ** 2), a = clamp01((this.t / R.inS) * 2) * (1 - out);
     this.body.scale.set(k);
     this.lights.scale.set(k);
     this.rim.scale.set(this.k);
     this.rim.rotation += dt * (R.turn + R.hot * hot);
     if (this.t < R.inS) this.rim.rotation = R.turnIn * (1 - outCubic(this.t / R.inS));
-    this.rim.tint = mixTint(R.tint, R.bright, Math.max(hot / 2, this.gone >= 0 ? 1 : 0));
+    this.rim.tint = mixTint(R.tint, R.bright, Math.max(hot, this.gone >= 0 ? 1 : 0));
     this.body.alpha = R.a * a;
     this.lights.alpha = a;
     this.lit(left, hot);
@@ -92,7 +99,7 @@ export class ClockRing {
     const tint = mixTint(K.warm, K.ember, hot);
     for (let i = 0; i < this.dots.length; i++) {
       const s = this.dots[i], on = this.gone >= 0 ? 1 : clamp01((left * L.n - (L.n - 1 - i)) + 0), wave = 0.7 + 0.3 * Math.sin(this.t * L.waveHz + i * L.step); // not-look: a wave along the chain
-      s.alpha = Math.max(L.off, on * L.a * wave);
+      s.alpha = Math.max(L.off, on * L.a * wave, this.struck < R.beat.s ? 1 - this.struck / R.beat.s : 0);
       s.scale.set(L.k * (1 + on * hot * L.hotK));
       s.tint = tint;
     }

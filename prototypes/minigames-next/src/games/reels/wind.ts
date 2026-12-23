@@ -4,6 +4,8 @@ import { Container, type Sprite, type Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
+import type { ArtName } from "../../design/art";
+import { gearsLook } from "../../design/parts/reelsGears";
 import { ease } from "../../design/tokens";
 import { approach } from "../../fx/curves";
 import type { TextRole } from "../../design/type-set";
@@ -11,7 +13,7 @@ import type { Emitter } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
-import { bake, middle, pill, round, spr, word } from "./parts";
+import { bake, middle, round, spr, word } from "./parts";
 import type { Reel } from "./reel";
 import { WindFx } from "./windFx";
 
@@ -20,7 +22,8 @@ const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
 /** the two lamps of pair `n`: the console's from the emerald to its ends, then the arch's from its ends to the ruby */
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
   n < SIDE ? [ARCH + SIDE - 1 - n, ARCH + SIDE + n] : [n - SIDE, ARCH - 1 - (n - SIDE)]);
-type Plate = keyof typeof W.plates;
+const PLATES = gearsLook.wind.plates;
+type Plate = keyof typeof PLATES;
 
 const coverTex = (r: number): Texture => bake(`rl:cover:${r}`, 2 * r, 2 * r, (c) => {
   round(c, r, r, r, W.cover.color);
@@ -28,7 +31,7 @@ const coverTex = (r: number): Texture => bake(`rl:cover:${r}`, 2 * r, 2 * r, (c)
 });
 
 export interface WindHost {
-  acts: Acts; desk: Desk; reels: readonly Reel[]; sparks: Emitter; bulbs: readonly Sprite[];
+  acts: Acts; desk: Desk; reels: readonly Reel[]; sparks: Emitter; coins: Emitter; bulbs: readonly Sprite[];
   /** under the lights, in the arch's units: the dark glasses of its lamps */
   arch: Container;
   /** over the reels, under the arch and the console; what is added to the picture */
@@ -125,8 +128,8 @@ export class Wind {
       return s;
     });
     h.lights.addChild(...this.streaks);
-    this.hand = spr("hd_hand", 0, 0, W.hand.k);
-    this.hand.anchor.set(reelsLook.film.hand.ax, reelsLook.film.hand.ay);
+    this.hand = spr("rl_ct_glove", 0, 0, W.hand.k);
+    this.hand.anchor.set(W.hand.ax, W.hand.ay);
     this.hand.visible = false;
     this.fx = new WindFx(h);
     h.over.addChild(this.words);
@@ -140,21 +143,22 @@ export class Wind {
   /** its words, made ahead one a step */
   steps(): (() => void)[] {
     const make = (k: Plate, text: string, role: TextRole) => () => {
-      const [w, tall] = W.plates[k], c = new Container({ label: k }), t = word(text, role, w - W.pad);
-      c.addChild(pill(w, tall, "ruby"), t);
+      const P = PLATES[k], c = new Container({ label: k }), face = spr(gearsLook.wind.art as ArtName, 0, 0, P.k), t = word(text, role, P.w);
+      if (k === "peak") return this.fx.dress(t);
+      c.addChild(face, t);
       c.visible = false;
       this.words.addChild(c);
       this.plates[k] = c;
       this.seat(k);
-      if (k === "peak") this.fx.dress(c);
     };
     return [
-      make("hint", words.windHint, "ribbon"), make("more", words.windMore, "ribbon"), make("go", words.windGo, "ribbon"), make("peak", words.windFull, "big"), make("lasts", words.windRow, "head"),
+      make("hint", words.windHint, "head"), make("more", words.windMore, "btn"), make("go", words.windGo, "btn"), make("peak", words.windFull, "big"),
+      () => void this.words.addChild(this.fx.peak), make("lasts", words.windRow, "head"),
       () => void this.words.addChild(this.hand),
     ];
   }
   private seat(k: Plate): void {
-    this.plates[k]?.position.set(STAGE / 2, this.mid + this.tall * W.plates[k][2]);
+    this.plates[k]?.position.set(STAGE / 2, this.mid + this.tall * PLATES[k].y);
   }
   /** the reels' field: its top and height, units */
   place(top: number, tall: number): void {
@@ -165,7 +169,7 @@ export class Wind {
       s.y = this.mid;
       s.scale.set(W.streak.w, tall * W.streak.h);
     }
-    for (const k of Object.keys(W.plates) as Plate[]) this.seat(k);
+    for (const k of Object.keys(PLATES) as Plate[]) this.seat(k);
     this.fx.place(top, tall);
   }
 
@@ -237,7 +241,7 @@ export class Wind {
   tap(x: number, y: number): void {
     if (!this.on || this.since < W.minTap) return;
     haptic("tap");
-    this.fx.tap(x, y, this.full || this.quick || this.locked);
+    this.fx.tap(x, y, this.full || this.quick || this.locked, this.level);
     if (this.quick || this.locked) return;
     this.since = 0;
     this.taps++;
@@ -288,8 +292,7 @@ export class Wind {
       this.back = this.dimmed = false;
       haptic("big");
       if (row) this.wound = true;
-      this.fx.strike();
-      this.show("peak", row && this.fulls === 1 ? W.rowHold : W.peakHold, W.peakFrom);
+      this.fx.strike(row && this.fulls === 1 ? W.rowHold : W.peakHold);
       if (row && !this.told) {
         this.told = true;
         this.show("lasts", W.rowHold);
@@ -427,7 +430,7 @@ export class Wind {
     this.pokes = this.h.acts.line({ repeat: -1 })
       .to(c, { x: H.toX, y: this.mid + H.toY, duration: H.inS, ease: ease.out })
       .to(c.scale, { x: H.k * H.press, y: H.k * H.press, duration: H.pressS })
-      .add(() => this.fx.tap(H.pokeX, this.mid + H.toY))
+      .add(() => this.fx.tap(H.pokeX, this.mid + H.toY, true))
       .to(c.scale, { x: H.k, y: H.k, duration: H.upS })
       .to(c, { x: H.awayX, y: this.mid + H.awayY, duration: H.awayS, ease: ease.inOut });
   }

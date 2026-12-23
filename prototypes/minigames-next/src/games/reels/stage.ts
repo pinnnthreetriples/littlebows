@@ -131,7 +131,7 @@ export class Stage {
     lights.eventMode = "none";
     lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
-      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, bulbs: this.bulbs, arch: covers, over, lights,
+      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights,
       shake: (y, s) => this.shake(y, s), rowGoes: on.rowGoes, tense: on.tense,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, buy: (_n, price) => on.buy(price), balance: on.balance, stars: (x, y, toX, toY) => this.flock.fly(x, y, toX, toY, () => undefined), arch: (bare) => this.strip(bare) });

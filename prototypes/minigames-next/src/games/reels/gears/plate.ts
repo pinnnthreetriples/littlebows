@@ -3,13 +3,18 @@
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../../design/art";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { clamp01, inCubic, lerp, ring } from "../../../fx/curves";
-import { spr } from "../parts";
+import { bigLook } from "../../../design/parts/reelsBig";
+import { clamp01, flash, inCubic, lerp, ring } from "../../../fx/curves";
+import { middle, spr, whiteLight } from "../parts";
 
-const P = gearsLook.plate, G = gearsLook.gear;
+const P = gearsLook.plate, M = P.lamps, G = gearsLook.gear;
 
 export class Plate extends Container {
   private readonly wheels: Sprite[] = [];
+  /** the lamps on its rim, for the layer of the lights */
+  readonly lights = new Container({ label: "plateLights" });
+  private readonly lamps: Sprite[] = [];
+  private clock = 0;
   /** its size now, without the squash */
   k = 1;
   constructor(label: string) {
@@ -22,7 +27,30 @@ export class Plate extends Container {
     const face = spr(P.art as ArtName);
     face.anchor.y = P.ay;
     this.addChild(face);
-    this.visible = false;
+    for (const [x, y] of bigLook.plate.lamps.at)
+      for (const k of [M.halo, M.k]) {
+        const s = middle(whiteLight(), x, y, k);
+        s.tint = k === M.k ? gearsLook.colors.warm : gearsLook.colors.gold;
+        s.blendMode = "add";
+        this.lamps.push(s);
+        this.lights.addChild(s);
+      }
+    this.visible = this.lights.visible = false;
+  }
+  /** its lamps run round it and follow it wherever it goes; called when it stands where it is to stand */
+  glow(dt: number, bright: number): void {
+    const { lights } = this;
+    this.clock += dt * M.hz;
+    lights.visible = this.visible;
+    lights.position.copyFrom(this.position);
+    lights.scale.copyFrom(this.scale);
+    lights.rotation = this.rotation;
+    lights.alpha = this.alpha;
+    for (let i = 0; i < this.lamps.length; i += 2) {
+      const a = Math.max(bright, lerp(M.dim, 1, flash(this.clock - (i / 2) * M.step, M.pow)));
+      this.lamps[i].alpha = a * M.haloA;
+      this.lamps[i + 1].alpha = a;
+    }
   }
   /** `t`: s since it was thrown; it strikes at `fallS` */
   slam(t: number, from: number, fallS: number, dt: number): void {
