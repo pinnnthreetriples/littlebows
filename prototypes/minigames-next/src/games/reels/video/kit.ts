@@ -310,8 +310,8 @@ export class Kit {
     burst(sparks, L.x, L.y, L.sparks);
     fly(sparks, V.streak, L.x, L.y, L.streaks);
     this.coins(L.x, L.y, L.coins, L.power);
-    sparks.add({ art: "rl_glow", x: L.x, y: L.y, g: 0, vr: 0, size: L.glow.size, grow: L.glow.grow, life: L.glow.life, fade: L.glow.fade });
-    sparks.add({ art: "rl_vd_burst", x: L.x, y: L.y, g: 0, vr: L.star.turn, size: L.star.size, grow: L.star.grow, life: L.star.life, fade: L.star.fade });
+    sparks.add({ art: "rl_glow", x: L.x, y: L.y, g: 0, vr: 0, size: L.glow.size, grow: L.glow.grow, life: L.glow.life, fade: L.glow.fade, alpha: L.glow.a, tint: N.gold });
+    sparks.add({ art: "rl_vd_burst", x: L.x, y: L.y, g: 0, vr: L.star.turn, size: L.star.size, grow: L.star.grow, life: L.star.life, fade: L.star.fade, alpha: L.star.a });
     this.wave(L.x, L.y, L.wave);
     this.h.shake(L.shake.y, L.shake.s);
     haptic("win");

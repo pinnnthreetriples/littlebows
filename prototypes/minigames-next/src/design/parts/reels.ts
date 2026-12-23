@@ -135,7 +135,7 @@ export const reelsLook = {
   digit: { w: 100, h: 130, signs: "−%+×" },
   bulbs: { base: 0.12, amp: 0.75, power: 3, speed: 2, step: 0.8, calm: 1.6, spin: 5, win: 9 },
   /** the console sinks out of sight under the discount */
-  sink: { s: 0.42, wait: 0.42, more: 120 },
+  sink: { s: 0.4, wait: 0.62, more: 120 },
   console: {
     k: 0.585, h: 857, baseY: 60, over: 72,
     bulbs: [[244, 203], [323, 197], [408, 187], [494, 169], [574, 143], [651, 101], [732, 64], [822, 44]], bulbK: 1.066, bulb: 1.5,
@@ -207,7 +207,7 @@ export const reelsLook = {
     /** the height it was laid out for; how much of a shorter phone the things give (the rest the gaps); how big they get at most */
     tallAt: 2202, give: 0.6, most: 1.04,
     /** the chests' feet under the arch; the floor's far edge over them */
-    base: 1395, horizon: 130, back: { w: 964, h: 855, over: 40 }, dim: 0.15, dimS: 0.4,
+    base: 1395, horizon: 130, back: { w: 964, h: 855, over: 40 }, dim: 0.35, dimS: 0.4,
     light: { breath: 0.25, w0: 1.6 },
     wheel: { y: 560, k: 0.92, pivot: [0.4995, 0.4879], turnS: 40 },
     beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
@@ -241,8 +241,8 @@ export const reelsLook = {
     now: { y: 138, plateK: 0.64, plate: 535, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
     /** the buttons: the picture, how big */
     btns: {
-      all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.38 }, alone: { art: "rl_sc_btn", k: 0.54 },
-      stay: { art: "rl_sc_btn", k: 0.38 }, back: { art: "rl_sc_btn2", k: 0.48 }, closeSale: { art: "rl_sc_btn2", k: 0.48 },
+      all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.44 }, alone: { art: "rl_sc_btn", k: 0.54 },
+      stay: { art: "rl_sc_btn", k: 0.44 }, back: { art: "rl_sc_btn2", k: 0.42 }, closeSale: { art: "rl_sc_btn2", k: 0.4 },
     } as const satisfies Record<string, { art: ArtName; k: number }>,
     bar: { y: 196, gap: 40, most: 1090, inner: 0.76, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
@@ -252,6 +252,6 @@ export const reelsLook = {
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.88, endS: 0.62, awayS: 0.95 },
     enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
-    burn: { goS: 0.24, waitS: 0.26 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
+    /** the sign is not empty while the velvet closes: its words go dark */ burn: { goS: 0.24, waitS: 0.14, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const;

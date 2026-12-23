@@ -8,9 +8,8 @@ import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { bell, clamp01, hump, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly, scaled } from "../../fx/particles";
-import { burst, middle, part, spr } from "./parts";
+import { burst, part, spr } from "./parts";
 import type { WinShow } from "./win/show";
-import { shock } from "./win/ring";
 import { winLook } from "../../design/parts/reelsWin";
 
 const L = prizeLook, U = L.unite, B = L.born, S = B.sum, T = B.tag, H = B.hang, R = L.rise, N = L.colors, STAGE = reelsLook.stage.w, MOST = 4, TAGS = reelsLook.cols.length;
@@ -46,7 +45,7 @@ export class Reveal {
   private readonly core = spr("rl_glow");
   private readonly spark = spr("rl_vd_burst");
   private readonly flash = spr("rl_glow");
-  private readonly hoops = B.hoops.map(() => middle(shock()));
+  private readonly hoops = B.hoops.map(() => spr("rl_bw_hoop"));
   private n = 0;
   private used = 0;
   private t = OFF;
@@ -68,7 +67,7 @@ export class Reveal {
     this.glow.tint = this.flash.tint = N.amber;
     this.rays.tint = N.gold;
     this.core.tint = this.burst.tint = this.spark.tint = N.warm;
-    for (const s of this.hoops) s.tint = N.warm;
+    for (const s of this.hoops) s.tint = N.gold;
     this.back.addChild(this.glow, this.rays, this.burst);
     this.tag.anchor.set(...H.ring);
     this.cord.anchor.set(...H.cord);
@@ -263,7 +262,7 @@ export class Reveal {
       for (const s of this.back.children) s.position.set(x, y + S.y / 2 - S.y);
       glow.scale.set(B.glow.k * (1 + B.burst.breath * Math.sin(t * B.burst.hz)));
       glow.alpha = B.glow.a * on * go;
-      star.scale.set(B.burst.k * lerp(B.burst.from, 1, outBack(on)) * (1 + B.burst.breath * Math.sin(t * B.burst.hz)) * lerp(0.6, 1, go)); // not-look: it shrinks as it goes out
+      star.scale.set(B.burst.k * (1 + B.burst.pop * Math.exp(-b * B.burst.popOut)) * lerp(B.burst.from, 1, outBack(on)) * (1 + B.burst.breath * Math.sin(t * B.burst.hz)) * lerp(0.6, 1, go)); // not-look: it shrinks as it goes out
       star.rotation = t * B.burst.turn;
       star.alpha = B.burst.a * go;
       rays.scale.set(B.rays.k * lerp(B.rays.from, 1, outCubic(b / B.rays.s)));
@@ -283,12 +282,13 @@ export class Reveal {
       if (!s.visible) continue;
       s.position.set(x, y);
       s.scale.set(lerp(H[1], H[2], outCubic(q)));
+      s.rotation = (i + q) * B.hoopTurn;
       s.alpha = B.hoopA * (1 - q) ** 2;
     }
     if (b >= 0 && b < B.camera.s + dtMost) this.h.camera(B.camera.k * bell(Math.sqrt(clamp01(b / B.camera.s))), x, y);
     this.lights.visible = u < 1;
   }
-  /** the great tag: it spins out of the blow, rings, sways; every sign that strikes it makes it jump; it falls away as the sum leaves it */
+  /** the great tag: it spins out of the blow, rings, sways; every sign that strikes it makes it jump; it turns on to its edge and is gone as the sum leaves it */
   private hang(b: number, x: number, u: number): void {
     const { great } = this, q = clamp01(b / T.s), a = (1 - outCubic(q)) * T.turns * Math.PI, ringing = T.amp * Math.exp(-b * T.damp) * Math.cos(b * T.hz), gone = this.up < 0 ? 0 : clamp01((this.up - R.crouch / 2) / R.tagS);
     let knock = 0;
@@ -297,9 +297,8 @@ export class Reveal {
     const k = T.k * lerp(T.from, 1, outBack(q * 2)) * (1 + ringing - S.knock * knock), wide = Math.cos(a);
     great.visible = gone < 1 && u < 1;
     great.position.set(this.up < 0 ? x : this.x, this.y + T.y + T.bob * Math.sin(b * T.swayHz) + R.tagDrop * gone * gone);
-    great.scale.set(k * (Math.abs(wide) < T.edge ? T.edge : wide) * (1 - gone / 2), k * (1 - gone / 2));
+    great.scale.set(k * (Math.abs(wide) < T.edge ? T.edge : wide) * (1 - gone / 2) * Math.cos((gone * Math.PI) / 2), k * (1 - gone / 2));
     great.rotation = T.sway * Math.sin(b * T.swayHz) + this.swing[0] - gone / 2;
-    great.alpha = 1 - gone * gone;
   }
   /** the signs of the sum come down one after another, stand, breathe */
   private sum(b: number, x: number, y: number, u: number, crouch: number): void {
@@ -312,7 +311,7 @@ export class Reveal {
       if (!s.visible) continue;
       s.position.set(this.at[i] * lerp(S.side, 1, q * q), 0);
       s.scale.set(lerp(S.from, 1, q * q) * (1 - S.over * Math.sin(Math.PI * clamp01(after / S.overS)) * (1 - clamp01(after / S.overS))));
-      s.alpha = smooth(0, 0.5, q);
+      s.alpha = smooth(0, S.inU, q);
       if (q < 1 || v - S.s >= this.t - this.was) continue;
       const last = i === this.used - 1;
       haptic(last ? "land" : "tick");

@@ -14,9 +14,8 @@ import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
 import type { Chest } from "./chest";
 import { Roll } from "./digits";
-import { burst, middle, part, spr, word } from "./parts";
+import { burst, part, spr, word } from "./parts";
 import { Sum } from "./price";
-import { shock } from "./win/ring";
 
 const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors;
 const even = (u: number): number => smooth(0, 1, u);
@@ -61,7 +60,7 @@ export class Bought extends Container {
   private readonly fan = spr("rl_bw_rays");
   /** they lie with the other lights: one draw call for all of them */
   readonly flash: Sprite;
-  readonly hoop = middle(shock());
+  readonly hoop = spr("rl_bw_hoop");
   /** s since the videos met */
   private since = Infinity;
   private drop = 0;
@@ -82,7 +81,7 @@ export class Bought extends Container {
     this.flash = spr("rl_glow");
     this.flash.tint = B.flash.tint;
     this.flash.blendMode = this.hoop.blendMode = "add";
-    this.hoop.tint = J.warm;
+    this.hoop.tint = J.gold;
     this.count.position.set(B.count.x, B.count.y);
     this.count.addChild(spr("rl_sl_x", -B.count.step / 2), this.figure);
     this.figure.x = B.count.step / 2;

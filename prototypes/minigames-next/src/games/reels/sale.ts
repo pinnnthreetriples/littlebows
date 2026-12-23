@@ -37,8 +37,6 @@ export interface SaleHost {
   buy: (n: number, price: number) => Promise<boolean>;
   /** the stars the player has */
   balance: () => number;
-  /** the paid stars fly */
-  stars: (x: number, y: number, toX: number, toY: number) => void;
   /** the arch loses its word and counter, or has them back */
   arch: (bare: boolean) => void;
   /** the velvet is shut over the reels for the last time: they may be as they were */
@@ -362,6 +360,7 @@ export class Sale {
     this.dip.y = this.dip.v = 0;
     this.next.knock = Infinity;
     this.crown.visible = this.crownLights.visible = true;
+    this.crownLights.alpha = 1;
     this.now.alpha = this.cross.alpha = 0;
     this.say();
     this.total();
@@ -373,10 +372,10 @@ export class Sale {
     this.drop();
     await this.close(V.shutS);
     this.reveal.struck();
-    // the stage is there once the hems have met too
-    acts.call(Z.curtain.settleS, () => void (this.root.visible = true));
     await acts.wait(Z.curtain.throwS);
     await this.reveal.fly(...this.inSign);
+    // the stage is there only when the velvet begins to open
+    this.root.visible = true;
     // the sum strikes in beside the word, which gives way
     this.percent.alpha = 1;
     this.swung = 0;
@@ -573,7 +572,7 @@ export class Sale {
     this.counting?.kill();
     this.sum.visible = false;
     this.bought.pay(had, price);
-    this.h.stars(MID, this.podium.y + C.podium.window * this.podium.scale.y, MID, this.chests[1].home.y - C.bangY * this.chests[1].home.k);
+    this.payStars(chests);
     want.forEach((i, n) => {
       const c = this.chests[i], at = n * T.lagS;
       this.got[i] = true;
@@ -593,6 +592,14 @@ export class Sale {
     if (this.left) this.counted("more", this.left);
     this.arrange(this.left ? ["more", "back"] : ["alone"]);
     this.busy = false;
+  }
+  /** the price goes as stars: each leaps up out of its board in an arc and falls into a chest */
+  private payStars(into: readonly Chest[]): void {
+    const P = Z.joy.paid, y0 = this.podium.y + C.podium.window * this.podium.scale.y;
+    for (let i = 0, n = scaled(P.n); i < n; i++) {
+      const { home } = into[i % into.length], a = Math.random(), x = MID + (a - 0.5) * P.wide, y = home.y - C.bangY * home.k;
+      this.h.coins.add({ art: "rl_star", x, y: y0, vx: (home.x - x) / P.s, vy: (y - y0) / P.s - (P.g * P.s) / 2, g: P.g, vr: P.flip * (a - 0.5), size: P.size + P.more * Math.random(), life: P.s, fade: 1 / (P.s * 0.2), delay: i * P.every }); // not-look: it goes out in the last fifth of its way
+    }
   }
   /** a lid has flown open: coins and lights are thrown up out of the chest */
   private opened(c: Chest): void {
@@ -666,12 +673,12 @@ export class Sale {
     acts.to([this.bar, this.cross], { alpha: 0, duration: C.bar.outS, overwrite: true });
     if (burnt) {
       acts.to(this.now, { alpha: 0, duration: C.bar.outS });
-      // the sign shudders and what was written on it is gone
+      // the sign shudders, what was written on it and its lamps go dark
       this.swung = 0;
       this.counting?.kill();
       this.sum.back(acts);
       burst(this.h.sparks, C.sign.x, C.sign.y, C.sign.thud, C.sign.thudW);
-      acts.to([this.title, this.percent], { alpha: 0, duration: B.goS });
+      acts.to([this.title, this.percent, this.crownLights], { alpha: B.a, duration: B.goS });
       await acts.wait(B.waitS);
     }
     await this.close(V.endS);

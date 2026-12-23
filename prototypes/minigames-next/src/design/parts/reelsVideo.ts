@@ -28,7 +28,7 @@ export const videoLook = {
   twinkle: { every: 0.24, size: 16, grow: 8, life: 0.55, fade: 3.2, turn: 2.4 },
   dust: { arts: ["rl_star", "rl_gear_g", "rl_star", "rl_star"], tints: [0xffffff, 0xffffff, 0xffe2a0, 0xffffff], v: 1000, up: 380, g: 560, drag: 1.7, flip: 5, flipMax: 13, sway: 60, size: 26, sizeMax: 60, life: 2.1, fade: 2 },
   /** the arch's counter */
-  counter: { x: 583, y: 280, sparks: { n: 30, size: 0.9, v: 820, r: 130 }, shake: { y: 14, s: 0.45 }, streaks: 16, coins: 18, power: 0.7, wave: 0.7, glow: { size: 620, grow: 1.4, life: 0.5, fade: 3 }, star: { size: 420, grow: 1.2, life: 0.42, fade: 3, turn: 2 } },
+  counter: { x: 583, y: 280, sparks: { n: 30, size: 0.9, v: 820, r: 130 }, shake: { y: 14, s: 0.45 }, streaks: 16, coins: 18, power: 0.7, wave: 0.7, glow: { size: 620, grow: 1.4, life: 0.42, fade: 2.6, a: 0.42 }, star: { size: 420, grow: 1.2, life: 0.34, fade: 3.4, turn: 2, a: 0.75 } },
 
   /** the clappers of the line fly into the middle one, it lifts its arm, snaps it (`at`) */
   clap: {
@@ -68,7 +68,7 @@ export const videoLook = {
    *  where it goes out from `outAt` of the way */
   trade: {
     homeS: 0.4, spinAt: 0.2, at: 1.25, lift: 60, small: 0.8, turns: 1, pow: 1.7, goldAt: 0.6, power: 0.95, dust: 24, coins: 26, pull: 12, pullAt: 0.75,
-    bornS: 0.5, bornK: 0.6, over: 2, hold: 0.7, windS: 0.4, flyS: 0.7, end: 0.3, outAt: 0.86, sway: 0.05, breath: 5, breathHz: 4, wind: 60, trail: { n: 3, size: 0.45, v: 200, r: 40 }, comet: { arts: ["rl_glow"], vMin: 0, vMax: 60, sizeMin: 130, sizeMax: 200, lifeMin: 0.26, lifeMax: 0.36, fade: 3, g: 0, drag: 0 }, restS: 0.85,
+    bornS: 0.5, bornK: 0.6, over: 2, hold: 0.7, windS: 0.4, flyS: 0.7, end: 0.3, outAt: 0.86, sway: 0.05, breath: 5, breathHz: 4, wind: 60, trail: { n: 3, size: 0.45, v: 200, r: 40 }, comet: { arts: ["rl_glow"], vMin: 0, vMax: 60, sizeMin: 130, sizeMax: 200, lifeMin: 0.26, lifeMax: 0.36, fade: 3, g: 0, drag: 0 }, restS: 0.55,
     /** what it turns into */
     video: { k: 0.72, rest: -0.08, arc: -190, back: 200 }, key: { k: 0.62, rest: -0.5, arc: 190, back: 190 },
   },
