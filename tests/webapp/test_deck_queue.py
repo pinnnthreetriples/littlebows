@@ -1,6 +1,7 @@
 """A held deck and the rest of the delivery: it does not hold back what the player buys, the order
 it waits in is not his yet, and the tick that settles expired decks survives a broken one."""
 
+import asyncio
 from datetime import timedelta
 
 import pytest
@@ -15,10 +16,13 @@ from shop_bot.db.models.shop import Order, User
 from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.db.models.video_starter import VideoStarterItem, VideoStarterPlan
 from shop_bot.db.models.videos import VideoLink
+from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
-from shop_bot.services.games import deck
+from shop_bot.services.games import deck, peek
 from shop_bot.services.lifetime import utc_now
+from shop_bot.webapp.keys import TASKS
+from tests.webapp.chest_helpers import pick, to_the_video
 from tests.webapp.conftest import PLAYER, open_game
 from tests.webapp.deck_helpers import age_play, give, play, sent
 from tests.webapp.test_sale_chests import _act, _game, _kept
@@ -71,6 +75,17 @@ async def test_a_held_deck_does_not_hold_back_what_the_player_buys(
         assert await Uow(session).deliveries.ids(later) == [rows[0].id]  # in order again
 
 
+async def _bought(maker: async_sessionmaker) -> int:
+    """The player buys a video in the shop; its order."""
+    async with maker() as session:
+        uow = Uow(session)
+        order = Order(user_id=PLAYER, product_name="1 видео", price_cents=100, total_cents=100)
+        order.status, order.source, order.content = "delivered", "video", POSTS[0]
+        await uow.deliveries.enqueue(await uow.orders.add(order))
+        await uow.commit()
+        return order.id
+
+
 async def _due(maker: async_sessionmaker) -> set[int]:
     """The orders whose videos leave for the chat now."""
     async with maker() as session:
@@ -107,13 +122,24 @@ async def test_an_offer_nobody_answered_does_not_hold_back_a_purchase(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:
     await _offered(web, sessionmaker)
+    paid = await _bought(sessionmaker)
+    assert await _due(sessionmaker) == {paid}
+
+
+async def test_the_two_videos_beside_the_free_chest_do_not_hold_back_a_purchase(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(settings.DEFAULTS, peek.SWITCH, "1")
+    body = await to_the_video(web, sessionmaker)
+    answer = await (await pick(web, body["play_id"], "one", 1)).json()
+    assert answer["rest"] == "held" and await _kept(sessionmaker) == 2
+    await asyncio.gather(*web.app[TASKS])
+    paid = await _bought(sessionmaker)
+    assert await _due(sessionmaker) == {body["order_id"]}  # the free video is his: it goes first
     async with sessionmaker() as session:
-        uow = Uow(session)
-        bought = Order(user_id=PLAYER, product_name="1 видео", price_cents=100, total_cents=100)
-        bought.status, bought.source, bought.content = "delivered", "video", POSTS[0]
-        await uow.deliveries.enqueue(await uow.orders.add(bought))
-        await uow.commit()
-        paid = bought.id
+        free = VideoDelivery.order_id == body["order_id"]
+        await session.execute(update(VideoDelivery).where(free).values(status="sent"))
+        await session.commit()
     assert await _due(sessionmaker) == {paid}
 
 
