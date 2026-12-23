@@ -19,7 +19,10 @@ import { theme } from "./theme";
 import { Visit } from "./visit";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
-const even = (u: number): number => smooth(0, 1, u);
+const even = (u: number): number => smooth(0, 1, u), SURE = 100; // not-look: per cent
+
+/** what the player chose, and the chance the gears gave for the next spin: it is all there when he comes back to the reels */
+const kept = { pack: 0, quick: false, chance: 0 };
 
 export interface MachineHost {
   acts: Acts;
@@ -102,7 +105,13 @@ export class Machine {
     this.tries = w.tries;
     this.stage.desk.show("stars", w.stars, true);
     this.stage.desk.show("tickets", w.tries, true);
-    this.stage.desk.show("bet", 1, true);
+    this.pack = kept.pack;
+    if (kept.quick) this.stage.desk.toggle("fast", (this.quick = true));
+    if (kept.chance) {
+      this.promised = true;
+      this.stage.counter.say([...(kept.chance < SURE ? ["+"] : []), ...String(kept.chance), "%"]);
+    }
+    this.stage.desk.show("bet", this.chosen(), true);
     this.showPack();
   }
   /** the wallet has changed */
@@ -161,7 +170,7 @@ export class Machine {
       if (d > 0 && R.packs[this.pack + d]) this.wanting();
       return;
     }
-    this.pack = n;
+    this.pack = kept.pack = n;
     this.showPack();
   }
   private button(b: ButtonName): void {
@@ -170,7 +179,7 @@ export class Machine {
     else if (b === "plusB") this.setPack(1);
     else if (b === "plusS") this.h.topup();
     else if (b === "plusT") this.h.shop();
-    else if (b === "fast") this.stage.desk.toggle("fast", (this.quick = !this.quick));
+    else if (b === "fast") this.stage.desk.toggle("fast", (this.quick = kept.quick = !this.quick));
     else if (this.auto) this.endRow();
     else if (this.tries < 1) this.broke();
     else {
@@ -270,16 +279,17 @@ export class Machine {
     this.ended = this.stands = this.early = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
     // the reels start under the finger; what they will stand on comes while they run
-    const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), kept = this.promised;
+    const asked = this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised;
     this.pace = B.spin;
     this.clear();
     this.promised = false;
-    if (!kept && counter.speaks) counter.set(0);
+    kept.chance = 0;
+    if (!charged && counter.speaks) counter.set(0);
     else if (counter.value > 0) void counter.to(0, F.clearS, even);
     haptic("spinStart");
     desk.go();
-    this.stage.spin.launch(quick, gap, kept);
-    counter.burns = kept ? spinLook.charged.heat : 0;
+    this.stage.spin.launch(quick, gap, charged);
+    counter.burns = charged ? spinLook.charged.heat : 0;
     this.shown = null;
     const over = wind.start(quick, next);
     this.mark();
@@ -320,7 +330,7 @@ export class Machine {
     }
     this.visit.tapped(wind.taps);
     this.mark();
-    if (kept && !show.stars) counter.set(0);
+    if (charged && !show.stars) counter.set(0);
     if (show.video || show.sale || show.stars >= F.big) await this.clearView();
     if (show.lines.length) await this.celebrate(show);
     if (show.video) await this.video(show.lines[0]);
@@ -673,6 +683,7 @@ export class Machine {
     this.h.arrow(true);
     desk.sleep(false);
     this.promised = n > 0;
+    kept.chance = n < R.catch.n ? n * R.catch.percent : SURE;
     this.h.caught(n);
     if (!n) counter.set(0);
   }
