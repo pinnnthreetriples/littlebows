@@ -62,6 +62,8 @@ export class Backdrop extends Container {
   private asleep = false;
   /** the bulbs' light, 0 … 1 (`light`) */
   private lit = 1;
+  /** how much of what lies round the wheel shows (its glow and shadow, the spotlights), 0 … 1: none until the wheel is there */
+  aura = 1;
 
   /** `still`: the foyer stands still behind a game of its own (no sway, no motes, no wheel's shadow and glow) */
   constructor(o: { still?: boolean } = {}) {
@@ -76,6 +78,7 @@ export class Backdrop extends Container {
     this.shadow.anchor.set(0.5);
     this.shadow.tint = palette[BD.shadow.color];
     skipWhenClear(this.shadow);
+    skipWhenClear(this.halo);
     const c = tex("bg_curtain"), half = c.frame.width / 2;
     this.curtainL.texture = new Texture({ source: c.source, frame: new Rectangle(c.frame.x, c.frame.y, half, c.frame.height) });
     this.curtainR.texture = new Texture({ source: c.source, frame: new Rectangle(c.frame.x + half, c.frame.y, half, c.frame.height) });
@@ -195,18 +198,18 @@ export class Backdrop extends Container {
       g.height = base * P.h;
       g.position.set(this.portal.x + (u - 0.5) * ct.width * ps, this.portal.y + (v - St.anchorY) * ct.height * ps);
       g.rotation = -side * P.tilt + Math.sin((now / P.period + i / 2) * TAU) * P.swing;
-      g.alpha = P.alpha * (1 - open);
+      g.alpha = P.alpha * (1 - open) * this.aura;
       g.visible = g.alpha > 0;
     });
     // the wheel's shadow, under the rim; it goes as the camera moves in (the wheel leaves the backdrop's scale)
     const S = BD.shadow, rim = S.rimAt1 * this.k;
     this.shadow.width = this.shadow.height = rim * S.size;
-    this.shadow.alpha = S.alpha * (1 - cam);
+    this.shadow.alpha = S.alpha * (1 - cam) * this.aura;
     this.shadow.position.set(cx, cy + rim * S.drop - scroll);
     // the glow round the wheel's rim: a soft round picture, breathing slowly
     const H = BD.halo;
     this.halo.width = this.halo.height = w * H.width;
-    this.halo.alpha = H.alpha * (1 - H.breath * (0.5 - 0.5 * Math.cos((now / H.breathPeriod) * TAU)));
+    this.halo.alpha = this.aura * H.alpha * (1 - H.breath * (0.5 - 0.5 * Math.cos((now / H.breathPeriod) * TAU)));
     zoom(this.halo, cx, cy, H.camGrow);
     // bulbs: each on its picture, twinkling (two waves multiplied)
     const B = BD.bulb;

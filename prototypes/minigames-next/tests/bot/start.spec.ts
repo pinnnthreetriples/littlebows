@@ -172,6 +172,88 @@ test("over the whole screen the home's texts stay below the phone's bar and Tele
   expect(Math.min(...tops)).toBeGreaterThanOrEqual(59 + 46);
 });
 
+// The owner's recording 2026-12-23: the scene was hung for Telegram's sheet, stood small over a dark strip once the window had
+// grown to the whole screen, and was blown up to it at the end of the loading, at every opening.
+interface Place { x: number; y: number; w: number; gap: number }
+/** A phone (390x844) that opens the page in its sheet (390x720) and grows it when asked. innerHeight still names the sheet for a
+ *  moment after the window has grown, as on an iPhone. Every place the loading scene takes is kept in __places. */
+async function phoneThatGrows(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.addInitScript(() => {
+    for (const [k, v] of [["width", 390], ["height", 844]] as const) Object.defineProperty(screen, k, { get: () => v });
+    let named = innerHeight;
+    Object.defineProperty(window, "innerHeight", { get: () => named });
+    addEventListener("resize", () => setTimeout(() => {
+      named = document.documentElement.clientHeight;
+      const tg = (window as unknown as { Telegram: { WebApp: { viewportHeight: number; viewportStableHeight: number } } }).Telegram.WebApp;
+      tg.viewportHeight = tg.viewportStableHeight = named;
+      window.visualViewport!.dispatchEvent(new Event("resize"));
+    }, 100));
+    const seen: Place[] = ((window as unknown as { __places: Place[] }).__places = []);
+    const look = (): void => {
+      const root = document.getElementById("lb-boot"), pic = root?.querySelector(".pic");
+      if (root && pic) {
+        const r = pic.getBoundingClientRect(), last = seen[seen.length - 1];
+        const now = { x: r.left, y: r.top, w: r.width, gap: Math.max(0, root.clientHeight - r.bottom) };
+        if (!last || Math.abs(last.y - now.y) + Math.abs(last.w - now.w) + Math.abs(last.gap - now.gap) > 0.01) seen.push(now);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // the window grows while the game still loads
+  await page.route("**/assets/core/core*.webp", async (r) => {
+    await new Promise((done) => setTimeout(done, 2_000));
+    await r.continue();
+  });
+}
+const opening = async (page: Page): Promise<Place[]> => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await openGame(page);
+  await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "requestFullscreen"), { timeout: 20_000 }).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await home(page);
+  return page.evaluate(() => (window as unknown as { __places: Place[] }).__places);
+};
+const spread = (p: Place[], k: keyof Place) => Math.max(...p.map((o) => o[k])) - Math.min(...p.map((o) => o[k]));
+
+test("a phone's window grows to the whole screen under the loading screen: its scene covers it all the time and does not grow", async ({ page }) => {
+  await installTelegram(page, { platform: "ios", fullscreen: { safe: 47, content: 46 } });
+  await mockServer(page);
+  await phoneThatGrows(page);
+  const first = await opening(page);
+  // (under a pixel: the pictures' sizes are whole numbers)
+  expect(Math.max(...first.map((p) => p.gap)), `no strip under the scene: ${JSON.stringify(first)}`).toBeLessThan(1);
+  expect(spread(first, "w"), "the scene keeps its size").toBeLessThanOrEqual(1);
+  // the same slide as in any window not opened in yet (tests/e2e/boot-handoff.spec.ts FIRST)
+  expect(spread(first, "y"), "the first opening slides a little at most").toBeLessThanOrEqual(20);
+  // the home's place is known now
+  await page.goto("about:blank");
+  const again = await opening(page);
+  expect(Math.max(...again.map((p) => p.gap))).toBeLessThan(1);
+  for (const k of ["x", "y", "w"] as const) expect(spread(again, k), `the second opening: nothing moves (${k})`).toBeLessThanOrEqual(0.5);
+});
+
+test("the light behind the wheel never burns before the wheel stands over it", async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: { wheel: number; aura: number }[] = ((window as unknown as { __entrance: unknown }).__entrance = []);
+    const look = (): void => {
+      const now = (window as unknown as { __probe?: { hook(n: string): { wheel: number; aura: number } | undefined } }).__probe?.hook("homeEntrance");
+      if (now) seen.push(now);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await installTelegram(page);
+  await mockServer(page);
+  await openGame(page);
+  await home(page);
+  const seen = await page.evaluate(() => (window as unknown as { __entrance: { wheel: number; aura: number }[] }).__entrance);
+  expect(seen[0], "both wait for the loading screen to go").toEqual({ wheel: 0, aura: 0 });
+  expect(seen.filter((s) => s.aura > 0 && s.wheel < 1), "the light with a wheel still growing").toEqual([]);
+  expect(seen[seen.length - 1], "the home at rest has its light").toEqual({ wheel: 1, aura: 1 });
+});
+
 test("a slow start (the pictures take long): the loading screen at once, the light comes up as the game loads, no words on it, then the home", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page);
