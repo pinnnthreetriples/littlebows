@@ -317,7 +317,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sc_video: a("ic_video.png", "reels", 190, STAGED), // the big one of the bought videos
   rl_beam: a("boot_beam.webp", "reels", 128),
   rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 135, FILMED),
-  rl_fm_clap: a("rl_fm_clap.png", "reels", 235, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
+  rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, FILMED),
   rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, FILMED),

@@ -19,7 +19,7 @@ import { Pose } from "./pose";
 import { Strip } from "./strip";
 import { Window } from "./window";
 
-const V = videoLook, C = V.clap, R = V.run, H = V.hold, G = V.gate, S = V.sign, K = V.keep, M = V.camera, Q = V.sell, X = V.gone, N = V.colors, TO = V.counter;
+const V = videoLook, C = V.clap, R = V.run, H = V.hold, G = V.gate, S = V.sign, M = V.camera, Q = V.trade, X = V.gone, N = V.colors, TO = V.counter;
 
 /** what the finger and the clock say while the choice stands */
 export interface Choice {
@@ -54,6 +54,8 @@ export class Show extends Container {
   private readonly arm = spr("rl_fm_clap_arm");
   private readonly ghosts: Sprite[];
   private readonly puffs: Sprite[];
+  /** what the window turns into */
+  private readonly video = spr("rl_fm_video");
   private readonly key = spr("rl_fm_key");
   private frames = new Frames(null);
   private from: readonly Cell[] = [];
@@ -81,7 +83,7 @@ export class Show extends Container {
     this.world.addChild(this.window);
     this.crown.addChild(this.dial);
     // the lamps, the medals' light, the red of the edges and the dial's light lie together: one draw call
-    this.addChild(this.strip, this.world, kit.halos[-1], kit.halos[1], kit.edge, this.crown, this.clapper, ...this.ghosts, ...this.puffs, this.key, kit.over);
+    this.addChild(this.strip, this.world, kit.halos[-1], kit.halos[1], kit.edge, this.crown, this.clapper, ...this.ghosts, ...this.puffs, this.video, this.key, kit.over);
     for (const c of this.children) c.eventMode = "none";
     this.visible = false;
   }
@@ -115,7 +117,7 @@ export class Show extends Container {
     this.setChildIndex(kit.over, this.children.length - 1);
     this.window.calm();
     this.dial.alpha = 1;
-    this.clapper.visible = this.key.visible = false;
+    this.clapper.visible = this.video.visible = this.key.visible = false;
     for (const s of this.ghosts) s.visible = false;
     for (const s of this.puffs) s.visible = false;
   }
@@ -125,8 +127,7 @@ export class Show extends Container {
   leave(f: Fate): void {
     this.t = this.was = 0;
     this.act = f;
-    // taken, the blow comes while the window stands: its light stays by the lamps' (one draw call)
-    if (f !== "keep") this.setChildIndex(this.kit.over, this.children.length - 1);
+    this.setChildIndex(this.kit.over, this.children.length - 1);
   }
   private at(at: number): boolean {
     return this.was < at && this.t >= at;
@@ -140,7 +141,7 @@ export class Show extends Container {
     this.was = first ? -1 : this.t;
     this.t += this.dt;
     if (act === "show" && this.come(this.t)) this.act = "hold";
-    else if ((act === "keep" && this.keep(this.t)) || (act === "sell" && this.sell(this.t)) || (act === "gone" && this.vanish(this.t))) this.act = "none";
+    else if ((act === "keep" && this.trade(this.t, -1)) || (act === "sell" && this.trade(this.t, 1)) || (act === "gone" && this.vanish(this.t))) this.act = "none";
     else return "none";
     if (this.act === "none") this.visible = false;
     return act;
@@ -291,7 +292,7 @@ export class Show extends Container {
     kit.dark(lerp(V.veil.a, V.veil.hot, heat));
     kit.danger(heat * lerp(H.redLow, 1, beat));
     this.signs(1, c.side, c.near, c.ding, beat);
-    kit.light(lerp(1, H.bright, Math.max(c.near, beat)), mixTint(mixTint(N.gold, N.sell, heat), c.side < 0 ? N.keep : N.sell, c.near), kit.mid.x + pose.x * kit.k, kit.mid.y + pose.y * kit.k, H.fan);
+    kit.light(lerp(1, H.bright, Math.max(c.near, beat)), mixTint(N.gold, N.ember, heat), kit.mid.x + pose.x * kit.k, kit.mid.y + pose.y * kit.k, H.fan);
   }
 
   // ---- the ways out ----
@@ -305,33 +306,15 @@ export class Show extends Container {
     this.play();
     return near;
   }
-  private keep(t: number): boolean {
-    const { kit, pose, letAt } = this, near = this.close(t, -1), h = 1 - smooth(0, 1, t / K.homeS), wind = hump((t - K.windAt) / K.windS), fly = clamp01((t - K.flyAt) / K.flyS), q = Math.pow(fly, V.rush);
-    kit.dark(t > K.flyAt ? 0 : V.veil.a);
-    const x = (TO.x - kit.mid.x) / kit.k, y = (TO.y - kit.mid.y) / kit.k, size = 1 + (letAt.k - 1) * h + K.pop * hump(t / K.popS) - K.squeeze * wind + K.near * hump(fly);
-    pose.set(letAt.x * h + this.tremble(letAt.amp * h, 0) + x * q - K.arc * hump(q), letAt.y * h + this.tremble(letAt.amp * h, 1) + K.wind * wind + y * Math.pow(q, K.rise), size * lerp(1, K.end, q), letAt.rx * h, letAt.ry * h + K.turns * TAU * q, letAt.rz * h + K.roll * hump(q));
-    // it goes into the counter's light
-    const seen = 1 - smooth(K.outAt, 1, fly);
-    this.draw(seen, t / G.glint.s);
-    this.window.lamps(pose, lerp(letAt.left, 1, 1 - h), 1, 0, 0, seen);
-    this.window.choice(pose, -1, near, 0, seen);
-    this.dial.alpha = seen;
-    this.dial.hang(pose);
-    kit.light(1 - q, N.keep, kit.mid.x + pose.x * kit.k, kit.mid.y + pose.y * kit.k, 1);
-    if (this.at(0)) kit.bang(kit.mid.x + pose.x * kit.k, kit.mid.y + pose.y * kit.k, K.power, N.keep, K.coins);
-    if (this.at(K.windAt)) haptic("press");
-    this.tail(kit.mid.x + pose.x * kit.k, kit.mid.y + pose.y * kit.k, K.back * pose.k, fly > 0 && fly < 1, K.trail, K.comet);
-    if (this.at(K.flyAt + K.flyS)) kit.land("keep");
-    return t >= K.flyAt + K.flyS + K.restS;
-  }
-  private sell(t: number): boolean {
-    const { kit, pose, letAt, key } = this, near = this.close(t, 1), h = 1 - smooth(0, 1, t / Q.homeS), u = clamp01((t - Q.spinAt) / (Q.at - Q.spinAt)), spin = Math.pow(u, Q.pow), seen = t < Q.at ? 1 : 0;
-    // it turns quicker and quicker in the light, gold all over; on its edge it is a key, and the key turns on to its face
-    pose.set(letAt.x * h + this.tremble(letAt.amp * h, 0), letAt.y * h + this.tremble(letAt.amp * h, 1) - Q.lift * smooth(0, 1, u), lerp(1 + (letAt.k - 1) * h, Q.small, spin), letAt.rx * h, letAt.ry * h + (Q.turns + 0.25) * TAU * spin, letAt.rz * h); // not-look: it ends on its edge
+  /** chosen: it turns quicker and quicker in the light, gold all over; on its edge it is the golden clapper or the key: that turns on to its
+   *  face, hangs in the light and flies into the counter */
+  private trade(t: number, side: -1 | 1): boolean {
+    const { kit, pose, letAt } = this, near = this.close(t, side), h = 1 - smooth(0, 1, t / Q.homeS), u = clamp01((t - Q.spinAt) / (Q.at - Q.spinAt)), spin = Math.pow(u, Q.pow), seen = t < Q.at ? 1 : 0;
+    pose.set(letAt.x * h + this.tremble(letAt.amp * h, 0), letAt.y * h + this.tremble(letAt.amp * h, 1) - Q.lift * smooth(0, 1, u), lerp(1 + (letAt.k - 1) * h, Q.small, spin), letAt.rx * h, letAt.ry * h - side * (Q.turns + 0.25) * TAU * spin, letAt.rz * h); // not-look: it ends on its edge
     this.draw(seen);
     this.window.lamps(pose, lerp(letAt.left, 1, 1 - h), 1, 0, 0, seen);
-    this.window.choice(pose, 1, near, 0, seen);
-    this.window.dye(mixTint(N.sell, N.gold, smooth(0, Q.goldAt, u)), seen * lerp(G.flood.a * near, 1, smooth(0, Q.goldAt, u)));
+    this.window.choice(pose, side, near, 0, seen);
+    this.window.dye(mixTint(N.glass, N.gold, smooth(0, Q.goldAt, u)), seen * lerp(G.flood.a * near, 1, smooth(0, Q.goldAt, u)));
     this.dial.alpha = seen;
     this.dial.hang(pose);
     const x0 = kit.mid.x, y0 = kit.mid.y - Q.lift * kit.k, b = t - Q.at;
@@ -341,20 +324,25 @@ export class Show extends Container {
       kit.dust(x0, y0, Q.dust);
       haptic("win");
     }
-    const born = clamp01(b / Q.bornS), wind = hump((b - Q.hold) / Q.windS), fly = clamp01((b - Q.hold - Q.windS / 2) / Q.flyS), q = Math.pow(fly, V.rush);
-    key.visible = b > 0 && fly < 1;
-    if (key.visible) {
-      const k = Q.k * lerp(Q.bornK, 1, outBack(born, Q.over)) * lerp(1, Q.end, q);
-      key.position.set(lerp(x0, TO.x, q) + Q.arc * hump(q), lerp(y0, TO.y, q * q) + Q.wind * wind - Q.breath * (1 - Math.cos(b * Q.breathHz)) * (1 - q));
-      key.scale.set(k * Math.sin((outCubic(born) * Math.PI) / 2), k);
-      key.rotation = Q.rest + Q.sway * Math.sin(b * Q.breathHz) * (1 - q) + TAU * q;
-      key.alpha = 1 - smooth(K.outAt, 1, fly);
-    }
-    this.tail(key.x, key.y, Q.back * key.scale.y, fly > 0 && fly < 1, Q.trail, Q.comet);
-    kit.light(1 - q, u > 0 ? N.gold : N.sell, x0, y0, 1);
+    const fly = clamp01((b - Q.hold - Q.windS / 2) / Q.flyS);
+    this.prize(side, b, fly, x0, y0);
+    kit.light(1 - Math.pow(fly, V.rush), N.gold, x0, y0, 1);
     kit.dark(b > Q.hold ? 0 : V.veil.a);
-    if (this.at(Q.at + Q.hold + Q.windS / 2 + Q.flyS)) kit.land("sell");
+    if (this.at(Q.at + Q.hold + Q.windS / 2 + Q.flyS)) kit.land(side < 0 ? "keep" : "sell");
     return b >= Q.hold + Q.windS / 2 + Q.flyS + Q.restS;
+  }
+  /** what it has turned into, `b` s since then, `fly`: how much of its flight's time has gone */
+  private prize(side: -1 | 1, b: number, fly: number, x0: number, y0: number): void {
+    const c = side < 0 ? this.video : this.key, I = side < 0 ? Q.video : Q.key, born = clamp01(b / Q.bornS), wind = hump((b - Q.hold) / Q.windS), q = Math.pow(fly, V.rush);
+    c.visible = b > 0 && fly < 1;
+    if (c.visible) {
+      const k = I.k * lerp(Q.bornK, 1, outBack(born, Q.over)) * lerp(1, Q.end, q);
+      c.position.set(lerp(x0, TO.x, q) + I.arc * hump(q), lerp(y0, TO.y, q * q) + Q.wind * wind - Q.breath * (1 - Math.cos(b * Q.breathHz)) * (1 - q));
+      c.scale.set(k * Math.sin((outCubic(born) * Math.PI) / 2), k);
+      c.rotation = I.rest + Q.sway * Math.sin(b * Q.breathHz) * (1 - q) + side * TAU * q;
+      c.alpha = 1 - smooth(Q.outAt, 1, fly);
+    }
+    this.tail(c.x, c.y, I.back * c.scale.y, fly > 0 && fly < 1, Q.trail, Q.comet);
   }
   /** nobody chose: the tremble it had grows a little more, it draws itself in, and it is smoke */
   private vanish(t: number): boolean {
@@ -370,12 +358,12 @@ export class Show extends Container {
     this.dial.alpha = 1 - out;
     this.dial.hang(pose);
     // it goes out before the blow, whose own light takes over
-    kit.light(u < X.darkAt ? 1 : 0, N.sell, kit.mid.x, kit.mid.y);
+    kit.light(u < X.darkAt ? 1 : 0, N.ember, kit.mid.x, kit.mid.y);
     kit.dark(p > X.veilAt ? 0 : V.veil.hot);
     if (this.at(X.homeS / 2)) kit.gather(kit.mid.x, kit.mid.y, X.pull);
     if (this.at(X.at)) {
       kit.snuff();
-      kit.bang(kit.mid.x, kit.mid.y, X.power, N.ice);
+      kit.bang(kit.mid.x, kit.mid.y, X.power, N.lilac);
       kit.dust(kit.mid.x, kit.mid.y, X.dust, X.dustV);
     }
     this.smoke(p);

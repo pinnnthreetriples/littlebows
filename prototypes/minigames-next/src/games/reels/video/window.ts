@@ -70,7 +70,7 @@ export class Window extends Container {
     this.halos = L.at.map(() => middle(whiteLight(), 0, 0, L.halo));
     this.lit = L.at.map(() => middle(whiteLight(), 0, 0, L.k));
     for (const s of [...this.halos, ...this.lit]) s.blendMode = "add";
-    this.stamps = { [-1]: spr("rl_fm_clap"), 1: spr("rl_fm_key") } as Record<-1 | 1, Sprite>;
+    this.stamps = { [-1]: spr("rl_fm_video"), 1: spr("rl_fm_key") } as Record<-1 | 1, Sprite>;
     this.addChild(this.dark, this.glint, this.flood, this.stamps[-1], this.stamps[1], this.rim, ...this.halos, ...this.lit);
     this.eventMode = "none";
   }
@@ -108,7 +108,7 @@ export class Window extends Container {
   }
   /** the choice the finger leads it to: `side`, how far 0..1, `ding`: a swell when it has been led far enough; `a`: its strength */
   choice(p: Pose, side: -1 | 0 | 1, near: number, ding: number, a = 1): void {
-    this.dye(side < 0 ? N.keep : N.sell, side ? G.flood.a * near * a : 0);
+    this.dye(N.glass, side ? G.flood.a * near * a : 0);
     for (const d of [-1, 1] as const) { // frame-ok: two sides, a constant list
       const s = this.stamps[d], u = d === side ? clamp01((near - S.from) / (1 - S.from)) : 0;
       s.visible = u * a > 0;
