@@ -1,13 +1,16 @@
 # Paints the drums of «Барабаны» (design/parts/reelsField.ts) into art/: python3 tools/make-drums.py. The cloth of a cell (velvet or silk,
 # damask, the embroidered medallion, the hoops at its sides), the same run together for a drum at speed, the bar between two rows, the ruby
 # crest, the shadows of the eight symbols, the star and the lamp's light. The crest and the damask are cut from the paintings of the discount's
-# chest (rl_sc_lid) and of the video's frame (rl_fm_frame); needs numpy and Pillow.
+# chest (rl_sc_lid) and of the video's first frame (rl_fm_frame as it was in the commit CARVED); needs numpy and Pillow.
+import io
+import subprocess
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 A = str(Path(__file__).resolve().parent.parent / "art") + "/"
+CARVED = "512d6ae33"
 rng = np.random.default_rng(7)
 W, H = 876, 1200  # 3 px a unit: 292 x 400
 
@@ -107,9 +110,10 @@ def beads(p, step, r):
     return draw(lambda c: [c.ellipse([(a - r) * SS, (b - r) * SS, (a + r) * SS, (b + r) * SS], fill=255) for a, b in zip(X, Y, strict=False)])
 
 
-def keyed(name, box):
+def keyed(name, box, commit=None):
     """a piece of gold with a ruby off its violet enamel"""
-    im = np.asarray(Image.open(A + name).convert("RGBA").crop(box), float)
+    src = io.BytesIO(subprocess.run(["git", "show", f"{commit}:./{name}"], cwd=A, check=True, capture_output=True).stdout) if commit else A + name
+    im = np.asarray(Image.open(src).convert("RGBA").crop(box), float)
     r, g, b, a = [im[..., i] for i in range(4)]
     viol = np.clip((b - np.maximum(g * 1.25, r * 0.62)) / 46, 0, 1)  # enamel: blue over green and red
     ruby = np.clip((r - b * 1.12) / 40, 0, 1)
@@ -195,7 +199,7 @@ def cloth(theme):
 
 def damask(soft):
     """the crown's scrolls of the video's frame, woven tone on tone in the four corners: each stands along a hoop, wide at the row's edge"""
-    rgb, al = keyed("rl_fm_frame.png", (82, 62, 236, 172))
+    rgb, al = keyed("rl_fm_frame.png", (82, 62, 236, 172), CARVED)
     lum = np.clip((rgb[..., 0] * 0.55 + rgb[..., 1] * 0.45) / 255 * al, 0, 1)
     Y, X = np.mgrid[0 : lum.shape[0], 0 : lum.shape[1]]
     wing = Image.fromarray(np.uint8(lum * (np.hypot(X - 251, Y - 30) > 104) * 255))  # without the frame's round
