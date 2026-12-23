@@ -5,7 +5,7 @@
 // `slice` = 9-slice insets in SOURCE pixels (left, top, right, bottom) for frames that stretch.
 // `brand` = a picture of the UI drawn in the old violet: the build moves its violets to the brand (design/brand.ts).
 
-export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
+export type Bundle = "core" | "wheel" | "turbo" | "home" | "win" | "streak" | "chest" | "room" | "portal" | "night" | "sapper" | "reels" | "reelsTile";
 export interface ArtDef { src: string; bundle: Bundle; max: number; atlas?: boolean; slice?: [number, number, number, number]; srcW?: number; sheet?: string; brand?: boolean }
 
 const a = (src: string, bundle: Bundle, max: number, extra: Partial<ArtDef> = {}): ArtDef => ({ src, bundle, max, atlas: true, ...extra });
@@ -141,13 +141,13 @@ export const art = {
   ic_vstack: a("ic_vstack.webp", "core", 130),
   ic_vchest: a("ic_vchest.webp", "core", 130),
   ic_ticket: a("ic_ticket.webp", "core", 130),
-  // «ДНИ ПОДРЯД» (ChatGPT; a sheet of their own, on the card only while drawn): the gifts at the size
-  // they come at the eyes (up to 390 css px: the icons of 110-130 px and their masters of 610 px turned to mush there)
-  sk_ticket: a("sk_ticket.webp", "win", 390, { sheet: "streak" }),
-  sk_key: a("nt_key_xl.webp", "win", 400, { sheet: "streak" }),
-  sk_coupon: a("sk_coupon.webp", "win", 400, { sheet: "streak" }),
-  sk_star: a("sk_star.webp", "win", 290, { sheet: "streak" }),
-  sk_streak: a("fx_streak.webp", "win", 90, { sheet: "streak" }), // the salvos' streaks: the turbo takes its own sheet off the card after every spin
+  // «ДНИ ПОДРЯД» (ChatGPT; a bundle of their own, fetched on the home, on the card only for the gift's window and flight: screens/sheets/streak.ts):
+  // the gifts at the size they come at the eyes (up to 390 css px: the icons of 110-130 px and their masters of 610 px turned to mush there)
+  sk_ticket: a("sk_ticket.webp", "streak", 390),
+  sk_key: a("nt_key_xl.webp", "streak", 400),
+  sk_coupon: a("sk_coupon.webp", "streak", 400),
+  sk_star: a("sk_star.webp", "streak", 290),
+  sk_streak: a("fx_streak.webp", "win", 90), // the streaks of the salvos over the windows: the turbo takes its own sheet off the card after every spin
   // the coupon of 24 hours (ChatGPT): a voucher, while the red tag is the discount of the sale's chests
   ic_coupon: a("ic_coupon.webp", "core", 130),
   ic_crypto: a("ic_crypto.webp", "win", 120), // the crypto coin of the pay window (ChatGPT, keyed from green; in the style of the star and the key)
