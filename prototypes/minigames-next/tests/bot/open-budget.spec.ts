@@ -174,7 +174,8 @@ async function streakGift(page: Page): Promise<Cost> {
   await openGame(page);
   await home(page);
   await spinOnce(page, () => asked);
-  await expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made)) , { timeout: 30_000, message: "the window is made ahead" }).toBe(true);
+  // made a piece in every eighth frame (screens/sheets/streak.ts): 5 s on a graphics card, 16 s drawn by software, over 30 s on a slow runner
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("streak")?.made)) , { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
   await expect.poll(has(page, "КРУТИТЬ ЕЩЁ"), { timeout: 20_000, message: "the win window" }).toBe(true);
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
