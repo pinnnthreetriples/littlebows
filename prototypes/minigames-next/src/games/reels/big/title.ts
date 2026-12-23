@@ -203,6 +203,7 @@ export class Word {
     const { t, word, look } = this;
     if (t <= 0) return;
     this.body.visible = this.shine.visible = true;
+    this.body.alpha = clamp01(t / T.inS);
     const since = Math.max(0, t - HIT), still = smooth(0, 1, since), way = clamp01(t / HIT), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
     const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * (1 - out) * swell;
     // the words of one title move apart as they swell: the space between them stays

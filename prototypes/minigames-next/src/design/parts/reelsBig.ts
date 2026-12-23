@@ -33,9 +33,9 @@ export const bigLook = {
    *  the last title (`quick`: after a tap); how long the whole sum stands, a number a step; it gathers; the reels come back */
   course: { suck: 0.6, hit: 0.15, part: 0.07, wait: 0.24, count: [1.35, 1.5], more: 0.6, breath: 1.08, hush: 0.42, quick: 0.2, stand: [2, 2.1, 2.2], gather: 0.42, away: 0.5 },
   /** how the reels go into the point of light: how far (a share), the whirl, when each begins (by how far it is), how the lights are drawn in */
-  suck: { far: 0.94, whirl: 1.1, late: 0.35, pow: 1.9, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, /** before the last title they go out short of the sum */ short: 0.5, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
+  suck: { far: 0.94, whirl: 1.1, late: 0.3, pow: 1.6, camera: 0.16, over: 1.4, from: 700, streaks: 5, size: 240, sizeMax: 520, life: 0.3, /** before the last title they go out short of the sum */ short: 0.5, fade: 7, point: 9, star: 2.6, starTurn: 5, flicker: 60 },
   /** the dark velvet: how fast it comes, what it is in each step; how much wider than its half it is */
-  velvet: { lag: 0.16, inS: 0.42, outS: 0.3, leastS: 0.14, tints: [0x3a2478, 0x34185c, 0x3a1434], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
+  velvet: { lag: 0.34, inS: 0.26, outS: 0.3, leastS: 0.14, tints: [0x3a2478, 0x34185c, 0x3a1434], w: 760, x: -80, swell: 0.012, hz: 1.3, over: 90 },
   shade: { stops: [[0, "rgba(16,2,40,0)"], [0.35, "rgba(16,2,40,.16)"], [0.7, "rgba(12,1,30,.72)"], [1, "rgba(7,0,18,.96)"]] as Stops, size: 128, wide: 1.25, tall: 1.2 },
   /** the light behind it all: a warm dark that takes the violet out of the velvet, so that the gold on it stays gold; rays that turn against each other,
    *  a burst at their heart, a glow that breathes; one number a step of the sum */
@@ -55,7 +55,7 @@ export const bigLook = {
   wheel: { k: [0.86, 0.95, 1.22], from: 0.3, tints: [0x5a3a50, 0x6a4632, 0x7a4c2a], a: [0, 0.8, 0.85], turn: 0.22, y: -20, kick: 2.4, rate: 6 },
   /** a word: thrown in from the player's side; it rings after the blow; how it floats; the light that runs over it; the light in its own shape behind it */
   title: {
-    k: 1, from: 3.4, pow: 2.2, ring: 0.12, ringHz: 21, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.018, breathHz: 3.6,
+    k: 1, from: 2.5, /** it comes out of the light, not in one frame */ inS: 0.05, pow: 2.2, ring: 0.12, ringHz: 21, ringDamp: 7, float: 6, floatHz: 1.9, sway: 0.006, swayHz: 1.35, breath: 0.018, breathHz: 3.6,
     hot: 0.42, hotS: 0.14, ghosts: { n: 2, lag: 0.026, a: 0.34 },
     /** the halo: a blow makes it bigger and brighter */
     /** (at rest a night in the word's own shape, so that its gold rim stands clear of the rays) */
