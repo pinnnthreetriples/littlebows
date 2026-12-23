@@ -99,6 +99,13 @@ class Reels implements Scene {
       p.addChildAt(c, at);
       await nextFrame();
     }
+    // and what stands there from the first frame: that frame sends nothing
+    for (const c of [this.machine.stage.root, this.arrow]) {
+      const at = this.root.getChildIndex(c);
+      drawAhead(c, stand);
+      this.root.addChildAt(c, at);
+      await nextFrame();
+    }
     stand.destroy();
   }
 
