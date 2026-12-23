@@ -192,10 +192,10 @@ for (const q of ["ultra", "high", "low", "lite"])
     console.log(`sapper ${q}: home ${home}, game ${Math.max(...most)}, home again ${left.join(" ")} MiB; sprites ${sprites.join(" ")}`);
     expect(Math.max(...most)).toBeLessThanOrEqual(LIMIT[q]);
     // the window's pictures and a page of its letters stay for the next win, as after the wheel; every game after that adds nothing
-    expect(left[0]).toBeLessThanOrEqual(home + 8);
-    // (the least of the last three: on slow frames one picture of 1 MiB is on the GPU after some games and gone after the next, which
-    // is no growth; a real one, of more than 0.25 MiB a game, is in all three)
-    expect(Math.min(...left.slice(-3))).toBeLessThanOrEqual(left[0] + 0.5);
+    // (the last two games against the first two: every game makes two pictures of 512x512 anew, 1 MiB each, and on slow frames one of
+    // them is missing after some games, the first one too, which is no growth; a real one, of more than 0.25 MiB a game, is still seen)
+    expect(Math.max(...left.slice(0, 2))).toBeLessThanOrEqual(home + 8);
+    expect(Math.min(...left.slice(-2))).toBeLessThanOrEqual(Math.max(...left.slice(0, 2)) + 0.5);
     expect(sprites.at(-1)!).toBeLessThanOrEqual(sprites[0] + 10);
     expect(errors).toEqual([]);
   });
