@@ -35,10 +35,18 @@ async def admin_targets(uow: Uow, config: Settings) -> list[int]:
 
 
 async def to_admins(
-    uow: Uow, bot: Bot, config: Settings, text: str, rows: Rows | None = None
+    uow: Uow,
+    bot: Bot,
+    config: Settings,
+    text: str,
+    rows: Rows | None = None,
+    *,
+    others: str | None = None,
 ) -> bool:
     """Commits before it sends, so call it with nothing of yours unfinished: the admins are told
-    in turn, and no connection waits for Telegram's answers."""
+    in turn, and no connection waits for Telegram's answers. With `others` the buttons are the
+    main admin's: the rest read that line instead (a group of admins gets both, and a press of
+    anybody else is refused there)."""
     targets = await admin_targets(uow, config)
     try:
         await uow.commit()
@@ -48,8 +56,12 @@ async def to_admins(
             await uow.rollback()
     delivered = False
     for chat_id in targets:
+        body, buttons = text, rows or []
+        if others and chat_id != config.main_admin_id:
+            body = f"{text}\n\n{others}"
+            buttons = buttons if chat_id < 0 else []  # a group's id is negative
         try:
-            await bot.send_message(chat_id, text, reply_markup=to_markup(rows or []))
+            await bot.send_message(chat_id, body, reply_markup=to_markup(buttons))
             delivered = True
         except TelegramAPIError as error:
             logger.warning("Admin notification to %s failed: %s", chat_id, error)

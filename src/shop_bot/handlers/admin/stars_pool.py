@@ -1,5 +1,6 @@
 """«⚙️ Настройки» → «💳 Оплата» → «🔄 Обойма ботов»: the limit of stars per bot and the spare
-bots that take over in turn (services/stars_pool.py). Only the main admin: the stars go there."""
+bots that take over in turn (services/stars_pool.py). Only the main admin
+(services/main_only.py): the stars go there."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -12,18 +13,13 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services import admins, stars_pool
+from shop_bot.services import stars_pool
 from shop_bot.services.errors import Notice
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.render import Rendered, Rows
 
 LIMIT_MAX = 10_000_000
 CANCEL = [[cb("Отмена", adm("starspool"))]]
-
-
-def _main_only(ctx: Ctx) -> None:
-    if not admins.is_main(ctx.config, ctx.user_id):
-        raise Notice("Обойму ботов для звёзд меняет только главный админ.")
 
 
 def _day(ctx: Ctx, moment: datetime) -> str:
@@ -89,7 +85,6 @@ async def _ask(ctx: Ctx, kind: str, text: str) -> Rendered:
 
 @section("starspool")
 async def pool_section(ctx: Ctx, data: AdmCb) -> Rendered:
-    _main_only(ctx)
     if data.action == "limit":
         text = (
             "✏️ Лимит звёзд на одного бота.\n\n"
@@ -123,7 +118,6 @@ async def pool_section(ctx: Ctx, data: AdmCb) -> Rendered:
 
 @on_input("stars_limit")
 async def on_limit(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    _main_only(ctx)
     raw = (message.text or "").replace(" ", "").strip()
     if not raw.isdigit() or int(raw) > LIMIT_MAX:
         raise Notice(f"Нужно целое число звёзд от 0 до {LIMIT_MAX}.")
@@ -134,7 +128,6 @@ async def on_limit(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
 
 @on_input("stars_pool_token")
 async def on_token(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
-    _main_only(ctx)
     token = (message.text or "").strip()
     warning = ""
     try:  # the token must not stay in the chat, right or wrong

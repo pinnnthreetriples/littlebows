@@ -93,16 +93,17 @@ async def card_panel(ctx: Ctx, tariff: FullAccessTariff) -> Rendered:
         _preview(tariff),
     ]
     pause = "▶️ Включить продажу" if not tariff.enabled else "⏸ Приостановить продажу"
+    prices = [
+        cb("✏️ Цена ⭐", tariff_cb("stars", tariff.id)),
+        cb("✏️ Цена $", tariff_cb("cents", tariff.id)),
+    ]
     rows: Rows = [
         [
             cb("✏️ Название", tariff_cb("name", tariff.id)),
             cb("✏️ Описание", tariff_cb("text", tariff.id)),
         ],
         [cb("✏️ Ссылка", tariff_cb("url", tariff.id))],
-        [
-            cb("✏️ Цена ⭐", tariff_cb("stars", tariff.id)),
-            cb("✏️ Цена $", tariff_cb("cents", tariff.id)),
-        ],
+        *([prices] if admins.is_main(ctx.config, ctx.user_id) else []),
         [
             cb("⬆️ Выше", tariff_cb("up", tariff.id)),
             cb("⬇️ Ниже", tariff_cb("down", tariff.id)),
