@@ -28,7 +28,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_head: [175, 172], rl_beak_l: [88, 35], rl_beak_u: [86, 64], rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
-  rl_beam: [128, 256], rl_sc_video: [570, 560],
+  rl_beam: [128, 256], rl_sc_video: [513, 570],
   rl_fm_frame: [1002, 1341], rl_fm_timer: [310, 310],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560],
@@ -36,6 +36,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_t0: [1040, 321], rl_bw_t1: [1040, 350], rl_bw_t2: [1040, 367], rl_bw_plate: [1060, 565], rl_bw_crown: [330, 309], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100], rl_bw_n0: [100, 100], rl_bw_n1: [100, 100],
+  rl_video: [260, 255], rl_tag: [251, 260], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [274, 260],
+  rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -192,7 +194,7 @@ export const reelsLook = {
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, big: 500, bigHold: 0.5, sale: 1.4, video: 0.5,
+  flow: { clearS: 0.4, next: 0.7, nextQuick: 0.25, rest: 0.5, big: 500, bigHold: 0.5, video: 0.25,
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
     say: 1.25, offS: 0.2,
     /** how dark the reels behind a won video are */
@@ -243,37 +245,37 @@ export const reelsLook = {
     tallAt: 2202, give: 0.6, most: 1.04,
     /** the chests' feet under the arch; the floor's far edge over them */
     base: 1330, horizon: 130, back: { w: 964, h: 855, over: 40 }, dim: 0.15, dimS: 0.4,
-    light: { k: 12, tint: 0x8a5cff, a: 0.75, breath: 0.25, w0: 1.6 },
-    wheel: { y: 510, k: 0.84, pivot: [0.4995, 0.4879], tint: 0x8d78c8, turnS: 40 },
-    beam: { x: 430, up: 60, w: 3.4, h: 256, a: 0.24, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
+    light: { breath: 0.25, w0: 1.6 },
+    wheel: { y: 510, k: 0.84, pivot: [0.4995, 0.4879], turnS: 40 },
+    beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.85, sway: 26, tint: 0xffd98a },
     /** the round podium, in the pixels of its drawing: where the chests stand on it, its window (the video's picture and the price), its lamps */
     podium: { k: 0.82, surface: 97, window: 334, icon: [-252, 0.5], price: 62, priceK: 1.35, room: 470, mirror: 0.45, mirrorA: 0.2, lampK: 0.75,
       lamps: [[25, 121], [54, 141], [120, 158], [207, 172], [305, 183], [420, 190], [934, 189], [1048, 181], [1147, 171], [1233, 157], [1300, 138], [1329, 120]] as readonly (readonly [number, number])[] },
     /** a chest, in the pixels of its drawing, its foot at 0 */
-    chest: { dx: 374, mid: 0.66, side: 0.55, midY: 34, sideY: -16, hit: [-340, -560, 680, 570], drop: 620, dustW: 260, wideK: 1.12, flatK: 0.82, shade: [5.4, 0.7, -8] },
+    chest: { dx: 374, mid: 0.66, side: 0.55, midY: 34, sideY: -16, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8] },
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
-    look: { s: 0.42, lag: 0.12, glow: 0.85, k: 2.1, w: 300, h: 204, screenW: 276, screenH: 180, r: 26, hole: 18, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
+    look: { s: 0.42, lag: 0.12, glow: 0.85, k: 2.1, screenW: 276, screenH: 180, y: -830, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
-    take: { lockS: 0.3, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.6, lagS: 0.14, wait: 1.35 },
+    take: { lockS: 0.2, turn: 6.283, press: 0.8, k0: 0.4, k: 1.05, grow: 1.08, growS: 0.4, awayS: 0.24, rest: -600, glow: 0.6, lagS: 0.12, wait: 1.1 },
     /** the empty chests go before the bought videos have met */
     gone: { at: 0.3, s: 0.32, lag: 0.07 },
     /** the videos are bought: the balance runs down, they rise in a row, meet and are one clapper in a wheel of light, what was paid under the podium */
     bought: {
       gap: 34, y: 480, foot: 422, tint: 0xffa63a, wheel: 0x54418f, signS: 0.16, sayS: 0.3, ready: 0.75,
       pay: { at: 0.25, s: 0.85, inS: 0.2, pop: 1.35, popS: 0.4 },
-      purse: { most: 6, x: -10, k: 1.12, room: 590, ink: 0x8a4a20 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
+      purse: { most: 6, x: -10, k: 1.12, room: 590 }, paid: { most: 4, k: 0.85, room: 900, at: 0.35, inS: 0.3 },
       up: { s: 0.5, lag: 0.07, dx: 372, dy: -270, k: 1.15, turn: 0.1 }, merge: { at: 0.14, s: 0.34, k: 0.4, turn: 1.6 },
-      prize: { k: 0.94, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 230, y: 200, k: 1.8, step: 132, shade: 3.6, at: 0.3, inS: 0.4 },
-      rays: { n: 14, w: 1.5, h: 3.5, short: 2.7, tint: 0xffb84a, w0: 0.16, inS: 0.7, from: 0.2 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
-      flash: { from: 3, k: 16, s: 0.45, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
+      prize: { k: 0.94, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 235, y: 195, k: 2.25, step: 160, shade: 4.4, at: 0.3, inS: 0.4 },
+      rays: { inS: 0.7, from: 0.2 }, halo: { k: 7, a: 0.8, tint: 0xffa030 },
+      flash: { from: 5.5, k: 16, s: 0.45, tint: 0xfff0c8 }, bangs: { n: 44, size: 1, v: 900 },
     },
     /** the sign that covers the arch's word, in the pixels of its drawing: where it stands in the arch, the glass and what is written on it, its
      *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */
-    sign: { k: 0.64, x: 585, y: 183, from: 620, at: 0.42, inS: 0.36, upS: 0.4, glassY: 344, glass: 960, titleK: 1.55, digit: 2, step: 150, gap: 44, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
+    sign: { k: 0.64, x: 585, y: 183, from: 620, at: 0.3, inS: 0.34, upS: 0.32, glassY: 344, glass: 960, titleK: 1.55, digit: 2, step: 150, gap: 44, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
-    now: { y: 130, wide: 980, plateK: 0.54, plate: 450, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
+    now: { y: 130, plateK: 0.54, plate: 450, beat: 1.045, beatS: 0.6 }, cross: { base: 1.05, x0: 0.53, hit: 150 },
     /** the buttons: the picture, how big */
     btns: {
       all: { art: "rl_sc_btn", k: 0.7 }, take: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btn", k: 0.38 }, alone: { art: "rl_sc_btn", k: 0.54 },
@@ -281,13 +283,12 @@ export const reelsLook = {
     } as const satisfies Record<string, { art: ArtName; k: number }>,
     bar: { y: 210, gap: 40, most: 1090, inner: 0.76, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
-    price: { digit: 0.72, step: 51, star: 0.67, gap: 16, bar: "#ff3348", barH: 10, turn: -0.07, strikeS: 0.3, asideAt: 0.36, nowAt: 0.5, nowS: 0.34, from: 1.9, keepK: 0.66, keepA: 0.75, keepGap: 36 },
+    price: { digit: 0.72, step: 51, star: 0.67, gap: 16, turn: -0.07, strikeS: 0.3, nowS: 0.34, keepA: 0.75 },
     /** how many, after a button's word */
     count: { k: 0.86, step: 62, gap: 22 },
-    /** the curtain's net; how the hem hangs after the rail (a spring); the waves on its folds */
-    curtain: { over: 18, net: [25, 13], hang: 1.4, half: 0.96, folds: 21, slant: 3.2, hz: 5.5, waveMost: 34, wave: 15, idle: 3, scallop: 14, lift: 34, liftMost: 90, hemMost: 1.03, pull: 95, drag: 9, tick: 0.008, most: 0.05, gone: 0.004,
-      shade: { a: 0.6, w: 190, h: 1.5 }, dust: { rows: 7, burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.85, openS: 1.15, endS: 0.75, awayS: 1.05, pause: 0.32 },
-    enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, chestGap: 0.16, chestS: 0.3, settleS: 0.6, strike: 1.45, bar: 1.35, ready: 2.3 },
-    burn: { goS: 0.28, waitS: 0.55 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
+    /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
+    curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 1, endS: 0.62, awayS: 0.95 },
+    enter: { wait: 0.35, now: 0.6, fadeS: 0.2, chest: 0.35, strike: 1.32, bar: 1.2, ready: 1.88 },
+    burn: { goS: 0.24, waitS: 0.26 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const;

@@ -144,6 +144,12 @@ export class WinShow {
     for (const a of this.actors) if (a.on) a.leave();
     this.calm();
   }
+  /** where each prize stands now; how many there are */
+  prizes(tell: (i: number, x: number, y: number, k: number, turn: number) => void): number {
+    let n = 0;
+    for (const a of this.actors) if (a.on) tell(n++, a.body.x, a.body.y, a.prizeK, a.prizeTurn);
+    return n;
+  }
   /** at once: what they have become is somebody else's now */
   hand(): void {
     this.going = false;

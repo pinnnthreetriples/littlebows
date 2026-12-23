@@ -48,7 +48,7 @@ export class Actor {
   private readonly merry = spr("rl_w_merry");
   private readonly shine = spr("rl_w_merry");
   private readonly lamp = spr("rl_glow");
-  private readonly prize = spr("ic_video");
+  private readonly prize = spr("rl_video");
   private readonly bird = new Bird();
   cell: Cell | null = null;
   id: Sym = "seven";
@@ -132,6 +132,13 @@ export class Actor {
   leave(): void {
     if (!this.up) this.stop();
     else if (this.off < 0) this.off = 0;
+  }
+  /** how big and how turned its prize stands */
+  get prizeK(): number {
+    return this.body.scale.y * this.prize.scale.y;
+  }
+  get prizeTurn(): number {
+    return this.body.rotation + this.prize.rotation;
   }
   /** what it has become goes on without it: its light and its frame go out */
   hand(): void {

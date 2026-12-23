@@ -14,7 +14,6 @@ import { playLook } from "../design/parts/play";
 import { reelsLook } from "../design/parts/reels";
 import { dropPieces, loadPiece } from "../games/chest/peek";
 import { Acts } from "../games/reels/acts";
-import { chestAhead } from "../games/reels/chest";
 import { Film } from "../games/reels/film";
 import { lineAhead } from "../games/reels/line";
 import { Machine } from "../games/reels/machine";
@@ -54,7 +53,7 @@ class Reels implements Scene {
     this.fit(layout());
     // the window's moments: until the server sends the video's own piece, the drawn ones of the demo (never in the bot's build)
     const pieces = import.meta.env.MODE !== "bot" && DEMO ? (await Promise.all((await import("../lab/peekDemo")).demoPeeks(PIECES).filter((_, i) => i !== DULL).map(loadPiece))).filter((p) => p !== null) : [];
-    const q = [...lineAhead(), ...chestAhead(), ...Film.ahead(), () => this.build()];
+    const q = [...lineAhead(), ...Film.ahead(), () => this.build()];
     while (!runAhead(q, SLICE)) await nextFrame();
     this.machine.stage.film.load(pieces);
     const more = this.machine.stage.steps();
@@ -85,7 +84,7 @@ class Reels implements Scene {
   /** Everything the theatre can show is drawn once where nobody sees it: its pictures and letters are on the graphics card. */
   private async warm(): Promise<void> {
     const { sale, film, wind, big, gears, spin, tense, win, life } = this.machine.stage, stand = new Container();
-    for (const c of [sale.root, sale.curtain, sale.crown, film, wind.words, big, big.over, big.near, gears.veil, gears.root, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, life.shine]) {
+    for (const c of [sale.root, sale.curtain, sale.crown, sale.air.over, sale.reveal.back, sale.reveal.body, sale.reveal.lights, film, wind.words, big, big.over, big.near, gears.veil, gears.root, spin.behind, spin.over, spin.glare, spin.air, tense.frame, tense.glare, win.dark, win.under, win.mid, win.over, life.shine]) {
       const p = c.parent!, at = p.getChildIndex(c);
       const hid: Container[] = [];
       const show = (n: Container): void => {

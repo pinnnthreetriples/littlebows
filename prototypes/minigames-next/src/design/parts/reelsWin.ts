@@ -34,7 +34,7 @@ export const winLook = {
     /** the dark velvet in it, that the light burns brighter on */
     panel: { w: 292, h: 443, r: 44, a: 0.96, stops: [[0, "rgba(206,104,14,1)"], [0.3, "rgba(150,54,10,1)"], [0.62, "rgba(66,12,28,1)"], [1, "rgba(24,3,36,1)"]] as readonly (readonly [number, string])[] }, few: 6 },
   /** it turns over into what was won: when after the blow of all, the next one's lag */
-  prize: { at: 0.1, lag: 0.07, s: 0.42, turns: 3, grow: 0.3, edge: 0.04, beat: 0.035, sway: 0.075, hz: 5.2, liveS: 0.6, streaks: 7, art: { video: "ic_video", sale: "ic_discount" } },
+  prize: { at: 0.1, lag: 0.07, s: 0.42, turns: 3, grow: 0.3, edge: 0.04, beat: 0.035, sway: 0.075, hz: 5.2, liveS: 0.6, streaks: 7, art: { video: "rl_video", sale: "rl_tag" } },
   /** the grid a symbol's picture is bent on */
   grid: { x: 12, y: 14 },
   /** how each symbol lives; `s`: its beat, `at`: where in it the blow falls (a share) */

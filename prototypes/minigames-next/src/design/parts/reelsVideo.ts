@@ -32,7 +32,7 @@ export const videoLook = {
 
   /** the clappers of the line fly into the middle one, it lifts its arm, snaps it (`at`) */
   clap: {
-    most: 4, k0: 0.464, k: 0.62, fly: 0.42, lag: 0.04, arc: 90, ghost: 0.85, pop: 0.18, popS: 0.3, turn: 0.35, snap: 0.62, at: 0.74, gotS: 0.24,
+    most: 4, k0: 0.372, k: 0.62, fly: 0.42, lag: 0.04, arc: 90, ghost: 0.85, pop: 0.18, popS: 0.3, turn: 0.35, snap: 0.62, at: 0.74, gotS: 0.24, gotStreaks: 7,
     lean: -0.12, squash: 0.06, power: 0.8, dust: 14, coins: 10, charge: [0.02, 0.2, 0.38], pull: 9, shiver: 0.035, shiverHz: 62, trail: { n: 2, size: 0.4, v: 170, r: 55 }, arm: { ax: 0.126, ay: 0.644, x: -206, y: -155, body: 70, open: -0.3, up: -0.72 },
   },
   /** the pictures: `frame` one of them tall; `open`: how far from the middle the window shows them; how they smear as they run; the gold rule between them */
