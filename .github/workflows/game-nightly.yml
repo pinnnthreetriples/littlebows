@@ -68,8 +68,12 @@ jobs:
           # one browser at a time: two software-drawn games on the runner starve each other and miss taps
           PW_WORKERS: "1"
           # The tests' fast clock (tests/e2e/fast.ts), 2 times here and not 8: a frame longer than 250 ms of the game's time moves
-          # its animations by 33 ms only (gsap's lag smoothing, core/loop.ts), and software draws a frame in 60–120 ms.
+          # its animations by 33 ms only (gsap's lag smoothing, core/loop.ts), and a scene then never ends.
           PW_FAST: "2"
+          # A quarter of the canvas's pixels is drawn (fast.ts): with all of them 16 of the 21 parts were red, a frame of a spin took
+          # about 170 ms, 340 on that clock (2026-12-23, measured on a PC slowed down to fail the same tests); with a quarter 45–70.
+          # The game's layout, letters and textures stay as they are.
+          PW_DRAW: "0.5"
       # A test that failed twice keeps the trace of its second run: open it with `npx playwright show-trace`.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
