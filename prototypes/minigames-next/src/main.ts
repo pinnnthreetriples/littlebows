@@ -25,7 +25,6 @@ import { session } from "./services/session";
 import { bootDone, bootNap, bootPaint, bootStep, fatal, lostPiece, setEditorDoor, untilUp } from "./ui/dom/down";
 import { foyerAt } from "./ui/pixi/backdrop";
 import { homeScene } from "./scenes/home";
-import { stakingOn } from "./services/staking";
 import { startReports } from "./services/errors";
 import { gpuGone, ms, platform, sceneViewed, track, watchTaps } from "./services/events";
 
@@ -124,7 +123,7 @@ async function main(): Promise<void> {
       void import("./screens/atRest").then((m) => m.homeRests(), () => undefined);
     });
     // the demo opens the staking screen at once with ?open=staking, the profile with ?open=profile
-    if (stakingOn() && dev("open") === "staking") void go("staking");
+    if (DEMO && dev("open") === "staking" && dev("stk") !== "off") void go("staking");
     if (dev("open") === "profile") void go("profile");
     if (inPractice()) void showCrown();
   }

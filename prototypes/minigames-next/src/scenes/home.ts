@@ -36,14 +36,13 @@ import { ValueChip } from "../ui/pixi/chip";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { isRtlText, Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
+import { applyWin, chooseSale, demoKeys, demoGift, streakCoupon, streakGift, streakLanded, takeStreakGift, spinForStars, getOffer, playerPhoto, getSectors, getWallet, getWithdraw, inPractice, sapperOpen, spinsForNothing, pretending, onPractice, pickSector, wantsWithdraw, withdrawOpened, wantsFreeVideo, freeVideoOpened, withdrawSeen, nextSpin, offerLeft, onReturn, onWallet, resync, saleOf, spin as askSpin, takeHeld, telegramOnly, wheelChanged, winsFeed, type Offer } from "../services/game";
 import { toChat } from "../services/session";
 import type { ServerWin } from "../services/api";
 import type { ArtName } from "../design/art";
 import type { Prize } from "../design/catalog";
-import { ApiError, dev } from "../services/api";
+import { ApiError, DEMO, dev } from "../services/api";
 import { reloadOnce } from "../services/reload";
-import { sapperOpen } from "../services/sapper";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
 import { Grab, overlayOpen, SwipeHint, TapHint } from "../games/wheel/play";
@@ -1204,17 +1203,19 @@ class Home implements Scene {
       this.askGift();
     }
     this.stops.push(() => this.askCall?.kill(), () => this.giftCall?.kill());
-    const show = dev("show");
-    if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
-    // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
-    const streak = dev("streak");
-    if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
-    // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
-    // (?auto=room: through the door into the secret room, which spins by itself the same way)
-    const auto = dev("auto");
-    const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
-    if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
-    else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
+    if (DEMO) {
+      const show = dev("show");
+      if (show !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.showWin(Number(show))));
+      // demo ?streak=3 | 2:play | lost | start: «ДНИ ПОДРЯД» in that state
+      const streak = dev("streak");
+      if (streak !== null) gsap.delayedCall(H.timing.showDelay, () => void openStreak(streak, this.gifts).then((spin) => (spin ? this.enterGame() : undefined)));
+      // demo ?auto: the wheel spins by itself (onto ?to=N), lands and opens the win from its cell; again once the window closes
+      // (?auto=room: through the door into the secret room, which spins by itself the same way)
+      const auto = dev("auto");
+      const toRoom = (): void => void (this.busy || !this.night ? gsap.delayedCall(H.timing.showDelay, toRoom) : this.openRoom());
+      if (auto === "room") gsap.delayedCall(H.timing.showDelay, () => void this.maybeNight().then(toRoom));
+      else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.spin()));
+    }
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
     const held = takeHeld();
     if (held) {
@@ -1238,8 +1239,8 @@ class Home implements Scene {
     document.addEventListener("visibilitychange", back);
     const idle = setInterval(back, 45_000);
     this.stops.push(() => document.removeEventListener("visibilitychange", back), tgOn("activated", back), () => clearInterval(idle));
-    // the checks open the last video prize's chest again (memory over several chests in a row)
-    probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
+    // the demo's checks open the last video prize's chest again (memory over several chests in a row)
+    if (DEMO) probeHook("chestAgain", () => (this.lastDeck && !this.chestOpen ? void this.openDeck(this.lastDeck) : undefined));
     probeHook("homeRects", () => this.rects());
     probeHook("spinShow", () => this.spinShow());
     // the checks: the slide's place; `homeSlideTo(1)` goes to the night, `({ hold: 0.5 })` stops half way, `({ hold: null })` lets go
@@ -1779,7 +1780,7 @@ class Home implements Scene {
     await settleBack(this.wheel.S, this.wheel.g.n);
     gsap.to(this.gameUI, { alpha: 1, duration: H.timing.fadeShort });
     // «ЕЩЁ»: the next spin starts once this one has fully ended (it still holds `busy` here)
-    if (act === "again" || (dev("auto") !== null && dev("auto") !== "room")) {
+    if (act === "again" || (DEMO && dev("auto") !== null && dev("auto") !== "room")) {
       if (this.busy) this.againNext = true;
       else void this.spin();
     }

@@ -1,16 +1,13 @@
-// «Сапёр» and the server: whether the game is open to this player, and one play of it. The server decides the prize and what
+// «Сапёр» and the server: one play of it (whether the game is open: game.ts `sapperOpen`). The server decides the prize and what
 // the hats show, in order (services/games/sapper.py); the wallet, the tries and a lost answer are the wheel's
 // (services/game.ts `askPlay`).
 import { prizeOf, type Prize } from "../design/catalog";
-import { DEMO, dev } from "./api";
+import { dev } from "./api";
 import { askPlay, gameOf, getSectors, getWallet, type SpinResult } from "./game";
 import { ordered } from "./sapperOrder";
 
 /** What the hats show, in order (a bomb is the last of them), and the play itself for the win window. */
 export interface SapperPlay { reveal: Prize[]; bomb: boolean; result: SpinResult }
-
-/** The owner's switch, as the server says it: a closed game is not in the state. Demo: with ?sapper. */
-export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!gameOf("mines")?.tiers.length);
 
 /** One play: a try or stars are spent. Throws ApiError as the wheel's spin. */
 export async function sapperPlay(): Promise<SapperPlay> {

@@ -155,6 +155,8 @@ export function demoGift(kind: string, n: number): void {
 export const getSectors = (): Sector[] => sectors;
 /** A game of the state by its kind; null while it is closed for this player. */
 export const gameOf = (kind: string): ServerState["games"][number] | null => state?.games.find((g) => g.kind === kind) ?? null;
+/** «Сапёр» is open to this player: a game the owner closed is not in the state. Demo: with ?sapper. */
+export const sapperOpen = (): boolean => (DEMO ? dev("sapper") !== null : !!gameOf("mines")?.tiers.length);
 export const getRoom = (): Prize[] => roomSectors;
 export const last = (): Play | null => lastPlay;
 export const packs = () => state?.tries.packs ?? DEMO_PACKS;
@@ -1005,8 +1007,8 @@ export const giftOf = (kind: GiftKind): ServerGift | null => gifts.items.find((g
  *  same. Throws ApiError with the server's words. */
 export async function takeGift(kind: GiftKind): Promise<ServerGift> {
   if (DEMO || practice) {
-    if (dev("giftslow") === "1") await new Promise((r) => setTimeout(r, DEMO_GIFTS.slow));
-    if (dev("gifterr") === "1") throw new ApiError(t("net.error"), "net");
+    if (DEMO && dev("giftslow") === "1") await new Promise((r) => setTimeout(r, DEMO_GIFTS.slow));
+    if (DEMO && dev("gifterr") === "1") throw new ApiError(t("net.error"), "net");
     gifts = { ...gifts, items: gifts.items.map((g) => (g.kind === kind ? { ...g, state: "taken", url: DEMO && kind === "full" ? DEMO_GIFTS.url : null } : g)) };
   } else {
     const r = await paid<{ gifts: ServerGifts }>("/api/gift", () => ({ kind }), `/api/gift:${kind}`);
