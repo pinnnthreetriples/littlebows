@@ -5,18 +5,23 @@ import { reelsLook } from "../../design/parts/reels";
 import { topLook as T, topSize } from "../../design/parts/reelsTop";
 import { bell, clamp01, lerp, mixTint, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
-import { spr } from "./parts";
+import { bake, down, middle, spr } from "./parts";
 
 const W = reelsLook.stage.w, HALF = topSize.rl_sky[0], TALL = topSize.rl_sky[1];
 interface Speck { s: Sprite; x: number; at: number; rise: number; phase: number }
-/** a half of the painting: how it is turned, on which side it is, whether it goes on past the first two */
-interface Half { dark: Sprite; lit: Sprite; way: number; side: number; far: boolean }
+/** a half of the painting: how it is turned, on which side it is, how many lie between it and the middle */
+interface Half { dark: Sprite; lit: Sprite; way: number; side: number; n: number }
 
 export class Sky {
   readonly body = new Container({ label: "sky" });
   /** with the other lights */
   readonly dust = new Container({ label: "skyDust" });
-  private readonly halves: Half[];
+  private readonly halves: Half[] = [];
+  /** beside the arch of a wide screen it sinks into the page's colour */
+  private readonly edge = middle(bake("rl:skyEdge", 4, T.edge, (c) => {
+    c.fillStyle = down(c, 0, T.edge, T.edgeStops);
+    c.fillRect(0, 0, 4, T.edge); // not-look: a strip to be stretched
+  }, 1), W / 2, T.foot); // not-look: units left off the picture's clear edge
   private readonly specks: Speck[];
   private readonly glow = new Float32Array(2);
   private over = 0;
@@ -27,14 +32,17 @@ export class Sky {
   warm = 0;
   /** `lamps`: the arch's, from its left end to its right one */
   constructor(private readonly lamps: readonly Sprite[]) {
-    const half = (side: number, far: boolean): Half => {
-      const dark = spr("rl_sky"), lit = spr("rl_sky_lit");
-      dark.anchor.set(far ? 0 : 1, 0);
+    // each is the mirror of the one before it
+    const half = (side: number, n: number): Half => {
+      const dark = spr("rl_sky"), lit = spr("rl_sky_lit"), odd = n % 2; // not-look: every other one
+      dark.anchor.set(1 - odd, 0);
       lit.anchor.copyFrom(dark.anchor);
-      return { dark, lit, way: far ? side : -side, side, far };
+      return { dark, lit, way: odd ? side : -side, side, n };
     };
-    this.halves = [half(-1, true), half(1, true), half(-1, false), half(1, false)]; // not-look: left and right
-    this.body.addChild(...this.halves.map((h) => h.dark), ...this.halves.map((h) => h.lit));
+    for (let n = T.pairs - 1; n >= 0; n--) this.halves.push(half(-1, n), half(1, n));
+    this.edge.anchor.set(0.5, 1);
+    this.edge.tint = reelsLook.stage.back;
+    this.body.addChild(...this.halves.map((h) => h.dark), ...this.halves.map((h) => h.lit), this.edge);
     const D = T.dust;
     this.specks = Array.from({ length: scaled(D.n) }, () => {
       const s = spr("rl_glow", 0, 0, lerp(D.sizeMin, D.sizeMax, Math.random()));
@@ -48,12 +56,14 @@ export class Sky {
   /** `over`: how much of the screen lies over the arch's crest; `wide`: its width; units */
   place(over: number, wide: number): void {
     const k = Math.min(Math.max((wide + T.spare) / W, 1 + T.spare / W), T.most), up = Math.max(k * lerp(T.low.tall, 1, clamp01(over / T.low.room)), (over + T.foot) / TALL);
-    const top = T.foot - TALL * up, past = wide > W * k;
+    const top = T.foot - TALL * up;
     this.over = over;
     this.wide = wide;
+    this.edge.visible = wide > W + T.spare;
+    this.edge.width = wide + T.spare;
     for (const h of this.halves) {
-      const x = W / 2 + h.side * (h.far ? HALF * k - T.seam : -T.seam);
-      h.dark.visible = h.lit.visible = past || !h.far;
+      const x = W / 2 + h.side * (h.n * HALF * k - T.seam);
+      h.dark.visible = h.lit.visible = wide > W * k * h.n;
       h.dark.position.set(x, top);
       h.lit.position.set(x, top + T.lit * up);
       h.dark.scale.set(h.way * k, up);

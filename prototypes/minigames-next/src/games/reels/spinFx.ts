@@ -110,6 +110,8 @@ export class SpinFx {
   private used = 0;
   /** how high the lights behind them burn, 0..1 */
   private fuel = 1;
+  /** the fourth reel is waited for */
+  private waited = false;
   private jolt = 0;
   private joltT: number = OFF;
   private joltS = 1;
@@ -181,6 +183,7 @@ export class SpinFx {
   /** The emerald is pressed: it flares, and a bolt goes to every reel, there as the reel is let go. */
   launch(quick: boolean, gap: number, charged = false): void {
     this.quick = quick;
+    for (const r of this.h.reels) r.brisk = quick;
     this.gilt = charged ? L.charged.rush : 1;
     this.gap = gap;
     this.used = 0;
@@ -192,7 +195,8 @@ export class SpinFx {
     for (const reel of this.drops) for (const d of reel) d.y = OFF;
   }
   private flight(): number {
-    return L.reel.pullS + L.reel.holdS;
+    const M = this.quick ? L.reel.quick : L.reel;
+    return M.pullS + M.holdS;
   }
   /** a bolt has come to the reel `i`: it is let go */
   private kick(i: number): void {
@@ -211,7 +215,7 @@ export class SpinFx {
   }
   /** The reel `i` has struck: each one harder than the one before. */
   blow(i: number): void {
-    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.power[i] * (this.quick ? B.quick : 1), S = B.streaks, D = B.dust;
+    const x = reelsLook.cols[i], y = this.foot + L.foot[i], k = B.power[i] * (this.quick ? B.quick : this.waited ? B.waited : 1), S = B.streaks, D = B.dust;
     this.flare(this.feet[i], k);
     this.flare(this.washes[i], Math.min(1, k));
     this.flare(this.rails[i], k);
@@ -221,7 +225,7 @@ export class SpinFx {
     for (const side of SIDES) {
       const at = x + side * (EDGES[i + 1] - EDGES[i]) * S.side;
       for (let n = 0, m = scaled(S.n * k); n < m; n++) {
-        const a = -Math.PI / 2 + side * (S.spread * (0.4 + Math.random())), v = lerp(S.vMin, S.vMax, Math.random()) * Math.sqrt(k); // not-look: never straight up
+        const a = -Math.PI / 2 + side * lerp(S.out[0], S.out[1], Math.random()), v = lerp(S.vMin, S.vMax, Math.random()) * Math.sqrt(k);
         this.h.sparks.add({ art: S.arts[0], x: at, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S.g, drag: S.drag, size: lerp(S.sizeMin, S.sizeMax, Math.random()), life: lerp(S.lifeMin, S.lifeMax, Math.random()), fade: S.fade, align: true });
       }
       if (!this.quick) for (let n = 0, m = scaled(D.n * k); n < m; n++)
@@ -270,6 +274,7 @@ export class SpinFx {
   /** `beat`: how much what is held swells now, 0..1; `wait`: the fourth reel is waited for (after it they burn evenly, until the win takes them) */
   step(dt: number, beat: number, wait: boolean): void {
     this.clock += dt;
+    this.waited = wait;
     this.fuel = approach(this.fuel, wait ? beat : 1, H.rate * 2, dt);
     this.pressed(dt);
     this.lit(dt);
@@ -371,9 +376,10 @@ export class SpinFx {
     l.t = OFF;
     for (let i = 0; i < l.box.length; i++) l.box[i].visible = false;
   }
-  /** the chance that is played for now burns on the counter: embers rise off its plate */
+  /** the chance that is played for now burns on the counter: the arch's lamps run in to it, embers rise off its plate */
   private glow(dt: number): void {
-    const E = L.charged.ember, C = reelsLook.arch.counter;
+    const E = L.charged.ember, C = reelsLook.arch.counter, A = L.charged.arch, b = this.h.bulbs, n = reelsLook.arch.bulbs.length, on = smooth(U.from, U.to, this.h.reels[REELS - 1].speed);
+    for (let i = 0; i < n; i++) b[i].alpha = Math.max(b[i].alpha, on * lerp(A.low, 1, Math.max(0, Math.sin(this.clock * A.w + Math.abs(i - (n - 1) / 2) * A.step)) ** 2));
     this.emberT += dt;
     if (this.emberT < E.every) return;
     this.emberT = 0;

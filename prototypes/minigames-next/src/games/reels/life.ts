@@ -133,7 +133,7 @@ export class Life {
       this.runs++;
       this.acts = 0;
       this.run();
-    } else if (this.acts < L.act.at.length && since > L.act.at[this.acts]) {
+    } else if (this.runs && this.acts < L.act.at.length && since > L.act.at[this.acts]) {
       this.acts++;
       this.stir();
     }
@@ -156,7 +156,7 @@ export class Life {
     this.breath.alpha = lerp(G.low, G.high, k);
     this.stone.scale.set(ONE.x + G.swell * k);
     const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), v = r - (turn * G.s) / Q.s;
-    call.visible = calm && turn % Q.every === 0 && v > 0 && v < 1;
+    call.visible = calm && turn % Q.every === Q.every - 1 && v > 0 && v < 1;
     if (calm) this.host.desk.arrow.rotation = call.visible ? G.nudge.turn * Math.sin(v * TAU * G.nudge.waves) * (1 - v) ** 2 : 0;
     if (!call.visible) return;
     call.scale.set(lerp(Q.from, Q.to, outCubic(v)));
