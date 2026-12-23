@@ -122,4 +122,6 @@ export const bigLook = {
   after: { at: 0.3, lag: 0.075, s: 0.62, grow: 0.2, most: 16, burst: { k: 0.85, a: 0.6, turn: 1.4, tint: 0xffb84a }, glow: { k: 3.2, a: 0.5, tint: 0xff9a2a }, streaks: 5 },
   /** under this nothing is seen */
   few: 0.004,
+  /** a hoop that runs out over the whole field is not drawn any more when it is as faint as this */
+  faint: 0.02,
 } as const;

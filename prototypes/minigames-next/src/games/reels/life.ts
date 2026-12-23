@@ -7,6 +7,7 @@ import { lifeLook } from "../../design/parts/reelsField";
 import { bell, clamp01, lerp, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
 import type { Bird } from "./bird";
+import { beam, type Cut } from "./cut";
 import type { Desk } from "./desk";
 import type { Drum } from "./field";
 import { Glint } from "./glint";
@@ -30,7 +31,7 @@ export class Life {
   readonly glint = new Glint(PLACES + 2);
   private readonly stars: Star[];
   private readonly actors: Actor[];
-  private readonly beams: Sprite[];
+  private readonly beams: Cut[];
   private readonly motes: Mote[];
   private readonly breath: Sprite;
   private top = 0;
@@ -47,8 +48,8 @@ export class Life {
   constructor(private readonly host: LifeHost) {
     const H = L.haze, M = L.mote, T = L.star;
     this.beams = H.x.map((x, i) => {
-      const s = spr("rl_haze", x, H.y);
-      s.anchor.set(0.5, 0);
+      const s = beam();
+      s.position.set(x, H.y);
       s.tint = theme.haze.tints[i];
       return s;
     });

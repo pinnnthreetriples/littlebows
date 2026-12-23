@@ -38,7 +38,8 @@ class Reels implements Scene {
   root = new Container({ label: ID });
   private acts!: Acts;
   private machine!: Machine;
-  private ground!: Sprite;
+  /** the page's colour round the reels: over them, under them, at both sides */
+  private ground!: Sprite[];
   private arrow!: ReturnType<typeof backArrow>;
   private built = false;
   /** the home under the game has given the GPU back */
@@ -65,8 +66,11 @@ class Reels implements Scene {
     this.built = true;
     this.alone = false;
     this.acts = new Acts();
-    this.ground = new Sprite(Texture.WHITE);
-    this.ground.tint = S.back;
+    this.ground = Array.from({ length: 4 }, () => { // not-look: four sides
+      const s = new Sprite(Texture.WHITE);
+      s.tint = S.back;
+      return s;
+    });
     this.machine = new Machine({
       acts: this.acts, start: REELS_START, play: reelsPlay, paid: reelsPaid, caught: reelsCaught, price: reelsVideo, buy: (price) => this.buy(price),
       wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
@@ -79,7 +83,7 @@ class Reels implements Scene {
       },
     });
     this.arrow = backArrow(() => back());
-    this.root.addChild(this.ground, this.machine.stage.root, this.arrow);
+    this.root.addChild(...this.ground, this.machine.stage.root, this.arrow);
   }
   /** Everything the theatre can show is drawn once where nobody sees it: its pictures and letters are on the graphics card. */
   private async warm(): Promise<void> {
@@ -155,7 +159,17 @@ class Reels implements Scene {
     root.position.set(x, y);
     root.scale.set(this.s);
     this.machine.stage.place(h / this.s, (l.height - y - h) / this.s, y / this.s);
-    this.ground.setSize(l.width, l.height);
+    // not under the reels: a phone pays for every pixel drawn, and there it was a whole screen of them in every frame
+    const { from, to } = this.machine.stage.solid, y0 = y + from * this.s, y1 = y + to * this.s;
+    this.ground.forEach((g, i) => {
+      if (i < 2) {
+        g.y = i ? y1 : 0;
+        g.setSize(l.width, i ? l.height - y1 : y0);
+      } else {
+        g.position.set(i > 2 ? x + S.w * this.s : 0, y0);
+        g.setSize(Math.max(0, x), y1 - y0);
+      }
+    });
     this.arrow.position.set(l.rtl ? l.width - l.margin - BK.edge : l.margin + BK.edge, y + homeLook.comp.topInset + homeLook.starsChip.h / 2);
     this.machine.stage.sale.seat((l.width - this.arrow.x - x) / this.s, (this.arrow.y - y) / this.s);
     this.arrow.arrow.scale.x = l.rtl ? -1 : 1;
@@ -194,7 +208,7 @@ class Reels implements Scene {
     const { stage } = this.machine;
     return {
       s: this.s, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, bought: stage.sale.sold, film: stage.film.visible, catch: stage.gears.on, big: stage.big.visible, still: stage.reels.every((r) => r.still),
-      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count,
+      grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, wallet: getWallet().stars,
     };
   }
 }

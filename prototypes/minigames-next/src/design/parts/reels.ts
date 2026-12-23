@@ -89,6 +89,8 @@ export const reelsLook = {
     /** the pictures drawn by code are this fine: units to a CSS px of the bake */
     bake: 3,
   },
+  /** big lights are drawn without their empty corners (games/reels/cut.ts): a round one on so many sides; the stage's beam, shares of its picture */
+  cut: { sides: 8, beam: [[0.27, 0.03], [0.73, 0.03], [0.85, 0.5], [0.85, 0.78], [0.72, 0.98], [0.28, 0.98], [0.15, 0.78], [0.15, 0.5]] as readonly (readonly [number, number])[], /** the faint middle of a hoop nobody sees */ hoop: 0.4 },
   /** the middles of the reels, their edges */
   cols: [146, 441, 731, 1024], edges: [0, 291, 586, 876, 1170],
   top: 330,

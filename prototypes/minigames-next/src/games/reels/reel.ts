@@ -60,6 +60,7 @@ export class Cell extends Container {
   /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out */
   rush(m: number, long: number): void {
     this.smear.visible = m > 0;
+    this.pic.renderable = this.shade.renderable = m < 1;
     this.pic.alpha = 1 - m;
     this.shade.alpha = theme.cast.a * (1 - m);
     if (m <= 0) return;

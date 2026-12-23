@@ -362,6 +362,9 @@ export class Wind {
   private light(dt: number): void {
     const lit = Math.floor(this.level), glow = this.gauge ? (this.level / W.full) * W.glow : 0, dark = this.dark, B = this.h.bulbs;
     this.glow.alpha += (glow - this.glow.alpha) * Math.min(1, dt * W.glowRate);
+    // what is out is not drawn
+    this.glow.visible = this.glow.alpha > 0.004; // not-look: nobody sees it
+    for (let i = 0; i < this.streaks.length; i++) this.streaks[i].visible = this.streaks[i].alpha > 0;
     for (let n = 0; n < W.full; n++) {
       const to = n < lit ? (this.dimmed ? W.dim : 1) : 0;
       const on = (this.lamp[n] += (to - this.lamp[n]) * Math.min(1, dt * (to ? W.onRate : W.offRate)));

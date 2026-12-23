@@ -4,7 +4,8 @@ import { Container, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, lerp, mixTint, outCubic } from "../../../fx/curves";
-import { bake, middle, spr, whiteLight } from "../parts";
+import { type Cut, disc } from "../cut";
+import { bake, middle, part, spr, whiteLight } from "../parts";
 
 const L = bigLook.light, B = bigLook.blow, V = bigLook.velvet, Q = bigLook.shade, C = bigLook.wheel, N = bigLook.pulse.ring, W = reelsLook.stage.w;
 
@@ -37,9 +38,9 @@ export class Light {
   /** what turns in the point as it gathers light */
   private readonly spark = spr("rl_vd_burst");
   private readonly burst = spr("rl_vd_burst");
-  private readonly hoops: Sprite[];
+  private readonly hoops: Cut[];
   /** the rings of the pulse; s since each set off, how strong it is */
-  private readonly rings: Sprite[];
+  private readonly rings: Cut[];
   private readonly ages: number[] = [];
   private readonly heats: number[] = [];
   private next = 0;
@@ -65,8 +66,8 @@ export class Light {
       s.tint = r.tint;
       return s;
     });
-    this.hoops = Array.from({ length: B.hoop.n }, () => spr("rl_bw_hoop"));
-    this.rings = Array.from({ length: N.n }, () => spr("rl_bw_hoop"));
+    this.hoops = Array.from({ length: B.hoop.n }, () => disc(part("rl_bw_hoop"), reelsLook.cut.hoop));
+    this.rings = Array.from({ length: N.n }, () => disc(part("rl_bw_hoop"), reelsLook.cut.hoop));
     for (const r of this.rings) r.tint = N.tint;
     this.wheel = spr("rl_sc_wheel", 0, C.y);
     this.heart.y = this.glow.y = this.point.y = this.spark.y = this.burst.y = L.y;
@@ -135,9 +136,9 @@ export class Light {
   private widen(dt: number): void {
     for (let i = 0; i < N.n; i++) {
       const r = this.rings[i], u = clamp01((this.ages[i] += dt) / N.s), h = this.heats[i];
-      r.visible = u < 1;
-      if (u >= 1) continue;
       r.alpha = lerp(N.a[0], N.a[1], h) * (1 - u) * (1 - u);
+      r.visible = r.alpha > bigLook.faint;
+      if (!r.visible) continue;
       r.scale.set(lerp(N.from, lerp(N.to[0], N.to[1], h), outCubic(u)));
     }
   }
@@ -220,8 +221,8 @@ export class Light {
     let live = f < 1 || b < 1;
     for (let i = 0; i < this.hoops.length; i++) {
       const h = this.hoops[i], r = clamp01((blow - i * H.lag) / H.s);
-      h.visible = r > 0 && r < 1 && i < (power >= 1 ? H.n : 1);
       h.alpha = H.a * Math.min(1, power) * (1 - r) * (1 - r);
+      h.visible = r > 0 && h.alpha > bigLook.faint && i < (power >= 1 ? H.n : 1);
       h.scale.set(lerp(H.from, H.to[tier], outCubic(r)));
       if (r < 1) live = true;
     }

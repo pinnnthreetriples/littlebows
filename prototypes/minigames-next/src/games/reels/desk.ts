@@ -14,7 +14,7 @@ import { bake, middle, round, spr } from "./parts";
 const D = reelsLook.console, B = D.button, NINE = 10;
 export type ButtonName = keyof typeof D.buttons;
 type NumName = keyof typeof D.drums;
-const NUMS = Object.keys(D.drums) as NumName[];
+const NUMS = Object.keys(D.drums) as NumName[], BUTTONS = Object.keys(D.buttons) as ButtonName[];
 const even = (u: number): number => smooth(0, 1, u);
 
 const lamp = (lit: boolean): Texture => {
@@ -71,7 +71,7 @@ export class Desk extends Container {
     }
     this.lights.addChild(...this.bulbs);
     this.buildLamps(plate);
-    for (const name of Object.keys(D.buttons) as ButtonName[]) this.button(name, () => on.button(name));
+    for (const name of BUTTONS) this.button(name, () => on.button(name));
     const hit = new Container({ label: "spin" });
     hit.eventMode = "static";
     hit.cursor = "pointer";
@@ -137,6 +137,10 @@ export class Desk extends Container {
   get bet(): number {
     return this.rolls.bet.goal;
   }
+  /** the wallet's number it shows, or runs to */
+  get stars(): number {
+    return this.rolls.stars.goal;
+  }
   step(dt: number): void {
     for (const k of NUMS) {
       const r = this.rolls[k];
@@ -144,6 +148,7 @@ export class Desk extends Container {
       r.step(dt);
       this.dirty = true;
     }
+    this.dark();
     if (this.leapT < winLook.wallet.leapS) {
       this.leapT += dt;
       this.dirty = true;
@@ -153,6 +158,14 @@ export class Desk extends Container {
     this.digits.begin();
     for (const k of NUMS) this.drum(k);
     this.digits.end();
+  }
+  /** a light that is out is not drawn: the emerald's own is as wide as the console */
+  private dark(): void {
+    this.flash.visible = this.flash.alpha > 0;
+    for (const k of BUTTONS) {
+      const { lamp } = this.buttons[k];
+      lamp.visible = lamp.alpha > 0;
+    }
   }
   private drum(name: NumName): void {
     const N = D.drums[name], v = this.rolls[name].v, len = Math.min(N.n, long(v)), k = Math.min(1, N.fit / len), step = N.step * k, roll = D.roll * k, o = this.at, big = name === "stars" ? 1 + winLook.wallet.leap * bell(this.leapT / winLook.wallet.leapS) : 1;
