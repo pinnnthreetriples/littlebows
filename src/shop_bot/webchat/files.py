@@ -3,18 +3,24 @@
 A message names its file by a `ref`: a Telegram file id, or `up:<sha256>` for a picture the bot
 drew and uploaded as bytes (kept in data/web_files). The page gets a signed address for a ref
 (`url_for`); the server fetches a Telegram file through the Bot API once and keeps a copy
-(data/web_cache). The Bot API hands out files up to 20 MB: a bigger one is not shown."""
+(data/web_cache). The Bot API hands out files up to 20 MB: a bigger one is not shown.
+Both folders get a file under a temporary name (PART) first, so a name there is a whole file."""
 
 import base64
 import hashlib
 import hmac
 import logging
+import os
+import secrets
 import time
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile, FSInputFile, InputFile
+from aiohttp import ClientError
 
 from shop_bot.webchat.missing import Missing
 
@@ -23,12 +29,25 @@ logger = logging.getLogger(__name__)
 UPLOADS = Path("data/web_files")
 CACHE = Path("data/web_cache")
 CACHE_KEEP = 400  # files; the least recently used go first
+PART = ".part"  # a file being written
+PART_SECONDS = 3600  # one not written to for this long was left by a killed process
 URL_SECONDS = 24 * 3600
 # An address lasts to the end of the hour after URL_SECONDS: the same file has the same address
 # for an hour, so a reload takes the picture from the browser's cache.
 URL_STEP = 3600
 UPLOAD_PREFIX = "up:"
 TYPES = {"photo": "image/jpeg", "video": "video/mp4", "animation": "video/mp4"}
+
+
+@contextmanager
+def _whole(path: Path) -> Generator[Path]:
+    """A name of its own to write to: `path` appears only when the writing ended well."""
+    part = path.with_name(f"{path.name}.{secrets.token_hex(4)}{PART}")
+    try:
+        yield part
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def ref_of(source: str | InputFile | None) -> str | None:
@@ -45,7 +64,8 @@ def ref_of(source: str | InputFile | None) -> str | None:
     path = UPLOADS / digest
     if not path.exists():
         UPLOADS.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        with _whole(path) as part:
+            part.write_bytes(data)
     return f"{UPLOAD_PREFIX}{digest}"
 
 
@@ -103,16 +123,21 @@ async def local_path(bot: Bot, ref: str) -> Path:
         found = await bot.get_file(ref)
         if not found.file_path:
             raise Missing(ref)
-        await bot.download_file(found.file_path, destination=path)
-    except (TelegramAPIError, OSError) as error:
+        with _whole(path) as part:
+            await bot.download_file(found.file_path, destination=part)
+    except (TelegramAPIError, ClientError, OSError) as error:
         logger.info("Web chat file %s not fetched: %s", ref[:24], error)
-        path.unlink(missing_ok=True)
         raise Missing(ref) from error
     _prune()
     return path
 
 
 def _prune() -> None:
-    files = sorted(CACHE.iterdir(), key=lambda p: p.stat().st_mtime)
+    files = []
+    for path in sorted(CACHE.iterdir(), key=lambda p: p.stat().st_mtime):
+        if path.suffix != PART:
+            files.append(path)
+        elif path.stat().st_mtime < time.time() - PART_SECONDS:
+            path.unlink(missing_ok=True)
     for old in files[: max(0, len(files) - CACHE_KEEP)]:
         old.unlink(missing_ok=True)

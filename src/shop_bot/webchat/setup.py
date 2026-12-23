@@ -61,16 +61,18 @@ def install(app: web.Application, config: Settings, dp: Dispatcher, bot: Bot) ->
     app[ACTIONS] = Attempts(ACTIONS_PER_USER, overall=0, per_network=ACTIONS_PER_NETWORK)
     # What the bot sends a guest, from anywhere (a reminder, a broadcast), shows on the site.
     bot.session.middleware(GuestRoute(session))
-    web_guests.set_web(Adoption(chat))
+    adoption = Adoption(chat)
+    web_guests.set_web(adoption)
     ping_legacy.set_site(chat)  # the newbie's old messages on the site go from there
     routes.add_routes(app)
     emoji_routes.add_routes(app)
     sockets.add_routes(app)
     page.add_routes(app)
-    ahead: list[asyncio.Task[None]] = []
+    ahead: list[asyncio.Task[None]] = []  # what runs behind the start
 
     async def start(_app: web.Application) -> None:
         ahead.append(asyncio.create_task(warm.warm(app[MAKER], app[ANIMATED], store)))
+        ahead.append(asyncio.create_task(adoption.resume(bot, app[MAKER])))
 
     async def hang_up(_app: web.Application) -> None:
         """Before aiohttp waits for the open handlers: an open page would hold a deploy's stop."""

@@ -19,9 +19,9 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS, span_of
+from shop_bot.handlers.admin.stats import PERIODS, counted
 from shop_bot.handlers.admin.stats_people_card import active_card, new_card, promo_card
-from shop_bot.handlers.admin.stats_picture import Frame, dress, frame_of, look_of
+from shop_bot.handlers.admin.stats_picture import Frame, counted_frame, dress, look_of
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.list_rows import ActiveRow, NewUserRow, PromoUseRow
@@ -67,7 +67,7 @@ class Spec:
 
 async def _screen(ctx: Ctx, data: AdmCb, spec: Spec) -> Rendered:
     period = period_in(parse(data.value, "today")[0])
-    span = span_of(period, datetime.now(UTC), ctx.config.tz)
+    span = await counted(ctx, period, datetime.now(UTC))
     total = await spec.count(span)
     where = slice_of(total, data.page)
     lines = await spec.page_lines(span, where.offset, ctx.config.tz)
@@ -81,7 +81,7 @@ async def _screen(ctx: Ctx, data: AdmCb, spec: Spec) -> Rendered:
     look = await look_of(ctx, data)
     note = spec.legend if lines else ""
     screen = stats_list(head, numbered(lines, where.offset), nav, note, look.button)
-    frame = frame_of(period, datetime.now(UTC), ctx.config.tz)
+    frame = await counted_frame(ctx, period, datetime.now(UTC))
     return await dress(look, screen, lambda: spec.card(ctx, frame))
 
 

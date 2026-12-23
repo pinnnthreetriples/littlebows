@@ -22,8 +22,8 @@ from shop_bot.handlers.admin.admin_lists import (
 )
 from shop_bot.handlers.admin.common import adm, section
 from shop_bot.handlers.admin.game_ask import plural
-from shop_bot.handlers.admin.stats import PERIODS, span_of
-from shop_bot.handlers.admin.stats_picture import dress, frame_of, look_of
+from shop_bot.handlers.admin.stats import PERIODS, counted
+from shop_bot.handlers.admin.stats_picture import counted_frame, dress, look_of
 from shop_bot.handlers.admin.stats_videos_card import videos_card
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
@@ -62,7 +62,7 @@ class Listing:
 
     async def load(self) -> None:
         ctx, source = self.ctx, SOURCES[self.kind]
-        span = span_of(self.period, datetime.now(UTC), ctx.config.tz)
+        span = await counted(ctx, self.period, datetime.now(UTC))
         lists = ctx.uow.order_lists
         self.totals = await lists.issued_totals(span, source)
         self.where = slice_of(self.totals.rows, self.page)
@@ -133,6 +133,6 @@ async def videos_section(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.action == "detail":
         return _detail(found)
     look = await look_of(ctx, data)
-    frame = frame_of(found.period, datetime.now(UTC), ctx.config.tz)
+    frame = await counted_frame(ctx, found.period, datetime.now(UTC))
     source = SOURCES[found.kind]
     return await dress(look, _list(found, look.button), lambda: videos_card(ctx, frame, source))

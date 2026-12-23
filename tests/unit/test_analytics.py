@@ -11,6 +11,7 @@ from pydantic import SecretStr
 from shop_bot import analytics
 from shop_bot.anon import anon_id
 from shop_bot.config import Settings
+from tests.analytics_capture import Recorder
 from tests.handlers.harness import TEST_TOKEN
 
 SALT = SecretStr("salt-of-the-analytics-tests")
@@ -21,6 +22,7 @@ PLAYER = 6123456789
 def off_after(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(analytics.STATE, "client", None)
     monkeypatch.setattr(analytics.STATE, "salt", None)
+    monkeypatch.setattr(analytics.STATE, "config", None)
 
 
 def settings(**over: Any) -> Settings:
@@ -77,6 +79,21 @@ def test_the_real_client_sends_the_anonymous_id_and_no_profile(
     assert event["options"] == {"process_person_profile": False}
     assert event["properties"]["$geoip_disable"] is True
     assert str(PLAYER) not in repr(event)
+
+
+def test_an_admin_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neither one of .env nor one added in the bot, whom the config remembers."""
+    sent = Recorder()
+    monkeypatch.setattr(analytics, "Posthog", lambda *a, **kw: sent)
+    config = settings(posthog_key="phc_test", analytics_salt=SALT, admin_ids=(42,))
+    assert analytics.setup(config)
+    for admins, expected in ((None, 2), (frozenset({43}), 1)):  # None: not read yet
+        config.admin_cache.ids = admins
+        sent.events.clear()
+        for user_id in (42, 43, PLAYER):
+            analytics.capture(user_id, "game_ready", {})
+        assert len(sent.events) == expected
+    assert sent.events[0]["distinct_id"] == anon_id(SALT, PLAYER)
 
 
 def test_a_failing_client_never_breaks_the_caller(monkeypatch: pytest.MonkeyPatch) -> None:

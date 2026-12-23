@@ -179,7 +179,7 @@ async def test_an_invoice_waits_for_telegram_and_is_sent_there(rig: Rig) -> None
     assert ops == [{"op": "moved"}]  # never a session of the Telegram account
     assert await rig.chat.history(GUEST) == []
     assert (await rig.chat.history(TG))[-1]["body"] == note
-    assert await rig.chat.store.take_waiting(GUEST) == []
+    assert await rig.chat.store.take_waiting(GUEST) is None
 
 
 async def test_a_stars_invoice_is_paid_in_telegram(rig: Rig) -> None:
@@ -206,7 +206,7 @@ async def test_a_telegram_user_keeps_the_real_pay_link(rig: Rig) -> None:
     await rig.bot.send_message(
         TG, "Счёт", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[pay]])
     )
-    assert await rig.chat.store.take_waiting(TG) == []
+    assert await rig.chat.store.take_waiting(TG) is None
 
 
 def test_the_site_sends_a_guests_telegram_link_to_telegram() -> None:

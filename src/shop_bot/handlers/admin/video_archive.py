@@ -16,6 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_capture import CaptureResult
 from shop_bot.repos.video_removal import VideoRemovalBlocked
 from shop_bot.repos.video_roles import PremiumRemovalBlocked
+from shop_bot.services import admins
 from shop_bot.services.channel_posts import (
     channel_video,
     extract_ranges,
@@ -48,7 +49,7 @@ async def _cloud_rows(ctx: Ctx) -> Rows:
 
 
 async def archive_panel(ctx: Ctx) -> Rendered:
-    orders, revenue = await ctx.uow.videos.sold()
+    orders, revenue = await ctx.uow.videos.sold(await admins.own(ctx.uow, ctx.config))
     lines = [
         "🎬 Видео › Архив",
         "",

@@ -179,22 +179,39 @@ async def _manual_alert(
 async def settle_stars(uow: Uow, bot: Bot, config: Settings) -> None:
     """The background job: saves what the database refused, settles every "new" payment."""
     for received in list(_unsaved.values()):
-        ok, saved = await _retrying(uow, partial(save, uow, received), JOB_DELAYS)
-        if ok and saved is not None:
-            _unsaved.pop(received.charge_id, None)
-            row, created = saved
-            if row.status == "manual" and created:
-                await _manual_alert(uow, bot, config, row)
+        try:
+            await _save_again(uow, bot, config, received)
+        except Exception:  # one broken payment never stops the others
+            logger.exception("Stars payment %s: the job failed on it", received.charge_id)
+            await _rollback(uow)
     now = datetime.now(UTC).replace(tzinfo=None)
     for payment_id, received_at in await uow.stars_payments.unsettled():
-        if await credit_saved(uow, bot, config, payment_id, JOB_DELAYS):
-            continue
-        if now - received_at > STUCK_AFTER and payment_id not in _alerted:
-            _alerted.add(payment_id)
-            await to_admins(
-                uow,
-                bot,
-                config,
-                f"⚠️ Платёж звёздами №{payment_id} не обрабатывается уже больше "
-                f"{STUCK_AFTER.seconds // 60} минут. Повторы продолжаются — проверьте журнал бота.",
-            )
+        try:
+            if await credit_saved(uow, bot, config, payment_id, JOB_DELAYS):
+                continue
+            if now - received_at > STUCK_AFTER and payment_id not in _alerted:
+                _alerted.add(payment_id)
+                if not await _stuck_alert(uow, bot, config, payment_id):
+                    _alerted.discard(payment_id)  # told on a later tick
+        except Exception:
+            logger.exception("Stars payment #%s: the job failed on it", payment_id)
+            await _rollback(uow)
+
+
+async def _save_again(uow: Uow, bot: Bot, config: Settings, received: Received) -> None:
+    ok, saved = await _retrying(uow, partial(save, uow, received), JOB_DELAYS)
+    if ok and saved is not None:
+        _unsaved.pop(received.charge_id, None)
+        row, created = saved
+        if row.status == "manual" and created:
+            await _manual_alert(uow, bot, config, row)
+
+
+async def _stuck_alert(uow: Uow, bot: Bot, config: Settings, payment_id: int) -> bool:
+    return await to_admins(
+        uow,
+        bot,
+        config,
+        f"⚠️ Платёж звёздами №{payment_id} не обрабатывается уже больше "
+        f"{STUCK_AFTER.seconds // 60} минут. Повторы продолжаются — проверьте журнал бота.",
+    )

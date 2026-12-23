@@ -1,5 +1,6 @@
 """«🎬 Видео › 💎 Премиум»: the way into the offers of the premium channel. Everyone who is an admin
-sees them; only the main admin changes anything (price, edition, state, media, texts, refunds).
+sees them; only the main admin changes anything (price, edition, state, media, texts, refunds;
+services/main_only.py).
 Typed values are in premium_inputs.py, the screens in premium_offer_card.py."""
 
 from collections.abc import Awaitable, Callable
@@ -11,7 +12,6 @@ from shop_bot.handlers.admin.premium_asks import (
     ask_media,
     ask_value,
     get_offer,
-    main_only,
 )
 from shop_bot.handlers.admin.premium_buyers import buyers_panel, mark_handled, owed_panel
 from shop_bot.handlers.admin.premium_offer_card import card_panel, confirm_panel, list_panel
@@ -31,7 +31,6 @@ async def _card(ctx: Ctx, offer: PremiumOffer, _data: AdmCb) -> Rendered:
 
 async def _state(ctx: Ctx, offer: PremiumOffer, data: AdmCb) -> Rendered:
     """Publish, hide, show as sold out, put back on sale."""
-    main_only(ctx)
     toast = await change(ctx.uow, offer, data.action)
     screen = await card_panel(ctx, offer)
     screen.toast = toast
@@ -39,7 +38,6 @@ async def _state(ctx: Ctx, offer: PremiumOffer, data: AdmCb) -> Rendered:
 
 
 async def _confirm(ctx: Ctx, offer: PremiumOffer, _data: AdmCb) -> Rendered:
-    main_only(ctx)
     return confirm_panel(offer)
 
 
@@ -57,7 +55,6 @@ async def _media(ctx: Ctx, offer: PremiumOffer, _data: AdmCb) -> Rendered:
 
 async def _flip(ctx: Ctx, offer: PremiumOffer, data: AdmCb) -> Rendered:
     """The spoiler and the text position of the card's media, or taking the media off."""
-    main_only(ctx)
     if data.action == "mdrop":
         offer.media_file_id, offer.media_kind = None, "photo"
         offer.media_spoiler = offer.media_caption_above = False

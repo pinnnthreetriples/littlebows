@@ -202,3 +202,20 @@ async def test_the_migration_adds_and_drops_the_tables(tmp_path: Path) -> None:
     assert tables() == {"linked_groups", "linked_members"}
     await asyncio.to_thread(command.downgrade, config, "ze1streakgifts")
     assert tables() == set()
+
+
+async def test_only_the_main_admin_gets_the_buttons(
+    sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        uow.add(User(id=ADMIN + 1, username="helper"))
+        await uow.flush()
+        await uow.admins.add(ADMIN + 1, ADMIN)
+        await uow.commit()
+    await _accounts(sessionmaker, [1, 2, 3], HOME)
+    assert await _announce(sessionmaker, bot, config) == 1
+    main, helper = _sent(bot)
+    assert main.chat_id == ADMIN and main.reply_markup is not None
+    assert helper.chat_id == ADMIN + 1 and helper.reply_markup is None
+    assert linked.OTHERS in helper.text and linked.OTHERS not in main.text

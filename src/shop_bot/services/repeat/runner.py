@@ -8,8 +8,7 @@ now, nothing is made up). A run that is still going when the next one is due is 
 
 import asyncio
 import logging
-from collections.abc import Coroutine
-from contextlib import suppress
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from aiogram import Bot
@@ -27,6 +26,7 @@ from shop_bot.services.games import new_game
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.live_screen import SLOTS
 from shop_bot.services.notify import to_admins
+from shop_bot.services.passing import is_passing
 from shop_bot.services.repeat import content as texts
 from shop_bot.services.repeat import manage, schedule
 
@@ -68,14 +68,26 @@ async def start_due(uow: Uow, bot: Bot, maker: async_sessionmaker, config: Setti
     """Starts the runs that are due now; returns how many started."""
     now = utc_now()
     for title in await manage.expire(uow, now, config.tz):
-        await to_admins(
-            uow, bot, config, f"🔁 Рассылка «{title}» дошла до даты окончания и выключилась."
-        )
+        try:
+            await to_admins(
+                uow, bot, config, f"🔁 Рассылка «{title}» дошла до даты окончания и выключилась."
+            )
+        except Exception:  # one lost message stops neither the others nor the sends below
+            logger.exception("The admins were not told that a repeating broadcast is over")
+            await uow.rollback()
     started = 0
-    for slot in await uow.repeat.due_slots(now):
-        broadcast = await uow.repeat.get(slot.broadcast_id)
-        if broadcast is not None and await _claim(uow, bot, maker, config, broadcast, slot):
-            started += 1
+    # Ids, not rows: a rollback expires every loaded row.
+    for slot_id in [slot.id for slot in await uow.repeat.due_slots(now)]:
+        try:
+            slot = await uow.repeat.slot(slot_id)
+            if slot is None or slot.next_run_at is None or slot.next_run_at > now:
+                continue  # read again, and somebody has sent or stopped it meanwhile
+            broadcast = await uow.repeat.get(slot.broadcast_id)
+            if broadcast is not None and await _claim(uow, bot, maker, config, broadcast, slot):
+                started += 1
+        except Exception:  # one broken broadcast never stops the others
+            logger.exception("Repeating broadcast slot %s failed", slot_id)
+            await uow.rollback()
     return started
 
 
@@ -178,12 +190,12 @@ async def _send_all(
     last = await uow.repeat.last_messages(broadcast.id) if broadcast.delete_previous else {}
     # «Играть» opens the game in Telegram while it is open to the players (new_game.games_url)
     keyboard = link_buttons.per_language(message.buttons, await new_game.games_url(uow, webapp_url))
+    await uow.commit()  # no connection is held while Telegram answers
     for start in range(0, len(people), CHUNK):
         sent: dict[int, int] = {}
         blocked_before = len(report.blocked)
         for user_id, lang in people[start : start + CHUNK]:
-            content = texts.content_for(message, lang)
-            new_id = await _one(bot, user_id, content, keyboard(lang), last.get(user_id), report)
+            new_id = await _one(bot, user_id, message, lang, keyboard, last.get(user_id), report)
             if new_id is not None:
                 sent[user_id] = new_id
         await uow.repeat.remember(broadcast.id, sent, utc_now())
@@ -195,35 +207,51 @@ async def _send_all(
 async def _one(
     bot: Bot,
     user_id: int,
-    content: texts.Content,
-    reply: InlineKeyboardMarkup | None,
+    message: RepeatMessage,
+    lang: str | None,
+    keyboard: Callable[[str | None], InlineKeyboardMarkup | None],
     old: int | None,
     report: pacing.Report,
 ) -> int | None:
     """One person: the new message, then the previous one is deleted. The id of the new message,
-    or None when it did not arrive; what happened is counted in `report`, nothing is raised."""
+    or None when it did not arrive; what happened is counted in `report`, nothing is raised. A
+    message that arrived before something broke is remembered, though its person counts as failed."""
+    new_id: int | None = None
     try:
+        content, reply = texts.content_for(message, lang), keyboard(lang)
         sent = await pacing.flood_safe(lambda: texts.send(bot, user_id, content, reply))
+        new_id = sent.message_id
+        if link_buttons.has_callback(reply):
+            # A press under it opens a screen as a new message: this one stays until the next send.
+            await SLOTS.pin(user_id, new_id)
+        if old is not None:
+            await asyncio.sleep(pacing.SEND_DELAY)
+            await _delete(bot, user_id, old)
+            await SLOTS.pin(user_id, old, on=False)
+        report.delivered += 1
     except TelegramForbiddenError:
         report.blocked.append(user_id)
-        await asyncio.sleep(pacing.SEND_DELAY)
-        return None
-    except Exception as error:
+    except TelegramAPIError as error:
         logger.warning("Repeating broadcast to %s failed: %s", user_id, error)
         report.failed += 1
-        await asyncio.sleep(pacing.SEND_DELAY)
-        return None
-    report.delivered += 1
-    if link_buttons.has_callback(reply):
-        # A press under it opens a screen as a new message: this one stays until the next send.
-        await SLOTS.pin(user_id, sent.message_id)
+    except Exception:  # one broken person never stops the others
+        logger.exception("Repeating broadcast to %s failed", user_id)
+        report.failed += 1
     await asyncio.sleep(pacing.SEND_DELAY)
-    if old is not None:
-        with suppress(TelegramAPIError):  # gone already, or older than 48 hours: it stays
-            await bot.delete_message(user_id, old)
-        await SLOTS.pin(user_id, old, on=False)
+    return new_id
+
+
+async def _delete(bot: Bot, user_id: int, message_id: int) -> None:
+    """The previous message; one gone already, or older than 48 hours, stays. Nobody comes back
+    for it later, so a passing failure is tried once more here."""
+    for _attempt in range(2):
+        try:
+            await pacing.flood_safe(lambda: bot.delete_message(user_id, message_id))
+            return
+        except TelegramAPIError as error:
+            if not is_passing(error):
+                return
         await asyncio.sleep(pacing.SEND_DELAY)
-    return sent.message_id
 
 
 async def preview(

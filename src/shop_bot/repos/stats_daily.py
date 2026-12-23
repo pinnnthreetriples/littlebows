@@ -24,13 +24,13 @@ class DailyRepo:
 
     async def joined(self, span: Span) -> list[datetime]:
         """When the people of `StatsRepo.users_in` joined."""
-        stmt = select(User.created_at).where(*span.bounds(User.created_at))
+        stmt = select(User.created_at).where(*span.bounds(User.created_at, User.id))
         return list((await self.session.scalars(stmt)).all())
 
     async def paid_stars(self, span: Span, kind: str | None = None) -> list[tuple[datetime, int]]:
         """The Stars of `StatsRepo.revenue`, payment by payment: (when, Stars)."""
         stmt = select(PAID_AT, Invoice.stars).where(
-            *kept(), Invoice.method == "stars", *span.bounds(PAID_AT)
+            *kept(), Invoice.method == "stars", *span.bounds(PAID_AT, Invoice.user_id)
         )
         if kind is not None:
             stmt = stmt.where(Invoice.kind == kind)
@@ -51,13 +51,15 @@ class DailyRepo:
     async def active(self, span: Span) -> list[tuple[int, datetime]]:
         """The plays and payments of `StatsRepo.active_users`: (who, when)."""
         played = select(GamePlay.user_id, GamePlay.created_at.label("at")).where(
-            *span.bounds(GamePlay.created_at)
+            *span.bounds(GamePlay.created_at, GamePlay.user_id)
         )
-        paid = select(Invoice.user_id, PAID_AT).where(*kept(), *span.bounds(PAID_AT))
+        paid = select(Invoice.user_id, PAID_AT).where(
+            *kept(), *span.bounds(PAID_AT, Invoice.user_id)
+        )
         rows = await self.session.execute(union_all(played, paid))
         return [(int(user_id), at) for user_id, at in rows]
 
     async def promo_uses(self, span: Span) -> list[datetime]:
         """When the promo codes of `StatsRepo.promo_uses` were used."""
-        stmt = select(PromoUse.used_at).where(*span.bounds(PromoUse.used_at))
+        stmt = select(PromoUse.used_at).where(*span.bounds(PromoUse.used_at, PromoUse.user_id))
         return list((await self.session.scalars(stmt)).all())

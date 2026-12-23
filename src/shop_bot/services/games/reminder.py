@@ -11,7 +11,7 @@ user's own (a toggle in the Mini App) and the owner's
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from aiogram import Bot
 
@@ -107,10 +107,18 @@ async def send_reminders(uow: Uow, bot: Bot, config: Settings) -> int:
     day = day_of(now)
     sent = 0
     for user_id, lang in await uow.users.luck_reminder_due(day, REMINDERS_PER_TICK):
-        if not await _deliver(uow, bot, tick, user_id, lang):
-            break
+        broken = False
+        try:
+            if not await _deliver(uow, bot, tick, user_id, lang):
+                break
+        except Exception:  # one broken reminder never stops the others
+            logger.exception("Luck reminder to %s failed", user_id)
+            await uow.rollback()
+            broken = True
         await uow.users.mark_reminded(user_id, day)  # at most once a day, whatever happened
         await uow.commit()
+        if broken:  # the rollback expired the loaded prizes
+            tick = replace(tick, tiers=await enabled_prizes(uow))
         sent += 1
         await asyncio.sleep(SEND_DELAY)
     return sent

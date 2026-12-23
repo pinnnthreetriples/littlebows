@@ -2,7 +2,7 @@
 
 `announce` is part of the background tick (services/jobs.py): when several new accounts share one
 pair, the admins get one message about the group, with two answers (handlers/admin/linked.py).
-Nothing happens to the accounts by itself: only the owner's press blocks them. An account is told
+Nothing happens to the accounts by itself: only the main admin's press blocks them. An account is told
 about once. `linked_block` is the list on the withdrawal's card (pay_out.py)."""
 
 from collections.abc import Sequence
@@ -23,10 +23,12 @@ from shop_bot.services.render import Rows
 SECTION = "linked"
 WINDOW = timedelta(days=1)
 GROUP_MIN = 3
+OTHERS = "Решает главный админ."  # what the other admins read instead of the buttons
 SHOWN = 20  # accounts listed in one message: Telegram's limit is 4096 characters
 
 
 def verdict_button(group_id: int, verdict: str) -> str:
+    """«Накрутка» only asks: the block is under the question's own button."""
     return AdmCb(section=SECTION, action=verdict, item_id=group_id).pack()
 
 
@@ -58,7 +60,7 @@ def group_text(accounts: Sequence[LinkedAccount]) -> str:
         f"Аккаунтов: {len(accounts)} · видео: {videos} · выиграно ⭐ {stars}\n\n"
         f"{account_lines(accounts)}\n\n"
         "Так выглядит накрутка, но бывает и у разных людей в одной сети с одинаковыми телефонами. "
-        "Бот никого не заблокировал: решаете вы."
+        "Бот никого не заблокировал."
     )
 
 
@@ -84,7 +86,7 @@ async def announce(uow: Uow, bot: Bot, config: Settings) -> int:
         group_id = await uow.linked.add_group(pair, sorted(fresh))
         text = group_text(await uow.linked.accounts(fresh))
         await uow.commit()
-        if not await to_admins(uow, bot, config, text, verdict_rows(group_id)):
+        if not await to_admins(uow, bot, config, text, verdict_rows(group_id), others=OTHERS):
             await uow.linked.drop_group(group_id)
             await uow.commit()
             break

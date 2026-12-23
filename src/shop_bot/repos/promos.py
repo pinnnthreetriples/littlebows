@@ -45,6 +45,24 @@ class PromoRepo:
         )
         return [(user, used_at) for user, used_at in (await self.session.execute(stmt)).all()]
 
+    async def issue(
+        self, owner_id: int, code: str, percent: int, scopes: list[str], ends: datetime
+    ) -> PromoCode:
+        """A personal code: only `owner_id` can use it, once, until `ends` (UTC)."""
+        promo = PromoCode(
+            code=code,
+            percent=percent,
+            scopes=scopes,
+            expires_at=ends,
+            max_uses=1,
+            per_user=1,
+            active=True,
+            owner_id=owner_id,
+        )
+        self.session.add(promo)
+        await self.session.flush()
+        return promo
+
     async def consume(self, promo_id: int, user_id: int, invoice_id: int, now: datetime) -> bool:
         """Counts one paid purchase, if the limits still allow it: True for as many callers as
         the limits let through, however many run at once.

@@ -20,7 +20,7 @@ from shop_bot.db.models.video_delivery import VideoDelivery
 from shop_bot.redact import mask
 from shop_bot.repos.uow import Uow
 from shop_bot.repos.video_delivery import UNKNOWN_OUTCOME
-from shop_bot.repos.video_delivery_admin import reminders
+from shop_bot.repos.video_delivery_admin import mark_alerted, postpone, reminders
 from shop_bot.services.delivery_alert import describe
 from shop_bot.services.errors import Notice
 from shop_bot.services.external_video import send as send_external
@@ -31,6 +31,7 @@ from shop_bot.services.notify import to_admins
 from shop_bot.services.video_media import send as send_video
 
 logger = logging.getLogger(__name__)
+AFTER_A_BUG = timedelta(seconds=30)  # a delivery the bot broke on lets the others go first
 # Telegram's refusals that are about the buyer, not about the source channel or the bot's rights.
 STUCK_AFTER = 5  # tries of a request Telegram keeps rejecting before a person is asked
 GONE = ("blocked by the user", "user is deactivated", "can't initiate conversation")
@@ -153,33 +154,52 @@ async def _failed(
 
 
 async def run(uow: Uow, bot: Bot, order_id: int | None = None, item_id: int | None = None) -> None:
+    """What is due, or only the order's or the one item. A delivery that breaks never stops the
+    others; who asked for an order or an item still gets its error, once the others are done."""
     ids = [item_id] if item_id is not None else await uow.deliveries.ids(utc_now(), order_id)
+    first: Exception | None = None
     for delivery_id in ids:
-        row = await uow.deliveries.get(delivery_id)
-        if row is None:
-            continue
-        if row.status == "sending":
-            if row.started_at is not None and row.started_at < utc_now() - timedelta(minutes=5):
-                # A crash after the request: it most likely went through, so never by itself.
-                await _failed(
-                    uow,
-                    row,
-                    row.token or "",
-                    "Ответ Telegram не сохранён после сбоя.",
-                    uncertain=not bool(row.file_id or external_slot(row)),
-                    ambiguous=bool((row.file_id or external_slot(row)) and row.slot_message_id),
-                )
-            continue
-        token = uuid4().hex
-        await uow.commit()
-        if not await uow.deliveries.claim(delivery_id, utc_now(), token):
+        try:
+            await _deliver(uow, bot, delivery_id)
+        except Exception as error:
+            # Its status stays as committed: once claimed it is "sending", and nobody sends it again
+            # before the check for a crash in `_deliver`, five minutes later.
+            logger.exception("Video delivery %s broke", delivery_id)
+            await uow.rollback()
+            now = utc_now()
+            await postpone(uow.session, delivery_id, now, now + AFTER_A_BUG)
             await uow.commit()
-            continue
+            first = first or error
+    if first is not None and (order_id is not None or item_id is not None):
+        raise first
+
+
+async def _deliver(uow: Uow, bot: Bot, delivery_id: int) -> None:
+    row = await uow.deliveries.get(delivery_id)
+    if row is None:
+        return
+    if row.status == "sending":
+        if row.started_at is not None and row.started_at < utc_now() - timedelta(minutes=5):
+            # A crash after the request: it most likely went through, so never by itself.
+            await _failed(
+                uow,
+                row,
+                row.token or "",
+                "Ответ Telegram не сохранён после сбоя.",
+                uncertain=not bool(row.file_id or external_slot(row)),
+                ambiguous=bool((row.file_id or external_slot(row)) and row.slot_message_id),
+            )
+        return
+    token = uuid4().hex
+    await uow.commit()
+    if not await uow.deliveries.claim(delivery_id, utc_now(), token):
         await uow.commit()
-        row = await uow.deliveries.get(delivery_id)
-        order = await uow.orders.get(row.order_id) if row else None
-        if row is not None and order is not None:
-            await _attempt(uow, bot, row, order.user_id, token)
+        return
+    await uow.commit()
+    row = await uow.deliveries.get(delivery_id)
+    order = await uow.orders.get(row.order_id) if row else None
+    if row is not None and order is not None:
+        await _attempt(uow, bot, row, order.user_id, token)
 
 
 async def alert(uow: Uow, bot: Bot, config: Settings) -> None:
@@ -187,12 +207,18 @@ async def alert(uow: Uow, bot: Bot, config: Settings) -> None:
     for a person (repos/video_delivery_admin.py)."""
     now = utc_now()
     due = await uow.deliveries.problems(unalerted=True, now=now)
-    orders: dict[int, list[VideoDelivery]] = {}
+    orders: dict[int, list[int]] = {}  # ids, not rows: a rollback expires every loaded row
     for row in [*due, *await reminders(uow.session, now)]:
-        orders.setdefault(row.order_id, []).append(row)
-    for order_id, rows in orders.items():
-        text, buttons = await describe(uow, order_id, rows)
-        if await to_admins(uow, bot, config, text, buttons):
-            for row in rows:
-                row.alerted_at = now
+        orders.setdefault(row.order_id, []).append(row.id)
+    for order_id, ids in orders.items():
+        try:
+            rows = [row for i in ids if (row := await uow.deliveries.get(i)) is not None]
+            text, buttons = await describe(uow, order_id, rows)
+            told = await to_admins(uow, bot, config, text, buttons)
+        except Exception:  # one broken order never stops the others
+            logger.exception("The delivery alert of order %s failed", order_id)
+            await uow.rollback()
+            told = True  # or it would stay first in line: the half-hour reminder tries it again
+        if told:
+            await mark_alerted(uow.session, ids, now)
         await uow.commit()

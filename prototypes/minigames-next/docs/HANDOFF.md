@@ -168,3 +168,7 @@ PW_BASE=http://127.0.0.1:5181/ npx playwright test tests/e2e/<спеки зат�
   `next/owner/owner-*.js`. Сервер отдаёт его только админу по подписанному адресу (`webapp/owner_js.py`), сборку разводит
   `tools/owner-chunk.ts`. Публичный код не должен импортировать `services/admin.ts` и `screens/editor/*`: иначе скрытые
   лимиты уйдут игрокам (`tests/webapp/test_owner_js.py` это ловит).
+- Вкладка редактора «ЭКРАНЫ» (`screens/editor/screens.ts`): режим владельца, «Всегда как новичок» и кнопка на каждое состояние каждого
+  экрана. Кнопка ставит придуманного игрока (`services/shots.ts` → `game.ts` `setPretend`) и сразу ведёт на экран (`nav.ts` `jump`,
+  крючки сцен — `scenes/stage.ts`); обратно — корона у левого края (`editor/crown.ts`). На сервер при этом не уходит ни одного
+  меняющего запроса (`tests/bot/screens.spec.ts`). Новый экран или новое состояние — новая строка в `groups()`.
