@@ -14,7 +14,7 @@ import type { Puppet } from "./puppet";
 import { theme } from "./theme";
 
 const FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
-const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)], back = (n: number): number => (n + RING) % RING;
 const art = (s: Sym): ArtName => `rl_s_${s}` as ArtName, smeared = (s: Sym): ArtName => `rl_s_${s}_b` as ArtName, thrown = (s: Sym): ArtName => `rl_sh_${s}` as ArtName;
 
 /** One place on a reel: a symbol, its shadow on the paper, a live nightingale when it sings. */
@@ -185,13 +185,23 @@ export class Reel {
   private pow = 1;
   private from = 0;
   private v0 = 0;
+  /** how long it hangs still at the end of the wait */
+  private held = 0;
   /** how far the blow has pressed its symbols on their feet now, cells */
   private give = 0;
+  /** the quick mode: it is let go sooner */
+  brisk = false;
+  /** the share of its speed it strikes with, how long it springs: each reel is heavier than the one before */
+  private readonly strike: number;
+  private readonly rings: number;
   private end = -1;
   private target: readonly Sym[] | null = null;
   private top = 0;
   private cell = 1;
   constructor(readonly x: number, start: readonly Sym[], parent: Container, private readonly drum: Drum, private readonly on: { hit: () => void; stand: () => void }) {
+    const i = (reelsLook.cols as readonly number[]).indexOf(x);
+    this.strike = M.strike[i];
+    this.rings = M.spring.s[i];
     this.write(0, start);
     for (let i = 0; i < CELLS; i++) {
       const c = new Cell();
@@ -207,7 +217,14 @@ export class Reel {
     this.more(n + ROWS);
   }
   private more(upTo: number): void {
-    while (this.made < upTo) this.tape[++this.made % RING] = any();
+    while (this.made < upTo) this.tape[++this.made % RING] = this.other(this.made);
+  }
+  /** what runs by never stands twice within three cells, nor a seven within four: a strip, not a short loop */
+  private other(n: number): Sym {
+    const t = this.tape, a = t[back(n - 1)], b = t[back(n - 2)], c = t[back(n - 3)]; // not-look: the cells under it
+    let s = any();
+    while (s === a || s === b || (s === c && s === "seven")) s = any();
+    return s;
   }
   /** `r`: 0 is the top row */
   row(r: number): Cell {
@@ -263,10 +280,10 @@ export class Reel {
       case "pull": {
         this.t += dt;
         // drawn back like a spring, it trembles, and is let go
-        const u = clamp01(this.t / M.pullS), held = Math.max(0, this.t - M.pullS);
-        this.pos = this.from - M.pull * outQuad(u) - M.shiver * clamp01(held / M.holdS) * Math.sin(held * M.shiverHz);
+        const P = this.brisk ? M.quick : M, u = clamp01(this.t / P.pullS), held = Math.max(0, this.t - P.pullS);
+        this.pos = this.from - P.pull * outQuad(u) - M.shiver * clamp01(held / M.holdS) * Math.sin(held * M.shiverHz);
         this.press(M.crouch * outQuad(u));
-        if (held >= M.holdS) {
+        if (held >= P.holdS && u >= 1) {
           this.phase = "run";
           this.t = 0;
         }
@@ -305,11 +322,11 @@ export class Reel {
   }
   /** it hangs on a spring after the blow, its symbols flattened and drawn out in turn */
   private ring(): void {
-    const S = M.spring, D = M.dent, t = this.t, k = Math.exp(-t * D.damp) * Math.cos(t * D.w) * (1 - clamp01(t / S.s)) * Math.min(1, t * 60);
-    this.pos = this.end + (this.hit / S.w) * Math.exp(-t * S.damp) * Math.sin(t * S.w) * (1 - clamp01(t / S.s));
+    const S = M.spring, D = M.dent, t = this.t, left = 1 - clamp01(t / this.rings), k = Math.min(D.most, this.hit / D.at) * Math.exp(-t * D.damp) * Math.cos(t * D.w) * left * Math.min(1, t * 60);
+    this.pos = this.end + (this.hit / S.w) * Math.exp(-t * S.damp) * Math.sin(t * S.w) * left;
     this.give = D.foot * D.y * k;
     for (let i = 0; i < CELLS; i++) this.cells[i].scale.set(ONE.x + D.x * k, ONE.y - D.y * k);
-    if (t < S.s) return;
+    if (t < this.rings) return;
     this.phase = "still";
     this.give = 0;
     this.press(0);
@@ -324,16 +341,17 @@ export class Reel {
   }
   private run(dt: number, t: number, driven: number, brake: number, creep: number): void {
     this.t += dt;
-    this.ramp = Math.min(1, this.t / M.upS);
+    const up = this.brisk ? M.quick.upS : M.upS;
+    this.ramp = Math.min(1, this.t / up);
     // thrown past its speed, it comes to it
     const u = this.ramp, v = paced(driven);
-    this.drive = driven * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((M.upS - this.t) * M.calm));
+    this.drive = driven * (u < 1 ? (1 + M.surge) * u * u * (3 - 2 * u) : 1 + M.surge * Math.exp((up - this.t) * M.calm));
     const now = paced(this.drive);
     this.press(M.crouch * (1 - this.ramp));
     this.pos += now * dt;
     this.vel = now;
     if (creep && this.target && this.ramp >= 1 && t >= brake + M.brakeS - creep) return this.lead(now, creep);
-    const way = (now * (1 + M.strike) * M.brakeS) / 2;
+    const way = (now * (1 + this.strike) * M.brakeS) / 2;
     if (this.end < 0) {
       this.more(Math.floor(this.pos) + CELLS);
       if (creep || !this.target || this.ramp < 1 || t < brake - Math.max(0, R.ahead - way) / v) return;
@@ -343,7 +361,7 @@ export class Reel {
     this.phase = "brake";
     this.from = this.pos;
     this.v0 = now;
-    this.hit = now * M.strike;
+    this.hit = now * this.strike;
     this.long = (2 * Math.max(R.least, this.end - this.pos)) / (now + this.hit);
     this.t = 0;
   }
@@ -356,7 +374,8 @@ export class Reel {
   /** The last way of a wait: slower and slower for `s` seconds until it all but stands just over its place. */
   private lead(v: number, s: number): void {
     const C = M.creep;
-    this.goal(Math.ceil(this.pos + C.hang) + C.way);
+    this.goal(Math.ceil(this.pos + C.hang) + Math.max(C.way, Math.floor(s * C.rate)));
+    this.held = s * C.hold;
     const way = this.end - C.hang - this.pos, mean = way / s;
     this.phase = "creep";
     this.from = this.pos;
@@ -372,14 +391,15 @@ export class Reel {
       const u = clamp01(this.t / this.long);
       this.pos = this.from + C.v * this.t + (((this.v0 - C.v) * this.long) / this.pow) * (1 - (1 - u) ** this.pow);
       if (this.t < this.long) return;
-      // it hangs over its place, and lets go
-      this.t -= this.long;
+      // it hangs over its place, holds its breath, and lets go
+      this.t -= this.long + this.held;
       this.phase = "drop";
       this.from = this.end - C.hang;
     }
-    this.pos = this.from + C.v * this.t + (C.drop * this.t * this.t) / 2;
+    const q = Math.max(0, this.t);
+    this.pos = this.from + C.v * q + (C.drop * q * q) / 2;
     if (this.pos < this.end) return;
-    this.hit = C.v + C.drop * this.t;
+    this.hit = C.v + C.drop * q;
     this.struck((this.pos - this.end) / this.hit);
   }
   /** its cells gone by, for the ticks; how fast it runs */
@@ -388,6 +408,14 @@ export class Reel {
   }
   get speed(): number {
     return this.drive;
+  }
+  /** cells left to where it will stand: none is known until the result is in the strip */
+  get left(): number {
+    return this.end < 0 ? RING : this.end - this.pos;
+  }
+  /** it hangs over its place, about to drop */
+  get hung(): boolean {
+    return this.phase === "drop";
   }
   get still(): boolean {
     return this.phase === "still";

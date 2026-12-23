@@ -48,6 +48,8 @@ export class Life {
   /** seconds the reels have stood; how many runs of the light there were, how many have stirred since the last; when the next star flashes */
   private rest = 0;
   private runs = 0;
+  /** when the light first runs: soon as the player comes in, later after a spin */
+  private first: number = L.sweep.enter;
   private acts = 0;
   private star = 0;
   private last = -1;
@@ -95,6 +97,7 @@ export class Life {
   /** a spin starts, or a win is shown: the symbols stand as they stood, at once */
   hush(): void {
     this.rest = this.star = this.runs = this.acts = 0;
+    this.first = L.sweep.first;
     this.glint.stop();
     for (const a of this.actors) if (a.c) this.home(a);
     for (const s of this.stars) s.s.visible = false;
@@ -128,12 +131,12 @@ export class Life {
       else a.c.throws(a.p.cast);
     }
     this.flicker(dt);
-    const since = this.rest - L.sweep.first - (this.runs - 1) * L.sweep.every;
+    const since = this.rest - this.first - (this.runs - 1) * L.sweep.every;
     if (since > L.sweep.every) {
       this.runs++;
       this.acts = 0;
       this.run();
-    } else if (this.acts < L.act.at.length && since > L.act.at[this.acts]) {
+    } else if (this.runs && this.acts < L.act.at.length && since > L.act.at[this.acts]) {
       this.acts++;
       this.stir();
     }
@@ -156,7 +159,7 @@ export class Life {
     this.breath.alpha = lerp(G.low, G.high, k);
     this.stone.scale.set(ONE.x + G.swell * k);
     const r = (this.pulse - G.s * Q.at) / Q.s, turn = Math.floor(this.pulse / G.s), v = r - (turn * G.s) / Q.s;
-    call.visible = calm && turn % Q.every === 0 && v > 0 && v < 1;
+    call.visible = calm && turn % Q.every === Q.every - 1 && v > 0 && v < 1;
     if (calm) this.host.desk.arrow.rotation = call.visible ? G.nudge.turn * Math.sin(v * TAU * G.nudge.waves) * (1 - v) ** 2 : 0;
     if (!call.visible) return;
     call.scale.set(lerp(Q.from, Q.to, outCubic(v)));

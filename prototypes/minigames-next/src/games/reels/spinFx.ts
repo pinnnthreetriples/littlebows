@@ -183,6 +183,7 @@ export class SpinFx {
   /** The emerald is pressed: it flares, and a bolt goes to every reel, there as the reel is let go. */
   launch(quick: boolean, gap: number, charged = false): void {
     this.quick = quick;
+    for (const r of this.h.reels) r.brisk = quick;
     this.gilt = charged ? L.charged.rush : 1;
     this.gap = gap;
     this.used = 0;
@@ -194,7 +195,8 @@ export class SpinFx {
     for (const reel of this.drops) for (const d of reel) d.y = OFF;
   }
   private flight(): number {
-    return L.reel.pullS + L.reel.holdS;
+    const M = this.quick ? L.reel.quick : L.reel;
+    return M.pullS + M.holdS;
   }
   /** a bolt has come to the reel `i`: it is let go */
   private kick(i: number): void {
