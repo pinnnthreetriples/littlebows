@@ -135,6 +135,16 @@ async def test_a_failed_write_is_logged_and_the_next_action_writes_it(
     assert await rows(people) == [(1, "2026-12-24", BOT, naive(later))]
 
 
+async def test_waiting_for_a_write_that_has_just_ended_ends_too() -> None:
+    """`drain` may begin between the end of a write and its leaving the list."""
+    write = asyncio.create_task(asyncio.sleep(0))
+    await write
+    day_visits._tasks.add(write)
+    write.add_done_callback(day_visits._tasks.discard)  # runs at the loop's next turn
+    await day_visits.drain()
+    assert not day_visits._tasks
+
+
 async def test_a_stranger_is_written_once_they_have_an_account(
     people: async_sessionmaker,
 ) -> None:

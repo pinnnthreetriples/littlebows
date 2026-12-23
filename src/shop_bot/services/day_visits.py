@@ -80,9 +80,10 @@ async def _write(
 
 
 async def drain() -> None:
-    """Waits for the writes that are still running (tests)."""
+    """Waits for the writes that are still running, before their database is closed. Not `gather`:
+    for tasks that have just ended it returns at once, and the loop would never let them leave."""
     while _tasks:
-        await asyncio.gather(*_tasks, return_exceptions=True)
+        await asyncio.wait(_tasks)
 
 
 async def recorded_since(uow: Uow) -> datetime | None:
