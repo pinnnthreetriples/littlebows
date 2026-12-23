@@ -28,7 +28,7 @@ import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
-import { flush, gameEnded, gameLeft, gameStarted, hatsOpened } from "../services/events";
+import { flush, gameEnded, gameLeft, gameStarted, track } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { ApiError, variant } from "../services/api";
 import { applyWin, chooseSale, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
@@ -360,9 +360,11 @@ class Sapper implements Scene {
     }, () => undefined); // the window asks for it again and says what is wrong
     return p;
   };
-  /** The owner's statistics learn which hats were opened. */
+  /** The owner's statistics learn which hats were opened, in order («481»: places 0…8), in the server's play; `done`: the
+   *  last one was among them. The server keeps the longest story of a play, so it may be told twice (the page hidden, then the end). */
   private tell(p: SapperPlay, done: boolean): void {
-    hatsOpened(this.hats, p.result.play?.play_id, done);
+    const play = p.result.play?.play_id;
+    if (this.hats && play !== undefined) track("sapper_round", { hats: this.hats, play, done });
   }
   /** The page goes away in the middle of a game: what was opened so far. */
   private gone = (): void => {

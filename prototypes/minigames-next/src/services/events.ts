@@ -10,7 +10,7 @@ import { current } from "../core/quality";
 import { DEMO, apiUrl } from "./api";
 import { authorization } from "./session";
 
-type Value = string | number | boolean;
+type Value = string | number | boolean | undefined; // undefined: not known, JSON leaves it out
 export type Game = "wheel" | "sapper" | "room";
 
 const BOT = import.meta.env.MODE === "bot";
@@ -114,13 +114,12 @@ export function gpuGone(): void {
   flush();
 }
 
-const numbered = (play?: number): { play?: number } => (play ? { play } : {});
 /** A play the server took (not the practice; `play`: its number there): its clock starts; a sampled session looks at the frames of its first spin. */
 export function gameStarted(game: Game, paid: boolean, play?: number): void {
   // the one before never finished (a spin that failed after the server took it): it was left
   gameLeft(game);
   begun[game] = { at: performance.now(), play };
-  track("game_start", { game, paid, ...numbered(play) });
+  track("game_start", { game, paid, play });
   if (game === "wheel" && !framesDone) {
     framesDone = true;
     frames = watchFrames();
@@ -131,7 +130,7 @@ export function gameEnded(game: Game, prize: string): void {
   const was = begun[game];
   if (!was) return;
   delete begun[game];
-  track("game_finish", { game, ms: took(was.at), prize, ...numbered(was.play) });
+  track("game_finish", { game, ms: took(was.at), prize, play: was.play });
   if (game === "wheel" && frames) {
     const f = frames();
     frames = null;
@@ -139,12 +138,6 @@ export function gameEnded(game: Game, prize: string): void {
     const bucket = fps < 20 ? "lt20" : fps < 30 ? "20_30" : fps < 45 ? "30_45" : fps < 55 ? "45_55" : "55_up";
     if (f.frames) track("perf_summary", { scene: "wheel", quality: current(), fps_p95: bucket, frames: f.frames });
   }
-}
-
-/** «Сапёр»: the hats opened, in order («481»: places 0…8), of the server's play; `done`: the last one was among them. The
- *  server keeps the longest story of a play, so it may be told twice (the page hidden, then the end). */
-export function hatsOpened(hats: string, play: number | undefined, done: boolean): void {
-  if (hats && play !== undefined) track("sapper_round", { hats, play, done });
 }
 
 const shortAt: Record<string, number> = {};
@@ -164,7 +157,7 @@ export function gameLeft(game: Game): void {
   const was = begun[game];
   if (!was) return;
   delete begun[game];
-  track("game_abort", { game, ms: took(was.at), ...numbered(was.play) });
+  track("game_abort", { game, ms: took(was.at), play: was.play });
   // the frames of a spin that never landed are not its summary
   if (game === "wheel" && frames) {
     frames();
