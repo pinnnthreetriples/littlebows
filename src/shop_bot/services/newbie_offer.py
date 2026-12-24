@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.repos.uow import Uow
 from shop_bot.services.entities import name_marks
-from shop_bot.services.games.tries import price
 from shop_bot.services.i18n import BASE, mark, t, using
 from shop_bot.services.identity import shown_name
 from shop_bot.services.lifetime import utc_now
@@ -27,6 +26,7 @@ from shop_bot.services.personal_discount import active
 from shop_bot.services.promo import localize
 from shop_bot.services.render import Rendered
 from shop_bot.services.screens import compose
+from shop_bot.services.videos import terms
 
 SCREEN = "newbie_offer"
 PACK = 5  # the pack of tries offered, at its usual price
@@ -75,15 +75,15 @@ async def send_offer(bot: Bot, maker: async_sessionmaker, user_id: int, tz: Zone
 
 async def offer_json(uow: Uow, user_id: int, now: datetime, bot_name: str) -> dict[str, Any] | None:
     """The offer as the Mini App shows it, while the discount can be used; None otherwise.
-    `left` is in seconds from `now` (UTC): the page counts down from when it got it."""
+    `left` is in seconds from `now` (UTC): the page counts down from when it got it. `video_stars`
+    is the shop's price of one regular video in Stars, before the discount (0: Stars do not pay)."""
     mine = await active(uow, user_id, now)
     if mine is None:
         return None
-    cents, stars = await price(uow)
     return {
         "percent": mine.percent,
         "left": max(0, int((mine.ends_at - now).total_seconds())),
-        "pack": {"count": PACK, "stars": PACK * stars, "cents": PACK * cents},
+        "video_stars": (await terms(uow)).total_stars(1),
         "videos_url": f"https://t.me/{bot_name}?start={START}" if bot_name else "",
     }
 

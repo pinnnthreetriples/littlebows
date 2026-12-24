@@ -207,11 +207,11 @@ export interface ServerWin { who: string; kind: "videos" | "tries" | "discount" 
 export interface ServerOffer {
   percent: number; left: number; scope?: string;
   /** a won discount's counts with their prices as strings: "400⭐" for `was` (the price before the discount) in stars, "$3.99" where
-   * Stars do not pay; the only place the server states a video's price in stars to the game */
+   * Stars do not pay */
   options?: { count: number; price: string; was: string; hot?: boolean }[];
-  /** the newbie's discount instead (services/newbie_offer.py `offer_json`): its pack of `count` videos and the pack's
-   * price before the discount in stars (0: Stars do not pay) and cents; it has no `options` */
-  pack?: { count: number; stars: number; cents: number };
+  /** the newbie's discount instead (services/newbie_offer.py `offer_json`), which has no `options`: the shop's price of one
+   * video in stars before the discount (0: Stars do not pay; an older server leaves it out) */
+  video_stars?: number;
   /** opens the bot on its videos («»: the bot's name was not known) */
   videos_url?: string;
 }

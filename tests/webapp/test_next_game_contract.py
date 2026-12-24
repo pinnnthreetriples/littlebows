@@ -26,8 +26,10 @@ from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos import settings
 from shop_bot.repos.uow import Uow
+from shop_bot.services import personal_discount
 from shop_bot.services.games import peek, room
 from shop_bot.services.lifetime import utc_now
+from shop_bot.services.personal_discount import SCENARIO
 from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp.server import build_app
 from tests.webapp.chest_helpers import pick
@@ -140,6 +142,22 @@ async def test_a_won_discount_fits_server_offer(
     check(state, "ServerState")
     offer = state["offer"]
     assert (offer["percent"], offer["scope"]) == (25, "video") and 0 < offer["left"] <= 86400
+
+
+async def test_the_newbies_bigger_discount_fits_server_offer(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """A coupon won with a bigger newbie's discount in hand: its window counts by the newbie's."""
+    game_id = await coupon_game(sessionmaker, percent=25)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        await uow.users.touch(PLAYER, None, "Анна", None)
+        assert await personal_discount.grant(uow, PLAYER, utc_now(), SCENARIO) is not None
+        await uow.commit()
+    body = await play_coupon(web, game_id)
+    check(body, "Play")
+    assert body["discount"] == 25
+    assert (body["offer"]["percent"], body["offer"]["video_stars"]) == (50, 80)
 
 
 async def test_the_withdrawal_answers_fit_server_withdraw(
