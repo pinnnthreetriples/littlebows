@@ -86,6 +86,8 @@ export class WinShow {
   private kept: Parameters<WinShow["begin"]> | null = null;
   private going = false;
   private readonly heart = { x: 0, y: 0 };
+  /** a wide screen's columns stand before the edges of the field: the frames beside them are so much narrower there */
+  private edge = 0;
   /** how high a place is */
   private tall = 1;
   /** the waves that run through the neighbours */
@@ -143,11 +145,11 @@ export class WinShow {
     this.held = this.slammed = false;
     let x = 0, y = 0;
     for (const [cell, s] of hits) {
-      const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!, low = this.inRow(cell, R.cols.length - 1);
+      const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!, col = cols.get(cell)!, side = col === 0 ? 1 : col === R.cols.length - 1 ? -1 : 0, mid = R.cols[col] + (side * this.edge) / 2, low = this.inRow(cell, R.cols.length - 1);
       this.owners[order] = owns.get(cell)!;
-      x += cell.x / hits.size;
+      x += mid / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? cols.get(cell)! * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -183,6 +185,17 @@ export class WinShow {
     for (const l of this.lines) l.stand();
     for (const a of this.actors) if (a.on) a.stand();
     this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room, true);
+  }
+  /** The reels have another height, `posts`: columns stand beside them. The winners that stood on them stand up again where their places are now. */
+  place(size: number, posts: boolean): void {
+    this.edge = posts ? J.in.post : 0;
+    const { kept, spent } = this;
+    if (!kept || kept[3] === size) return;
+    kept[3] = size;
+    // what turns into a prize is in the hands of that prize's own show
+    if (!this.going || kept[2] !== "stars") return;
+    this.recall();
+    if (spent) this.aside();
   }
   /** the colour of the win: its first line's */
   get hue(): number {
@@ -256,7 +269,7 @@ export class WinShow {
     for (let i = 0; i < this.live; i++) {
       const { cell } = this.actors[i];
       if (!cell || (n >= 0 && !(this.owners[i] & (1 << n)))) continue;
-      x += cell.x;
+      x += this.actors[i].ring.back.x;
       y += this.actors[i].ring.back.y;
       m++;
     }

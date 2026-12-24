@@ -246,6 +246,8 @@ export class Stage {
     this.gears.place(top, this.deskY, h);
     this.spin.place(top, this.deskY);
     this.tense.place(top, this.deskY, low);
+    this.win.place(this.cell, this.posts.visible);
+    this.tally.place(top, this.cell);
     this.magic.place(top, this.deskY, C.gem.x * C.k, this.deskY + C.gem.y * C.k);
   }
   /** the arch without its word and counter: the discount's sign stands over it; with them the console comes back */
