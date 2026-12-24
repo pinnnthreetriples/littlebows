@@ -1,43 +1,14 @@
-// The light of the discount's stage: the ramp at its foot, the light that pours out between the halves of the velvet, a light that runs over a
-// button or a plate, the columns of light out of the opened chests, rings on the podium. All of it is additive and lies in two layers, one
+// The light of the discount's stage: the ramp at its foot, the light that pours out between the halves of the velvet, the columns of light out of the opened chests, rings on the podium. All of it is additive and lies in two layers, one
 // under the velvet and one over it: two draw calls whatever shines.
 import { Container, type Sprite } from "pixi.js";
-import type { ArtName } from "../../design/art";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
-import { bell, clamp01, lerp, outCubic, smooth } from "../../fx/curves";
+import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import type { Curtain } from "./curtain";
-import { middle, part, spr } from "./parts";
+import { middle, spr } from "./parts";
 import { shock } from "./win/ring";
 
 const L = prizeLook, N = L.colors, STAGE = reelsLook.stage.w, OFF = Infinity, RING = L.stage.ring, COL = L.joy.column;
-
-interface SheenLook { every: number; s: number; a: number; /** what it stays off the ends */ in: number; kx: number; ky: number; lean: number; tint: number }
-/** A soft slanted light that runs under a button's glass, over a plate, now and then: it fades out before the rim. */
-export class Sheen {
-  readonly gleam = spr("rl_glow");
-  private t: number;
-  private readonly far: number;
-  /** `of`: the picture on the stage that it follows, under `root` */
-  constructor(art: ArtName, private readonly of: Container, private readonly how: SheenLook, wait = 0) {
-    this.far = part(art).orig.width / 2 - how.in;
-    this.gleam.tint = how.tint;
-    this.gleam.blendMode = "add";
-    this.t = -wait;
-  }
-  /** `x`, `y`, `k`, `turn`: where the picture stands in the layer of the lights */
-  step(dt: number, x: number, y: number, k: number, turn: number, a: number): void {
-    const { gleam, how } = this;
-    this.t += dt;
-    const u = this.t < 0 ? 1 : (this.t % how.every) / how.s, way = this.far * (2 * u - 1) * k;
-    gleam.visible = u < 1 && a > 0 && this.of.visible;
-    if (!gleam.visible) return;
-    gleam.position.set(x + way * Math.cos(turn), y + way * Math.sin(turn));
-    gleam.scale.set(how.kx * k, how.ky * k);
-    gleam.rotation = turn + how.lean;
-    gleam.alpha = how.a * a * Math.sqrt(bell(u)); // not-look: it is there soon and stays till the end
-  }
-}
 
 export class SaleLight {
   /** on the stage, over its things; over the velvet */

@@ -28,8 +28,9 @@ export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize:
 
 /** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something,
  *  else the glass gives it; `h`: a longer button of this height; `short`, `shown`: the word's shorter
- *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts) */
-export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number }
+ *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts); `at`: the second of the clock its
+ *  light runs at (one light that goes on from a button to the next one), else each has its own */
+export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; at?: number }
 
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
@@ -112,6 +113,7 @@ export class LampButton extends Container {
   constructor(text: string, w: number, opts: LampOpts = {}) {
     super({ label: "lampButton" });
     this.w = w;
+    if (opts.at !== undefined) this.t0 = -opts.at;
     if (opts.choice) {
       this.h = (w * CH.ratio.h) / CH.ratio.w;
       [this.glass, this.word, this.wordOpts] = this.buildChoice(text, opts.choice);

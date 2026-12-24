@@ -16,7 +16,7 @@ export type Sym = (typeof SYMBOLS)[number];
 
 /** How big each picture stands on the stage at scale 1, units. */
 /** of the pieces whose size the scene counts with */
-const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
+const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn2: [1064, 196] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize,
   rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_back: [76, 76], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
@@ -25,7 +25,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_w_cool: [757, 199], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
-  rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
+  rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_heap: [535, 236], rl_sc_front: [661, 266], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_sc_vbody: [513, 450], rl_sc_varm: [513, 220],
   rl_fm_frame: [880, 960], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
@@ -53,6 +53,10 @@ export interface Burst { readonly n: number; readonly size: number; readonly v: 
 
 /** a thing at its own size: where every pop, press and leap ends */
 export const ONE = { x: 1, y: 1 } as const;
+
+/** the discount's buttons, px of the main screen: one alone, one of two side by side (its word is small, as the main screen has it), the second of them; `at`: s,
+ *  the running light goes over the first and then over the second */
+const GREAT = { w: 350, h: 76, violet: false, small: false, at: 0 }, HALF = { ...GREAT, w: 172, small: true }, NEXT = { ...HALF, violet: true, at: 0.9 };
 
 export const reelsLook = /* @__PURE__ */ skinned({
   size,
@@ -250,6 +254,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {
     n: 3, low: 220,
+    /** units in one px of the main screen: its button, ribbon and plate stand on the stage as big as they are there */ px: 3,
     /** the height it was laid out for; how much of a shorter phone the things give (the rest the gaps); how big they get at most */
     tallAt: 2202, give: 0.6, most: 1,
     /** the chests' feet under the arch; the floor's far edge over them */
@@ -260,9 +265,9 @@ export const reelsLook = /* @__PURE__ */ skinned({
     podium: { k: 0.86, surface: 97, window: 352, plaque: 0.98, priceK: 1, room: 760, mirror: 0.45, mirrorA: 0.2, lampK: 0.75,
       lamps: [[25, 121], [54, 141], [120, 158], [207, 172], [305, 183], [420, 190], [934, 189], [1048, 181], [1147, 171], [1233, 157], [1300, 138], [1329, 120]] as readonly (readonly [number, number])[] },
     /** a chest, in the pixels of its drawing, its foot at 0 */
-    chest: { dx: 362, mid: 0.9, side: 0.66, /** two videos out: the middle one hangs so much higher, units, over the frames of its neighbours; what is free over it under the plate; s; so much darker is the fan behind */ up: 270, free: 24, upS: 0.42, /** three out: the ones at the sides hang so much farther out, all of them so much smaller */ out: 45, less: 0.92, /** on a short phone it may hang only lower: the ones at the sides sink by this share of what is missing */ give: 0.6, dusk: 0.55, midY: 46, sideY: -26, /** one at the side whose video is out steps forward before the shut middle one: so far in, where its foot is, how much bigger */ fore: { in: 40, y: 22, k: 1.08, /** both of them: the middle one is still seen between them */ two: { in: 15, k: 1 } }, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8], /** the shadow the middle one throws on what stands behind it: how wide, how high, where, how dark */ cast: [6.6, 4.8, -230, 0.6] },
+    chest: { dx: 362, mid: 0.9, side: 0.66, /** two videos out: the middle one hangs so much higher, units, over the frames of its neighbours; what is free over it under the plate; s; so much darker is the fan behind */ up: 270, free: 24, upS: 0.42, /** three out: the ones at the sides hang so much farther out, all of them so much smaller */ out: 45, less: 0.92, /** on a short phone it may hang only lower: the ones at the sides sink by this share of what is missing */ give: 0.6, dusk: 0.55, midY: 46, sideY: -26, /** one at the side whose video is out steps forward before the shut middle one: so far in, where its foot is, how much bigger */ fore: { in: 40, y: 22, k: 1.08, /** both of them: the middle one is still seen between them */ two: { in: 15, k: 1 } }, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8], /** the dark right under a foot: how far from the middle, how wide, how high, where, how dark; its colour */ foot: [222, 2.4, 0.42, 2, 1], footTint: 0xffffff, /** the shadow the middle one throws on what stands behind it: how wide, how high, where, how dark */ cast: [6.6, 4.8, -230, 0.6] },
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
-    parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
+    parts: { /** the lower edge of the box's back and of the stars in it */ box: 0, heap: -170, lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
     look: { /** how it gives under the finger */ down: { wide: 1.025, flat: 0.94, s: 0.07, upS: 0.26 }, s: 0.42, lag: 0.12, glow: 0.17, k: 1.75, screenW: 276, screenH: 180, y: -770, from: -300, inS: 0.62, outS: 0.2, spin: 0.5, side: 0.03, bob: 12, bobW: 2.3, wideK: 1.1, flatK: 0.86 },
     /** a bought one: its lock turns, the video leaps out bigger, stands for `showS` and shrinks into its sign, which stays */
@@ -285,14 +290,15 @@ export const reelsLook = /* @__PURE__ */ skinned({
      *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */
     sign: { k: 0.64, x: 585, y: 214, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 326, glass: 1010, titleK: 1.3, gap: 40, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
-    now: { y: 160, /** the line of words turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 }, plateK: 0.84, plate: 750, beat: 1.045, beatS: 0.6 }, /** as the way back (tools/make-discount.py), its touch zone */ cross: { base: 1.6, hit: 160 },
-    /** the buttons: the picture, how big. Two that stand side by side are one frame: the first in bright enamel, the second in dark */
+    /** What is said under the sign: the main screen's ribbon (its middle under the arch, how big, how far its tails hang under that) and its violet plate with a line of plain words under it.
+     *  `alone`: after a purchase the line stands in the ribbon's place; `room`: the widest it may be, px of the main screen */
+    now: { y: 141, ribbon: 0.78, low: 192, line: 264, alone: 10, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** as the way back (tools/make-discount.py), its touch zone */ cross: { base: 1.74, hit: 160 },
+    /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as its «ЗАБРАТЬ ВСЕ 3» (games/chest/saleParts.ts) */
     btns: {
-      all: { art: "rl_sc_btn", k: 0.7 }, one: { art: "rl_sc_btn", k: 0.7 }, some: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btns", k: 0.48 }, last: { art: "rl_sc_btns", k: 0.48 }, alone: { art: "rl_sc_btn", k: 0.54 },
-      stay: { art: "rl_sc_btns", k: 0.48 }, back: { art: "rl_sc_btnd", k: 0.48 }, closeSale: { art: "rl_sc_btnd", k: 0.48 },
-      topup: { art: "rl_sc_btn", k: 0.7 },
-    } as const satisfies Record<string, { art: ArtName; k: number }>,
-    bar: { y: 196, /** what must be free over its middle */ clear: 110, gap: 56, most: 1110, /** how much of a button its word may take; the words of a row are of one size */ inner: 0.62, /** its letters at most */ word: 0.86, from: 50, inS: 0.35, outS: 0.15 },
+      all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, w: 280, violet: true },
+      more: HALF, last: HALF, stay: HALF, back: NEXT, closeSale: NEXT,
+    },
+    bar: { y: 196, gap: 36, most: 1110, from: 50, inS: 0.35, outS: 0.15 },
     /** the sum of the opened chests, the full one struck out */
     price: { turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */

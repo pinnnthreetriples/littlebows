@@ -395,6 +395,8 @@ def sale():
     glass(m)
     cooled("rl_sc_box", "rl_sc_lid", "rl_sc_open", "rl_sc_podium", "rl_sc_sign", "rl_sl_plaque", "rl_sc_btn", "rl_sc_btns", "rl_sc_btnd")
     thinned()
+    # the chest itself is the main screen's: it goes over the ones painted here
+    subprocess.run([sys.executable, str(HERE / "make-chest.py")], check=True)
 
 
 def lamps_of(a):
