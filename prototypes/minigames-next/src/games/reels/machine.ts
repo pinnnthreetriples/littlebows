@@ -740,8 +740,9 @@ export class Machine {
         tally.stop();
       };
       await tally.fly();
-      this.skip = null;
     }
+    // also what the sum left there as it was struck: a press must not end in it once all is over
+    this.skip = null;
     counter.set(stars);
     haptic("land");
     this.pay(stars, R.arch.counter);
