@@ -13,6 +13,9 @@ export const words = {
   toChat: "ПРИДЁТ В ЧАТ",
   sale: "СКИДКА",
   only: "ТОЛЬКО СЕЙЧАС",
+  // the capsules under a won coupon: what it is for, how long it waits on the main screen
+  coupon: "СКИДКА НА СЛЕДУЮЩЕЕ ВИДЕО",
+  couponLives: "24 ЧАСА",
   // the main screen's own words for the same (sale.hint, sale.ask)
   hint: "Нажми на сундук — посмотри видео",
   sure: "Скидка сгорит — точно закрыть?",

@@ -30,7 +30,7 @@ export class Visit {
     n.stars += show.stars;
     n.tries += show.tries ?? 0;
     if (show.video) n.videos++;
-    n[show.video ? "n_videos" : show.sale ? "n_discount" : show.stars ? "n_stars" : show.tries ? "n_tries" : "n_empty"]++;
+    n[show.video ? "n_videos" : show.sale ? "n_discount" : show.coupon ? "n_coupon" : show.stars ? "n_stars" : show.tries ? "n_tries" : "n_empty"]++;
   }
   tapped(taps: number): void {
     this.n.taps += taps;

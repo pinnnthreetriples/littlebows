@@ -51,6 +51,8 @@ export interface MachineHost {
   staged: (on: boolean) => void;
   /** the way back is not offered while the discount comes and stands */
   arrow: (on: boolean) => void;
+  /** a won coupon has flown into the way back: it waits on the main screen */
+  home: () => void;
 }
 
 export class Machine {
@@ -132,6 +134,7 @@ export class Machine {
         // its buttons wait until the discount has gone: a finger that still drums on «ГОТОВО» would open the shop, whose plus rises under it
         this.stage.desk.wake();
       },
+      coupon: { blown: () => this.struckWhole(), sealed: (n) => this.stamped(n), goes: () => this.fade(0, F.dawn), taken: () => h.home() },
       touch: () => {
         const { wind } = this.stage, G = R.console;
         this.asks?.kill();
@@ -416,7 +419,7 @@ export class Machine {
     try {
       show = await asked;
       // on a slow net the rare show's pictures may still be on their way: the reels run until they are here
-      const late = show.video || show.sale || show.catch || show.stars >= F.big ? this.h.scenery() : null;
+      const late = show.video || show.sale || show.coupon || show.catch || show.stars >= F.big ? this.h.scenery() : null;
       if (late) await Promise.race([late, this.acts.wait(F.patience)]);
     } catch (e) {
       wrong = e;
@@ -641,9 +644,10 @@ export class Machine {
   private lay(show: ReelsPlay): void {
     const { stage } = this;
     this.sets = false;
-    this.laid = stage.win.begin(show.lines, show.tries ? ticketsLook.worth[show.tries > 1 ? 1 : 0] : show.stars, show.video ? "video" : show.sale ? "sale" : show.tries ? "tries" : "stars", stage.cell, this.quick);
+    this.laid = stage.win.begin(show.lines, show.tries ? ticketsLook.worth[show.tries > 1 ? 1 : 0] : show.stars, show.video ? "video" : show.sale ? "sale" : show.tries ? "tries" : show.coupon ? "coupon" : "stars", stage.cell, this.quick);
     stage.desk.moves.win(stage.win.strength);
     this.won.clear();
+    if (show.coupon) stage.coupon.begin(show.coupon, this.quick);
     this.big = show.stars >= F.big || !!show.sale;
     this.bright = !show.sale && !show.video;
     this.ground = mixTint(winLook.dusk.ground, stage.win.hue, stage.win.dye);
@@ -660,6 +664,7 @@ export class Machine {
   private async celebrate(show: ReelsPlay): Promise<void> {
     const { acts, stage } = this, { counter, win } = stage, whole = this.quick || show.stars < tallyLook.from, free = this.room(show), big = show.stars >= F.big, paid = show.stars > 0 || !!show.tries, going = this.laid > 0;
     if (!going) this.lay(show);
+    if (show.coupon) return this.coupon(show);
     // the beam may be on its way already: the count begins that much sooner
     const ready = Math.max(0, this.laid - win.since), said = big ? ready + win.finale : paid ? ready : Math.max(0, F.say - win.since);
     this.laid = 0;
@@ -1004,6 +1009,46 @@ export class Machine {
     this.revive();
     this.pace = B.calm;
   }
+  /** A coupon: nothing is chosen and nobody waits for a finger; a tap hurries it. It is in the player's hands since the reels stood. */
+  private async coupon(show: ReelsPlay): Promise<void> {
+    const { coupon, counter, win, wind } = this.stage;
+    this.laid = 0;
+    this.pace = B.win;
+    counter.say([]);
+    wind.watched = true;
+    this.skip = () => {
+      win.hurry();
+      coupon.hurry();
+    };
+    await coupon.shown();
+    this.skip = null;
+    wind.watched = false;
+    // he has seen it: only the gears still wait for him if he goes now
+    if (this.due) this.due = { ...show, lines: [], coupon: 0 };
+    this.pace = B.calm;
+    this.clear();
+    if (!show.catch) this.revive();
+  }
+  /** its pieces are one: the masks step back into their places, into the dark behind it */
+  private struckWhole(): void {
+    // their light lies over the coupon: it goes at once
+    this.stage.win.over.visible = false;
+    this.stage.win.leave();
+    for (const c of this.won) c.calm();
+    this.won.clear();
+    this.fade(1, F.offS);
+    this.stage.desk.moves.win(1);
+    this.glad = 1;
+  }
+  /** its percent stands in the counter too */
+  private stamped(percent: number): void {
+    const { counter, lamps } = this.stage;
+    counter.say(["−", ...String(percent), "%"]);
+    counter.punch();
+    lamps.flare(1);
+    lamps.run(0);
+    this.glad = 1;
+  }
   private async discount(percent: number): Promise<void> {
     const { sale, desk, wind, counter } = this.stage;
     await wind.handsOff();
@@ -1097,6 +1142,7 @@ export class Machine {
     s.tickets.step(dt);
     s.big.step(dt);
     s.gears.step(dt);
+    s.coupon.step(dt);
     if (s.film.visible) s.film.step(dt);
     s.sale.step(dt);
     s.sparks.step(ms);

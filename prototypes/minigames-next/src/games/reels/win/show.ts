@@ -24,7 +24,7 @@ import { Trace } from "./trace";
 
 const V = winLook, R = reelsLook, B = V.beat, A = V.wave, S = V.streaks, J = V.jump, X = V.trick, G = V.grand, F = V.flies, W = R.stage.w;
 /** `tries`: won attempts: a win like one of stars (`stars` says how big), but it is lit by its watches' own blue, throws gears in place of coins, and each watch throws a ticket */
-export type Prize = "stars" | "video" | "sale" | "tries";
+export type Prize = "stars" | "video" | "sale" | "tries" | "coupon";
 const WHITE: readonly number[] = [V.colors.white];
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -43,6 +43,8 @@ export interface WinHost {
   pass: (cell: Cell) => void;
   /** a watch has rung: its ticket leaps out of its dial */
   ticket: (x: number, y: number) => void;
+  /** a coupon: the winner `i` has done its act and throws a piece of it out of itself */
+  throws: (i: number, x: number, y: number) => void;
 }
 
 export class WinShow {
@@ -123,13 +125,13 @@ export class WinShow {
   }
   /** Off it goes; `stars`: how big it is. When (s from now) the counter may begin. */
   begin(lines: readonly ReelsLine[], stars: number, prize: Prize, size: number, quick = false): number {
-    const P = V.power, some = lines.slice(0, R.win.lines), turns = prize === "video" || prize === "sale" ? prize : null, paid = !turns, small = paid ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) ** P.bend : P.prize;
+    const P = V.power, some = lines.slice(0, R.win.lines), turns = prize === "video" || prize === "sale" ? prize : null, paid = !turns && prize !== "coupon", small = paid ? clamp01(Math.log(stars / P.from) / Math.log(P.full / P.from)) ** P.bend : P.prize;
     this.rest();
     this.power = lerp(P.least, 1, small);
     this.share = small;
     this.treat = prize === "tries" ? "rl_gear_g" : "fx_coin";
     this.gives = prize === "tries" ? (1 << (some.length * R.cols.length)) - 1 : 0; // not-look: a bit a winner
-    const brisk = quick && paid, pace = brisk ? B.quick : 1;
+    const brisk = quick && !turns, pace = brisk ? B.quick : 1;
     this.tier = V.tiers[0];
     for (const o of V.tiers) if (!paid || stars >= o.from) this.tier = o;
     this.tricky = this.tier.trick && paid && !quick && stars < R.flow.big;
@@ -404,8 +406,8 @@ export class WinShow {
       const a = this.actors[i];
       if (!a.cell) continue;
       this.shoot(a.x, a.y, tier.sparks);
-      // a big win keeps its gold for its show
-      if (!grand) this.coins(a.x, a.y, tier.coins);
+      // a big win keeps its gold for its show; a coupon is paper, not money
+      if (!grand && this.kept?.[2] !== "coupon") this.coins(a.x, a.y, tier.coins);
     }
     for (let i = 0; i < this.many; i++) {
       this.lines[i].dim(false);
@@ -525,6 +527,7 @@ export class WinShow {
   }
   /** the blow of a symbol's own act: what it is known for flies out of it */
   private beat(a: Actor): void {
+    if (this.kept?.[2] === "coupon" && a.beats === main(a.id)) this.h.throws(a.order, a.x, a.y);
     // shown once more, or paid, it only lives: the stars on their way to the wallet are the news, and nothing hangs in the air as the next scene comes
     if (this.again || (this.spent && a.beats !== main(a.id))) return;
     if (a.beats === main(a.id)) this.ticket(a);
