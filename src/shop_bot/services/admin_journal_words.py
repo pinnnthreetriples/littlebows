@@ -51,6 +51,7 @@ ACTIONS = {
     "starter": "подборка новичкам",
     "sample_edit": "изменён пробник",
     "sample_delete": "удалён пробник",
+    "peek_edit": "изменено превью видео",
 }
 
 Show = Callable[[str], str]
@@ -137,6 +138,13 @@ SETTINGS: dict[str, tuple[str, Show | None]] = {
     "game_week_video_cap": ("Видео в неделю на игрока", _limit),
     "game_day_bonus_cap": ("Выигранных попыток в день", _limit),
     "game_week_video_budget": ("Бюджет видео в неделю", _limit),
+    "reels_enabled": ("«Барабаны» для игроков", _switch),
+    "reels_week_stars_cap": ("«Барабаны»: звёзд в неделю на игрока", _limit),
+    "reels_week_video_cap": ("«Барабаны»: видео в неделю на игрока", _limit),
+    "reels_day_tries_cap": ("«Барабаны»: выигранных билетов в день", _limit),
+    "reels_big_stars": ("«Барабаны»: крупный приз от", _stars),
+    "reels_fund_pct": ("«Барабаны»: доля потраченного на крупные, %", _plain),
+    "reels_gears_enabled": ("«Барабаны»: «Лови шестерёнки»", _switch),
     "newbie_ping_no_luck": ("Сообщение «не открыл Зону удачи»", _switch),
     "newbie_ping_free_try": ("Сообщение «бесплатная попытка ждёт»", _switch),
     "newbie_ping_luck_discount": ("Сообщение «открыл, но не крутил»", _switch),

@@ -13,6 +13,7 @@ from shop_bot.services.stars_bot import StarsBot
 from shop_bot.webapp import (
     admin_api,
     admin_economy,
+    admin_peeks,
     admin_practice,
     admin_room,
     admin_samples,
@@ -21,6 +22,7 @@ from shop_bot.webapp import (
     api,
     api_gifts,
     api_pay,
+    api_reels,
     api_room,
     api_withdraw,
     events,
@@ -72,9 +74,11 @@ def build_app(
     api_pay.add_routes(app)
     api_withdraw.add_routes(app)
     api_gifts.add_routes(app)
+    api_reels.add_routes(app)
     admin_api.add_routes(app)
     admin_room.add_routes(app)
     admin_economy.add_routes(app)
+    admin_peeks.add_routes(app)
     admin_practice.add_routes(app)
     admin_scenarios.add_routes(app)
     admin_set.add_routes(app)

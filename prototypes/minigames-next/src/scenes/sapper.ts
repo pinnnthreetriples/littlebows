@@ -8,7 +8,7 @@ import { runAhead, type Step } from "../core/ahead";
 import { acquire, cool, drop, park, release, warm } from "../core/assets";
 import type { Layout } from "../core/layout";
 import { onFrame, quietFor, setIdle, setRest } from "../core/loop";
-import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene, type Show } from "../core/nav";
+import { back, go, navBusy, popOverlay, pushOverlay, register, top, type Scene } from "../core/nav";
 import { probeHook } from "../core/probe";
 import { endShow, musicUnder, sfx } from "../core/sound";
 import { haptic, on as tgOn } from "../core/telegram";
@@ -29,14 +29,15 @@ import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, winLights, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
 import { openAlmost, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
-import { gameEnded, gameLeft, gameStarted } from "../services/events";
+import { gameEnded } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { heroLight } from "../screens/sheets/parts";
 import { ApiError, variant } from "../services/api";
-import { applyWin, chooseSale, deckLeft, deckWaits, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, spinForStars, takeHeld, telegramOnly } from "../services/game";
+import { applyWin, deckLeft, deckWaits, getOffer, getWallet, hatOpened, heldGame, last, leaveDeck, saleOf, nextSpin, onReturn, onWallet, resync, roundHere, spinForStars, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { markIntroDone, sapperIntroWanted, sapperRulesWanted } from "../services/intro";
-import { sapperLost, sapperPlay, type SapperPlay } from "../services/sapper";
+import { askRound, roundComing, sapperLost, sapperSeen, sapperWaits, type SapperPlay } from "../services/sapper";
+import { toChat } from "../services/session";
 import { noticeError } from "../ui/notice";
 import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
@@ -117,8 +118,16 @@ class Sapper implements Scene {
   private rulesMade: (() => void) | null = null;
   /** the «не хватает звёзд» sheet's steps are still to be put in `warm` (its pictures are on their way) */
   private warmDue = false;
-  /** the prize of the game under way is counted in and its window was shown */
-  private settled = false;
+  /** the outcome of a round whose window is still to come: no hat opens before it, any hat asks for it again */
+  private due: SapperPlay | null = null;
+  /** an outcome is on its way to the screen: its window, chests and the fresh field */
+  private ending = false;
+  /** Back waits: the last hat's animation, or what follows the window's close (never a wait for the network) */
+  private hold = false;
+  /** something waits from before (a round, chests): no rules, no lesson */
+  private begun = false;
+  /** it opens by itself once the scene stands */
+  private toOpen = false;
   private built = false;
   private left = false;
   /** the home under the game has given the GPU back */
@@ -157,19 +166,27 @@ class Sapper implements Scene {
         void openTelegramOnly("spin");
         return;
       }
-      if (deckLeft() && this.free() && !this.turns.play) return void this.openLeft(h);
+      // the outcome waits for its window: any hat brings it
+      if (this.due && !this.turns.busy) {
+        if (this.free()) void this.finish(this.due, false);
+        return;
+      }
+      if (this.showOwed()) return;
+      if (deckLeft() && this.free() && !this.turns.play && !roundComing()) return void this.openLeft(h);
       this.coach?.picked();
       void this.turns.tap(h);
     }, bgLook);
     this.turns = new Turns<Hat>(this.board, {
-      can: () => !this.win && !this.deck && !this.rulesDue && !this.coach?.holds && !navBusy() && top()?.id === ID,
-      afford: () => nextSpin() !== "none" || sapperLost(), ask: this.ask, say: (l) => this.said(l),
+      // (a tap on a hat that is opening still hurries the prize: `busy`)
+      can: () => !this.win && !this.deck && !this.rulesDue && !this.coach?.holds && !navBusy() && top()?.id === ID && (this.turns.busy || (!this.due && !this.ending)),
+      // a round paid already needs nothing more
+      afford: () => roundComing() || nextSpin() !== "none" || sapperLost(), ask: this.ask, say: (l) => this.said(l),
       broke: () => void openAlmost(getWallet().price), failed: (e) => this.failed(e),
-      over: (p) => this.finish(p), late: (p) => {
-        // the answer came after the player left: the play was begun and left
-        gameLeft("sapper");
-        this.settle(p);
+      opened: (h) => {
+        hatOpened(h.i);
+        if (roundHere()?.over) this.hold = true;
       },
+      over: (p) => this.finish(p),
     });
     // the same wallet as the home's: the stars top up, the tickets' plus buys tries (owner 2026-12-24)
     const sells = (open: () => Promise<unknown>, what: "wallet" | "spin") => (): void => {
@@ -189,6 +206,21 @@ class Sapper implements Scene {
     this.root.eventMode = "passive";
     this.sync();
     this.place(this.L);
+    this.takeUp();
+  }
+  /** What waits from before, as it was left: the round on the table (or how one of a page that is gone ended), else chests of
+   *  «Сапёр» not decided. */
+  private takeUp(): void {
+    const round = sapperWaits(), chests = !round && heldGame() === "mines";
+    this.due = null;
+    this.ending = this.hold = false;
+    if (round) {
+      const openings = this.turns.resume(round.play, round.opened.length);
+      this.board.restore(openings.map((opening, i) => ({ hat: round.opened[i], opening })));
+      if (round.over) this.due = round.play;
+    }
+    this.begun = !!round || chests || roundComing();
+    this.toOpen = !!this.due || chests;
   }
 
   enter(): void {
@@ -205,26 +237,34 @@ class Sapper implements Scene {
     this.stir();
     this.board.enter();
     this.warmSheet();
+    if (this.turns.play) this.prepareWin(this.turns.play);
+    if (this.begun) {
+      this.rulesDue = this.rulesFirst = false;
+      return;
+    }
     // the rules open on every entry (owner 2026-12-21): no hat is taken until they have
     this.rulesDue = sapperRulesWanted();
     this.rulesFirst = true;
+    const turns = this.turns;
+    // the player may have gone, or begun a game, while something was waited for: the rules and the lesson are for before the first tap only
+    const over = (): boolean => this.left || this.turns !== turns || turns.busy || !!turns.play || roundComing();
     void sapperIntroWanted().then(async (wanted) => {
+      if (this.left || this.turns !== turns) return;
       this.rulesDue ||= wanted;
-      // the player may have begun a game while the flag was read: the rules and the lesson are for before the first tap only
-      if (!this.built || this.left || this.turns.busy || this.turns.play) return;
+      if (over()) return;
       // a newcomer then has the lesson on the field
       if (this.rulesDue) {
         // the window is made in small steps while the scene comes in (`frame`), and rises once the scene stands: made and shown in
         // the frames of the scene's own entrance it stopped the picture for half a second on a slow phone
         await new Promise<void>((done) => (this.rulesMade = done));
+        if (this.left || this.turns !== turns) return;
         this.rulesDue = false;
-        if (!this.built || this.left) return;
-        await openSapperRules().catch(() => undefined);
+        await this.showRules(over).catch(() => undefined);
       }
-      if (!wanted || !this.built || this.left || this.turns.busy || this.turns.play) return;
+      if (!wanted || over()) return;
       this.coach = new Coach({ parent: this.coachLayer, hat: () => this.hatSpot(), nests: () => this.nestsSpot() });
       this.coach.open();
-    }).finally(() => (this.rulesFirst = false));
+    }).finally(() => void (this.turns === turns && (this.rulesFirst = false)));
   }
   /** the hat the lesson lights first, on the screen: its cell less the air over the hat */
   private hatSpot(): Spot {
@@ -250,15 +290,10 @@ class Sapper implements Scene {
     }, () => undefined);
   }
 
-  /** On the way out: a game begun and not finished is over, its prize is the player's; a deck it won opens at the home. */
-  outro(): Show | null {
-    const p = this.turns.play;
-    if (p && !this.settled) {
-      gameLeft("sapper");
-      this.settle(p);
-    }
-    return null;
+  holdsBack(): boolean {
+    return this.hold;
   }
+  /** Leaving keeps the round: it waits on the table (services/game/round.ts). */
   leave(): void {
     this.left = true;
     for (const s of this.stops) s();
@@ -357,32 +392,39 @@ class Sapper implements Scene {
   /** «?»: the rules, when nothing else is going on */
   private rules(): void {
     this.stir();
-    if (this.free()) void openSapperRules();
+    if (this.free()) void this.showRules(() => this.left).catch(noticeError);
+  }
+  /** «КАК ИГРАТЬ», once its pictures are here (the sheet waits for them by itself, and would rise over wherever the player is by
+   *  then); `no`: it is not wanted any more */
+  private async showRules(no: () => boolean): Promise<void> {
+    const turns = this.turns;
+    await acquire("win", ID, undefined, true);
+    if (no() || this.turns !== turns || !this.free()) return;
+    await openSapperRules();
   }
   /** nothing goes on in the scene: a window may open over it */
   private free(): boolean {
-    return !(this.turns.busy || this.win || this.deck || this.coach?.busy || navBusy() || top()?.id !== ID);
+    return !(this.turns.busy || this.win || this.deck || this.ending || this.coach?.busy || navBusy() || top()?.id !== ID);
   }
 
   // ---- the game ----
   private ask = async (): Promise<SapperPlay> => {
-    this.settled = false;
-    const p = await sapperPlay();
-    if (p.result.play) gameStarted("sapper", p.result.paid);
+    const turns = this.turns;
+    const p = await askRound();
     markIntroDone(); // whoever has played does not need the tutorial
-    void acquire("win", ID, undefined, true).then(() => {
-      if (!this.left) this.ahead = winAhead(this.winInfo(p), this.winFit().s);
-    }, () => undefined); // the window asks for it again and says what is wrong
+    if (!this.left && this.turns === turns) this.prepareWin(p);
     return p;
   };
-  /** The prize is counted in, the server learns it was shown. */
-  private settle(p: SapperPlay): void {
-    this.settled = true;
-    applyWin(p.result);
-    keepHeld(p.result);
+  /** the window's pictures, then its pieces, ahead */
+  private prepareWin(p: SapperPlay): void {
+    const turns = this.turns;
+    void acquire("win", ID, undefined, true).then(() => {
+      if (!this.left && this.turns === turns) this.ahead = winAhead(this.winInfo(p), this.winFit().s);
+    }, () => undefined); // the window asks for it again and says what is wrong
   }
   private failed(e: unknown): void {
     if (this.left) return;
+    this.hold = false;
     const code = e instanceof ApiError ? e.code : undefined, broke = code === "no_tries" || code === "no_stars";
     if (code !== "busy") endShow();
     if (broke) {
@@ -405,38 +447,83 @@ class Sapper implements Scene {
   }
   private async returned(): Promise<void> {
     if (document.hidden) return;
-    if (await onReturn(() => this.turns.busy || !!this.turns.play || !!this.win || this.deck)) await this.resume();
+    const waits = await onReturn(() => this.turns.busy || !!this.turns.play || !!this.win || this.deck || this.ending || roundComing());
+    if (!this.left && !this.showOwed() && waits) await this.resume();
   }
-  /** a deck left undecided */
+  /** How a round of a page that is gone ended may be learnt only while he stands here (no answer at the start): it is
+   *  shown before a new game is paid. */
+  private showOwed(): boolean {
+    if (this.due || this.turns.play || roundComing() || !this.free()) return false;
+    const owed = sapperWaits();
+    if (!owed) return false;
+    void this.finish(owed.play, false);
+    return true;
+  }
+  /** a deck left undecided (never before the next hat of a round) */
   private async resume(): Promise<void> {
-    if (this.left || this.deck || this.win || top()?.id !== ID) return;
+    if (this.left || this.deck || this.win || this.ending || this.due || roundComing() || top()?.id !== ID) return;
     const h = takeHeld();
     if (h) await this.showDeck(h.prize);
   }
 
   /** Chests left undecided come before a new game: they are won already, and their time runs. */
   private async openLeft(h: Hat): Promise<void> {
+    const turns = this.turns;
     if (await deckWaits()) return this.resume();
-    if (this.left || !this.free()) return;
+    // (gone and back meanwhile: the hat tapped is not on this field)
+    if (this.left || this.turns !== turns || this.showOwed() || !this.free()) return;
     this.coach?.picked();
     void this.turns.tap(h);
   }
+  /** The scene stands: the window of a round that is over, or chests of «Сапёр» not decided. */
+  private openWaiting(): void {
+    if (this.due) return void this.finish(this.due, false);
+    void deckWaits().then((waits) => (waits ? this.resume() : undefined));
+  }
 
-  private async finish(p: SapperPlay): Promise<void> {
-    // the game ended at its first hat: the lesson has nothing more to show
-    if (this.coach?.waiting) this.coach.opened(true);
-    const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish();
-    const { act, drop } = await this.showWin(p, at);
-    // won videos: their chest opens whatever closed the window (as on the wheel)
-    if (act === "open" || p.result.prize.kind === "video") await this.showDeck(p.result.prize, drop);
-    else if (p.result.prize.kind === "discount" && saleOf(last(), p.result.prize)) void chooseSale("skip", null).catch(() => undefined);
-    drop();
-    if (this.left) return;
-    warm(heroLight()); // «не хватает звёзд» may be the next thing to open
-    this.turns.play = null;
-    gsap.to(this.hud, { alpha: 1, ...playLook.hud });
-    await this.board.fresh();
-    if (act === "again" && nextSpin() === "none") void openAlmost(getWallet().price);
+  /** The outcome: its window, its chests, a fresh field. `jump`: the three of a kind have still to come into the middle. Left
+   *  before the window is up, the round stays on the table. */
+  private async finish(p: SapperPlay, jump = true): Promise<void> {
+    const turns = this.turns, gone = (): boolean => this.left || this.turns !== turns;
+    this.due = p;
+    this.ending = true;
+    this.toOpen = false;
+    try {
+      // the game ended at its first hat: the lesson has nothing more to show
+      if (this.coach?.waiting) this.coach.opened(true);
+      const at = p.bomb || !jump ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish();
+      // the pictures may still be on their way: the player can go meanwhile
+      this.hold = false;
+      if (gone()) return;
+      await acquire("win", ID, undefined, true);
+      if (gone()) return;
+      // on his way out (`leave` comes only when the change ends) or under a sheet: the round waits for a quiet frame
+      if (navBusy() || top()?.id !== ID) return void (this.toOpen = true);
+      const { act, drop, count } = await this.showWin(p, at);
+      if (gone()) return;
+      // won videos and a discount: their chests open whatever closed the window (as on the wheel)
+      await this.showDeck(p.result.prize, drop);
+      drop();
+      if (gone()) return;
+      // the coupon's «КУПИТЬ»: the bot, as after a spin (scenes/homePlay.ts)
+      if (act === "buy" && p.result.play) {
+        const url = getOffer()?.url;
+        toChat(url ? `${url}_${count}` : "");
+      }
+      warm(heroLight()); // «не хватает звёзд» may be the next thing to open
+      this.turns.play = null;
+      gsap.to(this.hud, { alpha: 1, ...playLook.hud });
+      await this.board.fresh();
+      if (!gone() && act === "again" && nextSpin() === "none") void openAlmost(getWallet().price);
+    } catch (e) {
+      // the window's pictures did not come: the next hat tries again
+      console.error(e);
+      if (gone()) return;
+      noticeError(e);
+      if (!this.due) this.turns.play = null; // (the window had been up: the game is over)
+    } finally {
+      if (this.turns === turns) this.ending = this.hold = false;
+    }
   }
   /** what the window says, by the wallet as it is now */
   private winInfo(p: SapperPlay): WinInfo {
@@ -447,10 +534,11 @@ class Sapper implements Scene {
     };
   }
   /** `drop` takes the window down: «ОТКРЫТЬ СУНДУК» leaves its dark on until the chest's shade covers it */
-  private async showWin(p: SapperPlay, at: { x: number; y: number }): Promise<{ act: WinAction; drop: () => void }> {
-    await acquire("win", ID, undefined, true);
+  private async showWin(p: SapperPlay, at: { x: number; y: number }): Promise<{ act: WinAction; drop: () => void; count: number }> {
+    // the window is up: the prize is counted in, the server learns it was shown, the round is over
     applyWin(p.result);
-    this.settled = true;
+    sapperSeen();
+    this.due = null;
     gameEnded("sapper", p.bomb ? "bomb" : p.result.prize.kind);
     this.ahead = [];
     // the window has a light of its own (the same rays with another edge), and no sheet opens over it: one of the two is enough
@@ -458,6 +546,9 @@ class Sapper implements Scene {
     const f = this.winFit();
     const from = { x: (this.over.x + at.x * this.s - f.x) / f.s, y: (this.over.y + at.y * this.s - f.y) / f.s, s: (L.win.heroK * this.s) / f.s };
     const win = (this.win = new WinWindow(this.winInfo(p), this.L.width, this.L.height, from, f.s));
+    // from the moment the window is closed (its entry leaves the history before it has gone) Back waits: two quick ones must
+    // not take the scene away under what follows
+    this.hold = true;
     pushOverlay("modal", "win", () => win.close("close"));
     setTeleScene("win");
     this.winLayer.addChild(win.dark, win.root);
@@ -465,12 +556,12 @@ class Sapper implements Scene {
     this.shade.power = L.room.shade.window;
     gsap.to(this.hud, { alpha: 0, ...playLook.hud });
     if (p.bomb) musicUnder("spin");
-    const act = await win.result;
+    const act = await win.result, count = win.count;
     popOverlay("win");
     this.win = null;
     setTeleScene(ID);
     let dropped = false;
-    return { act, drop: () => void (dropped || ((dropped = true), win.dispose())) };
+    return { act, count, drop: () => void (dropped || ((dropped = true), win.dispose())) };
   }
   private async showDeck(p: Prize, covered?: () => void): Promise<void> {
     if (p.kind !== "video" && !saleOf(last(), p)) return;
@@ -479,9 +570,11 @@ class Sapper implements Scene {
     try {
       gone = await openDeck(this.root, this.L, p, covered, "sapper");
     } catch (e) {
-      // the deck still waits on the server: the home, or the next look at it, opens it again
+      // the chests wait, a discount's too (nobody saw them): the server is asked, and the next tap opens them
       console.error(e);
       noticeError(e);
+      leaveDeck();
+      void resync();
     } finally {
       this.deck = false;
       if (!gone) setTeleScene(ID);
@@ -498,9 +591,9 @@ class Sapper implements Scene {
    *  rim pulses) */
   private still = (): boolean => !this.win && !this.deck && !this.coach?.busy && !navBusy() && this.board.quiet && !this.board.living && performance.now() - this.stirred > L.idle.awake * 1000;
   private frame = (dt: number, now: number): void => {
-    this.board.live(!this.rulesFirst && !this.coach?.busy && !this.win && !this.deck && !navBusy() && top()?.id === ID);
+    this.board.live(!this.rulesFirst && !this.coach?.busy && !this.win && !this.deck && !this.due && !this.ending && !navBusy() && top()?.id === ID);
     this.board.step(dt);
-    this.priceTag.show(!this.turns.busy && !this.turns.play && !this.win && !this.deck && spinForStars() && !sapperLost());
+    this.priceTag.show(!this.turns.busy && !this.turns.play && !this.win && !this.deck && !this.ending && !roundComing() && spinForStars() && !sapperLost());
     // the work ahead never runs while a window or the lesson is on the screen (a piece taking 20 ms would jerk it: the pieces of «не
     // хватает звёзд» ran under the rising «КАК ИГРАТЬ»). The rules' own steps are small and go first, a few a frame, the hats still
     // landing; the win window's and the sheet's pieces one a frame, once the field stands and nothing else moves (a window going
@@ -515,6 +608,10 @@ class Sapper implements Scene {
     if (this.rulesMade && made && !navBusy()) {
       this.rulesMade();
       this.rulesMade = null;
+    }
+    if (this.toOpen && made && !navBusy() && this.board.quiet && top()?.id === ID) {
+      this.toOpen = false;
+      this.openWaiting();
     }
     this.win?.update(dt, now);
     if (this.firstOpened && this.coach?.waiting && this.board.quiet) {

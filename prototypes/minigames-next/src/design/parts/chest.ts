@@ -2,6 +2,9 @@
 // Timeline positions are seconds from the start of the opening (the old numbers).
 
 export const chestLook = {
+  /** how long (s) a Back is passed over while the chests are on their way (games/chest/open.ts): the second tap of a double
+   *  one; a longer wait is a slow network */
+  backWait: 1,
   motion: {
     /** timeline positions (s) of the fall: the chest drops, lands, then waits for a tap */
     at: {

@@ -47,6 +47,13 @@ export class Nests extends Container {
     const n = this.list[i];
     return { x: n.x, y: n.y - N.up };
   }
+  /** A round that waited: nest `i` holds its prize, or the bomb's smoke. */
+  put(p: Prize, i: number): void {
+    this.list[i].prize.show(p, this.field.shown());
+  }
+  soot(i: number): void {
+    this.list[i].smoke.visible = true;
+  }
   /** The prize has come down into nest `i`. */
   land(tl: gsap.core.Timeline, at: number, p: Prize, i: number): void {
     const n = this.list[i];

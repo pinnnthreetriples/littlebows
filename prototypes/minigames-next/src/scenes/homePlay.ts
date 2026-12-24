@@ -23,7 +23,7 @@ import type { WinInfo } from "../games/wheel/win";
 import { giftAhead, openAlmost, openTelegramOnly } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
-import { applyWin, chooseSale, deckLeft, deckWaits, getOffer, getSectors, getWallet, nextSpin, playLost, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, telegramOnly } from "../services/game";
+import { applyWin, breakOff, deckLeft, deckWaits, getOffer, getSectors, getWallet, heldGame, leaveDeck, nextSpin, owedOfSapper, owedWheel, playLost, prizeOfPlay, resync, saleOf, spin as askSpin, spinForStars, streakGift, streakLanded, takeHeld, takeOwed, telegramOnly, type SpinResult } from "../services/game";
 import { markIntroDone } from "../services/intro";
 import { toChat } from "../services/session";
 import { noticeError } from "../ui/notice";
@@ -50,6 +50,8 @@ export interface PlayHost {
   fit(): { x: number; y: number; s: number };
   enterGame(): Promise<void>;
   openShop(): void;
+  /** into «Сапёр», where an outcome or chests of its own open */
+  openSapper(): Promise<void>;
   /** the finger on the wheel: a spin takes the speed of its throw */
   grab(): Grab;
 }
@@ -59,6 +61,8 @@ export class HomePlay {
   under = { v: 1 };
   winLayer = new Container({ label: "winLayer" });
   private againNext = false;
+  /** only the first look after the page's start may take the player into «Сапёр» */
+  private atStart = true;
   spinCtl: Spin | null = null;
   /** the spins the server was asked for (the checks) */
   asked = 0;
@@ -73,6 +77,8 @@ export class HomePlay {
   /** A tap on the home's wheel. With nothing to spin it with its ticket says «КУПИТЬ»: what is sold opens over the wheel at once. */
   async toWheel(): Promise<void> {
     if (this.now.resuming) return; // won chests are on their way: they open by themselves
+    // chests of «Сапёр» open in its own scene
+    if (this.now.mode === "home" && heldGame() === "mines") return void this.host.openSapper();
     const broke = nextSpin() === "none" && !telegramOnly();
     await this.host.enterGame();
     if (await this.openLeft()) return;
@@ -117,12 +123,13 @@ export class HomePlay {
     // the press answers at once, however long the server takes (a throw has moved the wheel already)
     if (flick) sfx("swing", soundLook.wheel.thrown);
     else if (!pressed) sfx("press");
-    let failed = false;
+    let failed = false, made: number | undefined, missed: Promise<unknown> | undefined;
     try {
       await this.host.late.turboReady();
       // the result first (server or demo); nothing moves before it is decided
       this.asked++;
       const r = await askSpin();
+      made = r.play?.play_id;
       if (r.play) gameStarted("wheel", r.paid);
       void import("../games/wheel/win").then((m) => m.winDuring(this.winInfo(r.prize), this.host.fit().s, "wheelGame")).catch(() => undefined);
       const gift = streakGift();
@@ -155,6 +162,7 @@ export class HomePlay {
       failed = true;
       gameLeft("wheel"); // a play the server took that did not reach its prize
       endShow();
+      if (made !== undefined) breakOff(made); // its window never came
       if (this.host.grab().release()) this.host.grab().settle();
       this.host.late.turboMade?.show(false);
       if (e instanceof ApiError && (e.code === "no_tries" || e.code === "no_stars")) {
@@ -171,16 +179,27 @@ export class HomePlay {
         if (!(e instanceof ApiError)) console.error(e);
         noticeError(e);
       }
-      // the server may have spun and only the answer was lost: the numbers are read again, and a deck it holds opens
-      if (e instanceof ApiError && e.code !== "busy" && e.code !== "no_tries" && e.code !== "no_stars") void this.afterFail();
+      // the server may have spun and only the answer was lost, or the window never came: the numbers are read again, and what
+      // waits opens
+      if (!(e instanceof ApiError && (e.code === "busy" || e.code === "no_tries" || e.code === "no_stars"))) {
+        const look = this.afterFail();
+        if (made !== undefined) missed = look;
+      }
     } finally {
       gsap.to([this.host.hud, this.host.gameBack], { alpha: 1, ...playLook.hud });
       this.host.gameBack.eventMode = "static";
-      this.now.busy = false;
       this.spinCtl = null;
       this.host.root.eventMode = "passive";
       this.host.root.hitArea = null;
+      // a next spin would write its mark over the one of the play not shown: it waits until that one is asked for
+      if (missed) await missed;
+      this.now.busy = false;
     }
+    await this.after(failed);
+  }
+
+  /** What follows a play, once the wheel is free again. */
+  private async after(failed: boolean): Promise<void> {
     // the gift for days in a row comes after all of the play, before the next spin. A deck that led on into the room keeps it for the
     // way back (`askGift`): until its window the player can use it, as another game's. After a failed spin it waits too: a deck the
     // server holds may be on its way (the gift's window stood over it)
@@ -198,19 +217,49 @@ export class HomePlay {
     }
   }
 
-  /** Undecided chests known to wait open by themselves in a moment, once nothing else goes on over the home. They are taken only then:
-   *  gone to another screen meanwhile, the player finds them at the next tap on a game or back here. */
+  /** A win of «Сапёр» not seen, or chests of its own not decided. */
+  private sapperCalls(): boolean {
+    const play = owedOfSapper();
+    return heldGame() === "mines" || (!!play && prizeOfPlay(play).kind !== "empty");
+  }
+  /** What is known to wait opens by itself in a moment, once nothing else goes on over the home: undecided chests of the wheel, how a
+   *  spin of a page that is gone ended and, after the page's start only, the way into «Сапёр». It is taken only then: gone to another
+   *  screen meanwhile, the player finds it at the next tap on a game or back here. */
   bringDeck(): void {
-    if (this.now.resuming || !deckLeft()) return;
+    const start = this.atStart;
+    this.atStart = false;
+    const sapper = start && this.sapperCalls();
+    if (this.now.resuming || (!sapper && !owedWheel() && (!deckLeft() || heldGame() === "mines"))) return;
     this.now.resuming = true;
     const look = (): void => {
       const here = this.now.here();
-      if (here && (this.now.busy || overlayOpen(["wheelGame"]))) return void gsap.delayedCall(H.timing.resumeDelay, look);
+      if (here && (this.now.busy || this.now.intro || navBusy() || overlayOpen(["wheelGame"]))) return void gsap.delayedCall(H.timing.resumeDelay, look);
       this.now.resuming = false;
-      const h = here ? takeHeld() : null;
+      if (!here) return;
+      // (in the wheel's game already, he stays there)
+      if (sapper && this.now.mode === "home" && this.sapperCalls()) return void this.host.openSapper();
+      if (owedWheel()) return void this.showOwed().catch((e) => this.windowFailed(e));
+      const h = heldGame() === "mines" ? null : takeHeld();
       if (h) void this.resumeDeck(h.prize);
     };
     gsap.delayedCall(H.timing.resumeDelay, look);
+  }
+  /** It is not told again by itself; its chests are looked for, so that a new spin is not paid over them. */
+  private windowFailed(e: unknown): void {
+    console.error(e);
+    noticeError(e);
+    void this.afterFail();
+  }
+  /** A spin of a page that is gone (closed in the middle of it): its window on the wheel, then what follows a spin. */
+  private async showOwed(): Promise<void> {
+    await this.host.enterGame();
+    if (this.now.busy || this.now.mode !== "game" || overlayOpen(["wheelGame"])) return;
+    // taken only now: it stays owed until here
+    const o = takeOwed();
+    if (!o) return;
+    const at = o.play.sector ?? 0, sectors = getSectors();
+    const index = sectors[at] && samePrize(sectors[at].prize, o.prize) ? at : Math.max(0, sectors.findIndex((s) => samePrize(s.prize, o.prize)));
+    await this.windowOn({ index, prize: o.prize, play: o.play, paid: false, wallet: getWallet() });
   }
   /** The undecided deck: into the game, the chest straight away, then back to the wheel. */
   async resumeDeck(p: Prize): Promise<void> {
@@ -230,6 +279,8 @@ export class HomePlay {
     await this.openDeck(p).catch((e) => this.deckFailed(e));
     gsap.to(this.wheel.root, { alpha: 1, duration: H.timing.fade, overwrite: true });
     gsap.to(this.host.gameUI, { alpha: 1, duration: H.timing.fadeShort });
+    // the day's gift that waited with the deck, as after a spin's (led on into the room, it waits for the way back)
+    if (this.now.here() && !navBusy()) await this.host.days.showGift();
   }
 
   lastDeck: Prize | null = null;
@@ -255,7 +306,7 @@ export class HomePlay {
   private async afterFail(): Promise<boolean> {
     const deck = await resync();
     if (streakGift()) this.host.days.askGift();
-    if (deck) this.bringDeck();
+    if (deck || owedWheel()) this.bringDeck();
     return deck;
   }
   /** The chest could not open (its pictures, the deck): the deck still waits on the server and comes back once by
@@ -264,6 +315,7 @@ export class HomePlay {
   private deckFailed(e: unknown): void {
     console.error(e);
     noticeError(e);
+    leaveDeck(); // they wait, a discount's too (the server holds no video by which it would be found again)
     if (this.deckRetried) return;
     this.deckRetried = true;
     void this.afterFail();
@@ -286,7 +338,7 @@ export class HomePlay {
     const w = getWallet();
     return { prize: p, total: p.kind === "ticket" ? w.tries + more : w.stars, againPrice: spinForStars() ? w.price : undefined };
   }
-  async showWin(index: number, r?: Awaited<ReturnType<typeof askSpin>>): Promise<void> {
+  async showWin(index: number, r?: SpinResult): Promise<void> {
     const p = r?.prize ?? getSectors()[index].prize;
     // the hero starts exactly as the cell draws the prize (its origin, size and turn): the hand-over does not jump
     const s = this.host.fit(), at = this.wheel.prizeAt(index), wr = this.wheel.root;
@@ -319,10 +371,8 @@ export class HomePlay {
     // covers it
     let dropped = false;
     const drop = () => void (dropped || ((dropped = true), win.dispose()));
-    // a «Скидка» sector's chests (sale.ts) open the same way; closed unopened, they go back at once
-    const sale = p.kind === "discount" ? saleOf(r?.play ?? null, p) : null;
-    if (p.kind === "video" || (act === "open" && sale)) await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
-    else if (sale) void chooseSale("skip", null).catch(() => undefined);
+    // a «Скидка» sector's chests (sale.ts) open the same way: their own cross asks before the discount burns
+    if (p.kind === "video" || (p.kind === "discount" && saleOf(r?.play ?? null, p))) await this.openDeck(p, drop).catch((e) => this.deckFailed(e));
     drop();
     if (act === "buy" && r?.play) {
       const url = getOffer()?.url;
@@ -343,22 +393,25 @@ export class HomePlay {
   /** The owner's list of screens: the wheel stands on the prize (or on its first sector, when it has no such prize) and its window opens. */
   async stagedWin(prize: Prize): Promise<void> {
     await this.host.enterGame();
+    const index = Math.max(0, getSectors().findIndex((s) => samePrize(s.prize, prize)));
+    await this.windowOn({ index, prize, play: null, paid: false, wallet: getWallet() });
+  }
+
+  /** The window of a prize the wheel did not just spin to, and what follows it. */
+  private async windowOn(r: SpinResult): Promise<void> {
     if (this.now.busy || this.now.mode !== "game") return;
     this.now.busy = true;
     // the wallet and the arrow are away, as after a spin
     gsap.to([this.host.hud, this.host.gameBack], { alpha: 0, ...playLook.hud });
     this.host.gameBack.eventMode = "none";
     try {
-      const index = Math.max(0, getSectors().findIndex((s) => samePrize(s.prize, prize)));
-      this.wheel.S.theta = index * this.wheel.g.step;
-      await this.showWin(index, { index, prize, play: null, paid: false, wallet: getWallet() });
+      this.wheel.S.theta = r.index * this.wheel.g.step;
+      await this.showWin(r.index, r);
     } finally {
       gsap.to([this.host.hud, this.host.gameBack], { alpha: 1, ...playLook.hud });
       this.host.gameBack.eventMode = "static";
       this.now.busy = false;
     }
-    if (!this.againNext) return;
-    this.againNext = false;
-    void this.spin(0, true);
+    await this.after(false);
   }
 }

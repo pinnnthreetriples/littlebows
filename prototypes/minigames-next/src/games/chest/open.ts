@@ -12,8 +12,9 @@ import { onLayout } from "../../core/viewport";
 import type { Prize } from "../../design/catalog";
 import { homeLook } from "../../design/parts/home";
 import { palette } from "../../design/tokens";
+import { chestLook } from "../../design/parts/chest";
 import { enterBlue } from "../../fx/portal";
-import { chestsOf, last, leaveDeck, saleOf } from "../../services/game";
+import { chestsOf, last, leaveDeck, saleOf, saleSeen } from "../../services/game";
 import { setDeckFrom, type DeckFrom } from "./from";
 import { roomKnown } from "./known";
 import { enterFirstKey } from "../../fx/firstKey";
@@ -46,6 +47,16 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   let entered = false;
   let end: ChestEnd | null = null;
   let stopFit: (() => void) | null = null;
+  // the chests stand: they are made and the shade has covered the screen
+  let made = false, shaded = false, leave!: () => void;
+  const began = performance.now();
+  const left = new Promise<void>((r) => (leave = r));
+  // Back closes the chest (the deck waits on the server and in the stored choices, and opens again later). Until the chests
+  // stand, the second tap of a double one is passed over; a wait that long is a slow network, and the player may go
+  const onBack = (): void => {
+    if (!(made && shaded) && performance.now() - began < chestLook.backWait * 1000) pushOverlay("modal", "deck", onBack);
+    else leave();
+  };
   setTeleScene("chest");
   musicUnder("room");
   const shade = new Sprite(Texture.WHITE);
@@ -71,6 +82,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
   gsap.from(shade, {
     alpha: 0, duration: homeLook.timing.deckShade,
     onComplete: () => {
+      shaded = true;
       covered();
       if (uncovered) return;
       for (const c of root.children.slice(0, root.getChildIndex(shade))) {
@@ -80,13 +92,16 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       }
     },
   });
+  // in the history before anything is waited for: a second quick Back must not reach the scene under it
+  pushOverlay("modal", "deck", onBack);
   try {
     // the chest draws with the win pictures too (after a reload they are not loaded yet)
-    await Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
-    // Back closes the chest (the deck waits on the server and in the stored choices, and opens again later)
-    let leave!: () => void;
-    const left = new Promise<void>((r) => (leave = r));
-    pushOverlay("modal", "deck", () => leave());
+    const pictures = Promise.all([acquire("win", "chest", undefined, true), acquire("chest", "chest", undefined, true)]);
+    if (!(await Promise.race([pictures.then(() => true), left.then(() => false)]))) {
+      // left before the chests came: nobody saw them, so they wait, a discount's too (no «skip» is sent)
+      leaveDeck();
+      return false;
+    }
     // a newbie's scenario video comes as three closed chests (trio.ts; it takes itself down), a «Скидка» sector as three
     // ruby ones at the discount (sale.ts), else the deck's chest
     const size = stageOf(L), trio = chestsOf(last(), p), sale = saleOf(last(), p);
@@ -99,6 +114,8 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
       host.scale.set(k);
       host.position.set((l.width - size.w * k) / 2, l.safe.top + (h - size.h * k) / 2);
     });
+    made = true;
+    if (sale) saleSeen();
     end = sale
       ? { result: await openSale(host, sale, size, left), dispose: () => undefined }
       : trio ? { result: await openTrio(host, trio, size, left), dispose: () => undefined } : await openChest(host, p, size, left);
@@ -123,6 +140,7 @@ export async function openDeck(root: Container, L: Layout, p: Prize, covered: ()
     return entered;
   } finally {
     uncover();
+    gsap.killTweensOf(shade);
     stopFit?.();
     popOverlay("deck");
     end?.dispose();

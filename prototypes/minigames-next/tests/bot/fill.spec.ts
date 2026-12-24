@@ -3,7 +3,7 @@
 // 0 (Pixi 8 draws it all the same: a full-screen vignette waiting at alpha 0 was a whole screen of blending every frame),
 // and the round halos fill only the box of their light (they used to fill three times what shows).
 import { test, expect, type Page } from "@playwright/test";
-import { go, home, installTelegram, mockServer, openGame, settle, stateBody, texts } from "./tg";
+import { go, homeAtRest, installTelegram, mockServer, openGame, settle, stateBody, texts } from "./tg";
 
 interface Item { path: string; screens: number; alpha: number; tex?: string; box?: number | null }
 interface Fill { screens: number; hidden: number; items: Item[] }
@@ -26,7 +26,8 @@ test("no pixel filled for nothing: home by day and by night, the wheel game, the
   await installTelegram(page);
   await mockServer(page, stateBody({ keys: 2 }));
   await openGame(page);
-  await home(page);
+  // with the night slide built and hidden: a big picture of it left drawn is what the look by day is for
+  await homeAtRest(page);
   await check(page, "home");
   // the door is built about 1.6 s after the home stands (H.timing.nightAfter): asked for before that, the slide stays where it is
   await expect.poll(async () => ((await hook(page, "homeSlide")) as { locked: boolean } | undefined)?.locked, { timeout: 20_000 }).toBe(false);

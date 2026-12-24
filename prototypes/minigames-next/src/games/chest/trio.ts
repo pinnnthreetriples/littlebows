@@ -38,7 +38,8 @@ type Action = "one" | "all" | "sell";
 const TITLE: Record<string, string> = { one: "trio.doneOne", late: "trio.doneOne", all: "trio.doneAll", sell: "trio.doneKey" };
 const RESULT: Record<string, string> = { one: "trio.toChat", late: "trio.toChat", all: "trio.toChatAll", sell: "trio.sold" };
 
-/** `leave` resolves when the player goes Back: the screen closes, the chests wait on the server (null). */
+/** `leave` resolves when the player goes Back: before the choice is answered the screen closes and the chests wait on the
+ *  server (null). */
 export function openTrio(host: Container, info: Chests, size: { w: number; h: number }, leave: Promise<void>): Promise<SummaryResult | null> {
   return new Promise((resolve) => {
     const W = size.w, H = size.h, cx = W / 2;
@@ -345,6 +346,8 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
     }
     void leave.then(() => {
       if (closed) return;
+      // the choice is answered: Back ends the screen as its own button does, the chests are not «left undecided»
+      if (decided) return finish(false);
       close();
       resolve(null);
     });

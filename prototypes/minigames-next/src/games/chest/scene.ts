@@ -418,9 +418,8 @@ export async function openChest(host: Container, prize: Prize, size: { w: number
   }
 
   // ---- the player's choices, then the summary ----
-  const left = leave.then(() => null);
-  const dealt = await Promise.race([deck.finished.then(() => true), left]);
-  const result = dealt ? await Promise.race([summary(env, deck, (fn) => void tickers.push(fn)), left]) : null;
+  const dealt = await Promise.race([deck.finished.then(() => true), leave.then(() => false)]);
+  const result = dealt ? await summary(env, deck, (fn) => void tickers.push(fn), leave) : null;
 
   // ---- clean up (the way into the room waits: its summary stays on the screen under the blue) ----
   let gone = false;

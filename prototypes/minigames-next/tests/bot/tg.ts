@@ -2,7 +2,8 @@
 // the server's answers (page.route; the bodies copy what src/shop_bot/services/games/view.py and webapp/api*.py
 // really return: contract.spec.ts holds /api/state and /api/play to the real ones), and small helpers to watch what
 // the page asks and shows. The contract: the side-session note "bot-build-contract.md" (C6).
-import { expect, type Page, type Request, type Route } from "@playwright/test";
+import { expect, type BrowserContext, type Page, type Request, type Route } from "@playwright/test";
+import { less } from "../e2e/fast";
 import type { TextReport } from "../e2e/helpers";
 import type { ServerGifts } from "../../src/services/api";
 
@@ -136,8 +137,85 @@ function countFrames(): void {
 /** Frames drawn between two looks for them to count as «still» (one may be the frame already under way). */
 const FRAMES_APART = 2;
 
+/** The returned call stops the game's own frames for `ms`, as a slow machine does; its timers, the server's answers and `countFrames`
+ *  go on; `on` says whether they still stand. Asked for before the page opens. A race that only a slow CI machine showed is caught by it at a chosen moment. */
+export async function holdable(page: Page): Promise<((ms: number) => Promise<void>) & { on(): Promise<boolean> }> {
+  await spare(page); // its frames come first: what is held here is what is left of them
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    let until = 0;
+    Object.assign(window, { __hold: (ms: number) => void (until = performance.now() + ms), __held: () => performance.now() < until });
+    window.requestAnimationFrame = (cb) => raf(function wait(t) {
+      if (cb.name !== "tick" && performance.now() < until) raf(wait);
+      else cb(t);
+    });
+  });
+  type Held = { __hold(ms: number): void; __held(): boolean };
+  return Object.assign((ms: number) => page.evaluate((d) => (window as unknown as Held).__hold(d), ms), { on: () => page.evaluate(() => (window as unknown as Held).__held()) });
+}
+
+/** Runs in the page before any of its scripts: at most one frame in `gap` ms, for everything that asks for frames. Every fifth lasts
+ *  three times longer: what comes between two frames of a slow phone (an answer, a tap, two steps of an animation at once) comes
+ *  here too. Two real bugs were found that way on CI, whose every frame was that long (2026-12-24). */
+function fewerFrames(gap: number): void {
+  const raf = window.requestAnimationFrame.bind(window), asked = new Map<number, FrameRequestCallback>();
+  let id = 0, waits = false, n = 0, next = 0;
+  const run = (t: number): void => {
+    const now = [...asked];
+    waits = false;
+    next = t + (++n % 5 ? gap : 3 * gap);
+    for (const [i, cb] of now) {
+      if (!asked.delete(i)) continue; // taken back by one before it
+      try {
+        cb(t);
+      } catch (e) {
+        reportError(e);
+      }
+    }
+  };
+  window.requestAnimationFrame = (cb) => {
+    asked.set(++id, cb);
+    if (!waits) {
+      waits = true;
+      const left = next - performance.now();
+      if (left > 8) setTimeout(() => raf(run), left - 8);
+      else raf(run);
+    }
+    return id;
+  };
+  window.cancelAnimationFrame = (i) => void asked.delete(i);
+}
+
+/** Runs in the page before any of its scripts: the loading screen's picture keeps its place, its bulbs and all their animations and is
+ *  only not painted. Its bulbs twinkle 60 times a second, and painting them by software was a third of what a start costs. */
+function unpainted(): void {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("#lb-boot .pic { visibility: hidden }");
+  document.adoptedStyleSheets.push(sheet);
+}
+
+/** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
+ *  need every frame (`allFrames`), the frames over PW_FPS a second and the loading screen's picture. */
+const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
+async function spare(page: Page): Promise<void> {
+  const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
+  if (spared.has(ctx)) return;
+  spared.add(ctx);
+  await less(ctx);
+  if (!fps || counted.has(ctx)) return;
+  await ctx.addInitScript(fewerFrames, 1000 / fps);
+  await ctx.addInitScript(unpainted);
+}
+/** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
+ *  short. Called before anything else. */
+export function allFrames(ctx: BrowserContext): void {
+  if (spared.has(ctx)) throw new Error("allFrames comes before installTelegram and mockServer: the pages of this context are held to fewer frames already");
+  counted.add(ctx);
+}
+
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
+  await spare(page);
   await page.addInitScript(countFrames);
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
   await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, platform: opts.platform ?? "android", fullscreen: opts.fullscreen ?? null, firstName: opts.firstName === undefined ? "Test" : opts.firstName, playersClock: !!opts.playersClock });
@@ -147,6 +225,7 @@ export async function installTelegram(page: Page, opts: TgOptions = {}): Promise
 
 /** A plain browser: no Telegram around the page (the web version, the login link). */
 export async function installBrowser(page: Page): Promise<void> {
+  await spare(page);
   await page.addInitScript(countFrames);
   await page.addInitScript(() => {
     Object.assign(globalThis, { __lbProbe: true, __tgCalls: [], __toasts: [] });
@@ -165,7 +244,8 @@ const SECTORS = WEIGHTS.map((w, i) => sector(i, i + 1, Math.floor(i / 2), w / 95
 const TIER = { id: 1, level: 1, title: "Обычный", prizes: SECTORS.map(({ index, prize_ids: _ids, ...p }) => ({ id: index + 1, ...p })), sectors: SECTORS };
 /** what the hats of «Сапёр» can show: 3 videos, 2 tries, 20 %, the bomb's «Пусто» */
 const HATS = [{ ...sector(0, 3, 1, 0.3) }, { ...sector(1, 0, 0, 0.3), tries: 2 }, { ...sector(2, 0, 1, 0.2), discount: 20 }, sector(3, 0, 0, 0.2)];
-const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [TIER] });
+// a copy for every state: a test puts prizes of its own into it, and the next test of the same worker used to get them
+const game = (id: number, kind: string, title: string) => ({ id, kind, title, free_available: true, free_resets_in: 39954, tiers: [structuredClone(TIER)] });
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
@@ -173,7 +253,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
-  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [{ ...TIER, id: 3, sectors: HATS }] }] : [])];
+  const games = [game(1, "wheel", "Колесо фортуны"), game(2, "dice", "Кости"), ...(over.sapper ? [{ ...game(3, "mines", "Сапёр"), tiers: [structuredClone({ ...TIER, id: 3, sectors: HATS })] }] : [])];
   games[0].free_available = over.free ?? true;
   // «Кости»: its free try today (the default), used up, or turned off by the owner (not in the list)
   if (over.sideGames === "spent") games.slice(1).forEach((g) => (g.free_available = false));
@@ -199,6 +279,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     name: over.name ?? "",
     reports: over.reports ?? false,
     events: over.events ?? false,
+    reels: false, reels_preview: false, reels_waits: false, // «Барабаны» are closed to the players (webapp/api_reels.py)
     gifts: over.gifts ?? { spent: 0, items: [] },
     settled: [] as number[],
   };
@@ -308,7 +389,8 @@ export async function backHome(page: Page, timeout = 30_000): Promise<void> {
 
 /** Waits for the home: html.ready, all its parts on the stage, then the texts stop moving. */
 export async function home(page: Page): Promise<void> {
-  await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
+  // waited for in the page: one that starts over just then is no error, and a question asked from here would fail on the way
+  await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
   // the home's parts come in once the loading screen is off the page
   await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
   // its first texts are there: a home whose parts have not come in yet has none, and «no texts, nothing moves» would
@@ -321,6 +403,20 @@ export async function home(page: Page): Promise<void> {
     const p = (window as unknown as { __probe: { hook(n: string): { aura: number } | undefined } }).__probe;
     return p.hook("homeEntrance")?.aura ?? 1;
   }), { timeout: 30_000, message: "the home's parts have come in" }).toBe(1);
+  await settle(page);
+}
+
+/** The home with all it makes by itself while nobody touches it: the night slide, the win's pictures on the graphics card, the
+ *  windows made ahead (src/screens/atRest.ts). For a test that counts what is made, asked for or left behind; for a tap `home` is
+ *  enough, a player does not wait for all this either. */
+export async function homeAtRest(page: Page): Promise<void> {
+  await home(page);
+  await expect.poll(() => page.evaluate(() => {
+    type Probe = { hook(n: string): { keyTag?: unknown; made?: boolean } | undefined; textures(): { label: string }[] };
+    const p = (window as unknown as { __probe: Probe }).__probe;
+    const made = { night: !!p.hook("homeRects")?.keyTag, windows: !!p.hook("prizes")?.made, win: p.textures().some((t) => t.label.includes("/win-")) };
+    return Object.entries(made).filter(([, is]) => !is).map(([what]) => what).join(", ");
+  }), { timeout: 60_000, message: "the resting home still makes" }).toBe("");
   await settle(page);
 }
 
@@ -339,8 +435,15 @@ export function stillness<T>(page: Page, look: () => Promise<T>, same: (a: T, b:
   };
 }
 
+/** How far a text may move between two looks and still count as standing: some only breathe or bob a little (the home's
+ *  «КРУТИТЬ», its tiles, a pulsing button). */
+const STILL_PX = 2;
+const near = (a: number, b: number) => Math.abs(a - b) <= STILL_PX;
+
+/** Waits until every text of the stage stands, for `max` at the most. Bobbing within STILL_PX is standing: the home never
+ *  holds still to the pixel, and each wait there used to last the whole `max` (2026-12-24: 4 of a start's 8.5 seconds). */
 export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
-  const still = stillness(page, async () => JSON.stringify((await texts(page)).map((t) => [t.text, Math.round(t.x), Math.round(t.y)])), (a, b) => a === b);
+  const still = stillness(page, () => texts(page), (a, b) => a.length === b.length && a.every((t, i) => t.text === b[i].text && near(t.x, b[i].x) && near(t.y, b[i].y)));
   const end = Date.now() + max;
   await still();
   while (Date.now() < end) {
@@ -350,13 +453,11 @@ export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
 }
 
 /** Taps the middle of the first canvas text matching `re` (the canvas has no DOM to click), once it holds still: a text
- *  still sliding in, or pushed down by a row just added, is tapped where it stops, not where it was a moment ago. A text
- *  that only breathes or bobs a little (a pulsing button) moves less than `STILL_PX` and counts as still. */
-const STILL_PX = 2;
+ *  still sliding in, or pushed down by a row just added, is tapped where it stops, not where it was a moment ago. */
 export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise<void> {
   let hit: TextReport | undefined;
   const still = stillness(page, async () => (hit = (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off)),
-    (a, b) => !!a && !!b && [a.x - b.x, a.y - b.y, a.w - b.w, a.h - b.h].every((d) => Math.abs(d) <= STILL_PX));
+    (a, b) => !!a && !!b && near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h));
   await expect.poll(still, { timeout, intervals: [150], message: `a text ${re} on the stage, holding still` }).toBe(true);
   await page.mouse.click(hit!.x + hit!.w / 2, hit!.y + hit!.h / 2);
 }

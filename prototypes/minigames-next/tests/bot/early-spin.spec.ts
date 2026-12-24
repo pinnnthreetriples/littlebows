@@ -5,12 +5,12 @@
 // for later (the prize window's pictures, the secret room's slide) waits behind them: side by side they made the first play 9 s later.
 // The turbo's code is a piece of its own that comes with the pictures (games/wheel/turboPiece.ts): without it the press waits the same way.
 import { test, expect, type Page } from "@playwright/test";
-import { entries, errors, installTelegram, mockServer, openGame, toasts, watch } from "./tg";
+import { entries, errors, holdable, installTelegram, mockServer, openGame, toasts, watch } from "./tg";
 
 interface Show { camSettled: boolean; z: number; meterVisible: boolean; wheel: { x: number; y: number } }
 /** one drawn frame: the camera of the spin (0 before it), whether it stands, the button, the wheel's middle */
 interface Frame { t: number; z: number; settled: boolean; bar: boolean; y: number }
-type Win = { __probe?: { hook(n: string): Show | undefined; stage(): Node }; __rec: Frame[] };
+type Win = { __probe?: { hook(n: string): Show | undefined; stage(): Node }; __rec: Frame[]; __hold?: (ms: number) => void };
 interface Node { label?: string; visible: boolean; children?: Node[]; texture?: { source?: { width: number; destroyed: boolean; resource: unknown } } }
 
 const PICTURES = "**/assets/turbo/**", CODE = "**/assets/turbo-*.js";
@@ -31,19 +31,23 @@ const played = (rec: Frame[], from: number, to: number): number =>
   rec.slice(from + 1, to + 1).reduce((ms, f, i) => ms + (f.t - rec[from + i].t > 250 ? 33 : f.t - rec[from + i].t), 0);
 
 const show = (page: Page) => page.evaluate(() => (window as unknown as Win).__probe?.hook("spinShow"));
-/** Taps the wheel the moment the loading screen is off the page; from then on every frame is written down. */
+/** longer than the whole way of the spin's camera (1.36 s, src/design/parts/spin.ts) */
+const PAUSE = 2000;
+/** Taps the wheel the moment the loading screen is off the page; from then on every frame is written down. A page that can hold its
+ *  frames (`holdable`) stops for PAUSE in the first one of the spin's camera. */
 async function tapAtOnce(page: Page): Promise<void> {
   await page.waitForFunction(() => document.documentElement.classList.contains("ready") && !document.getElementById("lb-boot"), null, { timeout: 60_000 });
-  await page.evaluate(() => {
+  await page.evaluate((pause) => {
     const w = window as unknown as Win;
     w.__rec = [];
     const look = (): void => {
       const s = w.__probe?.hook("spinShow");
+      if (s && !s.camSettled && w.__rec.at(-1)?.settled) w.__hold?.(pause);
       if (s) w.__rec.push({ t: performance.now(), z: s.z, settled: s.camSettled, bar: s.meterVisible, y: s.wheel.y });
       requestAnimationFrame(look);
     };
     look();
-  });
+  }, PAUSE);
   await page.mouse.click(195, 376);
 }
 /** The camera has come into the game: the wheel's middle no longer moves and is off its home place. */
@@ -65,7 +69,8 @@ const press = async (page: Page): Promise<void> => {
 test("a tap right after the opening, the turbo's pictures on a slow net: the camera comes in, the spin waits for them and shows the whole button", async ({ page }) => {
   const errs = errors(page), w = watch(page);
   // the player's clock: on the wall clock a pause of the drawing longer than the whole way of the camera (no GPU on CI) hid it from the
-  // written frames, while a player still sees all of it after the pause (red on main 2026-12-23)
+  // written frames, while a player still sees all of it after the pause (red on main 2026-12-23): it is made here on purpose
+  await holdable(page);
   await installTelegram(page, { playersClock: true });
   await mockServer(page);
   const turbo = await holdTurbo(page);
@@ -107,6 +112,8 @@ test("a tap right after the opening, the turbo's pictures on a slow net: the cam
   const go = rec.findIndex((f) => !f.settled), stand = rec.findIndex((f, i) => i > go && f.settled), bar = rec.findIndex((f) => f.bar);
   expect(go, "the camera of the spin moved").toBeGreaterThan(0);
   expect(stand, "the camera has come to its rest by the time the button is there").toBeGreaterThan(go);
+  expect(Math.max(...rec.map((f, i) => (i ? f.t - rec[i - 1].t : 0))), "the picture did stop on the way").toBeGreaterThan(PAUSE - 100);
+  expect(stand - go, "frames of the camera's way: the game's clock waited for the pause (core/loop.ts, lagSmoothing)").toBeGreaterThan(3);
   expect(bar, "the button comes once the camera stands").toBeGreaterThanOrEqual(stand);
   expect(played(rec, stand, bar), "ms from the camera's rest to the button").toBeLessThan(700);
   expect(errs).toEqual([]);

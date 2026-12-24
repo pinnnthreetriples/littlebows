@@ -12,25 +12,31 @@ import { dev, DEMO } from "../../services/api";
 import { atlasPiece } from "../../ui/pixi/atlas";
 import { plate } from "../../ui/pixi/frames";
 import { pic } from "../../ui/pixi/kit";
+import { briefFrames, cellsOf } from "./peekSheet";
 
 const S = peekLook.sheet, F = peekLook.film;
 
 /** The demo shows its stand-in pieces (`&peek`); never outside the demo. */
 export const demoPeek = (): boolean => import.meta.env.MODE !== "bot" && DEMO && dev("peek") !== null;
 
-/** A video's piece: its frames cut from the sheet (one texture), or null (no piece: nothing is shown). */
-export interface Piece { frames: Texture[] }
+/** A video's piece: its frames cut from the sheet (one texture), cut-boundary jump flags, and duration in seconds. */
+export interface Piece { frames: Texture[]; jumps: Uint8Array; duration: number }
 const pieces = new Map<string, Promise<Piece | null>>();
 
 /** the cell is square, the picture between the strips narrower: each frame is its middle part */
 const CROP = 1 - (2 * F.stripK) / (1 - 2 * F.rimK);
-function cut(sheet: Texture): Piece {
-  const frames: Texture[] = [], cw = S.cell * CROP;
-  for (let i = 0; i < S.frames; i++) {
-    const x = (i % S.cols) * S.cell + (S.cell - cw) / 2, y = Math.floor(i / S.cols) * S.cell;
-    frames.push(new Texture({ source: sheet.source, frame: new Rectangle(x, y, cw, S.cell) }));
-  }
-  return { frames };
+function cut(sheet: Texture, url: string): Piece {
+  const { cell, cols, jumps } = cellsOf(sheet.width, sheet.height, url), cw = cell * CROP;
+  const frames = Array.from(jumps, (_, i) => {
+    const x = (i % cols) * cell + (cell - cw) / 2, y = Math.floor(i / cols) * cell;
+    return new Texture({ source: sheet.source, frame: new Rectangle(x, y, cw, cell) });
+  });
+  return { frames, jumps, duration: frames.length / S.fps };
+}
+/** The piece in at most `seconds`: the beginnings of all its moments (the same texture). */
+export function brief(p: Piece, seconds: number): Piece {
+  const at = briefFrames(p.jumps, Math.round(seconds * S.fps));
+  return at.length === p.frames.length ? p : { frames: at.map((i) => p.frames[i]), jumps: Uint8Array.from(at, (i) => p.jumps[i]), duration: at.length / S.fps };
 }
 
 /** The piece of a sheet at `url` (loaded once; a failed load is no piece). The sheets load side by side: at most the three
@@ -40,7 +46,7 @@ export function loadPiece(url: string | null | undefined): Promise<Piece | null>
   if (!url) return Promise.resolve(null);
   let p = pieces.get(url);
   if (!p) {
-    p = Assets.load<Texture>(url).then(cut, () => null);
+    p = Assets.load<Texture>(url).then((tex) => cut(tex, url), () => null);
     pieces.set(url, p);
   }
   return p;
@@ -183,6 +189,11 @@ export class PeekFilm extends Container {
     this.shown = p;
   }
 
+  /** the piece's loop duration in seconds */
+  get duration(): number {
+    return this.shown?.duration ?? S.frames / S.fps;
+  }
+
   /** play again from the first frame (at the next update) */
   start(): void {
     this.t0 = -1;
@@ -208,7 +219,8 @@ export class PeekFilm extends Container {
     if (this.t0 < 0) this.t0 = t;
     const run = (t - this.t0) * S.fps, n = Math.floor(run);
     if (n !== this.last) {
-      if (n % (S.frames / S.moments) === 0) this.jumpAt = t;
+      const p = this.shown;
+      if (p && p.jumps[n % p.frames.length]) this.jumpAt = t;
       this.last = n;
       this.frame(n);
       this.flick.alpha = F.flicker.lo + Math.random() * (F.flicker.hi - F.flicker.lo);

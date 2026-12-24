@@ -15,7 +15,8 @@ concurrency:
 jobs:
   # Which parts the change touches (scripts/ci_parts.py): only those are checked, anything unknown means all.
   # A pull request is compared with main. A commit on main is compared with the last main commit whose CI was
-  # green, not with its parent: a part left red there is checked again and cannot be deployed unchecked.
+  # green, not with its parent: a part left red there is checked again and cannot be deployed unchecked. What a pull
+  # request has already passed on exactly the same files is not checked there a second time: `proven`, scripts/ci_proven.py.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -45,10 +46,27 @@ jobs:
           fi
           echo "compared with: ${base:-nothing, everything is checked}"
           if [ -n "$base" ]; then
-            git diff --name-only --no-renames -z "$base" HEAD | python3 scripts/ci_parts.py | tee -a "$GITHUB_OUTPUT"
+            parts=$(git diff --name-only --no-renames -z "$base" HEAD | python3 scripts/ci_parts.py)
           else
-            python3 scripts/ci_parts.py --all < /dev/null | tee -a "$GITHUB_OUTPUT"
+            parts=$(python3 scripts/ci_parts.py --all < /dev/null)
           fi
+          tree=$(git rev-parse 'HEAD^{tree}')
+          if [ "$EVENT" = "push" ]; then
+            parts=$(python3 scripts/ci_proven.py "$tree" <<< "$parts")
+          fi
+          tee -a "$GITHUB_OUTPUT" <<< "$parts"
+          echo "$tree" > "$RUNNER_TEMP/tree.txt"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      # The files every job of this run checks out: the pull request merged with main as main is now. Without this note main
+      # checks everything itself, so its failure stops nobody.
+      - if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ steps.parts.outputs.tree }}
+          path: ${{ runner.temp }}/tree.txt
+          retention-days: 3
+          overwrite: true
 
   # No secret reaches the public repository: every commit a pull request adds (or a push to main brings) is
   # scanned by gitleaks: the release binary itself, its checksum pinned here, no third-party action. The history is
@@ -87,7 +105,7 @@ jobs:
 
   python-lint:
     needs: changes
-    if: needs.changes.outputs.bot != 'false'
+    if: needs.changes.outputs.bot != 'false' && needs.changes.outputs.bot != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -106,7 +124,7 @@ jobs:
   # folder is never left out (at worst it runs twice).
   python:
     needs: changes
-    if: needs.changes.outputs.bot != 'false'
+    if: needs.changes.outputs.bot != 'false' && needs.changes.outputs.bot != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -187,7 +205,7 @@ jobs:
   # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
   game:
     needs: changes
-    if: needs.changes.outputs.game != 'false'
+    if: needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -219,16 +237,16 @@ jobs:
 
   # The bot's own build (no demo) behind the bot's routes, with a fake Telegram and the server mocked
   # per test: start, failures, retries, payments' fallbacks, lost pieces (tests/bot). Every test runs,
-  # split over nine machines (one browser on each, see PW_WORKERS): about 29 minutes of tests in all.
+  # split over six machines, three browsers on each (see PW_WORKERS).
   game-bot:
     needs: changes
-    if: needs.changes.outputs.game != 'false'
+    if: needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: prototypes/minigames-next
@@ -240,7 +258,7 @@ jobs:
           cache: npm
           cache-dependency-path: prototypes/minigames-next/package-lock.json
       - run: npm ci --no-audit --no-fund
-      # The build the bot serves, not built again on nine machines: the job `game` turns red when
+      # The build the bot serves, not built again on every machine: the job `game` turns red when
       # it is not this source's build byte for byte.
       - run: cp -r ../../src/shop_bot/webapp/next dist-bot
       # No --with-deps: the runner has the libraries already, and once apt took 8 minutes to bring fonts the
@@ -251,11 +269,17 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('prototypes/minigames-next/package-lock.json') }}
       - run: npx playwright install chromium
       - name: The bot's build survives the network, the server and Telegram (tests/bot)
-        run: npm run e2e:bot -- --shard=${{ matrix.shard }}/9
+        run: npm run e2e:bot -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           PW_SOFT: "1"
-          # one browser at a time: two software-drawn games on the runner starve each other and miss taps
-          PW_WORKERS: "1"
+          # The runner has no graphics card: with every pixel drawn, one game took the whole machine for 3–5 frames a second. No test
+          # here looks at the picture, so a quarter of the canvas's side is really drawn (tests/e2e/fast.ts), ten frames a second and
+          # every fifth of them a long one, as on a slow phone (tests/bot/tg.ts `fewerFrames`). The layout, the letters, the textures
+          # and what the game asks of the graphics card stay as they are. Nor is the loading screen painted (`unpainted`), and four games
+          # fit on a machine side by side.
+          PW_DRAW: "0.25"
+          PW_FPS: "10"
+          PW_WORKERS: "4"
       # A failed test keeps its trace (playwright.bot.config.ts): open it with `npx playwright show-trace`.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

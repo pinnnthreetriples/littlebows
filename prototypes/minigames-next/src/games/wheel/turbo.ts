@@ -92,7 +92,7 @@ export class TurboFx {
   private wordLoop: gsap.core.Timeline | null = null;
   private S: WheelState | null = null;
   // the salute
-  private at: { x: number; y: number; r: number; w: number; h: number } | null = null;
+  private at: { x: number; y: number; r: number; w: number; h: number; top: number } | null = null;
   private on = false;
   private turboT = 0;
   private almostDone = false;
@@ -222,9 +222,9 @@ export class TurboFx {
     this.screen.eventMode = "none";
   }
 
-  /** the salute's frame of reference: the wheel's centre and rim radius and the screen size (screen px) */
-  place(x: number, y: number, r: number, w: number, h: number): void {
-    this.at = { x, y, r, w, h };
+  /** the salute's frame of reference: the wheel's centre and rim radius, the screen size and its safe top (screen px) */
+  place(x: number, y: number, r: number, w: number, h: number, top: number): void {
+    this.at = { x, y, r, w, h, top };
   }
 
   /** «УДАЧИ!» (old bar.js setBtn("УДАЧИ!", "off")): the bar stands dim while the wheel settles; `show` false: only the
@@ -376,14 +376,16 @@ export class TurboFx {
       const w = this.word, WD = SA.word;
       tl.call(() => {
         wordHost.addChild(w);
-        if (at) w.position.copyFrom(wordHost.toLocal(this.screen.toGlobal({ x: at.w / 2, y: at.h * WD.y })));
-        else w.position.set(wx, wy);
         w.visible = true;
         this.wingT = 0;
         const [p0, p1, p2, p3] = WD.pop;
         // never wider than the screen less its margins, even at the top of its bounce
-        const fk = at ? Math.min(1, (at.w - WD.margin * 2) / (wordHost.worldTransform.a || 1) / ((WD.wing.x + WD.wing.w) * 2 * p1.k)) : 1;
+        const hostK = wordHost.worldTransform.a || 1;
+        const fk = at ? Math.min(1, (at.w - WD.margin * 2) / hostK / ((WD.wing.x + WD.wing.w) * 2 * p1.k)) : 1;
         this.wordK = fk;
+        // nor under Telegram's buttons in full screen
+        if (at) w.position.copyFrom(wordHost.toLocal(this.screen.toGlobal({ x: at.w / 2, y: Math.max(at.h * WD.y, at.top + WD.up * fk * hostK) })));
+        else w.position.set(wx, wy);
         const wt = gsap.timeline();
         wt.set(w, { alpha: p0.alpha, rotation: p0.rot * D2R }).set(w.scale, { x: p0.k * fk, y: p0.k * fk })
           .to(w, { alpha: p1.alpha, rotation: p1.rot * D2R, duration: p1.duration, ease: p1.ease }, 0)
