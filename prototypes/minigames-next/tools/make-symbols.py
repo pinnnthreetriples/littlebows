@@ -707,7 +707,7 @@ def smeared(im, sid, w, h):
 
     (body, k), (tail, k2) = run(SMEAR["near"], 1.9), run(SMEAR["far"], 2.4)
     tail += 0.42 * (ramp(np.zeros((1, 1)), [(0, OWN[sid])])[0] - tail)
-    k2 = k2 * 0.86 * smooth(np.minimum(y, H - 1 - y), 4, 110) * (1 - k)
+    k2 = k2 * 0.96 * smooth(np.minimum(y, H - 1 - y), 2, 76) * (1 - k)
     full = k + k2
     c = (body * k[..., None] + tail * k2[..., None]) / np.maximum(full, 1e-3)[..., None]
     soft = np.stack([blur(c[..., i], (0, 4)) for i in range(3)], -1)

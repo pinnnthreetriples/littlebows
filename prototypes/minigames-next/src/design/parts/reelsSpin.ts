@@ -20,7 +20,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
     brakeS: 0.17, /** each reel harder than the one before */ strike: [0.3, 0.33, 0.37, 0.44], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, thin: 0.06, /** its picture is so long at most, cells: it runs into its neighbours and leaves no dark between them */ most: 1.34, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, thin: 0.06, /** its picture is so long at most, cells: it runs into its neighbours and leaves no dark between them */ most: 1.46, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
     /** the sheen of its colour on the smear: how wide (units), narrower at first (`from`), how long (cells) and how far down its middle is, where that is in its picture, how strong */
     comet: { w: 285, from: 0.8, long: 1.1, /** of what the smear is drawn out it takes so much */ stretch: 1, down: 0, head: 0.5, a: 0.34 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
