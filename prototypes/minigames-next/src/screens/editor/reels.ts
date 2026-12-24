@@ -128,7 +128,11 @@ export function buildReels(width: number, host: Host): Tab {
         }
       },
       // the owner may have closed the sheet and changed more while the save ran
-      done: () => void (answer ? take(answer, next) : load()),
+      done: () => {
+        if (!answer) return void load();
+        told = null;
+        void take(answer, next);
+      },
     });
     list();
   }
@@ -164,8 +168,9 @@ export function buildReels(width: number, host: Host): Tab {
   // ------------------------------------------------------------------ the page
   /** the refusal and the button; an admin who only reads gets no «СОХРАНИТЬ» */
   function foot(col: Column): void {
-    const w = page.w, why = err ?? told ?? verdict?.refusal;
-    if (why) col.put(errorBlock(w, why));
+    const w = page.w;
+    // what became of the changes, and under it why the button is grey
+    for (const why of err ? [err] : [told, verdict?.refusal]) if (why) col.put(errorBlock(w, why));
     if (err) col.put(centred(w, textButton(tk("editor.moneyRetry"), "cap", page.tap(() => void load()), { h: E.act.addH, minW: E.act.addMinW, rowH: E.act.addH }), E.act.addH));
     if (!setsPrices(now!)) return;
     const off = !dirty() || !verdict || !!verdict.refusal;

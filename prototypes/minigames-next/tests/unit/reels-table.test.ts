@@ -70,6 +70,11 @@ describe("the draft", () => {
     expect(next.settings.reels_big_stars).toBe(0);
     expect(rebase(draftOf(NOW), draftOf(NOW), NOW, NOW)).toEqual(draftOf(NOW));
   });
+  it("stands a prize that was added while a save ran: the save's draft knows nothing of it", () => {
+    const more = changed((s) => void s.prizes.push(row(5, "tries", 1, 7, 8))), d = draftOf(more);
+    d.chances[5].free = 9;
+    expect(rebase(d, draftOf(NOW), more, more).chances[5]).toEqual({ free: 9, bought: 8 });
+  });
   it("knows when the prizes are others: one more, one less, another under the same id; the chances do not matter", () => {
     const others = [(s: ReelsState) => void s.prizes.pop(), (s: ReelsState) => void s.prizes.push(row(5, "tries", 1, 0, 0)), (s: ReelsState) => void (s.prizes[1].amount = 6), (s: ReelsState) => void (s.prizes[1].kind = "tries"), (s: ReelsState) => void (s.prizes[1].id = 9)];
     expect(others.map((change) => samePrizes(NOW, changed(change)))).toEqual(others.map(() => false));

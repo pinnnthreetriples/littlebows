@@ -73,6 +73,21 @@ test("a prize removed in the bot under the open sheet: the changes of the others
   await expect(sheet).toHaveCount(0);
   await bring(page, OTHER);
   expect(await words(page)).not.toContain("Купон 20 %");
+  await (await openSheet(page)).yes.click();
+  await expect.poll(() => toasts(page)).toContain("Сохранено");
+  await expect.poll(() => words(page), { message: "it is said until the changes are saved" }).not.toContain("Призы тем временем изменили");
+});
+
+test("a prize added in the bot makes the changes too much: the page says both, what became of them and why they are not saved", async ({ page }) => {
+  const { reels } = await adminServer(page);
+  await openReels(page);
+  await chance(page, /^5 звёзд$/, "free", "60");
+  await take(page);
+  await leave(page);
+  reels.prizes.push({ ...reels.prizes[1], id: 6, amount: 7, free: 30_000, bought: 0 });
+  await tapText(page, /^БАРАБАНЫ$/);
+  await bring(page, OTHER);
+  await bring(page, /^Нельзя: шансы призов вместе больше 100%\.$/);
 });
 
 test("the changed prize became another in the bot under the open sheet: the chance is not given to it, the sheet closes", async ({ page }) => {

@@ -71,8 +71,10 @@ export const samePrizes = (a: ReelsState, b: ReelsState): boolean => a.prizes.le
  *  bot meanwhile). `old`: the table they were made in; a chance of a prize that is gone or is another by now is dropped. */
 export function rebase(d: ReelsDraft, was: ReelsDraft, old: ReelsState, now: ReelsState): ReelsDraft {
   const next = draftOf(now);
-  for (const { id } of wins(old).filter((p) => stands(now, p)))
-    for (const side of SIDES) if (d.chances[id][side] !== was.chances[id][side]) next.chances[id][side] = d.chances[id][side];
+  for (const p of wins(old).filter((x) => stands(now, x))) {
+    const { id } = p, from = was.chances[id] ?? p; // not in `was`: it was added since
+    for (const side of SIDES) if (d.chances[id][side] !== from[side]) next.chances[id][side] = d.chances[id][side];
+  }
   for (const key of [...NUMBERS, ...SWITCHES]) if (d.settings[key] !== was.settings[key]) Object.assign(next.settings, { [key]: d.settings[key] });
   return next;
 }
