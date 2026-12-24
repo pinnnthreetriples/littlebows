@@ -442,7 +442,7 @@ export class WinShow {
     this.h.quake(Q.quake);
   }
   /** coins shoot up out of the two lower corners; `y`: the console's edge */
-  private fountain(y: number): void {
+  fountain(y: number): void {
     const C = V.coin, Q = V.fountain;
     for (let i = 0, m = scaled(2 * Q.n); i < m; i++) { // not-look: both corners
       const d = i % 2 ? 1 : -1;

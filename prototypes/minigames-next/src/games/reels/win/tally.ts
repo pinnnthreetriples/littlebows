@@ -144,7 +144,7 @@ export class Tally {
   crown(y: number): void {
     const up = this.asked - y;
     // over a smaller sum it stands nearer to it, in a row of its own it stays there
-    this.wordY = up === X.y ? this.y - up * this.snug : y;
+    this.wordY = Math.abs(up - X.y) < 1 ? this.y - up * this.snug : y;
     this.crowned = X.fall.s - X.strike;
   }
   /** The reels begin at the height `top`, a place on them is `cell` high now: what stands on them goes with them. */
@@ -332,7 +332,7 @@ export class Tally {
     if (hoop.visible) {
       // the word, as it strikes, has a ring of its own
       hoop.position.set(x, word < 0 ? y : this.wordY);
-      hoop.scale.set(lerp(H.from, H.to, outCubic(u)) * (this.small ? M.hoop : 1));
+      hoop.scale.set(lerp(word < 0 ? H.from : H.word, H.to, outCubic(u)) * (this.small ? M.hoop : 1));
       hoop.alpha = H.a * (1 - u) ** 2;
     }
     tail.visible = up > 0;
