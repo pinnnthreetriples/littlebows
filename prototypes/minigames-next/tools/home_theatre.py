@@ -17,7 +17,7 @@ TAU = 2 * np.pi
 
 # ---- the materials, from their dark to their light ----
 OLD = [(0, "#1a0905"), (0.16, "#4a240c"), (0.36, "#8a4f16"), (0.56, "#c8862a"), (0.74, "#ecb84e"), (0.88, "#ffe39a"), (1, "#fffbe6")]  # aged gold
-BRASS = [(0, "#1c0b04"), (0.13, "#52290a"), (0.3, "#9c5c12"), (0.47, "#d88e22"), (0.64, "#f6b846"), (0.82, "#ffdc86"), (1, "#fff8de")]  # the columns: one family with the arch and the console
+BRASS = [(0, "#3a1200"), (0.12, "#7a3400"), (0.27, "#b85c00"), (0.43, "#e88a01"), (0.58, "#f8a802"), (0.72, "#fcc81a"), (0.87, "#fce95a"), (1, "#fdfbe3")]  # the columns and the bars: the lacquer of the whole app (relief.py `GOLD`)
 ARCHED = [(0, "#170906"), (0.14, "#46220c"), (0.32, "#8c5418"), (0.5, "#c88a2a"), (0.68, "#e8b448"), (0.84, "#ffdc88"), (1, "#fff8e0")]  # the arch's scrolls, out of their honey
 SILK = [(0, "#1a0905"), (0.22, "#5e2a0a"), (0.46, "#b46e1a"), (0.68, "#e8a834"), (0.86, "#ffd878"), (1, "#fff2c4")]  # the arch's fringe
 THREAD = [(0, "#1b1030"), (0.25, "#54303a"), (0.5, "#a4702c"), (0.75, "#dcaa50"), (1, "#ffe6a4")]  # gold thread in the cloth
@@ -25,6 +25,7 @@ POOL = np.array([106, 76, 255.0])  # the light that lies on it behind a symbol
 VELVET = [(0, "#03031c"), (0.16, "#080c36"), (0.34, "#111a5a"), (0.52, "#1e2b8c"), (0.7, "#3c46be"), (0.86, "#7f82ec"), (1, "#d2d0ff")]
 SATIN = [(0, "#0c0a3c"), (0.3, "#251e7c"), (0.55, "#4a3fbc"), (0.78, "#8576ee"), (0.92, "#c6baff"), (1, "#f4f0ff")]  # what is embroidered on it, tone on tone
 CORE = [(0, "#07021e"), (0.3, "#1c0d50"), (0.55, "#38209a"), (0.78, "#6a48e0"), (0.92, "#b7a0ff"), (1, "#f0eaff")]  # violet enamel
+AMETHYST = [(0, "#0c0230"), (0.25, "#2a0f78"), (0.5, "#4a20b0"), (0.72, "#7a4ee0"), (0.88, "#bfa2ff"), (1, "#f6f0ff")]  # the stones of the crossings: red belongs to the prizes
 RUBY = [(0, "#2c000c"), (0.25, "#740620"), (0.5, "#b80e30"), (0.72, "#e62c4c"), (0.88, "#ff8a9a"), (1, "#fff2f4")]
 AMBER = [(0, "#1c0a04"), (0.3, "#50240c"), (0.5, "#8c4812"), (0.72, "#cc8024"), (0.9, "#ffcc6c"), (1, "#fff4d8")]  # a lamp that is out
 SHADE = np.array([3, 5, 26.0])  # the dark a thing throws
@@ -175,22 +176,22 @@ def cloth():
     hh = blur(h * S, 0.6 * S)
     gy, gx = np.gradient(hh)
     rim = on(np.hypot(gx, gy) * 0.9) ** 1.4
-    v = 0.37 + 0.55 * (lit(hh, 0.55, 0.12, 6, HIGH) - lit(np.zeros((2, 2)), 0.55, 0.12, 6, HIGH)[0, 0]) + 0.07 * rim + nap
+    v = 0.34 + 0.34 * (lit(hh, 0.55, 0.12, 6, HIGH) - lit(np.zeros((2, 2)), 0.55, 0.12, 6, HIGH)[0, 0]) + 0.035 * rim + nap
     c = ramp(on(v), VELVET)
 
     # embroidered: violet silk round every small thing, a gold pin where the seams cross
     rake = on(0.5 + 1.5 * (lit(hh, 0.8, 0.5, 10) - 0.5))
     line = on(1.35 - np.abs(k - 0.2)) * calm
     fill = smooth(k, 0, 1.2) * calm
-    put(c, on(fill * 0.3 + line * 0.5), ramp(on(0.3 + 0.45 * rake), SATIN))
+    put(c, on(fill * 0.12 + line * 0.16), ramp(on(0.3 + 0.45 * rake), SATIN))
     cross = np.hypot(np.minimum(a - ia, 1 - (a - ia)), np.minimum(b - ib, 1 - (b - ib))) * 39
     pin = dome(cross, 2.1)
-    put(c, on(1.6 - np.abs(cross - 2.2)) * 0.5 * calm, SHADE)
-    put(c, on(pin * 1.4) * calm * smooth(edge, 14, 20), ramp(on(lit(pin * S, 0.9, 0.5, 12) * 0.8), OLD))
+    put(c, on(1.6 - np.abs(cross - 2.2)) * 0.3 * calm, SHADE)
+    put(c, on(pin * 1.4) * calm * smooth(edge, 14, 20) * 0.45, ramp(on(lit(pin * S, 0.9, 0.5, 12) * 0.8), SATIN))
 
     # the light that lies in the cell: most of it a little over the middle, none in the corners
     r_ = np.sqrt((X / 158) ** 2 + ((Y + 8) / 208) ** 2)
-    pool = 0.62 * (1 - smooth(r_, 0.25, 1.08)) + 0.14 * np.exp(-((r_ / 0.6) ** 2))
+    pool = 0.42 * (1 - smooth(r_, 0.25, 1.08)) + 0.12 * np.exp(-((r_ / 0.6) ** 2))
     c = 255 - (255 - c) * (255 - pool[..., None] * POOL) / 255
     dark = 0.62 * smooth(r_, 0.72, 1.22)
     put(c, dark, np.array([8, 10, 46.0]))
@@ -200,19 +201,18 @@ def cloth():
     shadow = blur(on(np.roll(cord, (int(2.2 * S), int(1.4 * S)), (0, 1)) / 2), 1.3 * S) * 0.6
     put(c, on(shadow) * (cord <= 0), SHADE)
     ch = cord * S + 0.3 * S * np.sin((Y * 1.0 + edge * 1.3) * TAU / 7.0) * (cord > 0.4)
-    put(c, on(cord * 1.4), ramp(on(lit(blur(ch, 0.3 * S), 1.0, 0.62, 14) * (0.66 + 0.5 * pool) + 0.02), SATIN))
+    put(c, on(cord * 1.4), ramp(on(lit(blur(ch, 0.3 * S), 1.0, 0.4, 10) * (0.46 + 0.4 * pool) + 0.02), SATIN))
     # a thin seam inside it, light on the side the lamp hangs on
-    put(c, 0.34 * np.exp(-(((edge + 7.0) / 0.8) ** 2)), ramp(np.full_like(X, 0.86), SATIN))
-    put(c, 0.4 * np.exp(-(((edge + 5.4) / 0.9) ** 2)), SHADE)
+    put(c, 0.12 * np.exp(-(((edge + 7.0) / 0.8) ** 2)), ramp(np.full_like(X, 0.86), SATIN))
+    put(c, 0.24 * np.exp(-(((edge + 5.4) / 0.9) ** 2)), SHADE)
 
-    # at its sides the drum's brass hoop with its notches: what turns is seen by it
+    # at its sides the drum's brass hoop a plain wire
     side = CELL_W / 2 - np.abs(X)
     hoop = dome(side - 22.6, 1.5)
-    notch = on(1 - np.abs(np.mod(y, 10.0) - 5) / 1.6) * on(1.5 - np.abs(side - 22.6))
     fall = np.where(side < 19, 1, smooth(40 - side, 0, 21)) * 0.6
     put(c, on(fall) * (hoop <= 0), SHADE)
-    hs = (hoop - notch * 1.3) * S
-    put(c, on((1.5 - np.abs(side - 22.6)) * 1.6), ramp(on(lit(hs, 0.9, 0.5, 14) * 0.72 - 0.02), OLD))
+    hs = hoop * S
+    put(c, on((1.5 - np.abs(side - 22.6)) * 1.6), ramp(on(lit(hs, 0.9, 0.5, 14) * 0.66 - 0.02), BRASS))
     put(c, on((20.0 - side) * 1.0), SHADE)
     # the bar over it throws its shade on it; at its foot the edge catches the light
     put(c, 0.72 * on(1 - y / 46) ** 1.8, SHADE)
@@ -235,7 +235,7 @@ def leaf(x, y, l, w):
 
 
 # ---- the columns between the drums: they stand while the drums turn ----
-COL_W, PERIOD = 40, 38
+COL_W, PERIOD = 40, 114
 
 
 def round_light(x, half):
@@ -244,8 +244,8 @@ def round_light(x, half):
     return np.exp(-(((t + 0.42) / 0.34) ** 2)) * 0.62 + 0.46 * np.sqrt(1 - t * t) - 0.2 * smooth(t, 0.35, 1)
 
 
-def shaft(h_units, S, rows):
-    """a column `h_units` tall: two gold rails, between them violet enamel with a chain of leaves and beads down its middle"""
+def shaft(h_units, S):
+    """a column `h_units` tall: two gold rails, between them a round of violet enamel with a cut lozenge down its middle"""
     y, x = np.mgrid[0 : h_units * S, 0 : COL_W * S].astype(float)
     x, y = (x + 0.5) / S - COL_W / 2, (y + 0.5) / S
     half = 17.0
@@ -257,34 +257,26 @@ def shaft(h_units, S, rows):
     # the core
     core = ramp(on(0.16 + 0.76 * round_light(x, 11.5)), CORE)
     a[..., :3] = core
-    # the chain
-    m = np.mod(y, PERIOD) - PERIOD
-    ch = np.zeros_like(x)
-    for up in (0, PERIOD):
-        yy = m + up
-        ch = np.maximum(ch, leaf(x, yy - 24 + PERIOD - 38, 17.5, 2.9))
-        for side in (-1, 1):
-            t = side * 0.5
-            u, v = x - side * 0.8, yy - 27 + PERIOD - 38
-            ch = np.maximum(ch, leaf(u * np.cos(t) + v * np.sin(t), -u * np.sin(t) + v * np.cos(t), 14.5, 2.4))
-        ch = np.maximum(ch, dome(np.hypot(x, yy - 32.6 + PERIOD - 38), 2.9))
-        ch = np.maximum(ch, dome(np.hypot(x, yy - 37.6 + PERIOD - 38), 1.5))
+    # on it one cut lozenge a link, long and slim, a bead over and under it (the bars have the same): much smooth enamel between two of them
+    m = np.mod(y, PERIOD) - PERIOD / 2
+    k_ = (1 - np.abs(x) / 5.6 - np.abs(m) / 15.0) * 5.25
+    ch = np.maximum(np.minimum(np.maximum(k_, 0) * 1.5, 3.2 + 0.25 * np.maximum(k_, 0)), dome(np.hypot(x, np.abs(m) - 20.5), 2.5))
     hs = blur(ch * S, 0.22 * S)
     sh = on(blur(on(np.roll(ch, (int(0.9 * S), int(0.9 * S)), (0, 1)) / 2), 0.8 * S) * 1.1)
     put(a, sh * (np.abs(x) < 11.2), np.array([6, 2, 22.0]))
     k = on(ch * 1.6)
     put(a, k, ramp(on(lit(hs, 0.9, 0.55, 12) * (0.56 + 0.62 * round_) + 0.05), BRASS))
     # the rails: each a round rod with a groove in it
-    for c, r in ((-14.1, 3.0), (14.1, 3.0)):
+    for c, r in ((-13.6, 3.5), (13.6, 3.5)):
         d = dome(x - c, r)
-        rod = lit(d * S, 0.8, 0.5, 14) * (0.36 + 0.72 * round_)
-        rod = rod + (0.34 if c < 0 else 0.1) * np.exp(-(((x - c + 0.9) / 0.75) ** 2)) - 0.14 * np.exp(-(((x - c - 0.8) / 0.4) ** 2))
+        rod = lit(d * S, 0.8, 0.5, 14) * (0.42 + 0.7 * round_)
+        rod = rod + (0.34 if c < 0 else 0.16) * np.exp(-(((x - c + 1.0) / 0.85) ** 2))
         put(a, on((r - np.abs(x - c)) * S * 0.7), ramp(on(rod * 1.12 + (0.07 if c < 0 else 0.15)), BRASS))
     put(a, 0.55 * np.exp(-(((np.abs(x) - 10.9) / 0.5) ** 2)) * body, np.array([6, 2, 22.0]))
     return a
 
 
-def ruby(x, y, r, facets=8):
+def ruby(x, y, r, facets=8, stops=RUBY, warm=(70, 20, 34)):
     """a cut stone from over its left shoulder: its table, the facets round it, their edges, the spark"""
     q, t = np.hypot(x, y) / r, np.arctan2(y, x)
     per = TAU / facets
@@ -297,11 +289,11 @@ def ruby(x, y, r, facets=8):
     v = v * (1 - table) + table * (0.34 + 0.34 * on(0.5 + (x + y) / r * 0.9))  # the light goes through and gathers low on the right
     edge = np.exp(-(((np.abs(t - mid) - per / 2) * q * r / 0.35) ** 2)) * (1 - table) + 0.8 * np.exp(-(((d - 0.54) * r / 0.35) ** 2))
     v = v + 0.2 * edge
-    c = ramp(on(v * 1.12 + 0.02), RUBY)
+    c = ramp(on(v * 1.12 + 0.02), stops)
     glint = np.exp(-(((x + 0.3 * r) / (0.16 * r)) ** 2 + ((y + 0.34 * r) / (0.11 * r)) ** 2))
     c = c + (255 - c) * on(glint * 1.3)[..., None]
     low = np.exp(-(((x - 0.32 * r) / (0.3 * r)) ** 2 + ((y - 0.42 * r) / (0.18 * r)) ** 2))
-    return np.clip(c + low[..., None] * np.array([70, 20, 34]), 0, 255)
+    return np.clip(c + low[..., None] * np.array(warm), 0, 255)
 
 
 def ring(a, x, y, r, w, S, k=0.8, off=0.02):
@@ -324,11 +316,11 @@ def canvas(w, h, S):
 
 
 def column():
-    """a piece of the shaft (three links of its chain), what holds the ruby at a row's joint, the capital under the arch, the base on the console"""
+    """a link of the shaft, what holds the ruby at a row's joint, the capital under the arch, the base on the console"""
     S = 8
-    save(shaft(3 * PERIOD, S, 3), "rl_col", (COL_W * 2, 3 * PERIOD * 2))
+    save(shaft(PERIOD, S), "rl_col", (COL_W * 2, PERIOD * 2))
 
-    # the joint: a gold collar round the shaft, a square of four petals on it, the stone in its bezel held by four claws
+    # the joint: a gold collar round the shaft, a square of four petals on it, an amethyst in a round bezel
     a, x, y = canvas(60, 60, S)
     q, t = np.hypot(x, y), np.arctan2(y, x)
     petals = 19.5 + 4.6 * np.abs(np.cos(2 * t)) ** 1.6 - q  # to the left, up, right and down
@@ -339,13 +331,8 @@ def column():
     form = 4.2 * smooth(petals, 0, 6) + 1.2 * np.cos(4 * t) * smooth(q, 13, 22) - 1.4 * np.exp(-(((q - 15.4) / 0.8) ** 2))
     lay(a, on(petals * S * 0.6), ramp(on(lit(blur(form * S, S * 0.35), 0.9, 0.55, 12) * 1.04), BRASS))
     ring(a, x, y, 13.2, 2.4, S, 0.92)
-    lay(a, on((11.4 - q) * S * 0.7), np.array([26, 0, 10.0]))
-    lay(a, on((10.6 - q) * S * 0.6), ruby(x, y, 10.6))
-    for i in range(4):
-        c = np.pi / 4 + i * np.pi / 2
-        px, py = x - 11.0 * np.cos(c), y - 11.0 * np.sin(c)
-        r_ = np.hypot(px, py)
-        lay(a, on((2.3 - r_) * S * 0.6), ramp(on(lit(dome(r_, 2.3) * S, 0.9, 0.6, 12) * 0.95), BRASS))
+    lay(a, on((11.4 - q) * S * 0.7), np.array([14, 2, 40.0]))
+    lay(a, on((10.6 - q) * S * 0.6), ruby(x, y, 10.6, stops=AMETHYST, warm=(30, 14, 70)))
     save(a, "rl_col_joint", (120, 120))
 
     # the capital: leaves that open outwards under a slab, a ring of beads below; it stands under the arch, its foot on the shaft
@@ -395,7 +382,7 @@ def column():
 
 
 def bar():
-    """between two rows: a thin gold rod with a bead of violet enamel along it, a small diamond in its middle; the crest and its ruby"""
+    """between two rows: two thin gold rods with a bead of violet enamel between them, a cut lozenge in its middle"""
     S = 6
     a, x, y = canvas(CELL_W, 43, S)
     y = y + 5.6  # its middle stands at 0.37 of the picture (design: fieldLook.row.mid)
@@ -404,11 +391,17 @@ def bar():
     drop(a, on(body * S) * ends, S, 0, 3.6, 2.0, 0.85)
     lay(a, on(body * S * 0.7) * ends, ramp(on(0.2 + 0.5 * np.exp(-(((y + 1.2) / 1.6) ** 2))), CORE))
     for c in (-3.9, 3.9):
-        d = dome(y - c, 1.35)
-        lay(a, on((1.35 - np.abs(y - c)) * S * 0.7) * ends, ramp(on(lit(d * S, 0.8, 0.5, 12) * 0.74 + 0.02), BRASS))
-    step = np.mod(x + 200, 12.0) - 6
-    r_ = np.hypot(step, y)
-    lay(a, on((1.5 - r_) * S * 0.6) * ends * (np.abs(x) < 118), ramp(on(lit(dome(r_, 1.5) * S, 0.9, 0.6, 10) * 0.8), BRASS))
+        d = dome(y - c, 1.6)
+        lay(a, on((1.6 - np.abs(y - c)) * S * 0.7) * ends, ramp(on(lit(d * S, 0.8, 0.5, 12) * 0.84 + 0.06), BRASS))
+    # in its middle a cut lozenge of gold, a small one on each side: all there is on it
+    for m, w_, h_ in ((0, 17, 9.6), (-25, 5.2, 4.4), (25, 5.2, 4.4)):
+        u, v_ = np.abs(x - m) / w_, np.abs(y) / h_
+        k = (1 - u - v_) * w_ * h_ / np.hypot(w_, h_)
+        drop(a, on(k * S), S, 0.4, 2.4, 1.6, 0.8)
+        # four facets round a small table
+        up_ = np.where(y < 0, 0.2, -0.16) + np.where(x < m, 0.08, -0.08)
+        table = smooth(k, h_ * 0.42, h_ * 0.5)
+        lay(a, on((k + 0.3) * S * 0.6), ramp(on(0.52 + up_ * (1 - table) + 0.2 * table + 0.22 * np.exp(-(((k - h_ * 0.46) / 0.6) ** 2)) - 0.26 * np.exp(-((k / 0.8) ** 2))), BRASS))
     save(a, "rl_row_i", (584, 86))
 
 
@@ -708,11 +701,11 @@ def axle():
     a, x, y = canvas(120, 40, S)
     d = 5.0 - np.abs(y)
     drop(a, on(d * S), S, 0, 3, 1.6, 0.8)
-    lay(a, on(d * S * 0.7), ramp(on(lit(dome(y, 5.0) * S, 0.7, 0.5, 12) * 0.86), OLD))
+    lay(a, on(d * S * 0.7), ramp(on(lit(dome(y, 5.0) * S, 0.7, 0.5, 12) * 0.86), BRASS))
     for c, hh, hw in ((-46, 15, 6), (-36, 10.5, 4), (44, 8.5, 6), (52, 11.5, 3)):
         k = np.minimum(hh - np.abs(y), hw - np.abs(x - c))
         drop(a, on(k * S), S, 1, 2, 1.4, 0.7)
-        lay(a, on(k * S * 0.7), ramp(on(lit((dome(y / hh * 10, 10) + 1.4 * smooth(k, 0, 2)) * S, 0.6, 0.5, 12) * 0.92), OLD))
+        lay(a, on(k * S * 0.7), ramp(on(lit((dome(y / hh * 10, 10) + 1.4 * smooth(k, 0, 2)) * S, 0.6, 0.5, 12) * 0.92), BRASS))
     save(a, "rl_axle", (240, 80))
 
 

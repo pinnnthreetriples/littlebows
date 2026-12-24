@@ -109,15 +109,15 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** the words that are thrown on the stage (big/title.ts), where from the field's middle; the rule under the first ones, in the small gold letters */
   title: {
     intro: [
-      { art: "rl_ct_w0", halo: "rl_ct_h0", y: -116, at: 0, k: 1, grow: [1, 1], cuts: [0.2621, 0.5175, 0.7538] },
-      { art: "rl_ct_w1", halo: "rl_ct_h1", y: 100, at: 0.17, k: 1, grow: [1, 1], cuts: [0.1323, 0.2175, 0.3177, 0.4097, 0.4949, 0.5826, 0.6675, 0.7623, 0.8575, 0.9564] },
+      { art: "rl_ct_w0", halo: "rl_ct_h0", y: -116, at: 0, k: 1, grow: [1, 1], cuts: [0.2607, 0.5144, 0.7518] },
+      { art: "rl_ct_w1", halo: "rl_ct_h1", y: 100, at: 0.17, k: 1, grow: [1, 1], cuts: [0.1295, 0.2147, 0.3141, 0.4054, 0.4907, 0.5788, 0.6641, 0.7587, 0.8538, 0.9529] },
     ] as readonly LetterWord[],
     none: [
       { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -104, at: 0, k: 0.6, from: 1.04, lean: 0.05, high: 90 },
       { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 86, at: 0.2, k: 0.7, from: 1.15, lean: -0.05, high: 70 },
     ] as Words,
-    chance: [{ art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 0.94, grow: [1, 1], low: true, cuts: [0.1219, 0.2229, 0.3107, 0.4339, 0.5218, 0.653, 0.7402, 0.8217, 0.9134] }] as readonly LetterWord[],
-    all: [{ art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 1, grow: [1, 1], low: true, cuts: [0.0778, 0.1598, 0.2572, 0.3624, 0.4396, 0.5232, 0.6042, 0.7034, 0.7926, 0.8702, 0.9628] }] as readonly LetterWord[],
+    chance: [{ art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 0.94, grow: [1, 1], low: true, cuts: [0.12, 0.2206, 0.309, 0.4311, 0.5195, 0.6502, 0.7382, 0.8208, 0.9129] }] as readonly LetterWord[],
+    all: [{ art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 1, grow: [1, 1], low: true, cuts: [0.0778, 0.1589, 0.2563, 0.3617, 0.4389, 0.5215, 0.6025, 0.7013, 0.7896, 0.8671, 0.9598] }] as readonly LetterWord[],
     /** when the first ones are thrown, when they are blown away; the slam of both: its light, how hard it is; a letter's own blow */
     at: 0.14, y: 0.5, flash: 0.8, hoop: 3.6, streaks: 34, shake: 20, /** its light is behind the letters */ behind: 1.7, letter: { flash: 0.34, streaks: 3, shake: 4 }, /** the dial's quarters fly in behind them */ leaveAt: 1.18, ringAt: 1.2,
     /** the emerald's light flies up to the dial */ beam: 0.2,

@@ -19,10 +19,10 @@ export type Sym = (typeof SYMBOLS)[number];
 const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize,
-  rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_back: [76, 76], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
+  rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_win: [360, 118], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
-  rl_w_cool: [757, 199], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
+  rl_w_cool: [761, 200], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
@@ -43,7 +43,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855], rl_sl_cross: [76, 76],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
   rl_ct_gear1: [283, 326], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [181, 181], rl_wd_wheel: [200, 200], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [384, 212], rl_wd_shank: [84, 168], rl_wd_screw: [66, 66], rl_wd_lamp: [40, 40], rl_wd_dim: [40, 40], rl_wd_chip: [34, 18], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
-  rl_ct_w0: [799, 238], rl_ct_h0: [1040, 479], rl_ct_w1: [1041, 190], rl_ct_h1: [1282, 431], rl_ct_w2: [1044, 196], rl_ct_h2: [1285, 437], rl_ct_w3: [952, 178], rl_ct_h3: [1193, 419], rl_ct_w4: [1047, 155], rl_ct_h4: [1288, 396], rl_ct_w5: [1058, 173], rl_ct_h5: [1299, 414],
+  rl_ct_w0: [799, 245], rl_ct_h0: [1040, 486], rl_ct_w1: [1040, 197], rl_ct_h1: [1281, 438], rl_ct_w2: [1052, 198], rl_ct_h2: [1293, 439], rl_ct_w3: [959, 180], rl_ct_h3: [1200, 421], rl_ct_w4: [1053, 160], rl_ct_h4: [1294, 401], rl_ct_w5: [1053, 178], rl_ct_h5: [1294, 419],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -123,7 +123,10 @@ export const reelsLook = /* @__PURE__ */ skinned({
       /** a drum comes after its number so quickly, `near`: it is there; at `blurAt` digits a s its digit is drawn out by `blur`; as it stops it swings `far` units, drum after drum */
       settle: { rate: 22, near: 0.012, /** never more digits behind it */ lead: 2, blurAt: 40, blur: 0.55, far: -24, w: 26, damp: 9, s: 0.5, lag: 0.045 },
     },
-    bulbs: [[48.5, 224.5], [125, 191], [208, 167], [295.5, 148], [868, 148.5], [956.5, 168], [1043.5, 191], [1120, 225]], bulb: 1,
+    /** the middles of its lamps, as they are painted (tools/make-lacquer.py; a px of the picture is a unit, its middle half a unit in) */
+    bulbs: [[49, 225.5], [125.5, 191.5], [208.5, 167.5], [296, 149], [868.5, 149], [957, 169], [1044, 192], [1121, 225.5]], bulb: 1,
+    /** the word as it burns (rl_win): its middle; it burns only while there is a win: how soon it comes and goes, a s; how much it trembles, rad a s */
+    sign: { x: 584, y: 147, up: 16, down: 1.8, waver: 0.12, w: 9.4, /** how much of a small win's light is enough for all of it; so long it burns on once the sum stands in the counter, s */ glory: 1.7, gladS: 1.6 },
   },
   /** the digit strips: one digit's box; the signs after 9 on the counter's one */
   digit: { w: 100, h: 130, signs: "−%+×", /** how wide each painted digit is (rl_bw_d*, rl_tag_d*) without the clear edge of its box */ wide: [188, 98, 170, 172, 180, 166, 174, 159, 181, 174] },
