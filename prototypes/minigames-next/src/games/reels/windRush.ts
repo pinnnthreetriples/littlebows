@@ -1,4 +1,4 @@
-// The wind of «Завод», under the clockwork: thin streaks of light that curl into it while it is wound, more and quicker with every tap; in the storm they burst out of
+// The rush of «Тапай, заводи», under the watch: thin streaks of light that curl into it while it is wound, more and quicker with every tap; in the storm they burst out of
 // it over the whole field. A set number of sprites made ahead; one that has come to its end starts again somewhere else.
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
@@ -11,7 +11,7 @@ import { spr } from "./parts";
 const G = windLook.gale, O = G.out, WIDE = reelsLook.stage.w;
 interface Gust { s: Sprite; /** 0..1 of its way, over it: it waits */ u: number; a: number; far: number; pace: number; out: boolean; long: number; wide: number }
 
-export class Gale extends Container {
+export class Rush extends Container {
   private readonly all: Gust[] = [];
   private midX = 0;
   private midY = 0;
@@ -19,7 +19,7 @@ export class Gale extends Container {
   private top = 0;
   private foot = 0;
   constructor() {
-    super({ label: "windGale" });
+    super({ label: "windRush" });
     for (let i = 0, n = scaled(G.n); i < n; i++) {
       const s = spr("rl_fm_streak");
       s.anchor.x = gearsLook.gear.tail.ax;

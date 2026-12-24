@@ -1,7 +1,7 @@
 // The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windGale.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
 // takes it further apart and winds it (its parts: reelsWorks.ts), fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
 // reels in a storm. Units of the stage 1170 wide, times in s, turns in rad. When things happen and how fast the reels run: `wind` in reels.ts.
-import { dyed, skinned } from "../reelsSkin";
+import { skinned } from "../reelsSkin";
 import { home } from "./reelsHome";
 type Pair = readonly [number, number];
 
@@ -67,55 +67,3 @@ export const windLook = /* @__PURE__ */ skinned({
     /** both stand till the dial, on its way into the stone, runs into them: when its lower edge is so near their middle; they are pressed flat and thrown down before it */ struck: { near: 70, outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.26, 0.4, 0.56] as readonly number[], /** a ring runs out of the clockwork from under its poke */ hoop: 3.2 },
 } as const, home.wind);
-
-// uRing: the radius it stands on, how far it reaches, its power;
-// uFlow: how far the flames have climbed, how far they have swirled, how hot they are (0 honey, 1 deep orange), all of it (alpha)
-export const windShader = /* @__PURE__ */ dyed(`
-precision highp float;
-in highp vec2 vAt;
-out vec4 finalColor;
-uniform vec4 uRing;
-uniform vec4 uFlow;
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-// it closes on itself after n cells round the ring
-float noise(vec2 p, float n) {
-  vec2 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  float a = mod(i.x, n), b = mod(i.x + 1.0, n);
-  return mix(mix(hash(vec2(a, i.y)), hash(vec2(b, i.y)), f.x), mix(hash(vec2(a, i.y + 1.0)), hash(vec2(b, i.y + 1.0)), f.x), f.y);
-}
-void main() {
-  float r = length(vAt), d = r - uRing.x, turn = atan(vAt.x, -vAt.y) / 6.2831853;
-  float power = uRing.z, reach = uRing.y * power, h = 0.0, vein = 0.5, ember = 0.0, glow = min(1.0, power * 2.5);
-  float far = clamp(d / max(reach * 2.6, 1.0), 0.0, 1.0);
-  if (d > -30.0 && d < reach * 3.0) {
-    // tongues of three sizes, each climbing quicker than the one it rides on, swept round by the swirl
-    float s = d * 0.0006 - uFlow.y, up = d * 0.007 - uFlow.x;
-    float wide = noise(vec2((turn + s) * 17.0, up), 17.0), fine = noise(vec2((turn + s * 1.25) * 43.0 + wide * 1.5, up * 1.9), 43.0), hair = noise(vec2((turn + s * 1.4) * 97.0 + fine * 2.0, up * 2.6), 97.0);
-    float n = wide * 0.5 + fine * 0.36 + hair * 0.14, len = reach * (0.3 + 3.8 * n * n * n + 0.35 * n);
-    // it thins out along its way: no edge cut out of paper
-    float q = clamp(max(d, 0.0) / max(len, 1.0), 0.0, 1.0);
-    h = (1.0 - q) * (1.0 - 0.35 * q) * (0.6 + 0.62 * fine + 0.2 * hair) * smoothstep(-26.0, 2.0, d);
-    vein = clamp(0.6 * fine + 0.4 * hair, 0.0, 1.0);
-    // embers torn off the tips
-    vec2 at = vec2((turn + s * 1.1) * 71.0, d * 0.03 - uFlow.x * 2.6), cell = floor(at), in1 = fract(at) - 0.5;
-    float luck = hash(vec2(mod(cell.x, 71.0), cell.y));
-    ember = step(0.93, luck) * smoothstep(0.34, 0.0, length(in1 * vec2(1.0, 0.8))) * smoothstep(1.0, 0.5, far) * glow;
-  }
-  h = clamp(h, 0.0, 1.0);
-  float halo = exp(-max(d, 0.0) / (30.0 + reach * 0.7)) * smoothstep(-30.0, 0.0, d) * (0.12 + 0.34 * power) * glow;
-  // honey: a creamy core at the metal, a body of honey with darker veins in it, an amber edge
-  float core = clamp(smoothstep(0.55, 1.05, h) + 0.6 * exp(-d * d / 90.0) * glow, 0.0, 1.0);
-  vec3 edge = mix(vec3(0.85, 0.36, 0.05), vec3(0.84, 0.3, 0.04), uFlow.z), body = mix(vec3(1.0, 0.68, 0.24), vec3(1.0, 0.63, 0.2), uFlow.z);
-  vec3 c = mix(edge, body, smoothstep(0.12, 0.62, h + 0.3 * (vein - 0.5)));
-  c = mix(c, vec3(1.0, 0.9, 0.68), core);
-  c = mix(c, vec3(1.0, 0.8, 0.42), ember);
-  float a = clamp(max(smoothstep(0.0, 0.7, h), ember) + halo * (1.0 - h), 0.0, 1.0);
-  float fade = uFlow.w * smoothstep(OUTER, OUTER * 0.86, r);
-  // the body hides what is behind it (on light paper a light that is only added is not seen); the root lets it through and shines
-  finalColor = vec4(c * a, a * (1.0 - 0.45 * core)) * fade;
-}`.replaceAll("OUTER", windLook.fire.outer.toFixed(1)), home.windFire);
