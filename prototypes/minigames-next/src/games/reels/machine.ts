@@ -692,15 +692,14 @@ export class Machine {
     haptic("big");
     win.lights(tally.at.x, y, lerp(L.streaks[0], L.streaks[1], k), tally.half);
     win.coins(tally.at.x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
-    stage.quake.hit(lerp(L.quake[0], L.quake[1], k));
-    this.blaze = Math.max(this.blaze, winLook.lamps.all);
     const crowned = stars >= T.crown.from;
+    stage.quake.hit(crowned ? T.crown.first : lerp(L.quake[0], L.quake[1], k));
+    this.blaze = Math.max(this.blaze, winLook.lamps.all);
     if (crowned) {
       tally.crown(this.wordAt(show, y));
-      win.fountain(stage.deskY);
-      this.acts.call(T.crown.leap, () => win.leap());
-      stage.lamps.rise(0);
-      stage.lamps.run(T.crown.lamps);
+      win.crown(stage.deskY, T.crown.strike);
+      stage.lamps.rise(T.crown.strike);
+      stage.lamps.run(T.crown.strike + T.crown.lamps);
     }
     await this.hold((crowned ? T.crown.stand : lerp(T.stand[0], T.stand[1], k)) * row);
     await this.bank(stars, T.hold * row);

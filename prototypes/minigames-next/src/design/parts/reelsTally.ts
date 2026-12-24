@@ -14,21 +14,24 @@ export const tallyLook = /* @__PURE__ */ skinned({
   /** it springs up; a number that has changed hops, every eighth of the sum is a punch, a star that has come knocks */
   open: { s: 0.3, from: 0.45, over: 2.6, /** its dark is there at once, the numbers bright so soon after it */ wait: 0.04, inS: 0.05, /** it does not begin at nothing: a share of the sum */ first: 0.06 }, hop: { y: 9, s: 0.12 }, punch: { parts: 8, k: 0.09, s: 0.16, white: 0.4 }, knock: { k: 0.045, s: 0.12 },
   /** it runs up faster and faster to so much of the sum, holds its breath there `s` s and trembles harder and harder (units, rad/s); its light sinks meanwhile */
-  hang: { at: 0.96, s: 0.13, shake: 6, hz: [97, 131], low: 0.35 },
+  hang: { at: 0.96, s: 0.13, shake: 6, hz: [97, 131], low: 0.35, /** the row draws in for the fall, a small win and the full one: a wide sum has no other room to fall from */ draw: [0.1, 0.2] },
   /** the last number falls: from so near the player, in so many s, quicker and quicker (`pow`) */
   fall: { from: 1.5, s: 0.11, pow: 3.2, /** no wider than this, units: a long one is near already */ most: 1110 },
   /** the whole sum has struck: it gives and swings back, the white of it, the light that runs over the numbers, how it breathes */
   last: { k: 0.17, damp: 8.5, w: 27, s: 0.42, white: 0.9, sheen: { lag: 0.07, s: 0.34, a: 0.55 }, streaks: [12, 26], coins: [5, 16], quake: [10, 18], breath: 0.012, hz: 5 },
+  /** The room's light goes with the sum: so much of it as that begins, all of it before the breath, so much in the breath and the fall. Then the blow: for `hold` s even the losers and the drums are lit, `out` s later they are dark again: how
+   *  bright, a small win and the full one; so much of it as the number strikes, if a word comes after it; a sum too small for a count */
+  room: { from: 0.6, low: 0.35, pow: 1.3, /** the losers and the drums are lit so far by then */ climb: 0.3, blow: { hold: 0.12, out: 0.3, k: [0.85, 1], first: 0.2, small: 0.45 } },
   /** behind it: a dark the symbols sink into, the winners' light, slow rays; each its size by the row's own */
-  dark: { tint: 0x0c0226, w: 2, h: 2.7, a: 1 }, glow: { /** violet, so that the gold is clear of it, with so much of the winners' light in it */ tint: 0x4a12c8, hue: 0.3, w: 1.5, h: 2, a: [0.2, 0.42], pulse: 0.1, hz: 9, hit: 0.5 }, rays: { k: 1.7, a: [0.12, 0.42], turn: 0.5, tint: 0.7 },
+  dark: { tint: 0x0c0226, w: 2, h: 2.7, a: 1, /** in the light of its blow there is so much less of it */ lit: 0.5 }, glow: { /** violet, so that the gold is clear of it, with so much of the winners' light in it */ tint: 0x4a12c8, hue: 0.3, w: 1.5, h: 2, a: [0.2, 0.42], pulse: 0.1, hz: 9, hit: 0.5 }, rays: { k: 1.7, a: [0.12, 0.42], turn: 0.5, tint: 0.7 },
   /** a win too small for a count: its number springs up on the middle of its line: how big, how far under that middle; how far off the plus takes room; from what size, s; how long it stands, a small one and one that found no free row; its way into the counter; how far its dark reaches; its own quieter light */
   small: { k: 1.04, dy: 66, plus: 176, plusK: 0.86, from: 0.4, s: 0.18, over: 2.2, stand: [0.42, 0.95], /** the quick mode: so much of these times */ quick: 0.3, flyS: 0.2, hold: 0.25, dark: [1.75, 2.5], rays: 0.5, hoop: 0.5, streaks: 8, quake: 6 },
   /** the crown of a good win (from so many stars on): as the last number strikes, a word strikes over it, coins shoot up out of the lower corners, the winners leap and slam together. `y`: how far the word is from the sum; how it falls and swings out;
-   *  how long all of it stands; the winners' leap comes so much later */
-  crown: { from: 150, y: 258, /** half its height; the sum steps aside for it: as `far` */ half: 100, far: 0.62, fall: { from: 1.6, s: 0.13, pow: 2.4, inS: 0.04 }, k: 1.14, ring: { k: 0.09, damp: 9, w: 30 }, white: 0.85, whiteS: 0.28, breath: 0.018, hz: 6, out: 0.3, stand: 0.85, leap: 0.1, /** how much later the lamps run back down */ lamps: 0.34 },
+   *  how long all of it stands */
+  crown: { from: 150, y: 258, /** half its height; the sum steps aside for it: as `far` */ half: 100, far: 0.62, /** the number has struck: the word strikes so much later, and that is the blow; the number's own is so strong then, units of the quake */ strike: 0.21, first: 10, fall: { /** never wider than the screen */ from: 1.32, up: 70, s: 0.13, pow: 2.4 }, k: 1.14, ring: { k: 0.1, damp: 9, w: 30 }, white: 0.85, whiteS: 0.28, breath: 0.018, hz: 6, /** the sum swallows it as it crouches to go: in so many s, how big it is then */ out: 0.07, end: 0.15, stand: 0.95, /** how much later the lamps run back down */ lamps: 0.34 },
   hoop: { /** it begins round the numbers, not across them */ from: 4.5, to: 11, s: 0.5, a: 1 },
   /** the flight: it crouches, then goes up quicker and quicker, smaller and smaller, light behind it; what is left of its size at the counter */
-  fly: { s: 0.4, crouch: 0.24, dip: 40, swell: 0.08, end: 0.3, pow: 2.4, tail: [1.5, 5.5], tailA: 0.9, /** it begins under the numbers, not across them */ under: 190 },
+  fly: { s: 0.4, crouch: 0.24, dip: 40, swell: 0.08, end: 0.3, /** it is that small after so much of the way: it goes by the winners, not over them */ small: 0.4, pow: 2.4, tail: [1.5, 5.5], tailA: 0.9, /** it begins under the numbers, not across them */ under: 190 },
   /** the winners' stars fall in at its two ends, never over the numbers: how far from its middle, a share of its width; s between two of them; what each strikes out of it */
   pour: 430, every: 0.075,
 } as const, home.tally);

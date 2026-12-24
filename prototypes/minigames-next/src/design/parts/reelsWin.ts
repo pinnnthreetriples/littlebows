@@ -19,7 +19,7 @@ export const winLook = /* @__PURE__ */ skinned({
   gilt: { of: ["horse", "cards"] as readonly Sym[], size: 0.9, dusk: 0.03, thin: 1.35, /** how bright a ray of it is: gold only inside */ ray: 1.15, rays: 0.8, /** how small the fire of the smallest win is; when the stars fly; from what is left of it on it goes out */ least: 0.5, aside: 0.72, fade: 0.5 },
   /** the losers and the drums while the win stands: dimmed, but still jewels; how much of the winner's light the drums take; what is `dark` in a line shown alone; how far apart (a share of the change) the cells
    *  near the winners and the far ones go dark and light up again */
-  dusk: { dim: 0x6e60a0, ground: 0x7470b4, hue: 0.16, dark: 0x6e60a0, spread: 0.7, /** they step back at once, s */ s: 0.16 },
+  dusk: { dim: 0x6e60a0, ground: 0x7470b4, hue: 0.16, dark: 0x6e60a0, spread: 0.7, /** they step back at once, s */ s: 0.16, /** the blow of the sum lights them all for a moment; the far ones less, so much a unit of the way */ blow: 0xe4dcff, far: 0.0004 },
   /** three steps of an ordinary win: from so many stars on; the blow of all (units of the quake), how much of the room's light, how many coins a winner throws, whether they vanish and come back */
   tiers: [
     { from: 0, quake: 8, room: 0.6, coins: 1, sparks: 4, trick: false }, { from: 21, quake: 14, room: 0.85, coins: 2, sparks: 6, trick: false }, { from: 100, quake: 26, room: 1, coins: 4, sparks: 9, trick: true },
@@ -32,7 +32,7 @@ export const winLook = /* @__PURE__ */ skinned({
     /** it begins so far on: the hit-stop holds a lit room */ at: 0.045, inS: 0.033, s: 0.34, openS: 0.24, from: 0.22, breath: 0.12, hz: 5.4, outS: 0.18, sinkS: 0.75, moveS: 0.22,
     rays: { n: 18, turn: 0.32, a: [1, 0.62], len: [900, 1800], w: [40, 150], sway: 0.16, hz: 1.9, from: 60, tint: 0.12, steps: 5, /** a phone that may have fewer rays than this shows every second one */ full: 3 },
     wave: { from: 0.4, to: 15, s: 0.6, a: 0.85 },
-    /** how much more the lamps burn while it stands */ lamps: 0.42, /** the won stars fly: the eye is to follow them. So much of it is left, so soon */ aside: 0.4, asideS: 0.1,
+    /** how much more the lamps burn while it stands */ lamps: 0.42, /** the won stars fly: the eye is to follow them. So much of it is left, so soon */ aside: 0.4, asideS: 0.1, /** it goes with the sum so quickly; the blow of the sum throws its rays so much farther */ goS: 0.04, throw: 0.25,
   },
   /** the small pictures of light (games/reels/win/lights.ts): they carry light and hardly any cover, so they are added to the picture in the plain blend, in one call with the symbols. Each: its place on their sheet, px; `cover`: how much of its light hides what is behind it */
   sheet: {
@@ -63,7 +63,7 @@ export const winLook = /* @__PURE__ */ skinned({
   /** the trick of a great win: they shrink to nothing, for a breath there is nothing, they fall back from over the player's head, all at once, and give under the blow. The ring and the lights each leaves; how low the lamps go meanwhile */
   trick: { outS: 0.1, back: 2, gapS: 0.13, inS: 0.11, from: 1.5, pow: 2.6, squash: 0.16, damp: 9, hz: 26, tint: 0xb45cff, ring: { from: 0.5, to: 2.7, s: 0.4, a: 1 }, sparks: 6, lamps: 0.9 },
   /** a good win's crown: they leap together, hang (`top` of the way), and slam: how high, how much nearer, how they give; the quake of it. Two fountains of coins out of the lower corners: how many each, one so much after another; how fast */
-  leap: { up: 64, /** so much of it in the top row, under the arch */ low: 0.2, s: 0.36, top: 0.56, k: 0.13, squash: 0.13, damp: 11, hz: 30, quake: 20, sparks: 5 },
+  leap: { up: 64, /** so much of it in the top row, under the arch */ low: 0.2, s: 0.36, top: 0.56, k: 0.13, squash: 0.13, damp: 11, hz: 30, /** they set off so long after the word has struck; the word's own blow, then theirs, its echo */ lag: 0.04, word: 18, quake: 11, sparks: 5 },
   fountain: { n: 20, x: 30, under: 70, lag: 0.011, vx: 90, vxMax: 760, v: 1650, vMax: 2700, size: 52, sizeMax: 104, life: 1.7 },
   /** nobody spins on: the light runs out along the line, the cards turn back one after another, the room sinks */
   rest: { lineS: 0.42, wait: 0.02, lag: 0.075, s: 0.26, dawn: 0.8 },
@@ -75,7 +75,7 @@ export const winLook = /* @__PURE__ */ skinned({
   jump: { /** the ones at the field's edges step in, those under the arch step down; the console hides so much of the last row: their frames are so much shorter */ in: { x: 6, y: 24, cut: 42, /** where a wide screen's columns stand before the field: the outer frames leave them so much */ post: 18 }, upS: 0.07, top: 1.42, near: 1.06, /** no wider than this, units: its frame stays whole; of so many winners that they stand side by side each leaps so much less */ room: 272, crowd: 0.4, hz: 15, damp: 7.5, hop: 30, all: 0.16, allS: 0.42, give: 0.07, giveS: 0.16,
     shadow: { k: 2.3, flat: 0.52, y: 0.4, a: 0.75, tint: 0x0c0220, up: 24 } },
   /** the light round a winner's card, at the strike and then; the turning burst behind it */
-  halo: { glow: { w: 1.72, h: 1.5, a: 0.55, /** many winners stand side by side: their lights run together: so much of each */ crowd: 0.5, hit: 1, hitS: 0.4, breath: 0.16, hz: 5.2 }, burst: { from: 0.35, k: 0.7, over: 0.5, a: 0.72, inS: 0.16, turn: 0.55, breath: 0.06, hz: 6.6, /** how much of its colour is the symbol's light, how much white */ tint: 0.45 } },
+  halo: { glow: { w: 1.72, h: 1.5, a: 0.55, /** many winners stand side by side: their lights run together: so much of each */ crowd: 0.5, /** round a gold win it is red-orange, close and thin: amber on violet is a grey brown */ gilt: { tint: 0xff5a14, w: 1.4, h: 1.28, a: 0.6 }, hit: 1, hitS: 0.4, breath: 0.16, hz: 5.2 }, burst: { from: 0.35, k: 0.7, over: 0.5, a: 0.72, inS: 0.16, turn: 0.55, breath: 0.06, hz: 6.6, /** how much of its colour is the symbol's light, how much white */ tint: 0.45 } },
   /** a blow: the ring that runs out, the lights that fly */
   hoop: { from: 1, to: 5.4, s: 0.42, a: 0.95 },
   shock: { r: 190, stops: [[0, "rgba(255,190,90,0)"], [0.55, "rgba(255,170,60,.03)"], [0.8, "rgba(255,180,70,.22)"], [0.9, "rgba(255,226,150,.8)"], [0.93, "rgba(255,246,214,.95)"], [0.96, "rgba(255,190,90,.35)"], [1, "rgba(255,150,40,0)"]] as readonly (readonly [number, string])[] },

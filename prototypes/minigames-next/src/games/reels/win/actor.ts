@@ -146,7 +146,7 @@ export class Actor {
     if (o.prize) this.prize.texture = part(o.prize);
     this.hoop.tint = V.hues[id].ring;
     this.burst.tint = mixTint(N.white, o.hue, H.burst.tint);
-    this.ring.place(o.mid, o.rest - o.cut / 2, o.w, o.h - o.cut, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order);
+    this.ring.place(o.mid, o.rest - o.cut / 2, o.w, o.h - o.cut, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order, V.gilt.of.includes(id));
   }
   private hide(): void {
     this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = false;
@@ -213,9 +213,9 @@ export class Actor {
     this.since = this.t + lag;
     this.beats = 0;
   }
-  /** it leaps, hangs, and slams */
-  leap(): void {
-    this.sprung = 0;
+  /** `lag` s from now it leaps, hangs, and slams */
+  leap(lag: number): void {
+    this.sprung = -lag;
   }
   private sprung = Infinity;
   /** a star has left it */
