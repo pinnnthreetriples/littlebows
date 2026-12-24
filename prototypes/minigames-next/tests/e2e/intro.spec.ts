@@ -74,7 +74,8 @@ test("the steps in order; «ПОНЯТНО» closes it on the home (not the whee
   expect(await flag(page)).toBe("1");
   // the button only closes the tutorial: the player stays on the home, the ordinary wheel does not open
   await page.waitForTimeout(1500);
-  expect((await at(page, "wheel"))!.x, "the home is back at the wheel").toBeCloseTo(wheelX, 0);
+  // (a slow machine is still scrolling back after that)
+  await expect.poll(async () => (await at(page, "wheel"))!.x, { timeout: 15_000, message: "the home is back at the wheel" }).toBeCloseTo(wheelX, 0);
   expect(await has(page, /^БАРАБАНЫ$/), "still on the home (its tiles), not in the wheel").toBe(true);
   expect(errors).toEqual([]);
 });
