@@ -14,7 +14,7 @@ const CPU = Number(process.env.OPEN_CPU) || 0;
 const SPAN = 1500;
 /** and at least this many frames drawn in it, however slow the runner */
 const FRAMES = 6;
-interface Probe { depth(): number; busy(): boolean; textures(): { label: string }[]; hook(n: string): { hats: { x: number; y: number }[]; made: boolean } | undefined; stage(): Node }
+interface Probe { depth(): number; busy(): boolean; textures(): { label: string }[]; hook(n: string): { hats: { x: number; y: number }[]; made: boolean; living: boolean } | undefined; pace(): { fps: number }; stage(): Node }
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 type Cost = { open: Opening; over: number };
 /** After the way in the window is watched on, past every pause a scene waits for before it lets its picture stand (0.8 s of «Сапёр»,
@@ -307,8 +307,11 @@ test("«КАК ИГРАТЬ» is drawn all the time it is on the screen", async 
   expect(stands.frames, "the loop ticked").toBeGreaterThan(10);
   expect.soft(stands.stoodMs, "ms the picture stood while the window rises and stands").toBeLessThanOrEqual(STOOD_MS);
   expect.soft(falls.stoodMs, "ms the picture stood while the window falls").toBeLessThanOrEqual(STOOD_MS);
-  // and with the window gone the still scene rests again (the phone's heat)
-  await expect.poll(async () => (await mark(page), (await take(page, 700)).stoodMs), { timeout: 20_000, message: "the scene rests after the window" }).toBeGreaterThan(STOOD_MS);
+  // and with the window gone the field lives by itself (owner 2026-12-24), drawn 30 times a second between its jumps (the phone's heat)
+  await expect.poll(() => page.evaluate(() => {
+    const p = (window as unknown as { __probe: Probe }).__probe;
+    return p.hook("sapper")?.living ? p.pace().fps : 0;
+  }), { timeout: 20_000, intervals: [30], message: "the field lives after the window, at the idle pace between its jumps" }).toBe(30);
 });
 
 // The race of 2026-12-22: a player quick to enter on a slow net. The win pictures came while the scene did, and the window sent them to the

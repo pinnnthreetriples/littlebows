@@ -276,6 +276,7 @@ export const art = {
   sp_tix_body: a("sp_tix_body.webp", "sapper", 114), sp_tix_arrow: a("sp_tix_arrow.webp", "sapper", 52), sp_tag_body: a("sp_tag_body.webp", "sapper", 114), sp_tag_pct: a("sp_tag_pct.webp", "sapper", 53), sp_tag_cord: a("sp_tag_cord.webp", "sapper", 60),
   sp_nest: a("hb_ring.webp", "sapper", 64), // the wheel's gold ring, small: the wheel's own sheet stays off the GPU here
   sp_podium: a("sp_podium.webp", "sapper", 120),
+  sp_beam: a("boot_beam.webp", "sapper", 128), // the game's one spotlight (parts/spotlight.ts), for the field's life (parts/sapperLife.ts)
   sp_bomb_body: a("sp_bomb_body.webp", "sapper", 68), sp_bomb_belt: a("sp_bomb_belt.webp", "sapper", 64), sp_bomb_ruby: a("sp_bomb_ruby.webp", "sapper", 29), sp_bomb_collar: a("sp_bomb_collar.webp", "sapper", 26),
   sp_bomb_fuse4: a("sp_bomb_fuse4.webp", "sapper", 17), sp_bomb_fuse3: a("sp_bomb_fuse3.webp", "sapper", 12), sp_bomb_fuse2: a("sp_bomb_fuse2.webp", "sapper", 12), sp_bomb_fuse1: a("sp_bomb_fuse1.webp", "sapper", 12),
   sp_bomb_flame: a("sp_bomb_flame.webp", "sapper", 34), sp_wand_tip: a("sp_wand_tip.webp", "sapper", 42), sp_wand_shaft: a("sp_wand_shaft.webp", "sapper", 68), sp_wand_base: a("sp_wand_base.webp", "sapper", 30),

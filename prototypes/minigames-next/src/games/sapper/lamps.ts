@@ -98,15 +98,11 @@ export class Frame extends Container {
       }
     }
     const spots: [number, number][] = [];
-    if (Q.rows) {
-      for (const r of Q.rows) for (let i = 0; i < r.n; i++) spots.push([r.from + ((r.to - r.from) * i) / Math.max(1, r.n - 1), r.y]);
-    } else {
-      const lw = F.w - Q.inset * 2, lh = F.h - Q.inset * 2, step = (2 * (lw + lh)) / Q.n;
-      for (let i = 0; i < Q.n; i++) {
-        const d = i * step;
-        const [x, y] = d < lw ? [d, 0] : d < lw + lh ? [lw, d - lw] : d < 2 * lw + lh ? [2 * lw + lh - d, lh] : [0, 2 * (lw + lh) - d];
-        spots.push([F.x + Q.inset + x, F.y + Q.inset + y]);
-      }
+    const lw = F.w - Q.inset * 2, lh = F.h - Q.inset * 2, step = (2 * (lw + lh)) / Q.n;
+    for (let i = 0; i < Q.n; i++) {
+      const d = i * step;
+      const [x, y] = d < lw ? [d, 0] : d < lw + lh ? [lw, d - lw] : d < 2 * lw + lh ? [2 * lw + lh - d, lh] : [0, 2 * (lw + lh) - d];
+      spots.push([F.x + Q.inset + x, F.y + Q.inset + y]);
     }
     for (const [x, y] of spots) {
       const l = light(glow(), Q.size, Q.size, palette[Q.color]);
@@ -114,17 +110,20 @@ export class Frame extends Container {
       l.alpha = Q.rest;
       this.lamps.push(l);
     }
-    this.addChild(...this.lamps);
+    if (this.lamps.length) this.addChild(...this.lamps);
   }
-  /** all the lamps at once */
+  /** all the lamps at once (the open stage has none) */
+  private burn: number = sapperLook.frame.lamps.rest;
   get power(): number {
-    return this.lamps[0].alpha;
+    return this.burn;
   }
   set power(v: number) {
+    this.burn = v;
     for (const l of this.lamps) l.alpha = v;
   }
   /** The lamps light up one after another, round the frame, twice. One clock for all of them. */
   wave(tl: gsap.core.Timeline, at: number): void {
+    if (!this.lamps.length) return;
     const end = WAVE.again + this.lamps.length * WAVE.againStep + WAVE.in + WAVE.out, run = { t: 0 };
     const bump = (t: number) => (t < 0 ? 0 : t < WAVE.in ? outQuad(t / WAVE.in) : 1 - clamp01((t - WAVE.in) / WAVE.out));
     tl.to(run, {
