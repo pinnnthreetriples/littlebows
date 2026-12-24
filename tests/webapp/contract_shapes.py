@@ -184,6 +184,7 @@ SOMETIMES = frozenset(
         "ServerState.telegram_only",  # only in a browser on the site (webapp/site_gate.py)
         "ServerState.reels",  # «Барабаны»: only a server that has them (api.py)
         "ServerState.reels_waits",  # the same
+        "ServerState.reels_preview",  # the same
         "ServerOffer.options",  # only a discount won in a game (game_discount_offer.py)
         "ServerOffer.pack",  # only the newbie's discount (newbie_offer.py)
         "Play.sale",  # only a discount's chests while they are offered (sale.py)
@@ -201,6 +202,7 @@ SOMETIMES = frozenset(
         "Sale.count",  # only with the play, not in the answers to the player's choice (sale.py)
         "Sale.peeks",  # the same
         "Sale.stars_balance",  # the other way round: only in those answers
+        "Sale.tries",  # only after a purchase paid with tries («Барабаны»)
         "Bill.id",  # not when a promo code took the whole price off (api_pay.py)
         "HistoryItem.gift",  # only a gift of the streak (history.py)
         "ServerStreakGift.left",  # only a coupon burns (streak.py)
