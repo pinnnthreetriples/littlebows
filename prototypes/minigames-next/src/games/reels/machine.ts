@@ -711,8 +711,11 @@ export class Machine {
     tally.pop(stars, x, y + P.dy, win.hue, win.ring);
     haptic("land");
     win.lights(x, y + P.dy, P.streaks, tally.half);
-    stage.quake.hit(P.quake);
-    await this.hold(P.stand * row);
+    // a sum that found no free row is no small one: it strikes as hard as when it has run up
+    const small = stars < tallyLook.from, L = tallyLook.last, k = win.share;
+    if (!small) win.coins(x, y + P.dy, lerp(L.coins[0], L.coins[1], k), tally.half);
+    stage.quake.hit(small ? P.quake : lerp(L.quake[0], L.quake[1], k));
+    await this.hold(P.stand[small ? 0 : 1] * row);
     await this.bank(stars, P.hold * row);
   }
   /** the sum on the field goes up into the counter, and from there to the wallet */
