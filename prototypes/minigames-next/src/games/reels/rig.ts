@@ -65,7 +65,8 @@ export class Rig extends Container {
       if (!s.visible) continue;
       const at = L.at ?? L.pivot, k = L.k ?? 1;
       s.position.set(at[0] + b.x, at[1] + b.y);
-      s.rotation = (partTurn[L.art] ?? 0) + b.turn;
+      s.alpha = Math.min(1, b.a);
+      s.rotation = (L.turn ?? partTurn[L.art] ?? 0) + b.turn;
       s.scale.set(k * b.kx, k * b.ky);
     }
   }

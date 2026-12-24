@@ -78,7 +78,7 @@ export const fieldLook = {
   posts: { from: 24, k: 1.8, cap: 1.5, top: 124, crown: 0.8, joints: [[1, 122], [1, 330]] as readonly (readonly [0 | 1, number])[] },
   roundH: 256, shadeUp: 10, shadeDown: 185, /** the arch's shadow: where its picture begins, units over the drums' top */ archUp: 30,
   /** how wide a symbol stands, units, and how high at most, a share of its cell: of one weight to the eye, not of one size */
-  fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [300, 0.78], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.86], heart: [296, 0.82], jester: [250, 0.93] },
+  fit: { hat: [288, 0.76], seven: [276, 0.84], cards: [288, 0.8], orb: [270, 0.8], horse: [290, 0.78], watch: [270, 0.92], heart: [280, 0.92], jester: [270, 0.93] },
   /** in a cell this low, units, it takes so much more of its height, and no more than `most` of it: on a short phone the air goes first */
   tight: { from: 420, to: 340, k: 1.11, most: 0.94 },
 } as const;
@@ -98,9 +98,9 @@ export const lifeLook = /* @__PURE__ */ skinned({
   star: {
     n: 7, every: 0.3, s: 0.85, sizeMin: 0.7, sizeMax: 1.35, turn: 0.7, a: 0.95, crest: 0.22, /** of those on the columns' rubies and not on the crests */ joint: 0.5, arch: 0.22, tint: 0xfff0c8,
     on: {
-      hat: [[-0.24, 0.02], [0.36, -0.36], [-0.4, 0.34]], seven: [[0.4, -0.42], [-0.38, -0.3], [-0.02, 0.42], [0.1, 0]], cards: [[0, -0.1], [-0.4, -0.3], [0.02, 0.32], [0.38, -0.3]],
-      orb: [[-0.2, -0.36], [0.3, 0.02], [0, 0.28], [-0.42, -0.14]], horse: [[-0.03, -0.44], [0.24, 0.02], [-0.2, 0.08]], watch: [[0, -0.4], [-0.02, 0.05], [-0.34, -0.14], [0.3, -0.14]],
-      heart: [[-0.03, -0.24], [0, 0.06], [-0.34, -0.1], [0.42, -0.36]], jester: [[-0.42, -0.14], [0.08, -0.38], [0.3, -0.12], [-0.2, 0.26]],
+      hat: [[-0.24, 0.02], [0.36, -0.36], [-0.4, 0.34]], seven: [[0.4, -0.42], [-0.38, -0.3], [-0.02, 0.42], [0.1, 0]], cards: [[0.13, 0], [-0.3, -0.32], [0.09, -0.4], [0.27, 0.36]],
+      orb: [[-0.2, -0.36], [0.3, 0.02], [0, 0.28], [-0.42, -0.14]], horse: [[-0.03, -0.44], [0.24, 0.02], [-0.2, 0.08]], watch: [[0, -0.43], [-0.01, 0.07], [-0.38, 0.02], [0.24, 0.3]],
+      heart: [[-0.22, -0.12], [0, 0.05], [0.24, -0.06], [0.42, -0.38]], jester: [[-0.37, 0.14], [0, -0.1], [0.37, 0.14], [0.17, -0.32], [0.16, 0.09]],
     } as Readonly<Record<Sym, readonly Spot[]>>,
     archAt: [[582, 62], [235, 104], [931, 107], [452, 116], [716, 116], [585, 14]] as readonly Spot[], deskAt: [[103, 263], [1895, 263], [695, 307], [1306, 307], [880, 330], [1130, 610]] as readonly Spot[], deskShare: 0.3,
   },
