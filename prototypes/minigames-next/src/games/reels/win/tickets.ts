@@ -293,9 +293,9 @@ export class Tickets {
       const o = this.great[i], turn = many - 1 - i, start = this.flown - turn * G.gap, { x: px, y: py } = o;
       if (this.home > turn) continue;
       const open = outBack((this.stood - i * F.lag) / F.openS, F.over), a = (i - (left - 1) / 2) * F.turn * open; // not-look: its place from the middle of the fan
-      const fx = x + Math.sin(a) * F.r * k, fy = y + ((1 - Math.cos(a)) * F.r - F.up * (many - 1)) * k, lean = a + tilt + F.rock * Math.sin(this.stood * F.hz * 0.6 + i); // not-look: slower than they breathe
+      const fx = x + Math.sin(a) * F.r * k, fy = y + ((1 - Math.cos(a)) * F.r - F.up * (many - 1)) * k, hop = bell((this.thrown - F.hop.at - i * F.hop.lag) / F.hop.s), lean = a + tilt + F.rock * Math.sin(this.stood * F.hz * 0.6 + i); // not-look: slower than they breathe
       if (start < 0 || this.flown === NEVER) {
-        o.put(fx, fy, k * (1 + F.give.k * ring), 0, lean);
+        o.put(fx, fy - F.hop.y * hop * k, k * (1 + F.give.k * ring + F.hop.k * hop), 0, lean);
         o.x0 = fx;
         o.y0 = fy;
         o.x1 = k;

@@ -770,7 +770,9 @@ export class Machine {
     // light climbs to the crown of the arch while the watches race
     else if (i) lamps.rise(0);
     await met;
-    this.skip = null;
+    // a tap while the sum is struck in: it is only seen, and goes home
+    let brief = false;
+    this.skip = () => (brief = true);
     haptic("big");
     quake.hit(C.quake[i] * (this.quick ? quakeLook.quick : 1));
     win.lights(MID, y, C.streaks[i], 0);
@@ -786,7 +788,7 @@ export class Machine {
     tally.crown(at - tallyLook.crown.y);
     win.crown(stage.deskY, tallyLook.crown.strike, !i || this.quick);
     if (i) lamps.run(tallyLook.crown.strike + tallyLook.crown.lamps);
-    await this.hold(G.sum.stand[i] * row);
+    await this.hold(brief ? F.glance : G.sum.stand[i] * row);
     await this.home(n);
   }
   /** The tickets go home: the sum goes up into the counter, they fall into the console one after another, and its number goes on by each. The next spin waits for the last of them: a press only hurries them. */
