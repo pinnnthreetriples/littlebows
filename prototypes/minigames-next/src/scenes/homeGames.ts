@@ -18,8 +18,6 @@ import { CardAnswer } from "./homeAnswer";
 /** what moves a part of the home by the clock while the home is on the screen */
 export interface HomeAnim { el: Container; fn: (t: number) => void }
 
-/** «Барабаны» is not in the bot's build yet: nothing of it is fetched or shown there */
-export const REELS = import.meta.env.MODE !== "bot";
 /** the admin's own tag on a game the players do not see yet: Russian, as everything that is for him alone */
 const PREVIEW = "видишь только ты";
 /** The picture of the reels' card is asked for only where they are open, and the start of the game does not wait for it: until it is here, and when it
@@ -38,7 +36,7 @@ async function fetchTile(): Promise<boolean> {
 }
 /** `then`: once it has come. Asked for once a page. */
 export function bringTile(then?: () => void): void {
-  if (!REELS || tileHere || !reelsOpen()) return;
+  if (tileHere || !reelsOpen()) return;
   tile ??= fetchTile();
   if (then) void tile.then((come) => come && then());
 }

@@ -1,5 +1,5 @@
-// The demo build on a port of its own, for the checks of a scene the bot's build has not got yet («Барабаны», tools/asset-list.ts LAZY):
-// built from this source once a run (its pictures too, when they are not there), served by Vite as `npm run preview` does.
+// The demo build on a port of its own: the checks of the shows of «Барабаны» choose what a spin brings by its address (`?demo&reels=`), and the bot's build has no demo.
+// Built from this source once a run (its pictures too, when they are not there), served by Vite as `npm run preview` does.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -2,9 +2,8 @@
 // there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
 import { expect, type Page, test } from "@playwright/test";
 import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
-import { demo } from "./demo";
 import { answerCall, enter, enterAgain, reels, server, tapBoard, until } from "./reelsPage";
-import { backHome, downShown, errors, HASH, home, json, settle, stateBody, tapLabel, tapText, texts, toasts, watch } from "./tg";
+import { backHome, downShown, errors, home, json, openGame, settle, stateBody, tapLabel, tapText, texts, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
 const player = () => ({ tries: 6, stars: 100, keys: 1 });
@@ -249,7 +248,7 @@ test("the picture of the reels' card does not come: the game starts without it, 
   await server(page, player());
   let asked = 0;
   await page.route(/assets\/reelsTile\//, (r) => (asked++, r.abort()));
-  await page.goto(`${await demo()}${HASH}`);
+  await openGame(page);
   await home(page);
   await expect.poll(() => asked, { timeout: 30_000, message: "the picture was asked for" }).toBeGreaterThan(0);
   await page.evaluate(() => ((window as unknown as { __old: boolean }).__old = true));
@@ -265,7 +264,7 @@ test("closed to him: nothing of the reels is fetched at the start; opened while 
   let open = false, asked = 0;
   await page.route("**/api/state", (r) => json(r, stateBody({ reels: open, tries: 6 })));
   await page.route(/assets\/reelsTile\//, (r) => (asked++, r.continue()));
-  await page.goto(`${await demo()}${HASH}`);
+  await openGame(page);
   await home(page);
   await says(page, "КОСТИ");
   await page.waitForTimeout(4000);

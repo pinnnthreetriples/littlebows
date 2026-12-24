@@ -56,7 +56,7 @@ async def test_the_section_opens_empty_and_off(
 ) -> None:
     await _open(admin)
     assert "Барабаны — ⛔ выключены" in admin.text()
-    assert "Страницы игры ещё нет" in admin.text()
+    assert "когда включена и «🎡 Игра для всех»" in admin.text()
     assert "Призов пока нет" in admin.text()
     assert "➕ Приз" in admin.buttons() and "💥 Крупный приз от: 500 ⭐" in admin.buttons()
     assert "в запасе на крупные призы: 0 ⭐" in admin.text()

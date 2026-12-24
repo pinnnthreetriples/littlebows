@@ -47,7 +47,7 @@ import { sceneViewed } from "../services/events";
 import { Rectangle } from "pixi.js";
 import { probeHook } from "../core/probe";
 import { Avatar } from "./homeAvatar";
-import { bringTile, buildGames, cardsFor, layoutGames, REELS, type HomeAnim } from "./homeGames";
+import { bringTile, buildGames, cardsFor, layoutGames, type HomeAnim } from "./homeGames";
 import { badgeK, bodyOutline, HOME_K, homeFit, tagEnds, tagK } from "./homeFit";
 import { slideLook } from "../design/parts/slide";
 import { MoreCards, type PrizeKind } from "./homeMore";
@@ -360,7 +360,6 @@ class Home implements Scene {
   }
   private openReels(): Promise<void> {
     return this.openGame(async () => {
-      if (!REELS) return;
       // a visitor of the site plays in Telegram: he is told so before the game is fetched
       if (telegramOnly()) return void openTelegramOnly("spin");
       const [scene, { reelsEnter }] = await Promise.all([import("./reels"), import("../services/reels")]);

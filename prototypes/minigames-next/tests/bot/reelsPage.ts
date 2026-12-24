@@ -1,9 +1,7 @@
-// «Барабаны» in the page against a made-up server. The bot's build has not got the scene yet, so it is the build that has (demo.ts), opened inside a
-// fake Telegram without `?demo`: it talks to the server as the bot's own does.
+// «Барабаны» in the page against a made-up server.
 import { expect, type Page } from "@playwright/test";
-import { demo } from "./demo";
 import { reelsList } from "./reels";
-import { HASH, home, installTelegram, json, mockServer, stateBody, tapLabel } from "./tg";
+import { home, installTelegram, json, mockServer, openGame, stateBody, tapLabel } from "./tg";
 
 export interface Report { busy: boolean; still: boolean; made: boolean; board: string | null; coupon: boolean; film: boolean; sale: boolean; answers: boolean; stars: number; tickets: number; wallet: number }
 interface Probe { busy(): boolean; hook(n: string): Report | undefined }
@@ -24,7 +22,7 @@ export async function server(page: Page, has: { tries: number; stars: number; ke
 }
 /** From the start to the reels, by their card on the home. */
 export async function enter(page: Page): Promise<void> {
-  await page.goto(`${await demo()}${HASH}`);
+  await openGame(page);
   await home(page);
   await enterAgain(page);
 }
