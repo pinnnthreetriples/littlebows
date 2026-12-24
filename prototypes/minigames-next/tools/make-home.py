@@ -160,6 +160,7 @@ def field():
     for part in theatre.PARTS.values():
         part()
     save(was("rl_crest", RED), "rl_crest")
+    theatre.crest()
 
 
 # ---- the arch over them and the theatre's top ----

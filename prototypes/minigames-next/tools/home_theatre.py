@@ -1,7 +1,7 @@
 # The drums of «Барабаны» in the look of the home, the columns between them and the light on them: python3 tools/home_theatre.py [part ...]
 # (numpy, Pillow, scipy). Everything here is carved: a height is drawn, a lamp over its left shoulder lights it, and what is caught takes the colour of
 # its metal, cloth or stone. tools/make-home.py calls the same parts. What has a twin in the honey look goes to art/home/, the rest to art/; sizes are in units
-# of the stage, `S` px a unit.
+# of the stage, `S` px a unit. Two parts more, only by their names: `arch` and `crest` give the pictures that lie in art/home/ in the old honey gold the metal of the others, once.
 import pathlib
 import sys
 
