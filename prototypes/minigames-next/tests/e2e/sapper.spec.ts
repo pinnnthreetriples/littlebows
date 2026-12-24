@@ -320,6 +320,14 @@ const shine = (page: Page) => page.evaluate(() => {
   const field = find((window as unknown as Win).__probe.stage() as N, "field")!;
   return Array.from({ length: 9 }, (_, i) => (find(find(field, `hat${i}`)!, "ride")!.tint & 255) / 255);
 });
+/** the pictures of the field's own lights that are drawn now (its veil, beams, motes, sparks) */
+const lights = (page: Page) => page.evaluate(() => {
+  type N = Node & { alpha: number; visible: boolean };
+  const find = (c: N, l: string): N | undefined => (c.label === l ? c : (c.children as N[]).reduce<N | undefined>((r, k) => r ?? find(k, l), undefined));
+  const drawn = (c: N): number => (!c.visible || c.alpha <= 0 ? 0 : c.children.length ? (c.children as N[]).reduce((n, k) => n + drawn(k), 0) : "texture" in c ? 1 : 0);
+  const stage = (window as unknown as Win).__probe.stage() as N;
+  return ["lifeBack", "lifeFront"].reduce((n, l) => n + drawn(find(stage, l)!), 0);
+});
 for (const [w, h] of [[320, 568], [390, 844]] as const)
   test(`the living field: it moves with no tap, a tap in the middle of it opens its hat, ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
@@ -327,6 +335,8 @@ for (const [w, h] of [[320, 568], [390, 844]] as const)
     await enter(page);
     await shown(page, "КАК ИГРАТЬ");
     expect((await state(page))!.living, "under the rules it waits").toBe(false);
+    // the veil of its opening hid the whole room under the rules (the owner's phone, 2026-12-24)
+    expect(await lights(page), "nothing of its own light over the room before «ИГРАТЬ»").toBe(0);
     await press(page, "ИГРАТЬ");
     // every hat takes part by itself
     const most = Array<number>(9).fill(0);
@@ -351,6 +361,7 @@ for (const [w, h] of [[320, 568], [390, 844]] as const)
     expect((await tap(page, 6)).win).toBe(true);
     await expect.poll(async () => (await state(page))!.living, { timeout: 20_000, message: "under the window it stands" }).toBe(false);
     expect(Math.min(...(await shine(page))), "and no light of its own is left on it").toBe(1);
+    expect(await lights(page), "nor over the room").toBe(0);
     expect(errors).toEqual([]);
   });
 
