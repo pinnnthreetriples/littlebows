@@ -3,7 +3,7 @@
 // (query and hash kept), a reload when the GPU context is lost for good, and one reload (not a loop) when a piece
 // loaded on the way into a screen fails.
 import { test, expect, type Page } from "@playwright/test";
-import { HASH, QUERY, downShown, entries, go, home, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
+import { HASH, QUERY, downShown, entries, go, home, homeAtRest, installTelegram, json, mockServer, openGame, settle, stateBody } from "./tg";
 
 const isEntry = (url: string) => new URL(url).pathname === "/next/";
 
@@ -38,7 +38,8 @@ test("the list of pictures comes in the script: no manifest.json is asked", asyn
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  await home(page);
+  // at rest: what the home fetches ahead by itself is asked for too by then
+  await homeAtRest(page);
   expect(asked).toEqual([]);
 });
 
