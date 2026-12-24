@@ -1,7 +1,7 @@
 // One geometry for every window (core/layout.ts): which way a window stands, its safe zone, a page's column and the areas of a screen.
 import { describe, expect, it } from "vitest";
 import { areas, arrangeOf, computeLayout, freeRoom, stageIn, type Insets, type Layout, type Rect } from "../../src/core/layout";
-import { grid, touch } from "../../src/design/tokens";
+import { grid } from "../../src/design/tokens";
 import { SIDE, UP, WIDE, WINDOWS } from "../windows";
 
 const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
