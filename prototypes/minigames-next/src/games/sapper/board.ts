@@ -81,7 +81,7 @@ export class Board {
     this.bomb = new Bomb(this.f);
     this.field.addChild(this.frame, ...this.hats);
     if (way) {
-      this.alive = new (way === 1 ? LightsLife : ShuffleLife)({ hats: this.hats, frame: this.frame, field: this.field, of: this.f });
+      this.alive = new (way === 1 ? LightsLife : ShuffleLife)({ hats: this.hats, field: this.field, of: this.f });
       this.field.addChildAt(this.alive.back, 1);
       this.field.addChild(this.alive.front);
     }

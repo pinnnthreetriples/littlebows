@@ -27,8 +27,6 @@ export const sapperLife = {
 
   /** a hop: the crouch before it, its squash, the stretch in the air */
   hop: { crouch: 0.12, squat: 0.17, stretch: 0.11, time: 0.4, high: 26, lean: 5 },
-  /** the lamps run along their rows */
-  lamps: { period: 1.15, wave: 5, k: 1.45, sharp: 3 },
 
   lights: {
     /** the hats dance: each hop of `period`, `high` px, leaning now to one side, now to the other; the dance goes over the field in a wave and

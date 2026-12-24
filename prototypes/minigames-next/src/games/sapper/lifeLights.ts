@@ -376,7 +376,6 @@ export class LightsLife extends Life {
       this.struck++;
       fly(this.sparks, FX.burst, mid.x, mid.y + S.aimY, O.stars);
       this.wave(mid, O.wave / 2, O.waveHigh);
-      this.flash = 1;
     }
     if (t < O.end) return;
     this.intro = -1;

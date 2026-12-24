@@ -10,8 +10,8 @@ export type Track = readonly Key[];
 
 const out = ease.out, sharp = ease.outStrong, into = ease.in, wave = ease.wave;
 
-/** The field's frame: the game's gold panel with dark velvet on its glass and lamps all round it. `panel`: the gold panel is there at all; `lamps.rows`:
- *  the lamps stand in rows (their y, from x to x) instead of round the frame; `floor`, `beams`: light on the stage's floor and from above (added by the open-stage look). */
+/** The field's frame: the game's gold panel with dark velvet on its glass and lamps all round it. `panel`: the gold panel is there at all;
+ *  `floor`, `beams`: light on the stage's floor and from above (added by the open-stage look). */
 const frame: FrameLook = {
   x: 5, y: 108, w: 380, h: 636, border: 36,
   /** the velvet on the panel's glass: this far inside the frame, its corners, its picture at `res` of the size (soft light) */
@@ -29,7 +29,7 @@ export interface FrameLook {
     alpha: number; inset: number; radius: number; res: number; glow: { x: number; y: number; r: number; stops: readonly (readonly [number, ColorName])[] };
     dots: { step: number; r: number; color: ColorName; alpha: number }; line: { w: number; color: ColorName; alpha: number }; shade: { w: number; color: ColorName; alpha: number };
   };
-  lamps: { n: number; inset: number; size: number; rest: number; color: ColorName; rows?: readonly { y: number; from: number; to: number; n: number }[] };
+  lamps: { n: number; inset: number; size: number; rest: number; color: ColorName };
   panel?: boolean;
   /** instead of the panel: a pane of dark glass in a thin gold line (frames.ts plate) */
   glass?: { r: number; fill: ColorName; alpha: number; rim: ColorName; rimAlpha: number; rimW: number };
@@ -38,7 +38,7 @@ export interface FrameLook {
 }
 
 /** The room's looks to choose from, `?sapBg=1|2|3` in the demo (0: the gold frame as it was). They differ from it only in the frame: the hats stand where they stood.
- *  1: the same frame, slim, the velvet half see-through; 2: no frame, the hats on an open stage floor under three spotlights, the lamps in two rows;
+ *  1: the same frame, slim, the velvet half see-through; 2: no frame, the hats on an open stage floor under three spotlights, no lamps;
  *  3: a pane of dark glass in a thin gold line across the whole width of the screen, the room shows through it. */
 const slim: FrameLook = {
   ...frame, x: 14, y: 116, w: 362, h: 620, border: 14,
@@ -46,7 +46,8 @@ const slim: FrameLook = {
 };
 const stage: FrameLook = {
   ...frame, panel: false, velvet: { ...frame.velvet, alpha: 0 },
-  lamps: { ...frame.lamps, n: 30, size: 15, inset: 0, rows: [{ y: 112, from: 34, to: 356, n: 15 }, { y: 752, from: 34, to: 356, n: 15 }] },
+  // the two rows of small lamps over and under the hats went (owner 2026-12-24)
+  lamps: { ...frame.lamps, n: 0 },
   floor: { x: 195, y: 440, w: 440, h: 620, color: "violet7", alpha: 0.42 },
   beams: { y: 96, w: 118, h: 660, color: "gold7", alpha: 0.12 },
 };
@@ -89,7 +90,7 @@ export const sapperLook = {
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.7, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 
-  /** the price of the next game (ui/pixi/priceTag.ts), over the row of lamps above the hats; on a narrow screen, where the arch stands
+  /** the price of the next game (ui/pixi/priceTag.ts), over the hats; on a narrow screen, where the arch stands
    *  lower than its place in the stage, `under` the wallet's row (screen px, to the tag's middle) */
   price: { x: 195, y: 84, under: 22 },
 

@@ -154,7 +154,6 @@ export class ShuffleLife extends Life {
     this.intro = -1;
     this.wait = O.end;
     if (!this.on) return;
-    this.flash = 1;
     fly(this.sparks, FX.burst, C.x, C.y, O.stars);
   }
 

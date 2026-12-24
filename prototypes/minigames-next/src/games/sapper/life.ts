@@ -1,6 +1,6 @@
 // The field lives while nobody opens a hat (owner 2026-12-24: after «ИГРАТЬ» nothing moved until a hat was tapped). What both ways of
 // living share is here: how one hat is moved (`Actor`: its hops and flights, a squash and flags on springs, its landing with the ring of
-// light and dust), the running lamps, how the life comes up, goes still under a finger and goes on. What the hats do and when is
+// light and dust), how the life comes up, goes still under a finger and goes on. What the hats do and when is
 // lifeLights.ts (the spotlights look for a hat) and lifeShuffle.ts (the hats change places). Its numbers: design/parts/sapperLife.ts.
 // Everything is a function of time or a spring, put on layers of its own (hat.ts `ride`), so it never meets the motions of the game;
 // a frame makes nothing. What the hats hide is the server's: no motion here knows or hints at it.
@@ -10,7 +10,6 @@ import { approach, clamp01, lerp, outQuad, TAU } from "../../fx/curves";
 import { sapperLife } from "../../design/parts/sapperLife";
 import { dust, type Field } from "./field";
 import type { Hat } from "./hat";
-import type { Frame } from "./lamps";
 
 const L = sapperLife, B = L.body, D = L.land;
 
@@ -215,7 +214,7 @@ export const hop: Act = {
 };
 
 /** What the life needs of the field. */
-export interface LifeStage { hats: readonly Hat[]; frame: Frame; field: Container; of: Field }
+export interface LifeStage { hats: readonly Hat[]; field: Container; of: Field }
 
 export abstract class Life {
   /** its lights behind the hats and over them */
@@ -228,9 +227,6 @@ export abstract class Life {
   /** the field is free: the hats play; `begun`: the opening of this game has been shown */
   protected on = false;
   private begun = false;
-  private lamps = 0;
-  /** all the lamps flash (1) and go back to their run */
-  protected flash = 0;
   private own: Field;
 
   constructor(protected stage: LifeStage) {
@@ -242,7 +238,7 @@ export abstract class Life {
   }
   /** something of it is on the screen: the picture may not stand */
   get living(): boolean {
-    if (this.on || this.lamps > 0 || this.sparks.count || this.mist.count || this.shining) return true;
+    if (this.on || this.sparks.count || this.mist.count || this.shining) return true;
     for (let i = 0; i < this.actors.length; i++) if (!this.actors[i].asleep) return true;
     return false;
   }
@@ -287,10 +283,6 @@ export abstract class Life {
     for (let i = 0; i < this.actors.length; i++) this.actors[i].go(fast);
     this.after();
     for (let i = 0; i < this.actors.length; i++) this.actors[i].put(dt, this.t);
-    const lamps = approach(this.lamps, this.on ? 1 : 0, this.on ? L.level.up : L.level.down, dt);
-    this.lamps = !this.on && lamps < L.level.off ? 0 : lamps;
-    this.flash = approach(this.flash, 0, L.level.up, dt);
-    this.stage.frame.chase(this.t, this.lamps, this.flash);
     this.sparks.step(dt * 1000);
     this.mist.step(dt * 1000);
   }
