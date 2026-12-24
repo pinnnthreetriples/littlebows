@@ -12,7 +12,7 @@ from collections.abc import Iterable
 # the game's source and its committed build: the bot's own code is not touched
 GAME = ("prototypes/minigames-next/", "src/shop_bot/webapp/next/")
 # what both stand on: the API between the bot and the game, and CI itself
-SHARED = ("src/shop_bot/webapp/", ".github/", "scripts/ci_parts.py")
+SHARED = ("src/shop_bot/webapp/", ".github/", "scripts/ci_parts.py", "scripts/ci_proven.py")
 
 
 def parts(paths: Iterable[str]) -> tuple[bool, bool]:

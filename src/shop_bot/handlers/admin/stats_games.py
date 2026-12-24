@@ -7,6 +7,7 @@ that open a choice (the kind of play, the game, the period)."""
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.handlers.admin.admin_lists import (
     PER_PAGE,
     numbered,
@@ -36,7 +37,7 @@ from shop_bot.services.render import BtnSpec, Rendered, Rows
 SECTION = "st_game"
 KINDS = {"f": True, "t": False, "a": None}  # free plays, plays on tries, all
 KIND_NAMES = {"f": "🆓 Бесплатные", "t": "🎟 За попытки", "a": "Все"}
-LEGEND = "🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка 🏷 скидка ❌ пусто"
+LEGEND = "🆓 бесплатная 🎟 за попытку 🎬 видео 🍀 попытка 🏷 скидка ⭐ звёзды ❌ пусто"
 ALL_GAMES = "Все"
 
 
@@ -47,7 +48,7 @@ def value_of(period: str, kind: str, game_id: int) -> str:
 def play_line(row: PlayRow, tz: ZoneInfo) -> str:
     """«🆓 Колесо удачи 🎬 2 👤 @ник 🕐 14.11 12:44»."""
     mark = "🆓" if row.free else "🎟"
-    prize = prize_icons(row.videos, row.tries, row.discount)
+    prize = prize_icons(row.videos, row.tries, row.discount, row.stars)
     return f"{mark} {row.game or '—'} {prize} 👤 {person(row.who)} {when(row.at, tz)}"
 
 
@@ -147,10 +148,21 @@ async def _period_choice(found: Listing) -> Rendered:
 CHOICES = {"kind": _kind_choice, "game": _game_choice, "per": _period_choice}
 
 
+async def _titles(ctx: Ctx) -> dict[int, str]:
+    """The games the list can be narrowed to: the pool's, and «Барабаны» once it has plays (its
+    plays are counted here as any other's)."""
+    games = {game.id: game.title for game in await ctx.uow.games.games()}
+    reels = await ctx.uow.games.game_by_kind(REELS)
+    everyone = await counted(ctx, "all", datetime.now(UTC))
+    if reels and (await ctx.uow.stat_lists.plays_totals(everyone, None, reels.id)).rows:
+        games[reels.id] = reels.title
+    return games
+
+
 @section(SECTION)
 async def games_section(ctx: Ctx, data: AdmCb) -> Rendered:
     """A choice of a filter, or the list with its picture (stats_games_card.py)."""
-    games = {game.id: game.title for game in await ctx.uow.games.games()}
+    games = await _titles(ctx)
     found = Listing(ctx, data, games)
     if data.action in CHOICES:
         return await CHOICES[data.action](found)
