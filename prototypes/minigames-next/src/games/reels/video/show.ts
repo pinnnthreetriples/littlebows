@@ -570,8 +570,8 @@ export class Show extends Container {
     this.uncount(t);
     // it goes out before the blow, whose own light takes over
     kit.light(u < X.darkAt ? 1 : 0, N.ember, kit.mid.x, kit.mid.y);
-    kit.dark(p > 0 ? V.veil.a : V.veil.hot);
-    this.beams(p > 0 ? 0 : Infinity, 0, 1);
+    kit.dark(p >= 0 ? V.veil.a : V.veil.hot);
+    this.beams(p >= 0 ? 0 : Infinity, 0, 1);
     if (this.at(X.homeS / 2)) kit.gather(kit.mid.x, kit.mid.y, X.pull);
     if (this.at(X.at)) {
       this.setChildIndex(kit.over, this.children.length - 1);
