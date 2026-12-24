@@ -38,6 +38,8 @@ export interface MachineHost {
   waits: () => ReelsPlay | null; keep: (show: ReelsPlay | null) => void;
   /** how many gears were caught; the chance they add to the next spin, per cent (0: none wait for it) */
   caught: (n: number) => void; chance: () => number;
+  /** how many spins until they may jump out (1: after the next one; null: nobody knows, or never) */
+  gearsNext: () => number | null;
   fate: (f: Fate) => void;
   /** the discount's prices by the server's own count and the chests bought of it already; a purchase of these chests; it is closed */
   sale: (percent: number) => SaleTerms; buy: (chests: readonly number[], price: number) => Promise<Purchase>; saleClosed: () => void;
@@ -393,6 +395,8 @@ export class Machine {
     this.busy = true;
     this.ended = this.stands = this.early = false;
     const { desk, counter, reels, wind } = this.stage, quick = this.quick, next = this.left < this.total, gap = quick ? spinLook.gap.quick : spinLook.gap.normal;
+    // known before the spin is asked for, which counts it
+    const gears = ready ? !!ready.catch : this.h.gearsNext() === 1;
     // the reels start under the finger; what they will stand on comes while they run
     const asked = ready ?? this.h.play(), was = reels.map((r) => R.cols.map((_, row) => r.row(row).id)), charged = this.promised;
     this.pace = B.spin;
@@ -406,7 +410,7 @@ export class Machine {
     counter.burns = charged ? spinLook.charged.heat : 0;
     this.shown = null;
     this.asking = 0;
-    const over = wind.start(quick, next);
+    const over = wind.start(quick, next, gears);
     this.mark();
     reels.forEach((r, i) => r.start(i * gap));
     let show: ReelsPlay | null = null, wrong: unknown = null;
