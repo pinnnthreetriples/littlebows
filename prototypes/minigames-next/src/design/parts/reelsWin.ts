@@ -12,7 +12,7 @@ export const winLook = /* @__PURE__ */ skinned({
   hues: {
     seven: { light: 0xfa1a2e, velvet: 0x5c2468, heart: 0xb80a26, far: 0x4a0e52, shine: 0xff2038, gold: 0xdcb092, ring: 0xff6418 }, horse: { light: 0xffb43c, velvet: 0x7a5cff, heart: 0xffffff, far: 0x1e1066, shine: 0xffb450, gold: 0xe2c0a4, ring: 0xffb43c },
     hat: { light: 0xa64cff, velvet: 0x5a78e0, heart: 0x7a1ee0, far: 0x3a1ab0, shine: 0xb070ff, gold: 0xf4dcd0, ring: 0xa64cff }, orb: { light: 0x1fd2ff, velvet: 0x5a50d8, heart: 0x0784b8, far: 0x1c3cb0, shine: 0x40c8ff, gold: 0xf0d8c8, ring: 0x1fd2ff },
-    cards: { light: 0xffcc80, velvet: 0x8a2cc8, heart: 0xff5a96, far: 0x1e1066, shine: 0xb07840, gold: 0xe4c4b0, ring: 0xffa850 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff, gold: 0xf0d8c8, ring: 0x3f8cff },
+    cards: { light: 0xff6a40, velvet: 0x8a2cc8, heart: 0xff5a96, far: 0x1e1066, shine: 0xb07840, gold: 0xe4c4b0, ring: 0xff7a50 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff, gold: 0xf0d8c8, ring: 0x3f8cff },
     jester: { light: 0x1fd67c, velvet: 0x6a48e0, heart: 0x0a8a4c, far: 0x1a4c90, shine: 0x50e090, gold: 0xf0d8c0, ring: 0x1fd67c }, heart: { light: 0xff4a9c, velvet: 0x5a48d8, heart: 0xc01468, far: 0x6a1a9c, shine: 0xff60a8, gold: 0xf0d0c4, ring: 0xff4a9c },
   },
   /** Gold light laid over violet is a grey rose. So these wins are lit by a fire that is gold only in its heart and ruby at its edge, near the winners alone: how much of the light's size, how much of it the drums take, how thin its rays are */
@@ -63,7 +63,7 @@ export const winLook = /* @__PURE__ */ skinned({
   /** the trick of a great win: they shrink to nothing, for a breath there is nothing, they fall back from over the player's head, all at once, and give under the blow. The ring and the lights each leaves; how low the lamps go meanwhile */
   trick: { outS: 0.1, back: 2, gapS: 0.13, inS: 0.11, from: 1.5, pow: 2.6, squash: 0.16, damp: 9, hz: 26, tint: 0xb45cff, ring: { from: 0.5, to: 2.7, s: 0.4, a: 1 }, sparks: 6, lamps: 0.9 },
   /** a good win's crown: they leap together, hang (`top` of the way), and slam: how high, how much nearer, how they give; the quake of it. Two fountains of coins out of the lower corners: how many each, one so much after another; how fast */
-  leap: { up: 64, s: 0.36, top: 0.56, k: 0.13, squash: 0.13, damp: 11, hz: 30, quake: 20, sparks: 5 },
+  leap: { up: 64, /** so much of it in the top row, under the arch */ low: 0.2, s: 0.36, top: 0.56, k: 0.13, squash: 0.13, damp: 11, hz: 30, quake: 20, sparks: 5 },
   fountain: { n: 20, x: 30, under: 70, lag: 0.011, vx: 90, vxMax: 760, v: 1650, vMax: 2700, size: 52, sizeMax: 104, life: 1.7 },
   /** nobody spins on: the light runs out along the line, the cards turn back one after another, the room sinks */
   rest: { lineS: 0.42, wait: 0.02, lag: 0.075, s: 0.26, dawn: 0.8 },
@@ -148,5 +148,5 @@ export const winLook = /* @__PURE__ */ skinned({
   lamps: { hit: 0.35, all: 0.8, last: 1, fade: 1.9 },
   coin: { /** they jump out from round a symbol, not all out of its middle */ ring: 120, /** a blow throws them up to here at most: the counter's digits stay clear */ ceil: 400, /** out of a number's ends they go almost straight up: clear of the back arrow */ fan: 0.3, spread: 1.35, v: 620, vMax: 1450, g: 2300, drag: 0.4, flip: 7, flipMax: 15, size: 46, sizeMax: 92, life: 1.4, fade: 4 },
   /** the wallet as they strike it: a shiver of its number, a light; the last one is a blow: how far its number leaps, the light, units of the quake */
-  wallet: { /** a volley pushes it down, units */ down: 6, glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 }, leap: 0.3, leapS: 0.26, hits: 0.47, last: { leap: 1.17, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9 } },
+  wallet: { /** a volley pushes it down, units */ down: 6, glow: { size: 250, grow: 0.9, life: 0.2, fade: 5, alpha: 0.12 }, leap: 0.3, leapS: 0.26, hits: 0.47, last: { leap: 1.17, glow: { size: 400, grow: 0.8, life: 0.36, fade: 4, alpha: 0.28 }, quake: 9, /** the lamps' second beat after a great one, s */ again: 0.17 } },
 } as const, home.win);

@@ -338,11 +338,13 @@ export class Actor {
     this.sprung += dt;
     const v = this.sprung / Z.s, high = v >= 1 ? 0 : v < Z.top ? outCubic(v / Z.top) : 1 - ((v - Z.top) / (1 - Z.top)) ** 3, r = this.sprung - Z.s, give = v < 1 || r > 1 ? 0 : Z.squash * Math.exp(-r * Z.damp) * Math.cos(r * Z.hz); // not-look: it falls faster and faster; a second later it stands still
     k += Z.k * high;
+    // under the arch there is no room to leap up: it only comes nearer
+    const room = this.dy > 0 ? Z.low : 1;
     this.prize.rotation = alive * P.sway * Math.sin((won * P.hz) / 2);
     const gone = this.off >= 0, { stood } = this, cx = gone ? stood.x : cell.x, cy = gone ? stood.y : cell.y, fit = gone ? stood.fit : cell.fit;
     const near = smooth(0, J.upS * 2, t) * lit, sx = lerp(gone ? stood.kx : cell.curve.x, 1, near) * k * fit, sy = lerp(gone ? stood.ky : cell.curve.y, 1, near) * k * fit;
     this.x = cx + pose.mx * fit + this.dx * near + M.shake * hang * Math.sin(t * M.hz + this.order);
-    this.y = cy + pose.my * fit - J.hop * all - Z.up * high * lit + this.dy * near - (t < 0 ? this.y0 : 0);
+    this.y = cy + pose.my * fit - J.hop * all - Z.up * room * high * lit + this.dy * near - (t < 0 ? this.y0 : 0);
     body.position.set(this.x, this.y);
     body.rotation = pose.turn;
     body.skew.y = F.skew * (1 - Math.min(1, turn)) * (t < 0 ? 1 : -1);

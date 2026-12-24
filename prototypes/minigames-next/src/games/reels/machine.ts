@@ -794,9 +794,14 @@ export class Machine {
   }
   /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
   private arrive(last: boolean): void {
-    const { desk, sparks, wallet, quake } = this.stage, Q = winLook.wallet, G = last ? Q.last.glow : Q.glow;
+    const { desk, sparks, wallet, quake, lamps } = this.stage, Q = winLook.wallet, G = last ? Q.last.glow : Q.glow;
     desk.leap(last ? Q.last.leap : Q.hits);
-    if (last) quake.hit(Q.last.quake);
+    if (last) {
+      quake.hit(Q.last.quake);
+      // the lamps answer it, a great sum twice
+      lamps.flare(1);
+      if ((this.shown?.stars ?? 0) >= F.big) this.acts.call(Q.last.again, () => lamps.flare(1));
+    }
     haptic(last ? "spinStart" : "tick");
     sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size * desk.shine, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
