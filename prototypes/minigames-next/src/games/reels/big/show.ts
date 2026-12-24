@@ -61,7 +61,9 @@ export class Big extends Container {
   private readonly spot = new Container({ label: "bigSpots" });
   /** the lights of the words' blows, among the lights behind everything */
   private readonly blaze = new Container({ label: "bigBlaze" });
-  private readonly hearts = [this.far, this.first, this.heart, this.shine, this.spot, this.blaze] as const;
+  /** the number on its way up: over the arch, as near as the heart of it all */
+  private readonly lift = new Container({ label: "bigLift" });
+  private readonly hearts = [this.far, this.first, this.heart, this.shine, this.spot, this.blaze, this.lift] as const;
   private readonly bits = [new Container({ label: "bigBits" }), new Container({ label: "bigBits" })] as const;
   /** what the number leaves behind it on its way up into the counter */
   private readonly tail = spr("rl_fm_streak");
@@ -81,10 +83,12 @@ export class Big extends Container {
   /** the whole sum stands; s since */
   private landed = false;
   private stood = 0;
+  /** s it takes till all its places have locked */
+  private full = 0;
   /** s since the last blow, how strong it was */
   private jolt = Infinity;
   private power = 0;
-  /** the pulse: where in a beat it is, what is left of the last one, the same as the title and the plate show it */
+  /** the pulse: where in a beat it is, what is left of the last one, the same as the title and the number show it */
   private beat = 0;
   private thump = 0;
   private felt = 0;
@@ -163,7 +167,7 @@ export class Big extends Container {
     light.rays.addChild(hat.column, blaze);
     this.spot.addChild(glove.shine);
     this.addChild(light.ground, light.rays, this.air.fires, drapes.body, hat.body, coins.back, hat.lips[0], far, first, curtain.body, this.air.papers, cards.body, heart, hat.lips[1], coins.front, this.spot);
-    this.near.addChild(close.body);
+    this.near.addChild(close.body, this.lift);
     shine.addChild(sum.shine, sum.glow);
     this.over.addChild(curtain.slit, hat.shine, shine, light.over, this.tail);
   }
@@ -197,11 +201,11 @@ export class Big extends Container {
   get at(): { x: number; y: number } {
     return reelsLook.arch.counter;
   }
-  /** the middle of the plate in the show `i`, from the field's middle */
-  private plateY(i: number): number {
-    return B.plate.y[i] * this.ky - this.ups[i];
+  /** the middle of the number in the show `i`, from the field's middle */
+  private sumY(i: number): number {
+    return B.sum.y[i] * this.ky - this.ups[i];
   }
-  /** which show it is: its light, its plate */
+  /** which show it is: its light, its number */
   private get level(): number {
     return this.act === "three" ? 2 : this.act === "two" ? 1 : this.act === "out" ? this.last : 0; // not-look: the numbers of the shows
   }
@@ -298,7 +302,6 @@ export class Big extends Container {
     word.wave(k);
     // each blow throws the words that stand already
     for (let i = 0; i < this.struck - 1; i++) words[i].nudge(1);
-    sum.fill(whole ? 0 : this.struck / words.length);
     sum.press();
     this.shock(k);
     this.h.quake(SHAKE.titles[tier] * Math.min(1, k));
@@ -324,14 +327,28 @@ export class Big extends Container {
     this.landed = true;
     this.stood = this.gush = 0;
     this.count.set(this.total);
-    sum.write(this.total);
     this.h.follow(this.total, true);
-    sum.land();
+    this.full = sum.land(this.total);
     coins.jump(B.coins.cannon[i]);
     if (!alone) return;
-    light.bang(0, this.plateY(i), H.land);
-    air.spray(0, this.plateY(i), H.streaks[i], 1, true); // not-look: as wide as a title
+    light.bang(0, this.sumY(i), H.land);
+    air.spray(0, this.sumY(i), H.streaks[i], 1, true); // not-look: as wide as a title
     air.fire(B.fire.salvo[i]);
+    this.shock(H.land);
+    this.h.quake(SHAKE.win);
+    this.h.lamps(1);
+    haptic("big");
+  }
+  /** the last of its places has locked: the blow that makes it whole, out of the number itself */
+  private whole(): void {
+    const { sum, light, coins, air } = this, i = this.level, y = this.sumY(i), Z = B.sum.whole, half = sum.half * this.k;
+    sum.strike(i);
+    light.bang(0, y, Z.power[i], Z.soft[i]);
+    light.ring(y, 1);
+    light.flood(B.white.echo);
+    air.spray(0, y, Z.streaks[i], 1, true); // not-look: as wide as a title
+    air.edge(y, H.streaks[i]);
+    for (let d = -1; d < 2; d++) coins.burst((d * half) / 2, y, Z.coins[i] / 3, true); // not-look: from its two halves and its middle
     this.shock(H.land);
     this.h.quake(SHAKE.win);
     this.h.lamps(1);
@@ -386,7 +403,7 @@ export class Big extends Container {
     const O = K.one, { hat, t } = this;
     // the blow holds the picture still for a moment: in the show's colour, not in the white
     if (this.cue(B.white.hold)) this.h.quake(SHAKE.titles[0]);
-    if (this.cue(O.plate)) this.sum.open(0);
+    if (this.cue(O.sum)) this.sum.open(0);
     if (this.cue(O.count[0])) this.count.go(this.total === B.tiers[1] ? this.total * O.share : B.tiers[1], O.count[1] - O.count[0], K.pow);
     if (this.pulse < J.pulses.length && t >= J.pulses[this.pulse]) {
       this.pulse++;
@@ -418,6 +435,7 @@ export class Big extends Container {
     this.guard(1);
     if (!this.sum.on) this.sum.open(1);
     this.sum.move(1, false);
+    this.sum.charge(K.two.tear / this.brisk);
     this.count.go(this.hasty || this.total === B.tiers[1] ? this.total - 1 : lerp(Math.max(this.count.v, B.tiers[1]), this.total, K.two.share), this.wordsS(1) + K.two.words, 1);
     haptic("press");
   }
@@ -446,6 +464,9 @@ export class Big extends Container {
       light.bang(0, mid, 1);
       air.spray(0, mid, H.streaks[1], 1, true); // not-look: as wide as a title
       coins.burst(0, mid, H.coins[1], true);
+      // the number is made anew by the same blow
+      this.sum.strike(1);
+      air.edge(this.sumY(1), H.streaks[1]);
       this.close.blow(mid, B.close.blow[1], true);
       this.shock(1);
       this.h.quake(SHAKE.win);
@@ -519,12 +540,6 @@ export class Big extends Container {
       this.guard(TOP);
       this.h.lamps(1);
     }
-    if (this.cue(T.frame)) {
-      sum.bloom();
-      this.shock(H.land);
-      air.edge(this.plateY(TOP), H.streaks[0]);
-      haptic("land");
-    }
     if (this.cue(T.horses)) haptic("tick");
     this.wave(0, T.wave);
     this.wave(1, T.wave + T.waveLag);
@@ -542,7 +557,6 @@ export class Big extends Container {
       this.reared = 0;
       for (const w of this.titles[TOP]) w.nudge(-B.crown.press); // frame-ok: once, as the crown lands
       this.titles[TOP][0].wave(B.crown.power);
-      sum.crowned();
       sum.beat();
       this.shock(B.crown.power);
       this.h.quake(SHAKE.crown);
@@ -570,8 +584,8 @@ export class Big extends Container {
     if (this.cue(T.turn)) {
       sum.turn();
       light.flood(B.white.echo);
-      light.bang(0, this.plateY(TOP), H.land);
-      air.edge(this.plateY(TOP), H.streaks[0]);
+      light.bang(0, this.sumY(TOP), H.land);
+      air.edge(this.sumY(TOP), H.streaks[0]);
       this.shock(H.land);
       this.h.quake(T.quake[0]);
       this.h.lamps(1);
@@ -584,7 +598,7 @@ export class Big extends Container {
       sum.shiver = 0;
       sum.lap();
       light.blind(B.white.whole, TOP, B.white.summit[0], B.white.summit[1]);
-      light.ring(this.plateY(TOP), 1);
+      light.ring(this.sumY(TOP), 1);
       light.bang(0, light.heart(TOP), 1);
       for (const w of this.titles[TOP]) { // frame-ok: once, at the last blow
         w.nudge(B.crown.press);
@@ -674,17 +688,17 @@ export class Big extends Container {
     if (this.cue(O.spit)) {
       hat.press(-B.hat.burst);
       hat.blaze(1);
-      sum.leave(this.near);
-      this.light.bang(0, hat.mouth, 1 / 2); // not-look: half of a blow
+      sum.leave(this.lift);
+      this.light.bang(0, B.sum.out.y * this.k, 1 / 2); // not-look: half of a blow
       this.coins.jet(hat.mouth, J.burst / 4, 1); // not-look: a few of them
       haptic("press");
     }
     const u = clamp01((t - O.spit) / O.fly), { tail } = this;
     if (t > O.spit && !this.spat) {
-      sum.fly(u, hat.mouth, this.at.x - this.x, this.at.y - this.y);
+      const go = Math.pow(u, Y.pow);
       tail.visible = true;
-      tail.position.set(sum.row.x, sum.row.y + Y.under * sum.row.scale.y);
-      tail.scale.set(Y.tail[0] * bell(u * 0.8), Y.tail[1] * sum.row.scale.x); // not-look: it is longest near the end of the way
+      tail.position.set((this.at.x - this.x) * go, lerp(B.sum.out.y * this.k, this.at.y - this.y, go) + Y.under * (1 - go));
+      tail.scale.set(Y.tail[0] * bell(u * 0.8), Y.tail[1]); // not-look: it is longest near the end of the way
       tail.alpha = Y.tailA;
       if (u >= 1) {
         this.spat = true;
@@ -730,7 +744,7 @@ export class Big extends Container {
   private guard(i: number): void {
     let top = 0;
     for (const { look } of this.titles[i]) top = Math.min(top, look.y - B.fit.word); // frame-ok: once a show
-    this.coins.keep(top * this.ky - this.ups[i], this.plateY(i) + B.twinkle.plateH * this.k, this.k);
+    this.coins.keep(top * this.ky - this.ups[i], this.sumY(i) + B.twinkle.sumH * this.k, this.k);
     this.coins.dusk = this.titles[i][0].look.y * this.ky - this.ups[i];
     this.coins.deep = i ? 0 : B.fit.dusk * this.k;
   }
@@ -745,7 +759,7 @@ export class Big extends Container {
     this.thump = this.landed ? Q.stand : lerp(0.5, 1, heat); // not-look: a calm beat is half of a hot one
     const hot = this.landed ? Q.after[i] : heat;
     this.light.swell(lerp(Q.light[0], Q.light[1], hot));
-    this.light.ring(this.plateY(i), hot);
+    this.light.ring(this.sumY(i), hot);
     // a sum that ends here leaps at every other beat (the last show has blows of its own)
     if (this.landed && i < TOP && this.pulse++ % 2) this.sum.beat();
     this.coins.jump(lerp(Q.coins[i][0], Q.coins[i][1], hot));
@@ -758,7 +772,11 @@ export class Big extends Container {
     this.was = this.t;
     this.t += quick;
     this.count.step(this.act === "three" ? dt : quick);
-    if (this.landed) this.stood += dt;
+    if (this.landed) {
+      const was = this.stood;
+      this.stood += dt;
+      if (was < this.full && this.stood >= this.full && this.act !== "out") this.whole();
+    }
     if (this.reared >= 0) this.reared += dt;
     if (this.act === "in") this.enter(dt);
     else if (this.act === "one") this.one(dt);
@@ -777,14 +795,14 @@ export class Big extends Container {
     this.lens(dt);
     this.house(dt);
   }
-  /** the number, on the plate and in the counter */
+  /** the number, on the field and in the counter */
   private write(): void {
     const { count, sum } = this;
     if (!sum.on || this.act === "out" || this.landed) return;
     const { v } = count;
     if (sum.write(v)) {
       haptic("tick");
-      if (!this.gloom) this.air.hundred(this.plateY(this.level));
+      if (!this.gloom) this.air.hundred(this.sumY(this.level));
       // the words feel every hundred
       if (this.act === "two" && this.struck === this.titles[1].length) {
         for (const w of this.titles[1]) w.pop(); // frame-ok: once a hundred
@@ -815,7 +833,7 @@ export class Big extends Container {
     }
     if (gloom) this.curtain.body.tint = night;
     sum.hush = gloom * K.three.left;
-    sum.step(dt, heat, felt, this.gone(S.lag[1]), this.gone(S.lag[2]), mouth);
+    sum.step(dt, heat, felt, out ? clamp01((t - B.sum.out.s[0]) / (B.sum.out.s[1] - B.sum.out.s[0])) : 0, out && t > O.spit ? clamp01((t - O.spit) / O.fly) : -1, (this.at.x - this.x) / k, (this.at.y - this.y) / k);
     if (this.last < TOP || (act !== "three" && !out)) return;
     this.circus(dt, out ? words : 0, mouth);
   }
@@ -844,7 +862,8 @@ export class Big extends Container {
     air.k = this.k;
     if (bright && !this.held && (act !== "two" || this.t > K.two.tear)) coins.rain(dt, B.coins.rain.rate[i] * (landed ? 1 + this.gush : act === "two" ? 1 + B.coins.rain.climb * heat : 1));
     if (shown && i) close.rain(dt, B.close.every[i], half, true);
-    air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky - this.ups[i], this.plateY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? B.fire.climb : 0);
+    air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky - this.ups[i], this.sumY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? B.fire.climb : 0);
+    if (shown && !this.held) air.burn(dt, i, this.sumY(i), this.sum.half * this.k);
     // a rocket has burst: what is left of the torn curtain flaps, the room lights up
     if (air.opened !== this.heard) {
       this.heard = air.opened;

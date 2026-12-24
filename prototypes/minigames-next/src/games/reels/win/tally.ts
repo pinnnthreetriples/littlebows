@@ -1,17 +1,18 @@
 // The sum of a good win, great gold numbers where the field is free: it runs up faster and faster as the winners' stars fall into it, holds its breath a
-// little under the whole, trembles, the last number falls with a blow, and it flies up into the counter. Painted numbers in a pool; every move is a function of the time since something happened.
-import { Container, type Sprite, Texture } from "pixi.js";
-import type { ArtName } from "../../../design/art";
+// little under the whole, trembles, its places lock one after another with a blow, and its digits fly up into the counter. The digits: ../numerals.ts; every move is a function of the time since something happened.
+import { Container } from "pixi.js";
 import { ONE, reelsLook } from "../../../design/parts/reels";
+import { digitsLook } from "../../../design/parts/reelsDigits";
 import { tallyLook } from "../../../design/parts/reelsTally";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, inCubic, inQuad, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../../fx/curves";
-import { long, Places, Roll } from "../digits";
-import { middle, part, spr } from "../parts";
+import { Roll } from "../digits";
+import { Numerals } from "../numerals";
+import { middle, spr } from "../parts";
 import { light } from "./lights";
 import { deep } from "./room";
 
-const T = tallyLook, D = T.digit, L = T.last, H = T.hang, Q = T.fall, F = T.fly, X = T.crown, M = T.small, S = T.snug, R = T.room, C = reelsLook.arch.counter, MID = reelsLook.stage.w / 2, TEN = 10;
+const T = tallyLook, D = T.digit, L = T.last, H = T.hang, Q = T.fall, F = T.fly, X = T.crown, M = T.small, S = T.snug, R = T.room, C = reelsLook.arch.counter, MID = reelsLook.stage.w / 2, HIGH = digitsLook.box[1];
 /** what has not happened */
 const NEVER = Infinity;
 /** how bright a blow still is `t` s after it */
@@ -24,10 +25,9 @@ export class Tally {
   private readonly dark = middle(light("warm"));
   private readonly glow = middle(light("warm"));
   private readonly rays = spr("rl_vd_burst");
-  private readonly row = new Container({ label: "tallyRow" });
-  private readonly hotRow = new Container({ label: "tallyHot" });
-  private readonly star = spr("rb_star", 0, 0, D.star);
-  private readonly rim = spr("rb_star", 0, 0, D.star);
+  private readonly numbers = new Numerals(["d"], "rl_bw_star");
+  private readonly row = this.numbers.row;
+  private readonly hotRow = this.numbers.glow;
   private readonly plus = spr("rl_ct_plus", 0, 0, M.plusK);
   /** the word of a good win, over the sum; the white of its blow; s since it fell */
   private readonly word = spr("rl_w_cool");
@@ -43,15 +43,11 @@ export class Tally {
   private x: number = MID;
   private readonly tail = spr("rl_fm_streak");
   private readonly hoop = middle(light("hoop"));
-  private readonly pics: Texture[] = Array.from({ length: TEN }, (_, i) => part(`rl_bw_d${i}` as ArtName));
-  private readonly digits: Sprite[] = [];
-  private readonly hot: Sprite[] = [];
-  private readonly shown: number[] = [];
-  private readonly since: number[] = [];
   private readonly roll = new Roll();
   private y = 0;
+  /** how wide it is, softly: a new place makes it longer */
+  private long = 1;
   private sum = 1;
-  private wide = 0;
   private value = -1;
   /** how big a win it is, 0..1 */
   private share = 1;
@@ -67,25 +63,12 @@ export class Tally {
   private left: number = NEVER;
   private done: (() => void) | null = null;
   private whole: (() => void) | null = null;
-  private readonly places = new Places(D.k, D.gap);
   /** `beat`: an eighth of it has come */
   constructor(private readonly beat: () => void) {
     this.dark.tint = T.dark.tint;
     this.tail.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
     this.tail.rotation = -Math.PI / 2;
-    for (let i = 0; i < D.most; i++) {
-      const s = middle(Texture.EMPTY), h = middle(Texture.EMPTY);
-      h.blendMode = "add";
-      this.digits.push(s);
-      this.hot.push(h);
-      this.shown.push(-1);
-      this.since.push(1);
-      this.row.addChild(s);
-      this.hotRow.addChild(h);
-    }
-    this.rim.tint = D.rim.tint;
-    this.row.addChildAt(this.rim, 0);
-    this.row.addChild(this.star, this.plus);
+    this.row.addChildAt(this.plus, 0);
     this.hoop.blendMode = this.tail.blendMode = this.hotWord.blendMode = "add";
     this.body.addChild(this.dark, this.rays, this.glow, this.row, this.word);
     this.shine.addChild(this.tail, this.hoop, this.hotRow, this.hotWord);
@@ -94,7 +77,7 @@ export class Tally {
   }
   /** how far from its middle its two ends are now */
   get half(): number {
-    return (this.wide * this.row.scale.x) / 2;
+    return (this.numbers.wide * this.row.scale.x) / 2;
   }
   /** where the stars fall into it */
   get at(): { x: number; y: number } {
@@ -171,7 +154,9 @@ export class Tally {
     this.plus.visible = this.small;
     this.t = 0;
     this.value = -1;
-    this.shown.fill(-1);
+    this.numbers.clear();
+    this.numbers.dress("d", D.body[+(sum >= X.from)]);
+    this.numbers.lead = this.small ? M.plus : 0;
     this.hangs = this.falls = this.punch = this.knock = this.stands = this.flight = this.left = NEVER;
     this.body.alpha = this.shine.alpha = 1;
     this.body.visible = this.shine.visible = true;
@@ -179,13 +164,10 @@ export class Tally {
     this.glow.tint = mixTint(T.glow.tint, deep(hue), this.gilt ? 0 : T.glow.hue);
     this.rays.tint = mixTint(winLook.colors.white, hue, T.rays.tint);
     this.roll.set(first);
-    this.write(first);
-    this.places.clear();
-    this.wide = this.places.step(this.shown, 1) + this.extra;
-  }
-  /** what stands beside the digits: the star, a plus */
-  private get extra(): number {
-    return D.starW + (this.small ? M.plus : 0);
+    this.value = first;
+    this.numbers.now(first);
+    // it is measured at once: what strikes with it asks how wide it is
+    this.numbers.step(0, 1, -1, 0, 0);
   }
   /** the whole of it at once: only its last number still falls */
   hurry(): void {
@@ -200,6 +182,8 @@ export class Tally {
   private land(): void {
     this.stands = 0;
     this.falls = this.hangs = this.punch = this.knock = NEVER;
+    this.numbers.press(L.give, L.white);
+    this.numbers.sweep();
     const { whole } = this;
     this.whole = null;
     whole?.();
@@ -229,19 +213,11 @@ export class Tally {
     const E = this.sum / T.punch.parts;
     if (this.value >= 0 && v < this.sum && Math.floor(v / E) > Math.floor(this.value / E)) {
       this.punch = 0;
+      this.numbers.press(T.punch.give, T.punch.white);
       this.beat();
     }
     this.value = v;
-    let x = v;
-    for (let i = 0, n = Math.min(D.most, long(v)); i < D.most; i++) {
-      const s = this.digits[i], h = this.hot[i], g = i < n ? x % TEN : -1;
-      x = Math.floor(x / TEN);
-      s.visible = i < n;
-      if (g === this.shown[i]) continue;
-      this.shown[i] = g;
-      this.since[i] = 0;
-      if (g >= 0) s.texture = h.texture = this.pics[g];
-    }
+    this.numbers.write(v);
   }
   step(dt: number): void {
     if (!this.body.visible) return;
@@ -261,21 +237,23 @@ export class Tally {
       if (this.hangs >= H.s) {
         this.hangs = NEVER;
         this.falls = 0;
-        this.write(this.sum);
+        this.value = this.sum;
+        this.numbers.land(this.sum);
       }
     } else if (this.falls < NEVER && (this.falls += dt) >= Q.s) this.land();
     const share = clamp01(this.value / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / (this.small ? M.flyS : F.s)) : 0, hang = this.hangs < NEVER ? clamp01(this.hangs / H.s) : 0, draw = 1 - lerp(H.draw[0], H.draw[1], this.share) * outQuad(hang);
-    this.wide = lerp(this.wide, this.places.step(this.shown, fit) + this.extra, fit);
+    this.long = this.t < T.open.s / 2 ? this.numbers.wide : lerp(this.long, this.numbers.wide, fit);
+    const { long } = this;
     const still = this.stands < NEVER;
     const hit = clamp01(1 - this.stands / L.s), punch = clamp01(1 - this.punch / T.punch.s), full = lerp(D.grow[1], D.grow[2], this.share), whole = this.snug * (this.small ? M.k : lerp(full * D.grow[0], full, share)), O = this.small ? M : T.open;
     const ring = still ? L.k * Math.exp(-this.stands * L.damp) * Math.cos(this.stands * L.w) : 0;
-    const size = draw * Math.min(D.inner / this.wide, Math.min(whole, D.room / this.wide) * lerp(O.from, 1, outBack(this.t / O.s, O.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER ? lerp(Math.min(Q.from, Q.most / (this.wide * Math.min(whole, D.room / this.wide))), 1, clamp01(this.falls / Q.s) ** Q.pow) : 1);
-    // it crouches, then goes
-    const down = clamp01(go / F.crouch), up = Math.pow(clamp01((go - F.crouch) / (1 - F.crouch)), F.pow), k = size * lerp(1 + F.swell * bell(down / 2), F.end, clamp01(up / F.small)), y = lerp(this.y + F.dip * bell(down / 2), C.y, up), x = lerp(this.x, C.x, up), away = 1 - smooth(0, F.crouch * 2, go);
+    const size = draw * Math.min(D.inner / long, Math.min(whole, D.room / long) * lerp(O.from, 1, outBack(this.t / O.s, O.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER ? lerp(Math.min(Q.from, Q.most / (long * Math.min(whole, D.room / long))), 1, clamp01(this.falls / Q.s) ** Q.pow) : 1);
+    // its digits go one after another, each by itself: the row stays
+    const up = Math.pow(go, F.pow), k = size, { x, y } = this, away = 1 - smooth(0, F.crouch * 2, go);
     this.put(k, x, y, ring, hang);
-    this.numbers(dt, punch, hit);
+    this.digits(dt, hit, go);
     this.behind(k, x, y, share * lerp(1, H.low, hang), hit, away);
-    this.trail(x, y, k, up);
+    this.trail(x, y, k, up, go);
     this.sign();
     // the counter has it a frame after it is told: till then it is seen here
     if (go >= 1 && this.done) this.finish();
@@ -290,30 +268,17 @@ export class Tally {
     hotRow.position.copyFrom(row.position);
     hotRow.scale.copyFrom(row.scale);
   }
-  private numbers(dt: number, punch: number, hit: number): void {
-    const end = this.wide / 2 - D.starW, Z = L.sheen;
-    for (let i = 0; i < D.most; i++) {
-      const s = this.digits[i], h = this.hot[i];
-      this.since[i] += dt;
-      h.visible = false;
-      if (!s.visible) continue;
-      s.x = h.x = end - this.places.x[i];
-      s.y = h.y = i ? -T.hop.y * Math.min(i, 2) * bell(this.since[i] / T.hop.s) : 0;
-      const sheen = this.stands < NEVER ? Z.a * bell((this.stands - (D.most - i) * Z.lag) / Z.s) : 0;
-      h.alpha = Math.min(1, T.punch.white * punch * punch + L.white * hit * hit + sheen);
-      h.visible = h.alpha > 0.01; // not-look: under this it is not seen
-    }
-    if (this.small) this.plus.x = (M.plus - this.wide) / 2;
-    this.star.x = end + D.starW / 2;
-    this.star.scale.set(D.star * (1 + 3 * T.punch.k * hit));
-    this.star.rotation = Math.sin(this.t * L.hz) * T.punch.k + 2 * T.punch.k * hit;
-    this.rim.x = this.star.x;
-    this.rim.rotation = this.star.rotation;
-    this.rim.scale.set(this.star.scale.x * D.rim.k);
+  /** the digits' own time; `go`: how far they are on their way up */
+  private digits(dt: number, hit: number, go: number): void {
+    const { numbers, row, plus } = this;
+    numbers.heat = L.white * hit * hit;
+    numbers.step(dt, 1, this.flight < NEVER ? go : -1, (C.x - row.x) / row.scale.x, (C.y - row.y) / row.scale.y);
+    plus.x = (M.plus - numbers.wide) / 2;
+    plus.alpha = 1 - clamp01(go / F.crouch);
   }
   /** what it stands in the light of; `a`: how much of it is left as it leaves */
   private behind(k: number, x: number, y: number, share: number, hit: number, a: number): void {
-    const { dark, glow, rays } = this, on = a * clamp01(this.t / T.open.s), soon = a * clamp01(this.t / T.open.inS), w = this.wide * k, h = this.pics[0].height * k, G = T.glow, beat = 1 + G.pulse * (share * Math.sin(this.t * G.hz) + hit);
+    const { dark, glow, rays } = this, on = a * clamp01(this.t / T.open.s), soon = a * clamp01(this.t / T.open.inS), w = this.long * k, h = HIGH * k, G = T.glow, beat = 1 + G.pulse * (share * Math.sin(this.t * G.hz) + hit);
     dark.position.set(x, y);
     glow.position.set(x, y);
     rays.position.set(x, y);
@@ -326,19 +291,19 @@ export class Tally {
     rays.alpha = on * lerp(T.rays.a[0], T.rays.a[1], share);
   }
   /** the ring of the blow; the light it leaves behind as it goes up */
-  private trail(x: number, y: number, k: number, up: number): void {
+  private trail(x: number, y: number, k: number, up: number, go: number): void {
     // a number that a word follows has none: the ring is the word's, as that strikes
     const { hoop, tail } = this, H = T.hoop, word = !this.small && this.sum >= X.from, u = (word ? this.crowned - X.fall.s : this.stands) / H.s;
     hoop.visible = u >= 0 && u < 1;
     if (hoop.visible) {
-      const part = this.small ? M.hoop : 1, from = word ? H.word : Math.max(H.from * part, (this.wide * k) / (2 * H.r)); // not-look: half its width
+      const part = this.small ? M.hoop : 1, from = word ? H.word : Math.max(H.from * part, (this.long * k) / (2 * H.r)); // not-look: half its width
       hoop.position.set(x, word ? this.wordY : y);
       hoop.scale.set(lerp(from, word ? H.to : from + H.run * part, outCubic(u)));
       hoop.alpha = H.a * (1 - u) ** 2;
     }
-    tail.visible = up > 0;
+    tail.visible = go > F.crouch;
     if (!tail.visible) return;
-    tail.position.set(x, y + F.under * k);
+    tail.position.set(lerp(x, C.x, up), lerp(y + F.under * k, C.y, up));
     tail.scale.set(F.tail[0] * bell(up * 0.75), F.tail[1] * k); // not-look: it is longest near the end of the way
     tail.alpha = F.tailA * inCubic(2 * up);
   }
