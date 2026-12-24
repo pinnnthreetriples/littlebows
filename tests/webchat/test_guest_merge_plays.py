@@ -16,7 +16,8 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import web_guests
 from shop_bot.services.games import chests, deck, sale, streak
 from shop_bot.services.games.daily import day_of
-from shop_bot.services.games.play import NoTries, play
+from shop_bot.services.games.play import play
+from shop_bot.services.games.spend import NoTries
 from shop_bot.services.games.view import last_play_json
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.web_guests import Merged
@@ -120,9 +121,9 @@ async def test_the_sale_chests_can_be_bought(migrated: async_sessionmaker, game:
         play_id = await _won(uow, game, DISCOUNT)
         assert (await _page(uow, play_id))["sale"]["state"] == "held"
 
-        _, sent = await sale.choose(uow, TG, play_id, "one", 1, NOW)
+        _, sent = await sale.choose(uow, TG, play_id, "one", [1], NOW)
         assert sent is not None
-        await sale.choose(uow, TG, play_id, "skip", None, NOW)
+        await sale.choose(uow, TG, play_id, "skip", [], NOW)
 
         stars = STARS + GIFT - UNIT
         assert await _has(uow) == (stars, 0, ["cancelled", "delivered"], 1)

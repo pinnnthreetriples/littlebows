@@ -11,8 +11,9 @@ from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import play as play_module
 from shop_bot.services.games.limits import KEYS
-from shop_bot.services.games.play import NoTries, PlayResult, play
+from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.pool import load_pool
+from shop_bot.services.games.spend import NoTries
 from shop_bot.services.games.view import play_json, state
 from tests.limits_off import scenarios_off
 from tests.unit.test_games_play import NOW, USER, _rng, _setup

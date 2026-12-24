@@ -12,7 +12,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from tests.unit.test_migrations import _migrate
 
-BEFORE, REVISION = "zm1peekeditor", "zn1trykeymoves"
+BEFORE, REVISION = "ze1reels", "zn1trykeymoves"
 
 
 async def test_every_balance_opens_the_ledger_and_nothing_else_changes(tmp_path: Path) -> None:

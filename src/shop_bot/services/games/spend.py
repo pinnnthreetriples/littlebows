@@ -1,6 +1,7 @@
 """What a play spends: the try it takes, or the game stars it costs, and the refusals the page
 acts on (no tries, too few stars, a price raised since the page showed it)."""
 
+from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
@@ -51,3 +52,22 @@ async def source_of(
     if (user.game_stars or 0) < stars:
         raise NoStars(t(NO_STARS))
     return "bought", stars
+
+
+async def take(
+    uow: Uow, user_id: int, source: str, stars: int, *, told: bool = True
+) -> StarMove | TryKeyMove | None:
+    """Takes what `source_of` chose: the stars, or the won or bought try. Its ledger row, whose
+    `ref` the caller sets to the play; None for the day's free try, which the play's `day` takes.
+    `told`: whether the analytics hear of the stars at once (WalletRepo.change)."""
+    if source == "free":
+        return None
+    if stars:
+        paid = await uow.wallet.change(user_id, -stars, "spin", told=told)
+        if paid is None:
+            raise NoStars(t(NO_STARS))
+        return paid
+    move = await uow.users.take_try(user_id, source, kind="play")
+    if move is None:
+        raise NoTries(t(NO_TRIES))
+    return move

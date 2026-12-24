@@ -1,15 +1,15 @@
 """One play of a game: the server draws the prize and gives the videos (or a try, or a discount).
 
-A play uses the free try of the day first (one per shop day for all the games, daily.py); with
-that spent it takes a won try (`users.bonus_tries`, any game), then a bought one
-(`users.game_tries`). With none it raises NoTries and nothing happens. The play records which it
-spent (`source`). A free play is told apart by its `day`; a user's plays go one by one (the
-locks of `play`), so a double tap, a second tab or another game cannot take a second one. A prize that is a try is added
-to `users.bonus_tries` in the same transaction: no order, no message in the chat. The day's first
-free play may also give the daily streak's gift (streak.py), in the same transaction too.
-A prize that is a discount gives, in the new game's page, three chests with its percent off
-(sale.py); a coupon sector, or chests that cannot be made, give the personal 24-hour code instead
-(game_discount.py). Either is made in the same transaction too.
+A play uses the free try of the day first (one per shop day for all the games, daily.py); with that
+spent it takes a won try (`users.bonus_tries`, any game), then a bought one (`users.game_tries`).
+With none it raises NoTries and nothing happens. The play records which it spent (`source`). A free
+play is told apart by its `day`; a user's plays go one by one (the locks of `play`), so a double
+tap, a second tab or another game cannot take a second one. A prize that is a try is added to
+`users.bonus_tries` in the same transaction: no order, no message in the chat. The day's first free
+play may also give the daily streak's gift (streak.py), in the same transaction too. A prize that
+is a discount gives, in the new game's page, three chests with its percent off (sale.py); a coupon
+sector, or chests that cannot be made, give the personal 24-hour code instead (game_discount.py).
+Either is made in the same transaction too.
 
 The try a play will spend is known before the draw: the draw depends on it (the hidden limits of
 policy.py hold for the free and won tries, a bought one draws by its own weights). The play then
@@ -25,6 +25,7 @@ from datetime import datetime, tzinfo
 from typing import Any
 
 from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
+from shop_bot.db.models.reels import KIND as REELS
 from shop_bot.db.models.room import StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
@@ -40,7 +41,7 @@ from shop_bot.services.games.pool import Pool, load_pool
 from shop_bot.services.games.prize import prize_value_cents
 from shop_bot.services.games.roll import animation, pick_prize
 from shop_bot.services.games.scenarios import Scripted, played, scripted
-from shop_bot.services.games.spend import NO_STARS, NO_TRIES, NoStars, NoTries, source_of
+from shop_bot.services.games.spend import source_of, take
 from shop_bot.services.games.streak import Gift, columns, gift_for
 from shop_bot.services.games.streak import give as give_streak
 from shop_bot.services.i18n import t
@@ -90,8 +91,7 @@ class _Spent:
     free_day: str | None
     capped: str  # the hidden limits that changed the draw
     at: datetime  # UTC, as created_at is stored
-    # The ledger row of the won or bought try, or of the stars, it cost: its ref is set at settle.
-    paid: StarMove | TryKeyMove | None = None
+    paid: StarMove | TryKeyMove | None = None  # the ledger row of what it cost: ref set at settle
     deck: bool = False  # the videos are held for the player's choice
 
 
@@ -203,12 +203,14 @@ async def play(
 async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayResult:
     known = await uow.games.play_by_request(request.request_id)
     if known is not None:
-        if known.user_id != request.user_id:
+        if (known.user_id, known.game_id) != (request.user_id, request.game_id):
             raise _unavailable()
         return replace(await result_of(uow, known), replayed=True)
     game = await uow.games.game(request.game_id)
     user = await uow.users.get(request.user_id)
-    if game is None or user is None or not await sapper.playable(uow, game, request.admin):
+    if game is None or user is None or game.kind == REELS:
+        raise _unavailable()
+    if not await sapper.playable(uow, game, request.admin):
         raise _unavailable()
     await uow.refresh(user)
     tier, pool = await _tier(uow, request.tier_id, request.user_id)
@@ -224,15 +226,7 @@ async def _play_locked(uow: Uow, request: _Request, rng: random.Random) -> PlayR
         found = await stoploss.bought_weights(uow, pool.drawable, odds.weights, moment.utc)
         odds = Odds(await first_paid.bought_weights(uow, user.id, pool.drawable, found))
     draw = _draw(game, tier, pool, odds, usual, rng)
-    paid: StarMove | TryKeyMove | None = None
-    if stars:
-        paid = await uow.wallet.change(user.id, -stars, "spin")
-        if paid is None:
-            raise NoStars(t(NO_STARS))
-    elif not free:
-        paid = await uow.users.take_try(user.id, source, kind="play")
-        if paid is None:
-            raise NoTries(t(NO_TRIES))
+    paid = await take(uow, user.id, source, stars)
     spent = _Spent(source, day if free else None, ",".join(odds.capped), moment.utc, paid)
     spent = replace(spent, deck=request.deck)
     return await _settle(uow, user, draw, request.request_id, spent, step)

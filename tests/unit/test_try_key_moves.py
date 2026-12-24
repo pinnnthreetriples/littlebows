@@ -15,8 +15,9 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import web_guests
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import chests, deck, room
-from shop_bot.services.games.play import NoTries, PlayResult, play
+from shop_bot.services.games.play import PlayResult, play
 from shop_bot.services.games.room import NoKeys
+from shop_bot.services.games.spend import NoTries
 from shop_bot.services.user_admin import give_tries
 from shop_bot.services.web_guests import Merged
 from tests.unit.starter_game_fakes import reset_locks

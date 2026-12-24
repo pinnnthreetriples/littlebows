@@ -20,7 +20,8 @@ from shop_bot.services.games import play as play_module
 from shop_bot.services.games import withdraw as withdraw_module
 from shop_bot.services.games.chest_rest import GONE_NOW, choose
 from shop_bot.services.games.economics import check_rtp, paid_rtp
-from shop_bot.services.games.play import NoStars, NoTries, play
+from shop_bot.services.games.play import play
+from shop_bot.services.games.spend import NoStars, NoTries
 from shop_bot.services.i18n import t
 from tests.limits_off import set_enabled
 from tests.unit.test_games_play import LINKS, NOW, USER, _setup
