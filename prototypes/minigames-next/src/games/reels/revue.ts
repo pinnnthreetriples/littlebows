@@ -1,5 +1,6 @@
 // What the theatre itself does while nobody plays, an act now and then, one after another: a wave runs through the symbols; a white glove leans out from under the arch, snaps its
-// fingers and a symbol whirls; the counter's drums go round; the ruby beats twice and its light runs up to the crown. The acts of the single symbols are life.ts's.
+// fingers and a symbol whirls; the counter's drums go round; the ruby beats twice and its light runs up to the crown;
+// it lets its ribbon fly round the theatre. The acts of the single symbols are life.ts's.
 // Each act is a function of the time since it began; `stop` puts everything back at once: a spin never waits for it.
 import { Container, type Sprite } from "pixi.js";
 import { ONE, reelsLook } from "../../design/parts/reels";
@@ -8,16 +9,17 @@ import { bell, clamp01, grey, lerp, outBack, outCubic, smooth, TAU } from "../..
 import { type Emitter, fly } from "../../fx/particles";
 import type { Counter } from "./counter";
 import type { Lamps } from "./lamps";
+import type { Magic } from "./magic";
 import type { Marquee } from "./marquee";
 import { part, spr } from "./parts";
 import type { Cell, Reel } from "./reel";
 
 const G = L.glove, W = G.whirl, ROWS = 4, OFF = -1;
-const ACTS = ["heart", "wave", "glove", "drums"] as const;
+const ACTS = ["heart", "wave", "glove", "drums", "magic"] as const;
 export interface RevueHost {
-  reels: readonly Reel[]; counter: Counter; lamps: Lamps; marquee: Marquee; sparks: Emitter;
+  reels: readonly Reel[]; counter: Counter; magic: Magic; lamps: Lamps; marquee: Marquee; sparks: Emitter;
   /** a blow the theatre feels; a star at a place */
-  quake: (units: number) => void; star: (x: number, y: number) => void;
+  quake: (units: number) => void; /** sparks out of the ruby */ gem: (n: number) => void; star: (x: number, y: number) => void;
 }
 
 export class Revue {
@@ -63,6 +65,7 @@ export class Revue {
   }
   private end(): void {
     if (this.act === "drums") this.h.counter.whirl(Infinity, 0);
+    if (this.act === "magic") this.h.magic.stop();
     this.act = "";
     this.thump = 0;
     this.glove.visible = this.star.visible = false;
@@ -92,6 +95,7 @@ export class Revue {
     if (act === "glove") this.wave(t);
     else if (act === "drums") this.h.counter.whirl(t, dt);
     else if (act === "heart") this.beat(t);
+    else if (act === "magic") this.home(t);
     if (t < L[act].over) return;
     this.end();
     this.t = 0;
@@ -110,10 +114,21 @@ export class Revue {
       for (let i = 0; i < ROWS; i++) h.reels[this.side > 0 ? i : ROWS - 1 - i].hop(i * V.lag, V.up, V.lag, V.s, V.big);
       h.marquee.sweep();
     } else if (this.act === "heart") h.lamps.rise(L.heart.rise);
+    else if (this.act === "magic") this.comes = h.magic.tease();
     else if (this.act === "glove") {
       this.glove.texture = this.held;
       this.glove.visible = true;
     }
+  }
+  /** the ribbon sets out with a beat of the ruby and comes home with a harder one */
+  private comes = 0;
+  private home(t: number): void {
+    const M = L.magic, back = (t - this.comes) / M.soft;
+    this.thump = Math.max(Math.exp(-((t / M.soft - 1) ** 2)) / 2, Math.exp(-back * back)); // not-look: the first one half as hard
+    if (this.beats || back < 0) return;
+    this.beats = 1;
+    this.h.quake(L.heart.thump);
+    this.h.gem(M.n);
   }
   private beat(t: number): void {
     const H = L.heart, was = this.beats;

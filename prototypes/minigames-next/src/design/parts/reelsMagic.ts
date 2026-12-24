@@ -13,6 +13,8 @@ export const magicLook = /* @__PURE__ */ skinned({
   /** a spin of its own; one of a row or of the quick mode: shorter and lighter, the reels run under it all the same */
   full: { wait: 0.05, s: 0.6, /** how much later its tail goes the same way */ tail: 0.25, /** what is left of it goes out in so long */ out: 0.16, wide: 1, cards: 6, stars: 1, a: 1 },
   brief: { wait: 0.02, s: 0.42, tail: 0.17, out: 0.12, wide: 0.62, cards: 0, stars: 0.4, a: 0.85 },
+  /** nobody plays: the ruby shows what a press would do, slower and thinner (games/reels/revue.ts) */
+  tease: { wait: 0, s: 1.15, tail: 0.3, out: 0.2, wide: 0.5, cards: 3, stars: 0.6, a: 0.8 },
   /** how it sets off: 1 is a run that starts and ends slowly, 0 an even one */
   ease: 0.72,
   /** the broad ribbon, and the thin one that winds about it */

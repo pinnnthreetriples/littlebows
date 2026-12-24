@@ -18,7 +18,8 @@ import { middle, part, spr } from "./parts";
 import type { Cell, Reel } from "./reel";
 import type { Counter } from "./counter";
 import type { Lamps } from "./lamps";
-import type { Emitter } from "../../fx/particles";
+import type { Magic } from "./magic";
+import { type Emitter, fly } from "../../fx/particles";
 import { Revue } from "./revue";
 import { Rig } from "./rig";
 import { theme } from "./theme";
@@ -33,7 +34,7 @@ interface Mote { s: Sprite; /** a small star, not dust */ spark: boolean; size: 
 /** one that stirs: what stands in for its picture, its cell, s since it began */
 interface Stirring { rig: Rig; pose: Pose; cell: Cell | null; t: number }
 
-interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; counter: Counter; lamps: Lamps; sparks: Emitter; quake: (units: number) => void; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
+interface LifeHost { reels: readonly Reel[]; drums: readonly Drum[]; columns: Columns; bulbs: readonly Sprite[]; marquee: Marquee; desk: Desk; wind: Wind; counter: Counter; magic: Magic; lamps: Lamps; sparks: Emitter; quake: (units: number) => void; /** something stands before the reels: a video, the discount, a big win */ covered: () => boolean }
 
 export class Life {
   /** the stage's light and its dust, under the arch; the light on the symbols and the stars, over everything */
@@ -97,7 +98,7 @@ export class Life {
       s.visible = false;
       return { s, t: 0, size: 1, turn: 0 };
     });
-    this.revue = new Revue({ reels: host.reels, counter: host.counter, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, star: (x, y) => this.flash(x, y) });
+    this.revue = new Revue({ reels: host.reels, counter: host.counter, magic: host.magic, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, gem: (n) => fly(host.sparks, revueLook.magic.spit, D.gem.x * D.k, this.deskY + D.gem.y * D.k, n), star: (x, y) => this.flash(x, y) });
     this.shine.addChild(...this.stars.map((s) => s.s), this.glint, this.revue.star);
     for (const s of [...this.air.children, ...this.shine.children]) s.blendMode = "add";
     this.shine.eventMode = this.air.eventMode = "none";

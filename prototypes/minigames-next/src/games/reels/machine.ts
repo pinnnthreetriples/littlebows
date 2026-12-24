@@ -447,7 +447,11 @@ export class Machine {
       this.relax();
       // the beam does not wait for the reel to come to rest: it sets off with its blow, as soon as its cells stand where they belong
       this.sets = !!show?.lines.length && this.h.free();
-      if (show && !show.lines.length && !show.catch && !this.stage.wind.brisk) this.breath();
+      if (show && !show.lines.length && !show.catch) {
+        // in the quick mode the lamps alone sigh
+        if (this.stage.wind.brisk) this.sigh = 0;
+        else this.breath();
+      }
       return;
     }
     if (!show || !i || this.stage.wind.brisk) return;
