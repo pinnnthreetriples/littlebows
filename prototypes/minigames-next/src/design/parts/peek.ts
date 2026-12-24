@@ -39,7 +39,7 @@ export const peekLook = {
   /** on a card of the deck: the clapper turns over (`turn` s each half), its back is the window `k` × the card's width,
    *  at the clapper's place; it shows `show` s, then turns back. A tap that moved less than `slop` px shows it again.
    *  The card's light flashes `flash` at each turn; `sparks` glints fly at the turn's middle */
-  card: { turn: 0.2, show: 2.4, k: 0.66, slop: 8, flash: 0.75, sparks: { n: 6, k: 0.6 }, lift: 6, delay: 0.15 },
+  card: { turn: 0.2, show: 2.4, showMax: 6, k: 0.66, slop: 8, flash: 0.75, sparks: { n: 6, k: 0.6 }, lift: 6, delay: 0.15 },
   /** the newbie's three chests (games/chest/trio.ts) */
   trio: {
     /** a window above a chest: `k` × the chest's drawn width, its middle `lift` × the chest's size above the chest's
@@ -50,7 +50,7 @@ export const peekLook = {
     wait: 2.5,
     /** the player's own video over the open chest: `own` × the row's width (at most `ownMax`), `ownLift` × the chest's
      *  size above it; it comes `ownAt` s after the burst, shows `show` s and sinks into the chest */
-    own: 0.4, ownMax: 150, ownLift: 0.3, ownAt: 0.35, show: 2.4,
+    own: 0.4, ownMax: 150, ownLift: 0.3, ownAt: 0.35, show: 2.4, showMax: 4,
     /** the two others crack open: `crackLap` s before the own piece is gone, one after another `lag` s; the
      *  chest frets `fret` s; a light fans up out of the lid's seam (`seam` × the size above the chest's middle), `k` × the
      *  size tall, `w` × wide, its alpha `alpha` breathing `lo`..`hi` every `period` */

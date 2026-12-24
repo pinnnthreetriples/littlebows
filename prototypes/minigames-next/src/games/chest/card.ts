@@ -109,17 +109,18 @@ export class VideoCard extends Container {
   }
 
   /** the clapper turns over, its back plays the piece `show` s, then it turns back; null: no piece */
-  turnOver(show: number = peekLook.card.show, delay = 0): gsap.core.Timeline | null {
+  turnOver(show?: number, delay = 0): gsap.core.Timeline | null {
     const f = this.film;
     if (!f) return null;
     const P = peekLook.card, T = P.turn;
+    const dur = show ?? Math.min(P.showMax, Math.max(P.show, f.duration));
     gsap.killTweensOf([this.face.scale, f.scale]);
     const tl = gsap.timeline({ delay });
     this.backOut(tl, 0);
-    tl.to(f.scale, { x: 0, duration: T, ease: ease.in }, T + show);
-    tl.add(() => void (f.visible = false), T * 2 + show);
-    tl.to(this.face.scale, { x: peekLook.unit.x, duration: T * 2, ease: ease.pop }, T * 2 + show);
-    tl.to(this.halo, { alpha: C.halo.alpha, duration: T * 2 }, T * 2 + show);
+    tl.to(f.scale, { x: 0, duration: T, ease: ease.in }, T + dur);
+    tl.add(() => void (f.visible = false), T * 2 + dur);
+    tl.to(this.face.scale, { x: peekLook.unit.x, duration: T * 2, ease: ease.pop }, T * 2 + dur);
+    tl.to(this.halo, { alpha: C.halo.alpha, duration: T * 2 }, T * 2 + dur);
     return tl;
   }
   /** the first half of the turn: the clapper's edge, then its back with the piece playing from the start */

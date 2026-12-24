@@ -80,7 +80,7 @@ export class TrioPeek {
       f.start();
     }, at);
     popIn(tl, f, at);
-    const end = at + P.show;
+    const end = at + Math.min(P.showMax, Math.max(P.show, p.duration));
     tl.to(f, { y: `+=${c.size * P.ownLift}`, alpha: 0, duration: time.long1, ease: ease.in }, end);
     tl.to(f.scale, { x: OUT.to, y: OUT.to, duration: time.long1, ease: ease.in }, end);
     return end + time.long1;

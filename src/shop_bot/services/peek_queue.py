@@ -68,13 +68,18 @@ async def _forwarded(bot: Bot, owner: int, url: str) -> Source | None:
     return Source(media.file_id, media.file_size or 0) if media else None
 
 
-async def _source(bot: Bot, config: Settings, link: VideoLink, row: VideoPeek) -> Source | None:
+async def resolve_source(
+    bot: Bot, config: Settings, link: VideoLink, row: VideoPeek
+) -> Source | None:
     if row.file_id:
         return Source(row.file_id, row.size or 0)
     if link.file_id:
         return Source(link.file_id, (await bot.get_file(link.file_id)).file_size or 0)
     owner = config.main_admin_id
     return await _forwarded(bot, owner, link.url) if owner else None
+
+
+_source = resolve_source
 
 
 async def _piece(bot: Bot, config: Settings, source: Source) -> str:
@@ -137,6 +142,11 @@ async def step(bot: Bot, maker: async_sessionmaker, config: Settings) -> bool:
             row.state, row.error = "failed", str(error)[:256]
         if await uow.peeks.state_now(link.id) == "off":  # taken away by the owner meanwhile
             await take_away(uow, link.id, config.peeks_dir)
+        elif await uow.peeks.is_manual_now(link.id):  # owner saved a manual cut meanwhile
+            if row.token:
+                file_of(config.peeks_dir, row.token).unlink(missing_ok=True)
+            await uow.rollback()
+            return True
         await uow.commit()
     return True
 

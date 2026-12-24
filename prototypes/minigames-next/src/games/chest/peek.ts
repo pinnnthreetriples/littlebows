@@ -18,19 +18,42 @@ const S = peekLook.sheet, F = peekLook.film;
 /** The demo shows its stand-in pieces (`&peek`); never outside the demo. */
 export const demoPeek = (): boolean => import.meta.env.MODE !== "bot" && DEMO && dev("peek") !== null;
 
-/** A video's piece: its frames cut from the sheet (one texture), or null (no piece: nothing is shown). */
-export interface Piece { frames: Texture[] }
+/** A video's piece: its frames cut from the sheet (one texture), cut-boundary jump flags, and duration in seconds. */
+export interface Piece { frames: Texture[]; jumps: Uint8Array; duration: number }
 const pieces = new Map<string, Promise<Piece | null>>();
 
 /** the cell is square, the picture between the strips narrower: each frame is its middle part */
 const CROP = 1 - (2 * F.stripK) / (1 - 2 * F.rimK);
-function cut(sheet: Texture): Piece {
+function parseQuery(url: string): { frames: number | null; cuts: number[] | null } {
+  const q = url.indexOf("?");
+  if (q < 0) return { frames: null, cuts: null };
+  const params = new URLSearchParams(url.slice(q + 1));
+  const rawF = Number(params.get("f"));
+  const frames = Number.isInteger(rawF) && rawF > 0 ? rawF : null;
+  const rawM = params.get("m");
+  const cuts = rawM ? rawM.split(",").map(Number).filter((x) => Number.isInteger(x) && x >= 0) : null;
+  return { frames, cuts: cuts?.length ? cuts : null };
+}
+function cut(sheet: Texture, url: string): Piece {
+  const cols = Math.max(1, Math.round(sheet.width / S.cell));
+  const rows = Math.max(1, Math.round(sheet.height / S.cell));
+  const { frames: asked, cuts } = parseQuery(url);
+  const total = Math.max(1, Math.min(cols * rows, asked ?? cols * rows));
   const frames: Texture[] = [], cw = S.cell * CROP;
-  for (let i = 0; i < S.frames; i++) {
-    const x = (i % S.cols) * S.cell + (S.cell - cw) / 2, y = Math.floor(i / S.cols) * S.cell;
+  for (let i = 0; i < total; i++) {
+    const x = (i % cols) * S.cell + (S.cell - cw) / 2, y = Math.floor(i / cols) * S.cell;
     frames.push(new Texture({ source: sheet.source, frame: new Rectangle(x, y, cw, S.cell) }));
   }
-  return { frames };
+  const jumps = new Uint8Array(total);
+  if (cuts) {
+    for (const c of cuts) if (c < total) jumps[c] = 1;
+  } else if (asked === null) {
+    const step = Math.max(1, Math.round(S.frames / S.moments));
+    for (let i = 0; i < total; i += step) jumps[i] = 1;
+  } else {
+    jumps[0] = 1;
+  }
+  return { frames, jumps, duration: total / S.fps };
 }
 
 /** The piece of a sheet at `url` (loaded once; a failed load is no piece). The sheets load side by side: at most the three
@@ -40,7 +63,7 @@ export function loadPiece(url: string | null | undefined): Promise<Piece | null>
   if (!url) return Promise.resolve(null);
   let p = pieces.get(url);
   if (!p) {
-    p = Assets.load<Texture>(url).then(cut, () => null);
+    p = Assets.load<Texture>(url).then((tex) => cut(tex, url), () => null);
     pieces.set(url, p);
   }
   return p;
@@ -183,6 +206,11 @@ export class PeekFilm extends Container {
     this.shown = p;
   }
 
+  /** the piece's loop duration in seconds */
+  get duration(): number {
+    return this.shown?.duration ?? S.frames / S.fps;
+  }
+
   /** play again from the first frame (at the next update) */
   start(): void {
     this.t0 = -1;
@@ -208,7 +236,8 @@ export class PeekFilm extends Container {
     if (this.t0 < 0) this.t0 = t;
     const run = (t - this.t0) * S.fps, n = Math.floor(run);
     if (n !== this.last) {
-      if (n % (S.frames / S.moments) === 0) this.jumpAt = t;
+      const p = this.shown;
+      if (p && p.jumps[n % p.frames.length]) this.jumpAt = t;
       this.last = n;
       this.frame(n);
       this.flick.alpha = F.flicker.lo + Math.random() * (F.flicker.hi - F.flicker.lo);

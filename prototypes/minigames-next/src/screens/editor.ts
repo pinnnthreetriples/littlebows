@@ -30,6 +30,7 @@ import { clear, segments, tk } from "./editor/kit";
 import { buildMoney } from "./editor/money";
 import { buildNewbies } from "./editor/newbies";
 import type { Host, Tab } from "./editor/page";
+import { buildPeeks } from "./editor/peeks";
 import { buildRoom } from "./editor/room";
 import { buildScreens } from "./editor/screens";
 import { buildSettings } from "./editor/settings";
@@ -38,11 +39,11 @@ import { buildWheel } from "./editor/wheel";
 const E = editorLook.px, L = profileLook.layout, M = profileLook.motion;
 
 interface Data { room: RoomState; editor: EditorState; set: SetAnswer }
-type TabId = "wheel" | "room" | "newbies" | "settings" | "money" | "screens";
-/** two strips of three */
+type TabId = "wheel" | "room" | "newbies" | "settings" | "money" | "peeks" | "screens";
+/** two strips of tabs */
 const TABS: { id: TabId; text: string }[][] = [
   [{ id: "wheel", text: "editor.tabWheel" }, { id: "room", text: "editor.tabRoom" }, { id: "newbies", text: "editor.tabNewbies" }],
-  [{ id: "settings", text: "editor.tabSettings" }, { id: "money", text: "editor.tabMoney" }, { id: "screens", text: "editor.tabScreens" }],
+  [{ id: "settings", text: "editor.tabSettings" }, { id: "money", text: "editor.tabMoney" }, { id: "peeks", text: "editor.tabPeeks" }, { id: "screens", text: "editor.tabScreens" }],
 ];
 
 const GUARD = "editor-unsaved";
@@ -179,6 +180,7 @@ class Editor implements Scene {
       newbies: () => buildNewbies(d!.editor.scenarios, this.cw, host),
       settings: () => buildSettings(d!.editor, d!.set, this.cw, host),
       money: () => buildMoney(this.cw, host),
+      peeks: () => buildPeeks(this.cw, host),
       screens: () => buildScreens(this.cw, host),
     };
     if (this.at === "screens") this.listAt = this.scroll;
