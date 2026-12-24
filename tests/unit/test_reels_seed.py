@@ -3,7 +3,9 @@
 import pytest
 
 from shop_bot.repos.uow import Uow
+from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import editor
+from shop_bot.services.games.reels.economics import FREE
 from shop_bot.services.seed_reels import PRIZES
 from tests.reels_setup import no_prizes
 
@@ -24,7 +26,8 @@ async def test_the_editor_would_take_every_one(uow: Uow) -> None:
 
 async def test_what_a_try_gives_back(uow: Uow) -> None:
     look = await editor.outlook(uow, await uow.reels.prizes.all())
-    assert look.rtp is not None and look.rtp < 0.5
+    assert look.plain == pytest.approx({BOUGHT: 0.4309, FREE: 0.1337}, abs=1e-4)
+    assert look.geared == pytest.approx({BOUGHT: 0.4422, FREE: 0.1422}, abs=1e-4)
     assert look.bought.stars == pytest.approx(8.15)
     assert look.bought.tries == pytest.approx(0.12)
     assert look.bought.videos == pytest.approx(0.011)

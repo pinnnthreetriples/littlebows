@@ -21,20 +21,20 @@ SETTINGS = (*limits.KEYS.values(), fund.BIG_STARS, fund.FUND_PCT, gears.SWITCH)
 
 async def config_of(uow: Uow, prizes: Sequence[ReelPrize]) -> int:
     """The id of the settings now. Called under the spin's writer lock: a new row is added once."""
-    key_stars, price = await terms_now(uow)
+    terms = await terms_now(uow)
     data = {
         "prizes": [{field: getattr(prize, field) for field in FIELDS} for prize in prizes],
         "settings": await uow.settings.many(SETTINGS),
-        "key_stars": key_stars,
-        "price": price,
+        "key_stars": terms.key_stars,
+        "price": terms.price,
     }
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     known = await uow.reels.spins.config(digest)
     if known is None:
         known = ReelConfig(
             digest=digest,
-            price=price,
-            key_stars=key_stars,
+            price=terms.price,
+            key_stars=terms.key_stars,
             prizes=data["prizes"],
             settings=data["settings"],
         )

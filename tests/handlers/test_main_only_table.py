@@ -5,14 +5,21 @@ listed too."""
 
 import pytest
 
-from shop_bot.handlers.admin import game_chests, game_limits, games, premium_offers, tariffs
+from shop_bot.handlers.admin import (
+    game_chests,
+    game_limits,
+    games,
+    premium_offers,
+    reels_edit,
+    tariffs,
+)
 from shop_bot.handlers.admin.common import INPUTS, SECTIONS
 from shop_bot.handlers.admin.settings import OPTIONS
 from shop_bot.services import main_only
 
 SECTIONS_FOR_ALL = {
     *("menu", "users", "order", "delivery_list", "samples", "notices", "scn"),
-    *("broadcast", "repeat", "promo", "promow", "gprize", "reels"),
+    *("broadcast", "repeat", "promo", "promow", "gprize"),
     *("screens", "editlang", "looks", "translate"),
     *("video_archive", "video_counts", "video_delivery", "video_sources", "video_starter"),
     *("videos_cloud", "vpeek", "vs_gift"),
@@ -29,8 +36,6 @@ INPUTS_FOR_ALL = {
     *("game_title", "game_cap", "reminder_hour"),
     *("prize_new_videos", "prize_new_weight", "prize_videos", "prize_weight"),
     *("prize_paid_weight", "prize_title"),
-    *("reel_amount", "reel_weight", "reel_setting"),  # as the wheel's prizes and caps
-    *("reel_new_amount", "reel_new_weight", "reel_new_paid"),
     *("tariff_new", "tariff_name", "tariff_text", "tariff_url"),
     *("video_add", "video_del", "video_cloud", "video_count", "video_premium"),
     *("video_source", "video_starter"),
@@ -44,6 +49,7 @@ ACTIONS_FOR_ALL = {
         *("toggle", "title", "padd", "remind", "remind_hour", "streak", "new_game", "peek"),
         *("cap_videos", "cap_tries", "cap_budget"),
     },
+    "reels": {"list", "item", "stats"},
 }
 QUESTIONS = {"price_stars", "price_usd", "remind_hour"}  # games._questions
 ACTIONS = {
@@ -56,6 +62,7 @@ ACTIONS = {
         *game_limits.CAPS,
         *QUESTIONS,
     },
+    "reels": {"list", *reels_edit.PRIZE_ACTIONS, *reels_edit.GAME_ACTIONS},
 }
 
 

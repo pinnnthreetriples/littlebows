@@ -75,7 +75,12 @@ async def test_prizes_are_added_shown_and_the_game_is_turned_on(
     await admin.press("⬅️ К барабанам")
     assert "🐴 Лошадь ×3 → 5 ⭐ · 9% / куп. 9%" in admin.buttons()
     assert "Пусто · 91% / куп. 91%" in admin.buttons()
-    assert "Возвращает 1.8% его цены" in admin.text()
+    assert "Возвращает 1.8% цены билета (0.4 ⭐), если всегда ловить все" in admin.text()
+    assert "можно не больше 85%" in admin.text() and "можно не больше 25%" in admin.text()
+    await admin.press("✅ Включить")
+    assert "нужен купон" in admin.alerts()[-1]  # what the gears need
+    await admin.press("⚙️ Шестерёнки: включены")
+    assert "Шестерёнки выключены" in admin.text() and "если всегда ловить" not in admin.text()
     await admin.press("✅ Включить")
     assert "Барабаны — ✅ включены" in admin.text()
     empty_prize, small = await _prizes(sessionmaker)
@@ -96,7 +101,7 @@ async def test_a_refused_number_writes_nothing_and_can_be_typed_again(
     await admin.say("100000")
     await admin.press("❤️ Сердце")
     await admin.press("❤️ Сердце ×4 в 2 ряда")
-    await admin.say("1")
+    await admin.say("0")
     await admin.say("91")
     assert "а можно не больше 85%" in admin.text()
     assert len(await _prizes(sessionmaker)) == 1
@@ -165,11 +170,12 @@ async def test_a_prize_is_deleted_after_a_confirmation(
 
 async def test_the_settings_are_typed(admin: Chatter, sessionmaker: async_sessionmaker) -> None:
     await _open(admin)
-    await admin.press("🏦 Доля дохода на крупные: 50%")
+    assert "Берётся эта доля от звёзд, потраченных в барабанах" in admin.text()
+    await admin.press("🏦 Доля потраченного на крупные: 50%")
     await admin.say("101")
     assert "от 0 до 100" in admin.text()
     await admin.say("40")
-    assert "🏦 Доля дохода на крупные: 40%" in admin.buttons()
+    assert "🏦 Доля потраченного на крупные: 40%" in admin.buttons()
     await admin.press("🎟 Выигранных билетов в день: 3")
     await admin.say("0")
     assert "🎟 Выигранных билетов в день: без лимита" in admin.buttons()

@@ -1,4 +1,5 @@
-"""The rules of editing «Барабаны»: each refusal, and that a refusal writes nothing."""
+"""The rules of editing «Барабаны»: each refusal, and that a refusal writes nothing. The gears are
+off here; what they add to the rules is in test_reels_guard.py."""
 
 from typing import Any
 
@@ -7,7 +8,7 @@ import pytest
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor as games_editor
-from shop_bot.services.games.reels import editor
+from shop_bot.services.games.reels import editor, gears
 from shop_bot.services.games.room_editor import save_room_wheel
 from tests.reels_setup import no_prizes
 
@@ -20,6 +21,7 @@ async def _room(uow: Uow) -> None:
     await no_prizes(uow)
     await uow.wallet.set_sectors([(0, 1), (10, 1)])
     await uow.settings.set("game_try_price_stars", str(PRICE))
+    await uow.settings.set(gears.SWITCH, "0")
     await uow.commit()
 
 
@@ -162,7 +164,7 @@ async def test_an_unknown_setting_or_prize_is_refused(uow: Uow) -> None:
 async def test_a_working_game_keeps_a_small_win_for_bought_tries(uow: Uow) -> None:
     """With nothing in the fund a big prize is closed: bought spins would all be refused."""
     await uow.settings.set("reels_big_stars", "500")
-    await empty(uow, paid_weight=10_000)
+    await empty(uow, weight=10_000, paid_weight=10_000)
     big = await stars(uow, 500)
     await refused(uow, "некрупный", editor.set_switch(uow, True))
     small = await stars(uow, 400, symbol="s2")
@@ -178,7 +180,7 @@ async def test_a_working_game_keeps_a_small_win_for_bought_tries(uow: Uow) -> No
 
 async def _videos_game(uow: Uow, enabled: bool = True) -> None:
     """Each bought spin pays 4 videos in half of the cases: 10 stars of 25."""
-    await empty(uow, weight=1, paid_weight=1)
+    await empty(uow, weight=10, paid_weight=1)
     await editor.add_prize(uow, "videos", 4, "s2", weight=1, paid_weight=1)
     await editor.set_switch(uow, enabled)
 

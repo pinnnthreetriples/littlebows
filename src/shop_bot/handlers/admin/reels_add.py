@@ -22,7 +22,7 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services.games.reels import editor
+from shop_bot.services.games.reels import editor, rules
 from shop_bot.services.games.reels.draw import EMPTY
 from shop_bot.services.games.reels.grid import LENGTHS, ROWS, SYMBOLS
 from shop_bot.services.games.reels.names import SYMBOL_NAMES
@@ -73,7 +73,7 @@ async def add_kind(ctx: Ctx, _data: AdmCb) -> Rendered:
 async def kind_chosen(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.value == EMPTY:
         return await _ask_weight(ctx, {"kind": EMPTY})
-    low, high = editor.AMOUNTS[data.value]
+    low, high = rules.AMOUNTS[data.value]
     text = f"{AMOUNT_ASKS[data.value]} Пришлите целое число от {low} до {high}."
     return await ask(ctx, "reel_new_amount", text, reel_cb("list"), prize_kind=data.value)
 
@@ -102,7 +102,7 @@ async def shape_chosen(ctx: Ctx, data: AdmCb) -> Rendered:
 @on_input("reel_new_amount")
 async def on_new_amount(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     kind, amount = str(payload["prize_kind"]), parse_whole(message.text or "")
-    editor.check_amount(kind, amount)
+    rules.check_amount(kind, amount)
     await finish_input(ctx)
     rows = symbol_rows("asymbol", prefix=f"{kind}.{amount}.")
     await show(message, panel("Какая картинка на линии?", rows + CANCEL), ctx)
@@ -111,7 +111,7 @@ async def on_new_amount(message: Message, ctx: Ctx, payload: dict[str, Any]) -> 
 @on_input("reel_new_weight")
 async def on_new_weight(message: Message, ctx: Ctx, payload: dict[str, Any]) -> None:
     weight = parse_whole(message.text or "")
-    editor.check_weight(weight)
+    rules.check_weight(weight)
     draft = dict(payload["draft"]) | {"weight": weight}
     text = f"Какой вес для купленных билетов? Пришлите целое число.\n\n{PAID_ABOUT}"
     screen = await ask(ctx, "reel_new_paid", text, reel_cb("list"), draft=draft)

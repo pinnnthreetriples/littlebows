@@ -24,7 +24,8 @@ from shop_bot.handlers.context import Ctx
 from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
-from shop_bot.services.games.reels import editor
+from shop_bot.services.games.reels import editor, rules
+from shop_bot.services.games.reels.gears import SWITCH as GEARS
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.render import Rendered, Rows
 
@@ -38,7 +39,7 @@ async def _item(ctx: Ctx, prize: ReelPrize, _data: AdmCb) -> Rendered:
 
 
 async def _ask_amount(ctx: Ctx, prize: ReelPrize, kind: str) -> Rendered:
-    low, high = editor.AMOUNTS[kind]
+    low, high = rules.AMOUNTS[kind]
     now = amount_text(prize.kind, prize.amount)
     text = f"{AMOUNT_ASKS[kind]} Сейчас: {now}\n\nПришлите целое число от {low} до {high}."
     back_to = reel_cb("item", prize.id)
@@ -85,7 +86,7 @@ async def _weight(ctx: Ctx, prize: ReelPrize, data: AdmCb) -> Rendered:
     about = about or PAID_ABOUT
     now = getattr(prize, field)
     text = (
-        f"Вес приза. Сейчас: {now}\n\n{about}\n\nПришлите целое число от 0 до {editor.WEIGHT_MAX}."
+        f"Вес приза. Сейчас: {now}\n\n{about}\n\nПришлите целое число от 0 до {rules.WEIGHT_MAX}."
     )
     back_to = reel_cb("item", prize.id)
     return await ask(ctx, "reel_weight", text, back_to, item_id=prize.id, field=field)
@@ -127,6 +128,11 @@ async def _switch(ctx: Ctx, _data: AdmCb) -> Rendered:
     return await list_panel(ctx)
 
 
+async def _gears(ctx: Ctx, _data: AdmCb) -> Rendered:
+    await editor.set_gears(ctx.uow, not await ctx.uow.settings.get_bool(GEARS))
+    return await list_panel(ctx)
+
+
 async def _setting(ctx: Ctx, data: AdmCb) -> Rendered:
     if data.value not in SETTINGS:
         return await list_panel(ctx)
@@ -139,6 +145,7 @@ async def _setting(ctx: Ctx, data: AdmCb) -> Rendered:
 
 GAME_ACTIONS: dict[str, Callable[[Ctx, AdmCb], Awaitable[Rendered]]] = {
     "switch": _switch,
+    "gears": _gears,
     "set": _setting,
     "stats": stats_panel,
     "add": reels_add.add_kind,

@@ -70,6 +70,7 @@ RUNTIME: dict[tuple[str, str], Iterable[str]] = {
     ("services.games.limits", "KEYS[field]"): limits.KEYS.values(),
     ("services.games.reels.editor", "key"): reels.SETTINGS,
     ("services.games.reels.limits", "key"): reel_limits.KEYS.values(),
+    ("services.games.reels.terms", "key"): terms.CHECKED,
     ("services.games.reels.spin", "switches"): [new_game.SWITCH, terms.SWITCH],
     ("services.games.room_editor", "key"): gifts.SETTINGS,
     ("services.looks", "key_of(look)"): [*STYLES, *ICONS],

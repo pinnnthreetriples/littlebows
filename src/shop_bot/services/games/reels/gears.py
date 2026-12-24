@@ -26,6 +26,7 @@ ALL, STEP = 8, 5  # the gears of a round; the percent points each adds (all of t
 # The plain spins (those that used no round) before the first round ever, and before each later one:
 # from LEAST to SURE, every number as likely.
 FIRST, LEAST, SURE = 3, 5, 11
+EVERY = (LEAST + SURE) // 2 + 1  # one spin of so many uses a round, when each is used at once
 SMALL_STARS = 10
 GONE = mark("Эти шестерёнки уже не действуют. Попытка не потрачена, крути дальше.")
 

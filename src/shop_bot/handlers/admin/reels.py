@@ -1,13 +1,17 @@
 """«🎰 Барабаны»: the slot game apart from the wheel's editor. Its switch, its prizes (a line of
-symbols and what it pays), what they give a bought try, and its limits."""
+symbols and what it pays), what they give a try, the gears and the limits. Every admin sees it; only
+the main one changes anything (services/main_only.py), so the others get no buttons to press."""
 
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.handlers.admin.common import back, panel
 from shop_bot.handlers.admin.reels_common import percent, prize_text, reel_cb
 from shop_bot.handlers.context import Ctx
 from shop_bot.keyboards.builder import cb
+from shop_bot.services import admins
+from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import editor, fund, limits
-from shop_bot.services.games.reels.terms import SWITCH
+from shop_bot.services.games.reels.economics import FREE, Average
+from shop_bot.services.games.reels.terms import LIMITS, SWITCH
 from shop_bot.services.render import Rendered, Rows
 
 # A setting's key -> (the button, its unit, what 0 reads as, what it means).
@@ -38,16 +42,23 @@ SETTINGS = {
         " ⭐",
         "нет крупных",
         "Предохранитель: приз в столько звёзд и больше считается крупным. Он выпадает только с "
-        "купленным билетом и только пока его покрывает доход игры.",
+        "купленным билетом и только пока его покрывают звёзды, потраченные в барабанах.",
     ),
     "reels_fund_pct": (
-        "🏦 Доля дохода на крупные",
+        "🏦 Доля потраченного на крупные",
         "%",
         "0%",
-        "Берётся эта доля от звёзд, заплаченных игроками за игру, минус все уже выигранные в ней "
-        "звёзды. Крупный приз выпадает, только если остатка хватает на него целиком.",
+        "Берётся эта доля от звёзд, потраченных в барабанах, минус звёзды, уже выигранные "
+        "купленными билетами. Крупный приз выпадает, только если остатка хватает на него целиком. "
+        "Прокруты админов не считаются.",
     ),
 }
+
+GEARS_ABOUT = (
+    "Они вылетают раз в 5–11 прокрутов: каждая пойманная добавляет 5% к шансу приза "
+    "следующего прокрута, все 8 — приз точно. Добавляют они только небольшие призы из таблицы: до "
+    "10 ⭐, один билет или купон."
+)
 
 
 def shown(key: str, value: int) -> str:
@@ -55,18 +66,34 @@ def shown(key: str, value: int) -> str:
     return f"{value}{unit}" if value or key == "reels_fund_pct" else zero
 
 
-def _bought_lines(look: editor.Outlook) -> list[str]:
-    back_share = (
-        "не посчитать: выигранные билеты не кончаются"
-        if look.rtp is None
-        else f"{percent(look.rtp)} его цены (можно не больше {percent(editor.MAX_RTP)})"
+def _worth(look: editor.Outlook, source: str) -> str:
+    """«43.1% цены билета (10.8 ⭐), если всегда ловить все шестерёнки — 44.2%; …»: what a try of this
+    `source` gives and how much it may."""
+    plain, geared = look.plain[source], look.geared[source]
+    if plain is None or geared is None:
+        return "не посчитать: выигранные билеты не кончаются"
+    caught = f", если всегда ловить все шестерёнки — {percent(geared)}" if look.terms.gears else ""
+    stars = f"{plain * look.terms.price:.1f} ⭐"
+    return (
+        f"{percent(plain)} цены билета ({stars}){caught}; можно не больше {percent(LIMITS[source])}"
     )
-    spin = look.bought
-    return [
-        f"Купленный билет: выигрывает в {percent(spin.hit)} прокрутов.",
-        f"Возвращает {back_share}.",
+
+
+def _given(spin: Average) -> str:
+    return (
         f"В среднем за прокрут: {spin.stars:.2f} ⭐, {spin.videos:.2f} видео, "
-        f"{spin.tries:.2f} билета.",
+        f"{spin.tries:.2f} билета."
+    )
+
+
+def _worth_lines(look: editor.Outlook) -> list[str]:
+    return [
+        f"Купленный билет: выигрывает в {percent(look.bought.hit)} прокрутов.",
+        f"Возвращает {_worth(look, BOUGHT)}.",
+        _given(look.bought),
+        f"Бесплатный или выигранный: выигрывает в {percent(look.free.hit)} прокрутов.",
+        f"Приносит {_worth(look, FREE)}.",
+        _given(look.free),
     ]
 
 
@@ -98,15 +125,20 @@ async def list_panel(ctx: Ctx) -> Rendered:
             "Призов пока нет. Начните с приза «Пусто», потом добавляйте выигрыши: с одними "
             "выигрышами отдача выйдет слишком большой."
         )
-    text += ["", *_bought_lines(look), "", "Настройки:"]
-    rows: Rows = [[cb("⛔ Выключить" if on else "✅ Включить", reel_cb("switch"))]]
-    rows[0].append(cb("📊 Статистика", reel_cb("stats")))
-    rows += _prize_rows(prizes, look)
-    rows.append([cb("➕ Приз", reel_cb("add"), "success")])
+    state = "включены" if look.terms.gears else "выключены"
+    text += ["", *_worth_lines(look), "", f"⚙️ Шестерёнки {state}. {GEARS_ABOUT}", "", "Настройки:"]
+    change: Rows = [
+        [cb("➕ Приз", reel_cb("add"), "success")],
+        [cb(f"⚙️ Шестерёнки: {state}", reel_cb("gears"))],
+    ]
     for key, (label, _unit, _zero, about) in SETTINGS.items():
         value = shown(key, await ctx.uow.settings.get_int(key))
         text.append(f"• {label}: {value}. {about}")
-        rows.append([cb(f"{label}: {value}", reel_cb("set", value=key))])
+        change.append([cb(f"{label}: {value}", reel_cb("set", value=key))])
+    main = admins.is_main(ctx.config, ctx.user_id)
+    first = [cb("⛔ Выключить" if on else "✅ Включить", reel_cb("switch"))] if main else []
+    rows: Rows = [[*first, cb("📊 Статистика", reel_cb("stats"))], *_prize_rows(prizes, look)]
+    rows += change if main else []
     big = await fund.big_open(ctx.uow)
     text += ["", f"Сейчас в запасе на крупные призы: {big.fund} ⭐."]
     rows.append(back("games"))
@@ -119,7 +151,7 @@ async def _never(ctx: Ctx, prize: ReelPrize) -> list[str]:
     if not prize.weight:
         return []
     big = await fund.big_open(ctx.uow)
-    if not big.payable(prize.kind, prize.amount, editor.FREE):
+    if not big.payable(prize.kind, prize.amount, FREE):
         why = "он крупный"
     elif limits.over(prize.kind, prize.amount, await limits.caps_now(ctx.uow), limits.Won()):
         why = "он больше лимита на игрока"
@@ -140,16 +172,19 @@ async def prize_panel(ctx: Ctx, prize: ReelPrize) -> Rendered:
             f"Купленные билеты: вес {prize.paid_weight}, шанс {percent(look.bought.chances[at])}.",
             *await _never(ctx, prize),
             "",
-            *_bought_lines(look),
+            *_worth_lines(look),
         ]
     )
+    to_list: Rows = [[cb("⬅️ К барабанам", reel_cb("list"))]]
+    if not admins.is_main(ctx.config, ctx.user_id):
+        return panel(text, to_list)
     weights: Rows = [
         [
             cb("✏️ Вес", reel_cb("weight", prize.id)),
             cb("✏️ Вес для купленных", reel_cb("paid", prize.id)),
         ],
         [cb("🗑 Удалить приз", reel_cb("del", prize.id), "danger")],
-        [cb("⬅️ К барабанам", reel_cb("list"))],
+        *to_list,
     ]
     if prize.kind == "empty":
         return panel(text, weights)

@@ -10,7 +10,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import gears
-from shop_bot.services.games.reels.economics import average
+from shop_bot.services.games.reels.economics import FREE, average
 from shop_bot.services.games.reels.grid import lines
 from shop_bot.services.games.sale import SALE_TIMEOUT
 
@@ -40,7 +40,7 @@ async def reels_json(uow: Uow, play: GamePlay) -> dict[str, Any]:
 
 def prizes_json(prizes: Sequence[ReelPrize]) -> list[dict[str, Any]]:
     """What can be won, with its chance for a free or won try and for a bought one."""
-    free, bought = (average(prizes, source).chances for source in ("free", BOUGHT))
+    free, bought = (average(prizes, source).chances for source in (FREE, BOUGHT))
     return [
         {
             "kind": prize.kind,

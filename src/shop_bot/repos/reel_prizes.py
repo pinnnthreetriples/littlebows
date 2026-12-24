@@ -1,4 +1,7 @@
-"""The prizes of «Барабаны»: the spin reads them, its editor changes them (services/games/reels/)."""
+"""The prizes of «Барабаны»: the spin reads them, its editor changes them (services/games/reels/).
+
+They are read anew each time: an edit takes the writer's lock and then judges what is there now,
+though the session may have shown the same rows a moment before (reels/terms.py `hold`)."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,10 +14,11 @@ class ReelPrizeRepo:
         self.session = session
 
     async def get(self, prize_id: int) -> ReelPrize | None:
-        return await self.session.get(ReelPrize, prize_id)
+        return await self.session.get(ReelPrize, prize_id, populate_existing=True)
 
     async def all(self) -> list[ReelPrize]:
-        return list(await self.session.scalars(select(ReelPrize).order_by(ReelPrize.id)))
+        stmt = select(ReelPrize).order_by(ReelPrize.id).execution_options(populate_existing=True)
+        return list(await self.session.scalars(stmt))
 
     async def add(self, prize: ReelPrize) -> ReelPrize:
         self.session.add(prize)

@@ -118,8 +118,11 @@ class WalletRepo:
         return spin
 
     async def sectors(self) -> list[RoomSector]:
-        """The room's star wheel, in the order of its sectors."""
-        return list(await self.session.scalars(select(RoomSector).order_by(RoomSector.id)))
+        """The room's star wheel, in the order of its sectors; as it is now, though the session
+        may have read it before (reels/terms.py `hold`)."""
+        stmt = select(RoomSector).order_by(RoomSector.id)
+        stmt = stmt.execution_options(populate_existing=True)
+        return list(await self.session.scalars(stmt))
 
     async def set_sectors(self, values: list[tuple[int, int]]) -> None:
         """Makes the wheel exactly `values` (stars, weight) with ids 1..N: the rows there are
