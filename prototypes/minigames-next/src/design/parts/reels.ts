@@ -19,7 +19,7 @@ export type Sym = (typeof SYMBOLS)[number];
 const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn: [1484, 302], rl_sc_btn2: [1064, 196], rl_sc_btns: [1060, 302], rl_sc_btnd: [1060, 302], rl_sc_wheel: [1217, 1197] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize,
-  rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_axle: [120, 40], rl_lamp: [144, 144], rl_back: [76, 76], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
+  rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_back: [76, 76], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
   rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
@@ -111,9 +111,12 @@ export const reelsLook = /* @__PURE__ */ skinned({
   arch: {
     counter: {
       x: 584.5, y: 269, most: 6, /** so many drums are always there */ least: 4, step: 103, digit: 1, roll: 116, dy: 1, h: 110, open: 0.42, shut: 0.22, spin: 110, openEase: ease.pop, icon: 92, dropS: 0.4, dropGap: 0.05, minOpen: 0.02, punch: { k: 1.12, s: 0.55 },
-      /** a nought before the sum: how bright, its colour */ idle: 0.62, idleTint: 0xa88a6a,
+      
+      /** a sum repeated here stands when it has not changed so long, s. As it lands: how long the light is on it, how strong, on the plate's edge; how fast the gears are thrown; the light runs
+       *  once round the plate; its digits hop one after another */
+      still: 0.07, land: { s: 0.62, a: 0.95, edge: 0.9, spin: 620, runS: 0.42, lag: 0.05, hop: { s: 0.2, k: 0.13, y: 7 } },
       /** the gears on the shaft: how far from the drums and never farther than the bearing; the small one that bites into each; the shaft's pieces */
-      gear: 0.82, gearX: 44, gearMost: 320, gearR: 30, pinion: { x: -33, y: -34, k: 0.62, ratio: 1.95, turn: 0.2 }, axle: { x: 264 },
+      gear: 0.82, gearX: 53, gearMost: 320, gearR: 30, pinion: { x: -33, y: -34, k: 0.62, ratio: 1.95, turn: 0.2 }, axle: { x: 264 },
       /** a drum comes after its number so quickly, `near`: it is there; at `blurAt` digits a s its digit is drawn out by `blur`; as it stops it swings `far` units, drum after drum */
       settle: { rate: 22, near: 0.012, /** never more digits behind it */ lead: 2, blurAt: 40, blur: 0.55, far: -24, w: 26, damp: 9, s: 0.5, lag: 0.045 },
     },

@@ -1,5 +1,5 @@
 // The arch's counter: digits on drums that hang on one shaft, a gear at each end of it, glass over them. At least four drums are always there, the row always in the
-// middle; a place the sum has no digit for shows a dim nought. The drums have weight: they come after the number and swing as they stop. In place of a sum it can
+// middle; a place the sum has no digit for shows a nought stamped into its enamel. The drums have weight: they come after the number and swing as they stop. In place of a sum it can
 // say a gift («−20%», a video, a key).
 import { Container, type Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
@@ -10,7 +10,7 @@ import { Digits, digitAt, long, Roll } from "./digits";
 import { bake, middle, spr } from "./parts";
 import { shock } from "./win/ring";
 
-const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, SIGN0 = 10;
+const C = reelsLook.arch.counter, BLANK = -1, K = winLook.counter, E = spinLook.charged.edge, SIGNS = reelsLook.digit.signs, L = C.land, SIGN0 = 10;
 /** the pictures among its glyphs (-1: nothing) */
 const PICS = { video: -2, key: -3 } as const;
 /** a sign or a digit of the word, or a picture in its cell */
@@ -40,8 +40,10 @@ const edge = (): Texture => {
 
 export class Counter extends Container {
   private readonly digits = new Digits("rl_dw", C.most * 2);
-  /** the noughts before the sum, and the whole of it at rest */
-  private readonly dim = new Digits("rl_dw", C.most * 2);
+  /** the noughts before the sum, and the whole of it at rest: stamped into the enamel */
+  private readonly dim = new Digits("rl_nought", C.most * 2);
+  /** the sum's digits once more in light, as it lands */
+  private readonly flare = new Digits("rl_dw", C.most * 2);
   private readonly roll = new Roll();
   private readonly slots: Slot[] = [];
   /** a gear at each end of the shaft, a small one that bites into it */
@@ -77,8 +79,11 @@ export class Counter extends Container {
   private edgeA = 0;
   private force = 1;
   private dyed = 0;
-  /** the sum runs on the field: here it is only repeated, dimly */
+  /** the sum runs on the field: here it is only repeated, in duller gold; s since it was told to, the sum stands when nobody tells it any more */
   private echo = false;
+  private still = 0;
+  /** s since a sum struck home: a light over its digits from left to right, the gears run on */
+  private won: number = L.s;
   private readonly at = { d: 0, f: 0, whole: 0 };
   constructor() {
     super({ label: "counter" });
@@ -99,8 +104,10 @@ export class Counter extends Container {
       this.slots.push({ bg, glass: g, open, from: open, goal: open, t: 1, x: 0, glyph: BLANK, drop: 1, old: BLANK, lit: false, rot: 0, v: 0, swing: C.settle.s });
     }
     this.icons = { video: spr("rl_fm_video"), key: spr("nt_key") };
-    this.dim.alpha = C.idle;
-    this.dim.tint = C.idleTint;
+    this.flare.position.set(C.x, C.y);
+    this.flare.blendMode = "add";
+    this.flare.visible = false;
+    this.light.addChild(this.flare);
     this.addChild(this.dim, this.digits, this.icons.video, this.icons.key, glass);
     this.icons.video.visible = this.icons.key.visible = false;
     this.count = C.least;
@@ -156,11 +163,12 @@ export class Counter extends Container {
     // at once: whoever sets it shows the same sum in this very frame
     this.place();
   }
-  /** the sum that runs on the field: it is repeated here, dimly, until `set` says that it has come */
+  /** the sum that runs on the field: it is repeated here in duller gold until `set` says that it has come; where it stands on its way it shines */
   follow(v: number): void {
     if (this.said) this.leave(v);
+    if (!this.echo || v !== this.roll.v) this.still = 0;
     this.roll.set(v);
-    this.fit(Math.min(C.most, long(v)));
+    this.fit(places(v));
     this.echo = this.dirty = true;
   }
   /** rolls to a sum; resolves when it stands */
@@ -236,7 +244,7 @@ export class Counter extends Container {
   }
   /** the sum stands: the last blow, `k`: how strong */
   finish(k: number): void {
-    this.hit = 0;
+    this.hit = this.won = 0;
     this.top = lerp(1, K.last.punch, k);
     this.last = 0;
     this.force = k;
@@ -260,12 +268,41 @@ export class Counter extends Container {
     hoop.scale.set(lerp(L.hoop.from, L.hoop.to * this.force, outCubic(v)));
     hoop.alpha = (1 - v) ** 2;
     // a word keeps its colours: only a sum grows warm
-    const hotter = this.echo ? -1 : this.said ? 0 : Math.min(1, this.warm);
+    const hotter = this.echo && this.still < C.still ? -1 : this.said ? 0 : Math.min(1, this.warm);
     if (hotter === this.dyed) return;
     this.dyed = hotter;
-    this.digits.tint = this.echo ? K.echo : mixTint(winLook.colors.white, H.tint, hotter);
-    const tile = this.echo ? K.echo : mixTint(winLook.colors.white, H.tile, hotter);
+    this.digits.tint = hotter < 0 ? K.echo : mixTint(winLook.colors.white, H.tint, hotter);
+    const tile = hotter < 0 ? winLook.colors.white : mixTint(winLook.colors.white, H.tile, hotter);
     for (const s of this.slots) s.bg.tint = tile;
+  }
+  /** a sum that has landed: its digits hop one after another, each in a flash, the gears are thrown round and light runs once round the plate */
+  private land(dt: number): void {
+    const { edge, runner, flare } = this;
+    if (this.echo) {
+      const was = this.still;
+      this.still += dt;
+      if (was < C.still && this.still >= C.still && this.roll.v > 0) {
+        this.hit = this.won = 0;
+        this.top = C.punch.k;
+      }
+    }
+    if (this.won >= L.s) return;
+    this.won += dt;
+    const u = clamp01(this.won / L.s), w = clamp01(this.won / L.runS);
+    this.turn += dt * L.spin * (1 - u) ** 2;
+    this.dirty = true;
+    flare.visible = u < 1;
+    flare.scale.copyFrom(this.scale);
+    flare.alpha = L.a * (1 - u) ** 2;
+    if (this.staked) return;
+    edge.visible = u < 1;
+    edge.alpha = L.edge * (1 - u) ** 2;
+    runner.visible = w < 1;
+    if (runner.visible) this.run(w);
+  }
+  /** how far the digit `i` (from the right) of so many is in its hop */
+  private hop(i: number, of: number): number {
+    return this.won < L.s ? bell(clamp01((this.won - (of - 1 - i) * L.lag) / L.hop.s)) : 0;
   }
   /** the chance it says is played for in this spin: light runs once round its edge, then the edge beats, the last time as the fourth reel strikes */
   private stake(dt: number): void {
@@ -299,6 +336,7 @@ export class Counter extends Container {
       this.scale.set(lerp(1, this.top, bell(Math.sqrt(clamp01(this.hit / C.punch.s))) ** 2) * (1 + K.knock.k * bell(this.knock / K.knock.s)));
     }
     this.shine(dt);
+    this.land(dt);
     // the sum stands somewhere else: nothing is read here, only the wheels turn
     if (this.mute) {
       this.turn += dt * C.spin * K.idle;
@@ -347,14 +385,21 @@ export class Counter extends Container {
       this.dirty = true;
     }
   }
+  /** a digit of the sum, or one stamped into its cell */
+  private put(lit: boolean, glyph: number, x: number, y: number, kx: number, ky: number): void {
+    const h = C.h / 2;
+    if (lit) this.digits.put(glyph, x, y, kx, ky, -h, h);
+    else this.dim.put(0, x, y, kx, ky, -h, h);
+  }
   private place(): void {
     this.dirty = false;
     let wide = 0;
     for (const s of this.slots) wide += s.open * C.step;
     let right = wide / 2;
-    const { digits, dim } = this, S = C.settle, h = C.h / 2;
+    const { digits, dim, flare } = this, S = C.settle, h = C.h / 2, glows = flare.visible, places = this.roll.v > 0 ? long(this.roll.v) : this.count;
     digits.begin();
     dim.begin();
+    flare.begin();
     for (let i = 0; i < C.most; i++) {
       const s = this.slots[i], open = s.open;
       s.bg.visible = s.glass.visible = open > C.minOpen;
@@ -364,21 +409,23 @@ export class Counter extends Container {
       s.bg.x = s.glass.x = s.x;
       s.bg.scale.x = s.glass.scale.x = open;
       const k = C.digit * open, u = outBack(clamp01(s.drop / C.dropS)), y = C.dy - (s.goal ? C.roll * (1 - u) : 0);
-      if (s.old >= 0 && u < 1) (s.lit ? digits : dim).put(s.old, s.x, C.dy + C.roll * u, k, C.digit, -h, h);
+      if (s.old >= 0 && u < 1) this.put(s.lit, s.old, s.x, C.dy + C.roll * u, k, C.digit);
       if (!s.goal && (this.said || s.old >= 0)) continue;
       if (this.said) {
-        if (s.glyph >= 0) (this.mute ? dim : digits).put(s.glyph, s.x, y, k, C.digit, -h, h);
+        if (s.glyph >= 0) this.put(!this.mute, s.glyph, s.x, y, k, C.digit);
         continue;
       }
       const whole = Math.floor(s.rot + S.near), f = Math.max(0, s.rot - whole), d = whole % SIGN0, fast = Math.min(1, Math.abs(s.v) / S.blurAt), q = s.swing - i * S.lag;
       // a cell that shuts takes its needless nought with it
       if (!s.goal && !whole && !f) continue;
-      const swing = q > 0 && q < S.s ? S.far * Math.exp(-q * S.damp) * Math.sin(q * S.w) : 0, ky = C.digit * (1 + S.blur * fast), at = y + swing;
-      (this.bright(i, whole) ? digits : dim).put(d, s.x, at - f * C.roll, k, ky, -h, h);
+      const swing = q > 0 && q < S.s ? S.far * Math.exp(-q * S.damp) * Math.sin(q * S.w) : 0, ky = C.digit * (1 + S.blur * fast), up = this.hop(i, places), big = 1 + L.hop.k * up, at = y + swing - L.hop.y * up, lit = this.bright(i, whole);
+      this.put(lit, d, s.x, at - f * C.roll, k * big, ky * big);
+      if (glows && lit) flare.put(d, s.x, at - f * C.roll, k * big, ky * big, -h, h);
       if (f > 0) digits.put((d + 1) % SIGN0, s.x, at + (1 - f) * C.roll, k, ky, -h, h);
     }
     digits.end();
     dim.end();
+    flare.end();
     if (this.icon) {
       const { s, slot, k } = this.icon, u = outQuad(clamp01(this.slots[slot].drop / C.dropS));
       s.visible = u > 0;
