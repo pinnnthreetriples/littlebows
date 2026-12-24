@@ -25,6 +25,7 @@ from shop_bot.repos.one_off import OneOffRepo
 from shop_bot.repos.order_card import OrderCardRepo
 from shop_bot.repos.order_lists import OrderListRepo
 from shop_bot.repos.orders import OrderRepo
+from shop_bot.repos.payout_lists import PayoutListRepo
 from shop_bot.repos.premium import PremiumRepo
 from shop_bot.repos.promos import PromoRepo
 from shop_bot.repos.reel_prizes import ReelPrizeRepo
@@ -89,6 +90,7 @@ class Uow:
         self.deck = DeckRepo(session)
         self.chests = ChestRepo(session)
         self.sale = SaleRepo(session)
+        self.payout_lists = PayoutListRepo(session)
         self.wallet = WalletRepo(session, on_move=self._star_moved)
         self.gifts = GiftRepo(session)
         self.game_streak = GameStreakRepo(session)

@@ -2,14 +2,14 @@
 // on the wheel, alive), the ribbon with the rarity word, the value counting up, the lines, the buttons, coins and
 // confetti by grade. Laid out on the 390 × 700 game stage; the dark covers the whole screen.
 import gsap from "gsap";
-import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Sprite, Texture, type TextureSource } from "pixi.js";
 import type { ArtName } from "../../design/art";
-import { grade, raysArt, rigOf, rigScale, toneOf, type Prize, type Rig } from "../../design/catalog";
+import { grade, JACKPOT, raysArt, rigOf, rigScale, toneOf, type Prize, type Rig } from "../../design/catalog";
 import { grid, palette, rgba } from "../../design/tokens";
 import { homeLook } from "../../design/parts/home";
 import { haptic } from "../../core/telegram";
 import { flare as flareTex, glow } from "../../fx/textures";
-import { acquire, tex } from "../../core/assets";
+import { acquire, tex, warm } from "../../core/assets";
 import { cannon, confetti, Emitter, firework, fountain, popper, puff, salvo, scaled, sparks } from "../../fx/particles";
 import { blit, Painter, pixelsOf } from "../../ui/pixi/painter";
 import { Ribbon } from "../../ui/pixi/ribbon";
@@ -19,10 +19,10 @@ import { plate } from "../../ui/pixi/frames";
 import { runAhead, type Step } from "../../core/ahead";
 import { onFrame } from "../../core/loop";
 import { layout } from "../../core/viewport";
-import { LampButton } from "../../ui/pixi/lampButton";
+import { priceLamp, type LampButton } from "../../ui/pixi/lampButton";
 import { label, pic, pressable, sharpPic } from "../../ui/pixi/kit";
 import { slam, stamp } from "../../ui/pixi/letters";
-import { getOffer, getWallet } from "../../services/game";
+import { getOffer, getWallet, onWallet } from "../../services/game";
 import { num, t as tr } from "../../services/i18n";
 import { drawRig, fineStep, fineSteps } from "./rigs";
 import { DiscountRows, ornament } from "./discount";
@@ -170,7 +170,7 @@ export class WinWindow {
     }
     // ribbon
     // the ribbon says what was won (not how rare it is)
-    this.ribbon = new Ribbon(titleOf(p), tone, 1, this.stage);
+    this.ribbon = new Ribbon(titleOf(p), tone, 1, this.stage, true);
     this.ribbon.position.set(W.layout.ribbon.x, this.ribbonY);
     this.ribbon.alpha = 0;
     // body: value, name, lines, buttons
@@ -211,13 +211,12 @@ export class WinWindow {
     };
     // value
     if (!this.miss) {
-      const text = valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0));
-      this.value = add(new Sticker({ text, ...VALUE, shown: this.stage }), W.layout.valueH);
+      this.value = add(new Sticker({ ...VALUE, ...valueAt(p, firstOf(p)), shown: this.stage }), W.layout.valueH);
       this.value.alpha = 0;
       // the count-up's numbers are drawn ahead, one per frame, while the window charges
       if (p.kind !== "discount") {
-        const ks = [...new Set(countSteps(p.n))];
-        this.stops.push(warmStickers({ ...VALUE, shown: this.stage }, ks.map((k) => valueText(p, k)), onFrame));
+        const ks = [...new Set(shownSteps(p.n))];
+        this.stops.push(warmStickers({ ...VALUE, shown: this.stage }, ks.map((k) => valueAt(p, k)), onFrame));
       }
     }
     const lines: Container[] = [];
@@ -264,6 +263,11 @@ export class WinWindow {
         left.position.set(CX, Math.max(M.leftY, M.lineY + (ln.height + left.height) / 2 + M.gap));
         this.body.addChild(left);
         lines.push(left);
+        // tries bought before the spin may come while the window stands
+        this.stops.push(onWallet((w) => {
+          const says = tr("win.triesLeft", { n: num(w.tries) });
+          if (left.text !== says) left.text = says;
+        }));
       }
     }
     lines.forEach((l) => (l.alpha = 0));
@@ -492,12 +496,12 @@ export class WinWindow {
             const k = stepOf(p.n, c.n);
             if (k !== last) {
               last = k;
-              v.text = valueText(p, k);
+              v.say(valueText(p, k), undefined, k === n);
               gsap.fromTo(v.scale, { x: V.step.from, y: V.step.from }, { ...W.rest, duration: V.step.duration });
             }
           },
           onComplete: () => {
-            v.text = valueText(p, n);
+            v.say(valueText(p, n), undefined, true);
             slam(v, Lay.slamMax);
             haptic("press");
             A.flash = Math.max(A.flash, V.done.flash);
@@ -681,15 +685,19 @@ const heroFine = (p: Prize, stage: number): number => fineStep(rigScale[rigOf(p)
 /** a discount that comes as the sale's three chests (no coupon) */
 const isSale = (p: Prize): boolean => p.kind === "discount" && !p.coupon;
 /** the ribbon's word */
-const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.rarity === 3 ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
+const titleOf = (p: Prize): string => p.kind === "empty" ? tr("win.missTitle") : p.kind === "discount" ? tr("win.discountTitle") : p.kind === "stars" ? tr(p.n >= JACKPOT ? "win.jackpot" : "win.starsTitle") : p.kind === "video" ? tr("win.titleVideo") : tr("win.titleTries");
 /** the lit button under the prize; on a small window it grows with its word (one share of the word to the glass at every size) */
 function mainButton(info: WinInfo, stage: number, onTap: () => void): LampButton {
   const p = info.prize, BT = W.layout.button, bk = letterSize("btn", stage) / letterSize("btn");
   const word = p.kind === "video" ? tr("win.open") : isSale(p) ? tr("win.saleOpen") : p.kind === "discount" ? tr("win.buy") : info.againPrice ? tr("win.againFor", { price: num(info.againPrice) }) : info.words?.again ?? tr("win.again");
-  return new LampButton(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : isSale(p) ? tr("win.saleOpen.short") : undefined, shown: stage });
+  return priceLamp(word, BT.w * bk, { onTap, short: p.kind === "video" ? tr("win.open.short") : isSale(p) ? tr("win.saleOpen.short") : undefined, shown: stage });
 }
 /** how the prize's value is drawn */
-const VALUE = { role: "win", fit: W.layout.valueFit, letters: true, hot: true } as const;
+const VALUE = { role: "win", fit: W.layout.valueFit, letters: true } as const;
+/** the value at the count's number `n`: only the last one flashes (`slam`), so only it has a glowing twin */
+const valueAt = (p: Prize, n: number): { text: string; hot: boolean } => ({ text: valueText(p, n), hot: n === p.n });
+/** the number the window opens with */
+const firstOf = (p: Prize): number => (p.kind === "discount" ? p.n : stepOf(p.n, 0));
 function valueText(p: Prize, n: number): string {
   switch (p.kind) {
     case "video": return tr("win.valueVideos", { n });
@@ -730,10 +738,10 @@ function totalRow(info: WinInfo, shown: number): Container {
 export function winAhead(info: WinInfo, stage: number): (() => void)[] {
   const p = info.prize, gone = (c: Container) => c.destroy({ children: true, context: true });
   return [
-    () => void roundRays(raysArt[toneOf(p)]), () => void roundRays("winrays"),
+    () => warm([roundRays(raysArt[toneOf(p)]).source]), () => warm([roundRays("winrays").source]),
     ...fineSteps(rigOf(p), heroFine(p, stage)),
-    () => gone(new Ribbon(titleOf(p), toneOf(p), 1, stage)),
-    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ text: valueText(p, p.kind === "discount" ? p.n : stepOf(p.n, 0)), ...VALUE, shown: stage }))]),
+    () => gone(new Ribbon(titleOf(p), toneOf(p), 1, stage, true)),
+    ...(p.kind === "empty" ? [] : [() => gone(new Sticker({ ...VALUE, ...valueAt(p, firstOf(p)), shown: stage }))]),
     ...(p.kind === "video" || isSale(p) ? [() => gone(label(tr(p.kind === "video" ? "win.videosWait" : "win.saleWait"), "good", { shown: stage }))] : [() => gone(sharpPic("cx_base", W.layout.close.base)), () => gone(sharpPic("cx_x", W.layout.close.cross))]),
     ...(p.kind === "ticket" || p.kind === "stars" ? [() => gone(totalRow(info, stage))] : []),
     ...(p.kind === "empty" ? [() => gone(label(tr("win.missLine"), "hot", { align: "center", wrap: W.layout.missWrap, shown: stage })), () => gone(label(tr("win.triesLeft", { n: num(getWallet().tries) }), "text", { align: "center", shown: stage }))] : []),
@@ -758,9 +766,10 @@ export async function winDuring(info: WinInfo, stage: number, owner: string): Pr
 
 /** The numbers a count-up to n shows: every one up to 12, then 12 even steps (so a big prize counts as fast). */
 const countSteps = (n: number): number[] => (n <= LK.countSteps.k3 ? Array.from({ length: n + 1 }, (_, i) => i) : Array.from({ length: LK.countSteps.k2 }, (_, i) => Math.round((n * i) / LK.countSteps.k1)));
+/** never «+0 ЗВЁЗД»: the count starts at its first number above nothing (nor is a «0» drawn ahead that no one ever sees) */
+const shownSteps = (n: number): number[] => countSteps(n).filter((v) => v > 0);
 const stepOf = (n: number, x: number): number => {
-  // never «+0 ЗВЁЗД»: the count starts at its first number above nothing
-  const st = countSteps(n).filter((v) => v > 0);
+  const st = shownSteps(n);
   let k = st[0];
   for (const v of st) if (v <= x + 0.5) k = v;
   return k;
@@ -788,3 +797,5 @@ function roundRays(name: ArtName): Texture {
   rayCache.set(name, t);
   return t;
 }
+/** The lights behind the prizes shown so far: a game takes them off the graphics card as it goes, the next win's puts them back ahead (`winAhead`) */
+export const winLights = (): TextureSource[] => [...rayCache.values()].map((t) => t.source);

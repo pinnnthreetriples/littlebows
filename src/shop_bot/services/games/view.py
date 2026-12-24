@@ -34,7 +34,8 @@ The body of `state` (the contract of GET /api/state):
     topup: packs[] (the stars that can be bought, wallet.py; the owner's setting)
     withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
     gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]
-    reels: whether «Барабаны» are open to the player (webapp/api_reels.py)"""
+    reels: whether «Барабаны» are open to the player (webapp/api_reels.py)
+    settled[]: the player's last invoices of the game that are paid and given (the page waits for its own)"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -44,7 +45,7 @@ from shop_bot.db.models.games import Game, GamePlay, GamePrize, GameTier
 from shop_bot.db.models.shop import User
 from shop_bot.repos.settings import int_of
 from shop_bot.repos.uow import Uow
-from shop_bot.services.games import gifts, sapper
+from shop_bot.services.games import gifts, sapper, tries, wallet
 from shop_bot.services.games import new_game as switch
 from shop_bot.services.games.chests import chests_json
 from shop_bot.services.games.daily import day_of, resets_in
@@ -59,7 +60,7 @@ from shop_bot.services.games.roll import gems
 from shop_bot.services.games.room import room_json
 from shop_bot.services.games.sale import sale_json
 from shop_bot.services.games.streak import days_of, gift_json
-from shop_bot.services.games.tries import terms_of
+from shop_bot.services.games.tries import terms_for
 from shop_bot.services.games.wallet import CUSTOM_MAX, CUSTOM_MIN, PACKS_KEY, packs_of
 from shop_bot.services.games.wins_feed import wins_feed
 from shop_bot.services.games.withdraw import withdraw_json
@@ -70,6 +71,7 @@ from shop_bot.services.lifetime import utc_now
 from shop_bot.services.video_starter import capacity
 
 RECENT_WINS = 20
+SETTLED = 10
 # A play the page may not have shown (the connection dropped) is offered again only this long;
 # an older one was shown or is not worth a pop-up on entry.
 REPLAY_WINDOW = timedelta(minutes=10)
@@ -177,6 +179,7 @@ async def _new_game_json(
         "wins_feed": await wins_feed(uow),
         "withdraw": await withdraw_json(uow, user, utc_now()),
         "gifts": await gifts.gifts_json(uow, user_id, cfg),
+        "settled": await uow.invoices.settled(user_id, (tries.KEY, wallet.KEY), SETTLED),
     }
 
 
@@ -204,7 +207,10 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     )
     body = {
         "games": games,
-        "tries": {"balance": user.tries_balance if user else 0, **terms_of(*prices)},
+        "tries": {
+            "balance": user.tries_balance if user else 0,
+            **await terms_for(uow, user_id, *prices),
+        },
         "reminder": {
             "on": bool(user and user.luck_reminder),
             "enabled": cfg["luck_reminder_enabled"] == "1",

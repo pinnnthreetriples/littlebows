@@ -134,6 +134,7 @@ KNOWN = (
     # a player's first bought plays draw «1 видео» and «+1 попытка» more often (games/first_paid.py)
     Known("first_paid_plays", NUMBER, "0", 0, 10),  # how many; 0: off until the owner turns it on
     Known("first_paid_boost_pct", NUMBER, "180", 100, 300),  # their weights × this / 100
+    Known("economy_set_before", JSON),  # the numbers the last whole set replaced (economy_set.py)
     # the stars withdrawal (services/games/withdraw.py): its window in days, the least balance …
     Known("withdraw_days", NUMBER, "21", 1, 365),
     Known("withdraw_min", NUMBER, "500", 1, 100_000),  # … that can be withdrawn, in game stars
@@ -141,8 +142,6 @@ KNOWN = (
     Known("withdraw_require_deposit", SWITCH, "1"),
     # wagering multiplier (0: off, N: wager >= N * withdrawal); no screen writes it
     Known("withdraw_wager_x", NUMBER, "2", 0, 20),
-    # the most stars that ever have to be played (0: no such bound); no screen writes it
-    Known("withdraw_wager_max", NUMBER, "0", 0, 10_000_000),
     # the gifts for the stars spent in the games (services/games/gifts.py); a goal of 0: no such gift
     Known("gift_super_stars", NUMBER, "1000", 0, 100_000),
     Known("gift_super_videos", NUMBER, "50", 1, 500),

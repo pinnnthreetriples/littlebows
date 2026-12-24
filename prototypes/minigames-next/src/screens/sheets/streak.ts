@@ -1,6 +1,6 @@
 // «ДНИ ПОДРЯД»: the bonus for days in a row (server: services/games/streak.py). One picture: the
 // gift, its name in big letters, the strip of seven days (streakWeek.ts), one line under it, one button. It opens by itself after the day's
-// first free play (scenes/home.ts `showGift`), made ahead while the wheel turns (`streakAhead`). The coupon has its clock under it: it burns
+// first free play (scenes/homeGifts.ts `showGift`), made ahead while the wheel turns (`streakAhead`). The coupon has its clock under it: it burns
 // in a day. The states without a gift are only in the demo so far (`?streak=4:play`, `lost`, `start`).
 // «ЗАБРАТЬ» drops the window and its gift flies on (streakFlight.ts).
 import { Container, Point, Sprite } from "pixi.js";
@@ -192,13 +192,16 @@ let stopMaking: (() => void) | null = null;
 /** which making is the last one asked for: its pictures may come after the window has opened without it */
 let making = 0;
 const AHEAD = "streakAhead";
+/** the gifts' big pictures: on the graphics card from the making ahead (or the opening) until the gift is in its place, no longer */
+const PICS = "streak";
+let shows = 0;
 
 /** The window of the gift `g` and the pictures of its flight, made while the wheel turns and the win window stands: a piece now and then
  *  (a turning wheel hides one late frame, not a row of them). */
 export async function streakAhead(g: StreakGift): Promise<void> {
   stopMaking?.();
   const mine = ++making;
-  await acquire("win", AHEAD, undefined, true);
+  await Promise.all([acquire("win", AHEAD, undefined, true), acquire(PICS, AHEAD, undefined, true)]);
   if (mine !== making) return;
   const now = streakFrom(g), made = new Lines(now, keyOf(now)), dry = Sheet.dry(opts()), stand = new Container({ label: "streakStand" });
   const draw = (i: number) => (): void => {
@@ -238,12 +241,29 @@ export async function streakAhead(g: StreakGift): Promise<void> {
   });
 }
 probeHook("streak", () => ({ made: ready !== null }));
+/** The home is left while its gift still waits: nothing more is made under the other scene, and the pictures go off the card (the home
+ *  asks for the window again when the player is back). */
+export function streakAway(): void {
+  making++;
+  stopMaking?.();
+  release(PICS, AHEAD, true);
+}
 
 /** Opens the window of the gift the server gave; resolves when the gift is in its place. */
 export const openGift = (g: StreakGift, land: Landing): Promise<boolean> => openStreak(streakFrom(g), land);
 
 /** Resolves true when the player chose to spin; a gift is in its place by then. */
 export async function openStreak(now: Streak, land: Landing): Promise<boolean> {
+  const id = `streak-${++shows}`;
+  await acquire(PICS, id, undefined, true);
+  release(PICS, AHEAD);
+  try {
+    return await openWindow(now, land);
+  } finally {
+    release(PICS, id, true);
+  }
+}
+async function openWindow(now: Streak, land: Landing): Promise<boolean> {
   const s = await Sheet.open(opts()), won = now.state === "prize", key = keyOf(now);
   making++;
   release("win", AHEAD);

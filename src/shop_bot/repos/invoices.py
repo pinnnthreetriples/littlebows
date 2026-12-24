@@ -40,6 +40,26 @@ class InvoiceRepo:
         )
         return list((await self.session.scalars(stmt)).all())
 
+    async def bought_tries(self, user_id: int, before: int | None, limit: int) -> list[Invoice]:
+        """The tries the player bought and got (not the refunded ones: they were taken back), older than the
+        invoice `before`, newest first."""
+        stmt = select(Invoice).where(
+            Invoice.user_id == user_id,
+            Invoice.status == "delivered",
+            Invoice.kind == "game_tries",
+            ~refunded(),
+        )
+        if before is not None:
+            stmt = stmt.where(Invoice.id < before)
+        return list(await self.session.scalars(stmt.order_by(Invoice.id.desc()).limit(limit)))
+
+    async def settled(self, user_id: int, kinds: tuple[str, ...], limit: int) -> list[int]:
+        """The user's last invoices for `kinds` that are paid, their goods given; newest first."""
+        stmt = select(Invoice.id).where(
+            Invoice.user_id == user_id, Invoice.status == "delivered", Invoice.kind.in_(kinds)
+        )
+        return list(await self.session.scalars(stmt.order_by(Invoice.id.desc()).limit(limit)))
+
     async def last_stars_deadline(self) -> datetime | None:
         """When the last unpaid Stars invoice ends: until then it can still be paid."""
         stmt = select(func.max(Invoice.expires_at)).where(

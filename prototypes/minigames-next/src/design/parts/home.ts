@@ -200,8 +200,8 @@ export const homeLook = {
     k: 0.85, wordMin: 16,
     bodyW: 158, wordY: -5, textFit: 126, starSize: 32, hopPeriod: 3.6,
     pivotX: 0.3, bodyH: 96, pivotY: 0.6,
-    /** inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
-    tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24 },
+    /** edge: how far from the window's end it stops; inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
+    tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24, edge: 8 },
     /** the body's outline for the layout and the checks, measured on tk_body.png (w × h px): where it is drawn (`box`:
      *  left, top, right, bottom) and its notched corners, empty up to `cut` px in from each corner along both edges */
     ink: { w: 420, h: 255, box: [2, 2, 418, 253], cut: [53, 57] },

@@ -155,9 +155,11 @@ async def test_topping_up_opens_a_stars_invoice_for_that_many_stars(
 ) -> None:
     await open_game(sessionmaker)
     resp = await paying.post("/api/wallet/topup", headers=auth(), json={"stars": 100})
-    assert resp.status == 200 and await resp.json() == {"url": INVOICE_LINK}
     async with sessionmaker() as session:
         [invoice] = list(await Uow(session).invoices.open_for(PLAYER))
+    assert resp.status == 200
+    # (the page tells the payment by this very invoice: `settled` of the state)
+    assert await resp.json() == {"url": INVOICE_LINK, "id": invoice.id}
     assert (invoice.kind, invoice.item, invoice.method, invoice.stars) == (
         "game_stars",
         100,
@@ -165,6 +167,25 @@ async def test_topping_up_opens_a_stars_invoice_for_that_many_stars(
         100,
     )
     assert isinstance(invoice, Invoice)
+
+
+async def test_a_paid_invoice_not_credited_yet_is_not_handed_out_again(
+    paying: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    await open_game(sessionmaker)
+
+    async def bill(**extra: object) -> int:
+        body = {"stars": 50, **extra}
+        resp = await paying.post("/api/wallet/topup", headers=auth(), json=body)
+        assert resp.status == 200
+        return (await resp.json())["id"]
+
+    first = await bill()
+    assert await bill() == first  # a second tap: the same link
+    second = await bill(paid=[first])
+    assert second != first  # paid already: a second payment of it would give nothing
+    assert await bill(paid=[first, second]) not in (first, second)
+    assert await bill(paid="x") != first and await bill(paid=[None, "1", True]) != first
 
 
 async def test_an_own_amount_opens_an_invoice_for_exactly_that_many_stars(

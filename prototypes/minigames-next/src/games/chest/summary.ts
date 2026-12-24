@@ -10,7 +10,7 @@ import { haptic } from "../../core/telegram";
 import { ease, time } from "../../design/tokens";
 import { summaryLook } from "../../design/parts/summary";
 import { choose } from "../../services/game";
-import { isRetryable } from "../../services/api";
+import { isUndecided } from "../../services/api";
 import { noticeError } from "../../ui/notice";
 import { probeHook } from "../../core/probe";
 import { D2R } from "../../fx/curves";
@@ -137,7 +137,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
         env.run(() => exits());
       } catch (e) {
         // a refusal of the server (the time to choose ran out…): its words, and the way back; sending again cannot help
-        if (!isRetryable(e)) {
+        if (!isUndecided(e)) {
           if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
           retry = null;
           noticeError(e);
@@ -181,6 +181,11 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       const D = L.exit.duo, dw = Math.min(D.w, (env.w - D.side * 2 - D.gap) / 2), ddx = (dw + D.gap) / 2;
       const a = button(tk(backWords().full), dw, env.h - L.exit.y, () => env.run(() => done()), true, -ddx, true, tk(backWords().short));
       const b = button(tk("deck.toRoom"), dw, env.h - L.exit.y, () => env.run(() => done(true)), false, ddx, true, tk("deck.toRoom.short"));
+      // one of them too narrow for its words: both say the shorter ones
+      if (a.word.text !== tk(backWords().full) || b.word.text !== tk("deck.toRoom")) {
+        a.word.say(tk(backWords().short));
+        b.word.say(tk("deck.toRoom.short"));
+      }
       // one row, one size of letters (owner 2026-12-14: «К КОЛЕСУ» was bigger than «В КОМНАТУ»)
       sameSize([a.word, b.word]);
     }

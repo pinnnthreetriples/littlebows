@@ -1,5 +1,4 @@
-"""A star win in «Барабаны» starts the withdrawal's window (its players may never have a key), and
-what `withdraw_wager_max` lets a big win be taken out for."""
+"""A star win in «Барабаны» starts the withdrawal's window: its players may never have a key."""
 
 import asyncio
 from datetime import timedelta
@@ -9,13 +8,10 @@ import pytest
 from aiogram import Bot
 
 from shop_bot.config import Settings
-from shop_bot.db.models.room import Payout, StarMove
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import withdraw as withdrawal
-from shop_bot.services.games.antifraud import eligibility
 from shop_bot.services.games.reels import spin as spin_module
 from tests.reels_setup import NOW, USER, player, prize, run, setup, written
-from tests.stored_setting import stored
 
 LATER = NOW + timedelta(hours=1)
 
@@ -85,41 +81,3 @@ async def test_a_player_without_a_key_takes_his_win_out_and_the_next_win_starts_
     assert (await player(uow)).game_keys == 0
     await run(uow, "b", now=then)
     assert await _window(uow) == (then, False, False)
-
-
-async def _history(uow: Uow, *payouts: int, wagered: int = 0) -> None:
-    await setup(uow)
-    for number, amount in enumerate(payouts):
-        uow.add(Payout(user_id=USER, amount=amount, request_id=f"p{number}", status="sent"))
-    uow.add(Payout(user_id=USER, amount=9999, request_id="no", status="rejected"))
-    if wagered:
-        uow.add(StarMove(user_id=USER, amount=-wagered, kind="spin", ref=1))
-    await uow.settings.set("withdraw_require_deposit", "0")
-    await uow.commit()
-
-
-@pytest.mark.parametrize(
-    ("cap", "left"),
-    [
-        (None, 11_000),  # the default: today's (5000 + 500) * 2
-        ("0", 11_000),
-        ("1000", 1000 + 1000 - 1000),  # each payout at most 1000, the earlier one too
-        ("20000", 11_000),
-        ("-5", 11_000),
-        ("much", 11_000),
-        ("999999999", 11_000),
-    ],
-)
-async def test_the_bound_counts_for_each_payout(uow: Uow, cap: str | None, left: int) -> None:
-    await _history(uow, 5000, wagered=1000 if cap == "1000" else 0)
-    if cap is not None:
-        await stored(uow, "withdraw_wager_max", cap)
-    assert await eligibility(uow, USER, 500) == (False, left)
-
-
-async def test_the_bound_lets_a_big_first_win_out(uow: Uow) -> None:
-    await _history(uow)
-    assert await eligibility(uow, USER, 5000) == (False, 10_000)
-    await uow.settings.set("withdraw_wager_max", "1500")
-    assert await eligibility(uow, USER, 5000) == (False, 1500)
-    assert await eligibility(uow, USER, 500) == (False, 1000)  # under the bound: as before

@@ -134,6 +134,7 @@ async def test_a_spin_draws_from_the_edited_wheel_and_old_spins_keep_their_stars
         **before,
         "keys": 0,
         "stars_balance": 356,
+        "opened_now": False,
     }  # the replay of the old spin: its sector and stars as recorded
     assert await moves(sessionmaker) == [
         ("win", 350, before["spin_id"]),

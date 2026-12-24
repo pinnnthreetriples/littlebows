@@ -127,7 +127,6 @@ SETTINGS: dict[str, tuple[str, Show | None]] = {
     "withdraw_min": ("Наименьший вывод", _stars),
     "withdraw_require_deposit": ("Вывод только после покупки", _switch),
     "withdraw_wager_x": ("Множитель отыгрыша", _plain),
-    "withdraw_wager_max": ("Наибольший отыгрыш, звёзд", _limit),
     "gift_super_stars": ("«Супер-приз»: потратить звёзд", _limit),
     "gift_super_videos": ("«Супер-приз»: видео", _plain),
     "gift_full_stars": ("«Полный доступ» в подарок: потратить звёзд", _limit),

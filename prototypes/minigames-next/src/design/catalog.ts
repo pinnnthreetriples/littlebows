@@ -28,8 +28,8 @@ export function sectorColors(n: number): number[] {
 
 /** Prize rigs (layered, animated prize pictures). The number is the old rig index. */
 export type Rig = "clapper" | "ticketFan" | "tag" | "emptyBox" | "stack" | "ticket" | "tagBig" | "chest" | "starTicket" | "star" | "stars3" | "heap" | StarRig;
-/** the star prizes from 100 up, a picture of its own for each step (design/parts/starRigs.ts), biggest first */
-const STAR_STEPS: readonly (readonly [number, StarRig])[] = [[750, "royal"], [500, "fountain"], [350, "sack"], [250, "pouch"], [200, "coinStacks"], [150, "gift"], [125, "twins"], [100, "handful"]];
+/** the star prizes from 30 up, a picture of its own for each step (design/parts/starRigs.ts), biggest first */
+const STAR_STEPS: readonly (readonly [number, StarRig])[] = [[1000, "royal"], [500, "fountain"], [300, "sack"], [200, "pouch"], [100, "coinStacks"], [75, "gift"], [40, "twins"], [30, "handful"]];
 export const rigScale: Record<Rig, number> = {
   clapper: 1.24, ticketFan: 1.16, tag: 1.2, emptyBox: 0.98, stack: 1.18, ticket: 1.22, tagBig: 1.24, chest: 0.98,
   starTicket: 1.22, star: 1.1, stars3: 1.08, heap: 1.02,
@@ -55,12 +55,14 @@ export function prizeOf(p: { videos?: number; tries?: number; discount?: number;
   if (p.stars) return { kind: "stars", n: p.stars, rarity: p.stars >= 100 ? 3 : p.stars >= 50 ? 2 : p.stars >= 10 ? 1 : 0 };
   return { kind: "empty", n: 0, rarity: 0 };
 }
+/** the least win of stars called a jackpot (owner 2026-12-24: 500 and more) */
+export const JACKPOT = 500;
 export function rigOf(p: Prize): Rig {
   switch (p.kind) {
     case "video": return p.n >= 10 ? "chest" : p.n >= 5 ? "stack" : "clapper";
     case "ticket": return p.n >= 3 ? "ticketFan" : "ticket";
     case "discount": return p.n >= 50 ? "tagBig" : "tag";
-    case "stars": return STAR_STEPS.find(([from]) => p.n >= from)?.[1] ?? (p.n >= 50 ? "heap" : p.n >= 10 ? "stars3" : "star");
+    case "stars": return STAR_STEPS.find(([from]) => p.n >= from)?.[1] ?? (p.n >= 10 ? "stars3" : "star");
     case "chest": return "chest";
     default: return "emptyBox";
   }

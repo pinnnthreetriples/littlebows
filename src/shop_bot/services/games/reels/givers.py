@@ -18,7 +18,7 @@ from shop_bot.services.games import sale
 from shop_bot.services.games.award import give_videos
 from shop_bot.services.games.hold import HOLD_TIMEOUT
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.withdraw import start_window
+from shop_bot.services.games.withdraw import begin
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ async def _stars(win: Win) -> None:
         is None
     ):
         raise RuntimeError(f"Play {win.play.id}: {win.amount} stars were not credited")
-    start_window(win.user, win.at)  # after `change`, which reads the user again
+    begin(win.user, win.at)  # after `change`, which reads the user again
 
 
 async def _videos(win: Win) -> None:

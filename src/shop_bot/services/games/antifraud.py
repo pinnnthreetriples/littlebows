@@ -3,19 +3,21 @@ the admin risk dossier attached to payout alerts (services/games/pay_out.py)."""
 
 import hashlib
 import hmac
+from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 
 from shop_bot.repos.settings import DEFAULTS, int_of
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.i18n import mark, t
+from shop_bot.services.stars_pool import HOLD
 
 DEPOSIT_KEY = "withdraw_require_deposit"
 WAGER_KEY = "withdraw_wager_x"
 WAGER_MAX = 20
-CAP_KEY = "withdraw_wager_max"  # not WAGER_MAX, which bounds the multiplier
-CAP_LIMIT = 10_000_000
-HIGH_RATIO = 5  # flag payouts larger than 5x lifetime deposits for manual review
+HIGH_RATIO = 5  # flag a player whose payouts in all are over 5x their lifetime deposits
+BIG_TOPUP = 1000  # stars paid within HOLD in all: Telegram may still take them back, better to wait
 DEPOSIT_REQUIRED = mark("Для вывода нужно хотя бы одно пополнение или покупка попыток.")
 WAGER_REQUIRED = mark("Для вывода нужно сыграть в играх ещё на {need} ⭐.")
 
@@ -60,22 +62,6 @@ async def gate_settings(uow: Uow) -> tuple[bool, int]:
     return require_deposit, wager_x
 
 
-async def wager_cap(uow: Uow) -> int:
-    """The most stars one payout ever asks to play (0: no bound); a broken value reads as the default."""
-    cap = int_of(CAP_KEY, await uow.settings.get(CAP_KEY))
-    return cap if 0 <= cap <= CAP_LIMIT else int(DEFAULTS[CAP_KEY])
-
-
-def required_wager(payouts: tuple[int, ...], amount: int, wager_x: int, cap: int) -> int:
-    """The stars a player must have played in all to take out `amount` after the `payouts` made.
-    Each payout asks `wager_x` times itself, at most `cap`, the earlier ones too: bounding only this
-    one would ask for a big payout in full at the next one, after it was let go for less. Splitting
-    a sum never asks for less, so the bound gives nothing to gain by it. The `cap` set now counts
-    for the earlier payouts too. Without a bound: (all taken out + amount) * wager_x."""
-    needs = (stars * wager_x for stars in (*payouts, amount))
-    return sum(min(need, cap) if cap else need for need in needs)
-
-
 async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     """Returns (need_deposit, wager_left) for a player planning to withdraw `amount` stars."""
     require_deposit, wager_x = await gate_settings(uow)
@@ -85,9 +71,8 @@ async def eligibility(uow: Uow, user_id: int, amount: int) -> tuple[bool, int]:
     need_deposit = require_deposit and act.deposited_stars <= 0
     wager_left = 0
     if wager_x > 0 and amount > 0:
-        spin_price = await uow.settings.get_int("game_try_price_stars")
-        required = required_wager(act.payouts, amount, wager_x, await wager_cap(uow))
-        wager_left = max(required - act.wagered_stars(spin_price), 0)
+        required = (act.withdrawn_stars + amount) * wager_x
+        wager_left = max(required - act.wagered_stars, 0)
     return need_deposit, wager_left
 
 
@@ -100,17 +85,30 @@ async def check_eligible(uow: Uow, user_id: int, amount: int) -> None:
         raise WagerRequired(t(WAGER_REQUIRED, need=wager_left))
 
 
-async def build_dossier(uow: Uow, user_id: int, amount: int) -> Dossier:
-    """Builds the risk summary shown to admins on a new payout notification."""
+async def wait_until(uow: Uow, user_ids: Collection[int], now: datetime) -> dict[int, datetime]:
+    """The players who paid BIG_TOPUP stars or more in all within the last HOLD, and when what is left of
+    that is less: the payment that makes up the sum, newest first, is then too old to be taken back."""
+    if not user_ids:
+        return {}
+    paid: dict[int, int] = {}
+    until: dict[int, datetime] = {}
+    for user_id, stars, at in await uow.antifraud.topups_since(user_ids, now - HOLD):
+        paid[user_id] = paid.get(user_id, 0) + stars
+        if paid[user_id] >= BIG_TOPUP:
+            until.setdefault(user_id, at + HOLD)
+    return until
+
+
+async def build_dossier(uow: Uow, user_id: int) -> Dossier:
+    """Builds the risk summary shown to admins on a payout: the payouts and the deposits are all the
+    player ever made, this one included, without the rejected and the refunded ones."""
     act = await uow.antifraud.activity(user_id)
-    spin_price = await uow.settings.get_int("game_try_price_stars")
-    wagered = act.wagered_stars(spin_price)
     linked = await uow.antifraud.linked_signals(user_id)
     reasons: list[str] = []
     if act.deposited_stars <= 0:
         reasons.append("0 пополнений")
-    elif amount > act.deposited_stars * HIGH_RATIO:
-        reasons.append(f"вывод > депозита ×{HIGH_RATIO}")
+    elif act.withdrawn_stars > act.deposited_stars * HIGH_RATIO:
+        reasons.append(f"все выводы ⭐ {act.withdrawn_stars} > пополнений ×{HIGH_RATIO}")
     if act.paid_spins == 0:
         reasons.append("0 платных спинов")
     if linked.same_pair_users > 0:
@@ -119,7 +117,7 @@ async def build_dossier(uow: Uow, user_id: int, amount: int) -> Dossier:
         reasons.append(f"связанные уже выводили ({linked.linked_payout_users} акк.)")
     return Dossier(
         deposited_stars=act.deposited_stars,
-        wagered_stars=wagered,
+        wagered_stars=act.wagered_stars,
         paid_spins=act.paid_spins,
         free_spins=act.free_spins,
         same_pair_users=linked.same_pair_users,

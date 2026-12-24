@@ -88,6 +88,17 @@ describe("the turns", () => {
     await t.turns.tap(t.hs[1]);
     expect(t.log.filter((x) => x === "pick 1")).toHaveLength(1);
   });
+  it("a hat tapped while the wand flies to the last one does not start a new game", async () => {
+    const t = table([video, video, tries, video]);
+    for (const i of [0, 1, 2]) await t.turns.tap(t.hs[i]);
+    const last = t.turns.tap(t.hs[3]);
+    await t.turns.tap(t.hs[4]);
+    expect(t.log).toContain("nudge 4");
+    await last;
+    await new Promise((r) => setTimeout(r));
+    expect(t.host.ask).toHaveBeenCalledTimes(1);
+    expect(t.log.slice(-1)).toEqual(["over"]);
+  });
   it("nothing to pay with: no request, the hat only shakes", async () => {
     const t = table([video], { afford: () => false });
     await t.turns.tap(t.hs[3]);

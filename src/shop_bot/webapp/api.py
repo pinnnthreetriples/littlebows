@@ -12,7 +12,7 @@ from aiohttp import web
 
 from shop_bot import analytics
 from shop_bot.repos.uow import Uow
-from shop_bot.services.checkout import method_is_on, open_invoice
+from shop_bot.services.checkout import method_is_on
 from shop_bot.services.errors import Notice
 from shop_bot.services.game_discount_offer import offer_json, send_discount
 from shop_bot.services.games import new_game
@@ -22,7 +22,6 @@ from shop_bot.services.games.play import NoStars, NoTries, PlayResult, play
 from shop_bot.services.games.reveal import REVEAL_WAIT, release
 from shop_bot.services.games.spend import PriceChanged
 from shop_bot.services.games.streak import coupon_of
-from shop_bot.services.games.tries import KEY
 from shop_bot.services.games.view import last_play_json, play_json, state
 from shop_bot.services.i18n import current, mark, t
 from shop_bot.services.lifetime import utc_now
@@ -264,19 +263,6 @@ async def post_shown(request: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
-async def post_buy_tries(request: web.Request) -> web.Response:
-    """The link to pay for a pack of tries with the chosen method; the page opens it inside
-    Telegram, and the tries arrive when the payment is settled."""
-    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
-    count, method = _int(body.get("count")), body.get("method")
-    if count is None or not isinstance(method, str):
-        raise Notice(t(BAD_REQUEST))
-    cooldown("web_buy", user_id)
-    app = request.app
-    invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, count, method, app[STARS].bot)
-    return web.json_response({"url": invoice.pay_url, "method": method})
-
-
 async def post_reminder(request: web.Request) -> web.Response:
     """The player's switch of the «Бесплатная попытка снова доступна» reminder."""
     body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
@@ -293,5 +279,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/plays/last", get_last_play)
     app.router.add_post("/api/play", post_play)
     app.router.add_post("/api/play/shown", post_shown)
-    app.router.add_post("/api/tries/buy", post_buy_tries)
     app.router.add_post("/api/reminder", post_reminder)

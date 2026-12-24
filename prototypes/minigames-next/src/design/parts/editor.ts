@@ -101,7 +101,7 @@ export const editorLook = {
     /** the field a name is typed in (the phone's own keyboard): it stands exactly over the value's box */
     entry: { rim: 1.5 },
   },
-  /** the numbers inside the CSS of the owner's tools of «🎞 Пробники» (ui/dom/editorStyles.ts): the text field, the on/off choice */
+  /** the numbers inside the CSS of the owner's tools of «🎞 Пробники» and of «НАБОР ЦЕЛИКОМ» (ui/dom/editorStyles.ts) */
   css: {
     fieldFillAlpha: 0.55,
     fieldRingAlpha: 0.6,
@@ -110,5 +110,8 @@ export const editorLook = {
     segOnMid: 55,
     flowMin: 140,
     busyOpacity: 0.6,
+    /** «НАБОР ЦЕЛИКОМ»: the lines of its field, and how much of the screen's height its list takes before it scrolls */
+    setLines: 4,
+    listMaxH: 38,
   },
 } as const;

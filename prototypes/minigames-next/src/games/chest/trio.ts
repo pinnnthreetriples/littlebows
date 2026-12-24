@@ -14,7 +14,7 @@ import { trioLook } from "../../design/parts/trio";
 import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openTopup } from "../../screens/sheets";
-import { ApiError, isRetryable, type ChestAnswer, type Chests } from "../../services/api";
+import { ApiError, isUndecided, type ChestAnswer, type Chests } from "../../services/api";
 import { chooseChests, getWallet, onWallet, recount, starsCome } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
@@ -149,8 +149,8 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
           return;
         }
         noticeError(e);
-        // a refusal of the server (the time to choose ran out: the first video went to the chat) ends the screen
-        if (!isRetryable(e)) {
+        // a refusal of the server (the time to choose ran out: the first video went to the chat) ends the screen; a failure of it does not
+        if (!isUndecided(e)) {
           decided = true;
           run(() => exits(false));
         }
@@ -209,7 +209,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
           tl.add(() => run(() => offerRest(chosen)), gone + PK.fret + PK.offerAt);
         }
       }
-      const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat"), role: "hot", fit: W - 2 * L.side });
+      const res = new Sticker({ text: tk(RESULT[r.outcome] ?? "trio.toChat", { n: row.length }), role: "hot", fit: W - 2 * L.side });
       res.position.set(cx, lay.resultY);
       res.alpha = 0;
       root.addChild(res);
@@ -278,7 +278,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         peek?.ownShow(tl, i, n * O.each + O.tense + O.lock + PK.ownAt, PK.own / 2);
       });
       if (result) {
-        tl.add(() => void (result!.text = tk("trio.toChatAll")), M.resultAt);
+        tl.add(() => void (result!.text = tk("trio.toChatAll", { n: row.length })), M.resultAt);
         tl.to(result, { alpha: 1, duration: time.long1, ease: ease.pop }, M.resultAt);
       }
       tl.add(() => run(() => exits(false)), M.exitAllAt);

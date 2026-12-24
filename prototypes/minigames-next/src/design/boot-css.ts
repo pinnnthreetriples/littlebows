@@ -15,7 +15,7 @@ const FILL = "position:absolute;left:0;top:0;width:100%;height:100%";
 export const bootBulbs = backdropLook.portalBulbs;
 
 export function bootCss(): string {
-  const { dark: K, bulb: L } = B;
+  const { dark: K, bulb: L, stuck: S } = B;
   const ratio = B.pic.w / B.pic.h;
   return `#lb-boot{position:fixed;left:0;top:0;right:0;bottom:0;z-index:90;overflow:hidden;background:${hex(K.color)};transition:opacity ${B.end.fadeS}s ease-in;-webkit-tap-highlight-color:transparent}
 #lb-boot.out{opacity:0;pointer-events:none}
@@ -31,7 +31,12 @@ export function bootCss(): string {
 #lb-boot .dark{${FILL};background:${hex(K.color)};opacity:${K.from}}
 #lb-boot .veil{${FILL};background:${rgba(K.color, B.lost.veil)};opacity:0;transition:opacity ${B.lost.fadeS}s}
 #lb-boot.lost .veil{opacity:1}
-#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity ${B.lost.fadeS}s}`;
+#lb-boot.lost .grp{animation:none;opacity:0;transition:opacity ${B.lost.fadeS}s}
+#lb-boot .stuck{${FILL};display:none;box-sizing:border-box;padding:${S.pad}px;text-align:center;font-family:${S.faces}}
+#lb-boot.stopped .stuck{display:grid;place-content:center;justify-items:center;gap:${S.gap}px}
+#lb-boot .stuck h1{margin:0;font-size:${S.title}px;line-height:1.2;font-weight:800;color:${hex("gold5")}}
+#lb-boot .stuck p{margin:0;max-width:${S.textW}px;font-size:${S.text}px;line-height:1.35;font-weight:500;color:${hex("white")};opacity:${S.textAlpha}}
+#lb-boot .stuck button{border:0;cursor:pointer;min-height:${S.btn.h}px;padding:0 ${S.btn.padX}px;border-radius:${S.btn.h}px;font:800 ${S.btn.size}px/1.2 ${S.faces};color:${hex("orange9")};background:linear-gradient(${hex("gold4")},${hex("gold9")} 60%,${hex("gold10")});box-shadow:0 0 0 2px ${hex("gold3")}}`;
 }
 
 /** The screen's elements: back to front, the pictures, the dark over them, the bulbs shining over the dark, the veil of a lost
@@ -50,5 +55,5 @@ export function bootHtml(): string {
     groups[i % groups.length] += `<b class="b" data-k="${share[i]}" style="left:${pc(b.u)};top:${pc(b.v)}"></b>`;
   });
   const lights = groups.map((g, i) => `<div class="grp" style="animation-delay:${((-i * B.bulb.twinkleS) / groups.length).toFixed(2)}s">${g}</div>`).join("");
-  return `<div id="lb-boot" role="status" aria-busy="true"><div class="pic"><img class="pre" alt="" src="${B.preview}"><img class="full" data-p="bg_curtain" alt=""><img class="full" data-p="bg_portal" alt=""><div class="dark"></div>${lights}<div class="veil"></div></div></div>`;
+  return `<div id="lb-boot" role="status" aria-busy="true"><div class="pic"><img class="pre" alt="" src="${B.preview}"><img class="full" data-p="bg_curtain" alt=""><img class="full" data-p="bg_portal" alt=""><div class="dark"></div>${lights}<div class="veil"></div></div><div class="stuck"><h1></h1><p></p><button type="button"></button></div></div>`;
 }

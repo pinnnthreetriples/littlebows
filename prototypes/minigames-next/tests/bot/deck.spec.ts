@@ -1,7 +1,7 @@
 // The deck's choice refused by the server (contract C6, row "Deck commit refused with a status (e.g. 409 TOO_LATE)"):
 // the server's message is shown with the exit buttons, the state is read again, no endless retry.
 import { test, expect, type Page } from "@playwright/test";
-import { home, installTelegram, json, mockServer, openGame, playBody, texts, toasts, watch } from "./tg";
+import { backHome, home, installTelegram, json, mockServer, openGame, playBody, spinOnce, stateBody, tapText, texts, toasts, watch } from "./tg";
 
 /** the facing card of the deck on a 390×844 screen (as tests/e2e/deck.spec.ts) */
 const CARD = { x: 195, y: 425 };
@@ -86,4 +86,59 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   const tag = () => page.evaluate(() => (window as unknown as { __tag: number[] }).__tag);
   await expect.poll(async () => (await tag()).length, { timeout: 10_000 }).toBe(12);
   expect(Math.min(...(await tag())), "the sold card's tag stays lit").toBe(1);
+});
+
+// Chests left undecided open by themselves a moment after the start. A tap on the wheel in that moment paid for a spin whose prize was
+// never shown: the old chests opened over it, and their choice went to the server for the new play.
+test("a tap on the wheel right after the start does not spin over the chests that are about to open", async ({ page }) => {
+  const w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, stateBody({ tries: 3 }));
+  await page.route("**/api/plays/last", (r) => json(r, playBody()));
+  await page.route("**/api/play", (r) => json(r, playBody({ play_id: 99 })));
+  await openGame(page);
+  await page.waitForFunction(() => "__probe" in window);
+  const opened = async () => (await texts(page)).some((t) => t.text === "ПРОДАТЬ");
+  for (let i = 0; i < 60 && !(await opened()); i++) {
+    await page.mouse.click(195, 376);
+    await page.waitForTimeout(150);
+  }
+  await expect.poll(opened, { timeout: 40_000, message: "the chests" }).toBe(true);
+  expect(w.count("/api/play"), "no play while they are on their way").toBe(0);
+});
+
+// The deck's «В КОМНАТУ» ends the play in the room: the gift of the day opened there, over the room, and flew to a counter of the home.
+test("the gift of the day waits while the deck leads on into the room, and opens on the home", async ({ page }) => {
+  test.slow(); // a spin, its deck, the way into the room and back
+  const state = stateBody({ tries: 0 }), w = watch(page);
+  await installTelegram(page);
+  await mockServer(page, state);
+  await page.addInitScript(() => localStorage.setItem("lbRoom.found", "1"));
+  await page.route("**/api/play", (r) => {
+    // the gift's try is all the player has now
+    state.tries.balance = 1;
+    state.games[0].free_available = false;
+    return json(r, playBody({ videos: 1, cards: [{ id: 1, name: "Видео №1", peek: null }], tries: 1, streak_bonus: 1, streak_days: 3, streak_gift: { kind: "try", amount: 1 } }));
+  });
+  await page.route("**/api/play/choose", (r) => json(r, { keys: (state.keys = 2) }));
+  const sees = (re: RegExp) => async () => (await texts(page)).some((t) => !t.off && re.test(t.text.replace(/\s+/g, " ")));
+  await openGame(page);
+  await home(page);
+  await spinOnce(page, () => w.count("/api/play") > 0);
+  await expect.poll(sees(/^ОТКРЫТЬ( СУНДУК)?$/), { timeout: 60_000, message: "the win window" }).toBe(true);
+  await tapText(page, /^ОТКРЫТЬ( СУНДУК)?$/);
+  await tapText(page, /^ПРОДАТЬ$/, 40_000);
+  await tapText(page, /^В КОМНАТУ$/, 40_000);
+  await expect.poll(() => w.count("/api/room/enter"), { timeout: 40_000, message: "the room" }).toBeGreaterThan(0);
+  // measures that nothing opens over the room: a fixed wait on purpose
+  await page.waitForTimeout(6000);
+  expect(await sees(/^ДНИ ПОДРЯД$/)(), "the gift's window over the room").toBe(false);
+  // one step back is the wheel: the gift's try can be spent there already (counted as none, the next spin would cost stars)
+  await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
+  await expect.poll(sees(/^1$/), { timeout: 20_000, message: "the try in the wheel's counter" }).toBe(true);
+  await backHome(page);
+  await expect.poll(sees(/^ДНИ ПОДРЯД$/), { timeout: 30_000, message: "the gift's window on the home" }).toBe(true);
+  await tapText(page, /^ЗАБРАТЬ$/);
+  await expect.poll(sees(/^ДНИ ПОДРЯД$/), { timeout: 10_000 }).toBe(false);
+  await expect.poll(sees(/^1$/), { timeout: 15_000, message: "the try is in its counter" }).toBe(true);
 });

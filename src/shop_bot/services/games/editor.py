@@ -168,6 +168,13 @@ async def edit_prize(
     await uow.flush()
 
 
+def write_weights(uow: Uow, prize: GamePrize, weight: int, paid_weight: int) -> None:
+    """Both weights of a prize; the caller has checked them (economy_set.py)."""
+    named, before = _named(prize), _terms(prize)
+    prize.weight, prize.paid_weight = weight, paid_weight
+    admin_journal.changed(uow, uow.actor, "prize_edit", named, before, _terms(prize))
+
+
 async def delete_prize(uow: Uow, prize: GamePrize) -> None:
     least = await min_sectors(uow)
     if len(await uow.games.prizes(prize.tier_id)) <= least:

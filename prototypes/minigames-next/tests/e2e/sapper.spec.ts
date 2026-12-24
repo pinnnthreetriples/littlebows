@@ -1,7 +1,7 @@
 // «Сапёр» (scenes/sapper.ts): its tile on the home, the two ends of a game, the words on every screen, what it takes of the
 // memory and what it gives back, and that a still field is not drawn again and again.
 import { test, expect, type Page } from "./fast";
-import { clashes, open, probe, settle, SIZES, texts } from "./helpers";
+import { clashes, open, probe, rested, settle, SIZES, texts } from "./helpers";
 import { legible } from "../../src/design/tokens";
 import { sapperLook } from "../../src/design/parts/sapper";
 
@@ -11,7 +11,7 @@ interface Node { label?: string; visible: boolean; children: Node[]; getBounds()
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as Win).__probe.hook("sapper"));
 const tele = (page: Page) => page.evaluate(() => (window as unknown as Win).__tele.snapshot());
-/** the sapper's tile on the home is tapped and the field has arrived */
+/** the sapper's tile on the home is tapped, the field has arrived and takes taps (none while the change of scene plays) */
 async function enter(page: Page): Promise<void> {
   const at = await page.evaluate(() => {
     const find = (c: Node): Node | undefined => (c.label === "mines_sq" && c.children.length ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k), undefined));
@@ -19,7 +19,7 @@ async function enter(page: Page): Promise<void> {
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   });
   await page.mouse.click(at.x, Math.min(at.y, page.viewportSize()!.height - 8));
-  await page.waitForFunction(() => !!(window as unknown as Win).__probe.hook("sapper"), null, { timeout: 30_000 });
+  await page.waitForFunction(() => !!(window as unknown as Win).__probe.hook("sapper") && !(window as unknown as { __probe: { busy(): boolean } }).__probe.busy(), null, { timeout: 30_000 });
   await page.waitForTimeout(1200);
 }
 const free = (page: Page) => page.waitForFunction(() => ((s) => !s!.busy || s!.win)((window as unknown as Win).__probe.hook("sapper")), null, { timeout: 60_000 });
@@ -167,13 +167,17 @@ test("left in the middle of a won game: the home opens its chest", async ({ page
 const LIMIT: Record<string, number> = { ultra: 86, high: 86, low: 86, lite: 32 };
 for (const q of ["ultra", "high", "low", "lite"])
   test(`memory ${q}: within the level's budget, and given back`, async ({ page }) => {
+    test.setTimeout(360_000);
     await page.setViewportSize({ width: 390, height: 844 });
-    const errors = await open(page, `q=${q}&keys=2&sapper=win&tr=99`);
+    // (a discount is won: a won video opens its chest whatever closes the window, chest-memory.spec.ts measures it)
+    const errors = await open(page, `q=${q}&keys=2&sapper=2.0.2.1.2&tr=99`);
     await page.waitForTimeout(3500);
+    // the resting home makes its windows ahead: they are not the game's
+    await rested(page);
     const home = (await tele(page)).textureMiB;
     const most: number[] = [];
     const sprites: number[] = [], left: number[] = [];
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 5; n++) {
       await enter(page);
       for (const i of [4, 0, 8, 2, 6]) most.push((await tap(page, i), await tele(page)).textureMiB);
       await page.waitForTimeout(1500);
@@ -189,9 +193,11 @@ for (const q of ["ultra", "high", "low", "lite"])
     console.log(`sapper ${q}: home ${home}, game ${Math.max(...most)}, home again ${left.join(" ")} MiB; sprites ${sprites.join(" ")}`);
     expect(Math.max(...most)).toBeLessThanOrEqual(LIMIT[q]);
     // the window's pictures and a page of its letters stay for the next win, as after the wheel; every game after that adds nothing
-    expect(left[0]).toBeLessThanOrEqual(home + 8);
-    expect(left[2]).toBeLessThanOrEqual(left[0] + 0.5);
-    expect(sprites[2]).toBeLessThanOrEqual(sprites[0] + 10);
+    // (the last two games against the first two: every game makes two pictures of 512x512 anew, 1 MiB each, and on slow frames one of
+    // them is missing after some games, the first one too, which is no growth; a real one, of more than 0.25 MiB a game, is still seen)
+    expect(Math.max(...left.slice(0, 2))).toBeLessThanOrEqual(home + 8);
+    expect(Math.min(...left.slice(-2))).toBeLessThanOrEqual(Math.max(...left.slice(0, 2)) + 0.5);
+    expect(sprites.at(-1)!).toBeLessThanOrEqual(sprites[0] + 10);
     expect(errors).toEqual([]);
   });
 
@@ -211,6 +217,33 @@ test("a still field is not drawn again and again", async ({ page }) => {
   });
   console.log(`drawn frames at rest: ${(share * 100).toFixed(0)} %`);
   expect(share).toBeLessThan(0.75);
+});
+
+// The shared atlas never gives a page back (5.33 MiB of Lite's 32), so the win's own words have to fit in the three the home has.
+// Three tries: the number counts 1, 2, 3, each a picture of its own (four pages and 36 MiB until 2026-12-24)
+test("memory lite, three tries won: the count-up takes no page more, and the sheets' light is off the card", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = await open(page, "q=lite&keys=2&sapper=1.0.1.2.1&tr=99");
+  // the resting home has made its windows ahead: their pieces are in the atlas
+  await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("prizes")?.made, null, { timeout: 60_000 });
+  await enter(page);
+  // and the standing field «не хватает звёзд», with its light
+  await page.waitForFunction(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("sapper")?.made, null, { timeout: 60_000 });
+  for (const i of [4, 0, 8, 2]) await tap(page, i);
+  expect((await tap(page, 6)).win).toBe(true);
+  let most = 0;
+  for (let t = 0; t < 16; t++) {
+    await page.waitForTimeout(500);
+    most = Math.max(most, (await tele(page)).textureMiB);
+  }
+  const { pages } = (await probe<{ atlas: { pages: number } }>(page, "mem")).atlas;
+  // the window's two (the prize's own and the white one, 360 px on Lite); the third is the sheets' own copy of the white one
+  const lights = (await probe<{ w: number; h: number }[]>(page, "textures")).filter((t) => t.w === 360 && t.h === 360).length;
+  console.log(`sapper lite, three tries: ${most} MiB, ${pages} pages of the atlas, ${lights} lights`);
+  expect.soft(most).toBeLessThanOrEqual(LIMIT.lite);
+  expect.soft(pages).toBeLessThanOrEqual(3);
+  expect.soft(lights).toBe(2);
+  expect(errors).toEqual([]);
 });
 
 // ---- the first-game lesson (games/sapper/coach.ts) ----

@@ -7,6 +7,7 @@ import { shellLook } from "../../design/parts/shell";
 import { ready as tgReady } from "../../core/telegram";
 import { ApiError, dev, failKind as downKind, type FailKind } from "../../services/api";
 import { reloadNow, reloadOnce } from "../../services/reload";
+import { retryable } from "../../services/retry";
 import { report } from "../../services/errors";
 import { type Key } from "../../services/i18n";
 import { button, ui } from "./sheet";
@@ -86,6 +87,9 @@ export const untilBootGone = (): Promise<void> => cover;
 /** what a fatal screen shows now: a later failure does not turn "switched off" into anything else */
 let fatalKind: DownKind | null = null;
 
+/** The screen is up. */
+export const downShown = (): boolean => screen !== null;
+
 /** The owner's way out of an empty wheel: whether this player has the editor, and what opens it (main.ts). */
 let door: { may(): Promise<boolean>; open(): Promise<void> } | null = null;
 export const setEditorDoor = (d: typeof door): void => void (door = d);
@@ -100,7 +104,7 @@ function build(): Screen {
   const h = el("h1", "", tk("net.down"));
   h.style.cssText = TITLE;
   const p = el("p");
-  p.style.cssText = `margin:0 auto;max-inline-size:${DP.textW}px;opacity:${DP.textAlpha}`;
+  p.style.cssText = `margin:0 auto;max-inline-size:${DP.textW}px;text-wrap:balance;opacity:${DP.textAlpha}`;
   const b = button(tk("net.retry"), "gold");
   const c = el("p");
   c.style.cssText = CODE;
@@ -143,7 +147,15 @@ export function fatal(kind: DownKind, e?: unknown): void {
   if (kind === "boot") report(e ?? new Error("boot"));
   const s = build();
   show(s, kind, e);
-  s.onRetry = () => reloadNow();
+  // (a reload without a connection leaves the player with the browser's error page)
+  s.onRetry = () => void reach().then(reloadNow, () => {
+    fatalKind = null;
+    lostPiece();
+  });
+}
+/** The start broke. Without a connection it is not the game's fault: the screen says so, and the page starts over once it is back. */
+export function startBroke(e: unknown): void {
+  void reach().then(() => fatal("boot", e), () => lostPiece());
 }
 
 /** The owner looks at a failure's screen (his list of screens): the same screen over the page as it is; its button, or a tap
@@ -159,11 +171,25 @@ export function peekDown(kind: DownKind): void {
   });
 }
 
+/** Does the page's own address answer? (a reload without a connection leaves the player with the browser's error page) */
+async function reach(): Promise<void> {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), shellLook.down.reachMs);
+  const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store", signal: ctl.signal }).catch(() => null);
+  clearTimeout(timer);
+  if (!r || retryable(r.status)) throw new ApiError("network", "network");
+}
+let losing = false;
 /** A piece of the page did not arrive (a lazy chunk, a bundle of pictures): the page starts over through /next/, once
- * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. */
+ * in 30 s; a page that keeps failing shows the "down" screen with RETRY instead. Without a connection there is nothing to start over
+ * from: the screen says so and the page starts over once it is back. */
 export function lostPiece(e?: unknown): void {
   if (e) console.error(e);
-  if (!reloadOnce()) fatal("boot");
+  if (losing) return; // several pieces are lost together
+  losing = true;
+  void untilUp(reach).then(() => {
+    losing = false;
+    if (!reloadOnce()) fatal("boot");
+  });
 }
 
 /** Runs `job` until it succeeds; while it fails, the screen says why and offers to retry. Only "no connection" retries

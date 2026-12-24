@@ -25,7 +25,7 @@ export const saleLook = {
      *  кнопке как итоговая стоимость»; then «слишком быстрая, глаз не успевает»): the next starts only `beat` s after the
      *  new price of the one before has landed. The price being changed steps forward: it grows to `focus.scale` and rises
      *  `focus.lift` px in `focus.inFor` s, and settles back in `focus.outFor` s once its new price is there */
-    swap: time.medium3, tagIn: time.medium3, tagStep: time.short2, tagOut: time.medium2, beat: time.medium2,
+    swap: time.medium3, tagIn: time.medium3, tagStep: time.short2, tagOut: time.medium2, /** the prices while paid stars are on their way: they answer nothing */ tagWait: 0.5, beat: time.medium2,
     focus: { scale: 1.14, lift: -5, inFor: time.medium2, outFor: time.long1, inEase: ease.out, outEase: ease.pop },
     /** the cross pops in `crossAt` s into the entrance (it flips as the win window's: winLook.motion.close) */
     crossAt: 1,

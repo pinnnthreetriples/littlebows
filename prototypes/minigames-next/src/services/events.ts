@@ -8,6 +8,7 @@ import { tg, inClient } from "../core/telegram";
 import { watchFrames } from "../core/telemetry";
 import { current } from "../core/quality";
 import { DEMO, apiUrl } from "./api";
+import { renewed } from "./reload";
 import { authorization } from "./session";
 
 type Value = string | number | boolean;
@@ -49,7 +50,9 @@ export function muteEvents(on: boolean): void {
   flush();
   queue.length = 0;
 }
-let here = "boot";
+/** the page started over by itself for a new build (services/reload.ts): not an opening of the player's, who stays on the home */
+const OPENING = new Set(["page_open", "assets_ready", "game_ready"]);
+let here = renewed ? "home" : "boot";
 const begun: Partial<Record<Game, number>> = {};
 let frames: (() => { p95: number; frames: number }) | null = null;
 let framesDone = !sampled;
@@ -59,7 +62,7 @@ export const platform = (): string => (PLATFORMS.has(tg?.platform ?? "") ? tg!.p
 const took = (since: number): number => Math.min(MAX_MS, Math.round(performance.now() - since));
 
 export function track(name: string, props: Record<string, Value> = {}): void {
-  if (!able || muted || taken === false || queue.length >= KEEP) return;
+  if (!able || muted || taken === false || queue.length >= KEEP || (renewed && OPENING.has(name))) return;
   queue.push({ name, props, at: performance.now() });
   if (taken && queue.length >= BATCH) flush();
 }

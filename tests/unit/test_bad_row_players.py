@@ -8,6 +8,7 @@ from aiogram import Bot
 
 from shop_bot.config import Settings
 from shop_bot.db.models.newbie_pings import NewbiePing
+from shop_bot.db.models.room import StarMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.uow import Uow
 from shop_bot.services import newbie_pings
@@ -112,6 +113,9 @@ async def test_a_broken_withdrawal_notice_does_not_stop_the_next_player(
                 game_stars_out=10_000,
             )
         )
+        # a top-up and the wager played: the message goes to those who may really take the stars out
+        uow.add(StarMove(user_id=user_id, amount=50, kind="topup", ref=1))
+        uow.add(StarMove(user_id=user_id, amount=-20_000, kind="spin", ref=1))
     await uow.commit()
     real, langs = withdraw_notice.using, []
 

@@ -51,7 +51,7 @@ WRITERS: dict[str, tuple[int, int]] = {
 UNWRITTEN = {
     *("premium_hold_minutes", "premium_hold_strikes", "premium_default_price_stars"),
     *("premium_default_price_cents", "premium_default_stock", "stoploss_min_plays"),
-    *("withdraw_wager_x", "withdraw_wager_max"),
+    "withdraw_wager_x",
 }
 
 
@@ -77,7 +77,6 @@ def test_the_bounds_are_what_the_writers_accept() -> None:
     numbers = {k.name: (k.low, k.high) for k in KNOWN if k.kind in (NUMBER, NUMBERS)}
     assert {name: numbers[name] for name in numbers if name not in UNWRITTEN} == WRITERS
     assert numbers["withdraw_wager_x"] == (0, antifraud.WAGER_MAX)  # what its reader takes
-    assert numbers["withdraw_wager_max"] == (0, antifraud.CAP_LIMIT)  # the same
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@
 import gsap from "gsap";
 import { Container, Rectangle, Sprite } from "pixi.js";
 import type { Scene, Show } from "../core/nav";
-import { back, navBusy, popOverlay, pushOverlay } from "../core/nav";
+import { activeScene, back, navBusy, popOverlay, pushOverlay } from "../core/nav";
 import { onFrame, setIdle } from "../core/loop";
 import { layout, onLayout } from "../core/viewport";
 import type { Layout } from "../core/layout";
@@ -27,7 +27,7 @@ import { probeHook } from "../core/probe";
 import { ChipRow, IconChip, StarsChip } from "../ui/pixi/walletRow";
 import { pic } from "../ui/pixi/kit";
 import { num } from "../services/i18n";
-import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, spinsForNothing, keysShown, onWallet, pickOf, pickSector, refresh, roomSpin, telegramOnly } from "../services/game";
+import { enterRoom, getRoom, getWallet, getWithdraw, inPractice, spinsForNothing, keysShown, onWallet, pickOf, pickSector, roomSpin, roomSpinLost, telegramOnly, untilBack } from "../services/game";
 import { stage } from "./stage";
 import { WindowOpened } from "./roomWindow";
 import { runAhead, type Step } from "../core/ahead";
@@ -114,6 +114,9 @@ class Room implements Scene {
   /** «ОКНО ОТКРЫТО»: the window of the withdrawal has just started (asked of the server on the way in); it plays once
    *  the room is shown, and no spin or hint while it plays */
   private openNow = false;
+  private spinAfter = false;
+  /** the player has left the room (its own requests may still be on their way) */
+  private gone = false;
   /** the player's first entry: «?» opens by itself once nothing else is on */
   private helpNow = false;
   private opening: WindowOpened | null = null;
@@ -256,9 +259,11 @@ class Room implements Scene {
   /** «?» at the margin across from the arrow, the wallet beside it, as in «Сапёр» (scenes/sapper.ts placeWallet): on a screen too
    *  narrow for the three, the wallet ends at the margin and «?» stands under its end */
   private placeWallet(): void {
-    const l = this.L, wl = this.wallet, gap = HL.walletRow.gap, left = Math.min(wl.first.x, wl.second.x), right = HL.starsChip.w, mid = HL.starsChip.h / 2;
+    const l = this.L, wl = this.wallet, gap = HL.walletRow.gap, left = wl.start, right = HL.starsChip.w, mid = HL.starsChip.h / 2;
     const arrowEnd = l.margin + playLook.back.edge + uiLook.back.size / 2;
     const fits = l.width - arrowEnd - gap / 2 - l.margin - HELP - gap >= right - left, room = fits ? HELP + gap : 0;
+    wl.fromStart = l.rtl;
+    wl.room = l.width - arrowEnd - gap / 2 - l.margin - room;
     this.hudAt = { x: l.rtl ? l.margin + room - left : l.width - l.margin - room - right, y: l.safe.top + HL.comp.topInset };
     const end = room - HELP / 2;
     this.help.position.set(l.rtl ? left - end : right + end, fits ? mid : mid + HL.starsChip.h / 2 + gap + HELP / 2);
@@ -316,18 +321,18 @@ class Room implements Scene {
     const incoming = !!(params as { portal?: boolean } | undefined)?.portal;
     this.stops.push(roomSide({ ui: this.ui, wheel: this.wheel.root, arrive: this.arrive, fx: this.fx }, incoming));
     // the server is told the room was opened: the first time with a key it starts the window of the withdrawal
-    let gone = false;
+    this.gone = false;
     // «?» opens by itself on the player's first entry: after «ОКНО ОТКРЫТО», when there is one
     void Promise.all([enterRoom(), roomIntroWanted()]).then(([now, help]) => {
-      if (gone) return;
+      if (this.gone) return;
       this.helpNow = help;
       if (!now) return;
       this.openNow = true;
       this.makeWindow();
     });
     this.stops.push(() => {
-      gone = true;
-      this.openNow = this.helpNow = false;
+      this.gone = true;
+      this.openNow = this.helpNow = this.spinAfter = false;
       this.opening?.dispose();
       this.openReady?.dispose();
       this.opening = this.openReady = null;
@@ -438,7 +443,10 @@ class Room implements Scene {
     this.openReady = null;
     this.root.addChildAt(o, this.root.getChildIndex(this.front));
     void o.play().then(() => {
-      if (this.opening === o) this.opening = null;
+      if (this.opening !== o) return;
+      this.opening = null;
+      if (this.spinAfter && !this.gone) void this.spin();
+      this.spinAfter = false;
     });
   }
 
@@ -481,14 +489,14 @@ class Room implements Scene {
       void openTelegramOnly("room");
       return;
     }
-    if (getWallet().keys <= 0 && !spinsForNothing()) {
+    if (getWallet().keys <= 0 && !spinsForNothing() && !roomSpinLost()) {
       if (this.grab.release()) this.grab.settle();
       haptic("error");
       void openNoKey();
       return;
     }
     this.busy = true;
-    let again = false;
+    let again = false, lost = false;
     const s = this.st.s, Sp = R.spin;
     try {
       this.asked++;
@@ -514,6 +522,11 @@ class Room implements Scene {
       await land(this.wheel, r.index, r.prize, this.fx, { x: sx, y: sy });
       gameEnded("room", r.prize.kind);
       again = await this.showWin(r.index, r.prize);
+      // the entry's request was lost and this spin started the window of the withdrawal: its moment comes now
+      if (r.opened && !this.gone) {
+        this.openNow = true;
+        this.makeWindow();
+      }
     } catch (e) {
       gameLeft("room"); // a spin the server took that did not reach its prize
       if (this.grab.release()) this.grab.settle();
@@ -522,8 +535,7 @@ class Room implements Scene {
       else if (!(e instanceof ApiError && e.code === "busy")) {
         if (!(e instanceof ApiError)) console.error(e);
         noticeError(e);
-        // the server may have spun and only the answer was lost: the keys and stars are read again
-        void refresh().catch(() => undefined);
+        lost = true;
       }
     } finally {
       this.spinCtl = null;
@@ -532,8 +544,17 @@ class Room implements Scene {
       this.sync();
       this.busy = false;
     }
-    // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended
-    if (again || dev("auto") === "room") void this.spin();
+    if (lost) void this.comeBack();
+    // «КРУТИТЬ ЕЩЁ»: the next spin once this one has fully ended, and after the window of the withdrawal when it opens now
+    if (again && this.openNow) this.spinAfter = true;
+    else if (again || dev("auto") === "room") void this.spin();
+  }
+
+  /** The answer of a spin was lost: the keys and stars are read again as soon as the server is back, and a spin it made is played as any
+   *  other (its key is gone and the stars are in: a player read «Нужен ключ» and never heard of the prize) */
+  private async comeBack(): Promise<void> {
+    if (!(await untilBack(() => this.gone || this.busy)) || roomSpinLost() !== "made") return;
+    if (activeScene()?.id === this.id && !navBusy() && !overlayOpen()) void this.spin();
   }
 
   private winInfo = (prize: Prize): WinInfo => ({ prize, total: getWallet().stars, room: true });

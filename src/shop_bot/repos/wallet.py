@@ -205,11 +205,13 @@ class WalletRepo:
     async def payout(self, payout_id: int) -> Payout | None:
         return await self.session.get(Payout, payout_id)
 
-    async def claim_payout(self, payout_id: int, sent_at: datetime) -> bool:
-        """Atomically marks a 'new' payout as 'sent'; False if already sent or missing."""
+    async def claim_payout(self, payout_id: int, sent_at: datetime, *, held: bool = False) -> bool:
+        """Atomically marks a 'new' payout as 'sent'; False if already sent, missing, or stopped by a refund
+        (`PayoutListRepo.hold`). `held`: only a stopped one, whose stars had left before the refund came."""
+        stopped = Payout.held_at.is_not(None) if held else Payout.held_at.is_(None)
         result = await self.session.execute(
             update(Payout)
-            .where(Payout.id == payout_id, Payout.status == "new")
+            .where(Payout.id == payout_id, Payout.status == "new", stopped)
             .values(status="sent", sent_at=sent_at)
             .execution_options(synchronize_session=False)
         )
@@ -226,7 +228,11 @@ class WalletRepo:
         result = await self.session.execute(
             update(Payout)
             .where(Payout.id == payout_id, Payout.status == "new")
-            .values(status="rejected", sent_at=rejected_at)
+            .values(
+                status="rejected",
+                sent_at=rejected_at,
+                notified_at=None if refund else rejected_at,  # no stars back: nothing to tell
+            )
             .execution_options(synchronize_session=False)
         )
         if getattr(result, "rowcount", 0) != 1:
@@ -235,54 +241,6 @@ class WalletRepo:
             await self.change(payout.user_id, payout.amount, "wd_back", payout.id)
         await self.session.refresh(payout)
         return payout
-
-    async def payouts(
-        self, status: str, limit: int, offset: int = 0
-    ) -> list[tuple[Payout, str, str]]:
-        """The payouts in `status`, newest first, with the player's first name and username."""
-        stmt = (
-            select(Payout, User.first_name, func.coalesce(User.username, ""))
-            .join(User, User.id == Payout.user_id)
-            .where(Payout.status == status)
-            .order_by(Payout.id.desc())
-            .offset(offset)
-            .limit(limit)
-        )
-        return [
-            (p, str(name), str(nick)) for p, name, nick in (await self.session.execute(stmt)).all()
-        ]
-
-    async def payouts_count(self, status: str) -> int:
-        stmt = select(func.count()).select_from(Payout).where(Payout.status == status)
-        return int(await self.session.scalar(stmt) or 0)
-
-    async def payouts_waiting(self) -> int:
-        return await self.payouts_count("new")
-
-    async def withdraw_ready(
-        self, started_before: datetime, least: int, limit: int
-    ) -> list[tuple[int, str | None]]:
-        """Players whose window began before `started_before` (so its days are over), who have at
-        least `least` stars to take out and were not told yet: (user id, language), not
-        blocked, not banned."""
-        stmt = (
-            select(User.id, User.lang)
-            .where(
-                User.withdraw_started_at <= started_before,
-                User.game_stars_out >= least,
-                User.withdraw_notified.is_(False),
-                User.blocked.is_(False),
-                User.banned.is_(False),
-            )
-            .order_by(User.id)
-            .limit(limit)
-        )
-        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
-
-    async def mark_withdraw_notified(self, user_id: int, notified: bool = True) -> None:
-        await self.session.execute(
-            update(User).where(User.id == user_id).values(withdraw_notified=notified)
-        )
 
 
 def iso(moment: datetime) -> str:

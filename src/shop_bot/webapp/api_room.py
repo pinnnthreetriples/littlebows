@@ -9,19 +9,17 @@ from typing import Any
 
 from aiohttp import web
 
-from shop_bot.services.checkout import open_invoice
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import chest_rest, chests, new_game, sale
 from shop_bot.services.games.deck import choose, deliver
 from shop_bot.services.games.deliver import send_prize
 from shop_bot.services.games.history import history_json, parse_cursor
 from shop_bot.services.games.room import NoKeys, spin
-from shop_bot.services.games.wallet import KEY
 from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.services.throttle import cooldown
-from shop_bot.webapp.api import BAD_REQUEST, PAY_METHODS, REQUEST_ID, _int, _offer, body_of
-from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, STARS, TASKS, UOW, USER_ID
+from shop_bot.webapp.api import BAD_REQUEST, REQUEST_ID, _int, _offer, body_of
+from shop_bot.webapp.keys import BOT, CONFIG, IS_ADMIN, MAKER, TASKS, UOW, USER_ID
 
 logger = logging.getLogger(__name__)
 
@@ -135,20 +133,6 @@ async def post_spin(request: web.Request) -> web.Response:
         return web.json_response({"error": "no_keys", "message": str(notice)}, status=400)
 
 
-async def post_topup(request: web.Request) -> web.Response:
-    """The link to pay for a pack of game stars with the chosen method (Telegram Stars when
-    the page names none); they arrive when the payment is settled."""
-    await _open(request)
-    body, uow, user_id = await body_of(request), request[UOW], request[USER_ID]
-    stars, method = _int(body.get("stars")), body.get("method", "stars")
-    if stars is None or method not in PAY_METHODS:
-        raise Notice(t(BAD_REQUEST))
-    cooldown("web_buy", user_id)
-    app = request.app
-    invoice = await open_invoice(uow, app[CONFIG], user_id, KEY, stars, method, app[STARS].bot)
-    return web.json_response({"url": invoice.pay_url})
-
-
 async def get_history(request: web.Request) -> web.Response:
     """A page of the player's history (services/games/history.py); `before` is the `next` of
     the page before, as it came."""
@@ -163,5 +147,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/api/play/chest", post_chest)
     app.router.add_post("/api/play/sale", post_sale)
     app.router.add_post("/api/room/spin", post_spin)
-    app.router.add_post("/api/wallet/topup", post_topup)
     app.router.add_get("/api/wallet/history", get_history)

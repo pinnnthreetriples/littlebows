@@ -3,6 +3,7 @@
 import { ApiError, dev } from "../../services/api";
 import { editorLook } from "../../design/parts/editor";
 import type { EconomyReport, EditorState, Limit, Method, Pool, Prize, RoomState } from "../../services/admin";
+import type { EconomySet, SetAnswer } from "../../services/economySet";
 import { samplesPage } from "../../services/samples";
 import { noTriesAt, type Scenario } from "../../services/scenarios";
 
@@ -66,6 +67,27 @@ function settings(b: Record<string, number | boolean>): unknown {
   return copy(REST);
 }
 
+/** «НАБОР ЦЕЛИКОМ»: the numbers that were there before the last one */
+let before: EconomySet | null = null;
+const economySet = (): EconomySet => ({
+  sectors: ROOM.sectors, top_deposit: ROOM.top_deposit, free_cap: ROOM.free_cap,
+  prizes: POOL.prizes.map(({ videos, tries, discount, weight, paid_weight }) => ({ videos, tries, discount, weight, paid_weight })),
+  week_video_cap: REST.limits.week_video_cap, first_plays: POOL.payout.first.plays, first_boost: POOL.payout.first.boost,
+});
+function wholeSet(method: Method, next: EconomySet): SetAnswer {
+  if (method === "PUT") {
+    const was = copy(economySet()), gives = (p: EconomySet["prizes"][number]): string => `${p.videos}/${p.tries}/${p.discount}`;
+    const at = new Map(next.prizes.map((p) => [gives(p), p]));
+    if (at.size !== POOL.prizes.length || !POOL.prizes.every((p) => at.has(gives(p)))) refuse("Призы в наборе и на колесе разные.");
+    for (const p of POOL.prizes) Object.assign(p, at.get(gives(p)));
+    Object.assign(ROOM, { sectors: next.sectors, top_deposit: next.top_deposit, free_cap: next.free_cap });
+    REST.limits.week_video_cap = next.week_video_cap;
+    POOL.payout.first = { ...POOL.payout.first, plays: next.first_plays, boost: next.first_boost };
+    before = was;
+  }
+  return copy({ set: economySet(), before });
+}
+
 export async function demoCall<T>(method: Method, path: string, body?: unknown): Promise<T> {
   await new Promise((go) => setTimeout(go, editorLook.demoMs));
   if (failures > 0 && method === "GET") {
@@ -77,6 +99,7 @@ export async function demoCall<T>(method: Method, path: string, body?: unknown):
   if (method === "GET" && path.endsWith("/room")) return copy(ROOM) as T;
   if (method === "GET" && path.includes("/economy")) return { ...copy(MONEY), days: Number(path.split("days=")[1]) } as T;
   if (method === "GET" && path.endsWith("/editor")) return { pool: copy(POOL), ...copy(REST) } as T;
+  if (path.endsWith("/set")) return wholeSet(method, body as EconomySet) as T;
   if (path.includes("/scenarios")) return scenarios(method, path, body as Partial<Scenario>) as T;
   if (path.includes("/samples")) return samples(method, path, (body ?? {}) as Record<string, unknown>) as T;
   if (path.endsWith("/settings")) return settings(b) as T;

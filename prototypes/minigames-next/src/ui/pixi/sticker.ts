@@ -237,10 +237,10 @@ export class Sticker extends Container {
     this.say(v);
   }
   private drawn = "";
-  /** new words, with their shorter wording if they have one */
-  say(text: string, short?: string): void {
-    if (text === this.opts.text && short === this.opts.short) return;
-    this.opts = { ...this.opts, text, short };
+  /** new words, with their shorter wording if they have one; `hot`: with the glowing twin or without it from now on */
+  say(text: string, short?: string, hot = this.opts.hot): void {
+    if (text === this.opts.text && short === this.opts.short && hot === this.opts.hot) return;
+    this.opts = { ...this.opts, text, short, hot };
     this.changes++;
     this.build();
   }
@@ -419,12 +419,12 @@ export class Sticker extends Container {
  * Draws the given texts of a sticker into the shared atlas ahead of time, one per frame, so a later count-up
  * (+1, +2 … +10) only swaps textures instead of drawing letters while the effect plays. Returns a stop function.
  */
-export function warmStickers(opts: Omit<StickerOpts, "text">, texts: string[], each: (fn: () => void) => () => void): () => void {
+export function warmStickers(opts: Omit<StickerOpts, "text">, texts: Pick<StickerOpts, "text" | "hot">[], each: (fn: () => void) => () => void): () => void {
   const list = [...texts];
   const stop = each(() => {
     const t = list.shift();
     if (t === undefined) return stop();
-    new Sticker({ ...opts, text: t }).destroy();
+    new Sticker({ ...opts, ...t }).destroy();
   });
   return stop;
 }

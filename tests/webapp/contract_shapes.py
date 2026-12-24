@@ -1,6 +1,6 @@
 """The shapes of the new game's client, read from its TypeScript (`src/services/api.ts`, and the
-answers named in place in `game.ts`), and the check of the server's JSON against them
-(test_next_game_contract.py)."""
+answers named in place in `game.ts` and its parts, `game/*.ts`), and the check of the server's JSON
+against them (test_next_game_contract.py)."""
 
 import re
 from collections.abc import Iterator
@@ -169,12 +169,13 @@ ALWAYS = frozenset(
     ServerState.games.free_resets_in ServerState.tries.price_stars ServerState.wallet
     ServerState.spin_price ServerState.topup.min ServerState.topup.max ServerState.admin
     ServerState.lang ServerState.name ServerState.wins_feed ServerState.withdraw
-    ServerState.gifts ServerState.reports ServerState.events
-    ServerWithdraw.need_deposit ServerWithdraw.wager_left
+    ServerState.gifts ServerState.settled ServerState.reports ServerState.events
+    ServerWithdraw.need_deposit ServerWithdraw.wager_left ServerWithdraw.pending
+    RoomSpin.withdraw RoomSpin.opened_now
     ServerOffer.scope ServerOffer.options.hot ServerOffer.videos_url
     Play.coupon Play.price_stars Play.params Play.gifts_spent Play.cards.peek
     Play.streak_gift Play.streak_days Play.keys
-    ChestAnswer.rest Sale.taken
+    ChestAnswer.rest Sale.taken Bill.url
     """.split()
 )
 SOMETIMES = frozenset(
@@ -194,6 +195,8 @@ SOMETIMES = frozenset(
         "Sale.count",  # only with the play, not in the answers to the player's choice (sale.py)
         "Sale.peeks",  # the same
         "Sale.stars_balance",  # the other way round: only in those answers
+        "Bill.id",  # not when a promo code took the whole price off (api_pay.py)
+        "HistoryItem.gift",  # only a gift of the streak (history.py)
         "ServerStreakGift.left",  # only a coupon burns (streak.py)
     }
 )
@@ -236,9 +239,10 @@ def check(value: Any, name: str) -> None:
 
 def check_answer(value: Any, path: str) -> None:
     """`value` fits what game.ts says `path` answers: the T of its `call<T>("/api/…")`."""
+    game = [GAME_TS, *sorted(GAME_TS.with_suffix("").glob("*.ts"))]
     asked = re.search(
         rf'\b(?:call|once|paid)<((?:(?!>\().)+)>\("{re.escape(path)}"',
-        GAME_TS.read_text(encoding="utf-8"),
+        "\n".join(part.read_text(encoding="utf-8") for part in game),
     )
     assert asked, f"game.ts asks for no {path}"
     _fits(value, Parser(asked.group(1)).union(), path)
