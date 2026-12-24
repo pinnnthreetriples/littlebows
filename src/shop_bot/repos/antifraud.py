@@ -36,9 +36,9 @@ class PlayerActivity:
 
     @property
     def wagered_stars(self) -> int:
-        """The stars played or paid for videos: a bought try counts as what was paid for it (not as today's price, which the owner
-        may change), pack after pack, so that a later cheaper pack takes nothing from what is played already; and
-        never more tries than were bought."""
+        """The stars played or paid for videos: a bought try counts as what was paid for it (not as
+        today's price, which the owner may change), pack after pack, so that a later cheaper pack
+        takes nothing from what is played already; and never more tries than were bought."""
         played, tries = max(self.paid_spins + self.chest_tries - self.star_spin_count, 0), 0
         for stars, count in self.packs:
             used = min(played, count)

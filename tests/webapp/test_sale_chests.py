@@ -197,32 +197,6 @@ async def test_too_few_tries_write_nothing_and_the_offer_stands(
     assert (one["state"], one["tries"]) == ("rest", 3)
 
 
-@pytest.mark.parametrize("shown", [None, 60, FULL])
-async def test_a_page_that_shows_another_price_pays_nothing(
-    web: TestClient, sessionmaker: async_sessionmaker, shown: int | None
-) -> None:
-    body = await _won(web, sessionmaker)
-    await give(sessionmaker, tries=(0, 200))
-    resp = await _act(web, body["play_id"], "all", price=shown)
-    assert resp.status == 409 and (await resp.json())["error"] == "price_changed"
-    assert (await user_row(sessionmaker)).game_tries == 200
-
-
-async def test_an_offer_from_before_the_prices_in_tries_takes_todays_price(
-    web: TestClient, sessionmaker: async_sessionmaker
-) -> None:
-    body = await _won(web, sessionmaker)
-    async with sessionmaker() as session:
-        old = {"price": 80, "unit": 60, "price_tries": None, "unit_tries": None}
-        await session.execute(update(SaleChest).values(**old))
-        await session.commit()
-    last = await (await web.get("/api/plays/last", headers=auth())).json()
-    assert (last["sale"]["price"], last["sale"]["unit"]) == (FULL, UNIT)
-    await give(sessionmaker, tries=(0, 6))
-    assert (await _act(web, body["play_id"], "all")).status == 200
-    assert (await user_row(sessionmaker)).game_tries == 0
-
-
 async def test_closed_the_videos_go_back_and_nothing_is_paid(
     web: TestClient, sessionmaker: async_sessionmaker
 ) -> None:

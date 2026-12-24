@@ -103,8 +103,9 @@ def answer(chest: NewbieChest, user: User) -> dict[str, Any]:
 async def choose(
     uow: Uow, user_id: int, play_id: int, action: str, shown: int | None, now: datetime
 ) -> tuple[dict[str, Any], int | None]:
-    """Settles «rest» (`shown`: the price the page shows) or «skip» (`now` is UTC) and commits: the answer and the order to send (the
-    bought videos; None otherwise). A repeat answers as before and changes nothing."""
+    """Settles «rest» (`shown`: the price the page shows) or «skip» (`now` is UTC) and commits: the
+    answer and the order to send (the bought videos; None otherwise). A repeat answers as before
+    and changes nothing."""
     try:
         await uow.video_starter.lock(user_id)  # the writer lock first: two taps settle once
         play = await uow.games.play_by_id(play_id)

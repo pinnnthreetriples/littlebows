@@ -63,7 +63,8 @@ async def test_a_pack_costs_the_try_price_times_the_count_less_its_percent(uow: 
     again = await quote(uow, 5)
     assert (again.cents, again.stars) == (138, 56)
     listed = await terms(uow)
-    assert listed["packs"][2] == {"count": 10, "cents": 264, "stars": 106, "was_stars": 120}
+    ten = {"count": 10, "cents": 264, "stars": 106, "was_stars": 120, "wallet_stars": 106}
+    assert listed["packs"][2] == ten
     assert (listed["price_cents"], listed["price_stars"]) == (30, 12)
 
 

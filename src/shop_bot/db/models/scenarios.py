@@ -55,7 +55,8 @@ class NewbieChest(Base):
     chest n is the order's n-th video. `price_tries` is what the two others cost, as it was at the
     play (None: chests from before the prices in tries).
     `outcome`: None while waiting; «one» (a chest opened for free, `chest` is which), «all» (all
-    three for `paid_tries` tries, `paid_bought` of them bought ones), «sell» (no video, one key), «late» (time ran out: the first).
+    three for `paid_tries` tries, `paid_bought` of them bought ones), «sell» (no video, one key),
+    «late» (time ran out: the first).
     With the video preview on, «one» keeps the two other videos in an order of their own,
     `rest_order_id`, for «Забрать оба» (services/games/chest_rest.py): `rest` «held» while offered,
     «taken» (bought for `price_tries`) or «gone» (back to the archive). `price` and

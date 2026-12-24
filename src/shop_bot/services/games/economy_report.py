@@ -46,6 +46,11 @@ def _plays_json(found: Plays) -> dict[str, Any]:
     }
 
 
+def _played(moves: dict[str, int]) -> int:
+    """The stars of the wallet spent on plays: at once, or on tries for them."""
+    return -moves.get("spin", 0) - moves.get("tries", 0)
+
+
 async def report_json(
     uow: Uow, days: int, now: datetime, without: frozenset[int]
 ) -> dict[str, Any]:
@@ -53,8 +58,7 @@ async def report_json(
     span = Span(now - timedelta(days=days), now, without)
     eco = uow.economy
     moves = await eco.moves(span)
-    bought, won = moves.get("topup", 0), moves.get("win", 0)
-    spent = -moves.get("spin", 0) - moves.get("tries", 0)
+    bought, won, spent = moves.get("topup", 0), moves.get("win", 0), _played(moves)
     taken = await eco.paid_out(span)
     held, held_out = await eco.balances(without)
     payers = await eco.payers(span)
