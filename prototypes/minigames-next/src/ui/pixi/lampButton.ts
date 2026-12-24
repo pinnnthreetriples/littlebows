@@ -29,8 +29,9 @@ export interface ChoiceOpts { glass: "violet" | "blue"; icon: ArtName; iconSize:
 /** `small`: the small button's word (two buttons side by side); `fit`: the room of a word that shares the glass with something,
  *  else the glass gives it, less `spare`; `h`: a longer button of this height; `short`, `shown`: the word's shorter
  *  wording where the full one does not fit, and the scale the button is drawn at (sticker.ts); `at`: the second of the clock its
- *  light runs at (one light that goes on from a button to the next one), else each has its own */
-export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; spare?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; at?: number }
+ *  light runs at (one light that goes on from a button to the next one), else each has its own; `zoom`: the word of a grown button, so many times bigger;
+ *  `tall`: `h` holds for a short button too (two side by side under a great one) */
+export interface LampOpts { violet?: boolean; small?: boolean; onTap?: () => void; fit?: number; spare?: number; choice?: ChoiceOpts; h?: number; short?: string; shown?: number; at?: number; zoom?: number; tall?: boolean }
 
 /** The violet glass: the green glass picture with its hues turned, then moved to the brand violet (design/brand.ts), baked once
  *  (a tint only darkens green). */
@@ -123,7 +124,7 @@ export class LampButton extends Container {
     }
     // `h`: a longer button of this height (two buttons of one height side by side, the newbie's chests); smooth() keeps
     // the frame's and the glass's ends in shape and stretches only their middle
-    this.h = Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
+    this.h = opts.tall && opts.h ? opts.h : Math.min(opts.h ?? Infinity, (w * L.ratio.h) / L.ratio.w);
     // the gold frame with its stars takes the box's width; the glass lies under it
     const FR = L.frame, fh = this.h * FR.h, y0 = this.h * (L.glass.top + L.glass.h / 2) - this.h / 2;
     this.gw = w - 2 * FR.glassX * fh;
@@ -151,7 +152,7 @@ export class LampButton extends Container {
     fr.boundsArea = new Rectangle(-w / 2, -fh / 2, w, fh);
     this.under.boundsArea = new Rectangle(0, 0, 0, 0);
     this.addGlints(w / 2 - fh * FR.star.x, y0 + fh * FR.star.y, fh * L.glint.size);
-    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word - (opts.spare ?? 0)), letters: true, shown: opts.shown } as const;
+    this.wordOpts = { role: opts.small ? "btnS" : "btn", fit: Math.min(opts.fit ?? Infinity, this.glass.width * FR.word - (opts.spare ?? 0)), letters: true, shown: opts.shown, zoom: opts.zoom } as const;
     this.word = new Sticker({ text, ...this.wordOpts, short: opts.short });
     this.word.y = this.glass.y - 1;
     this.art.addChild(this.glass, fr);
