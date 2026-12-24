@@ -19,6 +19,8 @@ export class Lamps {
   /** the wait for the last reel: how much of it has gone (0..1), below 0 there is none; how hard its heart beats now */
   wait = -1;
   beat = 0;
+  /** all of them are out for a moment: how far, 0..1 */
+  gloom = 0;
   private dark = 0;
   private runT = Infinity;
   private riseT = Infinity;
@@ -74,7 +76,7 @@ export class Lamps {
         const d = (this.riseT / R.riseS) * LAST - (LAST - n);
         a = Math.max(a, d < 0 ? Math.max(0, 1 + d) : Math.exp(-d / R.tail));
       }
-      b[i].alpha = Math.min(1, Math.max(a, flare));
+      b[i].alpha = Math.min(1, Math.max(a, flare)) * (1 - this.gloom);
     }
   }
 }

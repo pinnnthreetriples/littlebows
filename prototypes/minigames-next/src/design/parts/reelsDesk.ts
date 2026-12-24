@@ -11,7 +11,7 @@ export const deskSize = {
   rl_i_minus: [84, 84], rl_i_plus: [84, 84], rl_i_fast: [104, 136], rl_i_auto: [132, 132], rl_i_play: [60, 60], rl_i_spin: [92, 92], rl_dl: [924, 130],
   // the words of «Завод», units of the stage
   rl_ww_hint: [876, 399], rl_ww_more: [615, 299], rl_ww_go: [856, 256], rl_ww_peak: [1017, 455], rl_ww_lasts: [790, 182],
-  rl_vw_0: [755, 210], rl_vw_1: [987, 206], rl_vw_2: [905, 186],
+  rl_vw_0: [755, 210], rl_vw_1: [987, 206], rl_vw_2: [905, 186], rl_vw_3: [893, 179],
 } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 
 export const deskLook = {

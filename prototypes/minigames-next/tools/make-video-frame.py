@@ -1,12 +1,12 @@
 # The little window of a won video in «Барабаны» (games/reels/video/): python3 tools/make-video-frame.py   (numpy, Pillow)
 # rl_fm_frame (art/home/): the frame the videos have over the chests (rl_sc_card), put together anew round a square: its four rubies, its scrolls, its enamel, where the
 # line of the time runs. rl_frag0..4 (art/home/): what the window shows until the server sends the video's own moments: moments of a theatre in blurred light.
-# rl_fm_timer: the round the number stands in. Its gold is the medals' own (rl_fm_keep): every point of a rim takes the colour the medal's ring has where it faces the
+# rl_fm_keep: the medal of «ЗАБРАТЬ», its enamel emerald, the clapper on it as it was (art/rl_fm_keep.png). rl_fm_timer: the round the number stands in. Its gold is the medals' own (rl_fm_keep): every point of a rim takes the colour the medal's ring has where it faces the
 # same way. The sizes are design/parts/reelsVideo.ts `gate` and `clock`, one pixel a unit (the round two).
 import pathlib
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ART = pathlib.Path(__file__).resolve().parent.parent / "art"
 MEDAL = np.asarray(Image.open(ART / "rl_fm_keep.png").convert("RGBA"), float)[..., :3]
@@ -124,8 +124,38 @@ def timer():
     save(mix(face, gold(nx, ny, -d / ROUND_RIM), 1 - cover(inner)), cover(d), "rl_fm_timer.png")
 
 
+# the medal's enamel from its shaded rim to its lit foot, the light that stands in it
+EMERALD = ([0, 0.35, 0.75, 1], [(2, 40, 26), (6, 92, 56), (16, 164, 98), (74, 226, 146)])
+
+
+def medal():
+    """«ЗАБРАТЬ»: what the ring closes in round the clapper goes emerald, a well of light under a gloss"""
+    a = np.asarray(Image.open(ART / "rl_fm_keep.png").convert("RGBA"), float)
+    rgb, (h, w) = a[..., :3], a.shape[:2]
+    y, x = np.mgrid[0:h, 0:w]
+    r = np.hypot(x - MID, y - MID)
+    # the enamel is what is not gold and hangs together with the ring's inner edge
+    free = Image.fromarray(np.uint8(((rgb[..., 0] - rgb[..., 2] < 24) & (r < OUT - RING + 3)) * 255)).copy()
+    ImageDraw.floodfill(free, (int(MID), int(MID + 160)), 128)
+    ground = np.asarray(free) == 128
+    k = np.asarray(Image.fromarray(np.uint8(ground * 255)).filter(ImageFilter.GaussianBlur(0.9)), float) / 255
+    # the clapper throws a shadow on it
+    thing = Image.fromarray(np.uint8((~ground & (r < OUT - RING - 6)) * 255)).filter(ImageFilter.GaussianBlur(9))
+    shadow = np.roll(np.asarray(thing, float) / 255, (12, 3), (0, 1))
+    n = np.clip(r / (OUT - RING), 0, 1)
+    # dark under the ring's upper edge, light where it falls on the well's foot
+    v = 0.5 + 0.34 * (y - MID) / (OUT - RING) * n - 0.5 * np.clip((n - 0.8) / 0.2, 0, 1) ** 1.5 + 0.16 * np.exp(-(((x - MID) / 120) ** 2 + ((y - MID - 128) / 60) ** 2))
+    v = np.clip(v - 0.42 * shadow, 0, 1)
+    c = np.stack([np.interp(v, EMERALD[0], [e[i] for e in EMERALD[1]]) for i in range(3)], -1)
+    # the gloss it had
+    gloss = np.clip((rgb.mean(-1) - 92) / 150, 0, 1)
+    c = mix(c, np.broadcast_to(np.array((226, 255, 238), float), c.shape), gloss * 0.8)
+    save(mix(rgb, c, k), a[..., 3] / 255, "home/rl_fm_keep.png")
+
+
 if __name__ == "__main__":
     frame()
+    medal()
     timer()
     for i in range(len(MOMENTS)):
         moment(i)

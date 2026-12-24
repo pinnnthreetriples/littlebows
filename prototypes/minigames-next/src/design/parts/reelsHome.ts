@@ -49,10 +49,10 @@ export const home = {
     },
   },
   video: {
-    /** the light behind the film is violet; what is warm is the rim and the line that runs in it */ colors: { gold: 0x9a8cff, ember: 0x6a58ff, glass: 0x24107a, lilac: 0xb9b0ff }, back: { a: 0.75, beams: { a: 0.6 } },
+    /** the light behind the film is violet; what is warm is the rim and the line that runs in it */ colors: { gold: 0x9a8cff, ember: 0xff3e6c, glass: 0x24107a, lilac: 0xb9b0ff }, back: { a: 0.75, beams: { a: 0.6 } },
     blow: { flash: { a: 0.36 }, hoop: { a: 0.5 } }, veil: { color: 0x060a34 },
     edge: { stops: [[0, "rgba(224,29,76,0)"], [0.45, "rgba(224,29,76,.07)"], [1, "rgba(224,29,76,.42)"]] },
-    /** a violet lamp behind the picture: a dark one is never an empty square */ gate: { flood: { a: 0.24 }, shade: { from: 0, stops: [[0, "rgba(128,100,255,.2)"], [0.38, "rgba(92,68,224,.14)"], [0.66, "rgba(20,12,80,.12)"], [1, "rgba(6,6,44,.55)"]] } },
+    gate: { flood: { a: 0.24 }, shade: { stops: [[0, "rgba(16,8,70,0)"], [0.6, "rgba(16,8,70,.1)"], [1, "rgba(10,6,56,.34)"]] } },
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {

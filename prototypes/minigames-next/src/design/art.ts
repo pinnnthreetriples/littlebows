@@ -370,8 +370,8 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_heart: a("rl_sh_heart.png", "reels", 50, DRUMS), rl_lit_heart: a("rl_lit_heart.png", "reels", 99, DRUMS),
   rl_sh_jester: a("rl_sh_jester.png", "reels", 50, DRUMS), rl_lit_jester: a("rl_lit_jester.png", "reels", 112, DRUMS),
   rl_fm_frame: a("rl_fm_frame.png", "reels", 290, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
-  // «ВИДЕО!», «ТВОЁ ВИДЕО!», «ТВОЙ КЛЮЧ!» (tools/make-words.py)
-  rl_vw_0: a("rl_vw_0.png", "reels", 315, FILMED), rl_vw_1: a("rl_vw_1.png", "reels", 329, FILMED), rl_vw_2: a("rl_vw_2.png", "reels", 305, FILMED),
+  // «ВИДЕО!», «ТВОЁ ВИДЕО!», «ТВОЙ КЛЮЧ!», «НЕ УСПЕЛ!» (tools/make-words.py)
+  rl_vw_0: a("rl_vw_0.png", "reels", 315, FILMED), rl_vw_1: a("rl_vw_1.png", "reels", 329, FILMED), rl_vw_2: a("rl_vw_2.png", "reels", 305, FILMED), rl_vw_3: a("rl_vw_3.png", "reels", 256, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),
