@@ -91,7 +91,7 @@ export const home = {
     joy: { column: { tint: 0xbcb2ff }, rays: { tint: 0x9288ff } },
   },
   wind: {
-    veil: { color: 0x090a46 }, pool: { color: 0x070838 }, gale: { tints: [0x9db6ff, 0xc2aaff, 0xfff3d2] }, rays: { tint: 0x6c62ff, back: 0xd8d0ff },
+    veil: { color: 0x090a46 }, pool: { color: 0x070838 }, rays: { tint: 0x6c62ff, back: 0xd8d0ff },
   },
   /** indigo flames; the line along the frame's inner edge is lilac, not white; the lamps on the gold lead */
   tenseFire: [

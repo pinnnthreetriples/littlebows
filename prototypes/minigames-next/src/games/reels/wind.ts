@@ -4,6 +4,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { quakeLook } from "../../design/parts/reelsQuake";
+import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { windLook } from "../../design/parts/reelsWind";
 import { ease } from "../../design/tokens";
@@ -12,12 +13,13 @@ import type { Emitter } from "../../fx/particles";
 import type { Acts } from "./acts";
 import type { Desk } from "./desk";
 import { Drumming } from "./drumming";
+import { ladder } from "./pace";
 import { bake, middle, round, spr } from "./parts";
 import type { Reel } from "./reel";
 import { Stops } from "./stops";
 import { WindFx } from "./windFx";
 
-const CREEP = spinLook.reel.creep, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w, BLOW = quakeLook.at.wind, LURE = W.lure;
+const CREEP = spinLook.reel.creep, SURGE = rushLook.surge, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w, BLOW = quakeLook.at.wind, LURE = W.lure;
 const ALL = reelsLook.cols.length;
 /** from these taps on it is harder in the hand, and harder still */
 const HARD = 5, TOP = 9; // not-look: three strengths for eleven taps
@@ -66,7 +68,6 @@ export class Wind {
     return this.quick;
   }
   private level = 0;
-  private boost = 0;
   private v: number = W.base;
   private base: number = W.base;
   private t = 0;
@@ -172,6 +173,13 @@ export class Wind {
   get dim(): number {
     return this.fx.dim;
   }
+  /** how fast all that is behind the watch runs, 0..1; how much of the time still runs */
+  get pace(): number {
+    return this.fx.pace;
+  }
+  get flow(): number {
+    return this.fx.flow;
+  }
 
   // ---- fingers that still drum ----
   /** any touch of the page (drumming.ts) */
@@ -211,7 +219,7 @@ export class Wind {
     this.on = true;
     this.quick = quick;
     this.gauge = !quick;
-    this.t = this.boost = this.taps = this.beat = this.stopped = 0;
+    this.t = this.taps = this.beat = this.stopped = 0;
     this.since = W.latest;
     this.full = this.locked = this.back = this.dimmed = this.asked = this.hinting = false;
     this.fx.fresh();
@@ -307,9 +315,8 @@ export class Wind {
     this.fx.wound(share);
     this.gear += TOOTH * W.tap.teeth;
     if (!this.wound) {
-      this.boost = Math.min(W.top - W.base, this.boost + W.perTap);
-      // the reels leap at the touch and settle on their new speed
-      this.v = Math.min(W.peak, this.v + W.tap.surge);
+      // the reels leap at the touch, past the speed they settle on; a change of gear throws them farther
+      this.v = Math.max(this.v, ladder(this.level + W.perLamp) * (1 + ((W.stages as readonly number[]).includes(next) ? SURGE.stage : SURGE.tap)));
       this.brake = Math.max(this.brake, Math.min(W.latest, this.t + W.keep));
     }
     const was = Math.floor(this.level);
@@ -380,7 +387,8 @@ export class Wind {
     this.wheel(dt);
     this.light(dt);
     const H = windLook.heat, share = this.level / W.full;
-    this.fx.step(dt, share, !this.on || this.quick || this.locked ? 0 : this.wound ? H.wound : H.rest + (H.top - H.rest) * share);
+    // wound to the top it rushes on until the first reel strikes
+    this.fx.step(dt, share, !this.on || this.quick || (this.full ? this.stops.hits > 0 : this.locked) ? 0 : this.wound && !this.full ? H.wound : H.rest + (H.top - H.rest) * share);
     // the console's gear takes the turn of the clockwork that fell into it
     if (!this.fx.landed) return;
     this.gear += windLook.dive.turn;
@@ -398,9 +406,9 @@ export class Wind {
       if (!this.full) this.gear += TOOTH * W.tickTeeth;
     }
     if (!this.full && !this.wound && !this.locked && this.since > W.quiet) this.level = Math.max(0, this.level - W.drain * dt);
-    if (this.since > W.fadeAfter && !this.locked) this.boost = Math.max(0, this.boost - W.fade * dt);
-    const goal = this.back ? W.sink : this.full ? W.peak : this.base + this.boost;
-    this.v += (goal - this.v) * Math.min(1, dt * (this.back ? W.sinkRate : W.follow));
+    // the watch holds the time back until it is wound; without it the reels run as they were thrown
+    const run = this.quick || this.wound ? this.base : ladder(this.level), goal = this.back ? W.sink : this.full ? W.peak : this.fx.holds ? run : Math.max(this.base, run);
+    this.v = approach(this.v, goal, this.back ? W.sinkRate : this.taps ? SURGE.settle : goal < this.v ? SURGE.lose : W.follow, dt);
     if (this.calls && !this.taps && !this.locked && this.t > W.hintAt) this.hintOn();
     if (!this.aimed) this.brake = Math.max(this.brake, this.t + W.grace);
     else if (this.asked) {

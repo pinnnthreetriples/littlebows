@@ -4,6 +4,7 @@
 // next softly.
 import type { Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
+import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, mod } from "../../fx/curves";
 
@@ -15,6 +16,11 @@ const LAST = ARCH / 2 + HALF - 1;
 export class Lamps {
   /** the reels run */
   chasing = false;
+  /** how fast, lamps a s; how hard they swell as they are driven, 0..1 */
+  v = 0;
+  drive = 0;
+  /** how much of the time runs: they go out as it stands still */
+  flow = 1;
   private chase = 0;
   /** the wait for the last reel: how much of it has gone (0..1), below 0 there is none; how hard its heart beats now */
   wait = -1;
@@ -26,7 +32,8 @@ export class Lamps {
   private riseT = Infinity;
   private flareT = Infinity;
   private flareK = 0;
-  private clock = 0;
+  /** how far the chase has run, lamps */
+  private way = 0;
   private readonly ranks: Float32Array;
   /** how big each lamp is by itself; one of them is bigger now */
   private readonly size: Float32Array;
@@ -57,7 +64,7 @@ export class Lamps {
   /** every frame, after everything else that lights a lamp and before the glass over them is seen through */
   step(dt: number): void {
     const C = L.chase, W = L.wait, R = L.run, b = this.bulbs;
-    this.clock += dt;
+    this.way = mod(this.way + dt * this.v * this.flow, C.of);
     this.runT += dt;
     this.flareT += dt;
     this.riseT += dt;
@@ -68,11 +75,12 @@ export class Lamps {
     const climbs = this.riseT > 0 && this.riseT < R.riseS * 2, aside = climbs ? R.aside * bell(clamp01(this.riseT / (R.riseS + R.asideS))) : 0; // not-look: its tail is out
     for (let i = 0; i < b.length; i++) {
       const n = this.ranks[i];
-      let a = b[i].alpha;
+      let a = b[i].alpha, big = 0;
       if (this.chase > 0.01) { // not-look: nobody sees less
         // so many lit in a row, a softer one before and after them
-        const d = mod(n - this.clock * C.v, C.of), lit = d < C.lit ? 1 : Math.max(0, 1 - Math.min(d - C.lit, C.of - d) / C.soft);
-        a = Math.max(a, this.chase * lerp(C.base, 1, lit));
+        const d = mod(n - this.way, C.of), lit = d < C.lit ? 1 : Math.max(0, 1 - Math.min(d - C.lit, C.of - d) / C.soft);
+        a = Math.max(a, this.flow * this.chase * lerp(C.base, 1, lit));
+        big = rushLook.lamps.grow * this.drive * lit * this.chase;
       }
       if (this.dark > 0.01) // not-look: as above
         // the last alive are the ones beside the crown: the dark climbs from the ruby up
@@ -82,9 +90,9 @@ export class Lamps {
         const d = (this.riseT / R.riseS) * LAST - (LAST - n), k = d < 0 ? Math.max(0, 1 + d) : Math.exp(-d / R.tail);
         a = Math.max(a * (1 - aside), k);
         b[i].scale.set(this.size[i] * (1 + R.grow * k));
-      } else if (this.grown) b[i].scale.set(this.size[i]);
+      } else if (this.grown || big > 0) b[i].scale.set(this.size[i] * (1 + big));
       b[i].alpha = Math.min(1, Math.max(a, flare)) * (1 - this.gloom);
     }
-    this.grown = climbs;
+    this.grown = climbs || this.chase > 0.01; // not-look: as above
   }
 }

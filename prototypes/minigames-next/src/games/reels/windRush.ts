@@ -1,78 +1,98 @@
-// The rush of «Тапай, заводи», under the watch: thin streaks of light that curl into it while it is wound, more and quicker with every tap; in the storm they burst out of
-// it over the whole field. A set number of sprites made ahead; one that has come to its end starts again somewhere else.
+// The rush of «Тапай, заводи», behind the watch: gold that falls past with the streams, drifting motes at first, long threads at last, thickest along the bars and the sides, thin behind the
+// watch; every tap throws a swell of light down the streams. All of it runs at the pace of the hands: when the time stops it hangs in the air. A set number of sprites made ahead.
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
-import { windLook } from "../../design/parts/reelsWind";
+import { rushLook } from "../../design/parts/reelsRush";
+import { approach, clamp01, lerp, smooth } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
-import { clamp01, lerp, smooth, TAU } from "../../fx/curves";
 import { spr } from "./parts";
 
-const G = windLook.gale, O = G.out, WIDE = reelsLook.stage.w;
-interface Gust { s: Sprite; /** 0..1 of its way, over it: it waits */ u: number; a: number; far: number; pace: number; out: boolean; long: number; wide: number }
+const T = rushLook.thread, F = rushLook.swell, S = rushLook.shift, WIDE = reelsLook.stage.w, LANES = T.lanes.length;
+interface Thread { s: Sprite; lane: readonly [number, number, number]; /** its head */ y: number; v: number; /** how thick it is */ k: number; /** how lit it is, 0..1: 0 while it waits */ on: number }
+interface Swell { s: Sprite; /** 0..1 of its way */ u: number; long: number; a: number }
 
 export class Rush extends Container {
-  private readonly all: Gust[] = [];
-  private midX = 0;
-  private midY = 0;
-  private k = 1;
+  private readonly threads: Thread[] = [];
+  private readonly swells: Swell[] = [];
+  private swellAt = 0;
   private top = 0;
   private foot = 0;
+  private shifted = 0;
   constructor() {
     super({ label: "windRush" });
-    for (let i = 0, n = scaled(G.n); i < n; i++) {
-      const s = spr("rl_fm_streak");
-      s.anchor.x = gearsLook.gear.tail.ax;
-      s.tint = G.tints[i % G.tints.length];
-      s.blendMode = "add";
-      s.visible = false;
-      this.all.push({ s, u: 1, a: 0, far: 0, pace: 1, out: false, long: 1, wide: 1 });
+    for (let i = 0; i < F.n; i++) {
+      const s = spr("rl_glow", WIDE / 2);
+      s.tint = F.tint;
+      this.swells.push({ s, u: 1, long: 1, a: 0 });
       this.addChild(s);
     }
+    for (let i = 0, n = scaled(T.n); i < n; i++) {
+      const s = spr("rl_fm_streak");
+      s.anchor.x = gearsLook.gear.tail.ax;
+      s.rotation = Math.PI / 2;
+      s.tint = T.tints[i % T.tints.length];
+      this.threads.push({ s, lane: T.lanes[i % LANES], y: Infinity, v: 1, k: 1, on: 0 });
+      this.addChild(s);
+    }
+    for (const s of this.children) {
+      s.blendMode = "add";
+      s.visible = false;
+    }
   }
-  place(x: number, y: number, k: number, top: number, foot: number): void {
-    this.midX = x;
-    this.midY = y;
-    this.k = k;
+  place(top: number, foot: number): void {
     this.top = top;
     this.foot = foot;
+    for (const f of this.swells) f.s.setSize(F.w, F.h);
   }
-  /** those on their way in are blown away */
-  turn(): void {
-    for (let i = 0; i < this.all.length; i++) this.all[i].u = 1;
+  /** a new spin */
+  fresh(): void {
+    this.shifted = 0;
+    for (const t of this.threads) t.on = 0;
+    for (const f of this.swells) f.u = 1;
+    for (const s of this.children) s.visible = false;
   }
-  private born(g: Gust, heat: number, storm: boolean): void {
-    const v = Math.random(), S = storm ? O.s : G.s;
-    g.u = 0;
-    g.out = storm;
-    g.a = Math.random() * TAU;
-    g.far = lerp(G.far[0], G.far[1], v);
-    g.pace = 1 / (lerp(S[0], S[1], storm ? v : heat) * (0.8 + 0.4 * Math.random())); // not-look: not one like another
-    const long = storm ? O.long : G.long, wide = storm ? O.wide : G.wide;
-    g.long = lerp(long[0], long[1], storm ? Math.random() : heat);
-    g.wide = lerp(wide[0], wide[1], storm ? Math.random() : heat);
+  /** a tap throws the streams on; `stage`: a change of gear */
+  push(pace: number, stage: boolean): void {
+    const f = this.swells[this.swellAt++ % this.swells.length];
+    f.u = 0;
+    f.long = lerp(F.s[0], F.s[1], pace);
+    f.a = stage ? F.stage : lerp(F.a[0], F.a[1], pace);
+    this.shifted = Math.max(this.shifted, stage ? S.stage : S.tap);
   }
-  /** `heat`: how hard it blows, 0: no new ones; `storm`: outwards */
-  step(dt: number, heat: number, storm: boolean): void {
-    const n = heat > 0 ? Math.ceil(this.all.length * (storm ? 1 : clamp01(0.2 + heat))) : 0; // not-look: a few from the first tap
-    for (let i = 0; i < this.all.length; i++) {
-      const g = this.all[i], { s } = g;
-      if (g.u >= 1) {
-        // they do not start all at once
-        if (i >= n || Math.random() > dt * (storm ? 60 : 16)) {
-          s.visible = false;
-          continue;
-        }
-        this.born(g, Math.min(1, heat), storm);
+  /** `pace`: how fast the hands run; `flow`: how much of the time still runs, 0: it stands; `on`: there is something to see */
+  step(dt: number, pace: number, flow: number, on: boolean): void {
+    this.shifted = approach(this.shifted, 0, S.rate, dt);
+    const fast = pace + this.shifted, v = T.v[0] * (T.v[1] / T.v[0]) ** fast * flow, n = this.threads.length * lerp(T.few, 1, Math.min(1, fast * 1.4)), wide = lerp(T.wide[0], T.wide[1], fast), a = lerp(T.a[0], T.a[1], Math.min(1, fast)); // not-look: all of them are there before the top
+    for (let i = 0; i < this.threads.length; i++) {
+      const t = this.threads[i], { s } = t, live = on && i < n;
+      t.on = clamp01(t.on + (live ? dt / T.inS : -dt / T.outS));
+      if (s.visible !== t.on > 0) s.visible = t.on > 0;
+      if (!s.visible) {
+        t.y = Infinity;
+        continue;
       }
-      g.u += dt * g.pace;
-      const u = Math.min(1, g.u), q = g.out ? u * (1.4 - 0.4 * u) : u * u, r = this.k * (g.out ? lerp(O.from, O.to, q) : lerp(g.far, G.near, q)), a = g.a + (g.out ? 0 : G.curl * q); // not-look: thrown fast, drawn in faster and faster
-      const x = this.midX + Math.cos(a) * r, y = this.midY + Math.sin(a) * r;
-      s.visible = true;
-      s.position.set(x, y);
-      s.rotation = g.out ? a : a + Math.PI - (G.curl * r) / g.far / 2;
-      s.scale.set(g.long * this.k * Math.min(1, u * 4) * (g.out ? 1 : 1 - q / 2), g.wide * this.k);
-      s.alpha = lerp(G.a[0], G.a[1], Math.min(1, heat)) * Math.min(1, u * 4) * (1 - smooth(0.75, 1, u)) * smooth(this.top, this.top + G.edge, y) * (1 - smooth(this.foot - G.edge, this.foot, y)) * smooth(0, G.side, x) * (1 - smooth(WIDE - G.side, WIDE, x)); // not-look: the last quarter of the way
+      const own = v * t.v, long = Math.min(T.most, Math.max(T.least, own * T.open));
+      if (t.y - long > this.foot) {
+        // the first of them are all over the field already, the next ones come in from under the arch
+        const first = t.y === Infinity;
+        t.v = 1 + T.vary * (2 * Math.random() - 1);
+        t.k = 1 + T.thick * (2 * Math.random() - 1);
+        t.y = first ? lerp(this.top, this.foot, Math.random()) : this.top - own * T.up * Math.random();
+        s.x = t.lane[0] + t.lane[1] * (2 * Math.random() - 1);
+      }
+      t.y += own * dt;
+      s.y = t.y;
+      s.scale.set(long / s.texture.width, Math.min(wide * t.k, long * T.round));
+      s.alpha = a * t.lane[2] * t.on;
+    }
+    for (let i = 0; i < this.swells.length; i++) {
+      const f = this.swells[i], { s } = f;
+      if (f.u < 1) f.u += (dt * flow) / f.long;
+      s.visible = f.u < 1;
+      if (!s.visible) continue;
+      s.y = lerp(this.top, this.foot, f.u);
+      s.alpha = f.a * (1 - smooth(0.6, 1, f.u)); // not-look: the last part of its way
     }
   }
 }

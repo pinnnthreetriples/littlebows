@@ -5,6 +5,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, mod, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
@@ -138,6 +139,9 @@ export class SpinFx {
   private gilt = 1;
   /** how hard the reels are driven («Завод»): more and wider lines */
   heat = 0;
+  /** how fast all of it runs, 0..1 (windFx.ts); how far the light that climbs the bars has come */
+  pace = 0;
+  private climbed = 0;
   /** it was wound to the top in this spin */
   private wound = false;
   private emberT = 0;
@@ -507,9 +511,9 @@ export class SpinFx {
     const side = Math.random() < 0.5 ? -1 : 1;
     this.h.sparks.add({ art: "rl_glow", x: C.x + side * lerp(E.x[0], E.x[1], Math.random()), y: C.y - E.y, vx: side * E.v * Math.random(), vy: -E.up * (0.4 + Math.random()), g: 0, size: lerp(E.size, E.sizeMax, Math.random()), life: E.life, fade: E.fade, sway: E.sway, tint: N.gold }); // frame-ok: an ember is born // not-look: they differ
   }
-  /** one after another they run up the columns, against the stream; each is a function of the time. `v`: how fast the drum beside it runs */
+  /** one after another they run up the columns, against the stream, as quickly as the reels are driven. `v`: how fast the drum beside it runs */
   private climb(i: number, v: number): void {
-    const s = this.climbers[i], k = smooth(C.from, C.to, v), all = this.quick ? C.quick : C.every, u = mod(this.clock / all - i * C.lag, 1) / C.way;
+    const s = this.climbers[i], k = smooth(C.from, C.to, v), u = mod(this.climbed - i * C.lag, 1) / C.way;
     s.visible = k > 0 && u < 1;
     if (!s.visible) return;
     s.y = lerp(this.foot + C.h / 2, this.top - C.h / 2, u);
@@ -519,12 +523,13 @@ export class SpinFx {
   private rush(dt: number): void {
     if (this.gilt > 1 && this.h.reels[REELS - 1].speed > U.from) this.glow(dt);
     const low = this.foot + L.foot[0] + U.h;
+    this.climbed += dt / (this.quick ? C.quick : lerp(rushLook.climb[0], rushLook.climb[1], this.pace));
     for (let i = 0; i < REELS; i++) {
       const v = this.h.reels[i].speed, k = smooth(U.from, U.to, v), all = this.drops[i], dusk = this.dusks[i], own = i === REELS - 1 ? 1 - this.lone : 1;
       this.climb(i + 1, v);
       if (!i) this.climb(0, v);
-      dusk.visible = k * own > 0;
-      dusk.alpha = L.dusk.a * k * own;
+      dusk.alpha = L.dusk.a * smooth(L.dusk.from, L.dusk.to, v) * own * (1 - rushLook.smear.dusk * this.pace);
+      dusk.visible = dusk.alpha > 0;
       for (let n = 0; n < all.length; n++) {
         const d = all[n];
         if (d.s.visible !== k > 0) d.s.visible = k > 0;
@@ -534,6 +539,8 @@ export class SpinFx {
           d.v = 1 + U.vary * Math.random();
           d.y = first ? lerp(this.top, low, Math.random()) : this.top - U.up * Math.random();
           d.s.x = lerp(EDGES[i] + U.edge, EDGES[i + 1] - U.edge, Math.random());
+          // rose at rest, gold and amber as the watch drives them
+          d.s.tint = n % 2 ? (this.heat > U.gilt ? N.ember : N.rose) : N.gold;
         }
         d.y += v * U.v * d.v * dt * 3; // not-look: three to a CSS px
         d.s.y = d.y;

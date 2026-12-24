@@ -1,4 +1,4 @@
-// The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windGale.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
+// The look of «Тапай, заводи» (games/reels/windFx.ts, windDial.ts, windRush.ts): a great jewelled clockwork stands in the middle of the running reels, every tap
 // takes it further apart and winds it (its parts: reelsWorks.ts), fire climbs round it as it is wound, the wind is drawn into it; wound to the top it draws breath, bursts and drives the
 // reels in a storm. Units of the stage 1170 wide, times in s, turns in rad. When things happen and how fast the reels run: `wind` in reels.ts.
 import { skinned } from "../reelsSkin";
@@ -33,11 +33,6 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the soft dark behind the clockwork: how dark for the dusk, how wide, and how much wider when it stands apart; a little lower, as a shadow */
   pool: { color: 0x3a1a05, a: 9, k: 9.5, open: 0.016, y: 20 },
 
-  /** the wind: lights drawn into the clockwork from the first stage on, close round it (far from it they are scratches on a film); in the storm they burst out of it */
-  gale: {
-    n: 22, far: [430, 620] as Pair, near: 330, s: [0.5, 0.3] as Pair, curl: 0.5, long: [0.5, 0.95] as Pair, wide: [0.16, 0.3] as Pair, a: [0.3, 0.6] as Pair,
-    out: { from: 300, to: 1250, s: [0.2, 0.34] as Pair, /** short and full: a long thin one is a scratch */ long: [0.55, 1.1] as Pair, wide: [0.36, 0.62] as Pair, /** they leave it so long after the burst; then not before the key is in */ gust: 0.16 }, /** they go out so near the arch and the console, the stage's sides */ edge: 130, side: 50, tints: [0xffd070, 0xffb84a, 0xfff3d2],
-  },
   /** under the finger: a burst, soon out, and a ring that runs out from under it; `soft`: how much of its own light it has. The last tap jams it: all of it is jolted once, then it is still */
   touch: { /** wider than a fingertip, and wider still as it is wound */ burst: [0.5, 0.85] as Pair, hoop: [2.3, 3.4] as Pair, calm: 0.42, calmHoop: 1.5, quick: 3.2, soft: 0.8, last: { burst: 0.5, hoop: 1.1, quick: 6, y: 12, s: 0.12, eye: 0.5 } },
   /** embers that rise off it all the time, more as it is wound (`ember`) */
@@ -50,8 +45,8 @@ export const windLook = /* @__PURE__ */ skinned({
   run: { x: [8, 291, 586, 876, 1162], /** gone before the first reel strikes */ s: 0.22, lag: 0.03, long: 1.4, wide: 0.7, a: [0.5, 0.6, 0.95] as readonly number[], grow: [0.8, 1, 1.6] as readonly number[] },
   /** a stage: a hoop out of the dial; what is thrown open is the blow */
   stage: { burst: 0, hoop: 2.8, streaks: 9, quick: 3, soft: 0.5 },
-  /** the eye: nearer as it is wound; thrown by a tap, a stage, the blow; it trembles in the storm */
-  camera: { k: 0.028, stage: 0.3, blow: 1.1, breath: 0.06, storm: 0.02, tremble: 0, hz: 47, stiff: 300, damp: 15, outS: 0.2 },
+  /** the eye: nearer with every tap that winds, never back again; thrown by a tap, a stage, the blow; it trembles in the storm */
+  camera: { k: 0.075, tap: 0.1, stage: 0.28, blow: 1.1, breath: 0.088, storm: 0.05, tremble: 0, hz: 47, stiff: 300, damp: 32, outS: 0.2 },
 
   /** it bursts: the flash over the field, one hoop, what flies; `lock`: the key falls in (the sparks) and is turned to its end (the hoop) */
   blast: { flash: 0.8, flashS: 0.12, flashK: 24, burst: 0.9, hoop: 6.5, quick: 5, soft: 0.2, streaks: 30, jolt: 9, lock: { burst: 0, hoop: 5.4, streaks: 14, quick: 3, soft: 0 } },
