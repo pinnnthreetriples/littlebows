@@ -174,8 +174,8 @@ export class Light {
     this.fade = fade;
   }
   /** the colour alone, without the white */
-  flood(k: number): void {
-    this.blind(k);
+  flood(k: number, fade: number = V.s): void {
+    this.blind(k, this.tier, V.hold, fade);
     this.white = V.hold;
   }
   /** a beat: a ring runs out from `y`; `heat`: how strong, 0..1 */

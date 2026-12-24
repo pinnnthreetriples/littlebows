@@ -12,7 +12,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb84a, ember: 0xff8a2a, glass: 0x35105e, lilac: 0xd9b8ff, white: 0xffffff },
   /** how small the window is where the clappers meet, how big it is shown in the middle; how near that first place may be to the field's edges; how high all of it stands over the window's
    *  middle and under it (on a shorter field, under `tall`, all of it is so much smaller, `least` at the least); its way there: when after the clap, how long, how far it goes past */
-  place: { from: 0.48, k: 0.8, edge: 300, up: 690, down: 770, tall: 1545, least: 0.72, /** in a lower field the window is a little smaller still than all the rest: it sways clear of the medals */ low: 1.4, at: 0.06, s: 0.4, over: 1.5 },
+  place: { from: 0.48, k: 0.8, edge: 300, up: 690, down: 770, tall: 1545, least: 0.72, /** in a lower field the window is a little smaller still than all the rest: it sways clear of the medals */ low: 1.6, at: 0.06, s: 0.4, over: 1.5 },
   /** the dark over the reels and the velvet: while the rays look for the clappers, while the window hangs, as the time runs out */
   veil: { color: 0x14043c, hunt: 0.8, a: 0.04, hot: 0.34 },
   /** the lamps are out while the rays look for the clappers: how quickly they go and come back, a s */

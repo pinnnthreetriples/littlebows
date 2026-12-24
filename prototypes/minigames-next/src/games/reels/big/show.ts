@@ -536,7 +536,10 @@ export class Big extends Container {
     if (this.cue(T.crown + Crown.whole)) {
       light.bang(0, title - B.crown.up * this.k, B.crown.power);
       air.spray(0, title - B.crown.up * this.k, H.streaks[1], B.crown.power / 2, true); // not-look: it is half as wide as a title
-      light.flood(B.white.blow);
+      light.flood(B.crown.blaze[0], B.crown.blaze[1]);
+      light.ring(B.horses.y * ky, 1);
+      // the horses rear with it: they stand again before the next time
+      this.reared = 0;
       for (const w of this.titles[TOP]) w.nudge(-B.crown.press); // frame-ok: once, as the crown lands
       this.titles[TOP][0].wave(B.crown.power);
       sum.crowned();
