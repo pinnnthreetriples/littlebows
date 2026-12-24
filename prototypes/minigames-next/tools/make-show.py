@@ -1,7 +1,7 @@
 # The three great shows of a big win of «Барабаны» (src/games/reels/big/): python3 tools/make-show.py [part ...]   (numpy and Pillow alone)
 #   words: «ОТЛИЧНО!» in warm gold, «ВОТ», «ЭТО» in white gold, «ДА!» in magenta and orange, «СУПЕР» «ПРИЗ!» in ruby, the largest letters of the game; the night in their shape
 #   fans: the light each show stands in, blades side by side from the middle (up) to the edge (down): gold for the hat, magenta and orange for the blast, the gold and ruby stripes of a tent
-#   cut: the painted things (the hat, the cards, the horse, the glove), cut and brought to their size, from the folder PAINTED (the painter's pictures of 1254 px, not kept here)
+#   cut: the painted things (the hat, the horse, the glove; the cards rl_bw_k* are of the one pack, tools/make-symbols.py fan), cut and brought to their size, from the folder PAINTED (the painter's pictures of 1254 px, not kept here)
 #   star: the star after a number, in the numbers' own dark line
 #   near: a coin and a card so near the eye that they are out of focus
 # What has a twin in the honey look goes to art/home/, the rest to art/. It prints each picture's size in units for design/parts/reels.ts.
@@ -321,9 +321,6 @@ def crop(name, box=None):
 def cut():
     hat = crop("p_hat_up")
     save(small(hat, 640, 640 * hat.height / hat.width), "rl_bw_hat")
-    for i, name in enumerate(("p_card_star", "p_card_moon", "p_card_back")):
-        im = crop(name)
-        save(small(im, 200, 290), f"rl_bw_k{i}")
     # a figure of the carousel with its pole
     horse = crop("s_horse")
     save(small(horse, 400, 400 * horse.height / horse.width), "rl_bw_horse")

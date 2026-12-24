@@ -10,7 +10,7 @@ export const symbolSize = {
   rl_p_watch_case: [258, 328], rl_p_watch_short: [26, 64], rl_p_watch_long: [34, 100], rl_p_watch_lid: [172, 172], rl_s_watch: [264, 330], rl_s_watch_b: [264, 1000], rl_sh_watch: [356, 422], rl_lit_watch: [312, 378],
   rl_p_heart_key: [114, 88], rl_p_heart_body: [256, 264], rl_p_heart_gear: [102, 104], rl_p_heart_plate: [68, 68], rl_p_heart_flash: [158, 160], rl_s_heart: [292, 328], rl_s_heart_b: [292, 1000], rl_sh_heart: [384, 420], rl_lit_heart: [340, 376],
   rl_p_jester_ruff: [272, 126], rl_p_jester_head: [280, 274], rl_p_jester_bell_left: [46, 54], rl_p_jester_bell_right: [46, 54], rl_p_jester_bell_top: [44, 52], rl_p_jester_lid_left: [56, 30], rl_p_jester_lid_right: [54, 32], rl_s_jester: [280, 326], rl_s_jester_b: [280, 1000], rl_sh_jester: [372, 418], rl_lit_jester: [328, 374],
-  rl_cf_star: [254, 366], rl_cf_back: [254, 360], rl_cf_moon: [254, 372], rl_tag: [334, 228],
+  rl_cf_star: [260, 398], rl_cf_back: [260, 398], rl_cf_moon: [260, 398], rl_cf_gear: [260, 398], rl_tag: [342, 240],
   rl_w_love: [44, 40], rl_w_bit: [26, 34],
 } as const satisfies Readonly<Record<string, readonly [number, number]>>;
 export const partAt = {

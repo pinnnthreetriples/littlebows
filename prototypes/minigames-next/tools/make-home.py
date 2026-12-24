@@ -521,7 +521,7 @@ def hung():
 
 
 def glass(m):
-    """the buttons: green for what buys, blue for what goes on, violet for what goes back; and the close button"""
+    """the buttons: green for what buys, blue for what goes on, violet for what goes back"""
     for name, stops in (("rl_sc_btn", GREEN), ("rl_sc_btns", BLUE), ("rl_sc_btnd", ENAMEL)):
         a = m.was(name)
         k = binary_fill_holes(violet(a) > 0.5)
@@ -534,21 +534,6 @@ def glass(m):
             # deep behind the gold letters, bright along its rim
             put(a, v * smooth(d, 10, 46) , ramp((y - ys[0]) / (ys[-1] - ys[0]), [(0, "#0b7a30"), (0.45, "#0a7f32"), (1, "#0f9a40")]))
         save(a, name)
-    a = was("rl_sl_cross")
-    y, x = grid(a)
-    q = np.hypot(x - a.shape[1] / 2 + 0.5, y - a.shape[0] / 2 + 0.5) / (a.shape[1] / 2)
-    base = np.asarray(Image.open(ART / "cx_base.png").convert("RGBA").resize((a.shape[1], a.shape[0]), Image.LANCZOS)).astype(float)
-    l = lum(base)
-    k = np.maximum(violet(base), on((0.775 - q) * 60))
-    put(base, k, ramp(on(l * 1.3 + 0.16), ENAMEL))
-    white = on((a[..., :3].min(-1) - 170) / 40) * (q < 0.6)
-    white = binary_fill_holes(white > 0.5)
-    white = blur(white * 1.0, 0.8)
-    n = a.shape[0] / 180
-    put(base, on(blur(np.roll(white, round(4 * n), 0), 4 * n) * 0.9), INK)
-    put(base, on(blur(white, 2 * n) * 3), np.array([24, 10, 84.0]))
-    put(base, white, ramp(1 - y / a.shape[0], PEARL))
-    save(base, "rl_sl_cross")
     # the clapper of a purchase is the violet one it was made of
     a = was("rl_fm_video")
     put(a, violet(a), ramp(on(lum(a) * 1.35 + 0.05), ENAMEL))
@@ -690,63 +675,85 @@ def lights():
 
 
 def tile():
-    """the card on the home, reels_sq: the frame, its lamps and its ground as they were; in it the drums as they are now. It is laid of their pictures, so it comes last"""
-    n = 2  # drawn so many times bigger
-    old = Image.open(ART / "reels_sq.jpg").convert("RGB")
-    a = np.asarray(old.resize((640 * n, 640 * n), Image.LANCZOS)).astype(float)
-    y, x = grid(a)
-    y, x = (y + 0.5) / n, (x + 0.5) / n
-    inner, window = box(a.shape[:2], 41 * n, 110 * n, 599 * n, 498 * n, 25 * n), box(a.shape[:2], 53 * n, 121 * n, 587 * n, 487 * n, 18 * n)
-    put(a, inner, ramp(0.2 + 0.24 * on((498 - y) / 388), ENAMEL))
-    cloth = np.zeros(a.shape)
-    mids = (142, 320, 498)
-    for m in mids:
-        side = np.abs(x - m)
-        light = np.exp(-((side / 78) ** 2) - ((y - 304) / 120) ** 2)
-        part = ramp(on(0.3 + 0.62 * light), [(0, "#030624"), (0.35, "#0a1238"), (0.6, "#13225c"), (1, "#28409a")])
-        cloth = np.where((side <= 89)[..., None], part, cloth)
-    put(a, window, cloth)
-    page = Image.fromarray(np.uint8(np.clip(a, 0, 255))).convert("RGBA")
-    over = Image.new("RGBA", page.size)
+    """the card on the home, reels_sq: the game as it opens, close by: the arch with its lamps, three sevens in their light on the violet cloth, the gold columns. The home shows the
+    middle of it, wide as it is and from about 100 to 500 of its 640, its name over the last third (scenes/homeGames.ts). It is laid of the game's pictures, so it comes last"""
+    n, size = 2, 640  # drawn so many times bigger
+    page = Image.new("RGBA", (size * n, size * n), (8, 5, 40, 255))
+    y, x = (np.mgrid[0 : size * n, 0 : size * n] + 0.5) / n
 
-    def lay(name, cx, cy, high, dim=1.0, shadow=0.55):
-        im = Image.open(HOME / f"{name}.png" if (HOME / f"{name}.png").exists() else ART / f"{name}.png").convert("RGBA")
-        w = round(im.width * high / im.height * n)
-        im = im.convert("RGBa").resize((w, round(high * n)), Image.LANCZOS).convert("RGBA")
+    def picture(name):
+        return Image.open(HOME / f"{name}.png" if (HOME / f"{name}.png").exists() else ART / f"{name}.png").convert("RGBA")
+
+    def lay(im, cx, cy, wide, dim=1.0, shadow=0.0, turn=0.0):
+        """`cx`, `cy`: where its middle stands; `shadow`: how dark the one under it is"""
+        im = im.convert("RGBa").resize((round(wide * n), round(im.height * wide / im.width * n)), Image.LANCZOS).convert("RGBA")
+        if turn:
+            im = im.rotate(turn, Image.BICUBIC, True)
         at = (round(cx * n - im.width / 2), round(cy * n - im.height / 2))
         if shadow:
-            dark = Image.new("RGBA", over.size)
-            dark.paste(Image.new("RGBA", im.size, (4, 4, 34, 255)), (at[0], at[1] + 5 * n), im.getchannel("A").point(lambda v: int(v * shadow)))
-            over.alpha_composite(dark.filter(ImageFilter.GaussianBlur(5 * n)))
-        q = np.asarray(im).astype(float)
-        q[..., :3] *= dim
-        layer = Image.new("RGBA", over.size)
-        layer.paste(Image.fromarray(np.uint8(q)), at)
-        over.alpha_composite(layer)
+            dark = Image.new("RGBA", page.size)
+            dark.paste(Image.new("RGBA", im.size, (4, 2, 30, 255)), (at[0], at[1] + 6 * n), im.getchannel("A").point(lambda v: int(v * shadow)))
+            page.alpha_composite(dark.filter(ImageFilter.GaussianBlur(6 * n)))
+        if dim < 1:
+            im = Image.merge("RGBA", [*(c.point(lambda v: int(v * dim)) for c in im.split()[:3]), im.getchannel("A")])
+        layer = Image.new("RGBA", page.size)
+        layer.paste(im, at)
+        page.alpha_composite(layer)
 
-    for m, up, down in zip(mids, ("rl_s_hat", "rl_s_horse", "rl_s_watch"), ("rl_s_orb", "rl_s_heart", "rl_s_cards")):
-        lay(up, m, 112, 160, 0.72)
-        lay(down, m, 494, 160, 0.72)
-        lay("rl_s_seven", m, 304, 176)
-    o = np.asarray(over).astype(float)
-    o[..., 3] *= window
-    page.alpha_composite(Image.fromarray(np.uint8(o)))
-    a = np.asarray(page.convert("RGB")).astype(float)
-    # the drums turn away at the top and at the foot
-    put(a, window * 0.78 * np.maximum(smooth(y, 185, 121), smooth(y, 423, 487)), np.array([4, 5, 32.0]))
-    # the bars of enamel in thin gold lines, the thin gold line round the window
-    for m in (231, 409):
-        t = np.abs(x - m)
-        put(a, window * on((8 - t) * n), ramp(0.3 + 0.2 * np.cos(t / 5), ENAMEL))
-        put(a, window * on((1.6 - np.abs(t - 7.4)) * n), ramp(on(0.62 + 0.14 * np.cos((y - 304) / 90)), GOLD))
-    d = edt(window > 0.5) / n
-    put(a, window * on((2.4 - d) * n), ramp(on(0.74 - 0.2 * (y - 121) / 366), GOLD))
-    page, over = Image.fromarray(np.uint8(np.clip(a, 0, 255))).convert("RGBA"), Image.new("RGBA", page.size)
-    lay("rl_gem", 320, 495, 150, shadow=0)
-    lay("rl_ring", 320, 495, 188)
-    lay("rl_arrow", 320, 495, 86, shadow=0)
-    page.alpha_composite(over)
-    page.convert("RGB").resize((640, 640), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=89)
+    def shine(k, colour):
+        """light over all that lies there"""
+        a = np.asarray(page).astype(float)
+        a[..., :3] += (255 - a[..., :3]) * (on(k)[..., None] * np.asarray(colour, float) / 255)
+        page.paste(Image.fromarray(np.uint8(np.clip(a, 0, 255))))
+
+    def shade(k, colour=(6, 3, 34)):
+        a = np.asarray(page).astype(float)
+        put(a, on(k), np.asarray(colour, float))
+        page.paste(Image.fromarray(np.uint8(np.clip(a, 0, 255))))
+
+    mids, row, high = (130, 320, 510), 322, 262
+    cloth = picture("rl_dr_i")
+    for m in mids:
+        for i in (-1, 0, 1):
+            lay(cloth, m, row + i * high, 192)
+    # magic behind the sevens, the dark over the rows beside them
+    for m in mids:
+        shine(0.62 * np.exp(-(((x - m) / 74) ** 2) - ((y - row) / 92) ** 2), (150, 92, 255))
+        shine(0.5 * np.exp(-(((x - m) / 40) ** 2) - ((y - row) / 52) ** 2), (255, 120, 190))
+    for m, up, down in zip(mids, ("rl_s_hat", "rl_s_orb", "rl_s_watch"), ("rl_s_cards", "rl_s_heart", "rl_s_jester")):
+        lay(picture(up), m, row - high + 26, 160, 0.8)
+        lay(picture(down), m, row + high - 40, 168, 0.8)
+    shade(0.72 * smooth(np.abs(y - row), 110, 210))
+    for m in mids:
+        lay(picture("rl_s_seven"), m, row - 2, 176, shadow=0.7)
+    # the columns between the drums, their stones where two rows meet
+    col, joint = picture("rl_col"), picture("rl_col_joint")
+    for m in (35, 225, 415, 605):
+        shade(0.55 * np.exp(-(((x - m) / 20) ** 2)))
+        for i in range(-1, 13):
+            lay(col, m, i * 62 + 10, 22)
+        for i in (-0.5, 0.5):
+            lay(joint, m, row + i * high, 40)
+    # the arch without its counter, lit
+    top = np.asarray(picture("rl_top")).astype(float)
+    h, w = top.shape[:2]
+    ty, tx = np.mgrid[0:h, 0:w]
+    lamps = [(49, 225.5), (125.5, 191.5), (208.5, 167.5), (296, 149), (868.5, 149), (957, 169), (1044, 192), (1121, 225.5)]  # reels.ts arch.bulbs
+    foot = np.interp(tx, [0, *(q[0] for q in lamps[:4]), 330, 840, *(q[0] for q in lamps[4:]), w], [292, *(q[1] + 35 for q in lamps[:4]), 187, 187, *(q[1] + 35 for q in lamps[4:]), 292])
+    top[..., 3] *= on((foot - ty) / 2)
+    k, up = 690 / w, 86
+    shade(0.8 * smooth(y, 250, 150))
+    lay(Image.fromarray(np.uint8(np.clip(top, 0, 255))), 320, up + h * k / 2, 690, shadow=0.8)
+    for bx, by in lamps:
+        q = np.hypot(x - (320 + (bx - w / 2) * k), y - (up + by * k))
+        shine(on((11.5 - q) * n) * on(1.15 - q / 26), (255, 246, 206))
+        shine(0.75 * np.exp(-((q / 15) ** 2)) + 0.3 * np.exp(-((q / 34) ** 2)), (255, 178, 62))
+    # glints on the gold of the sevens
+    for gx, gy, wide in ((72, 262, 62), (374, 262, 70), (460, 386, 48), (556, 268, 56)):
+        r = np.hypot(x - gx, y - gy)
+        star = np.maximum(np.exp(-np.abs(x - gx) / (wide * 0.2) - ((y - gy) / 1.6) ** 2), np.exp(-np.abs(y - gy) / (wide * 0.2) - ((x - gx) / 1.6) ** 2))
+        shine(star + 0.8 * np.exp(-((r / (wide * 0.08)) ** 2)) + 0.25 * np.exp(-((r / (wide * 0.26)) ** 2)), (255, 244, 214))
+    page.convert("RGB").resize((size, size), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=88)
 
 
 PARTS = {"field": field, "arch": arch, "sky": sky, "lettering": lettering, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}

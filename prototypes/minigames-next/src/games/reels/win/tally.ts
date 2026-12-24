@@ -252,6 +252,7 @@ export class Tally {
     const up = Math.pow(go, F.pow), k = size, { x, y } = this, away = 1 - smooth(0, F.crouch * 2, go);
     this.put(k, x, y, ring, hang);
     this.digits(dt, hit, go);
+    this.inside();
     this.behind(k, x, y, share * lerp(1, H.low, hang), hit, away);
     this.trail(x, y, k, up, go);
     this.sign();
@@ -267,6 +268,13 @@ export class Tally {
     row.alpha = clamp01((this.t - T.open.wait) / T.open.inS);
     hotRow.position.copyFrom(row.position);
     hotRow.scale.copyFrom(row.scale);
+  }
+  /** the star has leapt out faster than the row grows smaller: the whole row stays on the screen */
+  private inside(): void {
+    const { row } = this, over = (2 * this.numbers.reach * row.scale.x) / D.inner;
+    if (over <= 1 || this.flight < NEVER) return;
+    row.scale.set(row.scale.x / over, row.scale.y / over);
+    this.hotRow.scale.copyFrom(row.scale);
   }
   /** the digits' own time; `go`: how far they are on their way up */
   private digits(dt: number, hit: number, go: number): void {

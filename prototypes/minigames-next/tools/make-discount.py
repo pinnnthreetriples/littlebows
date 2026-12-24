@@ -4,7 +4,6 @@
 #   ribbon: rl_sc_btn2: the band of the line of words, ruby satin like the chests; rl_sc_btns: the small bright button, green as the great one; rl_sc_box: the chest's lining
 #   clapper: rl_sc_vbody, rl_sc_varm: the clapper of a purchase in two pieces, its arm turns on the upper rivet
 #   colon: «:» in the gold letters (rl_abc), out of the point of «!»
-#   cross: rl_sl_cross: the way out with the face of the way back (rl_back): violet enamel in aged gold, a cream sign
 # The cards of its fan are painted by tools/make-symbols.py fan.
 import io
 import pathlib
@@ -111,47 +110,7 @@ def colon():
     save(a, "rl_abc")
 
 
-def cross():
-    """the same button as rl_back (tools/home_theatre.py `back`), a cross on it instead of the arrow"""
-    face = was_back()
-    S, n = 8, 76 * 8
-    big = np.asarray(Image.fromarray(np.uint8(face)).convert("RGBa").resize((n, n), Image.LANCZOS).convert("RGBA")).astype(float)
-    y, x = (np.mgrid[0:n, 0:n] + 0.5) / S - 38
-    q = np.hypot(x, y)
-    # the arrow goes: the enamel is painted anew over its place
-    z = np.sqrt(np.maximum(1 - (q / 26.6) ** 2, 0))
-    v = 0.16 + 0.34 * z + 0.24 * on(-(y + x * 0.4) / 26) + 0.12 * on((y - 8) / 18) * z
-    core = ramp(on(v), [(0, "#07021e"), (0.3, "#1c0d50"), (0.55, "#38209a"), (0.78, "#6a48e0"), (0.92, "#b7a0ff"), (1, "#f0eaff")])
-    shine = on(1 - ((x / 19) ** 2 + ((y + 14.5) / 9.5) ** 2)) ** 0.7 * on((-y) / 16)
-    core += (np.array([236, 228, 255.0]) - core) * (0.34 * shine)[..., None]
-    k = on((26.2 - q) * 3)[..., None]
-    big[..., :3] = big[..., :3] * (1 - k) + core * k
-
-    def stroke(d, r):
-        t = np.clip((x + d * y) / 2 / r, -1, 1) * r
-        return np.hypot(x - t, y - d * t)
-
-    d = 4.3 - np.minimum(stroke(1, 9.6), stroke(-1, 9.6))
-    sign = np.sqrt(on(d / 4.3))
-    shadow = blur(np.roll(on(d + 1), (int(1.6 * S), int(0.6 * S)), (0, 1)), 0.9 * S) * 0.8 * on(26.2 - q)
-    big[..., :3] = big[..., :3] * (1 - shadow[..., None]) + np.array([10, 4, 40.0]) * shadow[..., None]
-    m = on((d + 1.1) * 4)[..., None]
-    big[..., :3] = big[..., :3] * (1 - m) + np.array([70, 34, 10.0]) * m
-    gy, gx = np.gradient(blur(sign, S * 0.5))
-    m = on(d * 4)[..., None]
-    gold = ramp(on(0.74 + 3.4 * (gy * 0.8 + gx * 0.5) * S / 2 - 0.012 * y), [(0, "#c88a34"), (0.5, "#f4c866"), (0.8, "#ffe9b0"), (1, "#fffcf0")])
-    big[..., :3] = big[..., :3] * (1 - m) + gold * m
-    save(big, "rl_sl_cross", (152, 152))
-
-
-def was_back():
-    for at in (ART, ART.parent):
-        if (at / "rl_back.png").exists():
-            return np.asarray(Image.open(at / "rl_back.png").convert("RGBA")).astype(float)
-    raise FileNotFoundError("rl_back.png")
-
-
-PARTS = {"hall": hall, "ribbon": ribbon, "clapper": clapper, "colon": colon, "cross": cross}
+PARTS = {"hall": hall, "ribbon": ribbon, "clapper": clapper, "colon": colon}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()
