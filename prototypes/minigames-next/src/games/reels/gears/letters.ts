@@ -152,11 +152,6 @@ export class Letters {
     if (u < 1) {
       this.fly(o, s, u);
       s.alpha = clamp01(u / L.seen);
-      // a lit copy a moment behind it is its trail
-      hot.visible = u > L.trail.late;
-      if (!hot.visible) return;
-      this.fly(o, hot, u - L.trail.late);
-      hot.alpha = L.trail.a;
       return;
     }
     this.spring(o, dt);

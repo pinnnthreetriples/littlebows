@@ -4,7 +4,7 @@
 # same in both looks. Sizes and anchors are those of the honey ones.
 # It reads the pictures as they were with the ruby and the emerald (RED) or with the honey (BASE), and paints through the honey's own scripts (as they were at
 # BASE) with other ramps, so it can be run again, whole or by part, whatever happens to art/ and to those scripts later. The parts, in their order: PARTS below.
-# The console, its buttons, digits and ruby are not painted here: tools/make-desk.py and tools/make-ruby.py (run them first: some parts take the stone from there).
+# The words that are pictures are not painted here (tools/make-words.py), nor the console, its buttons, digits and ruby: tools/make-desk.py and tools/make-ruby.py (run them first: some parts take the stone from there).
 import io
 import pathlib
 import re
@@ -619,11 +619,6 @@ def dimmed():
 
 
 FINER = 4  # the letters are gilded so many times bigger, then brought down: no steps along a slanting edge
-# a word that is a picture: its text, the capitals' height, px, the air between its letters, how much it is arched
-WORDS = {
-    "rl_ct_w0": ("ЛОВИ", 0, 0.23, 0), "rl_ct_w1": ("ШЕСТЕРЁНКИ!", 0, 0.17, 0), "rl_ct_w2": ("ШЕСТЕРЁНКИ", 0, 0.17, 0.26), "rl_ct_w3": ("УБЕЖАЛИ", 0, 0.19, 0), "rl_ct_w4": ("ШАНС НА ПРИЗ", 0, 0.17, 0), "rl_ct_w5": ("ВСЕ 8 ПОЙМАНЫ!", 0, 0.15, 0),
-}
-WIDE = {"rl_ct_w0": 700, "rl_ct_w1": 1080, "rl_ct_w2": 1070, "rl_ct_w3": 960, "rl_ct_w4": 1060, "rl_ct_w5": 1080}  # units, as in make-gears.py
 
 
 def gilder():
@@ -633,21 +628,6 @@ def gilder():
         ("np.array([26, 8, 2])", "np.array([14, 5, 44])"), ("np.array([120, 60, 20])", "np.array([66, 44, 130])"), ("np.array([120, 80, 40])", "np.array([70, 56, 130])"),
         ('(0, "#fff6b0"),\n    (0.10, "#ffea70")', '(0, "#ffe58a"),\n    (0.10, "#ffe06a")'),
     ], CHOCOLATE=[(0, "#382290"), (0.4, "#1c1060"), (1, "#0e0638")], SIDE=[(0, "#4a30b0"), (0.25, "#26166e"), (1, "#0d0534")])
-
-
-def words():
-    """every word that is a picture, drawn anew in the size and place of the honey's"""
-    m = gilder()
-    for name, (text, tall, gap, bow) in WORDS.items():
-        tall = tall or round(200 * WIDE[name] * 1.5 / m.line(text, 200, gap).shape[1])
-        big = tall * FINER
-        t, k = m.line(text, big, gap), big / 330
-        im = m.gild(m.arch(t, bow) if bow else t, 9 * k, 20 * k, 10 * k, 9.6 * k)
-        im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox())
-        w, h = Image.open(ART / f"{name}.png").size
-        assert abs(im.width / FINER - w) < 8 and abs(im.height / FINER - h) < 8, (name, im.size, w, h)
-        save(shrunk(im, w, h), name)
-    halos()
 
 
 def shrunk(im, w, h):
@@ -673,15 +653,6 @@ def alphabet():
         cell.paste(im, (round((w * FINER - g.shape[1]) / 2) - pad, round(72 * FINER - 0.3 * big) - pad))
         out[y:y + 316, x:x + w] = shrunk(cell, w, 316)
     save(out, "rl_abc")
-
-
-def halos():
-    """the light in a word's shape: nothing of it is left where the screen ends (a word of 1080 units has a light 1321 wide, the stage is 1170)"""
-    for i, wide in enumerate((941, 1321, 1311, 1201, 1301, 1321)):
-        a = was(f"rl_ct_h{i}")
-        x = np.abs(np.arange(a.shape[1]) + 0.5 - a.shape[1] / 2) / a.shape[1] * wide
-        a[..., 3] *= 1 - smooth(x, 470, 572)
-        save(a, f"rl_ct_h{i}")
 
 
 # ---- the frames of a win and of the fourth reel, the video ----
@@ -810,7 +781,7 @@ def tile():
     page.convert("RGB").resize((640, 640), Image.LANCZOS).save(HOME / "reels_sq.jpg", quality=89)
 
 
-PARTS = {"field": field, "arch": arch, "sky": sky, "lettering": lettering, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "words": words, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
+PARTS = {"field": field, "arch": arch, "sky": sky, "lettering": lettering, "clockwork": clockwork, "gears": gears, "sale": sale, "fan": fan, "big": big, "frames": frames, "film": film, "lights": lights, "rays": rays, "tile": tile}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

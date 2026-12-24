@@ -15,11 +15,11 @@ export const worksLook = /* @__PURE__ */ skinned({
     { art: "rl_wd_pinion", teeth: 7, a: (5 * TURN) / 12 },
   ] as const,
   /** they hide behind the gear until their tap */ hidden: { x: 130, k: 0.8 },
-  quarter: { /** its middle */ x: 258, /** how far the four stand apart by the taps it holds: a step a tap, wide steps at the two great openings, under the words of the stages (`wind.stages`: the 4th tap, the 10th); jammed, they strain apart */ rest: [0, 6, 12, 18, 30, 32, 34, 36, 38, 40, 54, 56, 58, 60, 62, 64, 66] as const, jam: 104 },
+  quarter: { /** its middle */ x: 258, /** how far the four stand apart by the taps it holds: a step a tap, wide steps at the two great openings, under the words of the stages (`wind.stages`: beats 4 and 10 of its 16, the 3rd and the 8th tap of 12); jammed, they strain apart */ rest: [0, 6, 12, 18, 30, 32, 34, 36, 38, 40, 54, 56, 58, 60, 62, 64, 66] as const, jam: 104 },
   /** a screw: where it sits on its seam, in which order they go (opposite ones after one another), how many times it is turned out, how far it rises along the seam and to the eye */
   screw: { x: 296, a: SEAM, order: [0, 2, 1, 3] as const, turns: 2, out: 34, k: 1.42 },
   /** the pawl's axle, how the lever lies with its beak on the teeth; the kick of a tooth that passes under it */
-  pawl: { x: 326, a: -2.6, rot: -0.26, axle: 0.163, kick: -13, tick: -5 },
+  pawl: { x: 326, /** between two lamps */ a: -2.749, rot: -0.409, axle: 0.163, kick: -13, tick: -5 },
   spring: { k: [1, 0.92, 0.84] as const, tight: 0.7, turn: 1.1, coil: -7 },
   stone: { low: 1, up: 1.1, high: 1.2, turn: -0.25 },
   /** the key is there from the start: every tap gives it a quarter of a turn on a spring of its own; the last tap jams it after so much */
@@ -55,15 +55,15 @@ export const worksLook = /* @__PURE__ */ skinned({
     x: [2, 22] as Pair, y: [5, 58] as Pair, a: [0.62, 0.3] as Pair, k: 0.04, /** of all the dial, on the paper */ dial: { x: 8, y: 30, k: 1.07, a: 0.34, /** the fire puts it out */ fire: 1.6 },
   },
   /** sixteen lamps on the dial's rim, one a tap: where, how big; dark, lit; how each pops, its light; the last one flickers before it goes out */
-  lamps: { r: 336, k: 0.94, off: 0x6e4826, on: 0xffffff, popS: 0.09, pop: 0.75, glow: 0.66, a: 0.5, burst: 0.5, rate: 18, flicker: 40 },
+  lamps: { r: 336, k: 0.94, /** its glass when it is out, so big beside it; the next one calls: how bright, rad a s, from which tap on */ glass: 1.05, call: { a: 0.6, w: 38, from: 10 }, off: 0x6e4826, on: 0xffffff, popS: 0.09, pop: 0.75, glow: 0.66, a: 0.5, burst: 0.5, rate: 18, flicker: 40 },
   breath: { /** then it stands frozen */ jam: 0.055, hold: 0.05, back: 0.3 },
 
   /** the burst: the clockwork as in a drawing of its parts. Where each goes, straight out along its own axis: how far, how big (nearer the eye), how many whole turns */
   fling: {
     s: 0.12, pow: 4, drift: 28, pull: 16, pullS: 0.07,
-    quarter: { x: 488, k: 1.3, turns: 0 }, pinion: { x: 352, k: 1.35, turns: 0.5 }, screw: { x: 640, k: 2.5, turns: 3, /** opposite ones alike */ each: [1.1, 0.86] as const }, pawl: { x: 395, k: 1.2, turns: 0 }, gear: { x: 0, k: 0.84, turns: 0.25 }, spring: { x: 0, k: 1.22, turns: -0.5 }, stone: { x: 0, k: 1.02, turns: 0 }, /** under the dial, its barrel to the middle, a little askew */ key: { x: 800, k: 1.5, turns: 0, tilt: -0.16, /** half of it, with a hair to spare: on a low field it stays nearer */ half: 150 },
+    quarter: { x: 488, k: 1.3, turns: 0 }, pinion: { x: 352, k: 1.35, turns: 0.5 }, screw: { x: 640, k: 2.5, turns: 3, /** opposite ones alike */ each: [1.1, 0.86] as const }, pawl: { x: 395, k: 1.2, turns: 0 }, gear: { x: 0, k: 0.84, turns: 0.25 }, spring: { x: 0, k: 1.22, turns: -0.5 }, stone: { x: 0, k: 1.02, turns: 0 }, /** under the dial, its barrel to the middle, a little askew */ key: { x: 800, k: 1.5, /** half turns while it hangs there */ turns: 3, tilt: -0.16, /** half of it, with a hair to spare: on a low field it stays nearer */ half: 150 },
     /** when each strikes its place: the core, the small gears one by one, the dial in two claps, the pawl with all the screws, a silence, the key; how long it flies there */
-    at: { gear: [0.3], spring: [0.33], stone: [0.35], pinion: [0.4, 0.44, 0.48], quarter: [0.56, 0.63, 0.56, 0.63], pawl: [0.71], screw: [0.71, 0.71, 0.71, 0.71], key: [0.88] } as Readonly<Record<string, readonly number[]>>, hushAt: 0.73,
+    at: { gear: [0.3], spring: [0.33], stone: [0.35], pinion: [0.4, 0.44, 0.48], quarter: [0.56, 0.63, 0.56, 0.63], pawl: [0.71], screw: [0.71, 0.71, 0.71, 0.71], key: [0.8] } as Readonly<Record<string, readonly number[]>>, hushAt: 0.69,
   },
   /** all of it runs again: how fast the great gear goes (slower than half a tooth a frame, or it seems to run back) */
   run: { from: 2.6, to: 6.2, s: 0.4, /** once more it swells, and a light runs round its rim */ beat: { at: 0.34, push: 5 } },

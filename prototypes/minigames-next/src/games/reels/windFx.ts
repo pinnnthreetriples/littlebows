@@ -5,9 +5,10 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
+import { quakeLook } from "../../design/parts/reelsQuake";
 import { windLook } from "../../design/parts/reelsWind";
 import { worksLook } from "../../design/parts/reelsWorks";
-import { approach, clamp01, lerp, TAU } from "../../fx/curves";
+import { approach, clamp01, lerp, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, scaled } from "../../fx/particles";
 import type { Desk } from "./desk";
 import { Blows, throwLights } from "./gears/blow";
@@ -29,7 +30,7 @@ interface Pop { glow: Sprite; star: Sprite; t: number }
 export interface FxHost {
   sparks: Emitter; coins: Emitter; over: Container; lights: Container; desk: Desk; bulbs: readonly Sprite[];
   /** the eye: `k` nearer to a place on the reels; the field gives by `y` units */
-  camera: (k: number, x: number, y: number) => void; shake: (y: number, s: number) => void;
+  camera: (k: number, x: number, y: number) => void; shake: (y: number, s: number) => void; quake: (a: number) => void;
 }
 
 export class WindFx {
@@ -64,6 +65,8 @@ export class WindFx {
   private flyAt = 0;
   private popAt = 0;
   private punch = OFF;
+  /** the clockwork has struck the stone: how long ago */
+  private dent = OFF;
   private runT = OFF;
   private runK = 0;
   private emberT = 0;
@@ -177,7 +180,7 @@ export class WindFx {
   private ask(): void {
     this.asks = false;
     this.pokes = 0;
-    this.words.say("hint");
+    this.words.say("hint", L.words.late);
     this.hand.turn(false, L.glove.k);
     this.hand.show();
   }
@@ -240,7 +243,7 @@ export class WindFx {
     this.runT = 0;
     this.runK = k;
   }
-  /** the 4th or the 8th pair of lamps */
+  /** the 3rd or the 8th pair of lamps */
   stage(i: number): void {
     const S = L.stage;
     this.dial.stage();
@@ -307,7 +310,8 @@ export class WindFx {
     this.fly(dt);
     this.pop(dt);
     this.raced(dt);
-    if (this.punch >= 0) this.punched(dt);
+    if (this.dent >= 0) this.dented(dt);
+    else if (this.punch >= 0) this.punched(dt);
   }
   /** the clockwork has struck its place */
   private struck(): void {
@@ -335,6 +339,7 @@ export class WindFx {
     this.eyeV += worksLook.land.jolt;
     throwLights(this.h.sparks, this.x, this.y, B.lock.streaks);
     this.h.shake(B.jolt * 2, 0);
+    this.h.quake(quakeLook.at.wind.key);
     haptic("spinStart");
   }
   /** the picture stood still on it; now all of it is let go in one beat: the light, the hoop, the fire, the rays, the words */
@@ -366,7 +371,8 @@ export class WindFx {
     this.blows.hit(this.gemX, this.gemY, S.burst, S.hoop, S.quick, S.soft);
     throwLights(this.h.sparks, this.gemX, this.gemY, S.streaks);
     if (this.full) this.race(2);
-    this.punch = 0;
+    this.punch = OFF;
+    this.dent = 0;
   }
   private embers(dt: number): void {
     const E = L.ember, hot = Math.min(1, this.heat);
@@ -481,6 +487,14 @@ export class WindFx {
       s.alpha = R.a[runK] * Math.min(1, (1 - u) * 3);
     }
     if (!on) this.runT = OFF;
+  }
+  /** the clockwork falls into the stone: it is driven into its bed, thrown out and falls back */
+  private dented(dt: number): void {
+    const P = L.dive.press, { gem, arrow } = this.h.desk, t = (this.dent += dt), rise = t - P.inS, back = rise - P.outS;
+    const k = rise < 0 ? lerp(1, P.down, outCubic(t / P.inS)) : back < 0 ? lerp(P.down, P.up, outCubic(rise / P.outS)) : lerp(P.up, 1, smooth(0, P.backS, back));
+    gem.scale.set(k);
+    arrow.scale.set(DESK.arrow.k * k);
+    if (back >= P.backS) this.dent = OFF;
   }
   private punched(dt: number): void {
     const P = W.tap, { gem, arrow } = this.h.desk;

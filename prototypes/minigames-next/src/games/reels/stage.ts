@@ -159,7 +159,7 @@ export class Stage {
     lights.eventMode = "none";
     lights.addChild(this.archLights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
-      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights,
+      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: covers, over, lights, quake: (a) => this.quake.hit(a),
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hurry: on.hurry,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });

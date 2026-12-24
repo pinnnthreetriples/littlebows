@@ -40,8 +40,8 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
   rl_sl_plaque: [1229, 342], rl_sl_x: [207, 260], rl_abc: [1170, 948], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855], rl_sl_cross: [180, 180],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
-  rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [181, 181], rl_wd_wheel: [200, 200], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [384, 212], rl_wd_shank: [84, 168], rl_wd_screw: [66, 66], rl_wd_lamp: [40, 40], rl_wd_chip: [34, 18], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
-  rl_ct_w0: [700, 166], rl_ct_h0: [941, 407], rl_ct_w1: [1080, 129], rl_ct_h1: [1321, 370], rl_ct_w2: [1070, 175], rl_ct_h2: [1311, 416], rl_ct_w3: [960, 122], rl_ct_h3: [1201, 363], rl_ct_w4: [1060, 94], rl_ct_h4: [1301, 335], rl_ct_w5: [1080, 106], rl_ct_h5: [1321, 347],
+  rl_ct_gear1: [283, 326], rl_ct_rim: [285, 285], rl_wd_plate: [690, 690], rl_wd_quarter: [540, 200], rl_wd_dial: [700, 700], rl_wd_gear: [470, 470], rl_wd_cog: [490, 490], rl_wd_pinion: [181, 181], rl_wd_wheel: [200, 200], rl_wd_spring: [306, 306], rl_wd_pawl: [196, 92], rl_wd_stone: [214, 214], rl_wd_key: [384, 212], rl_wd_shank: [84, 168], rl_wd_screw: [66, 66], rl_wd_lamp: [40, 40], rl_wd_dim: [40, 40], rl_wd_chip: [34, 18], rl_ct_plus: [172, 260], rl_ct_pct: [294, 260], rl_ct_glove: [285, 300],
+  rl_ct_w0: [799, 238], rl_ct_h0: [1040, 479], rl_ct_w1: [1041, 190], rl_ct_h1: [1282, 431], rl_ct_w2: [1044, 196], rl_ct_h2: [1285, 437], rl_ct_w3: [952, 178], rl_ct_h3: [1193, 419], rl_ct_w4: [1047, 155], rl_ct_h4: [1288, 396], rl_ct_w5: [1058, 173], rl_ct_h5: [1299, 414],
   ic_video: [260, 255], nt_key: [240, 126], cx_base: [110, 112], cx_x: [88, 87], hd_hand: [112, 140],
 };
 
@@ -88,14 +88,14 @@ export const reelsLook = /* @__PURE__ */ skinned({
   /** «Завод»: taps on the turning reels wind the theatre up. A tap clicks the gear, lights the next pair of the 24 lamps (from the emerald out
    *  along the console, then up the arch to the ruby) and speeds the reels; the twelfth is «ПОЛНЫЙ ЗАВОД!». The result does not depend on it. */
   wind: {
-    full: 12, /** lamps a tap lights */ perLamp: 0.75, stages: [3, 7], quiet: 0.8, drain: 2, base: 25, perTap: 1.1, top: 38, peak: 48, wound: 36, fadeAfter: 0.3, fade: 4,
+    full: 12, /** lamps a tap lights */ perLamp: 1, stages: [3, 8], /** all the lamps at a blow: s, how soon they are out; from so many pairs on the next dark one blinks: how bright, rad a s */ flash: { s: 0.15, outS: 0.06 }, lure: { from: 8, a: 0.6, w: 38 }, quiet: 0.8, drain: 2, base: 25, perTap: 1.1, top: 38, peak: 48, wound: 36, fadeAfter: 0.3, fade: 4,
     /** when the first reel brakes (s from the start) and the gap to the next ones: a spin of its own, a plain one of a row, a wound row, the quick mode */
     first: 2.9, plain: 1.15, gap: 0.41, woundFirst: 0.67, woundGap: 0.28, quickFirst: 0.52, quickGap: 0.09, /** a tap in the quick mode: they may brake now, but not before they have run */ quickLeast: 0.3, /** and then all but together */ quickSlam: 0.03,
     /** the result has not come from the server yet: the reels run at least so long after it */
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 1.15, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.02, sink: 7, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
+    keep: 0.76, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.02, sink: 7, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.3, slip: 0.35, again: 0.6, /** so long after the reels stand at the most */ over: 0.8, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
@@ -105,7 +105,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     ring: { n: 6, r: 100, line: 12, pad: 8, color: "#ffe9a8", from: 0.4, to: 1.25, s: 0.32, a: 0.9 },
     /** a tap: the field jolts, the reels leap forward `surge` cells a second, the gear ring jumps `teeth` teeth on its spring, the emerald is punched */
     tap: { y: 3, s: 0.1, surge: 4.5, teeth: 2.4, punch: 0.13, punchS: 0.26 }, tickTeeth: 0.5, /** a press throws the ring so many teeth on */ throws: 2, spring: { stiff: 520, damp: 17 },
-    hit: { back: 5, backS: 0.34, /** the clockwork is in the stone: cells a second more */ leap: 12, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
+    hit: { back: 5, backS: 0.34, /** the clockwork is in the stone: cells a second more, and when it was not wound to the top */ leap: 12, least: 7, press: 0.84, pressS: 0.2, upK: 0.24, upS: 0.55, y: 26, s: 0.42, turns: 6, turnS: 2.5, flash: 1, flashS: 0.8 },
     blink: 0.08,
   },
   arch: {
@@ -155,17 +155,17 @@ export const reelsLook = /* @__PURE__ */ skinned({
      *  biggest, its window. `pad`: the least air at the group's sides, `gap`: between the icon and the digits; from `bare` digits on the star gives them its place */
     drums: {
       stars: { icon: "star", left: 70, right: 476, y: 441, n: 7, digit: 0.98, from: 346, to: 532 },
-      bet: { icon: "bet", left: 218, right: 484, y: 695, n: 3, digit: 0.98, from: 606, to: 786 },
+      bet: { icon: "bet", left: 220, right: 480, y: 695, n: 3, digit: 0.98, from: 606, to: 786 },
       tickets: { icon: "ticket", left: 1376, right: 1772, y: 441, n: 4, digit: 0.98, from: 346, to: 532 },
     },
-    group: { pad: 8, gap: 16, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 24, from: 5,
-      /** a long balance leaves the star no room beside it: there it is a seal on the well's frame */ seal: { x: 84, y: 352, k: 0.66, r: 46, rim: 5 }, /** the light of a star that comes there */ sealGlow: 0.6 },
+    group: { pad: 8, gap: 16, /** the bet: from its icon to «×», from there to its digits; how much smaller two digits are */ times: { gap: 4, after: 10, two: 0.92 }, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 24, from: 5,
+      /** a long balance leaves the star no room beside it: there it is a seal on the well's frame */ seal: { x: 84, y: 352, k: 0.66, r: 46, rim: 6, color: "#1a1060", line: "#d79a30", edge: "#3a1a0c", /** the number makes room for it */ aside: 5 }, /** the light of a star that comes there */ sealGlow: 0.6 },
     /** between two digits, in units of a digit's box; how soon a digit's place takes its new width, s */
     gap: 9, follow: 0.035,
     rollS: { stars: 0.8, bet: 0.35, tickets: 0.35 },
     icons: { star: [440, 0.76], bet: [695, 1], ticket: [440, 1] },
     /** `fall`: how far the stone sinks into its bed for the whole of its size */
-    gem: { x: 1000, y: 474, r: 300, hitY: 462, down: 0.9, downS: 0.05, upS: 0.34, /** how dark it is under the finger */ held: 0.3, fall: 90 },
+    gem: { x: 1000, y: 474, r: 300, hitY: 462, down: 0.9, downS: 0.05, upS: 0.34, /** how dark it is under the finger */ held: 0.3, /** the darkest it gets */ dull: 0x7f7aa2, fall: 90 },
     arrow: { x: 1000, y: 474, k: 1.06, ax: 0.5, ay: 0.5, s: 0.8, /** it turns while the reels or a row run, rad a second; then on round to its place */ rate: 3.4, home: 7, homeLeast: 0.4, /** its gold while a press does nothing new */ spent: 0xb0968a },
     /** the bed of the stone: seen as it goes down */
     bed: { r: 236, rim: 0, color: "#0a0420", line: "#8a5a1c" },
@@ -192,16 +192,16 @@ export const reelsLook = /* @__PURE__ */ skinned({
     teeth: 30,
     flash: { x: 1000, y: 474, k: 5.2, tint: 0x9e6d2b, press: 0.55, pressS: 0.4 },
     /** the scroll with a small ruby that holds the two sides together under the ring */ plate: { x: 1000, y: 801 },
-    /** picture, sign, the sign's shift, the lamp in its lower rim that says it is on, place, the touch zone (x, y to x, y) */
+    /** its rim, the key in it, its sign, the sign's shift, the lamp in its lower rim that says it is on, place, the touch zone (x, y to x, y) */
     buttons: {
-      minus: { art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, x: 142, y: 695, zone: [0, 574, 300, 857] },
-      plusB: { art: "rl_btn_minus", sign: "rl_i_plus", dx: 0, x: 556, y: 695, zone: [442, 574, 752, 857] },
-      plusS: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 556, y: 441, zone: [12, 318, 672, 566] },
-      plusT: { art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 1848, y: 441, zone: [1328, 318, 1988, 566] },
-      fast: { art: "rl_btn_fast", sign: "rl_i_fast", dx: 22, lamp: [0, 72], x: 1460, y: 695, zone: [1255, 574, 1640, 857] },
-      auto: { art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, lamp: [0, 72], x: 1794, y: 695, zone: [1640, 574, 2000, 857] },
+      minus: { rim: "rl_rim_round", art: "rl_btn_minus", sign: "rl_i_minus", dx: 0, x: 150, y: 695, zone: [0, 574, 300, 857] },
+      plusB: { rim: "rl_rim_round", art: "rl_btn_minus", sign: "rl_i_plus", dx: 0, x: 556, y: 695, zone: [442, 574, 752, 857] },
+      plusS: { rim: "rl_rim_round", art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 556, y: 441, zone: [12, 318, 672, 566] },
+      plusT: { rim: "rl_rim_round", art: "rl_btn_plus", sign: "rl_i_plus", dx: 0, x: 1848, y: 441, zone: [1328, 318, 1988, 566] },
+      fast: { rim: "rl_rim_fast", art: "rl_btn_fast", sign: "rl_i_fast", dx: 22, lamp: [0, 72], x: 1460, y: 695, zone: [1255, 574, 1640, 857] },
+      auto: { rim: "rl_rim_auto", art: "rl_btn_auto", sign: "rl_i_auto", dx: 0, lamp: [0, 72], x: 1794, y: 695, zone: [1640, 574, 2000, 857] },
     },
-    button: { down: 0.95, /** and so far into its socket */ fall: 7, downS: 0.05, upS: 0.3, up: ease.popStrong, tint: 0xd8b890, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, /** the sign of a dull one; the plus that invites */ off: 0.4, invite: 0.6, inviteS: 1.1 },
+    button: { down: 0.955, /** and so far into its socket */ fall: 8, downS: 0.045, upS: 0.32, up: ease.popStrong, /** the key in the shade of its socket; one that can do nothing, its sign */ tint: 0x7c86d0, dull: 0x6c6796, dullSign: 0xb4a8c4, /** it is let go: a flash over it that runs out: how bright, how much bigger, s */ click: { a: 0.85, k: 1.16, s: 0.24 }, lampW: 1.5, lampH: 1.7, lit: 0.5, rest: 0.22, breath: 0.8, offS: 0.25, call: 0.9, callS: 1.4, /** the sign of a dull one; the plus that invites */ off: 0.55, invite: 0.6, inviteS: 1.1 },
     hop: { k: 1.35, s: 0.5, ease: ease.spring },
     /** the console behind a stage or a video */
     asleep: 0x8c8088, asleepS: 0.5, /** under a big win it only stands back */ doze: 0.65,

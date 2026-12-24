@@ -53,7 +53,7 @@ export class Ruby {
     const { gem, count, want } = this, Q = D.want, B = Q.plus;
     gem.position.set(D.gem.x, D.gem.y);
     want.rotation = Q.turn;
-    want.addChild(spr("rl_ticket", Q.x, Q.y, Q.k), spr("rl_btn_plus", B.x, B.y, B.k), spr("rl_i_plus", B.x, B.y, B.k));
+    want.addChild(spr("rl_ticket", Q.x, Q.y, Q.k), spr("rl_rim_round", B.x, B.y, B.k), spr("rl_btn_plus", B.x, B.y, B.k), spr("rl_i_plus", B.x, B.y, B.k));
     count.alpha = this.frame.alpha = this.full.alpha = want.alpha = 0;
     gem.addChild(this.stone, this.frame, this.full, count, want);
     this.arrow = spr("rl_arrow", D.arrow.x, D.arrow.y, D.arrow.k);
@@ -113,7 +113,7 @@ export class Ruby {
     const M = D.modes[this.now], near = 1 - Math.exp(-dt * D.modeRate), { gem, arrow, stone } = this, G = D.gem;
     this.energy = approach(this.energy, 0, F.press.rate, dt);
     const dull = this.toward(this.dull, Math.max(M.dull, this.held ? G.held : 0) * (1 - this.energy), near);
-    if (dull !== this.dull) stone.tint = mixTint(0xffffff, D.asleep, (this.dull = dull)); // not-look: from no tint
+    if (dull !== this.dull) stone.tint = mixTint(0xffffff, D.gem.dull, (this.dull = dull)); // not-look: from no tint
     const spent = this.toward(this.spent, M.spent, near);
     if (spent !== this.spent) arrow.tint = this.frame.tint = this.full.tint = mixTint(0xffffff, D.arrow.spent, (this.spent = spent)); // not-look: from no tint
     this.see(arrow, M.arrow, near);

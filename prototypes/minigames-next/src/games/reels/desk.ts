@@ -6,7 +6,7 @@ import { deskLook } from "../../design/parts/reelsDesk";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { bell, lerp, mixTint, smooth as soft, TAU } from "../../fx/curves";
+import { approach, bell, lerp, mixTint, smooth as soft, TAU } from "../../fx/curves";
 import { smooth } from "../../ui/pixi/smooth";
 import type { Acts } from "./acts";
 import { Digits, digitAt, long, Roll } from "./digits";
@@ -21,9 +21,16 @@ const NUMS = Object.keys(D.drums) as NumName[];
 const even = (u: number): number => soft(0, 1, u);
 
 /** a dark bed with a rim: under the ruby, under a star that stands on the frame */
-const bed = (r: number, rim: number): Texture => bake(`rl:bed:${r}`, 2 * r, 2 * r, (c) => {
-  round(c, r, r, r, D.bed.line);
-  round(c, r, r, r - rim, D.bed.color);
+const bed = (r: number, rim: number, line: string, color: string): Texture => bake(`rl:bed:${r}`, 2 * r, 2 * r, (c) => {
+  round(c, r, r, r, line);
+  round(c, r, r, r - rim, color);
+});
+/** the star's: its brass between two dark lines */
+const sealed = ({ r, rim, line, color, edge }: typeof D.group.seal): Texture => bake("rl:seal", 2 * r, 2 * r, (c) => {
+  round(c, r, r, r, edge);
+  round(c, r, r, r - 1.5, line); // not-look: a hair
+  round(c, r, r, r - rim, edge);
+  round(c, r, r, r - rim - 1.5, color); // not-look: a hair
 });
 /** the star at the size it stands here: from its big picture at once its edge is all steps */
 let small: Texture | null = null;
@@ -60,8 +67,10 @@ export class Desk extends Container {
   private readonly lead = { stars: 0, bet: 0, tickets: 0 } satisfies Record<NumName, number>;
   private readonly grown = { stars: 1, bet: 1, tickets: 1 } satisfies Record<NumName, number>;
   private readonly shines: Record<NumName, Sprite>;
+  /** the shade over the edges of each drum while it turns */
+  private readonly shades = { stars: this.lids("stars"), bet: this.lids("bet"), tickets: this.lids("tickets") } satisfies Record<NumName, Sprite[]>;
   private star = 1;
-  private readonly seal = middle(bed(D.group.seal.r, D.group.seal.rim));
+  private readonly seal = middle(sealed(D.group.seal));
   readonly ruby = new Ruby();
   readonly gem: Container = this.ruby.gem;
   readonly arrow: Sprite = this.ruby.arrow;
@@ -95,7 +104,7 @@ export class Desk extends Container {
       s.visible = false;
     }
     this.addChild(
-      base, middle(bed(D.bed.r, D.bed.rim), D.gem.x, D.gem.y), this.digits, ...NUMS.flatMap((k) => this.lids(k)), this.seal, this.icons.star, this.icons.bet, this.icons.ticket,
+      base, middle(bed(D.bed.r, D.bed.rim, D.bed.line, D.bed.color), D.gem.x, D.gem.y), this.digits, ...NUMS.flatMap((k) => this.shades[k]), this.seal, this.icons.star, this.icons.bet, this.icons.ticket,
       ruby.gem, this.ring, spr("rl_bezel", D.gem.x, D.gem.y), ruby.pips, ruby.arrow, spr("rl_plate", D.plate.x, D.plate.y),
     );
     this.lights.addChild(this.flash, ruby.fire, ...NUMS.map((k) => this.shines[k]), this.knobs.lights);
@@ -126,6 +135,8 @@ export class Desk extends Container {
       const s = middle(lid(), (N.left + N.right) / 2, side > 0 ? N.from + Q.from + Q.h / 2 : N.to - Q.from - Q.h / 2);
       s.width = N.right - N.left + Q.end;
       s.scale.y = side;
+      s.alpha = 0;
+      s.visible = false;
       return s;
     });
   }
@@ -158,6 +169,7 @@ export class Desk extends Container {
         this.dirty = true;
       }
       if (this.grown[k] < 1) this.swell(k, dt);
+      this.shaded(k, r.moving, dt);
     }
     // a light that is out is not drawn: the ruby's own is as wide as the console
     this.flash.visible = this.flash.alpha > 0;
@@ -174,6 +186,16 @@ export class Desk extends Container {
     for (const k of NUMS) this.drum(k, dt);
     this.digits.end();
   }
+  /** a drum at rest lies in the light of its well */
+  private shaded(name: NumName, turning: boolean, dt: number): void {
+    const both = this.shades[name], was = both[0].alpha, Q = L.drum.lid, to = turning ? 1 : 0;
+    if (was === to) return;
+    const v = approach(was, to, turning ? Q.on : Q.off, dt), a = Math.abs(to - v) < NEAR ? to : v;
+    for (let i = 0; i < both.length; i++) {
+      both[i].alpha = a;
+      both[i].visible = a > 0;
+    }
+  }
   private swell(name: NumName, dt: number): void {
     const s = this.shines[name], P = L.punch;
     this.grown[name] = Math.min(1, this.grown[name] + dt / P.s);
@@ -185,7 +207,7 @@ export class Desk extends Container {
   private drum(name: NumName, dt: number): void {
     const N = D.drums[name], G = D.group, Q = L.digit, v = this.rolls[name].v, len = Math.min(N.n, long(Math.ceil(v - L.drum.least))), W = this.wide[name], T = Q.wide, o = this.at, fresh = !W[0], near = fresh ? 1 : 1 - Math.exp(-dt / D.follow);
     // the bet is so many times: «×» before it
-    const wide = name === "stars" && len >= G.from ? G.thousand : 0, times = name === "bet" ? T[TIMES] * Q.times + D.gap : 0;
+    const wide = name === "stars" && len >= G.from ? G.thousand : 0, bet = name === "bet", times = bet ? T[TIMES] * Q.times + D.gap + G.times.after : 0, gap = bet ? G.times.gap : G.gap, most = bet && len > 1 ? N.digit * G.times.two : N.digit;
     let sum = times + D.gap * (len - 1) + wide * Math.floor((len - 1) / THREE), u = 1;
     if (name === "stars") {
       const to = len < G.bare ? 1 : 0;
@@ -208,12 +230,12 @@ export class Desk extends Container {
       else W[i] = to;
       sum += W[i];
     }
-    const icon = this.icons[N.icon], pic = icon.texture.width * D.icons[N.icon][1], head = (pic + G.gap) * u, k = Math.min(N.digit, (N.right - N.left - 2 * G.pad - head) / sum);
+    const icon = this.icons[N.icon], pic = icon.texture.width * D.icons[N.icon][1], head = (pic + gap) * u, k = Math.min(most, (N.right - N.left - 2 * G.pad - head) / sum);
     // a star that comes throws up the icon; the number swells only as far as its neighbours let it
     const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? (1 - this.leapT / winLook.wallet.leapS) ** 2 : 0, more = winLook.wallet.leap * throwing + L.punch.k * bell(this.grown[name]);
     const size = more ? Math.min(k * (1 + more), Math.max(k, (N.right - N.left - G.pad - head) / sum)) : k;
     if (throwing || (name === "stars" && u !== this.sealed)) icon.scale.set((name === "stars" ? this.starK : D.icons[N.icon][1]) * (1 + G.leap * throwing));
-    const to = (N.left + N.right - head - sum * k) / 2, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
+    const to = (N.left + N.right - head - sum * k) / 2 + (1 - u) * G.seal.aside, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
     if (lead !== to) this.dirty = true;
     icon.x = lead + pic / 2;
     this.shines[name].x = lead + head + (sum * k) / 2;
@@ -232,7 +254,7 @@ export class Desk extends Container {
       if (o.whole || !i) this.turn(o.d, at, N.y, size, k / N.digit, -f, N.from, N.to);
       if (f > 0) this.turn((o.d + 1) % NINE, at, N.y, size, k / N.digit, 1 - f, N.from, N.to);
     }
-    if (times) this.digits.put(TIMES, x - ((T[TIMES] * Q.times) / 2) * size, N.y, size * Q.times, size * Q.times, N.from, N.to);
+    if (times) this.digits.put(TIMES, x - ((T[TIMES] * Q.times) / 2 + G.times.after) * size, N.y, size * Q.times, size * Q.times, N.from, N.to);
   }
   /** a digit on its drum, `u` steps from the front: farther round it is lower and narrower up and down */
   private turn(d: number, x: number, y: number, size: number, k: number, u: number, from: number, to: number): void {
