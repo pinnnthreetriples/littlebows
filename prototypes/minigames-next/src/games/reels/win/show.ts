@@ -143,11 +143,11 @@ export class WinShow {
     this.held = this.slammed = false;
     let x = 0, y = 0;
     for (const [cell, s] of hits) {
-      const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!;
+      const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!, low = this.inRow(cell, R.cols.length - 1);
       this.owners[order] = owns.get(cell)!;
       x += cell.x / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? cols.get(cell)! * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? cols.get(cell)! * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -266,9 +266,9 @@ export class WinShow {
   get counts(): number {
     return lerp(V.count.least, V.count.full, this.share ** V.count.bend);
   }
-  /** 1 in the top row, under the arch's edge, else 0 */
-  private high(cell: Cell): number {
-    for (const r of this.h.reels) if (r.row(0) === cell) return 1;
+  /** 1 in the row `n` from the top, else 0: the top one lies under the arch's edge, the last one stands behind the console's */
+  private inRow(cell: Cell, n: number): number {
+    for (const r of this.h.reels) if (r.row(n) === cell) return 1;
     return 0;
   }
   /** s since the beam has set off */
@@ -278,12 +278,15 @@ export class WinShow {
   get winners(): number {
     return this.live;
   }
-  /** a star leaves the winner `i`: where from */
-  give(i: number): Actor {
-    const a = this.actors[i % Math.max(1, this.live)];
+  /** a star leaves the winner `i` on its way to the height `toY`: where from: the edge of its frame on that side, its figure stays clear; out of a hat it comes by its mouth */
+  give(i: number, toY: number): { readonly x: number; readonly y: number } {
+    const a = this.actors[i % Math.max(1, this.live)], P = this.given;
     a.give();
-    return a;
+    P.x = a.x;
+    P.y = a.y + (toY > a.y && a.id !== "hat" ? V.pour.from : -V.pour.from);
+    return P;
   }
+  private readonly given = { x: 0, y: 0 };
   get strength(): number {
     return this.power;
   }
@@ -507,15 +510,15 @@ export class WinShow {
   /** the light of the hours flies out of the watch */
   private hours(x: number, y: number, n: number): void {
     const Q = F.hour;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0, m = scaled(n); i < m; i++) {
+      const a = (i / m) * TAU, c = Math.cos(a), s = Math.sin(a);
       this.h.sparks.add({ art: V.streak.arts[0], x: x + c * Q.r, y: y + s * Q.r, vx: c * Q.v, vy: s * Q.v, g: 0, drag: Q.drag, size: Q.size, life: Q.life, fade: Q.fade, align: true, tint: Q.tint });
     }
   }
   /** things with a weight thrown up and to both sides: cards, gears, stars, stones, hearts */
   private lumps(what: "cards" | "gears" | "stars" | "stones" | "hearts", x: number, y: number, art: ArtName, n: number, tints: readonly number[] = WHITE): void {
     const Q = V.lump, P = Q[what], love = what === "hearts";
-    for (let i = 0; i < n; i++)
+    for (let i = 0, m = scaled(n); i < m; i++)
       this.h.coins.add({
         art, x, y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: love ? V.bit.g : Q.g, drag: love ? V.bit.drag : Q.drag, size: between(P.size, P.sizeMax), life: Q.life, fade: Q.fade, tint: tints[i % tints.length], // not-look: the lowest go half as high
         rot: love ? 0 : between(0, TAU), vr: love ? 0 : between(-Q.spin, Q.spin), vf: P.flipMax ? between(P.flip, P.flipMax) : 0, sway: love ? V.bit.sway : 0,
@@ -524,7 +527,7 @@ export class WinShow {
   /** small light things thrown up that turn and sway down: confetti */
   private bits(x: number, y: number, art: ArtName, n: number, tints: readonly number[]): void {
     const P = V.bit;
-    for (let i = 0; i < n; i++)
+    for (let i = 0, m = scaled(n); i < m; i++)
       this.h.coins.add({ art, x: x + between(-P.wide, P.wide), y, vx: between(-P.v, P.v), vy: -between(P.up / 2, P.up), g: P.g, drag: P.drag, size: between(P.size, P.sizeMax), life: P.life, fade: P.fade, sway: P.sway, vf: between(P.flip, P.flipMax), tint: tints[i % tints.length] });
   }
 

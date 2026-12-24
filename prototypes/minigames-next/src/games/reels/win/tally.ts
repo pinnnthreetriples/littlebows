@@ -268,8 +268,8 @@ export class Tally {
     dark.position.set(x, y);
     glow.position.set(x, y);
     rays.position.set(x, y);
-    dark.setSize(w * T.dark.w, h * T.dark.h);
-    dark.alpha = (this.small ? M.dark : T.dark.a) * soon;
+    dark.setSize(w * (this.small ? M.dark[0] : T.dark.w), h * (this.small ? M.dark[1] : T.dark.h));
+    dark.alpha = T.dark.a * soon;
     glow.setSize(w * G.w * beat, h * G.h * beat);
     glow.alpha = on * Math.min(1, lerp(G.a[0], G.a[1], share) + G.hit * hit);
     rays.scale.set((this.small ? M.rays : ONE.x) * T.rays.k * k * beat * (ONE.x + hit / 2));

@@ -6,7 +6,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
-import { type Emitter, fly } from "../../fx/particles";
+import { type Emitter, fly, scaled } from "../../fx/particles";
 import { Fire } from "./fire";
 import { bake, down, middle, part, round, spr, whiteLight } from "./parts";
 import type { Reel } from "./reel";
@@ -244,7 +244,7 @@ export class TenseFx {
     this.own.position.set(x - this.mid.x, y - this.mid.y);
     this.h.jolt(lerp(X.jolt[0], X.jolt[1], grand));
     // from over the symbol and from under it: nothing crosses it
-    for (let i = 0; i < X.streaks; i++) {
+    for (let i = 0, m = scaled(X.streaks); i < m; i++) {
       const Q = X.streak, d = i % 2 ? 1 : -1, a = (2 * Math.random() - 1) * X.fan, v = lerp(Q.vMin, Q.vMax, Math.random());
       this.h.sparks.add({ art: Q.arts[0], x: x + X.over * Math.sin(a), y: y + d * X.over * Math.cos(a), vx: v * Math.sin(a), vy: d * v * Math.cos(a), g: Q.g, drag: Q.drag, size: lerp(Q.sizeMin, Q.sizeMax, Math.random()), life: lerp(Q.lifeMin, Q.lifeMax, Math.random()), fade: Q.fade, align: true });
     }

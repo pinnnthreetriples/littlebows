@@ -159,7 +159,7 @@ export class Ring {
     this.back.alpha = a * F.panel.a;
     const hit = Math.max(1 - clamp01(t / L.hitS), all);
     this.halo.scale.set(this.hx * big * lerp(1, turn, 0.5), this.hy * big); // not-look: the light stays while the card turns, and goes out as it turns back
-    this.halo.alpha = a * lerp(L.a * Math.min(1, turn) * (1 + L.breath * Math.sin(t * L.hz)), L.hit, hit * hit);
+    this.halo.alpha = a * (few ? L.crowd : 1) * lerp(L.a * Math.min(1, turn) * (1 + L.breath * Math.sin(t * L.hz)), L.hit, hit * hit);
     this.run(t, a, few, hit);
   }
   /** the comets on their way: quicker and wider for a moment after a blow */

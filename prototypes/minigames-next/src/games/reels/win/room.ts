@@ -1,14 +1,14 @@
 // A win lights the whole room: at the blow of all the winners a light of their colour and of gold opens out of the heart of the win over the field, violet
-// behind it to the edges, rays that turn; it breathes while the sum counts and sinks when the show is over. Two stretched lights and one mesh of rays,
+// behind it to the edges, rays that turn; it breathes while the sum counts and sinks when the show is over. Two wide lights and one mesh of rays,
 // all of them in the one call of the symbols (lights.ts). A function of the time since the blow.
-import { Container, Mesh, MeshGeometry, type Sprite } from "pixi.js";
-import type { Sym } from "../../../design/parts/reels";
+import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
+import { reelsLook, type Sym } from "../../../design/parts/reels";
 import { winLook } from "../../../design/parts/reelsWin";
 import { approach, clamp01, lerp, mixTint, outCubic, smooth, TAU } from "../../../fx/curves";
 import { middle } from "../parts";
 import { light } from "./lights";
 
-const Q = winLook.room, Y = Q.rays, N = winLook.colors, HUES = winLook.hues, ACROSS = 3, SIX = 6; // not-look: a ray's two edges and its middle; two triangles
+const Q = winLook.room, Y = Q.rays, N = winLook.colors, HUES = winLook.hues, ACROSS = 3, SIX = 6, W = reelsLook.stage.w; // not-look: a ray's two edges and its middle; two triangles
 /** a number 0..1 that belongs to a ray */
 const own = (i: number, n: number): number => (i * 0.618 + n * 0.37) % 1; // not-look: far from its neighbours'
 
@@ -17,6 +17,37 @@ export const deep = (c: number): number => {
   const ch = (sh: number): number => Math.round((((c >> sh) & 255) ** 2) / 255) << sh; // not-look: a colour's channel
   return mixTint(c, ch(16) | ch(8) | ch(0), Q.deep); // not-look: red, green, blue
 };
+
+/** A light as wide as it likes that ends where the field does: a wide screen's columns stand in no light of it, and what is not seen is not drawn. */
+class Pane extends Mesh<MeshGeometry> {
+  private readonly pos: Float32Array;
+  private readonly uv: Float32Array;
+  constructor(texture: Texture) {
+    const geometry = new MeshGeometry({ positions: new Float32Array(8), uvs: new Float32Array(8), indices: new Uint32Array([0, 1, 2, 2, 1, 3]) }); // not-look: four corners, two triangles
+    geometry.batchMode = "batch";
+    super({ geometry, texture, label: "winPane" });
+    this.pos = geometry.getBuffer("aPosition").data as Float32Array;
+    this.uv = geometry.getBuffer("aUV").data as Float32Array;
+  }
+  /** `w` × `h` round its own middle, which lies at `x` of the field */
+  lay(w: number, h: number, x: number): void {
+    const { pos, uv } = this;
+    for (let i = 0; i < 4; i++) { // not-look: its corners
+      const right = i % 2, at = right ? Math.min(w / 2, W - x) : Math.max(-w / 2, -x), low = i > 1 ? 1 : 0;
+      pos[2 * i] = at;
+      pos[2 * i + 1] = (low - 0.5) * h;
+      uv[2 * i] = at / w + 0.5;
+      uv[2 * i + 1] = low;
+    }
+    this.geometry.getBuffer("aPosition").update();
+    this.geometry.getBuffer("aUV").update();
+  }
+  override destroy(): void {
+    const g = this.geometry;
+    super.destroy({ children: true });
+    g.destroy(true);
+  }
+}
 
 /** Rays out of one point, each a strip of a few pieces, so that it can grow, shrink and sway by itself. */
 class Rays extends Mesh<MeshGeometry> {
@@ -36,15 +67,15 @@ class Rays extends Mesh<MeshGeometry> {
     super({ geometry, texture: light("ray"), label: "winRays" });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
   }
-  /** `t`: s; `open`: how far they have come out, 0..1; `thin`: how much of their width they have */
-  turn(t: number, open: number, thin: number): void {
+  /** `t`: s; `open`: how far they have come out, 0..1; `thin`: how much of their width they have; `x`: where on the field they start: they end at its sides */
+  turn(t: number, open: number, thin: number, x: number): void {
     const { pos } = this;
     let k = 0;
     for (let i = 0; i < Y.n; i++) {
       const beat = 0.5 + 0.5 * Math.sin(t * Y.hz * (0.7 + own(i, 1)) + TAU * own(i, 2)), a = (TAU * (i + own(i, 3) * 0.7)) / Y.n + t * Y.turn + Y.sway * Math.sin(t * own(i, 4) + i); // not-look: no two alike
       const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * thin * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
       for (let j = 0; j <= Y.steps; j++) {
-        const v = j / Y.steps, d = Y.from + len * v, half = w * (0.12 + v); // not-look: narrow at the heart
+        const v = j / Y.steps, d = Math.min(Y.from + len * v, (c > 0 ? W - x : x) / Math.max(Math.abs(c), 1e-3)), half = w * (0.12 + v); // not-look: narrow at the heart
         for (let e = -1; e <= 1; e++) {
           pos[k++] = c * d - s * half * e;
           pos[k++] = s * d + c * half * e;
@@ -65,8 +96,8 @@ export class Room {
   readonly back = new Container({ label: "winRoom" });
   /** the ring that runs out over the field, for the layer of light over it */
   readonly wave: Sprite = middle(light("hoop"));
-  private readonly wide = middle(light("soft"));
-  private readonly heart = middle(light("warm"));
+  private readonly wide = new Pane(light("soft"));
+  private readonly heart = new Pane(light("warm"));
   private readonly rays = new Rays();
   private k = 0;
   /** s since the blow; how much of it is left; how quickly it goes, a s (0: it stays) */
@@ -141,25 +172,35 @@ export class Room {
     this.t += dt;
     this.left = clamp01(this.left - dt * this.going);
     if (this.left <= 0 && this.going > 0) return this.still();
-    const { t, back, wide, heart, rays, wave } = this, W = Q.wave, on = this.left * this.left * (3 - 2 * this.left) * this.k * lerp(1, Q.aside, this.low); // not-look: smoothstep
+    const { t, back, wide, heart, rays, wave } = this, H = Q.wave, on = this.left * this.left * (3 - 2 * this.left) * this.k * lerp(1, Q.aside, this.low); // not-look: smoothstep
     this.low = approach(this.low, this.apart ? 1 : 0, 1 / Q.asideS, dt);
     this.x = approach(this.x, this.toX, 1 / Q.moveS, dt);
     this.y = approach(this.y, this.toY, 1 / Q.moveS, dt);
     back.position.set(this.x, this.y);
     const open = lerp(Q.from, 1, outCubic(t / Q.openS)), flash = clamp01(t / Q.inS), after = 1 - outCubic((t - Q.inS) / Q.s), beat = 1 + Q.breath * Math.sin(t * Q.hz) * smooth(0, 1, t);
     this.lay(wide, Q.wide, open, lerp(Q.wide.a[1] * beat, Q.wide.a[0], after) * flash * on);
-    this.lay(heart, Q.heart, open * (this.gilt ? winLook.gilt.size : 1), lerp(Q.heart.a[1] * beat, Q.heart.a[0], after) * flash * on);
-    rays.alpha = lerp(Y.a[1], Y.a[0], after) * flash * on;
-    rays.turn(t, open, this.gilt ? winLook.gilt.thin : 1);
-    const u = t / W.s;
+    if (this.gilt) this.blaze(t, open, flash, beat, after);
+    else {
+      this.lay(heart, Q.heart, open, lerp(Q.heart.a[1] * beat, Q.heart.a[0], after) * flash * on);
+      rays.alpha = lerp(Y.a[1], Y.a[0], after) * flash * on;
+      rays.turn(t, open, 1, this.x);
+    }
+    const u = t / H.s;
     wave.visible = u < 1;
     if (!wave.visible) return;
     wave.position.copyFrom(back.position);
-    wave.scale.set(lerp(W.from, W.to, outCubic(u)));
-    wave.alpha = W.a * this.k * (1 - u) ** 2;
+    wave.scale.set(lerp(H.from, H.to, outCubic(u)));
+    wave.alpha = H.a * this.k * (1 - u) ** 2;
   }
-  private lay(s: Sprite, L: { readonly w: number; readonly h: number }, open: number, a: number): void {
-    s.setSize(L.w * open, L.h * open);
+  /** The fire of a gold win: a thinner gold would be a grey rose on the violet, so a smaller win, its breath and its end are less of it, never paler. */
+  private blaze(t: number, open: number, flash: number, beat: number, after: number): void {
+    const G = winLook.gilt, k = open * lerp(G.least, 1, this.k) * lerp(1, G.aside, this.low) * lerp(G.least, 1, this.left), a = flash * smooth(0, G.fade, this.left);
+    this.lay(this.heart, Q.heart, G.size * k * lerp(beat, 1 + Q.breath, after), a);
+    this.rays.alpha = a * G.rays;
+    this.rays.turn(t, k, G.thin * k, this.x);
+  }
+  private lay(s: Pane, L: { readonly w: number; readonly h: number }, open: number, a: number): void {
+    s.lay(L.w * open, L.h * open, this.x);
     s.alpha = Math.min(1, a);
   }
 }

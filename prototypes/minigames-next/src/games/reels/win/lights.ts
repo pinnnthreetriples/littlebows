@@ -25,11 +25,14 @@ const PAINT: Record<Light, (u: number, v: number) => void> = {
   },
   fire: (u, v) => {
     PAINT.soft(u, v);
+    out.cover = 1;
     out.fire = true;
   },
   flame: (u, v) => {
     PAINT.ray(u, v);
     out.v = Math.min(1, out.v * winLook.gilt.ray);
+    // its edges are light alone: over the fire's gold they draw no line
+    out.cover = smooth(S.ray.edge[0], S.ray.edge[1], out.v);
     out.fire = true;
   },
   hoop: (u, v) => {
@@ -94,7 +97,7 @@ function paint(name: Light): void {
       const v = clamp01(out.v) * BYTE, n = v > 1 ? Math.random() : 0.5, k = ((y0 + y) * S.w + x0 + x) * RGBA;
       if (out.fire) {
         for (let i = 0; i < 3; i++) sheet[k + i] = Math.min(BYTE, burn(clamp01(out.v), i) + n);
-        sheet[k + 3] = Math.min(BYTE, burn(clamp01(out.v), 3) * BYTE + n / 2); // not-look: the alpha's place
+        sheet[k + 3] = Math.min(BYTE, burn(clamp01(out.v), 3) * out.cover * BYTE + n / 2); // not-look: the alpha's place
         continue;
       }
       for (let i = 0; i < 3; i++) sheet[k + i] = Math.min(BYTE, v * lerp(1, E[i], out.edge) + n);

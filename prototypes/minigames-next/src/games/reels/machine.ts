@@ -633,20 +633,22 @@ export class Machine {
       this.pay(show.stars, R.arch.counter);
       if (!this.again) await this.hold(F.bigHold);
     } else if (free > 0) await this.grow(show, free, hasty);
-    else if (!this.quick && show.stars < tallyLook.from) await this.pop(show.stars);
+    else if (!this.quick) await this.pop(show.stars);
     else {
       const quick = this.quick ? K.quick : 1, s = hasty ? K.rush : win.counts * quick, P = winLook.pour, lead = P.s * lerp(P.lead[0], P.lead[1], win.share) * quick;
+      let rushed = false;
       this.skip = () => {
+        rushed = true;
         counter.hurry();
         stage.flock.rush();
       };
       // the first star is in the counter as it begins to run
-      if (!hasty) stage.flock.pour(Math.round(Math.min(P.most, Math.max(P.least, s / P.every)) * win.strength), lead + s, (n) => win.give(n), () => {
+      if (!hasty) stage.flock.pour(Math.round(Math.min(P.most, Math.max(P.least, s / P.every)) * win.strength), lead + s, (n) => win.give(n, R.arch.counter.y), () => {
         counter.tap();
         haptic("tick");
       }, R.arch.counter, P.endX, 1 / quick);
       if (!hasty) await acts.wait(lead);
-      await counter.to(show.stars, s, climb(show.stars, s));
+      await counter.to(show.stars, rushed ? K.rush : s, climb(show.stars, rushed ? K.rush : s));
       haptic("land");
       stage.quake.hit(winLook.counter.last.quake);
       this.pay(show.stars, R.arch.counter);
@@ -676,7 +678,7 @@ export class Machine {
     counter.say([]);
     const whole = tally.count(stars, y, s, k, win.hue, win.ring);
     if (hasty) tally.hurry();
-    else flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
+    else flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n, y), () => tally.tap(), tally.at, T.pour);
     await whole;
     haptic("big");
     win.lights(tally.at.x, y, lerp(L.streaks[0], L.streaks[1], k), tally.half);
@@ -702,7 +704,7 @@ export class Machine {
     if (y > reel.rest(low) && up - tallyLook.crown.half < reel.rest(low) + stage.cell / 2 && show.lines.every((l) => l.path.every((p, c) => c >= l.n || p > 0))) return high;
     return Math.max(high, up);
   }
-  /** a small win: its number springs up on its line, and goes up into the counter */
+  /** a small win, or one whose lines leave no row free: its number springs up on the middle of its line, and goes up into the counter */
   private async pop(stars: number): Promise<void> {
     const { stage } = this, { tally, win, counter } = stage, P = tallyLook.small, row = this.rowGoes() ? tallyLook.row : 1, { x, y } = win.middle;
     counter.say([]);

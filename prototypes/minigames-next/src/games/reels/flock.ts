@@ -133,7 +133,7 @@ export class Flock extends Container {
   private leave(o: Item): void {
     const at = this.from!(o.n), side = o.n % 2 ? 1 : -1;
     o.x0 = at.x;
-    o.y0 = at.y - P.from;
+    o.y0 = at.y;
     o.x1 = this.to.x + side * (this.spread - P.vary * Math.random());
     o.y1 = this.to.y;
     o.mx = lerp(o.x0, o.x1, 0.3) + side * P.side * (0.4 + Math.random()); // not-look: they differ

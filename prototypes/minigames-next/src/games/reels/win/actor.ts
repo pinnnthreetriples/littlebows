@@ -19,7 +19,7 @@ const V = winLook, J = V.jump, H = V.halo, G = V.gleam, P = V.prize, N = V.color
 /** the whole picture of a symbol */
 const FACES = Object.fromEntries(SYMBOLS.map((s) => [s, `rl_s_${s}`])) as Record<Sym, ArtName>;
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests: its reel may still swing */ rest: number; w: number; h: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests: its reel may still swing */ rest: number; w: number; h: number; /** so much of its frame is not there at its foot */ cut: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void; /** the trick: it has vanished */ gone: (a: Actor) => void }
 
 export class Actor {
@@ -146,7 +146,7 @@ export class Actor {
     if (o.prize) this.prize.texture = part(o.prize);
     this.hoop.tint = V.hues[id].ring;
     this.burst.tint = mixTint(N.white, o.hue, H.burst.tint);
-    this.ring.place(cell.x, o.rest, o.w, o.h, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order);
+    this.ring.place(cell.x, o.rest - o.cut / 2, o.w, o.h - o.cut, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order);
   }
   private hide(): void {
     this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = false;
