@@ -11,6 +11,8 @@ const PORT = Number(process.env.BOT_PORT) || 5185;
 export default defineConfig({
   testDir: "tests/bot",
   timeout: 120_000,
+  // a busy machine drew no frame for over 5 seconds, the usual wait, while a sheet was opening (CI 2026-12-25)
+  expect: { timeout: 30_000 },
   fullyParallel: true,
   // one test left alone in a file would leave out all the others, and the machines without it would be green with none
   forbidOnly: !!process.env.CI,
