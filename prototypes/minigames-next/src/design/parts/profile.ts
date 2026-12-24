@@ -83,7 +83,8 @@ export const profileLook = {
       row: {
         r: 16, fill: "violet13", fillA: 0.6, stroke: "gold5", strokeA: 0.55, strokeW: 1.5,
         icon: { x: 25, size: 34, bobDelay: -0.4 },
-        title: { x: 54, y: 16 }, date: { x: 54, y: 33 },
+        /** `gap`: at least so far from the sum */
+        title: { x: 54, y: 16, gap: 8 }, date: { x: 54, y: 33 },
         /** the sum (income in green, spending in a calm light violet: owner 2026-12-15), its right edge from the row's;
          *  its unit in a `star` px square, its middle `starX` from the edge (owner 2026-12-17: even, still) */
         amt: { right: 35, starX: 21, star: 18 },

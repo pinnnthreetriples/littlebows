@@ -25,7 +25,8 @@ export const shellLook = {
     barH: { small: 56, regular: 64 },
     bottomH: { small: 72, regular: 96 },
   },
-  down: { retryMs: 5000 },
+  /** the lost connection: how often it is tried again, how long the page's own address is waited for (ms) */
+  down: { retryMs: 5000, reachMs: 8000 },
   /** the head of a DOM page, drawn by the canvas under it: the ribbon's box (as uiLook.ribbon's) and its scale */
   pageHead: { box: { w: 362, h: 140 }, scale: 0.74 },
   sheet: {

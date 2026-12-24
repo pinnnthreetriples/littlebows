@@ -73,7 +73,7 @@ async def list_panel(ctx: Ctx) -> Rendered:
     ]
     if ctx.config.webapp_url:  # the owner tries it before the players get it
         rows.append([BtnSpec(OPEN_NEW, web_app=new_game.url(ctx.config.webapp_url) + LOOK)])
-    waiting = f"💸 Выплаты звёзд: ждут {await ctx.uow.wallet.payouts_waiting()}"
+    waiting = f"💸 Выплаты звёзд: ждут {await ctx.uow.payout_lists.waiting()}"
     if main:
         rows.append([cb(waiting, adm("payouts"))])
     chest_line, chest_rows = await chests_block(ctx)

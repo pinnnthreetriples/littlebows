@@ -82,8 +82,8 @@ async function home(page: Page, depth: number): Promise<void> {
   await page.waitForTimeout(3000); // every fade back has ended
 }
 
-// the demo's wheel: 0 one video, 1 three tries, 2 −20 %, 3 empty, 4 five videos, 5 one try, 6 −50 %, 7 ten videos
-const NAMES = ["one video", "three tries", "−20 %", "a miss", "five videos", "one try", "−50 %", "ten videos"];
+// the demo's wheel: 0 one video, 1 three tries, 2 −25 %, 3 empty, 4 five videos, 5 one try, 6 −50 %, 7 ten videos
+const NAMES = ["one video", "three tries", "−25 %", "a miss", "five videos", "one try", "−50 %", "ten videos"];
 const VIDEO = [0, 4, 7];
 for (const [i, name] of NAMES.entries())
   test(`the home is as bright after «${name}» as before it`, async ({ page }) => {

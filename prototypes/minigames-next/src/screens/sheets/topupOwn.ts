@@ -1,7 +1,8 @@
 // «СВОЯ СУММА» of «ПОПОЛНИТЬ» (owner 2026-12-19): the number is typed with the phone's own digit keyboard. A field no one
 // sees lies over the pill and takes the keys; the pill shows the number in the game's letters with a caret after it. The
 // number stays in the bot's bounds (a bigger one stops at the top, a smaller one comes up to the bottom when the field is
-// left); left empty, the pack picked before comes back. The keyboard covers the bottom of the screen: the sheet rises over it.
+// left); left empty, the pack picked before comes back. A press that changed the amount so does not pay it: the player sees the new one
+// first. The keyboard covers the bottom of the screen: the sheet rises over it.
 import { Graphics, Point, type Container, type Sprite } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
@@ -22,6 +23,8 @@ export interface OwnField {
   /** the field is left (the number is kept) */
   stop(): void;
   value(): number;
+  /** the press going on now left the field and changed the amount (raised to the least one, or back to the pack picked before) */
+  corrected(): boolean;
   tick(t: number): void;
 }
 
@@ -37,7 +40,7 @@ interface Hooks {
  *  must stay over the keyboard. */
 export function ownField(s: Sheet, cell: Cell, first: SmallButton, w: number, keep: number, h: Hooks): OwnField {
   const min = topupMin(), max = topupMax();
-  let v = 0, input: HTMLInputElement | null = null, backTimer = 0;
+  let v = 0, input: HTMLInputElement | null = null, backTimer = 0, fixed = false, fixedAt = 0;
   const caret = new Graphics().roundRect(0, 0, C.w, C.h, C.r).fill({ color: palette[C.color] });
   caret.visible = false;
   cell.node.addChild(caret);
@@ -64,7 +67,16 @@ export function ownField(s: Sheet, cell: Cell, first: SmallButton, w: number, ke
     // a tap on the pill itself keeps the keyboard up
     const r = box();
     if (e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h) return;
+    fixed = v < min;
+    fixedAt = e.timeStamp;
+    if (fixed) addEventListener("pointerdown", next, true);
     stop();
+  };
+  // (added while this very press is told of: it hears the next one)
+  const next = (e: PointerEvent): void => {
+    if (e.timeStamp === fixedAt) return;
+    removeEventListener("pointerdown", next, true);
+    fixed = false;
   };
   function stop(): void {
     const el = input;
@@ -88,7 +100,6 @@ export function ownField(s: Sheet, cell: Cell, first: SmallButton, w: number, ke
     el.pattern = "[0-9]*";
     el.autocomplete = "off";
     el.enterKeyHint = "done";
-    el.maxLength = O.digits;
     el.value = v ? String(v) : "";
     el.setAttribute("aria-label", cell.rest.word.text);
     // seen by no one (the pill shows the number); body-size letters: a smaller field makes iOS zoom the page in
@@ -97,6 +108,7 @@ export function ownField(s: Sheet, cell: Cell, first: SmallButton, w: number, ke
     const r = box();
     Object.assign(el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
     el.addEventListener("input", () => {
+      // (no maxLength: it cut a pasted «10 000» before its space was gone)
       const n = Math.min(max, Number(el.value.replace(/\D/g, "").slice(0, O.digits)) || 0);
       el.value = n ? String(n) : "";
       if (n !== v) set(n);
@@ -115,6 +127,7 @@ export function ownField(s: Sheet, cell: Cell, first: SmallButton, w: number, ke
   vv?.addEventListener("scroll", fit);
   void s.done.then(() => {
     stop();
+    removeEventListener("pointerdown", next, true);
     clearTimeout(backTimer);
     vv?.removeEventListener("resize", fit);
     vv?.removeEventListener("scroll", fit);
@@ -123,6 +136,7 @@ export function ownField(s: Sheet, cell: Cell, first: SmallButton, w: number, ke
     start,
     stop,
     value: () => v,
+    corrected: () => fixed,
     tick(t) {
       if (!input) return;
       caret.alpha = Math.sin((t / C.period) * Math.PI * 2) > 0 ? 1 : 0;

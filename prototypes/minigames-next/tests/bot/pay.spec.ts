@@ -2,7 +2,7 @@
 // toast": no number in it).
 // No real payment: the invoice link is a fake one and openInvoice is the fake Telegram's.
 import { test, expect, type Page } from "@playwright/test";
-import { INVOICE_URL, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch, type TgOptions } from "./tg";
+import { BILL, INVOICE_URL, home, installTelegram, json, mockServer, openGame, settle, stateBody, tapText, texts, tgCalls, toasts, watch, type TgOptions } from "./tg";
 
 /** the top-up's pay button: the word «ОПЛАТИТЬ» (the chosen pack's amount hangs on a tag under it) */
 const PAY = /^ОПЛАТИТЬ$/;
@@ -12,7 +12,7 @@ async function topUp(page: Page, invoice: TgOptions["invoice"]): Promise<ReturnT
   const w = watch(page);
   await installTelegram(page, { invoice });
   await mockServer(page);
-  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL }));
+  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL, id: BILL }));
   await openGame(page);
   await home(page);
   await page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
@@ -45,7 +45,7 @@ const cross = (page: Page) => page.evaluate(() => {
 const SCREENS = {
   topup: {
     path: "/api/wallet/topup",
-    reply: { url: INVOICE_URL },
+    reply: { url: INVOICE_URL, id: BILL },
     open: async (page: Page) => {
       await goProfile(page);
       await tapText(page, /^ПОПОЛНИТЬ$/);
@@ -54,7 +54,7 @@ const SCREENS = {
   },
   shop: {
     path: "/api/tries/buy",
-    reply: { url: INVOICE_URL, method: "stars" },
+    reply: { url: INVOICE_URL, id: BILL, method: "stars" },
     open: (page: Page) => page.mouse.click(367, 37),
     pickOther: (page: Page) => tapText(page, /^\u00d7\s?10$/),
   },
@@ -164,8 +164,8 @@ test("a paid pack of tries: the purchase toast has no number in it", async ({ pa
   await installTelegram(page, { invoice: "paid" });
   await mockServer(page);
   // the server settles the payment: the next state reads give the bought tries
-  await page.route("**/api/state", (r) => json(r, stateBody(paid ? { tries: 7 } : {})));
-  await page.route("**/api/tries/buy", (r) => ((paid = true), json(r, { url: INVOICE_URL, method: "stars" })));
+  await page.route("**/api/state", (r) => json(r, { ...stateBody(paid ? { tries: 7 } : {}), settled: paid ? [BILL] : [] }));
+  await page.route("**/api/tries/buy", (r) => ((paid = true), json(r, { url: INVOICE_URL, id: BILL, method: "stars" })));
   await openGame(page);
   await home(page);
   // the tries chip (top right; its place on a 390×844 screen, as tests/e2e/nav.spec.ts) → «ПОПЫТКИ»; its pay button
@@ -175,15 +175,17 @@ test("a paid pack of tries: the purchase toast has no number in it", async ({ pa
   await expect.poll(() => w.count("/api/tries/buy"), { timeout: 10_000 }).toBe(1);
   await expect.poll(async () => (await toasts(page)).length, { timeout: 15_000, message: "a purchase toast" }).toBeGreaterThan(0);
   expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
-  expect((await toasts(page)).join(" | ")).toContain("Оплачено");
+  // first «Оплата прошла, начисляем…», and that it came only once the server says so
+  await expect.poll(async () => (await toasts(page)).join(" | "), { timeout: 15_000 }).toMatch(/начисляем.*Оплачено/);
+  expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
 });
 
 test("a paid Stars top-up: the purchase toast has no number in it", async ({ page }) => {
   let paid = false;
   await installTelegram(page, { invoice: "paid" });
   await mockServer(page);
-  await page.route("**/api/state", (r) => json(r, stateBody(paid ? { stars: 130 } : {})));
-  await page.route("**/api/wallet/topup", (r) => ((paid = true), json(r, { url: INVOICE_URL })));
+  await page.route("**/api/state", (r) => json(r, { ...stateBody({ wallet: { play: paid ? 100 : 0, out: 30 } }), settled: paid ? [BILL] : [] }));
+  await page.route("**/api/wallet/topup", (r) => ((paid = true), json(r, { url: INVOICE_URL, id: BILL })));
   await openGame(page);
   await home(page);
   await page.evaluate(() => (window as unknown as { __probe: { go(id: string): Promise<void> } }).__probe.go("profile"));
@@ -191,5 +193,7 @@ test("a paid Stars top-up: the purchase toast has no number in it", async ({ pag
   await tapText(page, PAY);
   await expect.poll(async () => (await toasts(page)).length, { timeout: 15_000, message: "a purchase toast" }).toBeGreaterThan(0);
   expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
-  expect((await toasts(page)).join(" | ")).toContain("Оплачено");
+  // first «Оплата прошла, начисляем…», and that it came only once the server says so
+  await expect.poll(async () => (await toasts(page)).join(" | "), { timeout: 15_000 }).toMatch(/начисляем.*Оплачено/);
+  expect((await toasts(page)).filter((t) => /\d/.test(t)), "a number in the purchase toast").toEqual([]);
 });

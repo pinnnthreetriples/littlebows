@@ -6,6 +6,7 @@ opens its payment screen with `pay_screen` (see services/payables.py)."""
 
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.handlers.context import Ctx, open_view, view
+from shop_bot.handlers.user.closed import closed_screen
 from shop_bot.payments.errors import PaymentError
 from shop_bot.services import throttle
 from shop_bot.services.checkout import open_free, open_invoice, provider
@@ -30,7 +31,10 @@ from shop_bot.services.render import Rendered
 
 async def pay_screen(ctx: Ctx, kind_key: str, item: int) -> Rendered:
     """The payment screen of `item` (services/pay_screen.py). An open input (a typed count or
-    promo code) is closed only once the screen is built: after a refusal it takes a new answer."""
+    promo code) is closed only once the screen is built: after a refusal it takes a new answer.
+    What is spent in the game is not sold while the game is closed."""
+    if closed := await closed_screen(ctx, kind_key):
+        return closed
     screen = await payment_screen(
         ctx.uow, ctx.config, ctx.stars_bot, ctx.user_id, kind_key, item, ctx.edit_mode
     )
@@ -57,9 +61,12 @@ async def back_view(ctx: Ctx) -> Rendered:
 
 async def _pay(ctx: Ctx, method: str) -> Rendered:
     code, item = unpack_arg(ctx.arg)
+    kind_key = kind_by_code(code).key
+    if closed := await closed_screen(ctx, kind_key):
+        return closed
     throttle.cooldown("pay_new", ctx.user_id)
     invoice = await open_invoice(
-        ctx.uow, ctx.config, ctx.user_id, kind_by_code(code).key, item, method, ctx.stars_bot
+        ctx.uow, ctx.config, ctx.user_id, kind_key, item, method, ctx.stars_bot
     )
     return await invoice_screen(ctx, invoice)
 
@@ -68,8 +75,11 @@ async def _pay(ctx: Ctx, method: str) -> Rendered:
 async def free_view(ctx: Ctx) -> Rendered:
     """A 100% promo code: the goods are given right away, once, without an invoice at a provider."""
     code, item = unpack_arg(ctx.arg)
+    kind_key = kind_by_code(code).key
+    if closed := await closed_screen(ctx, kind_key):
+        return closed
     throttle.cooldown("pay_new", ctx.user_id)
-    invoice = await open_free(ctx.uow, ctx.user_id, kind_by_code(code).key, item)
+    invoice = await open_free(ctx.uow, ctx.user_id, kind_key, item)
     with telling(invoice.id):  # shown here: the job does not send it meanwhile
         # A Notice here reaches the buyer; the job gives it later.
         await deliver(ctx.uow, invoice.id)

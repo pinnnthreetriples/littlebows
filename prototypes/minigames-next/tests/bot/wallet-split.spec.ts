@@ -63,8 +63,8 @@ test("a withdrawal takes the won stars, the bought ones stay to play with", asyn
   await has(page, /^ВЫВЕСТИ 600/);
   await settle(page);
   await tapText(page, /^ВЫВЕСТИ 600/);
-  await has(page, /^ВЫВЕДЕНО$/);
+  await has(page, /^ЗАЯВКА ПРИНЯТА$/);
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
-  await expect.poll(async () => (await shown(page)).includes("ВЫВЕДЕНО"), { timeout: 15_000 }).toBe(false);
+  await expect.poll(async () => (await shown(page)).includes("ЗАЯВКА ПРИНЯТА"), { timeout: 15_000 }).toBe(false);
   await split(page, 40, 0);
 });

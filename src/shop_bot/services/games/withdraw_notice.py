@@ -3,8 +3,9 @@
 owner's (its text and button, «🎨 Тексты и кнопки»); the days passed go above it.
 
 It is part of the background tick (services/jobs.py), at most NOTICES_PER_TICK people a tick, and only
-while the game is open to the players (new_game.py), to the players who have at least the minimum (they
-can take the stars out; one who gets there later in the window is told then). A player is marked
+while the game is open to the players (new_game.py), to the players who can take the stars out: they have
+at least the minimum, a deposit and the wager (antifraud.py). One who gets the minimum later is told then;
+one who has it and lacks the rest is looked at again every GATE_WAIT. A player is marked
 (`users.withdraw_notified`) after the message goes or is refused, and a withdrawal clears the mark. When
 Telegram could not answer (passing.py), the tick stops, for the others would wait in vain too, and the
 player is tried again after WAITS, behind those not tried yet; after the last try he is marked all the
@@ -21,6 +22,7 @@ from shop_bot.config import Settings
 from shop_bot.keyboards.callbacks import SysCb
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games import new_game
+from shop_bot.services.games.antifraud import eligibility
 from shop_bot.services.games.profile import days_word
 from shop_bot.services.games.withdraw import limits
 from shop_bot.services.i18n import BASE, mark, t, using
@@ -36,6 +38,7 @@ WITHDRAW = "stars_withdraw"  # the button's action, sys:stars_withdraw
 NOTICES_PER_TICK = 20
 SEND_DELAY = 0.05
 WAITS = (timedelta(minutes=5), timedelta(hours=1), timedelta(hours=6), timedelta(days=1))
+GATE_WAIT = timedelta(hours=1)  # not allowed to take the stars out yet: asked again after it
 PASSED = mark("⏳ Прошло {days} {word}.\n\n")
 _retries = Retries(*WAITS)
 _told: set[int] = set()  # got the message, but the mark was not saved
@@ -80,13 +83,25 @@ async def _send(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | None)
     return True
 
 
+async def _allowed(uow: Uow, user_id: int) -> bool:
+    """The game would let the player take all the won stars out now (withdraw.py)."""
+    user = await uow.users.get(user_id)
+    if user is None:
+        return False
+    need_deposit, wager_left = await eligibility(uow, user_id, user.game_stars_out)
+    return not need_deposit and wager_left == 0
+
+
 async def _tell(uow: Uow, bot: Bot, tick: _Tick, user_id: int, lang: str | None) -> bool:
     """Tells one player and marks them. False: Telegram could not answer, stop for this tick."""
     if user_id not in _told and not _retries.spent(user_id):
+        if not await _allowed(uow, user_id):
+            _retries.put_off(user_id, utc_now() + GATE_WAIT)
+            return True
         if not await _send(uow, bot, tick, user_id, lang):
             return False
         _told.add(user_id)
-    await uow.wallet.mark_withdraw_notified(user_id, tick.before)
+    await uow.payout_lists.mark_notified(user_id, tick.before)
     await uow.commit()
     _told.discard(user_id)
     _retries.done(user_id)
@@ -102,7 +117,7 @@ async def send_notices(uow: Uow, bot: Bot, config: Settings) -> int:
     now = utc_now()
     tick = _Tick(url, days, now - timedelta(days=days))
     limit = NOTICES_PER_TICK + _retries.waiting()  # who waits for another try takes nobody's place
-    langs = dict(await uow.wallet.withdraw_ready(tick.before, least, limit))
+    langs = dict(await uow.payout_lists.ready(tick.before, least, limit))
     due = _retries.ready(langs, now)[:NOTICES_PER_TICK]
     for user_id in due:
         try:

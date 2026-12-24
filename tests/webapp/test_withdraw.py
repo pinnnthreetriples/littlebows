@@ -38,6 +38,7 @@ async def test_without_a_window_the_state_is_none(
         "ask": False,
         "need_deposit": False,
         "wager_left": 0,
+        "pending": 0,
     }
 
 

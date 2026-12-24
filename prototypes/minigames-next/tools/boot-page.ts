@@ -10,6 +10,22 @@ import { bootLook as B } from "../src/design/parts/boot";
 import { backdropLook } from "../src/design/parts/backdrop";
 import { homeLook } from "../src/design/parts/home";
 import { hex, quality, role } from "../src/design/tokens";
+import ar from "../src/i18n/ar";
+import de from "../src/i18n/de";
+import en from "../src/i18n/en";
+import es from "../src/i18n/es";
+import fr from "../src/i18n/fr";
+import it from "../src/i18n/it";
+import nl from "../src/i18n/nl";
+import pl from "../src/i18n/pl";
+import pt from "../src/i18n/pt";
+import { ru } from "../src/i18n/ru";
+import tr from "../src/i18n/tr";
+import uk from "../src/i18n/uk";
+
+/** what the loading screen says when the game does not come: its title, the advice, the button, by language */
+const LANGS = { ar, de, en, es, fr, it, nl, pl, pt, ru, tr, uk };
+const SAY = Object.fromEntries(Object.entries(LANGS).map(([l, m]) => [l, [m["down.boot"], m["net.check"], m["net.retry"]]]));
 
 // the comments and the indents stay here: the page carries only the code
 const code = (file: string): string => readFileSync(new URL(`../src/boot/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n")
@@ -28,6 +44,7 @@ export function bootPage(): Plugin {
     const data = {
       // what src/main.ts loads before the home: asked at once (loader.js)
       art: "./assets/", ahead: bundleFiles(list, ["core", "wheel", "home"]), pics, soft: quality.low.soft, w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below, focusY: B.focusY,
+      stuckS: B.stuck.afterS, againMs: B.stuck.againMs, tickMs: 1000, say: SAY,
       steps: B.steps, creep: B.creep, dark0: B.dark.from, darkCap: B.dark.atCap, chaseMs: B.chase.ms, cap: B.chase.cap, catchMs: B.chase.catchMs, fast: B.chase.fast, slowRate: B.chase.slow, aheadShare: B.chase.ahead, artWaitMs: B.chase.artWaitMs, bulbMs: B.bulb.everyMs, popMs: B.bulb.popS * 1000, popFrom: B.bulb.popFrom, halo: B.bulb.halo, haloMs: B.bulb.haloS * 1000, holdMs: B.end.holdMs, litMs: B.end.litMs, key: B.keep.key, near: B.keep.near, far: B.keep.far, sheetW: B.sheetW, v: look(), fadeMs: B.end.fadeS * 1000,
     };
     return code("loader.js").replace("__BOOT__", () => JSON.stringify(data));

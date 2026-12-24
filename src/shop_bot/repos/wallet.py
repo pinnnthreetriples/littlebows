@@ -230,65 +230,6 @@ class WalletRepo:
         await self.session.refresh(payout)
         return payout
 
-    async def untold_refunds(self, since: datetime) -> list[int]:
-        """The payouts returned since `since` whose player may not know it yet, oldest first."""
-        stmt = select(Payout.id).where(
-            Payout.status == "rejected", Payout.notified_at.is_(None), Payout.sent_at >= since
-        )
-        return list(await self.session.scalars(stmt.order_by(Payout.id)))
-
-    async def payouts(
-        self, status: str, limit: int, offset: int = 0
-    ) -> list[tuple[Payout, str, str]]:
-        """The payouts in `status`, newest first, with the player's first name and username."""
-        stmt = (
-            select(Payout, User.first_name, func.coalesce(User.username, ""))
-            .join(User, User.id == Payout.user_id)
-            .where(Payout.status == status)
-            .order_by(Payout.id.desc())
-            .offset(offset)
-            .limit(limit)
-        )
-        return [
-            (p, str(name), str(nick)) for p, name, nick in (await self.session.execute(stmt)).all()
-        ]
-
-    async def payouts_count(self, status: str) -> int:
-        stmt = select(func.count()).select_from(Payout).where(Payout.status == status)
-        return int(await self.session.scalar(stmt) or 0)
-
-    async def payouts_waiting(self) -> int:
-        return await self.payouts_count("new")
-
-    async def withdraw_ready(
-        self, started_before: datetime, least: int, limit: int
-    ) -> list[tuple[int, str | None]]:
-        """Players whose window began before `started_before` (so its days are over), who have at
-        least `least` stars to take out and were not told yet: (user id, language), not
-        blocked, not banned."""
-        stmt = (
-            select(User.id, User.lang)
-            .where(
-                User.withdraw_started_at <= started_before,
-                User.game_stars_out >= least,
-                User.withdraw_notified.is_(False),
-                User.blocked.is_(False),
-                User.banned.is_(False),
-            )
-            .order_by(User.id)
-            .limit(limit)
-        )
-        return [(row.id, row.lang) for row in (await self.session.execute(stmt)).all()]
-
-    async def mark_withdraw_notified(self, user_id: int, started_before: datetime) -> None:
-        """The player was told of the window that began before `started_before` (as `withdraw_ready`
-        found it); one that began meanwhile keeps its own message."""
-        await self.session.execute(
-            update(User)
-            .where(User.id == user_id, User.withdraw_started_at <= started_before)
-            .values(withdraw_notified=True)
-        )
-
 
 def iso(moment: datetime) -> str:
     return moment.isoformat() + "Z"  # created_at is stored in UTC without a zone

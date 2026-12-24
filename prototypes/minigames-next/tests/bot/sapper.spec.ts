@@ -120,3 +120,21 @@ for (const wait of [0, 50, 150, 300]) {
     expect(seen.length, `its lines: ${seen.join(" | ")}`).toBeGreaterThan(8);
   });
 }
+
+test("the last 25 stars and the answer lost: the next hat brings the same game with its prize, nothing is sold", async ({ page }) => {
+  const w = await start(page), s = stateBody({ sapper: true, tries: 0, stars: 25, free: false });
+  let away = false;
+  await page.route("**/api/state", (r) => (away ? r.abort("internetdisconnected") : json(r, s)));
+  await page.route("**/api/play", (r) => ((away = true), r.abort("internetdisconnected")));
+  await enter(page);
+  await tap(page, 4);
+  await expect.poll(() => w.count("/api/play"), { timeout: 20_000 }).toBe(3);
+  Object.assign(s, { stars: 0, wallet: { play: 0, out: 0 } });
+  away = false;
+  await page.route("**/api/play", (r) => json(r, mines([1, 0, 1, 1], { videos: 0, won_tries: 2, held: false, cards: [], product_name: "2 попытки", order_id: null, stars_balance: 0 })));
+  await expect.poll(async () => (await state(page))!.busy, { timeout: 20_000 }).toBe(false);
+  await page.waitForTimeout(3000);
+  await open(page, 4);
+  expect(new Set(w.of("/api/play").map((h) => h.body?.request_id)).size, "one game").toBe(1);
+  expect((await texts(page)).some((t) => !t.off && /^НЕ ХВАТАЕТ ЗВЁЗД$/.test(t.text.replace(/\s+/g, " "))), "nothing is sold").toBe(false);
+});

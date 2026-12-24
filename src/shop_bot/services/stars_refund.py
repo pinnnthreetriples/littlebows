@@ -8,10 +8,11 @@ with one conditional UPDATE, exactly once. A refund that comes before its paymen
 row that is "refunded" already, so the payment finds it (stars_paid.save) and credits nothing."""
 
 import logging
+from functools import partial
 
 from aiogram import Bot
 from aiogram.types import RefundedPayment
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import IntegrityError
 
 from shop_bot.config import Settings
 from shop_bot.db.models.admin_alerts import AdminAlert
@@ -21,6 +22,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services import admin_alerts, admins
 from shop_bot.services.notify import who
 from shop_bot.services.purchases import KINDS
+from shop_bot.services.stars_paid import RETRY_DELAYS, retrying
 
 logger = logging.getLogger(__name__)
 ATTEMPTS = 3  # the payment may be settled between our read and our UPDATE: read again
@@ -34,12 +36,15 @@ def _head(refund: RefundedPayment) -> str:
 
 
 async def stars_refunded(uow: Uow, bot: Bot, config: Settings, refund: RefundedPayment) -> None:
-    try:
-        alert = await _apply(uow, config, refund)
-    except SQLAlchemyError:
-        logger.exception("Stars refund %s not applied", refund.telegram_payment_charge_id)
-        await uow.rollback()
-        report = f"⚠️ {_head(refund)}. База не приняла возврат: проверьте заказ вручную."
+    """A refund the database refuses is tried again; one it never takes is applied by the daily
+    check (services/payments_check.py), and the admins are told of it now."""
+    ok, alert = await retrying(uow, partial(_apply, uow, config, refund), RETRY_DELAYS)
+    if not ok:
+        logger.error("Stars refund %s not applied", refund.telegram_payment_charge_id)
+        report = (
+            f"⚠️ {_head(refund)}. База не приняла возврат: бот применит его при утренней сверке, "
+            "а пока проверьте заказ вручную."
+        )
         await admin_alerts.tell(uow, bot, config, report)
         return
     if alert is not None:
@@ -93,6 +98,12 @@ async def _remember(uow: Uow, refund: RefundedPayment) -> AdminAlert | None:
     return alert
 
 
+async def _waiting_payout(uow: Uow, user_id: int) -> str:
+    """A withdrawal of the same player that the owner may be about to pay by hand."""
+    pending = await uow.payout_lists.pending(user_id)
+    return f"\n⛔ У игрока ждёт вывод ⭐ {pending}: не отправляйте." if pending else ""
+
+
 async def _clawback_delivered(
     uow: Uow, config: Settings, refund: RefundedPayment, invoice: Invoice, buyer: str
 ) -> str:
@@ -104,10 +115,11 @@ async def _clawback_delivered(
     else:
         taken, shortfall = await uow.users.clawback_tries(invoice.user_id, invoice.item)
         unit = "попыток"
+    waiting = await _waiting_payout(uow, invoice.user_id)
     if shortfall <= 0:
         return (
             f"↩️ {_head(refund)}. Счёт №{invoice.id} ({invoice.kind}), покупатель {buyer}: "
-            f"списано {taken} {unit}."
+            f"списано {taken} {unit}.{waiting}"
         )
     banned = not await admins.is_admin(uow, config, invoice.user_id)
     if banned:
@@ -115,7 +127,7 @@ async def _clawback_delivered(
     note = "Аккаунт заблокирован." if banned else "Аккаунт админа не заблокирован."
     return (
         f"⚠️ {_head(refund)}. Счёт №{invoice.id} ({invoice.kind}), покупатель {buyer}: "
-        f"списано {taken} {unit}, уже потрачено {shortfall} {unit}. {note}"
+        f"списано {taken} {unit}, уже потрачено {shortfall} {unit}. {note}{waiting}"
     )
 
 

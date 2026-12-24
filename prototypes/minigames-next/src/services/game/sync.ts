@@ -1,5 +1,5 @@
 // When the server is read: at the start, after a failure, while a payment is on its way, back from the background.
-import { ApiError, call, DEMO, dev, type ServerState } from "../api";
+import { ApiError, call, DEMO, dev, isUndecided, type ServerState } from "../api";
 import { setReportsTaken } from "../errors";
 import { setEventsTaken } from "../events";
 import { askLast, checkHeld } from "./deck";
@@ -52,6 +52,26 @@ export async function resync(): Promise<boolean> {
   await refresh().catch(() => undefined);
   return checkHeld();
 }
+
+/** Reads the numbers again as soon as the server answers: now, when the phone is back online, else every few seconds. False when
+ *  `stop` says it is not needed any more. */
+export async function untilBack(stop: () => boolean): Promise<boolean> {
+  while (!stop()) {
+    const went = await refresh().then(() => "ok", (e) => (isUndecided(e) ? "away" : "refused"));
+    if (went !== "away") return went === "ok" && !stop();
+    await new Promise<void>((done) => {
+      const go = (): void => {
+        clearTimeout(timer);
+        removeEventListener("online", go);
+        done();
+      };
+      const timer = setTimeout(go, BACK_MS);
+      addEventListener("online", go);
+    });
+  }
+  return false;
+}
+const BACK_MS = 3000;
 
 /** Re-reads the wallet until `changed` (the server settles a payment late): 8 times over ~15 s (old watchBalance). */
 export function watchWallet(changed: () => boolean): Promise<boolean> {

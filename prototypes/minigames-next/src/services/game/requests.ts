@@ -30,10 +30,12 @@ export async function paid<T>(path: string, fresh: () => Record<string, unknown>
     throw e;
   }
 }
-/** No play waits for its answer any more (deck.ts `checkHeld`). */
-export function forgetPlays(): void {
-  for (const key of pending.keys()) if (key.startsWith("/api/play:")) pending.delete(key);
-}
+/** Its last answer was lost: asked again, it is the same request. */
+export const isLost = (key: string): boolean => pending.has(key);
+/** The server is known to have done it: nothing is left to ask again. */
+export const forget = (key: string): void => void pending.delete(key);
+/** the plays of each game are asked for apart */
+export const playKey = (game: number): string => `/api/play:${game}`;
 /** A paid request or a payment has not seen its end (sync.ts `unsettled`). */
 export const requestsOpen = (): boolean => pending.size > 0 || payments > 0;
 

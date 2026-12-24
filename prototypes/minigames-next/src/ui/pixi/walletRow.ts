@@ -83,6 +83,7 @@ export class TriesChip extends WalletChip {
     this.ticket = ticket;
     this.tkStar.position.set(H.top.tries.tkStar.x, H.top.tries.tkStar.y);
     ticket.addChild(pic("tk_body", T.ticketSize), this.tkStar);
+    this.cross.rotation = Math.PI / 4; // the picture is a cross
     plus.addChild(this.plus, this.cross);
     this.y0 = ticket.y + H.top.tries.ticketDy;
   }
@@ -103,16 +104,41 @@ export class TriesChip extends WalletChip {
 }
 
 /** Chips in a row, `H.walletRow.gap` apart, the row's right end at `S.w` (where the stars chip of its design width would
- *  end): a longer number grows them to the left. */
+ *  end): a longer number grows them to the left, up to the `room` they have there; a longer row is drawn smaller, its right end and
+ *  its middle line in their places. */
 export class ChipRow<A extends WalletChip, B extends WalletChip> extends Container {
+  private free = Infinity;
   constructor(readonly first: A, readonly second: B) {
     super({ label: "walletRow" });
-    const row = () => rowRight([first, second], H.walletRow.gap, S.w);
+    const row = () => {
+      rowRight([first, second], H.walletRow.gap, S.w);
+      this.squeeze();
+    };
     first.onResize = second.onResize = row;
     row();
     // the light passes from the one to the other
     [first.sheen.delay, second.sheen.delay] = sheenLook.row;
     this.addChild(first, second);
+  }
+  /** the row's left end, in its own units (the number's length moves it) */
+  get start(): number {
+    return Math.min(this.first.x, this.second.x);
+  }
+  /** Arabic: the row stands at the window's left end, which it keeps when drawn smaller */
+  set fromStart(on: boolean) {
+    this.atStart = on;
+    this.squeeze();
+  }
+  private atStart = false;
+  /** how wide the row may be (from its right end to the arrow or the avatar on the left) */
+  set room(w: number) {
+    this.free = w;
+    this.squeeze();
+  }
+  private squeeze(): void {
+    const k = Math.min(1, this.free / (S.w - this.start));
+    this.scale.set(k);
+    this.pivot.set((this.atStart ? this.start : S.w) * (1 - 1 / k), (S.h / 2) * (1 - 1 / k));
   }
   /** the icons' life and the sheens (`t`: seconds) */
   live(t: number): void {

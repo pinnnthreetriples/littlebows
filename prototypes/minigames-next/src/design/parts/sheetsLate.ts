@@ -71,7 +71,7 @@ export const sheetsLateLook = {
     },
     /** the old sheet's own demo prices of one try and the pack of five (funnel/sheets.js DEMO; signed in, both are the
      *  server's: the try price and the 5-pack, as in old) */
-    demoTry1: 20, demoTry5: 90,
+    demoTry1: 25, demoTry5: 100,
   },
 
   // ---- the secret room, for one with no key yet (owner 2026-12-14: lure them in, not just «need a key») ----

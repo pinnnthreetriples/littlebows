@@ -68,8 +68,8 @@ export const uiLook = {
     minHot: 0.01,
   },
   /** words with the drawn star among them, and a price (ui/pixi/starLine.ts): the star as a share of the letters' size, the gap
-   *  beside it as a share of the star (`numGap`: after a gold number, whose outline takes some of it), its drop among words */
-  starLine: { star: 1.08, gap: 0.16, numGap: 0.24, dy: 0.5 },
+   *  beside it as a share of the star (`dot`: before a full stop; `numGap`: after a gold number, whose outline takes some of it), its drop among words */
+  starLine: { star: 1.08, gap: 0.16, dot: 0.04, numGap: 0.24, dy: 0.5 },
   /** a small plate around a word or a price («СКОРО», «ВЫГОДНО», «2 ПОПЫТКИ», a pack's price): its height and the room from its
    *  end to the first letter, the same on every one of them */
   tag: { h: 26, pad: 11 },
@@ -90,6 +90,8 @@ export const uiLook = {
      *  on every button (no screen gives its word another room);
      *  `star`: the middle of an end's star, from the end and from the middle line (shares of the frame's height) */
     frame: { h: 0.74, glassX: 0.29, glassH: 0.83, word: 0.84, star: { x: 0.226, y: 0 } },
+    /** words that end with a price: its star after them (size, the gap before it) */
+    price: { star: 24, gap: 5 },
     /** the soft shadow under a button's gold frame, and the room it needs around (the small rim has its own in the art) */
     shadow: { color: "ink6", alpha: 0.5, blur: 5, dy: 3, pad: 10 },
     /** the coloured light under the button: its size (shares of the width and of the frame's height), how far below the

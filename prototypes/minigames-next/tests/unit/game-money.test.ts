@@ -115,22 +115,22 @@ describe("the gift of days in a row", () => {
 });
 
 describe("a payment", () => {
-  it.each([["topup", "/api/wallet/topup", { stars: 100, method: "stars" }], ["buyTries", "/api/tries/buy", { count: 100, method: "stars" }]] as const)(
+  it.each([["topup", "/api/wallet/topup", { stars: 100, method: "stars" }], ["buyTries", "/api/tries/buy", { count: 100, method: "stars", price: 2500 }]] as const)(
     "%s refused says the server's words, changes no number and is not sent again", async (name, path, body) => {
       server.answers[path] = [{ status: 400, body: { error: "too_many", message: "Не сейчас" } }];
-      await expect(game[name](100, "stars")).rejects.toMatchObject({ message: "Не сейчас", code: "too_many", said: true });
+      await expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ message: "Не сейчас", code: "too_many", said: true });
       expect(bodies(path)).toEqual([body]);
       expect([...accounts(), game.getWallet().tries]).toEqual([30, 70, 100, 0]);
       expect(game.unsettled()).toBe(false);
       server.answers[path] = [{ body: { url: "https://pay.example/1" } }];
-      expect(await game[name](100, "stars")).toEqual({ url: "https://pay.example/1" });
+      expect(await game[name](100, "stars", 2500)).toEqual({ url: "https://pay.example/1" });
       expect(accounts(), "the stars come with the payment, not with its link").toEqual([30, 70, 100]);
     });
 
   it.each([["topup", "/api/wallet/topup"], ["buyTries", "/api/tries/buy"]] as const)("%s without an answer is not sent again by itself: that would be a second invoice", async (name, path) => {
     vi.useFakeTimers();
     server.answers[path] = [{ status: 503 }];
-    const lost = expect(game[name](100, "stars")).rejects.toMatchObject({ status: 503 });
+    const lost = expect(game[name](100, "stars", 2500)).rejects.toMatchObject({ status: 503 });
     await vi.advanceTimersByTimeAsync(9000);
     await lost;
     expect(bodies(path)).toHaveLength(1);
@@ -387,6 +387,15 @@ describe("a win", () => {
     game.applyWin(spun);
     expect([game.getWallet().tries, game.getOffer()?.pct]).toEqual([2, 20]);
     expect(bodies("/api/play/shown")).toEqual([{ order_id: 4, play_id: 7 }]);
+  });
+
+  it("leaves the tries of a state read since the play: those bought meanwhile are in it", async () => {
+    server.answers["/api/play"] = [{ body: playBody({ won_tries: 2, tries: 2, order_id: 4 }) }];
+    const spun = await game.spin();
+    server.state.tries = { balance: 7, price_stars: 25, packs: [], methods: ["stars"] };
+    await game.refresh();
+    game.applyWin(spun);
+    expect(game.getWallet().tries).toBe(7);
   });
 
   it("a held deck is not told as shown", async () => {
