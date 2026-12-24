@@ -3,7 +3,7 @@
 // "setHeaderColor on a client < 6.9").
 import { test, expect, type Page } from "@playwright/test";
 import { bootLook } from "../../src/design/parts/boot";
-import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
+import { HASH, QUERY, UNAUTHORIZED, downShown, errors, home, homeAtRest, installTelegram, isReady, json, mockServer, openGame, stateBody, texts, tgCalls, watch } from "./tg";
 
 const NET_CHECK = /Проверь интернет/;
 // the screens' texts (the contract's "Deviations", item 2)
@@ -20,7 +20,8 @@ test("normal start: Telegram's loader gives way to the loading screen, only our 
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  await home(page);
+  // the pieces the home asks for once it rests too: one that is lost, refused or broken is an error of the start
+  await homeAtRest(page);
   // soft: every broken promise of the start is reported, not only the first
   const calls = await tgCalls(page);
   expect.soft(calls.map((c) => c[0])).toContain("ready");

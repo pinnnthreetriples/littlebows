@@ -2,7 +2,7 @@
 // back, and a spin with its win window, every tween left running moves something still on the stage. A leftover runs on
 // every frame against a destroyed object, and a scene's leftovers pile up with each visit.
 import { test, expect, type Page } from "@playwright/test";
-import { go, home, installTelegram, mockServer, openGame, spinOnce, watch } from "./tg";
+import { go, home, homeAtRest, installTelegram, mockServer, openGame, spinOnce, watch } from "./tg";
 
 const dead = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { deadTweens(): string[] } }).__probe.deadTweens());
 
@@ -12,7 +12,8 @@ test("scene changes and a spin leave no tween on a destroyed object", async ({ p
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  await home(page);
+  // with everything the home makes by itself: its tweens are looked at too
+  await homeAtRest(page);
   for (const id of ["profile", "home", "room", "home", "profile", "home"]) {
     await go(page, id);
     // a scene just left may still be finishing its exit: what counts is that nothing stays
