@@ -107,8 +107,8 @@ export class Stage {
   private dusk = 0xffffff; // not-look: no tint
   /** how the theatre lives while nobody spins */
   readonly life: Life;
-  readonly sparks = new Emitter(true);
-  readonly coins = new Emitter();
+  readonly sparks = new Emitter(true, true);
+  readonly coins = new Emitter(false, true);
   /** the arch's eight lamps, then the console's sixteen; what they play at rest */
   readonly bulbs: Sprite[];
   readonly marquee: Marquee;

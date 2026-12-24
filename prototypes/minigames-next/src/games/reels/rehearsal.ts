@@ -28,8 +28,8 @@ const P = { dt: [0.05, 0.1], cell: 150, press: { k: 0.8, s: 0.1 }, spin: { v: 24
 const nothing = (): void => undefined;
 
 class Hall {
-  private readonly sparks = new Emitter(true);
-  private readonly coins = new Emitter();
+  private readonly sparks = new Emitter(true, true);
+  private readonly coins = new Emitter(false, true);
   private readonly cells = new Container();
   private readonly ground = new Container();
   private readonly field: Field;
@@ -79,7 +79,7 @@ class Hall {
   /** what a press starts: the ruby is squeezed and bursts, its magic flies, the lamps chase, the eye comes nearer */
   private press(): void {
     const { scale } = this.gem, S = P.press;
-    this.acts.line({ overwrite: true }).to(scale, { x: S.k, y: S.k, duration: S.s, ease: ease.out, overwrite: true }).to(scale, { x: 1, y: 1, duration: S.s, ease: ease.popStrong }).to(scale, { x: 1, y: 1, duration: S.s, ease: ease.pop });
+    this.acts.line({ overwrite: true }).to(scale, { x: S.k, y: S.k, duration: S.s, ease: ease.out, overwrite: true }).to(scale, { x: 1, y: 1, duration: S.s, ease: ease.popStrong }).to(scale, { x: 1, y: 1, duration: S.s, ease: ease.pop }); // not-look: back to the full size
     this.acts.fromTo(this.gem, { alpha: 1 }, { alpha: 0, duration: S.s, overwrite: true });
     this.acts.fromTo(this.gem, { rotation: 1 }, { rotation: 0, duration: S.s, ease: ease.inOut, overwrite: "auto" });
     this.spin.launch(false, 0);

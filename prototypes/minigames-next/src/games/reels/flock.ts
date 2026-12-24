@@ -1,13 +1,13 @@
 // What was won in flight: stars and coins that pour out of the winning symbols into the arch's counter while it counts, then the stars from
 // the counter to the wallet, volley after volley down the gap between the first two reels, each a blow on the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
-import { Container, type Sprite, Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import { tex } from "../../core/assets";
 import { reelsLook } from "../../design/parts/reels";
 import { winLook } from "../../design/parts/reelsWin";
 import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import type { Emitter } from "../../fx/particles";
 import { smooth as small } from "../../ui/pixi/smooth";
-import { burst, middle, spr } from "./parts";
+import { blink, burst, middle } from "./parts";
 import { light } from "./win/lights";
 
 const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter, D = reelsLook.console;
@@ -42,8 +42,9 @@ export class Flock extends Container {
   constructor(private readonly sparks: Emitter) {
     super({ label: "flock" });
     this.eventMode = this.tails.eventMode = "none";
+    this.visible = this.tails.visible = false;
     for (let i = 0; i < winLook.flock.pool; i++) {
-      const s = middle(Texture.EMPTY), tail = spr("rl_fm_streak");
+      const s = blink(this.star), tail = blink("rl_fm_streak");
       tail.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
       tail.blendMode = "add";
       s.visible = tail.visible = false;

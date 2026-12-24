@@ -11,8 +11,8 @@ import { approach, bell, clamp01, lerp, mod, outCubic, outQuad, smooth, TAU } fr
 import { Emitter, fly, scaled } from "../../fx/particles";
 import { blit } from "../../ui/pixi/painter";
 import { ember } from "./ember";
-import { light } from "./lights";
-import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
+import { light, lightTex } from "./lights";
+import { bake, blink, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
 import { type Cell, LID, type Reel } from "./reel";
 
 const L = spinLook, N = L.colors, G = reelsLook.console, B = L.blow, H = L.hope, P = L.press, U = L.rush, C = L.climb, REELS = reelsLook.cols.length, ARCHED = reelsLook.arch.bulbs.length;
@@ -114,7 +114,7 @@ export class SpinFx {
   readonly over = new Container({ label: "spinOver" });
   readonly glare = new Container({ label: "spinGlare" });
   readonly air = new Container({ label: "spinAir" });
-  readonly dust = new Emitter();
+  readonly dust = new Emitter(false, true);
   private readonly washes: Light[];
   private readonly feet: Light[];
   private readonly rails: Light[];
@@ -196,7 +196,7 @@ export class SpinFx {
       return { s, y: 0, v: 1, far: i % 2 ? U.a : U.gold };
     }));
     this.climbers = EDGES.map((x, i) => {
-      const s = gold(light("comet", x), C.tints[i]);
+      const s = gold(blink(lightTex("comet"), x), C.tints[i]);
       s.setSize(C.w, C.h);
       s.scale.y *= -1;
       this.over.addChild(s);

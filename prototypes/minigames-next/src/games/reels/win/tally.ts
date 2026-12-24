@@ -11,7 +11,7 @@ import { bell, clamp01, inCubic, inQuad, lerp, mixTint, outBack, outCubic, outQu
 import { Roll } from "../digits";
 import { Numerals } from "../numerals";
 import { triesForm } from "../../../i18n/reels/ru";
-import { middle, part, spr } from "../parts";
+import { blink, middle, part, spr } from "../parts";
 import { light } from "./lights";
 import { deep } from "./room";
 
@@ -37,7 +37,7 @@ export class Tally {
   private readonly plus = spr("rl_ct_plus", 0, 0, M.plusK);
   /** the word of a good win, over the sum; the white of its blow; s since it fell */
   private readonly word = spr("rl_w_cool");
-  private readonly hotWord = spr("rl_w_cool");
+  private readonly hotWord = blink("rl_w_cool");
   private crowned: number = NEVER;
   private wordY = 0;
   /** how high a place on the reels is; the sum is so much smaller where that is low; the height it was given */
@@ -369,8 +369,8 @@ export class Tally {
   /** the word falls, gives under its own blow, breathes, and falls into the sum as that crouches to go */
   private sign(): void {
     const { word, hotWord, crowned: t } = this, L = X.fall, gone = this.flight < NEVER ? clamp01(this.flight / X.out) : 0, into = inCubic(gone), on = t >= 0 && t < NEVER && gone < 1;
-    word.visible = hotWord.visible = on;
-    if (!on) return;
+    word.visible = on;
+    if (!on) return void (hotWord.visible = false);
     const u = clamp01(t / L.s), r = t - L.s, high = 1 - u ** L.pow, ring = u < 1 ? 0 : X.ring.k * Math.exp(-r * X.ring.damp) * Math.cos(r * X.ring.w), k = this.snug * this.wordK * (u < 1 ? lerp(1, Math.min(L.from, D.inner / (word.texture.orig.width * this.snug * this.wordK)), high) : 1 + X.breath * Math.sin(r * X.hz)) * lerp(1, X.end, into);
     word.position.set(MID, lerp(this.wordY - L.up * high, this.y, into));
     word.scale.set(k * (1 + ring * 0.6), k * (1 - ring)); // not-look: it widens less than it flattens
