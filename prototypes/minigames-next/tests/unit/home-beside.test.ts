@@ -12,6 +12,7 @@ import { RO } from "../../src/games/wheel/geometry";
 import { HOME_K, homeFit, tagK, ticketReach, type HomeFit } from "../../src/scenes/homeFit";
 import { SIDE, WIDE } from "../windows";
 
+const E = 0.01;
 const WORDS = { word: 20, tagWord: 14, tagW: 138 }, GIFTS = 2, CROWN = H.comp.pointerUp / HOME_K;
 const none: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const NOTCHES: [string, Insets][] = [["", none], [" notch left", { ...none, left: 47, bottom: 21 }], [" notch right", { ...none, right: 47, bottom: 21 }], [" top bar", { ...none, top: 32 }]];
@@ -23,14 +24,20 @@ const CASES: Case[] = [...SIDE, ...WIDE].flatMap(([width, height]) => NOTCHES.fl
   return { name: `${width}x${height}${at}${rtl ? " rtl" : ""}${plate ? " discount" : ""}`, l, f, plate, panel: a.actions, game: a.game };
 })))).filter((c) => c.l.arrange === "split");
 
+/** where the window ends for what stands in the panel: what does not fit starts there */
+const foldOf = (l: Layout): number => l.height - Math.max(l.safe.bottom, H.panel.peek);
+/** the panel had no room for the cards: they wait under the fold with the gifts */
+const cardsFold = ({ l, f }: Case): boolean => f.cards.y >= foldOf(l) - E;
+
 /** the panel's parts from the wallet down, as they are seen */
-function parts({ l, f, plate }: Case): Record<string, Rect> {
+function parts(c: Case): Record<string, Rect> {
+  const { l, f, plate } = c;
   const G = H.more.layout, t = ticketReach(tagK(f.ticket.s, WORDS), WORDS.tagW), k = f.ticket.s, a = areas(l, { head: H.starsChip.h });
   const rows = GIFTS / f.gifts.cols;
   return {
     wallet: a.head,
     ...(plate ? { plate: { ...f.plate, h: H.offerBar.h } } : {}),
-    cards: { ...f.cards, w: f.cards.w * 2 + H.comp.cardGap },
+    ...(cardsFold(c) ? {} : { cards: { ...f.cards, w: f.cards.w * 2 + H.comp.cardGap } }),
     ...(f.gifts.fold ? {} : { gifts: { x: f.gifts.x, y: f.gifts.y + G.top, w: f.gifts.w, h: rows * G.cardH + (rows - 1) * G.gap } }),
     ticket: { x: f.ticket.x + t.l * k, y: f.ticket.y + t.t * k, w: (t.r - t.l) * k, h: (t.b - t.t) * k },
   };
@@ -39,7 +46,6 @@ const tab = ({ l, f }: Case): Rect => {
   const v = slideLook.tab.visible, zone = Math.max(touch.min, slideLook.tab.zone);
   return { x: l.rtl ? f.night.tab.x : f.night.tab.x - v, y: f.night.tab.y - zone / 2, w: v, h: zone };
 };
-const E = 0.01;
 const inside = (r: Rect, z: Rect, name: string) => {
   expect(r.x, `${name}: left`).toBeGreaterThanOrEqual(z.x - E);
   expect(r.y, `${name}: top`).toBeGreaterThanOrEqual(z.y - E);
@@ -61,21 +67,38 @@ describe("the home beside its panel", () => {
       inside(w, { ...game, y: l.zone.y, h: l.zone.h }, `${name} in the game's part`);
       // at least this much of the height, unless the width is what holds it
       if (w.w < game.w - 1) expect((2 * RO * f.hero.wheel.k) / l.zone.h, name).toBeGreaterThan(0.73);
-      expect(f.wheel.idle, name).toEqual(f.hero.wheel);
+      expect(f.hero.wheel, name).toMatchObject({ x: f.wheel.idle.x, k: f.wheel.idle.k });
       expect(f.hero.wheel.x, name).toBeCloseTo(game.x + game.w / 2, 5);
-      // the stand: whole, but for a low window, where its foot is under the edge
-      const foot = f.hero.wheel.y + (RO + pedestalLook.layout.footBelowRim) * f.hero.wheel.k;
+      // the game's: under the top line, its stand whole, but for a low window, where the foot is under the edge
+      expect(wheel(f.wheel.idle).y, name).toBeCloseTo(game.y, 5);
+      const foot = f.wheel.idle.y + (RO + pedestalLook.layout.footBelowRim) * f.wheel.idle.k;
       if (l.heightClass === "regular") expect(foot, name).toBeLessThanOrEqual(l.zone.y + l.zone.h + E);
     }
   });
 
-  it("the camera comes nearer under the same top line and never over the panel", () => {
+  it("the home's wheel, which has no stand, hangs with its crown in the middle of its height", () => {
+    for (const { name, f } of CASES) {
+      const w = wheel(f.hero.wheel), over = w.y - f.hero.y, under = f.hero.y + f.hero.h - w.y - w.h;
+      expect(over, name).toBeCloseTo(under, 5);
+      expect(over, name).toBeGreaterThanOrEqual(0);
+      // (the door fills the height as the wheel's game does)
+      expect(f.night.wy, name).toBe(f.wheel.idle.y);
+    }
+  });
+
+  it("the camera comes nearer on the same axis, under the same top line, and the whole rim stays between the safe side and the panel", () => {
     for (const { name, l, f, panel } of CASES) {
       const { idle, near } = f.wheel, w = wheel(near);
-      expect(near.k, name).toBeGreaterThan(idle.k * 1.2);
+      expect(near.x, name).toBe(idle.x);
       expect(w.y, name).toBeCloseTo(wheel(idle).y, 5);
-      if (l.rtl) expect(w.x, name).toBeGreaterThanOrEqual(panel.x + panel.w);
-      else expect(w.x + w.w, name).toBeLessThanOrEqual(panel.x);
+      // even as large as it grows just before it stops
+      const r = RO * near.k * (1 + H.camera.tense), [from, to] = l.rtl ? [panel.x + panel.w, l.zone.x + l.zone.w] : [l.zone.x, panel.x];
+      expect(near.x - r, `${name}: the rim's left side`).toBeGreaterThanOrEqual(from - E);
+      expect(near.x + r, `${name}: the rim's right side`).toBeLessThanOrEqual(to + E);
+      // clearly nearer, or as near as the sides let it (1.1 times on a small phone on its side, less with a notch)
+      const free = Math.min(near.x - r - from, to - near.x - r);
+      if (free > E) expect(near.k / idle.k, name).toBeGreaterThan(1.4);
+      else expect(near.k, name).toBeGreaterThan(idle.k);
       // the salute has the window but for the panel, its plaque hangs over the wheel
       expect(f.show.mid, name).toBe(near.x);
       apart({ x: f.show.x, y: 0, w: f.show.w, h: f.show.h }, panel, `${name}: the show and the panel`);
@@ -92,12 +115,32 @@ describe("the home beside its panel", () => {
     }
   });
 
-  it("the ticket is no smaller than on an upright phone, and legible with a discount in the lowest window", () => {
+  it("the ticket is no smaller than on an upright phone, the same with a discount and without one, whatever it says", () => {
     const up = homeFit(computeLayout({ width: 390, height: 844, safe: none }), { ticker: true, plate: false, gifts: GIFTS }, WORDS).ticket.s;
     for (const { name, l, f, plate } of CASES) {
-      if (!plate && l.zone.h >= 330) expect(f.ticket.s, name).toBeGreaterThanOrEqual(up);
+      if (l.zone.h >= 330) expect(f.ticket.s, name).toBeGreaterThanOrEqual(up);
       expect(f.ticket.s * WORDS.word * H.hop.stX, name).toBeGreaterThanOrEqual(legible.px - E);
       expect(f.ticket.stays, name).toBe(true);
+      const has = { ticker: true, gifts: GIFTS };
+      expect(homeFit(l, { ...has, plate: !plate }, WORDS).ticket, `${name}: with the discount and without it`).toEqual(f.ticket);
+      // («25 ★» after «БЕСПЛАТНО»: a narrower tag, the word «КУПИТЬ»)
+      expect(homeFit(l, { ...has, plate }, { ...WORDS, tagW: 60 }, WORDS).ticket, `${name}: other words`).toEqual(f.ticket);
+    }
+  });
+
+  it("cards the plate leaves no room for wait under the fold over the gifts, of their usual height", () => {
+    const folded = CASES.filter(cardsFold);
+    expect(folded.length, "there are such windows").toBeGreaterThan(0);
+    for (const c of CASES) {
+      const { f, l, name, plate } = c;
+      if (!cardsFold(c)) {
+        expect(f.cards.h, name).toBeGreaterThanOrEqual((l.height < H.comp.shortH ? H.comp.cardMinShort : H.comp.cardMin) - E);
+        continue;
+      }
+      expect(plate, `${name}: only a discount takes their place`).toBe(true);
+      expect(f.cards, name).toMatchObject({ x: l.zone.x + l.margin, y: foldOf(l), h: H.comp.cardMax });
+      expect(f.cards.w * 2 + H.comp.cardGap, name).toBeCloseTo(l.zone.w - 2 * l.margin, 5);
+      expect(f.gifts.y + H.more.layout.top, name).toBeCloseTo(f.cards.y + f.cards.h + H.comp.cardGap, 5);
     }
   });
 
@@ -106,17 +149,17 @@ describe("the home beside its panel", () => {
       const t = tab(c);
       inside(t, c.l.zone, `${c.name}: the tab`);
       for (const [id, r] of Object.entries(parts(c))) apart(t, r, `${c.name}: the tab and ${id}`);
-      if (c.f.gifts.fold) expect(t.y + t.h, c.name).toBeLessThanOrEqual(c.f.gifts.y + H.more.layout.top + H.panel.over + E);
+      if (c.f.gifts.fold) expect(t.y + t.h, c.name).toBeLessThanOrEqual(foldOf(c.l) + H.panel.over + E);
     }
   });
 
   it("the gifts stand in the panel of a tall window; under the fold their edge peeks out, clear of the ticket and the wheel", () => {
     for (const c of CASES) {
-      const { f, l, name } = c, top = f.gifts.y + H.more.layout.top;
+      const { f, l, name } = c, top = foldOf(l);
       if (l.heightClass === "regular") expect(f.gifts.fold, name).toBe(false);
       if (!f.gifts.fold) continue;
       expect(f.gifts, name).toMatchObject({ cols: 2, x: l.zone.x + l.margin, w: l.zone.w - 2 * l.margin });
-      expect(l.height - Math.max(l.safe.bottom, H.panel.peek), name).toBeCloseTo(top, 5);
+      if (!cardsFold(c)) expect(f.gifts.y + H.more.layout.top, name).toBeCloseTo(top, 5);
       const { ticket } = parts(c), rim = wheel(f.hero.wheel);
       expect(ticket.y + ticket.h, name).toBeLessThanOrEqual(top);
       expect(rim.y + rim.h, name).toBeLessThanOrEqual(top);

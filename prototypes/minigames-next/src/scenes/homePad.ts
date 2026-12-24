@@ -15,18 +15,18 @@ import type { HomeNow } from "./homeNow";
 import type { HomePlay } from "./homePlay";
 
 export class HomePad {
-  /** a press on the ruby in the hub (it is the spin button, owner 2026-12-16: no «КРУТИТЬ» over it), and a tap that came while
-   *  the camera was still coming in: it spins once the wheel can */
+  /** a press on the ruby in the hub (it is the spin button, owner 2026-12-16: no «КРУТИТЬ» over it) */
   private hubDown: { x: number; y: number } | null = null;
   /** where a finger came down on the glass: in practice a tap there picks the sector (services/game.ts) */
   private glassDown: { x: number; y: number } | null = null;
+  /** a tap on the ruby or on the panel's ticket that came while the camera was still coming in: the wheel spins once it can */
   spinQueued = false;
   /** the finger on the wheel (old input.js / hints.js): throw to spin, the swipe hint, the tap hint, the back arrow */
   grab: Grab;
   grabPad = new Container({ label: "grabPad" });
 
-  /** `size`: the size of what goes with the wheel in the window now (games/wheel/fit.ts `u`) */
-  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private size: () => number) {
+  /** `size`: the size of what goes with the wheel in the window now (games/wheel/fit.ts `u`); `coming`: the camera is on its way in */
+  constructor(private now: HomeNow, private wheel: WheelView, private page: Container, private play: HomePlay, private swipeHint: SwipeHint, private camera: { size(): number; coming(): boolean }) {
     this.wheel.root.addChild(this.swipeHint);
     // the pad under the game UI takes a finger on the wheel (the wallet sits above it; the ruby in the hub is taken here too)
     this.grabPad.eventMode = "static";
@@ -34,7 +34,7 @@ export class HomePad {
     inertWhen(this.grabPad, (x, y) => !this.onHub(x, y) && !this.grab.over(x, y));
     this.grab = new Grab(this.wheel.S, () => this.wheel.g.step, {
       can: () => this.now.mode === "game" && !this.now.busy && !this.now.resuming && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax,
-      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.size() }),
+      at: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.page.y, r: RO * this.wheel.root.scale.x, s: this.camera.size() }),
       onThrow: (v) => void this.play.spin(v),
       onTouch: () => {
         this.swipeHint.seen(performance.now() / 1000);
@@ -56,7 +56,7 @@ export class HomePad {
     this.grabPad.on("pointerup", (e) => {
       const d = this.hubDown, g = this.glassDown;
       this.hubDown = this.glassDown = null;
-      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.hubTap();
+      if (d && Math.hypot(e.global.x - d.x, e.global.y - d.y) <= H.hub.slop && this.onHub(e.global.x, e.global.y)) this.press();
       else if (g && inPractice() && Math.hypot(e.global.x - g.x, e.global.y - g.y) <= wheelLook.view.pick.slop) this.pickAt(e.global);
       this.grab.up();
     });
@@ -68,7 +68,7 @@ export class HomePad {
 
   /** (x, y) of the screen is on the ruby in the hub of the game's wheel (at least a `hub.tapMin` px target) */
   private onHub(x: number, y: number): boolean {
-    const r = Math.max(H.hub.tapMin, H.hub.tap * this.size());
+    const r = Math.max(H.hub.tapMin, H.hub.tap * this.camera.size());
     return this.now.mode === "game" && !this.wheel.S.spinning && !this.now.win && !this.now.chestOpen && this.wheel.S.z < playLook.swipe.zMax
       && Math.hypot(x - this.wheel.root.x, y - this.wheel.root.y - this.page.y) <= r;
   }
@@ -82,9 +82,9 @@ export class HomePad {
     haptic("tick");
   }
 
-  /** a tap on the ruby spins; while the camera is still coming in it waits for it */
-  private hubTap(): void {
-    if (this.now.busy && !this.wheel.S.spinning && !this.now.win && this.now.mode === "game" && !this.play.spinCtl) this.spinQueued = true;
+  /** a tap on the ruby, or on the ticket in the panel, spins; while the camera is still coming in it waits for it */
+  press(): void {
+    if (this.camera.coming()) this.spinQueued = true;
     else void this.play.spin();
   }
 }

@@ -5,13 +5,17 @@ import { homeLook as H } from "../design/parts/home";
 import { sheenLook } from "../design/parts/sheen";
 import { uiLook } from "../design/parts/ui";
 import { D2R, lerp } from "../fx/curves";
+import type { Wallet } from "../services/game";
 import { t as tr } from "../services/i18n";
 import type { jelly } from "../ui/pixi/frames";
 import { pic, pressable } from "../ui/pixi/kit";
 import { Sheen } from "../ui/pixi/sheen";
-import { Sticker } from "../ui/pixi/sticker";
+import { measure, sizeIn, Sticker } from "../ui/pixi/sticker";
 import type { TicketWords } from "./homeFit";
 import { hopAt } from "./homeHop";
+
+/** the tag's capsule round words `text` px wide */
+const tagWidth = (text: number): number => Math.max(H.badge.tag.minW, Math.ceil(text) + uiLook.tag.pad * 2);
 
 export class Ticket extends Container {
   badgeText!: Sticker;
@@ -80,8 +84,7 @@ export class Ticket extends Container {
 
   /** the tag is as wide as its words; true when that changed its width */
   layoutTag(): boolean {
-    const TG = H.badge.tag;
-    const w = Math.max(TG.minW, Math.ceil(this.badgeTagText.textWidth) + uiLook.tag.pad * 2);
+    const w = tagWidth(this.badgeTagText.textWidth);
     const grew = w !== this.tagW;
     this.tagW = w;
     this.badgeTagBg.resize(w, uiLook.tag.h);
@@ -100,6 +103,16 @@ export class Ticket extends Container {
   }
   ticketWords(): TicketWords {
     return { word: this.badgeText.style.size, tagWord: this.badgeTagText.style.size, tagW: this.tagW };
+  }
+  /** the smallest letters and the widest tag of all the words the ticket may ever say (scenes/home.ts `syncNumbers`): counted by them it
+   *  keeps its size and its place when the free spin is gone or the tries run out */
+  everWords({ price, tries }: Pick<Wallet, "price" | "tries">): TicketWords {
+    const words = ["wheel.spin", "win.buy", "win.open.short"] as const, B = H.badge;
+    const tags = [tr("home.free"), tr("home.noTries"), tr("home.prizeWaits"), tr("home.forPrice", { price }), tr("home.triesTag", { n: Math.max(B.tag.tries, tries) })];
+    return {
+      word: Math.min(...words.map((k) => sizeIn(tr(k), "btn", B.textFit))), tagWord: this.badgeTagText.style.size,
+      tagW: Math.max(this.tagW, ...tags.map((t) => tagWidth(measure(t, "btnS")))),
+    };
   }
   /** the light's shape: the ticket with its tag as it stands now */
   shapeTicket(): void {

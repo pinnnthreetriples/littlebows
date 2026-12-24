@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { homeLook } from "../../src/design/parts/home";
 
 /** The window sizes every look check runs on (matrix, discount): phones from the smallest to the tallest, a tablet, a
  * phone turned on its side. */
@@ -60,6 +61,60 @@ export async function rested(page: Page): Promise<void> {
 export const texts = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { texts(): TextReport[] } }).__probe.texts());
 export const probe = <T>(page: Page, fn: string, ...args: unknown[]) =>
   page.evaluate(([f, a]) => (window as unknown as { __probe: Record<string, (...x: unknown[]) => unknown> }).__probe[f as string](...(a as unknown[])), [fn, args] as const) as Promise<T>;
+
+/** a part's place on the screen and its scale there */
+export interface Mark { x: number; y: number; k: number }
+/** where the parts with these labels stand (the first one of each that shows) */
+export const marks = (page: Page, labels: string[]) => page.evaluate((labels) => {
+  interface Node { label?: string; visible: boolean; alpha: number; children: Node[]; toGlobal(p: { x: number; y: number }): { x: number; y: number } }
+  const find = (n: Node, label: string): Node | null => {
+    if (!n.visible) return null;
+    if (n.label === label) return n;
+    for (const c of n.children) { const r = find(c, label); if (r) return r; }
+    return null;
+  };
+  const stage = (window as unknown as { __probe: { stage(): Node } }).__probe.stage();
+  return Object.fromEntries(labels.map((l) => {
+    const n = find(stage, l);
+    if (!n) return [l, null];
+    const o = n.toGlobal({ x: 0, y: 0 }), e = n.toGlobal({ x: 100, y: 0 });
+    return [l, { x: o.x, y: o.y, k: Math.hypot(e.x - o.x, e.y - o.y) / 100 }];
+  }));
+}, labels) as Promise<Record<string, Mark | null>>;
+/** the parts bob, the wheel breathes with its spin: so many px and so much of the size */
+const PX = 2 * homeLook.games.bob + 2, K = 0.02;
+/** what stands otherwise than on another page (one opened in the window as it is now) */
+export function moved(now: Record<string, Mark | null>, fresh: Record<string, Mark | null>): string[] {
+  return Object.keys(fresh).filter((l) => {
+    const a = now[l], b = fresh[l];
+    return !a || !b ? a !== b : Math.abs(a.x - b.x) > PX || Math.abs(a.y - b.y) > PX || Math.abs(a.k - b.k) > b.k * K;
+  }).map((l) => `${l}: ${JSON.stringify(now[l])}, on a page opened so ${JSON.stringify(fresh[l])}`);
+}
+
+/** The game's own clock for a page that is not open yet: software drawing is slower than GSAP allows for a frame, and its clock would fall
+ *  behind the page's. `slow` can then stretch every animation of it, so that a check comes in the middle of a short one. */
+export const gsapClock = (context: BrowserContext) => context.addInitScript(() => {
+  interface G { ticker: { lagSmoothing(ms: number): void }; globalTimeline: { timeScale(k: number): void } }
+  (window as unknown as { __gsapHook: unknown }).__gsapHook = (g: G) => {
+    g.ticker.lagSmoothing(0);
+    g.ticker.lagSmoothing = () => {};
+    (window as unknown as { __slow: unknown }).__slow = (k: number) => void g.globalTimeline.timeScale(k);
+  };
+});
+/** the animations run at `k` of their speed from now on (1: as always) */
+export const slow = (page: Page, k: number) => page.evaluate((k) => (window as unknown as { __slow(k: number): void }).__slow(k), k);
+
+/** what the wheel's scene tells of itself: the spin's camera, the game's (`q`: 0 home … 1 game), the angle past a sector's middle */
+export interface Show { camSettled: boolean; z: number; q: number; askew: number; meterVisible: boolean; asked: number; under: number }
+export const show = (page: Page) => probe<Show>(page, "hook", "spinShow");
+/** the game's camera is on its way: neither at the home nor in the game */
+export const onTheWay = async (page: Page, message: string): Promise<void> =>
+  void (await expect.poll(async () => ((q) => q > 0.05 && q < 0.95)((await show(page)).q), { timeout: 20_000, intervals: [30], message }).toBe(true));
+/** the game's camera has come all the way: 0 to the home, 1 into the game, and what comes after it too */
+export async function camera(page: Page, to: 0 | 1): Promise<void> {
+  await expect.poll(async () => (await show(page)).q, { timeout: 30_000, message: to ? "in the game" : "back on the home" }).toBe(to);
+  await page.waitForTimeout(1500);
+}
 
 /** pairs of texts whose letters lie on each other (not a clock's digits: they stand shoulder to shoulder in their cells) */
 export function clashes(t: TextReport[]): string[] {

@@ -23,8 +23,11 @@ export const homeLook = {
    *  title on the left axis `textX` and the plate's middle, the clock in a dark pill of its own just left of the arrow button (it nudges toward the offer), the stopwatch over the
    *  pill's left end, the title ending `textGap` before the stopwatch. */
   offerPlate: {
-    /** where the title starts (`textBare`: on a plate without the stopwatch, nearer to the tag: the words keep their size) */
-    textX: 57, textBare: 53, textGap: 3,
+    /** where the title starts, the room between it and what follows */
+    textX: 57, textGap: 3,
+    /** in a panel too narrow for the stopwatch (scenes/plateFit.ts): the title's start, clear of the tag at the end of its swing, its end
+     *  before the clock's pill and the pill's before the arrow, clear of its nudge: 5 px between any two parts at every moment */
+    panel: { textX: 60, textGap: 6, gap: 7 },
     /** the arrow button inside the frame: its centre this far from the right, as far from the right as from the top */
     chev: { size: 36, inset: 30, nudge: 1.5, period: 1.6 },
     pill: { h: 24, gap: 2, padL: 20, padR: 6, padBare: 5, edge: 10 },
@@ -133,8 +136,9 @@ export const homeLook = {
     /** on a tile lower than `lowH` the «СКОРО» capsule stands this far inside the picture's corner (with the usual inset it
      *  covered the dots of «Ё») */
     lowH: 90, soonLow: 1, nameLow: 3,
-    /** the offer plate on narrow windows (letters never under legible.px): narrower than chevMinW the arrow button is
-     *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock) */
+    /** the offer plate on narrow upright windows (letters never under legible.px): narrower than chevMinW the arrow button is
+     *  left out, narrower than watchMinW the stopwatch too (its pill then keeps padBare on both sides of the clock); in the panel beside
+     *  the wheel the arrow stays and the stopwatch goes under chevMinW */
     chevMinW: 350, watchMinW: 300, offerMidY: 30, heroMin: 200, refW: 386, refH: 496, pointerUp: 50,
     refMidX: 195, wheelX: 195, wheelY: 243, heroGap: 0, haloX: 195, haloY: 0.377, badgeX: 244, badgeDx: 68, badgeY: 409,
     badgeDy: 41, bdLift: 40, stageW: 390, stageH: 700, stageMidX: 195, vigY: 0.4, vigW: 1.6, vigH: 1.4,
@@ -149,8 +153,10 @@ export const homeLook = {
     tight: { cardGap: 8 }, minK: 0.93, floorK: 0.69,
   },
   /** THE PANEL beside the wheel (a phone on its side, a tablet, a computer; scenes/homeFit.ts `panelFit`): from the wallet down the
-   *  discount plate, the two game cards, the two gift cards where they fit, and at the bottom, under the thumb, the ticket. `gap`: between
-   *  the parts, `tight`: in a window too low for that; a window higher than its parts need shares the rest between the gaps */
+   *  discount plate, the two game cards, the two gift cards where they fit, and at the bottom, under the thumb, the ticket. The ticket takes
+   *  its place first, the same with a discount and without one; the cards get what the plate leaves, and under `comp.cardMin` go below the
+   *  fold to the gifts. `gap`: between the parts, `tight`: in a window too low for that; a window higher than its parts need shares the rest
+   *  between the gaps */
   panel: {
     gap: 12, tight: 8,
     /** a card is at most this many of its widths tall */
@@ -158,13 +164,11 @@ export const homeLook = {
     /** the ticket's share of the height it divides with the cards, its largest size (1: 158 px wide), the room between it and the tab; in
      *  the game it is gone by this much of the camera's way in */
     ticket: { share: 0.47, max: 1.9, tab: 8, gone: 0.35 },
-    /** where the gifts wait below the fold: this much of their frame shows over the window's bottom edge, `over` px under the ticket */
+    /** where what the panel has no room for waits below the fold: this much of its frame shows over the window's bottom edge, `over` px under the ticket */
     peek: 16, over: 6,
     /** «ЖМИ!» in the ticket's place: its largest size (1: 346 px wide) and the gap to the hint's plate over it; the hand presses on the
      *  wheel come near, `x` of its radius from the middle, `h` px over the window's bottom at the lowest */
     meter: { w: 346, h: 114, max: 1.2, hint: 8 }, finger: { x: 0.42, h: 110 },
-    /** the door's key in the ticket's place: the tag's size to the ticket's */
-    key: 1.5,
   },
   /** the winners ticker (the server's feed of the latest wins, shown from `minItems` lines up, at most `maxItems`): size, the
    *  run's speed (px a second, the same however many lines), the text, the fade at both ends, the lamps */
@@ -218,8 +222,8 @@ export const homeLook = {
     k: 0.85, wordMin: 16,
     bodyW: 158, wordY: -5, textFit: 126, starSize: 32, hopPeriod: 3.6,
     pivotX: 0.3, bodyH: 96, pivotY: 0.6,
-    /** edge: how far from the window's end it stops; inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
-    tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24, edge: 8 },
+    /** edge: how far from the window's end it stops; tries: the ticket in the panel keeps its size and place up to so many tries on the tag; inset: the tag's glass is drawn this far inside its frame (bt_glass.png: from 2 px of its 109-px corner, × 13/109) */
+    tag: { minW: 40, x: 0, y: 36, turn: 0, inset: 0.24, edge: 8, tries: 99 },
     /** the body's outline for the layout and the checks, measured on tk_body.png (w × h px): where it is drawn (`box`:
      *  left, top, right, bottom) and its notched corners, empty up to `cut` px in from each corner along both edges */
     ink: { w: 420, h: 255, box: [2, 2, 418, 253], cut: [53, 57] },
@@ -258,8 +262,8 @@ export const homeLook = {
   more: {
     /** the page's drag and wheel: px before a touch is a drag, how fast the glide fades, where it stops (px/s), the velocity sample window (s) */
     scroll: { slop: 8, friction: 3.2, stopV: 12, window: 0.1, maxDt: 0.05, pause: 100 },
-    /** the section: gap above the first card, between cards, below the last, the card's height and frame, the widest column */
-    layout: { top: 12, gap: 12, bottom: 26, cardH: 108, border: 16, maxW: 398 },
+    /** the section: gap above the first card, between cards, below the last, the card's height and frame */
+    layout: { top: 12, gap: 12, bottom: 26, cardH: 108, border: 16 },
     rest: { x: 1, y: 1 },
     /** a card under the finger (it opens its window) */
     press: 0.97,

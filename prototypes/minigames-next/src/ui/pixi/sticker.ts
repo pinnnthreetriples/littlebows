@@ -131,6 +131,9 @@ function fitSize(text: string, size: number, L: TextLook, fit: number): number {
   return size;
 }
 
+/** the size a role's letters get in `fit` */
+export const sizeIn = (text: string, role: TextRole, fit: number): number => fitSize(inCase(text, typeSet[role].caps), typeSet[role].size, typeSet[role], fit);
+
 /** does the whole text stand in `fit` by the game's rule for letters (design/tokens.ts `legible`)? */
 function fits(text: string, full: number, L: TextLook, fit: number, shown: number): boolean {
   const size = fitSize(text, full, L, fit);

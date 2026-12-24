@@ -3,12 +3,9 @@
 // how it ends. Turned from upright to its side and back, and on its side from one end to the other (the size stays, the notch goes over).
 import { test as base, type Page } from "@playwright/test";
 import { expect, fast, less } from "./fast";
-import { nightSpot, open, probe, rested, settle, texts } from "./helpers";
-import { homeLook } from "../../src/design/parts/home";
+import { camera, gsapClock, marks, moved, nightSpot, onTheWay, open, probe, rested, settle, show, slow, texts, type Mark } from "./helpers";
 
 interface Size { w: number; h: number; left?: number; right?: number }
-/** a part's place on the screen and its scale there */
-interface Mark { x: number; y: number; k: number }
 interface Scene {
   id: string;
   reach(page: Page): Promise<string[]>;
@@ -18,27 +15,41 @@ interface Scene {
   state(page: Page): Promise<unknown>;
   /** after the last turn: it comes to its end as if nothing had happened */
   end?(page: Page): Promise<void>;
+  /** the scene is on its way somewhere: what it comes to, opened anew (it is held against that)… */
+  goal?(page: Page): Promise<unknown>;
+  /** …and how it goes on there after the first turn; or what else is looked at after one turn */
+  on?(page: Page): Promise<void>;
   /** seen as it goes: its clock is the real one */
   moving?: true;
 }
-interface Show { camSettled: boolean; z: number; meterVisible: boolean; asked: number; under: number }
 
 const UP: Size = { w: 390, h: 844 }, ON_SIDE: Size = { w: 844, h: 390 }, LEFT: Size = { ...ON_SIDE, left: 47 }, RIGHT: Size = { ...ON_SIDE, right: 47 };
 const TURNS: [string, Size[]][] = [["upright, on its side and back", [UP, ON_SIDE, UP]], ["on its side, end over end", [LEFT, RIGHT]]];
-/** the parts bob, the wheel breathes with its spin: so many px and so much of the size */
-const PX = 2 * homeLook.games.bob + 2, K = 0.02;
 
-const show = (page: Page) => probe<Show>(page, "hook", "spinShow");
-/** the wheel's middle on the screen */
-const hub = async (page: Page) => (await marks(page, ["wheel"])).wheel!;
+/** a press on the wheel's middle: from the home into the game, there a spin */
+const press = async (page: Page) => ((p) => page.mouse.click(p.x, p.y))((await marks(page, ["wheel"])).wheel!);
+const depth = (page: Page) => probe<number>(page, "depth");
+const HOME = "q=low&lang=ru&bal=15&disc=50", PARTS = ["wheel", "ticketBadge", "starsChip", "triesChip", "offer", "dice_sq", "mines_sq", "body"];
+/** the wheel stands square under its pointer */
+const square = async (page: Page) => expect.poll(async () => (await show(page)).askew, { timeout: 10_000, message: "the wheel stands on a sector's middle" }).toBeLessThan(0.01);
+const toDay = async (page: Page) => {
+  await probe(page, "hook", "homeSlideTo", 0);
+  await expect.poll(async () => (await probe<{ p: number }>(page, "hook", "homeSlide")).p, { timeout: 20_000 }).toBe(0);
+  await square(page);
+};
+/** the game's camera is caught half way: every animation all but stands until the turn is done */
+const CREEP = 0.03;
+const goesOn = async (page: Page) => {
+  await onTheWay(page, "the turn came in the middle of the camera's way");
+  await slow(page, 1);
+};
 const spinning = async (page: Page): Promise<string[]> => {
   const errors = await open(page, "q=low&lang=ru&tr=5&to=3");
-  const press = async () => ((p) => page.mouse.click(p.x, p.y))(await hub(page));
-  await press();
+  await press(page);
   // the home's cards are gone, the wheel stands in its game
   await expect.poll(async () => (await texts(page)).some((t) => t.text === "СУПЕР-ПРИЗ" && !t.off), { timeout: 30_000 }).toBe(false);
   await page.waitForTimeout(2500);
-  await press();
+  await press(page);
   await expect.poll(async () => ((s) => s.asked === 1 && s.camSettled && s.z > 0.9)(await show(page)), { timeout: 30_000, intervals: [100] }).toBe(true);
   return errors;
 };
@@ -50,14 +61,79 @@ const lands = async (page: Page): Promise<void> => {
 
 const SCENES: Scene[] = [
   {
-    id: "the home", parts: ["wheel", "ticketBadge", "starsChip", "triesChip", "offer", "dice_sq", "mines_sq", "body", "edgeTabNight"],
-    reach: (page) => open(page, "q=low&lang=ru&bal=15&disc=50"),
+    id: "the home", parts: [...PARTS, "edgeTabNight"],
+    reach: (page) => open(page, HOME),
     state: (page) => probe(page, "hook", "homeSlide"),
+    end: square,
   },
   {
     id: "the night slide", parts: ["starsChip", "dice_sq", "mines_sq", "body", "door", "keyTag"],
     reach: async (page) => { const errors = await open(page, "q=low&lang=ru&keys=1&secret"); await nightSpot(page); return errors; },
     state: (page) => probe(page, "hook", "homeSlide"),
+    // the wheel, away while the phone was turned, rolls back onto a sector's middle (looked at after one turn: a second one, back, would
+    // undo what the first had spoiled)
+    on: async (page) => { await toDay(page); await nightSpot(page); },
+    end: (page) => toDay(page),
+  },
+  {
+    id: "the way into the game", parts: ["wheel", "ticketBadge", "starsChip", "triesChip"],
+    goal: async (page) => { await open(page, HOME); await press(page); await camera(page, 1); },
+    reach: async (page) => {
+      const errors = await open(page, HOME);
+      await slow(page, CREEP);
+      await press(page);
+      await onTheWay(page, "into the game");
+      return errors;
+    },
+    state: async (page) => ({ asked: (await show(page)).asked, depth: await depth(page) }),
+    on: goesOn,
+    // back on the home every part of it is there and takes a tap
+    end: async (page) => {
+      await probe(page, "back");
+      await camera(page, 0);
+      await square(page);
+      const { x, y } = (await marks(page, ["offer"])).offer!;
+      await page.mouse.click(x + 60, y + 30);
+      await expect.poll(() => depth(page), { message: "the discount's window" }).toBe(2);
+    },
+  },
+  {
+    id: "the way out of the game", parts: PARTS, goal: (page) => open(page, HOME),
+    reach: async (page) => {
+      const errors = await open(page, HOME);
+      await press(page);
+      await camera(page, 1);
+      await slow(page, CREEP);
+      await probe(page, "back");
+      await onTheWay(page, "out of the game");
+      return errors;
+    },
+    state: async (page) => ({ asked: (await show(page)).asked, depth: await depth(page) }),
+    on: goesOn,
+    end: square,
+  },
+  {
+    // (the window itself keeps the old window's size; a won coupon brings the discount's plate, which the first home had not)
+    id: "the win window, then home", parts: PARTS, goal: (page) => open(page, "q=low&lang=ru&bal=15&free=0&tr=4&disc=25"),
+    reach: async (page) => {
+      const errors = await open(page, "q=low&lang=ru&bal=15&free=0&tr=5&to=2&coupon");
+      await press(page);
+      await camera(page, 1);
+      await press(page);
+      await expect.poll(() => depth(page), { timeout: 60_000, message: "the win window" }).toBe(3);
+      await page.waitForTimeout(1500);
+      return errors;
+    },
+    state: async (page) => ({ asked: (await show(page)).asked }),
+    on: async (page) => {
+      // the game keeps the player till the win window has left, then a Back takes: pressed until it does
+      await expect.poll(async () => {
+        if ((await depth(page)) > 1) await probe(page, "back");
+        return depth(page);
+      }, { timeout: 30_000, intervals: [400] }).toBe(1);
+      await camera(page, 0);
+    },
+    end: square,
   },
   {
     id: "a spin", moving: true, parts: ["wheel"], reach: spinning, end: lands,
@@ -84,24 +160,6 @@ const SCENES: Scene[] = [
   },
 ];
 
-/** where the parts with these labels stand (the first one of each that shows) */
-const marks = (page: Page, labels: string[]) => page.evaluate((labels) => {
-  interface Node { label?: string; visible: boolean; alpha: number; children: Node[]; toGlobal(p: { x: number; y: number }): { x: number; y: number } }
-  const find = (n: Node, label: string): Node | null => {
-    if (!n.visible) return null;
-    if (n.label === label) return n;
-    for (const c of n.children) { const r = find(c, label); if (r) return r; }
-    return null;
-  };
-  const stage = (window as unknown as { __probe: { stage(): Node } }).__probe.stage();
-  return Object.fromEntries(labels.map((l) => {
-    const n = find(stage, l);
-    if (!n) return [l, null];
-    const o = n.toGlobal({ x: 0, y: 0 }), e = n.toGlobal({ x: 100, y: 0 });
-    return [l, { x: o.x, y: o.y, k: Math.hypot(e.x - o.x, e.y - o.y) / 100 }];
-  }));
-}, labels) as Promise<Record<string, Mark | null>>;
-
 async function turnTo(page: Page, { w, h, left = 0, right = 0 }: Size): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, right, bottom: left || right ? 21 : 0, left } });
@@ -109,25 +167,12 @@ async function turnTo(page: Page, { w, h, left = 0, right = 0 }: Size): Promise<
   // (the size may be the same: then the browser says nothing of it here, a phone does)
   await page.evaluate(() => dispatchEvent(new Event("resize")));
 }
-/** what differs from a page opened in this window */
-function off(now: Record<string, Mark | null>, fresh: Record<string, Mark | null>): string[] {
-  return Object.keys(fresh).filter((l) => {
-    const a = now[l], b = fresh[l];
-    return !a || !b ? a !== b : Math.abs(a.x - b.x) > PX || Math.abs(a.y - b.y) > PX || Math.abs(a.k - b.k) > b.k * K;
-  }).map((l) => `${l}: ${JSON.stringify(now[l])}, on a page opened so ${JSON.stringify(fresh[l])}`);
-}
 
 const test = base.extend<{ scene: Scene }>({
   scene: [SCENES[0], { option: true }],
   context: async ({ context, scene }, use) => {
     await (scene.moving ? less(context) : fast(context));
-    // software drawing is slower than GSAP allows for a frame: its clock would fall behind the page's
-    await context.addInitScript(() => {
-      (window as unknown as { __gsapHook: unknown }).__gsapHook = (g: { ticker: { lagSmoothing(ms: number): void } }) => {
-        g.ticker.lagSmoothing(0);
-        g.ticker.lagSmoothing = () => {};
-      };
-    });
+    await gsapClock(context);
     await use(context);
   },
 });
@@ -143,7 +188,7 @@ for (const scene of SCENES)
         for (const size of new Set(then)) {
           const p = await context.newPage();
           await turnTo(p, size);
-          await scene.reach(p);
+          await (scene.goal ?? scene.reach)(p);
           await (scene.moving ? p.waitForTimeout(700) : settle(p));
           fresh.set(size, await marks(p, scene.parts));
           await p.close();
@@ -153,8 +198,9 @@ for (const scene of SCENES)
         const errors = await scene.reach(page), state = await scene.state(page);
         for (const size of then) {
           await turnTo(page, size);
+          if (size === then[0]) await scene.on?.(page);
           if (!scene.moving) await settle(page);
-          await expect.poll(async () => off(await marks(page, scene.parts), fresh.get(size)!), { timeout: 5_000, message: `the parts at ${size.w}x${size.h}` }).toEqual([]);
+          await expect.poll(async () => moved(await marks(page, scene.parts), fresh.get(size)!), { timeout: 5_000, message: `the parts at ${size.w}x${size.h}` }).toEqual([]);
           expect(await scene.state(page)).toEqual(state);
         }
         await scene.end?.(page);

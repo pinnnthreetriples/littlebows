@@ -13,6 +13,7 @@
 import { test, expect, type Page } from "./fast";
 import { HASH, QUERY, installTelegram, mockServer, stateBody } from "../bot/tg";
 import { open, probe, settle, SIZES, texts, type TextReport } from "./helpers";
+import { arrangeOf } from "../../src/core/layout";
 import { grid } from "../../src/design/tokens";
 import { homeLook } from "../../src/design/parts/home";
 
@@ -48,6 +49,8 @@ for (const [w, h] of SIZES)
       expect(bad, "parts closer to the plate than comp.gap").toEqual([]);
     });
 
+/** the plate's title: «СКИДКА −50%», in the narrow panel beside the wheel «−50%» alone (its clock and arrow stay, the letters stay large) */
+const titleIn = (w: number, h: number, pct: number) => new RegExp(arrangeOf(w, h) === "split" ? `^(СКИДКА )?−${pct}%$` : `^СКИДКА −${pct}%$`);
 const mid = (b: Box) => b.y + b.h / 2;
 for (const [w, h] of SIZES)
   test(`plate look ${w}x${h}`, async ({ page }) => {
@@ -65,7 +68,9 @@ for (const [w, h] of SIZES)
     const axis = [...[p.tag!, p.pill!, ...(p.chev ? [p.chev] : [])].map(mid), o.title.y];
     expect(Math.max(...axis) - Math.min(...axis), `centres of the tag, the pill, the arrow and the title: ${axis.map((a) => a.toFixed(1))}`).toBeLessThanOrEqual(1);
     const t = await texts(page);
-    expect(find(t, /^СКИДКА/)!.squeeze, "the title squeezed").toBeGreaterThanOrEqual(0.8);
+    const title = find(t, titleIn(w, h, 50));
+    expect(title, "the plate's title").toBeTruthy();
+    expect(title!.squeeze, "the title squeezed").toBeGreaterThanOrEqual(0.8);
     // the clock's pill keeps its width as the digits change
     const before = p.pill!.w;
     await probe(page, "freeze", 33_000 + 1000 * 7);
@@ -106,7 +111,7 @@ for (const [w, h] of SIZES)
         await settle(page);
       }
       const t = await texts(page);
-      expect(find(t, /^СКИДКА −20%$/), "the plate's title").toBeTruthy();
+      expect(find(t, titleIn(w, h, 20)), "the plate's title").toBeTruthy();
       expect(find(t, /покупк/), "no second line").toBeFalsy();
       expect(errors, "page errors").toEqual([]);
     });

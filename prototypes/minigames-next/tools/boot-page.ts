@@ -46,10 +46,10 @@ export function placeData() {
     w: B.pic.w, h: B.pic.h, overscan: St.overscan, anchorY: St.anchorY, below: St.below,
     splitFrom: L.splitFrom, inset: L.inset, air: L.air, panel: L.panel, lowBelow: grid.lowBelow, narrowBelow: grid.narrowBelow, margin: grid.margin, marginNarrow: grid.marginNarrow, gutter: grid.gutter,
     // the wheel's outline as scenes/homeFit.ts has it (`SHAPE`)
-    wheel: { rim: wheelLook.geometry.ro, crown: pointerUp / homeK, foot: pedestalLook.layout.footBelowRim, footLow: wheelLook.beside.footLow },
+    wheel: { rim: wheelLook.geometry.ro, crown: pointerUp / homeK, foot: pedestalLook.layout.footBelowRim, footLow: wheelLook.beside.footLow, grow: homeLook.camera.tense },
     home: {
       colMax, gap, cardGap, bottomInset, bottomExtra, heroMin, refW, refH, floorK, shortH, cardMin, cardMinShort, cardMax, cardShare, wheelY, bdLift,
-      barH: homeLook.starsChip.h, tickerH: homeLook.tickerBar.h, plateH: homeLook.offerBar.h,
+      barH: homeLook.starsChip.h, tickerH: homeLook.tickerBar.h, plateH: homeLook.offerBar.h, peek: homeLook.panel.peek,
     },
   };
 }

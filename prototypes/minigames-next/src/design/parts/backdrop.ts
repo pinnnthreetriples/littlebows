@@ -70,7 +70,7 @@ export const backdropLook = {
     open: [0.02, 0.33], travel: 1.04, camGrow: 0.06,
     /** the portal passes by the camera: its growth over the camera and the camera's share by which it has faded out */
     portalGrow: 1.9, portalGone: 0.3,
-    /** the curtain's slow breath: px each way, seconds */
+    /** the curtain's slow breath: px its halves' far sides go out and back (they always meet in the middle), seconds */
     swayX: 3, swayPeriod: 9,
   },
   /** two spotlights from under the portal's arch: the glow picture stretched down, swinging slowly, gone as the curtain parts */

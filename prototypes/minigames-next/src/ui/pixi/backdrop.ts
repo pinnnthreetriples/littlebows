@@ -177,12 +177,14 @@ export class Backdrop extends Container {
     for (const b of this.bulbs) b.visible = tentOn;
     const curtainOn = open < 1;
     this.curtainL.visible = this.curtainR.visible = curtainOn;
-    const sway = Math.sin((now / St.swayPeriod) * TAU) * St.swayX;
+    // it breathes from the seam out: the halves meet on one line at every moment, only their far sides move. (Swung whole, each its own way,
+    // they came apart by up to 3 px, and the page's violet showed through as a line)
+    const sway = ((move ? 1 + Math.sin((now / St.swayPeriod) * TAU) : 0) / 2) * St.swayX;
     const cz = 1 + St.camGrow * cam, cs = ss * cz, travel = (ct.width / 2) * cs * St.travel * open;
     [this.curtainL, this.curtainR].forEach((half, i) => {
       const dir = i * 2 - 1; // the left half goes left, the right one right
-      half.scale.set(cs);
-      half.position.set(cx + (sx - cx) * cz + (dir * sway) / 2 + dir * travel, cy + (sy - cy) * cz);
+      half.scale.set(cs + sway / (ct.width / 2), cs);
+      half.position.set(cx + (sx - cx) * cz + dir * travel, cy + (sy - cy) * cz);
     });
     const pz = 1 + St.portalGrow * cam;
     this.portal.scale.set(ss * pz);

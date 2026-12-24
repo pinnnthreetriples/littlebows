@@ -1,8 +1,8 @@
-// The night slide's small parts. The KEY TAG hangs on the door under its lock (with a panel beside the door: in it, in the ticket's place): a key and how many the player has (with none:
+// The night slide's small parts. The KEY TAG hangs on the door under its lock: a key and how many the player has (with none:
 // 0/1, what is missing); the key that flies to the lock leaves from it. The EDGE TAB on the day slide is the way to the
-// door: a capsule sticking out of the screen's edge at the wheel's middle with a chevron pointing out.
+// door: a capsule sticking out of the screen's edge (at the wheel's middle, beside a panel at its ticket's) with a chevron pointing out.
 import { Container, Rectangle, Sprite } from "pixi.js";
-import { palette, hex, touch } from "../design/tokens";
+import { palette, hex } from "../design/tokens";
 import { slideLook } from "../design/parts/slide";
 import { glow as glowTex } from "../fx/textures";
 import { capsule } from "../ui/pixi/frames";
@@ -37,7 +37,6 @@ export class KeyTag extends Container {
     const w = Math.max(P.minW, Math.ceil(total) + P.pad * 2);
     this.bg.resize(w, P.h);
     this.bg.position.set(-w / 2, -P.h / 2);
-    this.hitArea = new Rectangle(-w / 2, -touch.min / 2, w, touch.min);
     this.key.position.set(left + P.keyPic / 2, 0);
     text.position.set(left + P.keyPic + P.gap + text.textWidth / 2, 0);
   }
@@ -78,8 +77,8 @@ function chevronTex(): ReturnType<typeof atlasPiece> {
   }));
 }
 
-/** The edge tab to the door: `side` 1 at the right edge, -1 at the left. Its origin is the screen's edge point at the wheel's
- *  middle; the capsule lies half behind the edge: a key on night-blue glass. */
+/** The edge tab to the door: `side` 1 at the right edge, -1 at the left. Its origin is a point of the safe zone's edge, at the height the
+ *  layout gives it; the capsule lies half behind that edge, on to the screen's own (`past`): a key on night-blue glass. */
 export class EdgeTab extends Container {
   private light = new Sprite(glowTex());
   private cap: ReturnType<typeof capsule>;

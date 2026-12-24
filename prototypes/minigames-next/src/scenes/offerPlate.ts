@@ -14,6 +14,7 @@ import { DigitClock } from "../ui/pixi/clock";
 import { t as tr } from "../services/i18n";
 import type { Offer } from "../services/game";
 import { openOffer } from "../screens/sheets";
+import { plateFit } from "./plateFit";
 
 const OB = H.offerBar, OP = H.offerPlate;
 
@@ -78,28 +79,22 @@ export class OfferPlate extends Container {
     this.clock.text = v;
   }
 
-  /** Lays the plate out at width `w`, right to left: the arrow, the clock's pill with the stopwatch over its left end,
-   * then the words get the rest. Narrow windows leave out the arrow, then the stopwatch (letters never under legible.px). */
-  layout(w: number): void {
+  /** Lays the plate out at width `w` (scenes/plateFit.ts); `panel`: it stands in the panel beside the wheel. */
+  layout(w: number, panel: boolean): void {
     this.w = w;
-    const C = H.comp, P = OP.pill, mid = C.offerMidY;
+    const mid = H.comp.offerMidY, f = plateFit(w, this.clock.span, panel);
     this.cap.resize(w, OB.h);
     this.sheen.box(0, 0, w, OB.h);
     this.tag.position.set(H.layout.offer.tag.x, H.layout.offer.tag.y);
-    this.chev.visible = w >= C.chevMinW;
-    this.chev.position.set(w - OP.chev.inset, mid);
-    const pr = this.chev.visible ? w - OP.chev.inset - OP.chev.size / 2 - P.gap : w - P.edge;
-    this.watch.visible = w >= C.watchMinW;
-    const padL = this.watch.visible ? P.padL : P.padBare;
-    // the pill is as wide as its clock's cells (they never change width): the digits never touch its ends
-    const padR = this.watch.visible ? P.padR : P.padBare, pw = padL + this.clock.span + padR;
-    this.clock.position.set(Math.round(pr - pw + padL + this.clock.span / 2), mid);
-    this.watch.position.set(pr - pw + OP.watch.over, mid);
-    this.pill.resize(pw, P.h);
-    this.pill.position.set(pr - pw, mid - P.h / 2);
-    const x = this.watch.visible ? OP.textX : OP.textBare, room = (this.watch.visible ? this.watch.x - OP.watch.size / 2 : pr - pw) - OP.textGap - x;
-    this.title.setFit(room);
-    this.title.position.set(x, mid);
+    this.chev.visible = f.arrow !== null;
+    this.chev.position.set(f.arrow ?? 0, mid);
+    this.watch.visible = f.watch !== null;
+    this.watch.position.set(f.watch ?? 0, mid);
+    this.clock.position.set(Math.round(f.clock), mid);
+    this.pill.resize(f.pill.w, OP.pill.h);
+    this.pill.position.set(f.pill.x, mid - OP.pill.h / 2);
+    this.title.setFit(f.title.room);
+    this.title.position.set(f.title.x, mid);
   }
 
   /** the checks (home's `homeRects`): where the parts are on the screen (null: not shown), and where the title's origin is

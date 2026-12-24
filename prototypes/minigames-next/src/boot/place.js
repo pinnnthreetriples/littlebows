@@ -12,11 +12,12 @@ function scenePlace(D, w, h, top, rtl) {
   // the wheel's middle
   var cx = w / 2, cy;
   if (split) {
-    // the game's part of the window beside the panel: the wheel with its pointer and (in a low window a part of) its stand is whole in it
-    var W = D.wheel, gw = w - 2 * m - D.gutter - Math.min(P.max, Math.max(P.min, w * P.share)), up = W.rim + W.crown;
-    var u = Math.min(gw / 2 / W.rim, (h - top - 2 * D.air) / (up + W.rim + W.foot * (low ? W.footLow : 1)));
+    // the game's part of the window beside the panel: as large as the wheel with its pointer and (in a low window a part of) its stand is
+    // whole in it, the wheel with its pointer hangs in the middle of the height; in a low window what waits under the fold takes some of it
+    var W = D.wheel, gw = w - 2 * m - D.gutter - Math.min(P.max, Math.max(P.min, w * P.share));
+    var u = Math.min(Math.min(gw / 2, (gw / 2 + Math.min(m, D.gutter)) / (1 + W.grow)) / W.rim, (h - top - 2 * D.air) / (2 * W.rim + W.crown + W.foot * (low ? W.footLow : 1)));
     cx = rtl ? w - m - gw / 2 : m + gw / 2;
-    cy = top + D.air + up * u;
+    cy = (top + D.air + h - (low ? H.peek : D.air) + W.crown * u) / 2;
   } else {
     // the wheel's box from `y` down
     var y = top + D.inset + H.barH + H.gap + (low ? 0 : H.tickerH + H.gap), k = Math.min(w - 2 * m, H.colMax) / H.refW;

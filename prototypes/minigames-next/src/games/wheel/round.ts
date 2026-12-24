@@ -17,12 +17,9 @@ import type { WheelView } from "./view";
 
 const R = playLook.round;
 
-/** Where the scene shows things: the wheel's centre and the TURBO word's place on the screen, the screen's width, and
- *  the UI layer the salute shakes. */
+/** Where the scene shows things: the wheel's centre on the screen, and the UI layer the turbo's word stands in. */
 export interface RoundStage {
   hub(): { x: number; y: number };
-  burst(): { x: number; y: number };
-  width(): number;
   ui: Container;
 }
 
@@ -64,8 +61,7 @@ export function startSpin(wheel: WheelView, turbo: TurboFx, tapHint: TapHint, fx
     onTurbo: () => {
       fired = true;
       tapHint.turboOn();
-      const p = st.burst();
-      turbo.burst(fx, front, st.width(), st.ui, p.x, p.y);
+      turbo.burst(fx, front, st.ui);
     },
   }, flick);
 }

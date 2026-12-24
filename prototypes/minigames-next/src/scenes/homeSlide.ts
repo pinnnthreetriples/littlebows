@@ -38,11 +38,9 @@ export interface SlideFrame extends Night {
   W: number; H: number;
   /** the hero's part of the window: a swipe starts in it */
   hero: Rect;
-  /** the hero's middle, the day wheel's heart, its scale */
-  cx: number; wy: number; s: number;
+  /** the hero's middle, its wheel's scale */
+  cx: number; s: number;
   rtl: boolean;
-  /** the scale of the key tag on the door (the ticket's) */
-  tagK: number;
 }
 type Night = HomeFit["night"];
 
@@ -142,9 +140,6 @@ export class NightSlide {
     // the tap zone (page coordinates; its area is the door's, set by the layout)
     pressable(this.zone, () => this.tapDoor(), { scale: 1 });
     this.zone.eventMode = "none";
-    // in the ticket's place the tag answers as the ticket did
-    pressable(this.tag, () => this.tapDoor(), { scale: 1 });
-    this.tag.eventMode = "none";
     this.above.addChild(this.zone, this.tag, this.tab);
     this.syncKeys();
   }
@@ -193,7 +188,13 @@ export class NightSlide {
     const e = smooth(S.turn.dimEase[0], S.turn.dimEase[1], pc);
     // the rim rolls by the way travelled over its radius; the roll is 0 where the wheel rests (p = 0), so it lands as it stood
     const dayRoll = (dayX - f.cx) / (this.rim * dayK);
-    this.dayState = { x: dayX, k: dayK, grey: lerp(1, S.turn.dim, e), roll: dayRoll - this.rollD, on: pc < 1 - eps };
+    const day = this.dayState;
+    day.x = dayX;
+    day.k = dayK;
+    day.grey = lerp(1, S.turn.dim, e);
+    day.on = pc < 1 - eps;
+    // (a new layout counts the roll anew too: what the wheel has not taken yet stays for it, or it would never stand square again)
+    day.roll += dayRoll - this.rollD;
     this.rollD = dayRoll;
     const nightOn = pc > eps || this.warming;
     // ---- the light behind the door
@@ -230,11 +231,10 @@ export class NightSlide {
       door.scale.set((B.tall / (R.frame.h * R.restScale)) * nightK);
     }
     if (door.visible) door.update(t);
-    // ---- the key tag, under the lock or in the ticket's place: it pops in where the ticket hopped out
+    // ---- the key tag under the lock: it pops in where the ticket hopped out
     this.tag.visible = into > eps && ui > eps;
-    if (f.key) this.tag.position.set(f.key.x, f.key.y);
-    else this.tag.position.set(nightX, this.lockAt.y + (L.lock.ring / 2) * px + S.keyTag.under * f.tagK);
-    this.tag.scale.set((f.key?.s ?? f.tagK) * outBack(into));
+    this.tag.position.set(nightX, this.lockAt.y + (L.lock.ring / 2) * px + S.keyTag.under * f.tagK);
+    this.tag.scale.set(f.tagK * outBack(into));
     this.tag.rotation = (1 - into) * -S.swap.spin * D2R * dir;
     this.tag.alpha = clamp01(into * 2);
     this.tag.live(t);
@@ -245,11 +245,10 @@ export class NightSlide {
     this.above.visible = ui > eps;
     const still = !this.moving && !this.entering && q <= 0 && this.host.can();
     this.zone.eventMode = still && this.rest === 1 ? "static" : "none";
-    this.tag.eventMode = still && this.rest === 1 && f.key ? "static" : "none";
     this.tab.eventMode = still && this.rest === 0 ? "static" : "none";
   }
 
-  /** what the home's frame reads for the day wheel (it applies them after it has placed it) */
+  /** what the home's frame reads for the day wheel (it applies them after it has placed it); `roll`: what the rim has rolled since it last did */
   dayState = { x: 0, k: 1, grey: 1, roll: 0, on: true };
 
   /** Puts the day wheel where the turntable has it (the home calls this after its own placing of the wheel). */
@@ -260,6 +259,7 @@ export class NightSlide {
     r.tint = grey(d.grey);
     r.visible = d.on;
     wheel.S.theta += d.roll;
+    d.roll = 0;
   }
 
   // ---------------------------------------------------------------- gestures and the snap

@@ -499,8 +499,6 @@ class Room implements Scene {
       this.backBtn.eventMode = this.help.eventMode = "none";
       const sp = startSpin(this.wheel, this.turbo, this.tapHint, this.fx, this.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y }),
-        burst: () => ({ x: this.st.x + (R.stage.w / 2) * s, y: this.st.y + R.turboY * s }),
-        width: () => this.L.width,
         ui: this.ui,
       }, r.index, flick);
       this.spinCtl = sp;

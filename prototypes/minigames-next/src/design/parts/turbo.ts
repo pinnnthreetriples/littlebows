@@ -25,7 +25,6 @@ export const turboLook = {
   },
   burst: {
     sparks: { count: 38, size: 2.2 },
-    confetti: { above: 200, count: 26 },
   },
   fill: {
     /** the bar trembles at the last stage: amplitude (px), speed */
@@ -235,7 +234,7 @@ export const turboLook = {
     word: {
       at: 0.2,
       /** over the wheel's crown, this share of the screen's height down: never on the prize under the pointer (owner
-       *  2026-12-15) (a scene that does not place the salute: its own spot) */
+       *  2026-12-15) */
       y: 0.075,
       /** the plaque with both wings always fits the screen with `margin` at each side (owner 2026-12-15: the wings
        *  were cut by the screen's edges); the back arrow is hidden while it is up */

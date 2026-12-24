@@ -15,7 +15,7 @@ import { hopAt } from "./homeHop";
 
 export const HOME_K = H.comp.homeK;
 
-/** The ticket as its words make it: the letters' size of «КРУТИТЬ» and of the tag, and the tag's width. */
+/** The ticket as its words make it: the letters' size of the word («КРУТИТЬ») and of the tag, and the tag's width. */
 export interface TicketWords { word: number; tagWord: number; tagW: number }
 /** What the home has to show now: lines for the ticker, a discount, how many gifts to save for. */
 export interface HomeHas { ticker: boolean; plate: boolean; gifts: number }
@@ -37,10 +37,10 @@ export interface HomeFit {
   cards: Rect & { mirror: boolean };
   /** the gifts' section, one card under another or side by side; `fold`: it starts under the first screen, the page scrolls to it */
   gifts: At & { w: number; cols: 1 | 2; fold: boolean };
-  /** the way to the door: the tab at the edge `x`, with `past` px of the screen after it; the night's turntable: how far the wheel leaves (`travel`) and how far the door waits
-   *  (`wait`), between which shares of the way the door comes in, the lowest its foot may stand, the width its light is counted from; `key`: where the key tag stands (null: on
-   *  the door, under its lock) */
-  night: { tab: At & { past: number }; travel: number; wait: number; fade: readonly [number, number]; foot: number; light: number; key: (At & { s: number }) | null };
+  /** the way to the door: the tab at the edge `x`, with `past` px of the screen after it; the night's turntable: how far the wheel leaves
+   *  (`travel`) and how far the door waits (`wait`), between which shares of the way the door comes in, the height its heart stands at (`wy`:
+   *  the wheel's, whose size it has), the lowest its foot may stand, the width its light is counted from, the size of the key tag on it */
+  night: { tab: At & { past: number }; travel: number; wait: number; fade: readonly [number, number]; wy: number; foot: number; light: number; tagK: number };
   /** the wheel's game: the wheel itself, where a finger takes it, where the turbo's salute shows */
   wheel: WheelFit;
   pad: Rect;
@@ -55,14 +55,14 @@ export interface HomeFit {
 
 /** the wheel on its stand, and the stage of its game on an upright phone (its camera's two places: `homeLook.camera`) */
 const SHAPE = { rim: RO, crown: H.comp.pointerUp / HOME_K, foot: pedestalLook.layout.footBelowRim };
-const STAGE = { w: H.comp.stageW, h: H.comp.stageH, x: H.comp.stageMidX, y0: H.camera.y0, y1: H.camera.y1, k0: K0, k1: 1 };
+const STAGE = { w: H.comp.stageW, h: H.comp.stageH, x: H.comp.stageMidX, y0: H.camera.y0, y1: H.camera.y1, k0: K0, k1: 1, grow: H.camera.tense };
 
-/** The numbers of a window `l`. */
-export function homeFit(l: Layout, has: HomeHas, words: TicketWords): HomeFit {
-  const a = areas(l, { head: H.starsChip.h }), wheel = wheelFit(l, a.game, SHAPE, STAGE);
+/** The numbers of a window `l`. `words`: the ticket as it is now; `ever`: its smallest letters and its widest tag of all it may ever say. */
+export function homeFit(l: Layout, has: HomeHas, words: TicketWords, ever: TicketWords = words): HomeFit {
+  const a = areas(l, { head: H.starsChip.h }), wheel = wheelFit(l, a.game, SHAPE, STAGE), show = showFit(l, a.game);
   return {
-    ...(l.arrange === "split" ? beside(l, a, has, words, wheel) : column(l, a, has, words)),
-    wheel, show: showFit(l, a.game, wheel), stage: stageIn(l.zone, H.comp.stageW, H.comp.stageH),
+    ...(l.arrange === "split" ? beside(l, a, has, ever, wheel, show) : column(l, a, has, words)),
+    wheel, show, stage: stageIn(l.zone, H.comp.stageW, H.comp.stageH),
   };
 }
 type Placed = Omit<HomeFit, "wheel" | "show" | "stage">;
@@ -95,7 +95,7 @@ function column(l: Layout, { bar }: Areas, has: HomeHas, words: TicketWords): Pl
     cards: { x, y: gy, w: (w - C.cardGap) / 2, h: gh, mirror: false },
     // below the fold: the two scale cards start under the game cards (as drawn, where the first screen ends: the window less 34 px)
     gifts: { x, y: gy + gh, w, cols: 1, fold: true },
-    night: { tab: tabAt(l, at.y), foot, light: w, key: null, fade: slideLook.turn.fade, travel, wait: travel },
+    night: { tab: tabAt(l, at.y), wy: at.y, foot, light: w, tagK: badgeK(k, words), fade: slideLook.turn.fade, travel, wait: travel },
     pad: { x: 0, y: 0, w: W, h: Hh },
     meter: on({ x: C.stageMidX, y: C.meterY }),
     hint: on(playLook.tap),
@@ -105,11 +105,13 @@ function column(l: Layout, { bar }: Areas, has: HomeHas, words: TicketWords): Pl
 
 /** The wheel in the game's part of the window, where it stays in its game, and the panel: the wallet, the plate, the cards, the gifts
  *  where they fit, the ticket at the bottom. */
-function beside(l: Layout, a: Areas, has: HomeHas, words: TicketWords, { idle, near }: WheelFit): Placed {
-  const P = H.panel, G = H.more.layout, { bar, game, actions: room } = a, k = idle.k / HOME_K, side = l.rtl ? -1 : 1;
-  const p = panelFit(l, room, has, words), show = showFit(l, game, { idle, near: idle, u: 1 });
+function beside(l: Layout, a: Areas, has: HomeHas, ever: TicketWords, { idle, near }: WheelFit, show: Show): Placed {
+  const P = H.panel, G = H.more.layout, C = H.comp, { bar, game, actions: room } = a, k = idle.k / HOME_K, side = l.rtl ? -1 : 1;
+  const p = panelFit(l, room, has, ever);
   // what waits under the fold starts under the hero
-  const foot = Math.min(game.y + game.h, p.gifts === null ? p.fold : Infinity);
+  const foot = p.inside ? game.y + game.h : Math.min(game.y + game.h, p.fold);
+  // the home's wheel has no stand yet: with its crown it hangs in the middle of the height it has, and in the game goes up over the stand
+  const wheel: Stand = { ...idle, y: (game.y + foot + SHAPE.crown * idle.k) / 2 };
   const travel = game.w / 2 + idle.k * RO * slideLook.turn.rest, D = slideLook.turn.beside;
   // the bar and its hint in the panel's middle, at the bottom: the ticket's place
   const M = P.meter, mk = Math.min(M.max, room.w / M.w), mx = room.x + room.w / 2, my = p.bottom - (M.h * mk) / 2;
@@ -117,16 +119,13 @@ function beside(l: Layout, a: Areas, has: HomeHas, words: TicketWords, { idle, n
   return {
     top: { x: bar.x, y: bar.y, w: bar.w, av: avatarK(l), mirror: l.rtl },
     ticker: null,
-    hero: { ...game, h: foot - game.y, k, wheel: idle, halo: { x: idle.x + HALO.x * k, y: idle.y + HALO.y * k } },
+    hero: { ...game, h: foot - game.y, k, wheel, halo: { x: wheel.x + HALO.x * k, y: wheel.y + HALO.y * k } },
     ticket: { ...p.ticket, end: room.x + room.w, stays: true },
     plate: { x: room.x, y: p.plate, w: room.w },
-    cards: { x: room.x, y: p.cards, w: p.cardW, h: p.cardH, mirror: l.rtl },
-    // under the fold side by side over the whole safe width
-    gifts: p.gifts === null ? { x: bar.x, y: p.fold - G.top, w: bar.w, cols: 2, fold: true } : { x: room.x, y: p.gifts - G.top, w: room.w, cols: 1, fold: false },
-    night: {
-      tab: tabAt(l, p.ticket.y), foot, light: H.comp.refW * k, fade: D.fade, travel, wait: travel * D.near,
-      key: { x: p.ticket.x, y: p.ticket.y, s: p.ticket.s * P.key },
-    },
+    // under the fold everything stands side by side over the whole safe width: the cards the panel has no room for, then the gifts
+    cards: p.cardH ? { x: room.x, y: p.cards, w: p.cardW, h: p.cardH, mirror: l.rtl } : { x: bar.x, y: p.fold, w: (bar.w - C.cardGap) / 2, h: C.cardMax, mirror: l.rtl },
+    gifts: p.inside ? { x: room.x, y: p.gifts - G.top, w: room.w, cols: 1, fold: false } : { x: bar.x, y: p.fold + (p.cardH ? 0 : C.cardMax + C.cardGap) - G.top, w: bar.w, cols: 2, fold: true },
+    night: { tab: tabAt(l, p.ticket.y), wy: idle.y, foot, light: C.refW * k, tagK: badgeK(k, ever), fade: D.fade, travel, wait: travel * D.near },
     pad: { x: show.x, y: 0, w: show.w, h: l.height },
     meter: { x: mx, y: my, k: mk },
     hint: { ...tip, k: 1, word: { x: mx - tip.x, y: my - (M.h * mk) / 2 - M.hint - uiLook.hint.h / 2 - tip.y } },
@@ -134,47 +133,59 @@ function beside(l: Layout, a: Areas, has: HomeHas, words: TicketWords, { idle, n
   };
 }
 
-/** the ticket's size and its tag's follow from each other: so many turns bring them together */
-const SETTLE = 6; // not-look: a count of steps
-/** The panel's parts from the wallet down in its rectangle `r`: tops, the cards' size, the ticket's middle. The ticket and the cards divide
- *  the height the rest leaves; what none of them can use goes evenly into the gaps. In a window too low the gaps give way first, then the
- *  ticket, down to letters just legible. */
-function panelFit(l: Layout, r: Rect, has: HomeHas, words: TicketWords) {
-  const P = H.panel, C = H.comp, G = H.more.layout, T = P.ticket;
+/** the ticket's size and its tag's follow from each other: so many turns bring them together, to this part of a pixel */
+const SETTLE = 6, EPS = 0.01; // not-look: a count of steps, their error
+/** The panel's parts from the wallet down in its rectangle `r`: tops, the cards' size, the ticket's middle. The ticket goes first: its size and
+ *  place are those it has with no discount, and with every word it may ever say. Then the plate, and the cards get the rest; where that is
+ *  under their least height even at the tight gaps, they go under the fold to the gifts (`cardH` 0). The gifts stand in the panel only where
+ *  they would with a discount too. What nobody can use goes evenly into the gaps. */
+function panelFit(l: Layout, r: Rect, has: HomeHas, ever: TicketWords) {
+  const P = H.panel, C = H.comp, G = H.more.layout, T = P.ticket, plateH = H.offerBar.h;
   const cardW = (r.w - C.cardGap) / 2, cardMax = cardW * P.cardTall, cardMin = l.height < C.shortH ? C.cardMinShort : C.cardMin;
   const giftsH = has.gifts * G.cardH + Math.max(0, has.gifts - 1) * G.gap;
-  // the ticket over its whole hop at size `s` (its tag is larger to it the smaller it is)
-  const letters = words.word * H.hop.stX, least = legible.px / letters, usual = H.badge.wordMin / letters;
-  const reachAt = (s: number) => ticketReach(tagK(s, words), words.tagW);
+  const fold = l.height - Math.max(P.peek, l.safe.bottom), clear = Math.min(r.y + r.h, fold - P.over);
+  /** a part with the gap under it */
+  const part = (h: number, gap: number): number => (h ? h + gap : 0);
+  // with tight gaps the first one, under the wallet, gives way too
+  const room = (bottom: number, gap: number): number => bottom - r.y - (gap - P.gap);
+  /** the cards over a ticket `tall` px high that ends at `bottom` */
+  const cardsIn = (bottom: number, tall: number, plate: number, gifts: number, gap: number): number =>
+    room(bottom, gap) - tall - part(plate, gap) - part(gifts, gap) - gap;
+
+  // the ticket over its whole hop at size `s` (its tag is larger to it the smaller it is), at least so big that its letters can be read
+  const letters = ever.word * H.hop.stX, least = legible.px / letters, usual = H.badge.wordMin / letters;
+  const reachAt = (s: number) => ticketReach(tagK(s, ever), ever.tagW);
   // the tab stands past the ticket at the panel's outer side
-  const tab = slideLook.tab.visible - l.margin + T.tab, { l: left, r: right } = reachAt(least), most = Math.min(T.max, (r.w - tab) / (right - left));
-  const fold = l.height - Math.max(P.peek, l.safe.bottom);
-  const place = (gap: number, inside: boolean) => {
-    const y0 = r.y + (gap - P.gap), y1 = inside ? r.y + r.h : Math.min(r.y + r.h, fold - P.over);
-    const gaps = [has.plate, inside && giftsH > 0, true].filter(Boolean).length;
-    const free = y1 - y0 - (has.plate ? H.offerBar.h : 0) - (inside ? giftsH : 0) - gaps * gap;
-    let s: number = usual, cardH = 0, reach = reachAt(s);
+  const tab = slideLook.tab.visible - l.margin + T.tab;
+  /** the ticket's share of the `free` px it divides with the cards; what the cards cannot use is its own too */
+  const divide = (free: number) => {
+    let s: number = usual, reach = reachAt(s);
     // (its size and its tag's settle on each other)
     for (let i = 0; i < SETTLE; i++) {
-      const tall = reach.b - reach.t;
-      s = Math.min(most, Math.max(usual, (free * T.share) / tall));
-      cardH = free - s * tall;
-      if (cardH > cardMax) s = Math.min(most, (free - cardMax) / tall);
-      else if (cardH < cardMin) s = Math.min(most, Math.max(least, (free - cardMin) / tall));
-      cardH = Math.min(cardMax, free - s * tall);
+      const tall = reach.b - reach.t, most = Math.min(T.max, (r.w - tab) / (reach.r - reach.l)), fair = Math.min(most, Math.max(usual, (free * T.share) / tall)), cards = free - fair * tall;
+      s = cards > cardMax ? Math.min(most, (free - cardMax) / tall) : cards < cardMin ? Math.min(most, Math.max(least, (free - cardMin) / tall)) : fair;
       reach = reachAt(s);
     }
-    const step = gap + Math.max(0, free - cardH - s * (reach.b - reach.t)) / (gaps + 1);
-    return { y0: y0 + step - gap, y1, step, s, cardH, reach, roomy: cardH >= cardMin && s >= usual };
+    const tall = s * (reach.b - reach.t);
+    return { s, reach, tall, roomy: s >= usual && free - tall >= cardMin - EPS };
   };
-  const own = place(P.gap, giftsH > 0), inside = giftsH > 0 && own.roomy && own.cardH >= C.cardMin;
-  const usualGaps = inside ? own : place(P.gap, false), f = usualGaps.roomy ? usualGaps : place(P.tight, false);
-  const plate = f.y0, cards = plate + (has.plate ? H.offerBar.h + f.step : 0), gifts = cards + f.cardH + f.step;
+  const ticketIn = (bottom: number, gifts: number) => {
+    const own = divide(cardsIn(bottom, 0, 0, gifts, P.gap));
+    return own.roomy ? own : divide(cardsIn(bottom, 0, 0, gifts, P.tight));
+  };
+  const beside = ticketIn(r.y + r.h, giftsH), inside = giftsH > 0 && beside.roomy && cardsIn(r.y + r.h, beside.tall, plateH, giftsH, P.tight) >= cardMin - EPS;
+  const bottom = inside ? r.y + r.h : clear, t = inside ? beside : ticketIn(bottom, 0), plate = has.plate ? plateH : 0, gifts = inside ? giftsH : 0;
+
+  const cardsAt = (gap: number): number => cardsIn(bottom, t.tall, plate, gifts, gap);
+  const gap = cardsAt(P.gap) >= cardMin - EPS ? P.gap : P.tight, own = cardsAt(gap), cardH = own >= cardMin - EPS ? Math.min(cardMax, own) : 0;
+  // (with no cards the gap that was theirs is free too)
+  const parts = [plate, cardH, gifts].filter(Boolean).length, spare = own + (cardH ? -cardH : gap), step = gap + spare / (parts + 1);
+  const y0 = r.y + step - P.gap, cards = y0 + part(plate, step);
   // in the panel's middle, unless its size takes it to the tab (its star sticks out on the left)
-  const half = l.rtl ? H.badge.starSize / 2 - H.hero.badgeStar.x : f.reach.r, off = Math.min(r.w / 2, r.w - tab - half * f.s);
+  const half = l.rtl ? H.badge.starSize / 2 - H.hero.badgeStar.x : t.reach.r, off = Math.min(r.w / 2, r.w - tab - half * t.s);
   return {
-    plate, cards, cardW, cardH: f.cardH, gifts: inside ? gifts : null, fold, bottom: f.y1,
-    ticket: { x: l.rtl ? r.x + r.w - off : r.x + off, y: f.y1 - f.reach.b * f.s, s: f.s },
+    plate: y0, cards, cardW, cardH, gifts: cards + part(cardH, step), inside, fold, bottom,
+    ticket: { x: l.rtl ? r.x + r.w - off : r.x + off, y: bottom - t.reach.b * t.s, s: t.s },
   };
 }
 

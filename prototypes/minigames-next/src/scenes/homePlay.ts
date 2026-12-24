@@ -129,8 +129,6 @@ export class HomePlay {
       this.host.root.hitArea = this.host.window;
       const sp = startSpin(this.wheel, this.host.late.turbo, this.host.late.tapHint, this.host.fx, this.host.front, {
         hub: () => ({ x: this.wheel.root.x, y: this.wheel.root.y + this.host.page.y }),
-        burst: () => this.host.fit().wheel.near,
-        width: () => this.host.layout().width,
         ui: this.host.gameUI,
       }, r.index, flick);
       this.spinCtl = sp;

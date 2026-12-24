@@ -10,8 +10,8 @@
 // When the turbo is over it cools: the cannons go, one thin ring leaves the wheel's heart.
 // `night` (the secret room): the flash, the sun, the sweep, the edges and the hot light are dimmer and in the night's
 // tone (turboLook.night), so the night wheel never burns out to white.
-// It only draws what WheelState says; spin.ts decides. The salute around the wheel needs `place()` every frame (the
-// home's game); a scene that does not call it gets the button, the word, the rings and the sparks.
+// It only draws what WheelState says; spin.ts decides. The scene tells it in every frame where the wheel is and what part of the window
+// the salute has (`place`).
 import gsap from "gsap";
 import { Container, Graphics, Sprite } from "pixi.js";
 import { tex, warm, cool as coolGpu } from "../../core/assets";
@@ -25,7 +25,7 @@ import { onFrame } from "../../core/loop";
 import { glint, slam, surge } from "../../ui/pixi/letters";
 import { repaint } from "../../fx/repaint";
 import { glow as glowTex, ring as ringTex, rays as raysTex } from "../../fx/textures";
-import { cannon, confetti, popper, salvo, sparks, Emitter } from "../../fx/particles";
+import { cannon, popper, salvo, sparks, Emitter } from "../../fx/particles";
 import type { Step } from "../../core/ahead";
 import { TurboButton, turboFrame } from "./turboButton";
 import { ButtonBurst } from "./burst";
@@ -57,7 +57,7 @@ export function wireTurbo(turbo: TurboFx, wheel: WheelView): void {
 interface Cannon { c: Container; body: Sprite; flash: Sprite; side: 1 | -1; recoil: { v: number }; out: { v: number } }
 
 export class TurboFx {
-  /** the meter, placed by the scene in its 390-wide stage */
+  /** the meter, placed by the scene: under the wheel, or in the panel beside it */
   readonly meter = new Container({ label: "meter" });
   /** hot streaks over the glass: add it inside the wheel's root (wheel units). Each arc is drawn once (its radius, length,
    *  width and colour never change); a frame only turns it and sets its strength, no geometry is built while it races. */
@@ -95,8 +95,8 @@ export class TurboFx {
   private wordLoop: gsap.core.Timeline | null = null;
   private S: WheelState | null = null;
   // the salute
-  private at: { x: number; y: number; r: number } | null = null;
-  private area: Show | null = null;
+  private at = { x: 0, y: 0, r: 0 };
+  private area: Show = { x: 0, w: 0, h: 0, mid: 0 };
   /** the screen's size */
   private W = 0;
   private H = 0;
@@ -233,11 +233,9 @@ export class TurboFx {
    *  placed by these numbers in every frame, so a phone turned in the middle of a turbo has it in its new places */
   place(x: number, y: number, r: number, show: Show): void {
     this.area = show;
-    if (this.at) {
-      this.at.x = x;
-      this.at.y = y;
-      this.at.r = r;
-    } else this.at = { x, y, r };
+    this.at.x = x;
+    this.at.y = y;
+    this.at.r = r;
   }
 
   /** «УДАЧИ!» (old bar.js setBtn("УДАЧИ!", "off")): the bar stands dim while the wheel settles; `show` false: only the
@@ -337,9 +335,8 @@ export class TurboFx {
     });
   }
 
-  /** the meter is full: TURBO! (the anticipation, the hit at SA.hitAt, the word on `wordHost`, which stands at the screen's corner; at
-   *  (wx, wy) of it in a scene that does not place the salute) */
-  burst(fx: Emitter, front: Emitter, screenW: number, wordHost: Container, wx: number, wy: number): void {
+  /** the meter is full: TURBO! (the anticipation, the hit at SA.hitAt, the word on `wordHost`, a layer that stands at the screen's corner) */
+  burst(fx: Emitter, front: Emitter, wordHost: Container): void {
     this.ctx.add(() => {
       this.fxE = fx;
       this.front = front;
@@ -357,22 +354,19 @@ export class TurboFx {
       const at = this.at;
       const tl = gsap.timeline();
       // the energy flies from the medallion into the wheel's heart
-      if (at) {
-        tl.call(() => {
-          const p = this.bar.boltAt();
-          this.bolt.visible = true;
-          this.bolt.position.set(p.x, p.y);
-          this.bolt.rotation = Math.atan2(at.y - p.y, at.x - p.x);
-          gsap.to(this.bolt, { x: at.x, y: at.y, duration: SA.bolt.duration, ease: SA.bolt.ease, onComplete: () => void (this.bolt.visible = false) });
-        }, [], SA.bolt.at);
-      }
+      tl.call(() => {
+        const p = this.bar.boltAt();
+        this.bolt.visible = true;
+        this.bolt.position.set(p.x, p.y);
+        this.bolt.rotation = Math.atan2(at.y - p.y, at.x - p.x);
+        gsap.to(this.bolt, { x: at.x, y: at.y, duration: SA.bolt.duration, ease: SA.bolt.ease, onComplete: () => void (this.bolt.visible = false) });
+      }, [], SA.bolt.at);
       // the hit
       tl.call(() => {
-        const b = this.meter.getBounds();
-        const cx = at ? at.x : b.x + b.width / 2, cy = at ? at.y : b.y + b.height / 2;
+        const { x: cx, y: cy } = at;
         this.onHit?.();
         haptic("land");
-        if (at) this.sweepOnce();
+        this.sweepOnce();
         this.ring(cx, cy, SA.rings[0][0], SA.rings[0][1]);
         gsap.delayedCall(SA.ringLag, () => this.ring(cx, cy, SA.rings[1][0], SA.rings[1][1]));
         sparks(fx, cx, cy, T.burst.sparks.count, T.burst.sparks.size);
@@ -380,17 +374,14 @@ export class TurboFx {
         this.flashC.visible = true;
         this.flashC.position.set(cx, cy);
         gsap.fromTo(this.flashC, { width: F.from, height: F.from, alpha: FA.alpha }, { width: F.to, height: F.to, alpha: 0, duration: F.duration, ease: F.ease, onComplete: () => void (this.flashC.visible = false) });
-        if (at) {
-          this.flashS.visible = true;
-          gsap.fromTo(this.flashS, { alpha: FA.screen }, { alpha: 0, duration: F.screenOut, onComplete: () => void (this.flashS.visible = false) });
-          this.startMode(front);
-        } else confetti(front, screenW, cy - T.burst.confetti.above, T.burst.confetti.count);
+        this.flashS.visible = true;
+        gsap.fromTo(this.flashS, { alpha: FA.screen }, { alpha: 0, duration: F.screenOut, onComplete: () => void (this.flashS.visible = false) });
+        this.startMode(front);
       }, [], SA.hitAt);
       // the big word on its winged plaque: in, a bounce, a shine, then it leaves
       const w = this.word, WD = SA.word;
       tl.call(() => {
         wordHost.addChild(w);
-        w.position.set(wx, wy);
         w.visible = true;
         this.wingT = 0;
         const [p0, p1, p2, p3] = WD.pop, q = this.plaque;
@@ -424,9 +415,8 @@ export class TurboFx {
    *  than that less its margins, even at the top of its bounce. */
   private placeWord(): void {
     const WD = SA.word, s = this.area, half = (WD.wing.x + WD.wing.w) * WD.pop[1].k;
-    const fk = s ? Math.min(1, (s.w / 2 - WD.margin) / half) : 1;
+    const fk = Math.min(1, (s.w / 2 - WD.margin) / half);
     this.word.scale.set(this.plaque.k * fk);
-    if (!s) return;
     const side = WD.margin + half * fk;
     this.word.position.set(Math.max(s.x + side, Math.min(s.x + s.w - side, s.mid)), s.h * WD.y - this.plaque.rise);
   }
@@ -481,7 +471,7 @@ export class TurboFx {
   /** in the bottom corner of its side, or on its way there from under it */
   private placeCannon(cn: Cannon): void {
     const C = SA.cannon, s = this.area, away = C.from * cn.out.v;
-    if (s) cn.c.position.set((cn.side > 0 ? s.x + s.w * C.inX + C.w / 2 : s.x + s.w * (1 - C.inX) - C.w / 2) - cn.side * away, s.h * (1 - C.inY) - C.w / 2 + away);
+    cn.c.position.set((cn.side > 0 ? s.x + s.w * C.inX + C.w / 2 : s.x + s.w * (1 - C.inX) - C.w / 2) - cn.side * away, s.h * (1 - C.inY) - C.w / 2 + away);
   }
 
   /** one cannon fires (after `delay` s): recoil, a flash at the muzzle, a salvo of ribbons */
@@ -498,7 +488,7 @@ export class TurboFx {
 
   /** a firework behind the wheel, at these shares of the show's width (its middle on the wheel's axis) and height */
   private firework(u: number, v: number, i: number): void {
-    const at = this.area!, x = at.mid + (u - 0.5) * at.w, y = at.h * v; // not-look: half
+    const at = this.area, x = at.mid + (u - 0.5) * at.w, y = at.h * v; // not-look: half
     const F = SA.fireworks, colors = this.night ? T.night.fireworks : F.colors;
     const col = palette[colors[Math.floor(Math.random() * colors.length)]];
     salvo(this.backFx, x, y, F.n, col);
@@ -512,8 +502,7 @@ export class TurboFx {
   /** the turbo is over: the cannons and the corona go, a ring leaves the wheel's heart (the button burst at the start) */
   private cool(): void {
     this.stopMode();
-    const at = this.at;
-    if (at) for (const [k, v] of [SA.cool.ring]) this.ring(at.x, at.y, k, v);
+    this.ring(this.at.x, this.at.y, ...SA.cool.ring);
     this.onCool?.();
     this.freeLater();
   }
@@ -535,7 +524,7 @@ export class TurboFx {
     this.rings.push({ s, a: 0, v, k });
   }
 
-  /** every frame: t seconds, dt ms; w, h the screen (for a scene that does not place the salute) */
+  /** every frame, after `place`: t seconds, dt ms; w, h the whole screen (its edges' glow, the flash and the sweep over it) */
   update(S: WheelState, t: number, dt: number, w: number, h: number): void {
     this.ctx.add(() => {
       this.S = S;
@@ -588,15 +577,13 @@ export class TurboFx {
   /** the salute while the turbo runs: cannon salvos, fireworks, sparks off the rim, the corona */
   private saluteFrame(S: WheelState, t: number, d: number): void {
     this.backFx.step(d * 1000);
-    const at = this.at, ma = this.mode.a;
+    const at = this.at, show = this.area, ma = this.mode.a;
     for (const cn of this.cannons) {
       if (!cn.c.visible) continue;
       this.placeCannon(cn);
       const ang = cn.side > 0 ? SA.cannon.angle : -Math.PI - SA.cannon.angle;
       cn.body.position.set(-Math.cos(ang) * cn.recoil.v, -Math.sin(ang) * cn.recoil.v);
     }
-    const show = this.area;
-    if (!at || !show) return;
     // the flashes of the hit: in the wheel's heart and over the whole screen
     if (this.flashC.visible) this.flashC.position.set(at.x, at.y);
     if (this.flashS.visible) {
