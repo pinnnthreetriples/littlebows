@@ -231,6 +231,7 @@ export class Catch {
   }
   /** the velvet and its light; its halves strike each other */
   private cloth(dt: number, rays: number, hot: number): void {
+    this.hall.words = this.phase !== "go";
     if (!this.hall.step(dt, rays, hot)) return;
     const { h } = this, J = L.hall.seam;
     this.hall.seam((x, y) => throwBits(h.sparks, x, y, J.n, J.size)); // frame-ok: once, as they meet

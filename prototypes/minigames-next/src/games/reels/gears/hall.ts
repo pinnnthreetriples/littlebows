@@ -16,6 +16,10 @@ export class Hall {
   readonly body = new Container({ label: "gearsHall" });
   private readonly curtain = new Curtain();
   private readonly pool = spr("rl_shade");
+  private readonly hush = spr("rl_shade");
+  private quiet = 0;
+  /** words or a sum stand on the braid */
+  words = true;
   private readonly glow = middle(whiteLight());
   private readonly fans: Sprite[];
   private lit = 0;
@@ -38,7 +42,9 @@ export class Hall {
     for (const s of [this.glow, ...this.fans]) s.blendMode = "add";
     this.pool.tint = H.pool.tint;
     this.pool.setSize(H.pool.w, H.pool.h);
-    this.body.addChild(this.curtain, this.pool, this.glow, ...this.fans);
+    this.hush.tint = H.pool.tint;
+    this.hush.setSize(H.hush.w, H.hush.h);
+    this.body.addChild(this.curtain, this.pool, this.hush, this.glow, ...this.fans);
     this.body.hitArea = { contains: (x, y) => x >= 0 && x <= W && y >= this.top && y <= this.top + this.tall };
   }
   /** `top` and `low`: from where to where it hangs; `y`: where its light comes from */
@@ -48,11 +54,12 @@ export class Hall {
     this.curtain.fit(top, low);
     this.glow.position.set(W / 2, y);
     this.pool.position.set(W / 2, y);
+    this.hush.position.set(W / 2, y + H.hush.y);
     for (const s of this.fans) s.position.set(W / 2, y);
   }
   open(): void {
     const { curtain } = this;
-    this.lit = this.owed = this.t = 0;
+    this.lit = this.owed = this.t = this.quiet = 0;
     this.gone = -1;
     this.met = false;
     this.struck = 1;
@@ -98,6 +105,9 @@ export class Hall {
     this.lit = approach(this.lit, rays, R.rate, dt);
     this.pool.alpha = H.pool.a * here;
     this.pool.visible = here > 0;
+    this.quiet = approach(this.quiet, this.words ? 1 : 0, H.hush.rate, dt);
+    this.hush.alpha = H.hush.a * this.quiet * here;
+    this.hush.visible = this.hush.alpha > 0;
     this.glow.tint = mixTint(G.tint, G.hot, hot);
     this.glow.scale.set(G.k * (1 + G.swell * beat));
     this.glow.alpha = here * (lerp(G.a, G.hotA, hot) + G.breath * Math.sin(this.t * G.hz) + G.beat * beat);
