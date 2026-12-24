@@ -24,7 +24,7 @@ export const watchLook = {
   from: 0.16, inS: 0.24, rise: 1.7, slam: 4, long: 0.2, land: { burst: 0.9, hoop: 4.6, quick: 3, soft: 0.5 }, trail: { long: 1.2, wide: 3.6, a: 1, back: 330, tint: 0xffa838 },
   outS: 0.37, downS: 0.15, away: 0.14, lift: 0.07,
   /** a tap presses it straight in, never aside: by so much of its size (unwound, wound); its spring; the light it strikes */
-  press: [0.05, 0.08] as Pair, spring: { stiff: 1500, damp: 26 }, /** it runs round the rim, not over the dial: the hand is to be seen */ tap: { a: 1, s: 0.3 },
+  press: [0.075, 0.12] as Pair, spring: { stiff: 1500, damp: 20 }, /** it runs round the rim, not over the dial: the hand is to be seen */ tap: { a: 1, s: 0.3 },
   /** One hand leads: the great ruby one. Every tap leaves it faster than it was, and it keeps that speed; the golden trail behind it is as long as it is fast. The hour hand follows it as in any clock, so that
    *  the eye has something to hold on to when the great one is a wheel of light */
   hands: {

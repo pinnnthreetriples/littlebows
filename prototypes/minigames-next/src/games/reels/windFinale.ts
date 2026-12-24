@@ -14,6 +14,7 @@ import { Hole } from "./windHole";
 import { type Body, scatter } from "./windScatter";
 import type { Watch } from "./windWatch";
 import type { WindWords } from "./windWords";
+import type { Works } from "./windWorks";
 
 const F = L.fly, H = L.hang, D = L.dent, Q = L.fall, G = L.swallow, X = L.strike, P = L.parts, T = L.tints, COLS = reelsLook.cols, ALL = COLS.length, UP = -TAU / 4, TWELVE = P.numerals.length;
 const OFF = -1;
@@ -21,8 +22,10 @@ const OFF = -1;
 const SHARE = [T.gold, T.ruby, T.royal, T.amber] as const;
 
 export interface FinaleHost {
-  watch: Watch; words: WindWords; sparks: Emitter;
+  watch: Watch; works: Works; words: WindWords; sparks: Emitter;
   shake: (y: number, s: number) => void; quake: (a: number) => void;
+  /** what only shines on the reels: it is not taken with the screen */
+  glare: readonly Container[];
   /** it breaks open: the flash of the field, the light up the bars, the blow in the eye */
   burst: () => void;
 }
@@ -39,7 +42,7 @@ export class Finale {
   readonly lights = new Container({ label: "windFinaleLights" });
   readonly trails = new Container({ label: "windFinaleTrails" });
   /** the dial that swallows the screen */
-  readonly hole = new Hole();
+  readonly hole: Hole;
   /** s: since the last tap, since time was let go, since it burst */
   private rung = OFF;
   private t = OFF;
@@ -74,6 +77,7 @@ export class Finale {
   private readonly lined = new Float32Array(ALL);
 
   constructor(private readonly h: FinaleHost) {
+    this.hole = new Hole(h.works);
     for (let i = 0; i < G.beams.n; i++) this.beams.push(this.tail(SHARE[i % 3])); // not-look: gold, ruby, sapphire
     this.shafts = SHARE.map((c) => this.tail(c));
     let far = 0;
@@ -204,7 +208,7 @@ export class Finale {
     this.open += dt;
     if (was < L.burst.sayAt && this.open >= L.burst.sayAt && !this.falls) this.h.words.say("peak");
     this.shock();
-    this.reveal();
+    this.reveal(dt);
     this.dent(dt);
     if (!this.falls) this.flight(dt);
     else if (this.sink(dt)) this.fresh();
@@ -236,7 +240,7 @@ export class Finale {
     if (!hole.on && t >= G.take) {
       // the dial opens: what the hand has left behind it on the enamel is gone
       watch.hands.gold.visible = false;
-      hole.take([this.trails, watch.body, watch.lights, this.lights], watch.hands.body, this.body);
+      hole.take([this.trails, watch.body, watch.lights, this.lights], watch.hands.body, this.body, this.h.glare);
     }
     // together for a moment, then greater and greater; it throws itself up a last time before it is gone
     const size = this.fit * (1 - G.breath * bell(t / G.open[0] / 2) * (1 - u) + (G.grow + this.more) * drunk + G.throb.k * u * Math.sin(t * TAU * G.throb.hz) + G.gulp.k * bell((t - G.gulp.at) / G.gulp.s)) * (1 - c * c * ((C.back + 1) * c - C.back)); // not-look: the breath is over as the dial opens
@@ -245,15 +249,15 @@ export class Finale {
     watch.lights.scale.set(size);
     watch.body.visible = watch.lights.visible = watch.hands.body.visible = c < 1;
     if (!hole.on) return;
-    const { pull, run } = hole, Z = G.star, star = smooth(Z.at, Z.at + Z.inS, t) * lerp(1, Z.rest, smooth(Z.at + Z.inS, G.s, t)), fast = u * u * u;
-    hole.aim(this.x, this.y, size, watchLook.window.hole);
+    const { pull, run } = hole, Z = G.star, I = G.iris, fast = u * u;
+    hole.aim(this.x, this.y, size, this.fit, watchLook.window.hole);
     pull[0] = u ** G.pow;
     pull[1] = outBack(clamp01((t - G.open[0]) / (G.open[1] - G.open[0])), 1); // not-look: a little past its rim
     pull[3] = smooth(G.night[0], G.night[1], t);
-    run[0] += dt * lerp(G.run[0], G.run[1], fast);
-    run[1] -= dt * TAU * lerp(G.turn[0], G.turn[1], fast);
-    run[2] = star > 0 ? -star : fast;
+    run[0] = holeLook.wide * (1 - inCubic(clamp01((t - I.at) / I.s)));
+    run[1] = smooth(Z.at, Z.at + Z.inS, t);
     run[3] = t;
+    this.h.works.fall(dt, lerp(G.run[0], G.run[1], fast), G.wind * fast, smooth(G.pull[0], G.pull[0] + G.lit, t));
     this.stream(t, u, 1 - pull[3]);
     this.drawn(t);
   }
@@ -290,12 +294,15 @@ export class Finale {
     }
   }
   /** a ring of light runs out of the point: within it the page is back */
-  private reveal(): void {
+  private reveal(dt: number): void {
     const { hole } = this, u = this.open / L.burst.ringS;
     if (!hole.on) return;
     if (u >= 1) return hole.off();
+    // the rings are thrown out past the edges of the screen before it
+    this.h.works.fall(dt, -L.burst.out * (1 - u), 0, 1);
     hole.pull[2] = holeLook.nova * outQuad(u);
-    hole.run[2] = -G.star.rest * (1 - u);
+    hole.run[0] = 2 * holeLook.wide; // not-look: it stands wide open
+    hole.run[1] = 1 - u;
     hole.run[3] = this.t;
   }
   /** it bursts */

@@ -11,13 +11,14 @@ export interface Thing { readonly art: ArtName; readonly k: number; readonly w: 
 const PARTS = {
   /** the twelve numerals, I … XII: each leaves to its own side of the dial */
   numerals: Array.from({ length: watchLook.numerals }, (_, i) => `rl_wa_n${i + 1}` as ArtName) as readonly ArtName[],
-  numeralK: 1.25,
-  /** the gears of its movement, its hands, rubies, cards: the crown is shot off its neck. A weak phone throws only the first of them */
+  numeralK: 1.6,
+  /** the gears of its movement, its hands, the stones of the clockwork, cards: the crown is shot off its neck. A weak phone throws only the first of them */
   things: [
-    { art: "rl_wa_gear0", k: 1.15, w: 1 }, { art: "rl_cd_star", k: 1.1, w: 0.3, far: true }, { art: "rl_wa_minute", k: 1, w: 0.2 }, { art: "rl_pt_hub", k: 1.3, w: 0.45, far: true },
-    { art: "rl_wa_crown", k: 1, w: 0.35, at: watchLook.crown }, { art: "rl_wa_hour", k: 1, w: 0.15 }, { art: "rl_cd_back", k: 1.1, w: 0.25, far: true }, { art: "rl_wa_balance", k: 1.2, w: 0.65 },
-    { art: "rl_pt_hub", k: 1, w: 0.3, far: true }, { art: "rl_wa_gear2", k: 1.4, w: 0.55 }, { art: "rl_cd_star", k: 1.1, w: 0.35, far: true }, { art: "rl_wa_gear0", k: 0.85, w: 0.75 },
-    { art: "rl_pt_hub", k: 1.15, w: 0.4, far: true }, { art: "rl_cd_back", k: 1.1, w: 0.2, far: true }, { art: "rl_wa_gear1", k: 1.3, w: 0.85 }, { art: "rl_wa_gear1", k: 1, w: 0.5 },
+    { art: "rl_wa_gear0", k: 1.6, w: 1 }, { art: "rl_cd_star", k: 1.35, w: 0.3, far: true }, { art: "rl_wa_minute", k: 1.25, w: 0.2 }, { art: "rl_wa_ruby", k: 1.35, w: 0.45, far: true },
+    { art: "rl_wa_crown", k: 1.3, w: 0.35, at: watchLook.crown }, { art: "rl_wa_shard", k: 1.5, w: 0.6 }, { art: "rl_wa_hour", k: 1.3, w: 0.15 }, { art: "rl_wa_moon", k: 1.35, w: 0.3, far: true }, { art: "rl_wa_half", k: 1.5, w: 0.8 },
+    { art: "rl_wa_star", k: 1.3, w: 0.35, far: true }, { art: "rl_wa_coil", k: 1.25, w: 0.1 }, { art: "rl_cd_back", k: 1.35, w: 0.35, far: true }, { art: "rl_wa_gear1", k: 1.9, w: 0.85 }, { art: "rl_wa_screw", k: 1.1, w: 0.4 },
+    { art: "rl_wa_cog", k: 1.3, w: 0.4, far: true }, { art: "rl_wa_loz", k: 1.2, w: 0.25, far: true }, { art: "rl_wa_shard", k: 1.1, w: 0.3 }, { art: "rl_wa_gear2", k: 2, w: 0.55 }, { art: "rl_wa_star", k: 0.95, w: 0.1 },
+    { art: "rl_wa_half", k: 1.1, w: 0.5 }, { art: "rl_wa_screw", k: 0.85, w: 0.15 }, { art: "rl_wa_loz", k: 0.9, w: 0.2 },
   ] as readonly Thing[],
 } as const;
 
@@ -29,19 +30,21 @@ export const finaleLook = {
   /** Time is let go: the watch draws breath, the screen is taken (`take`), its dial opens and all of the screen goes into it, slowly at first, then all at once; it gulps, falls together into a point of light, for a
    *  moment there is nothing (till `s`), and it bursts. From .. to: when. */
   swallow: {
-    s: 1.2, take: 0.1, breath: 0.08, open: [0.1, 0.36] as Pair, pull: [0.1, 0.94] as Pair, pow: 2, /** how it grows as it drinks; a tap makes it greater still; how it throbs */ grow: 0.13, tap: 0.04, throb: { k: 0.022, hz: 9 },
+    s: 1.2, take: 0.08, breath: 0.08, open: [0.08, 0.3] as Pair, pull: [0.08, 0.98] as Pair, pow: 2.5, /** how it grows as it drinks; a tap makes it greater still; how it throbs */ grow: 0.13, tap: 0.04, throb: { k: 0.022, hz: 9 },
     gulp: { at: 0.88, s: 0.17, k: 0.2 }, crush: { at: 0.99, s: 0.13, back: 1.4 }, night: [0.84, 1.02] as Pair,
-    /** the spiral: how fast it runs in and turns, rounds a s */ run: [0.35, 3.4] as Pair, turn: [0.2, 1.6] as Pair,
-    star: { at: 1.05, inS: 0.06, rest: 0.55 },
+    /** the tunnel: how fast its rings run in, strips a s; how much it is wound into a spiral, rad a strip; how soon it is lit past the edge of the clockwork; the iris that shuts on it */ run: [0.5, 3.4] as Pair, wind: 1.1, lit: 0.12, iris: { at: 0.93, s: 0.2 },
+    star: { at: 1.04, inS: 0.06 },
     /** light and things that are drawn in: they wind round it on their way, `lag` one after another; from so far to so near, units */
     beams: { n: 20, rate: 2.6, from: 1250, to: 240, wind: 1.5, /** the last taps call them already: from which share of the winding, how bright */ early: [0.45, 1] as Pair, soft: 0.9, long: [0.4, 1.7] as Pair, wide: [1.8, 0.7] as Pair, a: 0.9 }, things: { at: 0.14, lag: 0.055, s: 0.46, from: 1150, wind: 4.4, k: [1.25, 0.1] as Pair, pow: 2 },
   },
   /** it bursts out of the point: the blow, its light, two rings one after another; the ring that gives the page back (its paint: reelsHole.ts) */
-  burst: { ringS: 0.4, quake: 32, y: 20, s: 0.3, k: 2.3, heart: 6.5, lightS: 0.34, hoops: [{ at: 0, to: 7.2, s: 0.42, a: 1 }, { at: 0.07, to: 5.2, s: 0.5, a: 0.75 }] as const, sayAt: 0.2 },
+  burst: { ringS: 0.4, /** the rings run out before it, strips a s */ out: 5, quake: 32, y: 20, s: 0.3, k: 2.3, heart: 6.5, lightS: 0.34, hoops: [{ at: 0, to: 7.2, s: 0.42, a: 1 }, { at: 0.07, to: 5.2, s: 0.5, a: 0.75 }] as const, sayAt: 0.2 },
+  /** and small change with them, over everything, soon gone: [how many] */
+  chips: { n: 34, arts: ["rl_wa_loz", "rl_wa_gear2", "rl_wa_star", "rl_wa_screw", "rl_wa_moon", "rl_wa_gear1", "rl_wa_cog"] as readonly ArtName[], vMin: 900, vMax: 3600, sizeMin: 56, sizeMax: 130, lifeMin: 0.55, lifeMax: 1.05, fade: 6, g: 2600, drag: 1.1 },
   /** they fly: light ones and heavy ones, units a s; drawn down a little, held back by the air; how they turn; an edge gives them back so much; `r`: how thick they are, a share of their width */
-  fly: { v: [3300, 1750] as Pair, wild: 0.3, lift: 260, g: 1500, drag: 0.55, spin: [16, 5] as Pair, keep: 0.8, rub: 0.7, r: 0.42, from: 0.45, inS: 0.09, core: 90, edge: 14, trail: { from: 700, full: 3200, long: 0.85, wide: 1.7, a: 0.75 } },
+  fly: { v: [4300, 2300] as Pair, wild: 0.3, lift: 260, g: 1500, drag: 0.55, spin: [16, 5] as Pair, keep: 0.86, rub: 0.7, r: 0.42, from: 0.45, inS: 0.09, core: 90, edge: 14, trail: { from: 700, full: 3200, long: 0.85, wide: 1.7, a: 0.75 } },
   /** time all but stands: when (s since it broke open), how soon, how long, how much of it goes on; then they float on till the reels brake */
-  hang: { at: 0.42, inS: 0.07, s: 0.2, k: 0.06, float: 0.5, outS: 0.12, shine: { k: 1.3, s: 0.3, every: 3 } },
+  hang: { at: 0.34, inS: 0.06, s: 0.1, k: 0.3, float: 0.72, outS: 0.1, shine: { k: 1.3, s: 0.3, every: 3 } },
   /** an edge that is struck: a dent of light along it, how long; sparks */
   dent: { n: 12, s: 0.24, long: [1.4, 3.6] as Pair, thick: 0.9, a: 1, bump: 0.22, hz: 46, damp: 13, spark: { arts: ["rl_fm_streak"] as readonly ArtName[], vMin: 500, vMax: 1700, sizeMin: 50, sizeMax: 130, lifeMin: 0.14, lifeMax: 0.32, fade: 6, g: 1400, drag: 2.5, align: true }, sparks: 3 },
   /** a tap while they fly: they are thrown away from the finger */

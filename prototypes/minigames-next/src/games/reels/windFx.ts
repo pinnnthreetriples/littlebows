@@ -4,12 +4,14 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
+import type { ArtName } from "../../design/art";
+import { finaleLook } from "../../design/parts/reelsFinale";
 import { rushLook } from "../../design/parts/reelsRush";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { windLook } from "../../design/parts/reelsWind";
 import { watchLook } from "../../design/parts/reelsWatch";
 import { approach, clamp01, lerp, outCubic, smooth, TAU } from "../../fx/curves";
-import { type Emitter, fly } from "../../fx/particles";
+import { type Emitter, fly, scaled } from "../../fx/particles";
 import type { Desk } from "./desk";
 import { Blows } from "./gears/blow";
 import { Hand } from "./gears/hand";
@@ -18,6 +20,7 @@ import { Finale } from "./windFinale";
 import { Rush } from "./windRush";
 import { type Mood, Watch } from "./windWatch";
 import { WindWords } from "./windWords";
+import { Works } from "./windWorks";
 
 const L = windLook, W = reelsLook.wind, DESK = reelsLook.console, ARCH = reelsLook.arch.bulbs.length, STAGE = reelsLook.stage.w, MID = STAGE / 2;
 const C = L.camera, B = L.blast, T = L.touch;
@@ -55,6 +58,7 @@ export class WindFx {
   private mood: Mood = "wind";
   private readonly watch: Watch;
   private readonly rush = new Rush();
+  private readonly works = new Works();
   private readonly finale: Finale;
   private readonly hand = new Hand();
   private readonly blows = new Blows();
@@ -109,7 +113,7 @@ export class WindFx {
   constructor(private readonly h: FxHost, texts: Container) {
     this.words = new WindWords(texts);
     this.watch = new Watch(h.sparks);
-    this.finale = new Finale({ watch: this.watch, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, burst: () => this.broke() });
+    this.finale = new Finale({ watch: this.watch, works: this.works, words: this.words, sparks: h.sparks, shake: h.shake, quake: h.quake, glare: [this.under, this.rush], burst: () => this.broke() });
     this.veil.tint = L.veil.color;
     this.pool.tint = L.pool.color;
     this.flash.tint = L.colors.warm;
@@ -148,7 +152,7 @@ export class WindFx {
     this.flash.blendMode = "add";
     under.addChild(this.finale.trails);
     // whatever is light and is not the clockwork's own lies behind it: its parts are to be seen as they fly
-    h.over.addChild(this.veil, this.pool, this.flash, under, this.rush, this.watch.body, this.finale.body);
+    h.over.addChild(this.veil, this.pool, this.flash, under, this.rush, this.works, this.watch.body, this.finale.body);
     h.lights.addChild(glows, this.watch.lights, this.finale.lights, this.blows);
     texts.addChild(this.hand);
     // no violet in the light of the old clock
@@ -189,6 +193,7 @@ export class WindFx {
     this.calm = this.lift = this.level = this.sent = 0;
     this.finale.fresh();
     this.rush.fresh();
+    this.works.fresh();
     this.pace = rushLook.pace.plain;
     this.flow = 1;
   }
@@ -237,7 +242,7 @@ export class WindFx {
     // it holds its breath: nothing moves it
     if (this.mood === "breath") return;
     this.watch.hit(h);
-    this.words.hop(poke < 0 ? L.words.hop : L.words.poke);
+    this.words.hop(poke < 0 ? lerp(L.words.hop[0], L.words.hop[1], h) : L.words.poke);
   }
   /** a tap that counts: the console's stone is punched; a light runs from the finger to each lamp of the dial it has earned (`level`: how far it is wound now) */
   wound(level: number): void {
@@ -254,8 +259,19 @@ export class WindFx {
     this.shine(L.calm.tap);
     const stage = (W.stages as readonly number[]).includes(Math.round(level * W.full));
     this.rush.push(this.pace, stage);
-    this.eyeV += stage ? C.stage : C.tap;
+    this.works.push(stage);
+    this.eyeV += stage ? C.stage : C.tap * lerp(0.6, 1.4, level); // not-look: the harder the more it is wound
+    this.shake(level, stage);
   }
+  /** stones and cogs are shaken off its rim, the way it turns */
+  private shake(level: number, stage: boolean): void {
+    const K = L.chips, { x, y } = this.watch.body, k = this.watch.size;
+    for (let i = scaled(Math.round(lerp(K.n[0], K.n[1], level)) + (stage ? K.stage : 0)); i > 0; i--) {
+      const a = Math.random() * TAU, c = Math.cos(a), s = Math.sin(a), v = lerp(K.v[0], K.v[1], level) * (0.6 + 0.8 * Math.random()); // not-look: not one like another
+      this.h.coins.add({ art: K.arts[(this.chip = (this.chip + 1) % K.arts.length)] as ArtName, x: x + c * K.r * k, y: y + s * K.r * k, vx: (c * K.out - s) * v, vy: (s * K.out + c) * v - K.up, g: K.g, drag: K.drag, size: between(K.size), life: between(K.life), fade: K.fade, vr: (Math.random() - 0.5) * 2 * K.spin });
+    }
+  }
+  private chip = 0;
   /** the reels behind it light up: [how much, s] */
   private shine(p: readonly [number, number]): void {
     if (this.lift > p[0]) return;
@@ -337,6 +353,7 @@ export class WindFx {
     this.race(1);
     this.eyeV += C.blow;
     fly(this.h.sparks, L.streak, this.x, this.y, B.streaks);
+    fly(this.h.coins, finaleLook.chips, this.x, this.y, finaleLook.chips.n);
     haptic("big");
   }
   /** the reel `i` strikes in `s` s: its share of what flies falls in by then */
@@ -391,6 +408,7 @@ export class WindFx {
     const P = rushLook.pace, still = this.mood === "breath" && !this.leaving, to = storm || (this.full && drive > 0) ? P.storm : this.holds ? this.watch.pace : drive > L.heat.rest ? P.wound : P.plain;
     this.flow = approach(this.flow, still ? 0 : 1, still ? P.stop : P.go, dt);
     if (!still) this.pace = to > this.pace ? to : approach(this.pace, to, P.fall, dt);
+    this.works.step(dt, this.watch.on && !this.leaving, this.level, this.pace, this.flow, still, this.watch.body, this.watch.size);
     this.rush.step(dt, this.pace, this.flow, storm || still || (drive > 0 && (this.holds || to > P.plain)));
   }
   /** the clockwork has struck its place */
@@ -398,6 +416,7 @@ export class WindFx {
     if (this.leaving) return;
     if (this.asks) this.ask();
     const S = watchLook.land;
+    this.works.show();
     this.blows.hit(this.x, this.y, S.burst, S.hoop, S.quick, S.soft);
     this.h.shake(W.tap.y[0], W.tap.s);
   }
@@ -426,7 +445,7 @@ export class WindFx {
     const V = L.veil, O = L.pool, { veil, pool, flash } = this, on = (this.watch.on || this.finale.on) && !this.leaving, to = !on ? 0 : this.mood === "breath" ? V.breath : this.mood === "storm" ? V.storm : lerp(V.a[0], V.a[1], Math.min(1, this.heat));
     if (on || this.gloom > 0) {
       this.gloom = on ? approach(this.gloom, to, V.rate, dt) : Math.max(0, this.gloom - dt / V.outS);
-      pool.visible = this.gloom > 0;
+      pool.visible = this.gloom > 0 && this.watch.on;
       // all over the reels it is seen from the first taps on: a phone would pay for a whole screen of next to nothing all the time they run
       veil.alpha = Math.min(this.gloom, (V.a[1] * Math.max(0, this.gloom - V.a[0])) / (V.a[1] - V.a[0]));
       veil.visible = veil.alpha > V.few;
