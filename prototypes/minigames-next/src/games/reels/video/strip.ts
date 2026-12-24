@@ -82,7 +82,7 @@ export class Strip extends Container {
     const t = f.at(whole * T.stride + n + 1);
     if (next.texture !== t) next.texture = t;
     next.lay(pose, gone * P - HALF, wide * fresh, v * fresh);
-    next.alpha = at - n;
+    next.alpha = f.mix(at - n);
     // light over light would be more of it
     this.pics[0].alpha = this.echo ? 1 - next.alpha : 1;
     next.visible &&= next.alpha > 0;

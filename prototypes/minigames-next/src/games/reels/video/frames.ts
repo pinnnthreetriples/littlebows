@@ -5,7 +5,7 @@ import type { ArtName } from "../../../design/art";
 import { peekLook } from "../../../design/parts/peek";
 import { videoLook } from "../../../design/parts/reelsVideo";
 import type { Piece } from "../../chest/peek";
-import { clamp01 } from "../../../fx/curves";
+import { clamp01, smooth } from "../../../fx/curves";
 import { part } from "../parts";
 
 const V = videoLook.spare, D = videoLook.gate.lamp.dark;
@@ -38,6 +38,10 @@ export class Frames {
     this.dim = piece ? (dims.get(piece) ?? 1) : V.dim;
     this.zoom = piece ? 0 : V.zoom;
     this.fps = piece ? peekLook.sheet.fps : V.fps;
+  }
+  /** how much of the next picture is seen, `u` of the way to it: a video's own runs on, a still one stands before it gives way */
+  mix(u: number): number {
+    return this.zoom ? smooth(V.stand, 1, u) : u;
   }
   at(n: number): Texture {
     const all = this.pics.length;

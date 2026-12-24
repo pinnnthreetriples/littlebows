@@ -114,8 +114,8 @@ export class Show extends Container {
     this.seat();
     for (const c of cells) c.hide();
     this.setChildIndex(kit.over, this.children.length - 1);
-    this.window.calm();
     this.window.dim = this.frames.dim;
+    this.window.calm();
     this.dial.visible = true;
     for (const s of this.counts) s.visible = false;
     this.clapper.visible = this.video.visible = this.key.visible = this.title.visible = this.lost.visible = this.yours[-1].visible = this.yours[1].visible = false;

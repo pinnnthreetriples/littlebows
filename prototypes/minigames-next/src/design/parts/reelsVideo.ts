@@ -57,7 +57,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** the pictures: `frame` one of them tall; `open`: how far from the middle the window shows them; how they smear as they run; the gold rule between them */
   strip: { frame: 732, open: 366, rows: 4, stride: 5, stretch: 0.35, rule: { h: 8, color: 0xffc64d, a: 0.6 },
     /** the lamp of a cinema in them: warm; the picture once more as light, how strong, how much less of it under what lies on the glass */ film: 0xffecd8, echo: 0.34, echoLess: 0.75 },
-  spare: { n: 5, fps: 0.9, /** how much of the lamp they need */ dim: 0.2, zoom: 0.07 },
+  spare: { n: 5, fps: 0.9, /** each stands so much of its time */ stand: 0.62, /** how much of the lamp they need */ dim: 0.2, zoom: 0.07 },
   /** the clapper turns over in `turnS` into the window; `frames` pictures run by in it for `s` s from the clap, slower and slower by `pow` */
   run: {
     turnS: 0.95, turns: 1.5, soft: 1.35, out: 2.6, thin: 0.03, hop: 90, small: 0.62, near: 0.42, swell: 0.1, back: 0.35, pop: 0.2, popS: 0.55, dustV: 0.8, s: 1.75, frames: 13, pow: 2, fast: 14, feel: 9, glow: 0.8, signsAt: 1.75, end: 2.3, /** a medal was pressed before: the choice begins so long after the stop */ wishS: 0.22,
