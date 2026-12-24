@@ -82,6 +82,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the light (games/reels/ember.ts): how big in a cell, its drawing, how square it is, how much it hides, its colours from the edge to the heart */
     ember: { kx: 0.92, ky: 0.9, w: 72, h: 108, round: 2.1, cover: 0.86, stops: [[0, [0, 0, 0]], [0.2, [40, 14, 12]], [0.42, [150, 74, 14]], [0.62, [246, 158, 34]], [0.82, [255, 212, 96]], [1, [255, 244, 190]]] as readonly (readonly [number, readonly [number, number, number]])[] },
     low: 0.62, high: 1, pair: 0.72, pairS: 0.95, rate: 9, inS: 0.12, outS: 0.28, breath: 0.07,
+    /** with every beat of the wait the symbol shines in its own colour: how big, how strong at first and at last */ flush: { k: 2.9, a: [0.16, 0.5] },
     leap: { at: 0.07, s: 0.46, up: 58, upMore: 30, k: 0.16, kMore: 0.08, squash: 0.12, down: 0.72, lag: 0.05 }, glint: { k: 1.1, s: 0.34 },
   },
 
@@ -110,16 +111,16 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the theatre round it goes dark: at once `at` of it, the rest till the end */ room: { tint: 0x5c5896, at: 0.35, inS: 0.3, outS: 0.3 },
     /** with every beat a light runs through the three into the frame: s of its way, a light of it every so much of the way, how high it leaps between two, how big at first and at last, how the frame flares */
     charge: { s: 0.17, step: 0.035, up: 34, size: [90, 190], life: 0.2, fade: 5, tint: 0xffc873, flare: 0.7, flareS: 0.09 },
-    /** what it draws out of the three: threads of their light along the line, into the frame; s from one to the next at first and at last, how far before the frame it leaves them, how far
+    /** what it draws out of the three: motes of their light along the line (threads were scratches), into the frame; s from one to the next at first and at last, how far before the frame it leaves them, how far
      *  from the line at the most, how much quicker it gets, how far it bends to the line */
-    inhale: { art: "rl_fm_streak", every: [0.09, 0.028], far: [215, 290], off: 34, s: 0.2, pull: 4, bend: 0.75, size: [90, 210], fade: 14 },
+    inhale: { art: "rl_glow", every: [0.06, 0.018], far: [130, 290], off: 70, s: 0.26, pull: 6, bend: 0.75, size: [26, 62], fade: 14 },
     /** what the last reel turns before: its own violet light, from the arch down */
     bed: { stops: [[0, "#05062a"], [0.2, "#150f58"], [0.42, "#3b23b4"], [0.5, "#4a2ed0"], [0.6, "#3820a8"], [0.82, "#140e54"], [1, "#05062a"]] as Stops, /** its dark over the frame */ lid: 0x05062a, inS: 0.14, outS: 0.24 },
     /** the glove that snaps its fingers over it: how long before the reel is let go it comes and it snaps; where its fingers are (x; units from the arch's foot down, or from the console up
      *  when the winner beside it stands high); how big, how it leans in, how far it draws back; the star of the snap */
     glove: { inAt: 0.62, inS: 0.3, snap: 0.17, /** clear of the frame at rest: its light would lie on the silk with a sharp edge */ x: 736, y: 400, low: 345, k: 1.22, /** in its picture: the wrist it turns about, where its fingers meet */ wrist: [0.6, 0.84], grip: [0.73, 0.17], from: [-150, -520], lean: 0.1, turn: -0.3, back: 0.22, /** it trembles as it is drawn back */ shiver: 0.018, kick: 0.3, kickS: 0.16, outS: 0.2, wait: 0.06, /** it has come: the hand is gone with the blow */ quit: 0.09, /** it stands in the night: the fire of the frame falls on it and does not burn it out; the snap lights it so much */ tint: 0xd2c6f6, flash: 0xe2d6ff, /** the star of the snap: only a breath of it over the hand; its fire flashes behind it: how big, units */ star: { k: 2.6, a: 0.2, s: 0.26, ring: 1.7, ringS: 0.28, ringA: 0.6, core: 980, coreS: 0.2 }, /** the frame's lamps flare as it snaps, so much, for so long */ lit: 1.8, litS: 0.05,
       /** or it knocks on the frame instead: how often it is so, s before the reel is let go, how far it reaches, how long one is on its way there and back, how it nods, how big the star is, the jolt */
-      rap: { share: 0.33, at: [0.36, 0.17], way: 100, s: 0.1, backS: 0.05, turn: 0.2, star: 0.6, jolt: 5 },
+      rap: { share: 0.33, at: [0.36, 0.17], way: 62, s: 0.1, backS: 0.05, turn: 0.2, star: 0.6, jolt: 5 },
       spits: 12, spit: { arts: ["rl_twinkle", "rl_glow"], vMin: 380, vMax: 1100, sizeMin: 40, sizeMax: 110, lifeMin: 0.2, lifeMax: 0.42, fade: 4, g: 700, drag: 2.4 } },
     sparks: { every: 0.06, more: 2.4, size: 0.42, sizeMax: 0.95, v: 260, vMax: 720, life: 0.55, sway: 60, drag: 0.7 },
     lamps: { hz: 7, faster: 13 }, /** the heart of the wait: how much it swells, s from beat to beat at first and at last, s up, s down; how much of its swell it has at first */ pulse: 0.12, beat: { from: 0.52, to: 0.24, up: 0.085, down: 0.17, low: 0.62, /** how hard the theatre thumps with it at first and at last */ quake: [1.6, 5] }, tail: 1.6,
