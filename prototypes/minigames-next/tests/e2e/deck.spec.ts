@@ -1,7 +1,7 @@
 // The swipe deck: one card at a time, left = sell, right = keep. Drags with the mouse (pointer events) and one with a
 // real touch (CDP touch events), a spring-back, a fast flick, a tap on a side label, and the frame budget during a drag.
 import { test, expect, K, type Page } from "./fast";
-import { open, SIZES, texts, throughChest, type TextReport } from "./helpers";
+import { cardUp, open, SIZES, texts, throughChest, type TextReport } from "./helpers";
 import { MESSAGES, type Lang } from "./langs";
 
 const CARD = { x: 195, y: 425 };
@@ -30,9 +30,6 @@ const pile = (page: Page, side: "s" | "g") =>
     const d = (window as unknown as { __probe: { hook(n: string): { sold: number; kept: number } | undefined } }).__probe.hook("deck");
     return d ? (side === "s" ? d.sold : d.kept) : -1;
   }, side);
-/** the next card has come up and can be taken (on a busy machine later than a fixed wait) */
-const cardUp = (page: Page) =>
-  expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { busy: boolean } | undefined } }).__probe.hook("deck")?.busy), { timeout: 10_000 }).toBe(false);
 async function drag(page: Page, dx: number, ms: number, steps = 12): Promise<void> {
   await page.mouse.move(CARD.x, CARD.y);
   await page.mouse.down();

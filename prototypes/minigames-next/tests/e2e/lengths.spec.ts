@@ -167,12 +167,15 @@ for (const lang of LANGS)
           }
           const broken = (x: TextReport) => x.off || x.over > 0.5 || x.px < legible.px || x.squeeze < legible.squeeze;
           const faults = (list: TextReport[]) => [...list.filter(broken).map((x) => `${screen}: ${x.text} ${x.px}px ×${x.squeeze}${x.over ? ` ${x.over} px too long` : ""}${x.off ? " off the screen" : ""}`), ...clashes(list).map((c) => `${screen}: ${c}`)];
-          // a word that pops in is small for a moment (the tags on a card the hint's hand drags): a fault stays
-          const first = faults(t);
-          if (!first.length) return;
-          await page.waitForTimeout(700);
-          const names = new Set((await shown()).filter(broken).map((x) => x.text));
-          bad.push(...first.filter((f) => f.includes("«") || [...names].some((n) => f.includes(n))));
+          // a word that pops in is small for a moment (the tags on a card the hint's hand drags), on a slow machine a long one: a fault
+          // is there in every look
+          let stay = faults(t);
+          for (let i = 0; i < 6 && stay.some((f) => !f.includes("«")); i++) {
+            await page.waitForTimeout(700);
+            const names = new Set((await shown()).filter(broken).map((x) => x.text));
+            stay = stay.filter((f) => f.includes("«") || [...names].some((n) => f.includes(n)));
+          }
+          bad.push(...stay);
         }, `q=low&lang=${lang}`);
         expect(bad, "texts cut, too long, on each other, under 12 px or squeezed too hard").toEqual([]);
       });

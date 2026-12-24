@@ -4,10 +4,13 @@ import { test, expect, type Page } from "./fast";
 import { nightSpot, open, settle, texts } from "./helpers";
 
 const depth = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { depth(): number } }).__probe.depth());
+const busy = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy());
+/** no change of scene plays: a Back asked during one is kept and taken after it (core/nav.ts), later than a fixed wait */
+const still = (page: Page) => expect.poll(() => busy(page), { timeout: 20_000, message: "the change of scene is over" }).toBe(false);
 const tgBack = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
 /** a screen `d` deep is open and stands still: its parts come in one by one, and on a busy machine later than a fixed wait */
 const stands = async (page: Page, d: number) => {
-  await expect.poll(async () => (await depth(page)) >= d && !(await page.evaluate(() => (window as unknown as { __probe: { busy(): boolean } }).__probe.busy())), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => (await depth(page)) >= d && !(await busy(page)), { timeout: 20_000 }).toBe(true);
   await settle(page);
 };
 /** The scene is drawn, though its change may still play: from here on the player sees it and its buttons take a tap. Never a
@@ -40,10 +43,12 @@ async function path(page: Page, query: string, walk: (page: Page) => Promise<voi
   }
   await walk(page);
   await expect.poll(() => depth(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(minDepth);
+  await still(page);
   for (let i = 0; i < 8 && (await depth(page)) > 1; i++) {
     if (i % 2) await page.goBack();
     else await tgBack(page);
     await page.waitForTimeout(1600);
+    await still(page);
   }
   expect(await depth(page)).toBe(1);
   expect(await page.evaluate(() => location.pathname)).toBe(start);

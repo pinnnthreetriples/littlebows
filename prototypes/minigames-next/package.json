@@ -11,6 +11,7 @@
     "test": "vitest run",
     "preview": "vite preview --host 127.0.0.1 --port 5181",
     "e2e": "playwright test budget memory chest-memory long matrix nav deck hints portal shots crisp same-look ribbon discount jitter spin-show ticker trio intro lengths sapper resize wide",
+    "e2e:night": "playwright test -c playwright.night.config.ts",
     "check": "vitest run tests/unit/design-guard.test.ts",
     "e2e:bot": "playwright test -c playwright.bot.config.ts",
     "perf": "playwright test -c playwright.perf.config.ts",
