@@ -638,20 +638,20 @@ def write(made):
 
 
 # the cards of the discount: enamel under tone-on-tone scrolls; gold is the border, the medallion, the rim of the stone
-ENAMEL = {
+FAN_ENAMEL = {
     "star": ([(0, "#4a2a18"), (0.3, "#b08a62"), (0.6, "#e6cfa8"), (0.82, "#fff3da"), (1, "#fffdf4")], 0.78),
     "moon": ([(0, "#12033a"), (0.3, "#340e86"), (0.6, "#5c22bc"), (0.82, "#7c44e4"), (1, "#dcc4ff")], 0.95),
     "back": ([(0, "#030a3a"), (0.3, "#08247c"), (0.6, "#1248b8"), (0.82, "#2f70ea"), (1, "#c6e0ff")], 0.95),
 }
-FACE = {"star": (1060, (530, 730), 440, 1.0), "back": (1060, (530, 718), 440 * 930 / 880, 880 / 930), "moon": (1254, (627, 608), 399, 880 / 798)}
-faces = {}
+FAN_FACE = {"star": (1060, (530, 730), 440, 1.0), "back": (1060, (530, 718), 440 * 930 / 880, 880 / 930), "moon": (1254, (627, 608), 399, 880 / 798)}
+fan_faces = {}
 
 
-def face(name):
+def fan_face(name):
     """a painted card with its ground in enamel; once made it is kept"""
-    if name in faces:
-        return faces[name]
-    wide, (mx, my), half, _ = FACE[name]
+    if name in fan_faces:
+        return fan_faces[name]
+    wide, (mx, my), half, _ = FAN_FACE[name]
     a, k = original(f"p_card_{name}", wide)
     y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]] / k
     x, y = x - mx, y - my
@@ -672,7 +672,7 @@ def face(name):
         keep = blur(wider((blur(ruby, 2) > 0.45) & (np.hypot(x, y) < 335), round(21 * k)).astype(float), 2)
     else:
         keep = 1 - smooth(np.hypot(x, y + 4), half * 0.56, half * 0.6)
-    stops, much = ENAMEL[name]
+    stops, much = FAN_ENAMEL[name]
     ground = violet_ if name == "back" else ivory
     # the scrolls: the same relief, its light and its dark in the enamel's own colours, a breath of the gold left
     relief = ramp(on(v * 0.98 + 0.02), stops)
@@ -683,14 +683,14 @@ def face(name):
     mix(a, blur(ground, 0.7) * within * (1 - keep), flat)
     if name == "moon":
         mix(a, blur(violet_ * stone, 0.8), ramp(on(v * 1.5), [(0, "#6c4a86"), (0.2, "#b99ac4"), (0.42, "#f0dcc6"), (0.7, "#fff6e4"), (1, "#ffffff")]))
-    faces[name] = (a, k)
-    return faces[name]
+    fan_faces[name] = (a, k)
+    return fan_faces[name]
 
 
 def card(name, scale, at=(0, 0), turn=0.0):
     """one of the three cards, its middle at `at`"""
-    _, mid, _, k = FACE[name]
-    return lay(face(name), scale * k, mid, at, turn)
+    _, mid, _, k = FAN_FACE[name]
+    return lay(fan_face(name), scale * k, mid, at, turn)
 
 
 def fan():

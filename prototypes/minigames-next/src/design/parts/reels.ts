@@ -257,7 +257,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     podium: { k: 0.86, surface: 97, window: 352, plaque: 0.98, priceK: 1, room: 760, mirror: 0.45, mirrorA: 0.2, lampK: 0.75,
       lamps: [[25, 121], [54, 141], [120, 158], [207, 172], [305, 183], [420, 190], [934, 189], [1048, 181], [1147, 171], [1233, 157], [1300, 138], [1329, 120]] as readonly (readonly [number, number])[] },
     /** a chest, in the pixels of its drawing, its foot at 0 */
-    chest: { dx: 362, mid: 0.9, side: 0.66, /** two videos out: the middle one hangs so much higher, units, over the frames of its neighbours; what is free over it under the plate; s; so much darker is the fan behind */ up: 270, free: 24, upS: 0.42, dusk: 0.55, midY: 46, sideY: -26, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8] },
+    chest: { dx: 362, mid: 0.9, side: 0.66, /** two videos out: the middle one hangs so much higher, units, over the frames of its neighbours; what is free over it under the plate; s; so much darker is the fan behind */ up: 270, free: 24, upS: 0.42, /** on a short phone it may hang only lower: the ones at the sides sink by this share of what is missing */ give: 0.6, dusk: 0.55, midY: 46, sideY: -26, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8], /** the shadow the middle one throws on what stands behind it: how wide, how high, where, how dark */ cast: [6.6, 4.8, -230, 0.6] },
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
     parts: { lid: -236, lidK: 0.955, lining: -338, swing: 2.5, edge: 0.03, lock: -152, lockK: 0.37, filmK: 1.35, glowY: -330, glow: 6.5 },
     /** a tapped chest: it hops, the lid flies back and the blurred video leaps out and hovers over it */
@@ -272,7 +272,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
       pay: { at: 0.3, s: 0.85, inAt: 0.12, inS: 0.16, pop: 1.14, popS: 0.4 },
       purse: { x: 0, k: 1.05, room: 740 },
       up: { s: 0.44, lag: 0.07, dx: 356, dy: -270, k: 1.02, turn: 0.1 }, merge: { at: 0.06, s: 0.34, k: 0.4, turn: 1.6 },
-      prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 276, y: 238, k: 0.96, step: 158, shade: 4.4, /** (after the clapper's snap) */ at: 0.08, inS: 0.11, from: 1.65, squash: 0.86, restS: 0.6 },
+      prize: { k: 1.12, from: 0.3, turn: -0.5, inS: 0.9, bob: 14, bobW: 1.9 }, count: { x: 276, y: 238, k: 0.96, step: 158, shade: 4.4, /** (after the clapper's snap) */ at: 0.08, inS: 0.11, from: 1.45, squash: 0.86, restS: 0.6 },
       rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.3, tint: 0xffe2c0 },
       flash: { from: 8, k: 19, s: 0.6, tint: 0xb8a88e }, bangs: { n: 44, size: 1, v: 900 },
     },
@@ -280,7 +280,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
      *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */
     sign: { k: 0.64, x: 585, y: 214, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 326, glass: 1010, titleK: 1.3, gap: 40, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
       lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
-    now: { y: 160, /** the line of words turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 }, plateK: 0.82, plate: 700, beat: 1.045, beatS: 0.6 }, /** as the way back (tools/make-discount.py), its touch zone */ cross: { base: 1.6, hit: 160 },
+    now: { y: 160, /** the line of words turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 }, plateK: 0.84, plate: 750, beat: 1.045, beatS: 0.6 }, /** as the way back (tools/make-discount.py), its touch zone */ cross: { base: 1.6, hit: 160 },
     /** the buttons: the picture, how big. Two that stand side by side are one frame: the first in bright enamel, the second in dark */
     btns: {
       all: { art: "rl_sc_btn", k: 0.7 }, one: { art: "rl_sc_btn", k: 0.7 }, some: { art: "rl_sc_btn", k: 0.7 }, more: { art: "rl_sc_btns", k: 0.48 }, last: { art: "rl_sc_btns", k: 0.48 }, alone: { art: "rl_sc_btn", k: 0.54 },

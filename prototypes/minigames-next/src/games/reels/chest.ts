@@ -28,6 +28,8 @@ export class Chest extends Container {
   private readonly lock: Sprite;
   private readonly card = new Container();
   private readonly peek = new Peek(L.screenW, L.screenH);
+  private readonly cast: Sprite | null = null;
+  private readonly dark: number = 0;
   private turned = 0;
   /** s since the knocking began */
   private knock = Infinity;
@@ -44,7 +46,8 @@ export class Chest extends Container {
   looks = false;
   /** where it stands on the stage */
   home = { x: 0, y: 0, k: 1 };
-  constructor(private readonly acts: Acts) {
+  /** `front`: it stands before the others and throws a shadow on them */
+  constructor(private readonly acts: Acts, front: boolean) {
     super({ label: "chest" });
     const foot = (s: Sprite, y: number): Sprite => {
       s.anchor.set(0.5, 1);
@@ -63,6 +66,13 @@ export class Chest extends Container {
     this.peek.tint = prizeLook.film;
     this.card.addChild(this.peek, spr("rl_sc_card"));
     this.body.addChild(this.lining, this.glow, this.film, foot(spr("rl_sc_box"), 0), this.leak, this.lid, this.lock);
+    if (front) {
+      const [w, h, at, a] = C.chest.cast, cast = spr("rl_shade", 0, at);
+      cast.scale.set(w, h);
+      cast.alpha = this.dark = a;
+      this.cast = cast;
+      this.addChild(cast);
+    }
     this.addChild(shade, this.body, this.card);
     const [x, y, w, h] = C.chest.hit;
     this.hitArea = new Rectangle(x, y, w, h);
@@ -84,10 +94,11 @@ export class Chest extends Container {
     this.lining.scale.y = Math.max(P.edge, inside / -Math.cos(P.swing));
   }
   shut(): void {
-    for (const p of this.children) p.alpha = 1;
+    for (const p of this.children) p.alpha = p === this.cast ? this.dark : 1;
     this.card.x = this.high = 0;
     this.open = this.looks = this.away = false;
     this.lift = 0;
+    this.body.tint = 0xffffff; // not-look: its own colours
     this.hush();
     this.lock.rotation = this.glow.alpha = this.leak.alpha = 0;
     this.still();
@@ -193,6 +204,7 @@ export class Chest extends Container {
     this.glow.alpha = K.glow;
     this.film.visible = true;
     this.film.scale.set(P.filmK * K.k);
+    this.body.tint = Q.spent;
   }
   /** what is in it wants out */
   rattle(): void {

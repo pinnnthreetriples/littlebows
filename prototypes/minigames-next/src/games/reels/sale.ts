@@ -170,6 +170,11 @@ export class Sale {
     return open.length ? open : ALL.filter((i) => !this.got[i]);
   }
 
+  private get picked(): boolean {
+    for (const c of this.chests) if (c.looks) return true;
+    return false;
+  }
+
   // ---- made ahead, a piece a step ----
   steps(): (() => void)[] {
     const N = C.now, text = (key: string, s: string) => () => {
@@ -186,7 +191,7 @@ export class Sale {
     return [
       () => this.scenery(),
       ...[0, 2, 1].map((i) => () => {
-        const c = new Chest(this.h.acts);
+        const c = new Chest(this.h.acts, i === 1);
         c.on("pointerdown", (e: FederatedPointerEvent) => {
           if (!this.takes(i)) return;
           haptic("press");
@@ -668,7 +673,10 @@ export class Sale {
   /** Air for the videos that are out: the middle one hangs over the frames of its neighbours, the fan behind them goes darker. */
   private room(): void {
     const [a, mid, b] = this.chests, H = C.chest, any = a.looks || mid.looks || b.looks;
-    mid.raise(mid.looks && (a.looks || b.looks) ? this.rise : 0);
+    const high = mid.looks && (a.looks || b.looks);
+    mid.raise(high ? this.rise : 0);
+    // on a short phone it cannot hang high enough: the ones at the sides give way downwards
+    for (const c of [a, b]) c.raise(high && c.looks ? (this.rise - H.up * this.plateK) * H.give : 0);
     this.chests.forEach((c, i) => this.hall.heated(i, this.got[i] ? 0 : c.looks ? Z.hall.warm.open : 1)); // not-look: its own light
     this.h.acts.to(this.hall, { dusk: any ? H.dusk : 0, duration: Z.hall.duskS, overwrite: true });
   }
@@ -841,6 +849,7 @@ export class Sale {
     this.busy = true;
     haptic("press");
     this.bought.away();
+    this.next.knock = Infinity;
     this.page(false);
     this.offered.text(words.only[this.left - 1]);
     this.say();
@@ -997,7 +1006,8 @@ export class Sale {
     const { next, chests, bar, only, now } = this, idle = !this.sold && !this.asking && !this.lacks && this.curtain.shut < 1, breath = 1 + BT.breath * Math.sin(this.t * BT.breathHz);
     if (idle && (next.knock -= dt) < 0) {
       next.who = (next.who + 1) % C.n;
-      const out = next.peep++ % K.peep.every === 0;
+      // (a lid that flies open beside a chosen chest would look chosen too)
+      const out = !this.picked && next.peep++ % K.peep.every === 0;
       next.knock = out ? K.peep.wait : K.every;
       if (out) chests[next.who].peep();
       else chests[next.who].rattle();

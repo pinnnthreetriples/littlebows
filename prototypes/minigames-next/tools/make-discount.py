@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ART = pathlib.Path(__file__).resolve().parent.parent / "art/home"
 WAS = "e2b9268c"
-VIOLET = [(0, "#050422"), (0.12, "#0c0a40"), (0.3, "#1d1668"), (0.5, "#33279a"), (0.7, "#5746c8"), (0.88, "#8f80f0"), (1, "#d8d0ff")]
+VIOLET = [(0, "#050320"), (0.12, "#0d0740"), (0.3, "#22136a"), (0.5, "#3a2396"), (0.7, "#5e3ec6"), (0.88, "#9474ec"), (1, "#dccdff")]  # the velvet's (tools/make-velvet.py)
 SATIN = [(0, "#24020f"), (0.2, "#560722"), (0.45, "#960f36"), (0.68, "#cc2450"), (0.86, "#f0607e"), (1, "#ffd0d6")]
 GREEN = [(0, "#02200c"), (0.25, "#074a1e"), (0.5, "#0f7e36"), (0.72, "#1ea350"), (0.88, "#66d88c"), (1, "#d8ffe4")]
 
