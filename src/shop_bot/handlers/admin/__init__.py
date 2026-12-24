@@ -22,6 +22,7 @@ from shop_bot.handlers.admin import (  # noqa: F401
     premium_offers,
     promo_wizard,
     promos,
+    reels_edit,
     repeat,
     repeat_inputs,
     samples,
