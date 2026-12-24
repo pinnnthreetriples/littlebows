@@ -320,9 +320,16 @@ export class Reel {
     // it still rings after its own blow: its turn comes
     if (this.phase === "ring") return;
     if (this.phase !== "still") {
-      if (this.takeT > 0) for (let i = 0; i < CELLS; i++) {
-        this.cells[i].mute(0xffffff); // not-look: no tint
-        this.cells[i].rotation = 0;
+      if (this.takeT > 0) {
+        for (let i = 0; i < CELLS; i++) {
+          this.cells[i].mute(0xffffff); // not-look: no tint
+          this.cells[i].rotation = 0;
+        }
+        // it waits for its turn to start as it stood
+        if (this.phase === "wait") {
+          this.press(0);
+          this.draw();
+        }
       }
       return void (this.hopT = this.takeT = Infinity);
     }

@@ -30,10 +30,10 @@ export function nearly(grid: readonly (readonly Sym[])[]): Near | null {
   let best: Near | null = null, worth = -Infinity;
   const path = [0, 0, 0, 0];
   const look = (): void => {
-    const id = path.map((r, c) => grid[r][c]), mid = id[2], [a, b] = id, d = id[3];
+    const a = grid[path[0]][0], b = grid[path[1]][1], mid = grid[path[2]][2], d = grid[path[3]][3];
     const gap = a === b && b === d ? 2 : a === mid && mid === d ? 1 : b === mid && mid === d ? 0 : a === b ? 2 : -1;
     if (gap < 0) return;
-    const n = (gap === 2 && b !== d) ? 2 : 3, w = 10 * n - path.reduce((s, r, c) => s + (c ? Math.abs(r - path[c - 1]) : 0), 0); // not-look: how many are alike, then how straight it is
+    const n = gap === 2 && b !== d ? 2 : 3, w = 10 * n - Math.abs(path[1] - path[0]) - Math.abs(path[2] - path[1]) - Math.abs(path[3] - path[2]); // not-look: how many are alike, then how straight it is
     if (w > worth) (worth = w), (best = { path: [...path], gap, n });
   };
   const walk = (c: number): void => {
