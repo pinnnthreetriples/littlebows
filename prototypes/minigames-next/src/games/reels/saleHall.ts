@@ -4,6 +4,7 @@
 // The cloth ripples, the curtains swing after the velvet and after the blows, their tassels after them. The lights lie last: with the wheel of light of a purchase they are one draw call.
 import { Container, Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
+import { fieldLook } from "../../design/parts/reelsField";
 import { marqueeLook as M } from "../../design/parts/reelsMarquee";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { clamp01, flash, mixTint, outBack, smooth } from "../../fx/curves";
@@ -31,6 +32,7 @@ export class Hall {
   private readonly late = { a: 0, v: 0 };
   /** The dark beside the stage: a wide screen would show the fan's ends there. It lies over the hall and its lights, with the podium's pictures (one draw call). */
   readonly wings = new Container({ label: "wings" });
+  private readonly darks: Sprite[] = [];
   /** where the screen is wider than the stage, its sides sink into that dark */
   private readonly edges = [spr("rl_shade"), spr("rl_shade", STAGE)];
   readonly light = spr("rl_glow");
@@ -50,6 +52,8 @@ export class Hall {
   private k = 1;
   /** where the curtains are tied, from their top */
   private knotY = 0;
+  /** how much farther in they stand */
+  private inset = 0;
   private dark = 0;
   /** s since the blow of a purchase */
   private flare = Infinity;
@@ -69,8 +73,11 @@ export class Hall {
       const s = new Sprite(Texture.WHITE);
       s.tint = reelsLook.stage.back;
       s.x = i ? STAGE : -H.wing;
+      this.darks.push(s);
       this.wings.addChild(s);
     }
+    // over that dark: on a wide screen they hide where the cloth ends
+    this.wings.addChild(...this.swags);
     this.light.tint = G.light.tint;
     this.pool.tint = G.pool.tint;
     this.rays.tint = G.rays.tint;
@@ -80,7 +87,7 @@ export class Hall {
       this.warm.push(s);
     }
     for (const s of [this.light, this.rays, this.pool, ...this.warm]) s.blendMode = "add";
-    this.body.addChild(this.back, this.floor, this.fan.body, ...this.drapes, ...this.ties, ...this.tassels, ...this.swags, this.light, this.rays, this.pool, ...this.warm);
+    this.body.addChild(this.back, this.floor, this.fan.body, ...this.drapes, ...this.ties, ...this.tassels, this.light, this.rays, this.pool, ...this.warm);
   }
   /** 0: the hall in its own light, 1: it stands back in the shade behind a purchase */
   get dusk(): number {
@@ -105,18 +112,21 @@ export class Hall {
     this.floor.setSize(STAGE, low - edge + 1);
     const tall = edge + Q.low * k - top;
     this.knotY = tall * Q.knot;
+    // beside the pillars of a wide screen all of it stands farther in, the swags hang over the pillars' heads
+    const beside = wide > STAGE + fieldLook.posts.from;
+    this.inset = beside ? Q.beside : 0;
     for (let i = 0; i < 2; i++) {
       const d = i ? -1 : 1, side = i * STAGE;
-      this.drapes[i].position.set(side - d * Q.off, top);
+      this.drapes[i].position.set(side + d * (this.inset - Q.off), top);
       this.drapes[i].scale.set((d * Q.w) / w, tall / h);
-      this.ties[i].position.set(side + d * Q.tie.x, top + this.knotY);
+      this.ties[i].position.set(side + d * (this.inset + Q.tie.x), top + this.knotY);
       this.ties[i].scale.set(d * Q.tie.k, Q.tie.k);
-      this.tassels[i].position.set(side + d * Q.tassel.x, top + this.knotY + Q.tassel.dy);
+      this.tassels[i].position.set(side + d * (this.inset + Q.tassel.x), top + this.knotY + Q.tassel.dy);
       this.tassels[i].scale.set(d * Q.tassel.k, Q.tassel.k);
-      this.swags[i].position.set(side + d * S.x, top - S.up);
+      this.swags[i].position.set(side + d * (beside ? 0 : S.x), top - S.up);
       this.swags[i].scale.set(d * S.k * k, S.k * k);
     }
-    for (const s of this.wings.children as Sprite[]) {
+    for (const s of this.darks) {
       s.y = top;
       s.setSize(H.wing, low - top);
     }
@@ -188,9 +198,9 @@ export class Hall {
     for (let i = 0; i < 2; i++) {
       const d = i ? -1 : 1, a = d * Math.min(M.drape.inward, hang.a + D.breath * Math.sin(t * D.hz + i)), by = Math.sin(a) * this.knotY, Q = M.drape, S = M.swag;
       this.drapes[i].skew.x = a;
-      this.ties[i].x = i * STAGE + d * Q.tie.x + by;
+      this.ties[i].x = i * STAGE + d * (this.inset + Q.tie.x) + by;
       this.ties[i].rotation = -a;
-      this.tassels[i].x = i * STAGE + d * Q.tassel.x + by;
+      this.tassels[i].x = i * STAGE + d * (this.inset + Q.tassel.x) + by;
       this.tassels[i].rotation = d * late.a + L.idle * Math.sin(t * L.hz + i * 2); // not-look: not both at once
       this.swags[i].rotation = d * (hang.a / 4 + S.turn * Math.sin(t * S.hz + i)); // not-look: heavy, it feels a little of it
     }

@@ -17,7 +17,7 @@ export const marqueeLook = {
   /** The sign, units from its middle line and from the stage's top. It swings about a point so high over that; on a screen that is higher it hangs so much of the rest lower */
   over: 700, lower: 0.3,
   rope: { x: 372, foot: 270 },
-  frame: { y: 462 }, /** its lower edge: where the blow of its fall throws sparks */ foot: 760, wide: 900,
+  frame: { y: 462 }, /** its lower edge: where the blow of its fall throws sparks; how tall all of it is, with its tassels */ foot: 760, tall: 900,
   /** a lamp: its lit glass, its light; what it burns with at the least, how much the running light adds; the flare of a blow, s */
   lamps: { at: both(SIDE), size: 52.6, glow: 1.25, base: 0.74, more: 0.8, flareS: 0.7 },
   /** the crest sits on the band with its ruby; the ruby has a play of its own in its setting */
@@ -52,7 +52,7 @@ export const marqueeLook = {
   /** The cloth behind the stage: a net of so many points; its folds ripple, the lower the more: units, waves across, how they lean, rad a s; a blow stirs it */
   cloth: { net: [15, 7], a: 3.4, folds: 15, slant: 4, hz: 0.75, lift: 1.6, stir: 20, calm: 1.6, most: 14 },
   /** the side curtains: how wide, how much of one hangs beside the stage, how far under the floor's edge the hem is; the clasp and its tassel, from the stage's edge and in the share of the height */
-  drape: { w: 232, off: 18, low: 100, knot: 0.505, /** it may swing in only so far, rad: its outer edge stays out of sight */ inward: 0.014, tie: { x: 32, k: 0.96 }, tassel: { x: 32, dy: 44, k: 1.2 } },
+  drape: { w: 232, off: 18, /** so much farther in beside the pillars of a wide screen */ beside: 40, low: 100, knot: 0.505, /** it may swing in only so far, rad: its outer edge stays out of sight */ inward: 0.014, tie: { x: 32, k: 0.96 }, tassel: { x: 32, dy: 44, k: 1.2 } },
   /** the swags in the upper corners: their middle from the stage's edge, how far over the screen's top, how big; how they sway */
   swag: { x: 66, up: 14, k: 1.22, turn: 0.012, hz: 0.8 },
 } as const;

@@ -131,8 +131,6 @@ export class Sale {
   private busy = true;
   private asking = false;
   private readonly corner = { x: 0, y: 0 };
-  /** how much higher the middle video may hang */
-  private rise = 0;
   /** how big things are on this phone */
   private plateK = 1;
   /** the floor the chests stand on */
@@ -325,7 +323,7 @@ export class Sale {
     this.area.height = STAGE + low;
     if (!this.cross) return;
     const more = Math.max(0, tall - C.tallAt), base = bottom - C.base * k - C.more * more, { sign } = this;
-    sign.place(M.lower * more, k, over + M.foot * k + 2 * M.lower * more); // not-look: twice its place: out of sight for sure
+    sign.place(M.lower * more, k, over + M.tall * k + M.lower * more);
     this.top = top;
     this.tall = base - top;
     const l = layout();
@@ -335,7 +333,7 @@ export class Sale {
       s.position.set(MID + d * C.beam.x, -over - C.beam.up);
       s.scale.set(G.beams.w, (base + over + C.beam.up) / reelsLook.size.rl_haze![1]);
     }
-    const H = C.chest, D = C.podium;
+    const D = C.podium;
     this.base = base;
     this.plateK = k;
     for (const p of [this.podium, this.podiumLights]) {
@@ -347,8 +345,6 @@ export class Sale {
     this.give(0);
     this.seats(0);
     this.bought.place(MID, base - C.bought.y * k, k);
-    const mid = this.chests[1].home, card = part("rl_sc_card").height * C.look.k * mid.k, plate = sign.foot;
-    this.rise = Math.max(0, Math.min(H.up * k, mid.y + C.look.y * mid.k - card / 2 - plate - H.free));
     this.now.position.set(MID, sign.foot + N.y * k);
     this.now.scale.set(k);
     // on a short phone all of it is smaller, but the plate's words stay readable
@@ -481,9 +477,10 @@ export class Sale {
     haptic("land");
     this.h.lamps(G.lamps);
     // the hem comes after the rail: the seam shuts from the top down
-    const { sparks, acts } = this.h, D = Z.curtain.dust;
+    // (none over the sign: it hangs before the seam)
+    const { sparks, acts } = this.h, D = Z.curtain.dust, from = this.sign.foot, long = this.curtain.y + this.curtain.high - from;
     for (let i = 0; i < D.rows; i++) {
-      const at = this.curtain.y + this.curtain.high * ((i + 0.5) / D.rows);
+      const at = from + long * ((i + 0.5) / D.rows);
       acts.call(i * D.lag, () => {
         burst(sparks, MID, at, C.curtain.dust.burst, D.wide);
         fly(sparks, winLook.streak, MID, at, D.n);
@@ -587,7 +584,7 @@ export class Sale {
   private set asks(v: number) {
     if (v === this.darkness) return;
     this.darkness = v;
-    this.hall.body.tint = this.podium.tint = mixTint(0xffffff, 0, Z.asks.dark * v); // not-look: from its own light to none
+    this.hall.body.tint = this.hall.wings.tint = this.podium.tint = mixTint(0xffffff, 0, Z.asks.dark * v); // not-look: from its own light to none
     for (const c of this.chests) c.tint = this.podium.tint;
   }
   private shade(on: boolean): void {
@@ -654,13 +651,16 @@ export class Sale {
     this.offer();
     if (this.wanted.length !== before) this.recount();
   }
-  /** Air for the videos that are out: the middle one hangs over the frames of its neighbours, the fan behind them goes darker. */
+  /** Air for the videos that are out: the middle one hangs over the frames of its neighbours, but under the sign and under what is asked there; the fan behind them goes darker. */
   private room(): void {
-    const [a, mid, b] = this.chests, H = C.chest, any = a.looks || mid.looks || b.looks;
+    const [a, mid, b] = this.chests, H = C.chest, any = a.looks || mid.looks || b.looks, k = this.plateK;
     const high = mid.looks && (a.looks || b.looks), less = high ? H.less : 1; // not-look: as laid out
-    mid.raise(high ? this.rise : 0, 0, less);
+    const under = (this.asking || this.lacks ? this.now.y + this.tips.sure.height * k : this.sign.foot) + H.free, tall = part("rl_sc_card").height * C.look.k * less;
+    // how much higher a video may hang than it does by itself; below 0: how much it has to give way
+    const free = (c: Chest): number => c.home.y + (C.look.y - tall / 2) * c.home.k - under, rise = Math.min(high ? H.up * k : 0, free(mid));
+    mid.raise(mid.looks ? rise : 0, 0, less);
     // on a short phone it cannot hang high enough: the ones at the sides give way downwards
-    for (const c of [a, b]) c.raise(high && c.looks ? (this.rise - H.up * this.plateK) * H.give : 0, high ? H.out * (c === a ? -1 : 1) : 0, less);
+    for (const c of [a, b]) c.raise(c.looks ? Math.min(high ? (rise - H.up * k) * H.give : 0, free(c)) : 0, high ? H.out * (c === a ? -1 : 1) : 0, less);
     this.chests.forEach((c, i) => this.hall.heated(i, this.got[i] ? 0 : c.looks ? Z.hall.warm.open : 1)); // not-look: its own light
     this.h.acts.to(this.hall, { dusk: any ? H.dusk : 0, duration: Z.hall.duskS, overwrite: true });
   }
@@ -767,6 +767,7 @@ export class Sale {
     this.counting?.kill();
     acts.to(this.bar, { alpha: 0, duration: C.bar.outS, overwrite: true });
     this.dim(true, C.dimS, L.dim);
+    this.room();
     this.speak("wait");
     await acts.end(acts.to(this.sum.scale, { y: 0, duration: L.foldS, ease: ease.in, overwrite: true }));
     this.sum.visible = false;
@@ -802,6 +803,7 @@ export class Sale {
     this.sum.visible = true;
     this.next.knock = K.first;
     this.dim(false);
+    this.room();
     this.speak();
   }
   private enough(): void {
@@ -868,6 +870,7 @@ export class Sale {
     this.speak("sure");
     this.dim(true);
     this.shade(true);
+    this.room();
     this.arrange(["stay", "closeSale"]);
   }
   /** its stage stands and the buttons answer */
@@ -879,6 +882,7 @@ export class Sale {
     this.speak();
     this.dim(false);
     this.shade(false);
+    this.room();
     this.offer();
   }
   private async leave(burnt: boolean): Promise<void> {

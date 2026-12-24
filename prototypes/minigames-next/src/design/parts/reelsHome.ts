@@ -29,7 +29,7 @@ export const home = {
     /** The chest is the main screen's own (tools/make-chest.py): one pixel of its picture is 1.574 units, so it is as wide as the honey one and stands half as high again */
     size: { rl_sc_box: [661, 183], rl_sc_heap: [535, 236], rl_sc_front: [661, 315], rl_sc_lid: [661, 296], rl_sc_open: [611, 408] },
     sale: {
-      chest: { mid: 0.82, side: 0.58, midY: 26, sideY: -4, hit: [-340, -600, 680, 610], fore: { in: 20, y: 24 }, footTint: 0x02040f, shade: { 0: 5.8, 1: 0.86, 2: 2 }, foot: { 1: 2.7, 2: 0.62, 3: 5 } },
+      chest: { mid: 0.82, side: 0.58, midY: 26, sideY: -4, hit: [-340, -600, 680, 610], fore: { in: 20, y: 24 }, footTint: 0x02040f, shade: { 0: 7.2, 1: 0.62, 2: -6 }, foot: { 1: 2.9, 2: 0.7, 3: 14 } },
       parts: { box: -267, heap: -233, lid: -296, lidK: 1, lining: -420, lock: -227, lockK: 0.44, glowY: -400, glow: 6 },
       look: { k: 2.1, y: -884, glow: 0.5 }, take: { rest: -480, glow: 0.4 },
       beam: { tint: 0x8fa4ff }, motes: { tint: 0xffe0a0 },
