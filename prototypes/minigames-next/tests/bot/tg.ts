@@ -187,15 +187,25 @@ function fewerFrames(gap: number): void {
   window.cancelAnimationFrame = (i) => void asked.delete(i);
 }
 
+/** Runs in the page before any of its scripts: the loading screen's picture keeps its place, its bulbs and all their animations and is
+ *  only not painted. Its bulbs twinkle 60 times a second, and painting them by software was a third of what a start costs. */
+function unpainted(): void {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("#lb-boot .pic { visibility: hidden }");
+  document.adoptedStyleSheets.push(sheet);
+}
+
 /** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
- *  need every frame (`allFrames`), the frames over PW_FPS a second. */
+ *  need every frame (`allFrames`), the frames over PW_FPS a second and the loading screen's picture. */
 const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
 async function spare(page: Page): Promise<void> {
   const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
   if (spared.has(ctx)) return;
   spared.add(ctx);
   await less(ctx);
-  if (fps && !counted.has(ctx)) await ctx.addInitScript(fewerFrames, 1000 / fps);
+  if (!fps || counted.has(ctx)) return;
+  await ctx.addInitScript(fewerFrames, 1000 / fps);
+  await ctx.addInitScript(unpainted);
 }
 /** The pages of this context draw as many frames as the machine can: for a test that measures them or looks at each one for something
  *  short. Called before anything else. */
