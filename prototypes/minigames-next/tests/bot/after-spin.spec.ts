@@ -60,6 +60,11 @@ test("the window, the chest, the gift of the day, its try in the counter: one af
   await tapText(page, /^ПРОДАТЬ$/, 40_000);
   await tapText(page, /^К КОЛЕСУ$/, 40_000);
   await expect.poll(sees(page, /^ДНИ ПОДРЯД$/), LONG).toBe(true);
+  // read under the window that stands: between two windows the counter can be alone for less than a frame, and `follow` misses it
+  const top = async () => (await texts(page)).filter((t) => !t.off && t.y < 60 && /^\d+$/.test(t.text)).map((t) => t.text);
+  await expect.poll(async () => (await top()).length, LONG).toBe(2);
+  await settle(page);
+  expect((await top())[1], "the tries in the counter before the gift is taken").toBe("0");
   await tapText(page, /^ЗАБРАТЬ$/);
   await expect.poll(async () => (await order(page)).at(-1), LONG).toBe("tries 2");
   // the tries of the gift are not in the counter before its window has given them (the old numbers flash by between the windows)
