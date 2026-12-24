@@ -19,15 +19,14 @@ export const tallyLook = /* @__PURE__ */ skinned({
   last: { k: 0.17, damp: 8.5, w: 27, s: 0.42, white: 0.9, sheen: { lag: 0.07, s: 0.34, a: 0.55 }, streaks: [12, 26], coins: [5, 16], quake: [10, 18], breath: 0.012, hz: 5 },
   /** behind it: a dark the symbols sink into, the winners' light, slow rays; each its size by the row's own */
   dark: { tint: 0x0c0226, w: 2, h: 2.7, a: 1 }, glow: { /** violet, so that the gold is clear of it, with so much of the winners' light in it */ tint: 0x4a12c8, hue: 0.3, w: 1.5, h: 2, a: [0.2, 0.42], pulse: 0.1, hz: 9, hit: 0.5 }, rays: { k: 1.7, a: [0.12, 0.42], turn: 0.5, tint: 0.7 },
+  /** a win too small for a count: its number springs up on the middle of its line: how big, how far under that middle; how far off the plus takes room; from what size, s; how long it stands, a small one and one that found no free row; its way into the counter; how far its dark reaches; its own quieter light */
+  small: { k: 1.04, dy: 66, plus: 176, plusK: 0.86, from: 0.4, s: 0.18, over: 2.2, stand: [0.42, 0.95], /** the quick mode: so much of these times */ quick: 0.3, flyS: 0.2, hold: 0.25, dark: [1.75, 2.5], rays: 0.5, hoop: 0.5, streaks: 8, quake: 6 },
+  /** the crown of a good win (from so many stars on): as the last number strikes, a word strikes over it, coins shoot up out of the lower corners, the winners leap and slam together. `y`: how far the word is from the sum; how it falls and swings out;
+   *  how long all of it stands; the winners' leap comes so much later */
+  crown: { from: 150, y: 258, /** half its height; the sum steps aside for it: as `far` */ half: 100, far: 0.62, fall: { from: 1.6, s: 0.13, pow: 2.4, inS: 0.04 }, k: 1.14, ring: { k: 0.09, damp: 9, w: 30 }, white: 0.85, whiteS: 0.28, breath: 0.018, hz: 6, out: 0.3, stand: 0.85, leap: 0.1, /** how much later the lamps run back down */ lamps: 0.34 },
   hoop: { /** it begins round the numbers, not across them */ from: 4.5, to: 11, s: 0.5, a: 1 },
   /** the flight: it crouches, then goes up quicker and quicker, smaller and smaller, light behind it; what is left of its size at the counter */
   fly: { s: 0.4, crouch: 0.24, dip: 40, swell: 0.08, end: 0.3, pow: 2.4, tail: [1.5, 5.5], tailA: 0.9, /** it begins under the numbers, not across them */ under: 190 },
-  /** The whole sum at once: a win under `from` on the middle of its line, any win of the quick mode where the field is free. `k`: how big (its numbers are 260 units high);
-   *  it is thrown there from `from` of it in `s` s, a little too far (`over`); how long it stands, flies up, stands in the counter; how dark it is behind it, how it jolts the theatre */
-  stamp: {
-    small: { k: 0.86, from: 0.4, s: 0.18, over: 2, stand: 0.36, flyS: 0.2, hold: 0.2, dark: 0.75, quake: 8, /** on the edge of the winners' cards, cells from their middle: they are seen over it */ down: 0.44 },
-    quick: { k: 1.16, from: 0.6, s: 0.12, over: 2, stand: 0.26, flyS: 0.12, hold: 0.1, dark: 1, quake: 10, down: 0 },
-  },
   /** the winners' stars fall in at its two ends, never over the numbers: how far from its middle, a share of its width; s between two of them; what each strikes out of it */
   pour: 430, every: 0.075,
 } as const, home.tally);

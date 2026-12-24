@@ -380,7 +380,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_vs_flare: a("rl_vs_flare.png", "reels", 220, FILMED), rl_vd_burst: a("rl_vd_burst.png", "reels", 220, DRUMS),
   rl_vd_smoke0: a("rl_vd_smoke0.png", "reels", 118, FILMED), rl_vd_smoke1: a("rl_vd_smoke1.png", "reels", 118, FILMED), rl_vd_smoke2: a("rl_vd_smoke2.png", "reels", 118, FILMED), rl_vd_smoke3: a("rl_vd_smoke3.png", "reels", 118, FILMED),
   // a win on the lines: the frame of a winning place, a small heart, a bit of paper
-  rl_w_frame: a("rl_w_frame.png", "reels", 150), rl_w_love: a("rl_w_love.png", "reels", 31), rl_w_bit: a("rl_w_bit.png", "reels", 24),
+  rl_w_cool: a("rl_w_cool.png", "reels", 280, DRUMS), rl_w_frame: a("rl_w_frame.png", "reels", 150), rl_w_love: a("rl_w_love.png", "reels", 31), rl_w_bit: a("rl_w_bit.png", "reels", 24),
   rl_tn_top: a("rl_tn_top.png", "reels", 118), rl_tn_low: a("rl_tn_low.png", "reels", 118), rl_tn_side: a("rl_tn_side.png", "reels", 122), // the frame of a wait: its top, its foot, a piece of its sides
   // the big win (games/reels/big/): the titles and the night in their shape (tools/make-show.py), ten numbers, the plate, the crown, the velvet and the scroll (tools/make-big.py); a coin turned in eight steps from its face to its edge; rays, a shock
   rl_bw_t0: a("rl_bw_t0.png", "reels", 350, SHOW), rl_bw_t1a: a("rl_bw_t1a.png", "reels", 180, GRAND), rl_bw_t1b: a("rl_bw_t1b.png", "reels", 180, GRAND), rl_bw_t1c: a("rl_bw_t1c.png", "reels", 283, GRAND), rl_bw_crown: a("rl_bw_crown.png", "reels", 122, GRAND), rl_bw_case: a("rl_bw_case.png", "reels", 390, GRAND),
@@ -398,7 +398,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_bw_plate: a("rl_bw_plate.png", "reels", 320, GRAND), rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, DRUMS), rl_bw_star: a("rl_bw_star.png", "reels", 59, DRUMS),
   // «Лови шестерёнки» (games/reels/gears/): the crowned gear, the gears' gold side, the glove, the signs beside the big win's numbers
   rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS),
-  rl_ct_plus: a("rl_ct_plus.png", "reels", 76, GEARS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),
+  rl_ct_plus: a("rl_ct_plus.png", "reels", 76, DRUMS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),
   rl_ct_w0: a("rl_ct_w0.png", "reels", 266, GEARS), rl_ct_h0: a("rl_ct_h0.png", "reels", 45, GEARS), rl_ct_w1: a("rl_ct_w1.png", "reels", 365, GEARS), rl_ct_h1: a("rl_ct_h1.png", "reels", 45, GEARS), rl_ct_w2: a("rl_ct_w2.png", "reels", 362, GEARS), rl_ct_h2: a("rl_ct_h2.png", "reels", 45, GEARS), rl_ct_w3: a("rl_ct_w3.png", "reels", 325, GEARS), rl_ct_h3: a("rl_ct_h3.png", "reels", 45, GEARS), rl_ct_w4: a("rl_ct_w4.png", "reels", 358, GEARS), rl_ct_h4: a("rl_ct_h4.png", "reels", 45, GEARS), rl_ct_w5: a("rl_ct_w5.png", "reels", 365, GEARS), rl_ct_h5: a("rl_ct_h5.png", "reels", 45, GEARS), // its words on the stage, the light in their shape (tools/make-words.py)
   // the clockwork in pieces (tools/make-parts.py): quarters of the toothed rim, of its side and of the dial, the enamel, the stone, the crown, a screw, a leaf of the shutter
   rl_pt_rim: a("rl_pt_rim.png", "reels", 80, GEARS), rl_pt_side: a("rl_pt_side.png", "reels", 60, GEARS), rl_pt_band: a("rl_pt_band.png", "reels", 75, GEARS), rl_pt_ring1: a("rl_pt_ring1.png", "reels", 75, GEARS), rl_pt_hub: a("rl_pt_hub.png", "reels", 64, GEARS),

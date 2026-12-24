@@ -6,7 +6,7 @@ import { Container, type Sprite, Texture } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
-import { type Emitter, fly } from "../../fx/particles";
+import { type Emitter, fly, scaled } from "../../fx/particles";
 import { Fire } from "./fire";
 import { light } from "./lights";
 import { bake, down, middle, part, round, spr, whiteLight } from "./parts";
@@ -71,6 +71,8 @@ export class TenseFx {
   private readonly flash = middle(whiteLight());
   private readonly burst = spr("rl_vd_burst");
   private readonly rings = [middle(hoop()), middle(hoop())];
+  /** the light of what has come, on it: a breath of it */
+  private readonly own = middle(whiteLight());
   private readonly mid = { x: (F.x[0] + F.x[1]) / 2, y: 0 };
   private tall = 1;
   /** s since it began; how long it will last; since it ended */
@@ -117,7 +119,6 @@ export class TenseFx {
   private readonly bits: Sprite[] = [];
   private readonly seats: Float32Array;
   private readonly flies: Float32Array;
-  private readonly at = { x: 0, y: 0 };
   /** how much what stands on the line swells now, 0..1 */
   beat = 0;
 
@@ -128,7 +129,9 @@ export class TenseFx {
     this.burst.blendMode = "add";
     this.shadow.anchor.set(1, 0);
     this.bed.anchor.set(1, 0);
-    this.veil.addChild(this.dark, this.shadow, this.bed, this.burst);
+    // the blow stands behind what has come: the picture is held on a symbol that is seen
+    this.veil.addChild(this.dark, this.shadow, this.bed, this.flash, ...this.rings, this.burst);
+    for (const s of [this.flash, ...this.rings]) s.blendMode = "add";
     for (let n = 0; n < 2 * F.rows; n++) this.sides.push(spr("rl_tn_side")); // not-look: the left side, the right one
     this.up.anchor.set(0.5, F.up / this.up.texture.height);
     this.low.anchor.set(0.5, F.low / this.low.texture.height);
@@ -142,9 +145,10 @@ export class TenseFx {
     this.sill.anchor.set(1, 1);
     this.lid.tint = this.sill.tint = T.bed.lid;
     this.frame.addChild(this.lid, this.sill, this.box, this.core, this.glove);
-    this.glare.addChild(this.fire, this.flash, ...this.rings, this.clap, this.star);
+    this.glare.addChild(this.fire, this.own, this.clap, this.star);
     for (const s of this.glare.children) s.blendMode = "add";
-    this.flash.tint = N.white;
+    this.flash.tint = X.tint;
+    this.own.tint = X.own.tint;
     for (const c of [this.veil, this.frame, this.glare]) {
       c.eventMode = "none";
       c.visible = false;
@@ -153,7 +157,7 @@ export class TenseFx {
   }
   /** nothing of the blow is seen */
   private hush(): void {
-    this.flash.visible = this.burst.visible = this.rings[0].visible = this.rings[1].visible = false;
+    this.flash.visible = this.own.visible = this.burst.visible = this.rings[0].visible = this.rings[1].visible = false;
   }
   /** `deep`: where the field ends */
   place(top: number, foot: number, deep: number): void {
@@ -243,18 +247,18 @@ export class TenseFx {
     this.stepEnd = this.step1;
     if (!won) return this.shatter();
     const x = reelsLook.cols[LAST];
-    this.at.x = x - this.mid.x;
-    this.at.y = y - this.mid.y;
-    for (const s of [this.flash, this.burst, ...this.rings]) {
-      s.position.copyFrom(this.at);
+    for (const s of [this.flash, this.burst, ...this.rings, this.own]) {
+      s.position.set(x, y);
       s.visible = true;
       s.alpha = 0;
     }
-    this.burst.position.set(x, y);
+    this.own.position.set(x - this.mid.x, y - this.mid.y);
     this.h.jolt(lerp(X.jolt[0], X.jolt[1], grand));
     // from over the symbol and from under it: nothing crosses it
-    fly(this.h.sparks, X.streak, x, y - X.over, X.streaks / 2);
-    fly(this.h.sparks, X.streak, x, y + X.over, X.streaks / 2);
+    for (let i = 0, m = scaled(X.streaks); i < m; i++) {
+      const Q = X.streak, d = i % 2 ? 1 : -1, a = (2 * Math.random() - 1) * X.fan, v = lerp(Q.vMin, Q.vMax, Math.random());
+      this.h.sparks.add({ art: Q.arts[0], x: x + X.over * Math.sin(a), y: y + d * X.over * Math.cos(a), vx: v * Math.sin(a), vy: d * v * Math.cos(a), g: Q.g, drag: Q.drag, size: lerp(Q.sizeMin, Q.sizeMax, Math.random()), life: lerp(Q.lifeMin, Q.lifeMax, Math.random()), fade: Q.fade, align: true });
+    }
   }
 
   /** nothing: its pieces let go of one another */
@@ -444,7 +448,7 @@ export class TenseFx {
       fly(this.h.sparks, V.spit, V.x, this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y, V.spits);
       this.h.snapped();
     }
-    const c = clamp01(this.gloveT / V.inS), come = outBack(c, 1.4), out = e === OFF ? 0 : clamp01((e - V.wait) / V.outS), away = 1 - come + out * out; // not-look: it leans a little too far and settles
+    const c = clamp01(this.gloveT / V.inS), come = outBack(c, 1.4), out = e === OFF ? 0 : this.won ? clamp01(e / V.quit) : clamp01((e - V.wait) / V.outS), away = 1 - come + out * out; // not-look: it leans a little too far and settles
     // drawn back and trembling as the reel hangs, thrown forward as it snaps
     const wound = smooth(V.inAt - V.inS, V.snap, lets), draw = this.snapT === OFF ? V.shiver * wound * Math.sin(this.gloveT * 90) - V.back * wound : V.kick * Math.exp(-this.snapT / V.kickS) * Math.cos((this.snapT / V.kickS) * 4); // not-look: it rings out
     // it strikes the frame quicker and quicker, and is thrown back by it
@@ -488,7 +492,10 @@ export class TenseFx {
   }
   private blow(e: number): void {
     if (!this.won) return;
-    const b = clamp01(e / X.burstS), f = clamp01(e / X.flashS);
+    const b = clamp01(e / X.burstS), f = clamp01(e / X.flashS), o = clamp01(e / X.own.s);
+    this.own.scale.set(X.own.k);
+    this.own.alpha = X.own.a * (1 - o);
+    this.own.visible = o < 1;
     this.burst.scale.set(lerp(X.burst[0], lerp(X.burst[1], X.burst[2], this.grand), outCubic(b)));
     this.burst.rotation = X.turn * outCubic(b);
     this.burst.alpha = lerp(X.burstA[0], X.burstA[1], this.grand) * (1 - b) ** 1.6; // not-look: it lets the symbol be seen soon

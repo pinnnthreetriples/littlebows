@@ -8,7 +8,7 @@ import type { ArtName } from "../../../design/art";
 import { reelsLook, type Sym } from "../../../design/parts/reels";
 import { actLook } from "../../../design/parts/reelsRigs";
 import { winLook } from "../../../design/parts/reelsWin";
-import { clamp01, hump, lerp, smooth, TAU } from "../../../fx/curves";
+import { approach, clamp01, hump, lerp, smooth, TAU } from "../../../fx/curves";
 import { type Emitter, scaled } from "../../../fx/particles";
 import type { ReelsLine } from "../../../services/reels";
 import { WinLine } from "../line";
@@ -79,8 +79,9 @@ export class WinShow {
   /** struck without a blow round itself: a tap was in a hurry, or it is only shown once more */
   private hasty = false;
   private again = false;
-  /** the won stars are on their way */
+  /** the won stars are on their way: the winners' light steps back, so far, 0..1 */
   private spent = false;
+  private away = 0;
   /** what the last win was made of */
   private kept: Parameters<WinShow["begin"]> | null = null;
   private going = false;
@@ -142,11 +143,11 @@ export class WinShow {
     this.held = this.slammed = false;
     let x = 0, y = 0;
     for (const [cell, s] of hits) {
-      const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!;
+      const a = this.actors[this.live], order = this.live++, rest = rests.get(cell)!, low = this.inRow(cell, R.cols.length - 1);
       this.owners[order] = owns.get(cell)!;
       x += cell.x / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? cols.get(cell)! * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.high(cell), hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: prize === "stars" ? null : V.prize.art[prize], at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? cols.get(cell)! * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, trick: this.tricky, hue: V.hues[cell.id].light, w: R.edges[1] - R.edges[0], h: size, dx: J.in.x * Math.sign(W / 2 - cell.x) * (Math.abs(cell.x - W / 2) > W / 4 ? 1 : 0), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;
@@ -154,9 +155,11 @@ export class WinShow {
     for (const c of this.cells) if (!hits.has(c)) this.free.push(c);
     this.t = 0;
     this.on = this.going = true;
-    this.struckAll = this.hasty = this.again = this.spent = false;
+    this.struckAll = this.hasty = this.again = this.spent = this.dimmed = false;
     this.kept = [lines, stars, prize, size, quick];
-    this.over.alpha = 1;
+    this.leapt = Infinity;
+    this.over.alpha = this.under.alpha = 1;
+    this.away = 0;
     this.ground.visible = this.dark.visible = this.under.visible = this.mid.visible = this.over.visible = true;
     return this.all + B.count * pace;
   }
@@ -185,6 +188,10 @@ export class WinShow {
   get hue(): number {
     return this.ids.length ? V.hues[this.ids[0]].light : V.colors.warm;
   }
+  /** how much of its light the drums take */
+  get dye(): number {
+    return V.gilt.of.includes(this.ids[0]) ? V.gilt.dusk : V.dusk.hue;
+  }
   /** the light of the ring that its sum strikes */
   get ring(): number {
     return V.hues[this.ids[0] ?? "horse"].ring;
@@ -194,10 +201,12 @@ export class WinShow {
     return this.grand ? this.slam + G.after - B.count : B.big;
   }
   /** the won stars fly to the wallet: the room steps back */
-  aside(): void {
-    this.spent = true;
-    this.room.aside();
+  aside(on = true): void {
+    this.spent ||= on;
+    this.dimmed = on;
+    this.room.aside(on);
   }
+  private dimmed = false;
   /** how much of the room's light there is, 0..1; how low the lamps are in the breath of the trick, 0..1 */
   get glory(): number {
     return this.on ? this.room.level : 0;
@@ -231,7 +240,10 @@ export class WinShow {
     if (n === this.alone) return;
     this.alone = n;
     for (let i = 0; i < this.many; i++) this.lines[i].hide(n >= 0 && i !== n);
-    if (n >= 0) this.lines[n].swell();
+    if (n >= 0) {
+      this.lines[n].swell();
+      this.aside(false);
+    }
     this.light(n);
     for (let i = 0, k = 0; i < this.live; i++) {
       const mine = n < 0 || (this.owners[i] & (1 << n)) > 0;
@@ -250,13 +262,9 @@ export class WinShow {
     }
     if (m) this.room.move(x / m, y / m, this.ids[Math.max(0, n)]);
   }
-  /** how long the sum counts, s */
-  get counts(): number {
-    return lerp(V.count.least, V.count.full, this.share ** V.count.bend);
-  }
-  /** 1 in the top row, under the arch's edge, else 0 */
-  private high(cell: Cell): number {
-    for (const r of this.h.reels) if (r.row(0) === cell) return 1;
+  /** 1 in the row `n` from the top, else 0: the top one lies under the arch's edge, the last one stands behind the console's */
+  private inRow(cell: Cell, n: number): number {
+    for (const r of this.h.reels) if (r.row(n) === cell) return 1;
     return 0;
   }
   /** s since the beam has set off */
@@ -266,12 +274,15 @@ export class WinShow {
   get winners(): number {
     return this.live;
   }
-  /** a star leaves the winner `i`: where from */
-  give(i: number): Actor {
-    const a = this.actors[i % Math.max(1, this.live)];
+  /** a star leaves the winner `i` on its way to the height `toY`: where from: the edge of its frame on that side, its figure stays clear; out of a hat it comes by its mouth */
+  give(i: number, toY: number): { readonly x: number; readonly y: number } {
+    const a = this.actors[i % Math.max(1, this.live)], P = this.given;
     a.give();
-    return a;
+    P.x = a.x;
+    P.y = a.y + (toY > a.y && a.id !== "hat" ? V.pour.from : -V.pour.from);
+    return P;
   }
+  private readonly given = { x: 0, y: 0 };
   get strength(): number {
     return this.power;
   }
@@ -377,6 +388,34 @@ export class WinShow {
     this.ripple(this.heart.x, this.heart.y, A.all);
     this.h.lamps(G.lamps);
     this.h.quake(G.quake[1]);
+  }
+  /** a good win's crown: all of them leap together, and slam: the room is struck once more */
+  leap(): void {
+    if (!this.going) return;
+    this.leapt = 0;
+    for (let i = 0; i < this.live; i++) this.actors[i].leap();
+  }
+  private leapt = Infinity;
+  private slams(dt: number): void {
+    const Q = V.leap;
+    this.leapt += dt;
+    if (this.leapt < Q.s) return;
+    this.leapt = Infinity;
+    haptic("big");
+    for (let i = 0; i < this.live; i++) this.shoot(this.actors[i].x, this.actors[i].y, Q.sparks);
+    for (let i = 0; i < this.many; i++) this.lines[i].swell();
+    this.room.open(this.heart.x, this.heart.y, this.ids[0], this.tier.room);
+    this.ripple(this.heart.x, this.heart.y, A.all);
+    this.h.lamps(V.lamps.all);
+    this.h.quake(Q.quake);
+  }
+  /** coins shoot up out of the two lower corners; `y`: the console's edge */
+  fountain(y: number): void {
+    const C = V.coin, Q = V.fountain;
+    for (let i = 0, m = scaled(2 * Q.n); i < m; i++) { // not-look: both corners
+      const d = i % 2 ? 1 : -1;
+      this.h.coins.add({ art: "fx_coin", x: W / 2 - d * (W / 2 - Q.x), y: y + Q.under, vx: d * between(Q.vx, Q.vxMax), vy: -between(Q.v, Q.vMax), g: C.g, drag: C.drag, size: between(Q.size, Q.sizeMax), life: Q.life, fade: C.fade, vf: between(C.flip, C.flipMax), vr: 0, delay: i * Q.lag });
+    }
   }
   /** the trick: it is not there any more */
   private gone(a: Actor): void {
@@ -528,6 +567,7 @@ export class WinShow {
       if (t >= this.all) this.blow();
       else if (this.tricky && t >= this.all - X.gapS - X.inS - X.outS) for (let i = 0; i < this.many; i++) this.lines[i].dim(true);
     }
+    if (this.leapt < Infinity && this.going) this.slams(dt);
     if (this.touring >= 0) {
       this.touring += dt;
       const n = Math.floor((this.touring - this.lead) / V.tour.each);
@@ -547,6 +587,8 @@ export class WinShow {
     }
     this.sway();
     this.eye();
+    this.away = approach(this.away, this.dimmed ? 1 : 0, V.home.dim.rate, dt);
+    this.under.alpha = lerp(1, V.home.dim.a, this.away);
     over.position.copyFrom(h.field.position);
     over.scale.copyFrom(h.field.scale);
     over.pivot.copyFrom(h.field.pivot);

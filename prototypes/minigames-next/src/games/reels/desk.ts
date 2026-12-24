@@ -235,7 +235,7 @@ export class Desk extends Container {
     const throwing = name === "stars" && this.leapT < winLook.wallet.leapS ? this.leapK * (1 - this.leapT / winLook.wallet.leapS) ** 2 : 0, more = winLook.wallet.leap * throwing + L.punch.k * bell(this.grown[name]);
     const size = more ? Math.min(k * (1 + more), Math.max(k, (N.right - N.left - G.pad - head) / sum)) : k;
     if (throwing || (name === "stars" && u !== this.sealed)) icon.scale.set((name === "stars" ? this.starK : D.icons[N.icon][1]) * (1 + G.leap * throwing));
-    const to = (N.left + N.right - head - sum * k) / 2 + (1 - u) * G.seal.aside, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
+    const y = N.y + winLook.wallet.down * throwing, to = (N.left + N.right - head - sum * k) / 2 + (1 - u) * G.seal.aside, was = this.lead[name], lead = (this.lead[name] = fresh || Math.abs(to - was) < STILL ? to : was + (to - was) * near);
     if (lead !== to) this.dirty = true;
     icon.x = lead + pic / 2;
     this.shines[name].x = lead + head + (sum * k) / 2;
@@ -251,8 +251,8 @@ export class Desk extends Container {
       x -= (W[i] + D.gap + (i % THREE === THREE - 1 ? wide : 0)) * size;
       // it stays in the middle at both ends of its way, so the number is read while it runs
       const f = soft(L.drum.stay, 1 - L.drum.stay, o.f);
-      if (o.whole || !i) this.turn(o.d, at, N.y, size, k / N.digit, -f, N.from, N.to);
-      if (f > 0) this.turn((o.d + 1) % NINE, at, N.y, size, k / N.digit, 1 - f, N.from, N.to);
+      if (o.whole || !i) this.turn(o.d, at, y, size, k / N.digit, -f, N.from, N.to);
+      if (f > 0) this.turn((o.d + 1) % NINE, at, y, size, k / N.digit, 1 - f, N.from, N.to);
     }
     if (times) this.digits.put(TIMES, x - ((T[TIMES] * Q.times) / 2 + G.times.after) * size, N.y, size * Q.times, size * Q.times, N.from, N.to);
   }
