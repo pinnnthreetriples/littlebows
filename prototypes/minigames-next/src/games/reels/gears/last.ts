@@ -6,7 +6,7 @@ import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../../core/telegram";
 import { reelsLook } from "../../../design/parts/reels";
 import { gearsLook } from "../../../design/parts/reelsGears";
-import { bell, clamp01, inCubic, lerp, outBack, outCubic, ring, smooth } from "../../../fx/curves";
+import { approach, bell, clamp01, inCubic, lerp, mixTint, outBack, outCubic, ring, smooth } from "../../../fx/curves";
 import type { Emitter } from "../../../fx/particles";
 import { words } from "../../../i18n/reels/ru";
 import { Lettering } from "../lettering";
@@ -64,6 +64,8 @@ export class Last {
   /** all eight: how near the leap to the whole, the leap has been */
   private strain = 0;
   private leapt = false;
+  /** all eight: how far the light behind the whole has gone over to ruby, 0..1 */
+  private ruby = 0;
   /** which of the numbers on the way to the whole it shows */
   private ran = -1;
   private rain = 0;
@@ -132,7 +134,7 @@ export class Last {
     this.n = n;
     this.y = n ? this.sumY : this.lowY;
     this.all = n === of;
-    this.t = this.rain = this.strain = this.beat = 0;
+    this.t = this.rain = this.strain = this.beat = this.ruby = 0;
     this.struck = this.crowned = this.leapt = this.fed = false;
     this.landed = 1;
     this.ran = -1;
@@ -246,8 +248,12 @@ export class Last {
     const a = clamp01((t + this.train.whole - A.s) / L.rays.inS) * (1 - out) * lerp(1, L.rays.calm, clamp01(t - (this.all ? B.allAt : B.at) - L.rays.calmAt)), swell = 1 + D.land * (1 - clamp01(this.landed / D.landS)) ** 2 / 2 - J.draw * this.strain; // not-look: the light swells half as much as the numbers
     this.rays.alpha = a;
     this.rays.visible = a > 0;
+    if (this.leapt) this.ruby = approach(this.ruby, 1, L.grand.rate, dt);
+    this.glow.tint = mixTint(K.gold, L.grand.glow, this.ruby);
+    this.star.tint = mixTint(L.burst.tint, L.grand.tint, this.ruby);
     for (let i = 0; i < 2; i++) {
       const f = this.fans[i];
+      f.tint = mixTint(L.tint, L.grand.tint, this.ruby);
       f.scale.set(L.rays.k * swell * (i ? 0.8 : 1)); // not-look: the second fan is smaller
       f.rotation += dt * L.rays.turn * (i ? -1 : 1);
       f.alpha = L.rays.a;
@@ -255,7 +261,7 @@ export class Last {
     // the light of a blow is behind the sum: it is read at once
     const pop = this.power * Math.exp(-this.landed * L.blow.out);
     this.glow.scale.set(L.glow.k * swell);
-    this.glow.alpha = L.glow.a * (1 - J.draw * this.strain);
+    this.glow.alpha = lerp(L.glow.a, L.grand.a, this.ruby) * (1 - J.draw * this.strain);
     this.star.scale.set(L.burst.k * swell * (1 + L.blow.pop * pop));
     this.star.alpha = lerp(L.burst.a, L.burst.hot, pop);
     this.star.rotation -= dt * L.burst.turn;

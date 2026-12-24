@@ -21,7 +21,7 @@ import { Scores } from "./gears/score";
 import { Snap } from "./gears/snap";
 import { spr } from "./parts";
 
-const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.title, F = L.flight, H = L.hot, E = L.ring.end, R = L.sigh.roll, Q = L.haste, K = L.call, W = reelsLook.stage.w, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
+const C = reelsLook.catch, L = gearsLook, G = L.gear, T = L.take, S = L.start, P = L.title, F = L.flight, H = L.hot, E = L.ring.end, R = L.sigh.roll, Q = L.haste, K = L.call, W = reelsLook.stage.w, N = L.ring.whole, GEM = reelsLook.console.gem, DK = reelsLook.console.k;
 type Phase = "off" | "call" | "start" | "go" | "end";
 /** a gear: not out yet, out, caught (its light is on the way to the counter), leaving when the time is over */
 type Where = "in" | "out" | "comet" | "leaves" | "gone";
@@ -93,6 +93,8 @@ export class Catch {
   private charge = 0;
   /** the heartbeats of the last second that have been */
   private beats = 0;
+  /** all of them are caught: s of the game then, the clock stands; the dial is whole until the last stone has locked */
+  private full = -1;
   private said = false;
   private thrown = false;
   /** how near the eye is, the punch of a blow */
@@ -107,7 +109,10 @@ export class Catch {
     this.root.addChild(this.glows, this.field, this.stones);
     this.over.addChild(this.gleams, this.last.shine, ...this.gem, this.blows);
     this.gem[0].tint = S.gem.tint;
-    for (const s of this.gem) s.blendMode = "add";
+    for (const s of this.gem) {
+      s.blendMode = "add";
+      s.visible = false;
+    }
     // the finger takes the nearest gear, wherever in the field it falls
     this.field.eventMode = "static";
     this.field.interactiveChildren = false;
@@ -120,7 +125,7 @@ export class Catch {
   }
   /** the velvet is shut: nothing of the reels is seen */
   get covers(): boolean {
-    return this.on && this.hall.shut;
+    return this.on && this.veil.visible && this.hall.shut;
   }
   /** its pictures and words, made ahead one a step */
   steps(): (() => void)[] {
@@ -184,13 +189,15 @@ export class Catch {
   }
 
   // ---- the game ----
-  /** The glove calls the velvet, while the last reel still rings; the game waits for `open`. */
-  summon(): void {
+  /** The glove calls the velvet, `lost`: once the loss has been seen; the game waits for `open`. */
+  summon(lost = false): void {
     if (this.phase !== "off") return;
     this.shuffle();
     this.phase = "call";
     this.wanted = false;
-    this.t = this.caught = this.beats = this.charge = this.punch = this.eye = 0;
+    this.caught = this.beats = this.charge = this.punch = this.eye = 0;
+    this.t = lost ? -K.lost : 0;
+    this.full = -1;
     this.hot = 0;
     this.said = this.thrown = this.hasty = false;
     this.late = L.hand.late;
@@ -201,11 +208,14 @@ export class Catch {
     this.scores.clear();
     this.blows.clear();
     this.ring.hide();
+    this.intro.hide();
+    if (!lost) this.enter();
+  }
+  /** the glove comes; the lamps are out: something is about to happen */
+  private enter(): void {
     this.root.visible = this.veil.visible = this.over.visible = true;
     this.hall.open();
-    this.intro.hide();
     this.snap.start(this.top);
-    // the lamps are out: something is about to happen
     this.h.lamps(0);
   }
   /** Resolves with how many were caught, once all of it has gone. */
@@ -217,6 +227,8 @@ export class Catch {
   /** the glove, the snap, the velvet that runs from it; then the game */
   private call(dt: number): void {
     const { h, snap, t } = this;
+    if (t < 0) return;
+    if (!this.veil.visible) this.enter();
     if (snap.step(dt)) {
       this.blows.hit(snap.at.x, snap.at.y, K.flash, K.hoop);
       throwLights(h.sparks, snap.at.x, snap.at.y, K.streaks);
@@ -260,6 +272,7 @@ export class Catch {
   private whole(): void {
     this.h.say(["1", "0", "0", "%"]);
     this.h.punch();
+    this.h.quake(N.sum);
     this.blows.hit(C.fly.x, C.fly.y, T.land.flash, T.land.flash * 2);
   }
   private touch(e: FederatedPointerEvent): void {
@@ -327,7 +340,8 @@ export class Catch {
     if (o.nth >= M.quakeFrom) this.h.quake(M.quake + M.step * (o.nth - M.quakeFrom));
     this.punch = Math.max(this.punch, 0.4 + u / 2); // not-look: a share of the camera's punch
     haptic(u > 0.5 ? "big" : "win");
-    if (this.caught === C.n) this.stop();
+    // the last stone flies to its place first
+    if (this.caught === C.n) this.full = this.t;
   }
   /** the light has reached the dial: it bursts, the clockwork is out */
   private burst(): void {
@@ -504,7 +518,7 @@ export class Catch {
     star.rotation += dt * S.gem.turn * u;
   }
   private play(dt: number): void {
-    const { t } = this, left = clamp01(1 - t / C.time), hot = (this.hot = smooth(H.at, C.time, t)), lit = Math.ceil(C.clockK * left);
+    const t = this.full < 0 ? this.t : this.full, left = clamp01(1 - t / C.time), hot = (this.hot = smooth(H.at, C.time, t)), lit = Math.ceil(C.clockK * left);
     if (lit !== this.lit) this.h.lamps((this.lit = lit));
     this.cloth(dt, L.hall.rays.a + L.hall.rays.hot * hot, hot);
     this.hall.dust(dt, this.eyeY, hot);
@@ -526,7 +540,7 @@ export class Catch {
       haptic("tick");
     }
     this.show(dt);
-    if (t >= C.time) this.stop();
+    if (this.full < 0 ? t >= C.time : this.t >= this.full + N.stay) this.stop();
   }
   /** nobody has caught any yet: the glove comes over the nearest gear, goes with it and pokes at it once; after a while at another */
   private show(dt: number): void {
@@ -624,7 +638,12 @@ export class Catch {
     if (this.phase !== "go") return;
     this.blows.hit(x, y, M.flash, 0);
     throwLights(this.h.sparks, x, y, M.streaks);
-    haptic("tick");
+    if (seat < C.n - N.last) return haptic("tick");
+    // the dial is all but whole: it moves on by a tooth with a blow
+    this.ring.advance();
+    this.h.quake(N.quake);
+    this.h.blaze(1);
+    haptic("big");
   }
   /** its light flies to the counter on a bow, faster and faster */
   private comet(o: Gear, dt: number): void {

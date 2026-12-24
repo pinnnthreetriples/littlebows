@@ -472,8 +472,13 @@ export class Machine {
       this.relax();
       // the beam does not wait for the reel to come to rest: it sets off with its blow, as soon as its cells stand where they belong
       this.sets = !!show?.lines.length && this.h.free();
-      // nothing came, but the gears: the glove calls the velvet while the reel still rings
-      if (show?.catch && !show.lines.length && this.h.free()) this.stage.gears.summon();
+      // nothing came, but the gears: the loss is seen first, then the glove calls the velvet
+      if (show?.catch && !show.lines.length && this.h.free()) {
+        const S = spinLook.reel.shrug;
+        this.sigh = -S.at;
+        this.stage.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
+        this.stage.gears.summon(true);
+      }
       if (show && !show.lines.length && !show.catch) {
         // in the quick mode the lamps alone sigh
         if (this.stage.wind.brisk) this.sigh = 0;

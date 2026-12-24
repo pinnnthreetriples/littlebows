@@ -66,7 +66,7 @@ export const home = {
     hall: {
       pool: { tint: 0x0a0644 }, rays: { tint: 0x8a80ff }, glow: { tint: 0x6a4bff },
     },
-    /** behind the gears it is less seen through and darker: the number in it keeps its gold */ ring: { tint: 0x7a6fd0, behind: { a: 0.7, lights: 0.42 }, plate: { tint: 0x0a0644 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] }, seats: { tint: 0x2a2088 } },
+    /** behind the gears it is solid, only darker: the number in it keeps its gold */ ring: { tint: 0xb2a6e4, behind: { a: 0.96, lights: 0.5 }, plate: { tint: 0x0a0644 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] } },
     start: { gem: { tint: 0x8c1c40 } },
     take: { apart: { dim: 0x5a4e9a } },
     last: { burst: { tint: 0xb294ff, a: 0.24 }, glow: { a: 0.2 }, train: { shade: { tint: 0x0a0644 } }, shade: { tint: 0x0a0644 }, tint: 0xb4acff },
