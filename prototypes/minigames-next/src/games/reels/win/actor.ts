@@ -19,7 +19,7 @@ const V = winLook, J = V.jump, H = V.halo, G = V.gleam, P = V.prize, N = V.color
 /** the whole picture of a symbol */
 const FACES = Object.fromEntries(SYMBOLS.map((s) => [s, `rl_s_${s}`])) as Record<Sym, ArtName>;
 
-export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; /** how big that stands */ size: number; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests, and the middle of its place there: its reel may still swing, or stand nearer to the player */ rest: number; mid: number; w: number; h: number; /** so much of its frame is not there at its foot, at its head */ cut: number; cap: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
+export interface Struck { cell: Cell; /** s from now to the strike */ wait: number; /** s from the strike to the blow of all */ all: number; /** what it turns into, s from the strike */ prize: ArtName | null; /** how big that stands */ size: number; at: number; power: number; few: boolean; order: number; /** its act begins so long after the blow of all */ lag: number; /** a big win: all of them slam so long after it, together (0: each by itself) */ slam: number; /** where its cell rests, and the middle of its place there: its reel may still swing, or stand nearer to the player */ rest: number; mid: number; w: number; h: number; /** so much of its frame is not there at its foot, at its head */ cut: number; cap: number; /** how far it steps in from the edges of the field, units */ dx: number; dy: number; /** a ring runs out of its strike */ hoop: boolean; /** its act goes so much quicker */ pace: number; /** before the blow of all it vanishes and comes back */ trick: boolean; /** the light of its win */ hue: number }
 export interface ActorHost { struck: (a: Actor) => void; beat: (a: Actor) => void; born: (a: Actor) => void; /** the trick: it has vanished */ gone: (a: Actor) => void }
 
 export class Actor {
@@ -60,6 +60,7 @@ export class Actor {
   private tricky = false;
   private lag = 0;
   private slam = 0;
+  private pace = 1;
   /** how near the player it stays, how near it is thrown */
   private near = 1;
   private top = 1;
@@ -119,6 +120,7 @@ export class Actor {
     this.order = o.order;
     this.lag = o.lag;
     this.slam = o.slam;
+    this.pace = o.pace;
     // it fills its frame, and the frame stays whole
     this.near = Math.min(J.near, J.room / (part(FACES[id]).orig.width * cell.fit));
     this.top = this.near + (J.top - J.near) * (o.few ? J.crowd : 1);
@@ -207,6 +209,7 @@ export class Actor {
   /** it stands in its frame as if it had been struck long ago: only its light comes up */
   stand(): void {
     this.tricky = false;
+    this.pace = 1;
     this.t = V.recall.past;
     this.all = this.t + V.recall.still;
     this.seen = 0;
@@ -308,7 +311,7 @@ export class Actor {
   }
   /** How far its own act is, `t` s after the strike. In a big win they rise one after another, hang over the player, and come down all at once. */
   private acts(t: number): number {
-    const own = t - Math.max(this.all + this.lag, this.since), M = V.grand, left = this.all + this.slam - t, { hit } = actLook[this.id].win;
+    const own = (t - Math.max(this.all + this.lag, this.since)) * (this.since > 0 ? 1 : this.pace), M = V.grand, left = this.all + this.slam - t, { hit } = actLook[this.id].win;
     if (!this.slam || this.since > 0) return own;
     return left <= 0 ? hit - left : left < M.fall ? hit - left : Math.min(own, hit - M.fall);
   }

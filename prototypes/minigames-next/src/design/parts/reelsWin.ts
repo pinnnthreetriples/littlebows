@@ -54,7 +54,7 @@ export const winLook = /* @__PURE__ */ skinned({
   power: { /** from here on its blow is a heavy one in the hand */ heavy: 0.8, least: 0.45, from: 5, full: 250, prize: 0.8, bend: 1.5 },
   /** when the beam strikes the 1st, 2nd .. symbol, s after the last reel has struck; the lines after the first run beside it, each `next` later; the blow of all of them together after the last strike (a big
    *  win's own show, a quick mode: so much of the time); when the count begins, s after that blow; how soon the light of a win goes out when a spin takes it away */
-  beat: { hits: [0.07, 0.15, 0.23, 0.3], next: 0.1, all: 0.12, count: 0.06, big: 0.3, quick: 0.55, offS: 0.16, /** a tap while the beam runs: all are struck now, their blow comes so soon after */ rush: 0.06 },
+  beat: { hits: [0.07, 0.15, 0.23, 0.3], next: 0.1, all: 0.12, count: 0.06, big: 0.3, quick: 0.55, /** and the winners' own acts are so much quicker then: their blow falls before they turn back */ act: 1.7, offS: 0.16, /** a tap while the beam runs: all are struck now, their blow comes so soon after */ rush: 0.06 },
   /** a struck symbol turns over like a card: it is edge on after `s`, comes back in its frame in `openS`, too wide at first (`over`); how much it leans as it turns; the white edge of light it has then */
   flip: { s: 0.075, /** no narrower than this */ edge: 0.14, openS: 0.21, over: 3, skew: 0.2, blade: { w: 56, h: 600, s: 0.14, a: 1 } },
   /** Before a big win's show the line has its moment: one after another from the left (`lag`) the winners rise and hang over the player, the light holds its breath (`hush` s), and all of them slam at once, `slam` s after their first blow; it is seen `after`

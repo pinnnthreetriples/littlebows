@@ -750,7 +750,7 @@ export class Machine {
   /** A small win, one whose lines leave no row free, or any of the quick mode: the eye is on the winners, so the whole sum springs up at once, in the free row (`free`: its height), a small one
    *  beside the middle of its winners, or on that middle if no row is free, and goes up into the counter. */
   private async pop(show: ReelsPlay, free: number): Promise<void> {
-    const { stage } = this, { stars } = show, { tally, win, counter } = stage, P = tallyLook.small, row = this.quick ? P.quick : this.rowGoes() ? tallyLook.row : 1, small = stars < tallyLook.from, x = free && !small ? MID : win.middle.x, y = free || win.middle.y + P.dy;
+    const { stage } = this, { stars } = show, { tally, win, counter } = stage, P = tallyLook.small, small = stars < tallyLook.from, row = this.quick ? P.quick[small ? 0 : 1] : this.rowGoes() ? tallyLook.row : 1, x = free && !small ? MID : win.middle.x, y = free || win.middle.y + P.dy;
     counter.say([]);
     tally.pop(stars, x, y, win.hue, win.ring);
     haptic("land");
