@@ -222,8 +222,8 @@ export class Stage {
     lights.addChildAt(this.sale.runs, 0);
     lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.coupon.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
     this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.coupon.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, this.coupon.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
-    this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
     this.root.boundsArea = new Rectangle(0, 0, W, W);
+    this.root.addChildAt(this.sky.wings, this.root.getChildIndex(arch));
   }
   /** What it still needs, a small piece a step. */
   steps(): (() => void)[] {
