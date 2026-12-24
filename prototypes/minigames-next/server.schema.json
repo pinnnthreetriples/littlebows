@@ -238,7 +238,7 @@
     },
     "Play": {
       "additionalProperties": false,
-      "description": "POST /api/play, and GET /api/plays/last (null: there is none to show again).",
+      "description": "POST /api/play, and GET /api/plays/last (null: there is none to show again; without the new game's\nfields once the owner has switched the game off: view.py `play_json`).",
       "properties": {
         "play_id": {
           "type": "integer"
@@ -1043,6 +1043,7 @@
     },
     "ServerState": {
       "additionalProperties": false,
+      "description": "GET /api/state while the game is open to the player. Once the owner has switched it off, a page still\nopen gets an answer without the fields of the new game (view.py `_new_game_json`) and without\n`sectors`: the game keeps its fallbacks for them.",
       "properties": {
         "games": {
           "items": {
@@ -1384,7 +1385,7 @@
           "type": "integer"
         },
         "available": {
-          "description": "The stars that can be taken out now: the whole balance when ready.",
+          "description": "The stars that can be taken out now: all the won ones (`ServerWallet.out`) when ready.",
           "type": "integer"
         },
         "ask": {
@@ -1447,7 +1448,7 @@
     },
     "Withdrawn": {
       "additionalProperties": false,
-      "description": "POST /api/withdraw: the whole balance is taken out; a repeat answers the same.",
+      "description": "POST /api/withdraw: all the won stars are taken out, the topped-up ones stay; a repeat answers the\nsame.",
       "properties": {
         "amount": {
           "type": "integer"

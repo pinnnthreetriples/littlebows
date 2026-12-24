@@ -16,6 +16,7 @@ from shop_bot.repos.uow import Uow
 from shop_bot.services.games.new_game import SWITCH
 from shop_bot.services.lifetime import utc_now
 from tests.webapp.conftest import PLAYER, auth, open_game
+from tests.webapp.contract_shapes import check
 from tests.webapp.test_admin import _error, _send
 
 
@@ -90,6 +91,7 @@ async def test_a_coupon_of_the_fourth_day_comes_with_its_own_day_and_after_a_rel
     played = await (await web.post("/api/play", headers=auth(), json=body)).json()
     last = await (await web.get("/api/plays/last", headers=auth())).json()
     for answer in (played, last):
+        check(answer, "Play")
         gift = answer["streak_gift"]
         assert (gift["kind"], gift["amount"], answer["streak_days"]) == ("coupon", 25, 4)
         assert 86_000 < gift["left"] <= 86_400

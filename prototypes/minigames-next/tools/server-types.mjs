@@ -32,6 +32,8 @@ export async function serverTypes() {
     .replace(/ \*\n \* This interface was referenced by `Server`'s JSON-Schema\n \* via the `definition` "\w+"\.\n/g, "");
   const got = [...types.matchAll(/^export (?:interface|type) (\w+)/gm)].map((m) => m[1]).sort();
   if (got.join() !== names.join() || types.includes("JSON-Schema")) throw new Error(`server-types: a type for each of ${names}, got ${got}`);
+  // a tuple comes out as [unknown, unknown]: such a field would lose its type and nobody would see it
+  if (/\bunknown\b/.test(types.replace(/\/\*[\s\S]*?\*\//g, ""))) throw new Error("server-types: a field of an unknown type (a tuple in a shape?)");
   return types;
 }
 

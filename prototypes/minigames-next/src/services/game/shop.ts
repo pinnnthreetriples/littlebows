@@ -9,7 +9,7 @@ import { getSectors } from "./wheel";
 
 export const packs = () => serverState()?.tries.packs ?? DEMO_PACKS;
 export const topupPacks = () => serverState()?.topup.packs.slice(0, 6) ?? [50, 100, 250, 500];
-/** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; an older bot sends none) */
+/** the bounds of one's own amount (wallet.py CUSTOM_MIN/MAX; none while the game is switched off) */
 export const topupMin = () => serverState()?.topup.min ?? 10;
 export const topupMax = () => serverState()?.topup.max ?? 10_000;
 export const methods = () => serverState()?.tries.methods ?? ["stars"];

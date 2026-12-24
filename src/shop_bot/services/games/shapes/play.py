@@ -89,7 +89,8 @@ class Sale(TypedDict):
 
 @with_config(STRICT)
 class Play(TypedDict):
-    """POST /api/play, and GET /api/plays/last (null: there is none to show again)."""
+    """POST /api/play, and GET /api/plays/last (null: there is none to show again; without the new game's
+    fields once the owner has switched the game off: view.py `play_json`)."""
 
     play_id: int
     prize_id: int

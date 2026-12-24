@@ -219,7 +219,8 @@ export interface HistoryPage {
   next: string | null;
 }
 /**
- * POST /api/play, and GET /api/plays/last (null: there is none to show again).
+ * POST /api/play, and GET /api/plays/last (null: there is none to show again; without the new game's
+ * fields once the owner has switched the game off: view.py `play_json`).
  */
 export interface Play {
   play_id: number;
@@ -454,7 +455,7 @@ export interface ServerWithdraw {
    */
   min: number;
   /**
-   * The stars that can be taken out now: the whole balance when ready.
+   * The stars that can be taken out now: all the won ones (`ServerWallet.out`) when ready.
    */
   available: number;
   /**
@@ -577,6 +578,11 @@ export interface ServerRoomPrize {
   id: number;
   stars: number;
 }
+/**
+ * GET /api/state while the game is open to the player. Once the owner has switched it off, a page still
+ * open gets an answer without the fields of the new game (view.py `_new_game_json`) and without
+ * `sectors`: the game keeps its fallbacks for them.
+ */
 export interface ServerState {
   games: ServerGame[];
   tries: ServerTries;
@@ -710,7 +716,8 @@ export interface TelegramOnly {
   support_url: string;
 }
 /**
- * POST /api/withdraw: the whole balance is taken out; a repeat answers the same.
+ * POST /api/withdraw: all the won stars are taken out, the topped-up ones stay; a repeat answers the
+ * same.
  */
 export interface Withdrawn {
   amount: number;
