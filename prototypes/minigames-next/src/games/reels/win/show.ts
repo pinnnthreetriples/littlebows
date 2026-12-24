@@ -7,6 +7,7 @@ import { haptic } from "../../../core/telegram";
 import type { ArtName } from "../../../design/art";
 import { reelsLook, type Sym } from "../../../design/parts/reels";
 import { actLook } from "../../../design/parts/reelsRigs";
+import { ticketsLook } from "../../../design/parts/reelsTickets";
 import { winLook } from "../../../design/parts/reelsWin";
 import { approach, clamp01, hump, lerp, mixTint, smooth, TAU } from "../../../fx/curves";
 import { type Emitter, scaled } from "../../../fx/particles";
@@ -163,7 +164,7 @@ export class WinShow {
       this.owners[order] = owns.get(cell)!;
       x += mid / hits.size;
       y += rest / hits.size;
-      a.start({ cell, wait: s, all: this.all - s, prize: turns && V.prize.art[turns], size: turns ? V.prize.k[turns] : 1, at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, gilt: this.rich > 0 || V.gilt.of.includes(cell.id), w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
+      a.start({ cell, wait: s, all: this.all - s, prize: turns && V.prize.art[turns], size: turns ? V.prize.k[turns] : 1, at: this.all - s + V.prize.at + order * V.prize.lag, power: this.power, few: hits.size > V.frame.few, order, lag: this.grand ? col * G.lag : order * V.prize.lag, slam: this.grand ? this.slam : 0, rest, mid, pace: brisk ? B.act : prize === "tries" ? ticketsLook.act : 1, trick: this.tricky, hue: V.hues[cell.id].light, gilt: this.rich > 0 || V.gilt.of.includes(cell.id), w: R.edges[1] - R.edges[0] - Math.abs(side) * this.edge, h: size, dx: side * (J.in.x + this.edge / 2), dy: J.in.y * this.inRow(cell, 0) - (J.in.cut / 2) * low, cut: J.in.cut * low, cap: Math.max(0, J.in.cap - rest + size / 2) * this.inRow(cell, 0), hoop: true });
     }
     this.heart.x = x;
     this.heart.y = y;

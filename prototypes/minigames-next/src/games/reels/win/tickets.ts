@@ -1,16 +1,16 @@
-// Won attempts. Out of each winning watch a ticket leaps as its lid flies open; they hang, are drawn round one point like the hands of a clock, faster and faster, and clap together there into
+// Won attempts. Out of each winning watch a ticket leaps as its lid flies open; they hang, gather into a wheel that turns like the hands of a clock, faster and faster, and clap together in its middle into
 // what is the player's: one great ticket, or a fan. The sum (tally.ts) rams them aside; then one after another they are thrown up and fall into the console's capsule.
 // All of it is made ahead; every move is a function of the time since something happened.
 import { Container, type Sprite } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { ticketsLook } from "../../../design/parts/reelsTickets";
-import { bell, clamp01, inCubic, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
+import { bell, clamp01, inCubic, lerp, mod, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
 import type { Emitter } from "../../../fx/particles";
 import { burst, middle, spr } from "../parts";
 import { light } from "./lights";
 import type { Tally } from "./tally";
 
-const T = ticketsLook, L = T.leap, H = T.hang, W = T.whirl, C = T.clap, F = T.fan, M = T.ram, G = T.home, WHITE = 0xffffff; // not-look: no tint
+const T = ticketsLook, L = T.leap, H = T.hang, W = T.wheel, C = T.clap, F = T.fan, M = T.ram, G = T.home, WHITE = 0xffffff; // not-look: no tint
 /** what has not happened */
 const NEVER = Infinity;
 /** a value for one ticket and one for more of them */
@@ -28,6 +28,10 @@ class Ticket {
   x1 = 0;
   y1 = 0;
   n = 0;
+  /** as the wheel begins: how far from its middle it is, where round it (rad), how far from there its spoke is */
+  r = 0;
+  a = 0;
+  to = 0;
   x = 0;
   y = 0;
   constructor() {
@@ -215,12 +219,30 @@ export class Tickets {
     }
     if (up && this.hung === NEVER) this.hung = 0;
     this.hung += dt;
-    if (this.drawn === NEVER && (this.hung >= H.s && this.hung < NEVER || this.t > H.patience)) this.drawn = 0;
+    if (this.drawn === NEVER && (this.hung >= H.s && this.hung < NEVER || this.t > H.patience)) this.wheel();
     this.drawn += dt;
     const u = this.drawn < NEVER ? this.drawn / W.s : 0;
     if (u >= 1) return this.clap();
     for (let i = 0; i < this.out; i++) if (this.small[i].t >= 0) this.flies(this.small[i], u, dt);
     this.gathersLight(u);
+  }
+  /** all of them hang: each has its spoke, the nearest one in the order they are round the middle now */
+  private wheel(): void {
+    this.drawn = 0;
+    const { small, out, mid, y } = this;
+    let base = 0;
+    for (let i = 0; i < out; i++) {
+      const o = small[i], dx = o.x - mid, dy = o.y - y;
+      o.r = Math.hypot(dx, dy);
+      o.a = Math.atan2(dy, dx);
+      base += (o.a - (i * TAU) / out) / out;
+    }
+    for (let i = 0; i < out; i++) {
+      let before = 0;
+      for (let j = 0; j < out; j++) if (small[j].a < small[i].a || (small[j].a === small[i].a && j < i)) before++;
+      // the spokes stand so that all of them together have the shortest way
+      small[i].to = mod(base + (before / out) * TAU - small[i].a + Math.PI, TAU) - Math.PI;
+    }
   }
   /** the lid flies open: light bursts out of the dial */
   private opens(o: Ticket): void {
@@ -230,15 +252,15 @@ export class Tickets {
     burst(this.sparks, o.x0, o.y0, L.sparks);
     this.sparks.add({ art: "fx_glint", x: o.x0, y: o.y0, vx: 0, vy: 0, g: 0, size: Q.size, grow: Q.grow, life: Q.life, fade: Q.fade, vr: Q.turn });
   }
-  /** one that is in the air: up it goes, turning over, floats, and is drawn round to the middle (`u`: how far that is) */
+  /** one that is in the air: up it goes, turning over, and floats; then it is a spoke of the wheel (`u`: how far that is) */
   private flies(o: Ticket, u: number, dt: number): void {
-    const { x: px, y: py } = o, a = clamp01(o.t / L.s), rise = outCubic(a), sway = clamp01((o.t - L.s / 2) / L.s), s = o.n % 2 ? 1 : -1, back = W.backS;
-    const hx = lerp(o.x0, o.x1, rise), hy = lerp(o.y0, o.y1, rise) + H.y * sway * Math.sin(o.t * H.hz + o.n);
-    // first away from the middle, then in to it
-    const e = u < back ? -W.back * bell(u / back / 2) : lerp(-W.back, 1, ((u - back) / (1 - back)) ** W.pow), round = W.turn * inCubic(u), c = Math.cos(round), n = Math.sin(round), dx = (hx - this.mid) * (1 - e), dy = (hy - this.y) * (1 - e); // not-look: a half of a wave
-    const k = lerp(L.from, L.k, outBack(a, L.over)) * lerp(1, W.end / L.k, inCubic(u));
-    o.put(this.mid + dx * c - dy * n, this.y + dx * n + dy * c, k, (1 - rise) * L.turns * TAU + u * u * W.spin * TAU, s * L.lean * (1 - rise) + H.turn * sway * Math.sin(o.t * H.hz * 0.8 + o.n) + round); // not-look: it rocks slower than it floats
-    o.trail(px, py, dt, 0.35 + k / 2, T.tail.tint); // not-look: a small one too has a tail
+    const { x: px, y: py } = o, a = clamp01(o.t / L.s), rise = outCubic(a), sway = clamp01((o.t - L.s / 2) / L.s), s = o.n % 2 ? 1 : -1, lean = s * L.lean * (1 - rise) + H.turn * sway * Math.sin(o.t * H.hz * 0.8 + o.n); // not-look: it rocks slower than it floats
+    if (this.drawn === NEVER) o.put(lerp(o.x0, o.x1, rise), lerp(o.y0, o.y1, rise) + H.y * sway * Math.sin(o.t * H.hz + o.n), lerp(L.from, L.k, outBack(a, L.over)), (1 - rise) * L.turns * TAU, lean);
+    else {
+      const whole = smooth(0, W.whole, u), shut = clamp01((u - W.shut) / (1 - W.shut)) ** W.pow, round = W.turn * u ** W.hasten, at = o.a + o.to * whole + round, r = lerp(o.r, W.r, whole) * (1 - shut);
+      o.put(this.mid + r * Math.cos(at), this.y + r * Math.sin(at), lerp(lerp(L.k, W.k, whole), W.end, shut), 0, lean * (1 - whole) + round);
+    }
+    o.trail(px, py, dt, 0.35 + o.face.scale.y / 2, T.tail.tint); // not-look: a small one too has a tail
   }
   private gathersLight(u: number): void {
     const { core } = this, Q = W.core;
@@ -246,13 +268,16 @@ export class Tickets {
     if (!core.visible) return;
     core.position.set(this.mid, this.y);
     core.scale.set(lerp(Q.from, Q.to, inCubic(u)));
-    core.alpha = Q.a * u * u;
+    core.alpha = Q.a * u * u * u;
   }
   private clap(): void {
     for (let i = 0; i < this.out; i++) this.small[i].hide();
     this.core.visible = false;
     this.stood = this.t = 0;
     this.fast = 1;
+    // the blow holds the picture: they are there in this very frame
+    this.stands(0);
+    this.blaze();
     this.finish();
   }
 
@@ -285,7 +310,7 @@ export class Tickets {
     const back = bell(clamp01(u / G.crouch) / 2), v = clamp01((u - G.crouch) / (1 - G.crouch)) ** G.pow, f = 1 - v, [ox, oy] = G.out, [ix, iy] = G.over; // not-look: a half of a wave
     const a = f * f * f, b = 3 * f * f * v, c = 3 * f * v * v, d = v * v * v; // not-look: a bow with two bends
     const x = a * o.x0 + b * (o.x0 + ox) + c * (this.toX + ix) + d * this.toX, y = a * o.y0 + b * (o.y0 + oy) + c * (this.toY + iy) + d * this.toY + G.back * back * (1 - v);
-    o.put(x, y, lerp(o.x1 * (1 + G.swell * back), G.end, smooth(0, 1, v)), v * G.turns * TAU, lerp(o.y1 - G.lean * back * (1 - v) / 2, 0, v)); // not-look: it leans half as far as it draws back
+    o.put(x, y, lerp(o.x1 * (1 + G.swell * back), G.end, v * v), v * G.turns * TAU, lerp(o.y1 - G.lean * back * (1 - v) / 2, 0, v)); // not-look: it leans half as far as it draws back
     o.trail(px, py, dt, lerp(1, 0.4, v), T.tail.home); // not-look: thinner as it falls in
   }
   private comes(o: Ticket): void {
