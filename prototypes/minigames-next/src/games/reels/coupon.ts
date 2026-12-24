@@ -177,6 +177,7 @@ export class Coupon {
       this.before = this.out;
       this.out += real * pace;
     }
+    if (this.out < 0) this.beats();
     this.hang(real);
     this.light(dt);
     this.glints(real);
@@ -281,6 +282,14 @@ export class Coupon {
     }
     if (this.passed(this.sealAt + C.word.at + C.inS / 2)) this.clack(C.word.y, C.word.w); // not-look: as it goes over its place
     if (this.passed(this.sealAt + C.life.at + C.inS / 2)) this.clack(C.life.y, C.life.w); // not-look: as above
+  }
+  /** it stands: with each sheet of light that crosses it (its signs leap, couponCard.ts) all of it gives */
+  private beats(): void {
+    const { first, every } = L.gleam, from = this.whole + first + L.beat.seal.at, n = Math.floor((this.b - from) / every);
+    if (n < 0 || n === Math.floor((this.was - from) / every)) return;
+    this.vy += L.beat.kick;
+    this.va += L.beat.lean;
+    this.caps.kick(L.beat.swing);
   }
   private clack(y: number, w: number): void {
     haptic("tick");
