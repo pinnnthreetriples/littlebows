@@ -26,7 +26,7 @@ export class Magic {
   /** where on the way each lamp of the arch is passed */
   private readonly lit = new Float32Array(ARCH.length);
   private t: number = OFF;
-  private mode: typeof L.full | typeof L.brief = L.full;
+  private mode: typeof L.full | typeof L.brief | typeof L.tease = L.full;
   constructor(private readonly bulbs: readonly Sprite[]) {
     this.cards = Array.from({ length: C.n }, (_, i) => ({ s: spr(i % 2 ? "rl_cd_back" : "rl_cd_star"), lag: C.lag[0] + i * C.lag[1], side: (i % 2 ? 1 : -1) * lerp(C.side[0], C.side[1], ((i * 2) % C.n) / C.n), flip: 1, roll: 1, k: 1, phase: 0 }));
     this.stars = Array.from({ length: scaled(S.n) }, (_, i) => {
@@ -58,7 +58,15 @@ export class Magic {
   }
   /** `brief`: one of a row, or the quick mode */
   start(brief: boolean): void {
-    this.mode = brief ? L.brief : L.full;
+    this.fling(brief ? L.brief : L.full);
+  }
+  /** nobody plays: it goes round once by itself and home into the ruby; s until it is there */
+  tease(): number {
+    this.fling(L.tease);
+    return L.tease.s;
+  }
+  private fling(mode: Magic["mode"]): void {
+    this.mode = mode;
     this.t = 0;
     this.body.visible = true;
     for (let i = 0; i < this.cards.length; i++) {

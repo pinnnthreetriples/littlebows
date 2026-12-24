@@ -18,6 +18,7 @@ export const home = {
     cast: { tint: 0xffffff, a: 1, dx: 0, dy: 0 },
     haze: { tints: [0x6a4cff, 0x8a5cf0, 0x8a5cf0, 0x6a4cff], a: 0.3 }, mote: { tint: 0xffdc9a, a: 0.6 },
   },
+  revue: {},
   life: { gem: { tint: 0x8c1c40, ring: { tint: 0xffc0cf } } },
   reels: {
     stage: { back: 0x02061a, footColor: 0x1a0c14 },
@@ -92,10 +93,10 @@ export const home = {
     ["vec3(1.0, 0.9, 0.68), core", "vec3(1.0, 0.93, 0.84), core"],
     ["vec3(1.0, 0.8, 0.42), ember", "vec3(0.7, 0.86, 1.0), ember"],
   ],
-  /** indigo flames; the line along the frame's inner edge is lilac, not white; the lamps burn a third lower */
+  /** indigo flames; the line along the frame's inner edge is lilac, not white; the lamps on the gold lead */
   tenseFire: [
     ["vec3(1.0, 0.36, 0.05) *", "vec3(0.3, 0.14, 1.0) *"], ["vec3(0.12, 0.42, 0.06) *", "vec3(0.12, 0.16, 0.0) *"], ["vec3(0.1, 0.3, 0.6) *", "vec3(0.1, 0.1, 0.0) *"],
-    ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.7, 0.5, 0.21) * glow"],
+    ["vec3(1.0, 0.72, 0.3) * glow", "vec3(0.9, 0.64, 0.27) * glow"],
   ],
   works: { shade: { color: 0x050424 }, lamps: { off: 0x2a2070 }, tint: { cog: 0xffecd0, hot: 0xffe0b0, small: 0xffffff, plate: 0xffffff }, dust: { tint: 0xc4c0ff } },
 } as const;

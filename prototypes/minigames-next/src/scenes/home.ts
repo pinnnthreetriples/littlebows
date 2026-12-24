@@ -62,6 +62,7 @@ import type { WinInfo, WinWindow } from "../games/wheel/win";
 import { probeHook } from "../core/probe";
 import { onCancel } from "../core/pointer";
 import { roomKnown } from "../games/chest/known";
+import { CardAnswer } from "./homeAnswer";
 import { hopAt } from "./homeHop";
 import { EdgeTab } from "./homeNightCta";
 import { NightSlide, type SlideFrame } from "./homeSlide";
@@ -661,7 +662,7 @@ class Home implements Scene {
    *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. */
   private buildGames(): void {
     const GC = H.gameCard, SN = GC.soon;
-    const mk = (art: CardArt, name: string, k: number, open?: () => void) => {
+    const mk = (art: CardArt, name: string, k: number, open?: () => Promise<void>) => {
       const c = new Container({ label: art });
       const fr = panel(GC.w, GC.h, GC.r);
       fr.label = "frame";
@@ -678,16 +679,22 @@ class Home implements Scene {
       soon.addChild(capsule(sw, uiLook.tag.h), st);
       soon.visible = !open;
       c.addChild(fr, pic0, shade, nm, soon);
-      (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon };
-      pressable(c, open ?? (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
+      const answer = open ? new CardAnswer(c, pic0) : null;
+      if (answer) c.addChild(answer.lights);
+      (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon, answer };
+      pressable(c, open ? () => {
+        // the tap is answered at once: the game's scene is fetched and built meanwhile
+        if (!this.busy && this.mode === "home" && !navBusy()) answer?.start();
+        void open().finally(() => answer?.stop());
+      } : (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
       this.homeAnims.push({ el: c, fn: (t) => {
         c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
       } });
       return c;
     };
     // the reels stand in the demo alone until the server has them (services/reels.ts)
-    const first = REELS && DEMO ? mk("reels_sq", REELS_NAME, 0, () => void this.openReels()) : mk("dice_sq", tr("home.dice"), 0);
-    this.games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? () => void this.openSapper() : undefined));
+    const first = REELS && DEMO ? mk("reels_sq", REELS_NAME, 0, () => this.openReels()) : mk("dice_sq", tr("home.dice"), 0);
+    this.games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? () => this.openSapper() : undefined));
   }
 
   /** «Сапёр» is a scene of its own, fetched at the first tap; «Барабаны» too. */
@@ -845,7 +852,7 @@ class Home implements Scene {
     } else ({ k, compTop, oy, gy } = this.stack(heroTop, bottom, gh, hw / H.comp.refW, plate));
     const heroBot = land ? bottom + H.comp.bottomExtra : (plate ? oy : gy) - H.comp.gap;
     this.games.children.forEach((c, i) => {
-      const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; soon: Container } };
+      const card = c as Container & { p: { fr: ReturnType<typeof panel>; pic0: Sprite; shade: Graphics; nm: Sticker; soon: Container; answer: CardAnswer | null } };
       card.position.set(sideX + i * (gw + H.comp.gap), gy);
       const p = card.p;
       p.fr.resize(gw, gh);
@@ -856,6 +863,7 @@ class Home implements Scene {
       const inset = H.card.inset + (gh < H.comp.lowH ? H.comp.soonLow : H.gameCard.soon.inset);
       p.nm.position.set(gw / 2, gh - H.comp.nameLift + (gh < H.comp.lowH ? H.comp.nameLow : 0));
       p.soon.position.set(gw - p.soon.width - inset, inset);
+      p.answer?.place(gw, gh, card.x, card.y);
     });
     // on whole pixels: words drawn half a pixel off are smeared over two (soft on screens of one pixel per point)
     this.offer.position.set(Math.round(sideX), Math.round(oy));

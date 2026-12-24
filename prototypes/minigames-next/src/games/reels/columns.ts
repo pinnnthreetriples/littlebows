@@ -79,6 +79,7 @@ export class Columns {
     this.top = top;
     this.tall = desk - top;
     this.runs.length = 0;
+    this.up.fill(0);
     links.begin();
     X.forEach((x, i) => {
       const from = top + C.cap[i] + cap, to = desk + C.foot[i] - foot, ends = [from, ...seams, to];
@@ -98,6 +99,25 @@ export class Columns {
       }
     });
     links.end();
+  }
+  /** how far each is over its place now */
+  private readonly up = new Float32Array(X.length);
+  /** the way in: the column `i` so far from its place (units down) */
+  lift(i: number, y: number): void {
+    const d = y - this.up[i], p = this.links.geometry.positions, joints = this.joints[i];
+    if (!d) return;
+    this.up[i] = y;
+    this.caps[i].y += d;
+    this.feet[i].y += d;
+    this.dusk[i].y += d;
+    for (let k = 0; k < joints.length; k++) joints[k].y += d;
+    // its links: the corners of its runs, in the order they were laid
+    for (let r = 0, o = 0; r < this.runs.length; r++) {
+      const n = this.runs[r].n * CORNERS;
+      if (this.runs[r].x === X[i]) for (let k = 1; k < n; k += 2) p[o + k] += d; // not-look: every second number is a height
+      o += n;
+    }
+    this.links.geometry.getBuffer("aPosition").update();
   }
   /** how much light a height has: a tint */
   private shade(y: number): number {

@@ -56,7 +56,7 @@ void main() {
   vec2 r = vec2(d + uBar.z * 0.5, (fract(at) - 0.5) * uBar.y);
   float race = 0.5 + 0.5 * sin(lamp * 0.72 + uBar.w);
   float glow = exp(-dot(r, r) / 210.0) * on * (0.12 + 1.5 * race * race * race);
-  float heat = f * 1.25 + thread * 0.9 + bolt * 0.8;
+  float heat = f + thread * 0.45 + bolt * 0.7;
   vec3 c = vec3(1.0, 0.36, 0.05) * (heat * 1.05 + halo) + vec3(0.12, 0.42, 0.06) * heat * heat + vec3(0.1, 0.3, 0.6) * max(heat - 0.95, 0.0);
   c += vec3(1.0, 0.72, 0.3) * glow;
   finalColor = vec4(c * k, 0.0);

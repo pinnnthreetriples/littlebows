@@ -422,7 +422,6 @@ export class Machine {
       await this.savour();
       await this.gears();
     }
-    else if (!show.lines.length && !this.stage.wind.brisk) this.breath();
     this.busy = this.stands = false;
     this.next();
   }
@@ -449,6 +448,11 @@ export class Machine {
       this.sets = !!show?.lines.length && this.h.free();
       // nothing came, but the gears: the glove calls the velvet while the reel still rings
       if (show?.catch && !show.lines.length && this.h.free()) this.stage.gears.summon();
+      if (show && !show.lines.length && !show.catch) {
+        // in the quick mode the lamps alone sigh
+        if (this.stage.wind.brisk) this.sigh = 0;
+        else this.breath();
+      }
       return;
     }
     if (!show || !i || this.stage.wind.brisk) return;
@@ -487,7 +491,7 @@ export class Machine {
     this.fade(L.others, L.dimS);
     // the glove keeps clear of what stands beside the last reel
     const [first] = this.waits;
-    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick, reels[last].rest(first.path[last]), first.path[last - 1] < reels.length / 2);
+    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick, reels[last].rest(first.path[last]), first.path[last - 1] < reels.length / 2, first.path.map((r, c) => reels[c].rest(r)));
     this.stage.lamps.chasing = false;
     this.acts.call(quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
   }
@@ -495,6 +499,7 @@ export class Machine {
     const { tense, reels, spin } = this.stage, last = reels.length - 1;
     if (!this.tense.on) return;
     this.tense.on = false;
+    spin.release();
     const full = this.waits.filter((l) => l.n > last);
     // their light stays until the beam of the win takes each of them
     for (const l of full) {
@@ -840,9 +845,9 @@ export class Machine {
 
   /** nothing has come: the lamps breathe out, the emerald answers; nobody waits for it */
   private breath(): void {
-    this.sigh = 0;
+    this.sigh = -spinLook.reel.shrug.at;
     this.stage.shrug();
-    this.stage.desk.breathe(2 * spinLook.sigh.way); // not-look: down the arch, along the console
+    this.stage.desk.breathe(spinLook.reel.shrug.at + 2 * spinLook.sigh.way); // not-look: down the arch, along the console
   }
 
   /** s what this spin gives has been waited for */
@@ -878,7 +883,8 @@ export class Machine {
     s.sparks.step(ms);
     s.coins.step(ms);
     if (!this.busy && !this.left && this.h.waits() && this.h.free()) this.owes(); // frame-ok: once, when he is back
-    const calm = this.quiet && this.dark === 0;
+    // the theatre's own acts throw sparks: they do not end the rest
+    const calm = (this.quiet || (s.life.revue.on && !this.busy && !this.left)) && this.dark === 0;
     s.drums.rest(dt, calm);
     s.life.step(dt, calm);
     // after the emerald's call: an arrow on its way home is not pulled upright by it
@@ -905,6 +911,6 @@ export class Machine {
   }
   /** nothing decisive moves (the pace may fall to 30 frames a second) */
   get quiet(): boolean {
-    return !this.busy && !this.left && !this.stage.sparks.count && !this.stage.coins.count;
+    return !this.busy && !this.left && !this.stage.sparks.count && !this.stage.coins.count && !this.stage.life.revue.on;
   }
 }
