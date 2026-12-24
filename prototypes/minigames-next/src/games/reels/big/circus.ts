@@ -1,14 +1,14 @@
 // The circus of «СУПЕРПРИЗ!»: a white glove in a spot of light that gives the sign, the horses of a carousel that go round the frame, the crown that falls on
 // the title, the ribbon of magic with cards in it. Each is a function of the time since it came; they go into the hat with all the rest.
-import { Container, type Sprite } from "pixi.js";
+import { Container, type Sprite, type Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, inCubic, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
 import { beam } from "../cut";
-import { middle, part, spr, whiteLight } from "../parts";
+import { bake, middle, part, spr, whiteLight } from "../parts";
 import { Ribbon as Band, Way } from "../ribbon";
 import { CardFace } from "./flying";
 
-const G = bigLook.glove, H = bigLook.horses, X = bigLook.crown, R = bigLook.ribbon, V = bigLook.drape;
+const G = bigLook.glove, H = bigLook.horses, X = bigLook.crown, R = bigLook.ribbon, V = bigLook.drape, K = R.silk;
 
 /** the magician's hand: it rises into the light from behind the plate, gathers itself and snaps its fingers */
 export class Glove {
@@ -147,11 +147,25 @@ export class Crown {
   }
 }
 
+/** the ribbon's own body, from its lower edge to the upper one; its tail thins out into nothing */
+const silk = (): Texture => bake("rl:bigSilk", K.w, K.h, (c) => {
+  const g = c.createLinearGradient(0, 0, K.w, 0);
+  for (const [o, color] of K.stops) g.addColorStop(o, color);
+  c.fillStyle = g;
+  for (let y = 0; y < K.h; y++) {
+    c.globalAlpha = smooth(0, K.tail, y / K.h);
+    c.fillRect(0, y, K.w, 1);
+  }
+}, 1); // not-look: a unit left off the picture's edge
+
 /** The ribbon of magic, the one that leaves the ruby at a spin (../ribbon): broad, with threads of gold, and a thin one that winds about it; cards fly in it. It goes before the frame and behind the letters. */
 export class Ribbon {
   readonly body = new Container({ label: "bigRibbon" });
   private readonly way = new Way(R.fine);
   private readonly bands = R.wear.map(() => new Band(R.n));
+  /** it lies under the broad one and turns with it */
+  private readonly silk = new Band(R.n, silk());
+  private readonly worn = { ...R.wear[1], wide: K.wide };
   private readonly cards: Sprite[];
   private readonly face = new CardFace();
   /** where its head is */
@@ -161,7 +175,7 @@ export class Ribbon {
     for (let i = 0; i <= R.points; i++) points.push(this.x(i / R.points), this.y(i / R.points));
     this.way.lay(points);
     this.cards = Array.from({ length: R.cards }, () => middle(part("rl_bw_k2")));
-    this.body.addChild(...this.bands, ...this.cards);
+    this.body.addChild(this.silk, ...this.bands, ...this.cards);
     this.hide();
   }
   hide(): void {
@@ -191,6 +205,9 @@ export class Ribbon {
       r.alpha = W.a * left;
       r.lay(way, tail, head, W, W.turnW * t, smooth(0, R.swell, u));
     }
+    this.silk.visible = head > tail;
+    this.silk.alpha = K.a * left;
+    this.silk.lay(way, tail, head, this.worn, R.wear[1].turnW * t, smooth(0, R.swell, u));
     way.at(head);
     at.x = way.x;
     at.y = way.y;

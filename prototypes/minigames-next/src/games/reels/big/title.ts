@@ -6,7 +6,7 @@ import { type BigWord, bigLook } from "../../../design/parts/reelsBig";
 import { bell, clamp01, keyed, lerp, mod, outBack, smooth, TAU } from "../../../fx/curves";
 import { part, spr } from "../parts";
 
-const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, N = T.nudge, V = T.wave, SWALLOW = bigLook.swallow;
+const T = bigLook.title, S = T.sheen, X = T.shards, H = T.veil, Z = T.blaze, N = T.nudge, V = T.wave, SWALLOW = bigLook.swallow;
 
 /** A slanted window through which a brighter copy of the picture is seen. Its edges are soft: it is a few windows one in another, each a little narrower and a share of the light. */
 export class Sheen extends Mesh<MeshGeometry> {
@@ -181,6 +181,8 @@ export class Word {
   private readonly shards: Shards;
   readonly word: Bend;
   private readonly halo: Sprite;
+  /** the light of the blow in the same shape, for the lights behind everything: it is added to them and covers nothing */
+  readonly blaze: Sprite;
   /** the white of the blow: the same strips */
   private readonly hot: Mesh<MeshGeometry>;
   private readonly trims: Sprite[];
@@ -204,6 +206,10 @@ export class Word {
     const name = look.art, t = part(name);
     this.word = new Bend(t);
     this.halo = spr(look.halo);
+    this.halo.tint = look.veil ?? H.tint;
+    this.blaze = spr(look.halo);
+    this.blaze.tint = look.hot ?? Z.tint;
+    this.blaze.blendMode = "add";
     this.hot = new Mesh({ geometry: this.word.geometry, texture: t });
     this.hot.tint = T.hotTint;
     this.trims = look.trims.map((o) => {
@@ -232,7 +238,7 @@ export class Word {
     this.on = true;
     this.broken = -1;
     this.dark(0xffffff); // not-look: no tint
-    this.body.visible = this.shine.visible = false;
+    this.body.visible = this.shine.visible = this.blaze.visible = false;
     for (const s of this.under.children) s.visible = false;
     this.word.visible = true;
   }
@@ -257,7 +263,7 @@ export class Word {
     if (!this.on || this.broken >= 0) return;
     if (this.t <= 0) return this.hide();
     this.broken = 0;
-    this.word.visible = this.halo.visible = this.shine.visible = false;
+    this.word.visible = this.halo.visible = this.blaze.visible = this.shine.visible = false;
     this.t = Math.max(this.t, this.look.hit);
     for (const g of this.ghosts) g.visible = false;
     this.shards.position.copyFrom(this.word.position);
@@ -268,7 +274,7 @@ export class Word {
   hide(): void {
     this.on = false;
     this.broken = -1;
-    this.body.visible = this.shine.visible = false;
+    this.body.visible = this.shine.visible = this.blaze.visible = false;
     for (const s of this.under.children) s.visible = false;
   }
   /** its size `t` s after it was thrown, before the show's own */
@@ -320,7 +326,7 @@ export class Word {
     word.scale.set(big * grow[0] * Math.pow(1 - out, thin), big * grow[1] * Math.pow(1 - out, tall));
     for (let i = 0; i < this.ghosts.length; i++) {
       const g = this.ghosts[i], late = t - (i + 1) * T.ghosts.lag;
-      g.visible = late > 0 && since < T.ghosts.lag * (i + 1);
+      g.visible = late > 0 && t < look.hit;
       if (!g.visible) continue;
       g.position.copyFrom(word.position);
       g.rotation = word.rotation;
@@ -353,17 +359,21 @@ export class Word {
       p.alpha = clamp01(since / T.inS);
     }
   }
-  /** the light of its own shape behind it */
+  /** the night behind it, and the light of its blow */
   private glow(since: number, thump: number, out: number): void {
-    const { halo, word } = this, hot = since > 0 ? clamp01(1 - since / H.hotS) : 0;
+    const { halo, blaze, word } = this, hot = since > 0 ? clamp01(1 - since / Z.s) : 0, wide = 1 + H.swell * (hot + thump / 2);
     halo.visible = since > 0 && out < 1;
+    blaze.visible = halo.visible && hot > bigLook.few;
     if (!halo.visible) return;
     halo.position.copyFrom(word.position);
     halo.rotation = word.rotation;
-    const wide = 1 + H.swell * (hot + thump / 2);
     halo.scale.set(word.scale.x * wide, word.scale.y * wide);
-    halo.tint = hot > 0 ? (this.look.hot ?? H.hot) : H.tint;
-    halo.alpha = (hot > 0 ? hot : smooth(0, H.nightS, since - H.hotS) * (H.a + H.breath * Math.sin(since * H.hz))) * (1 - Math.max(0, out));
+    halo.alpha = smooth(0, H.s, since) * (H.a + H.breath * Math.sin(since * H.hz)) * (1 - Math.max(0, out));
+    if (!blaze.visible) return;
+    blaze.position.copyFrom(halo.position);
+    blaze.rotation = halo.rotation;
+    blaze.scale.set(halo.scale.x * wide, halo.scale.y * wide);
+    blaze.alpha = Z.a * hot * this.look.k;
   }
   private follow(s: Container, a: number): void {
     s.visible = a > bigLook.few;

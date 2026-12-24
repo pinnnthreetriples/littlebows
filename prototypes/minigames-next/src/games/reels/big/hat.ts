@@ -28,7 +28,6 @@ export class Hat {
   private pumps = 1;
   constructor() {
     this.glow.tint = H.glow.tint;
-    this.column.tint = H.column.tint;
     this.glow.blendMode = this.column.blendMode = "add";
     this.column.anchor.y = 1; // not-look: it stands on its foot
     this.shine.addChild(this.glow);
@@ -94,5 +93,6 @@ export class Hat {
     column.position.set(0, y + H.column.w / 2);
     column.setSize(H.column.w * flick, H.column.h);
     column.alpha = Math.min(1, H.column.a * this.hot);
+    column.tint = H.column.tints[burn > 0 ? 1 : 0];
   }
 }

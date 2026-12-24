@@ -65,6 +65,7 @@ export class Sum {
   private lit = -1;
   private flip = -1;
   private turned = -1;
+  private beaten = -1;
   /** where the light is that runs round the frame's stones, 0..1 of a round from the top; below 0: none */
   runs = -1;
   private count = 0;
@@ -114,7 +115,7 @@ export class Sum {
   hide(): void {
     this.body.visible = this.shine.visible = this.row.visible = this.glow.visible = this.flies = false;
     this.seat.addChild(this.row);
-    this.t = this.hit = this.hundred = this.stands = this.grand = this.lit = this.flip = this.turned = this.runs = this.value = -1;
+    this.t = this.hit = this.hundred = this.stands = this.grand = this.lit = this.flip = this.turned = this.beaten = this.runs = this.value = -1;
     this.share = this.shiver = this.hush = this.long = this.tier = 0;
     this.shown.fill(-1);
     this.places.clear();
@@ -132,7 +133,7 @@ export class Sum {
     if (!at) return;
     this.y = P.y[tier] * this.stretch[tier] - this.up[tier];
     this.k = P.step[tier];
-    this.dy = D.dy[tier];
+    this.dy = D.dy[this.room];
   }
   get on(): boolean {
     return this.t >= 0;
@@ -169,6 +170,15 @@ export class Sum {
     this.flip = 0;
     // a new place: the row is in its room at once, the blow may hold the picture still just now
     this.long = 0;
+  }
+  /** a beat of the show: the number leaps out and comes back */
+  beat(): void {
+    this.beaten = 0;
+  }
+  /** how much of that beat is left */
+  private get leap(): number {
+    const { inS, s } = D.beat, t = this.beaten;
+    return t < 0 ? 0 : t < inS ? t / inS : 1 - outCubic((t - inS) / s);
   }
   /** its digits turn over one after another */
   turn(): void {
@@ -230,6 +240,7 @@ export class Sum {
     if (this.lit >= 0) this.lit += dt;
     if (this.flip >= 0) this.flip += dt;
     if (this.turned >= 0) this.turned += dt;
+    if (this.beaten >= 0) this.beaten += dt;
     const come = outBack(this.t / P.s, P.over), dip = this.hit < 0 ? 0 : P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp);
     this.y = lerp(this.y, P.y[tier] * this.stretch[tier] - this.up[tier], soft);
     this.k = lerp(this.k, P.step[tier], soft);
@@ -252,7 +263,7 @@ export class Sum {
   private stand(k: number, y: number, last: number, mouth: number): void {
     const { row, glow, size, clock, shiver: q } = this, a = D.shiver * q, w = D.shiverHz * (this.t + clock / TEN);
     row.position.set(a * Math.sin(w * 1.13), lerp(y + this.dy * k, mouth, last) + a * Math.sin(w)); // not-look: not on one line
-    const big = size * k * (1 + (this.turned < 0 ? 0 : D.turn.pop * (1 - outCubic(this.turned / D.turn.popS))));
+    const big = size * k * (1 + (this.turned < 0 ? 0 : D.turn.pop * (1 - outCubic(this.turned / D.turn.popS)))) * (1 + D.beat.k * this.leap);
     row.scale.set(big * Math.pow(1 - last, S.thin), big * Math.pow(1 - last, S.tall));
     row.rotation = S.turn * last;
     row.alpha = this.body.alpha;
@@ -262,16 +273,19 @@ export class Sum {
     glow.rotation = row.rotation;
     glow.alpha = row.alpha * (1 - last) * (1 - this.hush);
   }
+  /** whose room the number has now: the wide one is there once the grand frame has opened */
+  private get room(): number {
+    return this.grand < F.s / 2 ? Math.min(this.tier, 1) : this.tier;
+  }
   private numbers(dt: number, punch: number, last: number): void {
-    // the wide room is there once the grand frame has opened
-    const { tier } = this, at = this.grand < F.s / 2 ? Math.min(tier, 1) : tier, soft = this.long ? 1 - Math.exp(-dt * D.fit) : 1, all = D.size[at];
+    const at = this.room, soft = this.long ? 1 - Math.exp(-dt * D.fit) : 1, all = D.size[at];
     this.wide = this.places.step(this.shown, this.long ? 1 - Math.exp(-dt * D.snug) : 1) + D.starW;
     // a new place makes the row longer: it moves over, it does not jump
     this.long = lerp(this.long, this.wide, soft);
     this.fit = lerp(this.fit, Math.min(all, D.room[at] / this.wide), soft);
     this.size = Math.min(D.room[at] / this.long, this.fit * (1 + Math.max(D.punch * punch * punch, D.last * last * last * last) + D.breath * Math.sin(this.t * D.breathHz)));
     const end = this.long / 2 - D.starW;
-    this.dy = lerp(this.dy, D.dy[tier], soft);
+    this.dy = lerp(this.dy, D.dy[at], soft);
     // a long number is drawn higher: the plate is filled, however many places it has
     const run = this.stands < 0 ? -1 : this.stands % D.sheen.every, high = Math.max(1, Math.min(D.tall, D.high[at] / (this.fit * D.k * this.pics[0].height)));
     for (let i = 0; i < D.most; i++) {
@@ -290,7 +304,7 @@ export class Sum {
     }
     this.star.x = end + D.starW / 2; // the gap of the last digit stands before it
     this.star.scale.set(D.star * (1 + D.punch * last) * lerp(1, high, D.starHigh)); // a hundred punches the digits alone
-    this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch + (this.stands < 0 ? 0 : TAU * outCubic(this.stands / D.spinS));
+    this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch + (this.stands < 0 ? 0 : TAU * outCubic(this.stands / D.spinS)) + (this.beaten < 0 ? 0 : Math.PI * outCubic(this.beaten / D.beat.star)); // (its five rays: half a turn and a whole one end alike but for a tenth)
   }
   /** the grand frame springs open; a light runs over it, its rubies glow with the beats */
   private show(dt: number, thump: number, last: number): void {
@@ -306,7 +320,7 @@ export class Sum {
       sheen.lay(smooth(0, 1, run));
     }
     for (let i = 0; i < this.rubies.length; i++) {
-      const r = this.rubies[i], on = this.lit < 0 ? 0 : bell((this.lit - i * Z.lag) / Z.litS), beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i), far = Math.abs(this.runs - Z.phase[i]), by = this.runs < 0 ? 0 : clamp01(1 - Math.min(far, 1 - far) / Z.near); // not-look: it never goes out
+      const r = this.rubies[i], on = Math.max(this.leap, this.lit < 0 ? 0 : bell((this.lit - i * Z.lag) / Z.litS)), beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i), far = Math.abs(this.runs - Z.phase[i]), by = this.runs < 0 ? 0 : clamp01(1 - Math.min(far, 1 - far) / Z.near); // not-look: it never goes out
       r.scale.set(Z.k[i] * k * (1 + thump / 3 + Math.max(on, by))); // not-look: a share of the beat
       r.alpha = Math.min(1, Z.a * Math.min(1, beat + thump + last) + Z.lit * Math.max(on, by));
     }

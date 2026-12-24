@@ -103,6 +103,8 @@ export class Machine {
   private pace: number = B.calm;
   /** the lamps blaze at a blow and go out softly */
   private blaze = 0;
+  /** s since the last star of a great win: they go out and blaze, twice */
+  private wink = Infinity;
   private clock = 0;
   /** s since nothing came: the lamps' sigh */
   private sigh = Infinity;
@@ -797,7 +799,11 @@ export class Machine {
     this.flying = true;
     this.owed = 0;
     this.h.paid(stars);
-    flock.landed = (n, last) => this.arrive(n, last);
+    flock.landed = (n, last) => {
+      this.arrive(n, last);
+      // a great win ends as it began: all the lamps answer the last star, twice
+      if (last && stars >= F.big) this.wink = 0;
+    };
     // the eye follows them
     this.stage.win.aside();
     flock.fly(from.x, from.y, wallet.x, wallet.y, () => {
@@ -964,7 +970,7 @@ export class Machine {
     const b = this.stage.bulbs, d = this.stage.sale.bulbs;
     this.sigh += dt;
     // a win that stands lights them all, and light runs through them; in the breath of its trick they are out
-    const { win, marquee } = this.stage, more = this.blaze + winLook.room.lamps * win.glory, low = 1 - win.hush;
+    const { win, marquee } = this.stage, more = this.blaze + winLook.room.lamps * win.glory, W = winLook.lamps.wink, wink = (this.wink += dt) / W.s, low = (1 - win.hush) * (wink < W.n ? 1 - W.dark * bell(wink % 1) : 1);
     for (let i = 0; i < b.length; i++) {
       const L = i < R.arch.bulbs.length ? B.arch : B;
       b[i].alpha = low * Math.min(1, L.base + more + this.sighs(i) + L.amp * marquee.at(i));

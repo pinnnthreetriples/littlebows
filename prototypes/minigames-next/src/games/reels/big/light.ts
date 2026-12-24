@@ -53,10 +53,12 @@ export class Light {
   private readonly ages: number[] = [];
   private readonly heats: number[] = [];
   private next = 0;
-  /** what the show throws on the arch and on the console */
-  private readonly rims = [middle(whiteLight()), middle(whiteLight())] as const;
+  /** what the show throws on the arch's two shoulders and on the console */
+  private readonly rims = [middle(whiteLight()), middle(whiteLight()), middle(whiteLight())] as const;
+  /** the light the last show stands on */
+  private readonly floor = middle(whiteLight());
   /** the white of a great moment behind the title and the hat; what of it falls on the arch, the console and the title */
-  private readonly sheet = new Sprite(Texture.WHITE);
+  private readonly sheet = middle(whiteLight());
   private readonly veil = new Sprite(Texture.WHITE);
   /** how many turning lights this phone draws */
   private many: number = L.rays.length;
@@ -77,14 +79,15 @@ export class Light {
   private stretch = 1;
   private fit = 1;
   constructor() {
-    for (const s of [this.sheet, this.veil]) s.anchor.set(0.5);
+    this.veil.anchor.set(0.5);
+    this.floor.tint = L.floor.tint;
     for (const b of this.sweep) b.scale.set(S.k[0], S.k[1]);
     this.sweep.forEach((b, i) => {
       b.tint = S.tints[i % S.tints.length];
     });
-    for (const s of [this.glow, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings, ...this.rims, this.sheet, this.veil]) s.blendMode = "add";
+    for (const s of [this.glow, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings, ...this.rims, this.floor, this.sheet, this.veil]) s.blendMode = "add";
     this.ground.addChild(...this.fans, this.edge);
-    this.rays.addChild(this.glow, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings, this.sheet);
+    this.rays.addChild(this.glow, this.floor, ...this.turning, ...this.sweep, this.flash, this.burst, ...this.hoops, ...this.rings, this.sheet);
     this.over.addChild(...this.rims, this.veil);
     this.hide();
   }
@@ -93,11 +96,16 @@ export class Light {
     this.half = half;
     this.wide = wide;
     this.edge.setSize(Math.max(W, wide * 2) * Q.wide, 2 * half * Q.tall);
-    this.rims[0].setSize(L.rim.w, L.rim.arch);
-    this.rims[1].setSize(L.rim.w, L.rim.desk);
-    this.rims[0].y = -half + L.rim.archY;
-    this.rims[1].y = half + L.rim.deskY;
-    this.sheet.setSize(2 * wide, 2 * (half + V.over));
+    const [left, right, desk] = this.rims, A = L.rim.arch;
+    for (const s of [left, right]) {
+      s.setSize(A.w, A.h);
+      s.position.set(s === left ? -A.x : A.x, A.y - half);
+    }
+    desk.setSize(L.rim.w, L.rim.desk);
+    desk.y = half + L.rim.deskY;
+    this.floor.setSize(L.floor.w, L.floor.h);
+    this.floor.y = half + L.floor.y;
+    this.sheet.setSize(2 * wide * V.size[0], 2 * half * V.size[1]);
     this.veil.setSize(2 * wide, 4 * half); // not-look: over the arch and the console too
   }
   private wide = W / 2;
@@ -179,10 +187,11 @@ export class Light {
     this.white += dt;
     sheet.visible = veil.visible = a > bigLook.few;
     sheet.alpha = a;
+    sheet.y = this.heart(this.tier);
     veil.alpha = a * V.veil;
     sheet.tint = veil.tint = first ? 0xffffff : this.hue; // not-look: no tint
     const lit = this.ground.visible ? (L.rim.a + L.rim.kick * this.kick) * this.left * (1 - gone) : 0;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < rims.length; i++) {
       rims[i].visible = lit > bigLook.few;
       rims[i].alpha = Math.min(1, lit);
       rims[i].tint = L.glow.tint[this.tier];
@@ -203,6 +212,8 @@ export class Light {
     this.glow.tint = G.tint[tier];
     this.glow.alpha = Math.min(1, G.a[tier] * swell * (1 + G.breath * Math.sin(clock * G.hz)) * stay);
     this.glow.scale.set(G.k * (1 + G.breath * kick));
+    this.floor.alpha = Math.min(1, L.floor.a[tier] * (1 + L.floor.kick * kick) * stay);
+    this.floor.visible = this.floor.alpha > bigLook.few;
     for (let i = 0; i < this.turning.length; i++) {
       const r = L.rays[i], s = this.turning[i];
       s.visible = i < this.many && stay > bigLook.few;

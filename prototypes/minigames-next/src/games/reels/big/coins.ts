@@ -105,13 +105,19 @@ export class Coins {
       this.put(behind || i % 2 === 0, x + Math.cos(a) * B.r, y + Math.sin(a) * B.r, Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
     }
   }
-  /** the fountain out of the hat's mouth at `y`: `n` coins at once, in a column that opens; `k`: how high; `wide`: how much more they are thrown apart */
-  jet(y: number, n: number, k: number, wide = 1): void {
+  /** the fountain out of the hat's mouth at `y`: `n` coins at once, in streams that open to both sides; `k`: how high; `ahead`: they are on their way already, up to so many s */
+  jet(y: number, n: number, k: number, ahead = 0): void {
     const J = C.jet;
     for (; n >= 1; n--) {
-      const a = rnd(-J.lean, J.lean) * wide * Math.random() ** 0.5 - HALF, v = rnd(J.v / wide, J.vMax) * k; // not-look: more of them near the middle
-      const c = this.put(true, rnd(-J.wide, J.wide), y, Math.cos(a) * v, Math.sin(a) * v, rnd(J.size, J.sizeMax), C.g);
-      if (c) c.born = y;
+      let way = 0;
+      for (let u = Math.random() - J.ways[0].n; u > 0 && way < J.ways.length - 1; u -= J.ways[way].n) way++;
+      const { lean, v: speed } = J.ways[way], side = this.flown % 2 ? 1 : -1, a = side * rnd(lean[0], lean[1]) - HALF, v = rnd(speed[0], speed[1]) * k, t = Math.random() * ahead;
+      // it leaves the mouth on the side it flies to
+      const c = this.put(true, side * rnd(-J.wide / 4, J.wide), y, Math.cos(a) * v, Math.sin(a) * v, rnd(J.size, J.sizeMax), C.g); // not-look: a few cross the middle
+      if (!c) return;
+      c.born = y;
+      c.x += c.vx * t;
+      c.y += c.vy * t;
     }
   }
   /** a beat: a handful out of both lower corners */

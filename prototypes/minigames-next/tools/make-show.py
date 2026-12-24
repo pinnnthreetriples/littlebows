@@ -1,7 +1,7 @@
 # The three great shows of a big win of «Барабаны» (src/games/reels/big/): python3 tools/make-show.py [part ...]   (numpy and Pillow alone)
 #   words: «ОТЛИЧНО!» in warm gold, «ВОТ», «ЭТО» in white gold, «ДА!» in magenta and orange, «СУПЕР» «ПРИЗ!» in ruby, the largest letters of the game; the night in their shape
-#   fans: the light each show stands in, blades side by side from the middle (up) to the edge (down): gold for the hat, magenta and orange for the blast, the stripes of a tent
-#   velvet: a half of the curtain that is torn apart; frame: the grand frame with a crest where its painted crown was
+#   fans: the light each show stands in, blades side by side from the middle (up) to the edge (down): gold for the hat, magenta and orange for the blast, the gold and ruby stripes of a tent
+#   frame: the grand frame with a crest where its painted crown was
 #   cut: the painted things (the hat, the cards, the horse, the glove), cut and brought to their size, from the folder PAINTED (the painter's pictures of 1254 px, not kept here)
 #   star: the star after a number, in the numbers' own dark line
 #   near: a coin and a card so near the eye that they are out of focus
@@ -39,22 +39,24 @@ def blur(a, s):
     return out
 
 
-def far(mask, most):
-    """how far each true point is from the nearest false one, px, at most `most`"""
+def far(mask, most, edge=0.0):
+    """how far each true point is from the nearest false one, px, at most `most`; `edge`: how much nearer the outline itself is at each false point (0 to -.5: a half covered one), so that a slanted side has no steps"""
     h, w = mask.shape
+    edge = np.broadcast_to(np.asarray(edge, np.float32), mask.shape)
     d = np.full((h, w), float(most), np.float32)
     run = np.full(w, float(most), np.float32)
     for rows in (range(h), range(h - 1, -1, -1)):
         run[:] = most
         for y in rows:
-            run = np.where(mask[y], np.minimum(run + 1, most), 0)
+            run = np.where(mask[y], np.minimum(run + 1, most), edge[y])
             d[y] = np.minimum(d[y], run)
     q = d * d
-    out = q.copy()
+    out = np.where(mask, q, 0)
     for s in range(1, int(most) + 1):
-        out[:, s:] = np.minimum(out[:, s:], q[:, :-s] + s * s)
-        out[:, :-s] = np.minimum(out[:, :-s], q[:, s:] + s * s)
-    return np.sqrt(out)
+        r = np.where(mask, q + s * s, (s + edge) ** 2)
+        out[:, s:] = np.minimum(out[:, s:], r[:, :-s])
+        out[:, :-s] = np.minimum(out[:, :-s], r[:, s:])
+    return np.sqrt(np.where(mask, out, 0))
 
 
 # ---- colours ----
@@ -102,15 +104,18 @@ GOLD = [(0, "#3d1200"), (0.16, "#7a2f00"), (0.32, "#c06a06"), (0.48, "#f0a417"),
 WARM = [(0, "#fff3b8"), (0.12, "#ffe27a"), (0.42, "#ffc531"), (0.52, "#ff9f14"), (0.56, "#f58a08"), (0.8, "#ffb329"), (1, "#ffe78c")]
 SNOW = [(0, "#ffffff"), (0.3, "#fff6dc"), (0.5, "#ffe3a0"), (0.55, "#ffcf6a"), (0.8, "#ffe9b0"), (1, "#fffdf0")]
 BLAZE = [(0, "#fff0a0"), (0.16, "#ffc93a"), (0.36, "#ff8a1e"), (0.53, "#ff4a3c"), (0.57, "#f4207a"), (0.8, "#ff2fa0"), (1, "#ff8ad0")]
+HONEY = [(0, "#fffbe0"), (0.16, "#fff0b0"), (0.5, "#ffcf45"), (0.6, "#ffb728"), (0.84, "#f58214"), (1, "#ff9a2a")]
 RUBY = [(0, "#ffb0a8"), (0.12, "#ff5a5c"), (0.34, "#f01838"), (0.52, "#d00428"), (0.56, "#a8001e"), (0.82, "#e21038"), (1, "#ff6a5a")]
 VIOLET_IN = [(0, "#3a2296"), (0.4, "#1d1064"), (1, "#0e0638")]
 WINE_IN = [(0, "#5a0a4a"), (0.4, "#34042e"), (1, "#1c0220")]
 BRASS = [(0, "#d98a1c"), (0.2, "#9a5208"), (0.55, "#6a2f06"), (1, "#2a0e06")]
 VIOLET_SIDE = [(0, "#5a3cc8"), (0.25, "#2c1a80"), (1, "#0d0534")]
+GRAPE_SIDE = [(0, "#8a5cff"), (0.12, "#6a30e0"), (0.5, "#4418a8"), (1, "#22086a")]
+GRAPE_LIP = [(0, "#1c0866"), (0.3, "#4a1cc4"), (0.6, "#7a48f4"), (0.85, "#b898ff"), (1, "#f2eaff")]
 # name: text, the capitals' height (units), the air between letters, how much it is arched (below 0: its middle is lower), how narrow, bevel, rim, side, colours of the face, enamel, side; own kerning: letter's number: units
 # (the enamel between the rim and the letter is TRENCH wide; the ruby letters are the reddest thing of the show: nearly none of it, a thinner bevel)
 WORDS = {
-    "rl_bw_t0": ("ОТЛИЧНО!", 128, 0.2, 0.3, 0.92, 9, 9, 24, WARM, VIOLET_IN, VIOLET_SIDE, {1: -4, 2: -20, 7: -4}),
+    "rl_bw_t0": ("ОТЛИЧНО!", 164, 0.115, 0.3, 0.69, 9, 9, 34, HONEY, VIOLET_IN, GRAPE_SIDE, {1: -4, 2: -20, 7: -4}),
     "rl_bw_t1a": ("ВОТ", 150, 0.2, 0, 0.92, 10, 9, 24, SNOW, WINE_IN, BRASS, {2: -8}),
     "rl_bw_t1b": ("ЭТО", 150, 0.2, 0, 0.92, 10, 9, 24, SNOW, WINE_IN, BRASS, {1: -6, 2: -6}),
     "rl_bw_t1c": ("ДА!", 236, 0.17, 0, 1, 13, 11, 34, BLAZE, WINE_IN, BRASS, {1: -10}),
@@ -119,21 +124,24 @@ WORDS = {
 }
 
 
-TRENCH = {"rl_bw_t2a": 4, "rl_bw_t2b": 4}
+TRENCH = {"rl_bw_t0": 3, "rl_bw_t2a": 4, "rl_bw_t2b": 4}
+# how bold a word is, where it is bolder than the rest; the lip round it, where that is not gold
+BOLD = {"rl_bw_t0": 900}
+LIP = {"rl_bw_t0": GRAPE_LIP}
 
 
 @functools.cache
-def font(script, size):
+def font(script, size, bold=700):
     f = ImageFont.truetype(FONTS / f"unbounded-{script}-wght-normal.woff2", size)
-    f.set_variation_by_axes([700])
+    f.set_variation_by_axes([bold])
     return f
 
 
-def letter(ch, tall):
+def letter(ch, tall, bold):
     """The coverage of one letter, cut to its ink across; row 0 lies .3 of the height over the capitals' top."""
-    cap = font("cyrillic", 1000).getbbox("Н")
+    cap = font("cyrillic", 1000, bold).getbbox("Н")
     script = "latin" if ch == "!" else "cyrillic"
-    f = font(script, round(1000 * tall / (cap[3] - cap[1])))
+    f = font(script, round(1000 * tall / (cap[3] - cap[1])), bold)
     im = Image.new("L", (round(f.getlength(ch)) + 80, round(tall * 1.7)))
     top = f.getbbox("Н" if script == "cyrillic" else "H")[1]
     ImageDraw.Draw(im).text((40, round(tall * 0.3) - top), ch, font=f, fill=255)
@@ -142,10 +150,10 @@ def letter(ch, tall):
     return a[:, ink[0]:ink[-1] + 1]
 
 
-def line(text, tall, gap, kern):
+def line(text, tall, gap, kern, bold=700):
     x, row = 0.0, []
     for i, ch in enumerate(text):
-        g = letter(ch, tall)
+        g = letter(ch, tall, bold)
         x += kern.get(i, 0) * FINER
         row.append((g, round(x)))
         x += g.shape[1] + gap * tall
@@ -182,12 +190,12 @@ def studio(nx, ny, nz):
     return v - 0.30 * np.exp(-(((ry + 0.28) / 0.14) ** 2)) + 0.20 * np.exp(-(((ry + 0.72) / 0.16) ** 2))
 
 
-def gild(m, trench, depth, bevel, rim, face, enamel, edge):
+def gild(m, trench, depth, bevel, rim, face, enamel, edge, round_it=GOLD):
     """Letters `m` in gold: a thick lip round them all, a trench of enamel, a gold bevel, a face of its own colour; they stand `depth` px out of the board."""
     m = np.pad(m, int(trench + rim + depth + 24))
     h, w = m.shape
     most = max(trench + rim + 8, bevel * 3)
-    sd = blur(far(m > 0.5, most) - far(m <= 0.5, most), 1.3)
+    sd = blur(far(m > 0.5, most, m - 0.5) - far(m <= 0.5, most, 0.5 - m), 1.3)
     im, rows = np.zeros((h, w, 4), np.float32), np.where((m > 0.5).any(1))[0]
     ty = on((np.arange(h)[:, None] - rows[0]) / (rows[-1] - rows[0])) * np.ones((1, w))
     whole = sd + trench + rim
@@ -196,12 +204,14 @@ def gild(m, trench, depth, bevel, rim, face, enamel, edge):
         s = np.roll(lip, i, 0)
         k = np.where(s > 0.5, i / int(depth), k)
         shade = np.maximum(shade, s)
+    # how deep a point lies is smoothed along the side: on an upright edge a row of teeth would stand otherwise
+    k = blur(k * shade, (1, 2.2 * FINER)) / np.maximum(blur(shade, (1, 2.2 * FINER)), 1e-3)
     over(im, np.array([10, 3, 30]), blur(np.roll(shade, int(depth * 0.4), 0), max(3, depth * 0.4)) * 0.62)
     # the side: lit by what is before it, dark where it turns under
     across = 0.5 + 0.5 * np.sin(np.arange(w) / (46 * FINER / 3))
     over(im, np.clip(ramp(k, edge) * (0.86 + 0.22 * across[None, :, None]) + np.exp(-(((k - 0.08) / 0.07) ** 2))[..., None] * np.array([120, 80, 40]), 0, 255), shade)
     d = np.sqrt(on(1 - (np.clip(whole / rim, 0, 2) - 1) ** 2)) * rim * 0.62
-    over(im, ramp(on(studio(*facing(blur(d, 1)))), GOLD), lip)
+    over(im, ramp(on(studio(*facing(blur(d, 1)))), round_it), lip)
     b = sd + trench
     ny = facing(blur(-np.sin(np.pi * on(b / trench)) * trench * 0.35, 1))[1]
     col = ramp(0.25 + 0.6 * ty, enamel) * (1 + 1.1 * np.clip(-ny, -0.5, 1))[..., None] + on(-ny)[..., None] ** 2 * np.array([90, 60, 130])
@@ -210,7 +220,7 @@ def gild(m, trench, depth, bevel, rim, face, enamel, edge):
     v = studio(*facing(blur(bevel * 0.72 * np.sqrt(on(1 - (1 - on(d / bevel)) ** 2)), max(1, bevel * 0.11))))
     flat = on((d - bevel * 0.9) / (bevel * 0.3))[..., None]
     cy, cx = np.gradient(blur(np.clip(d - bevel, 0, None), bevel * 0.8))
-    own = ramp(on(ty + 0.10 * np.clip(-cy, -1, 1)), face) * (1 + 0.14 * np.clip(-cy - 0.25 * cx, -1, 1))[..., None]
+    own = ramp(on(ty + 0.10 * np.clip(-cy, -1, 1)), face) * (1 + 0.12 * np.clip(cy + 0.25 * cx, -1, 1))[..., None]
     col = ramp(on(v), GOLD) * (1 - flat) + own * flat
     # a dark line where the bevel ends, a bright one beside it in the upper half
     col *= (1 - 0.42 * np.exp(-(((d - bevel * 1.02) / (bevel * 0.14 + 0.6)) ** 2)))[..., None]
@@ -223,20 +233,22 @@ def gild(m, trench, depth, bevel, rim, face, enamel, edge):
 def words():
     k = FINER
     for name, (text, tall, gap, bow, narrow, bevel, rim, side, face, enamel, edge, kern) in WORDS.items():
-        t = line(text, tall * k, gap, kern)
+        t = line(text, tall * k, gap, kern, BOLD.get(name, 700))
         if narrow != 1:
             t = np.asarray(Image.fromarray(t).resize((round(t.shape[1] * narrow), t.shape[0]), Image.LANCZOS))
-        im = gild(arched(t, bow) if bow else t, TRENCH.get(name, 9) * k, side * k, bevel * k, rim * k, face, enamel, edge)
+        im = gild(arched(t, bow) if bow else t, TRENCH.get(name, 9) * k, side * k, bevel * k, rim * k, face, enamel, edge, LIP.get(name, GOLD))
         im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 6)).getbbox())
         night(save(small(im, im.width / k, im.height / k), name, own="t2" not in name), name.replace("_t", "_h"))
 
 
 def night(im, name):
-    """the light, or the night, in the word's own shape: a small soft picture"""
-    s, pad = 7.0, 16
+    """the light, or the night, behind a word: one closed shape, the letters grown by 40 units and the holes in and between them filled, soft at its edge; a small picture"""
+    s, pad, wide, grown = 7.0, 18, 13, 40 / 7
     a = np.asarray(im.getchannel("A").resize((round(im.width / s), round(im.height / s)), Image.LANCZOS)) / 255
     a = np.pad(a, pad)
-    g = on(blur(a, 3.4) * 1.5 + blur(a, 7) * 0.8)
+    shut = far(a < 0.5, wide + 4) <= wide
+    g = blur((far(shut, wide + 4) > wide - grown) * 1.0, 4)
+    g = on(g * 1.04 - 0.02)
     out = Image.fromarray(np.uint8(np.dstack([np.full((*g.shape, 3), 255), g * 255])))
     out.save((ART if "h2" in name else ART / "home") / f"{name}.png", optimize=True)
     print(f"  {name}: [{round(out.width * s)}, {round(out.height * s)}],")
@@ -276,50 +288,24 @@ FANS = {
         dict(stops=[(0, "#fffbe0"), (0.08, "#ffe06a"), (0.26, "#ff9a1e"), (0.52, "#ff5a28"), (0.8, "#c21c50"), (1, "#5a0a4a")], seam=None, folds=2, seed=3, sheen=0.1, dark=0.3),
         dict(stops=[(0, "#fff0d8"), (0.08, "#ff9ad0"), (0.26, "#ff2fa0"), (0.52, "#d0148a"), (0.8, "#7a0c78"), (1, "#36085a")], seam=None, folds=3, seed=8, sheen=0.1, dark=0.3),
     ],
-    # the tent's: ruby and violet silk with gold cords
+    # the tent's: gold and ruby silk with gold cords, the brightest of the three
     "rl_bw_f2": [
-        dict(stops=[(0, "#ffe9b0"), (0.07, "#ff8a4a"), (0.22, "#f02840"), (0.5, "#c80c34"), (0.8, "#7e0630"), (1, "#3a0424")], seam=CORD, folds=4, seed=4),
-        dict(stops=[(0, "#ffe9b0"), (0.07, "#d07aff"), (0.22, "#8a34f0"), (0.5, "#5a1cc4"), (0.8, "#35107e"), (1, "#190746")], seam=CORD, folds=4, seed=9),
+        dict(stops=[(0, "#fffbe0"), (0.09, "#ffe9a0"), (0.26, "#ffc84c"), (0.5, "#fba832"), (0.76, "#f07a28"), (1, "#a8301e")], seam=CORD, folds=4, seed=4, dark=0.26),
+        dict(stops=[(0, "#fff0d0"), (0.07, "#ff9a7a"), (0.2, "#f43a56"), (0.5, "#e42048"), (0.78, "#b81044"), (1, "#700838")], seam=CORD, folds=4, seed=9, dark=0.32),
     ],
 }
 
 
 def fans():
     for name, blades in FANS.items():
-        save(np.concatenate([blade(130, 384, **b) for b in blades], 1), name)
-
-
-# ---- the curtain ----
-VELVET = [(0, "#0a0226"), (0.22, "#1d0a58"), (0.45, "#3c1a9c"), (0.68, "#5e34cc"), (0.88, "#8c62ee"), (1, "#c8acff")]
-
-
-def velvet():
-    """the left half: broad soft folds; a gold cord and a fringe along its inner edge"""
-    w, h = 420, 640
-    y, x = np.mgrid[0:h, 0:w].astype(float)
-    v = y / h
-    rnd = np.random.default_rng(11)
-    at = np.cumsum(rnd.uniform(0.75, 1.3, 11))
-    at = at / at[-1] * (w - 46)
-    phase = np.interp(x + 5 * np.sin(v * 5 + x / 60) + 7 * np.sin(v * 2.3 + 1), np.concatenate([[0], at]), np.arange(len(at) + 1))
-    f = 0.5 + 0.5 * np.cos(2 * np.pi * (phase - 0.38))
-    l = 0.10 + 0.62 * f ** 1.7 + 0.14 * f ** 9
-    l *= 0.72 + 0.3 * np.exp(-(((v - 0.4) / 0.42) ** 2))
-    l = blur(l + blur(rnd.normal(0, 0.05, l.shape), (6, 0.7)) * 1.6, 0.7)
-    c = ramp(on(l), VELVET)
-    # the cord, then a fringe of threads
-    r = (x - (w - 40)) / 9
-    cord = on((1 - np.abs(r)) * 9)
-    twist = 0.5 + 0.5 * np.sin((y + 9 * r * 0.9) * 2 * np.pi / 17)
-    g = ramp(on(0.25 + 0.75 * np.sqrt(np.clip(1 - r * r, 0, 1)) * (0.45 + 0.55 * twist) - 0.15 * r), CORD)
-    c = c * (1 - 0.6 * np.exp(-(((x - (w - 54)) / 9) ** 2)))[..., None]
-    c = c * (1 - cord[..., None]) + g * cord[..., None]
-    u = x - (w - 31)
-    thread = 0.5 + 0.5 * np.sin(2 * np.pi * (y / 7.5 + 0.1 * np.sin(x / 3)))
-    a = np.where(u < 0, 1, on((25 + 4 * np.sin(y * 2 * np.pi / 75) - u) / 2) * (0.55 + 0.45 * thread))
-    t = ramp(on(0.72 - u / 60 + 0.35 * (thread - 0.5)), CORD)
-    c = np.where((u >= 0)[..., None], t, c)
-    save(np.dstack([np.clip(c, 0, 255), a * 255]), "rl_bw_velvet")
+        pair = [blade(130, 384, **b) for b in blades]
+        # where two blades meet they are of one colour for a pixel or two: a hard seam would be a stair on the screen
+        near = np.clip(1.15 - np.minimum(np.arange(130) + 0.5, 129.5 - np.arange(130)) / 3.2, 0, 1)[None, :, None]
+        a, b = pair
+        seam_a, seam_b = (b[:, -1:] + a[:, :1]) / 2, (a[:, -1:] + b[:, :1]) / 2
+        first = np.arange(130)[None, :, None] < 65
+        pair = [a * (1 - near) + np.where(first, seam_a, seam_b) * near, b * (1 - near) + np.where(first, seam_b, seam_a) * near]
+        save(np.concatenate(pair, 1), name)
 
 
 # ---- the grand frame ----
@@ -418,9 +404,10 @@ def star():
 
 
 def near():
+    """not so far out of focus that the star on the coin is lost: then it is a yellow stain"""
     coin = Image.open(ART / "rl_bw_c1.png").convert("RGBA")
     card = Image.open(ART / "rl_bw_k0.png").convert("RGBA")
-    for i, (im, r) in enumerate(((coin, 11), (card, 9))):
+    for i, (im, r) in enumerate(((coin, 5.5), (card, 5))):
         a = np.asarray(im.convert("RGBa")).astype(float)
         a = np.pad(a, ((36, 36), (36, 36), (0, 0)))
         a = np.dstack([blur(a[..., c], r) for c in range(4)])
@@ -428,7 +415,7 @@ def near():
         save(small(out, out.width * 0.4, out.height * 0.4), f"rl_bw_n{i}")
 
 
-PARTS = {"star": star, "words": words, "fans": fans, "velvet": velvet, "frame": frame, "cut": cut, "near": near}
+PARTS = {"star": star, "words": words, "fans": fans, "frame": frame, "cut": cut, "near": near}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()
