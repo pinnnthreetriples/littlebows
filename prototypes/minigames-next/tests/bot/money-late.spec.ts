@@ -343,8 +343,11 @@ test("a lost answer that won a deck, with a gift of the days waiting: the deck c
   // the gift of a play on another phone, not shown yet: the return check finds it, and it waits for the home
   last = playBody({ play_id: 5, held: false, cards: [], streak_days: 3, streak_gift: { kind: "try", amount: 1 } });
   const before = asks;
-  await wake(page);
-  await expect.poll(() => asks, LONG).toBeGreaterThan(before);
+  // a return is not looked at while the lost spin is still asked for (services/game/sync.ts `onReturn`): the player comes back again (CI 2026-12-24)
+  await expect.poll(async () => {
+    if (asks === before) await wake(page);
+    return asks;
+  }, { ...LONG, intervals: [1000] }).toBeGreaterThan(before);
   await settle(page);
   const hub = (await hook<{ wheel: { x: number; y: number } }>(page, "spinShow"))!.wheel;
   await page.mouse.click(hub.x, hub.y);
