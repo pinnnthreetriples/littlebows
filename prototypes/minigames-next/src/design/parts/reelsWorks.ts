@@ -55,7 +55,7 @@ export const worksLook = /* @__PURE__ */ skinned({
     x: [2, 22] as Pair, y: [5, 58] as Pair, a: [0.62, 0.3] as Pair, k: 0.04, /** of all the dial, on the paper */ dial: { x: 8, y: 30, k: 1.07, a: 0.34, /** the fire puts it out */ fire: 1.6 },
   },
   /** sixteen lamps on the dial's rim, one a tap: where, how big; dark, lit; how each pops, its light; the last one flickers before it goes out */
-  lamps: { r: 336, k: 0.94, /** its glass when it is out, so big beside it; the next one calls: how bright, rad a s, from which tap on */ glass: 0.86, call: { a: 0.6, w: 38, from: 10 }, off: 0x6e4826, on: 0xffffff, popS: 0.09, pop: 0.75, glow: 0.66, a: 0.5, burst: 0.5, rate: 18, flicker: 40 },
+  lamps: { r: 336, k: 0.94, /** its glass when it is out, so big beside it; the next one calls: how bright, rad a s, from which tap on */ glass: 1.05, call: { a: 0.6, w: 38, from: 10 }, off: 0x6e4826, on: 0xffffff, popS: 0.09, pop: 0.75, glow: 0.66, a: 0.5, burst: 0.5, rate: 18, flicker: 40 },
   breath: { /** then it stands frozen */ jam: 0.055, hold: 0.05, back: 0.3 },
 
   /** the burst: the clockwork as in a drawing of its parts. Where each goes, straight out along its own axis: how far, how big (nearer the eye), how many whole turns */

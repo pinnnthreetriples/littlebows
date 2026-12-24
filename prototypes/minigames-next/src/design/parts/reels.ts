@@ -153,7 +153,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
      *  biggest, its window. `pad`: the least air at the group's sides, `gap`: between the icon and the digits; from `bare` digits on the star gives them its place */
     drums: {
       stars: { icon: "star", left: 70, right: 476, y: 441, n: 7, digit: 0.98, from: 346, to: 532 },
-      bet: { icon: "bet", left: 226, right: 482, y: 695, n: 3, digit: 0.98, from: 606, to: 786 },
+      bet: { icon: "bet", left: 220, right: 480, y: 695, n: 3, digit: 0.98, from: 606, to: 786 },
       tickets: { icon: "ticket", left: 1376, right: 1772, y: 441, n: 4, digit: 0.98, from: 346, to: 532 },
     },
     group: { pad: 8, gap: 16, /** the bet: from its icon to «×», from there to its digits; how much smaller two digits are */ times: { gap: 4, after: 10, two: 0.92 }, bare: 6, /** the star leaps when a won one comes into it */ leap: 0.3, /** between the thousands of a number of so many digits */ thousand: 24, from: 5,

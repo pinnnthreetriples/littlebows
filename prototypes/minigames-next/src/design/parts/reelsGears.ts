@@ -152,7 +152,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     /** all eight: «+40 %» stands, trembles hotter and hotter while the light draws in and the gears race, runs up and leaps to «100 %», here and on the arch at once */
     leap: { at: 0.8, from: 0.22, shiver: 9, hz: 70, swell: 0.07, hot: 0.4, draw: 0.45, /** what it runs through, how long each stands */ run: [55, 70, 85], runS: 0.085 },
     /** the words under the sum and the line under them */
-    words: { y: 282, /** a beat after the last blow: the number is read first */ at: 0.28, /** all eight: after the leap */ allAt: 1.14, /** once the last letter has landed */ allLine: 1.62, line: 408, lineK: 0.56, w: 980, s: 0.3, from: 0.3, over: 1.6 },
+    words: { y: 282, /** a beat after the last blow: the number is read first */ at: 0.28, /** all eight: after the leap */ allAt: 1.14, /** once the last letter has landed */ allLine: 1.62, line: 422, lineK: 0.56, w: 980, s: 0.3, from: 0.3, over: 1.6 },
     /** the light is behind the gears, over the numbers */ sky: -215, tint: 0xffdfa8, rays: { k: 2.5, a: 0.56, turn: 0.28, inS: 0.07, /** once the words stand: so much of it, that late after them */ calm: 0.7, calmAt: 0.6 }, glow: { k: 11, a: 0.42 }, burst: { k: 1.9, a: 0.4, /** with a blow */ hot: 0.55, turn: 0.4, /** without it its heart goes green-yellow */ tint: 0xffc48c },
     /** a blow on it: all its light bursts out from behind it, so much bigger, and settles (a s); before it only the hoop. The sum stays clean: sparks fly from its two ends, small gears from under them, so hard that they stay under it; the great hoop is for all eight */
     blow: { pop: 0.7, out: 9, hoop: 4, side: 500, low: 190, v: 0.6 },
