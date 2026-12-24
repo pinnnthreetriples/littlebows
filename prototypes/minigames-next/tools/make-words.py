@@ -17,7 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ART = HERE.parent / "art"
 S = 3  # px a unit while it is painted
 LINE = 1.02  # from line to line, a share of the size: the side of the upper one ends over the lower one's outline
-# the lines; how wide the widest may be and how high its capitals, units
+# the lines; how wide the widest may be and how high its capitals, units; a name instead of that: no bigger than that one
 WORDS = {
     "hint": (("ТАПАЙ,", "ЗАВОДИ!"), 930, 116),
     "more": (("ЕЩЁ!",), 700, 138),
@@ -31,6 +31,8 @@ WORDS = {
     "rl_vw_3": (("НЕ УСПЕЛ!",), 980, 128),
     # a good win on the lines
     "rl_w_cool": (("КРУТО!",), 820, 138),
+    # won tickets: 1, 2 to 4, 5 and more of them (i18n/reels/ru.ts `triesForm`)
+    "rl_w_try0": (("ПОПЫТКА",), 900, 128), "rl_w_try1": (("ПОПЫТКИ",), 900, "rl_w_try0"), "rl_w_try2": (("ПОПЫТОК",), 900, "rl_w_try0"),
     # nobody caught any gear: two words that strike whole
     "rl_ct_w2": (("ШЕСТЕРЁНКИ",), 1040, 116),
     "rl_ct_w3": (("УБЕЖАЛИ",), 960, 128),
@@ -53,7 +55,7 @@ def fits(texts, wide, cap):
 
 def word(name):
     lines, wide, cap = WORDS[name]
-    size = fits(lines, wide, cap)
+    size = min(fits(lines, wide, 128), fits(WORDS[cap][0], wide, 128)) if isinstance(cap, str) else fits(lines, wide, cap)
     edge, deep = L.outline(size)
     across = max(L.wide(t, size) for t in lines) + 2 * (edge + ROOM)
     # (over the capitals stand the dots of Ё and the bow of Й)

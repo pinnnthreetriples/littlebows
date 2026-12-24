@@ -30,6 +30,7 @@ import { Life } from "./life";
 import { Marquee } from "./marquee";
 import { WinShow } from "./win/show";
 import { Tally } from "./win/tally";
+import { Tickets } from "./win/tickets";
 import { bake, down, middle } from "./parts";
 import { Posts } from "./posts";
 import { Quake } from "./quake";
@@ -89,6 +90,8 @@ export class Stage {
   readonly flock: Flock;
   /** the sum of a good win as it grows on the field */
   readonly tally = new Tally(() => haptic("tick"));
+  /** the attempts of a win: out of the watches, beside their sum, into the console */
+  readonly tickets: Tickets;
   /** the light and the weight of a spin; the wait for the fourth reel */
   readonly spin: SpinFx;
   readonly tense: TenseFx;
@@ -157,7 +160,8 @@ export class Stage {
       this.wind.struck();
       on.hit(i);
     }, stand: () => this.wind.stand() }));
-    this.win = new WinShow({ sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), leap: (k) => this.eyes.leap(k), pass: (cell) => this.spin.pass(cell), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
+    this.tickets = new Tickets(this.sparks, this.tally);
+    this.win = new WinShow({ ticket: (x, y) => this.tickets.leap(x, y), sparks: this.sparks, coins: this.coins, reels: this.reels, field: this.field, camera: (k, x, y) => this.nearer(k, x, y), lamps: (k) => on.lamps(k), quake: (k) => this.quake.hit(k), leap: (k) => this.eyes.leap(k), pass: (cell) => this.spin.pass(cell), glare: (tint, k) => void (this.drums.tint = mixTint(this.dusk, tint, k)) }, this.tally);
 
     this.sky = new Sky(this.arch.bulbs);
     this.field.addChildAt(this.sky.wings, 0);
@@ -214,8 +218,8 @@ export class Stage {
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
     lights.addChildAt(this.sale.runs, 0);
-    lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.flock.tails, this.sparks, this.life.shine);
-    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
+    lights.addChild(this.sale.air.over, this.sale.crownLights, this.sale.reveal.lights, this.spin.air, this.big.over, this.gears.over, this.tally.shine, this.tickets.shine, this.flock.tails, this.sparks, this.life.shine);
+    this.root.addChild(this.field, this.wind.zone, over, this.film, this.big, this.gears.veil, arch, this.arch.lamps, this.sale.root, this.sale.curtain, this.sale.crown, this.sale.reveal.back, this.sale.reveal.body, this.tally.back, this.low, this.posts, this.gears.root, this.magic.body, this.coins, this.big.near, this.tally.body, this.tickets.body, lights, this.gears.front, this.wind.mouth, this.wind.words, this.flock);
     this.root.boundsArea = new Rectangle(0, 0, W, W);
   }
   /** What it still needs, a small piece a step. */
@@ -547,9 +551,15 @@ export class Stage {
     this.field.scale.set(s);
     this.field.pivot.set(this.eyeX * d, this.eyeY * d);
   }
-  /** where the wallet's star stands */
+  /** where the wallet's star stands, where the ticket of the attempts */
   get wallet(): { x: number; y: number } {
-    const { x, y } = this.desk.icons.star, k = R.console.k;
+    return this.icon("star");
+  }
+  get pocket(): { x: number; y: number } {
+    return this.icon("ticket");
+  }
+  private icon(name: keyof typeof R.console.icons): { x: number; y: number } {
+    const { x, y } = this.desk.icons[name], k = R.console.k;
     return { x: x * k, y: this.deskY + y * k };
   }
 }

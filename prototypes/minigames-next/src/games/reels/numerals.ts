@@ -85,8 +85,10 @@ export class Numerals {
   heat = 0;
   /** where its first place comes from: over it, or under it */
   drop: number = N.drop;
-  /** how much room is kept on its left (a plus) */
+  /** how much room is kept on its left (a plus), on its right (its star, or what else stands there: then there is no star: `bare`) */
   lead = 0;
+  tail: number = Z.w;
+  bare = false;
   constructor(star: ArtName) {
     this.star = spr(star, 0, 0, Z.k);
     this.starBack = spr(star, 0, 0, Z.k);
@@ -108,7 +110,7 @@ export class Numerals {
     this.swept = this.spun = NEVER;
     this.star.position.set(0);
     this.star.scale.set(Z.k);
-    this.star.visible = this.starBack.visible = true;
+    this.star.visible = this.starBack.visible = !this.bare;
   }
   private put(p: Place, side: 0 | 1, digit: number): void {
     if (digit < 0) return;
@@ -134,13 +136,13 @@ export class Numerals {
     }
     return grew;
   }
-  /** `v` at once: its places fall in one after another from the left, each has its room already */
-  now(v: number): void {
+  /** `v` at once: its places fall in one after another from the left, each has its room already; `whole`: they stand in it, all of the row is struck in */
+  now(v: number, whole = false): void {
     this.write(v);
     for (let i = 0; i < this.n; i++) {
       const p = this.places[i];
       p.w = reelsLook.digit.wide[p.digit] * D.narrow;
-      p.age = -(this.n - 1 - i) * N.lag;
+      p.age = whole ? N.s : -(this.n - 1 - i) * N.lag;
       p.falls = true;
     }
   }
@@ -205,7 +207,7 @@ export class Numerals {
   }
   /** how far from the row's middle its star reaches: it is there at once as a place comes, and bigger as it turns, while the row still makes room */
   get reach(): number {
-    return this.star.x + this.star.width / 2;
+    return this.bare ? this.wide / 2 : this.star.x + this.star.width / 2;
   }
 
   /** every frame; `fly`: how far they are on their way up to `tx`, `ty` (the row's units), 0..1, under 0: they stand */
@@ -224,14 +226,14 @@ export class Numerals {
       p.w = p.w > 0 ? lerp(p.w, to, 1 - Math.exp(-dt * D.snug)) : to;
       all += p.w + D.gap;
     }
-    this.wide = all + Z.w + this.lead;
-    let right = this.wide / 2 - Z.w;
+    this.wide = all + this.tail + this.lead;
+    let right = this.wide / 2 - this.tail;
     const own = this.spun / Z.spin, S = Z.k * (1 + this.heat / TEN), { star, starBack, starHot } = this; // not-look: a tenth
     star.x = right + Z.w / 2 + Z.x;
     star.y = Z.y;
     star.rotation = Math.sin(this.clock * Z.hz) * Z.sway + (own < 1 ? TAU * outCubic(own) : 0);
     star.scale.set(S * (1 + bell(own) / 4)); // not-look: a quarter bigger as it turns
-    if (fly >= 0) this.way(star, n, fly, tx, ty);
+    if (fly >= 0 && !this.bare) this.way(star, n, fly, tx, ty);
     starBack.visible = star.visible;
     starBack.position.set(star.x, star.y + Z.back * star.scale.y);
     starBack.scale.copyFrom(star.scale);

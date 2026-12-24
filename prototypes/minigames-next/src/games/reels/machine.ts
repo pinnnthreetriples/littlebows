@@ -5,6 +5,7 @@ import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { spinLook } from "../../design/parts/reelsSpin";
+import { ticketsLook } from "../../design/parts/reelsTickets";
 import { tallyLook } from "../../design/parts/reelsTally";
 import { winLook } from "../../design/parts/reelsWin";
 import { bell, clamp01, flash, lerp, mixTint, smooth } from "../../fx/curves";
@@ -118,6 +119,9 @@ export class Machine {
   private sigh = Infinity;
   private stars = 0;
   private tries = 0;
+  /** the tickets the console says there are: won ones are his at once, it counts them as they strike it (`held`: till then it waits for them) */
+  private told = 0;
+  private held = false;
   /** a press without tickets: the shop is about to open */
   private asks: ReturnType<Acts["call"]> | null = null;
   constructor(private readonly h: MachineHost) {
@@ -141,7 +145,7 @@ export class Machine {
     });
     const w = h.wallet();
     this.stars = w.stars;
-    this.tries = w.tries;
+    this.tries = this.told = w.tries;
     this.stage.desk.show("stars", w.stars, true);
     this.stage.desk.show("tickets", w.tries, true);
     this.pack = kept.pack;
@@ -162,8 +166,8 @@ export class Machine {
       desk.show("stars", w.stars, false, this.stage.flock.left || undefined);
       if (w.stars > this.stars) desk.hopIcon("star");
     }
-    if (w.tries !== this.tries) {
-      desk.show("tickets", w.tries);
+    if (w.tries !== this.told && !this.held) {
+      desk.show("tickets", (this.told = w.tries));
       desk.hopIcon("ticket");
     }
     if (!this.flying) this.stars = w.stars;
@@ -183,7 +187,7 @@ export class Machine {
   }
   /** the emerald and the row's buttons show what they do now */
   private mark(): void {
-    const { desk, wind, late } = this.stage, idle = !this.busy && !this.left, dry = this.tries < 1, auto = this.auto && !dry, row = auto || this.more > 0;
+    const { desk, wind, late } = this.stage, idle = !this.busy && !this.left, dry = this.told < 1, auto = this.auto && !dry, row = auto || this.more > 0;
     desk.mode(row ? (auto ? "auto" : "row") : idle && dry ? "none" : idle || (this.stands && !dry) ? "rest" : !wind.on ? "show" : this.ended ? "last" : late ? "wait" : "run", this.more);
     desk.able("minus", idle && this.chosen(0) < this.chosen());
     desk.able("auto", !dry || this.auto);
@@ -282,7 +286,7 @@ export class Machine {
   private wish(calls = true): void {
     const { shown } = this, { wind, win } = this.stage;
     if (!shown || wind.winding) return;
-    if (shown.stars) {
+    if (shown.stars || shown.tries) {
       // the beam runs already: its line stands now
       if (this.laid > 0 && !this.early) win.hurry();
       this.early = true;
@@ -380,7 +384,7 @@ export class Machine {
   private leave(show: ReelsPlay): void {
     if (!show.video && !show.sale && !show.catch) return;
     kept.grid = show.grid;
-    this.h.keep(show.stars ? { ...show, stars: 0, lines: [] } : show);
+    this.h.keep(show.stars || show.tries ? { ...show, stars: 0, tries: 0, lines: [] } : show);
   }
 
   // ---- one spin ----
@@ -453,6 +457,7 @@ export class Machine {
       this.showPack();
       return this.h.failed(wrong);
     }
+    this.held = !!show.tries;
     this.h.seen();
     this.visit.tapped(wind.taps);
     this.mark();
@@ -624,6 +629,7 @@ export class Machine {
     const { stage } = this;
     stage.life.hush();
     stage.tally.stop();
+    stage.tickets.stop();
     stage.win.leave();
     this.fade(0, F.offS);
     for (const r of stage.reels)
@@ -635,7 +641,7 @@ export class Machine {
   private lay(show: ReelsPlay): void {
     const { stage } = this;
     this.sets = false;
-    this.laid = stage.win.begin(show.lines, show.stars, show.video ? "video" : show.sale ? "sale" : "stars", stage.cell, this.quick);
+    this.laid = stage.win.begin(show.lines, show.tries ? ticketsLook.worth[show.tries > 1 ? 1 : 0] : show.stars, show.video ? "video" : show.sale ? "sale" : show.tries ? "tries" : "stars", stage.cell, this.quick);
     stage.desk.moves.win(stage.win.strength);
     this.won.clear();
     this.big = show.stars >= F.big || !!show.sale;
@@ -652,18 +658,18 @@ export class Machine {
     cells.forEach((c, i) => (far[i] = Math.hypot(c.x - at.x, c.y - at.y) / most));
   }
   private async celebrate(show: ReelsPlay): Promise<void> {
-    const { acts, stage } = this, { counter, win } = stage, whole = this.quick || show.stars < tallyLook.from, free = this.room(show), big = show.stars >= F.big, going = this.laid > 0;
+    const { acts, stage } = this, { counter, win } = stage, whole = this.quick || show.stars < tallyLook.from, free = this.room(show), big = show.stars >= F.big, paid = show.stars > 0 || !!show.tries, going = this.laid > 0;
     if (!going) this.lay(show);
     // the beam may be on its way already: the count begins that much sooner
-    const ready = Math.max(0, this.laid - win.since), said = big ? ready + win.finale : show.stars ? ready : Math.max(0, F.say - win.since);
+    const ready = Math.max(0, this.laid - win.since), said = big ? ready + win.finale : paid ? ready : Math.max(0, F.say - win.since);
     this.laid = 0;
     this.pace = B.win;
     // a tap while the beam runs: all is struck at once, and the whole sum comes with it
-    stage.wind.watched = !!show.stars;
-    const hasty = !!show.stars && (this.early || await this.tapped(said));
+    stage.wind.watched = paid;
+    const hasty = paid && (this.early || await this.tapped(said));
     if (hasty && !(this.early && going)) win.hurry();
     // all of them are seen to be struck before a big win takes them away
-    if (!show.stars || (hasty && big)) await acts.wait(hasty ? winLook.beat.big : said);
+    if (!paid || (hasty && big)) await acts.wait(hasty ? winLook.beat.big : said);
     if (show.sale) {
       // the tags become one with the sum on it; the sign will say it: the counter folds
       counter.say([]);
@@ -678,7 +684,8 @@ export class Machine {
       counter.say([]);
       return acts.wait(F.video);
     }
-    if (big) {
+    if (show.tries) await this.admit(show, show.tries, hasty);
+    else if (big) {
       // one sum at a time: until it runs on the field the counter is empty, then it repeats it dimly
       counter.say([]);
       // the winners step back into their places: the light takes them with all the others
@@ -749,6 +756,84 @@ export class Machine {
     }
     await this.hold((crowned ? T.crown.stand : lerp(T.stand[0], T.stand[1], k)) * row);
     await this.bank(stars, T.hold * row);
+  }
+  /** Attempts are won: each watch throws its ticket, they clap together into the ones that are his, their sum is struck in beside them with its word, and one after another they strike the console. */
+  private async admit(show: ReelsPlay, n: number, hasty: boolean): Promise<void> {
+    const { stage } = this, { tickets, tally, win, counter, lamps, quake } = stage, G = ticketsLook, C = G.clap, i = n > 1 ? 1 : 0, whole = this.quick || hasty, pace = this.quick ? G.quick : hasty ? G.hasty : this.rowGoes() ? G.row : 1, at = this.nook(show), y = tally.level(at), row = this.quick ? tallyLook.small.quick[0] : this.rowGoes() ? tallyLook.row : 1;
+    counter.say([]);
+    const met = tickets.gather(n, win.winners, y, stage.reels[0].rest(0), pace);
+    this.skip = () => {
+      win.spill();
+      tickets.hurry();
+    };
+    if (whole) win.spill();
+    // light climbs to the crown of the arch while the watches race
+    else if (i) lamps.rise(0);
+    await met;
+    this.skip = null;
+    haptic("big");
+    quake.hit(C.quake[i] * (this.quick ? quakeLook.quick : 1));
+    win.lights(MID, y, C.streaks[i], 0);
+    win.coins(MID, y, C.gears[i], 0);
+    this.blaze = Math.max(this.blaze, C.lamps);
+    await this.acts.wait(G.ram.after[i] / pace);
+    await tally.tries(n, at, G.sum.share[i], win.hue, win.ring, G.ram.room[i]);
+    tickets.ram();
+    haptic("big");
+    win.lights(MID, y, lerp(tallyLook.last.streaks[0], tallyLook.last.streaks[1], G.sum.share[i]), tally.half);
+    quake.hit(tallyLook.crown.first);
+    this.blaze = Math.max(this.blaze, winLook.lamps.all);
+    tally.crown(at - tallyLook.crown.y);
+    win.crown(stage.deskY, tallyLook.crown.strike, !i || this.quick);
+    if (i) lamps.run(tallyLook.crown.strike + tallyLook.crown.lamps);
+    await this.hold(G.sum.stand[i] * row);
+    await this.home(n);
+  }
+  /** The tickets go home: the sum goes up into the counter, they fall into the console one after another, and its number goes on by each. The next spin waits for the last of them: a press only hurries them. */
+  private async home(n: number): Promise<void> {
+    const { stage } = this, { tickets, tally, counter, win, pocket } = stage;
+    tickets.landed = (got, last) => this.took(got, last);
+    this.skip = () => {
+      this.again = true;
+      tally.stop();
+      tickets.hurry();
+    };
+    win.aside();
+    stage.coins.hurry(winLook.air.go);
+    const down = tickets.fly(pocket.x, pocket.y), up = tally.fly().then(() => {
+      counter.say(["+", ...String(n)]);
+      haptic("land");
+      this.cheer(win.strength);
+      stage.coins.hurry(winLook.air.last);
+    });
+    if (this.quick) tickets.hurry();
+    if (this.again) this.skip();
+    await Promise.all([up, down]);
+    this.skip = null;
+    // whatever became of them, the number is the true one now
+    this.held = false;
+    this.sync();
+  }
+  /** a ticket has struck the console: `got` attempts more */
+  private took(got: number, last: boolean): void {
+    const { desk, quake, lamps } = this.stage, H = ticketsLook.home;
+    desk.show("tickets", (this.told += got));
+    desk.take();
+    quake.hit(H.quake[last ? 1 : 0]);
+    if (last) lamps.flare(1);
+    haptic(last ? "spinStart" : "tick");
+    this.mark();
+  }
+  /** Where won attempts and their sum stand: in the middle of the free rows over the winners, or under them, where there are more; with room over the sum for its word. */
+  private nook(show: ReelsPlay): number {
+    const { stage } = this, [reel] = stage.reels, S = ticketsLook.sum, k = stage.tally.fit, last = R.cols.length - 1;
+    let high = last, low = 0;
+    for (const l of show.lines) for (let c = 0; c < l.n; c++) {
+      high = Math.min(high, l.path[c]);
+      low = Math.max(low, l.path[c]);
+    }
+    const over = high >= last - low, mid = over ? (reel.rest(0) + reel.rest(Math.max(0, high - 1))) / 2 : (reel.rest(low + 1) + reel.rest(last)) / 2; // not-look: halfway
+    return Math.min(stage.deskY - S.down * k, Math.max(reel.rest(0) - stage.cell / 2 + S.up * k, mid + S.low * k));
   }
   /** Where the word of a good win stands: over the sum where that is free, else in a free row of its own over the winners, else over their feet. */
   private wordAt(show: ReelsPlay, y: number): number {
@@ -854,7 +939,7 @@ export class Machine {
   /** what was won is in the wallet and seen there before the next thing begins */
   private async savour(): Promise<void> {
     const { flock } = this.stage;
-    if (!this.flying && flock.left <= 0) return;
+    if (!this.flying && flock.left <= 0 && !this.shown?.tries) return;
     // the last of them has struck
     while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
     if (this.rowGoes()) return this.acts.wait(F.savour.s);
@@ -1007,6 +1092,7 @@ export class Machine {
     this.hush();
     s.flock.step(dt);
     s.tally.step(dt);
+    s.tickets.step(dt);
     s.big.step(dt);
     s.gears.step(dt);
     if (s.film.visible) s.film.step(dt);

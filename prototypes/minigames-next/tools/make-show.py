@@ -2,7 +2,7 @@
 #   words: «ОТЛИЧНО!», «ВОТ» «ЭТО» «ДА!», «СУПЕР» «ПРИЗ!» in the letters of the whole app (lettering.py), the largest of the game; the night in their shape
 #   fans: the light each show stands in, blades side by side from the middle (up) to the edge (down): gold for the hat, magenta and orange for the blast, the gold and ruby stripes of a tent
 #   cut: the painted things (the hat, the horse, the glove; the cards rl_bw_k* are of the one pack, tools/make-symbols.py fan), cut and brought to their size, from the folder PAINTED (the painter's pictures of 1254 px, not kept here)
-#   star: the star after a number, in the numbers' own dark line
+#   star: the star after a number, in the numbers' own dark line; ticket: the app's ticket in the same line, for won attempts (games/reels/win/tickets.ts)
 #   near: a coin and a card so near the eye that they are out of focus
 # It prints each picture's size in units for design/parts/reels.ts.
 import os
@@ -210,9 +210,20 @@ def drape():
 
 
 def star():
-    """the star after a number: the game's own, with the numbers' dark line round it; brought down once, softly, so that its edge is no saw"""
-    im = Image.open(ART / "rb_star.png").convert("RGBa")
-    w, k = 176, 3  # units; three pixels of the painting's own for one of them
+    """the star after a number: the game's own"""
+    lined(Image.open(ART / "rb_star.png"), 176, "rl_bw_star")
+
+
+def ticket():
+    """a won attempt: the app's own ticket, no light round it"""
+    im = Image.open(ART / "ic_ticket.png")
+    lined(im.crop(im.getchannel("A").point(lambda v: 255 * (v > 127)).getbbox()), 280, "rl_bw_ticket")
+
+
+def lined(im, w, name):
+    """an icon of the app `w` units wide with the numbers' dark line round it; brought down once, softly, so that its edge is no saw"""
+    im = im.convert("RGBa")
+    k = 3  # pixels of the painting's own for a unit
     pad = 10 * k
     big = im.resize((w * k - 2 * pad, round((w * k - 2 * pad) * im.height / im.width)), Image.LANCZOS)
     a = np.pad(np.asarray(big).astype(float), ((pad, pad), (pad, pad), (0, 0)))
@@ -222,7 +233,7 @@ def star():
     whole = on(np.maximum(line_, drop) + a[..., 3:4] / 255)
     rgb += np.array([10, 4, 30]) * on(whole - np.maximum(line_, a[..., 3:4] / 255))
     out = Image.fromarray(np.uint8(np.clip(np.dstack([rgb, whole * 255]), 0, 255)), "RGBa").convert("RGBA")
-    save(small(out, w, w * out.height / out.width), "rl_bw_star")
+    save(small(out, w, w * out.height / out.width), name)
 
 
 def near():
@@ -237,7 +248,7 @@ def near():
         save(small(out, out.width * 0.4, out.height * 0.4), f"rl_bw_n{i}")
 
 
-PARTS = {"star": star, "words": words, "fans": fans, "cut": cut, "near": near}
+PARTS = {"star": star, "ticket": ticket, "words": words, "fans": fans, "cut": cut, "near": near}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

@@ -1,20 +1,25 @@
 // The sum of a good win, great gold numbers where the field is free: it runs up faster and faster as the winners' stars fall into it, holds its breath a
 // little under the whole, trembles, its places lock one after another with a blow, and its digits fly up into the counter. The digits: ../numerals.ts; every move is a function of the time since something happened.
 import { Container } from "pixi.js";
+import type { ArtName } from "../../../design/art";
 import { ONE, reelsLook } from "../../../design/parts/reels";
 import { digitsLook } from "../../../design/parts/reelsDigits";
 import { tallyLook } from "../../../design/parts/reelsTally";
+import { ticketsLook } from "../../../design/parts/reelsTickets";
 import { winLook } from "../../../design/parts/reelsWin";
 import { bell, clamp01, inCubic, inQuad, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../../fx/curves";
 import { Roll } from "../digits";
 import { Numerals } from "../numerals";
-import { middle, spr } from "../parts";
+import { triesForm } from "../../../i18n/reels/ru";
+import { middle, part, spr } from "../parts";
 import { light } from "./lights";
 import { deep } from "./room";
 
-const T = tallyLook, D = T.digit, L = T.last, H = T.hang, Q = T.fall, F = T.fly, X = T.crown, M = T.small, S = T.snug, R = T.room, C = reelsLook.arch.counter, MID = reelsLook.stage.w / 2, HIGH = digitsLook.box[1];
+const T = tallyLook, D = T.digit, L = T.last, H = T.hang, Q = T.fall, F = T.fly, X = T.crown, M = T.small, S = T.snug, R = T.room, C = reelsLook.arch.counter, G = ticketsLook.ram, MID = reelsLook.stage.w / 2, HIGH = digitsLook.box[1];
 /** what has not happened */
 const NEVER = Infinity;
+/** «ПОПЫТКА», «ПОПЫТКИ», «ПОПЫТОК» */
+const TRIES = ["rl_w_try0", "rl_w_try1", "rl_w_try2"] as const satisfies readonly ArtName[];
 /** how bright a blow still is `t` s after it */
 const blow = (t: number): number => (t < 0 ? 0 : (1 - clamp01((t - R.blow.hold) / R.blow.out)) ** 2);
 
@@ -41,6 +46,11 @@ export class Tally {
   private asked = 0;
   /** a small win's: it stands on its line at once */
   private small = false;
+  /** won attempts: they stand beside it in place of the star, it rams them */
+  private gift = false;
+  /** a word comes over it; how big that is */
+  private worded = false;
+  private wordK: number = X.k;
   private x: number = MID;
   private readonly tail = spr("rl_fm_streak");
   private readonly hoop = middle(light("hoop"));
@@ -87,7 +97,8 @@ export class Tally {
   }
   /** Springs up at the height `y` in the light `hue` (`ring`: of its blow) and runs up to `sum` in `s` s, then holds its breath and its last number falls; resolves as that strikes. `share`: how big a win it is, 0..1. */
   count(sum: number, y: number, s: number, share: number, hue: number, ring: number): Promise<void> {
-    this.small = false;
+    this.small = this.gift = false;
+    this.say("rl_w_cool", X.k);
     const first = Math.min(sum - 1, Math.ceil(sum * T.open.first));
     this.open(sum, MID, y, share, hue, ring, first);
     void this.roll.go(Math.min(sum - 1, Math.floor(sum * H.at)), s, inQuad).then(() => this.hangs === NEVER && (this.hangs = 0));
@@ -97,9 +108,41 @@ export class Tally {
   /** A win too small for a count: the whole of it springs up at (x, y), on its line. */
   pop(sum: number, x: number, y: number, hue: number, ring: number): void {
     this.small = true;
+    this.gift = false;
     this.open(sum, x, y, 0, hue, ring, sum);
     this.stands = 0;
     this.step(0);
+  }
+  /** Won attempts: «+`sum`» comes from the left and rams what was won, which stands in the room kept for it (`seat`); resolves as it strikes. Its word: `crown`. */
+  tries(sum: number, y: number, share: number, hue: number, ring: number, room: number): Promise<void> {
+    this.small = false;
+    this.gift = true;
+    this.say(TRIES[triesForm(sum)], ticketsLook.sum.word);
+    this.open(sum, MID, y, share, hue, ring, sum, room);
+    this.falls = 0;
+    this.step(0);
+    return new Promise((done) => (this.whole = done));
+  }
+  private say(word: ArtName, k: number): void {
+    this.word.texture = this.hotWord.texture = part(word);
+    this.wordK = k;
+  }
+  /** what stands in its light on its right: the middle of its place, how big the row is; how high */
+  get seat(): number {
+    return this.row.x + ((this.numbers.wide - this.numbers.tail) / 2) * this.row.scale.x;
+  }
+  get tall(): number {
+    return this.row.scale.y;
+  }
+  get high(): number {
+    return this.row.y;
+  }
+  /** Where a sum asked for at the height `y` stands: its foot is clear of the console's crest; so much smaller is all of it. */
+  level(y: number): number {
+    return y - S.up * clamp01(2 * this.low);
+  }
+  get fit(): number {
+    return this.snug;
   }
   /** the winners are lit by gold: none of their light behind the numbers, it would be a grey brown there */
   gilt = false;
@@ -145,19 +188,21 @@ export class Tally {
   private get low(): number {
     return clamp01((S.from - this.cell) / (S.from - S.to));
   }
-  private open(sum: number, x: number, y: number, share: number, hue: number, ring: number, first: number): void {
+  private open(sum: number, x: number, y: number, share: number, hue: number, ring: number, first: number, room: number = digitsLook.star.w): void {
     this.x = x;
     this.asked = y;
-    // its foot stays clear of the console's crest
-    this.y = this.small ? y : y - S.up * clamp01(2 * this.low);
+    this.y = this.small ? y : this.level(y);
     this.sum = sum;
     this.share = share;
     this.crowned = NEVER;
-    this.plus.visible = this.small;
+    this.worded = this.gift || (!this.small && sum >= X.from);
+    this.plus.visible = this.small || this.gift;
     this.t = 0;
     this.value = -1;
+    this.numbers.bare = this.gift;
+    this.numbers.tail = room;
     this.numbers.clear();
-    this.numbers.lead = this.small ? M.plus : 0;
+    this.numbers.lead = this.plus.visible ? M.plus : 0;
     this.hangs = this.falls = this.punch = this.knock = this.stands = this.flight = this.left = NEVER;
     this.back.alpha = this.body.alpha = this.shine.alpha = 1;
     this.back.visible = this.body.visible = this.shine.visible = true;
@@ -166,7 +211,7 @@ export class Tally {
     this.rays.tint = mixTint(winLook.colors.white, hue, T.rays.tint);
     this.roll.set(first);
     this.value = first;
-    this.numbers.now(first);
+    this.numbers.now(first, this.gift);
     // it is measured at once: what strikes with it asks how wide it is
     this.numbers.step(0, 1, -1, 0, 0);
   }
@@ -241,17 +286,20 @@ export class Tally {
         this.value = this.sum;
         this.numbers.land(this.sum);
       }
-    } else if (this.falls < NEVER && (this.falls += dt) >= Q.s) this.land();
+    } else if (this.falls < NEVER && (this.falls += dt) >= (this.gift ? G.s : Q.s)) this.land();
     const share = clamp01(this.value / this.sum), fit = 1 - Math.exp(-dt * D.fit), go = this.flight < NEVER ? clamp01(this.flight / (this.small ? M.flyS : F.s)) : 0, hang = this.hangs < NEVER ? clamp01(this.hangs / H.s) : 0, draw = 1 - lerp(H.draw[0], H.draw[1], this.share) * outQuad(hang);
     this.long = this.t < T.open.s / 2 ? this.numbers.wide : lerp(this.long, this.numbers.wide, fit);
-    const { long } = this;
+    const { long, row, hotRow } = this;
     const still = this.stands < NEVER;
     const hit = clamp01(1 - this.stands / L.s), punch = clamp01(1 - this.punch / T.punch.s), full = lerp(D.grow[1], D.grow[2], this.share), whole = this.snug * (this.small ? M.k : lerp(full * D.grow[0], full, share)), O = this.small ? M : T.open;
     const ring = still ? L.k * Math.exp(-this.stands * L.damp) * Math.cos(this.stands * L.w) : 0;
-    const size = draw * Math.min(D.inner / long, Math.min(whole, D.room / long) * lerp(O.from, 1, outBack(this.t / O.s, O.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER ? lerp(Math.min(Q.from, Q.most / (long * Math.min(whole, D.room / long))), 1, clamp01(this.falls / Q.s) ** Q.pow) : 1);
+    const size = draw * Math.min(D.inner / long, Math.min(whole, D.room / long) * lerp(O.from, 1, outBack(this.t / O.s, O.over)) * (1 + T.punch.k * punch * punch + T.knock.k * bell(this.knock / T.knock.s) + (still ? L.breath * Math.sin(this.stands * L.hz) : 0))) * (this.falls < NEVER && !this.gift ? lerp(Math.min(Q.from, Q.most / (long * Math.min(whole, D.room / long))), 1, clamp01(this.falls / Q.s) ** Q.pow) : 1);
     // its digits go one after another, each by itself: the row stays
     const up = Math.pow(go, F.pow), k = size, { x, y } = this, away = 1 - smooth(0, F.crouch * 2, go);
-    this.put(k, x, y, ring, hang);
+    // won attempts: it comes from the side, faster and faster
+    const come = this.gift && this.falls < NEVER ? 1 - clamp01(this.falls / G.s) ** G.pow : 0;
+    this.put(k, x + G.x * come, y, ring, hang);
+    row.rotation = hotRow.rotation = G.lean * come;
     this.digits(dt, hit, go);
     this.inside();
     this.behind(k, x, y, share * lerp(1, H.low, hang), hit, away);
@@ -302,7 +350,7 @@ export class Tally {
   /** the ring of the blow; the light it leaves behind as it goes up */
   private trail(x: number, y: number, k: number, up: number, go: number): void {
     // a number that a word follows has none: the ring is the word's, as that strikes
-    const { hoop, tail } = this, H = T.hoop, word = !this.small && this.sum >= X.from, u = (word ? this.crowned - X.fall.s : this.stands) / H.s;
+    const { hoop, tail } = this, H = T.hoop, word = this.worded, u = (word ? this.crowned - X.fall.s : this.stands) / H.s;
     hoop.visible = u >= 0 && u < 1;
     if (hoop.visible) {
       const part = this.small ? M.hoop : 1, from = word ? H.word : Math.max(H.from * part, (this.long * k) / (2 * H.r)); // not-look: half its width
@@ -321,7 +369,7 @@ export class Tally {
     const { word, hotWord, crowned: t } = this, L = X.fall, gone = this.flight < NEVER ? clamp01(this.flight / X.out) : 0, into = inCubic(gone), on = t >= 0 && t < NEVER && gone < 1;
     word.visible = hotWord.visible = on;
     if (!on) return;
-    const u = clamp01(t / L.s), r = t - L.s, high = 1 - u ** L.pow, ring = u < 1 ? 0 : X.ring.k * Math.exp(-r * X.ring.damp) * Math.cos(r * X.ring.w), k = this.snug * X.k * (u < 1 ? lerp(1, L.from, high) : 1 + X.breath * Math.sin(r * X.hz)) * lerp(1, X.end, into);
+    const u = clamp01(t / L.s), r = t - L.s, high = 1 - u ** L.pow, ring = u < 1 ? 0 : X.ring.k * Math.exp(-r * X.ring.damp) * Math.cos(r * X.ring.w), k = this.snug * this.wordK * (u < 1 ? lerp(1, L.from, high) : 1 + X.breath * Math.sin(r * X.hz)) * lerp(1, X.end, into);
     word.position.set(MID, lerp(this.wordY - L.up * high, this.y, into));
     word.scale.set(k * (1 + ring * 0.6), k * (1 - ring)); // not-look: it widens less than it flattens
     const hot = u < 1 ? 0 : X.white * (1 - clamp01(r / X.whiteS)) ** 2;

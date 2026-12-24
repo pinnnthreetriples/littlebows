@@ -316,6 +316,11 @@ export class Desk extends Container {
     if (name === "bet") this.hop(this.digits.bet);
     else this.hop(this.icons[name], D.icons[name].k);
   }
+  /** a won attempt has struck its capsule: the ticket hops, the plate gives, the plus flashes */
+  take(): void {
+    this.hopIcon("ticket");
+    this.knobs.call("plusT");
+  }
   /** «look here»: the button hops and its light fades */
   call(name: ButtonName): void {
     this.knobs.call(name);
