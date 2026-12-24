@@ -231,8 +231,13 @@ async function swap(to: Scene, params?: unknown, show?: Show | null): Promise<vo
   setScene(to.id);
   shown?.(to.id);
   if (show) {
-    if (to.root) to.root.renderable = true;
+    // it stands behind the change unseen until this uncovers it: a second tap on the arrow fell through onto the home's profile
+    if (to.root) {
+      to.root.renderable = true;
+      to.root.interactiveChildren = false;
+    }
     await show(from?.root ?? null, to.root);
+    if (to.root) to.root.interactiveChildren = true;
   } else {
     if (from && from !== to) await through(from, to);
     else {
