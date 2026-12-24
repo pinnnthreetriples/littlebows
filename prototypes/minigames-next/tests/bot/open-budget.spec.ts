@@ -7,6 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { adminServer, openEditor, shows } from "./owner";
+import { openStudio, peekServer } from "./peekServer";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
@@ -303,6 +304,21 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     const open = await take(page, SPAN, FRAMES);
     return { open, over: (await draws(page)) - alone };
   },
+  "peek-studio": async (page) => {
+    await install(page);
+    await adminServer(page);
+    await peekServer(page);
+    await openGame(page);
+    await home(page);
+    await openStudio(page, async () => {
+      if (CPU) await slowCpu(page, CPU);
+      await markAtOpening(page);
+    });
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    await mark(page);
+    return { open, over: (await take(page, 350)).drawsMax };
+  },
 };
 
 // The lag of December 2026 that several fixes of the frames' work did not cure: the scene under the window let the picture stand (4 frames a
@@ -394,7 +410,8 @@ for (const o of OPENINGS) {
     const line = `${o.id}: canvases ${open.canvases} (${open.canvasMp} MP), sent ${open.uploads} (${open.uploadMp} MP: ${open.uploadList.join(" ")}), draw calls over the screen ${over}, the picture stood ${open.stoodMs} ms`;
     console.log(line + (CPU ? `; ×${CPU}: frames ${open.frames}, longest ${open.jsMax} ms, over 16.7 ms: ${open.jsOver16}, longest gap ${open.gapMax} ms, long tasks ${open.longMs} ms` : ""));
     expect(open.frames, "frames were drawn while it opened").toBeGreaterThanOrEqual(FRAMES);
-    expect.soft(open.stoodMs, `${line}\nms the picture stood while it opens: the scene under it rests (core/loop.ts keepDrawn)`).toBeLessThanOrEqual(STOOD_MS);
+    if ("covers" in o) expect.soft(open.stoodMs, `${line}\nms the picture under it rested: it is drawn on though nobody sees it`).toBeGreaterThan(STOOD_MS);
+    else expect.soft(open.stoodMs, `${line}\nms the picture stood while it opens: the scene under it rests (core/loop.ts keepDrawn)`).toBeLessThanOrEqual(STOOD_MS);
     expect.soft(open.canvases, `${line}\ncanvases made while it opens: a picture baked or a text drawn at the tap. Make it ahead (src/core/ahead.ts)`).toBeLessThanOrEqual(o.budget.canvases);
     expect.soft(open.uploadPx, `${line}\npixels sent to the graphics card while it opens: send them ahead (warm) and keep them through park`).toBeLessThanOrEqual(Math.round(o.budget.uploadMp * 1e6));
     if (!o.budget.uploadMp) expect.soft(open.uploads, `${line}\npictures sent to the graphics card while it opens`).toBe(0);

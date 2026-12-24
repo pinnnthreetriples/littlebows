@@ -1,7 +1,8 @@
 // What the audit of the payments found (2026-12-24): a payment is told by its own invoice, not by the numbers; a window with a refusal in
 // it still works; chests left undecided come before anything new is paid for; and a play whose answer was lost shows its prize.
 import { test, expect, type Page } from "@playwright/test";
-import { BILL, HASH, INVOICE_URL, QUERY, downShown, entries, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, settle, spinOnce, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
+import { noticeLook } from "../../src/design/parts/notice";
+import { BILL, HASH, INVOICE_URL, QUERY, downShown, entries, go, holdable, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, settle, spinOnce, stateBody, tapText, texts, toasts, watch, withdrawBody } from "./tg";
 
 test.use({ locale: "ru-RU" });
 const LONG = { timeout: 30_000 };
@@ -75,6 +76,27 @@ test("two payments one after another: each says that it came", async ({ page }) 
   await page.evaluate(() => void (window as unknown as { __toasts: string[] }).__toasts.push("—"));
   state.settled = [BILL + 1, BILL];
   await expect.poll(() => said(page), LONG).toMatch(/Оплачено.*—.*Оплачено/);
+});
+
+test("a message comes just as the one before it is to go: the game goes on", async ({ page }) => {
+  const hold = await holdable(page), errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { state, pay } = await topUp(page);
+  await pay(2);
+  state.settled = [BILL];
+  await wake(page);
+  await expect.poll(() => said(page), LONG).toMatch(/Оплачено/);
+  // no frame from here: the first message's time runs out (a timer) and its way out has not begun when the second one takes its place
+  const life = noticeLook.life * 1000;
+  await hold(life + 2500);
+  await page.waitForTimeout(life);
+  await page.evaluate(() => void (window as unknown as { __toasts: string[] }).__toasts.push("—"));
+  state.settled = [BILL + 1, BILL];
+  await wake(page);
+  await expect.poll(() => said(page), LONG).toMatch(/—.*Оплачено/);
+  await tapText(page, /^ПОПОЛНИТЬ$/);
+  await sees(page, PAY, "the window opens: the game's clock goes on");
+  expect(errors).toEqual([]);
 });
 
 test("the lose window: a payment that comes while it stands is counted in it", async ({ page }) => {
