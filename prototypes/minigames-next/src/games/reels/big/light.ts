@@ -77,6 +77,9 @@ export class Light {
   private kick = 0;
   private left = 1;
   private clock = 0;
+  /** how near the count is to its end, 0..1; what the light has taken of that */
+  heat = 0;
+  private warm = 0;
   /** how much of the light is the ribbon's, 0..1 */
   magic = 0;
   private half = 1;
@@ -121,7 +124,7 @@ export class Light {
     this.opened = this.blow = this.white = Infinity;
     this.kick = 0;
     this.left = 1;
-    this.magic = 0;
+    this.magic = this.heat = this.warm = 0;
     for (let i = 0; i < N.n; i++) this.ages[i] = N.s;
     for (const s of [...this.fans, ...this.rays.children, ...this.over.children]) s.visible = false;
     this.ground.visible = this.rays.visible = this.over.visible = false;
@@ -138,7 +141,7 @@ export class Light {
   /** the light of the show `tier` takes the ground, at once: a white frame or the curtain hides how it comes */
   begin(tier: number): void {
     this.tier = tier;
-    this.opened = 0;
+    this.opened = this.warm = 0;
     this.ground.visible = this.rays.visible = true;
     this.fans.forEach((f, i) => (f.visible = i === tier));
     for (const s of [this.glow, ...this.turning]) s.visible = true;
@@ -186,6 +189,7 @@ export class Light {
     this.clock += dt;
     this.opened += dt;
     this.kick *= Math.exp(-dt * L.damp);
+    this.warm = lerp(this.warm, this.heat, 1 - Math.exp(-dt * L.climb.damp));
     this.left = hush ? lerp(this.left, lerp(1, H.left, hush), 1 - Math.exp(-dt * H.rate)) : 1;
     if (this.ground.visible) this.shine(dt, gone, mouth, beat);
     this.widen(dt, 1 - gone);
@@ -207,16 +211,16 @@ export class Light {
     }
   }
   private shine(dt: number, gone: number, mouth: number, beat: number): void {
-    const { tier, clock, left, kick } = this, fan = this.fans[tier], look = fan.look, y = this.heart(tier), G = L.glow, swell = 1 + L.kick * kick, stay = left * Math.max(0, 1 - 2 * gone);
+    const { tier, clock, left, kick } = this, fan = this.fans[tier], look = fan.look, y = this.heart(tier), G = L.glow, swell = 1 + L.kick * kick + L.climb.a * this.warm, spin = 1 + F.kick * kick + L.climb.turn * this.warm, stay = left * Math.max(0, 1 - 2 * gone);
     // it covers the farthest corner of the screen from its heart
     const reach = (Math.hypot(this.wide, this.half * 1.12 + Math.abs(y)) * F.reach) / F.r; // not-look: the console's edge is lower than the field
     fan.position.set(0, lerp(y, mouth, Math.min(1, gone * 1.2))); // not-look: it is at the hat a little before it is gone
-    fan.rotation += dt * look.turn * (1 + F.kick * kick) + dt * gone * 9; // not-look: it whirls as it goes
+    fan.rotation += dt * look.turn * spin + dt * gone * 9; // not-look: it whirls as it goes
     fan.scale.set(reach * (1 + F.swell * kick + F.pulse * beat) * (1 - gone));
     fan.tint = mixTint(F.dark, mixTint(0xffffff, L.magic.silk, this.magic), left); // not-look: no tint
     this.edge.visible = gone < 1;
     this.edge.tint = bigLook.edge.tint[tier];
-    this.edge.alpha = bigLook.edge.a[tier] * (1 - gone);
+    this.edge.alpha = bigLook.edge.a[tier] * (1 - gone) * (1 - L.climb.edge * this.warm);
     this.glow.position.set(0, y);
     this.glow.tint = mixTint(G.tint[tier], L.magic.glow, this.magic);
     this.glow.alpha = Math.min(1, G.a[tier] * swell * (1 + G.breath * Math.sin(clock * G.hz)) * stay);
@@ -229,7 +233,7 @@ export class Light {
       s.visible = i < this.many && stay > bigLook.few;
       s.position.set(0, y);
       s.tint = mixTint(L.rayTint[tier], L.magic.rays, this.magic);
-      s.rotation += dt * r.turn * (1 + F.kick * kick);
+      s.rotation += dt * r.turn * spin;
       s.scale.set(r.k * lerp(1, swell, 0.5)); // not-look: half of the swell
       s.alpha = Math.min(1, r.a[tier] * swell * stay);
     }
@@ -240,7 +244,7 @@ export class Light {
       if (!b.visible) continue;
       b.position.set(x, foot * this.stretch * this.fit);
       b.rotation = Math.PI + lean + S.swing * Math.sin(clock * S.hz + i * 1.7); // not-look: each at its own time
-      b.alpha = Math.min(1, S.a * on * (1 + kick));
+      b.alpha = Math.min(1, S.a * on * (1 + kick + L.climb.beams * this.warm));
     }
   }
   private widen(dt: number, left: number): void {

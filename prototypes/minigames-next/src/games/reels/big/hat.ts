@@ -90,9 +90,9 @@ export class Hat {
     if (!shine.visible) return;
     const y = body.y + H.mouth * k * sy, flick = 1 + H.thump * Math.sin(this.clock * H.hz);
     glow.position.set(0, y);
-    const { called } = this, [wide, high, magic] = H.glow.called;
-    glow.setSize(H.glow.w * k * sx * flick * lerp(1, wide, called), H.glow.h * k * flick * lerp(1, high, called));
-    glow.tint = mixTint(H.glow.tint, magic, called);
+    const { called } = this, G = H.glow.called;
+    glow.setSize(H.glow.w * k * sx * flick * lerp(1, G.wide, called), H.glow.h * k * flick * lerp(1, G.high, called));
+    glow.tint = mixTint(H.glow.tint, G.tint, called);
     glow.alpha = Math.min(1, H.glow.a * Math.max(this.hot, called));
     column.position.set(0, y + H.column.w / 2);
     column.setSize(H.column.w * flick * lerp(1, H.column.calledW, called), H.column.h);

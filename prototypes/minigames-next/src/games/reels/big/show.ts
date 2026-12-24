@@ -282,7 +282,7 @@ export class Big extends Container {
   /** s after the first one that the word `n` of the show `i` sets off: in a hurry sooner, but not before the last one has struck (its blow holds the picture: a word half in sight would hang there) */
   private sets(i: number, n: number): number {
     const words = this.titles[i], at = words[n].look.at / this.brisk;
-    return n ? Math.max(at, this.sets(i, n - 1) + words[n - 1].look.hit) : at;
+    return n ? Math.max(at, this.sets(i, n - 1) + words[n - 1].look.hit + B.title.apart) : at;
   }
   /** they strike one after another */
   private fall(dt: number): void {
@@ -770,7 +770,7 @@ export class Big extends Container {
     this.throb(dt, heat);
     this.felt = lerp(this.felt, this.thump, 1 - Math.exp(-dt * Q.soft));
     this.draw(dt, heat);
-    this.alive(dt);
+    this.alive(dt, heat);
     this.lens(dt);
     this.house(dt);
   }
@@ -800,6 +800,8 @@ export class Big extends Container {
     else if (hat.body.visible) hat.step(dt, 1, 1, 0, K.one.burn, 0);
     if (act === "two") this.curtain.step(dt, t, K.two.shut, K.two.tear, K.two.torn, 0);
     else if (this.curtain.body.visible) this.curtain.step(dt, K.two.tear + K.two.torn + t, K.two.shut, K.two.tear, K.two.torn, act === "three" ? 0 : words);
+    // (it stays as bright until the lamps die)
+    light.heat = act === "one" || act === "two" ? heat : act === "three" && this.t < K.three.white ? 1 : 0;
     light.magic = act === "three" && this.t < K.three.cannon ? smooth(K.three.ribbon, K.three.ribbon + L3.s, this.t) : 0;
     light.step(dt, act === "two" && !this.landed && sum.shiver > 0 ? T2.dim : Math.max(gloom, this.held * K.three.held.dim), this.gone(S.lag[1]), hat.mouth, felt);
     const night = mixTint(WHITE, B.title.night, Math.max(gloom, this.held * K.three.held.night));
@@ -832,12 +834,12 @@ export class Big extends Container {
     return lerp(1, K.three.held.slow, this.held);
   }
   /** what never stops while it lasts */
-  private alive(time: number): void {
+  private alive(time: number, heat: number): void {
     const dt = time * this.pace;
     const { act, coins, cards, close, air, landed, half, ky } = this, i = this.level, live = act === "one" || act === "two" || act === "three", bright = live && !this.gloom, shown = bright && this.struck > 0;
     this.gush = Math.max(0, this.gush - dt / B.coins.gushS);
     air.k = this.k;
-    if (bright && !this.held && (act !== "two" || this.t > K.two.tear)) coins.rain(dt, B.coins.rain.rate[i] * (landed ? 1 + this.gush : 1));
+    if (bright && !this.held && (act !== "two" || this.t > K.two.tear)) coins.rain(dt, B.coins.rain.rate[i] * (landed ? 1 + this.gush : act === "two" ? 1 + B.coins.rain.climb * heat : 1));
     if (shown && i) close.rain(dt, B.close.every[i], half, true);
     air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky - this.ups[i], this.plateY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? B.fire.climb : 0);
     // a rocket has burst: what is left of the torn curtain flaps, the room lights up

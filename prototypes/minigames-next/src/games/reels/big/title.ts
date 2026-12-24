@@ -304,7 +304,6 @@ export class Word {
     const { t, word, look } = this;
     if (t <= 0) return;
     this.body.visible = this.shine.visible = true;
-    this.body.alpha = clamp01(t / T.inS);
     const since = Math.max(0, t - look.hit), still = smooth(0, 1, since), way = clamp01(t / look.hit), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
     const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * swell * (1 + T.pop.k * keyed(T.pop.at, this.popped));
     if (this.popped >= 0) this.popped += dt;
