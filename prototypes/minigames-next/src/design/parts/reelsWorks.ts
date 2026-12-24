@@ -67,9 +67,9 @@ export const worksLook = /* @__PURE__ */ skinned({
     enter: { s: 0.15, pow: 3, near: 0, turns: false }, screw: { s: 0.11, pow: -3, near: 0.7, turns: true }, rise: { s: 0.085, pow: 2.5, near: 0.3, turns: true }, pinion: { s: 0.085, pow: 2.5, near: 0.26, turns: false },
     leap: { s: 0.08, pow: 3, near: 0.16, turns: false }, jam: { s: 0.055, pow: -2, near: 0.06, turns: true }, turn: { s: 0.095, pow: -3, near: 0.1, turns: true }, home: { s: 0.09, pow: 3, near: 0.2, turns: true },
     suck: { s: 0.12, pow: 3, near: 0, turns: false }, shut: { s: 0.07, pow: 2, near: 0, turns: false }, tuck: { s: 0.11, pow: -2, near: 0, turns: false },
-    /** home out of the burst: the core, a small part, a quarter, the key */
-    core: { s: 0.1, pow: 3, near: 0, turns: false }, back: { s: 0.14, pow: 3, near: 0.12, turns: false, swing: true }, half: { s: 0.15, pow: 3, near: 0.1, turns: false, swing: true }, last: { s: 0.2, pow: 2.6, near: 0, turns: false, over: { at: 0.5, k: 1.7 } },
-  } as Readonly<Record<"enter" | "screw" | "rise" | "pinion" | "leap" | "jam" | "turn" | "home" | "suck" | "shut" | "tuck" | "core" | "back" | "half" | "last", Move>>,
+    /** home out of the burst: the core, a small part, a quarter, the key; `driven`: by a tap */
+    core: { s: 0.1, pow: 3, near: 0, turns: false }, back: { s: 0.14, pow: 3, near: 0.12, turns: false, swing: true }, half: { s: 0.15, pow: 3, near: 0.1, turns: false, swing: true }, driven: { s: 0.085, pow: 2.4, near: 0.16, turns: false, swing: true }, last: { s: 0.2, pow: 2.6, near: 0, turns: false, over: { at: 0.5, k: 1.7 } },
+  } as Readonly<Record<"enter" | "screw" | "rise" | "pinion" | "leap" | "jam" | "turn" | "home" | "suck" | "shut" | "tuck" | "core" | "back" | "half" | "driven" | "last", Move>>,
   /** how it swings home: its way round the middle, its own turn (powers of what is left) */ swing: { round: 2.2, turn: 1.8 },
   /** where it strikes a part is crushed along its way, by so much, and rings out: metal, so only a little */ squash: { part: 0.055, clap: 0.04, key: 0.06, across: 0.5, s: 0.12, hz: 62, damp: 30 },
   /** what flies quicker than `from` units in `s` leaves its picture behind: how many there are for all, how far apart, how faint; how far it is drawn out */

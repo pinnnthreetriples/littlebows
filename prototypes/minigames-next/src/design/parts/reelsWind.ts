@@ -21,7 +21,7 @@ export const windLook = /* @__PURE__ */ skinned({
     /** it is thrown up out of the stone, faster and faster, and strikes its place; it dives back into the stone */
     from: 0.16, inS: 0.2, rise: 1.7, turnIn: -2.4, slam: 5, outS: 0.35, /** a little up, nearer and turned back first */ liftS: 0.1, lift: 0.12, crouch: -0.26, away: 0.26, spinOut: 6.3, /** drawn out along its way */ long: 0.3,
     /** the whole of it is pressed in by a tap, in the very frame of the touch: by so much of its size (unwound, wound), the spring; how much bigger it is wound; strained it trembles, all as one */
-    press: [0.062, 0.105] as Pair, spring: { stiff: 2100, damp: 30 }, /** it tips to the finger (units), turns round under it (rad a s) and springs back; the farther out the finger, the more */ tip: { x: 10, near: 0.45, reach: 420, more: 0.5, stiff: 1500, damp: 24 }, roll: { v: [1.6, 3.2] as Pair, stiff: 1700, damp: 22 }, swell: 0.02, tremble: 2, trembleHz: 71,
+    press: [0.062, 0.105] as Pair, /** while its parts are out it gives by this share */ apart: 0.4, spring: { stiff: 2100, damp: 30 }, /** it tips to the finger (units), turns round under it (rad a s) and springs back; the farther out the finger, the more */ tip: { x: 10, near: 0.45, reach: 420, more: 0.5, stiff: 1500, damp: 24 }, roll: { v: [1.6, 3.2] as Pair, stiff: 1700, damp: 22 }, swell: 0.02, tremble: 2, trembleHz: 71,
     /** breath: drawn in */ breath: { k: 0.8 },
     /** how big it stands as it is wound */ size: 1.07, /** the storm: how big while its parts are out, and once it is whole; how it is thrown at the eye */ /** and how soon it stands so */ storm: { out: 1, k: 1.16, pop: 5, peak: 11, rate: 55 },
     /** the light in the stone */ /** and while the parts are out */ heart: { k: 2, a: 0.03, more: 0.05, out: 0.34, rate: 20 },
@@ -63,7 +63,7 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the words, always under the clockwork (from its middle, in its own units): how they are popped */
   words: { y: 640, from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: 0.07, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: it slams in from the glass */
-    peak: { y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, at: 1.02 },
+    peak: { y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, at: 1.42 },
     /** both stand till the dial, on its way into the stone, runs into them: when its lower edge is so near their middle; they are pressed flat and thrown down before it */ struck: { near: 70, outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.14, 0.26, 0.42] as readonly number[] },
 } as const, home.wind);

@@ -116,16 +116,17 @@ export class Dial {
     const T = D.tip, V = D.roll.v, h = this.heat, dx = (x - this.x) / this.fit, dy = (y - this.y) / this.fit, r = Math.hypot(dx, dy) || 1, ux = dx / r, uy = dy / r;
     // it holds its breath: nothing moves it
     if (this.breathT >= 0) return;
-    // the parts are out: it drives them home
-    if (this.works.out) return this.works.drive(dx, dy);
     // pressed at once, in the frame of the touch; the next tap finds it where it is and presses it again
-    this.k = Math.min(this.k, -lerp(D.press[0], D.press[1], h));
+    const out = this.works.out, all = out ? D.apart : 1;
+    this.k = Math.min(this.k, -lerp(D.press[0], D.press[1], h) * all);
     this.kv = 0;
     this.held = true;
-    const m = Math.min(1, T.near + r / T.reach) * (1 + T.more * h);
+    const m = Math.min(1, T.near + r / T.reach) * (1 + T.more * h) * all;
     this.leanX = ux * m;
     this.leanY = uy * m;
     this.leanVX = this.leanVY = 0;
+    // the parts are out: it drives them home
+    if (out) return this.works.drive(dx, dy);
     this.rollV = (ux > 0 ? 1 : -1) * lerp(V[0], V[1], h);
     this.fuel = Math.max(this.fuel, poke < 0 ? lerp(F.tap[0], F.tap[1], h) : L.glove.fire[poke % L.glove.fire.length]);
     this.works.knock(ux, uy, r, h);

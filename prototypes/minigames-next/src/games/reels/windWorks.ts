@@ -1,7 +1,7 @@
 // The works of the clockwork of «Завод»: every part of it is a sprite of its own over a shadow of its own. What a tap does to them depends on how far it is wound
 // (`beat`, the taps it holds), not on the time, so a slow finger sees the same as a quick one. Every tap turns the key, the great gear follows it by a tooth, the
-// dial clicks open and shut (`gap`, over the places of the parts), and the part that this tap changes makes the one great move. At two of the taps the
-// whole dial is thrown open. In the storm it stands apart as in a drawing of its parts, each on its own axis, and comes together in beats, the key last.
+// dial clicks open and shut (`gaps`, over the places of the parts), what lies under the finger jumps loose (`loose`), and the part that this tap changes makes the one great move. At two of
+// the taps the whole dial is thrown open. In the storm its parts scatter over the screen and spring off its edges, and come home one by one, quicker and quicker, the key last; a tap drives the next one in.
 // Nothing is made after the constructor.
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
@@ -252,8 +252,8 @@ export class Works extends Container {
       one.spin += Math.sign(one.spin) * Z.spin;
       this.spark(Math.cos(one.at[A]) * one.at[X], Math.sin(one.at[A]) * one.at[X], Z.flash, D.edge.n);
     } else {
-      one.back = Math.min(one.back, this.t + this.homeward(one).s);
       one.hard = Z.k;
+      one.back = Math.min(one.back, this.t + this.homeward(one).s);
     }
   }
   /** a tap: the key is turned, the gear follows, the pawl jumps, the dial clicks; `n` of them came while it was thrown in */
@@ -680,7 +680,7 @@ export class Works extends Container {
   /** how much of the burst's own time this frame was */
   private flow = 0;
   private homeward(p: Part): (typeof M)[keyof typeof M] {
-    return p.kind === "key" ? M.last : p.kind === "quarter" ? M.half : p.way?.d ? M.back : M.core;
+    return p.kind === "key" ? M.last : p.hard > 1 ? M.driven : p.kind === "quarter" ? M.half : p.way?.d ? M.back : M.core;
   }
   /** Blown out over the screen: shot off, braked by its own weight, it springs off the edges and turns round there; then it goes home. `d`: the burst's own time */
   private flung(p: Part, d: number): void {
@@ -700,7 +700,7 @@ export class Works extends Container {
       at[K] += F.near * pull;
     } else at[X] = from[X] * (1 - q);
     if (t < leave) return;
-    const blow = (p.kind === "key" ? D.last / p.hard : p.kind === "quarter" ? D.quarter : p.kind === "pinion" ? D.small : p.kind === "screw" ? D.screw : D.core) * p.hard;
+    const blow = p.kind === "key" ? D.last : p.hard * (p.kind === "quarter" ? D.quarter : p.kind === "pinion" ? D.small : p.kind === "screw" ? D.screw : D.core);
     // the key is the same after half a turn
     if (p.kind === "key") p.goal[R] += Math.round((at[R] - p.goal[R]) / Math.PI) * Math.PI;
     p.go(m, blow, t - leave);
@@ -772,7 +772,7 @@ export class Works extends Container {
       }
       if (p.tum) {
         // it tumbles: its picture gets thinner and wider; on its way home it turns its face to the eye
-        const f = lerp(Math.max(F.thin, Math.abs(Math.cos(p.tum))), 1, p.home ? p.mt / F.faceS : 0);
+        const f = lerp(Math.max(F.thin, Math.abs(Math.cos(p.tum))), 1, !p.home ? 0 : p.mt < 0 ? 1 : clamp01(p.mt / F.faceS));
         if (p.home && (p.mt < 0 || p.mt > F.faceS)) p.tum = 0;
         s.scale.y *= f;
         p.shade.scale.y *= f;

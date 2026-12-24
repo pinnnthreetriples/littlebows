@@ -70,6 +70,7 @@ export class Part {
     this.v.fill(0);
     this.mt = -1;
     this.sq = 1;
+    this.tum = 0;
     this.home = true;
   }
   /** it sets out for its goal; `late`: it should have started so long ago */
