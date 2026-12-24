@@ -7,7 +7,7 @@ type By<T> = Readonly<Record<Moment, T>>;
 
 export const movesLook = {
   /** how long the console breathes out after a loss; then it draws breath: how hard the petals are thrown open, the scrolls, the cords, how far the rope and the trains go on (what the loss took from them) */
-  loss: { s: 0.6, perk: { petals: 8, curls: 2.6, cords: 1.8, rope: 34, teeth: 3 } },
+  loss: { s: 0.6, perk: { petals: 8, curls: 2.6, cords: 1.8, rope: 34, teeth: 3, /** the arch with it, as at a tap that has wound so much */ arch: 0.4 } },
   /** The clockwork behind the buttons: one train of wheels a reel. At rest it ticks a tooth at a time, the trains by turns; it runs with its reel and jams as that one strikes; it waits with the last one,
    *  a tooth at each beat of the heart. `v`: teeth a second; the spring it follows on; a tick; what a blow, a tap (at first, at the top), a loss do to it, teeth */
   train: {

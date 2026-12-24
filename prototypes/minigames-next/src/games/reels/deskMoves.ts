@@ -256,6 +256,7 @@ export class DeskMoves {
     this.rope.to[0] += P.rope;
     for (let i = 0; i < REELS; i++) this.trains.to[i] += P.teeth;
     for (let g = 0; g < this.lit.length; g++) this.light(g, 1, this.far(at.gems[g]));
+    this.mate?.tap(P.arch);
   }
   /** the spins of a row: `left` of `total` are still to come */
   row(total: number, left: number): void {

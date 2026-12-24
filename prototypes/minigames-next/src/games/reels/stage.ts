@@ -28,6 +28,7 @@ import { Eye } from "./eye";
 import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
+import { hoist } from "./hoist";
 import { Life } from "./life";
 import { Marquee } from "./marquee";
 import { WinShow } from "./win/show";
@@ -348,11 +349,20 @@ export class Stage {
     this.hang();
     this.close();
   }
-  /** the scene goes: the arch and the console part again */
+  /** the scene goes: the arch and the console part again, the drums are hoisted up behind the arch */
   depart(): void {
     const E = R.entry;
+    this.leaving = 0;
+    this.shaft.visible = this.pit.visible = true;
     this.arch.moves.fold(false);
     this.acts.to(this, { raised: E.outArch, lowered: E.outDesk, duration: E.outS, ease: E.outEase, overwrite: "auto" });
+  }
+  /** s since the way out began */
+  private leaving = -1;
+  private hoist(dt: number): void {
+    if (this.leaving < 0) return;
+    this.leaving += dt;
+    hoist(this.leaving, Math.max(R.entry.drums.up, (ROWS + 0.5) * this.cell), this.reels, this.drums, R.top, this.cell);
   }
   /** s since the way in began; how many drums have fallen */
   private landing = Infinity;
@@ -496,6 +506,7 @@ export class Stage {
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
     this.land(dt);
+    this.hoist(dt);
     this.bow(dt);
     this.give(dt);
     for (let i = 0; i < ROWS; i++) this.reels[i].stir(dt);

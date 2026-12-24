@@ -8,6 +8,7 @@ import { revueLook } from "../../design/parts/reelsRevue";
 import { bell, clamp01, lerp, outCubic, TAU } from "../../fx/curves";
 import { scaled } from "../../fx/particles";
 import { ArchRig } from "./archRig";
+import { Calls } from "./calls";
 import type { Columns } from "./columns";
 import { beam, type Cut } from "./cut";
 import type { Desk } from "./desk";
@@ -102,7 +103,7 @@ export class Life {
       s.visible = false;
       return { s, t: 0, size: 1, turn: 0 };
     });
-    this.revue = new Revue({ reels: host.reels, counter: host.counter, magic: host.magic, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, ring: () => this.toll(0), gem: (n) => fly(host.sparks, revueLook.magic.spit, D.gem.x * D.k, this.deskY + D.gem.y * D.k, n), star: (x, y, k) => this.flash(x, y, 0, k) });
+    this.revue = new Revue({ reels: host.reels, calls: new Calls(host.reels, (c, bold, wait) => this.act(c, bold, wait)), counter: host.counter, magic: host.magic, lamps: host.lamps, marquee: host.marquee, sparks: host.sparks, quake: host.quake, ring: () => this.toll(0), gem: (n) => fly(host.sparks, revueLook.magic.spit, D.gem.x * D.k, this.deskY + D.gem.y * D.k, n), star: (x, y, k) => this.flash(x, y, 0, k) });
     this.shine.addChild(...this.stars.map((s) => s.s), this.glint, this.revue.star);
     for (const s of [...this.air.children, ...this.shine.children]) s.blendMode = "add";
     this.shine.eventMode = this.air.eventMode = "none";
