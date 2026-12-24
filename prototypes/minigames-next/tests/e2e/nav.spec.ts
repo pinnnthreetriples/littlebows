@@ -81,8 +81,8 @@ test("the wheel → the game mode and back", ({ page }) => path(page, "keys=0", 
 test("the game with no tries and almost enough stars (22 of 25) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
   path(page, "keys=0&tr=0&free=0&bal=22", async (p) => {
     await tap(p, 195, 376, 3500);
-    await stands(p, 2);
-    await tap(p, 195, 393, 2500);
+    // nothing to play with: the way into the game opens the window over it by itself, a tap more would close it
+    await stands(p, 3);
     await expect.poll(async () => (await texts(p)).map((t) => t.text).join(" "), { timeout: 20_000 }).toMatch(/ПОЧТИ ХВАТАЕТ/);
   }, 3));
 test("the door → the room and back", ({ page }) => path(page, "keys=2&found=1", async (p) => { const s = await nightSpot(p); await tap(p, s.x, s.y, 7000); }));
