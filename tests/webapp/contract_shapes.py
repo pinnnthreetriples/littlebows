@@ -1,6 +1,6 @@
 """The shapes of the new game's client, read from its TypeScript (`src/services/api.ts`, and the
-answers named in place in `game.ts`), and the check of the server's JSON against them
-(test_next_game_contract.py)."""
+answers named in place in `game.ts` and its parts, `game/*.ts`), and the check of the server's JSON
+against them (test_next_game_contract.py)."""
 
 import re
 from collections.abc import Iterator
@@ -236,9 +236,10 @@ def check(value: Any, name: str) -> None:
 
 def check_answer(value: Any, path: str) -> None:
     """`value` fits what game.ts says `path` answers: the T of its `call<T>("/api/…")`."""
+    game = [GAME_TS, *sorted(GAME_TS.with_suffix("").glob("*.ts"))]
     asked = re.search(
         rf'\b(?:call|once|paid)<((?:(?!>\().)+)>\("{re.escape(path)}"',
-        GAME_TS.read_text(encoding="utf-8"),
+        "\n".join(part.read_text(encoding="utf-8") for part in game),
     )
     assert asked, f"game.ts asks for no {path}"
     _fits(value, Parser(asked.group(1)).union(), path)

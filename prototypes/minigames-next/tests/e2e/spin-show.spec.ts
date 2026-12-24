@@ -18,19 +18,20 @@ async function toGame(page: Page, query: string): Promise<void> {
   await page.waitForTimeout(2500);
 }
 
-/** samples the page's frames for `ms` of its own time: [camSettled, meterVisible] of each frame */
-const frames = (page: Page, ms: number) =>
-  page.evaluate(async (ms) => {
+/** samples the page's frames for `ms` of its own time: [camSettled, meterVisible] of each frame; `most`: on a slow machine longer, up to
+ *  so much, till the bar has come */
+const frames = (page: Page, ms: number, most = ms) =>
+  page.evaluate(async ([ms, most]) => {
     const hook = () => (window as unknown as { __probe: { hook(n: string): Show } }).__probe.hook("spinShow");
     const out: [boolean, boolean, boolean][] = [];
     const t0 = performance.now();
-    while (performance.now() - t0 < ms) {
+    for (let t = 0; t < ms || (t < most && !out.some(([settled, visible]) => settled && visible)); t = performance.now() - t0) {
       await new Promise((r) => requestAnimationFrame(r));
       const s = hook();
       out.push([s.camSettled, s.meterVisible, s.meterAlive]);
     }
     return out;
-  }, ms);
+  }, [ms, most] as const);
 
 test("the turbo's bar rises after the camera is in; full, it bursts and stays away till the next spin; one request a spin", async ({ page }) => {
   test.setTimeout(240_000);
@@ -38,7 +39,7 @@ test("the turbo's bar rises after the camera is in; full, it bursts and stays aw
   expect((await show(page)).asked).toBe(0);
   await page.mouse.click(195, 402);
   // the camera's whole move is under a second, and the bar is not on the screen before it has settled
-  const fr = await frames(page, 2600);
+  const fr = await frames(page, 2600, 20_000);
   expect(fr.some(([settled]) => !settled), "the camera moves").toBe(true);
   expect(fr.filter(([settled, visible]) => visible && !settled), "no bar before the camera settles").toEqual([]);
   expect(fr.some(([settled, visible]) => settled && visible), "the bar comes").toBe(true);

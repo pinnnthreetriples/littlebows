@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sends one message to the owner in Telegram from a GitHub workflow (uptime.yml, audit.yml).
+# Sends one message to the owner in Telegram from a GitHub workflow (uptime.yml, audit.yml, game-nightly.yml).
 # Usage: bash scripts/alert.sh "text"
 # The bot that sends it is a notifier of its own (not the shop bot: its token never goes to GitHub),
 # set by the owner in the repository's secrets ALERT_BOT_TOKEN and ALERT_CHAT_ID. Without them nothing is

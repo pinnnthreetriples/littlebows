@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /** The window sizes every look check runs on (matrix, discount): phones from the smallest to the tallest, a tablet, a
  * phone turned on its side. */
@@ -25,17 +25,35 @@ export async function open(page: Page, query: string): Promise<string[]> {
   return errors;
 }
 
-/** Waits until the texts on the stage stop moving: two equal looks `gap` ms apart, at most `max` ms. */
+/** Waits until the texts on the stage stop moving: two equal looks `gap` ms apart, at most `max` ms. Three frames at least come
+ * between the looks: software drawing takes longer over one than the gap on the fast clock, and one frame always equals itself. */
 export async function settle(page: Page, gap = 300, max = 3500): Promise<void> {
   const look = () => page.evaluate(() => JSON.stringify((window as unknown as { __probe: { texts(): { text: string; x: number; y: number; w: number }[] } }).__probe.texts().map((t) => [t.text, Math.round(t.x), Math.round(t.y), Math.round(t.w)])));
   const end = Date.now() + max;
   let last = await look();
   while (Date.now() < end) {
     await page.waitForTimeout(gap);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
     const now = await look();
     if (now === last) return;
     last = now;
   }
+}
+
+/** Waits until the resting home has made its windows ahead (screens/atRest.ts), once a page: a count of memory or of objects
+ * starts after that, or it takes them for a leak. They are made: the gift windows are there, and the atlas has taken nothing new for 3 s. */
+export async function rested(page: Page): Promise<void> {
+  const made = () => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("prizes")?.made);
+  await expect.poll(made, { timeout: 60_000, message: "the gift windows are made ahead" }).toBe(true);
+  let fill = -1, since = Date.now();
+  await expect.poll(async () => {
+    const now = (await probe<{ atlas: { pages: number; fill: number } }>(page, "mem")).atlas, all = now.fill * now.pages;
+    if (all !== fill) {
+      fill = all;
+      since = Date.now();
+    }
+    return Date.now() - since > 3000;
+  }, { timeout: 60_000, message: "the home has made its windows ahead" }).toBe(true);
 }
 
 export const texts = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { texts(): TextReport[] } }).__probe.texts());
@@ -70,6 +88,10 @@ export async function nightSpot(page: Page): Promise<{ x: number; y: number }> {
   const r = await probe<{ doorLock: { x: number; y: number } }>(page, "hook", "homeRects");
   return r.doorLock;
 }
+
+/** The deck's next card has come up and can be taken (on a busy machine later than a fixed wait) */
+export const cardUp = (page: Page) =>
+  expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { busy: boolean } | undefined } }).__probe.hook("deck")?.busy), { timeout: 10_000 }).toBe(false);
 
 /** Past the chest of five and more videos: it waits for a tap (owner 2026-12-19: only a tap opens it, never the wait),
  * so the hint is tapped while it shows; resolves once the deck's counter («1 / 5») is up. */
