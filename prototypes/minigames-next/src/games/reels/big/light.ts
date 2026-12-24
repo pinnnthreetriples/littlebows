@@ -69,6 +69,9 @@ export class Light {
   private white = Infinity;
   private whites = 0;
   private hue = 0;
+  /** how long this one is white, how long its colour takes to go out */
+  private hold: number = V.hold;
+  private fade: number = V.s;
   private power = 1;
   /** what a blow has added; what is left of the lights when the lamps go out */
   private kick = 0;
@@ -155,10 +158,12 @@ export class Light {
     this.kick = Math.max(this.kick, k);
   }
   /** everything is white for a frame, then in the colour of the show `tier` for a moment */
-  blind(k: number, tier = this.tier): void {
+  blind(k: number, tier = this.tier, hold: number = V.hold, fade: number = V.s): void {
     this.white = 0;
     this.whites = k;
     this.hue = V.tint[tier];
+    this.hold = hold;
+    this.fade = fade;
   }
   /** the colour alone, without the white */
   flood(k: number): void {
@@ -183,18 +188,19 @@ export class Light {
     if (this.ground.visible) this.shine(dt, gone, mouth, beat);
     this.widen(dt, 1 - gone);
     this.bow(dt);
-    const { sheet, veil, rims } = this, first = this.white < V.hold, a = this.whites * (first ? V.a[0] : V.a[1] * (1 - clamp01((this.white - V.hold) / V.s)) ** 2); // not-look: quick at first
+    const { sheet, veil, rims } = this, first = this.white < this.hold, a = Math.min(1, this.whites * (first ? V.a[0] : V.a[1] * (1 - clamp01((this.white - this.hold) / this.fade)) ** 2)); // not-look: quick at first
     this.white += dt;
     sheet.visible = veil.visible = a > bigLook.few;
     sheet.alpha = a;
     sheet.y = this.heart(this.tier);
     veil.alpha = a * V.veil;
     sheet.tint = veil.tint = first ? 0xffffff : this.hue; // not-look: no tint
-    const lit = this.ground.visible ? (L.rim.a + L.rim.kick * this.kick) * this.left * (1 - gone) : 0;
+    const D = L.rim, lit = this.ground.visible ? (L.rim.a + L.rim.kick * this.kick) * this.left * (1 - gone) : 0;
     for (let i = 0; i < rims.length; i++) {
       rims[i].visible = lit > bigLook.few;
-      rims[i].alpha = Math.min(1, lit);
-      rims[i].tint = L.glow.tint[this.tier];
+      const low = i === rims.length - 1; // not-look: the console's
+      rims[i].alpha = Math.min(1, lit * (low ? D.deskA[this.tier] : 1));
+      rims[i].tint = low ? D.deskTint[this.tier] : L.glow.tint[this.tier];
     }
   }
   private shine(dt: number, gone: number, mouth: number, beat: number): void {

@@ -368,7 +368,7 @@ export class Word {
     halo.position.copyFrom(word.position);
     halo.rotation = word.rotation;
     halo.scale.set(word.scale.x * wide, word.scale.y * wide);
-    halo.alpha = smooth(0, H.s, since) * (H.a + H.breath * Math.sin(since * H.hz)) * (1 - Math.max(0, out));
+    halo.alpha = smooth(0, H.s, since) * ((this.look.night ?? H.a) + H.breath * Math.sin(since * H.hz)) * (1 - Math.max(0, out));
     if (!blaze.visible) return;
     blaze.position.copyFrom(halo.position);
     blaze.rotation = halo.rotation;

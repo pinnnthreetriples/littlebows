@@ -105,7 +105,7 @@ WARM = [(0, "#fff3b8"), (0.12, "#ffe27a"), (0.42, "#ffc531"), (0.52, "#ff9f14"),
 SNOW = [(0, "#ffffff"), (0.3, "#fff6dc"), (0.5, "#ffe3a0"), (0.55, "#ffcf6a"), (0.8, "#ffe9b0"), (1, "#fffdf0")]
 BLAZE = [(0, "#fff0a0"), (0.16, "#ffc93a"), (0.36, "#ff8a1e"), (0.53, "#ff4a3c"), (0.57, "#f4207a"), (0.8, "#ff2fa0"), (1, "#ff8ad0")]
 HONEY = [(0, "#fffbe0"), (0.16, "#fff0b0"), (0.5, "#ffcf45"), (0.6, "#ffb728"), (0.84, "#f58214"), (1, "#ff9a2a")]
-RUBY = [(0, "#ffb0a8"), (0.12, "#ff5a5c"), (0.34, "#f01838"), (0.52, "#d00428"), (0.56, "#a8001e"), (0.82, "#e21038"), (1, "#ff6a5a")]
+RUBY = [(0, "#ffd0c4"), (0.12, "#ff7a70"), (0.34, "#ff3450"), (0.52, "#f01440"), (0.56, "#c80030"), (0.82, "#ff2a50"), (1, "#ff9a80")]
 VIOLET_IN = [(0, "#3a2296"), (0.4, "#1d1064"), (1, "#0e0638")]
 WINE_IN = [(0, "#5a0a4a"), (0.4, "#34042e"), (1, "#1c0220")]
 BRASS = [(0, "#d98a1c"), (0.2, "#9a5208"), (0.55, "#6a2f06"), (1, "#2a0e06")]
@@ -407,7 +407,7 @@ def near():
     """not so far out of focus that the star on the coin is lost: then it is a yellow stain"""
     coin = Image.open(ART / "rl_bw_c1.png").convert("RGBA")
     card = Image.open(ART / "rl_bw_k0.png").convert("RGBA")
-    for i, (im, r) in enumerate(((coin, 5.5), (card, 5))):
+    for i, (im, r) in enumerate(((coin, 2.8), (card, 5))):
         a = np.asarray(im.convert("RGBa")).astype(float)
         a = np.pad(a, ((36, 36), (36, 36), (0, 0)))
         a = np.dstack([blur(a[..., c], r) for c in range(4)])

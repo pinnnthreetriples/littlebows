@@ -106,8 +106,8 @@ export class Horses {
     this.far.visible = this.near.visible = false;
     this.turn = 0;
   }
-  /** `t`: s since they came; `rear`: s since they reared; `y`: the middle of their ring */
-  step(dt: number, t: number, rear: number, y: number): void {
+  /** `t`: s since they came; `rear`: s since they reared; `y`: the middle of their ring; `part`: how far they have made room for the hat, 0..1 */
+  step(dt: number, t: number, rear: number, y: number, part = 0): void {
     this.far.visible = this.near.visible = t >= 0;
     if (t < 0) return;
     // they rear all together: the ring rises with them, nearly stands, and comes down again
@@ -119,7 +119,8 @@ export class Horses {
       s.visible = t > i * H.lag && Math.abs(way) * H.round > H.thin;
       // it looks where it runs; at the ends of the ring it turns quickly: edge on it would be a thin noisy stick, and is not drawn
       const thin = Math.sign(way || 1) * Math.min(1, Math.abs(way) * H.round);
-      s.position.set(H.rx * Math.sin(a), y + H.ry * z + H.leap * Math.sin(t * H.leapHz + i * 2) * k - E.y * up * (1 + i * E.apart) + H.from * (1 - come));
+      const x = H.rx * Math.sin(a);
+      s.position.set(x + part * H.part[0] * Math.max(-1, Math.min(1, x / H.part[1])), y + H.ry * z + H.leap * Math.sin(t * H.leapHz + i * 2) * k - E.y * up * (1 + i * E.apart) + H.from * (1 - come));
       s.scale.set(k * thin, k);
       s.rotation = E.turn * up * Math.sign(way || 1);
       s.tint = mixTint(H.tint, 0xffffff, clamp01((z + 1) * 0.8)); // not-look: no tint for the near ones

@@ -44,6 +44,8 @@ export class Coins {
   hue: number = C.back.tints[0];
   /** the hat's mouth while the hat stands: what falls into it is gone */
   mouth = Infinity;
+  /** the hat has come for the show: its mouth draws those near to it in */
+  lure = Infinity;
   /** those behind are darker round this height: the title is read there; half as high as it is */
   dusk = 0;
   deep = 0;
@@ -162,6 +164,10 @@ export class Coins {
       const c = this.all[i], { s } = c;
       if (!c.on) continue;
       c.vy += c.g * dt;
+      if (this.lure < Infinity && this.drawn(c, dt)) {
+        c.on = s.visible = false;
+        continue;
+      }
       c.x += c.vx * dt;
       c.y += c.vy * dt;
       if (!c.behind && c.vy > 0 && c.hops < E.n) {
@@ -190,6 +196,15 @@ export class Coins {
       this.turn(c);
     }
   }
+  /** bent towards the hat's mouth, smaller on the way; says whether it is in */
+  private drawn(c: Coin, dt: number): boolean {
+    const L = C.lure, dy = this.lure - c.y, d = Math.hypot(c.x, dy);
+    if (d > L.reach) return false;
+    c.vx -= (c.x / d) * L.a * dt;
+    c.vy += (dy / d) * L.a * dt;
+    c.size *= Math.exp(-dt * L.shrink);
+    return d < L.gone;
+  }
   /** the picture of this moment of its turn, drawn out to the width the coin has just now */
   private turn(c: Coin): void {
     const { s } = c, J = C.jet, k = (c.size / C.unit) * (c.born < Infinity ? lerp(J.young, 1, clamp01((c.born - c.y) / J.grown)) : 1), facing = Math.abs(Math.cos(c.spin - C.from));
@@ -211,6 +226,6 @@ export class Coins {
   clear(): void {
     for (const c of this.all) c.on = c.s.visible = false;
     this.owed.jet = this.owed.rain = this.deep = 0;
-    this.mouth = Infinity;
+    this.mouth = this.lure = Infinity;
   }
 }

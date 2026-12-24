@@ -4,9 +4,9 @@ import { Container, Sprite, type Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { clamp01, lerp, mixTint, TAU } from "../../../fx/curves";
 import { scaled } from "../../../fx/particles";
-import { part } from "../parts";
+import { bake, part } from "../parts";
 
-const K = bigLook.cards, N = bigLook.close;
+const K = bigLook.cards, E = K.edge, N = bigLook.close;
 export const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 const side = (): number => (Math.random() < 0.5 ? -1 : 1);
 
@@ -25,15 +25,30 @@ function pool(n: number, t: Texture, to: Container): Flyer[] {
   });
 }
 
-/** shows a card as it stands `flip` rad turned: its face or its back, darker as it turns from the light */
+/** a card's gold edge, a line of light along it */
+const edge = (): Texture => bake("rl:cardEdge", E.w, E.h, (c) => {
+  const g = c.createLinearGradient(0, 0, E.w, 0);
+  for (const [o, color] of E.stops) g.addColorStop(o, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, E.w, E.h);
+}, 1); // not-look: a unit left off the picture's edge
+
+/** shows a card as it stands `flip` rad turned: its face or its back, darker as it turns from the light; nearly edge on: its edge */
 export class CardFace {
   private readonly faces: Texture[] = K.faces.map((n) => part(n));
   private readonly back = part(K.back);
+  private readonly rim = edge();
   turn(s: Sprite, face: number, flip: number, size: number): void {
-    const c = Math.cos(flip);
+    const c = Math.cos(flip), wide = Math.abs(c);
+    if (wide < E.under) {
+      s.texture = this.rim;
+      s.scale.set((size * this.back.orig.width * Math.max(E.least, wide)) / E.w, (size * this.back.orig.height) / E.h);
+      s.tint = 0xffffff; // not-look: no tint
+      return;
+    }
     s.texture = c > 0 ? this.faces[face % this.faces.length] : this.back;
-    s.scale.set(size * Math.max(bigLook.faint, Math.abs(c)), size);
-    s.tint = mixTint(K.dark, 0xffffff, Math.min(1, Math.abs(c) * 1.2)); // not-look: no tint in full light, a little before it is flat
+    s.scale.set(size * wide, size);
+    s.tint = mixTint(K.dark, 0xffffff, Math.min(1, wide * 1.2)); // not-look: no tint in full light, a little before it is flat
   }
 }
 
