@@ -1,6 +1,7 @@
 """What only the main admin does (owner, 2026-12-23): the payouts, the prices, the ways to pay, the
 copy of the database, a discount over 50%, the odds of «Барабаны» and its switches, and what was
-theirs before: the admins, the bots for stars, the cloud account, the premium offers.
+theirs before: the admins, the bots for stars, the cloud account, the premium offers. Since
+2026-12-24 also the games' gifts and the withdrawal's terms.
 
 This table is the one place that decides. The dispatcher of the sections (handlers/admin/menu.py)
 and the one of the typed answers (handlers/admin/common.py) ask it before a handler runs, so an old
@@ -19,6 +20,7 @@ from shop_bot.services.errors import Notice
 logger = logging.getLogger(__name__)
 PAYOUTS = "Выплатами звёзд занимается только главный админ."
 PRICES = "Цены меняет только главный админ."
+TERMS = "Подарки и условия вывода меняет только главный админ."
 PAYMENT = "Способы оплаты меняет только главный админ."
 BACKUP = "Резервную копию скачивает только главный админ."
 STARS_BOT = "Бота для оплаты звёздами меняет только главный админ."
@@ -29,7 +31,7 @@ PREMIUM_SALES = "Продажи премиума переключает толь
 REFUNDS = "Отмечать возвраты обработанными может только главный админ."
 REELS = "Барабаны меняет только главный админ."
 DISCOUNT = "Скидку больше 50% даёт только главный админ."
-DISCOUNT_FOR_ALL = 50  # the percent any admin may give with a promo code
+DISCOUNT_FOR_ALL = 50  # the percent any admin may give with a promo code or a prize
 
 # A section of the panel -> the refusal of all of it, or of these actions only.
 SECTIONS: dict[str, str | dict[str, str]] = {
@@ -112,7 +114,7 @@ def require(config: Settings, user_id: int, refusal: str | None) -> None:
 
 
 def top_discount(config: Settings, user_id: int) -> int:
-    """The biggest discount of a promo code this admin may give."""
+    """The biggest discount of a promo code or a prize this admin may give."""
     return 100 if admins.is_main(config, user_id) else DISCOUNT_FOR_ALL
 
 
