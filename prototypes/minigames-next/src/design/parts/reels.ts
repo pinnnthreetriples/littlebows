@@ -301,7 +301,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the sign (reelsMarquee.ts): it falls, s from the start, in so many s, and flies off; what its fall throws up */
     sign: { at: 0.6, inS: 0.36, upS: 0.36, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, /** the arch goes out under the velvet, s */ archS: 0.6 },
     /** What is said under the sign: a violet plate with a line of plain words, so far under the capsule, units (under the tassels). `room`: the widest it may be, px of the main screen */
-    now: { y: 54, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
+    now: { y: 54, room: 370, /** the open middle chest reaches so high over its feet, units: where that is on the plate, only the ones at the sides look out */ under: 760, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
     /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as its «ЗАБРАТЬ ВСЕ 3» (games/chest/saleParts.ts) */
     btns: {
       all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, violet: true },

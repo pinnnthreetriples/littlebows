@@ -139,6 +139,8 @@ export class Sale {
   private readonly corner = { x: 0, y: 0 };
   /** how big things are on this phone */
   private plateK = 1;
+  /** the open middle chest would reach the plate */
+  private tight = false;
   /** the floor the chests stand on */
   private base = 0;
   /** how dark it is round a question, 0..1 */
@@ -355,6 +357,7 @@ export class Sale {
     this.bought.place(MID, base - C.bought.y * k, k);
     this.now.position.set(MID, sign.foot + N.y * k);
     this.now.scale.set(k);
+    this.tight = base - N.under * k < this.now.y + this.tips.hint.height * k;
     // on a short phone all of it is smaller, but the plate's words stay readable
     const words = C.px * Math.max(1, legible.px / (typeSet.text.size * this.onScreen * k));
     for (const t of this.plate.children) t.scale.set(words);
@@ -1050,6 +1053,7 @@ export class Sale {
       next.who = (next.who + 1) % C.n;
       // (a lid that flies open beside a chosen chest would look chosen too)
       const out = !this.picked && next.peep++ % K.peep.every === 0;
+      if (out && next.who === 1 && this.tight && this.tips.hint.visible) next.who++;
       next.knock = out ? K.peep.wait : K.every;
       if (out) chests[next.who].peep();
       else chests[next.who].rattle();

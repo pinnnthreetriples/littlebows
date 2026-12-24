@@ -52,6 +52,8 @@ export class Hall {
   private k = 1;
   /** where the curtains are tied, from their top */
   private knotY = 0;
+  /** they may swing in only so far, rad: their outer edges stay out of sight */
+  private inward = 0;
   /** how much farther in they stand */
   private inset = 0;
   private dark = 0;
@@ -112,6 +114,7 @@ export class Hall {
     this.floor.setSize(STAGE, low - edge + 1);
     const tall = edge + Q.low * k - top;
     this.knotY = tall * Q.knot;
+    this.inward = (Q.off - Q.spare) / tall;
     // beside the pillars of a wide screen all of it stands farther in, the swags hang over the pillars' heads
     const beside = wide > STAGE + fieldLook.posts.from;
     this.inset = beside ? Q.beside : 0;
@@ -196,7 +199,7 @@ export class Hall {
     late.a = Math.max(-L.most, Math.min(L.most, late.a + late.v * dt));
     this.back.step(dt, t);
     for (let i = 0; i < 2; i++) {
-      const d = i ? -1 : 1, a = d * Math.min(M.drape.inward, hang.a + D.breath * Math.sin(t * D.hz + i)), by = Math.sin(a) * this.knotY, Q = M.drape, S = M.swag;
+      const d = i ? -1 : 1, a = d * Math.min(this.inward, hang.a + D.breath * Math.sin(t * D.hz + i)), by = Math.sin(a) * this.knotY, Q = M.drape, S = M.swag;
       this.drapes[i].skew.x = a;
       this.ties[i].x = i * STAGE + d * (this.inset + Q.tie.x) + by;
       this.ties[i].rotation = -a;
