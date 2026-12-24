@@ -144,7 +144,12 @@ export class PlateLine extends Container {
   }
 
   override destroy(o?: Parameters<Container["destroy"]>[0]): void {
-    gsap.killTweensOf([this, this.scale, this.medal, this.medal.scale]);
+    // one at a time: a list leaves alone what has not begun yet (screens/sheets/base.ts stopTree). A message that came just as this one
+    // was to go left its way out on a destroyed plate, and the whole game stood still (CI 2026-12-24)
+    for (const c of [this, this.medal]) {
+      gsap.killTweensOf(c);
+      gsap.killTweensOf(c.scale);
+    }
     super.destroy(o);
   }
 }
