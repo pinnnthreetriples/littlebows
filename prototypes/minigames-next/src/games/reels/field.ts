@@ -79,18 +79,19 @@ export class Drum {
     // the change is hidden in the run: a drum at speed is the play's already
     if (smear > F.change.at) this.mood = 1;
     const mood = ease(this.mood);
-    const C = F.crest, S = F.smear, size = Math.max(C.least, Math.min(1, cell / C.cell)) * C.k;
+    const C = F.crest, S = F.smear, shown = smear < S.gone, size = Math.max(C.least, Math.min(1, cell / C.cell)) * C.k;
     for (let i = 0; i < SEAMS; i++) {
       const v = ROWS / 2 - i + f, y = seen(v), at = top + (ROWS / 2 + y) * cell, c = turned(v), long = c * lerp(1, S.k, smear), s = this.cloth[i], r = this.rows[i], j = this.crests[i];
       s.y = at;
       s.height = Math.max(1, (seen(v + 1) - y) * cell + 1); // not-look: a unit over the next one, no crack between them
       s.alpha = lerp(1, S.cloth, smear);
+      s.visible = r.visible = j.visible = shown;
       const p = this.play[i];
       if (p) {
         p.y = s.y;
         p.height = s.height;
         p.alpha = s.alpha * mood;
-        p.visible = mood > 0;
+        p.visible = shown && mood > 0;
       }
       r.y = at + F.row.down * c;
       r.scale.y = this.wide * long;

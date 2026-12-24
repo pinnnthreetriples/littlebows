@@ -416,13 +416,18 @@ export class WindFx {
     const a = Math.random() * TAU, r = between(E.r) * this.dial.size, v = lerp(E.v[0], E.v[1], hot) * (0.5 + Math.random()); // not-look: not one like another
     this.h.sparks.add({ art: "rl_glow", x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, vx: Math.cos(a) * v, vy: Math.sin(a) * v - E.up, g: 0, drag: E.drag, size: between(E.size), life: E.life, fade: E.fade, sway: E.sway, tint: L.colors.gold }); // frame-ok: an ember is born
   }
+  /** how dark it is behind the clockwork */
+  private gloom = 0;
   private night(dt: number): void {
     const V = L.veil, O = L.pool, { veil, pool, flash } = this, on = this.dial.on && !this.leaving, to = !on ? 0 : this.mood === "breath" ? V.breath : this.mood === "storm" ? V.storm : lerp(V.a[0], V.a[1], Math.min(1, this.heat));
-    if (on || veil.visible) {
-      veil.alpha = on ? approach(veil.alpha, to, V.rate, dt) : Math.max(0, veil.alpha - dt / V.outS);
-      veil.visible = pool.visible = veil.alpha > 0;
+    if (on || this.gloom > 0) {
+      this.gloom = on ? approach(this.gloom, to, V.rate, dt) : Math.max(0, this.gloom - dt / V.outS);
+      pool.visible = this.gloom > 0;
+      // all over the reels it is seen from the first taps on: a phone would pay for a whole screen of next to nothing all the time they run
+      veil.alpha = Math.min(this.gloom, (V.a[1] * Math.max(0, this.gloom - V.a[0])) / (V.a[1] - V.a[0]));
+      veil.visible = veil.alpha > V.few;
       // the pool goes with the night, and is as wide as the clockwork stands apart
-      pool.alpha = Math.min(1, veil.alpha * O.a);
+      pool.alpha = Math.min(1, this.gloom * O.a);
       pool.scale.set(this.dial.size * (O.k + O.open * this.dial.works.open));
     }
     if (this.flashT < 0) return;

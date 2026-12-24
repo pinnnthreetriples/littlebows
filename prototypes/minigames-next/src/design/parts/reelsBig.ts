@@ -198,5 +198,5 @@ export const bigLook = /* @__PURE__ */ skinned({
   /** the number flies up out of the hat into the counter: how big it is as it leaves, on its way, there; the light under it; how hard it strikes there, a number a show (units of the quake) */
   fly: { quake: [14, 15, 18], from: 0.4, way: 1.25, end: 0.3, pow: 1.7, tail: [2.6, 5.5], tailA: 0.9, under: 190 },
   /** under this nothing is seen; a hoop that runs out over the whole field is not drawn any more when it is as faint as this */
-  few: 0.004, faint: 0.02,
+  few: 0.004, faint: 0.02, /** the turning rays lie over the whole screen: fainter than this they are not drawn */ thin: 0.03,
 } as const, home.big);

@@ -230,12 +230,12 @@ export class Light {
     this.floor.visible = this.floor.alpha > bigLook.few;
     for (let i = 0; i < this.turning.length; i++) {
       const r = L.rays[i], s = this.turning[i];
-      s.visible = i < this.many && stay > bigLook.few;
       s.position.set(0, y);
       s.tint = mixTint(L.rayTint[tier], L.magic.rays, this.magic);
       s.rotation += dt * r.turn * spin;
       s.scale.set(r.k * lerp(1, swell, 0.5)); // not-look: half of the swell
       s.alpha = Math.min(1, r.a[tier] * swell * stay);
+      s.visible = i < this.many && s.alpha > bigLook.thin;
     }
     const on = tier === 1 ? clamp01(this.opened / S.inS) * stay : 0;
     for (let i = 0; i < this.sweep.length; i++) {

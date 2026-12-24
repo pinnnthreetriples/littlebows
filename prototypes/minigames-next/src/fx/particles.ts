@@ -90,9 +90,15 @@ export class Emitter extends Container {
       if (p.least) s.alpha *= Math.min(1, Math.max(0, Math.hypot(p.vx, p.vy) / p.least - 1));
     }
   }
-  /** what is in the air has no more than `s` s left */
+  /** what is in the air has no more than `s` s left, and goes out from as bright and as big as it is now */
   hurry(s: number): void {
-    for (let i = 0; i < this.live.length; i++) this.live[i].life = Math.min(this.live[i].life, s);
+    for (let i = 0; i < this.live.length; i++) {
+      const p = this.live[i];
+      if (p.life <= s) continue;
+      p.fade = Math.max(p.fade, Math.min(1, p.life * p.fade) / s);
+      p.max *= s / p.life;
+      p.life = s;
+    }
   }
   clear(): void {
     for (const p of this.live) {

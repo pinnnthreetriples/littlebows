@@ -28,8 +28,8 @@ export const windLook = /* @__PURE__ */ skinned({
   },
   /** the fire round the dial (its shader: below): where it stands, how far its shape goes, how far it reaches; a tap and a stage throw more on it; out of `show` parts of its power it is seen whole */
   fire: { r: 344, inner: 0.78, outer: 700, sides: 28, reach: 92, power: [0.34, 0.86] as Pair, tap: 0.14, stage: 0.5, storm: 1.2, /** the climax: what it throws on; while the parts are out it burns round the plate */ fuel: 0.95, flung: 0.34, core: 318, breath: 0.1, damp: 6, show: 5, climb: [1.8, 4] as Pair, swirl: [0.16, 0.5] as Pair, stormK: 1.5, rate: 12 },
-  /** the thin dusk over the reels: before a tap, wound, while it draws breath, in the storm */
-  veil: { color: 0x3c1c06, a: [0.08, 0.14] as Pair, breath: 0.5, storm: 0.24, rate: 16, outS: 0.22 },
+  /** the thin dusk over the reels: before a tap (only the pool below, not yet the reels), wound, while it draws breath, in the storm; under `few` it is not drawn */
+  veil: { few: 0.01, color: 0x3c1c06, a: [0.08, 0.14] as Pair, breath: 0.5, storm: 0.24, rate: 16, outS: 0.22 },
   /** the soft dark behind the clockwork: how dark for the dusk, how wide, and how much wider when it stands apart; a little lower, as a shadow */
   pool: { color: 0x3a1a05, a: 9, k: 9.5, open: 0.016, y: 20 },
 

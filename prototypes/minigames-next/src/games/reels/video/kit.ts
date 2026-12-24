@@ -335,6 +335,7 @@ export class Kit {
     m.light = lerp(m.light, to.light, u);
     m.fan = lerp(m.fan, to.fan, u);
     this.veil.alpha = lerp(this.veil.alpha, m.dark, u);
+    this.veil.visible = this.veil.alpha > V.veil.few;
     this.edge.alpha = lerp(this.edge.alpha, m.red, u);
     this.edge.visible = this.edge.alpha > few;
     this.lit = lerp(this.lit, m.light, u);
