@@ -1,4 +1,4 @@
-// The first way the field lives: two spotlights wander over the hats, and the hat they find shows off. It lifts its brim and light and
+// How the field lives: two spotlights wander over the hats, and the hat they find shows off. It lifts its brim and light and
 // sparks come out from under it, it bows, something inside it rattles; the others dance on their podiums. Now and then the wand flies
 // over the rows and every hat it passes hops. After «ИГРАТЬ» the room goes dark, the lamps strike one after the other and meet on the middle hat, and with
 // its jump all the lights are on. A hat the player picks has both lamps on it, the rest of the room a little darker. Its numbers: design/parts/sapperLife.ts `lights`.
@@ -387,7 +387,7 @@ export class LightsLife extends Life {
     if (this.flight.up) return;
     const a = s.hat;
     if (!a || !a.closed) return this.seek(s, 0);
-    s.tx = a.hat.x + a.x;
+    s.tx = a.hat.x;
     s.ty = a.hat.y + S.aimY;
     s.wait -= dt;
     if (s.shows) {

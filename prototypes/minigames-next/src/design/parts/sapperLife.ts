@@ -1,23 +1,19 @@
 // The life of the field of «Сапёр» while nobody opens a hat (games/sapper/life.ts): what moves by itself after «ИГРАТЬ» and between
-// two hats. Two ways to choose from, `?sapLife=1|2` in the demo (0: the still field as it was): 1, `lights`: two spotlights look for a
-// hat, the one they find shows off; 2, `shuffle`: the hats change places. Sizes in px of the 390 × 844 stage, times in seconds, turns
-// in degrees, like sapper.ts. Every motion is a function of time or a spring: nothing is made in a frame.
+// two hats: two spotlights look for a hat, the one they find shows off (chosen by the owner 2026-12-24). Sizes in px of the 390 × 844
+// stage, times in seconds, turns in degrees, like sapper.ts. Every motion is a function of time or a spring: nothing is made in a frame.
 import type { ColorName } from "../tokens";
 
 /** [second, value] pairs, eased between (fx/curves.ts `keyed`) */
 type Keys = readonly (readonly [number, number])[];
 
 export const sapperLife = {
-  /** which one the game plays (0: none until the owner chooses), how many there are */
-  chosen: 0, ways: 2,
   /** the life comes up and goes still at these rates (1/s); under `off` it is still; a hat is picked: what is in the air lands `hurry` times faster */
   level: { up: 3, down: 14, off: 0.012, hurry: 6 },
 
-  /** springs [speed rad/s, how fast they ring out]: a hat's squash, its flags behind its motion, its podium */
-  springs: { squash: [31, 0.36], flags: [15, 0.24], podium: [34, 0.3] },
-  /** the squash makes the hat this much wider as it gets lower; the flags hang back by `drag` deg for a px/s (at most `most`), open like a
-   *  skirt as it falls (`skirt`); each flag a little more or less than its neighbour */
-  body: { wide: 0.72, drag: 0.085, most: 34, skirt: 0.07, uneven: 0.16 },
+  /** springs [speed rad/s, how fast they ring out]: a hat's squash, its podium */
+  springs: { squash: [31, 0.36], podium: [34, 0.3] },
+  /** the squash makes the hat this much wider as it gets lower; the flags open like a skirt as it falls: `skirt` deg for a px/s, at most `most` */
+  body: { wide: 0.72, most: 34, skirt: 0.07 },
   /** wind in the flags at rest */
   wind: { deg: 5, period: 0.92, lag: 0.13, gust: 3.7, low: 0.25 },
   /** the landing: the push of the squash, of the podium, the ring of light, the dust */
@@ -85,42 +81,10 @@ export const sapperLife = {
     opening: { dark: 0.02, strikes: [0.3, 0.62], hats: [0, 8], run: 0.98, burst: 1.62, high: 50, wave: 0.075, waveHigh: 30, stars: 30, end: 2.25 },
   },
 
-  shuffle: {
-    /** at rest the hats only breathe */
-    breath: { period: 2.2, squash: 0.036, deg: 1.8, col: 0.13, row: 0.21 },
-    /** a hat on its way to another podium: it crouches, goes round in half an orbit (`bulge`: how far aside, a share of the way, within `min` … `max`),
-     *  in front it is nearer, behind farther and darker, and leans into the way */
-    fly: {
-      crouch: 0.11, squat: 0.15, bulge: 0.36, min: 44, max: 84, edge: 0.6, front: 0.24, back: 0.2, dark: 0.3, high: 20, lean: 15, rush: 0.4,
-      /** seconds for the way: `time` and `more` for every 100 px */
-      time: 0.4, more: 0.13, motes: 0.028,
-    },
-    /** the mixes at rest, in turn: a pair, two pairs at once, a round of three, a wave of hops, a row, quick pairs; the rest after each */
-    acts: ["pair", "two", "three", "wave", "row", "two", "quick"] as const,
-    rest: [0.12, 0.42], quick: { n: 4, speed: 1.75, rest: 0.02, after: 0.7 },
-    /** after a hat has opened the others are mixed anew */
-    again: { n: 2, speed: 1.35, rest: 0.04, after: 0.4 },
-    /** a row moves one place on, the last one goes back round behind them */
-    row: { step: 0.07 }, three: { step: 0.05 },
-    /** all the hats hop in a wave, out from one of them */
-    wave: { step: 0.055, high: 20, after: 1 },
-    /** a light stands on the podium that waits for its hat */
-    wait: { alpha: 0.7, up: 9, down: 7, size: 104 },
-    /**
-     * After «ИГРАТЬ»: the hats leave their podiums, go round the field in a ring and land one after another on new ones. `ring`: its middle and its
-     * half-width and half-height; `near`: how much bigger below than above; `turns`: how many places they go round, `from` where the first stands (deg).
-     */
-    opening: {
-      ring: { x: 195, y: 452, w: 140, h: 200 }, near: 0.13, dark: 0.16, turns: 11, crouch: 0.14, out: { step: 0.026, time: 0.5 }, spin: 2.1, from: -135, home: { at: 1.3, step: 0.07, time: 0.44, high: 52 },
-      order: [4, 1, 2, 5, 8, 7, 6, 3, 0], motes: 0.045, stars: 26, end: 0.22,
-    },
-  },
-
-  /** the sparks of the life: out of a lifted hat, the wand's dust, behind a flying hat */
+  /** the sparks of the life: out of a lifted hat, the wand's dust, under a landing hat */
   fx: {
     peek: { arts: ["fx_glint", "fx_star"], vMin: 70, vMax: 190, sizeMin: 7, sizeMax: 17, lifeMin: 0.45, lifeMax: 0.85, fade: 3, g: 210, drag: 1.2, spread: 0.55 },
     dust: { arts: ["fx_glint", "fx_glint", "fx_star"], vMin: 6, vMax: 46, sizeMin: 6, sizeMax: 16, lifeMin: 0.4, lifeMax: 0.95, fade: 2.4, g: 90, drag: 1 },
-    trail: { arts: ["fx_glint"], vMin: 2, vMax: 16, sizeMin: 7, sizeMax: 14, lifeMin: 0.22, lifeMax: 0.42, fade: 4, g: 20, drag: 1 },
     land: { arts: ["fx_glint", "fx_star"], vMin: 50, vMax: 130, sizeMin: 6, sizeMax: 13, lifeMin: 0.3, lifeMax: 0.55, fade: 3.5, g: 150, drag: 1.6, aMin: -2.9, aMax: -0.24 },
     burst: { arts: ["fx_star", "fx_glint"], vMin: 150, vMax: 430, sizeMin: 9, sizeMax: 20, lifeMin: 0.5, lifeMax: 1, fade: 2.6, g: 150, drag: 1.9 },
   },

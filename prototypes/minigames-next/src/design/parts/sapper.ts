@@ -300,12 +300,8 @@ export const sapperLook = {
   fresh: { hat: [[0, 0.12, { sx: 1.06, sy: 0.7 }, into], [0.12, 0.34, { sx: 1, sy: 1 }, "back.out(2.2)"]] as Track, swapAt: 0.12, step: 0.05, nest: [[0, 0.18, { k: 0.2, alpha: 0 }, into]] as Track },
   /** the field comes up with the scene: rows one after another */
   enter: { drop: -22, step: 0.035, hat: [[0, 0.42, { dy: 0, alpha: 1 }, "back.out(1.6)"]] as Track },
-  /** at rest one closed hat now and then flutters its flags, or a light runs over its ruby and along its gold edge */
+  /** at rest (what the field does by itself: sapperLife.ts) */
   idle: {
-    first: 1.2, min: 1.8, max: 4.4, keep: 3,
-    flags: { step: 0.04, deg: 4, more: 3, out: 0.07, back: 0.7, ease: "elastic.out(1,.3)" },
-    ruby: { x: -4, y: -30, size: 26, track: [[0, 0, { alpha: 0, k: 0.2, deg: 0 }], [0, 0.18, { alpha: 1, k: 1.1, deg: 35 }, out], [0.18, 0.34, { alpha: 0, k: 0.4, deg: 70 }, "power1.in"]] as Track },
-    edge: { size: 20, at: 0.3, leg: 0.22, points: [[-46, -9], [-25, 3], [-2, 7], [21, 2], [45, -18]], in: 0.2, out: 0.35, alpha: 0.9 },
     /** the screen is drawn again for this long after anything moved or was touched */
     awake: 0.8,
   },

@@ -201,22 +201,15 @@ for (const q of ["ultra", "high", "low", "lite"])
     expect(errors).toEqual([]);
   });
 
-test("a still field is not drawn again and again", async ({ page }) => {
+test("the field left alone is drawn at the idle pace between its jumps", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "q=high&sapper");
   await enter(page);
   await page.mouse.move(5, 5);
-  await page.waitForTimeout(sapperLook.idle.awake * 1000 + 400);
-  const share = await page.evaluate(async () => {
-    let drawn = 0, all = 0;
-    for (; all < 240; all++) {
-      await new Promise((r) => requestAnimationFrame(r));
-      if ((window as unknown as Win).__tele.snapshot().drawCalls > 0) drawn++;
-    }
-    return drawn / all;
-  });
-  console.log(`drawn frames at rest: ${(share * 100).toFixed(0)} %`);
-  expect(share).toBeLessThan(0.75);
+  // 30 frames a second (core/loop.ts setIdle), the full pace only while a hat jumps
+  const pace = () => page.evaluate(() => (window as unknown as { __probe: { pace(): { fps: number } } }).__probe.pace().fps);
+  await expect.poll(pace, { timeout: 60_000, intervals: [30] }).toBe(30);
+  expect((await state(page))!.living).toBe(true);
 });
 
 // The shared atlas never gives a page back (5.33 MiB of Lite's 32), so the win's own words have to fit in the three the home has.
@@ -305,7 +298,7 @@ test("the rules on every entry, the lesson only once", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-// ---- the field lives by itself after «ИГРАТЬ» (games/sapper/life.ts; `?sapLife`, until the owner chooses) ----
+// ---- the field lives by itself after «ИГРАТЬ» (games/sapper/life.ts) ----
 /** how far each hat is from its podium now, px of the screen */
 const away = (page: Page) => page.evaluate(() => {
   type N = Node & { position: { x: number; y: number }; rotation: number };
@@ -320,42 +313,39 @@ const shine = (page: Page) => page.evaluate(() => {
   const field = find((window as unknown as Win).__probe.stage() as N, "field")!;
   return Array.from({ length: 9 }, (_, i) => (find(find(field, `hat${i}`)!, "ride")!.tint & 255) / 255);
 });
-for (const way of [1, 2])
-  for (const [w, h] of [[320, 568], [390, 844]] as const)
-    test(`the living field, way ${way}: it moves with no tap, a tap in the middle of it opens its hat, ${w}x${h}`, async ({ page }) => {
-      await page.setViewportSize({ width: w, height: h });
-      const errors = await open(page, `q=low&sapper=win&sapRules=1&sapLife=${way}`);
-      await enter(page);
-      await shown(page, "КАК ИГРАТЬ");
-      expect((await state(page))!.living, "under the rules it waits").toBe(false);
-      await press(page, "ИГРАТЬ");
-      // every hat takes part by itself
-      const most = Array<number>(9).fill(0);
-      await expect.poll(async () => ((await away(page)).forEach((v, i) => (most[i] = Math.max(most[i], v))), Math.min(...most)), { timeout: 60_000, intervals: [30] }).toBeGreaterThan(4);
-      // a hat is picked in the middle of a jump or a flight
-      await flying(page);
-      const at = (await state(page))!.hats[4];
-      await page.mouse.click(at.x, at.y);
-      await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 10_000 });
-      // every hat is back on its podium, and stays there while the hat opens
-      await expect.poll(async () => Math.max(...(await away(page))), { timeout: 20_000, intervals: [30] }).toBe(0);
-      // the light is on the picked hat, the others are a little darker (owner 2026-12-24)
-      if (way === 1) {
-        await expect.poll(async () => ((s) => s[4] > 0.97 && s.every((v, i) => i === 4 || v < 0.85))(await shine(page)), { timeout: 20_000, intervals: [30] }).toBe(true);
-      }
-      await free(page);
-      expect((await state(page))!.hats.map((x) => x.state)).toEqual(["closed", "closed", "closed", "closed", "open", "closed", "closed", "closed", "closed"]);
-      // and goes on by itself; the opened one stays where it is
-      await expect.poll(async () => Math.max(...(await away(page))), { timeout: 60_000, intervals: [30] }).toBeGreaterThan(4);
-      for (const i of [0, 8, 2]) {
-        await tap(page, i);
-        expect((await away(page))[4]).toBe(0);
-      }
-      expect((await tap(page, 6)).win).toBe(true);
-      await expect.poll(async () => (await state(page))!.living, { timeout: 20_000, message: "under the window it stands" }).toBe(false);
-      expect(Math.min(...(await shine(page))), "and no light of its own is left on it").toBe(1);
-      expect(errors).toEqual([]);
-    });
+for (const [w, h] of [[320, 568], [390, 844]] as const)
+  test(`the living field: it moves with no tap, a tap in the middle of it opens its hat, ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const errors = await open(page, "q=low&sapper=win&sapRules=1");
+    await enter(page);
+    await shown(page, "КАК ИГРАТЬ");
+    expect((await state(page))!.living, "under the rules it waits").toBe(false);
+    await press(page, "ИГРАТЬ");
+    // every hat takes part by itself
+    const most = Array<number>(9).fill(0);
+    await expect.poll(async () => ((await away(page)).forEach((v, i) => (most[i] = Math.max(most[i], v))), Math.min(...most)), { timeout: 60_000, intervals: [30] }).toBeGreaterThan(4);
+    // a hat is picked in the middle of a jump or a flight
+    await flying(page);
+    const at = (await state(page))!.hats[4];
+    await page.mouse.click(at.x, at.y);
+    await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 10_000 });
+    // every hat is back on its podium, and stays there while the hat opens
+    await expect.poll(async () => Math.max(...(await away(page))), { timeout: 20_000, intervals: [30] }).toBe(0);
+    // the light is on the picked hat, the others are a little darker (owner 2026-12-24)
+    await expect.poll(async () => ((s) => s[4] > 0.97 && s.every((v, i) => i === 4 || v < 0.85))(await shine(page)), { timeout: 20_000, intervals: [30] }).toBe(true);
+    await free(page);
+    expect((await state(page))!.hats.map((x) => x.state)).toEqual(["closed", "closed", "closed", "closed", "open", "closed", "closed", "closed", "closed"]);
+    // and goes on by itself; the opened one stays where it is
+    await expect.poll(async () => Math.max(...(await away(page))), { timeout: 60_000, intervals: [30] }).toBeGreaterThan(4);
+    for (const i of [0, 8, 2]) {
+      await tap(page, i);
+      expect((await away(page))[4]).toBe(0);
+    }
+    expect((await tap(page, 6)).win).toBe(true);
+    await expect.poll(async () => (await state(page))!.living, { timeout: 20_000, message: "under the window it stands" }).toBe(false);
+    expect(Math.min(...(await shine(page))), "and no light of its own is left on it").toBe(1);
+    expect(errors).toEqual([]);
+  });
 
 /** a hat is in the air now */
 const flying = (page: Page) => page.waitForFunction(() => {
@@ -363,36 +353,35 @@ const flying = (page: Page) => page.waitForFunction(() => {
   const all = (c: N): N[] => [...(c.label === "ride" ? [c] : []), ...(c.children as N[]).flatMap(all)];
   return all((window as unknown as Win).__probe.stage() as N).some((r) => Math.hypot(r.position.x, r.position.y) > 12);
 }, null, { timeout: 60_000 });
-for (const way of [1, 2])
-  test(`the living field, way ${way}: a window over it stops it, a bomb and a new game, left in the middle of a jump, on its side`, async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
-    const errors = await open(page, `q=low&sapper=0.3&tr=9&sapLife=${way}`);
-    await enter(page);
-    await flying(page);
-    const help = await page.evaluate(() => {
-      const find = (c: Node, l: string): Node | undefined => (c.label === l ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k, l), undefined));
-      const b = find(find((window as unknown as Win).__probe.stage(), "sapper")!, "helpRound")!.getBounds();
-      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-    });
-    await page.mouse.click(help.x, help.y);
-    await shown(page, "КАК ИГРАТЬ");
-    await expect.poll(async () => [(await state(page))!.living, Math.max(...(await away(page)))], { timeout: 20_000 }).toEqual([false, 0]);
-    await press(page, "ИГРАТЬ");
-    await flying(page);
-    await tap(page, 1);
-    expect((await tap(page, 5)).win).toBe(true);
-    await press(page, "ИГРАТЬ ЕЩЁ", "ЕЩЁ");
-    await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
-    expect((await state(page))!.hats.every((x) => x.state === "closed")).toBe(true);
-    await flying(page);
-    await probe(page, "back");
-    await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper") === undefined, null, { timeout: 20_000 });
-    await page.waitForTimeout(1500);
-    // and the way in again
-    await enter(page);
-    await flying(page);
-    expect(errors).toEqual([]);
+test("the living field: a window over it stops it, a bomb and a new game, left in the middle of a jump, on its side", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const errors = await open(page, "q=low&sapper=0.3&tr=9");
+  await enter(page);
+  await flying(page);
+  const help = await page.evaluate(() => {
+    const find = (c: Node, l: string): Node | undefined => (c.label === l ? c : c.children.reduce<Node | undefined>((r, k) => r ?? find(k, l), undefined));
+    const b = find(find((window as unknown as Win).__probe.stage(), "sapper")!, "helpRound")!.getBounds();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   });
+  await page.mouse.click(help.x, help.y);
+  await shown(page, "КАК ИГРАТЬ");
+  await expect.poll(async () => [(await state(page))!.living, Math.max(...(await away(page)))], { timeout: 20_000 }).toEqual([false, 0]);
+  await press(page, "ИГРАТЬ");
+  await flying(page);
+  await tap(page, 1);
+  expect((await tap(page, 5)).win).toBe(true);
+  await press(page, "ИГРАТЬ ЕЩЁ", "ЕЩЁ");
+  await page.waitForFunction(() => !(window as unknown as Win).__probe.hook("sapper")!.busy, null, { timeout: 30_000 });
+  expect((await state(page))!.hats.every((x) => x.state === "closed")).toBe(true);
+  await flying(page);
+  await probe(page, "back");
+  await page.waitForFunction(() => (window as unknown as Win).__probe.hook("sapper") === undefined, null, { timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  // and the way in again
+  await enter(page);
+  await flying(page);
+  expect(errors).toEqual([]);
+});
 
 // ---- «?»: the rules at any time ----
 for (const [w, h] of [[320, 568], [360, 640], [390, 844]] as const)

@@ -56,7 +56,7 @@ export class Hat extends Container {
   /** squash and jumps, from the hat's foot; inside it the turn round the hat's middle */
   readonly body = new Body();
   readonly turn = new Body();
-  /** under all of that the field's own life (life.ts `carry`): where the hat is from its podium, on the floor (its shadow) and over it */
+  /** under all of that the field's own life (life.ts `carry`): the hat over its podium, its shadow on it */
   readonly ride = new Container({ label: "ride" });
   private floor = new Container({ label: "floor" });
   private up = new Rig(A.up.layers, A.k, A.up.mid[0] * A.up.size[0], A.up.mid[1] * A.up.size[1]);
@@ -95,17 +95,16 @@ export class Hat extends Container {
     this.eventMode = "static";
     this.cursor = "pointer";
   }
-  /** The life's motion of the hat: from its podium along the floor (x, y), its height over the floor, how near it is (1: as it stands), its lean, how
-   *  flat it is pressed, how lit. All of it at 0 and 1: it stands as the game has it. */
-  carry(x: number, y: number, up: number, near: number, deg: number, flat: number, lit: number): void {
-    const r = this.ride, g = this.floor, S = sapperLife.shadow, h = clamp01(up / S.high);
-    r.position.set(x, y - up);
+  /** The life's motion of the hat: its height over the podium, its lean, how flat it is pressed, how lit. All of it at 0, lit 1: it stands as
+   *  the game has it. */
+  carry(up: number, deg: number, flat: number, lit: number): void {
+    const r = this.ride, S = sapperLife.shadow, h = clamp01(up / S.high), wide = 1 + flat * sapperLife.body.wide, tall = 1 - flat, near = 1 - S.k * h;
+    r.position.y = -up;
     r.rotation = deg * D2R;
-    r.scale.set(near * (1 + flat * sapperLife.body.wide), near * (1 - flat));
+    r.scale.set(wide, tall);
     r.tint = this.podium.tint = grey(lit);
-    g.position.set(x, y);
-    g.scale.set(near * (1 - S.k * h));
-    g.alpha = 1 - S.alpha * h;
+    this.floor.scale.set(near);
+    this.floor.alpha = 1 - S.alpha * h;
   }
   get flags(): readonly Part[] {
     return this.up.all("flag");
@@ -251,15 +250,6 @@ export class Hat extends Container {
     this.up.visible = true;
     this.turn.rest();
     this.smear.alpha = 0;
-  }
-  /** One flag after another flutters (a closed hat at rest); `dir`: from which side. */
-  flutter(tl: gsap.core.Timeline, dir: 1 | -1): void {
-    const I = L.idle.flags, flags = [...this.up.all("flag")];
-    if (dir < 0) flags.reverse();
-    flags.forEach((f, i) => {
-      move(tl, f, i * I.step, I.out, { deg: (i % 2 ? 1 : -1) * (I.deg + Math.random() * I.more) }, ease.out);
-      move(tl, f, i * I.step + I.out, I.back, { deg: 0 }, I.ease);
-    });
   }
   /** its light from above: wider while the pair waits for its third */
   get lamp(): Part {

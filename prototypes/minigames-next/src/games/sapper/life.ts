@@ -1,7 +1,7 @@
-// The field lives while nobody opens a hat (owner 2026-12-24: after «ИГРАТЬ» nothing moved until a hat was tapped). What both ways of
-// living share is here: how one hat is moved (`Actor`: its hops and flights, a squash and flags on springs, its landing with the ring of
+// The field lives while nobody opens a hat (owner 2026-12-24: after «ИГРАТЬ» nothing moved until a hat was tapped). What
+// carries it is here: how one hat is moved (`Actor`: its hops, a squash on a spring, its landing with the ring of
 // light and dust), how the life comes up, goes still under a finger and goes on. What the hats do and when is
-// lifeLights.ts (the spotlights look for a hat) and lifeShuffle.ts (the hats change places). Its numbers: design/parts/sapperLife.ts.
+// in lifeLights.ts (the spotlights look for a hat). Its numbers: design/parts/sapperLife.ts.
 // Everything is a function of time or a spring, put on layers of its own (hat.ts `ride`), so it never meets the motions of the game;
 // a frame makes nothing. What the hats hide is the server's: no motion here knows or hints at it.
 import { Container } from "pixi.js";
@@ -35,18 +35,15 @@ export class Swing {
     return this.vx * x + this.vv * v;
   }
 }
-const squashS = new Swing(...L.springs.squash), flagS = new Swing(...L.springs.flags), podiumS = new Swing(...L.springs.podium);
+const squashS = new Swing(...L.springs.squash), podiumS = new Swing(...L.springs.podium);
 
 /** One thing a hat does, `t` seconds after it began: adds to the hat's pose, true when it is over. */
 export interface Act { run(a: Actor, t: number): boolean }
 
-/** One hat as the life moves it. A frame first asks for a pose (x, y, up, near, deg, squash, lit), then puts it on the hat. */
+/** One hat as the life moves it. A frame first asks for a pose (up, deg, squash, lit), then puts it on the hat. */
 export class Actor {
-  /** from its podium along the floor, its height over the floor, how near it is, its lean, how flat, how lit */
-  x = 0;
-  y = 0;
+  /** its height over the podium, its lean, how flat, how lit */
   up = 0;
-  near = 1;
   deg = 0;
   squash = 0;
   lit = 1;
@@ -56,25 +53,16 @@ export class Actor {
   /** 1 while it does nothing else than dance, 0 in the middle of an act */
   idle = 1;
   act: Act | null = null;
-  /** seconds since the act began (under 0: it waits), and what the act was told: to which side, how high, how long, where to */
+  /** seconds since the act began (under 0: it waits), and what the act was told: to which side, how high */
   at = 0;
   dir = 1;
   high = 0;
-  time = 0;
-  dx = 0;
-  dy = 0;
-  /** in front of the others or behind them on its way; it has come */
-  front = 1;
-  there = false;
   private sq = 0;
   private sqV = 0;
-  private tail = 0;
-  private tailV = 0;
   private pod = 0;
   private podV = 0;
   private ring = -1;
-  private px = 0;
-  private py = 0;
+  private was = 0;
   private still = true;
   /** how lit it was put last */
   private shone = 1;
@@ -93,7 +81,6 @@ export class Actor {
     this.at = -delay;
     this.dir = dir;
     this.high = high;
-    this.there = false;
     this.still = false;
   }
   /** It came down on its podium: it gives, the podium gives, a ring of light, dust. */
@@ -114,8 +101,8 @@ export class Actor {
     this.level = approach(this.level, this.want, this.want > this.level ? L.level.up : L.level.down, dt);
     if (!this.want && this.level < L.level.off) this.level = 0;
     this.idle = approach(this.idle, this.act ? 0 : 1, this.act ? L.level.down : L.level.up, dt);
-    this.x = this.y = this.up = this.deg = this.squash = 0;
-    this.near = this.lit = 1;
+    this.up = this.deg = this.squash = 0;
+    this.lit = 1;
   }
   /** what it is doing goes on by `dt` */
   go(dt: number): void {
@@ -132,27 +119,23 @@ export class Actor {
     const d = this.sq - this.squash, v = this.sqV;
     this.sq = this.squash + squashS.place(d, v);
     this.sqV = squashS.pace(d, v);
-    const y = this.y - this.up, vx = (this.x - this.px) / dt, vy = (y - this.py) / dt;
-    this.px = this.x;
-    this.py = y;
-    const hang = Math.max(-B.most, Math.min(B.most, vx * B.drag)), w = this.tail - hang, wv = this.tailV;
-    this.tail = hang + flagS.place(w, wv);
-    this.tailV = flagS.pace(w, wv);
+    const falls = (this.was - this.up) / dt;
+    this.was = this.up;
     const p = this.pod, pv = this.podV;
     this.pod = podiumS.place(p, pv);
     this.podV = podiumS.pace(p, pv);
     if (!this.want && !this.level && !this.act) this.rest();
-    h.carry(this.x, this.y, this.up, this.near, this.deg, this.sq, this.lit);
+    h.carry(this.up, this.deg, this.sq, this.lit);
     h.podium.sy = 1 - this.pod;
-    this.flags(t, Math.min(B.most, Math.max(0, vy * B.skirt)));
+    this.flags(t, Math.min(B.most, Math.max(0, falls * B.skirt)));
     this.light(dt);
   }
   /** back on its podium, still: the game has it now */
   private rest(): void {
-    this.sq = this.sqV = this.tail = this.tailV = this.pod = this.podV = this.px = this.py = 0;
+    this.sq = this.sqV = this.pod = this.podV = this.was = 0;
     this.still = this.ring < 0;
   }
-  /** the flags hang behind the hat's way, open like a skirt as it falls, and the wind moves them */
+  /** the flags open like a skirt as the hat falls, and the wind moves them */
   private flags(t: number, skirt: number): void {
     const f = this.hat.flags, W = L.wind, i = this.hat.i;
     if (this.still) {
@@ -162,7 +145,7 @@ export class Actor {
     const gust = W.low + (1 - W.low) * (0.5 + 0.5 * Math.sin(TAU * (t / W.gust - this.hat.col * W.lag - this.hat.row * W.lag))), blow = W.deg * gust * this.level;
     for (let k = 0; k < f.length; k++) {
       const side = k < f.length / 2 ? 1 : -1;
-      f[k].deg = this.tail * (1 + B.uneven * ((k % 3) - 1)) + side * skirt + blow * Math.sin(TAU * (t / W.period - k * W.lag - i / 4));
+      f[k].deg = side * skirt + blow * Math.sin(TAU * (t / W.period - k * W.lag - i / 4));
     }
   }
   private light(dt: number): void {
@@ -172,26 +155,7 @@ export class Actor {
     s.k = lerp(R.from, R.to, outQuad(u));
     if (u === 1) this.ring = -1;
   }
-
-  /** It stands on another's podium: that podium's actor takes over its springs (all the hats look the same). */
-  give(to: number[], at: number): void {
-    to[at] = this.sq;
-    to[at + 1] = this.sqV;
-    to[at + 2] = this.tail;
-    to[at + 3] = this.tailV;
-  }
-  take(from: readonly number[], at: number): void {
-    this.sq = from[at];
-    this.sqV = from[at + 1];
-    this.tail = from[at + 2];
-    this.tailV = from[at + 3];
-    this.px = this.py = 0;
-    this.act = null;
-    this.there = false;
-  }
 }
-/** how many numbers `give` leaves */
-export const GIVEN = 4;
 
 /** A hop on the spot. */
 export const hop: Act = {
@@ -214,7 +178,7 @@ export const hop: Act = {
 };
 
 /** What the life needs of the field. */
-export interface LifeStage { hats: readonly Hat[]; field: Container; of: Field }
+export interface LifeStage { hats: readonly Hat[]; of: Field }
 
 export abstract class Life {
   /** its lights behind the hats and over them */
@@ -242,7 +206,7 @@ export abstract class Life {
     for (let i = 0; i < this.actors.length; i++) if (!this.actors[i].asleep) return true;
     return false;
   }
-  /** a hat jumps or flies, a light runs: drawn at the full pace */
+  /** a hat jumps, a light runs: drawn at the full pace */
   get acting(): boolean {
     for (let i = 0; i < this.actors.length; i++) if (this.actors[i].act) return true;
     return this.busy;
@@ -275,7 +239,6 @@ export abstract class Life {
     if (dt <= 0 || !this.living) return;
     this.t += dt;
     squashS.tune(dt);
-    flagS.tune(dt);
     podiumS.tune(dt);
     for (let i = 0; i < this.actors.length; i++) this.actors[i].blank(dt);
     this.direct(dt);
@@ -305,7 +268,7 @@ export abstract class Life {
 
   /** a landed hat: dust to both sides, a few sparks */
   protected landed(a: Actor, power: number): void {
-    const x = a.hat.x + a.x, y = a.hat.y + a.y;
+    const { x, y } = a.hat;
     dust(this.own, x, y, D.dust * power, D.dustK * power);
     if (power >= 1) fly(this.sparks, L.fx.land, x, y, D.dust);
   }
