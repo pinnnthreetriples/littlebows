@@ -26,6 +26,7 @@ SWITCH = "reels_enabled"
 PRICE = "game_try_price_stars"
 MAX_FREE = 0.25
 LIMITS = {BOUGHT: MAX_RTP, FREE: MAX_FREE}
+SLACK = 1e-9  # a share this much over its limit is a rounding, not a slip
 # What a star is taken to be worth, in cents, where a dollar price is told beside the stars': by the
 # two prices a try starts with, 50 cents or 25 stars.
 STAR_CENTS = int(DEFAULTS["game_try_price_cents"]) / int(DEFAULTS[PRICE])
@@ -84,7 +85,7 @@ def check_shares(
         before, after = (terms.share(prizes, source) for terms, prizes in (was, now))
         if before is None or after is None:
             continue
-        if after > limit + 1e-9 and after > before + 1e-9:
+        if after > limit + SLACK and after > before + SLACK:
             told = ALL_CAUGHT if now[0].gears else ""
             raise Notice(refusals[source].format(share=after * 100, limit=limit * 100, gears=told))
 

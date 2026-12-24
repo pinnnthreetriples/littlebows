@@ -220,6 +220,26 @@ async function streakGift(page: Page): Promise<Cost> {
   return { open, over: withIt - (await draws(page)) };
 }
 
+/** a sheet of the owner's editor: its tab, what is done there first, the button it opens by */
+async function editorSheet(page: Page, tab: RegExp, button: RegExp, before?: () => Promise<void>): Promise<Cost> {
+  await install(page);
+  await adminServer(page);
+  await openGame(page);
+  await homeAtRest(page);
+  await openEditor(page);
+  await tapText(page, tab);
+  await before?.();
+  await expect.poll(() => shows(page, button), { timeout: 15_000 }).toBe(true);
+  await settle(page);
+  if (CPU) await slowCpu(page, CPU);
+  const alone = await draws(page);
+  await markAtOpening(page);
+  await tapText(page, button);
+  await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+  const open = await take(page, SPAN, FRAMES);
+  return { open, over: (await draws(page)) - alone };
+}
+
 const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "sapper-rules-entry": async (page) => {
     await sapper(page);
@@ -336,23 +356,20 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     return { open, over: (await draws(page)) - alone };
   },
   "streak-gift": streakGift,
-  "economy-set": async (page) => {
-    await install(page);
-    await adminServer(page);
-    await openGame(page);
-    await homeAtRest(page);
-    await openEditor(page);
-    await tapText(page, /^НАСТРОЙКИ$/);
-    await expect.poll(() => shows(page, /^ВСТАВИТЬ НАБОР$/), { timeout: 15_000 }).toBe(true);
+  "economy-set": (page) => editorSheet(page, /^НАСТРОЙКИ$/, /^ВСТАВИТЬ НАБОР$/),
+  "reels-save": (page) => editorSheet(page, /^БАРАБАНЫ$/, /^СОХРАНИТЬ$/, async () => {
+    await tapText(page, /^ЛИМИТЫ$/);
+    await expect.poll(() => shows(page, /^Барабаны для игроков$/), { timeout: 15_000 }).toBe(true);
     await settle(page);
-    if (CPU) await slowCpu(page, CPU);
-    const alone = await draws(page);
-    await markAtOpening(page);
-    await tapText(page, /^ВСТАВИТЬ НАБОР$/);
-    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
-    const open = await take(page, SPAN, FRAMES);
-    return { open, over: (await draws(page)) - alone };
-  },
+    const line = (await texts(page)).find((t) => t.text === "Барабаны для игроков")!;
+    // the switch at the end of the line: something to save, once the server has judged it (CI 2026-12-24: «СОХРАНИТЬ» was pressed while off)
+    const judged = page.waitForResponse((r) => r.url().endsWith("/reels/check"));
+    await page.mouse.click(300, line.y + line.h / 2);
+    await judged;
+    await settle(page);
+    await page.mouse.move(195, 420);
+    await page.mouse.wheel(0, 5000);
+  }),
   "peek-studio": async (page) => {
     await install(page);
     await adminServer(page);

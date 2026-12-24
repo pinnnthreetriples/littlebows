@@ -45,7 +45,8 @@ export const OPENINGS = [
   { id: "withdraw-later", what: "Дом: «ВЫВОД ЗВЁЗД», когда звёзды и окно изменились", src: ["screens/sheets/withdraw.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "sapper-shop", what: "«Сапёр»: магазин «ПОПЫТКИ» по билету", src: ["screens/sheets/shop.ts", "scenes/sapper.ts"], budget: { ...ZERO, draws: 24 } },
   { id: "streak-gift", what: "Колесо: окно «ДНИ ПОДРЯД» после прокрутки", src: ["screens/sheets/streak.ts", "screens/sheets/streakWeek.ts", "screens/sheets/streakFlight.ts"], budget: { ...ZERO, draws: 40 } },
-  { id: "economy-set", what: "Редактор: «НАБОР ЦЕЛИКОМ»", src: ["screens/editor/set.ts"], budget: { ...ZERO, draws: 4 } },
+  { id: "economy-set", what: "Редактор: «НАБОР ЦЕЛИКОМ»", src: ["screens/editor/set.ts", "screens/editor/changes.ts"], budget: { ...ZERO, draws: 4 } },
+  { id: "reels-save", what: "Редактор: «БЫЛО → СТАНЕТ» барабанов", src: ["screens/editor/reels.ts", "screens/editor/changes.ts"], budget: { ...ZERO, draws: 4 } },
   { id: "peek-studio", what: "Редактор: «ПРЕВЬЮ», видеоредактор", src: ["screens/editor/peekStudio.ts"], budget: { ...ZERO, draws: 0 }, covers: true },
 ] as const satisfies readonly Opening[];
 export type OpeningId = (typeof OPENINGS)[number]["id"];

@@ -1,13 +1,14 @@
 """What a table of prizes of «Барабаны» must be: each prize by itself, a working game, what the
-gears need, and how much its tries may give. Nothing is written here (editor.py does that)."""
+gears need, and how much its tries may give. Pure: the editors (editor.py, table.py) read what is
+there now, ask here and write."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from shop_bot.db.models.reels import EMPTY, ReelPrize
-from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.policy import BOUGHT
-from shop_bot.services.games.reels import fund, gears
+from shop_bot.services.games.reels import fund, gears, limits
 from shop_bot.services.games.reels.draw import weight_of
 from shop_bot.services.games.reels.economics import FREE, average
 from shop_bot.services.games.reels.givers import GIVERS
@@ -33,13 +34,12 @@ BAD_AMOUNT = "Количество для этого приза — целое �
 BAD_WEIGHT = "Вес — целое число от 0 до {high}."
 NEEDS_EMPTY = "Нельзя: во включённой игре (и чтобы включить) нужен приз «Пусто»."
 NEEDS_WIN = (
-    "Нельзя: во включённой игре (и чтобы включить) нужен хотя бы один выигрыш с весом "
-    "больше 0 и для обычных, и для купленных билетов."
+    "Нельзя: во включённой игре (и чтобы включить) нужен хотя бы один выигрыш с шансом "
+    "больше 0 и для билетов даром, и для купленных."
 )
 NEEDS_SMALL = (
-    "Нельзя: во включённой игре (и чтобы включить) купленным билетам нужен хотя бы один некрупный "
-    "выигрыш: крупные (от {big} ⭐) выпадают, только когда их покрывают звёзды, потраченные в "
-    "барабанах."
+    "Нельзя: во включённой игре (и чтобы включить) купленным билетам нужен некрупный выигрыш. "
+    "Крупные (от {big} ⭐) выпадают, только когда в запасе хватает звёзд."
 )
 ENDLESS = (
     "Нельзя: за один прокрут в среднем выпадает {tries:.2f} билета ({whose}) — выигранные билеты "
@@ -56,14 +56,14 @@ GEARS_EMPTY = (
     "шестерёнки превращают в приз только «Пусто». Было бы {share:.1f}%."
 )
 GEARS_COUPON = (
-    "Нельзя: пока включены шестерёнки, нужен купон с весом больше 0 для обычных билетов. Его не "
+    "Нельзя: пока включены шестерёнки, нужен купон с шансом больше 0 для билетов даром. Его не "
     "закрывают лимиты, и «поймал все — приз точно» остаётся правдой."
 )
 GEARS_SMALL = (
-    "Нельзя: пока включены шестерёнки, купленным билетам нужен небольшой приз с весом больше 0: "
+    "Нельзя: пока включены шестерёнки, купленным билетам нужен небольшой приз с шансом больше 0: "
     f"до {gears.SMALL_STARS} ⭐, один билет или купон. Такие и добавляют шестерёнки."
 )
-WHOSE = {FREE: "обычные билеты", BOUGHT: "купленные билеты"}
+WHOSE = {FREE: "билеты даром", BOUGHT: "купленные билеты"}
 
 
 def check_amount(kind: str, amount: int) -> None:
@@ -116,23 +116,29 @@ def _check_gears(prizes: Sequence[ReelPrize], dry: fund.BigPrizes) -> None:
         raise Notice(GEARS_SMALL)
 
 
-async def check_playable(
-    uow: Uow, prizes: Sequence[ReelPrize], *, big: int | None = None, geared: bool | None = None
-) -> None:
-    """What a working game needs; `big` («big from») and `geared` (the gears' switch) are the new
-    values, when that is what changes."""
+@dataclass(frozen=True)
+class Setup:
+    """All that the rules look at together."""
+
+    prizes: Sequence[ReelPrize]
+    terms: Terms  # with the gears' switch
+    on: bool  # the game is open to the players
+    big: int  # a prize of so many stars is big (fund.py); 0: none is
+
+
+def check_playable(game: Setup) -> None:
+    """What a working game needs."""
+    prizes, big = game.prizes, game.big
     if not any(prize.kind == EMPTY for prize in prizes):
         raise Notice(NEEDS_EMPTY)
     for source in (FREE, BOUGHT):
         if not any(weight_of(p, source) for p in prizes if p.kind != EMPTY):
             raise Notice(NEEDS_WIN)
-    if big is None:
-        big = await uow.settings.get_int(fund.BIG_STARS)
     dry = fund.BigPrizes(big, 0)  # with nothing in the fund a bought try still needs a win
     wins = [p for p in prizes if p.kind != EMPTY and weight_of(p, BOUGHT)]
     if not any(dry.payable(p.kind, p.amount, BOUGHT) for p in wins):
         raise Notice(NEEDS_SMALL.format(big=big))
-    if await uow.settings.get_bool(gears.SWITCH) if geared is None else geared:
+    if game.terms.gears:
         _check_gears(prizes, dry)
 
 
@@ -148,3 +154,24 @@ def check_money(
         if after >= 1 and before < 1:
             raise Notice(ENDLESS.format(tries=after, whose=whose))
     check_shares(was, now, GENEROUS)
+
+
+def never(prize: ReelPrize, big: int, caps: limits.Caps) -> str | None:
+    """Why free and won tries cannot draw this prize at all, whatever its weight for them: it is
+    «big», or by itself over a player's «cap». Not a refusal: the owner is told."""
+    if not weight_of(prize, FREE):
+        return None
+    if not fund.BigPrizes(big, 0).payable(prize.kind, prize.amount, FREE):
+        return "big"
+    return "cap" if limits.over(prize.kind, prize.amount, caps, limits.Won()) else None
+
+
+def check_change(was: Setup, now: Setup) -> None:
+    """Refuses a change of the game, however much of it changes at once. A game that is being turned
+    on is judged whole. Any other change only by what it makes worse: a table already too generous
+    may come down in steps. The gears switched in a game that is off make nothing worse yet."""
+    before = [] if now.on and not was.on else was.prizes
+    terms = was.terms if now.on and was.on else now.terms
+    check_money((terms, before), (now.terms, now.prizes))
+    if now.on:
+        check_playable(now)

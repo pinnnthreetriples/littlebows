@@ -39,10 +39,8 @@ GONE = "🗑 удалено"
 
 
 def person(who: Who) -> str:
-    """«@ник», else the profile name, else «—»; never the id. The screens are plain text with
-    entities, so a name needs no escaping; its spaces and line breaks are folded into one line."""
-    label = f"@{who.username}" if who.username else " ".join((who.first_name or "").split())
-    return label or "—"
+    """The screens are plain text with entities, so a name needs no escaping."""
+    return who.label
 
 
 def stamp(at: datetime, tz: ZoneInfo) -> str:

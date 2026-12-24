@@ -11,6 +11,7 @@ from shop_bot.services import admins
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import editor, fund, gears, limits, terms
 from shop_bot.services.games.reels.economics import FREE, Average
+from shop_bot.services.games.reels.rules import never
 from shop_bot.services.games.reels.terms import LIMITS, SWITCH
 from shop_bot.services.games.tries import price
 from shop_bot.services.pricing import usd
@@ -62,6 +63,9 @@ GEARS_ABOUT = (
     f"{gears.STEP}% к шансу приза следующего прокрута, все {gears.ALL} — приз точно. Добавляют они "
     f"только небольшие призы из таблицы: до {gears.SMALL_STARS} ⭐, один билет или купон."
 )
+
+
+NEVER = {"big": "он крупный", "cap": "он больше лимита на игрока"}  # rules.never
 
 
 def shown(key: str, value: int) -> str:
@@ -169,18 +173,11 @@ async def list_panel(ctx: Ctx) -> Rendered:
 
 
 async def _never(ctx: Ctx, prize: ReelPrize) -> list[str]:
-    """Says that free and won tries cannot draw this prize at all, whatever its weight: it is big,
-    or by itself over a player's cap."""
-    if not prize.weight:
-        return []
-    big = await fund.big_open(ctx.uow)
-    if not big.payable(prize.kind, prize.amount, FREE):
-        why = "он крупный"
-    elif limits.over(prize.kind, prize.amount, await limits.caps_now(ctx.uow), limits.Won()):
-        why = "он больше лимита на игрока"
-    else:
-        return []
-    return [f"⚠️ Бесплатными и выигранными билетами этот приз не выпадет: {why}."]
+    big = await ctx.uow.settings.get_int(fund.BIG_STARS)
+    why = never(prize, big, await limits.caps_now(ctx.uow))
+    return (
+        [f"⚠️ Бесплатными и выигранными билетами этот приз не выпадет: {NEVER[why]}."] if why else []
+    )
 
 
 async def prize_panel(ctx: Ctx, prize: ReelPrize) -> Rendered:

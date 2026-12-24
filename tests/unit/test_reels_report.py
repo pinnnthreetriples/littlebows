@@ -130,6 +130,26 @@ async def test_each_table_counts_by_its_own_spins(uow: Uow) -> None:
     assert r.plan == r.fact == PerSpin(pytest.approx(30), 0, pytest.approx(75))
 
 
+async def test_how_far_chance_alone_may_take_the_return(uow: Uow) -> None:
+    """Of the 10 stars or nothing, 5 is the mean and the deviation; a try won as often as not is
+    worth what a spin gives and is played out, so everything doubles."""
+    await setup(uow, prize("stars", 10), prize("empty", 0))
+    await past(uow, at=NOW - HOUR)
+    assert (await _report(uow)).stray == pytest.approx(1.96 * 5 / TRY_PRICE)
+    for _ in range(3):
+        await past(uow, "stars", 10, at=NOW - HOUR)
+    assert (await _report(uow)).stray == pytest.approx(1.96 * 5 / TRY_PRICE / 2)
+    await setup(uow, prize("tries", 1), prize("stars", 10), user_id=USER + 1)
+    await past(uow, at=NOW - 20 * DAY, user_id=USER + 1)
+    month = await report(uow, 30, NOW.replace(tzinfo=UTC), UTC, frozenset({USER}))
+    assert month.plan is not None and month.plan.rate == pytest.approx(10 / TRY_PRICE)
+    assert month.stray == pytest.approx(0)  # a try or 10 stars: both come to 10
+    (await uow.reels.prizes.all())[1].kind = "coupon"
+    await uow.commit()
+    await past(uow, at=NOW - DAY, user_id=USER + 1)
+    assert (await report(uow, 7, NOW.replace(tzinfo=UTC), UTC, frozenset({USER}))).stray == 0
+
+
 async def test_the_rounds_of_gears(uow: Uow) -> None:
     await setup(uow, prize("coupon", 20))
     at = NOW - HOUR

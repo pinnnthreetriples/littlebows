@@ -1,11 +1,14 @@
 """The owner's report on «Барабаны»: what the spins of the last N days really gave, next to what the
-settings they were made by promised (snapshot.py). Admins' spins are not counted.
+settings they were made by promised (snapshot.py). Admins' spins are not counted. The bot shows all of
+it; the owner's page (page.py) only the Figures, and the rest, long to count, is not counted for it.
 
 - `tries`: for each kind of try: spins, those that won anything, stars, videos and tries won.
 - `fact` and `plan`: one bought spin on average (PerSpin). A try won in the reels may be spent in
   another game and the other way round, so what comes back is worked out from the spin alone and
   not from the money: `cost`, the stars really paid for the spins, stands apart. The plan is by the
   weights: closed prizes make the fact lower, the gears higher.
+- `stray`: how far from the plan chance alone may take the rate of so many bought spins, 95 times
+  of 100.
 - `prizes`: each prize's (kind, amount), and for each kind of try how many times it came out and
   how many it should have.
 - `back`: the players who came back, of those whose first spin was in the last COHORT."""
@@ -13,6 +16,7 @@ settings they were made by promised (snapshot.py). Admins' spins are not counted
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
+from math import sqrt
 
 from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.reel_stats import Gears, Group, Returned, Videos
@@ -28,6 +32,7 @@ DRY = 5  # so many spins with no win in a row are a long run
 GONE = timedelta(days=1)  # a player with no spin for so long has stopped
 COHORT = timedelta(days=30)
 OTHER_DAYS = 7
+SURE = 1.96  # standard deviations: 95 of 100 fall within
 
 
 @dataclass(frozen=True)
@@ -61,13 +66,22 @@ class Drawn:
 
 
 @dataclass(frozen=True)
-class Report:
+class Figures:
     players: int
     tries: dict[str, Tries]
     cost: int
     fact: PerSpin | None
     plan: PerSpin | None
+    stray: float | None
     prizes: list[Drawn]
+
+    @property
+    def spins(self) -> int:
+        return sum(tries.spins for tries in self.tries.values())
+
+
+@dataclass(frozen=True)
+class Report(Figures):
     shut: dict[str, int]
     refusals: dict[str, int]
     videos: Videos
@@ -78,10 +92,6 @@ class Report:
     week: Returned
     other_games: tuple[int, int, int]  # players, plays before the first spin, plays after
     gears: Gears
-
-    @property
-    def spins(self) -> int:
-        return sum(tries.spins for tries in self.tries.values())
 
 
 @dataclass(frozen=True)
@@ -117,19 +127,43 @@ def _tries(groups: list[Group]) -> dict[str, Tries]:
 
 
 def _worth(groups: list[Group], configs: dict[int | None, _Config]) -> float:
-    """What the bought tries won, in stars."""
+    """What their spins won, in stars."""
     return sum(
         g.stars + (g.videos * configs[g.config_id].key_stars if g.config_id in configs else 0)
         for g in groups
-        if g.source == BOUGHT
     )
+
+
+def _bought(groups: list[Group]) -> list[Group]:
+    return [g for g in groups if g.source == BOUGHT]
+
+
+def _spread(config: _Config) -> float:
+    """The variance of what a bought spin of this table gives, a won try at what it gives on average."""
+    one = average(config.prizes, BOUGHT)
+    if one.tries >= 1:
+        return 0.0
+    mean = (one.stars + one.videos * config.key_stars) / (1 - one.tries)
+    worth = {"stars": 1.0, "videos": config.key_stars, "tries": mean}
+    given = [prize.amount * worth.get(prize.kind, 0.0) for prize in config.prizes]
+    return sum(c * v * v for c, v in zip(one.chances, given, strict=True)) - mean * mean
+
+
+def _stray(
+    groups: list[Group], configs: dict[int | None, _Config], plan: PerSpin | None
+) -> float | None:
+    if plan is None or plan.tries >= 1:
+        return None
+    bought = [g for g in _bought(groups) if g.config_id in configs]
+    total = sum(_spread(configs[g.config_id]) * g.spins for g in bought)
+    return SURE * sqrt(max(total, 0)) / sum(g.spins for g in bought) / (1 - plan.tries) / plan.price
 
 
 def _per_spin(
     groups: list[Group], configs: dict[int | None, _Config]
 ) -> tuple[PerSpin | None, PerSpin | None]:
     """(the fact, the plan) of a bought spin; each table's plan counts by the spins made under it."""
-    bought = [g for g in groups if g.source == BOUGHT and g.config_id in configs]
+    bought = [g for g in _bought(groups) if g.config_id in configs]
     spins = sum(g.spins for g in bought)
     if not spins:
         return None, None
@@ -169,10 +203,26 @@ def _drawn(
     return [Drawn(kind, amount, sources) for (kind, amount), sources in by.items()]
 
 
-async def money_of(uow: Uow, span: Span) -> tuple[list[Group], float]:
-    """The spins of the span in groups, and what the bought ones won in stars."""
+async def money_of(uow: Uow, span: Span) -> tuple[list[Group], float, float]:
+    """The spins of the span in groups, and what the bought ones won in stars, and what all did."""
     groups = await uow.reels.stats.groups(span)
-    return groups, _worth(groups, await _configs(uow, groups))
+    configs = await _configs(uow, groups)
+    return groups, _worth(_bought(groups), configs), _worth(groups, configs)
+
+
+async def figures(uow: Uow, span: Span) -> Figures:
+    groups = await uow.reels.stats.groups(span)
+    configs = await _configs(uow, groups)
+    fact, plan = _per_spin(groups, configs)
+    return Figures(
+        players=await uow.reels.stats.players(span),
+        tries=_tries(groups),
+        cost=sum(g.cost for g in groups),
+        fact=fact,
+        plan=plan,
+        stray=_stray(groups, configs, plan),
+        prizes=_drawn(await uow.reels.stats.drawn(span), _expected(groups, configs)),
+    )
 
 
 async def report(
@@ -183,18 +233,10 @@ async def report(
     utc = now.replace(tzinfo=None)
     span = Span(utc - timedelta(days=days), utc, without)
     stats = uow.reels.stats
-    groups = await stats.groups(span)
-    configs = await _configs(uow, groups)
-    fact, plan = _per_spin(groups, configs)
     first_day = (now - timedelta(days=days - 1)).astimezone(tz).strftime("%Y-%m-%d")
     since = utc - COHORT
     return Report(
-        players=await stats.players(span),
-        tries=_tries(groups),
-        cost=sum(g.cost for g in groups),
-        fact=fact,
-        plan=plan,
-        prizes=_drawn(await stats.drawn(span), _expected(groups, configs)),
+        **vars(await figures(uow, span)),
         shut=await stats.shut(span),
         refusals=await stats.refusals(first_day),
         videos=await stats.videos(span),

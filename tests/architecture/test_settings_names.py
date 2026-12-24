@@ -27,6 +27,7 @@ from shop_bot.services.admin_journal_words import HIDDEN, SETTINGS, SILENT
 from shop_bot.services.games import gifts, limits, new_game
 from shop_bot.services.games.reels import editor as reels
 from shop_bot.services.games.reels import limits as reel_limits
+from shop_bot.services.games.reels import table as reels_table
 from shop_bot.services.games.reels import terms
 from shop_bot.services.i18n import edit_lang_key
 
@@ -69,6 +70,8 @@ RUNTIME: dict[tuple[str, str], Iterable[str]] = {
     ("services.games.limits", "key"): limits.KEYS.values(),
     ("services.games.limits", "KEYS[field]"): limits.KEYS.values(),
     ("services.games.reels.editor", "key"): reels.SETTINGS,
+    ("services.games.reels.page", "key"): reels_table.KEYS,
+    ("services.games.reels.table", "key"): reels_table.KEYS,
     ("services.games.reels.limits", "key"): reel_limits.KEYS.values(),
     ("services.games.reels.terms", "key"): terms.CHECKED,
     ("services.games.reels.spin", "switches"): [new_game.SWITCH, terms.SWITCH],

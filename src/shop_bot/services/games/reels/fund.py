@@ -36,12 +36,17 @@ async def _threshold(uow: Uow) -> int:
     return max(await uow.settings.get_int(BIG_STARS), 0)
 
 
+async def raw(uow: Uow) -> int:
+    """The fund as it adds up: below 0 while the bought tries have won more than their share."""
+    pct = min(max(await uow.settings.get_int(FUND_PCT), 0), 100)
+    paid, paid_out = await uow.reels.spins.money(BOUGHT)
+    return paid * pct // 100 - paid_out
+
+
 async def big_open(uow: Uow) -> BigPrizes:
     """The fund and the threshold now. A spin reads them under its locks; anyone else (the bot's
     screen) gets a figure that the next spin may change."""
-    pct = min(max(await uow.settings.get_int(FUND_PCT), 0), 100)
-    paid, paid_out = await uow.reels.spins.money(BOUGHT)
-    return BigPrizes(await _threshold(uow), max(paid * pct // 100 - paid_out, 0))
+    return BigPrizes(await _threshold(uow), max(await raw(uow), 0))
 
 
 async def big_for(uow: Uow, prizes: Sequence[ReelPrize], source: str) -> BigPrizes:
