@@ -30,7 +30,7 @@ REASONS = {
     "room": "колесо секретной комнаты",
     "admin": "выдал админ",
     "refund": "возврат оплаты",
-    "guest": "не перенесены из гостевого аккаунта сайта",
+    "guest": "осталось в гостевом аккаунте сайта",
 }
 OF_INVOICE = ("buy", "refund")  # their `ref` is the invoice
 
@@ -56,9 +56,13 @@ async def moves_panel(ctx: Ctx, user: User, page_no: int) -> Rendered:
         next_cb = adm("users", "moves", user.id, min(pages, page + 1))
         rows.append(nav_row(page, pages, prev_cb, next_cb))
     rows.append([cb("⬅️ К карточке", adm("users", "card", user.id))])
-    head = f"📒 Попытки и ключи {user.first_name or user.id}: {total}"
+    head = f"📒 Попытки и ключи {user.first_name or user.id} · записей: {total}"
     if not total:
         return panel(f"{head}\n\nПока пусто.", rows)
     lines = [_line(move, ctx.config.tz) for move in moves]
-    note = "Бонусные попытки — выигранные и подаренные."
+    # services/games/play.py: a try won in a play paid with a bought one is added to the bought ones
+    note = (
+        "Бонусные попытки — подаренные и выигранные. "
+        "Попытка, выигранная за купленную, считается купленной."
+    )
     return panel("\n".join([head, note, "", *lines]), rows)

@@ -39,7 +39,7 @@ async def test_the_card_tells_the_keys_and_an_empty_ledger_says_so(
     await _open(admin, client)
     assert "🔑 Ключей: 0" in admin.text()
     await admin.press(BUTTON)
-    assert admin.text() == "📒 Попытки и ключи Тест: 0\n\nПока пусто."
+    assert admin.text() == "📒 Попытки и ключи Тест · записей: 0\n\nПока пусто."
     await admin.press("⬅️ К карточке")
     assert admin.text().startswith("👤 Тест")
 
@@ -60,10 +60,11 @@ async def test_every_move_is_told_in_words_newest_first(
         (KEY, 1, "deck", 5),
     )
     await admin.press(BUTTON)
+    assert admin.text().startswith("📒 Попытки и ключи Тест · записей: 8\n")
     assert admin.text().splitlines()[3:] == [
         "24.12.2026 18:49 · +1 🔑 ключ · продал видео",
         "24.12.2026 18:48 · +5 🔑 ключей · продал видео",
-        "24.12.2026 18:47 · −21 🍀 бонусная попытка · не перенесены из гостевого аккаунта сайта",
+        "24.12.2026 18:47 · −21 🍀 бонусная попытка · осталось в гостевом аккаунте сайта",
         "24.12.2026 18:46 · +2 🍀 бонусные попытки · выигрыш в игре",
         "24.12.2026 18:45 · −1 🍀 купленная попытка · игра",
         "24.12.2026 18:44 · −2 🍀 купленные попытки · возврат оплаты, счёт №12",
