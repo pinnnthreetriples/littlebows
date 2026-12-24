@@ -53,10 +53,10 @@ export const windLook = /* @__PURE__ */ skinned({
   blast: { flash: 0.8, flashS: 0.12, flashK: 24, burst: 0.9, hoop: 6.5, quick: 5, soft: 0.2, streaks: 30, jolt: 9, lock: { burst: 0, hoop: 5.4, streaks: 14, quick: 3, soft: 0 } },
   rays: { k: 3, a: 0.12, /** the climax */ peak: 0.3, turn: 0.5, inS: 0.16, tint: 0xffb040, back: 0xffdc9c },
   /** the stone as it is thrown out of it */ rise: { burst: 0.7, quick: 3, soft: 0.5 },
-  /** the stone it dives into; `weak`: not wound to the top */ dive: { burst: 1.7, hoop: 4.2, streaks: 18, quick: 2.4, soft: 0.6, bow: 75, turn: Math.PI * 2 / 3, weak: { burst: 0.8, hoop: 0, streaks: 6, quick: 2.4, soft: 0.5 } },
+  /** the stone it dives into: pressed in, thrown out, at rest (s); `weak`: not wound to the top */ dive: { press: { down: 0.8, up: 1.2, inS: 0.06, outS: 0.08, backS: 0.13 }, burst: 1.7, hoop: 4.2, streaks: 26, quick: 2.4, soft: 0.6, bow: 75, turn: Math.PI * 2 / 3, weak: { burst: 1, hoop: 2.2, streaks: 14, quick: 2.4, soft: 0.5 } },
 
   /** the words, always under the clockwork (from its middle, in its own units): how they are popped */
-  words: { y: 640, from: 0.6, over: 2.4, inS: 0.12, hop: 0.07, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
+  words: { y: 640, from: 0.6, over: 2.4, inS: 0.12, /** the hint comes after the light that runs up from the ruby */ late: 0.1, hop: 0.07, /** as the glove pokes */ poke: 0.09, hopS: 0.16, breath: 0.012, hz: 2.2, outS: 0.07, small: 0.15, ring: 0.05,
     /** the climax: it slams in from the glass */
     peak: { y: 650, from: 1.4, inS: 0.09, beat: 0.018 }, lasts: { y: 922, at: 1.02 } },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.14, 0.26, 0.42] as readonly number[] },

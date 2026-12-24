@@ -7,7 +7,7 @@ import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { worksLook } from "../../design/parts/reelsWorks";
 import { approach, bell, clamp01, inCubic, lerp, mixTint, outCubic, outQuad, ring, smooth, TAU } from "../../fx/curves";
-import { spr } from "./parts";
+import { part, spr } from "./parts";
 import { A, K, type Kind, Part, R, smear, X } from "./windPart";
 
 const L = worksLook, G = L.gear, T = L.taps, F = L.fling, C = L.clap, M = L.move, Q = L.squash, D = L.land, P = L.lamps, U = L.quarter, TOOTH = TAU / G.teeth, UP = -TAU / 4;
@@ -49,6 +49,10 @@ export class Works extends Container {
   private readonly lamps: Sprite[] = [];
   private readonly glows: Sprite[] = [];
   private readonly lit = new Float32Array(T.all);
+  /** a lamp that burns, one that is out: its glass; which of them are out */
+  private readonly burning = part("rl_wd_lamp");
+  private readonly dim = part("rl_wd_dim");
+  private readonly dead = new Uint8Array(T.all).fill(1);
   private readonly popT = new Float32Array(T.all).fill(1);
   /** as they are painted now: a colour is mixed only when it changes; the great gear's too */
   private readonly seen = new Float32Array(T.all).fill(-1);
@@ -141,7 +145,7 @@ export class Works extends Container {
     lay(this.key);
     for (const p of [...this.pinions, this.pawl]) p.s2d.tint = tint.small;
     for (let i = 0; i < T.all; i++) {
-      const s = spr("rl_wd_lamp"), g = spr("rl_glow");
+      const s = spr("rl_wd_dim"), g = spr("rl_glow");
       this.lamps.push(s);
       this.glows.push(g);
       lamps.addChild(s);
@@ -541,7 +545,8 @@ export class Works extends Container {
     const { from, at, goal } = p, O = F[p.kind], far = p.kind === "key" ? Math.min(O.x, this.floor - F.key.half) : O.x, t = this.t, u = 1 - (1 - clamp01(t / F.s)) ** F.pow, m = p.kind === "key" ? M.last : M.back, leave = p.back - m.s, pull = inCubic((t - leave + F.pullS) / F.pullS);
     at[X] = lerp(from[X], far, u) + (far ? F.drift * clamp01((t - F.s) / F.s) + F.pull * pull : 0);
     at[A] = goal[A];
-    at[R] = lerp(from[R], goal[R] + (p.kind === "key" ? F.key.tilt : 0), p.kind === "screw" ? 0 : u) + O.turns * TAU * outCubic(t / Math.max(F.s, leave));
+    // the key is the same after half a turn: it is wound back unseen and comes round to its place as it falls in
+    at[R] = p.kind === "key" ? goal[R] + F.key.tilt * u - O.turns * Math.PI * (1 - outQuad(t / leave)) : lerp(from[R], goal[R], p.kind === "screw" ? 0 : u) + O.turns * TAU * outCubic(t / Math.max(F.s, leave));
     at[K] = lerp(from[K], O.k * (p.kind === "screw" ? F.screw.each[p.i % 2] : 1), u);
     if (t >= leave) p.go(m, p.kind === "key" ? D.last : p.kind === "quarter" ? D.quarter : p.kind === "pinion" ? D.small : p.kind === "screw" ? D.screw : D.core, t - leave);
   }
@@ -626,13 +631,13 @@ export class Works extends Container {
       const i = (q * n + j + T.all - n / 2) % T.all, da = ((j + 0.5) / n - 0.5) * (TAU / 4), lx = Math.sin(da) * P.r, ly = U.x - Math.cos(da) * P.r, s = this.lamps[i], g = this.glows[i];
       s.position.set(px + c * lx - z * ly, py + z * lx + c * ly);
       s.rotation = r;
-      s.scale.set(P.k * k * (1 + P.pop * bell(this.popT[i])));
+      s.scale.set((this.dead[i] ? P.glass : 1) * P.k * k * (1 + P.pop * bell(this.popT[i])));
       g.position.copyFrom(s.position);
     }
   }
   /** a lamp a tap, from the top round; the last one flickers before it goes out */
   private light(dt: number, on: number): void {
-    const run = this.idle > L.key.slip.at && this.mood === "wind" && !this.shutting;
+    const winds = this.mood === "wind" && !this.shutting, run = winds && this.idle > L.key.slip.at, call = winds && on >= P.call.from ? P.call.a * (0.5 + 0.5 * Math.sin(this.clock * P.call.w)) : 0; // not-look: from nothing to all of it
     for (let i = 0; i < T.all; i++) {
       const lit = i < on;
       if (lit && !this.lit[i]) this.popT[i] = 0;
@@ -640,12 +645,20 @@ export class Works extends Container {
       let v = approach(this.lit[i], lit ? 1 : 0, lit ? 1 / dt : P.rate, dt);
       if (v < 0.01) v = 0; // not-look: as good as out
       this.lit[i] = v;
-      const f = Math.fround(run && i === on - 1 ? v * (0.6 + 0.4 * Math.sin(this.clock * P.flicker)) : v), g = this.glows[i]; // not-look: it never goes out while it flickers
-      if (f !== this.seen[i]) this.lamps[i].tint = mixTint(P.off, P.on, (this.seen[i] = f));
+      const f = Math.fround(run && i === on - 1 ? v * (0.6 + 0.4 * Math.sin(this.clock * P.flicker)) : i === on ? Math.max(v, call) : v), g = this.glows[i]; // not-look: it never goes out while it flickers
+      if (f !== this.seen[i]) this.dye(i, f);
       g.visible = f > 0;
       g.alpha = f * (P.a + P.burst * (1 - this.popT[i]));
       g.scale.set(P.glow * (1 + P.pop * (1 - this.popT[i])));
     }
+  }
+  private dye(i: number, f: number): void {
+    const s = this.lamps[i], out = f ? 0 : 1;
+    this.seen[i] = f;
+    s.tint = out ? 0xffffff : mixTint(P.off, P.on, f); // not-look: no tint
+    if (this.dead[i] === out) return;
+    this.dead[i] = out;
+    s.texture = out ? this.dim : this.burning;
   }
   /** where it has just been: fainter and fainter; returns how many of them are in use */
   private trail(p: Part, used: number, x: number, a: number, r: number, k: number, shutter: number): number {

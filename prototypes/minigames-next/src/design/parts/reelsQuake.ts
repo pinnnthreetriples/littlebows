@@ -9,5 +9,5 @@ export const quakeLook = {
   /** how strong each blow is: the four reels, the last one after the wait, all the winners at once, the titles of the three big wins, the crown, the sum in the counter */
   /** the quick mode, a spin of a row: so much of it */
   quick: 0.6,
-  at: { launch: 9, clap: 15, reels: [6, 8, 10, 16], tense: 26, win: 18, titles: [28, 36, 48], crown: 30, sum: 14 },
+  at: { launch: 9, clap: 15, reels: [6, 8, 10, 16], tense: 26, win: 18, titles: [28, 36, 48], crown: 30, sum: 14, /** the winding: a tap, a stage, it bursts, its key falls in, it dives into the ruby (`weak`: not wound to the top) */ wind: { tap: 4, stage: 13, burst: 22, key: 25, dive: 18, weak: 12 } },
 } as const;

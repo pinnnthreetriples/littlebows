@@ -3,6 +3,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
+import { quakeLook } from "../../design/parts/reelsQuake";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { windLook } from "../../design/parts/reelsWind";
 import { ease } from "../../design/tokens";
@@ -14,7 +15,7 @@ import { bake, middle, round, spr } from "./parts";
 import type { Reel } from "./reel";
 import { WindFx } from "./windFx";
 
-const CREEP = spinLook.reel.creep, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w;
+const CREEP = spinLook.reel.creep, W = reelsLook.wind, DESK = reelsLook.console, TOOTH = (Math.PI * 2) / DESK.teeth, STAGE = reelsLook.stage.w, BLOW = quakeLook.at.wind, LURE = W.lure;
 const ARCH = reelsLook.arch.bulbs.length, SIDE = DESK.bulbs.length;
 /** the two lamps of pair `n`: the console's from its stone to its ends, then the arch's from its ends to its stone */
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: W.full }, (_, n) =>
@@ -32,6 +33,8 @@ export interface WindHost {
   /** over the reels, under the arch and the console; what is added to the picture */
   over: Container; lights: Container;
   shake: (y: number, s: number) => void;
+  /** a blow the whole theatre feels */
+  quake: (a: number) => void;
   /** the eye comes `k` nearer to a place on the reels */
   camera: (k: number, x: number, y: number) => void;
   /** the emerald ends the row now (it does not wind) */
@@ -94,6 +97,9 @@ export class Wind {
   gear = 0;
   wave = 0;
   private dark = 0;
+  /** what is left of a flash of all the lamps, s */
+  private flash = 0;
+  private litT = 0;
   private touched = -Infinity;
   /** the last tap of a finger that winds and has not stopped yet; when the reels came to rest; the touch now on the page is one of those taps */
   private drum = -Infinity;
@@ -247,6 +253,7 @@ export class Wind {
     this.taps++;
     this.hinting = false;
     this.h.shake(W.tap.y, W.tap.s);
+    this.h.quake(BLOW.tap);
     if (this.full) return true;
     this.fx.wound();
     this.gear += TOOTH * W.tap.teeth;
@@ -272,6 +279,8 @@ export class Wind {
     const { acts } = this.h, S = W.streak;
     this.seen = i + 1;
     haptic("spinStart");
+    this.h.quake(BLOW.stage);
+    this.flash = W.flash.s;
     this.fx.stage(i);
     acts.fromTo(this, { wave: 1 }, { wave: 0, duration: W.wave.s });
     for (const s of this.streaks) {
@@ -297,6 +306,8 @@ export class Wind {
       if (row) this.wound = true;
       this.v = W.peak;
       this.fx.strike();
+      this.h.quake(BLOW.burst);
+      this.flash = W.flash.s;
       if (row && !this.told) {
         this.told = true;
         acts.call(windLook.words.lasts.at, () => this.fx.words.say("lasts"));
@@ -324,8 +335,10 @@ export class Wind {
     // the console's gear takes the turn of the clockwork that fell into it
     if (!this.fx.landed) return;
     this.gear += windLook.dive.turn;
+    this.h.quake(this.full ? BLOW.dive : BLOW.weak);
+    this.flash = W.flash.s;
     // and the reels leap once more before the first of them brakes
-    if (this.full && this.on) this.v += W.hit.leap;
+    if (this.on) this.v += this.full ? W.hit.leap : W.hit.least;
   }
   private turn(dt: number): void {
     this.t += dt;
@@ -376,6 +389,11 @@ export class Wind {
   private light(dt: number): void {
     const lit = Math.floor(this.level), glow = this.gauge ? (this.level / W.full) * W.glow : 0, dark = this.dark, B = this.h.bulbs;
     this.glow.alpha += (glow - this.glow.alpha) * Math.min(1, dt * W.glowRate);
+    // so near the top the next lamp calls for the tap that lights it
+    this.litT += dt;
+    const lure = this.on && !this.full && !this.locked && !this.wound && lit >= LURE.from && lit < W.full ? LURE.a * (0.5 + 0.5 * Math.sin(this.litT * LURE.w)) : 0; // not-look: from nothing to all of it
+    this.flash = Math.max(0, this.flash - dt);
+    const blaze = Math.min(1, this.flash / W.flash.outS);
     // what is out is not drawn
     this.glow.visible = this.glow.alpha > 0.004; // not-look: nobody sees it
     for (let i = 0; i < this.streaks.length; i++) this.streaks[i].visible = this.streaks[i].alpha > 0;
@@ -385,8 +403,9 @@ export class Wind {
       const run = this.wave ? Math.max(0, 1 - Math.abs((1 - this.wave) * W.wave.span - n) / 2) * W.wave.k : 0;
       for (let k = 0; k < 2; k++) {
         const i = PAIRS[n][k];
-        this.covers[i].alpha = dark * (1 - on);
-        B[i].alpha = B[i].alpha * (1 - dark) + dark * on * Math.min(1, W.lamp + run);
+        const own = Math.max(n === lit ? Math.max(on, lure) : on, blaze);
+        this.covers[i].alpha = dark * (1 - own);
+        B[i].alpha = B[i].alpha * (1 - dark) + dark * own * Math.max(blaze, Math.min(1, W.lamp + run));
       }
     }
   }
