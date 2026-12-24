@@ -204,6 +204,9 @@ function paintPanel(): void {
 }
 
 const BOT = import.meta.env.MODE === "bot";
+/** who may open the panel with five taps: in the bot the owner alone (main.ts; a player who tapped his avatar fast got it over the game) */
+let panelFor = (): boolean => !BOT;
+export const panelOnlyFor = (who: () => boolean): void => void (BOT && (panelFor = who));
 export function installTelemetry(app: Application): void {
   startMeasuring = () => {
     if (measuring) return;
@@ -219,7 +222,7 @@ export function installTelemetry(app: Application): void {
     const t = performance.now();
     taps = taps.filter((x) => t - x < 2000);
     taps.push(t);
-    if (taps.length >= 5) {
+    if (taps.length >= 5 && panelFor()) {
       taps = [];
       togglePanel();
     }

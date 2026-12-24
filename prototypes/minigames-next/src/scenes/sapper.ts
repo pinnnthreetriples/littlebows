@@ -26,22 +26,23 @@ import { Coach } from "../games/sapper/coach";
 import type { Hat } from "../games/sapper/hat";
 import { Turns, type Line } from "../games/sapper/turns";
 import { winAhead, winLights, WinWindow, type WinAction, type WinInfo } from "../games/wheel/win";
-import { openAlmost, openShop, openTelegramOnly } from "../screens/sheets";
+import { openAlmost, openShop, openTelegramOnly, openTopup } from "../screens/sheets";
 import { dropRules, openSapperRules, rulesAhead, rulesSources } from "../screens/sheets/sapperRules";
 import { gameEnded, gameLeft, gameStarted } from "../services/events";
 import { almostAhead, almostLetters } from "../screens/sheets/almost";
 import { heroLight } from "../screens/sheets/parts";
 import { ApiError, variant } from "../services/api";
-import { applyWin, chooseSale, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, takeHeld, telegramOnly } from "../services/game";
+import { applyWin, chooseSale, deckLeft, deckWaits, getWallet, keepHeld, last, saleOf, nextSpin, onReturn, onWallet, resync, spinForStars, takeHeld, telegramOnly } from "../services/game";
 import { num, t as tr } from "../services/i18n";
 import { markIntroDone, sapperIntroWanted, sapperRulesWanted } from "../services/intro";
-import { sapperPlay, type SapperPlay } from "../services/sapper";
+import { sapperLost, sapperPlay, type SapperPlay } from "../services/sapper";
 import { noticeError } from "../ui/notice";
 import { openPages } from "../ui/pixi/atlas";
 import { backArrow } from "../ui/pixi/back";
 import { HELP, helpButton } from "../ui/pixi/help";
 import { Backdrop } from "../ui/pixi/backdrop";
 import { box, type Spot } from "../ui/intro/lit";
+import { PriceTag } from "../ui/pixi/priceTag";
 import { WalletRow } from "../ui/pixi/walletRow";
 
 const L = sapperLook, ID = "sapper", WIN = homeLook.comp;
@@ -87,6 +88,7 @@ class Sapper implements Scene {
   private over!: Container;
   private hud!: Container;
   private wallet!: WalletRow;
+  private priceTag!: PriceTag;
   private arrow!: ReturnType<typeof backArrow>;
   /** «?» at the wallet's outer end: «КАК ИГРАТЬ» */
   private help!: Container;
@@ -153,12 +155,13 @@ class Sapper implements Scene {
         void openTelegramOnly("spin");
         return;
       }
+      if (deckLeft() && this.free() && !this.turns.play) return void this.openLeft(h);
       this.coach?.picked();
       void this.turns.tap(h);
     }, bgLook);
     this.turns = new Turns<Hat>(this.board, {
       can: () => !this.win && !this.deck && !this.rulesDue && !this.coach?.holds && !navBusy() && top()?.id === ID,
-      afford: () => nextSpin() !== "none", ask: this.ask, say: (l) => this.said(l),
+      afford: () => nextSpin() !== "none" || sapperLost(), ask: this.ask, say: (l) => this.said(l),
       broke: () => void openAlmost(getWallet().price), failed: (e) => this.failed(e),
       over: (p) => this.finish(p), late: (p) => {
         // the answer came after the player left: the play was begun and left
@@ -166,7 +169,12 @@ class Sapper implements Scene {
         this.settle(p);
       },
     });
-    this.wallet = new WalletRow();
+    // the same wallet as the home's: the stars top up, the tickets' plus buys tries (owner 2026-12-24)
+    const sells = (open: () => Promise<unknown>, what: "wallet" | "spin") => (): void => {
+      if (this.free()) void (telegramOnly() ? openTelegramOnly(what) : open());
+    };
+    this.wallet = new WalletRow({ stars: sells(openTopup, "wallet"), tries: sells(openShop, "spin") });
+    this.priceTag = new PriceTag();
     this.arrow = backArrow(() => back());
     this.hud = new Container({ label: "hud" });
     this.help = helpButton(() => this.rules());
@@ -174,7 +182,7 @@ class Sapper implements Scene {
     this.L = layout();
     this.fit(this.L);
     this.under.addChild(this.board.field);
-    this.over.addChild(this.board.top);
+    this.over.addChild(this.board.top, this.priceTag);
     this.root.addChild(this.bd, this.under, this.shade, this.over, this.hud, this.coachLayer, this.winLayer);
     this.root.eventMode = "passive";
     this.sync();
@@ -294,6 +302,7 @@ class Sapper implements Scene {
       c.position.set(x, y);
       c.scale.set(this.s);
     }
+    this.priceTag.position.set(L.price.x, Math.min(L.price.y, (l.safe.top + homeLook.comp.topInset + homeLook.starsChip.h + L.price.under - y) / this.s));
     this.bd.resize(W, H, W / 2, y + (L.frame.y + L.frame.h * L.room.focusY) * this.s);
     this.shade.resize(W, H);
     this.coach?.fit();
@@ -309,11 +318,13 @@ class Sapper implements Scene {
    *  too narrow for the three beside the arrow, the wallet ends at the margin and «?» stands under its end */
   private placeWallet(): void {
     const l = this.L, row = this.wallet, gap = homeLook.walletRow.gap, top = l.safe.top + homeLook.comp.topInset, mid = top + homeLook.starsChip.h / 2;
-    const long = homeLook.starsChip.w - Math.min(row.stars.x, row.tries.x), arrowEnd = uiLook.back.size / 2 + Math.abs(this.arrow.x - (l.rtl ? l.width : 0));
+    const long = homeLook.starsChip.w - row.start, arrowEnd = uiLook.back.size / 2 + Math.abs(this.arrow.x - (l.rtl ? l.width : 0));
     // half the chips' gap is enough room by the arrow: a 360 px phone has the three in the row
     const fits = l.width - arrowEnd - gap / 2 - l.margin - HELP - gap >= long;
     const room = fits ? HELP + gap : 0, end = l.width - l.margin - HELP / 2;
-    row.position.set(l.rtl ? l.margin + room - Math.min(row.stars.x, row.tries.x) : l.width - l.margin - room - homeLook.starsChip.w, top);
+    row.fromStart = l.rtl;
+    row.room = l.width - arrowEnd - gap / 2 - l.margin - room;
+    row.position.set(l.rtl ? l.margin + room - row.start : l.width - l.margin - room - homeLook.starsChip.w, top);
     this.help.position.set(l.rtl ? l.width - end : end, fits ? mid : mid + homeLook.starsChip.h / 2 + gap + HELP / 2);
   }
   /** the win window's own stage (390 × 700), as the wheel's */
@@ -326,6 +337,7 @@ class Sapper implements Scene {
     const w = getWallet();
     this.wallet.stars.text = num(w.stars);
     this.wallet.tries.text = num(w.tries);
+    this.priceTag.text = num(w.price);
     if (this.L) this.placeWallet();
   }
   private dim = (tl: gsap.core.Timeline, at: number, to: number, time: number): void => {
@@ -342,8 +354,11 @@ class Sapper implements Scene {
   /** «?»: the rules, when nothing else is going on */
   private rules(): void {
     this.stir();
-    if (this.turns.busy || this.win || this.deck || this.coach?.busy || navBusy() || top()?.id !== ID) return;
-    void openSapperRules();
+    if (this.free()) void openSapperRules();
+  }
+  /** nothing goes on in the scene: a window may open over it */
+  private free(): boolean {
+    return !(this.turns.busy || this.win || this.deck || this.coach?.busy || navBusy() || top()?.id !== ID);
   }
 
   // ---- the game ----
@@ -365,18 +380,22 @@ class Sapper implements Scene {
   }
   private failed(e: unknown): void {
     if (this.left) return;
-    const code = e instanceof ApiError ? e.code : undefined;
-    if (code === "no_tries" || code === "no_stars") {
-      haptic("error");
-      // the server out of step with the wallet (it says no tries, the wallet still shows one): the pack shop
-      if (code === "no_stars" || nextSpin() === "none") void openAlmost(getWallet().price);
-      else void openShop();
-    } else if (code !== "busy") {
+    const code = e instanceof ApiError ? e.code : undefined, broke = code === "no_tries" || code === "no_stars";
+    if (broke) haptic("error");
+    else if (code !== "busy") {
       if (!(e instanceof ApiError)) console.error(e);
       noticeError(e);
     }
-    // the server may have decided and only the answer was lost: the numbers are read again, and a deck it holds opens
-    if (e instanceof ApiError && code !== "busy") void resync().then((waits) => (waits ? this.resume() : undefined));
+    if (!(e instanceof ApiError) || code === "busy") return;
+    // the server may have decided and only the answer was lost: the numbers are read again, and a deck it holds opens. Only then
+    // is a try sold: nothing is sold over chests that wait
+    void resync().then((waits) => {
+      if (waits) return this.resume();
+      if (!broke || !this.free()) return;
+      // the server out of step with the wallet (it says no tries, the wallet still shows one): the pack shop
+      if (nextSpin() === "none") void openAlmost(getWallet().price);
+      else void openShop();
+    });
   }
   private async returned(): Promise<void> {
     if (document.hidden) return;
@@ -384,9 +403,17 @@ class Sapper implements Scene {
   }
   /** a deck left undecided */
   private async resume(): Promise<void> {
-    if (this.left || this.deck || this.win) return;
+    if (this.left || this.deck || this.win || top()?.id !== ID) return;
     const h = takeHeld();
     if (h) await this.showDeck(h.prize);
+  }
+
+  /** Chests left undecided come before a new game: they are won already, and their time runs. */
+  private async openLeft(h: Hat): Promise<void> {
+    if (await deckWaits()) return this.resume();
+    if (this.left || !this.free()) return;
+    this.coach?.picked();
+    void this.turns.tap(h);
   }
 
   private async finish(p: SapperPlay): Promise<void> {
@@ -394,7 +421,8 @@ class Sapper implements Scene {
     if (this.coach?.waiting) this.coach.opened(true);
     const at = p.bomb ? { x: L.win.meet.x, y: L.win.meet.y } : await this.board.finish();
     const { act, drop } = await this.showWin(p, at);
-    if (act === "open") await this.showDeck(p.result.prize, drop);
+    // won videos: their chest opens whatever closed the window (as on the wheel)
+    if (act === "open" || p.result.prize.kind === "video") await this.showDeck(p.result.prize, drop);
     else if (p.result.prize.kind === "discount" && saleOf(last(), p.result.prize)) void chooseSale("skip", null).catch(() => undefined);
     drop();
     if (this.left) return;
@@ -464,6 +492,7 @@ class Sapper implements Scene {
   private still = (): boolean => !this.win && !this.deck && !this.coach?.busy && !navBusy() && this.board.quiet && performance.now() - this.stirred > L.idle.awake * 1000;
   private frame = (dt: number, now: number): void => {
     this.board.step(dt);
+    this.priceTag.show(!this.turns.busy && !this.turns.play && !this.win && !this.deck && spinForStars() && !sapperLost());
     // the work ahead never runs while a window or the lesson is on the screen (a piece taking 20 ms would jerk it: the pieces of «не
     // хватает звёзд» ran under the rising «КАК ИГРАТЬ»). The rules' own steps are small and go first, a few a frame, the hats still
     // landing; the win window's and the sheet's pieces one a frame, once the field stands and nothing else moves (a window going

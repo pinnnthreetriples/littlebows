@@ -106,12 +106,13 @@ for (const [name, stars, title, far] of [
   test(`«not enough» with ${name}: an honest title, a struck price only for a cheaper pack`, async ({ page }) => {
     await installTelegram(page);
     await mockServer(page, stateBody({ tries: 0, stars, free: false }));
-    await page.route("**/api/play", (r) => json(r, { error: stars ? "no_stars" : "no_tries", message: "Нет попыток" }, 400));
     const w = watch(page);
     await openGame(page);
     await home(page);
-    await spinOnce(page, () => w.count("/api/play") > 0);
+    // nothing to spin with: the home's wheel («КУПИТЬ») opens the window over the game, no play is asked
+    await page.mouse.click(195, 376);
     await seen(page, title);
+    expect(w.count("/api/play"), "no play is asked").toBe(0);
     await settle(page);
     await shot(page, far ? `almost-far-${stars}` : "almost-near");
     const all = await words(page);
@@ -141,11 +142,9 @@ async function struck(page: Page): Promise<boolean> {
 test("the pack of five's price comes with five single tries' price struck out when a try in it costs less", async ({ page }) => {
   await installTelegram(page);
   await mockServer(page, stateBody({ tries: 0, stars: 0, free: false, packs: [{ count: 1, cents: 50, stars: 25 }, { count: 5, cents: 200, stars: 100 }] }));
-  await page.route("**/api/play", (r) => json(r, { error: "no_tries", message: "Нет попыток" }, 400));
-  const w = watch(page);
   await openGame(page);
   await home(page);
-  await spinOnce(page, () => w.count("/api/play") > 0);
+  await page.mouse.click(195, 376);
   // five tries alone: 125 ★, struck out; the pack: 100 ★
   await seen(page, /^НЕ ХВАТАЕТ ЗВЁЗД$/);
   await settle(page);

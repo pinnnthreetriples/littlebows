@@ -89,6 +89,10 @@ export const sapperLook = {
   /** the backdrop (ui/pixi/backdrop.ts) stands still here; its lights at rest and in the dark moments; the room's shade */
   room: { focusY: 0.47, lights: { rest: 0.55, hush: 0.14 }, shade: { hush: 0.62, win: 0.7, window: 0.8 }, shadeIn: 0.4, shadeOut: 0.8, tint: "night5", edge: 1.5, flat: 0.5 },
 
+  /** the price of the next game (ui/pixi/priceTag.ts), over the row of lamps above the hats; on a narrow screen, where the arch stands
+   *  lower than its place in the stage, `under` the wallet's row (screen px, to the tag's middle) */
+  price: { x: 195, y: 84, under: 22 },
+
   // ---- the field ----
   frame,
   /** the room's looks to choose from (`bgs[n - 1]`) */

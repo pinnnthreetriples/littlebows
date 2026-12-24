@@ -1,7 +1,9 @@
 // «ВЫВОД ЗВЁЗД»: the state of the player's window on top, the terms under it, the buttons. Three states (the server's,
 // services/game.ts `getWithdraw`): no window yet — it only explains; the window runs — the days left, a bar of its days,
 // the day it opens (a clock on the last day); the days are over — the whole balance can be taken out at once (or, under
-// the least withdrawal, what is missing). «ВЫВЕСТИ» takes the stars out and the sheet shows the result. The numbers follow
+// the least withdrawal, what is missing). What else is asked (a top-up, the stars still to play) is said from the window's first
+// day. «ВЫВЕСТИ» asks for the stars and the sheet says that the request is taken: the owner sends them by hand, and until he
+// does the sheet names the sum that waits. An answer lost on the way is looked up once the server is back. The numbers follow
 // the wallet while the sheet is open; the window's days and the least withdrawal are the owner's settings.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
@@ -11,14 +13,15 @@ import { sheetsLook } from "../../design/parts/sheets";
 import { withdrawLook } from "../../design/parts/withdraw";
 import { palette, touch } from "../../design/tokens";
 import { glow, haloNight } from "../../fx/textures";
-import { DAY, getWallet, getWithdraw, onWallet, withdraw } from "../../services/game";
+import { isUndecided } from "../../services/api";
+import { DAY, getWallet, getWithdraw, onWallet, refresh, withdraw, withdrawFound } from "../../services/game";
 import { dayMonth, isRtl, num, time } from "../../services/i18n";
 import { DigitClock } from "../../ui/pixi/clock";
 import { plate } from "../../ui/pixi/frames";
 import { screenHit } from "../../ui/pixi/hit";
 import { label, pic, pressable } from "../../ui/pixi/kit";
-import { LampButton } from "../../ui/pixi/lampButton";
-import { Price, StarLine } from "../../ui/pixi/starLine";
+import { LampButton, priceLamp } from "../../ui/pixi/lampButton";
+import { Price, starLines } from "../../ui/pixi/starLine";
 import { Sticker } from "../../ui/pixi/sticker";
 import { Words } from "../../ui/intro/words";
 import { Sheet } from "./base";
@@ -30,9 +33,13 @@ const W = withdrawLook.sheet, B = sheetsLook.layout.border;
 /** whole days left (a part of a day counts as a day) */
 export const daysLeft = (left: number): number => Math.ceil(left / DAY);
 
-type Mode = "none" | "run" | "ready" | "short" | "blocked" | "done";
+/** «wait»: no window, and a request the owner has not sent yet; «blocked»: enough stars, and a top-up or the wager is missing */
+type Mode = "none" | "wait" | "run" | "ready" | "short" | "blocked" | "done";
+/** the gold heading of a state */
+const HEAD = { wait: "wd.wait", run: "wd.left", ready: "wd.can", short: "wd.need", blocked: "wd.wager", done: "wd.done" } as const;
 const modeOf = (): Mode => {
   const w = getWithdraw();
+  if (w.state === "none" && w.pending > 0) return "wait";
   if (w.state !== "ready") return w.state;
   if (getWallet().out < w.min) return "short";
   return w.needDeposit || w.wagerLeft > 0 ? "blocked" : "ready";
@@ -48,11 +55,15 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
   let busy = false, done = 0, doneAt = 0;
   s.tick((t) => ticks.forEach((f) => f(t)));
 
+  /** on the lowest screens which stars are spent first is said on the page of the terms */
+  let spendApart = false;
   /** lays the lines out for the state now; returns the rows (they rise in on the first time) and the panel's height.
-   *  `fold`: a low screen — the terms wait on the sheet's second page behind a small «УСЛОВИЯ ВЫВОДА» */
-  const build = (fold: boolean): { rows: Container[]; h: number } => {
+   *  `fold`: a low screen — the terms wait on the sheet's second page behind a small «УСЛОВИЯ ВЫВОДА»; `low`: the lowest ones,
+   *  where the heading has no room of its own under the ribbon either */
+  const build = (fold: boolean, low = false): { rows: Container[]; h: number } => {
     const mode: Mode = done ? "done" : modeOf();
     const w = getWithdraw(), stars = getWallet().out;
+    spendApart = low && mode === "run" && w.wagerLeft > 0;
     ticks = [];
     const rows: Container[] = [];
     let y = s.top;
@@ -85,28 +96,32 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       hero.x = cx * (1 - hk);
       add(hero, D.h * hk);
     }
-    if (mode === "none") {
-      const n = note(tk("wd.none"), cw);
-      n.position.set(cx, n.height / 2);
-      add(n, n.height);
-    } else if (mode === "blocked") {
+    /** plain lines, one under another */
+    const say = (texts: string[]): void => {
+      for (const text of texts) {
+        // a sum has the game's star, not the letters' one
+        const lines = text.includes("★") ? starLines(text, "text", cw) : null;
+        const line = lines ?? note(text, cw), h = line.height;
+        line.position.set(cx, lines ? 0 : h / 2);
+        add(line, h);
+      }
+    };
+    /** the stars still to play stand big in the heading's place, or there is only a top-up to make */
+    const wager = mode === "blocked" && w.wagerLeft > 0;
+    if (mode === "none") say([tk("wd.none")]);
+    else if (mode === "blocked" && !wager) {
       const head = new Sticker({ text: tk("wd.blocked"), role: "head", fit: cw });
       head.position.set(cx, W.head.h / 2);
-      const block = new Container({ label: "state" });
-      block.addChild(head);
-      if (!fold) y += W.head.top;
-      const msg = w.needDeposit ? tk("wd.needDeposit") : tk("wd.wagerLeft", { n: num(w.wagerLeft) });
-      const n = note(msg, cw);
-      n.position.set(cx, W.head.h + W.big.gap + n.height / 2);
-      block.addChild(n);
-      add(block, W.head.h + W.big.gap + n.height);
+      if (!low) y += W.head.top;
+      add(head, W.head.h);
+      say([tk("wd.needDeposit")]);
     } else {
       // a gold heading over one big line
-      const head = new Sticker({ text: tk(mode === "run" ? "wd.left" : mode === "short" ? "wd.need" : mode === "done" ? "wd.done" : "wd.can"), role: "head", fit: cw });
+      const head = new Sticker({ text: tk(HEAD[mode as keyof typeof HEAD]), role: "head", fit: cw });
       head.position.set(cx, W.head.h / 2);
       const block = new Container({ label: "state" });
       block.addChild(head);
-      if (mode !== "done" && !fold) y += W.head.top;
+      if (mode !== "done" && !low) y += W.head.top;
       const bigY = W.head.h + W.big.gap + W.big.h / 2;
       if (mode === "run") {
         if (w.left < DAY) {
@@ -121,7 +136,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
           block.addChild(big);
         }
       } else {
-        const sum = mode === "short" ? w.min - stars : mode === "done" ? done : stars;
+        const sum = wager ? w.wagerLeft : mode === "short" ? w.min - stars : mode === "done" ? done : mode === "wait" ? w.pending : stars;
         if (mode === "ready") {
           const G = W.glow, light = new Sprite(glow());
           light.anchor.set(0.5);
@@ -148,21 +163,26 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       d.position.set(cx, W.date.top + d.height / 2);
       add(d, W.date.top + d.height);
     }
-    if (mode === "done") {
-      const n = note(tk("wd.sent"), cw);
-      n.position.set(cx, n.height / 2);
-      add(n, n.height);
-    }
+    if (mode === "done" || mode === "wait") say([tk("wd.sent")]);
+    if (mode === "wait") say([tk("wd.again")]);
+    // what else is asked for the withdrawal: said from the first day, not once the days are over
+    if (wager) say([tk("wd.spend"), ...(w.needDeposit ? [tk("wd.needDeposit")] : [])]);
+    else if (mode === "run" || mode === "short") say([
+      ...(w.wagerLeft > 0 ? [tk("wd.wagerLeft", { n: num(w.wagerLeft) }), ...(spendApart ? [] : [tk("wd.spend")])] : []),
+      ...(w.needDeposit ? [tk("wd.needDeposit")] : []),
+    ]);
+    if (w.pending > 0 && mode !== "wait" && mode !== "done") say([tk("wd.pending", { n: num(w.pending) })]);
 
-    // ---- the terms (not on the result) ----
-    if (mode !== "done" && fold) {
+    // ---- the terms (not on the result, nor while it waits for the owner) ----
+    const termed = mode !== "done" && mode !== "wait";
+    if (termed && fold) {
       const b = smallButton(tk("wd.terms"), { kind: "cap", fit: cw });
       b.position.set(cx - b.w / 2, 0);
       pressable(b, openTerms);
       screenHit(b, { x: 0, y: 0, w: b.w, h: b.h }, { y: touch.gap / 2 }); // the lamp button stands close under it: the gap is shared by halves
       ticks.push((t) => tickSmall(b, t));
       add(b, b.h);
-    } else if (mode !== "done") {
+    } else if (termed) {
       const t = terms(cw, termTexts(w.days, w.min));
       t.node.position.set(B, W.terms.top - s.gap);
       add(t.node, W.terms.top - s.gap + t.h);
@@ -174,7 +194,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
     const C = W.cta, row = fold && mode === "ready" && (cw - C.gap) / 2 >= W.fold.rowMin, bw = row ? Math.min(C.w, (cw - C.gap) / 2) : Math.min(C.w, cw), btns: LampButton[] = [];
     const side = (isRtl() ? -1 : 1) * (bw + C.gap) / 2;
     const button = (text: string, short: string | undefined, violet: boolean, onTap: () => void): void => {
-      const b = new LampButton(text, bw, { short, violet, onTap, ...(fold && !row ? { h: W.fold.btnH } : {}) });
+      const b = priceLamp(text, bw, { short, violet, onTap, ...(fold && !row ? { h: W.fold.btnH } : {}) });
       const at = row && btns.length ? y - b.h : y + (btns.length ? C.gap : C.top);
       b.position.set(row ? cx + (btns.length ? side : -side) : cx, at + b.h / 2);
       s.content.addChild(b);
@@ -186,10 +206,12 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       button(tk("wd.go", { n: num(stars) }), tk("wd.go.short"), false, () => void take());
       button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
     } else if (mode === "blocked") {
-      if (w.needDeposit) {
+      // the bought stars do not reach: the won ones would be played away
+      if (w.needDeposit || getWallet().play < w.wagerLeft) {
         button(tk("wd.topup"), tk("wd.topup"), false, () => {
           s.close();
-          void openTopup();
+          // paid: the window comes back and says what is left (its lines follow the numbers)
+          void openTopup().then((went) => went && void openWithdraw(o));
         });
         button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
       } else {
@@ -204,7 +226,7 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
     else button(tk("wd.ok"), undefined, true, () => s.close());
     y += C.bottom;
     const below: Container[] = [...btns];
-    if (o.festive && (mode === "ready" || mode === "short")) {
+    if (o.festive && mode === "ready") {
       const a = note(tk("wd.always"), cw);
       a.position.set(cx, y + W.after.top + a.height / 2);
       s.content.addChild(a);
@@ -221,16 +243,21 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
       c.destroy({ children: true, context: true });
     }
   };
-  /** the lines with the terms in them, or, when the panel would be taller than the screen allows, folded */
+  /** the lines with the terms in them, or, when the panel would be taller than the screen allows, folded. Where stars can be taken out
+   *  there is room for a refusal too: with it the panel went over the screen's top, its cross with it */
   const lay = (): { rows: Container[]; h: number } => {
-    const full = build(false);
-    if (full.h <= s.maxH) return full;
-    clear();
-    return build(true);
+    const most = s.maxH - (!done && modeOf() === "ready" ? W.fold.refusal : 0);
+    let it = build(false);
+    for (const low of [false, true]) {
+      if (it.h <= most) break;
+      clear();
+      it = build(true, low);
+    }
+    return it;
   };
   /** the terms on the sheet's second page (Back returns to the lines) */
   const openTerms = (): void => {
-    const w = getWithdraw(), texts = termTexts(w.days, w.min), page = new Container({ label: "terms" }), P = W.terms.low;
+    const w = getWithdraw(), texts = [...termTexts(w.days, w.min), ...(spendApart ? [tk("wd.spend")] : [])], page = new Container({ label: "terms" }), P = W.terms.low;
     // on the lowest screens the plate is set smaller until the page fits (its ribbon and cross stood over the top)
     let k = 1, t = terms(s.inner, texts);
     const tall = (): number => s.top + t.h * k + W.terms.page + B;
@@ -253,30 +280,49 @@ export async function openWithdraw(o: { festive?: boolean } = {}): Promise<void>
     s.refit(lay().h);
   };
 
-  /** «ВЫВЕСТИ»: one request at a time; the result, or the server's refusal in the sheet */
+  /** the request is taken: its sum */
+  const taken = (n: number): void => {
+    done = n;
+    if (s.isClosed) return; // closed before the answer: no lines to lay out
+    doneAt = performance.now();
+    haptic("win");
+    rebuild();
+  };
+  /** «ВЫВЕСТИ»: one request at a time; the result, or the server's refusal in the sheet. The answer lost: the server may have taken
+   *  the request all the same, it is asked as soon as it is back */
   const take = async (): Promise<void> => {
     // a second tap of a double tap comes after the first one's answer: the stars are out already
     if (busy || done) return;
+    let failed: unknown = null;
     busy = true;
     s.busy(true);
     try {
-      done = await withdraw();
-      if (s.isClosed) return; // closed before the answer: no lines to lay out
-      doneAt = performance.now();
-      haptic("win");
-      rebuild();
+      taken(await withdraw());
     } catch (e) {
       refuse(e, s);
+      failed = e;
     } finally {
       busy = false;
       s.busy(false);
     }
+    // (looked for once this press is over: a new press, `busy`, ends the look)
+    if (!failed) return;
+    if (!isUndecided(failed)) return refreshed(failed);
+    const n = await withdrawFound(() => s.isClosed || busy || done > 0);
+    if (n > 0 && !done) taken(n);
+  };
+
+  /** refused: the page counted other numbers than the server has; the lines follow the ones read now, the refusal's words stay */
+  const refreshed = async (e: unknown): Promise<void> => {
+    const old = was;
+    await refresh().catch(() => undefined);
+    if (was !== old && !busy && !done && !s.isClosed) refuse(e, s);
   };
 
   // only a change the sheet shows lays it out again (the wallet is told of every refresh)
   const shows = (): string => {
     const w = getWithdraw();
-    return `${modeOf()} ${getWallet().out} ${daysLeft(w.left)} ${w.needDeposit} ${w.wagerLeft}`;
+    return `${modeOf()} ${getWallet().out} ${daysLeft(w.left)} ${w.needDeposit} ${w.wagerLeft} ${w.pending} ${getWallet().play < w.wagerLeft}`;
   };
   let was = shows();
   const stop = onWallet(() => {
@@ -295,7 +341,7 @@ export function withdrawAhead(inner: number): (() => void)[] {
   const gone = (c: Container): void => c.destroy({ children: true, context: true }), bw = Math.min(W.cta.w, inner);
   return [
     () => gone(terms(inner, termTexts(getWithdraw().days, getWithdraw().min)).node),
-    () => gone(new LampButton(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
+    () => gone(priceLamp(tk("wd.go", { n: num(getWallet().out) }), bw, { short: tk("wd.go.short") })),
     () => gone(new LampButton(tk("wd.play"), bw, { short: tk("wd.play.short"), violet: true })),
   ];
 }
@@ -337,7 +383,6 @@ export function terms(w: number, texts: readonly string[]): { node: Container; h
   const lines: Container[] = [];
   texts.forEach((text, i) => {
     const n = label(`${i + 1}.`, "hot", { align: rtl ? "right" : "left" });
-    // a line with a star is drawn with the game's star (a price), when it stands on one line
     if (text.includes("_")) {
       const words = new Words(text, openStarsRules), b = words.layout(wrap);
       n.position.set(rtl ? w - T.pad : T.pad, y + n.height / 2);
@@ -347,12 +392,11 @@ export function terms(w: number, texts: readonly string[]): { node: Container; h
       y += b.h + T.gap;
       return;
     }
-    const starred = text.includes("★") ? new StarLine(text, "text", { align: rtl ? 1 : 0 }) : null;
-    const l = starred && starred.textWidth <= wrap ? starred : label(text, "text", { align: rtl ? "right" : "left", wrap });
-    if (l !== starred) starred?.destroy({ children: true });
-    const lh = l === starred ? n.height : l.height;
+    // a sum has the game's star, not the letters' one
+    const starred = text.includes("★") ? starLines(text, "text", wrap, rtl ? 1 : 0) : null;
+    const l = starred ?? label(text, "text", { align: rtl ? "right" : "left", wrap }), lh = l.height;
     n.position.set(rtl ? w - T.pad : T.pad, y + n.height / 2);
-    l.position.set(rtl ? w - T.pad - T.num : T.pad + T.num, y + lh / 2);
+    l.position.set(rtl ? w - T.pad - T.num : T.pad + T.num, starred ? y : y + lh / 2);
     lines.push(n, l);
     y += lh + T.gap;
   });

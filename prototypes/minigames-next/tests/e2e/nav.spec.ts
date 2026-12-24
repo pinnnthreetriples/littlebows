@@ -78,8 +78,8 @@ test("profile → the owner's gear → the editor, back twice", ({ page }) =>
     await expect.poll(async () => (await texts(p)).some((t) => t.text === "НАСТРОЙКИ"), { timeout: 10_000, message: "the editor's tabs" }).toBe(true);
   }, 3));
 test("the wheel → the game mode and back", ({ page }) => path(page, "keys=0", (p) => tap(p, 195, 376, 3500)));
-test("the game with no tries and almost enough stars (18 of 20) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
-  path(page, "keys=0&tr=0&free=0&bal=18", async (p) => {
+test("the game with no tries and almost enough stars (22 of 25) → «ПОЧТИ ХВАТАЕТ» over the game, back twice", ({ page }) =>
+  path(page, "keys=0&tr=0&free=0&bal=22", async (p) => {
     await tap(p, 195, 376, 3500);
     await tap(p, 195, 393, 2500);
     expect((await texts(p)).map((t) => t.text).join(" ")).toMatch(/ПОЧТИ ХВАТАЕТ/);

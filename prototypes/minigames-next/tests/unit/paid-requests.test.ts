@@ -20,7 +20,7 @@ const stateOf = () => ({
   keys: 1, stars, won_total: 0, room: { prizes: roomPrizes.map((s, i) => ({ id: i + 1, stars: s })) }, topup: { packs: [] }, offer: null,
 });
 const playOf = (id: number, balance: number, held = false) => ({
-  play_id: id, prize_id: held ? 2 : 1, order_id: null, videos: held ? 2 : 0, won_tries: held ? 0 : 1, discount: 0, product_name: "", price_cents: 0,
+  play_id: id, prize_id: held ? 2 : 1, game_id: 1, order_id: null, videos: held ? 2 : 0, won_tries: held ? 0 : 1, discount: 0, product_name: "", price_cents: 0,
   free: false, tries: held ? 0 : 1, rarity: 0, sector: held ? 1 : 0, stars_balance: balance, held, offer: null,
   ...(held ? { cards: [{ id: 1, name: "a" }, { id: 2, name: "b" }] } : {}),
 });

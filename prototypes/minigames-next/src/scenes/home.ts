@@ -24,10 +24,11 @@ import { Backdrop } from "../ui/pixi/backdrop";
 import { Sheen } from "../ui/pixi/sheen";
 import { pressable } from "../ui/pixi/kit";
 import { ValueChip } from "../ui/pixi/chip";
+import { PriceTag } from "../ui/pixi/priceTag";
 import { WalletRow } from "../ui/pixi/walletRow";
 import { Sticker } from "../ui/pixi/sticker";
 import { num, t as tr, time as hms } from "../services/i18n";
-import { demoKeys, streakGift, getOffer, getSectors, getWallet, spinsForNothing, onPractice, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, type Offer } from "../services/game";
+import { deckLeft, demoKeys, playLost, spinForStars, streakGift, getOffer, getSectors, getWallet, spinsForNothing, onPractice, nextSpin, offerLeft, onReturn, onWallet, takeHeld, telegramOnly, type Offer } from "../services/game";
 import { DEMO, dev } from "../services/api";
 import { WheelView } from "../games/wheel/view";
 import { K0, RO, RS } from "../games/wheel/geometry";
@@ -112,6 +113,7 @@ class Home implements Scene {
   private fx = new Emitter(true);
   private front = new Emitter(false);
   private late!: HomeTurbo;
+  private priceTag = new PriceTag();
   /** made with the home, before the wheel: it paints its hand into the atlas first, and what is painted after keeps its place there */
   private swipeHint = new SwipeHint();
   private gameBack = backArrow(() => back());
@@ -142,8 +144,10 @@ class Home implements Scene {
   private spread = 0;
   private placeSpread(): void {
     const CL = H.camera.lunge, sp = this.spread;
-    this.hud.position.set(this.hudAt.x + CL.spread.hud[0] * sp, this.hudAt.y + CL.spread.hud[1] * sp);
-    this.gameBack.position.set(this.backAt.x + CL.spread.back[0] * sp * (this.L.rtl ? -1 : 1), this.backAt.y + CL.spread.back[1] * sp);
+    // Arabic: the arrow is on the right, the wallet on the left, its row growing away from there
+    const side = this.L.rtl ? -1 : 1;
+    this.hud.position.set((this.L.rtl ? this.L.margin - this.gameWallet.start : this.hudAt.x) + CL.spread.hud[0] * sp * side, this.hudAt.y + CL.spread.hud[1] * sp);
+    this.gameBack.position.set(this.backAt.x + CL.spread.back[0] * sp * side, this.backAt.y + CL.spread.back[1] * sp);
   }
   private stageFit = { x: 0, y: 0, s: 1 };
   private lastSec = 0;
@@ -308,7 +312,7 @@ class Home implements Scene {
     this.hero.addChild(this.heroHalo);
     this.badge = new Ticket(this.badgeTagBg);
     this.homeAnims.push({ el: this.badge, fn: (t) => this.badge.anim(t) });
-    pressable(this.heroTap, () => this.enterGame());
+    pressable(this.heroTap, () => void this.play.toWheel());
     this.heroTap.on("pointerdown", () => this.wheel.press());
   }
   private heroK = 1;
@@ -353,7 +357,7 @@ class Home implements Scene {
     this.hud.addChild(row);
     this.gameAnims.push((t) => row.live(t));
     // back to home: Telegram's BackButton, plus a small arrow on screen outside Telegram
-    this.gameUI.addChild(this.hud);
+    this.gameUI.addChild(this.hud, this.priceTag);
     this.gameUI.alpha = 0;
     this.gameUI.visible = false;
   }
@@ -375,6 +379,7 @@ class Home implements Scene {
     av.position.set(H.layout.avX * avS, H.layout.barMidY);
     // the wallet's right end on the column's
     wallet.x = colW - H.starsChip.w;
+    this.wallet.room = colW - av.x - (H.top.avStar.x + H.avatarStar.size / 2) * avS - H.walletRow.gap;
     // ticker
     this.tick.visible = fit.ticker;
     if (this.tick.visible) this.tick.layout(x0, tickY, colW, practice);
@@ -395,6 +400,7 @@ class Home implements Scene {
     this.badge.scale.set(badgeK(k, words));
     this.room.layout({ W, H: Hh, cx, wy: wc.y, s: this.homePlace.s, hw, top: heroTop, bot: heroBot, compTop, k, land, rtl: l.rtl, cta: { x: bp.x, y: bp.y, s: badgeK(k, words) } });
     this.badge.badgeTag.scale.set(tagK(k, words));
+    this.badge.keepTag(W);
     this.badge.shapeTicket();
     this.heroTap.hitArea = { contains: (x: number, yy: number) => x >= cx - hw / 2 && x <= cx + hw / 2 && yy >= heroTop && yy <= heroBot };
     // backdrop focused on the wheel
@@ -412,10 +418,14 @@ class Home implements Scene {
     this.hudAt = fit.hudAt;
     this.pad.grabPad.hitArea = new Rectangle(0, 0, W, Hh);
     this.backAt = fit.backAt;
+    this.gameWallet.fromStart = l.rtl;
+    this.gameWallet.room = W - 2 * l.margin - playLook.back.edge - uiLook.back.size / 2 - H.walletRow.gap;
     this.placeSpread();
     this.gameBack.arrow.scale.x = l.rtl ? -1 : 1;
     this.late.placeTapHint();
     this.late.placeTurbo();
+    this.priceTag.position.set(this.stageFit.x + playLook.price.x * s, this.stageFit.y + playLook.price.y * s);
+    this.priceTag.scale.set(s);
     this.play.winLayer.position.set(this.stageFit.x, this.stageFit.y);
     this.play.winLayer.scale.set(s);
   }
@@ -433,12 +443,14 @@ class Home implements Scene {
       setN(row.stars.chip, num(w.stars));
       setN(row.tries.chip, num(w.tries));
     }
+    if (this.L?.rtl) this.placeSpread();
+    this.priceTag.text = num(w.price);
     const nx = nextSpin();
-    // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken), the tag keeps the count
-    const none = !w.free && nx === "none";
-    this.badge.badgeText.text = none ? tr("win.buy") : tr("wheel.spin");
+    // nothing to spin with: the button says «КУПИТЬ» (a dimmed «×0» ticket looked broken) and sells, the tag says why
+    const none = !w.free && nx === "none", left = deckLeft();
+    this.badge.badgeText.text = left ? tr("win.open.short") : none ? tr("win.buy") : tr("wheel.spin");
     // the owner's practice spins for nothing: «БЕСПЛАТНО»
-    const tag = w.free || spinsForNothing() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.triesTag", { n: 0 });
+    const tag = left ? tr("home.prizeWaits") : w.free || spinsForNothing() ? tr("home.free") : w.tries > 0 ? tr("home.triesTag", { n: w.tries }) : nx === "stars" ? tr("home.forPrice", { price: w.price }) : tr("home.noTries");
     if (this.badge.badgeTagText.text !== tag) {
       this.badge.badgeTagText.text = tag;
       const grew = this.badge.layoutTag() && !!this.L;
@@ -544,6 +556,7 @@ class Home implements Scene {
       this.late.tapMade?.hold();
     }
     this.swipeHint.update(t, waiting);
+    this.priceTag.show(waiting && spinForStars() && !playLost());
     // the ruby, the spin button, swells softly while the wheel waits for the player
     this.wheel.hubPulse = waiting ? H.hub.pulse * (0.5 - 0.5 * Math.cos((t / H.hub.period) * Math.PI * 2)) : 0;
     if (!covered) this.late.tapMade?.update(t, S.z);
@@ -627,19 +640,13 @@ class Home implements Scene {
       else if (auto !== null) gsap.delayedCall(H.timing.showDelay, () => void this.enterGame().then(() => this.play.spin()));
     }
     // a deck the player left undecided (closed or reloaded the app in the middle of it) opens again
-    const held = takeHeld();
-    if (held) {
-      this.now.resuming = true; // until it opens, the return check must not open it again
-      gsap.delayedCall(H.timing.resumeDelay, () => {
-        this.now.resuming = false;
-        void this.play.resumeDeck(held.prize);
-      });
-    }
+    this.play.bringDeck();
     // back from the background: the server's numbers are read again, and a deck left open elsewhere comes back
     const back = () => {
       if (document.hidden) return;
       void onReturn(() => this.now.busy || this.wheel.S.spinning || !!this.now.win || this.now.chestOpen || this.now.resuming).then((yes) => {
-        const h = yes ? takeHeld() : null;
+        // (never under an open sheet: the next tap on the wheel opens it, or the next look)
+        const h = yes && !overlayOpen(["wheelGame"]) ? takeHeld() : null;
         if (streakGift()) this.days.askGift();
         if (h) void this.play.resumeDeck(h.prize);
         // (at the room's door too it waits: the new page stands at the day's wheel)
@@ -695,7 +702,7 @@ class Home implements Scene {
     const r = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
     const n = this.room.night ? this.room.night.rects() : null;
     const rim = RO * this.wheel.root.scale.x;
-    const tag = tagEnds(this.badge.badgeTag.scale.x, this.badge.tagW), wt = this.badge.badgeInner.worldTransform;
+    const tag = tagEnds(this.badge.badgeTag.scale.x, this.badge.tagW, this.badge.badgeTag.x), wt = this.badge.badgeInner.worldTransform;
     // the round ends: circles under the ticket's turn and squash (half extents r·|(a, c)| and r·|(b, d)|)
     const ends = tag.ends.map((p) => this.badge.badgeInner.toGlobal(p));
     const rx = tag.r * Math.hypot(wt.a, wt.c), ry = tag.r * Math.hypot(wt.b, wt.d);

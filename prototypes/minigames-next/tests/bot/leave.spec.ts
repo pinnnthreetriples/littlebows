@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
-import { INVOICE_URL, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
+import { BILL, INVOICE_URL, errors, go, home, installTelegram, json, mockServer, openGame, playBody, roomSpinBody, spinOnce, stateBody, tapText, texts, tgCalls, toasts, watch, withdrawBody } from "./tg";
 
 type Probe = { hook(n: string): unknown; back(): void; depth(): number };
 type Spot = { x: number; y: number };
@@ -201,7 +201,7 @@ test("a top-up refused after its sheet was closed: no error", async ({ page }) =
 test("the top-up sheet closed before its invoice came: no invoice opens over the chests", async ({ page }) => {
   const w = await toTrio(page), answer = late();
   await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
-  await page.route("**/api/wallet/topup", async (r) => (await answer.sent, json(r, { url: INVOICE_URL })));
+  await page.route("**/api/wallet/topup", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, id: BILL })));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
   await tapText(page, /^ОПЛАТИТЬ$/);
   await expect.poll(() => w.count("/api/wallet/topup"), { timeout: 10_000 }).toBe(1);
@@ -216,7 +216,7 @@ test("the shop of tries closed before its invoice came: no invoice opens over th
   const w = watch(page), answer = late();
   await installTelegram(page);
   await mockServer(page);
-  await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, method: "stars" })));
+  await page.route("**/api/tries/buy", async (r) => (await answer.sent, json(r, { url: INVOICE_URL, id: BILL, method: "stars" })));
   await openGame(page);
   await home(page);
   await page.mouse.click(367, 37);
@@ -232,7 +232,7 @@ test("the shop of tries closed before its invoice came: no invoice opens over th
 test("a paid top-up sheet falls in full light, not greyed out", async ({ page }) => {
   await toTrio(page);
   await page.route("**/api/play/chest", (r) => json(r, NO_STARS, 400));
-  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL }));
+  await page.route("**/api/wallet/topup", (r) => json(r, { url: INVOICE_URL, id: BILL }));
   await tapText(page, /^ОТКРЫТЬ ВСЕ$/);
   await expect.poll(() => has(page, "ОПЛАТИТЬ"), { timeout: 10_000 }).toBe(true);
   // the light of the sheet's lines, frame by frame, until they are gone

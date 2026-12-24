@@ -35,9 +35,9 @@ export function ungild(c: Chest): void {
 }
 
 /** a buying button: what it costs in its pocket, the full price turning into the discounted one (salePrice.ts) */
-function buyButton(text: string, box: Box, violet: boolean, full: number, now: number, fn: () => void): { b: LampButton; price: SwapPrice } {
+function buyButton(text: string, short: string, box: Box, violet: boolean, full: number, now: number, fn: () => void): { b: LampButton; price: SwapPrice } {
   const price = new SwapPrice(full, now);
-  return { b: pocketButton(text, box, violet, price, fn), price };
+  return { b: pocketButton(text, box, violet, price, fn, short), price };
 }
 
 function plain(text: string, at: { x: number; y: number; w: number; h: number }, violet: boolean, fn: () => void): LampButton {
@@ -53,7 +53,7 @@ function bar(label: string, ...lamps: LampButton[]): Bar {
 
 /** before a purchase: «ЗАБРАТЬ ВСЕ 3» (green, the three's price in it); one chest is bought by the price under it */
 export function buyBar(lay: TrioLayout, full: number, unit: number, count: number, onAll: () => void): Bar {
-  const all = buyButton(tk("sale.all", { n: count }), lay.all, false, full * count, unit * count, onAll);
+  const all = buyButton(tk("sale.all", { n: count }), tk("sale.all.short", { n: count }), lay.all, false, full * count, unit * count, onAll);
   return { ...bar("saleBuy", all.b), prices: [all.price] };
 }
 
@@ -81,7 +81,7 @@ export function priceTags(row: Chest[], lay: TrioLayout, full: number, unit: num
 export function restBar(lay: TrioLayout, full: number, unit: number, left: number, onRest: () => void, onWheel: () => void): Bar {
   const wheel = plain(tk(backWords().full), lay.exits.lower, true, onWheel);
   if (left < 2) return bar("saleRest", wheel);
-  const take = buyButton(tk("sale.rest", { n: left }), lay.all, false, full * left, unit * left, onRest);
+  const take = buyButton(tk("sale.rest", { n: left }), tk("sale.rest.short", { n: left }), lay.all, false, full * left, unit * left, onRest);
   return { ...bar("saleRest", wheel, take.b), prices: [take.price] };
 }
 

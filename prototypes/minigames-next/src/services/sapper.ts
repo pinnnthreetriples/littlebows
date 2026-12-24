@@ -3,12 +3,14 @@
 // (services/game.ts `askPlay`).
 import { prizeOf, type Prize } from "../design/catalog";
 import { dev } from "./api";
-import { askPlay, gameOf, getSectors, getWallet, type SpinResult } from "./game";
+import { askPlay, gameOf, getSectors, getWallet, playLost, type SpinResult } from "./game";
 import { ordered } from "./sapperOrder";
 
 /** What the hats show, in order (a bomb is the last of them), and the play itself for the win window. */
 export interface SapperPlay { reveal: Prize[]; bomb: boolean; result: SpinResult }
 
+/** The last play's answer was lost: the next hat asks for the same one, and nothing is paid for it. */
+export const sapperLost = (): boolean => playLost(gameOf("mines")?.id ?? 0);
 /** One play: a try or stars are spent. Throws ApiError as the wheel's spin. */
 export async function sapperPlay(): Promise<SapperPlay> {
   const g = gameOf("mines"), tier = g?.tiers[0];
