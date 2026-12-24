@@ -8,6 +8,7 @@ import { ONE, reelsLook } from "../../design/parts/reels";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, outCubic, outQuad, smooth, TAU } from "../../fx/curves";
 import { Emitter, fly, scaled } from "../../fx/particles";
+import { blit } from "../../ui/pixi/painter";
 import { ember } from "./ember";
 import { light } from "./lights";
 import { bake, burst, down, middle, spr, tapRing, whiteLight } from "./parts";
@@ -52,9 +53,17 @@ const duskTex = (): Texture => bake("rl:spinDusk", 128, 384, (c) => { // not-loo
   }
 }, 1); // not-look: a unit left off the picture's clear edge
 
-/** the dark box a hopeful symbol shines in: near black inside, a thin gold edge */
+/** the dark box a hopeful symbol shines in: near black inside, a double gold edge, a leaf with a ruby on each corner */
 const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
-  const { w, h, r, pad, line, fill, edge, rim } = H.box;
+  const { w, h, r, pad, line, fill, edge, rim, seat, thread, groove, inner, leaf } = H.box;
+  const lined = (inset: number, width: number, style: string | CanvasGradient): void => {
+    c.beginPath();
+    c.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, Math.max(1, r + pad - inset));
+    c.lineWidth = width;
+    c.strokeStyle = style;
+    c.stroke();
+  };
+  const gold = down(c, 0, h, edge);
   c.beginPath();
   c.roundRect(pad, pad, w - 2 * pad, h - 2 * pad, r);
   c.fillStyle = down(c, 0, h, fill);
@@ -68,9 +77,30 @@ const boxTex = (): Texture => bake("rl:spinBox", H.box.w, H.box.h, (c) => {
     c.stroke();
   }
   c.restore();
-  c.lineWidth = line;
-  c.strokeStyle = down(c, 0, h, edge);
-  c.stroke();
+  lined(pad, seat.line, seat.color);
+  lined(pad + (line + groove.line) / 2, groove.line, groove.color);
+  lined(pad + line / 2 + groove.line + inner.line / 2, inner.line, inner.color);
+  lined(pad, line, gold);
+  lined(pad - thread.up, thread.line, thread.color);
+  const T = leaf.tongue, at = pad + leaf.in;
+  for (const [x, y] of [[at, at], [w - at, at], [at, h - at], [w - at, h - at]] as const) {
+    const sx = x < w / 2 ? 1 : -1, sy = y < h / 2 ? 1 : -1;
+    // widest at the leaf, out to a point along the line
+    const tongue = (dx: number, dy: number, wide: number, to: number): void => {
+      const mid = lerp(T.from, to, 0.4); // not-look: where it bends in
+      c.beginPath();
+      c.moveTo(x + dx * T.from + dy * wide, y + dy * T.from + dx * wide);
+      c.quadraticCurveTo(x + dx * mid + dy * wide, y + dy * mid + dx * wide, x + dx * to, y + dy * to);
+      c.quadraticCurveTo(x + dx * mid - dy * wide, y + dy * mid - dx * wide, x + dx * T.from - dy * wide, y + dy * T.from - dx * wide);
+      c.fill();
+    };
+    for (const [style, wide, to] of [[seat.color, T.wide + T.seat, T.to + T.seat], [gold, T.wide, T.to], [thread.color, thread.line, T.to]] as const) {
+      c.fillStyle = style;
+      tongue(sx, 0, wide, to);
+      tongue(0, sy, wide, to);
+    }
+    blit(c, "rl_col_joint", x - leaf.size / 2, y - leaf.size / 2, leaf.size, leaf.size);
+  }
 });
 
 interface Light { box: readonly Sprite[]; t: number; k: number }
@@ -480,8 +510,8 @@ export class SpinFx {
       o.sure = approach(o.sure, o.more, H.rate, dt);
       const on = clamp01(3 * o.lit) * clamp01(1 - o.out), a = on * lerp(H.pair, 1, o.sure), k = 1 + H.breath * beat, grow = outCubic(o.lit); // not-look: it opens three times as long as it lights up
       o.dark.visible = o.halo.visible = o.rays.visible = true;
-      const back = o.held && o.col < REELS - 1 ? this.push : 0, less = 1 - L.tense.push.k[o.col] * back;
-      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back - (o.col === REELS - 2 ? L.tense.push.half * L.tense.pulse * beat : 0); // not-look: the one beside the frame
+      const back = o.held && o.col < REELS - 1 ? this.push : 0, less = 1 - L.tense.push.k * back;
+      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back;
       const wide = EDGES[1] * H.box.k * less, tall = this.cell * H.box.k * less, open = lerp(H.box.from, 1, grow);
       o.dark.setSize(wide * open, tall * open);
       o.dark.position.set(c.x, o.y);
@@ -507,7 +537,7 @@ export class SpinFx {
         if (u >= 1) c.pivot.y = 0;
         continue;
       }
-      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0) - (1 - less);
+      const big = 1 + (J.k + J.kMore * o.more) * up + (o.held && u >= 1 ? L.tense.pulse * beat : 0) - (1 - less) - (1 - H.box.sym) * Math.min(1, back);
       c.pivot.y = (J.up + J.upMore * o.more) * up;
       c.scale.set(big + J.squash * press * 0.5, big - J.squash * press * 0.5);
     }
