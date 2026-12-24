@@ -132,7 +132,7 @@ async def _cheap_dollars(ctx: Ctx, prizes: list[ReelPrize], look: editor.Outlook
     return [
         f"⚠️ В долларах билет стоит {usd(cents)}: за такую цену купленный билет возвращает "
         f"{percent(share)} (звезда — {terms.STAR_CENTS:g} ¢, как в начальных ценах билета). Предел "
-        f"{percent(LIMITS[BOUGHT])} считается только по цене в звёздах и без скидок."
+        f"{percent(LIMITS[BOUGHT])} считается только по цене в звёздах и без промокодов."
     ]
 
 

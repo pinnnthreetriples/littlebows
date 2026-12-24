@@ -13,7 +13,7 @@ from shop_bot.services.games.reels.draw import weight_of
 from shop_bot.services.games.reels.economics import FREE, average
 from shop_bot.services.games.reels.givers import GIVERS
 from shop_bot.services.games.reels.grid import LENGTHS, ROWS, SYMBOLS
-from shop_bot.services.games.reels.terms import Terms, check_shares
+from shop_bot.services.games.reels.terms import BIG_PACK, Terms, check_shares
 
 WEIGHT_MAX = 1_000_000
 AMOUNTS = {  # kind -> the least and the most a prize of it gives
@@ -47,7 +47,7 @@ ENDLESS = (
 )
 GENEROUS = {
     BOUGHT: "Нельзя: купленный билет вернул бы {share:.1f}% своей цены{gears}, а можно не больше "
-    "{limit:.0f}%.",
+    f"{{limit:.0f}}%: {BIG_PACK}.",
     FREE: "Нельзя: бесплатный или выигранный билет приносил бы {share:.1f}% цены билета{gears}, а "
     "можно не больше {limit:.0f}%.",
 }

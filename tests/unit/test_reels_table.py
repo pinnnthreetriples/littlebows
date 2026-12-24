@@ -14,7 +14,7 @@ from shop_bot.services.errors import Notice
 from shop_bot.services.games.policy import BOUGHT
 from shop_bot.services.games.reels import editor, table
 from shop_bot.services.games.reels.economics import FREE
-from shop_bot.services.games.reels.terms import SWITCH
+from shop_bot.services.games.reels.terms import LIMITS, SWITCH
 from shop_bot.services.seed_reels import PRIZES
 from tests.reels_setup import no_prizes, prize
 
@@ -101,7 +101,7 @@ REFUSED: list[Change] = [
     ({("stars", 5): (0, 100_001)}, {}, "от 0 до 100%"),
     ({("stars", 5): (99_000, 0)}, {}, "больше 100%"),
     ({("stars", 100): (30_000, 1_200)}, {}, "[Бб]есплатный.* 25%"),
-    ({("stars", 100): (0, 30_000)}, {}, "купленный.* 85%"),
+    ({("stars", 100): (0, 30_000)}, {}, "купленный.* 61%"),
     ({("coupon", 20): (0, 10_000)}, {}, "нужен купон с шансом"),
     ({("discount", 25): (30_000, 0)}, {}, "не реже 35%"),
     ({("tries", 3): (34_000, 0)}, {}, "никогда не кончатся"),
@@ -167,8 +167,8 @@ async def test_without_the_empty_prize_the_wins_must_take_all(uow: Uow) -> None:
 async def test_only_the_end_is_judged_not_the_way_to_it(uow: Uow) -> None:
     """One prize made more frequent and the others rare: the first half alone would be refused."""
     await editor.set_switch(uow, True)
-    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 13_900)}
-    assert "85%" in ((await table.judge(uow, alone, {})).refusal or "")
+    alone = await _wins(uow) | {await _id(uow, "stars", 100): (0, 7_500)}
+    assert "61%" in ((await table.judge(uow, alone, {})).refusal or "")
     both = alone | {await _id(uow, "stars", stars): (0, 0) for stars in (15, 25, 30, 50)}
     assert (await table.judge(uow, both, {})).refusal is None
     await _save(uow, both, {})
@@ -185,9 +185,9 @@ async def test_a_too_generous_table_may_come_down_but_not_be_turned_on(uow: Uow)
     down = wins | {hundred: (wins[hundred][0], wins[hundred][1] - 100)}
     verdict = await table.judge(uow, down, {})
     assert verdict.refusal is None and verdict.look is not None
-    assert (verdict.look.most[BOUGHT] or 0) > 0.85
+    assert (verdict.look.most[BOUGHT] or 0) > LIMITS[BOUGHT]
     await _save(uow, down, {SWITCH: 0})
-    assert "85%" in ((await table.judge(uow, down, {SWITCH: 1})).refusal or "")
+    assert "61%" in ((await table.judge(uow, down, {SWITCH: 1})).refusal or "")
 
 
 async def test_the_gears_and_the_table_change_together(uow: Uow) -> None:

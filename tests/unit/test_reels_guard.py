@@ -17,7 +17,7 @@ from tests.reels_setup import no_prizes
 from tests.webapp.contract_shapes import GAME
 
 FREE_OVER = "[Бб]есплатный.* 25%"
-BOUGHT_OVER = "купленный.* 85%"
+BOUGHT_OVER = "купленный.* 61%"
 PRICE = 25
 
 
@@ -126,16 +126,16 @@ def generous() -> list[ReelPrize]:
 
 
 async def test_the_return_counts_every_gear_as_caught(uow: Uow) -> None:
-    """5 stars of 6 are 83.3%; the gears add a quarter of the empty half, 1.25 stars: 104.2%."""
+    """5 stars of 9 are 55.6%; the gears add a quarter of the empty half, 1.25 stars: 69.4%."""
     await _shop(uow, *generous())
-    with pytest.raises(Notice, match=r"104\.2% своей цены \(если всегда ловить все шестерёнки\)"):
-        await games_editor.set_try_price(uow, stars=6)
+    with pytest.raises(Notice, match=r"69\.4% своей цены \(если всегда ловить все шестерёнки\)"):
+        await games_editor.set_try_price(uow, stars=9)
     await editor.set_gears(uow, False)
-    await games_editor.set_try_price(uow, stars=6)
+    await games_editor.set_try_price(uow, stars=9)
     with pytest.raises(Notice, match=BOUGHT_OVER):
         await editor.set_gears(uow, True)
     assert await uow.settings.get(gears.SWITCH) == "0"
-    await games_editor.set_try_price(uow, stars=8)  # 78.1% with them
+    await games_editor.set_try_price(uow, stars=11)  # 56.8% with them
     await editor.set_gears(uow, True)
     assert await uow.settings.get(gears.SWITCH) == "1"
 
@@ -253,7 +253,7 @@ async def test_two_edits_at_once_never_pass_together(
     async with filedb() as session:
         uow = Uow(session)
         share = (await editor.outlook(uow, await uow.reels.prizes.all())).geared["bought"]
-        assert share is not None and share <= 0.85
+        assert share is not None and share <= terms.LIMITS["bought"]
 
 
 async def test_a_prize_deleted_meanwhile_is_not_edited(filedb: async_sessionmaker) -> None:

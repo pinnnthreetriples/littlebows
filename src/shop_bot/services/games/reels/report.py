@@ -85,7 +85,7 @@ class Report(Figures):
     shut: dict[str, int]
     refusals: dict[str, int]
     videos: Videos
-    chests: tuple[int, int, int]  # given, used, the stars paid
+    chests: tuple[int, int, int]  # given, used, the tries paid
     coupons: tuple[int, int]  # given, used
     dry: tuple[int, int, int]  # the longest run, players with a long one, those who stopped on it
     next_day: Returned

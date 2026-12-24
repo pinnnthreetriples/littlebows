@@ -229,7 +229,7 @@ async def test_the_other_games_before_and_after(uow: Uow) -> None:
 async def test_the_discounts_and_the_coupons(uow: Uow) -> None:
     await setup(uow, prize("stars", 1))
     at = NOW - HOUR
-    for bought, paid in ((0, 0), (2, 150)):
+    for bought, paid in ((0, 0), (2, 5)):
         spun = await past(uow, "discount", 25, at=at)
         uow.add(
             SaleChest(
@@ -240,7 +240,7 @@ async def test_the_discounts_and_the_coupons(uow: Uow) -> None:
                 unit=75,
                 state="done",
                 bought=bought,
-                paid=paid,
+                paid_tries=paid,
                 created_at=at,
             )
         )
@@ -248,5 +248,5 @@ async def test_the_discounts_and_the_coupons(uow: Uow) -> None:
     uow.add(WonDiscount(user_id=USER, play_id=spun.play_id, percent=20, won_at=at))
     await uow.commit()
     r = await _report(uow)
-    assert (r.chests, r.coupons) == ((2, 1, 150), (1, 0))
+    assert (r.chests, r.coupons) == ((2, 1, 5), (1, 0))
     assert await uow.session.scalar(select(func.count()).select_from(SaleChest)) == 2

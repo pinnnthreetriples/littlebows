@@ -24,7 +24,8 @@ class Spent:
 
     async def cost(self, uow: Uow, user_id: int) -> int:
         """The stars the spin really cost, once its play is flushed and its stars are paid: both
-        are in the player's spending by then."""
+        are in the player's spending by then. 0 for a try bought with the game's stars: they were
+        spent when it was bought (tries_for_stars.py)."""
         return await uow.gifts.spent(user_id) - self.before if self.source == BOUGHT else 0
 
 

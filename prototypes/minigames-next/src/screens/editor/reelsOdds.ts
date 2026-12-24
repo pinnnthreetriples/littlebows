@@ -82,7 +82,7 @@ export function oddsPart(page: Page, o: OddsHost): (col: Column) => void {
     c.put(figure(rw, "editor.reelsHit", (side) => share(of(side)?.hit)));
     c.put(noteBlock(rw, tk("editor.reelsTerms", { price: s.terms.price, usd: dollars(s.terms.cents), key: one(s.terms.key_stars) })));
     // over its limit in stars already, the ticket is told of by that
-    if (v?.dollars && !over("bought")) c.put(noteBlock(rw, tk("editor.reelsDollars", { usd: dollars(s.terms.cents), p: pct(v.dollars) }), true));
+    if (v?.dollars && !over("bought")) c.put(noteBlock(rw, tk("editor.reelsDollars", { usd: dollars(s.terms.cents), p: pct(v.dollars), max: pct(s.verdict.sides?.bought.limit ?? 0) }), true));
   }
 
   /** what the keys' sheet tells while a chance is typed: the answer about an earlier value is dropped */

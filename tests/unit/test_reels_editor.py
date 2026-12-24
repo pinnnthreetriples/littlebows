@@ -84,23 +84,23 @@ async def test_one_empty_and_one_prize_per_line(uow: Uow) -> None:
     await refused(uow, "уже занята", editor.edit_prize(uow, other, length=3))
 
 
-async def test_a_return_above_85_percent_is_refused_by_its_number(uow: Uow) -> None:
+async def test_a_return_above_the_limit_is_refused_by_its_number(uow: Uow) -> None:
     await empty(uow, paid_weight=1)
     await refused(uow, r"200\.0%", stars(uow, 100))
-    await refused(uow, r"86\.0%", stars(uow, 43))
-    prize = await stars(uow, 42)  # 21 stars of 25: 84%
-    await refused(uow, "85%", editor.edit_prize(uow, prize, amount=43))
+    await refused(uow, r"62\.0%", stars(uow, 31))
+    prize = await stars(
+        uow, 30
+    )  # 15 stars of 25: 60%, and 83% of the 18 a try of the big pack costs
+    await refused(uow, "61%.*дешевле на 28%.*85%", editor.edit_prize(uow, prize, amount=31))
     blank = (await uow.reels.prizes.all())[0]
-    await refused(uow, "85%", editor.delete_prize(uow, blank))
-    await refused(uow, "85%", editor.edit_prize(uow, blank, paid_weight=0))
+    await refused(uow, "61%", editor.delete_prize(uow, blank))
+    await refused(uow, "61%", editor.edit_prize(uow, blank, paid_weight=0))
 
 
 async def test_videos_are_counted_at_the_rooms_average(uow: Uow) -> None:
     await empty(uow, paid_weight=0)
-    await editor.add_prize(uow, "videos", 4, "s2", weight=1, paid_weight=1)  # 20 of 25
-    await refused(
-        uow, r"100\.0%", editor.add_prize(uow, "videos", 6, "s6", weight=1, paid_weight=1)
-    )
+    await editor.add_prize(uow, "videos", 3, "s2", weight=1, paid_weight=1)  # 15 of 25
+    await refused(uow, r"90\.0%", editor.add_prize(uow, "videos", 6, "s6", weight=1, paid_weight=1))
 
 
 @pytest.mark.parametrize(
@@ -116,12 +116,12 @@ async def test_tries_that_never_end_are_refused(
 
 async def test_a_table_already_too_generous_may_only_come_down(uow: Uow) -> None:
     await empty(uow, paid_weight=1)
-    prize = await stars(uow, 40)
+    prize = await stars(uow, 30)
     await uow.settings.set("game_try_price_stars", "5")  # changed in the wheel's editor
-    await refused(uow, "85%", editor.edit_prize(uow, prize, amount=41))
-    await refused(uow, "85%", editor.set_switch(uow, True))
-    await editor.edit_prize(uow, prize, amount=30)
-    assert prize.amount == 30
+    await refused(uow, "61%", editor.edit_prize(uow, prize, amount=31))
+    await refused(uow, "61%", editor.set_switch(uow, True))
+    await editor.edit_prize(uow, prize, amount=20)
+    assert prize.amount == 20
 
 
 async def test_turning_on_needs_an_empty_prize_and_wins_for_both_tries(uow: Uow) -> None:
@@ -190,7 +190,7 @@ async def test_a_price_that_makes_the_reels_too_generous_is_refused(uow: Uow) ->
     with pytest.raises(Notice, match=r"Барабанах.*100\.0%"):
         await games_editor.set_try_price(uow, stars=10)
     assert await uow.settings.get_int("game_try_price_stars") == PRICE
-    await games_editor.set_try_price(uow, stars=12)  # 83%
+    await games_editor.set_try_price(uow, stars=17)  # 59%
     await editor.set_switch(uow, False)
     await games_editor.set_try_price(uow, stars=10)  # a game that is off is judged when turned on
     await uow.settings.set("reels_enabled", "1")
@@ -202,5 +202,5 @@ async def test_a_room_wheel_that_makes_the_reels_too_generous_is_refused(uow: Uo
     with pytest.raises(Notice, match="Барабанах"):
         await save_room_wheel(uow, [(0, 1), (30, 1)], None, None)
     assert [s.stars for s in await uow.wallet.sectors()] == [0, 10]
-    await save_room_wheel(uow, [(0, 1), (20, 1)], None, None)
-    assert [s.stars for s in await uow.wallet.sectors()] == [0, 20]
+    await save_room_wheel(uow, [(0, 1), (14, 1)], None, None)
+    assert [s.stars for s in await uow.wallet.sectors()] == [0, 14]

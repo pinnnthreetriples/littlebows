@@ -1,8 +1,9 @@
 """The fuse of the big star prizes of «Барабаны»: they are paid only out of the stars spent there.
 
-The fund is `reels_fund_pct` percent of the stars players paid for its spins (`ReelSpin.cost`, whatever
-those stars came from; only a bought try costs any), minus the stars its bought tries won, big prizes or not. What free and won
-tries win is held by the caps (limits.py) and does not drain it: with many of them it would never fill.
+The fund is `reels_fund_pct` percent of the stars players paid for its spins (`ReelSpin.cost`: only a
+bought try costs any, and one bought with the game's stars costs none, spent.py), minus the stars its
+bought tries won, big prizes or not. What free and won tries win is held by the caps (limits.py) and
+does not drain it: with many of them it would never fill.
 A prize of stars of `reels_big_stars` or more is big: only a bought try can draw it, and only while the
 fund covers the whole of it, the spin's own cost not counted. Admins' spins count in nothing."""
 
