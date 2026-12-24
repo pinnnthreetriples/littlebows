@@ -163,7 +163,9 @@ export const reelsLook = /* @__PURE__ */ skinned({
     clap: { at: 0.04, s: 0.42, hit: 0.6, back: 0.12, flare: 1, run: 0.08, give: 0.8 },
     /** all stands: a bow of the house: a wave through the symbols so long after it (as `hop`); then the ruby calls (reelsRevue.ts, `heart`) */
     bow: { at: 0.06, up: 26, lag: 0.045, s: 0.3, big: 0.05 },
-    outS: 0.2, outEase: ease.in, /** so much of their way in; the console goes down less: under it the drums' dark ends */ outArch: 0.45, outDesk: 0.3, veil: { at: 0.05, s: 0.17 },
+    outS: 0.2, outEase: ease.in, /** so much of their way in; the console goes down less: under it the drums' dark ends */ outArch: 0.45, outDesk: 0.3, veil: { at: 0.12, s: 0.16 },
+    /** meanwhile the drums are hoisted up behind the arch: when each, how far it gives first (units, s), how long it goes, the columns a little later; the dark comes over the empty shaft */
+    hoist: { at: [0, 0.045, 0.025, 0.07], dip: 34, dipS: 0.05, s: 0.18, pow: 2.1, column: 0.015 },
   },
   /** The answer is slow to come: after `at` s a light goes to and fro over the arch's lamps, the rest of them low, and the emerald's arrow turns bright
    *  in the dark stone. How wide the light is, lamps; rad a s of its way; how soon it comes and goes */

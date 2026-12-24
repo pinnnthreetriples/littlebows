@@ -23,10 +23,12 @@ import { Catch } from "./catch";
 import { Counter } from "./counter";
 import { Coupon, type CouponHost } from "./coupon";
 import { Desk, type ButtonName } from "./desk";
+import { Endings } from "./endings";
 import { Eye } from "./eye";
 import { Field } from "./field";
 import { Film } from "./film";
 import { Flock } from "./flock";
+import { hoist } from "./hoist";
 import { Life } from "./life";
 import { Marquee } from "./marquee";
 import { WinShow } from "./win/show";
@@ -107,6 +109,8 @@ export class Stage {
   private dusk = 0xffffff; // not-look: no tint
   /** how the theatre lives while nobody spins */
   readonly life: Life;
+  /** what the symbols do when nothing has come */
+  readonly endings: Endings;
   readonly sparks = new Emitter(true);
   readonly coins = new Emitter();
   /** the arch's eight lamps, then the console's sixteen; what they play at rest */
@@ -219,6 +223,10 @@ export class Stage {
     });
     this.film = new Film({ acts, sparks: this.sparks, flakes: this.coins, landed: on.landed, gone: on.gone, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), lamps: (k) => this.lamps.flare(k), run: () => this.lamps.run(0), desk: (k) => this.desk.doze(k), camera: (k, x, y) => this.nearer(k, x, y) });
     this.life = new Life({ arch: this.arch, reels: this.reels, drums: this.drums.drums, columns: this.drums.columns, bulbs: this.bulbs, marquee: this.marquee, desk: this.desk, wind: this.wind, counter: this.counter, magic: this.magic, lamps: this.lamps, sparks: this.sparks, quake: (k) => this.quake.hit(k), covered: () => this.film.visible || this.big.visible || this.sale.on || this.gears.on || this.coupon.on });
+    this.endings = new Endings({ reels: this.reels, act: (c) => void this.life.act(c, false), solo: () => this.life.shrugOff(), breeze: (at) => this.spin.breeze(at), thud: (k) => this.quake.hit(k), call: (at) => {
+      this.pulse(at);
+      this.life.toll(at);
+    } });
     this.field.addChildAt(this.life.revue.body, this.field.getChildIndex(this.tense.frame) + 1);
     lights.addChildAt(this.life.air, 0);
     lights.addChildAt(this.sky.dust, 0);
@@ -321,13 +329,6 @@ export class Stage {
     this.thump(at);
     this.desk.breathe(at);
   }
-  /** nothing has come: once the last blow has rung out the symbols shrug their shoulders, one after another along the diagonal, down to the ruby, which beats once: «again?» */
-  shrug(): void {
-    const S = spinLook.reel.shrug;
-    this.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
-    this.spin.breeze(S.at + S.s * S.down);
-    this.thump(spinLook.sigh.again.at);
-  }
   /** s since the console gave under a press, or under what clapped on it */
   private given = Infinity;
   private giveK = 1;
@@ -348,11 +349,20 @@ export class Stage {
     this.hang();
     this.close();
   }
-  /** the scene goes: the arch and the console part again */
+  /** the scene goes: the arch and the console part again, the drums are hoisted up behind the arch */
   depart(): void {
     const E = R.entry;
+    this.leaving = 0;
+    this.shaft.visible = this.pit.visible = true;
     this.arch.moves.fold(false);
     this.acts.to(this, { raised: E.outArch, lowered: E.outDesk, duration: E.outS, ease: E.outEase, overwrite: "auto" });
+  }
+  /** s since the way out began */
+  private leaving = -1;
+  private hoist(dt: number): void {
+    if (this.leaving < 0) return;
+    this.leaving += dt;
+    hoist(this.leaving, Math.max(R.entry.drums.up, (ROWS + 0.5) * this.cell), this.reels, this.drums, R.top, this.cell);
   }
   /** s since the way in began; how many drums have fallen */
   private landing = Infinity;
@@ -496,9 +506,11 @@ export class Stage {
   /** every frame, after the lamps and the reels */
   step(dt: number): void {
     this.land(dt);
+    this.hoist(dt);
     this.bow(dt);
     this.give(dt);
     for (let i = 0; i < ROWS; i++) this.reels[i].stir(dt);
+    this.endings.step(dt);
     this.tense.step(dt);
     this.spin.heat = this.wind.heat;
     this.spin.pace = this.lamps.drive = this.wind.pace;

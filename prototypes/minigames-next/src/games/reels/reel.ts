@@ -1,20 +1,22 @@
 // One reel: a drum with a strip of symbols on six pooled cells, the cloth between them going round with it. Where the strip stands is a function of the time since its start (a pull back, a run
 // up that throws it past its speed, an even run on smeared pictures woven into one stream, a brake, a blow and the spring it hangs on): a
 // slow frame lands further along the same way, never late, and the speed never jumps but at the blow. The last reel of a wait creeps to its place instead
-// (`creep`) and steps out to the player meanwhile (`near`). What stands still gives a hop at a neighbour's blow, a shrug when nothing has come (`hop`, `shrug`).
+// (`creep`) and steps out to the player meanwhile (`near`). What stands still gives a hop at a neighbour's blow, takes it lightly when nothing has come (`hop`, `take`).
 import { Container, type Sprite, type Texture } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { ONE, reelsLook, SYMBOLS, type Sym } from "../../design/parts/reels";
+import { endingsLook, type Manner } from "../../design/parts/reelsEndings";
 import { fieldLook } from "../../design/parts/reelsField";
 import { rushLook } from "../../design/parts/reelsRush";
 import { spinLook } from "../../design/parts/reelsSpin";
-import { bell, clamp01, grey, hump, lerp, outQuad, smooth, TAU } from "../../fx/curves";
+import { bell, clamp01, grey, lerp, outQuad, smooth, TAU } from "../../fx/curves";
+import { pose, posture } from "./endings";
 import { type Drum, seen, turned } from "./field";
 import { part, spr } from "./parts";
 import type { Rig } from "./rig";
 import { theme } from "./theme";
 
-const SMEAR = rushLook.smear, FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2;
+const SMEAR = rushLook.smear, FIT = fieldLook.fit, R = reelsLook.reel, M = spinLook.reel, ROWS = 4, CELLS = ROWS + 2, WHOLE = (1 << ROWS) - 1;
 /** the counter's lower edge: no symbol of the top row goes under it */
 export const LID = reelsLook.arch.counter.y + spinLook.hope.box.lid;
 const any = (): Sym => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)], back = (n: number): number => (n + RING) % RING;
@@ -184,14 +186,20 @@ export class Reel {
   private near = 1;
   private nearY = 0;
   private nearX = 0;
-  /** s since a neighbour struck, since it has begun to shrug: what stands on it moves a little and comes back; how high the hop is */
+  /** s since a neighbour struck, since it has begun to take a loss in its manner: what stands on it moves a little and comes back; how high the hop is */
   private hopT = Infinity;
   private hopK = 0;
   /** one row later than the one over it by so much; how long a hop is */
   private hopLag = 0;
   private hopS: number = M.hop.s;
   private hopBig = 0;
-  private shrugT = Infinity;
+  private takeT = Infinity;
+  /** that manner, how much of its time it takes, which way it is mirrored, which rows do it (a bit each) */
+  private how: Manner = endingsLook.manners.shrug;
+  private takeK = 1;
+  private flip = 1;
+  private rows = WHOLE;
+  private readonly at = posture();
   /** the quick mode: it is let go sooner */
   brisk = false;
   /** how lit its smears are: a tint (stage.ts) */
@@ -293,33 +301,50 @@ export class Reel {
   private get room(): number {
     return Math.max(0, this.rest(0) - this.row(0).half - LID);
   }
-  /** nothing has come: what stands here shrugs its shoulders, one row after another, `wait` s from now */
-  shrug(wait: number): void {
-    if (this.phase === "still" || this.phase === "ring") this.shrugT = -wait;
+  /** Nothing has come: what stands here takes it in this manner, one row after another, `wait` s from now. `k`: how much of its time it takes, `rows`: which of them. */
+  take(how: Manner, wait: number, k = 1, flip = 1, rows = WHOLE): void {
+    if (this.phase !== "still" && this.phase !== "ring") return;
+    this.how = how;
+    // its own blow rings out first
+    this.takeT = -Math.max(wait, this.phase === "ring" ? this.rings - this.t : 0) / k;
+    this.takeK = k;
+    this.flip = flip;
+    this.rows = rows;
   }
-  /** Every frame, whether it turns or not: the hop and the shrug of what stands. Nobody's place is lost: a spin that starts takes them off. */
+  /** Every frame, whether it turns or not: the hop of what stands, and how it takes a loss. Nobody's place is lost: a spin that starts takes them off. */
   stir(dt: number): void {
-    const H = M.hop, S = M.shrug;
-    if (this.hopT >= this.hopS + ROWS * this.hopLag && this.shrugT >= S.s + ROWS * S.lag) return;
+    const H = M.hop, S = this.how, slow = Math.abs(S.lag), takes = this.takeT < S.s + ROWS * slow;
+    if (this.hopT >= this.hopS + ROWS * this.hopLag && !takes) return;
     this.hopT += dt;
-    this.shrugT += dt;
+    this.takeT += dt / this.takeK;
     // it still rings after its own blow: its turn comes
     if (this.phase === "ring") return;
     if (this.phase !== "still") {
-      if (this.shrugT > 0) for (let i = 0; i < CELLS; i++) {
-        this.cells[i].mute(0xffffff); // not-look: no tint
-        this.cells[i].rotation = 0;
+      if (this.takeT > 0) {
+        for (let i = 0; i < CELLS; i++) {
+          this.cells[i].mute(0xffffff); // not-look: no tint
+          this.cells[i].rotation = 0;
+        }
+        // it waits for its turn to start as it stood
+        if (this.phase === "wait") {
+          this.press(0);
+          this.draw();
+        }
       }
-      return void (this.hopT = this.shrugT = Infinity);
+      return void (this.hopT = this.takeT = Infinity);
     }
+    const p = this.at;
     for (let r = 0; r < ROWS; r++) {
-      const c = this.row(r), w = clamp01((this.shrugT - r * S.lag) / S.s), q = hump(w / S.down), jump = bell((w - S.down) / (1 - S.down)), u = clamp01((this.hopT - r * this.hopLag) / this.hopS), top = bell(u), up = Math.min(this.hopK * top, r ? Infinity : this.room), big = 1 + this.hopBig * top, press = u > H.down ? bell((u - H.down) / (1 - H.down)) : 0;
+      const c = this.row(r), w = this.rows & (1 << r) ? clamp01((this.takeT - slow * (S.lag < 0 ? ROWS - 1 - r : r)) / S.s) : 0, u = clamp01((this.hopT - r * this.hopLag) / this.hopS), top = bell(u), up = Math.min(this.hopK * top, r ? Infinity : this.room), big = 1 + this.hopBig * top, press = u > H.down ? H.squash * bell((u - H.down) / (1 - H.down)) : 0;
       if (c.away) continue;
-      // it drops its shoulders and leans, now to one side, now to the other, and springs up again past its place
-      c.y = this.rest(r) - up + S.y * q - Math.min(S.up * jump, r ? Infinity : this.room);
-      c.rotation = (r + this.no) % 2 ? S.turn * Math.sin(TAU * w) * (1 - w) : -S.turn * Math.sin(TAU * w) * (1 - w);
-      if (this.shrugT < Infinity) c.mute(grey(1 - S.dim * q));
-      c.scale.set(big + S.x * (q - jump) + H.squash * press, big - S.x * (q - jump) - H.squash * press);
+      pose(S, w, this.no, r, this.flip, p);
+      c.y = this.rest(r) - up + Math.max(p.y, r ? -Infinity : -this.room);
+      if (takes) {
+        c.x = this.x + p.x;
+        c.mute(grey(p.lit));
+      }
+      c.rotation = p.turn;
+      c.scale.set((big + press) * p.kx, (big - press) * p.ky);
     }
   }
   /** what it will stand on (the column from the top); it runs until it is told */

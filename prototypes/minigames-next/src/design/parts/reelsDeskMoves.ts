@@ -6,8 +6,8 @@ export type Moment = "rest" | "run" | "wait" | "win" | "loss" | "wind" | "storm"
 type By<T> = Readonly<Record<Moment, T>>;
 
 export const movesLook = {
-  /** how long the console hangs its head after a loss */
-  loss: { s: 1.25 },
+  /** how long the console breathes out after a loss; then it draws breath: how hard the petals are thrown open, the scrolls, the cords, how far the rope and the trains go on (what the loss took from them) */
+  loss: { s: 0.6, perk: { petals: 8, curls: 2.6, cords: 1.8, rope: 34, teeth: 3, /** the arch with it, as at a tap that has wound so much */ arch: 0.4 } },
   /** The clockwork behind the buttons: one train of wheels a reel. At rest it ticks a tooth at a time, the trains by turns; it runs with its reel and jams as that one strikes; it waits with the last one,
    *  a tooth at each beat of the heart. `v`: teeth a second; the spring it follows on; a tick; what a blow, a tap (at first, at the top), a loss do to it, teeth */
   train: {
@@ -55,7 +55,7 @@ export const movesLook = {
    *  the watch lights one a tap. `rate`: how soon a lamp follows, a s */
   lamps: {
     low: { rest: 0.5, run: 0.22, wait: 0.03, win: 0.25, loss: 0.05, wind: 0.08, storm: 0.3, none: 0.12 } satisfies By<number>, hz: { rest: 0.22, run: 1.5, wait: 0, win: 2.6, loss: 0, wind: 0, storm: 5, none: 0 } satisfies By<number>,
-    /** after a loss the lamps of the arch die down too: how far, how soon, how soon they come back */ arch: { low: 0.1, rate: 3.2, back: 2.4 },
+    /** after a loss the lamps of the arch die down too: how far, how soon, how soon they come back */ arch: { low: 0.3, rate: 5, back: 9 },
     many: { rest: 1, run: 2, wait: 1, win: 1, loss: 1, wind: 1, storm: 3, none: 1 } satisfies By<number>, tail: 3, rate: 16, die: 2.4, /** a spin of the row that is over */ gone: 0.06,
   },
   /** The small rubies and the stars of the enamel: how bright they are and how far that goes up and down, how fast; `apart`: how far each is behind the one before it, of a round. A blow lights the ones of its reel */

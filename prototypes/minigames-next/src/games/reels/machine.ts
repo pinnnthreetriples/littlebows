@@ -3,6 +3,7 @@
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { haptic } from "../../core/telegram";
 import { reelsLook } from "../../design/parts/reels";
+import { endingsLook } from "../../design/parts/reelsEndings";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { spinLook } from "../../design/parts/reelsSpin";
 import { ticketsLook } from "../../design/parts/reelsTickets";
@@ -20,7 +21,7 @@ import { Visit } from "./visit";
 import { onward } from "./wish";
 
 const R = reelsLook, F = R.flow, W = R.win, B = R.bulbs, MID = R.stage.w / 2;
-const LOSSES = 4, SURE = 100; // not-look: per cent
+const SURE = 100; // not-look: per cent
 
 /** What the player chose, the chance the gears gave for the next spin, what his last spin stands on and the stars it brought if he did not wait for
  *  them: it is all there when he comes back to the reels. */
@@ -513,14 +514,13 @@ export class Machine {
       if (show?.catch && !show.lines.length && this.h.free()) {
         const S = spinLook.reel.shrug;
         this.sigh = -S.at;
-        this.stage.reels.forEach((r, i) => r.shrug(S.at + i * S.reel));
+        this.stage.reels.forEach((r, i) => r.take(endingsLook.manners.shrug, S.at + i * S.reel));
         this.stage.gears.summon(true);
       }
       if (show && !show.lines.length && !show.catch) {
         this.stage.desk.moves.lose();
-        // in the quick mode the lamps alone sigh
-        if (this.stage.wind.brisk) this.sigh = 0;
-        else this.breath();
+        this.sigh = -endingsLook.sigh;
+        this.stage.endings.begin(show.grid, this.stage.wind.brisk, !this.rowGoes());
       }
       return;
     }
@@ -1098,20 +1098,6 @@ export class Machine {
   private revive(): void {
     if (!this.rowGoes()) this.stage.life.back();
   }
-
-  /** nothing has come: the lamps breathe out, the emerald answers; nobody waits for it */
-  private breath(): void {
-    const { stage } = this, how = this.losses++ % LOSSES;
-    // by turns: the wave, a symbol that takes it lightly (not in a row: the next spin would cut it short), the wave, the ruby alone
-    if (how === 1 && !this.rowGoes()) return stage.life.shrugOff();
-    // «again?»: the ring runs out of the ruby with its beat; in a row nothing calls for a press
-    if (!this.rowGoes()) stage.life.toll(how === LOSSES - 1 ? spinLook.reel.shrug.at : spinLook.sigh.again.at);
-    if (how === LOSSES - 1) return stage.pulse(spinLook.reel.shrug.at);
-    this.sigh = -spinLook.reel.shrug.at;
-    stage.shrug();
-    stage.desk.breathe(spinLook.reel.shrug.at + 2 * spinLook.sigh.way); // not-look: down the arch, along the console
-  }
-  private losses = 0;
 
   /** s what this spin gives has been waited for */
   private asking = Infinity;
