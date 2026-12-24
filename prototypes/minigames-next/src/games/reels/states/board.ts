@@ -59,7 +59,7 @@ export class Board extends Container {
     head.y = top + B.title;
     under.y = top + B.line;
     const lamps = btns.map((text, i) => {
-      const lamp = new LampButton(text, two ? B.btn.half : B.btn.w, { small: two, violet: i > 0, shown, onTap: () => this.answer(i ? "other" : "main") });
+      const lamp = new LampButton(text, two ? B.btn.half : B.btn.w, { small: two, violet: i > 0, shown, at: B.light.at + i * B.light.next, onTap: () => this.answer(i ? "other" : "main") });
       lamp.label = i ? "boardOther" : "boardMain";
       lamp.position.set(two ? (i ? B.btn.side : -B.btn.side) : 0, -top - B.btn.up);
       return lamp;

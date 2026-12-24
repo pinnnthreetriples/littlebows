@@ -32,7 +32,7 @@ import { openWithdraw } from "../screens/sheets/withdraw";
 import { ApiError, DEMO, dev } from "../services/api";
 import { shortOpened } from "../services/events";
 import { getWallet, getWithdraw, onWallet } from "../services/game";
-import { REELS_START, reelsBuyChests, reelsCaught, reelsChance, reelsFate, reelsGearsNext, reelsKeep, reelsOver, reelsPaid, reelsPays, reelsPlay, reelsReturn, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
+import { REELS_START, reelsBuyChests, reelsCaught, reelsChance, reelsFate, reelsGearsNext, reelsKeep, reelsLeft, reelsOver, reelsPaid, reelsPays, reelsPlay, reelsReturn, reelsSale, reelsSaleClosed, reelsSeen, reelsWaits, reelsWallet, reelsWant, type Fate, type Fated, type ReelsPlay } from "../services/reels";
 import { num, t } from "../services/i18n";
 import { reloadOnce } from "../services/reload";
 import { reach } from "../ui/dom/down";
@@ -320,6 +320,7 @@ class Reels implements Scene {
     this.built = false;
     popOverlay(STAGED);
     this.machine.quit();
+    reelsLeft();
     this.acts.kill();
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
     this.rulesQ.length = 0;

@@ -27,6 +27,11 @@ export const acted = (): void => void deeds++;
 let soon: number | null = null;
 export const gearsNext = (): number | null => soon;
 
+/** he stands before the reels: asked what waits (`waiting`), not gone since (`left`) */
+let inside = false;
+/** the spin found while he stands there: its win is in none of his numbers until the reels show it, or he goes */
+let held: number | null = null;
+
 function waitOf(p: Play, ours: boolean): Wait {
   const show = playOf(p);
   return { id: p.play_id, show, play: p, until: until(show), ours };
@@ -74,7 +79,7 @@ let searches = 0;
 export async function spin(): Promise<ReelsPlay> {
   const visit = visits;
   searches++;
-  reelsTold(Infinity, true);
+  tellAll();
   try {
     const p = await asking(), w = waitOf(p, true);
     if (visit === visits) {
@@ -92,12 +97,26 @@ export async function spin(): Promise<ReelsPlay> {
     throw e;
   }
 }
-/** It waits for the reels to rest. The numbers have all of it: he may be on the home. */
+/** It waits for the reels to rest. On the home the numbers have all of it; before the reels they would tell of the win ahead of them. */
 function found(w: Wait): void {
   drop(w.id);
-  if (w.id !== shown?.id) put(w);
+  const wait = w.id !== shown?.id;
+  if (wait) put(w);
+  if (inside && wait) {
+    held = w.id;
+    return reelsHold(w.show.stars, w.play?.won_tries ?? 0);
+  }
   reelsHold(0, 0);
   reelsTold(0, true);
+}
+function tellAll(): void {
+  held = null;
+  reelsTold(Infinity, true);
+}
+/** He has gone from the reels. */
+export function left(): void {
+  inside = false;
+  if (held !== null) tellAll();
 }
 /** Nothing was spent. What the page believed is read anew before the player is told. */
 async function refused(code: string | undefined): Promise<void> {
@@ -183,7 +202,8 @@ function tell(p: Play): void {
 }
 /** What waits now (asked every frame while the reels rest: by then all of the last win has been seen). */
 export function waiting(): ReelsPlay | null {
-  reelsTold(Infinity, true);
+  inside = true;
+  if (held === null) reelsTold(Infinity, true);
   return first()?.show ?? null;
 }
 /** What the reels stand on has waited for his answer longer than the server keeps it. */
@@ -200,7 +220,8 @@ export function keep(show: ReelsPlay | null): void {
   const w = first();
   if (!w) return;
   hand(w);
-  if (w.ours) reelsHold(w.show.stars, w.play?.won_tries ?? 0);
+  if (held === w.id) held = null;
+  else if (w.ours) reelsHold(w.show.stars, w.play?.won_tries ?? 0);
 }
 
 // ---- the gears ----
@@ -219,7 +240,7 @@ const PATIENCE_MS = 4000;
 export async function enter(): Promise<"in" | "off"> {
   visits++;
   shown = null;
-  reelsTold(Infinity, true);
+  tellAll();
   return closed(await Promise.race([look().catch(quiet), pause(PATIENCE_MS)]));
 }
 /** A lost spin comes before the list: that names a part of what it won (its gears alone), its own answer brings it whole. */

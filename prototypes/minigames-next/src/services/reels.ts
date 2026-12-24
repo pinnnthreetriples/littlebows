@@ -21,6 +21,8 @@ const VIDEO = 3;
 // ---- the way in ----
 /** Before the reels are shown: what waits for the player is asked for. «off»: they are closed to him and nothing waits. Never throws. */
 export const reelsEnter = async (): Promise<"in" | "off"> => (here() ? "in" : server.enter());
+/** He has gone from the reels: the home's numbers have all that is his. */
+export const reelsLeft = (): void => void (here() || server.left());
 /** The app is in front of the player again. `busy`: a spin is asked or a win is shown, nothing is read then. Never throws. */
 export const reelsReturn = async (busy: () => boolean): Promise<"in" | "off"> => (here() ? "in" : server.back(busy));
 /** The wallet as the reels show it: the owner himself spins for nothing in his practice, so he never runs out of tickets. */

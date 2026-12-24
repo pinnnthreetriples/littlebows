@@ -9,6 +9,9 @@ export const statesLook = {
     title: 38, line: 66, tall: 146, low: 96,
     /** the middle of the button, from the bottom edge; how wide one is, one of two; how far each of two stands from the middle */
     btn: { up: 42, w: 168, half: 128, side: 68 },
+    /** the second of the board's clock the light first runs over its button (the line that won is out by then: both at once were nine draw
+     *  calls), and how much later over the second one */
+    light: { at: 2.6, next: 1.2 },
     /** shares of the field: where its middle stands when what is won lies in the lower half, in the upper one, or nowhere */
     at: { up: 0.27, down: 0.73, mid: 0.5 },
     in: { k: 0.72, s: time.long2, fadeS: time.short4 },

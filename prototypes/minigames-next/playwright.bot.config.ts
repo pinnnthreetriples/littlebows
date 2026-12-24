@@ -8,6 +8,9 @@ import { GL_ARGS } from "./tools/gl.mjs";
 const GL: string[] = GL_ARGS;
 const PORT = Number(process.env.BOT_PORT) || 5185;
 
+// the mark of this run for its workers, who get it with the environment (tests/bot/demo.ts: one build for all of them)
+process.env.REELS_RUN ??= `${Date.now()}`;
+
 export default defineConfig({
   testDir: "tests/bot",
   timeout: 120_000,

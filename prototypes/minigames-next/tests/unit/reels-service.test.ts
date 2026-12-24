@@ -204,13 +204,49 @@ describe("a spin whose answer was lost", () => {
     await reels.reelsEnter();
     expect(take()).toMatchObject({ play: 500, video: true });
     answer();
-    // the reels he left pay its stars and put nothing away
+    // the reels he left pay nothing and put nothing away; those before him have not shown it yet, so the numbers do not tell of it
     reels.reelsPaid((await left).stars);
-    expect(game.getWallet().stars).toBe(150);
+    expect(game.getWallet().stars).toBe(100);
     server.answers[CHOOSE] = [{ body: { keys: 2, sold: 1, kept: 0 } }];
     expect(await reels.reelsFate("sell")).toBe("sold");
     expect(bodies(CHOOSE)[0]).toMatchObject({ play_id: 500 });
     expect(take()).toMatchObject({ play: 510, stars: 50 });
+    expect(game.getWallet().stars).toBe(100);
+    reels.reelsPaid(50);
+    expect(game.getWallet().stars).toBe(150);
+  });
+  it("found while he stands before the reels: the numbers do not tell of it ahead of them", async () => {
+    server.answers[SPIN] = [lost, { body: reelsTries(3, { stars_balance: 100 }) }];
+    server.usual[LIST] = made();
+    player({}, 7);
+    expect(reels.reelsWaits()).toBeNull();
+    const seen: number[] = [];
+    game.onWallet((w) => seen.push(w.tries));
+    await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
+    await pass(1);
+    // the frames until the machine rests ask again and again
+    for (let i = 0; i < 3; i++) expect(reels.reelsWaits()).toMatchObject({ play: 500, tries: 3 });
+    expect(take()).toMatchObject({ tries: 3 });
+    expect(Math.max(...seen)).toBeLessThanOrEqual(5);
+    reels.reelsSeen();
+    expect(game.getWallet().tries).toBe(7);
+  });
+  it("found, and he goes before the reels show it: the home's numbers have it", async () => {
+    server.answers[SPIN] = [lost, { body: reelsStars(50) }];
+    server.usual[LIST] = made();
+    player({ stars: 150, wallet: { play: 30, out: 120 } }, 4);
+    expect(reels.reelsWaits()).toBeNull();
+    await expect(reels.reelsPlay()).rejects.toMatchObject({ status: 500 });
+    await pass(1);
+    expect(game.getWallet().stars).toBe(100);
+    reels.reelsLeft();
+    expect(numbers()).toMatchObject({ tries: 4, stars: 150, out: 120 });
+    // and he comes back: the reels show it, its stars fly once
+    await reels.reelsEnter();
+    expect(take()).toMatchObject({ play: 500, stars: 50 });
+    expect(game.getWallet().stars).toBe(100);
+    reels.reelsPaid(50);
+    expect(game.getWallet().stars).toBe(150);
   });
 });
 
