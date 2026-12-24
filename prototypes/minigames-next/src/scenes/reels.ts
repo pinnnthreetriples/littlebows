@@ -84,7 +84,7 @@ class Reels implements Scene {
   /** a prize waits for the finger: neither the arrow nor Telegram's Back leads away from it */
   private kept = false;
   /** «КАК ИГРАТЬ» in small steps: they run while the reels rest; `rulesDue`: it opens by itself on the first entry, before any prize that
-   *  waits (null: it is not known yet) */
+   *  waits (null: it is not known yet, or it is open) */
   private played = false;
   private rulesQ: Step[] = [];
   private rulesDue: boolean | null = false;
@@ -121,8 +121,8 @@ class Reels implements Scene {
       this.hurry = done;
       setTimeout(done, LATER.rest * 1000);
     });
-    for (let n = 1; !(await fetchLater(LATER_SHEETS).then(() => true, () => false)); n++) {
-      if (n >= statesLook.lost.times && machine.stage.board.says === "coming") void this.startOver();
+    for (let lost = 0; !(await fetchLater(LATER_SHEETS).then(() => true, () => false)); ) {
+      if (machine.stage.board.says === "coming" && ++lost >= statesLook.lost.times) void this.startOver();
       await new Promise((done) => setTimeout(done, LATER.again * 1000));
       if (gone()) return;
     }
@@ -253,6 +253,7 @@ class Reels implements Scene {
     else if (this.rulesQ.length) runAhead(this.rulesQ);
     else if (this.rulesDue && this.free() && this.machine.stage.landed) {
       markReelsIntroDone();
+      this.rulesDue = null; // it is open: neither again nor anything else until it is closed
       void openReelsRules().finally(() => (this.rulesDue = false)); // frame-ok: once
     }
   }
@@ -432,7 +433,7 @@ class Reels implements Scene {
   private report(): Record<string, unknown> {
     const { stage } = this.machine;
     return {
-      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, answers: stage.sale.answers, bought: stage.sale.sold, film: stage.film.visible, board: stage.board.says, catch: stage.gears.on, big: stage.big.visible, still: stage.reels.every((r) => r.still),
+      s: this.s, made: this.made, busy: this.machine.busy, quiet: this.machine.quiet, sale: stage.sale.on, answers: stage.sale.answers, bought: stage.sale.sold, film: stage.film.visible, board: stage.board.says, ruled: !this.rulesQ.length, catch: stage.gears.on, big: stage.big.visible, still: stage.reels.every((r) => r.still),
       grid: [0, 1, 2, 3].map((r) => stage.reels.map((c) => c.row(r).id)), counter: stage.counter.value, sparks: stage.sparks.count, stars: stage.desk.stars, wallet: getWallet().stars,
     };
   }

@@ -43,7 +43,7 @@ export const words = {
     sale: { title: "ТЕБЯ ЖДЁТ СКИДКА", line: "Три сундука с видео за попытки", btns: ["ОТКРЫТЬ"] },
     gears: { title: "ТЕБЯ ЖДУТ ШЕСТЕРЁНКИ", line: "Поймай их: шанс на приз вырастет", btns: ["ЛОВИТЬ"] },
     coming: { title: "ПРИЗ ЖДЁТ", line: "Картинки грузятся, приз не пропадёт", btns: [] },
-    many: { title: "5 ВИДЕО СРАЗУ!", line: "Выбери для всех, спешить не нужно", btns: ["ВСЕ В ЧАТ", "ВСЕ НА КЛЮЧИ"] },
+    many: { title: "5 ВИДЕО СРАЗУ!", line: "Выбери для всех, спешить не нужно", btns: ["ВСЕ В ЧАТ", "НА КЛЮЧИ"] },
     over: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, попытка осталась у тебя", btns: ["НА ГЛАВНУЮ"] },
     saved: { title: "ПРИЗЫ ЗАКОНЧИЛИСЬ", line: "Загляни позже, шестерёнки сохранены", btns: ["НА ГЛАВНУЮ"] },
     window: { title: "ПЕРВЫЕ ЗВЁЗДЫ!", line: "Вывести их можно через {n}", btns: ["ПОДРОБНЕЕ"] },
@@ -84,6 +84,6 @@ const GIVES: Readonly<Record<string, (n: number) => string>> = {
   stars: (n) => `${n.toLocaleString("ru-RU")} ★`, tries: (n) => triesWord(n).replace(" ", " "), videos: (n) => (n > 1 ? `${n} видео` : "видео"), discount: (n) => `видео со скидкой ${n} %`, coupon: (n) => `скидка ${n} % на попытки`,
 };
 /** «3 в ряд: 5 ★, 4 в ряд: 25 ★» */
-export const prizeLine = (all: readonly Given[]): string => all.map((p) => `${p.rows > 1 ? "Две линии" : `${p.length} в ряд`}: ${GIVES[p.kind]?.(p.amount) ?? "приз"}`).join(", ");
+export const prizeLine = (all: readonly Given[]): string => all.map((p) => `${p.rows > 1 ? "две линии" : `${p.length} в ряд`}: ${GIVES[p.kind]?.(p.amount) ?? "приз"}`).join(", ");
 /** «не хватает» asks for the genitive: 1, 21, 101 of them are «попытки», all the others (2, 5, 11) «попыток» */
 export const lacksWord = (n: number): string => words.lacksOf[n % 10 === 1 && n % 100 !== 11 ? 0 : 1]; // not-look: the rule of the last two digits

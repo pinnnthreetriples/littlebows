@@ -212,7 +212,7 @@ export class Machine {
   /** the emerald and the row's buttons show what they do now */
   private mark(): void {
     const { desk, wind, late } = this.stage, idle = !this.busy && !this.left, dry = this.tries < 1, auto = this.auto && !dry, row = auto || this.more > 0;
-    desk.mode(this.asleep ? "none" : this.stage.board.calls ? "rest" : row ? (auto ? "auto" : "row") : idle && dry ? "none" : idle || (this.stands && !dry) ? "rest" : !wind.on ? "show" : this.ended ? "last" : late ? "wait" : "run", this.more);
+    desk.mode(this.asleep || this.stage.board.calls ? "rest" : row ? (auto ? "auto" : "row") : idle && dry ? "none" : idle || (this.stands && !dry) ? "rest" : !wind.on ? "show" : this.ended ? "last" : late ? "wait" : "run", this.more);
     desk.able("minus", idle && this.chosen(0) < this.chosen());
     desk.able("auto", !dry || this.auto);
     desk.able("plusB", idle && this.chosen(R.packs.length - 1) > this.chosen());

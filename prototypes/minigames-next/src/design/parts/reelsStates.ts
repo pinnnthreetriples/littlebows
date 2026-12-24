@@ -20,8 +20,8 @@ export const statesLook = {
   windowS: 9,
   /** a spin that takes longer than this is told of, s */
   slowS: 10,
-  /** the pictures of the rare shows did not come so many times in a row while the page itself answers: a new build has taken them away, and a prize
-   *  waits for them: the page starts over, not oftener than this, ms */
+  /** the pictures of the rare shows did not come so many times while a prize waits for them, and the page itself answers: a new build has taken them
+   *  away: the page starts over, not oftener than this, ms */
   lost: { times: 4, gapMs: 600_000 },
   /** how long the film and the chests wait for the video's own pieces, s: then the reels' own pictures play */
   piecesS: 1.5,

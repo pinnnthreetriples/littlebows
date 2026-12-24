@@ -127,7 +127,7 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean }
+interface ReelsReport { made: boolean; still: boolean; quiet: boolean; sale: boolean; answers: boolean; film: boolean; catch: boolean; big: boolean; board: string | null; ruled: boolean }
 const reels = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): ReelsReport | undefined } }).__probe.hook("reels"));
 /** The demo's home, the reels' tile on it; the first spin will show the result number `first`. */
 async function reelsHome(page: Page, first: number, more = ""): Promise<void> {
@@ -151,7 +151,7 @@ async function reelsScene(page: Page, first: number, more = ""): Promise<void> {
   await reelsReady(page);
 }
 /** What comes by itself after a spin that shows the result `first`: `flag` of the scene's report says it is there. */
-async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film", spans: number): Promise<Cost> {
+async function reelsShow(page: Page, first: number, flag: "catch" | "big" | "film" | "board", spans: number): Promise<Cost> {
   // the gears come by themselves after every fourth spin alone
   await reelsScene(page, first, flag === "catch" ? "&catch" : "");
   const alone = await draws(page);
@@ -290,6 +290,44 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   // the way in, the choice nobody makes, the smoke
   "reels-film": (page) => reelsShow(page, 1, "film", 14),
   "reels-big": (page) => reelsShow(page, 5, "big", 4),
+  // the results of the demo behind its usual ones: five videos at once
+  "reels-board": (page) => reelsShow(page, 7, "board", 2),
+  "reels-rules-entry": async (page) => {
+    await reelsHome(page, 0, "&reelsIntro=1");
+    await markAtOpening(page, 2);
+    await tapLabel(page, "reels_sq");
+    await expect.poll(() => opened(page), { timeout: 60_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    await settle(page);
+    const withIt = await draws(page);
+    await tapLabel(page, "close");
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(false);
+    await settle(page);
+    return { open, over: withIt - (await draws(page)) };
+  },
+  "reels-rules-help": async (page) => {
+    await reelsScene(page, 0);
+    await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapLabel(page, "help");
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    return { open, over: (await draws(page)) - alone };
+  },
+  "reels-rules-page": async (page) => {
+    await reelsScene(page, 0);
+    await expect.poll(async () => (await reels(page))!.ruled, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+    await tapLabel(page, "help");
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 10_000 }).toBe(true);
+    await settle(page);
+    const alone = await draws(page);
+    await markAtOpening(page, 0, "prizesPage");
+    await tapText(page, /^ДАЛЬШЕ$/);
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    return { open, over: (await draws(page)) - alone };
+  },
   "room-window": async (page) => {
     await nearRoom(page, false, true);
     await markAtOpening(page, 0, "windowOpened");
@@ -436,7 +474,7 @@ test("«Барабаны»: a rare show that comes before its pictures waits for
   expect((await reels(page))!.made).toBe(true);
 });
 
-// He goes while the reels still run: what the spin brought is not lost with it, it comes by itself when he is back.
+// He goes while the reels still run: what the spin brought is not lost with it, it waits for a tap when he is back.
 for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
   test(`«Барабаны»: what a left spin brought waits for the player: ${flag}`, async ({ page }) => {
     await reelsScene(page, first);
@@ -445,7 +483,9 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
     await expect.poll(async () => !(await reels(page)) && (await quiet(page)), { timeout: 60_000, message: "the home is back" }).toBe(true);
     await settle(page);
     await tapLabel(page, "reels_sq");
-    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came without a press" }).toBe(true);
+    await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it calls without a press" }).toBe(flag === "film" ? "video" : "sale");
+    await tapLabel(page, "boardMain", 60_000);
+    await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came at a tap" }).toBe(true);
   });
 
 // Every result one after another by themselves: a win, a video that goes up in smoke, the discount's stage, the gears after the fourth spin, the big win.
@@ -455,7 +495,12 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await mark(page);
   const from = Date.now();
   await tapLabel(page, "auto");
+  // nobody may be there: the row ends, the video waits for a tap; then he starts the next row
+  await expect.poll(async () => (await reels(page))!.board, { timeout: 60_000, message: "the video calls" }).toBe("video");
+  await tapLabel(page, "boardMain", 60_000);
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
+  await expect.poll(async () => (await reels(page))!.quiet, { timeout: 60_000, message: "it is smoke, nothing spins on" }).toBe(true);
+  await tapLabel(page, "auto");
   await expect.poll(async () => (await reels(page))!.sale, { timeout: 90_000, message: "the discount opened" }).toBe(true);
   // its stage stands: the cross asks, asked again by Back it stays; then it is closed
   await page.waitForTimeout(4000);
