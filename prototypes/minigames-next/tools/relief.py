@@ -108,8 +108,9 @@ def round_poly(x, y, points, r):
 
 # ---- metal ----
 # aged gold: brown-violet in its hollows, never flat yellow
-GOLD = [(0, "#190812"), (0.14, "#3b1a0c"), (0.3, "#74400f"), (0.46, "#a96c1b"), (0.6, "#d39a35"), (0.74, "#efc566"), (0.88, "#ffe9ae"), (1, "#fffdf0")]
-BRASS = [(0, "#120610"), (0.18, "#301508"), (0.4, "#64390f"), (0.6, "#94601d"), (0.78, "#c4903c"), (0.92, "#efcd84"), (1, "#fff3cf")]
+# the gold of the whole app (the lacquer of button2, bt_frame, cx_base): bright and warm, its shade is amber, not brown
+GOLD = [(0, "#441500"), (0.14, "#893d00"), (0.3, "#c06600"), (0.46, "#e88a01"), (0.6, "#f8a802"), (0.74, "#fcc81a"), (0.88, "#fce95a"), (1, "#fdfbe3")]
+BRASS = [(0, "#3a1200"), (0.18, "#7a3400"), (0.4, "#ae5501"), (0.6, "#d67101"), (0.78, "#f39702"), (0.92, "#fcc30a"), (1, "#fce345")]
 # what is cut like a title: its deep side, its face under a wide light with the hard line of the horizon, the cut between them
 SIDE = [(0, "#2c0c0a"), (0.3, "#6a2c0a"), (0.6, "#b06414"), (0.85, "#eab04a"), (1, "#ffe9a8")]
 FACE = [(0, "#fffdf0"), (0.16, "#fff0bc"), (0.44, "#ffd97a"), (0.5, "#ffcf62"), (0.54, "#d98d22"), (0.7, "#efae3a"), (0.9, "#ffd878"), (1, "#fff0b8")]
