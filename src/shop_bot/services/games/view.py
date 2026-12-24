@@ -35,6 +35,7 @@ The body of `state` (the contract of GET /api/state):
     withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
     gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]
     reels: whether «Барабаны» are open to the player (webapp/api_reels.py)
+    reels_preview: they are closed to the players, this admin alone sees them
     reels_waits: a prize of theirs waits for his answer, closed or not, whatever it is: which of them
              the page can show it tells by `waits` of GET /api/reels
     settled[]: the player's last invoices of the game that are paid and given (the page waits for its own)"""
@@ -221,6 +222,7 @@ async def state(uow: Uow, user_id: int, now: datetime, is_admin: bool = False) -
     if new_game:
         body |= await _new_game_json(uow, user, user_id, prices[1], cfg)
         body["reels"] = is_admin or cfg[REELS] == "1"
+        body["reels_preview"] = is_admin and cfg[REELS] != "1"
         body["reels_waits"] = bool(await waits(uow, user_id, utc_now()))  # closed or not
     else:
         wins = await uow.games.recent_wins(RECENT_WINS)

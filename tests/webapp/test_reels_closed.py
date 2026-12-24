@@ -52,18 +52,21 @@ async def test_only_admins_spin_until_the_reels_are_on(
 ) -> None:
     await shop(sessionmaker, prize("stars", 7), on=False)
 
-    async def seen(user_id: int) -> tuple[bool, bool, int]:
+    async def seen(user_id: int) -> tuple[bool, bool, bool, int]:
+        state = await _get(web, "/api/state", user_id)
         page = await _get(web, "/api/reels", user_id)
-        return (await _get(web, "/api/state", user_id))["reels"], page["open"], len(page["prizes"])
+        return state["reels"], state["reels_preview"], page["open"], len(page["prizes"])
 
-    assert await seen(PLAYER) == (False, False, 0) and await seen(ADMIN) == (True, True, 1)
+    assert await seen(PLAYER) == (False, False, False, 0)
+    assert await seen(ADMIN) == (True, True, True, 1)  # and he is told that he alone sees them
     status, body = await spin(web, "reel-0001")
     assert (status, body["error"]) == (409, "reels_off") and body["message"]
     assert await _count(sessionmaker) == (0, 0, 0, 0)
     async with sessionmaker() as session:
         assert await Uow(session).reels.stats.refusals("2000-01-01") == {"reels_off": 1}
     await _switch(sessionmaker, SWITCH, True)
-    assert await seen(PLAYER) == (True, True, 1)
+    assert await seen(PLAYER) == (True, False, True, 1)
+    assert await seen(ADMIN) == (True, False, True, 1)
     assert (await spin(web, "reel-0001"))[0] == 200
 
 

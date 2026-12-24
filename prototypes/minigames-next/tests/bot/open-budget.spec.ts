@@ -8,6 +8,7 @@ import { OPENINGS, type OpeningId } from "../perf/openings";
 import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
+import { homeAtRest } from "./tg";
 import { backHome, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapText, texts, withdrawBody } from "./tg";
 
 const CPU = Number(process.env.OPEN_CPU) || 0;
@@ -70,14 +71,14 @@ async function tapLabel(page: Page, label: string): Promise<void> {
   expect(at, `the button «${label}» on the stage`).not.toBeNull();
   await page.mouse.click(at!.x, at!.y);
 }
-async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}): Promise<void> {
+async function sapper(page: Page, over: Parameters<typeof stateBody>[0] = {}, wait = homeAtRest): Promise<void> {
   await install(page);
   await installTelegram(page);
   // the first-game lesson is another opening (games/sapper/coach.ts): here the player has had it
   await page.addInitScript(() => localStorage.setItem("lbSapperIntro.done", "1"));
   await mockServer(page, stateBody({ sapper: true, ...over }));
   await openGame(page);
-  await home(page);
+  await wait(page);
   if (CPU) await slowCpu(page, CPU);
 }
 /** The home, on the way into the secret room. `first`: the player has never been there (its «?» opens by itself); `opens`: the
@@ -89,10 +90,8 @@ async function nearRoom(page: Page, first: boolean, opens = false): Promise<void
   if (first) await page.addInitScript(() => localStorage.removeItem("lbRoomIntro.done"));
   if (opens) await page.route("**/api/room/enter", (r) => json(r, { withdraw: withdrawBody({ state: "run", left: 21 * 86400 }), opened_now: true }));
   await openGame(page);
-  await home(page);
-  // the player goes in by the door: the home has made its night by then (it draws pictures of its own)
-  await expect.poll(() => page.evaluate(() => !!((window as unknown as { __probe: Probe }).__probe.hook("homeRects") as { keyTag?: unknown } | undefined)?.keyTag), { timeout: 30_000, message: "the home's night is made" }).toBe(true);
-  await settle(page);
+  // the player goes in by the door: the home has made its night by then (it draws pictures of its own), and sent the win's pictures
+  await homeAtRest(page);
   if (CPU) await slowCpu(page, CPU);
 }
 const roomMade = (page: Page) => expect.poll(() => page.evaluate(() => ((window as unknown as { __probe: Probe }).__probe.hook("roomSpinShow") as { made?: boolean } | undefined)?.made === true), { timeout: 60_000, message: "the room's making ahead is over" }).toBe(true);
@@ -119,8 +118,8 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   const item = { count: 0, state: "save" as const, url: null };
   await mockServer(page, stateBody({ gifts: { spent: 640, items: [{ ...item, kind: "super", goal: 1000, count: 50 }, { ...item, kind: "full", goal: 3000 }] } }));
   await openGame(page);
-  await home(page);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: { hook(n: string): { made: boolean } | undefined } }).__probe.hook("prizes")?.made === true), { timeout: 60_000, message: "the windows are made ahead" }).toBe(true);
+  // the windows are made ahead, and nothing else is made while this one opens
+  await homeAtRest(page);
   if (CPU) await slowCpu(page, CPU);
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 2000);
@@ -182,7 +181,7 @@ async function editorSheet(page: Page, tab: RegExp, button: RegExp, before?: () 
   await install(page);
   await adminServer(page);
   await openGame(page);
-  await home(page);
+  await homeAtRest(page);
   await openEditor(page);
   await tapText(page, tab);
   await before?.();
@@ -314,7 +313,7 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
     await adminServer(page);
     await peekServer(page);
     await openGame(page);
-    await home(page);
+    await homeAtRest(page);
     await openStudio(page, async () => {
       if (CPU) await slowCpu(page, CPU);
       await markAtOpening(page);
@@ -356,7 +355,7 @@ test("«КАК ИГРАТЬ» for a quick player on a slow net: nothing is made 
     await net;
     await r.continue();
   });
-  await sapper(page);
+  await sapper(page, {}, home);
   await markAtOpening(page, 2);
   await tapText(page, /^САПЁР$/);
   await page.waitForTimeout(1500);
@@ -377,7 +376,7 @@ test("the home's second slide whose pictures come late: not built under «КАК
     await r.continue();
   });
   const slide = () => page.evaluate(() => !!((window as unknown as { __probe: Probe }).__probe.hook("homeRects") as { keyTag?: unknown } | undefined)?.keyTag);
-  await sapper(page);
+  await sapper(page, {}, home);
   await tapText(page, /^САПЁР$/);
   await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => quiet(page), { timeout: 20_000 }).toBe(true);

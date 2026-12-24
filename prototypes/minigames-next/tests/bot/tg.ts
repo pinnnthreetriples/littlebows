@@ -213,7 +213,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     name: over.name ?? "",
     reports: over.reports ?? false,
     events: over.events ?? false,
-    reels: false, reels_waits: false, // «Барабаны» are closed to the players (webapp/api_reels.py)
+    reels: false, reels_preview: false, reels_waits: false, // «Барабаны» are closed to the players (webapp/api_reels.py)
     gifts: over.gifts ?? { spent: 0, items: [] },
     settled: [] as number[],
   };
@@ -339,6 +339,20 @@ export async function home(page: Page): Promise<void> {
   await settle(page);
 }
 
+/** The home with all it makes by itself while nobody touches it: the night slide, the win's pictures on the graphics card, the
+ *  windows made ahead (src/screens/atRest.ts). For a test that counts what is made, asked for or left behind; for a tap `home` is
+ *  enough, a player does not wait for all this either. */
+export async function homeAtRest(page: Page): Promise<void> {
+  await home(page);
+  await expect.poll(() => page.evaluate(() => {
+    type Probe = { hook(n: string): { keyTag?: unknown; made?: boolean } | undefined; textures(): { label: string }[] };
+    const p = (window as unknown as { __probe: Probe }).__probe;
+    const made = { night: !!p.hook("homeRects")?.keyTag, windows: !!p.hook("prizes")?.made, win: p.textures().some((t) => t.label.includes("/win-")) };
+    return Object.entries(made).filter(([, is]) => !is).map(([what]) => what).join(", ");
+  }), { timeout: 60_000, message: "the resting home still makes" }).toBe("");
+  await settle(page);
+}
+
 /** The game's texts on the canvas (the probe: the bot build has it only with __lbProbe set before the load). */
 export const texts = (page: Page) => page.evaluate(() => (window as unknown as { __probe: { texts(): TextReport[] } }).__probe.texts());
 /** The browser's frame count now (countFrames). */
@@ -354,8 +368,15 @@ export function stillness<T>(page: Page, look: () => Promise<T>, same: (a: T, b:
   };
 }
 
+/** How far a text may move between two looks and still count as standing: some only breathe or bob a little (the home's
+ *  «КРУТИТЬ», its tiles, a pulsing button). */
+const STILL_PX = 2;
+const near = (a: number, b: number) => Math.abs(a - b) <= STILL_PX;
+
+/** Waits until every text of the stage stands, for `max` at the most. Bobbing within STILL_PX is standing: the home never
+ *  holds still to the pixel, and each wait there used to last the whole `max` (2026-12-24: 4 of a start's 8.5 seconds). */
 export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
-  const still = stillness(page, async () => JSON.stringify((await texts(page)).map((t) => [t.text, Math.round(t.x), Math.round(t.y)])), (a, b) => a === b);
+  const still = stillness(page, () => texts(page), (a, b) => a.length === b.length && a.every((t, i) => t.text === b[i].text && near(t.x, b[i].x) && near(t.y, b[i].y)));
   const end = Date.now() + max;
   await still();
   while (Date.now() < end) {
@@ -365,13 +386,11 @@ export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
 }
 
 /** Taps the middle of the first canvas text matching `re` (the canvas has no DOM to click), once it holds still: a text
- *  still sliding in, or pushed down by a row just added, is tapped where it stops, not where it was a moment ago. A text
- *  that only breathes or bobs a little (a pulsing button) moves less than `STILL_PX` and counts as still. */
-const STILL_PX = 2;
+ *  still sliding in, or pushed down by a row just added, is tapped where it stops, not where it was a moment ago. */
 export async function tapText(page: Page, re: RegExp, timeout = 20_000): Promise<void> {
   let hit: TextReport | undefined;
   const still = stillness(page, async () => (hit = (await texts(page)).find((t) => re.test(t.text.replace(/\s+/g, " ")) && !t.off)),
-    (a, b) => !!a && !!b && [a.x - b.x, a.y - b.y, a.w - b.w, a.h - b.h].every((d) => Math.abs(d) <= STILL_PX));
+    (a, b) => !!a && !!b && near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h));
   await expect.poll(still, { timeout, intervals: [150], message: `a text ${re} on the stage, holding still` }).toBe(true);
   await page.mouse.click(hit!.x + hit!.w / 2, hit!.y + hit!.h / 2);
 }
