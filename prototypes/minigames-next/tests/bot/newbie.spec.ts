@@ -3,7 +3,7 @@
 // in stars, the profile (name, history of the wheel's wins, what «выиграно» counts), the top counters, the «СКОРО»
 // tiles and their short toast, the ticker's soft ends. NEWBIE_SHOTS=<folder> also saves the screens for the report.
 import { test, expect, type Page } from "@playwright/test";
-import { go, home, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
+import { go, home, homeAtRest, installTelegram, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, tapText, texts, noticeBox, toasts, watch } from "./tg";
 import type { TextReport } from "../e2e/helpers";
 
 const SHOTS = process.env.NEWBIE_SHOTS;
@@ -267,7 +267,8 @@ test("«КОСТИ» and «САПЁР»: dimmed with «СКОРО»; the message
   await installTelegram(page);
   await mockServer(page);
   await openGame(page);
-  await home(page);
+  // the message's time is taken by the frames: none of them may be a long one in which the home makes its night
+  await homeAtRest(page);
   // the home's parts come in one by one: its first text can be on the stage before the tiles (CI 2026-12-21: none yet, 4 s in)
   await expect.poll(async () => (await words(page)).filter((t) => t === "СКОРО").length, { timeout: 15_000, message: "a «СКОРО» on each tile" }).toBe(2);
   // its time is taken in the page, frame by frame: polled from here it came out up to a poll's step (1 s) and a slow machine's

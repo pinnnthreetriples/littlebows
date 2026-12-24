@@ -11,8 +11,12 @@ export const sees = (page: Page, re: RegExp, what = String(re)) => expect.poll(a
   const all = await lines(page);
   return all.some((t) => re.test(t)) ? "seen" : `not seen among: ${all.join(" | ")}`;
 }, { ...LONG, message: what }).toBe("seen");
-/** the crown at the left edge, on a 390×844 screen */
+/** the crown at the left edge, on a 390×844 screen; it comes by itself with the owner's file, a moment after the home */
 export async function list(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => {
+    type Node = { label?: string; visible: boolean; children: Node[] };
+    return (window as unknown as { __probe: { stage(): Node } }).__probe.stage().children.some((c) => c.label === "crown" && c.visible);
+  }), { ...LONG, message: "the crown on the page" }).toBe(true);
   await page.mouse.click(14, 253);
   await sees(page, /^ЭКРАНЫ$/, "the list of screens");
   await settle(page);

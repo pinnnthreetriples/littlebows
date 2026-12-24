@@ -4,7 +4,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { peekLook } from "../../src/design/parts/peek";
-import { home, installTelegram, json, mockServer, openGame, playBody, texts, watch } from "./tg";
+import { home, installTelegram, json, mockServer, openGame, playBody, stillness, texts, watch } from "./tg";
 
 const S = peekLook.sheet;
 const PIECES = [1, 2, 3].map((n) => `/next/peek/piece-${n}.webp`);
@@ -33,7 +33,8 @@ test("a chest tapped before its pieces have come waits for them: its preview and
   await home(page);
   await expect.poll(async () => !!(await hook(page)), { timeout: 40_000 }).toBe(true);
   // tapped at once: the pieces are still on their way
-  await page.waitForTimeout(500);
+  // (once they have dropped into their places)
+  await expect.poll(stillness(page, async () => (await hook(page))!.chests[0], (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 1), { timeout: 15_000, intervals: [150], message: "the chests stand" }).toBe(true);
   const at = (await hook(page))!.chests[0];
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => w.count("/api/play/chest"), { timeout: 15_000 }).toBe(1);
