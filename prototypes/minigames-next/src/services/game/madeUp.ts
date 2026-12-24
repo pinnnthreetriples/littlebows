@@ -23,18 +23,14 @@ export function demoGift(kind: string, n: number): void {
   emit();
 }
 
-/** Stars paid in the demo for what the server does not sell yet. */
-export function demoPay(n: number): void {
-  if (!DEMO) return;
-  spend(n);
+/** «Барабаны» in the demo and in the practice (services/reels/demo.ts): the made-up player's numbers change by so many. The owner's own never do. */
+export function reelsHere(by: { tries?: number; stars?: number; keys?: number }): void {
+  if (spinsForNothing() || (!DEMO && !pretending())) return;
+  const { tries = 0, stars = 0, keys = 0 } = by;
+  setCounts({ tries: wallet.tries + tries, keys: wallet.keys + keys });
+  if (stars < 0) spend(-stars);
+  else gain(stars, "out");
   emit();
-}
-/** One try of the demo's wallet for a game the server does not have yet («Барабаны»); false: none is left. */
-export function demoTry(): boolean {
-  if (!DEMO || wallet.tries < 1) return false;
-  setCounts({ tries: wallet.tries - 1 });
-  emit();
-  return true;
 }
 
 /** what the play costs (play.ts `nextSpin`) */

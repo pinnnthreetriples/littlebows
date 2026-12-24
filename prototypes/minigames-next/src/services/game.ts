@@ -3,7 +3,7 @@
 // This file is the door: everything outside services/game/ imports from here, and the parts never import it (tests/unit/game-parts.test.ts).
 //   kept: wallet (the numbers), numbers (gifts, the withdrawal's window, the free try), offer (the discount), wheel, plays (the last play), state (the
 //     server's last word), streak (the daily gift);
-//   for real money: play, deck, chests, shop, gifts, withdraw, each asking the server through api.ts or requests (nothing lost, nothing paid twice);
+//   for real money: play, deck, chests, reels, shop, gifts, withdraw, each asking the server through api.ts or requests (nothing lost, nothing paid twice);
 //   for nothing: demo, practice and practiceSwitch (the owner's mode), madeUp (what plays and payments come to in both);
 //   sync (when the server is read), history, links.
 export { chestsOf, chooseChests, chooseSale, saleOf } from "./game/chests";
@@ -12,17 +12,18 @@ export { demoKeys } from "./game/demo";
 export { takeGift } from "./game/gifts";
 export { history, playerPhoto } from "./game/history";
 export { freeVideoOpened, wantsFreeVideo, wantsWithdraw, withdrawOpened } from "./game/links";
-export { demoGift, demoPay, demoTry } from "./game/madeUp";
+export { demoGift, reelsHere } from "./game/madeUp";
 export { DAY, freeLeft, getWithdraw, giftOf, giftsSpent, type Withdraw } from "./game/numbers";
 export { couponLeft, getOffer, offerLeft, type Offer } from "./game/offer";
 export { applyWin, askPlay, nextSpin, playLost, roomSpin, roomSpinLost, spin, spinForStars } from "./game/play";
 export { deckChoices, last, saveDeckChoice, type SpinResult } from "./game/plays";
 export { asNewcomer, inPractice, keysShown, onPractice, pickOf, pickSector, practiceCards, pretending, spinsForNothing, type Pretend } from "./game/practice";
 export { alwaysNewcomer, setAlwaysNewcomer, setPractice, setPretend } from "./game/practiceSwitch";
+export { askReels, buyLost, buyReels, buySettled, choiceGivenUp, chooseReels, reelsHold, reelsLost, reelsTold, skipReels } from "./game/reels";
 export { payBegun } from "./game/requests";
 export { billPaid, buyTries, methods, packs, settled, topup, topupMax, topupMin, topupPacks, videoUnit } from "./game/shop";
-export { gameOf, isNewcomer, isOwner, playerName, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
-export { streakCoupon, streakGift, streakLanded, takeStreakGift, type StreakGift } from "./game/streak";
+export { gameOf, isNewcomer, isOwner, playerName, reelsOpen, refresh, sapperOpen, serverLang, telegramOnly, wasOwner, winsFeed } from "./game/state";
+export { streakCoupon, streakGift, streakLanded, takeStreakGift, unseenStreak, type StreakGift } from "./game/streak";
 export { load, onReturn, recount, resync, starsCome, unsettled, untilBack, watchWallet } from "./game/sync";
 export { getWallet, moveOut, onWallet, tryComing, type Account, type Wallet } from "./game/wallet";
 export { getRoom, getSectors, wheelChanged, type Sector } from "./game/wheel";

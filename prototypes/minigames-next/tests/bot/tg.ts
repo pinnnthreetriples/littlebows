@@ -5,6 +5,7 @@
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 import type { TextReport } from "../e2e/helpers";
 import type { ServerGifts } from "../../src/services/api";
+import { reelsClosed, reelsGears, reelsList, reelsSpin, refusal } from "./reels";
 
 export type InvoiceOutcome = "paid" | "pending" | "failed" | "cancelled";
 export interface TgOptions {
@@ -183,7 +184,7 @@ const game = (id: number, kind: string, title: string) => ({ id, kind, title, fr
 
 /** GET /api/state as the server builds it: the wheel with one tier of 8 sectors, tries, keys, stars, the room's star
  * wheel, the top-up packs; not the owner. */
-export function stateBody(over: { tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number } } = {}) {
+export function stateBody(over: { /** «Барабаны» are open to the player, a prize of theirs waits; not given: the server says nothing of them */ reels?: boolean; reelsWaits?: boolean; tries?: number; stars?: number; keys?: number; free?: boolean; wheel?: "ok" | "none" | "empty"; admin?: boolean; sideGames?: "free" | "spent" | "off"; sapper?: boolean; offer?: Record<string, unknown> | null; name?: string; withdraw?: Record<string, unknown>; packs?: { count: number; cents: number; stars: number }[]; reports?: boolean; events?: boolean; gifts?: ServerGifts; wallet?: { play: number; out: number } } = {}) {
   // the two accounts of the stars: all of them won, unless the test says otherwise; `stars` is always their sum
   const wallet = over.wallet ?? { play: 0, out: over.stars ?? 30 };
   // «Сапёр» is in the list only when the owner opened it (services/games/sapper.py); one free try a day is for all the games
@@ -215,6 +216,7 @@ export function stateBody(over: { tries?: number; stars?: number; keys?: number;
     events: over.events ?? false,
     gifts: over.gifts ?? { spent: 0, items: [] },
     settled: [] as number[],
+    ...(over.reels === undefined && over.reelsWaits === undefined ? {} : { reels: !!over.reels, reels_waits: !!over.reelsWaits }),
   };
 }
 
@@ -255,6 +257,8 @@ export async function mockServer(page: Page, state: ReturnType<typeof stateBody>
   await page.route("**/api/photo", (r) => r.fulfill({ status: 204 }));
   await page.route("**/api/play", (r) => json(r, playBody({ keys: state.keys, gifts_spent: state.gifts.spent })));
   await page.route("**/api/play/shown", (r) => json(r, { ok: true }));
+  await page.route("**/api/reels", (r) => json(r, state.reels ? reelsList() : reelsClosed()));
+  await page.route("**/api/reels/spin", (r) => (state.reels ? json(r, reelsSpin({ gears: reelsGears({ used: (r.request().postDataJSON() as { caught?: number }).caught }) }, { keys: state.keys, stars_balance: state.stars, gifts_spent: state.gifts.spent })) : json(r, refusal("reels_off"), 409)));
   await page.route("**/api/room/spin", (r) => json(r, roomSpinBody));
   await page.route("**/api/room/enter", (r) => json(r, { withdraw: state.withdraw, opened_now: false }));
   await page.route("**/api/admin/**", (r) => json(r, { error: "forbidden", message: "Это доступно только администраторам." }, 403));
@@ -351,6 +355,31 @@ export function stillness<T>(page: Page, look: () => Promise<T>, same: (a: T, b:
     if (!was || !same(was.v, v) || f - was.f >= FRAMES_APART) was = { v, f };
     return still;
   };
+}
+
+/** Taps the middle of the container with this label (a button without words) once it is shown and holds still: on a slow machine a button still
+ *  sliding in had left the place it was tapped at, and one that waits hidden for its scene stands still at the corner. */
+export async function tapLabel(page: Page, label: string, timeout = 20_000): Promise<void> {
+  type At = { x: number; y: number } | null;
+  interface Node { label?: string; visible: boolean; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
+  let at: At = null;
+  const still = stillness(page, async () => (at = await page.evaluate((label): At => {
+    const find = (n: Node): Node | null => (!n.visible ? null : n.label === label ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
+    const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())?.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
+    return b ? { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 } : null;
+  }, label)), (a, b) => !!a && !!b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2);
+  // what was seen goes to the log of a failure: CI's own trace cannot be opened everywhere
+  const seen: string[] = [], from = Date.now();
+  const look = async (): Promise<boolean> => {
+    const ok = await still(), p = at as At;
+    seen.push(`${Date.now() - from} ms, frame ${await frame(page)}: ${p ? `${p.x.toFixed(1)}, ${p.y.toFixed(1)}` : "none"}`);
+    return ok;
+  };
+  await expect.poll(look, { timeout, intervals: [150], message: `the button «${label}» on the stage, holding still` }).toBe(true).catch((e: unknown) => {
+    console.log(`«${label}» was looked for ${seen.length} times, the last of them:\n${seen.slice(-12).join("\n")}`);
+    throw e;
+  });
+  await page.mouse.click(at!.x, at!.y);
 }
 
 export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {

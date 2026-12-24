@@ -188,6 +188,10 @@ export interface ServerState {
   reports?: boolean;
   /** the server takes the game's analytics events (POSTHOG_KEY set; services/events.ts) */
   events?: boolean;
+  /** «Барабаны» are open to this player (older servers leave both out) */
+  reels?: boolean;
+  /** a prize won in «Барабаны» waits for his answer, open or not */
+  reels_waits?: boolean;
 }
 export type GiftKind = "super" | "full";
 export type GiftState = "save" | "ready" | "taken";
@@ -216,7 +220,8 @@ export interface ServerOffer {
   videos_url?: string;
 }
 export interface Play {
-  play_id: number; prize_id: number; game_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
+  /** `prize_id`: null in «Барабаны», whose prizes are not the wheel's */
+  play_id: number; prize_id: number | null; game_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   /** the discount came as the 24-hour coupon (the sector's own kind, or the chests could not be offered) */
   coupon?: boolean;
   /** the chests of a «Скидка» sector while they are offered (services/games/sale.py) */
@@ -237,7 +242,35 @@ export interface Play {
   keys?: number;
   /** the player's discount after a play that won one (or ended the newbie's scenario); null after any other play */
   offer: ServerOffer | null;
+  /** a spin of «Барабаны» (/api/reels/spin and the `waits` of /api/reels) */
+  reels?: PlayReels;
+  /** as RoomSpin has them: stars won in «Барабаны» start the window too */
+  withdraw?: ServerWithdraw; opened_now?: boolean;
 }
+export type ReelsKind = "empty" | "stars" | "videos" | "tries" | "discount" | "coupon";
+/** What a spin of «Барабаны» showed. `grid`: four rows of four symbols by the server's own names (services/reels/map.ts draws them);
+ *  `lines`: the row on each reel and how many from the first one are alike (3 or 4); `paid`: for a bought ticket, `ticket`: which one it
+ *  was, `cost`: the stars it had cost. `gears`: a round of «Лови шестерёнки» came after it (`offered`), how many caught gears it was made
+ *  with (null: none were sent), whether they brought the prize, and `next` as `gears_next` of ServerReels. */
+export interface PlayReels {
+  grid: string[][]; lines: { path: number[]; n: number }[]; kind: ReelsKind; amount: number;
+  paid: boolean; ticket: "free" | "bonus" | "bought"; cost: number;
+  gears: { offered: boolean; used: number | null; added: boolean; next?: number | null };
+}
+/** GET /api/reels. `prizes`: what can be won and how often by a free and by a bought ticket (0..1); `waits`: the spins whose videos or
+ *  chests wait for the player's answer, oldest first; `gears`: a round that was offered (`round`: the play it came after) and not used yet,
+ *  of `all` gears, each worth `step` per cent; `gears_next`: how many spins at least until a round may be offered (1: the next one may bring it;
+ *  null: they are switched off); `last`: the request_id of the player's newest spin (null: none yet). An older server says neither of the two.
+ *  Closed (`open: false`): only the `waits` and `last` are told. */
+export interface ServerReels {
+  open: boolean;
+  prizes: { kind: ReelsKind; amount: number; symbol: string; length: number; rows: number; free: number; bought: number }[];
+  choice_seconds: number; waits: Play[]; gears: { round: number; all: number; step: number } | null;
+  gears_next?: number | null; last?: string | null;
+}
+/** Why a spin of «Барабаны» was refused, nothing spent (`ApiError.code`): `reels_off` closed to this player, `nothing_to_win` no prize can be
+ *  given now, `too_often` within half a second, `gears_gone` the round of the caught gears is not his to use any more. */
+export type ReelsRefusal = "no_tries" | "no_stars" | "price_changed" | "reels_off" | "nothing_to_win" | "too_often" | "gears_gone";
 /** `peeks`: the addresses of the blurred pieces of the videos the three chests hold, in order, "" for a video without one;
  * none while the owner's switch «Предпоказ видео» is off (games/chest/peek.ts) */
 export interface Chests { count: number; price: number; left: number; peeks?: string[] }
@@ -253,7 +286,8 @@ export interface Sale {
   /** the chests bought so far (any one, in any order); `peeks[n]` is chest n's piece ("" once bought) */
   taken?: number[]; count?: number; peeks?: string[]; stars_balance?: number;
 }
-export type SaleAction = "one" | "all" | "rest" | "skip";
+/** «some»: several chests at once (`chests`), all of them or none; only «Барабаны» ask for it */
+export type SaleAction = "one" | "all" | "rest" | "skip" | "some";
 /** `withdraw`, `opened_now`: as /api/room/enter answers them (the spin starts the window when the entry's own request was lost) */
 export interface RoomSpin { spin_id: number; prize_id: number; index: number; stars: number; keys: number; stars_balance: number; withdraw?: ServerWithdraw; opened_now?: boolean }
 /** `amount`: tries, stars, keys or percent; `left`: the seconds a coupon has */

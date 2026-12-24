@@ -4,8 +4,7 @@ import { tex } from "../core/assets";
 import { homeLook as H } from "../design/parts/home";
 import { uiLook } from "../design/parts/ui";
 import { palette, rgba } from "../design/tokens";
-import { DEMO } from "../services/api";
-import { sapperOpen } from "../services/game";
+import { reelsOpen, sapperOpen } from "../services/game";
 import { t as tr } from "../services/i18n";
 import { notice } from "../ui/notice";
 import { atlasPiece } from "../ui/pixi/atlas";
@@ -20,7 +19,6 @@ export interface HomeAnim { el: Container; fn: (t: number) => void }
 
 /** «Барабаны» is not in the bot's build yet: nothing of it is fetched or shown there */
 export const REELS = import.meta.env.MODE !== "bot";
-const REELS_NAME = "БАРАБАНЫ";
 type CardArt = "dice_sq" | "mines_sq" | "reels_sq";
 
 // A game card's picture: cover-cropped, rounded corners and the dark band under the name, baked once per size
@@ -85,8 +83,8 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     } });
     return c;
   };
-  // the reels stand in the demo alone until the server has them (services/reels.ts)
-  const first = REELS && DEMO ? mk("reels_sq", REELS_NAME, 0, open.reels) : mk("dice_sq", tr("home.dice"), 0);
+  // open to this player, or closed again while a prize he won there still waits for his answer
+  const first = REELS && reelsOpen() ? mk("reels_sq", tr("home.reels"), 0, open.reels) : mk("dice_sq", tr("home.dice"), 0);
   games.addChild(first, mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? open.sapper : undefined));
 }
 

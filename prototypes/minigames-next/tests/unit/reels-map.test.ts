@@ -1,0 +1,112 @@
+// What the server says of a spin of «Барабаны» and what the reels show of it (services/reels/map.ts), and the queue of what waits for the player.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reelsLook, SYMBOLS } from "../../src/design/parts/reels";
+import { videoLook } from "../../src/design/parts/reelsVideo";
+import type { Play } from "../../src/services/api";
+import { fits, PICTURES, playOf } from "../../src/services/reels/map";
+import { reelsGears, reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, TERMS } from "../bot/reels";
+
+vi.mock("../../src/services/api", () => ({ ApiError: Error }));
+const show = (b: Record<string, unknown>) => {
+  fits(b as unknown as Play);
+  return playOf(b as unknown as Play);
+};
+
+describe("the list both sides keep (tests/bot/reels-terms.json)", () => {
+  it("every symbol of the server has a picture of its own, and no other has", () => {
+    expect(Object.keys(PICTURES).sort()).toEqual([...TERMS.symbols].sort());
+    expect(new Set(Object.values(PICTURES)).size).toBe(TERMS.symbols.length);
+    expect([...Object.values(PICTURES)].sort()).toEqual([...SYMBOLS].sort());
+  });
+  it("the gears count as the server counts them, and the film runs as long as the server lets it burn", () => {
+    expect({ all: reelsLook.catch.n, step: reelsLook.catch.percent }).toEqual(TERMS.gears);
+    expect(videoLook.think).toBe(TERMS.choice_seconds);
+  });
+});
+
+describe("a spin on the reels", () => {
+  it("stars: the pictures, the line, the sum", () => {
+    const s = show(reelsStars(25));
+    expect(s.grid[1]).toEqual(["horse", "horse", "horse", "orb"]);
+    expect(s).toMatchObject({ lines: [{ path: [1, 1, 1, 1], n: 3 }], stars: 25, video: false, sale: 0, catch: false, ticket: "bonus", cost: 0, play: 500, kind: "stars", amount: 25, opened: true, late: false });
+  });
+  it("a video that waits, a discount that is open", () => {
+    expect(show(reelsVideos(1))).toMatchObject({ stars: 0, video: true, sale: 0, peeks: ["/api/peek/a.jpg"], lines: [{ n: 3 }] });
+    expect(show(reelsSale())).toMatchObject({ stars: 0, video: false, sale: 25, peeks: ["/api/peek/a.jpg", "", "/api/peek/c.jpg"], lines: [{ n: 3 }] });
+  });
+  it("nothing, and the gears after it", () => {
+    expect(show(reelsSpin({ gears: reelsGears({ offered: true }) }))).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, catch: true, kind: "empty" });
+  });
+  it("a prize the reels cannot say yet comes without its lines, and is named for the owner's numbers", () => {
+    for (const [b, kind, amount] of [[reelsTries(3), "tries", 3], [reelsSpin({ kind: "coupon", amount: 20, lines: [{ path: [1, 1, 1, 1], n: 3 }] }, { discount: 20, coupon: true }), "coupon", 20], [reelsVideos(5), "videos", 5]] as const)
+      expect(show(b)).toMatchObject({ lines: [], stars: 0, video: false, sale: 0, kind, amount, late: false });
+  });
+  it("a repeat after the prize's time: nothing to choose, and it says so", () => {
+    expect(show(reelsVideos(1, { held: false, cards: undefined }))).toMatchObject({ lines: [], video: false, late: true });
+    expect(show(reelsSale({ state: "done" }))).toMatchObject({ lines: [], sale: 0, late: true });
+    expect(show(reelsSale({}, { sale: undefined }))).toMatchObject({ lines: [], sale: 0, late: true });
+  });
+  it("a discount that came as the coupon has no chests and is not late", () => {
+    expect(show(reelsSale({}, { sale: undefined, coupon: true }))).toMatchObject({ lines: [], sale: 0, late: false, kind: "discount" });
+  });
+  it("an answer of another shape is refused whole", () => {
+    const say = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const good = reelsStars(5), reels = good.reels as Record<string, unknown>, grid = reels.grid as string[][];
+    for (const bad of [
+      null, {}, { ...good, reels: undefined }, { ...good, tries: undefined }, { ...good, stars_balance: "100" }, { ...good, play_id: null },
+      ...[{ grid: grid.slice(1) }, { grid: grid.map((r) => r.slice(1)) }, { grid: "s1" }, { grid: grid.map((r) => r.map(() => 1)) }, { lines: null }, { lines: [{ path: [0, 1, 2], n: 3 }] },
+        { lines: [{ path: [0, 1, 2, 4], n: 3 }] }, { lines: [{ path: [0, 1, 2, 3], n: 2 }] }, { lines: [null] }, { kind: "gold" }, { amount: -1 }, { amount: null }].map((r) => ({ ...good, reels: { ...reels, ...r } })),
+    ]) expect(() => fits(bad as unknown as Play), JSON.stringify(bad)).toThrow();
+    say.mockRestore();
+  });
+});
+
+describe("what waits", () => {
+  type Queue = typeof import("../../src/services/reels/queue");
+  let q: Queue;
+  const wait = (id: number, over = {}) => ({ id, show: { ...playOf(reelsVideos(1, { play_id: id }) as unknown as Play) }, play: null, until: Infinity, ours: false, ...over });
+  beforeEach(async () => {
+    vi.resetModules();
+    q = await import("../../src/services/reels/queue");
+  });
+  const ids = (): number[] => {
+    const out: number[] = [];
+    for (let w = q.first(); w; w = q.first()) (out.push(w.id), q.drop(w.id));
+    return out;
+  };
+  it("the oldest first, none twice", () => {
+    [7, 3, 5, 3, 7].forEach((id) => q.put(wait(id)));
+    expect(ids()).toEqual([3, 5, 7]);
+  });
+  it("not after its time", () => {
+    q.put(wait(3, { until: Date.now() - 1 }));
+    q.put(wait(5, { until: Date.now() + 60_000 }));
+    expect(q.first()?.id).toBe(5);
+  });
+  it("an older list of the server does not bring back what was answered", () => {
+    q.fill([wait(3), wait(5)]);
+    q.answer(3);
+    q.fill([wait(3), wait(5)]);
+    expect(ids()).toEqual([5]);
+  });
+  it("a new list takes the place of the old one, but not of what the page itself has found", () => {
+    q.put(wait(4, { ours: true }));
+    q.fill([wait(3)]);
+    q.fill([wait(4), wait(6)]);
+    expect(q.first()).toMatchObject({ id: 4, ours: true });
+    expect(ids()).toEqual([4, 6]);
+  });
+  it("a list that is older than what the page knows takes nothing away", () => {
+    q.put(wait(5));
+    q.fill([wait(3)], true);
+    expect(ids()).toEqual([3, 5]);
+  });
+  it("a video waits a quarter of an hour, a discount half an hour, the gears for ever", () => {
+    vi.useFakeTimers();
+    const now = Date.now(), s = playOf(reelsSpin() as unknown as Play);
+    expect(q.until({ ...s, video: true })).toBe(now + 15 * 60_000);
+    expect(q.until({ ...s, sale: 25 })).toBe(now + 30 * 60_000);
+    expect(q.until({ ...s, catch: true })).toBe(Infinity);
+    vi.useRealTimers();
+  });
+});

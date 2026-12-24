@@ -11,7 +11,7 @@ import { isAsking, prizeOfPlay, setAsking, setLast, setPast, type SpinResult } f
 import { inPractice, spinsForNothing } from "./practice";
 import { isLost, paid, playKey, wrote } from "./requests";
 import { keepStreak } from "./streak";
-import { emit, hidden, setCounts, setTotal, tryComing, wallet, walletReads } from "./wallet";
+import { emit, hidden, setCounts, setTotal, setTries, tryComing, wallet, walletReads } from "./wallet";
 import { getRoom, getSectors, noteEditedWheel, wheelGame, wheelTier } from "./wheel";
 
 /** What the next spin costs: a try, stars, or nothing possible. */
@@ -26,31 +26,41 @@ export const spinForStars = (): boolean => !deckLeft() && nextSpin() !== "try" &
 /** One play of a game: a try or stars are spent, the server decides. Every game goes through here, so the wallet, the last
  *  play and a lost answer are kept in one place. The demo answers `play: null` (the game's own demo decides then). Throws
  *  ApiError no_tries/no_stars. */
-export async function askPlay(game: number, tier: number): Promise<{ play: Play | null; prize: Prize | null; paid: boolean }> {
-  if (isAsking()) throw new ApiError("busy", "busy");
-  setAsking(true);
-  setPast({ played: true });
-  try {
+export function askPlay(game: number, tier: number): Promise<{ play: Play | null; prize: Prize | null; paid: boolean }> {
+  return alone(async () => {
     const mode = nextSpin();
     if (inPractice()) return practicePlay(mode);
     if (DEMO) return demoPlay(mode);
     const res = await paid<Play>("/api/play", () => ({ game_id: game, tier_id: tier, request_id: requestId(), deck: true, ...(mode === "stars" ? { pay: "stars", price: wallet.price } : {}) }), `/api/play:${game}`);
-    wrote();
     setLast(res);
-    keepStreak(res, game === wheelGame());
-    if (res.free) setCounts({ free: false });
-    // the try is spent now; won tries arrive with the win window (applyWin)
-    setCounts({ tries: res.tries - res.won_tries - hidden.tries + (wallet.free ? 1 : 0) });
+    took(res, game === wheelGame());
     readsAtPlay = walletReads();
-    setTotal(res.stars_balance, "out");
-    if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
-    // a bought try counts too, by what its pack cost: only the server knows
-    if (res.gifts_spent !== undefined) countSpent(res.gifts_spent - giftsSpent());
     emit();
     return { play: res, prize: prizeOfPlay(res), paid: mode === "stars" };
+  });
+}
+/** One play at a time, whatever the game (reels.ts too). Throws ApiError busy. */
+export async function alone<T>(ask: () => Promise<T>): Promise<T> {
+  if (isAsking()) throw new ApiError("busy", "busy");
+  setAsking(true);
+  setPast({ played: true });
+  try {
+    return await ask();
   } finally {
     setAsking(false);
   }
+}
+/** The answer of a play is in the numbers. `hideGift`: the window of its daily gift opens right after it (streak.ts). */
+export function took(res: Play, hideGift: boolean): void {
+  wrote();
+  keepStreak(res, hideGift);
+  if (res.free) setCounts({ free: false });
+  // the try is spent now; won tries arrive with the win window (applyWin)
+  setTries(res.tries - res.won_tries);
+  setTotal(res.stars_balance, "out");
+  if (res.keys !== undefined) setCounts({ keys: res.keys - hidden.keys });
+  // a bought try counts too, by what its pack cost: only the server knows
+  if (res.gifts_spent !== undefined) countSpent(res.gifts_spent - giftsSpent());
 }
 
 /** A play of this game (the wheel's) whose answer was lost: asked again it is the same play, already paid for or free to be. */
@@ -61,7 +71,7 @@ export async function spin(): Promise<SpinResult> {
   const { play: res, prize, paid } = await askPlay(wheelGame(), wheelTier());
   if (!res || !prize) return spinHere(paid);
   const sectors = getSectors();
-  let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
+  let index = sectors.findIndex((s, i) => (res.sector == null ? res.prize_id !== null && s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
   if (index < 0) index = res.params?.segment ?? 0;
   // the server's sector of a wheel edited since this one was built: the wheel lands on a sector that shows the prize
   // won (the win window always shows the play's own prize), and the edited wheel is read for the next start
@@ -80,7 +90,7 @@ let readsAtPlay = 0;
 export function applyWin(r: SpinResult): void {
   if (!r.play) return winHere(r);
   // a state read since the play has the won tries already, and those bought meanwhile too
-  if (walletReads() === readsAtPlay) setCounts({ tries: r.play.tries - hidden.tries + (wallet.free ? 1 : 0) });
+  if (walletReads() === readsAtPlay) setTries(r.play.tries);
   // a play that won a discount says which one the player has now (it may be a bigger one he had before)
   if (r.play.offer) setOffer(offerOf(r.play.offer));
   emit();

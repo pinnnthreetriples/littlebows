@@ -1,0 +1,223 @@
+// «Барабаны» against the server: a spin and one whose answer was lost, what waits for the player, the way in and the return to the app. What he
+// answers to a prize is in answers.ts. The numbers and the requests are kept by services/game.
+import { ApiError, call, isUndecided, type Play, type ServerReels } from "../api";
+import { askReels, onReturn, reelsHold, reelsLost, reelsTold, refresh, streakGift, unseenStreak, untilBack } from "../game";
+import { REELS_START } from "./demo";
+import { caughtNow, keepCaught, type Caught } from "./gears";
+import { fits, playOf, type ReelsPlay } from "./map";
+import { answer, drop, fill, first, put, until, type Wait } from "./queue";
+
+const quiet = (): undefined => undefined;
+const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+export const codeOf = (e: unknown): string | undefined => (e instanceof ApiError ? e.code : undefined);
+
+/** the player's ways into the reels on this page */
+let visits = 0;
+/** what the reels show or have shown last; null: the player has just come */
+let shown: Wait | null = null;
+export const onReels = (): Wait | null => shown;
+/** what the reels stand on: the gears that wait come up over it */
+let grid: ReelsPlay["grid"] = REELS_START;
+/** the spins whose daily gift the home was told of */
+const told = new Set<number>();
+/** how often this page has asked the server to change something here: a list asked before that is older than what the page knows */
+let deeds = 0;
+export const acted = (): void => void deeds++;
+/** how many spins at least until the gears may come again, by the server's last word (null: it has not said, or they are switched off) */
+let soon: number | null = null;
+export const gearsNext = (): number | null => soon;
+
+function waitOf(p: Play, ours: boolean): Wait {
+  const show = playOf(p);
+  return { id: p.play_id, show, play: p, until: until(show), ours };
+}
+function hand(w: Wait): ReelsPlay {
+  shown = w;
+  drop(w.id);
+  grid = w.show.grid;
+  return w.show;
+}
+
+// ---- a spin ----
+/** the server lets two spins in half a second through one by one: a quick row is asked again */
+const PACE = { more: 2, ms: 1000 };
+/** the round that the request on its way names: a lost one is sent again as it was, whatever was caught since */
+let named: number | null = null;
+async function ask(): Promise<Play> {
+  if (!reelsLost()) named = caughtNow()?.round ?? null;
+  for (let n = 0; ; n++) {
+    try {
+      const p = await askReels(caughtNow(), fits), { gears } = p.reels!, mine = caughtNow();
+      // not after every answer: that of a lost spin may be older than the gears that wait
+      if (mine && mine.round === named && typeof gears?.used === "number") {
+        answer(mine.round);
+        keepCaught(null);
+      }
+      soon = gears?.next ?? null;
+      told.add(p.play_id);
+      return p;
+    } catch (e) {
+      if (codeOf(e) !== "too_often" || n >= PACE.more) throw e;
+      await pause(PACE.ms);
+    } finally {
+      acted();
+    }
+  }
+}
+/** one request at a time: a press while a lost spin is being asked again gets that one */
+let asked: Promise<Play> | null = null;
+const asking = (): Promise<Play> => (asked ??= ask().finally(() => (asked = null)));
+/** the searches of a lost spin: a press, or a new search, ends the one before */
+let searches = 0;
+
+export async function spin(): Promise<ReelsPlay> {
+  const visit = visits;
+  searches++;
+  reelsTold(Infinity, true);
+  try {
+    const p = await asking(), w = waitOf(p, true);
+    if (visit === visits) {
+      hand(w);
+      reelsHold(w.show.stars, p.won_tries);
+      return w.show;
+    }
+    // he has left and is back: the reels before him take it when they rest, and those he left have nothing to pay and nothing to put away
+    found(w);
+    return { ...w.show, lines: [], stars: 0, video: false, sale: 0, catch: false };
+  } catch (e) {
+    if (reelsLost()) void find();
+    else await refused(codeOf(e));
+    throw e;
+  }
+}
+/** It waits for the reels to rest. The numbers have all of it: he may be on the home. */
+function found(w: Wait): void {
+  drop(w.id);
+  if (w.id !== shown?.id) put(w);
+  reelsHold(0, 0);
+  reelsTold(0, true);
+}
+/** Nothing was spent. What the page believed is read anew before the player is told. */
+async function refused(code: string | undefined): Promise<void> {
+  if (code === "busy" || code === "too_often") return;
+  const gone = code === "gears_gone";
+  if (gone && caughtNow()?.round === named) keepCaught(null);
+  await Promise.all([refresh().catch(quiet), gone && list().catch(quiet)]);
+}
+/** The answer of a spin was lost. Once the server is back it says which spin of the player was the last it has made. If it is this one, the same request
+ *  brings it for no more ticket. Else nothing is asked, for it would take one: the next press sends the same request. */
+async function find(): Promise<void> {
+  const id = reelsLost(), mine = ++searches, over = (): boolean => searches !== mine || !id || reelsLost() !== id;
+  for (let n = 0; n < FIND.times; n++) {
+    if (n) await pause(FIND.ms);
+    if (!(await untilBack(over))) return;
+    try {
+      const { last } = await call<ServerReels>("/api/reels");
+      if (over() || last !== id) return;
+      const w = waitOf(await asking(), true);
+      if (searches === mine) found(w);
+      return;
+    } catch (e) {
+      if (!isUndecided(e)) return refused(codeOf(e));
+    }
+  }
+}
+/** so many times in a row; then again at the way in and at the return to the app */
+const FIND = { times: 5, ms: 3000 };
+
+// ---- what waits ----
+let reading: Promise<{ open: boolean; plays: Play[] }> | null = null;
+/** Reads what the server keeps for the player. */
+export const list = (): NonNullable<typeof reading> => (reading ??= read().finally(() => (reading = null)));
+/** a list that the page's own deeds have overtaken is asked for anew, but he may spin faster than the lists come */
+const READS = 3;
+async function read(): Promise<{ open: boolean; plays: Play[] }> {
+  let r: ServerReels, at: number, n = 0;
+  do {
+    at = deeds;
+    r = await call<ServerReels>("/api/reels");
+  } while (at !== deeds && ++n < READS);
+  const old = at !== deeds;
+  const all = r.waits.flatMap((p) => {
+    try {
+      fits(p);
+      return p.play_id === shown?.id ? [] : [waitOf(p, false)];
+    } catch {
+      return []; // a prize this page cannot show goes to the chat by itself
+    }
+  }).filter((w) => w.show.video || w.show.sale);
+  if (r.open) {
+    const got = caughtNow();
+    if (got && !old && got.round !== r.gears?.round) keepCaught(null);
+    if (!caughtNow() && r.gears && r.gears.round !== shown?.id) all.push(gearsOf(r.gears.round));
+  }
+  if (!old) soon = r.gears_next ?? null;
+  fill(all, old);
+  r.waits.forEach(tell);
+  return { open: r.open, plays: r.waits };
+}
+/** the gears alone: the reels stay as they are, and the gears come */
+const gearsOf = (round: number): Wait => ({ id: round, show: { grid, lines: [], stars: 0, video: false, sale: 0, catch: true, play: round, kind: "empty", amount: 0 }, play: null, until: Infinity, ours: false });
+/** The daily gift that came with a spin the player did not see to the end: the home tells of it, once. */
+function tell(p: Play): void {
+  if (told.has(p.play_id) || streakGift()) return;
+  told.add(p.play_id);
+  unseenStreak(p);
+}
+/** What waits now (asked every frame while the reels rest: by then all of the last win has been seen). */
+export function waiting(): ReelsPlay | null {
+  reelsTold(Infinity, true);
+  return first()?.show ?? null;
+}
+/** The reels take it, or the player has left `show` before he saw it. */
+export function keep(show: ReelsPlay | null): void {
+  if (show) {
+    // it may be on the reels again by then, as another show of the same spin: those he left take nothing from these
+    if (shown?.id !== show.play || shown?.show.grid !== show.grid) return;
+    put({ ...shown!, show, ours: false });
+    shown = null;
+    return;
+  }
+  const w = first();
+  if (!w) return;
+  hand(w);
+  if (w.ours) reelsHold(w.show.stars, w.play?.won_tries ?? 0);
+}
+
+// ---- the gears ----
+/** `n` of them were caught; none too: the round is over. */
+export function caught(n: number): void {
+  if (!shown) return;
+  const c: Caught = { round: shown.id, caught: n };
+  answer(shown.id);
+  keepCaught(c);
+}
+
+// ---- the way in, the return ----
+/** the way in does not wait longer for the server; what it says later comes to the reels all the same */
+const PATIENCE_MS = 4000;
+/** «off»: the reels are closed to this player and nothing waits for him there. */
+export async function enter(): Promise<"in" | "off"> {
+  visits++;
+  shown = null;
+  reelsTold(Infinity, true);
+  return closed(await Promise.race([look().catch(quiet), pause(PATIENCE_MS)]));
+}
+/** A lost spin comes before the list: that names a part of what it won (its gears alone), its own answer brings it whole. */
+async function look(): ReturnType<typeof list> {
+  if (reelsLost()) await find();
+  return list();
+}
+function closed(r: { open: boolean } | void): "in" | "off" {
+  if (!r || r.open || first()) return "in";
+  void refresh().catch(quiet); // the numbers; the home builds its card anew only with the page
+  return "off";
+}
+/** The app is in front of the player again: another device may have spent, chosen or won meanwhile. Not while a spin is asked or shown (`busy`). */
+export async function back(busy: () => boolean): Promise<"in" | "off"> {
+  if (busy()) return "in";
+  if (!reelsLost()) await onReturn(busy);
+  if (busy()) return "in";
+  const r = await look().catch(quiet);
+  return busy() ? "in" : closed(r);
+}
