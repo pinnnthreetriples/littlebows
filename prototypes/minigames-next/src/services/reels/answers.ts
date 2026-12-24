@@ -36,7 +36,7 @@ export async function fate(f: Fate): Promise<Fated> {
 
 // ---- the discount ----
 /** «short»: not enough stars (the wallet is read again); «gone»: the offer is over, nothing was bought */
-export type Bought = "bought" | "short" | "gone";
+export type Purchase = "bought" | "short" | "gone";
 /** the discount on the screen, with what was bought of it since it came */
 let sale: { of: Wait; now: Sale } | null = null;
 function current(): Sale | null {
@@ -46,14 +46,15 @@ function current(): Sale | null {
 }
 const COUNT = 3;
 
-/** The price of a video in stars without the discount and with it, and the chests bought before (he left the discount and is back). */
-export function terms(): { full: number; unit: number; taken: readonly number[] } {
+/** The price of a video in stars without the discount and with it, and the chests (0..2) bought before: he left the discount and is back. */
+export interface SaleTerms { full: number; unit: number; taken: readonly number[] }
+export function terms(): SaleTerms {
   const s = current();
   return s ? { full: s.price, unit: s.unit, taken: s.taken ?? [] } : { full: videoUnit(), unit: videoUnit(), taken: [] };
 }
 /** Buys these chests, all of them or none. `price`: what they cost on the screen. Throws ApiError when the server did not say what came of it, or in
  *  its own words. */
-export async function buy(chests: readonly number[], price: number): Promise<Bought> {
+export async function buy(chests: readonly number[], price: number): Promise<Purchase> {
   const id = onReels()?.id;
   let s = current();
   if (!s || id === undefined || s.state === "done") return "gone";
@@ -79,7 +80,7 @@ export async function buy(chests: readonly number[], price: number): Promise<Bou
   }
 }
 /** The answer is the discount as it stands now. */
-function came(was: Sale, r: Sale): Bought {
+function came(was: Sale, r: Sale): Purchase {
   if (sale) sale.now = { ...was, ...r };
   if (r.state === "done" && sale) answer(sale.of.id);
   return r.bought > was.bought ? "bought" : "gone";
@@ -87,7 +88,7 @@ function came(was: Sale, r: Sale): Bought {
 /** A purchase whose answer was lost: was it made? The server's list has the discount as it stands; when it is there no more it is over, and the
  *  same request asked again can buy nothing: it only says how many were bought. «open»: nothing was, and it can be asked for anew. Throws when
  *  the server is still away. */
-async function settle(id: number, was: Sale): Promise<Bought | "open"> {
+async function settle(id: number, was: Sale): Promise<Purchase | "open"> {
   const { plays } = await list(), now = plays.find((p) => p.play_id === id)?.sale;
   if (now) buySettled(id);
   const r = now ?? (await buyReels(id, "rest", [])), got = came(was, r);

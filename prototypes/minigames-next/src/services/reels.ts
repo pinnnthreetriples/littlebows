@@ -12,7 +12,7 @@ import * as server from "./reels/server";
 
 export { REELS_START } from "./reels/demo";
 export { drawable, type ReelsLine, type ReelsPlay } from "./reels/map";
-export type { Bought, Fate, Fated } from "./reels/answers";
+export type { Fate, Fated, Purchase, SaleTerms } from "./reels/answers";
 
 /** nothing goes to the server */
 const here = (): boolean => DEMO || inPractice();
@@ -62,12 +62,12 @@ export const reelsSold = (): void => void reelsFate("sell");
 /** what a video costs without a discount, stars */
 export const reelsVideo = (): number => (here() ? videoUnit() : answers.terms().full) || VIDEO;
 /** The prices of the discount on the screen, stars, by the server's own count (`percent` is for the made-up ones), and the chests bought before. */
-export function reelsSale(percent: number): { full: number; unit: number; taken: readonly number[] } {
+export function reelsSale(percent: number): answers.SaleTerms {
   const full = reelsVideo();
   return here() ? { full, unit: full - Math.floor((full * percent) / 100), taken: demo.taken() } : { ...answers.terms(), full };
 }
 /** Buys these chests (0..2), all or none; `price`: what they cost together on the screen. Throws ApiError when it is not known what came of it. */
-export async function reelsBuyChests(chests: readonly number[], price: number): Promise<answers.Bought> {
+export async function reelsBuyChests(chests: readonly number[], price: number): Promise<answers.Purchase> {
   if (!here()) return answers.buy(chests, price);
   return demo.buy(chests, price) ? "bought" : "short";
 }

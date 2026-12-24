@@ -71,7 +71,7 @@ export async function spin(): Promise<SpinResult> {
   const { play: res, prize, paid } = await askPlay(wheelGame(), wheelTier());
   if (!res || !prize) return spinHere(paid);
   const sectors = getSectors();
-  let index = sectors.findIndex((s, i) => (res.sector == null ? s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
+  let index = sectors.findIndex((s, i) => (res.sector == null ? res.prize_id !== null && s.ids.includes(res.prize_id) : (s.index ?? i) === res.sector));
   if (index < 0) index = res.params?.segment ?? 0;
   // the server's sector of a wheel edited since this one was built: the wheel lands on a sector that shows the prize
   // won (the win window always shows the play's own prize), and the edited wheel is read for the next start

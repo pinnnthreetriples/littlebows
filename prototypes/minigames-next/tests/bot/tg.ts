@@ -343,6 +343,31 @@ export function stillness<T>(page: Page, look: () => Promise<T>, same: (a: T, b:
   };
 }
 
+/** Taps the middle of the container with this label (a button without words) once it is shown and holds still: on a slow machine a button still
+ *  sliding in had left the place it was tapped at, and one that waits hidden for its scene stands still at the corner. */
+export async function tapLabel(page: Page, label: string, timeout = 20_000): Promise<void> {
+  type At = { x: number; y: number } | null;
+  interface Node { label?: string; visible: boolean; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
+  let at: At = null;
+  const still = stillness(page, async () => (at = await page.evaluate((label): At => {
+    const find = (n: Node): Node | null => (!n.visible ? null : n.label === label ? n : (n.children ?? []).map(find).find(Boolean) ?? null);
+    const b = find((window as unknown as { __probe: { stage(): Node } }).__probe.stage())?.getBounds(), c = document.querySelector("canvas")!.getBoundingClientRect();
+    return b ? { x: c.left + b.x + b.width / 2, y: c.top + b.y + b.height / 2 } : null;
+  }, label)), (a, b) => !!a && !!b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2);
+  // what was seen goes to the log of a failure: CI's own trace cannot be opened everywhere
+  const seen: string[] = [], from = Date.now();
+  const look = async (): Promise<boolean> => {
+    const ok = await still(), p = at as At;
+    seen.push(`${Date.now() - from} ms, frame ${await frame(page)}: ${p ? `${p.x.toFixed(1)}, ${p.y.toFixed(1)}` : "none"}`);
+    return ok;
+  };
+  await expect.poll(look, { timeout, intervals: [150], message: `the button «${label}» on the stage, holding still` }).toBe(true).catch((e: unknown) => {
+    console.log(`«${label}» was looked for ${seen.length} times, the last of them:\n${seen.slice(-12).join("\n")}`);
+    throw e;
+  });
+  await page.mouse.click(at!.x, at!.y);
+}
+
 export async function settle(page: Page, gap = 300, max = 4000): Promise<void> {
   const still = stillness(page, async () => JSON.stringify((await texts(page)).map((t) => [t.text, Math.round(t.x), Math.round(t.y)])), (a, b) => a === b);
   const end = Date.now() + max;

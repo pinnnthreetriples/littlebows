@@ -220,7 +220,8 @@ export interface ServerOffer {
   videos_url?: string;
 }
 export interface Play {
-  play_id: number; prize_id: number; game_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
+  /** `prize_id`: null in «Барабаны», whose prizes are not the wheel's */
+  play_id: number; prize_id: number | null; game_id: number; order_id: number | null; videos: number; won_tries: number; discount: number;
   /** the discount came as the 24-hour coupon (the sector's own kind, or the chests could not be offered) */
   coupon?: boolean;
   /** the chests of a «Скидка» sector while they are offered (services/games/sale.py) */

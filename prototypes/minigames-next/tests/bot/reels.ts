@@ -14,7 +14,7 @@ const LINE = [{ path: [1, 1, 1, 1], n: 3 }];
 /** A spin of «Барабаны»: nothing won, for a won ticket; the player had 5 tickets and 100 stars. */
 export function reelsSpin(reels: Body = {}, over: Body = {}): Body {
   return {
-    play_id: 500, prize_id: 0, order_id: null, game_id: 9, videos: 0, won_tries: 0, discount: 0, coupon: false, product_name: "", price_cents: 0, price_stars: 0,
+    play_id: 500, prize_id: null, order_id: null, game_id: 9, videos: 0, won_tries: 0, discount: 0, coupon: false, product_name: "", price_cents: 0, price_stars: 0,
     free: false, tries: 4, rarity: 0, params: {}, sector: null, streak_days: 0, streak_gift: null, stars_balance: 100, keys: 1, gifts_spent: 975, offer: null,
     reels: { grid: PLAIN, lines: [], kind: "empty", amount: 0, paid: false, ticket: "bonus", cost: 0, gears: { offered: false, used: null, added: false }, ...reels },
     ...over,
