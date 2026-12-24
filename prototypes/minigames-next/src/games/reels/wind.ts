@@ -154,9 +154,12 @@ export class Wind {
       this.tap(p.x, p.y, e.pointerId);
     });
   }
-  /** drawn once ahead: its shader is made then, not in the frame the clockwork comes */
-  get fire(): Container {
-    return this.fx.fire;
+  /** over all the screen: the mouth of the watch, that swallows it */
+  get mouth(): Container {
+    return this.fx.mouth;
+  }
+  get hidesAll(): boolean {
+    return this.fx.hidesAll;
   }
   /** the reels' field: its top and height, units */
   place(top: number, tall: number): void {

@@ -1,5 +1,5 @@
-// What «Тапай, заводи» looks like, put together: a thin dusk over the reels and a dark pool under the clockwork, the wind and the columns of light behind it (windGale.ts), the
-// clockwork in its fire (windDial.ts, its parts: windWorks.ts), the words (windWords.ts), and what a tap, a stage and the climax throw. Everything is made once; a tap only writes where a piece starts and how old it is, and
+// What «Тапай, заводи» looks like, put together: a thin dusk over the reels and a dark pool under the watch, the wind and the columns of light behind it (windGale.ts), the solid watch
+// (windWatch.ts), the words (windWords.ts), and what a tap, a stage and the climax throw. Everything is made once; a tap only writes where a piece starts and how old it is, and
 // `step` moves it: no tween and no new sprite for a touch of the page.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { haptic } from "../../core/telegram";
@@ -7,16 +7,15 @@ import { reelsLook } from "../../design/parts/reels";
 import { gearsLook } from "../../design/parts/reelsGears";
 import { quakeLook } from "../../design/parts/reelsQuake";
 import { windLook } from "../../design/parts/reelsWind";
-import { worksLook } from "../../design/parts/reelsWorks";
+import { watchLook, watchMoves } from "../../design/watch/look";
 import { approach, clamp01, lerp, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly, scaled } from "../../fx/particles";
 import type { Desk } from "./desk";
 import { Blows } from "./gears/blow";
 import { Hand } from "./gears/hand";
 import { middle, spr } from "./parts";
-import { Dial, type Mood } from "./windDial";
-import { CLACK } from "./windWorks";
 import { Gale } from "./windGale";
+import { type Mood, Watch } from "./windWatch";
 import { WindWords } from "./windWords";
 
 const L = windLook, W = reelsLook.wind, DESK = reelsLook.console, ARCH = reelsLook.arch.bulbs.length, STAGE = reelsLook.stage.w, MID = STAGE / 2;
@@ -48,7 +47,14 @@ export class WindFx {
   /** the first stage has been wound: the wind comes */
   private windy = false;
   private mood: Mood = "wind";
-  private readonly dial = new Dial();
+  private readonly dial = new Watch();
+  /** over all the screen: the mouth of the watch */
+  get mouth(): Container {
+    return this.dial.mouth;
+  }
+  get hidesAll(): boolean {
+    return this.dial.hidesAll;
+  }
   private readonly gale = new Gale();
   private readonly hand = new Hand();
   private readonly blows = new Blows();
@@ -139,12 +145,9 @@ export class WindFx {
     }
     this.flash.blendMode = "add";
     // whatever is light and is not the clockwork's own lies behind it: its parts are to be seen as they fly
-    h.over.addChild(this.veil, this.pool, this.flash, under, this.gale, this.dial.fire, this.dial.body);
-    h.lights.addChild(glows, this.dial.lights, this.blows);
+    h.over.addChild(this.veil, this.pool, this.flash, under, this.gale, this.dial.body);
+    h.lights.addChild(glows, this.blows);
     texts.addChild(this.hand);
-  }
-  get fire(): Container {
-    return this.dial.fire;
   }
   place(top: number, tall: number): void {
     const S = L.seat, fit = clamp01(Math.max(S.least, tall / S.tall)), desk = top + tall - DESK.over;
@@ -154,7 +157,7 @@ export class WindFx {
     this.y = top + tall * S.y;
     this.gemX = DESK.gem.x * DESK.k;
     this.gemY = desk + DESK.gem.y * DESK.k;
-    this.dial.place(this.x, this.y, fit, this.gemX, this.gemY, MID, top, desk);
+    this.dial.place(this.x, this.y, fit, this.gemX, this.gemY);
     this.gale.place(this.x, this.y, fit, top, desk);
     this.words.place(this.x, this.y, fit);
     this.veil.position.set(0, top);
@@ -219,15 +222,15 @@ export class WindFx {
     this.dial.hit(x, y, poke);
     this.words.hop(poke < 0 ? L.words.hop : L.words.poke);
     this.shed();
-    if (!this.dial.works.out && this.mood !== "breath") this.splinter(x, y);
+    if (this.mood !== "breath") this.splinter(x, y);
   }
   /** a tap that counts: the console's stone is punched; a light runs from the finger to each lamp of the dial it has earned (`level`: how far it is wound now) */
   wound(level: number): void {
-    const { works, size, body } = this.dial, all = worksLook.taps.all, to = Math.floor(level * all + 0.05); // not-look: the rounding of a share
+    const { dial } = this, to = Math.floor(level * watchLook.lamps + 0.05); // not-look: the rounding of a share
     this.level = level;
-    if (this.dial.stands) for (let i = Math.max(this.sent, works.burn); i < to; i++) {
-      const l = works.lampAt(i);
-      this.launch(this.fingerX, this.fingerY, body.x + l.x * size, body.y + l.y * size, L.fly.tap);
+    if (dial.stands) for (let i = this.sent; i < to; i++) {
+      dial.stone(i);
+      this.launch(this.fingerX, this.fingerY, dial.stoneX, dial.stoneY, L.fly.tap);
     }
     this.sent = to;
     this.asks = false;
@@ -261,7 +264,7 @@ export class WindFx {
   }
   /** what a tap knocks off the seam nearest to it: splinters of brass, a small screw or a gear among them; they turn over and fall */
   private splinter(x: number, y: number): void {
-    const S = worksLook.splinter, h = this.level, k = this.dial.size, dx = x - this.x, dy = y - this.y, near = Math.atan2(dy, dx), at = (Math.floor(near / (TAU / 4)) + 0.5) * (TAU / 4); // not-look: the four seams lie between the quarters
+    const S = L.splinter, h = this.level, k = this.dial.size, dx = x - this.x, dy = y - this.y, near = Math.atan2(dy, dx), at = (Math.floor(near / (TAU / 4)) + 0.5) * (TAU / 4); // not-look: the four seams lie between the quarters
     // a handful at any level of quality: they are what a tap is
     for (let i = 0, n = Math.round(lerp(S.n[0], S.n[1], h)); i < n; i++) {
       const from = lerp(at, near, Math.random() / 2), a = from + (Math.random() - 0.5) * 2 * S.fan, v = between(S.v) * (1 + S.grow * h);
@@ -329,7 +332,7 @@ export class WindFx {
     this.mood = "storm";
     this.flashT = this.stormT = 0;
     this.full = true;
-    this.dial.burst();
+    this.dial.letGo();
     this.gale.turn();
     this.race(1);
     this.eyeV += C.blow;
@@ -351,17 +354,16 @@ export class WindFx {
     const storm = this.mood === "storm" && !this.leaving, stands = this.dial.stands, dove = this.dial.on;
     this.clock += dt;
     this.level = Math.min(1, level);
-    // it runs down: the lamps that went out are earned again
-    if (!storm && this.sent > this.dial.works.burn && level * worksLook.taps.all < this.sent - 1) this.sent = this.dial.works.burn;
+    // it runs down: the stones that went out are earned again
+    if (!storm) this.sent = Math.min(this.sent, Math.ceil(level * watchLook.lamps));
     this.heat = approach(this.heat, storm ? L.heat.storm : drive, L.heat.rate, dt);
     if (this.heat < 0.004) this.heat = 0; // not-look: as good as out
     if (this.dial.step(dt, this.mood, Math.min(1, level))) this.struck();
     this.landed = dove && !this.dial.on;
-    if (this.leaving) this.words.struck(this.dial.foot, !this.dial.on);
+    if (this.dial.swallowed) this.words.struck(0, true);
     if (this.landed) this.home();
-    this.strikes();
     this.stormT += dt;
-    this.gale.step(dt, this.leaving || !this.dial.on || !this.windy || this.mood === "breath" || (storm && !this.dial.works.whole && this.stormT > L.gale.out.gust) ? 0 : this.heat, storm);
+    this.gale.step(dt, this.leaving || !this.dial.on || !this.windy || this.mood === "breath" || (storm && this.stormT > L.gale.out.gust) ? 0 : this.heat, storm);
     this.lift = Math.max(0, this.lift - dt * this.lifts);
     const Q = L.calm, back = this.dial.on && (stands || this.leaving) ? (storm ? Q.storm : 1) : 0;
     this.calm = back >= this.calm ? Math.min(back, this.calm + dt / Q.inS) : Math.max(back, this.calm - dt / Q.outS);
@@ -385,62 +387,26 @@ export class WindFx {
     this.shed();
     this.h.shake(W.tap.y[0], W.tap.s);
   }
-  /** parts of the clockwork have struck their places: a small flash and sparks there, dust and chips of brass out of the seams; the key: only a blow, its light is behind it */
-  private strikes(): void {
-    const { works, size, body } = this.dial, D = worksLook.land;
-    for (let i = 0; i < works.hits; i++) {
-      const k = works.hitK[i], last = k === D.last, x = body.x + works.hitX[i] * size, y = body.y + works.hitY[i] * size;
-      if (last) this.keyed();
-      else {
-        if (k) this.blows.hit(x, y, k, 0, T.quick, T.soft);
-        fly(this.h.sparks, L.streak, x, y, works.hitN[i]);
-      }
-    }
-    for (let i = 0; i < works.seamN; i++) this.dust(works.seams[i]);
-    // each click of a part into its bed is felt
-    if (works.clack && !works.locked) haptic(works.clack === CLACK.small ? "clack" : works.clack === CLACK.half ? "tapHard" : "tapTop");
-    if (works.locked) this.locked();
-  }
-  /** the key has fallen in */
-  private keyed(): void {
-    this.eyeV += worksLook.land.jolt;
-    fly(this.h.sparks, L.streak, this.x, this.y, B.lock.streaks);
-    this.h.shake(B.jolt * 2, 0);
-    this.h.quake(quakeLook.at.wind.key);
-    haptic("big");
-  }
-  /** the picture stood still on it; now all of it is let go in one beat: the light, the hoop, the fire, the rays, the words */
-  private locked(): void {
-    const S = B.lock;
-    this.words.say("peak");
-    this.flashT = 0;
-    this.rays[0].alpha = L.rays.peak;
-    this.blows.hit(this.x, this.y, S.burst, S.hoop, S.quick, S.soft);
-    this.race(1);
-    this.h.shake(B.jolt, 0);
-    haptic("tapTop");
-  }
-  /** a seam of the dial that slams shut: a puff of enamel, chips of brass */
-  private dust(at: number): void {
-    const D = worksLook.dust, k = this.dial.size, x = this.dial.body.x + Math.cos(at) * D.r * k, y = this.dial.body.y + Math.sin(at) * D.r * k;
-    for (let i = 0, n = scaled(D.n); i < n; i++) {
-      const a = at + (Math.random() - 0.5) * 2 * D.fan, v = between(D.v);
-      this.h.coins.add({ art: "rl_glow", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: D.g, drag: D.drag, size: between(D.size), life: between(D.life), fade: D.fade, grow: D.grow, alpha: D.a, tint: D.tint });
-    }
-    for (let i = 0, n = scaled(D.chips); i < n; i++) {
-      const a = at + (Math.random() - 0.5) * 2 * D.fan, v = between(D.chipV);
-      this.h.coins.add({ art: "rl_wd_chip", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: D.chipG, size: between(D.chipSize), life: between(D.chipLife), fade: D.fade * 2 });
-    }
-  }
-  /** it is in the stone: the light runs up the reels; one that was not wound to the top goes in with a small splash */
+  /** it has gone into itself. Wound to the top it bursts: stones and wheels fly over the reels as they come back; else a small splash */
   private home(): void {
-    const S = this.full ? L.dive : L.dive.weak;
-    this.blows.hit(this.gemX, this.gemY, S.burst, S.hoop, S.quick, S.soft);
-    fly(this.h.sparks, L.streak, this.gemX, this.gemY, S.streaks);
-    if (this.full) this.race(2);
+    const S = this.full ? L.dive : L.dive.weak, { x, y, h } = this;
+    this.blows.hit(x, y, S.burst, S.hoop, S.quick, S.soft);
+    fly(h.sparks, L.streak, x, y, S.streaks);
     haptic(this.full ? "big" : "tapHard");
     this.punch = OFF;
     this.dent = 0;
+    if (!this.full) return;
+    this.race(2);
+    this.flashT = 0;
+    this.eyeV += C.blow;
+    h.quake(quakeLook.at.wind.key);
+    haptic("big");
+    this.words.say("peak", watchMoves.storm.word);
+    const N = watchMoves.nova;
+    for (let i = 0, n = scaled(N.n); i < n; i++) {
+      const a = Math.random() * TAU, v = between(N.v);
+      h.coins.add({ art: N.arts[i % N.arts.length], x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: N.g, drag: N.drag, vr: lerp(-N.spin, N.spin, Math.random()), size: between(N.size), life: between(N.life), fade: N.fade });
+    }
   }
   private embers(dt: number): void {
     const E = L.ember, hot = Math.min(1, this.heat);
@@ -462,7 +428,7 @@ export class WindFx {
       veil.visible = veil.alpha > V.few;
       // the pool goes with the night, and is as wide as the clockwork stands apart
       pool.alpha = Math.min(1, this.gloom * O.a);
-      pool.scale.set(this.dial.size * (O.k + O.open * this.dial.works.open));
+      pool.scale.set(this.dial.size * O.k);
     }
     if (this.flashT < 0) return;
     this.flashT += dt;
@@ -472,7 +438,7 @@ export class WindFx {
     if (u >= 1) this.flashT = OFF;
   }
   private ray(dt: number, storm: boolean): void {
-    const R = L.rays, all = this.rays, a = approach(all[0].alpha, storm ? (this.dial.works.whole ? R.peak : R.a) : 0, 1 / R.inS, dt), k = this.dial.size;
+    const R = L.rays, all = this.rays, a = approach(all[0].alpha, storm ? R.peak : 0, 1 / R.inS, dt), k = this.dial.size;
     for (let i = 0; i < 2; i++) {
       const r = all[i];
       r.visible = storm || a > 0.01; // not-look: as good as out
