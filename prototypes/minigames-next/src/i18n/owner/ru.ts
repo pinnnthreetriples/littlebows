@@ -204,6 +204,7 @@ export const ru = {
   "editor.setTries": "ПОПЫТКИ",
   "editor.cents": "Цена, центов",
   "editor.pricesMain": "Цены меняет только главный админ.",
+  "editor.termsMain": "Подарки и условия вывода меняет только главный админ.",
   "editor.setReminder": "Напоминание",
   "editor.hour": "С какого часа, по Москве",
   "editor.setStreak": "Подарки за дни подряд",
