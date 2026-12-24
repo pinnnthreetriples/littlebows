@@ -12,7 +12,7 @@ from alembic.config import Config
 from shop_bot.db.migrate import ALEMBIC_INI
 from shop_bot.services.seed_reels import FIELDS, PRIZES
 
-BEFORE, THIS = "zl1payoutheld", "ze1reels"
+BEFORE, THIS = "zm1peekeditor", "ze1reels"
 
 
 def _config(db: Path) -> Config:
