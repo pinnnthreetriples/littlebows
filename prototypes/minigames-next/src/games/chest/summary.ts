@@ -28,7 +28,8 @@ const M = summaryLook.motion, L = summaryLook.layout, A = M.at, U = M.unit;
 /** room: the player chose «В КОМНАТУ» (old deck-end.js: two ways on once a video was sold) */
 export interface SummaryResult { kept: number; sold: number; keys: number; room?: boolean; from?: { x: number; y: number } }
 
-export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void) => void): Promise<SummaryResult> {
+/** `leave` resolves when the player goes Back: with the choice not yet answered the result is null (the deck waits). */
+export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void) => void, leave: Promise<void>): Promise<SummaryResult | null> {
   return new Promise((resolve) => {
     const g = deck.geo, { cx } = g, s = g.s, F = g.foc, nSold = deck.sold, nKept = deck.kept;
     const root = new Container({ label: "summary" });
@@ -125,19 +126,21 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
     tl.add(() => env.run(() => void commit()), A.commit);
 
     // ---- sending the choice ----
-    let sending = false;
+    let sending = false, answered = false;
     let retry: LampButton | null = null;
     async function commit(): Promise<void> {
       if (sending) return;
       sending = true;
       try {
         await choose(deck.soldIds);
+        answered = true;
         if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
         retry = null;
         env.run(() => exits());
       } catch (e) {
         // a refusal of the server (the time to choose ran out…): its words, and the way back; sending again cannot help
         if (!isUndecided(e)) {
+          answered = true;
           if (retry) gsap.to(retry, { alpha: 0, duration: time.medium1, onComplete: () => void retry?.destroy() });
           retry = null;
           noticeError(e);
@@ -199,5 +202,7 @@ export function summary(env: Env, deck: Deck, onFrame: (fn: (t: number) => void)
       const p = root.toGlobal({ x: cx + keySide * L.medal.dx * s, y: F.y + L.medal.dy * s });
       resolve({ kept: nKept, sold: nSold, keys: nSold, room, from: { x: p.x, y: p.y } });
     }
+    // once the server has the choice, Back is the way back to the game, not a deck left undecided
+    void leave.then(() => (answered ? done() : resolve(null)));
   });
 }

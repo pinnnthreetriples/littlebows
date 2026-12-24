@@ -106,11 +106,17 @@ export function moved(now: Record<string, Mark | null>, fresh: Record<string, Ma
 /** The game's own clock for a page that is not open yet: software drawing is slower than GSAP allows for a frame, and its clock would fall
  *  behind the page's. `slow` can then stretch every animation of it, so that a check comes in the middle of a short one. */
 export const gsapClock = (context: BrowserContext) => context.addInitScript(() => {
-  interface G { ticker: { lagSmoothing(ms: number): void }; globalTimeline: { timeScale(k: number): void } }
+  interface G { ticker: { time: number; lagSmoothing(ms: number): void }; globalTimeline: { time(): number; timeScale(k: number): void; startTime(s: number): void } }
   (window as unknown as { __gsapHook: unknown }).__gsapHook = (g: G) => {
     g.ticker.lagSmoothing(0);
     g.ticker.lagSmoothing = () => {};
-    (window as unknown as { __slow: unknown }).__slow = (k: number) => void g.globalTimeline.timeScale(k);
+    // The root's time is the ticker's, from its start on, times its speed. With the start left where it is, another speed throws the
+    // root's time back (12 s to 0.4 s) at the next frame, and an animation begun before that frame waits those 12 s: it never plays.
+    (window as unknown as { __slow: unknown }).__slow = (k: number) => {
+      const root = g.globalTimeline, now = root.time();
+      root.timeScale(k);
+      root.startTime(g.ticker.time - now / k);
+    };
   };
 });
 /** the animations run at `k` of their speed from now on (1: as always) */
