@@ -63,9 +63,9 @@ export const home = {
     hall: {
       pool: { tint: 0x0a0644 }, rays: { tint: 0x8a80ff }, glow: { tint: 0x7a50ff },
     },
-    /** behind the gears it is solid, only darker: the number in it keeps its gold */ ring: { tint: 0xb2a6e4, behind: { a: 0.96, tint: 0xccbac0, lights: 0.7 }, plate: { tint: 0x0a0644, a: 0.34 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#4a34d6"], [0.4, "#2a1c98"], [0.8, "#0e0a50"], [1, "#04041e"]] } },
+    /** behind the gears it is only a shadow on the velvet */ ring: { tint: 0xb2a6e4, behind: { a: 0.32, tint: 0xccbac0, lights: 0.3 }, plate: { tint: 0x0a0644, a: 0.24 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#4a34d6"], [0.4, "#2a1c98"], [0.8, "#0e0a50"], [1, "#04041e"]] } },
     start: { gem: { tint: 0x8c1c40 } },
-    take: { apart: { dim: 0x5a4e9a } },
+    take: { apart: { dim: 0xb4a6dc } },
     last: { burst: { tint: 0xb294ff, a: 0.24 }, glow: { a: 0.2 }, train: { shade: { tint: 0x0a0644 } }, shade: { tint: 0x0a0644 }, tint: 0xb4acff },
     hand: { shadow: { color: 0x050424 } },
   },
