@@ -35,6 +35,8 @@ The body of `state` (the contract of GET /api/state):
     withdraw: the stars withdrawal's window (withdraw.py): state, left, days, min, available, ask
     gifts: the gifts for the stars spent in the games (gifts.py): spent, items[]
     reels: whether «Барабаны» are open to the player (webapp/api_reels.py)
+    reels_waits: a prize of theirs waits for his answer, closed or not, whatever it is: which of them
+             the page can show it tells by `waits` of GET /api/reels
     settled[]: the player's last invoices of the game that are paid and given (the page waits for its own)"""
 
 from dataclasses import dataclass

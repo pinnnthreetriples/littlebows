@@ -6,10 +6,11 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.db.models.reels import ReelPrize
-from shop_bot.handlers.admin.reels_common import reel_cb
+from shop_bot.handlers.admin.reels_common import OFF, ON, reel_cb
 from shop_bot.repos.uow import Uow
 from tests.handlers.harness import Chatter
 from tests.reels_setup import no_prizes, past
+from tests.unit.test_reels_guard import table
 
 
 @pytest.fixture(autouse=True)
@@ -185,9 +186,50 @@ async def test_the_settings_are_typed(admin: Chatter, sessionmaker: async_sessio
         assert await settings.get("reels_day_tries_cap") == "0"
 
 
+async def test_a_button_of_a_switch_never_does_the_opposite(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """Pressed on an old message, or twice: what is written on it is what is done."""
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        for one in table():
+            await uow.reels.prizes.add(one)
+        await uow.commit()
+    await admin.say("/admin")
+    for action, key in (("switch", "reels_enabled"), ("gears", "reels_gears_enabled")):
+        for value, stored in ((ON, "1"), (ON, "1"), (OFF, "0"), (OFF, "0"), ("", "0"), (ON, "1")):
+            await admin.press_data(reel_cb(action, value=value))
+            async with sessionmaker() as session:
+                assert await Uow(session).settings.get(key) == stored
+    shown = "⛔ Выключить", "⚙️ Шестерёнки: включены"
+    assert set(shown) <= set(admin.buttons())
+    for button in shown:
+        await admin.press(button)
+    assert {"✅ Включить", "⚙️ Шестерёнки: выключены"} <= set(admin.buttons())
+
+
+async def test_a_dollar_price_far_below_the_stars_is_warned_of(
+    admin: Chatter, sessionmaker: async_sessionmaker
+) -> None:
+    """A bought try gives 1.15 stars of 25 at most, 4.6%: 2.3 cents by a star of 2 cents."""
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        for one in table():
+            await uow.reels.prizes.add(one)
+        await uow.commit()
+    for cents, warned in ((50, False), (3, False), (2, True)):
+        async with sessionmaker() as session:
+            uow = Uow(session)
+            await uow.settings.set("game_try_price_cents", str(cents))
+            await uow.commit()
+        await _open(admin)
+        assert ("⚠️ В долларах билет стоит" in admin.text()) is warned
+    assert "$0.02: за такую цену купленный билет возвращает 115% (звезда — 2 ¢" in admin.text()
+
+
 async def test_only_admins_reach_it(client: Chatter, sessionmaker: async_sessionmaker) -> None:
     await client.say("/start")
-    await client.press_data("a:reels:switch:0:1:")
+    await client.press_data(reel_cb("switch", value=ON))
     async with sessionmaker() as session:
         assert await Uow(session).settings.get("reels_enabled") == "0"
 

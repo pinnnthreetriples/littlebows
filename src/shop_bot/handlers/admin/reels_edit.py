@@ -12,6 +12,8 @@ from shop_bot.handlers.admin.game_ask import ask
 from shop_bot.handlers.admin.reels import SETTINGS, list_panel, prize_panel, shown
 from shop_bot.handlers.admin.reels_common import (
     AMOUNT_ASKS,
+    OFF,
+    ON,
     PAID_ABOUT,
     WEIGHT_ABOUT,
     amount_text,
@@ -25,8 +27,6 @@ from shop_bot.handlers.ui import show
 from shop_bot.keyboards.builder import cb
 from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.games.reels import editor, rules
-from shop_bot.services.games.reels.gears import SWITCH as GEARS
-from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.render import Rendered, Rows
 
 
@@ -123,13 +123,17 @@ PRIZE_ACTIONS: dict[str, Callable[[Ctx, ReelPrize, AdmCb], Awaitable[Rendered]]]
 }
 
 
-async def _switch(ctx: Ctx, _data: AdmCb) -> Rendered:
-    await editor.set_switch(ctx.uow, not await ctx.uow.settings.get_bool(SWITCH))
+async def _switch(ctx: Ctx, data: AdmCb) -> Rendered:
+    """The button says which way: pressed twice, or on an old message, it does what is written on
+    it and never the opposite."""
+    if data.value in (ON, OFF):
+        await editor.set_switch(ctx.uow, data.value == ON)
     return await list_panel(ctx)
 
 
-async def _gears(ctx: Ctx, _data: AdmCb) -> Rendered:
-    await editor.set_gears(ctx.uow, not await ctx.uow.settings.get_bool(GEARS))
+async def _gears(ctx: Ctx, data: AdmCb) -> Rendered:
+    if data.value in (ON, OFF):
+        await editor.set_gears(ctx.uow, data.value == ON)
     return await list_panel(ctx)
 
 
