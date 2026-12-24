@@ -8,6 +8,7 @@ import { revueLook as L } from "../../design/parts/reelsRevue";
 import { bell, clamp01, grey, lerp, outBack, outCubic, smooth, TAU } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import type { Counter } from "./counter";
+import { awayAt, drawnAt, reachOf } from "./glove";
 import type { Lamps } from "./lamps";
 import type { Magic } from "./magic";
 import type { Marquee } from "./marquee";
@@ -29,7 +30,7 @@ export class Revue {
   private readonly glove: Sprite = spr("rl_gv_a");
   private readonly held = part("rl_gv_a");
   private readonly open = part("rl_gv_b");
-  private readonly reach = [(G.grip[0] - G.wrist[0]) * this.held.width * G.k, (G.grip[1] - G.wrist[1]) * this.held.height * G.k] as const;
+  private readonly reach = reachOf(G, this.held);
   private next = 0;
   private rest = 0;
   private wait: number = L.first;
@@ -147,8 +148,8 @@ export class Revue {
   }
   /** the glove: it leans out, draws its fingers together, snaps them, is gone */
   private wave(t: number): void {
-    const g = this.glove, edge = reelsLook.edges[2], x = edge, y = this.top + G.y, come = outBack(clamp01(t / G.inS), 1.4), out = clamp01((t - G.away) / G.outS), off = 1 - come + out * out; // not-look: it leans a little too far and settles
-    const wound = smooth(G.inS, G.snap, t), since = t - G.snap, draw = since < 0 ? G.shiver * wound * Math.sin(t * 90) - G.back * wound : G.kick * Math.exp(-since / G.kickS) * Math.cos((since / G.kickS) * 4), turn = G.lean + G.turn * off + draw, [rx, ry] = this.reach, L0 = G.lean, s = this.side; // not-look: it trembles, and rings out
+    const g = this.glove, edge = reelsLook.edges[2], x = edge, y = this.top + G.y, out = clamp01((t - G.away) / G.outS), off = awayAt(G, t, out);
+    const since = t - G.snap, turn = G.lean + G.turn * off + drawnAt(G, t, smooth(G.inS, G.snap, t), since), [rx, ry] = this.reach, L0 = G.lean, s = this.side;
     g.position.set(x - s * (rx * Math.cos(L0) + ry * Math.sin(L0)), y + rx * Math.sin(L0) + ry * Math.cos(L0) + G.from * off);
     g.rotation = -s * turn;
     g.scale.set(s * G.k, -G.k);

@@ -8,6 +8,7 @@ import { spinLook } from "../../design/parts/reelsSpin";
 import { approach, bell, clamp01, lerp, mixTint, outBack, outCubic, outQuad, smooth } from "../../fx/curves";
 import { type Emitter, fly, scaled } from "../../fx/particles";
 import { Fire } from "./fire";
+import { awayAt, drawnAt, reachOf } from "./glove";
 import { light } from "./lights";
 import { bake, down, middle, part, round, spr, whiteLight } from "./parts";
 import type { Reel } from "./reel";
@@ -59,7 +60,7 @@ export class TenseFx {
   /** its picture before and after the snap; from its wrist to where its fingers meet, units */
   private readonly held = part("rl_gv_a");
   private readonly open = part("rl_gv_b");
-  private readonly reach = [(V.grip[0] - V.wrist[0]) * this.held.width * V.k, (V.grip[1] - V.wrist[1]) * this.held.height * V.k] as const;
+  private readonly reach = reachOf(V, this.held);
   private readonly star = spr("rl_vd_burst");
   private readonly clap = middle(hoop());
   private readonly core = light("snap");
@@ -448,9 +449,9 @@ export class TenseFx {
       fly(this.h.sparks, V.spit, V.x, this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y, V.spits);
       this.h.snapped();
     }
-    const c = clamp01(this.gloveT / V.inS), come = outBack(c, 1.4), out = e === OFF ? 0 : this.won ? clamp01(e / V.quit) : clamp01((e - V.wait) / V.outS), away = 1 - come + out * out; // not-look: it leans a little too far and settles
+    const out = e === OFF ? 0 : this.won ? clamp01(e / V.quit) : clamp01((e - V.wait) / V.outS), away = awayAt(V, this.gloveT, out);
     // drawn back and trembling as the reel hangs, thrown forward as it snaps
-    const wound = smooth(V.inAt - V.inS, V.snap, lets), draw = this.snapT === OFF ? V.shiver * wound * Math.sin(this.gloveT * 90) - V.back * wound : V.kick * Math.exp(-this.snapT / V.kickS) * Math.cos((this.snapT / V.kickS) * 4); // not-look: it rings out
+    const draw = drawnAt(V, this.gloveT, smooth(V.inAt - V.inS, V.snap, lets), this.snapT);
     // it strikes the frame quicker and quicker, and is thrown back by it
     const K = V.rap, near = this.raps > 0 ? clamp01(1 - (lets - K.at[K.at.length - this.raps]) / K.s) ** 3 : 0, hit = this.raps < 0 ? 0 : Math.max(near, this.rapT === OFF ? 0 : Math.exp(-this.rapT / K.backS)); // not-look: its bend
     const x = V.x + K.way * hit, y = this.gloveUp ? this.hand.foot - V.low : this.hand.top + V.y, L = V.lean, [rx, ry] = this.reach;
