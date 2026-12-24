@@ -227,8 +227,12 @@ test("a tap on the ruby while the camera still comes in: the wheel spins once it
   await home(page);
   await page.mouse.click(195, 376);
   await page.waitForTimeout(250);
-  const at = await page.evaluate(() => ((window as unknown as Page_).__probe.hook("spinShow") as { wheel: { x: number; y: number } }).wheel);
-  await page.mouse.click(at.x, at.y);
+  // in one go: a frame drawn between the look and the tap moves the ruby from under it
+  await page.evaluate(() => {
+    const at = ((window as unknown as Page_).__probe.hook("spinShow") as { wheel: { x: number; y: number } }).wheel, cv = document.querySelector("canvas")!;
+    for (const [type, buttons] of [["pointerdown", 1], ["pointerup", 0]] as const)
+      cv.dispatchEvent(new PointerEvent(type, { clientX: at.x, clientY: at.y, buttons, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+  });
   await expect.poll(spins(w), LONG).toBe(1);
   await expect.poll(sees(page, /^КРУТИТЬ ЕЩЁ$/), LONG).toBe(true);
   expect(w.count("/api/play")).toBe(1);

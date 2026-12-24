@@ -2,7 +2,8 @@
 // the server's answers (page.route; the bodies copy what src/shop_bot/services/games/view.py and webapp/api*.py
 // really return: contract.spec.ts holds /api/state and /api/play to the real ones), and small helpers to watch what
 // the page asks and shows. The contract: the side-session note "bot-build-contract.md" (C6).
-import { expect, type Page, type Request, type Route } from "@playwright/test";
+import { expect, type BrowserContext, type Page, type Request, type Route } from "@playwright/test";
+import { less } from "../e2e/fast";
 import type { TextReport } from "../e2e/helpers";
 import type { ServerGifts } from "../../src/services/api";
 
@@ -137,21 +138,70 @@ function countFrames(): void {
 const FRAMES_APART = 2;
 
 /** The returned call stops the game's own frames for `ms`, as a slow machine does; its timers, the server's answers and `countFrames`
- *  go on. Asked for before the page opens. A race that only a slow CI machine showed is caught by it at a chosen moment. */
-export async function holdable(page: Page): Promise<(ms: number) => Promise<void>> {
+ *  go on; `on` says whether they still stand. Asked for before the page opens. A race that only a slow CI machine showed is caught by it at a chosen moment. */
+export async function holdable(page: Page): Promise<((ms: number) => Promise<void>) & { on(): Promise<boolean> }> {
+  await spare(page); // its frames come first: what is held here is what is left of them
   await page.addInitScript(() => {
-    const raf = window.requestAnimationFrame.bind(window), w = window as unknown as { __until: number };
-    w.__until = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    let until = 0;
+    Object.assign(window, { __hold: (ms: number) => void (until = performance.now() + ms), __held: () => performance.now() < until });
     window.requestAnimationFrame = (cb) => raf(function wait(t) {
-      if (cb.name !== "tick" && performance.now() < w.__until) raf(wait);
+      if (cb.name !== "tick" && performance.now() < until) raf(wait);
       else cb(t);
     });
   });
-  return (ms) => page.evaluate((d) => void ((window as unknown as { __until: number }).__until = performance.now() + d), ms);
+  type Held = { __hold(ms: number): void; __held(): boolean };
+  return Object.assign((ms: number) => page.evaluate((d) => (window as unknown as Held).__hold(d), ms), { on: () => page.evaluate(() => (window as unknown as Held).__held()) });
 }
+
+/** Runs in the page before any of its scripts: at most one frame in `gap` ms, for everything that asks for frames. Every fifth lasts
+ *  three times longer: what comes between two frames of a slow phone (an answer, a tap, two steps of an animation at once) comes
+ *  here too. Two real bugs were found that way on CI, whose every frame was that long (2026-12-24). */
+function fewerFrames(gap: number): void {
+  const raf = window.requestAnimationFrame.bind(window), asked = new Map<number, FrameRequestCallback>();
+  let id = 0, waits = false, n = 0, next = 0;
+  const run = (t: number): void => {
+    const now = [...asked];
+    waits = false;
+    next = t + (++n % 5 ? gap : 3 * gap);
+    for (const [i, cb] of now) {
+      if (!asked.delete(i)) continue; // taken back by one before it
+      try {
+        cb(t);
+      } catch (e) {
+        reportError(e);
+      }
+    }
+  };
+  window.requestAnimationFrame = (cb) => {
+    asked.set(++id, cb);
+    if (!waits) {
+      waits = true;
+      const left = next - performance.now();
+      if (left > 8) setTimeout(() => raf(run), left - 8);
+      else raf(run);
+    }
+    return id;
+  };
+  window.cancelAnimationFrame = (i) => void asked.delete(i);
+}
+
+/** What a machine without a graphics card is spared, once for a context: most of the pixels (PW_DRAW) and, but for the tests that
+ *  measure frames (`allFrames`), the frames over PW_FPS a second. */
+const spared = new WeakSet<BrowserContext>(), counted = new WeakSet<BrowserContext>();
+async function spare(page: Page): Promise<void> {
+  const ctx = page.context(), fps = Number(process.env.PW_FPS) || 0;
+  if (spared.has(ctx)) return;
+  spared.add(ctx);
+  await less(ctx);
+  if (fps && !counted.has(ctx)) await ctx.addInitScript(fewerFrames, 1000 / fps);
+}
+/** The pages of this context draw as many frames as the machine can: for a test that measures them. Called before anything else. */
+export const allFrames = (ctx: BrowserContext): void => void counted.add(ctx);
 
 /** Installs the fake Telegram (and the probe switch) for the next page load, and stubs Telegram's own script. */
 export async function installTelegram(page: Page, opts: TgOptions = {}): Promise<void> {
+  await spare(page);
   await page.addInitScript(countFrames);
   const authDate = Math.floor(Date.now() / 1000) - (opts.authAge ?? 0);
   await page.addInitScript(fakeTelegram, { version: opts.version ?? "8.0", invoice: opts.invoice === undefined ? "paid" : opts.invoice, authDate, throwOnHexHeader: !!opts.throwOnHexHeader, intro: !!opts.intro, platform: opts.platform ?? "android", fullscreen: opts.fullscreen ?? null, firstName: opts.firstName === undefined ? "Test" : opts.firstName, playersClock: !!opts.playersClock });
@@ -161,6 +211,7 @@ export async function installTelegram(page: Page, opts: TgOptions = {}): Promise
 
 /** A plain browser: no Telegram around the page (the web version, the login link). */
 export async function installBrowser(page: Page): Promise<void> {
+  await spare(page);
   await page.addInitScript(countFrames);
   await page.addInitScript(() => {
     Object.assign(globalThis, { __lbProbe: true, __tgCalls: [], __toasts: [] });
@@ -322,7 +373,8 @@ export async function backHome(page: Page, timeout = 30_000): Promise<void> {
 
 /** Waits for the home: html.ready, all its parts on the stage, then the texts stop moving. */
 export async function home(page: Page): Promise<void> {
-  await expect.poll(() => isReady(page), { timeout: 60_000 }).toBe(true);
+  // waited for in the page: one that starts over just then is no error, and a question asked from here would fail on the way
+  await page.waitForFunction(() => document.documentElement.classList.contains("ready"), null, { timeout: 60_000 });
   // the home's parts come in once the loading screen is off the page
   await page.waitForFunction(() => !document.getElementById("lb-boot"), null, { timeout: 15_000 });
   // its first texts are there: a home whose parts have not come in yet has none, and «no texts, nothing moves» would

@@ -94,6 +94,7 @@ test("a message comes just as the one before it is to go: the game goes on", asy
   state.settled = [BILL + 1, BILL];
   await wake(page);
   await expect.poll(() => said(page), LONG).toMatch(/—.*Оплачено/);
+  expect(await hold.on(), "the second message came before the first one's way out").toBe(true);
   await tapText(page, /^ПОПОЛНИТЬ$/);
   await sees(page, PAY, "the window opens: the game's clock goes on");
   expect(errors).toEqual([]);

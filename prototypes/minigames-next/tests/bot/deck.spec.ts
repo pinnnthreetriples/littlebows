@@ -62,14 +62,19 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   // the «sold» tag of every card, its lowest since the choice was made
   await page.evaluate(() => {
     type Card = { tags?: { s: { alpha: number } }; body?: unknown; children?: Card[] };
-    const w = window as unknown as { __probe: { stage(): Card; hook(n: string): { sold: number } | undefined }; __tag: number[] };
+    const w = window as unknown as { __probe: { stage(): Card; hook(n: string): { sold: number } | undefined }; __tag: number[]; __seen: boolean };
     const cards: Card[] = [];
     const walk = (c: Card): void => (c.tags && c.body && cards.push(c), (c.children ?? []).forEach(walk));
     walk(w.__probe.stage());
     w.__tag = [];
+    let since = 0;
     const look = (): void => {
-      if (w.__probe.hook("deck")?.sold) w.__tag.push(Math.max(...cards.map((c) => c.tags!.s.alpha)));
-      if (w.__tag.length < 12) requestAnimationFrame(look);
+      if (w.__probe.hook("deck")?.sold) {
+        since ||= performance.now();
+        w.__tag.push(Math.max(...cards.map((c) => c.tags!.s.alpha)));
+      }
+      w.__seen = since > 0 && performance.now() - since > 2000;
+      if (!w.__seen) requestAnimationFrame(look);
     };
     look();
   });
@@ -84,7 +89,7 @@ test("a card let go and swiped at once keeps its choice's tag: the way back does
   for (let i = 1; i <= 4; i++) await page.mouse.move(CARD.x - 32 * i, CARD.y);
   await page.mouse.up();
   const tag = () => page.evaluate(() => (window as unknown as { __tag: number[] }).__tag);
-  await expect.poll(async () => (await tag()).length, { timeout: 10_000 }).toBe(12);
+  await page.waitForFunction(() => (window as unknown as { __seen: boolean }).__seen, null, { timeout: 15_000 });
   expect(Math.min(...(await tag())), "the sold card's tag stays lit").toBe(1);
 });
 
