@@ -1,6 +1,6 @@
 """The game's sounds: cuts, levels and packs them into src/audio/files (run by hand, after a recipe below changes).
 
-  uv run --no-project --with numpy python tools/build-sound.py --packs D:/Downloads --music <folder of the six mp3> [--only effects,music]
+  uv run --no-project --with numpy python tools/build-sound.py --packs <folder of the packs> --music <folder of the six mp3> [--only effects,music]
 
 The recordings are not in the repository, which is public: the BOOM Library licence lets them sound inside the game and forbids handing
 them out as sounds. So every effect goes into ONE file, cut and mixed, and only that file is committed.
