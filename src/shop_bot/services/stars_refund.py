@@ -125,7 +125,7 @@ async def _clawback_delivered(
         taken, shortfall = await uow.wallet.clawback(invoice.user_id, invoice.item, invoice.id)
         unit = "звёзд"
     else:
-        taken, shortfall = await uow.users.clawback_tries(invoice.user_id, invoice.item)
+        taken, shortfall = await uow.users.clawback_tries(invoice.user_id, invoice.item, invoice.id)
         unit = "попыток"
     if shortfall <= 0:
         return (

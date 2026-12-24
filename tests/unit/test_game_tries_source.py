@@ -43,7 +43,7 @@ async def _source(uow: Uow, play_id: int) -> str:
 
 async def test_a_play_spends_free_then_won_then_bought(uow: Uow) -> None:
     game_id, _ = await _setup(uow, tries=1)
-    await uow.users.add_tries(USER, 2, bonus=True)
+    await uow.users.add_tries(USER, 2, bonus=True, kind="admin")
     await uow.commit()
     sources = []
     for n in range(4):
@@ -60,10 +60,9 @@ async def test_a_play_spends_free_then_won_then_bought(uow: Uow) -> None:
 
 async def test_take_try_tells_which_it_took(uow: Uow) -> None:
     await _setup(uow, tries=1)
-    await uow.users.add_tries(USER, 1, bonus=True)
-    assert await uow.users.take_try(USER) == "bonus"
-    assert await uow.users.take_try(USER) == "bought"
-    assert await uow.users.take_try(USER) is None
+    await uow.users.add_tries(USER, 1, bonus=True, kind="admin")
+    taken = [await uow.users.take_try(USER, kind="play") for _ in range(3)]
+    assert [move and move.what for move in taken] == ["bonus", "bought", None]
 
 
 async def test_the_player_sees_won_and_bought_as_one_balance(uow: Uow) -> None:

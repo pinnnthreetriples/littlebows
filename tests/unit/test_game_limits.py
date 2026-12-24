@@ -32,7 +32,7 @@ async def _caps(uow: Uow, videos: int = 1, tries: int = 3, budget: int = 20) -> 
 
 
 async def _give(uow: Uow, user_id: int, count: int, *, bonus: bool = True) -> None:
-    await uow.users.add_tries(user_id, count, bonus=bonus)
+    await uow.users.add_tries(user_id, count, bonus=bonus, kind="admin")
     await uow.commit()
 
 

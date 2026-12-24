@@ -89,7 +89,7 @@ async def _sell(uow: Uow, order: Order, play: GamePlay, sold: list[Any]) -> None
     """The cards sold for keys (`uow.deck.cards` pairs) leave the order: what is kept stays in
     it, or it is cancelled."""
     kept_lines = await uow.deck.take_out(order, sold)
-    await uow.wallet.add_keys(play.user_id, len(sold))
+    await uow.wallet.add_keys(play.user_id, len(sold), kind="deck", ref=play.id)
     if play.deck_kept:
         order.content, order.product_name = "\n".join(kept_lines), order_name(len(kept_lines))
     else:

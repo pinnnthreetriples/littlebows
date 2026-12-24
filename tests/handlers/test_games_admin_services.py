@@ -70,8 +70,8 @@ async def test_a_try_taken_by_a_parallel_play_leaves_none_for_this_one(
     game_id, _ = await _setup(uow, tries=1)
     await _spent_free_try(uow, game_id)
 
-    async def taken(*_args: Any, **_kwargs: Any) -> str:
-        return ""
+    async def taken(*_args: Any, **_kwargs: Any) -> None:
+        return None
 
     monkeypatch.setattr(uow.users, "take_try", taken)
     with pytest.raises(NoTries):

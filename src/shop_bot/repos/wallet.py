@@ -5,9 +5,10 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.invoices import Invoice
-from shop_bot.db.models.room import Payout, RoomSector, RoomSpin, StarMove
+from shop_bot.db.models.room import KEY, Payout, RoomSector, RoomSpin, StarMove, TryKeyMove
 from shop_bot.db.models.shop import User
 from shop_bot.repos.stats import refunded
+from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 
 # Moves of the stars that can be taken out, alone: a win or a refunded withdrawal adds to them,
 # a withdrawal takes from them and never from the stars to play with.
@@ -16,12 +17,14 @@ OUT_KINDS = frozenset({"win", "withdraw", "wd_back"})
 
 class WalletRepo:
     """The player's keys and stars of the secret room. Every change of the star balance goes
-    through `change`, which writes its ledger row in the same transaction."""
+    through `change`, every change of the keys through `add_keys` and `take_key`: they write its
+    ledger row in the same transaction."""
 
     def __init__(
         self, session: AsyncSession, on_move: Callable[[StarMove], None] | None = None
     ) -> None:
         self.session = session
+        self.try_key_moves = TryKeyMoveRepo(session)
         self.on_move = on_move  # told of every ledger row written (the unit of work's analytics)
 
     async def _reload(self, user_id: int) -> None:
@@ -80,24 +83,34 @@ class WalletRepo:
             return 0, amount
         return taken, amount - taken
 
-    async def add_keys(self, user_id: int, count: int) -> None:
-        await self.session.execute(
+    async def add_keys(
+        self, user_id: int, count: int, *, kind: str, ref: int | None = None
+    ) -> None:
+        result = await self.session.execute(
             update(User)
             .where(User.id == user_id)
             .values(game_keys=User.game_keys + count)
             .execution_options(synchronize_session=False)
         )
+        if getattr(result, "rowcount", 0) == 1:
+            await self.try_key_moves.write(user_id, KEY, count, kind, ref)
         await self._reload(user_id)
 
-    async def take_key(self, user_id: int) -> bool:
+    async def take_key(
+        self, user_id: int, *, kind: str, ref: int | None = None
+    ) -> TryKeyMove | None:
+        """Spends one key: its ledger row, or None, and nothing is written, when there was none."""
         result = await self.session.execute(
             update(User)
             .where(User.id == user_id, User.game_keys > 0)
             .values(game_keys=User.game_keys - 1)
             .execution_options(synchronize_session=False)
         )
+        move = None
+        if getattr(result, "rowcount", 0) == 1:
+            move = await self.try_key_moves.write(user_id, KEY, -1, kind, ref)
         await self._reload(user_id)
-        return getattr(result, "rowcount", 0) == 1
+        return move
 
     async def spin_by_request(self, request_id: str) -> RoomSpin | None:
         stmt = select(RoomSpin).where(RoomSpin.request_id == request_id)

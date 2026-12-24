@@ -87,7 +87,9 @@ def _payable(count: int, cents: int, stars: int) -> Payable:
 
 async def deliver(uow: Uow, invoice: Invoice) -> None:
     """Adds the bought tries; no order is made."""
-    await uow.users.add_tries(invoice.user_id, invoice.item, bonus=False)
+    await uow.users.add_tries(
+        invoice.user_id, invoice.item, bonus=False, kind="buy", ref=invoice.id
+    )
 
 
 async def bought_screen(uow: Uow, _bot: Bot, invoice: Invoice, admin: bool = False) -> Rendered:

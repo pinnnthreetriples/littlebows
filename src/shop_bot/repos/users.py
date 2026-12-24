@@ -2,13 +2,16 @@ from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import GamePlay
+from shop_bot.db.models.room import BONUS, BOUGHT, TryKeyMove
 from shop_bot.db.models.shop import User
+from shop_bot.repos.try_key_moves import TryKeyMoveRepo
 from shop_bot.services.identity import GUEST_MIN
 
 
 class UserRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+        self.try_key_moves = TryKeyMoveRepo(session)
 
     async def get(self, user_id: int) -> User | None:
         return await self.session.get(User, user_id)
@@ -84,16 +87,21 @@ class UserRepo:
         if user is not None:
             await self.session.refresh(user)  # the row changed behind the loaded object's back
 
-    async def add_tries(self, user_id: int, count: int, *, bonus: bool) -> None:
-        """Adds game tries: won or gifted ones (`bonus`) or bought ones. One statement, so
-        parallel additions never lose one."""
+    async def add_tries(
+        self, user_id: int, count: int, *, bonus: bool, kind: str, ref: int | None = None
+    ) -> None:
+        """Adds game tries, won or gifted ones (`bonus`) or bought ones, and writes the ledger row
+        (`kind`, `ref`: TryKeyMove). One statement, so parallel additions never lose one."""
         column = User.bonus_tries if bonus else User.game_tries
-        await self.session.execute(
+        result = await self.session.execute(
             update(User)
             .where(User.id == user_id)
             .values({column: column + count})
             .execution_options(synchronize_session=False)
         )
+        if getattr(result, "rowcount", 0) == 1:
+            what = BONUS if bonus else BOUGHT
+            await self.try_key_moves.write(user_id, what, count, kind, ref)
         await self._reload(user_id)
 
     async def set_banned(self, user_id: int, banned: bool) -> None:
@@ -101,12 +109,14 @@ class UserRepo:
         if user is not None:
             user.banned = banned
 
-    async def take_try(self, user_id: int, source: str | None = None) -> str | None:
-        """Spends one try, a won one before a bought one (or only the kind `source` names):
-        «bonus», «bought», or None when there was none. Conditional statements, so of two parallel
-        plays on the last try only one gets it."""
-        for kind, column in (("bonus", User.bonus_tries), ("bought", User.game_tries)):
-            if source not in (None, kind):
+    async def take_try(
+        self, user_id: int, source: str | None = None, *, kind: str, ref: int | None = None
+    ) -> TryKeyMove | None:
+        """Spends one try, a won one before a bought one (or only the one `source` names): its
+        ledger row (`what`: «bonus» or «bought»), or None, and nothing is written, when there was
+        none. Conditional statements, so of two parallel plays on the last try only one gets it."""
+        for what, column in ((BONUS, User.bonus_tries), (BOUGHT, User.game_tries)):
+            if source not in (None, what):
                 continue
             result = await self.session.execute(
                 update(User)
@@ -115,13 +125,15 @@ class UserRepo:
                 .execution_options(synchronize_session=False)
             )
             if getattr(result, "rowcount", 0) == 1:
+                move = await self.try_key_moves.write(user_id, what, -1, kind, ref)
                 await self._reload(user_id)
-                return kind
+                return move
         await self._reload(user_id)
         return None
 
-    async def clawback_tries(self, user_id: int, count: int) -> tuple[int, int]:
-        """Takes back up to `count` bought game tries on a refund: (taken, shortfall).
+    async def clawback_tries(self, user_id: int, count: int, ref: int) -> tuple[int, int]:
+        """Takes back up to `count` bought game tries on a refund of the invoice `ref`:
+        (taken, shortfall).
 
         Caller holds the player's writer lock (video_starter.lock)."""
         if count <= 0:
@@ -138,8 +150,11 @@ class UserRepo:
             .values(game_tries=User.game_tries - taken)
             .execution_options(synchronize_session=False)
         )
+        done = getattr(result, "rowcount", 0) == 1
+        if done:
+            await self.try_key_moves.write(user_id, BOUGHT, -taken, "refund", ref)
         await self._reload(user_id)
-        if getattr(result, "rowcount", 0) != 1:
+        if not done:
             return 0, count
         return taken, count - taken
 
