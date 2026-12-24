@@ -1,4 +1,4 @@
-# The one velvet of «Барабаны» (src/games/reels/curtain.ts): python3 tools/make-velvet.py   (numpy and Pillow alone). Violet navy, hung in narrow pleats of
+# The one velvet of «Барабаны» (src/games/reels/curtain.ts): python3 tools/make-velvet.py   (numpy and Pillow alone). The royal blue of the home screen, hung in narrow pleats of
 # many widths that lean and lie over one another; a nap that is bright where the cloth turns away from the eye; the braid of the app's gold on its
 # leading edge. The picture repeats down without a seam: every wave in it has a whole number of rounds, the braid a whole number of leaves.
 import importlib.util
@@ -16,7 +16,7 @@ _show = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_show)
 blur, ramp = _show.blur, _show.ramp
 W, H, CLOTH = 600, 1200, 528  # the cloth's share: the braid begins there
-VIOLET = [(0, "#080528"), (0.16, "#100b42"), (0.36, "#231768"), (0.56, "#38278c"), (0.74, "#4f3bb0"), (0.9, "#6f5cd2"), (1, "#a998f4")]
+BLUE = [(0, "#020617"), (0.16, "#050f33"), (0.36, "#0a1c5c"), (0.56, "#112f90"), (0.74, "#1c45b8"), (0.9, "#446fdc"), (1, "#a3bffc")]
 TAU = 2 * np.pi
 
 
@@ -64,7 +64,7 @@ def cloth():
     out = out * (1 + 0.04 * nap) + 0.012 * mottle
     # under the braid the cloth is in the shade
     out *= 1 - 0.55 * np.exp(-(CLOTH - x) / 11)
-    c = ramp(np.clip(out, 0, 1), VIOLET)
+    c = ramp(np.clip(out, 0, 1), BLUE)
     # the crests turn a little to rose on one side, the shade to blue: the same violet everywhere would be flat
     warm = np.clip(out - 0.45, 0, 1)[..., None]
     c = c + warm * np.array([34, -4, 6.0])
@@ -109,7 +109,7 @@ def braid():
     gold = ramp(np.clip(lit, 0, 1), GOLD)
     shine = np.clip((lit - 0.8) / 0.2, 0, 1)[..., None] * 0.35
     gold = gold * (1 - shine) + np.array([255, 253, 230.0]) * shine
-    ground = ramp(np.clip(0.1 + 0.16 * (1 - np.abs(X) / 18), 0, 1), VIOLET)
+    ground = ramp(np.clip(0.1 + 0.16 * (1 - np.abs(X) / 18), 0, 1), BLUE)
     dark = 1 - 0.75 * np.clip(blur(m, 2.4), 0, 1)
     c = ground * dark[..., None] * (1 - m[..., None]) + gold * m[..., None]
     return c.reshape(H, 2, wide, 2, 3).mean((1, 3))

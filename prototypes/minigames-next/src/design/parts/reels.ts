@@ -4,6 +4,7 @@
 import type { ArtName } from "../art";
 import { ease } from "../tokens";
 import { deskSize } from "./reelsDesk";
+import { marqueeSize } from "./reelsMarquee";
 import { fieldSize } from "./reelsField";
 import { symbolSize } from "./reelsParts";
 import { topSize } from "./reelsTop";
@@ -16,7 +17,7 @@ export type Sym = (typeof SYMBOLS)[number];
 
 /** How big each picture stands on the stage at scale 1, units. */
 /** of the pieces whose size the scene counts with */
-const counted = { rl_sc_podium: [1354, 547], rl_sc_sign: [1511, 580], rl_sc_btn2: [1064, 196], rl_sl_plaque: [1229, 342] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
+const counted = { ...marqueeSize, rl_sc_btn2: [1064, 196] } as const satisfies Partial<Record<ArtName, readonly [number, number]>>;
 const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted = {
   ...counted, ...symbolSize, ...fieldSize, ...topSize, ...deskSize,
   rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_win: [360, 118], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
@@ -26,7 +27,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_wa_rings: [2048, 1024],
-  rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_heap: [535, 236], rl_sc_front: [661, 266], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
+  rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_heap: [535, 236], rl_sc_front: [661, 266], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395],
   rl_sc_vbody: [513, 450], rl_sc_varm: [513, 220],
   rl_fm_frame: [880, 960], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
@@ -40,7 +41,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
   rl_video: [260, 255], rl_cut: [280, 40], rl_sc_card: [334, 268], rl_tag_minus: [165, 260], rl_tag_pct: [294, 260],
   rl_tag_d0: [207, 260], rl_tag_d1: [207, 260], rl_tag_d2: [207, 260], rl_tag_d3: [207, 260], rl_tag_d4: [207, 260], rl_tag_d5: [207, 260], rl_tag_d6: [207, 260], rl_tag_d7: [207, 260], rl_tag_d8: [207, 260], rl_tag_d9: [207, 260],
-  rl_sl_x: [207, 260], rl_abc: [1340, 880], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64], rl_sl_drape: [280, 855],
+  rl_sl_x: [207, 260], rl_abc: [1340, 880], rl_sl_tube: [760, 64], rl_sl_fill: [760, 64],
   rl_pt_rim: [176, 86], rl_pt_side: [176, 108], rl_pt_band: [165, 84], rl_pt_ring1: [165, 165], rl_pt_hub: [124, 124], rl_pt_crown: [73, 55], rl_pt_screw: [40, 40], rl_pt_dial: [330, 123], rl_pt_blade: [189, 185],
   rl_ct_gear1: [283, 326], rl_wd_gear: [470, 470], rl_wd_dim: [40, 40], rl_ct_plus: [172, 260], rl_ct_pct: [322, 260], rl_ct_glove: [285, 300],
   rl_wa_rope: [583, 113], rl_wa_neck: [290, 95], rl_wa_bow: [340, 212], rl_wa_dial: [551, 551], rl_wa_plate: [298, 298], rl_wa_gear0: [179, 179], rl_wa_gear1: [117, 117], rl_wa_gear2: [80, 80], rl_wa_balance: [99, 99], rl_wa_spring: [105, 105], rl_wa_minute: [111, 287], rl_wa_hour: [80, 206], rl_wa_hub: [45, 45],
@@ -266,15 +267,14 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** units in one px of the main screen: its button, ribbon and plate stand on the stage as big as they are there */ px: 3,
     /** the height it was laid out for; how much of a shorter phone the things give (the rest the gaps); how big they get at most */
     tallAt: 2202, give: 0.6, most: 1,
-    /** the chests' feet under the arch; the floor's far edge over them */
-    base: 1490, horizon: 130, back: { w: 964, h: 855, over: 40 }, dim: 0.35, dimS: 0.4,
+    /** the chests' feet over the stage's foot; on a higher phone they go up by this share of the rest; the floor's far edge over them */
+    base: 735, more: 0.3, horizon: 130, dim: 0.35, dimS: 0.4,
     light: { breath: 0.25, w0: 1.6 },
     beam: { x: 430, up: 60, turn: 0.4, sway: 0.08, w0: 0.7, tint: 0xffdf9e }, motes: { n: 16, s: 9, k: 0.15, a: 0.45, sway: 26, tint: 0xffecc8 },
-    /** The round podium: its picture and how big that stands, units; from its top: where the chests stand on it, the middle of its window. The window's plate keeps its two ends (`cap`, in the
-     *  pixels of its drawing) and is stretched between them. What stands in the window has units of its own size: the price, `room` wide at most. Its lamps are in the pixels of its drawing.
-     *  Another picture: its name here, its size in `size`, its lamps; nothing in the code knows them */
-    podium: { art: "rl_sc_podium", w: 1084, h: 335, surface: 59, window: 221, plaque: { art: "rl_sl_plaque", w: 890, h: 206, cap: 290 }, priceK: 0.78, room: 620, mirror: 0.45, mirrorA: 0.2, lampK: 0.6,
-      lamps: [[25, 121], [54, 141], [120, 158], [207, 172], [305, 183], [420, 190], [934, 189], [1048, 181], [1147, 171], [1233, 157], [1300, 138], [1329, 120]] as readonly (readonly [number, number])[] },
+    /** The round podium (its lamps: reelsMarquee.ts `drum`): from its top, where the chests stand on it, the middle of the price; that has units of its own size, `room` wide at most */
+    podium: { art: "rl_sc_podium", surface: 64, window: 334, priceK: 0.78, room: 620 },
+    /** the middle of the price's capsule, units of the podium: from its middle, from its top */
+    priceAt: { x: 0, y: 334 },
     /** a chest, in the pixels of its drawing, its foot at 0 */
     chest: { dx: 336, mid: 0.9, side: 0.66, /** two videos out: the middle one hangs so much higher, units, over the frames of its neighbours; what is free over it under the plate; s; so much darker is the fan behind */ up: 270, free: 24, upS: 0.42, /** then the ones at the sides hang so much farther out and all of them are so much smaller: the middle one's lid covers nothing of them */ out: 72, less: 0.84, /** on a short phone it may hang only lower: the ones at the sides sink by this share of what is missing */ give: 0.6, dusk: 0.55, midY: 46, sideY: -26, /** one at the side whose video is out steps forward before the shut middle one: so far in, where its foot is, how much bigger */ fore: { in: 40, y: 22, k: 1.08, /** both of them: the middle one is still seen between them */ two: { in: 15, k: 1 } }, hit: [-340, -560, 680, 570], dustW: 260, shade: [5.4, 0.7, -8], /** the dark right under a foot: how far from the middle, how wide, how high, where, how dark; its colour */ foot: [222, 2.4, 0.42, 2, 1], footTint: 0xffffff, /** the shadow the middle one throws on what stands behind it: how wide, how high, where, how dark */ cast: [6.6, 4.8, -230, 0.6] },
     /** the lid turns by `swing`, rad: over a quarter its lining is seen */
@@ -297,13 +297,10 @@ export const reelsLook = /* @__PURE__ */ skinned({
       rays: { inS: 0.34, from: 0.35 }, halo: { k: 7, a: 0.3, tint: 0xffe2c0 },
       flash: { from: 8, k: 19, s: 0.6, tint: 0xb8a88e }, bangs: { n: 16, size: 0.8, v: 1500, r: 160 },
     },
-    /** the sign that covers the arch's word, in the pixels of its drawing: where it stands in the arch, the glass and what is written on it, its
-     *  lamps; it drops from `from` over it and shudders; the arch's own lamps that stay in sight beside it */
-    sign: { art: "rl_sc_sign", k: 0.64, x: 585, y: 214, from: 620, at: 0.6, inS: 0.34, upS: 0.32, glassY: 326, glass: 1010, titleK: 1.3, gap: 40, lampK: 0.85, swing: 0.022, calm: 0.22, w0: 24, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, arch: [0, 7],
-      lamps: [[59, 276], [129, 226], [198, 201], [269, 189], [467, 186], [560, 172], [954, 173], [1046, 186], [1239, 189], [1313, 201], [1387, 229], [1453, 276]] as readonly (readonly [number, number])[] },
-    /** What is said under the sign: the main screen's ribbon (its middle under the arch, how big, how far its tails hang under that) and its violet plate with a line of plain words under it.
-     *  `alone`: after a purchase the line stands in the ribbon's place; `room`: the widest it may be, px of the main screen */
-    now: { y: 141, ribbon: { tone: "legend", k: 0.78 }, low: 192, line: 264, alone: 10, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
+    /** the sign (reelsMarquee.ts): it falls, s from the start, in so many s, and flies off; what its fall throws up */
+    sign: { at: 0.6, inS: 0.36, upS: 0.36, thud: { n: 26, size: 0.9, v: 560 }, thudW: 900, /** the arch goes out under the velvet, s */ archS: 0.6 },
+    /** What is said under the sign: a violet plate with a line of plain words, so far under the capsule, units. `room`: the widest it may be, px of the main screen */
+    now: { y: 22, room: 370, /** the line turns: s out, s in; from how small */ turn: { outS: 0.09, inS: 0.3, from: 0.72 } }, /** the app's own cross, 44 CSS px, its touch zone */ cross: { base: 1.2, sign: 0.69, hit: 160 },
     /** The main screen's buttons, in its px: green ones take, violet ones lead away. A great one is as its «ЗАБРАТЬ ВСЕ 3» (games/chest/saleParts.ts) */
     btns: {
       all: GREAT, both: GREAT, one: GREAT, some: GREAT, topup: GREAT, alone: { ...GREAT, w: 280, violet: true },
@@ -314,7 +311,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     price: { turn: -0.16, strikeS: 0.3, nowS: 0.34, keepA: 0.95 },
     /** the sparks along the curtain's edges as they meet; its four moves (the folds and the trim: reelsPrize) */
     curtain: { dust: { burst: { n: 4, size: 0.7, v: 260 } }, shutS: 0.62, openS: 0.72, endS: 0.46, awayS: 0.8, /** the console is all but down (`sink`), s: the first of the gap is narrow */ sunkS: 0.86 },
-    enter: { wait: 0.22, cross: 0.4, now: 0.6, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
+    enter: { wait: 0.22, cross: 0.4, /** the capsule is clapped onto its hooks */ hook: 0.34, now: 0.72, fadeS: 0.2, chest: 0.2, strike: 0.6, /** the button comes last: the new price has just struck */ bar: 1.14, ready: 1.3 },
     /** the sign is not empty while the velvet closes: its words burn, then it flies off as the velvet shuts */ burn: { goS: 0.24, waitS: 0.42, a: 0.3 }, bangs: { n: 10, size: 0.8, v: 330 }, bangY: 380,
   },
 } as const, home.reels);
