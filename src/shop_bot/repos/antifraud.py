@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -9,6 +10,7 @@ from shop_bot.db.models.antifraud import UserSignal
 from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.invoices import Invoice
 from shop_bot.db.models.room import Payout, StarMove
+from shop_bot.db.models.shop import StarsPayment
 from shop_bot.repos.stats import refunded
 
 
@@ -114,6 +116,25 @@ class AntifraudRepo:
         )
         packs = (await self.session.execute(stmt.order_by(Invoice.id))).all()
         return tuple((stars, tries) for stars, tries in packs)
+
+    async def topups_since(
+        self, user_ids: Collection[int], since: datetime
+    ) -> list[tuple[int, int, datetime]]:
+        """(user id, stars, when) of what these players paid in Telegram Stars after `since` for game
+        stars and tries, newest first, without the refunded payments."""
+        stmt = (
+            select(Invoice.user_id, StarsPayment.total_amount, StarsPayment.received_at)
+            .join(Invoice, Invoice.id == StarsPayment.invoice_id)
+            .where(
+                Invoice.user_id.in_(user_ids),
+                Invoice.kind.in_(("game_stars", "game_tries")),
+                StarsPayment.status == "credited",
+                StarsPayment.received_at > since,
+            )
+            .order_by(StarsPayment.received_at.desc(), StarsPayment.id.desc())
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return [(user_id, stars, at) for user_id, stars, at in rows]
 
     async def activity(self, user_id: int) -> PlayerActivity:
         """Aggregates deposits (not the refunded ones), spends and spins for `user_id`."""
