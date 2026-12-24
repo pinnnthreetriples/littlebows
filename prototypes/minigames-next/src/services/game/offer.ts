@@ -20,6 +20,6 @@ export const setOffer = (o: Offer | null): void => void (offer = o);
 export const couponLeft = (end: number): number => Math.max(0, Math.ceil(end - clock()));
 /** Seconds the discount has left (0: none). */
 export const offerLeft = (o: Offer): number => Math.max(0, Math.ceil(o.end - clock()));
-/** The demo's own copy of the server's rule (services/game_discount.py `best`): the bigger discount, of equal ones the one
+/** The page's copy of the server's rule (services/game_discount.py `best`): the bigger discount, of equal ones the one
  * that ends first. */
 export const better = (a: Offer | null, b: Offer): Offer => (!a || b.pct > a.pct || (b.pct === a.pct && b.end < a.end) ? b : a);

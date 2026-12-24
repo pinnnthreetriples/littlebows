@@ -43,10 +43,11 @@ function cardArt(art: "dice_sq" | "mines_sq", w: number, h: number): ReturnType<
 }
 
 /** A tile of a game still to come is dimmed with a «СКОРО» tag in the corner (a newbie took it for a game to play), and a
- *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. */
-export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[], openSapper: () => void): void {
+ *  tap says so on a plate off the tile. A game that is open to this player is bright and opens. A closed «Сапёр» where something
+ *  of the player's waits (`sapperWaits`) opens all the same. */
+export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[], openSapper: () => void, sapperWaits: () => boolean): void {
   const GC = H.gameCard, SN = GC.soon;
-  const mk = (art: "dice_sq" | "mines_sq", name: string, k: number, open?: () => void) => {
+  const mk = (art: "dice_sq" | "mines_sq", name: string, k: number, open?: () => void, mine?: () => boolean) => {
     const c = new Container({ label: art });
     const fr = panel(GC.w, GC.h, GC.r);
     fr.label = "frame";
@@ -64,13 +65,13 @@ export function buildGames(games: Container, glow: RenderLayer, anims: HomeAnim[
     soon.visible = !open;
     c.addChild(fr, pic0, shade, nm, soon);
     (c as Container & { p?: unknown }).p = { fr, pic0, shade, nm, soon };
-    pressable(c, open ?? (() => notice("soon", tr("home.soon"), c.getBounds())), { scale: GC.pressScale });
+    pressable(c, open ?? (() => (mine?.() ? openSapper() : notice("soon", tr("home.soon"), c.getBounds()))), { scale: GC.pressScale });
     anims.push({ el: c, fn: (t) => {
       c.pivot.y = H.games.bob - H.games.bob * Math.cos(((t + k * GC.bobPhase) / 4) * Math.PI * 2);
     } });
     return c;
   };
-  games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? openSapper : undefined));
+  games.addChild(mk("dice_sq", tr("home.dice"), 0), mk("mines_sq", tr("home.mines"), 1, sapperOpen() ? openSapper : undefined, sapperWaits));
 }
 
 /** The cards side by side from (`x`, `y`) of the page, each `gw` × `gh`. */
