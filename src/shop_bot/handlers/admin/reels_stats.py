@@ -10,11 +10,21 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.repos.reel_stats import Returned
 from shop_bot.services import admins
 from shop_bot.services.games.reels.draw import EMPTY
-from shop_bot.services.games.reels.report import DAYS, DRY, OTHER_DAYS, Drawn, Report, report
+from shop_bot.services.games.reels.gears import ALL
+from shop_bot.services.games.reels.report import (
+    DAYS,
+    DRY,
+    OTHER_DAYS,
+    Drawn,
+    PerSpin,
+    Report,
+    report,
+)
 from shop_bot.services.render import Rendered, Rows
 
 DAY_NAMES = {1: "сутки", 7: "7 дней", 30: "30 дней"}
 SOURCES = {"bought": "Купленные", "free": "Бесплатные", "bonus": "Выигранные"}
+SHORT = {"bought": "купл.", "free": "беспл.", "bonus": "выигр."}
 SHUT = {"cap": "лимит игрока", "fund": "мало запаса", "archive": "мало видео в архиве"}
 REFUSALS = {
     "no_tries": "нет билетов",
@@ -39,23 +49,47 @@ def _tries(r: Report) -> list[str]:
         tries = r.tries.get(source)
         if tries is not None:
             won = percent(tries.hits / tries.spins)
-            gave = f"{tries.stars} ⭐ и {tries.videos} видео"
+            gave = f"{tries.stars} ⭐, {tries.videos} видео и {amount_text('tries', tries.tries)}"
             lines.append(f"• {name}: {tries.spins}, с выигрышем {won}, дали {gave}")
     return lines
 
 
 def _money(r: Report) -> list[str]:
-    fact = "ещё не посчитать" if r.rate is None else percent(r.rate)
-    plan = "нет" if r.plan is None else percent(r.plan)
     return [
-        "Отдача купленных билетов",
-        f"Заплачено {r.cost} ⭐, выиграно на {r.worth:.0f} ⭐ (видео по цене ключа).",
-        f"Факт: {fact}, план: {plan}.",
+        "Один купленный прокрут в среднем (видео — по цене ключа)",
+        f"Факт: {_spin(r.fact)}.",
+        f"План: {_spin(r.plan)}.",
+        "План — по весам: закрытые призы делают факт меньше, шестерёнки — больше.",
+        f"Звёзд заплачено за прокруты: {r.cost}.",
     ]
 
 
+def _spin(one: PerSpin | None) -> str:
+    """«9.5 ⭐ и 0.12 билета, возвращает 43.1% цены»."""
+    if one is None:
+        return "купленных прокрутов ещё не было"
+    back = "возврат не посчитать" if one.rate is None else f"возвращает {percent(one.rate)} цены"
+    return f"{one.worth:.1f} ⭐ и {one.tries:.2f} билета, {back}"
+
+
 def _prize(drawn: Drawn) -> str:
-    return f"• {amount_text(drawn.kind, drawn.amount)}: {drawn.count} (план {drawn.expected:.1f})"
+    """«• 5 ⭐: купл. 12 / 10.2, беспл. 3 / 3.1»."""
+    by = [
+        f"{SHORT[source]} {drawn.by[source][0]} / {drawn.by[source][1]:.1f}"
+        for source in SHORT
+        if source in drawn.by
+    ]
+    return f"• {amount_text(drawn.kind, drawn.amount)}: {', '.join(by)}"
+
+
+def _gears(r: Report) -> list[str]:
+    g = r.gears
+    if not g.used:
+        return [f"Шестерёнки: вылетали {g.offered}, ни разу не использованы."]
+    return [
+        f"Шестерёнки: вылетали {g.offered}, использовано {g.used}. Поймано в среднем "
+        f"{g.caught / g.used:.1f} из {ALL}, все {ALL} — {g.full}. Добавили призов: {g.added}."
+    ]
 
 
 def _back(name: str, found: Returned) -> str:
@@ -108,7 +142,8 @@ def text_of(r: Report, days: int) -> str:
         head,
         [f"Прокруток: {r.spins}, игроков: {r.players}", *_tries(r)],
         _money(r),
-        ["Призы: выпало и по плану", *map(_prize, sorted(r.prizes, key=_order))],
+        ["Призы: выпало / по плану", *map(_prize, sorted(r.prizes, key=_order))],
+        _gears(r),
         _gifts(r),
         _players(r),
         other,

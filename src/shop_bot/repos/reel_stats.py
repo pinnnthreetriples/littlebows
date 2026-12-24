@@ -31,6 +31,19 @@ class Group:
     cost: int  # the stars really paid for them
     stars: int  # won
     videos: int  # won, burned ones too
+    tries: int  # won
+
+
+@dataclass(frozen=True)
+class Gears:
+    """The rounds of «Лови шестерёнки»: offered after a spin, used by one, the gears `caught` in
+    the used ones, the rounds with every one caught, the prizes they `added`."""
+
+    offered: int
+    used: int
+    caught: int
+    full: int
+    added: int
 
 
 @dataclass(frozen=True)
@@ -73,6 +86,7 @@ class ReelStatsRepo:
                 _sum(ReelSpin.cost),
                 _won("stars"),
                 _won("videos"),
+                _won("tries"),
             )
             .join(GamePlay, GamePlay.id == ReelSpin.play_id)
             .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
@@ -91,15 +105,29 @@ class ReelStatsRepo:
         )
         return int(await self.session.scalar(stmt) or 0)
 
-    async def drawn(self, span: Span) -> dict[tuple[str, int], int]:
-        """How many times each prize came out, by (kind, amount)."""
+    async def drawn(self, span: Span) -> dict[tuple[str, int, str], int]:
+        """How many times each prize came out, by (kind, amount, the kind of try)."""
+        what = (ReelSpin.kind, ReelSpin.amount, GamePlay.source)
         stmt = (
-            select(ReelSpin.kind, ReelSpin.amount, func.count())
+            select(*what, func.count())
+            .join(GamePlay, GamePlay.id == ReelSpin.play_id)
             .where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
-            .group_by(ReelSpin.kind, ReelSpin.amount)
+            .group_by(*what)
         )
         rows = (await self.session.execute(stmt)).all()
-        return {(str(kind), int(amount)): int(count) for kind, amount, count in rows}
+        return {(str(kind), int(n), str(source)): int(count) for kind, n, source, count in rows}
+
+    async def gears(self, span: Span, every: int) -> Gears:
+        """`every`: how many gears a round has."""
+        used = ReelSpin.round_of.is_not(None)
+        stmt = select(
+            _sum(case((ReelSpin.offers.is_(True), 1), else_=0)),
+            _sum(case((used, 1), else_=0)),
+            _sum(case((used, ReelSpin.gears), else_=0)),
+            _sum(case((and_(used, ReelSpin.gears >= every), 1), else_=0)),
+            _sum(case((ReelSpin.added.is_(True), 1), else_=0)),
+        ).where(PLAYERS, *span.bounds(ReelSpin.created_at, ReelSpin.user_id))
+        return Gears(*(int(value) for value in (await self.session.execute(stmt)).one()))
 
     async def shut(self, span: Span) -> dict[str, int]:
         """The spins that had a prize closed, by why («cap», «fund», «archive»)."""

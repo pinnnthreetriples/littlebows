@@ -11,11 +11,11 @@ from shop_bot.db.models.games import GamePlay
 from shop_bot.db.models.reels import ReelConfig, ReelSpin
 from shop_bot.db.models.sale import SaleChest
 from shop_bot.db.models.shop import User
-from shop_bot.repos.reel_stats import Returned, Videos
+from shop_bot.repos.reel_stats import Gears, Returned, Videos
 from shop_bot.repos.uow import Uow
 from shop_bot.services.games.reels import fund
 from shop_bot.services.games.reels import spin as spin_module
-from shop_bot.services.games.reels.report import Drawn, Report, Tries, report
+from shop_bot.services.games.reels.report import Drawn, PerSpin, Report, Tries, report
 from tests.reels_setup import NOW, USER, count, past, prize, run, setup
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
@@ -88,21 +88,57 @@ async def test_the_report_of_a_week(uow: Uow) -> None:
     await uow.reels.spins.refused("2026-11-06", "no_tries")
     await uow.reels.spins.refused("2026-10-01", "failed")
     r = await _report(uow)
-    assert (r.players, r.spins, r.cost, r.worth) == (1, 5, 50, 220)
+    assert (r.players, r.spins, r.cost) == (1, 5, 50)
     assert r.tries == {
         "bought": Tries(3, 3, 20, 2),
         "bonus": Tries(1, 1, 0, 2),
         "free": Tries(1, 0, 0, 0),
     }
-    assert r.rate == pytest.approx(4.4)
-    assert r.plan == pytest.approx(10 / 2 / TRY_PRICE)
+    assert r.fact == PerSpin(pytest.approx(220 / 3), 0, TRY_PRICE)
+    assert r.plan == PerSpin(10 / 2, 0, TRY_PRICE) and r.plan.rate == 0.2
     assert r.prizes == [
-        Drawn("empty", 0, 1, pytest.approx(3 / 2 + 3 / 4 * 2)),
-        Drawn("stars", 10, 2, pytest.approx(3 / 2 + 1 / 4 * 2)),
-        Drawn("videos", 2, 2, 0.0),
+        Drawn("empty", 0, {"bonus": (0, 0.75), "bought": (0, 1.5), "free": (1, 0.75)}),
+        Drawn("stars", 10, {"bonus": (0, 0.25), "bought": (2, 1.5), "free": (0, 0.25)}),
+        Drawn("videos", 2, {"bonus": (1, 0), "bought": (1, 0)}),
     ]
     assert (r.shut, r.refusals) == ({"cap": 1, "fund": 1}, {"no_tries": 2})
     assert r.videos == Videos(kept=1, late=2, sold=0, burned=1)
+
+
+async def test_a_spin_is_compared_with_the_plan_wherever_its_try_came_from(uow: Uow) -> None:
+    """Two tries won on the wheel cost nothing here, and one won here is spent on the wheel: by
+    the money the return would be nothing or without end, by the spin it is what the table gives."""
+    await setup(uow, prize("stars", 20), prize("tries", 1))
+    for kind, amount in (("stars", 20), ("tries", 1)):
+        await past(uow, kind, amount, cost=0, at=NOW - HOUR)
+    r = await _report(uow)
+    assert r.cost == 0 and r.fact == r.plan == PerSpin(10, 0.5, TRY_PRICE)
+    assert r.fact.rate == pytest.approx(10 / 0.5 / TRY_PRICE)
+    assert r.tries["bought"].tries == 1
+    assert PerSpin(5, 1, TRY_PRICE).rate is None
+
+
+async def test_each_table_counts_by_its_own_spins(uow: Uow) -> None:
+    await setup(uow, prize("stars", 10))
+    await past(uow, "stars", 10, at=NOW - HOUR)
+    (await uow.reels.prizes.all())[0].amount = 40
+    await uow.settings.set("game_try_price_stars", "100")
+    await uow.commit()
+    for _ in range(2):
+        await past(uow, "stars", 40, at=NOW - HOUR)
+    r = await _report(uow)
+    assert r.plan == r.fact == PerSpin(pytest.approx(30), 0, pytest.approx(75))
+
+
+async def test_the_rounds_of_gears(uow: Uow) -> None:
+    await setup(uow, prize("coupon", 20))
+    at = NOW - HOUR
+    first, second = [(await past(uow, at=at, offers=True)).play_id for _ in range(2)]
+    await past(uow, at=at, offers=True)
+    await past(uow, "coupon", 20, at=at, round_of=first, gears=8, added=True)
+    await past(uow, at=at, round_of=second, gears=3)
+    await past(uow, at=at, offers=True, admin=True)
+    assert (await _report(uow)).gears == Gears(offered=3, used=2, caught=11, full=1, added=1)
 
 
 async def test_a_player_made_an_admin_leaves_the_report(uow: Uow) -> None:
@@ -119,7 +155,8 @@ async def test_a_player_made_an_admin_leaves_the_report(uow: Uow) -> None:
 
 async def test_an_empty_report(uow: Uow) -> None:
     r = await _report(uow)
-    assert (r.spins, r.rate, r.plan, r.prizes, r.dry) == (0, None, None, [], (0, 0, 0))
+    assert (r.spins, r.fact, r.plan, r.prizes, r.dry) == (0, None, None, [], (0, 0, 0))
+    assert r.gears == Gears(0, 0, 0, 0, 0)
     assert r.next_day == Returned(0, 0)
 
 
