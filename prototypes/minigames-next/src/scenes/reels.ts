@@ -24,9 +24,10 @@ import { Machine } from "../games/reels/machine";
 import { dropParts } from "../games/reels/parts";
 import { openShop, openTopup } from "../screens/sheets";
 import { ApiError, DEMO, dev } from "../services/api";
-import { getWallet, onWallet, reelsHere } from "../services/game";
-import { REELS_START, reelsCaught, reelsKeep, reelsPaid, reelsPlay, reelsSeen, reelsSold, reelsWaits, reelsWant } from "../services/reels";
-import { noticeError } from "../ui/notice";
+import { getWallet, onWallet } from "../services/game";
+import { REELS_START, reelsBuy, reelsCaught, reelsFate, reelsKeep, reelsPaid, reelsPlay, reelsSeen, reelsVideo, reelsWaits, reelsWant, type Fate } from "../services/reels";
+import { t } from "../services/i18n";
+import { notice, noticeError } from "../ui/notice";
 import { backArrow } from "../ui/pixi/back";
 
 const ID = "reels", S = reelsLook.stage, STAGED = "reelsSale";
@@ -136,8 +137,8 @@ class Reels implements Scene {
       return s;
     });
     this.machine = new Machine({
-      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: () => VIDEO, buy: inTries,
-      wallet: getWallet, fate: (f) => f === "sell" && reelsSold(), failed: (e) => this.failed(e),
+      acts: this.acts, start: REELS_START, play: late ? () => new Promise((done) => setTimeout(done, late * 1000)).then(reelsPlay) : reelsPlay, paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, price: reelsVideo, buy: reelsBuy,
+      wallet: getWallet, fate: (f) => void this.chosen(f), failed: (e) => this.failed(e),
       shop: (pressed) => void (pressed ? this.shop() : openShop()), topup: (need) => void openTopup(need), free: () => !document.hidden && !navBusy() && top()?.id === ID,
       scenery: () => {
         this.hurry?.();
@@ -289,6 +290,11 @@ class Reels implements Scene {
     this.asked = true;
     await openShop();
     this.asked = false;
+  }
+  /** The film is over at once; the server says a moment later what has come of it. */
+  private async chosen(f: Fate): Promise<void> {
+    const came = await reelsFate(f);
+    if (came === "late" || (f === "sell" && came === "kept")) notice("alert", t("reels.late"));
   }
   private failed(e: unknown): void {
     if (e instanceof ApiError && e.code === "no_tries") return void this.shop();
