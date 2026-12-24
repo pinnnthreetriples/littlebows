@@ -1,11 +1,11 @@
-// A chest of the discount's stage: it breathes, and now and then what is in it knocks on the lid (light leaks out under it). A tap throws its lid back and the video's blurred pieces leap out in a gold frame and hover over it; it
+// A chest of the discount's stage: it breathes, and now and then what is in it knocks on the lid (light leaks out under it), or throws it back: a clapper leaps up, looks about and is shut in again. A tap throws its lid back and the video's blurred pieces leap out in a gold frame and hover over it; it
 // stays open. A purchase turns the lock, the video grows, flies up and meets the others (bought.ts). The lid is two pictures of one thing: its front till it
 // stands on edge, then its velvet lining. Its units are the pixels of the drawing (design/parts/reels.ts `sale.chest`).
 import { Container, Rectangle, type Sprite } from "pixi.js";
 import { reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { ease } from "../../design/tokens";
-import { bell, lerp } from "../../fx/curves";
+import { bell, clamp01, lerp, outBack } from "../../fx/curves";
 import type { Acts } from "./acts";
 import { Peek } from "./cuts";
 import { spr } from "./parts";
@@ -13,7 +13,9 @@ import { spr } from "./parts";
 const C = reelsLook.sale, P = C.parts, L = C.look, K = C.take, B = C.bought, G = C.gone;
 interface At { x: number; y: number }
 
-const Q = prizeLook.chest;
+const Q = prizeLook.chest, E = Q.peep;
+/** what a chest has done in a frame: something in it threw the lid up, the lid flew open, it fell shut */
+export const KNOCK = 1, OPENED = 2, SLAM = 3; // not-look: names
 
 export class Chest extends Container {
   /** everything but its shadow and its video: it breathes and hops as one */
@@ -30,6 +32,8 @@ export class Chest extends Container {
   /** s since the knocking began */
   private knock = Infinity;
   private raised = false;
+  /** s since the clapper in it threw the lid back */
+  private peeping = Infinity;
   private pressed = false;
   /** how much higher than its place its video hangs */
   private high = 0;
@@ -84,11 +88,21 @@ export class Chest extends Container {
     this.card.x = this.high = 0;
     this.open = this.looks = this.away = false;
     this.lift = 0;
+    this.hush();
     this.lock.rotation = this.glow.alpha = this.leak.alpha = 0;
     this.still();
     this.lock.scale.set(P.lockK);
     this.film.visible = this.card.visible = false;
     this.peek.stop();
+  }
+  /** the clapper is in the chest again, or its lid is wanted for something else */
+  private hush(): void {
+    const { film } = this;
+    this.peeping = Infinity;
+    film.visible = false;
+    film.rotation = 0;
+    film.y = K.rest;
+    film.scale.set(P.filmK);
   }
   /** it gives under the finger */
   press(on: boolean): void {
@@ -101,6 +115,7 @@ export class Chest extends Container {
   look(on: boolean, side = 0): void {
     if (this.open || on === this.looks) return;
     this.looks = on;
+    this.hush();
     const A = this.acts, { k } = this.home;
     if (on) {
       A.fromTo(this.scale, { x: k * L.wideK, y: k * L.flatK }, { x: k, y: k, duration: L.inS, ease: ease.spring, overwrite: true });
@@ -139,6 +154,7 @@ export class Chest extends Container {
   take(side: number, wait: number): void {
     const A = this.acts, big = L.k * K.grow;
     this.open = true;
+    this.hush();
     A.to(this.lock, { rotation: K.turn, duration: K.lockS, delay: wait, ease: ease.pop, overwrite: true });
     A.fromTo(this.lock.scale, { x: P.lockK * K.press, y: P.lockK * K.press }, { x: P.lockK, y: P.lockK, duration: K.lockS, delay: wait, ease: ease.popStrong, overwrite: true });
     if (!this.looks) this.leap(side, wait + K.lockS);
@@ -180,7 +196,14 @@ export class Chest extends Container {
   }
   /** what is in it wants out */
   rattle(): void {
-    if (!this.away && !this.open && !this.looks && !this.turned) this.knock = 0;
+    if (this.idle) this.knock = 0;
+  }
+  /** the lid flies back, what is in it looks out */
+  peep(): void {
+    if (this.idle) this.peeping = 0;
+  }
+  private get idle(): boolean {
+    return !this.away && !this.open && !this.looks && !this.turned && this.peeping === Infinity;
   }
   private still(): void {
     this.knock = Infinity;
@@ -215,15 +238,34 @@ export class Chest extends Container {
     body.scale.set((2 - b) * (1 - Q.squash * up), b * (1 + Q.squash * up));
     return kick;
   }
-  /** True in the frame when something in it throws its lid up. */
-  step(dt: number): boolean {
+  /** The clapper's leap: up with a swing past its place, a look to both sides, down; the lid goes with it. */
+  private leapt(dt: number): number {
+    const { film, glow, body } = this, was = this.peeping, t = (this.peeping += dt), down = clamp01((t - E.inS - E.stay) / E.outS), k = outBack(t / E.inS, E.over) * (1 - down * down), hit = bell(t / E.inS / 2) * (1 - down); // not-look: it is stretched while it flies up
+    this.lift = Math.max(0, k);
+    film.visible = true;
+    film.y = lerp(E.from, E.y, k);
+    film.scale.set(E.k * lerp(E.small, 1, k));
+    film.rotation = E.lean * Math.exp(-t * E.damp / 2) * Math.sin(t * E.hz); // not-look: half as quick as it rings
+    glow.alpha = E.glow * Math.min(1, k);
+    glow.visible = true;
+    body.scale.set(1 - Q.squash * hit, 1 + Q.squash * hit); // not-look: its own size, stretched
+    if (down < 1) return was === 0 ? OPENED : 0;
+    this.lift = glow.alpha = 0;
+    this.hush();
+    this.still();
+    return SLAM;
+  }
+  /** What it has done in this frame: 0, KNOCK, OPENED or SLAM. */
+  step(dt: number): number {
     this.t += dt;
-    const idle = !this.away && !this.open && !this.looks && !this.turned;
-    if (idle) this.raised = true;
-    else if (this.raised) this.still();
-    const kick = idle && this.thump(dt);
+    let did = 0;
+    if (this.peeping < Infinity) did = this.leapt(dt);
+    else if (this.idle) {
+      this.raised = true;
+      if (this.thump(dt)) did = KNOCK;
+    } else if (this.raised) this.still();
     this.swing(dt);
-    return kick;
+    return did;
   }
   private swing(dt: number): void {
     if (!this.card.visible) return;

@@ -637,10 +637,60 @@ def write(made):
     )
 
 
+# the cards of the discount: enamel under tone-on-tone scrolls; gold is the border, the medallion, the rim of the stone
+ENAMEL = {
+    "star": ([(0, "#4a2a18"), (0.3, "#b08a62"), (0.6, "#e6cfa8"), (0.82, "#fff3da"), (1, "#fffdf4")], 0.78),
+    "moon": ([(0, "#12033a"), (0.3, "#340e86"), (0.6, "#5c22bc"), (0.82, "#7c44e4"), (1, "#dcc4ff")], 0.95),
+    "back": ([(0, "#030a3a"), (0.3, "#08247c"), (0.6, "#1248b8"), (0.82, "#2f70ea"), (1, "#c6e0ff")], 0.95),
+}
+FACE = {"star": (1060, (530, 730), 440, 1.0), "back": (1060, (530, 718), 440 * 930 / 880, 880 / 930), "moon": (1254, (627, 608), 399, 880 / 798)}
+faces = {}
+
+
+def face(name):
+    """a painted card with its ground in enamel; once made it is kept"""
+    if name in faces:
+        return faces[name]
+    wide, (mx, my), half, _ = FACE[name]
+    a, k = original(f"p_card_{name}", wide)
+    y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]] / k
+    x, y = x - mx, y - my
+    solid = a[..., 3] > 128
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    top, low = np.flatnonzero(solid.any(1))[[0, -1]] / k - my
+    # how far inside of the border, 0..1 over a few px
+    room = np.minimum(half - np.abs(x), np.minimum(y - top, low - y))
+    within = smooth(room, half * 0.165, half * 0.2)
+    v = lum(a)
+    violet_ = on((b - g * 1.2 - 14) / 30) * on((b - r * 0.75) / 24)
+    ruby = on((r - np.maximum(g, b) * 1.9 - 14) / 40)
+    ivory = on((np.minimum(np.minimum(r, g), b) / np.maximum(np.maximum(np.maximum(r, g), b), 1) - 0.62) / 0.12) * on((v - 0.5) / 0.1)
+    if name == "moon":
+        stone = wider((blur(violet_, 2) > 0.45) & (np.hypot(x - 30, y) < 250), round(20 * k))
+        keep = blur(stone.astype(float), 2)
+    elif name == "star":
+        keep = blur(wider((blur(ruby, 2) > 0.45) & (np.hypot(x, y) < 335), round(21 * k)).astype(float), 2)
+    else:
+        keep = 1 - smooth(np.hypot(x, y + 4), half * 0.56, half * 0.6)
+    stops, much = ENAMEL[name]
+    ground = violet_ if name == "back" else ivory
+    # the scrolls: the same relief, its light and its dark in the enamel's own colours, a breath of the gold left
+    relief = ramp(on(v * 0.98 + 0.02), stops)
+    flat = ramp(on(0.52 + (v - (0.16 if name == "back" else 0.88)) * (1.6 if name == "back" else 1.1)) if name != "star" else on(v), stops)
+    jewels = blur(on(ruby + ivory * on((v - 0.9) / 0.05) * (name == "back")), 1)
+    gilt = 1 - 0.55 * smooth(v, 0.6, 0.84) * (name != "star")
+    mix(a, within * (1 - keep) * much * gilt * (1 - ground) * (1 - jewels), relief)
+    mix(a, blur(ground, 0.7) * within * (1 - keep), flat)
+    if name == "moon":
+        mix(a, blur(violet_ * stone, 0.8), ramp(on(v * 1.5), [(0, "#6c4a86"), (0.2, "#b99ac4"), (0.42, "#f0dcc6"), (0.7, "#fff6e4"), (1, "#ffffff")]))
+    faces[name] = (a, k)
+    return faces[name]
+
+
 def card(name, scale, at=(0, 0), turn=0.0):
     """one of the three cards, its middle at `at`"""
-    wide, mid, k = {"star": (1060, (530, 730), 1), "back": (1060, (530, 718), 880 / 930), "moon": (1254, (627, 608), 880 / 798)}[name]
-    return lay(original(f"p_card_{name}", wide), scale * k, mid, at, turn)
+    _, mid, _, k = FACE[name]
+    return lay(face(name), scale * k, mid, at, turn)
 
 
 def fan():

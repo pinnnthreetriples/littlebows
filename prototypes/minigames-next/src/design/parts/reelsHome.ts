@@ -80,7 +80,7 @@ export const home = {
     stage: {
       dust: { tint: 0xb4b2ec, a: 0.4 }, light: { tint: 0x524af0 }, rays: { tint: 0x8a84ff }, pool: { tint: 0x5668ff }, mist: { tint: 0x9ab0ff }, embers: { tint: 0xffc862 },
     },
-    hall: { fan: { tint: 0xdcdaf2, dusk: 0x6058a8 }, dusk: 0x8a88c8 },
+    hall: { fan: { dusk: 0x8a80cc }, dusk: 0xb8b0e8 },
     price: { dull: 0xaaa2da }, lack: { goal: { dull: 0x5c549c } }, film: 0xffffff,
     joy: { column: { tint: 0xbcb2ff }, rays: { tint: 0x9288ff } },
   },

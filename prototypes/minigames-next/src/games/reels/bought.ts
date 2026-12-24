@@ -1,6 +1,6 @@
 // What the discount's stage turns into once videos are bought: they fly up out of their chests, meet over the podium and become one big
-// clapper in a burst of light, with how many it stands for; the podium's window shows the balance running down, the line under the podium
-// what was taken from it. Built ahead with the stage, its clock is one timeline.
+// clapper in a burst of light: its arm snaps, how many it stands for strikes on it, and while it is there it claps again and again; the podium's
+// window shows the balance running down. Built ahead with the stage, its clock is one timeline.
 import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import type { ArtName } from "../../design/art";
@@ -8,7 +8,7 @@ import { ONE, reelsLook } from "../../design/parts/reels";
 import { prizeLook } from "../../design/parts/reelsPrize";
 import { winLook } from "../../design/parts/reelsWin";
 import { ease } from "../../design/tokens";
-import { clamp01, lerp, outCubic, smooth } from "../../fx/curves";
+import { bell, clamp01, lerp, outCubic, smooth } from "../../fx/curves";
 import { type Emitter, fly } from "../../fx/particles";
 import { words } from "../../i18n/reels/ru";
 import type { Acts } from "./acts";
@@ -17,7 +17,7 @@ import { Roll } from "./digits";
 import { Money } from "./lettering";
 import { burst, part, spr } from "./parts";
 
-const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors;
+const B = reelsLook.sale.bought, Y = prizeLook.joy, J = prizeLook.colors, K = Y.clap;
 const even = (u: number): number => smooth(0, 1, u);
 
 export class Bought extends Container {
@@ -25,9 +25,9 @@ export class Bought extends Container {
   readonly rays = new Container({ label: "rays" });
   /** in the podium's window */
   readonly purse = new Money(words.balance, B.purse.k, B.purse.room);
-  private readonly paid = new Money(words.paid, B.paid.k, B.paid.room);
   private readonly prize = new Container({ label: "prize" });
   private readonly count = new Container({ label: "count" });
+  private readonly arm = spr("rl_sc_varm", K.x, K.y);
   private readonly figure = spr("rl_tag_d3");
   private readonly halo: Sprite;
   private readonly star = spr("rl_vd_burst");
@@ -35,22 +35,25 @@ export class Bought extends Container {
   /** they lie with the other lights: one draw call for all of them */
   readonly flash: Sprite;
   readonly hoop = spr("rl_bw_hoop");
-  /** s since the videos met */
+  /** s since the last blow, how hard it was; s since the arm began to snap (below 0: until then), its first snap is still to come */
   private since = Infinity;
+  private power = 1;
+  private clap = 0;
+  private fresh = true;
+  /** all of the clapper: it gives under a blow */
+  private readonly body = new Container();
   private readonly shade: Sprite;
   private readonly roll = new Roll();
   private k = 1;
-  /** there is no room for the line and the buttons at once */
-  private tight = false;
   private t = 0;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; lamps: (k: number) => void }, private readonly press: (y: number) => void, private readonly wave: (k: number) => void) {
     super({ label: "bought" });
     this.eventMode = this.rays.eventMode = "none";
     this.halo = spr("rl_glow", 0, 0, B.halo.k);
     this.halo.tint = B.halo.tint;
     this.halo.alpha = B.halo.a;
     this.star.tint = Y.rays.tint;
-    this.fan.tint = J.gold;
+    this.fan.tint = Y.rays.warm;
     this.rays.addChild(this.halo, this.fan, this.star);
     for (const s of this.rays.children) s.blendMode = "add";
     this.flash = spr("rl_glow");
@@ -61,18 +64,18 @@ export class Bought extends Container {
     this.count.addChild(spr("rl_sl_x", -B.count.step / 2), this.figure);
     this.figure.x = B.count.step / 2;
     const shade = spr("rl_shade", B.count.x, B.count.y, B.count.shade);
-    this.prize.addChild(spr("rl_sc_video"), shade, this.count);
+    this.arm.anchor.set(K.ax, K.ay);
+    this.body.addChild(this.arm, spr("rl_sc_vbody", 0, K.body), shade, this.count);
+    this.prize.addChild(this.body);
     this.shade = shade;
-    this.addChild(this.paid, this.prize);
+    this.addChild(this.prize);
     this.hide();
   }
-  /** where the videos meet, and how much smaller than laid out all of it is; `foot`: the line under the podium; `free`: the buttons begin there */
-  place(x: number, y: number, k: number, foot: number, free: number): void {
+  /** where the videos meet, and how much smaller than laid out all of it is */
+  place(x: number, y: number, k: number): void {
     this.k = k;
-    this.tight = foot > free;
     for (const c of [this.rays, this.flash, this.hoop]) c.position.set(x, y);
     this.prize.position.set(x, y);
-    this.paid.position.set(x, foot);
   }
   /** `glow`: the light of the last blow may go out by itself */
   hide(glow = false): void {
@@ -103,7 +106,6 @@ export class Bought extends Container {
       this.purse.set(had - price);
       acts.fromTo(this.purse.body.scale, { x: P.pop, y: P.pop }, { ...ONE, duration: P.popS, ease: ease.popStrong, overwrite: true });
     }));
-    this.paid.set(price);
   }
   /** The videos of these chests rise in a row, come together and are one; resolves when it stands. */
   async join(from: readonly Chest[]): Promise<void> {
@@ -123,8 +125,10 @@ export class Bought extends Container {
     haptic("big");
     burst(sparks, x, y, B.bangs);
     fly(sparks, winLook.streak, x, y, Y.meet.streaks);
-    this.h.lamps(1);
-    this.since = 0;
+    this.blow(1);
+    // its arm is up as it comes, and snaps
+    this.clap = -K.first;
+    this.fresh = true;
     const F = B.flash, P = B.prize, k = P.k * this.k, r = this.k;
     acts.fromTo(this.flash, { alpha: 1 }, { alpha: 0, duration: F.s, overwrite: true });
     acts.fromTo(this.flash.scale, { x: F.from, y: F.from }, { x: F.k, y: F.k, duration: F.s, ease: ease.out, overwrite: true });
@@ -133,27 +137,21 @@ export class Bought extends Container {
     acts.fromTo(this.prize, { rotation: P.turn }, { rotation: 0, duration: P.inS, ease: ease.spring, overwrite: true });
     acts.fromTo(this.prize.scale, { x: k * P.from, y: k * P.from }, { x: k, y: k, duration: P.inS, ease: ease.spring, overwrite: true });
     if (n > 1) this.slam();
-    acts.fromTo(this.paid, { alpha: 0 }, { alpha: B.paid.a, duration: B.paid.inS, delay: B.paid.at, overwrite: true });
     await acts.wait(B.ready);
-  }
-  /** the buttons come: on a short field what was paid gives them its place */
-  yield(): void {
-    if (this.tight) this.h.acts.to(this.paid, { alpha: 0, duration: B.paid.inS, overwrite: true });
   }
   /** «×3» comes down on the clapper with a blow of its own */
   private slam(): void {
     const { acts, sparks } = this.h, C = B.count, { count, prize } = this, k = C.k;
     count.alpha = 0;
-    acts.line({ delay: C.at }).set(count, { alpha: 1 })
-      .fromTo(count.scale, { x: k * C.from, y: k * C.from }, { x: k, y: k, duration: C.inS, ease: ease.in })
+    acts.line({ delay: K.first + K.snapS + C.at }).set(count, { alpha: 1 })
+      .fromTo(count.scale, { x: k * C.from, y: k * C.from }, { x: k, y: k, duration: C.inS, ease: ease.inStrong })
       .add(() => {
         const x = prize.x + C.x * prize.scale.x, y = prize.y + C.y * prize.scale.y;
         haptic("big");
         fly(sparks, winLook.streak, x, y, Y.slam.streaks);
         burst(sparks, x, y, reelsLook.sale.bangs);
         this.press(Y.slam.press);
-        this.h.lamps(1);
-        this.since = 0;
+        this.blow(1);
       })
       .fromTo(count.scale, { x: k / C.squash, y: k * C.squash }, { x: k, y: k, duration: C.restS, ease: ease.spring, immediateRender: false });
   }
@@ -162,6 +160,29 @@ export class Bought extends Container {
     this.shade.visible = this.count.visible = n > 1;
     this.figure.texture = part(`rl_tag_d${n}` as ArtName);
   }
+  /** The arm goes up, snaps; all of it gives under the blow. The first time it is up already. */
+  private snap(dt: number): void {
+    const { arm, body, prize } = this, was = this.clap, t = (this.clap += dt), up = this.fresh ? 1 : outCubic((t + K.upS) / K.upS), give = K.squash * bell((t - K.snapS) / K.squashS); // not-look: all the way up
+    arm.rotation = K.open * (t < 0 ? up : 1 - clamp01(t / K.snapS) ** 2);
+    body.scale.set(1 + give, 1 - give); // not-look: its own size and what the blow does to it
+    if (was < K.snapS && t >= K.snapS) {
+      const [x, y] = K.tip, k = prize.scale.x;
+      fly(this.h.sparks, winLook.streak, prize.x + x * k, prize.y + y * k, K.streaks);
+      this.press(K.press);
+      if (!this.fresh) {
+        this.blow(K.power);
+        this.wave(K.power);
+      }
+      this.fresh = false;
+    }
+    if (t > K.every / 2) this.clap = t - K.every; // not-look: the way to the next one begins
+  }
+  /** the star of light leaps, a ring runs out, the lamps blaze */
+  private blow(power: number): void {
+    this.since = 0;
+    this.power = power;
+    this.h.lamps(power);
+  }
   step(dt: number): void {
     if (this.roll.moving) {
       this.roll.step(dt);
@@ -169,18 +190,19 @@ export class Bought extends Container {
     }
     if (!this.visible) return;
     this.t += dt;
-    const R = Y.rays, K = Y.hoops, { star, fan, hoop } = this, u = (this.since += dt) / K.s;
+    const R = Y.rays, H = Y.hoops, { star, fan, hoop } = this, u = (this.since += dt) / H.s;
     star.rotation += dt * R.turn;
     fan.rotation += dt * R.turn2;
-    star.scale.set(R.k * (1 + R.pop * Math.exp(-this.since * R.popOut)) * (1 + R.breath * Math.sin(this.t * R.hz)));
+    star.scale.set(R.k * (1 + R.pop * this.power * Math.exp(-this.since * R.popOut)) * (1 + R.breath * Math.sin(this.t * R.hz)));
     fan.scale.set(R.k2 * (1 - R.breath * Math.sin(this.t * R.hz)));
     star.alpha = R.a2;
     fan.alpha = R.a;
     hoop.visible = u < 1;
     if (hoop.visible) {
-      hoop.scale.set(lerp(K.from, K.to, outCubic(u)));
-      hoop.alpha = K.a * (1 - clamp01(u)) ** 2;
+      hoop.scale.set(lerp(H.from, H.to, outCubic(u)));
+      hoop.alpha = H.a * this.power * (1 - clamp01(u)) ** 2;
     }
+    this.snap(dt);
     this.prize.pivot.y = B.prize.bob * Math.sin(this.t * B.prize.bobW);
   }
 }
