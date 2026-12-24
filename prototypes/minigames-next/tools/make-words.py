@@ -12,18 +12,22 @@ from relief import *
 HERE = pathlib.Path(__file__).resolve().parent
 ART, FONTS = HERE.parent / "art", HERE.parent / "src" / "assets" / "fonts"
 S = 3  # px a unit while it is painted
-SPACE, AIR = 0.42, 0.085  # between two words and two letters, shares of the capitals' height
+SPACE, AIR = 0.45, 0.085  # between two words and two letters, shares of the capitals' height
 INK = (6, 2, 26)
 VIOLET = [(0, "#0c0436"), (0.3, "#251078"), (0.6, "#4826c0"), (0.85, "#8e6cff"), (1, "#e2d8ff")]
 RUBY = [(0, "#2a0216"), (0.3, "#6d0a2c"), (0.6, "#c01640"), (0.85, "#ff6480"), (1, "#ffe0e4")]
 # the lines, how wide the widest is and how high its capitals may be at most, the enamel
 WORDS = {
-    "hint": (("ТАПАЙ", "ЗАВОДИ!"), 830, 116, VIOLET),
+    "hint": (("ТАПАЙ,", "ЗАВОДИ!"), 830, 116, VIOLET),
     "more": (("ЕЩЁ!",), 560, 138, VIOLET),
     "go": (("ДАВАЙ!",), 800, 138, VIOLET),
     "peak": (("ПОЛНЫЙ", "ЗАВОД!"), 960, 164, RUBY),
     "lasts": (("ЗАВОДА ХВАТИТ", "НА ВЕСЬ РЯД"), 760, 60, VIOLET),
+    # the video is won; it is the player's own
+    "rl_vw_0": (("ВИДЕО!",), 700, 138, VIOLET),
+    "rl_vw_1": (("ТВОЁ ВИДЕО!",), 940, 116, VIOLET),
 }
+LIFT = 0.055  # the dots of Ё and the bow of Й stand so much clearer of their letter, a share of the capitals' height
 
 
 def face(size):
@@ -44,7 +48,18 @@ def line(text, cap):
             x += (SPACE - AIR) * cap
             continue
         g = Image.new("L", (900, 900), 0)
-        ImageDraw.Draw(g).text((150, 250 - box[1]), ch, font=l if ch == "!" else f, fill=255)
+        ImageDraw.Draw(g).text((150, 250 - box[1]), ch, font=l if ch in "!,8" else f, fill=255)
+        if ch in "ЁЙ":
+            # what stands over the capitals goes up as one
+            by, over = round(LIFT * (box[3] - box[1])), g.crop((0, 0, 900, 249))
+            g.paste(0, (0, 0, 900, 249))
+            g.paste(over, (0, -by))
+        if ch == ",":
+            # a line stands close under it: smaller, a little higher
+            foot = 250 + box[3] - box[1]
+            small = g.resize((720, 720), Image.LANCZOS)
+            g = Image.new("L", (900, 900), 0)
+            g.paste(small, (0, round(foot * 0.2 - 0.06 * (box[3] - box[1]))))
         g = np.asarray(g.resize((round(900 * k), round(900 * k)), Image.LANCZOS)).astype(np.float32) / 255
         ink = np.flatnonzero(g.max(0) > 0.4)
         g = g[:, ink[0]:ink[-1] + 1]
@@ -79,7 +94,7 @@ def word(name):
     raw = [line(t, 300) for t in lines]
     # every line as wide as the widest, but no higher than it may be
     caps = [min(most, wide * 300 / m.shape[1]) * S for m, _ in raw]
-    pad, gap = 34 * S, (12 if most < 100 else 20) * S
+    pad, gap = 34 * S, (12 if most < 100 else 24) * S
     rows = []
     for i, (t, cap) in enumerate(zip(lines, caps)):
         m, top = line(t, round(cap))
@@ -101,7 +116,11 @@ def word(name):
         spot = (slice(y + lo, y + lo + part.shape[0]), slice(x, x + m.shape[1]))
         share[spot] = np.where(part > cover[spot], q[lo:], share[spot])
         cover[spot] = np.maximum(cover[spot], part)
-    save(paint(cover, share, enamel, most / 116), name)
+    save(paint(cover, share, enamel, most / 116), picture(name))
+
+
+def picture(name):
+    return name if name.startswith("rl_") else f"rl_ww_{name}"
 
 
 def holes(free, reach):
@@ -181,8 +200,8 @@ def save(sh, name):
     side = min(box[0], sh.a.shape[1] - box[2])
     im = sh.image().crop((side, box[1], sh.a.shape[1] - side, box[3]))
     w, h = round(im.width / S), round(im.height / S)
-    shrunk(im, w, h).save(ART / f"rl_ww_{name}.png", optimize=True)
-    print(f"rl_ww_{name}: [{w}, {h}]", flush=True)
+    shrunk(im, w, h).save(ART / f"{name}.png", optimize=True)
+    print(f"{name}: [{w}, {h}]", flush=True)
 
 
 if __name__ == "__main__":
