@@ -1,10 +1,10 @@
-// The great words of «Лови шестерёнки» letter by letter: each letter of the painted picture is thrown at the stage from the player's side on a bow, strikes
+// The great words of «Лови шестерёнки» letter by letter: each letter of the painted picture flies in from the screen's edges on a bow, strikes
 // its place and shakes its neighbours; as the last one is in, the whole word slams. While they stand a jump runs through them again and again. They go as
-// they came, blown past the player, or go out where they stand. The letters are pieces of the same picture: nothing is made in a frame.
+// they came, scattered off the edges, or go out where they stand. The letters are pieces of the same picture: nothing is made in a frame.
 import { Container, Rectangle, type Sprite, Texture } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { gearsLook, type LetterWord } from "../../../design/parts/reelsGears";
-import { bell, clamp01, inQuad, lerp, outQuad, smooth } from "../../../fx/curves";
+import { bell, clamp01, inQuad, lerp, smooth } from "../../../fx/curves";
 import { middle, part, spr } from "../parts";
 
 const L = gearsLook.letters, H = bigLook.title.halo, HOT = bigLook.title.hotTint, HALF = 0.5;
@@ -91,7 +91,7 @@ export class Letters {
   wave(): void {
     if (this.slammed) this.waved = 0;
   }
-  /** they are blown at the player */
+  /** they are blown apart */
   break(): void {
     if (this.on && this.gone < 0) this.gone = 0;
   }
@@ -125,7 +125,7 @@ export class Letters {
     o.vr += turn;
     o.lit = Math.min(o.lit, lit);
   }
-  /** all of them are in: they are pressed and leap at the player together */
+  /** all of them are in: they are pressed and leap together */
   private whole(): void {
     this.slammed = true;
     this.waved = -L.wave.first;
@@ -170,7 +170,7 @@ export class Letters {
     hot.scale.copyFrom(s.scale);
     hot.alpha = a * s.alpha;
   }
-  /** on a bow from the player's side, faster and faster: it is quickest as it strikes */
+  /** on a bow from the screen's edge, faster and faster: it is quickest as it strikes */
   private fly(o: Letter, s: Sprite, u: number): void {
     const left = 1 - inQuad(u), bow = bell(u) * L.from.bow;
     s.position.set(o.x + o.side * (L.from.x * left + bow), o.y + o.up * L.from.y * left);
@@ -188,9 +188,9 @@ export class Letters {
     o.ok += o.vk * dt;
     o.or += o.vr * dt;
   }
-  /** pressed together for a moment, then past the player, each its own way */
+  /** pressed together for a moment, then off the edges, each its own way */
   private blown(o: Letter): void {
-    const B = L.blow, { s } = o, press = clamp01(this.gone / B.press), u = clamp01((this.gone - B.press) / (B.s - B.press)), far = outQuad(u);
+    const B = L.blow, { s } = o, press = clamp01(this.gone / B.press), u = clamp01((this.gone - B.press) / (B.s - B.press)), far = u;
     const x = s.position.x * (1 - B.squeeze * press), y = s.position.y * (1 - B.squeeze * press), way = o.x === 0 ? o.side : o.x / B.wide;
     s.position.set(x + way * B.x * far, y + o.up * B.y * far);
     s.rotation += o.side * B.turn * far;

@@ -4,7 +4,7 @@
 import { Container } from "pixi.js";
 import { windLook } from "../../design/parts/reelsWind";
 import { worksLook } from "../../design/parts/reelsWorks";
-import { approach, bell, clamp01, inCubic, lerp, outCubic } from "../../fx/curves";
+import { approach, bell, clamp01, inCubic, lerp, outCubic, TAU } from "../../fx/curves";
 import { spr } from "./parts";
 import { WindFire } from "./windFire";
 import { smear } from "./windPart";
@@ -50,6 +50,8 @@ export class Dial {
   private power = 0;
   /** the stone's own light while its parts are out */
   private glow = 0;
+  /** how hard its heart beats for the first tap, 0..1 */
+  private asks = 0;
   private clock = 0;
   /** its size as it is drawn */
   private wide = 0;
@@ -98,7 +100,7 @@ export class Dial {
     if (this.on && this.out < 0) return;
     this.t = 0;
     this.out = -1;
-    this.k = this.kv = this.fuel = this.power = this.glow = this.leanX = this.leanY = this.leanVX = this.leanVY = this.roll = this.rollV = this.heat = this.strain = this.early = 0;
+    this.k = this.kv = this.fuel = this.power = this.glow = this.leanX = this.leanY = this.leanVX = this.leanVY = this.roll = this.rollV = this.heat = this.strain = this.early = this.asks = 0;
     this.mood = D.size;
     this.struck = this.held = false;
     this.breathT = -1;
@@ -207,7 +209,8 @@ export class Dial {
   }
   private draw(dt: number, heat: number): void {
     const u = clamp01(this.t / D.inS), low = 1 - Math.pow(u, D.rise), q = clamp01((this.out - D.liftS) / (D.outS - D.liftS)), go = inCubic(q), up = D.lift * bell(this.out / (2 * D.liftS)), { body, lights, fire } = this;
-    const k = this.fit * lerp(1, D.from, low) * (this.mood + this.k) * lerp(1, D.away, go) * (1 + up);
+    this.asks = approach(this.asks, this.works.begs && this.out < 0 ? 1 : 0, D.beg.rate, dt);
+    const beat = 1 + this.asks * D.beg.k * Math.max(0, Math.sin(this.t * D.beg.hz * TAU)), k = this.fit * lerp(1, D.from, low) * (this.mood + this.k) * lerp(1, D.away, go) * (1 + up) * beat;
     this.wide = k;
     // it crouches back and up a little before it dives
     const down = low + (1 - low) * go, x = lerp(this.x, this.toX, down) + this.leanX * D.tip.x, y = lerp(this.y, this.toY, down) - L.dive.bow * outCubic(this.out / D.liftS) * (1 - go) + this.leanY * D.tip.x + this.strain * Math.sin(this.clock * D.trembleHz);

@@ -113,8 +113,8 @@ export const gearsLook = /* @__PURE__ */ skinned({
       { art: "rl_ct_w1", halo: "rl_ct_h1", y: 100, at: 0.17, k: 1, grow: [1, 1], cuts: [0.1323, 0.2175, 0.3177, 0.4097, 0.4949, 0.5826, 0.6675, 0.7623, 0.8575, 0.9564] },
     ] as readonly LetterWord[],
     none: [
-      { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -104, at: 0, k: 0.6, from: 1.04, lean: 0.05, high: 90 },
-      { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 86, at: 0.2, k: 0.7, from: 1.15, lean: -0.05, high: 70 },
+      { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -104, at: 0, k: 0.6, hit: 0.17, from: 1, rush: [-1250, 0], lean: 0.06, high: 90 },
+      { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 86, at: 0.18, k: 0.7, hit: 0.17, from: 1, rush: [1250, 0], lean: -0.06, high: 70 },
     ] as Words,
     chance: [{ art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 0.94, grow: [1, 1], low: true, cuts: [0.1219, 0.2229, 0.3107, 0.4339, 0.5218, 0.653, 0.7402, 0.8217, 0.9134] }] as readonly LetterWord[],
     all: [{ art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 1, grow: [1, 1], low: true, cuts: [0.0778, 0.1598, 0.2572, 0.3624, 0.4396, 0.5232, 0.6042, 0.7034, 0.7926, 0.8702, 0.9628] }] as readonly LetterWord[],
@@ -125,12 +125,12 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** the words letter by letter (gears/letters.ts), units, s, rad */
   letters: {
     /** a letter's flight, how much later the next one is thrown, over which share of the way it comes out of the light */
-    s: 0.17, lag: 0.03, seen: 0.12, /** from where: aside, over or under, how near the player, how it is turned; how far its way is bent */ from: { x: 360, y: 440, k: 2.1, turn: 1.7, bow: 110 },
+    s: 0.2, lag: 0.027, seen: 0.12, /** from where: out of the screen's own edges, aside and over or under, how big, how it is turned; how far its way is bent */ from: { x: 780, y: 640, k: 1, turn: 2.2, bow: 110 },
     /** what a blow does: it is pressed and leans, lights up; those round it are thrown up and aside */
     hit: { k: 5.5, turn: 3, v: 420, push: 2.2, far: 420, lit: 0.85, out: 9 }, spring: { k: 620, damp: 13, /** how much a bigger letter moves out from the middle */ out: 0.4 },
     /** all are in: so long after the last one, how hard they leap, how bright the light behind them is then */ slam: { wait: 0.05, k: 5.5, light: 0.6 },
     /** the jump that runs through them: how long after the slam, how often, how much later the next one, how high, how much bigger, how bright (s after a blow) */ wave: { first: 0.12, every: 0.72, lag: 0.03, v: 620, k: 3.2, lit: 0.05 },
-    /** they go: pressed together, then flung out past the player; they are gone before they are big */ blow: { press: 0.05, squeeze: 0.12, s: 0.27, lag: 0, wide: 500, x: 1300, y: 1000, k: 1.7, turn: 1.8, melt: 0.35 },
+    /** they go: pressed together, then scattered over the stage and off its edges, whirling, never bigger */ blow: { press: 0.06, squeeze: 0.2, s: 0.34, lag: 0, wide: 420, x: 1500, y: 1450, k: 0.82, turn: 5, melt: 0.2 },
   },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {
@@ -184,11 +184,11 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** a chance waits for the next spin (gears/vow.ts): gold breathes round the emerald, a hoop runs out of it in the first share of each breath */
   vow: { tint: 0xffb43c, every: 1.6, inRate: 3, outRate: 12, glow: { k: 5.2, a: [0.18, 0.42] as Pair }, hoop: { k: [1.5, 2.5] as Pair, a: 0.75, of: 0.7 } },
   /** the glove: where its finger tip is in the picture; a poke lasts `every` s and its shares: it hangs, drops, presses, lifts off */
-  hand: { k: 1, ax: 0.012, ay: 0.985, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, /** it flies in from so far aside and over it, turned, and out again the same way; solid from `solid` of its way on */ inS: 0.13, outS: 0.09, fly: { x: 300, y: -200, turn: 0.55, solid: 0.35 },
+  hand: { k: 1, ax: 0.012, ay: 0.985, /** it touches a gear so much of its size aside and over its middle */ rim: 0.52, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, /** it flies in from so far aside and over it, turned, and out again the same way; solid from `solid` of its way on */ inS: 0.13, outS: 0.09, fly: { x: 300, y: -200, turn: 0.55, solid: 0.35 },
     shadow: { color: 0x1c0a02, dx: 52, dy: 70, least: 0.14, a: 0.55, far: 0.25 },
     /** «Лови шестерёнки»: nobody has caught any so long after the burst: it shows how; how quickly it follows its gear */
     late: 0.95, again: 0.75, /** not so late in the game */ until: 2, small: 0.72, follow: 22, turn: 0.52 },
   /** nobody caught any: they run off the screen, the words are thrown after them, hang and lean back into the dark */
-  sigh: { at: 0.5, stay: 0.98, outS: 0.42, y: 0.47, streaks: 8, shake: 7, drop: 16, small: 0.86, sink: 40,
-    /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.62, s: 0.56, from: -120, to: 1090, y: -168, arch: 46, k: 1, spin: 9, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },
+  sigh: { at: 0.46, stay: 0.94, outS: 0.5, /** they run after it: the words crouch back and dash off the edge, the second one after the first (shares of `outS`), units */ flee: { lag: 0.24, crouch: 0.36, back: 70, far: 1500, press: 0.14, long: 0.3 }, y: 0.47, streaks: 8, shake: 7, drop: 16, 
+    /** a last gear rolls along the top of the words, tips off their end and falls: when, how long it rolls, from where to where, how high over their middle, how the words are bent */ roll: { at: 0.72, s: 0.6, from: -120, to: 1090, y: -262, arch: 46, k: 1, spin: 9, hop: 24, hops: 3, v: 900, up: 520, g: 5200 } },
 } as const, home.gears);

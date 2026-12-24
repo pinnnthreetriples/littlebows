@@ -15,7 +15,11 @@ export class Quake {
   private near = 0;
   private dx = 0;
   private dy = 0;
-  constructor(private readonly root: Container, private readonly midX: number) {}
+  /** the stage's height, units; how far a blow and the eye have pushed its lower edge under its place, in its own units */
+  tall = 0;
+  dip = 0;
+  /** `moved`: the picture has just been moved: the console, which stands on the screen's edge, is held in sight (stage.ts) */
+  constructor(private readonly root: Container, private readonly midX: number, private readonly moved: () => void) {}
   /** where the theatre stands: its corner on the screen, its scale */
   seat(x: number, y: number, s: number): void {
     this.x = x;
@@ -60,7 +64,10 @@ export class Quake {
   }
   private put(): void {
     const e = this.a ? this.left : 0, q = e / Q.grow, k = 1 + q + this.near;
+    const y = this.dy + e * Math.cos(this.t * Q.w[0]) - this.midX * q - Q.eyeY * this.near;
     this.root.scale.set(this.s * k);
-    this.root.position.set(this.x + (this.dx + Q.side * e * Math.sin(this.t * Q.w[1]) - this.midX * (k - 1)) * this.s, this.y + (this.dy + e * Math.cos(this.t * Q.w[0]) - this.midX * q - Q.eyeY * this.near) * this.s);
+    this.root.position.set(this.x + (this.dx + Q.side * e * Math.sin(this.t * Q.w[1]) - this.midX * (k - 1)) * this.s, this.y + y * this.s);
+    this.dip = (y + this.tall * (k - 1)) / k;
+    this.moved();
   }
 }

@@ -53,6 +53,7 @@ export class Sum {
     this.body.addChild(this.night);
     this.shine.addChild(this.aura);
     this.seat.addChild(this.row);
+    this.numbers.drop = digitsLook.born.up;
     this.hide();
   }
   hide(): void {

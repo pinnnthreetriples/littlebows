@@ -301,7 +301,7 @@ export class Big extends Container {
     light.bang(x * size, at, k, B.blow.words[tier]);
     word.wave(k);
     // each blow throws the words that stand already
-    for (let i = 0; i < this.struck - 1; i++) words[i].nudge(1);
+    for (let i = 0; i < this.struck - 1; i++) words[i].nudge(1, word);
     sum.press();
     this.shock(k);
     this.h.quake(SHAKE.titles[tier] * Math.min(1, k));

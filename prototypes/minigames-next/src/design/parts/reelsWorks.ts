@@ -68,7 +68,7 @@ export const worksLook = /* @__PURE__ */ skinned({
     leap: { s: 0.08, pow: 3, near: 0.16, turns: false }, jam: { s: 0.055, pow: -2, near: 0.06, turns: true }, turn: { s: 0.095, pow: -3, near: 0.1, turns: true }, home: { s: 0.09, pow: 3, near: 0.2, turns: true },
     suck: { s: 0.12, pow: 3, near: 0, turns: false }, shut: { s: 0.07, pow: 2, near: 0, turns: false }, tuck: { s: 0.11, pow: -2, near: 0, turns: false },
     /** home out of the burst: the core, a small part, a quarter, the key; `driven`: by a tap */
-    core: { s: 0.1, pow: 3, near: 0, turns: false }, back: { s: 0.14, pow: 3, near: 0.12, turns: false, swing: true }, half: { s: 0.15, pow: 3, near: 0.1, turns: false, swing: true }, driven: { s: 0.085, pow: 2.4, near: 0.16, turns: false, swing: true }, last: { s: 0.2, pow: 2.6, near: 0, turns: false, over: { at: 0.5, k: 1.7 } },
+    core: { s: 0.1, pow: 3, near: 0, turns: false }, back: { s: 0.14, pow: 3, near: 0.12, turns: false, swing: true }, half: { s: 0.15, pow: 3, near: 0.1, turns: false, swing: true }, driven: { s: 0.085, pow: 2.4, near: 0.16, turns: false, swing: true }, last: { s: 0.15, pow: 2.6, near: 0, turns: false, over: { at: 0.68, k: 1.45 } },
   } as Readonly<Record<"enter" | "screw" | "rise" | "pinion" | "leap" | "jam" | "turn" | "home" | "suck" | "shut" | "tuck" | "core" | "back" | "half" | "driven" | "last", Move>>,
   /** how it swings home: its way round the middle, its own turn (powers of what is left) */ swing: { round: 2.2, turn: 1.8 },
   /** where it strikes a part is crushed along its way, by so much, and rings out: metal, so only a little */ squash: { part: 0.055, clap: 0.04, key: 0.06, across: 0.5, s: 0.12, hz: 62, damp: 30 },
@@ -80,32 +80,32 @@ export const worksLook = /* @__PURE__ */ skinned({
     x: [2, 22] as Pair, y: [5, 58] as Pair, a: [0.62, 0.3] as Pair, k: 0.04, /** of all the dial, on the paper */ dial: { x: 8, y: 30, k: 1.07, /** it goes out with the dial, not farther than this */ most: 0.3, a: 0.34, /** the fire puts it out */ fire: 1.6 },
   },
   /** sixteen lamps on the dial's rim, one a tap: where, how big; dark, lit; how each pops, its light; the last one flickers before it goes out */
-  lamps: { /** the light from the finger is so long on its way to it */ late: 0.09, r: 336, k: 0.94, /** its glass when it is out, so big beside it; the next one calls: how bright, rad a s, from which tap on */ glass: 1.05, call: { a: 0.6, w: 38, from: 10 }, off: 0x6e4826, on: 0xffffff, popS: 0.09, pop: 0.75, glow: 0.66, a: 0.5, burst: 0.5, rate: 18, flicker: 40 },
+  lamps: { /** the light from the finger is so long on its way to it */ late: 0.09, r: 336, k: 0.94, /** its glass when it is out, so big beside it; the next one calls: how bright, rad a s, from which tap on */ glass: 1.05, call: { a: 0.6, w: 38, from: 10, /** before the first tap two lights chase each other round the rim: lamps a s, how long their tails are, lamps */ chase: 21, tail: 5, /** and so much bigger is their light */ wide: 1.9 }, off: 0x6e4826, on: 0xffffff, popS: 0.09, pop: 0.75, glow: 0.66, a: 0.5, burst: 0.5, rate: 18, flicker: 40 },
   breath: { /** then it stands frozen */ jam: 0.055, hold: 0.05, back: 0.3, /** drawn in, it can hardly hold itself: how far it trembles at the end */ tremble: 5 },
 
   /** The burst. All the parts live on one clock (`warp`): they jump ajar, stand in the white of the blow, fly at full speed, are seen to float for a moment, and go on. Nothing flies at the eye: they scatter over the
    *  screen and spring off its sides, the counter's foot and the console; the light ones quick and often, a quarter of the dial slowly, once. They come home one by one, quicker and quicker, the key last */
   fling: {
-    warp: { ajar: 0.017, crack: 0.067, held: 0.06, slow: [0.27, 0.33] as Pair, k: 0.32, on: [0.41, 0.48] as Pair, then: 0.8 },
+    warp: { ajar: 0.017, crack: 0.067, held: 0.06, slow: [0.27, 0.33] as Pair, /** never so slow that they seem to hang */ k: 0.62, on: [0.36, 0.42] as Pair, then: 1.05 },
     /** they fall a little, units a s a s */ fall: 700, /** no two bursts alike: their ways differ by so much, rad */ luck: 0.22, /** the spin an edge leaves, turned round */ edge: 0.8, /** before it goes home: outwards, nearer */ pull: 26, pullS: 0.08, near: 0.1, /** as thin as it gets as it tumbles; on its way home it lies flat so soon */ thin: 0.34, faceS: 0.07,
     parts: {
       quarter: [
-        { a: -122, d: 330, m: 0.11, v: 150, k: 0.92, w: -5, tum: 0, r: 215, e: 0.4, at: 0.66 }, { a: -40, d: 380, m: 0.12, v: 150, k: 1.06, w: 6, tum: 0, r: 215, e: 0.4, at: 0.725 },
-        { a: 58, d: 500, m: 0.13, v: 160, k: 1.18, w: 4.5, tum: 0, r: 215, e: 0.4, at: 0.78 }, { a: 158, d: 360, m: 0.11, v: 150, k: 1, w: -6.5, tum: 0, r: 215, e: 0.4, at: 0.825 },
+        { a: -122, d: 420, m: 0.11, v: 620, k: 0.92, w: -8, tum: 0, r: 215, e: 0.62, at: 0.58 }, { a: -40, d: 460, m: 0.12, v: 700, k: 1.06, w: 9.5, tum: 0, r: 215, e: 0.62, at: 0.64 },
+        { a: 58, d: 560, m: 0.13, v: 760, k: 1.1, w: 8, tum: 0, r: 215, e: 0.62, at: 0.69 }, { a: 158, d: 430, m: 0.11, v: 660, k: 1, w: -10, tum: 0, r: 215, e: 0.62, at: 0.735 },
       ],
       pinion: [
-        { a: -62, d: 1500, m: 0.34, v: 420, k: 1.4, w: 17, tum: 12, r: 90, e: 0.66, at: 0.5 }, { a: 14, d: 1450, m: 0.34, v: 420, k: 1.3, w: -19, tum: 16, r: 84, e: 0.66, at: 0.545 }, { a: 148, d: 1500, m: 0.34, v: 420, k: 1.2, w: 15, tum: 10, r: 84, e: 0.66, at: 0.585 },
+        { a: -62, d: 1500, m: 0.34, v: 900, k: 1.4, w: 17, tum: 12, r: 90, e: 0.66, at: 0.5 }, { a: 14, d: 1450, m: 0.34, v: 960, k: 1.3, w: -19, tum: 16, r: 84, e: 0.66, at: 0.545 }, { a: 148, d: 1500, m: 0.34, v: 880, k: 1.2, w: 15, tum: 10, r: 84, e: 0.66, at: 0.585 },
       ],
       screw: [
-        { a: -70, d: 2300, m: 0.36, v: 700, k: 2.2, w: 24, tum: 22, r: 36, e: 0.7, at: 0.885 }, { a: 24, d: 2300, m: 0.36, v: 700, k: 1.9, w: -20, tum: 15, r: 36, e: 0.7, at: 0.905 },
-        { a: 112, d: 2300, m: 0.36, v: 700, k: 2.1, w: -27, tum: 27, r: 36, e: 0.7, at: 0.925 }, { a: 206, d: 2300, m: 0.36, v: 700, k: 1.8, w: 22, tum: 19, r: 36, e: 0.7, at: 0.945 },
+        { a: -70, d: 2300, m: 0.36, v: 700, k: 2.2, w: 24, tum: 22, r: 36, e: 0.7, at: 0.78 }, { a: 24, d: 2300, m: 0.36, v: 700, k: 1.9, w: -20, tum: 15, r: 36, e: 0.7, at: 0.8 },
+        { a: 112, d: 2300, m: 0.36, v: 700, k: 2.1, w: -27, tum: 27, r: 36, e: 0.7, at: 0.82 }, { a: 206, d: 2300, m: 0.36, v: 700, k: 1.8, w: 22, tum: 19, r: 36, e: 0.7, at: 0.84 },
       ],
-      pawl: [{ a: -142, d: 900, m: 0.26, v: 300, k: 1.25, w: -13, tum: 0, r: 80, e: 0.6, at: 0.86 }],
+      pawl: [{ a: -142, d: 900, m: 0.26, v: 300, k: 1.25, w: -13, tum: 0, r: 80, e: 0.6, at: 0.76 }],
       gear: [{ a: 0, d: 0, m: 0.06, v: 0, k: 0.8, w: 7, tum: 0, r: 0, e: 0, at: 0.38 }], spring: [{ a: 0, d: 0, m: 0.06, v: 0, k: 1.35, w: -9, tum: 0, r: 0, e: 0, at: 0.41 }], stone: [{ a: 0, d: 0, m: 0.06, v: 0, k: 1.4, w: 2, tum: 0, r: 0, e: 0, at: 0.44 }],
-      key: [{ a: 104, d: 1050, m: 0.24, v: 260, k: 1.35, w: 8, tum: 0, r: 175, e: 0.5, at: 1.06 }],
+      key: [{ a: 104, d: 1050, m: 0.24, v: 520, k: 1.35, w: 12, tum: 0, r: 175, e: 0.6, at: 0.93 }],
     } as Readonly<Record<"quarter" | "screw" | "pinion" | "pawl" | "gear" | "spring" | "stone" | "key", readonly Fling[]>>,
     /** what stays in the middle feels it too: the plate is thrown back so small, on this spring, until then */ plate: { k: 0.84, stiff: 520, damp: 24, until: 0.4 },
-    /** the great gear, let go of its load, races, rad a s; it stands for the key */ race: 6, hushAt: 0.95,
+    /** the great gear, let go of its load, races, rad a s; it stands for the key */ race: 6, hushAt: 0.84,
     /** a tap while they are out: from then on it drives the next one home, so much harder; before that it only spins the nearest one more, rad a s */ drive: { from: 0.36, k: 1.5, spin: 9, flash: 0.34 },
   },
   /** all of it runs again: how fast the great gear goes (slower than half a tooth a frame, or it seems to run back) */

@@ -6,7 +6,7 @@
 import { Container, type Sprite } from "pixi.js";
 import type { ArtName } from "../../design/art";
 import { type Clap, worksLook } from "../../design/parts/reelsWorks";
-import { approach, bell, clamp01, D2R, inCubic, lerp, mixTint, outCubic, outQuad, ring, smooth, TAU } from "../../fx/curves";
+import { approach, bell, clamp01, D2R, inCubic, lerp, mixTint, mod, outCubic, outQuad, ring, smooth, TAU } from "../../fx/curves";
 import { part, spr } from "./parts";
 import { A, fold, folded, K, type Kind, Part, R, smear, X } from "./windPart";
 
@@ -329,6 +329,10 @@ export class Works extends Container {
     this.key.goal[X] = 0;
     this.key.goal[K] = L.key.k;
     for (const p of this.parts) p.go(M.shut);
+  }
+  /** it stands there and no finger has touched it yet */
+  get begs(): boolean {
+    return this.mood === "wind" && !this.shutting && !this.beat;
   }
   /** in the storm: the key is in, all of it runs */
   get whole(): boolean {
@@ -849,18 +853,19 @@ export class Works extends Container {
   /** a lamp a tap, from the top round; the last one flickers before it goes out */
   private light(dt: number, on: number): void {
     const winds = this.mood === "wind" && !this.shutting, run = winds && this.idle > L.key.slip.at, call = winds && on >= P.call.from ? P.call.a * (0.5 + 0.5 * Math.sin(this.clock * P.call.w)) : 0; // not-look: from nothing to all of it
+    const head = this.begs && !on ? this.clock * P.call.chase : -1, half = T.all / 2;
     for (let i = 0; i < T.all; i++) {
-      const lit = i < on;
+      const lit = i < on, chase = head < 0 ? 0 : Math.max(0, 1 - mod(head - i, half) / P.call.tail);
       if (lit && !this.lit[i]) this.popT[i] = 0;
       this.popT[i] = Math.min(1, this.popT[i] + dt / P.popS);
       let v = approach(this.lit[i], lit ? 1 : 0, lit ? 1 / dt : P.rate, dt);
       if (v < 0.01) v = 0; // not-look: as good as out
       this.lit[i] = v;
-      const f = Math.fround(run && i === on - 1 ? v * (0.6 + 0.4 * Math.sin(this.clock * P.flicker)) : i === on ? Math.max(v, call) : v), g = this.glows[i]; // not-look: it never goes out while it flickers
+      const f = Math.fround(run && i === on - 1 ? v * (0.6 + 0.4 * Math.sin(this.clock * P.flicker)) : i === on ? Math.max(v, call, chase) : Math.max(v, chase)), g = this.glows[i]; // not-look: it never goes out while it flickers
       if (f !== this.seen[i]) this.dye(i, f);
       g.visible = f > 0;
       g.alpha = f * (P.a + P.burst * (1 - this.popT[i]));
-      g.scale.set(P.glow * (1 + P.pop * (1 - this.popT[i])));
+      g.scale.set(P.glow * (1 + P.pop * (1 - this.popT[i])) * (1 + (P.call.wide - 1) * chase));
     }
   }
   private dye(i: number, f: number): void {

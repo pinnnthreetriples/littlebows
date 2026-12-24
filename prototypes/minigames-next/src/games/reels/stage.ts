@@ -67,7 +67,7 @@ export class Stage {
    *  of the time of a great win). What it draws shares no batch with what lies outside of it, so the page's colour stands in it too. */
   readonly root = new Container({ label: "reelsStage", isRenderGroup: true });
   /** a blow the whole theatre feels */
-  readonly quake = new Quake(this.root, W / 2); // not-look: the middle
+  readonly quake = new Quake(this.root, W / 2, () => this.settle()); // not-look: the middle
   /** the eye that lives with a spin and comes nearer at a win */
   private readonly eyes = new Eye(this.quake);
   /** everything on the paper: it jumps when a reel lands */
@@ -249,9 +249,11 @@ export class Stage {
       s.setSize(wide, h + foot);
     });
     this.depth = h + foot - this.deskY + R.sink.more;
+    this.quake.tall = h;
+    this.room = quakeLook.foot.room + foot;
     this.sunk = this.down;
     this.foot.y = C.h * C.k - 1;
-    this.foot.height = foot + 1;
+    this.foot.height = foot + quakeLook.foot.more;
     this.wind.place(top, this.deskY + C.over - top);
     this.sale.place(top, h, foot, over);
     this.big.place(top, this.deskY + C.over, wide);
@@ -448,10 +450,14 @@ export class Stage {
     this.settle();
     this.low.visible = this.desk.lights.visible = v < 1;
   }
+  /** how far it may go under the screen's edge, units */
+  private room: number = quakeLook.foot.room;
   /** where the console stands now: sunk, on its way in, giving under a press */
   private settle(): void {
     const G = spinLook.press.give, t = this.given, give = t < G.s ? this.giveK * G.y * Math.exp(-t * G.damp) * Math.sin(t * G.w) * (1 - t / G.s) : 0;
-    this.low.y = this.desk.lights.y = this.deskY + this.down * this.depth + this.drop * R.entry.desk + give;
+    // what would push it under the screen's edge is held back, softly: the reels strike into it, it stands
+    const under = this.quake.dip + give, held = under > 0 ? under - this.room * (1 - Math.exp(-under / this.room)) : 0;
+    this.low.y = this.desk.lights.y = this.deskY + this.down * this.depth + this.drop * R.entry.desk + give - held * (1 - this.down);
     // what flies out of the ruby leaves it wherever the console is now
     this.spin.air.y = this.magic.body.y = this.low.y - this.deskY;
   }
