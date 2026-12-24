@@ -336,6 +336,7 @@ export class Stage {
     }
     for (let i = 0; i < ROWS; i++) {
       const t = this.landing - D.at - i * D.lag, u = t / D.fallS, r = t - D.fallS;
+      this.drums.drums[i].falls = u < 1;
       this.reels[i].place(R.top + (u < 1 ? up * (Math.max(0, u) ** D.pow - 1) : D.back * (1 + i * D.more) * Math.exp(-r * D.damp) * Math.sin(r * D.w) * Math.max(0, 1 - r / D.s)), this.cell);
     }
   }

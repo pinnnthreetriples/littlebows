@@ -63,6 +63,7 @@ export const fieldLook = {
   /** the bar's middle in its picture, under the cell's edge; the crest's foot on it; a crest is this big in a cell so high, and never smaller than `least`; its ruby's middle over its foot */
   row: { mid: 0.37, down: 0, /** within so many cells of the arch it is not seen, behind the console it is */ in: 0.3 }, crest: { foot: 0.86, ruby: 0.42, up: 4, k: 0.66, cell: 443, least: 0.54, /** how strong it is at rest; within so many cells of the window's edge it is not seen */ a: 0.94, in: 0.3 },
   /** the drum at speed: how much of the cloth, the bars and the crests is still made out (the lines between the cells are not: they made mud of the colours), how far the bars and the crests are drawn out */
+  /** a drum that falls into its place on the way in ends with its last bar and crest: the shadow under them */ end: { h: 96, stops: [[0, "rgba(3,3,28,.78)"], [0.4, "rgba(3,3,28,.36)"], [1, "rgba(3,3,28,0)"]] as readonly (readonly [number, string])[] },
   smear: { cloth: 0.2, row: 0, crest: 0, k: 2.6 },
   /** The columns between the drums. Where the middle of each capital is, units under the arch's foot (the plate of the counter hangs lower than its sides), and of each
    *  base, units under the console's upper edge; the joints of the rows on each; the most links there may be (a phone as tall as they come).

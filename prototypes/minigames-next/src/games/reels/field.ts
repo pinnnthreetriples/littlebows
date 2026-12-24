@@ -35,6 +35,9 @@ export class Drum {
   private readonly rows: Sprite[] = [];
   private readonly crests: Sprite[] = [];
   private wide = 1;
+  /** it is on its way down into its place: it ends with its last bar, the cell under that (behind the console as it stands) is not there yet */
+  falls = false;
+  private readonly end: Sprite;
   /** `paper`: the cloth run together, under it: seen only while the cloth is thin */
   constructor(i: number, cloths: Container, bars: Container, crests: Container, private readonly paper: Sprite) {
     const x = R.edges[i], w = R.edges[i + 1] - x, C = F.crest;
@@ -60,6 +63,14 @@ export class Drum {
       this.rows.push(r);
       this.crests.push(j);
     }
+    this.end = middle(bake("rl:drumEnd", 8, F.end.h, (c) => { // not-look: a strip to be stretched
+      c.fillStyle = down(c, 0, F.end.h, F.end.stops);
+      c.fillRect(0, 0, 8, F.end.h); // not-look: as above
+    }, 1), x); // not-look: a unit left off the picture's clear edge
+    this.end.anchor.set(0);
+    this.end.setSize(w, F.end.h);
+    this.end.visible = false;
+    cloths.addChildAt(this.end, 0);
     this.tint = 0xffffff; // not-look: no tint
   }
   /** `f`: how far the strip has gone into its cell; `smear`: 0 at rest, 1 when nothing on it can be made out */
@@ -90,6 +101,11 @@ export class Drum {
       // at rest the crests stand back, and those the arch and the console would cut are not there
       j.alpha = lerp(C.a * clamp01((ROWS / 2 - Math.abs(v)) / C.in), S.crest, smear);
     }
+    if (this.end.visible !== this.falls) this.end.visible = this.falls;
+    if (!this.falls) return;
+    this.cloth[0].alpha = 0;
+    this.crests[0].alpha = C.a;
+    this.end.y = this.rows[0].y;
   }
   /** it stands: the cloth of the play melts into the one of the rest, `by` of it now */
   melt(by: number): void {
