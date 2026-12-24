@@ -11,6 +11,18 @@ const wheelAt = (page: Page) => page.evaluate(() => {
   return { x: x + w / 2, y: y + h / 2 };
 });
 const wheelY = async (page: Page) => (await wheelAt(page)).y;
+/** A throw: a press at (x, y), five moves up of 14 px, one every 16 ms, and the finger is off. All in one go inside the page: on a slow
+ *  machine the mouse's own moves came more than `scroll.window` (0.1 s) apart, and such a drag has no speed to glide on with (CI 2026-12-24) */
+const thrown = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => {
+  const cv = document.querySelector("canvas")!;
+  const send = (type: string, clientY: number, buttons: number) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY, buttons, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true }));
+  send("pointerdown", y, 1);
+  for (let i = 1; i <= 5; i++) {
+    for (const t = performance.now(); performance.now() - t < 16; );
+    send("pointermove", y - i * 14, 1);
+  }
+  send("pointerup", y - 70, 0);
+}, [x, y] as const);
 const depth = (page: Page) => page.evaluate(() => (window as unknown as P).__probe.depth());
 
 test("a drag scrolls the home and presses nothing; let go in flight it glides on, up to the page's end", async ({ page }) => {
@@ -39,12 +51,8 @@ test("a drag scrolls the home and presses nothing; let go in flight it glides on
   expect(await wheelY(page)).toBeCloseTo(y0 - 60, 0);
   expect(await depth(page), "the wheel under the finger did not open its game").toBe(1);
   // thrown: it goes on by itself
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let i = 1; i <= 5; i++) await page.mouse.move(x, y - i * 14);
-  await page.mouse.up();
-  const let_ = await wheelY(page);
-  await expect.poll(() => wheelY(page)).toBeLessThan(let_ - 5);
+  await thrown(page, x, y);
+  await expect.poll(() => wheelY(page), "past the place where the finger left it").toBeLessThan(y0 - 60 - 70 - 5);
   expect(await depth(page)).toBe(1);
   // far past both ends: it stops there
   await page.mouse.wheel(0, 9000);
