@@ -198,8 +198,13 @@ class GameRepo:
         return await self.session.scalar(stmt.order_by(GamePlay.id.desc()).limit(1))
 
     async def expired_holds(self, before: datetime, limit: int = 50) -> list[GamePlay]:
-        """Decks nobody answered: held at `before` or earlier and still without a choice."""
-        stmt = select(GamePlay).where(GamePlay.deck_sold.is_(None), GamePlay.held_at <= before)
+        """Decks nobody answered: held at `before` or earlier and still without a choice. Those of a
+        banned player wait until he is let back: he is sent nothing meanwhile."""
+        stmt = (
+            select(GamePlay)
+            .join(User, User.id == GamePlay.user_id)
+            .where(GamePlay.deck_sold.is_(None), GamePlay.held_at <= before, User.banned.is_(False))
+        )
         return list(await self.session.scalars(stmt.order_by(GamePlay.id).limit(limit)))
 
     async def wins(self, user_id: int, before: int | None, limit: int) -> list[GamePlay]:

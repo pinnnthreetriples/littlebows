@@ -170,6 +170,25 @@ async def test_a_held_play_whose_order_is_gone_is_settled_with_nothing_kept(
     assert await sent(web, bot) == []
 
 
+async def test_a_banned_players_deck_waits_until_he_is_let_back(
+    web: TestClient, sessionmaker: async_sessionmaker, bot: Bot, config: Settings
+) -> None:
+    """A refund bans its player: the videos he won with that money do not come by themselves."""
+    game_id, tier_id = await open_game(sessionmaker, prizes=((2, 1),))
+    held = await _deck(web, game_id, tier_id)
+    await age_play(sessionmaker, held["play_id"], 16)
+    for banned, kept in ((True, None), (False, 2)):
+        async with sessionmaker() as session:
+            uow = Uow(session)
+            await uow.users.set_banned(PLAYER, banned)
+            await uow.commit()
+            await deck.settle_expired(uow, bot, sessionmaker, config)
+        async with sessionmaker() as session:
+            row = await session.get(GamePlay, held["play_id"])
+            assert row is not None and row.deck_kept == kept
+        assert len(await sent(web, bot)) == (0 if banned else 1)
+
+
 async def test_one_broken_deck_does_not_stop_the_others(
     web: TestClient,
     sessionmaker: async_sessionmaker,
