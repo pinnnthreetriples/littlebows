@@ -22,7 +22,7 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_top: [1170, 352], rl_cell: [103, 112], rl_cell_glass: [103, 112], rl_nought: [100, 130], rl_axle: [120, 40], rl_lamp: [144, 144], rl_back: [76, 76], rl_dw: [1400, 130], rl_shade: [128, 128], rl_glow: [128, 128],
   rl_star: [116, 116], rl_smoke: [256, 256], rb_star: [240, 226], ic_discount: [251, 260],
   rl_gear_g: [83, 83], rl_gear_c: [52, 52],
-  rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
+  rl_w_cool: [757, 199], rl_w_frame: [818, 1049], rl_tn_top: [508, 113], rl_tn_low: [508, 129], rl_tn_side: [70, 521],
   rl_velvet: [600, 1200],
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
@@ -212,7 +212,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
   field: { down: 160, floor: 70 },
   /** spins in a row to choose from, one ticket each */
   packs: [1, 5, 10],
-  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.05, s: 0.3 }, glowS: 2.6, big: 500, bigHold: 0.5, video: 0.25,
+  flow: { clearS: 0.4, next: 0.35, nextQuick: 0.2, rest: 0.5, savour: { look: 0.02, s: 0.06 }, glowS: 2.6, big: 500, bigHold: 0.5, video: 0.25,
     /** the prize is in the counter, or the video is smoke: the light comes back to the reels */
     dawn: 0.55,
     /** the back arrow goes for the discount and comes again */

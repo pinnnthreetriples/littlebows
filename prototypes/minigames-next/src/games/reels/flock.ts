@@ -1,5 +1,5 @@
 // What was won in flight: stars and coins that pour out of the winning symbols into the arch's counter while it counts, then the stars from
-// the counter to the wallet, one thick stream down the left edge. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
+// the counter to the wallet, volley after volley down the left edge, each a blow on the wallet. A pool of sprites on bowed paths, each with a tail of light, each a function of the time since its start.
 import { Container, type Sprite, Texture } from "pixi.js";
 import { tex } from "../../core/assets";
 import { reelsLook } from "../../design/parts/reels";
@@ -13,8 +13,10 @@ import { light } from "./win/lights";
 const P = winLook.pour, H = winLook.home, STAR = reelsLook.size.rl_star![0], C = reelsLook.arch.counter;
 interface Point { readonly x: number; readonly y: number }
 type Kind = "none" | "pour" | "home";
+/** the first of its volley strikes the wallet for all of it, the last volley's one hardest */
+type Lead = "no" | "volley" | "last";
 /** `t`: s since it left (below 0: it waits); its way is a bow through `mx`, `my`, on the way home then through `nx`, `ny` */
-interface Item { s: Sprite; tail: Sprite; kind: Kind; t: number; n: number; coin: boolean; k: number; x0: number; y0: number; mx: number; my: number; nx: number; ny: number; x1: number; y1: number }
+interface Item { s: Sprite; tail: Sprite; kind: Kind; lead: Lead; t: number; n: number; coin: boolean; k: number; x0: number; y0: number; mx: number; my: number; nx: number; ny: number; x1: number; y1: number }
 
 export class Flock extends Container {
   private readonly items: Item[] = [];
@@ -28,9 +30,8 @@ export class Flock extends Container {
   private spread: number = P.endX;
   private fast = 1;
   private busy = false;
-  /** how long one flies home now, s; how many are on their way there */
+  /** how long one flies home now, s */
   private homeS: number = H.s;
-  private out = 0;
   /** the ring that runs out of the wallet as the last one strikes it, s since then */
   private readonly ring = middle(light("hoop"));
   private rang = Infinity;
@@ -44,7 +45,7 @@ export class Flock extends Container {
       tail.anchor.set(0.9, 0.5); // not-look: the light's own middle in its picture
       tail.blendMode = "add";
       s.visible = tail.visible = false;
-      this.items.push({ s, tail, kind: "none", t: 0, n: 0, coin: false, k: 1, x0: 0, y0: 0, mx: 0, my: 0, nx: 0, ny: 0, x1: 0, y1: 0 });
+      this.items.push({ s, tail, kind: "none", lead: "no", t: 0, n: 0, coin: false, k: 1, x0: 0, y0: 0, mx: 0, my: 0, nx: 0, ny: 0, x1: 0, y1: 0 });
       this.tails.addChild(tail);
       this.addChild(s);
     }
@@ -67,29 +68,29 @@ export class Flock extends Container {
     }
     return null;
   }
-  /** `first`: called when the first of them has come; `stars`: how many were won: the more, the thicker the stream; a few of them are as many as they are */
+  /** `first`: called when the first of them has come; `stars`: how many were won: the more, the more volleys and the fuller; a few of them are as many as they are */
   fly(x: number, y: number, toX: number, toY: number, first: () => void, stars: number, quick = false): void {
     this.first?.();
     this.first = first;
     let row: (typeof H.by)[number] = H.by[0];
     for (const b of H.by) if (stars >= b[0]) row = b;
-    const [, most, size, gap, wide, coins] = row, n = Math.min(most, stars), [quickS, quickGap] = H.quick, lag = quick ? quickGap : gap;
+    const [, volleys, each, size, coins] = row, [quickS, quickK] = H.quick, k = quick ? quickK : 1, n = Math.min(volleys * each, stars), last = Math.ceil(n / each) - 1;
     this.homeS = quick ? quickS : H.s;
     for (let i = 0; i < n; i++) {
-      const o = this.take("home", -(i + (i ? H.late * Math.random() : 0)) * lag, i, coins > 0 && i % coins === coins - 1);
+      const v = Math.floor(i / each), m = i % each, o = this.take("home", -(v * H.gap + (v === last && v ? H.hold : 0) + m * H.lag) * k, v, coins > 0 && i % coins === coins - 1);
       if (!o) break;
-      // the stream sways as it runs, and every one keeps a little aside of the one before
-      const sway = wide * H.sway * Math.sin(i * H.step) * (wide > 1 && i % 2 ? -1 : 1), edge = H.edge + H.more * Math.max(0, wide - 1), aside = wide * H.vary * 2 * (Math.random() - 0.5); // not-look: to both sides
-      this.out++;
+      // across the way they lie side by side, in no order; the first one is the biggest and flies in the middle
+      const side = m ? (((m * H.scatter) % 1) * 2 - 1) * H.wide : 0; // not-look: to both sides
+      o.lead = m ? "no" : v === last ? "last" : "volley";
       if (o.coin) o.k *= H.coin / P.coin;
-      o.k *= size * lerp(1 - H.differ, 1 + H.differ, Math.random());
-      o.x0 = x + wide * H.spread * (Math.random() - 0.5) * 2; // not-look: as above
+      o.k *= size * (m ? lerp(H.sizes[0], H.sizes[1], Math.random()) : H.sizes[1]);
+      o.x0 = x + side * H.spread;
       o.y0 = y + H.low;
       o.x1 = toX;
       o.y1 = toY;
-      o.mx = edge + sway + aside;
+      o.mx = H.edge + side;
       o.my = y + H.under;
-      o.nx = edge - sway + aside;
+      o.nx = H.edge + side;
       o.ny = toY - H.over;
     }
   }
@@ -178,16 +179,17 @@ export class Flock extends Container {
     o.kind = "none";
     o.s.visible = o.tail.visible = false;
     if (pour) return this.came?.();
-    const last = --this.out < 1;
-    burst(this.sparks, o.x1, o.y1, last ? H.last : H.sparks);
     this.first?.();
     this.first = null;
+    if (o.lead === "no") return;
+    const last = o.lead === "last";
+    burst(this.sparks, o.x1, o.y1, last ? H.last : H.sparks);
     if (last) {
       this.rang = 0;
       this.ring.position.set(o.x1, o.y1);
     }
-    this.landed?.(o.n, last);
+    this.landed?.(last);
   }
-  /** the `n`-th star has come to the wallet; is it the last one? */
-  landed: ((n: number, last: boolean) => void) | null = null;
+  /** a volley has struck the wallet; is it the last one? */
+  landed: ((last: boolean) => void) | null = null;
 }

@@ -36,13 +36,13 @@ class Rays extends Mesh<MeshGeometry> {
     super({ geometry, texture: light("ray"), label: "winRays" });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
   }
-  /** `t`: s; `open`: how far they have come out, 0..1 */
-  turn(t: number, open: number): void {
+  /** `t`: s; `open`: how far they have come out, 0..1; `thin`: how much of their width they have */
+  turn(t: number, open: number, thin: number): void {
     const { pos } = this;
     let k = 0;
     for (let i = 0; i < Y.n; i++) {
       const beat = 0.5 + 0.5 * Math.sin(t * Y.hz * (0.7 + own(i, 1)) + TAU * own(i, 2)), a = (TAU * (i + own(i, 3) * 0.7)) / Y.n + t * Y.turn + Y.sway * Math.sin(t * own(i, 4) + i); // not-look: no two alike
-      const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
+      const len = lerp(Y.len[0], Y.len[1], own(i, 5)) * (0.7 + 0.3 * beat) * open, w = lerp(Y.w[0], Y.w[1], own(i, 6)) * thin * (0.6 + 0.4 * beat), c = Math.cos(a), s = Math.sin(a); // not-look: as above
       for (let j = 0; j <= Y.steps; j++) {
         const v = j / Y.steps, d = Y.from + len * v, half = w * (0.12 + v); // not-look: narrow at the heart
         for (let e = -1; e <= 1; e++) {
@@ -80,6 +80,8 @@ export class Room {
   /** the won stars fly: it steps back; how far it has */
   private apart = false;
   private low = 0;
+  /** gold light: it is a fire of its own colours, nearer to the winners (`winLook.gilt`) */
+  private gilt = false;
   constructor() {
     this.back.addChild(this.wide, this.heart, this.rays);
     this.wave.blendMode = "add";
@@ -94,9 +96,9 @@ export class Room {
     this.left = 0;
     this.back.visible = this.wave.visible = false;
   }
-  /** the eye is to follow something else: it sinks to a part of itself */
-  aside(): void {
-    this.apart = true;
+  /** the eye is to follow something else: it sinks to a part of itself; or it is wanted again */
+  aside(on: boolean): void {
+    this.apart = on;
   }
   /** out of (x, y), in the light of the winners; `k`: how much of it; `soft`: without a blow */
   open(x: number, y: number, id: Sym, k: number, soft = false): void {
@@ -118,7 +120,10 @@ export class Room {
     const { light: hue, heart, far, ring } = HUES[id];
     this.heart.tint = heart;
     this.wide.tint = far;
-    this.rays.tint = mixTint(deep(hue), N.white, Y.tint);
+    this.gilt = winLook.gilt.of.includes(id);
+    this.heart.texture = light(this.gilt ? "fire" : "warm");
+    this.rays.texture = light(this.gilt ? "flame" : "ray");
+    this.rays.tint = this.gilt ? heart : mixTint(deep(hue), N.white, Y.tint);
     this.wave.tint = ring;
   }
   /** another line is shown now: the light goes over to it */
@@ -143,9 +148,9 @@ export class Room {
     back.position.set(this.x, this.y);
     const open = lerp(Q.from, 1, outCubic(t / Q.openS)), flash = clamp01(t / Q.inS), after = 1 - outCubic((t - Q.inS) / Q.s), beat = 1 + Q.breath * Math.sin(t * Q.hz) * smooth(0, 1, t);
     this.lay(wide, Q.wide, open, lerp(Q.wide.a[1] * beat, Q.wide.a[0], after) * flash * on);
-    this.lay(heart, Q.heart, open, lerp(Q.heart.a[1] * beat, Q.heart.a[0], after) * flash * on);
+    this.lay(heart, Q.heart, open * (this.gilt ? winLook.gilt.size : 1), lerp(Q.heart.a[1] * beat, Q.heart.a[0], after) * flash * on);
     rays.alpha = lerp(Y.a[1], Y.a[0], after) * flash * on;
-    rays.turn(t, open);
+    rays.turn(t, open, this.gilt ? winLook.gilt.thin : 1);
     const u = t / W.s;
     wave.visible = u < 1;
     if (!wave.visible) return;

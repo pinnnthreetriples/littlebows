@@ -9,7 +9,7 @@ const S = winLook.sheet, RGBA = 4, BYTE = 255;
 export type Light = keyof typeof S.at;
 const NAMES = Object.keys(S.at) as Light[];
 /** what a painter says of a point: how bright, how much it hides, how much of its edge's colour it has */
-const out = { v: 0, cover: 0, edge: 0 };
+const out = { v: 0, cover: 0, edge: 0, fire: false };
 
 /** a wave of light along a piece that is laid end to end: 0..1, the same at both its ends */
 const wave = (u: number): number => (0.5 + 0.5 * Math.sin(TAU * u)) * (0.6 + 0.4 * Math.sin(TAU * 3 * u + 1)); // not-look: two waves of whole numbers
@@ -22,6 +22,15 @@ const PAINT: Record<Light, (u: number, v: number) => void> = {
   warm: (u, v) => {
     PAINT.soft(u, v);
     out.cover = S.warm.cover;
+  },
+  fire: (u, v) => {
+    PAINT.soft(u, v);
+    out.fire = true;
+  },
+  flame: (u, v) => {
+    PAINT.ray(u, v);
+    out.v = Math.min(1, out.v * winLook.gilt.ray);
+    out.fire = true;
   },
   hoop: (u, v) => {
     const H = S.hoop, r = Math.hypot(2 * u - 1, 2 * v - 1), d = (r - H.r) / H.line;
@@ -58,6 +67,15 @@ const PAINT: Record<Light, (u: number, v: number) => void> = {
   },
 };
 
+/** the fire's colour and cover (`i`: red, green, blue, cover) where it is so bright */
+function burn(v: number, i: number): number {
+  const R = S.ramp;
+  let n = 1;
+  while (n < R.length - 1 && R[n][0] < v) n++;
+  const a = R[n - 1], b = R[n];
+  return lerp(a[i + 1], b[i + 1], clamp01((v - a[0]) / (b[0] - a[0])));
+}
+
 let data: Uint8Array | null = null;
 let source: BufferImageSource | null = null;
 const done = new Set<Light>();
@@ -70,9 +88,15 @@ function paint(name: Light): void {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       out.cover = out.edge = 0;
+      out.fire = false;
       paints((x + 0.5) / w, (y + 0.5) / h);
       // half a step of noise: a small picture drawn big shows no rings
       const v = clamp01(out.v) * BYTE, n = v > 1 ? Math.random() : 0.5, k = ((y0 + y) * S.w + x0 + x) * RGBA;
+      if (out.fire) {
+        for (let i = 0; i < 3; i++) sheet[k + i] = Math.min(BYTE, burn(clamp01(out.v), i) + n);
+        sheet[k + 3] = Math.min(BYTE, burn(clamp01(out.v), 3) * BYTE + n / 2); // not-look: the alpha's place
+        continue;
+      }
       for (let i = 0; i < 3; i++) sheet[k + i] = Math.min(BYTE, v * lerp(1, E[i], out.edge) + n);
       sheet[k + 3] = Math.min(BYTE, v * out.cover + n / 2); // not-look: the alpha's place
     }

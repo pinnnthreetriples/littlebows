@@ -246,10 +246,10 @@ export class Machine {
     this.showPack();
     this.rests();
   }
-  /** nobody spins on: the light comes back by itself; several lines are shown one by one before that */
+  /** nobody spins on: once the last star is home the light comes back by itself; several lines are shown one by one before that */
   private rests(): void {
     const { shown } = this, { win, flock } = this.stage;
-    if (this.dark > 0) this.acts.call(Math.max(F.glowS, win.tour(flock.left)), () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
+    if (this.dark > 0) this.acts.call(Math.max(this.shown?.lines.length ? flock.left + F.savour.s : F.glowS, win.tour(flock.left)), () => void (this.busy || this.left || this.shown !== shown || this.afterglow()));
   }
   /** a tap on the reels hurries the win on them, but starts no spin */
   private nudge(): void {
@@ -574,7 +574,7 @@ export class Machine {
     this.won.clear();
     this.big = show.stars >= F.big || !!show.sale;
     this.bright = !show.sale && !show.video;
-    this.ground = mixTint(winLook.dusk.ground, stage.win.hue, winLook.dusk.hue);
+    this.ground = mixTint(winLook.dusk.ground, stage.win.hue, stage.win.dye);
     this.measure(stage.win.middle);
     for (const l of show.lines) for (let c = 0; c < l.n; c++) this.won.add(stage.reels[c].row(l.path[c]));
     this.fade(1, this.bright ? winLook.dusk.s : W.duskS);
@@ -632,7 +632,8 @@ export class Machine {
       win.recall();
       this.pay(show.stars, R.arch.counter);
       if (!this.again) await this.hold(F.bigHold);
-    } else if (free > 0) await this.grow(show.stars, free, hasty);
+    } else if (free > 0) await this.grow(show, free, hasty);
+    else if (!this.quick && show.stars < tallyLook.from) await this.pop(show.stars);
     else {
       const quick = this.quick ? K.quick : 1, s = hasty ? K.rush : win.counts * quick, P = winLook.pour, lead = P.s * lerp(P.lead[0], P.lead[1], win.share) * quick;
       this.skip = () => {
@@ -663,11 +664,11 @@ export class Machine {
     for (const l of show.lines) for (let c = 0; c < l.n; c++) (high = Math.min(high, l.path[c])), (low = Math.max(low, l.path[c]));
     const reel = this.stage.reels[0], last = R.cols.length - 1, under = low < last;
     if (!under && high === 0) return 0;
-    return lerp(reel.rest(under ? low + 1 : high - 1), reel.rest(under ? last : 0), tallyLook.far);
+    return lerp(reel.rest(under ? low + 1 : high - 1), reel.rest(under ? last : 0), show.stars < tallyLook.crown.from ? tallyLook.far : tallyLook.crown.far);
   }
   /** a good win: the sum grows on the field, what the winners give falls into it, its last number falls, and it goes up into the counter */
-  private async grow(stars: number, y: number, hasty: boolean): Promise<void> {
-    const { stage } = this, { tally, flock, win, counter } = stage, T = tallyLook, L = T.last, P = winLook.pour, k = win.share, row = this.rowGoes() ? T.row : 1, s = hasty ? winLook.count.rush : lerp(T.count[0], T.count[1], k) * row;
+  private async grow(show: ReelsPlay, y: number, hasty: boolean): Promise<void> {
+    const { stage } = this, { stars } = show, { tally, flock, win, counter } = stage, T = tallyLook, L = T.last, P = winLook.pour, k = win.share, row = this.rowGoes() ? T.row : 1, s = hasty ? winLook.count.rush : lerp(T.count[0], T.count[1], k) * row;
     this.skip = () => {
       tally.hurry();
       flock.rush();
@@ -682,7 +683,39 @@ export class Machine {
     win.coins(tally.at.x, y, lerp(L.coins[0], L.coins[1], k), tally.half);
     stage.quake.hit(lerp(L.quake[0], L.quake[1], k));
     this.blaze = Math.max(this.blaze, winLook.lamps.all);
-    await this.hold(lerp(T.stand[0], T.stand[1], k) * row);
+    const crowned = stars >= T.crown.from;
+    if (crowned) {
+      tally.crown(this.wordAt(show, y));
+      win.fountain(stage.deskY);
+      this.acts.call(T.crown.leap, () => win.leap());
+      stage.lamps.rise(0);
+      stage.lamps.run(T.crown.lamps);
+    }
+    await this.hold((crowned ? T.crown.stand : lerp(T.stand[0], T.stand[1], k)) * row);
+    await this.bank(stars, T.hold * row);
+  }
+  /** Where the word of a good win stands: over the sum where that is free, else in a free row of its own over the winners, else over their feet. */
+  private wordAt(show: ReelsPlay, y: number): number {
+    let low = -1;
+    for (const l of show.lines) for (let c = 0; c < l.n; c++) low = Math.max(low, l.path[c]);
+    const { stage } = this, reel = stage.reels[0], up = y - tallyLook.crown.y, high = reel.rest(0);
+    if (y > reel.rest(low) && up - tallyLook.crown.half < reel.rest(low) + stage.cell / 2 && show.lines.every((l) => l.path.every((p, c) => c >= l.n || p > 0))) return high;
+    return Math.max(high, up);
+  }
+  /** a small win: its number springs up on its line, and goes up into the counter */
+  private async pop(stars: number): Promise<void> {
+    const { stage } = this, { tally, win, counter } = stage, P = tallyLook.small, row = this.rowGoes() ? tallyLook.row : 1, { x, y } = win.middle;
+    counter.say([]);
+    tally.pop(stars, x, y + P.dy, win.hue, win.ring);
+    haptic("land");
+    win.lights(x, y + P.dy, P.streaks, tally.half);
+    stage.quake.hit(P.quake);
+    await this.hold(P.stand * row);
+    await this.bank(stars, P.hold * row);
+  }
+  /** the sum on the field goes up into the counter, and from there to the wallet */
+  private async bank(stars: number, rest: number): Promise<void> {
+    const { stage } = this, { tally, win, counter } = stage;
     // the next spin is asked for, or it is on the way up: nobody waits for it
     if (!this.again || this.tries < 1) {
       this.skip = () => {
@@ -697,7 +730,7 @@ export class Machine {
     this.pay(stars, R.arch.counter);
     this.cheer(win.strength);
     stage.quake.hit(winLook.counter.last.quake);
-    if (!this.again) await this.hold(T.hold * row);
+    if (!this.again) await this.hold(rest);
   }
   /** the sum, or the prize, stands in the counter: its last blow, coins, all the lamps */
   private cheer(k: number): void {
@@ -741,7 +774,7 @@ export class Machine {
     this.flying = true;
     this.owed = 0;
     this.h.paid(stars);
-    flock.landed = (n, last) => this.arrive(n, last);
+    flock.landed = (last) => this.arrive(last);
     // the eye follows them
     this.stage.win.aside();
     flock.fly(from.x, from.y, wallet.x, wallet.y, () => {
@@ -757,13 +790,12 @@ export class Machine {
     while (this.flying || flock.left > 0) await this.acts.wait(F.savour.look);
     await this.acts.wait(F.savour.s);
   }
-  /** a star is in the wallet: its number shivers, a light over it; the last one is a blow */
-  private arrive(n: number, last: boolean): void {
+  /** a volley is in the wallet: its number leaps, a light over it; the last one is a blow */
+  private arrive(last: boolean): void {
     const { desk, sparks, wallet, quake } = this.stage, Q = winLook.wallet, G = last ? Q.last.glow : Q.glow;
-    desk.leap(last ? Q.last.leap : Q.hits[n % Q.hits.length]);
+    desk.leap(last ? Q.last.leap : Q.hits);
     if (last) quake.hit(Q.last.quake);
-    if (last) haptic("spinStart");
-    else if (n % Q.felt === 0) haptic("tick");
+    haptic(last ? "spinStart" : "tick");
     sparks.add({ art: "rl_glow", x: wallet.x, y: wallet.y, vx: 0, vy: 0, g: 0, size: G.size * desk.shine, grow: G.grow, life: G.life, fade: G.fade, alpha: G.alpha, tint: winLook.colors.gold });
   }
   /** the line goes and all the symbols step back a little: the video is alone in the light */
