@@ -6,9 +6,13 @@ from typing import Any
 
 import pytest
 from aiohttp.test_utils import TestClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
+from shop_bot.db.models.shop import User
+from shop_bot.repos.uow import Uow
+from shop_bot.services.games.reels import editor, page, table
 from shop_bot.services.games.reels.terms import SWITCH
 from shop_bot.services.seed_reels import PRIZES
 from tests.handlers.harness import TEST_TOKEN
@@ -31,13 +35,21 @@ def config() -> Settings:
 
 
 def _draft(shown: dict[str, Any], **settings: Any) -> dict[str, Any]:
-    """The page's body for the table as it is shown."""
-    prizes = [
+    """The page's body of a check for the table as it is shown."""
+    return {"prizes": _chances(shown), "settings": settings}
+
+
+def _chances(shown: dict[str, Any]) -> list[dict[str, int]]:
+    return [
         {key: prize[key] for key in ("id", "free", "bought")}
         for prize in shown["prizes"]
         if prize["kind"] != "empty"
     ]
-    return {"prizes": prizes, "settings": settings}
+
+
+def _put(shown: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+    """The body of a save: the draft and the chances its page was drawn from."""
+    return body | {"was": _chances(shown)}
 
 
 def _of(body: dict[str, Any], shown: dict[str, Any], kind: str, amount: int) -> dict[str, int]:
@@ -86,7 +98,7 @@ async def test_a_save_answers_with_what_is_saved_and_tells_the_journal(
     row["free"] += 500
     said = await _send(web, "POST", CHECK, body)
     assert await _send(web, "GET", PATH) == shown  # the check wrote nothing
-    saved = await _send(web, "PUT", PATH, body)
+    saved = await _send(web, "PUT", PATH, _put(shown, body))
     assert saved == await _send(web, "GET", PATH) and saved["verdict"] == said
     assert (saved["settings"][SWITCH], saved["settings"][PCT]) == (True, 40)
     after = {prize["id"]: prize for prize in saved["prizes"]}
@@ -117,6 +129,8 @@ async def test_another_admin_sees_it_all_and_changes_nothing(
         refused = await web.request(method, path, json=body, headers=auth(HELPER))
         assert refused.status == 400 and (await refused.json())["message"] == MAIN_ONLY
         assert (await web.request(method, path, json=body, headers=auth(PLAYER))).status == 403
+    whole = await web.request("PUT", PATH, json=_put(shown, body), headers=auth(HELPER))
+    assert (await whole.json())["message"] == MAIN_ONLY
     assert await _send(web, "GET", PATH) == shown and await journal(sessionmaker) == []
 
 
@@ -128,12 +142,12 @@ async def test_a_refused_save_writes_nothing(
     _of(body, shown, "stars", 5)["free"] += 10
     _of(body, shown, "stars", 100)["bought"] = 30_000
     said = await _send(web, "POST", CHECK, body)
-    assert "85%" in said["refusal"] and said["sides"]["bought"]["over"] is True
+    assert "85\N{NO-BREAK SPACE}%" in said["refusal"] and said["sides"]["bought"]["over"] is True
     assert said["sides"]["free"]["over"] is False
-    assert await _error(web, "PUT", PATH, body) == said["refusal"]
+    assert await _error(web, "PUT", PATH, _put(shown, body)) == said["refusal"]
     _of(body, shown, "stars", 100)["bought"] = 100_000
     said = await _send(web, "POST", CHECK, body)
-    assert "больше 100%" in said["refusal"] and said["sides"] is None
+    assert "больше 100\N{NO-BREAK SPACE}%" in said["refusal"] and said["sides"] is None
     assert await _send(web, "GET", PATH) == shown and await journal(sessionmaker) == []
 
 
@@ -163,17 +177,102 @@ BAD: list[Any] = [
 async def test_a_body_that_is_no_draft_is_refused(
     web: TestClient, method: str, path: str, body: Any
 ) -> None:
+    if method == "PUT" and body:
+        body = {"was": []} | body
     assert "Некорректный" in await _error(web, method, path, body)
 
 
-async def test_two_saves_at_once_leave_one_whole_table(web: TestClient) -> None:
+async def test_a_save_must_tell_what_it_was_drawn_from(web: TestClient) -> None:
+    shown = await _send(web, "GET", PATH)
+    for body in (_draft(shown), _draft(shown) | {"was": [{"id": 1, "free": 1}]}):
+        assert "Некорректный" in await _error(web, "PUT", PATH, body)
+
+
+async def test_chances_changed_elsewhere_are_not_put_back(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """The sheet «было → станет» listed one prize; another was changed meanwhile, in the bot."""
+    shown = await _send(web, "GET", PATH)
+    body = _draft(shown, **{PCT: 40})
+    _of(body, shown, "stars", 5)["bought"] = 12_000
+    fifty = _of(body, shown, "stars", 50)["id"]
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        one = await editor.prize_of(uow, fifty)
+        await editor.edit_prize(uow, one, paid_weight=500)
+        await uow.commit()
+    there = await _send(web, "GET", PATH)
+    assert there != shown
+    refused = await _send(web, "PUT", PATH, _put(shown, body), 409)
+    assert refused == {"error": "reels_changed", "message": table.OTHER_CHANCES}
+    assert await _send(web, "GET", PATH) == there and await journal(sessionmaker) == []
+    again = _draft(there, **{PCT: 40})  # the page reads the table again and keeps the change
+    _of(again, there, "stars", 5)["bought"] = 12_000
+    saved = await _send(web, "PUT", PATH, _put(there, again))
+    assert (
+        _of(_draft(saved), saved, "stars", 50)["bought"] == _of(again, there, "stars", 50)["bought"]
+    )
+    assert saved["settings"][PCT] == 40
+
+
+async def test_a_prize_removed_in_the_bot_is_told_to_a_save_and_to_a_check(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    shown = await _send(web, "GET", PATH)
+    body = _draft(shown)
+    async with sessionmaker() as session:
+        uow = Uow(session)
+        gone = await editor.prize_of(uow, _of(body, shown, "videos", 10)["id"])
+        await editor.delete_prize(uow, gone)
+        await uow.commit()
+    told = {"error": "reels_changed", "message": table.OTHER_PRIZES}
+    assert await _send(web, "PUT", PATH, _put(shown, body), 409) == told
+    assert await _send(web, "POST", CHECK, body, 409) == told
+
+
+async def test_the_same_save_again_is_no_refusal(
+    web: TestClient, sessionmaker: async_sessionmaker
+) -> None:
+    """Its answer was lost, so the page sends it once more, drawn from the table before it."""
+    shown = await _send(web, "GET", PATH)
+    body = _draft(shown, **{PCT: 40})
+    _of(body, shown, "stars", 5)["free"] += 10
+    saved = await _send(web, "PUT", PATH, _put(shown, body))
+    told = await journal(sessionmaker)
+    assert await _send(web, "PUT", PATH, _put(shown, body)) == saved
+    assert await journal(sessionmaker) == told
+
+
+async def test_nobody_waits_while_the_answer_of_a_save_is_counted(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The statistics go over every spin ever made: the database's one writer is free by then."""
+    count = page.table_json
+
+    async def slowly(uow: Uow, *args: Any) -> dict[str, Any]:
+        async with sessionmaker() as session:
+            await session.execute(text("PRAGMA busy_timeout=0"))
+            session.add(User(id=PLAYER, first_name="Анна"))
+            await session.commit()  # «database is locked» while the save is not committed
+        return await count(uow, *args)
+
+    shown = await _send(web, "GET", PATH)
+    body = _draft(shown, **{PCT: 40})
+    monkeypatch.setattr(page, "table_json", slowly)
+    assert (await _send(web, "PUT", PATH, _put(shown, body)))["settings"][PCT] == 40
+
+
+async def test_of_two_saves_at_once_one_is_told_of_the_other(web: TestClient) -> None:
     shown = await _send(web, "GET", PATH)
     bodies = [_draft(shown), _draft(shown, **{PCT: 30})]
     for body, stars in zip(bodies, (50, 100), strict=True):
         _of(body, shown, "stars", stars)["free"] = 1_500
-    await asyncio.gather(*(_send(web, "PUT", PATH, body) for body in bodies))
-    saved = await _send(web, "GET", PATH)
-    assert saved["settings"][PCT] == 30
-    whole = [{key: p[key] for key in ("id", "free", "bought")} for p in saved["prizes"][1:]]
-    assert whole in [body["prizes"] for body in bodies]
+    answers = await asyncio.gather(
+        *(web.request("PUT", PATH, json=_put(shown, body), headers=auth(ADMIN)) for body in bodies)
+    )
+    said = [answer.status for answer in answers]
+    assert sorted(said) == [200, 409]
+    saved, passed = await _send(web, "GET", PATH), said.index(200)
+    assert saved["settings"][PCT] == [50, 30][passed]
+    assert _chances(saved) == bodies[passed]["prizes"]
     assert sum(prize["free"] for prize in saved["prizes"]) == saved["units"]

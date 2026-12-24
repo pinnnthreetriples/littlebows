@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from shop_bot.config import Settings
 from shop_bot.db.models.shop import User
+from shop_bot.repos.reel_stats import ReelStatsRepo
 from shop_bot.repos.uow import Uow
 from shop_bot.services.lifetime import utc_now
 from tests.handlers.harness import TEST_TOKEN
@@ -125,11 +126,35 @@ async def test_the_report_says_when_it_is_too_early_to_judge(
         "kind": "stars",
         "amount": 5,
         "came": 3,
-        "plan": 1.6,
+        "plan": pytest.approx(0.13 * 12),
         "early": True,
     }
     assert [row["kind"] for row in found["prizes"]][:2] == ["stars", "stars"]
     assert found["prizes"][-1]["kind"] == "empty"
+    # a rare prize is planned to come almost never, and the page is told so and not «never»
+    assert 0 < named["videos", 10]["plan"] < 0.05
+
+
+async def test_the_report_counts_nothing_the_page_does_not_show(
+    web: TestClient, sessionmaker: async_sessionmaker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bot's report tells more, and that takes most of its time (services/…/report.py)."""
+    await _play(sessionmaker, 3, kind="stars", amount=5, cost=25)
+    asked: list[str] = []
+
+    def spy(name: str) -> Any:
+        count = getattr(ReelStatsRepo, name)
+
+        def counted(self: ReelStatsRepo, *args: Any) -> Any:
+            asked.append(name)
+            return count(self, *args)
+
+        return counted
+
+    for name in [name for name in vars(ReelStatsRepo) if not name.startswith("_")]:
+        monkeypatch.setattr(ReelStatsRepo, name, spy(name))
+    assert (await _send(web, "GET", REPORT))["spins"] == 3
+    assert sorted(asked) == ["configs", "drawn", "groups", "players"]
 
 
 async def test_free_spins_alone_say_nothing_of_a_bought_one(

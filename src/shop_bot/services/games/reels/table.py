@@ -7,7 +7,11 @@ A side (free or bought tries) whose chances stay as they are keeps its weights t
 those that do not add up to UNITS; a changed one is written whole, as units.
 
 `judge` is `save_table` without the lock and the writing: what the page shows while its owner types
-is worked out by the very code that saves."""
+is worked out by the very code that saves.
+
+A page sends every chance, so one drawn from an older table would put the older chances back without
+a word. It therefore sends those it was drawn from too: `save_table` refuses (TableChanged) when the
+table has others by now."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -43,11 +47,20 @@ SIDES = (FREE, BOUGHT)
 SWITCHES = (SWITCH, gears.SWITCH)
 KEYS = (*SWITCHES, *SETTINGS)
 
-OTHER_PRIZES = "Призы тем временем изменили в боте. Откройте страницу заново."
+OTHER_PRIZES = "Призы тем временем изменили в боте, ничего не записано."
+OTHER_CHANCES = (
+    "Шансы тем временем изменили в другом месте, ничего не записано. Проверьте, что получится, и "
+    "сохраните ещё раз."
+)
 BAD_CHANCE = "Нельзя: шанс — от 0 до 100%."
-TOO_MUCH = "Нельзя: шансы призов вместе — {sum:.3f}%, а можно не больше 100% ({whose})."
+TOO_MUCH = "Нельзя: шансы призов вместе — {sum}%, а можно не больше 100% ({whose})."
 
 type Wins = Mapping[int, tuple[int, int]]  # a prize's id -> its chances (free, bought), in units
+
+
+class TableChanged(Notice):
+    """The page was drawn from another table: it reads GET /api/admin/reels again (it gets error
+    "reels_changed")."""
 
 
 @dataclass(frozen=True)
@@ -71,6 +84,12 @@ def chances(prizes: Sequence[ReelPrize], source: str) -> dict[int, int]:
     return units
 
 
+def wins_of(prizes: Sequence[ReelPrize]) -> dict[int, tuple[int, int]]:
+    """The chances of every prize but «Пусто», as the page sends them."""
+    free, bought = (chances(prizes, source) for source in SIDES)
+    return {p.id: (free[p.id], bought[p.id]) for p in prizes if p.kind != EMPTY}
+
+
 def _side(prizes: Sequence[ReelPrize], source: str, wins: Mapping[int, int]) -> dict[int, int]:
     """The weights of one side with these chances of the wins."""
     if any(not 0 <= units <= UNITS for units in wins.values()):
@@ -80,7 +99,8 @@ def _side(prizes: Sequence[ReelPrize], source: str, wins: Mapping[int, int]) -> 
         return {prize.id: weight_of(prize, source) for prize in prizes}
     rest = UNITS - sum(wins.values())
     if rest < 0:
-        raise Notice(TOO_MUCH.format(sum=(UNITS - rest) * 100 / UNITS, whose=WHOSE[source]))
+        total = f"{(UNITS - rest) * 100 / UNITS:.3f}".rstrip("0").removesuffix(".")
+        raise Notice(TOO_MUCH.format(sum=total, whose=WHOSE[source]))
     empty = next((prize.id for prize in prizes if prize.kind == EMPTY), None)
     if empty is None:
         if rest:
@@ -92,7 +112,7 @@ def _side(prizes: Sequence[ReelPrize], source: str, wins: Mapping[int, int]) -> 
 def _table(prizes: Sequence[ReelPrize], wins: Wins) -> list[ReelPrize]:
     """Copies of the prizes, never added to the session, with the new weights."""
     if {prize.id for prize in prizes if prize.kind != EMPTY} != set(wins):
-        raise Notice(OTHER_PRIZES)
+        raise TableChanged(OTHER_PRIZES)
     free, bought = (
         _side(prizes, source, {key: pair[n] for key, pair in wins.items()})
         for n, source in enumerate(SIDES)
@@ -125,11 +145,14 @@ async def _plan(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> tuple[Setu
     return was, now
 
 
-async def save_table(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> None:
+async def save_table(uow: Uow, wins: Wins, settings: Mapping[str, int], seen: Wins) -> None:
     """Writes the chances of every win and those of the settings (KEYS) that are given, a switch as
-    0 or 1: all of it or, refused, nothing."""
+    0 or 1: all of it or, refused, nothing. `seen`: the chances the page was drawn from. A table that
+    has the new ones already is no refusal: the same save comes again when its answer was lost."""
     await hold(uow)
     was, now = await _plan(uow, wins, settings)
+    if wins_of(was.prizes) not in (seen, wins):
+        raise TableChanged(OTHER_CHANCES)
     check_change(was, now)
     for before, after in zip(was.prizes, now.prizes, strict=True):
         new = {"weight": after.weight, "paid_weight": after.paid_weight}
@@ -147,9 +170,12 @@ async def _dollars(uow: Uow, now: Setup) -> float | None:
 
 
 async def judge(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> Verdict:
-    """What `save_table` would say, with nothing written."""
+    """What `save_table` would say, with nothing written. Only other prizes than the table has are
+    refused: there is nothing to work out."""
     try:
         was, now = await _plan(uow, wins, settings)
+    except TableChanged:
+        raise
     except Notice as refused:
         return Verdict(None, str(refused), {}, None)
     refusal = None

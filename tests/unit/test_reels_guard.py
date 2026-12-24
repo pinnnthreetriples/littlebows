@@ -11,9 +11,10 @@ from shop_bot.db.models.reels import ReelPrize
 from shop_bot.repos.uow import Uow
 from shop_bot.services.errors import Notice
 from shop_bot.services.games import editor as games_editor
-from shop_bot.services.games.reels import editor, gears, terms
+from shop_bot.services.games.reels import editor, gears, rules, terms
 from shop_bot.services.games.room_editor import save_room_wheel
 from tests.reels_setup import no_prizes
+from tests.webapp.contract_shapes import GAME
 
 FREE_OVER = "[Бб]есплатный.* 25%"
 BOUGHT_OVER = "купленный.* 85%"
@@ -149,7 +150,7 @@ async def test_the_gears_may_be_switched_in_a_game_that_is_off(uow: Uow) -> None
 @pytest.mark.parametrize(
     ("kind", "change", "why"),
     [
-        ("empty", {"weight": 160}, "не реже 35% .обычные билеты.*34.8%"),
+        ("empty", {"weight": 160}, "не реже 35% .билеты даром.*34.8%"),
         ("empty", {"paid_weight": 100}, "не реже 35% .купленные билеты.*34.5%"),
         ("coupon", {"weight": 0}, "нужен купон"),
     ],
@@ -265,3 +266,23 @@ async def test_a_prize_deleted_meanwhile_is_not_edited(filedb: async_sessionmake
             with pytest.raises(Notice, match="не найден"):
                 await action(Uow(two), prize)
         await two.rollback()
+
+
+def test_every_refusal_has_room_under_the_keys_of_the_page() -> None:
+    """The page says them while a chance is typed: five lines on the lowest screen, some 160 letters
+    (tests/bot/reels-editor-late.spec.ts of the game shows one of them there)."""
+    said = [text for text in vars(rules).values() if str(text).startswith("Нельзя")]
+    assert len(said) > 5 and max(map(len, said)) <= 160
+
+
+def test_the_hint_of_the_page_tells_of_the_gears_as_they_are() -> None:
+    texts = GAME / "src" / "i18n" / "owner" / "ru.ts"
+    lines = texts.read_text(encoding="utf-8").replace("\u00a0", " ").splitlines()
+    hint = next(line for line in lines if '"editor.hintReelsGears"' in line)
+    for said in (
+        f"каждого {gears.EVERY}-го прокрута",
+        f"{gears.ALL} шестерёнок",
+        f"{gears.STEP} %",
+    ):
+        assert said in hint
+    assert f"до {gears.SMALL_STARS} звёзд" in hint

@@ -1,5 +1,6 @@
 """The owner's report on «Барабаны»: what the spins of the last N days really gave, next to what the
-settings they were made by promised (snapshot.py). Admins' spins are not counted.
+settings they were made by promised (snapshot.py). Admins' spins are not counted. The bot shows all of
+it; the owner's page (page.py) only the Figures, and the rest, long to count, is not counted for it.
 
 - `tries`: for each kind of try: spins, those that won anything, stars, videos and tries won.
 - `fact` and `plan`: one bought spin on average (PerSpin). A try won in the reels may be spent in
@@ -65,7 +66,7 @@ class Drawn:
 
 
 @dataclass(frozen=True)
-class Report:
+class Figures:
     players: int
     tries: dict[str, Tries]
     cost: int
@@ -73,6 +74,14 @@ class Report:
     plan: PerSpin | None
     stray: float | None
     prizes: list[Drawn]
+
+    @property
+    def spins(self) -> int:
+        return sum(tries.spins for tries in self.tries.values())
+
+
+@dataclass(frozen=True)
+class Report(Figures):
     shut: dict[str, int]
     refusals: dict[str, int]
     videos: Videos
@@ -83,10 +92,6 @@ class Report:
     week: Returned
     other_games: tuple[int, int, int]  # players, plays before the first spin, plays after
     gears: Gears
-
-    @property
-    def spins(self) -> int:
-        return sum(tries.spins for tries in self.tries.values())
 
 
 @dataclass(frozen=True)
@@ -205,6 +210,21 @@ async def money_of(uow: Uow, span: Span) -> tuple[list[Group], float, float]:
     return groups, _worth(_bought(groups), configs), _worth(groups, configs)
 
 
+async def figures(uow: Uow, span: Span) -> Figures:
+    groups = await uow.reels.stats.groups(span)
+    configs = await _configs(uow, groups)
+    fact, plan = _per_spin(groups, configs)
+    return Figures(
+        players=await uow.reels.stats.players(span),
+        tries=_tries(groups),
+        cost=sum(g.cost for g in groups),
+        fact=fact,
+        plan=plan,
+        stray=_stray(groups, configs, plan),
+        prizes=_drawn(await uow.reels.stats.drawn(span), _expected(groups, configs)),
+    )
+
+
 async def report(
     uow: Uow, days: int, now: datetime, tz: tzinfo, without: frozenset[int] = frozenset()
 ) -> Report:
@@ -213,19 +233,10 @@ async def report(
     utc = now.replace(tzinfo=None)
     span = Span(utc - timedelta(days=days), utc, without)
     stats = uow.reels.stats
-    groups = await stats.groups(span)
-    configs = await _configs(uow, groups)
-    fact, plan = _per_spin(groups, configs)
     first_day = (now - timedelta(days=days - 1)).astimezone(tz).strftime("%Y-%m-%d")
     since = utc - COHORT
     return Report(
-        players=await stats.players(span),
-        tries=_tries(groups),
-        cost=sum(g.cost for g in groups),
-        fact=fact,
-        plan=plan,
-        stray=_stray(groups, configs, plan),
-        prizes=_drawn(await stats.drawn(span), _expected(groups, configs)),
+        **vars(await figures(uow, span)),
         shut=await stats.shut(span),
         refusals=await stats.refusals(first_day),
         videos=await stats.videos(span),

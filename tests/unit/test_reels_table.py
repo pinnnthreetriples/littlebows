@@ -24,9 +24,12 @@ Wins = dict[int, tuple[int, int]]
 
 
 async def _wins(uow: Uow) -> Wins:
-    prizes = await uow.reels.prizes.all()
-    free, bought = (table.chances(prizes, source) for source in table.SIDES)
-    return {p.id: (free[p.id], bought[p.id]) for p in prizes if p.kind != "empty"}
+    return table.wins_of(await uow.reels.prizes.all())
+
+
+async def _save(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> None:
+    """The save of a page drawn a moment ago."""
+    await table.save_table(uow, wins, settings, await _wins(uow))
 
 
 async def _weights(uow: Uow) -> dict[int, tuple[int, int]]:
@@ -47,7 +50,7 @@ async def test_a_new_chance_is_taken_from_the_empty_prize_alone(uow: Uow) -> Non
     before, wins = await _weights(uow), await _wins(uow)
     five, empty = await _id(uow, "stars", 5), await _id(uow, "empty", 0)
     free, bought = wins[five]
-    await table.save_table(uow, wins | {five: (free + 250, bought - 1)}, {})
+    await _save(uow, wins | {five: (free + 250, bought - 1)}, {})
     after = await _weights(uow)
     assert {key for key in after if after[key] != before[key]} == {five, empty}
     assert after[five] == (free + 250, bought - 1)
@@ -67,10 +70,10 @@ async def test_weights_of_any_sum_stay_until_their_side_changes(uow: Uow) -> Non
     assert list(table.chances(prizes, FREE).values()) == [66_667, 33_333, 0, 0]
     assert list(table.chances(prizes, BOUGHT).values()) == [1, 1, 1, 99_997]  # never shown as none
     before, wins = await _weights(uow), await _wins(uow)
-    await table.save_table(uow, wins, {})
+    await _save(uow, wins, {})
     assert await _weights(uow) == before
     empty, five, coupon, big = before
-    await table.save_table(uow, wins | {five: (30_000, 1)}, {})
+    await _save(uow, wins | {five: (30_000, 1)}, {})
     after = await _weights(uow)
     assert after == {empty: (70_000, 7), five: (30_000, 1), coupon: (0, 1), big: (0, 1_000_000)}
 
@@ -81,7 +84,7 @@ async def test_a_table_with_nothing_drawn_reads_as_empty_spins(uow: Uow) -> None
     await uow.commit()
     wins = await _wins(uow)
     assert list(wins.values()) == [(0, 0)]
-    await table.save_table(uow, dict.fromkeys(wins, (1_000, 0)), {})
+    await _save(uow, dict.fromkeys(wins, (1_000, 0)), {})
     assert list((await _weights(uow)).values()) == [(99_000, 0), (1_000, 0)]
 
 
@@ -111,7 +114,7 @@ async def test_a_refusal_writes_nothing_and_the_dry_run_says_the_same(
     settings = {"reels_fund_pct": 7, **settings}  # a good change beside the bad one
     told = await table.judge(uow, wins, settings)
     with pytest.raises(Notice, match=words) as refused:
-        await table.save_table(uow, wins, settings)
+        await _save(uow, wins, settings)
     assert told.refusal == str(refused.value)
     assert await _all(uow) == before
 
@@ -135,9 +138,10 @@ async def test_the_prizes_must_be_those_that_are_there(uow: Uow, change: str) ->
     else:
         wins[await _id(uow, "empty", 0) if change == "the empty one too" else 999] = (0, 0)
     before = await _all(uow)
-    with pytest.raises(Notice, match="изменили в боте"):
-        await table.save_table(uow, wins, {})
-    assert (await table.judge(uow, wins, {})).look is None
+    with pytest.raises(table.TableChanged, match="изменили в боте"):
+        await _save(uow, wins, {})
+    with pytest.raises(table.TableChanged, match="изменили в боте"):
+        await table.judge(uow, wins, {})
     assert await _all(uow) == before
 
 
@@ -147,9 +151,9 @@ async def test_without_the_empty_prize_the_wins_must_take_all(uow: Uow) -> None:
     await uow.commit()
     first, second = await _wins(uow)
     with pytest.raises(Notice, match="нужен приз «Пусто»"):
-        await table.save_table(uow, {first: (1, 1), second: (2, 2)}, {})
+        await _save(uow, {first: (1, 1), second: (2, 2)}, {})
     pair = {first: (40_000, 50_000), second: (60_000, 50_000)}
-    await table.save_table(uow, pair, {})
+    await _save(uow, pair, {})
     assert await _weights(uow) == {first: (40_000, 1), second: (60_000, 1)}
 
 
@@ -160,7 +164,7 @@ async def test_only_the_end_is_judged_not_the_way_to_it(uow: Uow) -> None:
     assert "85%" in ((await table.judge(uow, alone, {})).refusal or "")
     both = alone | {await _id(uow, "stars", stars): (0, 0) for stars in (15, 25, 30, 50)}
     assert (await table.judge(uow, both, {})).refusal is None
-    await table.save_table(uow, both, {})
+    await _save(uow, both, {})
 
 
 async def test_a_too_generous_table_may_come_down_but_not_be_turned_on(uow: Uow) -> None:
@@ -175,7 +179,7 @@ async def test_a_too_generous_table_may_come_down_but_not_be_turned_on(uow: Uow)
     verdict = await table.judge(uow, down, {})
     assert verdict.refusal is None and verdict.look is not None
     assert (verdict.look.most[BOUGHT] or 0) > 0.85
-    await table.save_table(uow, down, {SWITCH: 0})
+    await _save(uow, down, {SWITCH: 0})
     assert "85%" in ((await table.judge(uow, down, {SWITCH: 1})).refusal or "")
 
 
@@ -185,11 +189,11 @@ async def test_the_gears_and_the_table_change_together(uow: Uow) -> None:
     wins, coupon = await _wins(uow), await _id(uow, "coupon", 20)
     none = wins | {coupon: (0, 0)}
     with pytest.raises(Notice, match="купон"):
-        await table.save_table(uow, none, {})
-    await table.save_table(uow, none, {GEARS: 0, WEEK: 0})
+        await _save(uow, none, {})
+    await _save(uow, none, {GEARS: 0, WEEK: 0})
     assert (await uow.settings.get(GEARS), await uow.settings.get(WEEK)) == ("0", "0")
     with pytest.raises(Notice, match="купон"):
-        await table.save_table(uow, none, {GEARS: 1})
+        await _save(uow, none, {GEARS: 1})
 
 
 async def test_the_dry_run_gives_the_figures_of_the_save(uow: Uow) -> None:
@@ -197,7 +201,7 @@ async def test_the_dry_run_gives_the_figures_of_the_save(uow: Uow) -> None:
     wins[await _id(uow, "stars", 50)] = (3, 1_500)
     said = await table.judge(uow, wins, {GEARS: 0, BIG: 40})
     assert await _all(uow) == before and not uow.session.dirty and not uow.session.new
-    await table.save_table(uow, wins, {GEARS: 0, BIG: 40})
+    await _save(uow, wins, {GEARS: 0, BIG: 40})
     assert said.look == await editor.outlook(uow, await uow.reels.prizes.all())
     assert said == await table.judge(uow, await _wins(uow), {})
     assert said.look is not None and said.look.most == said.look.plain
@@ -211,8 +215,8 @@ async def test_a_new_threshold_of_the_big_prizes_is_judged_with_the_table(uow: U
     await editor.set_switch(uow, True)
     wins = await _wins(uow)
     with pytest.raises(Notice, match="некрупный"):
-        await table.save_table(uow, wins, {BIG: 5})
-    await table.save_table(uow, wins, {BIG: 6})
+        await _save(uow, wins, {BIG: 5})
+    await _save(uow, wins, {BIG: 6})
 
 
 async def test_the_owner_is_told_of_what_free_tries_can_never_draw(uow: Uow) -> None:
@@ -240,7 +244,7 @@ async def test_a_dollar_price_too_low_is_told_and_not_refused(uow: Uow) -> None:
     assert verdict.dollars == pytest.approx((verdict.look.most[BOUGHT] or 0) * 5)
 
 
-async def _save(maker: async_sessionmaker, kind: str, amount: int, free: int) -> str | None:
+async def _page(maker: async_sessionmaker, kind: str, amount: int, free: int) -> str | None:
     """One owner's page: it read the table, then saves its change of it."""
     async with maker() as session:
         uow = Uow(session)
@@ -248,7 +252,7 @@ async def _save(maker: async_sessionmaker, kind: str, amount: int, free: int) ->
         key = await _id(uow, kind, amount)
         await asyncio.sleep(0)
         try:
-            await table.save_table(uow, wins | {key: (free, wins[key][1])}, {})
+            await table.save_table(uow, wins | {key: (free, wins[key][1])}, {}, wins)
         except Notice as refused:
             return str(refused)
         await uow.commit()
@@ -256,8 +260,8 @@ async def _save(maker: async_sessionmaker, kind: str, amount: int, free: int) ->
 
 
 async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker) -> None:
-    """Each is within the limit by itself; the second is judged by what the first has written, and
-    what it saves is a whole table again."""
+    """Each is within the limit by itself; the second meets the chances the first has written, which
+    are not those it was drawn from."""
     async with filedb() as session:
         uow = Uow(session)
         await no_prizes(uow)
@@ -276,7 +280,7 @@ async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker
         await uow.settings.set(SWITCH, "1")
         await uow.commit()
     said = await asyncio.gather(
-        _save(filedb, "stars", 50, 4_000), _save(filedb, "stars", 100, 2_000)
+        _page(filedb, "stars", 50, 4_000), _page(filedb, "stars", 100, 2_000)
     )
     async with filedb() as session:
         uow = Uow(session)
@@ -284,4 +288,4 @@ async def test_two_saves_at_once_cannot_pass_together(filedb: async_sessionmaker
         assert (look.most[FREE] or 1) <= 0.25
         for n in (0, 1):
             assert sum(pair[n] for pair in (await _weights(uow)).values()) == table.UNITS
-    assert said.count(None) >= 1
+    assert said.count(None) == 1 and table.OTHER_CHANCES in said

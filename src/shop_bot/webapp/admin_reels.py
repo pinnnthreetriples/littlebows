@@ -6,15 +6,16 @@ services/games/reels/table.py, the bodies page.py beside it.
 
     GET  /api/admin/reels         -> page.table_json and main_admin (this admin may change it)
     PUT  /api/admin/reels         {prizes: [{id, free, bought}] — every prize but «Пусто», its
-                                  chances in units; settings: {key: value} — only the changed ones}
+                                  chances in units; settings: {key: value} — only the changed ones;
+                                  was: [{id, free, bought}] — the chances the page was drawn from}
                                   -> the same as GET, as saved; a refusal is {"message"} with 400
                                      and writes nothing
-    POST /api/admin/reels/check   the same body -> page.verdict_json: what a save would give or why
-                                  it would be refused; writes nothing
+    POST /api/admin/reels/check   {prizes, settings} -> page.verdict_json: what a save would give or
+                                  why it would be refused; writes nothing
+    To both, 409 "reels_changed": the table is another by now, the page reads it again.
     GET  /api/admin/reels/spins?before=<id>  -> page.spins_json
     GET  /api/admin/reels/report?days=1|7|30 -> page.report_json"""
 
-from datetime import UTC, datetime
 from typing import Any
 
 from aiohttp import web
@@ -27,9 +28,11 @@ from shop_bot.services.i18n import t
 from shop_bot.services.lifetime import utc_now
 from shop_bot.webapp.api import BAD_REQUEST, body_of
 from shop_bot.webapp.keys import CONFIG, UOW, USER_ID
+from shop_bot.webapp.refusals import refusal
 
 DEFAULT_DAYS = "7"
 DIGITS = 15  # a number of the address; a longer one is no number of ours
+CHANGED: dict[type[Notice], tuple[str, int]] = {table.TableChanged: ("reels_changed", 409)}
 
 
 def _whole(value: object) -> int:
@@ -60,13 +63,13 @@ def _settings(given: Any) -> dict[str, int]:
     return {key: int(value) for key, value in given.items()}
 
 
-async def _draft(request: web.Request) -> tuple[dict[int, tuple[int, int]], dict[str, int]]:
+async def _body(request: web.Request, *keys: str) -> dict[str, Any]:
     """The body of a save and of a check, from the main admin alone."""
     main_only.require(request.app[CONFIG], request[USER_ID], main_only.REELS)
     body = await body_of(request)
-    if set(body) != {"prizes", "settings"}:
+    if set(body) != set(keys):
         raise Notice(t(BAD_REQUEST))
-    return _wins(body["prizes"]), _settings(body["settings"])
+    return body
 
 
 async def get_reels(request: web.Request) -> web.Response:
@@ -76,14 +79,27 @@ async def get_reels(request: web.Request) -> web.Response:
 
 
 async def put_reels(request: web.Request) -> web.Response:
-    wins, settings = await _draft(request)
-    await table.save_table(request[UOW], wins, settings)
+    uow, body = request[UOW], await _body(request, "prizes", "settings", "was")
+    wins, seen = _wins(body["prizes"]), _wins(body["was"])
+    try:
+        await table.save_table(uow, wins, _settings(body["settings"]), seen)
+    except table.TableChanged as changed:
+        return refusal(changed, CHANGED)
+    except Notice as refused:
+        raise Notice(page.as_page(str(refused))) from refused
+    await uow.commit()  # the answer counts every spin ever made: no other writer waits for that
     return await get_reels(request)
 
 
 async def check_reels(request: web.Request) -> web.Response:
-    wins, settings = await _draft(request)
-    return web.json_response(page.verdict_json(await table.judge(request[UOW], wins, settings)))
+    body = await _body(request, "prizes", "settings")
+    try:
+        verdict = await table.judge(
+            request[UOW], _wins(body["prizes"]), _settings(body["settings"])
+        )
+    except table.TableChanged as changed:
+        return refusal(changed, CHANGED)
+    return web.json_response(page.verdict_json(verdict))
 
 
 def _number(request: web.Request, name: str, default: str) -> int:
@@ -106,7 +122,7 @@ async def get_report(request: web.Request) -> web.Response:
     if days not in DAYS:
         raise Notice(t(BAD_REQUEST))
     own = await admins.own(uow, config)
-    return web.json_response(await page.report_json(uow, days, datetime.now(UTC), config.tz, own))
+    return web.json_response(await page.report_json(uow, days, utc_now(), own))
 
 
 def add_routes(app: web.Application) -> None:

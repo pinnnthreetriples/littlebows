@@ -104,7 +104,7 @@ async def test_videos_are_counted_at_the_rooms_average(uow: Uow) -> None:
 
 
 @pytest.mark.parametrize(
-    ("weight", "paid_weight", "whose"), [(0, 1, "купленные"), (1, 0, "обычные")]
+    ("weight", "paid_weight", "whose"), [(0, 1, "купленные"), (1, 0, "билеты даром")]
 )
 async def test_tries_that_never_end_are_refused(
     uow: Uow, weight: int, paid_weight: int, whose: str

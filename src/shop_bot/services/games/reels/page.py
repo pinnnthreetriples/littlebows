@@ -6,8 +6,9 @@ number and in no list: they only check the game. So little happened that chance 
 the table does -> `early`: a prize that should have come fewer than FEW times, a share worked out
 from fewer than MANY spins."""
 
+import re
 from collections.abc import Mapping
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from shop_bot.db.models.reels import EMPTY
@@ -19,7 +20,7 @@ from shop_bot.services.games.reels import fund, table
 from shop_bot.services.games.reels.economics import FREE, Average
 from shop_bot.services.games.reels.editor import Outlook
 from shop_bot.services.games.reels.names import SYMBOL_NAMES
-from shop_bot.services.games.reels.report import Drawn, Report, money_of, report
+from shop_bot.services.games.reels.report import Drawn, Figures, figures, money_of
 from shop_bot.services.games.reels.rules import AMOUNTS
 from shop_bot.services.games.reels.terms import LIMITS, SLACK, terms_now
 from shop_bot.services.games.tries import price
@@ -28,6 +29,12 @@ WEEK = timedelta(days=7)
 FEW, MANY = 5, 1_000
 PAGE = 20  # spins in one answer
 ORDER = (*AMOUNTS, EMPTY)
+
+
+def as_page(refusal: str) -> str:
+    """A refusal of the rules with its numbers as the page writes them: they say «42.6%», as the
+    screens of the bot do, and the page «42,6 %»."""
+    return re.sub(r"(?<=\d)%", "\N{NO-BREAK SPACE}%", re.sub(r"(?<=\d)\.(?=\d)", ",", refusal))
 
 
 def _side_json(look: Outlook, spin: Average, source: str) -> dict[str, Any]:
@@ -51,7 +58,7 @@ def verdict_json(verdict: table.Verdict) -> dict[str, Any]:
             FREE: _side_json(look, look.free, FREE),
             BOUGHT: _side_json(look, look.bought, BOUGHT),
         },
-        "refusal": verdict.refusal,
+        "refusal": verdict.refusal and as_page(verdict.refusal),
         "never": {str(key): why for key, why in verdict.never.items()},
         "dollars": verdict.dollars,
     }
@@ -79,8 +86,7 @@ async def table_json(uow: Uow, now: datetime, without: frozenset[int]) -> dict[s
     """`now`: naive UTC; `without`: the admins."""
     prizes = await uow.reels.prizes.all()
     free, bought = (table.chances(prizes, source) for source in table.SIDES)
-    wins = {p.id: (free[p.id], bought[p.id]) for p in prizes if p.kind != EMPTY}
-    verdict = await table.judge(uow, wins, {})
+    verdict = await table.judge(uow, table.wins_of(prizes), {})
     terms, (cents, _stars) = await terms_now(uow), await price(uow)
     return {
         "units": table.UNITS,
@@ -131,10 +137,10 @@ def _drawn_json(drawn: Drawn) -> dict[str, Any]:
     came = sum(count for count, _plan in drawn.by.values())
     plan = sum(expected for _count, expected in drawn.by.values())
     named = {"kind": drawn.kind, "amount": drawn.amount}
-    return named | {"came": came, "plan": round(plan, 1), "early": plan < FEW}
+    return named | {"came": came, "plan": plan, "early": plan < FEW}
 
 
-def _hits_json(found: Report) -> dict[str, Any]:
+def _hits_json(found: Figures) -> dict[str, Any]:
     wins = [drawn for drawn in found.prizes if drawn.kind != EMPTY]
     planned = sum(plan for drawn in wins for _count, plan in drawn.by.values())
     return {
@@ -144,7 +150,7 @@ def _hits_json(found: Report) -> dict[str, Any]:
     }
 
 
-def _back_json(found: Report) -> dict[str, Any] | None:
+def _back_json(found: Figures) -> dict[str, Any] | None:
     """What a bought try gave back, a share of its price."""
     if found.fact is None or found.plan is None:
         return None
@@ -157,10 +163,10 @@ def _back_json(found: Report) -> dict[str, Any] | None:
 
 
 async def report_json(
-    uow: Uow, days: int, now: datetime, tz: tzinfo, without: frozenset[int]
+    uow: Uow, days: int, now: datetime, without: frozenset[int]
 ) -> Mapping[str, Any]:
-    """`now`: UTC, aware."""
-    found = await report(uow, days, now, tz, without)
+    """The last `days` days before `now` (naive UTC)."""
+    found = await figures(uow, Span(now - timedelta(days=days), now, without))
     bought = found.tries[BOUGHT].spins if BOUGHT in found.tries else 0
     order = sorted(found.prizes, key=lambda one: (ORDER.index(one.kind), one.amount))
     return {
