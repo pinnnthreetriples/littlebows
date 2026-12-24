@@ -4,9 +4,9 @@ on its other tabs (economics.py).
 
 - `money`: the stars the players bought, spent on plays and on the three chests, won (in the
   room and in «Барабаны», every game together) and took out; `return` is won / spent on plays
-  (the return by turnover: the stars a player wins and plays again are counted every time), `cash_out` is taken out / bought (what
-  really left). Both are None while there is nothing to divide by. `held` and `held_out` are the
-  stars on the players' balances now, `waiting` the payouts that wait for the owner now.
+  (the return by turnover: the stars a player wins and plays again are counted every time),
+  `cash_out` is taken out / bought (what really left). Both are None while there is nothing to
+  divide by. `held` and `held_out` are the stars on the players' balances now, `waiting` the payouts that wait for the owner now.
 - `paid` and `free`: the pool games' plays on bought tries, and on free and won ones: how many,
   by how many players, what they gave, and `hit`: the share that gave anything.
 - `reels`: «Барабаны» apart: its plays (`paid_plays`: on bought tries), players, the stars

@@ -53,9 +53,8 @@ class SpinResult:
     held: bool  # the videos wait for the player's choice (deck.py)
     # what only the answer that made the spin tells, and a repeat of it does not:
     replayed: bool = field(default=False, compare=False)  # nothing new happened
-    opened_now: bool = field(
-        default=False, compare=False
-    )  # its stars started the withdrawal window
+    # its stars started the withdrawal window
+    opened_now: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)

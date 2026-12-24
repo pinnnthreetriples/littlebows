@@ -200,9 +200,10 @@ async def _act(
 async def choose(
     uow: Uow, user_id: int, play_id: int, action: str, chests: Sequence[int], now: datetime
 ) -> tuple[dict[str, Any], int | None]:
-    """Settles the player's `action` (`now` UTC; `chests`: those of «one» and «some») and commits: the answer and the order whose
-    videos go to the chat now (None: nothing bought by this call). A repeat, or an action on an
-    offer that is over, is answered as the offer stands and changes nothing."""
+    """Settles the player's `action` (`now` UTC; `chests`: those of «one» and «some») and commits:
+    the answer and the order whose videos go to the chat now (None: nothing bought by this call).
+    A repeat, or an action on an offer that is over, is answered as the offer stands and changes
+    nothing."""
     try:
         await uow.video_starter.lock(user_id)  # the writer lock first: two taps settle once
         sale = await uow.sale.of_play(play_id)
