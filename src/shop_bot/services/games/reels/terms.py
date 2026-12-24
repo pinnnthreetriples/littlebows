@@ -4,12 +4,11 @@ A try is worth the stars it wins and the keys its videos are sold for, so the pr
 the wheel of the secret room move it as much as the reels' own prizes do. A bought try may give
 back MAX_RTP of what was paid for it at most, in the pack with the biggest discount too (tries.py):
 LIMITS says how much of a single try's price that is. A free or won one may give MAX_FREE of that
-price: a guard against a slip of the hand. Both are counted with every gear always caught, while the gears are on, and without the
-limits and the fund, which only lower them.
+price: a guard against a slip of the hand. Both are counted with every gear always caught, while the
+gears are on, and without the limits and the fund, which only lower them.
 
 Every editor that moves any of it (reels/editor.py, games/editor.py, room_editor.py) first calls
-`hold`: two edits at once, each fine by itself, would else pass together. Apart from the reels'
-editor, which imports the spin and with it the other two."""
+`hold`: two edits at once, each fine by itself, would else pass together."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -57,12 +56,15 @@ class Terms:
         return returned(spin, self.key_stars, self.price)
 
 
-def dollar_share(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:
-    """What a try bought for `cents` gives back at most, of that price, by STAR_CENTS; None: won
-    tries never end. Only to warn: the limits go by the price in stars. A pack takes the same percent
-    off both prices, so the limit of a bought try is the same."""
+def cheap_dollars(terms: Terms, prizes: Sequence[ReelPrize], cents: int) -> float | None:
+    """What a try bought for `cents` gives back at most, of that price, by STAR_CENTS, when it is
+    over the limit; else None (also when won tries never end). Only to warn: the limits go by the
+    price in stars. A pack takes the same percent off both prices, so the limit is the same."""
     share = terms.share(prizes, BOUGHT)
-    return None if share is None else share * terms.price * STAR_CENTS / max(cents, 1)
+    if share is None:
+        return None
+    back = share * terms.price * STAR_CENTS / max(cents, 1)
+    return back if back > LIMITS[BOUGHT] else None
 
 
 async def terms_now(uow: Uow) -> Terms:
@@ -86,7 +88,7 @@ def check_shares(
     refusals: Mapping[str, str] = GENEROUS,
 ) -> None:
     """Refuses a change that takes a try over its limit; one that brings it down passes, though it
-    may still be over. Tries that never end are not judged here (reels/editor.py)."""
+    may still be over. Tries that never end are not judged here (rules.py)."""
     for source, limit in LIMITS.items():
         before, after = (terms.share(prizes, source) for terms, prizes in (was, now))
         if before is None or after is None:

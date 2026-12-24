@@ -39,7 +39,7 @@ from shop_bot.services.games.reels.rules import (
     check_change,
     never,
 )
-from shop_bot.services.games.reels.terms import LIMITS, SWITCH, dollar_share, hold
+from shop_bot.services.games.reels.terms import SWITCH, cheap_dollars, hold
 from shop_bot.services.games.tries import price
 
 UNITS = 100_000
@@ -202,8 +202,7 @@ async def save_table(uow: Uow, wins: Wins, settings: Mapping[str, int], seen: Se
 
 async def _dollars(uow: Uow, now: Setup) -> float | None:
     cents, _stars = await price(uow)
-    back = dollar_share(now.terms, now.prizes, cents)
-    return back if back is not None and back > LIMITS[BOUGHT] else None
+    return cheap_dollars(now.terms, now.prizes, cents)
 
 
 async def judge(uow: Uow, wins: Wins, settings: Mapping[str, int]) -> Verdict:

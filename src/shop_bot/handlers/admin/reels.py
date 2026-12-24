@@ -126,8 +126,8 @@ def _switch(on: bool) -> BtnSpec:
 async def _cheap_dollars(ctx: Ctx, prizes: list[ReelPrize], look: editor.Outlook) -> list[str]:
     """Warns of a dollar price far below the price in stars: no limit of the game looks at it."""
     cents, _stars = await price(ctx.uow)
-    share = terms.dollar_share(look.terms, prizes, cents)
-    if share is None or share <= LIMITS[BOUGHT]:
+    share = terms.cheap_dollars(look.terms, prizes, cents)
+    if share is None:
         return []
     return [
         f"⚠️ В долларах билет стоит {usd(cents)}: за такую цену купленный билет возвращает "

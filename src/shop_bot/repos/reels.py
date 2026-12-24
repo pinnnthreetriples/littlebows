@@ -142,6 +142,17 @@ class ReelRepo:
         )
         return int(await self.session.scalar(paid) or 0), int(await self.session.scalar(won) or 0)
 
+    async def give_back(self, user_id: int, stars: int) -> None:
+        """`stars` the player paid for his tries went back to him: his latest bought spins cost so
+        much less, and the fund of the big prizes loses it."""
+        paid = select(ReelSpin).where(ReelSpin.user_id == user_id, ReelSpin.cost > 0)
+        for spun in await self.session.scalars(paid.order_by(ReelSpin.play_id.desc())):
+            if stars <= 0:
+                break
+            back = min(spun.cost, stars)
+            spun.cost -= back
+            stars -= back
+
     async def won(
         self,
         user_id: int,

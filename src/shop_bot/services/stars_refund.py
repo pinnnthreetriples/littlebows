@@ -67,9 +67,13 @@ async def _apply(uow: Uow, config: Settings, refund: RefundedPayment) -> AdminAl
             return alert
         if payment.status == "refunded":
             return None
+        invoice = await uow.invoices.get(payment.invoice_id) if payment.invoice_id else None
+        spent = await uow.gifts.spent(invoice.user_id) if invoice else 0
         if await uow.stars_payments.mark_refunded(payment.id, payment.status):
-            invoice = await uow.invoices.get(payment.invoice_id) if payment.invoice_id else None
             report = await _close_invoice(uow, config, refund, invoice)
+            if invoice is not None:  # the plays on its tries are paid for no more
+                fell = spent - await uow.gifts.spent(invoice.user_id)
+                await uow.reels.spins.give_back(invoice.user_id, fell)
             player = payment.payer_id if invoice is None else invoice.user_id
             if player is not None:
                 report += await _stop_payouts(uow, player)
