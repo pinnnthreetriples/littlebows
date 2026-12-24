@@ -23,7 +23,7 @@ export const home = {
     stage: { back: 0x02061a, footColor: 0x1a0c14 },
     /** the ring that runs out from a tap, from a won film */ wind: { ring: { color: "#7a6cff" }, cover: { /** the arch's lamps are painted out there */ archR: 0, color: "rgba(14,6,52,.86)", shine: "rgba(190,172,255,.35)" }, emerald: { tint: 0x8c1c40 } },
     console: {
-      flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0x7f7aa2,
+      flash: { tint: 0x96220f }, button: { tint: 0xb9b2dc }, asleep: 0xb4aed0,
     },
     win: { dusk: 0x060a30 },
     tones: { dark: { 0: { 1: "#1d1466" }, 1: { 1: "#0a0634" } } },
@@ -48,14 +48,13 @@ export const home = {
     },
   },
   video: {
-    /** the light behind the film is violet; what is warm is the rim and the line that runs in it */ colors: { gold: 0x9a8cff, ember: 0x6a58ff, glass: 0x24107a, lilac: 0xb9b0ff }, back: { a: 0.42, beams: { a: 0.32 } },
+    /** the light behind the film is violet; what is warm is the rim and the line that runs in it */ colors: { gold: 0x9a8cff, ember: 0x6a58ff, glass: 0x24107a, lilac: 0xb9b0ff }, back: { a: 0.75, beams: { a: 0.6 } },
     blow: { flash: { a: 0.36 }, hoop: { a: 0.5 } }, veil: { color: 0x060a34 },
     edge: { stops: [[0, "rgba(224,29,76,0)"], [0.45, "rgba(224,29,76,.07)"], [1, "rgba(224,29,76,.42)"]] },
-    gate: { flood: { a: 0.24 }, shade: { stops: [[0, "rgba(6,6,44,0)"], [0.6, "rgba(6,6,44,.18)"], [1, "rgba(6,6,44,.6)"]] } },
+    /** a violet lamp behind the picture: a dark one is never an empty square */ gate: { flood: { a: 0.24 }, shade: { from: 0, stops: [[0, "rgba(128,100,255,.2)"], [0.38, "rgba(92,68,224,.14)"], [0.66, "rgba(20,12,80,.12)"], [1, "rgba(6,6,44,.55)"]] } },
     gone: { tints: [0xffffff, 0xcfd0ff, 0xecebff, 0xa8a8f0] },
   },
   big: {
-    /** (of the clockwork's hall) */ velvet: { tints: [0xa4a8d8, 0xb4b2e8, 0xd0caff] },
     shade: { stops: [[0, "rgba(4,6,36,0)"], [0.35, "rgba(4,6,36,.1)"], [0.7, "rgba(3,4,28,.6)"], [1, "rgba(1,2,16,.94)"]] },
     /** `hot`: the light of its blow; it covers what is behind it, so it is the violet as it is seen on the navy at a third of its strength */
     title: { halo: { tint: 0x0c0644, hot: 0x33268c } },
@@ -64,12 +63,11 @@ export const home = {
     colors: { deep: 0x060a3a },
     gear: { rim: { dark: 0x6a58c4, ink: 0x080426 }, light: { dark: 0x8680bc, deep: 0x3c3a88 }, halo: { tints: [0x7466ff, 0xcfc4ff], a: 0.5 } },
     hall: {
-      tint: 0xb0b4e4, rays: { tint: 0x8a80ff }, glow: { tint: 0x4a58e4, a: 0.3 },
-      hem: { dark: [[0, "rgba(2,3,24,.75)"], [0.4, "rgba(2,3,24,.35)"], [1, "rgba(2,3,24,0)"]] },
+      pool: { tint: 0x0a0644 }, rays: { tint: 0x8a80ff }, glow: { tint: 0x6a4bff },
     },
-    /** behind the gears it is less seen through and darker: the number in it keeps its gold */ ring: { tint: 0x8c86cc, behind: { a: 0.38, lights: 0.32 }, count: { tint: 0xfff2d8, rest: 0.7 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] }, seats: { tint: 0x2a2088 } },
+    /** behind the gears it is less seen through and darker: the number in it keeps its gold */ ring: { tint: 0x7a6fd0, behind: { a: 0.7, lights: 0.42 }, plate: { tint: 0x0a0644 }, count: { tint: 0xfff2d8, rest: 1 }, blades: { tint: 0xcac2ff }, well: { stops: [[0, "#2a1c94"], [0.45, "#0e0a48"], [0.86, "#04041e"], [1, "#04041e"]] }, seats: { tint: 0x2a2088 } },
     start: { gem: { tint: 0x8c1c40 } },
-    take: { apart: { dim: 0xb4acdc } },
+    take: { apart: { dim: 0x5a4e9a } },
     last: { burst: { tint: 0xb294ff, a: 0.24 }, glow: { a: 0.2 }, train: { shade: { tint: 0x0a0644 } }, shade: { tint: 0x0a0644 }, tint: 0xb4acff },
     hand: { shadow: { color: 0x050424 } },
   },

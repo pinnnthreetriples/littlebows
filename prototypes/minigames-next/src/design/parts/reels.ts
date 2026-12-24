@@ -27,12 +27,12 @@ const size: Partial<Record<ArtName, readonly [number, number]>> & typeof counted
   rl_frag0: [400, 250], rl_frag1: [400, 250], rl_frag2: [400, 250], rl_frag3: [400, 250], rl_frag4: [400, 250],
   rl_sc_arch: [1170, 352], rl_sc_box: [661, 369], rl_sc_lid: [695, 305], rl_sc_open: [664, 444], rl_sc_lock: [400, 395], rl_sc_back: [964, 855], rl_sc_floor: [964, 325],
   rl_sc_video: [513, 570],
-  rl_fm_frame: [864, 864], rl_fm_timer: [236, 236],
+  rl_fm_frame: [880, 960], rl_fm_timer: [236, 236],
   rl_fm_video: [480, 533], rl_fm_clap_body: [560, 413], rl_fm_clap_arm: [588, 196], rl_fm_key: [760, 374], rl_fm_keep: [270, 270], rl_fm_sell: [270, 270],
   rl_fm_streak: [520, 77], rl_vs_flare: [560, 560], rl_vd_burst: [560, 560], rl_cd_star: [152, 211], rl_cd_back: [152, 211], rl_gv_a: [204, 429], rl_gv_b: [204, 429],
   pc_play: [180, 215], rl_vd_smoke0: [256, 256], rl_vd_smoke1: [256, 256], rl_vd_smoke2: [256, 256], rl_vd_smoke3: [256, 256],
   rl_bw_t0: [1169, 290], rl_bw_t1a: [572, 247], rl_bw_t1b: [581, 247], rl_bw_t1c: [848, 403], rl_bw_t2a: [1193, 405], rl_bw_t2b: [1136, 355], rl_bw_h0: [1393, 511], rl_bw_h1a: [798, 469], rl_bw_h1b: [805, 469], rl_bw_h1c: [1071, 630], rl_bw_h2a: [1414, 630], rl_bw_h2b: [1358, 581],
-  rl_bw_cloth: [600, 1200], rl_bw_crown: [355, 218], rl_bw_case: [1170, 785], rl_bw_plate: [1060, 565], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
+  rl_bw_crown: [355, 218], rl_bw_case: [1170, 785], rl_bw_plate: [1060, 565], rl_bw_rays: [720, 720], rl_bw_hoop: [360, 360],
   rl_bw_f0: [260, 384], rl_bw_f1: [260, 384], rl_bw_f2: [260, 384], rl_bw_velvet: [840, 1280], rl_bw_hat: [640, 627], rl_bw_g0: [300, 652], rl_bw_g1: [300, 652], rl_bw_drape: [440, 614], rl_bw_k0: [200, 290], rl_bw_k1: [200, 290], rl_bw_k2: [200, 290], rl_bw_horse: [400, 449], rl_bw_n0: [312, 312], rl_bw_n1: [272, 362],
   rl_bw_d0: [207, 260], rl_bw_d1: [207, 260], rl_bw_d2: [207, 260], rl_bw_d3: [207, 260], rl_bw_d4: [207, 260], rl_bw_d5: [207, 260], rl_bw_d6: [207, 260], rl_bw_d7: [207, 260], rl_bw_d8: [207, 260], rl_bw_d9: [207, 260],
   rl_bw_c0: [100, 100], rl_bw_c1: [100, 100], rl_bw_c2: [100, 100], rl_bw_c3: [100, 100], rl_bw_c4: [100, 100], rl_bw_c5: [100, 100], rl_bw_c6: [100, 100], rl_bw_c7: [100, 100],
@@ -218,7 +218,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     /** the counter speaks when the light has come this far; a big win shows its line first; how fast a win goes */
     say: 1.25, offS: 0.2,
     /** how dark the reels behind a won video are */
-    behind: 0.85,
+    behind: 0.5,
     /** how long the reels run for the pictures of a rare show on a slow net, s */
     patience: 15 },
   win: {
@@ -244,7 +244,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     light: { r: 64, stops: [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.62)"], [0.6, "rgba(255,255,255,.14)"], [1, "rgba(255,255,255,0)"]] as Stops },
     /** the swipe: how far it counts, a flick (units a ms, at least so far, the finger still moving), where a touch belongs to the phone; how quickly the window comes after the finger, a s */
     swipe: { far: 120, flick: 1, flickMin: 40, flickMs: 90, edge: 72, backS: 0.45, tap: 24, caughtS: 0.34, follow: 20 },
-    hand: { /** the glove, turned so that it points up from below; its finger tip in the picture */ k: 0.86, ax: 0.012, ay: 0.985, turn: 1.85, y: 150, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
+    hand: { /** the glove, turned so that it points up from below; its finger tip in the picture */ k: 0.86, ax: 0.012, ay: 0.985, turn: 1.85, y: 70, reach: 105, go: 0.46, stay: 0.2, home: 0.34, rest: 0.35, wait: 0.35, lead: 1.5, fadeS: 0.15 },
   },
   /** the discount: a curtain closes over the reels, behind it a small theatre with three chests of videos at the won price */
   sale: {

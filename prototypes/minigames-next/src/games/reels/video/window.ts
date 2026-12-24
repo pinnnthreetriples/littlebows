@@ -1,4 +1,4 @@
-// The little window: a slim gold rim as the medals beside it have, a shade and a glint on its glass, the colour of the choice that floods it,
+// The window: the ruby frame of the videos over the chests, a shade and a glint on its glass, the colour of the choice that floods it,
 // the clapper or the key on it. The time is a line of light round it (rimLight.ts).
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { videoLook } from "../../../design/parts/reelsVideo";

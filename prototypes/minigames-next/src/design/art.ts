@@ -369,9 +369,9 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_sh_watch: a("rl_sh_watch.png", "reels", 50, DRUMS), rl_lit_watch: a("rl_lit_watch.png", "reels", 111, DRUMS),
   rl_sh_heart: a("rl_sh_heart.png", "reels", 50, DRUMS), rl_lit_heart: a("rl_lit_heart.png", "reels", 99, DRUMS),
   rl_sh_jester: a("rl_sh_jester.png", "reels", 50, DRUMS), rl_lit_jester: a("rl_lit_jester.png", "reels", 112, DRUMS),
-  rl_fm_frame: a("rl_fm_frame.png", "reels", 431, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
-  // «ВИДЕО!», «ТВОЁ ВИДЕО!» (tools/make-words.py)
-  rl_vw_0: a("rl_vw_0.png", "reels", 315, FILMED), rl_vw_1: a("rl_vw_1.png", "reels", 329, FILMED),
+  rl_fm_frame: a("rl_fm_frame.png", "reels", 290, FILMED), rl_fm_timer: a("rl_fm_timer.png", "reels", 118, FILMED),
+  // «ВИДЕО!», «ТВОЁ ВИДЕО!», «ТВОЙ КЛЮЧ!» (tools/make-words.py)
+  rl_vw_0: a("rl_vw_0.png", "reels", 315, FILMED), rl_vw_1: a("rl_vw_1.png", "reels", 329, FILMED), rl_vw_2: a("rl_vw_2.png", "reels", 305, FILMED),
   rl_fm_video: a("rl_fm_video.png", "reels", 260, FILMED), rl_fm_clap_body: a("rl_fm_clap_body.png", "reels", 280, FILMED), rl_fm_clap_arm: a("rl_fm_clap_arm.png", "reels", 280, FILMED),
   rl_fm_key: a("rl_fm_key.png", "reels", 320, FILMED), rl_fm_keep: a("rl_fm_keep.png", "reels", 120, FILMED), rl_fm_sell: a("rl_fm_sell.png", "reels", 120, FILMED),
   rl_fm_streak: a("rl_fm_streak.png", "reels", 170, DRUMS),
@@ -383,7 +383,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_w_frame: a("rl_w_frame.png", "reels", 150), rl_w_love: a("rl_w_love.png", "reels", 31), rl_w_bit: a("rl_w_bit.png", "reels", 24),
   rl_tn_top: a("rl_tn_top.png", "reels", 118), rl_tn_low: a("rl_tn_low.png", "reels", 118), rl_tn_side: a("rl_tn_side.png", "reels", 122), // the frame of a wait: its top, its foot, a piece of its sides
   // the big win (games/reels/big/): the titles and the night in their shape (tools/make-show.py), ten numbers, the plate, the crown, the velvet and the scroll (tools/make-big.py); a coin turned in eight steps from its face to its edge; rays, a shock
-  rl_bw_t0: a("rl_bw_t0.png", "reels", 350, GRAND), rl_bw_t1a: a("rl_bw_t1a.png", "reels", 180, GRAND), rl_bw_t1b: a("rl_bw_t1b.png", "reels", 180, GRAND), rl_bw_t1c: a("rl_bw_t1c.png", "reels", 283, GRAND), rl_bw_cloth: a("rl_bw_cloth.png", "reels", 300, GRAND), rl_bw_crown: a("rl_bw_crown.png", "reels", 122, GRAND), rl_bw_case: a("rl_bw_case.png", "reels", 390, GRAND),
+  rl_bw_t0: a("rl_bw_t0.png", "reels", 350, GRAND), rl_bw_t1a: a("rl_bw_t1a.png", "reels", 180, GRAND), rl_bw_t1b: a("rl_bw_t1b.png", "reels", 180, GRAND), rl_bw_t1c: a("rl_bw_t1c.png", "reels", 283, GRAND), rl_bw_crown: a("rl_bw_crown.png", "reels", 122, GRAND), rl_bw_case: a("rl_bw_case.png", "reels", 390, GRAND),
   rl_bw_h0: a("rl_bw_h0.png", "reels", 50, GRAND), rl_bw_h1a: a("rl_bw_h1a.png", "reels", 40, GRAND), rl_bw_h1b: a("rl_bw_h1b.png", "reels", 40, GRAND), rl_bw_h1c: a("rl_bw_h1c.png", "reels", 50, GRAND),
   // its three shows: «СУПЕР» «ПРИЗ!», the light each stands in (blades of a fan), half of the curtain, the hat, three cards, a horse of the carousel, a coin and a card out of focus
   rl_bw_t2a: a("rl_bw_t2a.png", "reels", 385, SHOW), rl_bw_t2b: a("rl_bw_t2b.png", "reels", 365, SHOW), rl_bw_h2a: a("rl_bw_h2a.png", "reels", 50, SHOW), rl_bw_h2b: a("rl_bw_h2b.png", "reels", 50, SHOW),

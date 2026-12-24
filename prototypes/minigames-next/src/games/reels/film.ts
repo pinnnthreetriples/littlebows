@@ -1,4 +1,4 @@
-// A won video: its show (video/), then the choice. Led left (or a tap on the clapper) it is taken, led right (the key) sold for a key; six
+// A won video: its show (video/), then the choice. Led left (or a tap on the clapper under it) it is taken, led right (the key) sold for a key; six
 // seconds without a choice and it is gone. The show draws everything; here are the finger, the time and the hint's hand.
 import { Container, type FederatedPointerEvent, Rectangle, Sprite } from "pixi.js";
 import { onCancel } from "../../core/pointer";
@@ -46,9 +46,9 @@ export class Film extends Container {
   private led = 0;
   private lesson: gsap.core.Timeline | null = null;
   private done: ((f: Fate) => void) | null = null;
-  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; gone: () => void; shake: (y: number, s: number) => void; camera: (k: number, x: number, y: number) => void }) {
+  constructor(private readonly h: { acts: Acts; sparks: Emitter; flakes: Emitter; landed: (f: "keep" | "sell") => void; gone: () => void; shake: (y: number, s: number) => void; quake: (a: number) => void; camera: (k: number, x: number, y: number) => void }) {
     super({ label: "film" });
-    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, camera: h.camera, landed: h.landed, gone: h.gone, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
+    this.kit = new Kit({ sparks: h.sparks, flakes: h.flakes, shake: h.shake, quake: h.quake, camera: h.camera, landed: h.landed, gone: h.gone, choose: (f) => Math.abs(this.moved) < S.tap && this.choose(f) });
     this.scene = new Show(this.kit);
     this.hand = spr("rl_ct_glove", 0, 0, F.hand.k);
     this.hand.rotation = F.hand.turn;
@@ -72,9 +72,8 @@ export class Film extends Container {
     return [() => void tapRing(), () => void whiteLight()];
   }
 
-  /** The show, then the choice; `cells`: the winning ones; `beside`: what stands to the left and right of the middle one; `around`: all
-   *  that stand on the reels; `floor`: where the console begins. Resolves with what became of the video. */
-  show(cells: readonly Cell[], beside: readonly Cell[], around: readonly Cell[], floor: number): Promise<Fate> {
+  /** The show, then the choice; `cells`: the winning ones; `around`: all that stand on the reels; `floor`: where the console begins. Resolves with what became of the video. */
+  show(cells: readonly Cell[], around: readonly Cell[], floor: number): Promise<Fate> {
     const { top } = reelsLook, c = this.choice;
     this.hitArea = new Rectangle(0, top, reelsLook.stage.w, floor - top);
     c.left = V.think;
@@ -86,7 +85,7 @@ export class Film extends Container {
     this.visible = true;
     this.kit.begin(top, floor, cells[MID].x, cells[MID].y, around);
     this.second(V.think);
-    this.scene.begin(cells, beside, this.pieces[this.turn++ % this.pieces.length] ?? null);
+    this.scene.begin(cells, this.pieces[this.turn++ % this.pieces.length] ?? null);
     haptic("press");
     return new Promise((done) => (this.done = done));
   }

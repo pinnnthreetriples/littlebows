@@ -164,6 +164,7 @@ export class Letters {
     const a = L.hit.lit * Math.exp(-o.lit * L.hit.out);
     hot.visible = a > gearsLook.few;
     if (!hot.visible) return;
+    hot.tint = HOT;
     hot.position.copyFrom(s.position);
     hot.rotation = s.rotation;
     hot.scale.copyFrom(s.scale);

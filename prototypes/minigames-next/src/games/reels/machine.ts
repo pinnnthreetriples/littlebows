@@ -12,7 +12,6 @@ import type { ReelsLine, ReelsPlay } from "../../services/reels";
 import type { Acts } from "./acts";
 import type { ButtonName } from "./desk";
 import type { Fate } from "./film";
-import { MID as MIDDLE } from "./video/show";
 import type { Cell } from "./reel";
 import { Stage } from "./stage";
 import { theme } from "./theme";
@@ -448,6 +447,8 @@ export class Machine {
       this.relax();
       // the beam does not wait for the reel to come to rest: it sets off with its blow, as soon as its cells stand where they belong
       this.sets = !!show?.lines.length && this.h.free();
+      // nothing came, but the gears: the glove calls the velvet while the reel still rings
+      if (show?.catch && !show.lines.length && this.h.free()) this.stage.gears.summon();
       return;
     }
     if (!show || !i || this.stage.wind.brisk) return;
@@ -784,9 +785,9 @@ export class Machine {
     this.h.arrow(false);
     this.due = null;
     this.settle();
-    const beside = [reels[MIDDLE - 1], reels[MIDDLE + 1]].map((r) => r.row(line.path[MIDDLE])), around = reels.flatMap((r) => r.cells);
+    const around = reels.flatMap((r) => r.cells);
     this.pace = B.win;
-    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), beside, around, this.stage.deskY + R.field.floor);
+    const fate = await film.show(reels.slice(0, line.n).map((r, i) => r.row(line.path[i])), around, this.stage.deskY + R.field.floor);
     this.visit.fate(fate);
     if (fate !== "sell") this.h.fate(fate);
     this.h.arrow(true);
