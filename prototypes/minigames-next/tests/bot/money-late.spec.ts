@@ -342,8 +342,8 @@ test("a lost answer that won a deck, with a gift of the days waiting: the deck c
   // the gift of a play on another phone, not shown yet: the return check finds it, and it waits for the home
   last = playBody({ play_id: 5, held: false, cards: [], streak_days: 3, streak_gift: { kind: "try", amount: 1 } });
   const before = asks;
-  await wake(page);
-  await expect.poll(() => asks, LONG).toBeGreaterThan(before);
+  // a return while the wheel still comes in is let go by (home.ts `onReturn`: busy), and the texts may stand a moment before that is over
+  await expect.poll(async () => (await wake(page), asks), LONG).toBeGreaterThan(before);
   await settle(page);
   const hub = (await hook<{ wheel: { x: number; y: number } }>(page, "spinShow"))!.wheel;
   await page.mouse.click(hub.x, hub.y);
