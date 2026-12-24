@@ -224,8 +224,8 @@ def sign(b):
     row = [(c, at + (w - L.wide("WIN", size)) / 2) for c, at in L.places("WIN", size)[0]]
     base = 151 - y0 + L.CAP * size / 2 - 1.5
     calm_w, hot_w = (np.asarray(L.shrunk(L.image(f(row, size, (w, h), base, 6)), w, h)).astype(float) for f in (L.paint, L.hot))
-    # it burns for seconds: so far lit that their gold is still seen
-    hot_w[..., 3] *= 0.86
+    # it burns for seconds, not for a flash: the white goes over to the gold of its own line towards the foot
+    hot_w[..., :3] += (L.rgb("gold3") - hot_w[..., :3]) * (0.85 * smooth(y - y0, base - L.CAP * size * 0.8, base))[..., None]
 
     def lay(c, tone, words):
         out = c * (1 - glass[..., None]) + tone * glass[..., None]
