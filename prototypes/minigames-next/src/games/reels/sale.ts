@@ -54,7 +54,7 @@ export interface SaleHost {
   /** the lamps blaze, how much */
   lamps: (k: number) => void;
   /** the player goes for tries: so many are needed for what was chosen */
-  topup: (need: number) => void;
+  /** done once the shop is closed and what was paid there has come */ topup: (need: number) => Promise<void>;
   /** pays for these chests, all or none; «short»: not enough tries, «gone»: the offer is over */
   buy: (chests: readonly number[], price: number) => Promise<Purchase>;
   /** the chests that are bought by the server's word */
@@ -231,7 +231,7 @@ export class Sale {
       () => this.button("both", words.takeBoth, () => void this.buy()),
       () => this.button("one", words.takeOne, () => void this.buy()),
       () => this.button("some", words.takeSome, () => void this.buy()),
-      () => this.button("topup", words.topup, () => this.fill()),
+      () => this.button("topup", words.topup, () => void this.fill()),
       () => this.button("more", words.more, () => this.again()),
       () => this.button("last", words.last, () => this.again()),
       () => this.button("back", words.back, () => void this.leave(false)),
@@ -844,9 +844,16 @@ export class Sale {
     this.next.knock = K.first;
     void this.funds();
   }
-  private fill(): void {
-    if (!this.busy) this.h.topup(this.unit * this.wanted.length);
+  private async fill(): Promise<void> {
+    if (this.busy || this.filling) return;
+    // paid tries may be on their way for a while: a second pack is not sold meanwhile, the cross still works
+    this.filling = true;
+    this.faces.topup.setOff(true);
+    await this.h.topup(this.unit * this.wanted.length);
+    this.filling = false;
+    if (!this.root.destroyed) this.faces.topup.setOff(false);
   }
+  private filling = false;
   /** The wallet has changed: when it is enough now, the tube fills and the price is back. Nothing is bought by itself. */
   async funds(): Promise<void> {
     const had = this.h.balance();

@@ -3,7 +3,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { reelsClosed, reelsSale, reelsVideos, refusal, saleBody } from "./reels";
 import { answerCall, enter, reels, server, until } from "./reelsPage";
-import { errors, home, json, tapLabel, watch } from "./tg";
+import { errors, home, json, settle, tapLabel, texts, watch } from "./tg";
 
 interface Node { label?: string; children?: Node[]; getBounds(): { x: number; y: number; width: number; height: number } }
 /** the middle of the third chest: all three have one label, and the bought one is the first of them on the stage */
@@ -71,4 +71,25 @@ test("«Барабаны»: closed while he stands before them: he is told, and 
   await expect.poll(async () => (await reels(page)) === undefined, { timeout: 60_000, message: "the reels are gone" }).toBe(true);
   await home(page);
   expect(await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)).toEqual(["Барабаны сейчас закрыты"]);
+});
+
+test("«Барабаны»: too few tries for the chests: the shop, and closed without a purchase it opens again", async ({ page }) => {
+  const wrong = errors(page);
+  await server(page, { tries: 1, stars: 0, keys: 1 }, [reelsSale({}, { play_id: 491 })]);
+  await enter(page);
+  await answerCall(page, "sale");
+  await until(page, (r) => r.answers, "the discount's buttons answer");
+  await tapLabel(page, "all", 60_000);
+  const shop = async (): Promise<boolean> => (await texts(page)).some((t) => t.text === "ПОПЫТКИ");
+  for (let n = 0; n < 2; n++) {
+    await expect(async () => {
+      if (!(await shop())) await tapLabel(page, "topup", 5000);
+      await expect.poll(shop, { timeout: 3000, message: `the shop is open, time ${n + 1}` }).toBe(true);
+    }).toPass({ timeout: 60_000 });
+    await settle(page);
+    await tapLabel(page, "sheetClose");
+    await expect.poll(shop, { timeout: 30_000, message: "it is closed" }).toBe(false);
+  }
+  expect((await reels(page))!.sale, "the discount stands").toBe(true);
+  expect(wrong).toEqual([]);
 });

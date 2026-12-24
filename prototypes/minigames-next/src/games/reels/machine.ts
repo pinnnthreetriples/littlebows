@@ -60,7 +60,7 @@ export interface MachineHost {
   days: () => string; withdraw: () => void; away: () => void;
   /** the discount's prices by the server's own count and the chests bought of it already; a purchase of these chests; it is closed */
   sale: (percent: number) => SaleTerms; buy: (chests: readonly number[], price: number) => Promise<Purchase>; saleClosed: () => void;
-  /** `pressed`: a press on the emerald opens it, and may not be the last one; `need`: how many tries what he wanted costs */ shop: (pressed?: boolean, need?: number) => void; /** the shop of the stars */ topup: () => void;
+  /** `pressed`: a press on the emerald opens it, and may not be the last one; `need`: how many tries what he wanted costs */ shop: (pressed?: boolean, need?: number) => Promise<void>; /** the shop of the stars */ topup: () => void;
   /** nothing stands over the reels: no window, the page is on the screen */
   free: () => boolean;
   /** the pictures of the rare shows: nothing if they are here, else when they will be */
@@ -260,7 +260,7 @@ export class Machine {
     if (b === "minus") this.setPack(-1);
     else if (b === "plusB") this.setPack(1);
     else if (b === "plusS") this.h.topup();
-    else if (b === "plusT") this.h.shop();
+    else if (b === "plusT") void this.h.shop();
     else if (b === "fast") this.stage.desk.toggle("fast", (this.quick = kept.quick = !this.quick));
     else if (this.auto) this.endRow();
     else if (this.tries < 1) this.broke();
@@ -381,7 +381,7 @@ export class Machine {
     // The stone shows a ticket with a plus: that is what a press on it gives. A finger that drums on would buy in the window that opens
     // under it: it opens once the finger is still.
     this.asks?.kill();
-    this.asks = this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && this.h.shop(true)));
+    this.asks = this.acts.call(R.console.want.s, () => void (this.h.free() && this.tries < 1 && void this.h.shop(true)));
   }
   /** nothing that waits for the finger, and no prize, may begin under a window */
   private async clearView(): Promise<void> {

@@ -181,7 +181,7 @@ class Reels implements Scene {
       acts: this.acts, start: REELS_START, play: () => this.play(late), paid: reelsPaid, seen: reelsSeen, waits: reelsWaits, keep: reelsKeep, caught: reelsCaught, chance: reelsChance, gearsNext: reelsGearsNext, sale: reelsSale, buy: reelsBuyChests, saleClosed: reelsSaleClosed,
       wallet: reelsWallet, pays: reelsPays, fate: (f) => this.chosen(f), over: reelsOver, note: (n) => this.note(n), missed: (show) => this.missed(show), peeks: (show) => this.pieces(show),
       days: () => daysWord(getWithdraw().days), withdraw: () => void openWithdraw(), away: () => back(), failed: (e) => this.failed(e),
-      shop: (pressed, need) => void (pressed ? this.shop(need) : openShop()), topup: () => void openTopup(), free: () => this.free() && this.rulesDue === false,
+      shop: (pressed, need) => (pressed ? this.shop(need) : openShop()), topup: () => void openTopup(), free: () => this.free() && this.rulesDue === false,
       scenery: () => {
         this.hurry?.();
         this.wanted = true;
