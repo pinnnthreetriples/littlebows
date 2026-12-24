@@ -132,18 +132,28 @@ async function prize(page: Page, card: "superPrize" | "fullAccess"): Promise<Cos
   return { open, over: (await draws(page)) - alone };
 }
 
-/** One of the wallet's two windows, the first thing a player taps on the home: made while the home rests (screens/atRest.ts). */
-async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" | "withdraw", over: Parameters<typeof stateBody>[0] = {}): Promise<Cost> {
+/** One of the wallet's two windows, the first thing a player taps on the home: made while the home rests (screens/atRest.ts). `later`: other
+ *  numbers, which the page reads once the window was made for the first ones. */
+async function wallet(page: Page, chip: "triesChip" | "starsChip", name: "shop" | "withdraw", over: Parameters<typeof stateBody>[0] = {}, later?: typeof over): Promise<Cost> {
   await install(page);
   await installTelegram(page);
   await mockServer(page, stateBody(over));
   await openGame(page);
   await home(page);
   // and the rest of what the home makes ahead: a step of it in the frame before the tap would count as this window's
-  await expect.poll(() => page.evaluate((w) => {
+  const made = () => page.evaluate((w) => {
     const hook = (n: string) => (window as unknown as { __probe: { hook(n: string): { made?: boolean; left?: number } | undefined } }).__probe.hook(n);
     return hook(w)?.made === true && hook("ahead")?.left === 0;
-  }, name), { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+  }, name);
+  await expect.poll(made, { timeout: 60_000, message: "the window is made ahead" }).toBe(true);
+  if (later) {
+    await page.route("**/api/state", (r) => json(r, stateBody(later)));
+    // the player is back on the page: it reads the wallet (not twice within 3 s, services/game/sync.ts `onReturn`)
+    await page.waitForTimeout(3100);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect.poll(made, { timeout: 10_000, intervals: [30], message: "the numbers have changed" }).toBe(false);
+    await expect.poll(made, { timeout: 60_000, message: "the window is made ahead for the new ones" }).toBe(true);
+  }
   await settle(page);
   if (CPU) await slowCpu(page, CPU);
   const alone = await draws(page);
@@ -297,6 +307,22 @@ const DRIVERS: Record<OpeningId, (page: Page) => Promise<Cost>> = {
   "prize-full": (page) => prize(page, "fullAccess"),
   shop: (page) => wallet(page, "triesChip", "shop"),
   withdraw: (page) => wallet(page, "starsChip", "withdraw", { stars: 40, withdraw: withdrawBody({ state: "run", left: 12 * 86400, min: 500 }) }),
+  // a win, or the window's first day: other sums, other lines
+  "withdraw-later": (page) => wallet(page, "starsChip", "withdraw", { stars: 40 }, { stars: 165, withdraw: withdrawBody({ state: "run", left: 21 * 86400, min: 500 }) }),
+  "sapper-shop": async (page) => {
+    await sapper(page);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.hook("shop")?.made === true), { timeout: 60_000, message: "the shop is made ahead" }).toBe(true);
+    await tapText(page, /^САПЁР$/);
+    await expect.poll(has(page, "КАК ИГРАТЬ"), { timeout: 30_000 }).toBe(true);
+    await play(page);
+    await madeAhead(page);
+    const alone = await draws(page);
+    await markAtOpening(page);
+    await tapLabel(page, "triesChip");
+    await expect.poll(() => opened(page), { timeout: 10_000 }).toBe(true);
+    const open = await take(page, SPAN, FRAMES);
+    return { open, over: (await draws(page)) - alone };
+  },
   "streak-gift": streakGift,
   "economy-set": async (page) => {
     await install(page);

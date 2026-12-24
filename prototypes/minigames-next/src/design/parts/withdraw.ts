@@ -81,8 +81,8 @@ export const withdrawLook = {
     },
     /** the buttons: the main one (green, «ВЫВЕСТИ 600 ★») and the violet one under it, `gap` apart */
     /** a low screen (the lines taller than the screen allows): the buttons `btnH` tall (two side by side on a panel wide
-     *  enough for two of `rowMin`), the result's star `hero` its size; `refusal`: a refusal of one line, with its gap */
-    fold: { btnH: 60, rowMin: 180, hero: 0.5, refusal: 50 },
+     *  enough for two of `rowMin`; a phone on its side: of `rowLeast`), the result's star `hero` its size; `refusal`: a refusal of one line, with its gap */
+    fold: { btnH: 60, rowMin: 180, rowLeast: 150, hero: 0.5, refusal: 50 },
     cta: { ...cta.main, top: -4, bottom: -8, gap: space[1] },
     /** the line under the buttons (the last day's window) */
     after: { top: space[1] },

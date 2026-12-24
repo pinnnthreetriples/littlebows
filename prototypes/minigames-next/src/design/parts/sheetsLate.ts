@@ -10,14 +10,19 @@ export const sheetsLateLook = {
     /** the rows from the top: the chest across the sheet, two middle packs, three small ones; `h` a row's height, `low` the least it
      *  may come down to on a low screen (all of them by the same share); `gap` between the cards and the rows */
     rows: [{ cols: 1, h: 156, low: 116 }, { cols: 2, h: 158, low: 84 }, { cols: 3, h: 122, low: 82 }],
+    /** a phone on its side: the chest is a card as the others are; the first row stands lower by `top`, off the ribbon's tails */
+    flat: { rows: [{ cols: 3, h: 122, low: 82 }, { cols: 3, h: 122, low: 82 }], top: 28 },
     gap: 10, bottom: 2, border: 14,
+    /** the pack that covers what the player was short of: the rays behind it (their size in cards, how bright, their turn, how far inside
+     *  the sheet's edge they end), its swell */
+    mark: { size: 2.1, alpha: 0.9, spin: time.turn2, inset: 12, swell: 0.05, period: time.loop2 },
     /** a card's lines from its bottom: the green price button (height, its sides off the card), the struck price, the count; the
      *  picture has the rest under `top`, the count over its foot by `lap`; the struck price goes on a card lower than `was.from`. On one
      *  lower than `side.under` the count stands beside the picture's foot (both off the middle by a share of the width), the button is lower */
     card: { btn: { h: 34, side: 6, bottom: 10, pad: 5 }, was: { h: 20, from: 136 }, count: 24, lap: 14, top: 10, side: { under: 104, art: 0.14, count: 0.2, btn: 30 }, press: 0.97 },
     /** the percent on a card's top right corner: over its edge by `up`, `right` off its side; `k`: its size on a small card */
     tag: { up: 2, right: 2, k: 0.8 },
-    /** the struck price: how dim */
+    /** the struck price, a pack there is no way to pay for: how dim */
     dim: 0.6,
     /** the chest's card: the picture's middle and the words' column as shares of the width; the lines as shares of the height */
     hero: {

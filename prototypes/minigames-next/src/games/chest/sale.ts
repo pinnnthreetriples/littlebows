@@ -20,14 +20,14 @@ import { ease, time } from "../../design/tokens";
 import { Emitter } from "../../fx/particles";
 import { openShop } from "../../screens/sheets";
 import { ApiError, isUndecided, type Sale, type SaleAction } from "../../services/api";
-import { chooseSale, recount, triesCome } from "../../services/game";
+import { chooseSale, recount, triesCome, triesToPay } from "../../services/game";
 import { notice, noticeError } from "../../ui/notice";
 import { Tip } from "../../ui/pixi/bubble";
 import { pressable } from "../../ui/pixi/kit";
 import type { LampButton } from "../../ui/pixi/lampButton";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sticker } from "../../ui/pixi/sticker";
-import { killDeep, tk } from "./common";
+import { killDeep, sayShort, tk } from "./common";
 import { burstOpen, enter, fitsOpen, retitle, swayOf } from "./moves";
 import { demoPeek, dropPieces } from "./peek";
 import { askBar, buyBar, cross, priceTags, restBar, rubyChests, ungild, type Bar } from "./saleParts";
@@ -183,7 +183,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       }
       if (!short) return;
       // the shop of tries; the purchase goes on once they are there
-      const paid = await openShop();
+      const had = triesToPay(), paid = await openShop({ need: short });
       if (closed || (paid !== "stars" && paid !== "wallet")) return;
       // the paid tries are on their way: nothing else is bought meanwhile (the button is dim), the cross still works
       const pay = shown?.prices ? shown.lamps[shown.lamps.length - 1] : null;
@@ -197,6 +197,7 @@ export function openSale(host: Container, sale: Sale, size: { w: number; h: numb
       dimTags(1);
       // fewer came than are missing, or none yet (the payment's own plate says it): the next tap asks again
       if (come) void act(action, chest);
+      else sayShort(short, had);
     }
 
     /** the prices of the chests still closed: they answer nothing while they are dim */

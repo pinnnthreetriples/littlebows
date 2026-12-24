@@ -23,7 +23,7 @@ import type { LampButton } from "../../ui/pixi/lampButton";
 import { slam } from "../../ui/pixi/letters";
 import { Ribbon } from "../../ui/pixi/ribbon";
 import { Sticker } from "../../ui/pixi/sticker";
-import { killDeep, spray, tk, type Env } from "./common";
+import { killDeep, sayShort, spray, tk, type Env } from "./common";
 import { burstOpen, enter, fitsOpen, retitle as retitleRibbon, swayOf } from "./moves";
 import type { SummaryResult } from "./summary";
 import { trioLayout } from "./trioLayout";
@@ -133,7 +133,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
           if (closed) return;
           // from here `busy` is the next choice's: this one does not let it go below
           wantAll = busy = mine = false;
-          const paid = await openShop();
+          const had = triesToPay(), paid = await openShop({ need: info.price });
           if (closed) return;
           if (paid === "stars" || paid === "wallet") {
             // the paid tries are on their way: «ОТКРЫТЬ ВСЕ» waits with them (dim, no second payment), the rest can be chosen
@@ -143,6 +143,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
             coming = false;
             if (closed) return;
             btn.all.setOff(false);
+            sayShort(info.price, had);
           }
           wantAll = paid !== null;
           if (wantAll && triesToPay() >= info.price) void act("all", null);
@@ -252,7 +253,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
         if (e instanceof ApiError && e.code === "no_tries") {
           await recount(info.price);
           if (closed) return;
-          const paid = await openShop();
+          const had = triesToPay(), paid = await openShop({ need: info.price });
           if (closed) return;
           if (paid !== "stars" && paid !== "wallet") return void (taking = false);
           // the paid tries are on their way: a second tap waits with them (the button is dim)
@@ -263,6 +264,7 @@ export function openTrio(host: Container, info: Chests, size: { w: number; h: nu
           if (closed) return;
           pay?.setOff(false);
           if (come) void takeRest();
+          else sayShort(info.price, had);
           return;
         }
         taking = false;

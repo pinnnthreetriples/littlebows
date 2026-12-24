@@ -6,7 +6,7 @@
 // rests): the start does not download what no one has tapped yet.
 import { aheadAtRest } from "../core/ahead";
 import { shortOpened } from "../services/events";
-import { getWallet, topupClosed, type StreakGift } from "../services/game";
+import { getWallet, topupClosed, triesToPay, type StreakGift } from "../services/game";
 
 export type { TgReason } from "./sheets/telegramOnly";
 
@@ -33,7 +33,11 @@ export const openNoKey = async (...a: Parameters<M<typeof key>["openNoKey"]>) =>
   return (await key()).openNoKey(...a);
 };
 export const openOffer = async (...a: Parameters<M<typeof offer>["openOffer"]>) => (await offer()).openOffer(...a);
-export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => (await shop()).openShop(...a);
+export const openShop = async (...a: Parameters<M<typeof shop>["openShop"]>) => {
+  const need = a[0]?.need;
+  if (need) shortOpened("tries", Math.max(1, need - triesToPay()));
+  return (await shop()).openShop(...a);
+};
 export const openTopup = async (...a: Parameters<M<typeof topup>["openTopup"]>) => {
   if (a[0]) shortOpened("stars", Math.max(1, a[0] - getWallet().stars));
   return (await topup()).openTopup(...a);

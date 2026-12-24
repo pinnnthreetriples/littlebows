@@ -1,9 +1,10 @@
 // What is sold for money: the packs of tries and stars, the ways to pay, a video's price in stars, and the two purchases themselves.
-import { ApiError, call, DEMO, dev, type Bill } from "../api";
+import { ApiError, call, DEMO, dev, isUndecided, requestId, type Bill } from "../api";
 import { DEMO_PACKS } from "./demo";
 import { topupHere, triesHere } from "./madeUp";
 import { getOffer } from "./offer";
 import { inPractice, practiceNow } from "./practice";
+import { paid } from "./requests";
 import { refresh, serverState } from "./state";
 import { getSectors } from "./wheel";
 
@@ -35,17 +36,29 @@ const paidBills: number[] = [];
 export const billPaid = (id: number | undefined): void => void (id !== undefined && paidBills.push(id));
 const seenPaid = (): { paid?: number[] } => (paidBills.length ? { paid: paidBills } : {});
 
+const BUY = "/api/tries/buy";
 /** `price`: what the page shows for them. `method` «wallet»: the game's own stars, the tries come with the answer. */
 export async function buyTries(count: number, method: string, price: number): Promise<Bill> {
   if (DEMO || inPractice()) return triesHere(count, method === "wallet" ? price : 0);
   try {
-    const r = await call<Bill>("/api/tries/buy", { count, method, price, ...seenPaid() });
+    const r = await (method === "wallet" ? buyForOwn(count, price) : call<Bill>(BUY, { count, method, price, ...seenPaid() }));
     if (!r.url) await refresh().catch(() => undefined);
     return r;
   } catch (e) {
-    // the new price comes to the sheet with the state; and the game's own stars may be spent though the answer was lost
-    if (method === "wallet" || (e instanceof ApiError && e.code === "price_changed")) await refresh().catch(() => undefined);
+    if (e instanceof ApiError && e.code === "price_changed") await refresh().catch(() => undefined); // the new price comes to the sheet with the state
     throw e;
+  }
+}
+/** The game's own stars are taken in the answer itself, so it is a paid request (requests.ts): the answer lost, the same one goes again, by
+ *  itself once the server answers at all, else with the next tap, and the stars are taken once. */
+async function buyForOwn(count: number, price: number): Promise<Bill> {
+  const ask = (): Promise<Bill> => paid<Bill>(BUY, () => ({ count, method: "wallet", price, request_id: requestId() }), `${BUY}:${count}`);
+  try {
+    return await ask();
+  } catch (e) {
+    if (!isUndecided(e)) throw e;
+    if (!(await refresh().then(() => true, () => false))) throw e;
+    return ask();
   }
 }
 export async function topup(stars: number, method: string): Promise<Bill> {

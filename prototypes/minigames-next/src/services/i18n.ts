@@ -70,6 +70,9 @@ export function t(key: Key, values?: Record<string, string | number>): string {
 export function num(n: number): string {
   return new Intl.NumberFormat(lang === "ar" ? "ar-u-nu-latn" : lang).format(n);
 }
+/** Cents as a price in dollars: «$2.30», as the language writes it. */
+export const usd = (cents: number): string =>
+  new Intl.NumberFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" }).format(cents / 100);
 const fixedFormats = new Map<string, Intl.NumberFormat>();
 /** A number with `digits` after the separator, cut (never rounded up: income shown is never more than there is), in
  *  two parts: the whole one («1 234») and the fraction with its separator («,5678»). */

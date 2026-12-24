@@ -1,27 +1,29 @@
 // «ПОПЫТКИ», the shop of tries (owner 2026-12-24: «как в клеш рояль, клеш оф кленс, роял матч»): six packs, the whole chest across the
 // top, two middle ones, three small ones (sheets/shopCard.ts). A tap on a pack buys it: with one way to pay it goes straight there, with
-// two the panel turns to «ОПЛАТА» (payChoice.ts). The struck price is what as many single tries cost, as the bot counts it.
+// two the panel turns to «ОПЛАТА» (payChoice.ts). The struck price is what as many single tries cost, as the bot counts it. Opened for
+// want of tries, it marks the smallest pack that covers them (no words about it: owner 2026-12-22 of the top-up).
 import type { Container } from "pixi.js";
 import { sheetsLook } from "../../design/parts/sheets";
 import { sheetsLateLook } from "../../design/parts/sheetsLate";
 import type { Step } from "../../core/ahead";
 import { probeHook } from "../../core/probe";
 import { DEMO, type ServerPack } from "../../services/api";
-import { getWallet, methods, onWallet, packs, refresh } from "../../services/game";
+import { getWallet, methods, onWallet, packs, refresh, triesToPay } from "../../services/game";
 import { aheadOf, Sheet, type SheetOpts } from "./base";
 import { runTries, tk } from "./flows";
-import { payTap, type PayMethod } from "./payChoice";
+import { payTap, type Ask, type PayMethod } from "./payChoice";
 import { note } from "./parts";
 import { PackCard } from "./shopCard";
 
 const SH = sheetsLateLook.shop, B = sheetsLook.layout.border;
-type Row = { packs: ServerPack[]; cols: number; h: number; low: number };
+type Look = { cols: number; h: number; low: number };
+type Row = Look & { packs: ServerPack[] };
 
 /** The packs in the shop's rows, the biggest on top, each row from the smaller to the bigger. A bot with fewer packs fills the
  *  lower rows first. */
-function rowsOf(list: ServerPack[]): Row[] {
+function rowsOf(list: ServerPack[], looks: readonly Look[]): Row[] {
   const left = [...list].sort((a, b) => a.count - b.count), rows: Row[] = [];
-  for (const r of [...SH.rows].reverse()) if (left.length) rows.unshift({ ...r, packs: left.splice(0, r.cols) });
+  for (const r of [...looks].reverse()) if (left.length) rows.unshift({ ...r, packs: left.splice(0, r.cols) });
   return rows;
 }
 
@@ -34,11 +36,16 @@ const sheetOf = (): SheetOpts => ({ title: tk("shop.title"), tone: "legend", hom
 
 /** where a pack's card stands: its left edge, its top, its size */
 interface Spot { pack: ServerPack; hero: boolean; x: number; y: number; w: number; h: number }
-/** Where everything stands on the sheet: on a low screen the note goes, then every row comes down by the same share of what it can. */
+/** Where everything stands on the sheet: on a low screen the note goes, then every row comes down by the same share of what it can; on one
+ *  too low for that too (a phone on its side) the chest is a card as the others are, in two rows. */
 function plan(s: Sheet): { note: Container | null; slot: number; h: number; spots: Spot[] } {
-  const cw = s.inner, rows = rowsOf(packs()), { stars, crypto } = waysOf(), pays = stars || crypto;
-  const full = rows.reduce((a, r) => a + r.h, 0), least = rows.reduce((a, r) => a + r.low, 0);
+  const cw = s.inner, { stars, crypto } = waysOf(), pays = stars || crypto;
   const room = (from: number): number => s.maxH - from - SH.gap * (rows.length - 1) - SH.bottom - B;
+  const sum = (of: "h" | "low"): number => rows.reduce((a, r) => a + r[of], 0);
+  let rows = rowsOf(packs(), SH.rows);
+  const flat = room(s.top) < sum("low");
+  if (flat) rows = rowsOf(packs(), SH.flat.rows);
+  const full = sum("h"), least = sum("low");
   let y = s.top, nt: ReturnType<typeof note> | null = note(tk(pays ? "shop.note" : "shop.none"), cw);
   const noted = y + nt.height + SH.note.gap;
   if (room(noted) >= full || !pays) {
@@ -48,6 +55,8 @@ function plan(s: Sheet): { note: Container | null; slot: number; h: number; spot
     nt.destroy({ children: true });
     nt = null;
   }
+  // the ribbon's tails hang over the corners, where the cards of this row have their percent
+  if (flat) y += Math.max(0, Math.min(SH.flat.top, room(y) - least));
   const share = Math.max(0, Math.min(1, (room(y) - least) / (full - least))), slot = y, spots: Spot[] = [];
   for (const r of rows) {
     const w = (cw - SH.gap * (r.packs.length - 1)) / r.packs.length, h = Math.round(r.low + (r.h - r.low) * share);
@@ -73,26 +82,37 @@ export function shopAhead(q: Step[]): void {
 let made = false;
 probeHook("shop", () => ({ made }));
 
-/** Answers how the player went to pay; null: the shop was closed without it. `ways`: the owner's list of screens opens it on the choice of
- *  how to pay. */
-export async function openShop(ways = false): Promise<PayMethod | null> {
+/** `need`: the tries of what the player was buying when they ran short. `money`: only a purchase with money helps (the withdrawal asks for
+ *  one), so the player's own stars are no way to pay. `ways`: the owner's list of screens opens it on the choice of how to pay. */
+export interface ShopOpts { need?: number; money?: boolean; ways?: boolean }
+
+/** Answers how the player went to pay; null: the shop was closed without it. */
+export async function openShop(o: ShopOpts = {}): Promise<PayMethod | null> {
   let went: PayMethod | null = null;
   const pay = waysOf(), s = await Sheet.open(sheetOf()), at = plan(s);
   if (at.note) s.content.addChild(at.note);
 
   let running = false;
-  const buy = async (card: PackCard, count: number, method: PayMethod): Promise<void> => {
+  const buy = async (count: number, method: PayMethod, price: number): Promise<void> => {
     if (running) return;
     running = true;
-    if ((await runTries(count, s, method, method === "wallet" ? card.own : card.price)).went) went = method;
+    if ((await runTries(count, s, method, price)).went) went = method;
     running = false;
   };
   const cards = at.spots.map((a) => {
-    const tap = payTap(s, pay, (m) => void buy(card, a.pack.count, m), () => getWallet().play >= card.own);
+    const ask = (): Ask => ({ stars: card.price, cents: card.cents, own: !o.money && getWallet().play >= card.own ? card.own : null });
+    const tap = payTap(s, pay, (m, price) => void buy(a.pack.count, m, price), ask);
     const card: PackCard = cardAt(a, tap);
     s.content.addChild(card);
-    return { card, count: a.pack.count, tap };
+    return { card, count: a.pack.count, tap, ask };
   });
+  const missing = (o.need ?? 0) - triesToPay();
+  if (missing > 0) cards.filter((c) => c.count >= missing).sort((a, b) => a.count - b.count)[0]?.card.mark({ w: s.bw, h: at.h });
+  /** a pack there is no way to pay for now (every way is switched off) is dim */
+  const dim = (): void => {
+    for (const c of cards) c.card.able = pay.stars || pay.crypto || c.ask().own !== null;
+  };
+  dim();
   s.errorSlot(at.slot, cards.map((c) => c.card));
 
   s.tick((t) => {
@@ -106,10 +126,11 @@ export async function openShop(ways = false): Promise<PayMethod | null> {
       const p = packs().find((n) => n.count === c.count);
       if (p) c.card.reprice(p);
     }
+    dim();
   });
   void s.done.then(stop);
   void refresh().catch(() => undefined);
-  if (ways) cards[0]?.tap();
+  if (o.ways) cards[0]?.tap();
   await s.done;
   return went;
 }

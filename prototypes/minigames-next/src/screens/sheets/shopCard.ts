@@ -23,6 +23,8 @@ const SH = sheetsLateLook.shop, C = SH.card, H = SH.hero;
 
 /** the whole percent a pack saves over as many single tries */
 export const savedPct = (p: ServerPack): number => (p.was_stars && p.was_stars > p.stars ? Math.round((1 - p.stars / p.was_stars) * 100) : 0);
+/** the fan of light behind the chest and behind the marked pack: one picture */
+const shopRays = () => rays("shopChest", H.rays.tint, 1);
 const pctText = (p: ServerPack): string => `−${savedPct(p)}%`;
 
 /** Where the lines that change with the price stand. */
@@ -52,6 +54,10 @@ export class PackCard extends Container {
   get price(): number {
     return this.pack.stars;
   }
+  /** the same in cents, for the dollars of CryptoBot */
+  get cents(): number {
+    return this.pack.cents;
+  }
   /** its price in the game's own stars: no discount of the player's is off it */
   get own(): number {
     return this.pack.wallet_stars ?? this.pack.stars;
@@ -64,6 +70,33 @@ export class PackCard extends Container {
     this.sumsTick = null;
     for (const old of this.sums.removeChildren()) old.destroy({ children: true });
     this.say();
+  }
+  /** the pack covers what the player was short of: the chest's rays turn behind the card and it breathes (nothing new is painted for it).
+   *  It goes under the other cards, so that they stand over its light, and the light ends at the sheet's gold (`sheet`: its size). */
+  mark(sheet: { w: number; h: number }): void {
+    const M = SH.mark, size = Math.max(this.w, this.h) * M.size, light = new BoxedLight(shopRays(), size, size);
+    light.label = "marked";
+    light.position.set(this.w / 2, this.h / 2);
+    light.blendMode = "add";
+    light.alpha = M.alpha;
+    light.fit(M.inset - this.x, M.inset - this.y, sheet.w - M.inset - this.x, sheet.h - M.inset - this.y);
+    this.parent?.setChildIndex(this, 0);
+    this.addChildAt(light, 0);
+    for (const c of [this.body, this.sums]) {
+      c.pivot.copyFrom(light.position);
+      c.position.copyFrom(light.position);
+    }
+    this.live.push((t) => {
+      light.turn = (t / M.spin) * Math.PI * 2;
+      const k = 1 + M.swell * (0.5 - 0.5 * Math.cos((t / M.period) * Math.PI * 2));
+      this.body.scale.set(k);
+      this.sums.scale.set(k);
+    });
+  }
+  /** a pack that can be paid for; one that cannot is dim and answers nothing */
+  set able(on: boolean) {
+    this.alpha = on ? 1 : SH.dim;
+    this.eventMode = on ? "static" : "none";
   }
   tick(t: number): void {
     for (let i = 0; i < this.live.length; i++) this.live[i](t);
@@ -97,7 +130,7 @@ export class PackCard extends Container {
   private layHero(): Places {
     const { w, h } = this, ax = w * H.art.x, ay = h * H.art.y, cx = w * H.words.x, ww = w * H.words.w, R = H.rays, G = H.glow;
     // the light is cut to the card's glass by its own box, not by a mask (fx/boxedLight.ts)
-    const fan = new BoxedLight(rays("shopChest", R.tint, 1), R.size, R.size), light = new BoxedLight(glow(), G.w, G.h);
+    const fan = new BoxedLight(shopRays(), R.size, R.size), light = new BoxedLight(glow(), G.w, G.h);
     fan.alpha = R.alpha;
     light.tint = palette[G.tint];
     light.alpha = G.alpha;

@@ -8,7 +8,7 @@
 // the wallet while the sheet is open; the window's days and the least withdrawal are the owner's settings.
 import gsap from "gsap";
 import { Container, Sprite } from "pixi.js";
-import { drawAhead, type Step } from "../../core/ahead";
+import { aheadAtRest, drawAhead, type Step } from "../../core/ahead";
 import { back, top } from "../../core/nav";
 import { probeHook } from "../../core/probe";
 import { haptic, openStarsRules } from "../../core/telegram";
@@ -48,6 +48,12 @@ const modeOf = (): Mode => {
   return w.needDeposit || w.wagerLeft > 0 ? "blocked" : "ready";
 };
 
+/** what the sheet says: only a change of it lays the lines out again (the wallet is told of every refresh) */
+const shows = (): string => {
+  const w = getWithdraw();
+  return `${modeOf()} ${getWallet().out} ${daysLeft(w.left)} ${w.needDeposit} ${w.wagerLeft} ${w.pending} ${getWallet().play < w.wagerLeft}`;
+};
+
 /** `festive`: the window of the last day (its own title and a line under the buttons). */
 interface Opts { festive?: boolean }
 const sheetOf = (o: Opts): SheetOpts => ({ title: o.festive ? tk("wd.festive", { n: getWithdraw().days }) : tk("wd.title"), tone: o.festive ? "legend" : "epic", home: true });
@@ -69,11 +75,11 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
   /** lays the lines out for the state now; returns the rows (they rise in on the first time) and the panel's height.
    *  `fold`: a low screen — the terms wait on the sheet's second page behind a small «УСЛОВИЯ ВЫВОДА»; `low`: the lowest ones,
    *  where the heading has no room of its own under the ribbon either; `least`: a phone lying on its side, where the stars won so far
-   *  are only the line of what is missing */
+   *  are only the line of what is missing, and what the terms say anyway is left to them */
   const build = (fold: boolean, low = false, least = false): { rows: Container[]; h: number } => {
     const mode: Mode = done ? "done" : modeOf();
     const w = getWithdraw(), stars = getWallet().out;
-    spendApart = low && mode === "run" && w.wagerLeft > 0;
+    spendApart = w.wagerLeft > 0 && (mode === "run" ? low : least && w.needDeposit);
     ticks = [];
     const rows: Container[] = [];
     let y = s.top;
@@ -119,7 +125,7 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
     /** the stars won so far out of the least withdrawal: «340 / 500 ★», their bar, what is missing. `head`: the heading over them */
     const goal = (head: string | null): void => {
       const G = W.goal, miss = Math.max(0, w.min - stars), left = miss ? tk("wd.short", { n: num(miss) }) : tk("wd.enough");
-      if (least) return say([left]);
+      if (least) return say(miss ? [left] : []);
       const block = new Container({ label: "goal" });
       let gy = 0;
       if (head) {
@@ -204,10 +210,10 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
     if (mode === "done" || mode === "wait") say([tk("wd.sent")]);
     if (mode === "wait") say([tk("wd.again")]);
     // what else is asked for the withdrawal: said from the first day, not once the days are over
-    if (wager) say([tk("wd.spend"), ...(w.needDeposit ? [tk("wd.needDeposit")] : [])]);
+    if (wager) say([...(spendApart ? [] : [tk("wd.spend")]), ...(w.needDeposit ? [tk("wd.needDeposit")] : [])]);
     else if (mode === "run" || mode === "short") say([
       ...(w.wagerLeft > 0 ? [tk("wd.wagerLeft", { n: num(w.wagerLeft) }), ...(spendApart ? [] : [tk("wd.spend")])] : []),
-      ...(w.needDeposit ? [tk("wd.needDeposit")] : []),
+      ...(w.needDeposit && !(least && mode === "run") ? [tk("wd.needDeposit")] : []),
     ]);
     if (w.pending > 0 && mode !== "wait" && mode !== "done") say([tk("wd.pending", { n: num(w.pending) })]);
 
@@ -229,10 +235,10 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
     // ---- the buttons ----
     const slot = y;
     // folded on a wide panel, the two buttons stand side by side (start: «ВЫВЕСТИ»)
-    const C = W.cta, row = fold && mode === "ready" && (cw - C.gap) / 2 >= W.fold.rowMin, bw = row ? Math.min(C.w, (cw - C.gap) / 2) : Math.min(C.w, cw), btns: LampButton[] = [];
+    const C = W.cta, row = fold && (mode === "ready" || (least && mode === "blocked")) && (cw - C.gap) / 2 >= (least ? W.fold.rowLeast : W.fold.rowMin), bw = row ? Math.min(C.w, (cw - C.gap) / 2) : Math.min(C.w, cw), btns: LampButton[] = [];
     const side = (isRtl() ? -1 : 1) * (bw + C.gap) / 2;
     const button = (text: string, short: string | undefined, violet: boolean, onTap: () => void): void => {
-      const b = priceLamp(text, bw, { short, violet, onTap, ...(fold && !row ? { h: W.fold.btnH } : {}) });
+      const b = priceLamp(row && least ? (short ?? text) : text, bw, { short, violet, onTap, ...(fold && !row ? { h: W.fold.btnH } : {}) });
       const at = row && btns.length ? y - b.h : y + (btns.length ? C.gap : C.top);
       b.position.set(row ? cx + (btns.length ? side : -side) : cx, at + b.h / 2);
       s.content.addChild(b);
@@ -248,10 +254,10 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
       const closed = topupClosed();
       if (closed || w.needDeposit || getWallet().play < w.wagerLeft) {
         const word = tk(closed ? "wd.buyTries" : "wd.topup");
-        button(word, word, false, () => {
+        button(word, closed && least ? tk("shop.title") : word, false, () => {
           s.close();
           // paid: the window comes back and says what is left (its lines follow the numbers)
-          void (closed ? openShop() : openTopup()).then((went) => went && void openWithdraw(o));
+          void (closed ? openShop({ money: w.needDeposit }) : openTopup()).then((went) => went && void openWithdraw(o));
         });
         button(tk("wd.play"), tk("wd.play.short"), true, () => s.close());
       } else {
@@ -359,11 +365,6 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
     if (was !== old && !busy && !done && !s.isClosed) refuse(e, s);
   };
 
-  // only a change the sheet shows lays it out again (the wallet is told of every refresh)
-  const shows = (): string => {
-    const w = getWithdraw();
-    return `${modeOf()} ${getWallet().out} ${daysLeft(w.left)} ${w.needDeposit} ${w.wagerLeft} ${w.pending} ${getWallet().play < w.wagerLeft}`;
-  };
   let was = shows();
   const show = (): Promise<void> => {
     const stop = onWallet(() => {
@@ -379,9 +380,27 @@ function withdrawOn(s: Sheet, o: Opts): { lay: () => { rows: Container[]; h: num
   return { lay, show };
 }
 
+/** The sheet made ahead for what it says now, and again each time that changes (a win, a purchase, a day of the window): its sums and lines
+ *  are other pictures then, and the tap that opened it made them. */
+export function withdrawAtRest(q: Step[], inner: number): void {
+  let is = shows();
+  q.push(...withdrawAhead(inner));
+  onWallet(() => {
+    if (!is || shows() === is) return;
+    // several changes before the next rest are one work
+    is = "";
+    made = false;
+    aheadAtRest((rest) => {
+      rest.push(() => {
+        is = shows();
+        rest.push(...withdrawAhead(inner));
+      });
+    });
+  });
+}
 /** What the sheet is made of, a step each (core/ahead.ts): the terms' small letters, the big sum, the heading, the bars, the buttons, its
  *  frame with the title; then the whole of it once, as a tap would open it now. */
-export function withdrawAhead(inner: number): Step[] {
+function withdrawAhead(inner: number): Step[] {
   const stand = new Container({ label: "wdStand" }), bw = Math.min(W.cta.w, inner), w = getWithdraw();
   const once = (make: () => Container) => (): void => {
     const c = make();

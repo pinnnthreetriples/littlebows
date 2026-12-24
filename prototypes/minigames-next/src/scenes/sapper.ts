@@ -19,7 +19,7 @@ import { sapperLook } from "../design/parts/sapper";
 import { uiLook } from "../design/parts/ui";
 import { ease, palette } from "../design/tokens";
 import type { Prize } from "../design/catalog";
-import { vignette } from "../fx/textures";
+import { madeRays, vignette } from "../fx/textures";
 import { openDeck } from "../games/chest/open";
 import { Board } from "../games/sapper/board";
 import { Coach } from "../games/sapper/coach";
@@ -516,10 +516,10 @@ class Sapper implements Scene {
       this.coach.opened(false);
     }
     this.coach?.update(now);
-    // (once the rules are made: what they draw stays on the graphics card, or their first opening would send it there again)
+    // (once the rules are made: what they and the shop of tries draw stays on the graphics card, or their first opening would send it there again)
     if (!this.alone && !navBusy() && !this.rulesQ.length) {
       this.alone = true;
-      park(this.root, { bundles: ["win"], sources: [...openPages(), ...rulesSources()] }); // frame-ok: once, in the first frame after the way in
+      park(this.root, { bundles: ["win", "shop"], sources: [...openPages(), ...rulesSources(), ...madeRays("shopChest")] }); // frame-ok: once, in the first frame after the way in
     }
   };
   /** for the checks (tests/e2e/sapper.spec.ts) */

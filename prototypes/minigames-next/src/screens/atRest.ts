@@ -46,7 +46,7 @@ async function sheetsAhead(): Promise<void> {
       for (const { w } of Object.values(cta)) q.push(...lampBakes(Sheet.ctaW(w)));
       for (const { w } of [cta.main, cta.compact]) q.push(...lampBakes(Sheet.ctaW(w), true).slice(0, 1));
       shop.shopAhead(q);
-      q.push(...w.withdrawAhead(inner));
+      w.withdrawAtRest(q, inner);
     });
   });
 }

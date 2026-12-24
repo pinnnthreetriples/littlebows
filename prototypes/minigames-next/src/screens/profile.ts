@@ -53,6 +53,7 @@ const ROWS = {
   tries: { title: "hist.boughtTries", unit: "rb_star" },
   win: { title: "hist.win", unit: "rb_star" },
   chests: { title: "hist.chests", unit: "rb_star" },
+  chest_tries: { title: "hist.chests", unit: "ic_ticket" },
   streak: { title: "hist.streak", unit: "rb_star" },
   won_video: { title: "hist.wonVideo", unit: "ic_video" },
   won_tries: { title: "hist.wonTries", unit: "ic_ticket" },
