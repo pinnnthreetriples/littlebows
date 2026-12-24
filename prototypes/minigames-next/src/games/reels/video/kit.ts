@@ -87,6 +87,9 @@ export class Kit {
   private readonly loop = spr("rl_bw_hoop");
   private picked: Side = -1;
   private readonly stood = { [-1]: { x: 0, y: 0, k: 1 }, 1: { x: 0, y: 0, k: 1 } } as Record<Side, { x: number; y: number; k: number }>;
+  /** how far the medals stand from the middle, across and down, units */
+  private apart = 0;
+  private below = 0;
   top = 0;
   floor = 0;
   /** the window's middle; how much of its drawn size it has; how big all of it stands on this field */
@@ -157,9 +160,6 @@ export class Kit {
     this.halos[side].visible = false;
     const label = this.labels[side];
     label.text(side < 0 ? words.keep : words.sell);
-    // both words stand on one line, however big their medals are
-    label.position.set(0, (S.label.y * S.lead[0]) / S.lead[side < 0 ? 0 : 1]);
-    label.scale.set(S.label.k);
     c.addChild(spr(side < 0 ? "rl_fm_keep" : "rl_fm_sell"), label);
     c.eventMode = "static";
     c.cursor = "pointer";
@@ -221,7 +221,18 @@ export class Kit {
       s.position.set(W / 2, (top + floor) / 2);
       s.setSize(W, h + 2 * over);
     }
+    this.write();
     this.settle();
+  }
+  /** The medals' words: the lower the field, the smaller the medals, but not what is read under them; both stand on one line. */
+  private write(): void {
+    const big = 1 / this.fit;
+    this.apart = S.x * this.fit ** S.apart;
+    this.below = S.y * this.fit - S.rise * (big - 1);
+    for (const d of SIDES) {
+      this.labels[d].position.y = ((S.label.y + S.label.drop * (big - 1)) * S.lead[0]) / S.lead[d < 0 ? 0 : 1];
+      this.labels[d].scale.set(S.label.k * big);
+    }
   }
   /** the window is as far on its way as it has come */
   private settle(): void {
@@ -491,7 +502,7 @@ export class Kit {
       if (!c.visible) continue;
       // out from behind the window to the place under it
       const go = lerp(S.from, 1, outBack(come, S.over));
-      c.position.set(mid.x + d * (S.x * this.fit * go + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y + S.y * this.fit * go);
+      c.position.set(mid.x + d * (this.apart * go + S.sway * (1 - Math.cos(this.clock * S.hz)) * (1 - near) * come), mid.y + this.below * go);
       c.scale.set(S.k * S.lead[i] * (1 - S.dip * this.dip[d]) * this.fit * outBack(come, S.over) * (1 + S.near * on + S.ding * (d === side ? ding : 0) + S.beat * beat + S.call.k * call) * (1 - S.shrink * off));
       c.alpha = 1 - S.away * off;
       halo.position.copyFrom(c.position);
