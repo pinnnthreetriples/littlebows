@@ -1040,13 +1040,13 @@ def fan():
     size["rl_tag"] = [w, h]
     # small and on the move: a stronger line, no shadow of their own
     for name, sign, wide, high, k in (("rl_cd_star", "star", 136, 214, 1.44), ("rl_cd_back", "back", 136, 214, 1.44), ("rl_bw_k0", "star", 186, 292, 1.0), ("rl_bw_k1", "moon", 186, 292, 1.0), ("rl_bw_k2", "back", 186, 292, 1.0)):
-        im = whole(dealt(sign, high - 8, line=3.4 if k > 1 else 2.6, lift=0.09), wide, high)
+        im = centred(dealt(sign, high - 8, line=3.4 if k > 1 else 2.6, lift=0.09), wide, high)
         im = small(im, wide, high, k)
         save(im, name) if k > 1 else im.save(ART.parent / f"{name}.png", optimize=True)
     return {"size": size, "place": {}, "turns": {}, "dust": []}
 
 
-def whole(a, w, h):
+def centred(a, w, h):
     """the middle of the table, w by h units"""
     x, y = (N - w * FINE) // 2, (N - h * FINE) // 2
     return Image.fromarray(np.uint8(np.clip(a, 0, 255))).crop((x, y, x + w * FINE, y + h * FINE))
