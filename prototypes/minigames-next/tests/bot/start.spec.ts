@@ -299,16 +299,26 @@ test("a slow start (the pictures take long): the loading screen at once, the lig
     await new Promise((done) => setTimeout(done, 6_000));
     await r.continue();
   });
+  // the dark over the stage as the page draws it, from its first frame on: a busy machine's first look from outside may come when the
+  // light is up as far as it goes without the pictures
+  await page.addInitScript(() => {
+    const seen: number[] = ((window as unknown as { __dark: number[] }).__dark = []);
+    const look = (): void => {
+      const el = document.querySelector("#lb-boot .dark");
+      if (el) seen.push(+getComputedStyle(el).opacity);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await openGame(page);
   await expect.poll(async () => (await tgCalls(page)).some((c) => c[0] === "ready"), { timeout: 5_000 }).toBe(true);
   const boot = page.locator("#lb-boot");
   await expect(boot).toBeVisible();
   expect((await boot.innerText()).trim(), "no words, no step's code").toBe("");
   // the light is the room's: the dark over the stage thins as the game loads (never to nothing before the game is up)
-  const dark = () => boot.evaluate((el) => +getComputedStyle(el.querySelector(".dark")!).opacity);
-  const first = await dark();
-  await expect.poll(dark, { timeout: 5_000 }).toBeLessThan(first);
-  expect(await dark(), "not all the light before the pictures are here").toBeGreaterThan(0);
+  const dark = () => page.evaluate(() => (window as unknown as { __dark: number[] }).__dark);
+  await expect.poll(async () => (await dark()).at(-1)! < (await dark())[0], { timeout: 5_000 }).toBe(true);
+  expect((await dark()).at(-1), "not all the light before the pictures are here").toBeGreaterThan(0);
   expect(await isReady(page)).toBe(false);
   // the light is the loading itself: the share of the way is on the screen, and it never reads «done» before the game is up
   const way = () => boot.evaluate((el) => 1 - +el.style.getPropertyValue("--d"));
