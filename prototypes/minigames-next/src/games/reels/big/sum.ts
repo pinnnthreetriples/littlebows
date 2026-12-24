@@ -2,6 +2,7 @@
 // A place whose digit has changed hops, a whole hundred is a punch, a held breath trembles; the whole sum strikes. At the end it goes into the hat
 // and is spat up into the counter.
 import { Container, type Sprite, Texture } from "pixi.js";
+import { tex } from "../../../core/assets";
 import type { ArtName } from "../../../design/art";
 import { bigLook } from "../../../design/parts/reelsBig";
 import { bell, clamp01, flash, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
@@ -21,6 +22,7 @@ export class Sum {
   private readonly hotFrame = spr("rl_bw_case");
   private readonly sheen = new Sheen(part("rl_bw_case"), F.sheen.w, undefined, F.sheen.rows);
   private readonly rubies: Sprite[] = [];
+  private readonly glints: Sprite[] = [];
   private readonly round = new Container({ label: "bigLamps" });
   /** the lamps' own bodies: they lie on the violet glass and hide it, so that a light is warm, not lilac */
   private readonly glass = new Container({ label: "bigLampGlass" });
@@ -105,11 +107,14 @@ export class Sum {
       s.tint = Z.tint;
       s.blendMode = "add";
       this.rubies.push(s);
+      const g = middle(tex("fx_glint"));
+      g.blendMode = "add";
+      this.glints.push(g);
     }
     this.hotFrame.blendMode = "add";
     this.hotFrame.tint = F.hotTint;
     this.frame.tint = F.tint;
-    this.shine.addChild(this.round, this.hotFrame, this.sheen, ...this.rubies);
+    this.shine.addChild(this.round, this.hotFrame, this.sheen, ...this.rubies, ...this.glints);
     this.hide();
   }
   hide(): void {
@@ -157,6 +162,7 @@ export class Sum {
     this.frame.visible = big;
     this.hotFrame.visible = this.sheen.visible = false;
     for (const r of this.rubies) r.visible = big;
+    for (const g of this.glints) g.visible = false;
   }
   /** a title has struck over it */
   press(): void {
@@ -246,8 +252,7 @@ export class Sum {
     this.k = lerp(this.k, P.step[tier], soft);
     const punch = this.hundred < 0 ? 0 : clamp01(1 - this.hundred / D.punchS), land = this.stands < 0 ? 0 : clamp01(1 - this.stands / D.lastS);
     const { body, shine } = this, k = P.k * this.k * lerp(P.from, 1, come) * (1 + P.thump * thump + P.slam * land * land), y = this.y + dip + P.rise * (1 - outCubic(this.t / P.s));
-    body.alpha = clamp01((this.t * 2) / P.lagS);
-    shine.alpha = body.alpha * (1 - out) * (1 - this.hush);
+    shine.alpha = (1 - out) * (1 - this.hush);
     body.tint = mixTint(WHITE, P.dark, this.hush);
     body.position.set(0, lerp(y, mouth, out));
     body.scale.set(k * Math.pow(1 - out, S.thin), k * Math.pow(1 - out, S.tall));
@@ -266,12 +271,11 @@ export class Sum {
     const big = size * k * (1 + (this.turned < 0 ? 0 : D.turn.pop * (1 - outCubic(this.turned / D.turn.popS)))) * (1 + D.beat.k * this.leap);
     row.scale.set(big * Math.pow(1 - last, S.thin), big * Math.pow(1 - last, S.tall));
     row.rotation = S.turn * last;
-    row.alpha = this.body.alpha;
     row.tint = mixTint(WHITE, D.dark, this.hush);
     glow.position.copyFrom(row.position);
     glow.scale.copyFrom(row.scale);
     glow.rotation = row.rotation;
-    glow.alpha = row.alpha * (1 - last) * (1 - this.hush);
+    glow.alpha = (1 - last) * (1 - this.hush);
   }
   /** whose room the number has now: the wide one is there once the grand frame has opened */
   private get room(): number {
@@ -322,7 +326,14 @@ export class Sum {
     for (let i = 0; i < this.rubies.length; i++) {
       const r = this.rubies[i], on = Math.max(this.leap, this.lit < 0 ? 0 : bell((this.lit - i * Z.lag) / Z.litS)), beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i), far = Math.abs(this.runs - Z.phase[i]), by = this.runs < 0 ? 0 : clamp01(1 - Math.min(far, 1 - far) / Z.near); // not-look: it never goes out
       r.scale.set(Z.k[i] * k * (1 + thump / 3 + Math.max(on, by))); // not-look: a share of the beat
-      r.alpha = Math.min(1, Z.a * Math.min(1, beat + thump + last) + Z.lit * Math.max(on, by));
+      const up = Math.max(on, by), g = this.glints[i], own = Z.k[i] * k;
+      r.alpha = Math.min(1, Z.a * Math.min(1, beat + thump + last) + Z.lit * up);
+      g.visible = up > bigLook.faint;
+      if (!g.visible) continue;
+      g.position.set(r.x + Z.glint.at[0] * own, r.y + Z.glint.at[1] * own);
+      g.setSize(Z.glint.size * own * up);
+      g.rotation = grand * Z.glint.turn;
+      g.alpha = up;
     }
   }
   private blaze(heat: number, all: number): void {

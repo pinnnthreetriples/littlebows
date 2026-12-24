@@ -2,7 +2,7 @@
 // for the whole scene. What goes in or comes out lies between its picture and its lip: the same picture cut along the near edge of its mouth.
 import { Container } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { clamp01, inCubic, inQuad, keyed, lerp, outBack } from "../../../fx/curves";
+import { clamp01, inCubic, inQuad, keyed, lerp, mixTint, outBack } from "../../../fx/curves";
 import { Cut } from "../cut";
 import { middle, part, spr, whiteLight } from "../parts";
 
@@ -38,7 +38,7 @@ export class Hat {
     this.pumped = Infinity;
     for (const l of this.lips) l.visible = false;
     this.since = H.over / H.w; // not-look: long since
-    this.hot = 0;
+    this.hot = this.called = 0;
   }
   /** `y`: its middle where it stands, the show's units */
   place(y: number): void {
@@ -62,6 +62,8 @@ export class Hat {
   blaze(k: number): void {
     this.hot = Math.max(this.hot, k);
   }
+  /** how much light stands over it as it comes for the whole show, 0..1 */
+  called = 0;
   /** `fall`: how far it has fallen from over the screen, 0..1; `up`: how far it has risen from under the console, 0..1 (1: it stands); `beat`: what is left of a beat;
    *  `burn`: how hot its mouth stays; `which`: whose lip hides what (0: what rises, 1: what sinks) */
   step(dt: number, fall: number, up: number, beat: number, burn: number, which: 0 | 1): void {
@@ -84,15 +86,17 @@ export class Hat {
       l.scale.copyFrom(body.scale);
       l.rotation = body.rotation;
     }
-    shine.visible = column.visible = body.visible && this.hot > bigLook.few;
+    shine.visible = column.visible = body.visible && Math.max(this.hot, this.called) > bigLook.few;
     if (!shine.visible) return;
     const y = body.y + H.mouth * k * sy, flick = 1 + H.thump * Math.sin(this.clock * H.hz);
     glow.position.set(0, y);
-    glow.setSize(H.glow.w * k * sx * flick, H.glow.h * k * flick);
-    glow.alpha = Math.min(1, H.glow.a * this.hot);
+    const { called } = this, G = H.glow.called;
+    glow.setSize(H.glow.w * k * sx * flick * lerp(1, G.wide, called), H.glow.h * k * flick * lerp(1, G.high, called));
+    glow.tint = mixTint(H.glow.tint, G.tint, called);
+    glow.alpha = Math.min(1, H.glow.a * Math.max(this.hot, called));
     column.position.set(0, y + H.column.w / 2);
-    column.setSize(H.column.w * flick, H.column.h);
-    column.alpha = Math.min(1, H.column.a * this.hot);
+    column.setSize(H.column.w * flick * lerp(1, H.column.calledW, called), H.column.h);
+    column.alpha = Math.min(1, Math.max(H.column.a * this.hot, H.column.called * called));
     column.tint = H.column.tints[burn > 0 ? 1 : 0];
   }
 }

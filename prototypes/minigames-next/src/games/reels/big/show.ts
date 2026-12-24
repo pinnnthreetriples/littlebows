@@ -21,7 +21,7 @@ import { Light } from "./light";
 import { Sum } from "./sum";
 import { Word } from "./title";
 
-const B = bigLook, K = B.course, H = B.blow, Q = B.pulse, J = B.coins.jet, S = B.swallow, Y = B.fly, T2 = K.two, SHAKE = quakeLook.at, TOP = B.tiers.length - 1, W = reelsLook.stage.w, WHITE = 0xffffff; // not-look: no tint
+const B = bigLook, K = B.course, H = B.blow, Q = B.pulse, J = B.coins.jet, S = B.swallow, Y = B.fly, T2 = K.two, L3 = B.light.magic, SHAKE = quakeLook.at, TOP = B.tiers.length - 1, W = reelsLook.stage.w, WHITE = 0xffffff; // not-look: no tint
 type Act = "none" | "in" | "one" | "two" | "three" | "out";
 export interface BigHost {
   sparks: Emitter; /** paper: it lies under the lights */ flakes: Emitter; tap: () => void;
@@ -91,6 +91,8 @@ export class Big extends Container {
   /** how much of the light is out, 0..1; how many of the lamps are, a share: they go first */
   private gloom = 0;
   private outs = 0;
+  /** how far it holds its breath before its last blow, 0..1 */
+  private held = 0;
   /** the fountain: which handful is next (then, which beat of a sum that stands), s since the hat gathered itself for the last one */
   private pulse = 0;
   private spout = Infinity;
@@ -222,7 +224,7 @@ export class Big extends Container {
   }
   private clean(): void {
     this.tier = this.reared = -1;
-    this.struck = this.stood = this.power = this.beat = this.thump = this.felt = this.gloom = this.gush = this.outs = this.pulse = this.heard = this.grown = this.air.opened = 0;
+    this.struck = this.stood = this.power = this.beat = this.thump = this.felt = this.gloom = this.gush = this.outs = this.pulse = this.heard = this.grown = this.held = this.air.opened = 0;
     this.laps = -1;
     this.jolt = this.spout = Infinity;
     this.brisk = 1;
@@ -280,7 +282,7 @@ export class Big extends Container {
   /** s after the first one that the word `n` of the show `i` sets off: in a hurry sooner, but not before the last one has struck (its blow holds the picture: a word half in sight would hang there) */
   private sets(i: number, n: number): number {
     const words = this.titles[i], at = words[n].look.at / this.brisk;
-    return n ? Math.max(at, this.sets(i, n - 1) + words[n - 1].look.hit) : at;
+    return n ? Math.max(at, this.sets(i, n - 1) + words[n - 1].look.hit + B.title.apart) : at;
   }
   /** they strike one after another */
   private fall(dt: number): void {
@@ -564,7 +566,7 @@ export class Big extends Container {
     }
     if (this.cue(T.turn)) {
       sum.turn();
-      light.flood(B.white.blow);
+      light.flood(B.white.echo);
       light.bang(0, this.plateY(TOP), H.land);
       air.edge(this.plateY(TOP), H.streaks[0]);
       this.shock(H.land);
@@ -572,10 +574,14 @@ export class Big extends Container {
       this.h.lamps(1);
       haptic("big");
     }
+    // a breath: the light sinks, all that flies nearly stands, the number trembles
+    if (this.cue(T.held.at)) sum.shiver = 1;
     // the greatest of them is the last: both cannons, the light, the paper, the whole theatre
     if (this.cue(T.cannon)) {
+      sum.shiver = 0;
       sum.lap();
-      light.flood(1);
+      light.blind(B.white.whole, TOP, B.white.summit[0], B.white.summit[1]);
+      light.ring(this.plateY(TOP), 1);
       light.bang(0, light.heart(TOP), 1);
       for (const w of this.titles[TOP]) { // frame-ok: once, at the last blow
         w.nudge(B.crown.press);
@@ -596,7 +602,7 @@ export class Big extends Container {
       this.reared = 0;
       sum.beat();
       for (const w of this.titles[TOP]) w.wave(T.hop); // frame-ok: once
-      light.flood(B.white.blow);
+      light.flood(B.white.echo);
       light.ring(B.horses.y * ky, 1);
       coins.jump(B.coins.cannon[TOP] / 2); // not-look: half of a cannon
       this.h.quake(SHAKE.win);
@@ -619,6 +625,13 @@ export class Big extends Container {
   private leave(): void {
     this.go("out", 0);
     this.brisk = 1;
+    this.sum.shiver = 0;
+    // it is seen to come: its mouth glows, a column of magic stands over it
+    this.hat.blaze(1);
+    this.h.quake(K.out.quake);
+    this.h.lamps(1);
+    this.light.swell(1);
+    this.light.ring(this.hat.mouth, 1);
     this.air.hold();
     for (const c of this.cells) {
       c.pivot.set(0);
@@ -641,7 +654,10 @@ export class Big extends Container {
       air.draught(dt, hat.mouth, B.draught.rate);
       hat.blaze(clamp01((t - O.suck[0]) / (O.suck[1] - O.suck[0])));
     }
+    hat.called = 1 - smooth(O.gulp, O.spit, t);
+    if (this.cue(O.suck[0])) this.coins.lure = hat.mouth;
     if (this.cue(O.gulp)) {
+      this.coins.lure = Infinity;
       hat.press(B.hat.gulp);
       // the counter is empty when the number comes: its drums run back to nought
       this.h.follow(0);
@@ -747,12 +763,14 @@ export class Big extends Container {
     else if (this.act === "three") this.three(dt);
     else if (this.out(dt)) return;
     this.fall(dt);
+    const E = K.three;
+    this.held = this.act === "three" && this.t >= E.held.at && this.t < E.cannon ? clamp01((this.t - E.held.at) / E.held.s) : 0;
     this.write();
     const heat = this.landed || this.act === "in" ? 0 : inQuad(this.count.share) * (this.count.runs ? 1 : 0);
     this.throb(dt, heat);
     this.felt = lerp(this.felt, this.thump, 1 - Math.exp(-dt * Q.soft));
     this.draw(dt, heat);
-    this.alive(dt);
+    this.alive(dt, heat);
     this.lens(dt);
     this.house(dt);
   }
@@ -782,8 +800,11 @@ export class Big extends Container {
     else if (hat.body.visible) hat.step(dt, 1, 1, 0, K.one.burn, 0);
     if (act === "two") this.curtain.step(dt, t, K.two.shut, K.two.tear, K.two.torn, 0);
     else if (this.curtain.body.visible) this.curtain.step(dt, K.two.tear + K.two.torn + t, K.two.shut, K.two.tear, K.two.torn, act === "three" ? 0 : words);
-    light.step(dt, act === "two" && !this.landed && sum.shiver > 0 ? T2.dim : gloom, this.gone(S.lag[1]), hat.mouth, felt);
-    const night = mixTint(WHITE, B.title.night, gloom);
+    // (it stays as bright until the lamps die)
+    light.heat = act === "one" || act === "two" ? heat : act === "three" && this.t < K.three.white ? 1 : 0;
+    light.magic = act === "three" && this.t < K.three.cannon ? smooth(K.three.ribbon, K.three.ribbon + L3.s, this.t) : 0;
+    light.step(dt, act === "two" && !this.landed && sum.shiver > 0 ? T2.dim : Math.max(gloom, this.held * K.three.held.dim), this.gone(S.lag[1]), hat.mouth, felt);
+    const night = mixTint(WHITE, B.title.night, Math.max(gloom, this.held * K.three.held.night));
     for (let a = 0; a < titles.length; a++) for (let b = 0; b < titles[a].length; b++) {
       const w = titles[a][b];
       w.dark(night, 1 - gloom);
@@ -798,7 +819,7 @@ export class Big extends Container {
   private circus(dt: number, out: number, mouth: number): void {
     const T = K.three, { t, k, ky, horses, crown, ribbon, drapes } = this, on = this.act === "three" ? t : T.end + t, { word } = this.titles[TOP][0], left = 1 - out;
     drapes.step(dt, this.felt, out);
-    horses.step(dt, on - T.horses, this.reared, (B.horses.y * ky) / k);
+    horses.step(dt * this.pace, on - T.horses, this.reared, (B.horses.y * ky) / k, this.act === "out" ? smooth(0, K.out.up, t) : 0);
     crown.step(on - T.crown, word.x, word.y, word.rotation, word.scale.x);
     const flies = ribbon.step(on - T.ribbon);
     if (flies && Math.random() < B.ribbon.often) this.air.fires.add({ art: "fx_glint", x: ribbon.at.x * k + rnd(-1, 1) * B.ribbon.dust, y: ribbon.at.y * k + rnd(-1, 1) * B.ribbon.dust, vx: rnd(-1, 1) * B.dust.up, vy: 0, g: B.dust.up, size: B.twinkle.sizeMax, life: B.twinkle.life, fade: B.twinkle.fade, vr: B.twinkle.turn }); // frame-ok: a glint is born
@@ -808,12 +829,17 @@ export class Big extends Container {
     horses.far.scale.set(left);
     ribbon.body.scale.set(left);
   }
+  /** how quickly what flies goes now: in the held breath it nearly stands */
+  private get pace(): number {
+    return lerp(1, K.three.held.slow, this.held);
+  }
   /** what never stops while it lasts */
-  private alive(dt: number): void {
+  private alive(time: number, heat: number): void {
+    const dt = time * this.pace;
     const { act, coins, cards, close, air, landed, half, ky } = this, i = this.level, live = act === "one" || act === "two" || act === "three", bright = live && !this.gloom, shown = bright && this.struck > 0;
     this.gush = Math.max(0, this.gush - dt / B.coins.gushS);
     air.k = this.k;
-    if (bright && (act !== "two" || this.t > K.two.tear)) coins.rain(dt, B.coins.rain.rate[i] * (landed ? 1 + this.gush : 1));
+    if (bright && !this.held && (act !== "two" || this.t > K.two.tear)) coins.rain(dt, B.coins.rain.rate[i] * (landed ? 1 + this.gush : act === "two" ? 1 + B.coins.rain.climb * heat : 1));
     if (shown && i) close.rain(dt, B.close.every[i], half, true);
     air.step(dt, bright ? B.dust.rate[i] : 0, B.titles[i][0].y * ky - this.ups[i], this.plateY(i), landed && live ? B.fire.every[i] : shown && act === "two" && this.struck === this.titles[1].length ? B.fire.climb : 0);
     // a rocket has burst: what is left of the torn curtain flaps, the room lights up
@@ -833,7 +859,7 @@ export class Big extends Container {
     this.k = lerp(this.k, this.fits[i], 1 - Math.exp(-dt * Z.damp));
     const T = K.three;
     this.grown = this.act === "three" ? smooth(T.ribbon, T.cannon, this.t) : this.grown * Math.exp(-dt * Z.damp);
-    const k = this.k * (1 + T.grow * this.grown) * (1 + Z.k[i] * this.power * Math.exp(-this.jolt * Z.damp) * (this.act === "out" ? 0 : 1));
+    const k = this.k * (1 + T.grow * this.grown) * (1 - T.held.back * this.held) * (1 + Z.k[i] * this.power * Math.exp(-this.jolt * Z.damp) * (this.act === "out" ? 0 : 1));
     for (let n = 0; n < hearts.length; n++) hearts[n].scale.set(k);
   }
   /** the theatre round it: the lamps die one after another, the arch and the console go dark with them */
@@ -841,7 +867,7 @@ export class Big extends Container {
     const { h, gloom, outs, act } = this, bulbs = h.bulbs(), n = bulbs.length;
     if (outs > 0) for (let i = 0; i < n; i++) bulbs[i].alpha *= 1 - smooth(0, 1, outs * (n / K.three.at + 1) - i / K.three.at);
     this.round(dt, bulbs);
-    h.room(mixTint(WHITE, B.fan.dark, inCubic(gloom) * K.three.left));
+    h.room(mixTint(WHITE, B.fan.dark, Math.max(inCubic(gloom) * K.three.left, this.held * K.three.held.room)));
     // the reels rest while nothing of them is seen
     h.field.visible = act === "in" || act === "out";
   }
