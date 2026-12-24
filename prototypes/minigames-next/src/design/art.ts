@@ -326,7 +326,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_ww_hint: a("rl_ww_hint.png", "reels", 365, DESK), rl_ww_more: a("rl_ww_more.png", "reels", 256, DESK), rl_ww_go: a("rl_ww_go.png", "reels", 356, DESK), rl_ww_peak: a("rl_ww_peak.png", "reels", 424, DESK), rl_ww_lasts: a("rl_ww_lasts.png", "reels", 365, DESK),
   rl_s_hat: a("rl_s_hat.png", "reels", 151), rl_s_hat_b: a("rl_s_hat_b.png", "reels", 113, ACTS),
   rl_s_seven: a("rl_s_seven.png", "reels", 166), rl_s_seven_b: a("rl_s_seven_b.png", "reels", 114, ACTS),
-  rl_s_cards: a("rl_s_cards.png", "reels", 184), rl_s_cards_b: a("rl_s_cards_b.png", "reels", 138, ACTS),
+  rl_s_cards: a("rl_s_cards.png", "reels", 178), rl_s_cards_b: a("rl_s_cards_b.png", "reels", 134, ACTS),
   rl_s_orb: a("rl_s_orb.png", "reels", 172), rl_s_orb_b: a("rl_s_orb_b.png", "reels", 116, ACTS),
   rl_s_horse: a("rl_s_horse.png", "reels", 155), rl_s_horse_b: a("rl_s_horse_b.png", "reels", 116, ACTS),
   rl_s_watch: a("rl_s_watch.png", "reels", 186), rl_s_watch_b: a("rl_s_watch_b.png", "reels", 120, ACTS),
@@ -335,7 +335,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   // the parts of them that move (games/reels/rig.ts), in a sheet of their own; all of these: tools/make-symbols.py
   rl_p_hat_mouth: a("rl_p_hat_mouth.png", "reels", 154, ACTS), rl_p_hat_front: a("rl_p_hat_front.png", "reels", 154, ACTS),
   rl_p_seven_gear: a("rl_p_seven_gear.png", "reels", 29, ACTS),
-  rl_p_cards_moon: a("rl_p_cards_moon.png", "reels", 129, ACTS), rl_p_cards_back: a("rl_p_cards_back.png", "reels", 126, ACTS), rl_p_cards_star: a("rl_p_cards_star.png", "reels", 122, ACTS), rl_p_cards_clasp: a("rl_p_cards_clasp.png", "reels", 79, ACTS),
+  rl_p_cards_moon: a("rl_p_cards_moon.png", "reels", 122, ACTS), rl_p_cards_back: a("rl_p_cards_back.png", "reels", 119, ACTS), rl_p_cards_star: a("rl_p_cards_star.png", "reels", 108, ACTS), rl_p_cards_clasp: a("rl_p_cards_clasp.png", "reels", 58, ACTS),
   rl_p_orb_ball: a("rl_p_orb_ball.png", "reels", 119, ACTS), rl_p_orb_whirl: a("rl_p_orb_whirl.png", "reels", 82, ACTS), rl_p_orb_gloss: a("rl_p_orb_gloss.png", "reels", 65, ACTS), rl_p_orb_stand: a("rl_p_orb_stand.png", "reels", 149, ACTS),
   rl_p_horse_pole: a("rl_p_horse_pole.png", "reels", 155, ACTS), rl_p_horse_body: a("rl_p_horse_body.png", "reels", 151, ACTS),
   rl_p_watch_case: a("rl_p_watch_case.png", "reels", 183, ACTS), rl_p_watch_short: a("rl_p_watch_short.png", "reels", 43, ACTS), rl_p_watch_long: a("rl_p_watch_long.png", "reels", 60, ACTS),

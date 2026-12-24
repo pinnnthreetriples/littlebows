@@ -39,6 +39,13 @@ export class WindFx {
   heat = 0;
   /** in this frame the clockwork has gone into the stone */
   landed = false;
+  /** how far the running reels have stepped back behind it, 0..1 */
+  private calm = 0;
+  /** what a tap or a stage gives them back of their light, how quickly it is gone */
+  private lift = 0;
+  private lifts = 1;
+  /** the first stage has been wound: the wind comes */
+  private windy = false;
   private mood: Mood = "wind";
   private readonly dial = new Dial();
   private readonly gale = new Gale();
@@ -163,7 +170,12 @@ export class WindFx {
   /** a new spin: nothing of the last one is left */
   fresh(): void {
     this.mood = "wind";
-    this.leaving = this.full = this.asks = false;
+    this.leaving = this.full = this.asks = this.windy = false;
+    this.calm = this.lift = 0;
+  }
+  /** how much of their light the running reels have lost behind it, 0..1 */
+  get dim(): number {
+    return this.calm * (1 - this.lift);
   }
   /** the clockwork comes; `hint`: it says what to do, and the glove shows it */
   open(hint: boolean): void {
@@ -202,6 +214,13 @@ export class WindFx {
     this.asks = false;
     this.hand.hide();
     this.punch = 0;
+    this.shine(L.calm.tap);
+  }
+  /** the reels behind it light up: [how much, s] */
+  private shine(p: readonly [number, number]): void {
+    if (this.lift > p[0]) return;
+    this.lift = p[0];
+    this.lifts = p[0] / p[1];
   }
   /** a stage: a star flies to each of the two lamps it has lit */
   lamps(a: number, b: number): void {
@@ -246,6 +265,8 @@ export class WindFx {
   /** the 3rd or the 8th pair of lamps */
   stage(i: number): void {
     const S = L.stage;
+    this.windy = true;
+    this.shine(L.calm.stage);
     this.dial.stage();
     this.words.say(i ? "go" : "more");
     this.race(0);
@@ -299,7 +320,10 @@ export class WindFx {
     this.landed = dove && !this.dial.on;
     if (this.landed) this.home();
     this.strikes();
-    this.gale.step(dt, this.leaving || !this.dial.on || this.mood === "breath" ? 0 : this.heat, storm);
+    this.gale.step(dt, this.leaving || !this.dial.on || !this.windy || this.mood === "breath" ? 0 : this.heat, storm);
+    this.lift = Math.max(0, this.lift - dt * this.lifts);
+    const Q = L.calm, back = this.dial.on && (stands || this.leaving) ? (storm ? Q.storm : 1) : 0;
+    this.calm = back >= this.calm ? Math.min(back, this.calm + dt / Q.inS) : Math.max(back, this.calm - dt / Q.outS);
     if (stands && !this.leaving) this.embers(dt);
     this.night(dt);
     this.ray(dt, storm);

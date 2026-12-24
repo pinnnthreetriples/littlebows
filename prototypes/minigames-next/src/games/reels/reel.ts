@@ -65,15 +65,16 @@ export class Cell extends Container {
     this.shade.tint = S.tint;
     this.shade.alpha = S.a;
   }
-  /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out; `side`: which way round its light is, so that no two neighbours are alike */
-  rush(m: number, long: number, side: number): void {
+  /** `m`: how much of it is smeared, 0 to 1; `long`: how far the smear is drawn out; `side`: which way round its light is, so that no two neighbours are alike; `dye`: the smear's tint */
+  rush(m: number, long: number, side: number, dye: number): void {
     this.smear.visible = this.comet.visible = m > 0;
     this.pic.renderable = this.shade.renderable = m < 1;
     // both are whole half way: what comes to a stand is never seen through, its smear trails behind it
     this.pic.alpha = Math.min(1, 2 * (1 - m));
     this.shade.alpha = theme.cast.a * (1 - m);
     if (m <= 0) return;
-    this.smear.alpha = Math.min(1, 2 * m) * (1 - M.smear.thin * m);
+    this.smear.alpha = Math.min(1, 2 * m);
+    this.smear.tint = dye;
     this.smear.scale.set(this.smearK, this.smearL * long);
     const C = M.comet, t = this.comet.texture;
     this.comet.y = C.down * this.size;
@@ -191,6 +192,8 @@ export class Reel {
   private shrugT = Infinity;
   /** the quick mode: it is let go sooner */
   brisk = false;
+  /** how lit its smears are: a tint (stage.ts) */
+  dye: number = M.smear.tint;
   /** the share of its speed it strikes with, how long it springs: each reel is heavier than the one before */
   private readonly strike: number;
   private readonly rings: number;
@@ -260,7 +263,7 @@ export class Reel {
       if (!c.visible) continue;
       const n = base + i - 1;
       c.show(this.tape[back(n)], this.cell);
-      c.rush(m, long, n % 2 ? 1 : -1);
+      c.rush(m, long, n % 2 ? 1 : -1, this.dye);
     }
   }
   /** The eye comes nearer to this reel: `k` times as big, the height `y` stays where it is (as its right side does); `dx`: aside. */
@@ -462,6 +465,10 @@ export class Reel {
   }
   get speed(): number {
     return this.drive;
+  }
+  /** how smeared what is on it is seen, 0..1 */
+  get blur(): number {
+    return this.haze;
   }
   /** cells left to where it will stand: none is known until the result is in the strip */
   get left(): number {

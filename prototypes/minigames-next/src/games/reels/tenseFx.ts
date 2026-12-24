@@ -106,6 +106,7 @@ export class TenseFx {
   private ran = 0;
   private flareT = Infinity;
   private inhaled = 0;
+  private light = 0xffffff; // not-look: no tint
   /** the frame's pieces: where each stands (x, y), how it flies apart (x, y, turn) */
   private readonly bits: Sprite[] = [];
   private readonly seats: Float32Array;
@@ -177,8 +178,7 @@ export class TenseFx {
     this.up.scale.set(k);
     this.low.scale.set(k);
     this.bits.forEach((s, i) => this.seats.set([s.x, s.y], 2 * i));
-    const bar = F.bar * k;
-    this.fire.fit(w + bar, h + bar, -2 * from, step / F.leaves, bar);
+    this.fire.fit(w + 2 * F.edge[0] * k, h + 2 * F.edge[1] * k, -2 * from, step / F.leaves, F.gold[0] * k);
   }
   get on(): boolean {
     return this.t !== OFF && this.end === OFF;
@@ -193,9 +193,10 @@ export class TenseFx {
     return this.t === OFF || this.late > 0 ? 0 : this.end === OFF ? smooth(0, T.bed.inS, this.t) : 1 - smooth(0, T.bed.outS, this.end);
   }
   /** The wait begins; it will last about `span` s; `quick`: its end does not hold up what comes after. `y`: the height everything waits for; `high`: the winner beside it stands
-   *  in the upper half, the glove comes from below; `way`: the heights of the line on every reel */
-  begin(span: number, quick: boolean, y: number, high: boolean, way: readonly number[]): void {
+   *  in the upper half, the glove comes from below; `way`: the heights of the line on every reel, `light`: the colour of what stands on it */
+  begin(span: number, quick: boolean, y: number, high: boolean, way: readonly number[], light: number): void {
     this.lineY = y;
+    this.light = light;
     this.way.set(way);
     this.runT = OFF;
     this.flareT = Infinity;
@@ -312,15 +313,16 @@ export class TenseFx {
     this.runT = OFF;
     this.flareT = 0;
   }
-  /** dust and light are drawn into it, faster and faster; nothing stirs as it hangs */
+  /** it draws the light out of the three: threads of their own colour run along the line into it, faster and faster; nothing stirs as it hangs */
   private inhale(dt: number, u: number, e: number): void {
     if (e !== OFF || this.hushed) return;
     this.inhaled += dt;
     const every = lerp(I.every[0], I.every[1], u);
     if (this.inhaled < every) return;
     this.inhaled = 0;
-    const far = lerp(I.far[0], I.far[1], Math.random()), y = this.mid.y + this.tall * (Math.random() - 0.5), v = (far * I.pull) / (Math.exp(I.pull * I.s) - 1); // not-look: so that it is there as it goes out
-    this.h.sparks.add({ art: I.art, x: F.x[0] - far, y, vx: v, vy: ((this.lineY - y) * I.pull * I.bend) / (Math.exp(I.pull * I.s) - 1), g: 0, drag: -I.pull, align: true, size: lerp(I.size[0], I.size[1], Math.random()) * lerp(0.6, 1, u), life: I.s, fade: I.fade, tint: Math.random() < I.rose ? N.rose : N.gold }); // not-look: as above; smaller at first
+    // most of them close to the line
+    const far = lerp(I.far[0], I.far[1], Math.random()), y = lerp(this.lineY, this.way[LAST - 1], far / I.far[1]) + I.off * (Math.random() + Math.random() - 1), v = (far * I.pull) / (Math.exp(I.pull * I.s) - 1); // not-look: so that it is there as it goes out
+    this.h.sparks.add({ art: I.art, x: F.x[0] - far, y, vx: v, vy: ((this.lineY - y) * I.pull * I.bend) / (Math.exp(I.pull * I.s) - 1), g: 0, drag: -I.pull, align: true, size: lerp(I.size[0], I.size[1], Math.random()) * lerp(0.6, 1, u), life: I.s, fade: I.fade, tint: this.light }); // not-look: as above; smaller at first
   }
   /** every symbol that goes by the middle is felt; the beat of what stands on the line grows quicker */
   private tick(dt: number, u: number, e: number): void {

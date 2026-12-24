@@ -163,6 +163,11 @@ export class Wind {
     return this.fx.heat;
   }
 
+  /** how far the running reels step back behind the clockwork, 0..1 */
+  get dim(): number {
+    return this.fx.dim;
+  }
+
   // ---- fingers that still drum ----
   /** Any touch of the page. Only taps that began on the turning reels and go on after them are drumming, and not for ever. */
   touch(): void {

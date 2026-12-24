@@ -12,6 +12,9 @@ export const windLook = /* @__PURE__ */ skinned({
   /** how lit the spin is before a tap, by the last one, in the storm, in a row that is wound already; how quickly it follows */
   heat: { rest: 0.12, top: 1, storm: 1.5, wound: 0.55, rate: 9 },
 
+  /** The running reels step back behind the clockwork (their dye: `smear.calm` in reelsSpin.ts): s until they have, how far in the storm; a tap and a stage bring back so much of their light for so
+   *  long; as it dives into the stone all of it comes back at once: the blow that lets them go */
+  calm: { inS: 0.16, storm: 0.55, tap: [0.16, 0.09] as Pair, stage: [0.4, 0.15] as Pair, outS: 0.09 },
   dial: {
     /** the dial, across */
     ring: 700,
@@ -30,9 +33,9 @@ export const windLook = /* @__PURE__ */ skinned({
   /** the soft dark behind the clockwork: how dark for the dusk, how wide, and how much wider when it stands apart; a little lower, as a shadow */
   pool: { color: 0x3a1a05, a: 9, k: 9.5, open: 0.016, y: 20 },
 
-  /** the wind: lights drawn into the clockwork as it is wound; in the storm they burst out of it */
+  /** the wind: lights drawn into the clockwork from the first stage on, close round it (far from it they are scratches on a film); in the storm they burst out of it */
   gale: {
-    n: 22, far: [640, 1080] as Pair, near: 380, s: [0.5, 0.3] as Pair, curl: 0.5, long: [0.5, 0.95] as Pair, wide: [0.16, 0.3] as Pair, a: [0.3, 0.6] as Pair,
+    n: 22, far: [430, 620] as Pair, near: 330, s: [0.5, 0.3] as Pair, curl: 0.5, long: [0.5, 0.95] as Pair, wide: [0.16, 0.3] as Pair, a: [0.3, 0.6] as Pair,
     out: { from: 300, to: 1250, s: [0.26, 0.46] as Pair, long: [0.9, 1.8] as Pair, wide: [0.2, 0.42] as Pair }, /** they go out so near the arch and the console, the stage's sides */ edge: 130, side: 50, tints: [0xffd070, 0xffb84a, 0xfff3d2],
   },
   /** under the finger: a small burst, soon out, and a ring that runs out from under it; `soft`: how much of its own light it has. The last tap jams it: all of it is jolted once, then it is still */

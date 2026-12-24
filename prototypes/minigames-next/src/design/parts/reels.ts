@@ -95,7 +95,7 @@ export const reelsLook = /* @__PURE__ */ skinned({
     grace: 0.35,
     /** three alike stand on a line: the fourth reel runs on, slower, and everything looks at it */
     tense: { s: 1.5, seven: 1.95, quick: 0.55, v: 13, rate: 4 },
-    keep: 0.76, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath, how soon */ storm: 2.02, sink: 7, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
+    keep: 0.76, latest: 9, /** the storm after it is wound to the top; how slow the reels go while it draws breath (all four still smeared: a symbol that can be read looks like a spin that has ended), how soon */ storm: 2.02, sink: 18, sinkRate: 7, /** the last reel is thrown first, then the clockwork comes */ hintAt: 0.5, hintLeast: 1.5, hintMost: 6, lazy: 3, minTap: 0.08, lockAt: 0.38, end: 0.06,
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.8,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger */
     guard: { start: 0.3, slip: 0.35, again: 0.6, /** so long after the reels stand at the most */ over: 0.8, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,

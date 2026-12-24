@@ -491,7 +491,7 @@ export class Machine {
     this.fade(L.others, L.dimS);
     // the glove keeps clear of what stands beside the last reel
     const [first] = this.waits;
-    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick, reels[last].rest(first.path[last]), first.path[last - 1] < reels.length / 2, first.path.map((r, c) => reels[c].rest(r)));
+    tense.begin(this.strained + (quick ? L.lead.quick : L.lead.s), quick, reels[last].rest(first.path[last]), first.path[last - 1] < reels.length / 2, first.path.map((r, c) => reels[c].rest(r)), spinLook.jewel[reels[0].row(first.path[0]).id]);
     this.stage.lamps.chasing = false;
     this.acts.call(quick ? L.after.quick : L.after.s, () => void (this.tense.on && haptic("spinStart")));
   }

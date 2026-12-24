@@ -20,11 +20,11 @@ const threads = [[-0.62, 0.05, 0.5, 0.2, 0.9], [-0.36, 0.035, 0.8, 0.05, 0.97], 
 const hairs = [[-0.72, 0.045, 0.9], [-0.28, 0.03, 0.5], [0.46, 0.035, 0.7], [0.74, 0.045, 1]] as const;
 
 export const lights = {
-  /** a drum at speed under the lamps: threads of light all along it on a soft even shine, no head and no tail (a round end made a falling lantern of every symbol) */
+  /** a drum at speed under the lamps: threads of light on a soft shine; it falls: brightest near its front, its tail thins out thread by thread (no round end: that made a lantern of every symbol) */
   comet: { w: 64, h: 256, paint: (x, y, out) => {
     const side = 1 - up(0.6, 1, Math.abs(x));
-    let v = 0.42 * bump(x, 0, 0.75) * up(0, 0.2, y) * (1 - up(0.8, 1, y));
-    for (const [at, wide, a, from, to] of threads) v += 0.7 * a * bump(x, at, wide) * up(from, from + 0.2, y) * (1 - up(to - 0.2, to, y));
+    let v = 0.42 * bump(x, 0, 0.75) * up(0, 0.75, y) * (1 - up(0.8, 1, y));
+    for (const [at, wide, a, from, to] of threads) v += 0.7 * a * bump(x, at, wide) * up(from, from + 0.6, y) * (1 - up(to - 0.16, to, y));
     grey(out, v * side, 0.25);
   } },
   /** The ribbon of magic: a soft band of light, violet at its sides, rose where it faces the eye, a white-hot thread along it, threads of gold in it; its tail comes apart into wisps. */

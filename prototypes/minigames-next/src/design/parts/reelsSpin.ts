@@ -20,9 +20,9 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the brake: s to the blow, the share of its speed it strikes with; the spring it hangs on after it: rad/s, how soon it rings out, how long */
     brakeS: 0.17, /** each reel harder than the one before */ strike: [0.3, 0.33, 0.37, 0.44], spring: { w: 32, damp: 8.5, s: [0.3, 0.3, 0.32, 0.32] },
     /** the smear: from this speed (cells a s) to that one the sharp picture gives way to the smeared one; how much it is drawn out by the end */
-    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, thin: 0.06, /** its picture is so long at most, cells: it runs into its neighbours and leaves no dark between them */ most: 1.46, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
+    smear: { from: 11, to: 22, stretch: 0.16, reach: 40, /** its silk is dyed: as a rule, behind the clockwork (`calm`), in the frame of the wait (`lit`: the reel that burns) */ tint: 0xe6defa, calm: 0x8f82c8, lit: 0xffffff, /** its picture is so long at most, cells: it runs into its neighbours and leaves no dark between them */ most: 1.46, /** a blow does not wipe it off: it settles in so long */ outS: 0.045 },
     /** the sheen of its colour on the smear: how wide (units), narrower at first (`from`), how long (cells) and how far down its middle is, where that is in its picture, how strong */
-    comet: { w: 285, from: 0.8, long: 1.1, /** of what the smear is drawn out it takes so much */ stretch: 1, down: 0, head: 0.5, a: 0.18 },
+    comet: { w: 285, from: 0.8, long: 1.1, /** of what the smear is drawn out it takes so much */ stretch: 1, down: 0.3, head: 0.82, a: 0.26 },
     /** a neighbour's blow: what stands hops so long, landing from `down` of it on; how much it gives then */
     hop: { s: 0.22, down: 0.62, squash: 0.05, up: 20, lag: 0.05 },
     /** nothing has come: every symbol sinks and spreads a little and comes back, row after row, reel after reel */
@@ -96,7 +96,7 @@ export const spinLook = /* @__PURE__ */ skinned({
     /** the painted frame round the reel: the middles of its sides, how far it stands from the arch and the console, how it slams on. In px of its drawing: from side to
      *  side, the bar; the middle of the top bar and of the foot's one, where the sides begin after them; a piece of a side, with how many leaves, how much two of them overlap */
     frame: {
-      x: [876, 1150], top: 56, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.045, wide: 433, bar: 58, up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
+      x: [876, 1150], top: 56, foot: 92, from: 1.35, inS: 0.2, /** it beats with what stands on the line, harder and harder */ beat: 0.045, wide: 433, /** its gold, px of the drawing: how thick a side is and a bar, how far its outer edge is from its middle */ gold: [55.5, 38], edge: [27.5, 17], up: 48, upTo: 111, low: 90, lowTo: 88, piece: 517, over: 4, leaves: 8, rows: 6, out: 1.1, outY: 1.03, outS: 0.2,
     },
     /** the fire on it: how far the flames reach (units), how quickly they climb, how it swells to the end; at its lighting, at the blow */
     fire: { pad: 150, inner: 130, reach: 30, low: 0.3, more: 1.5, near: 0.6, beat: 0.3, climb: 2.5, faster: 1.8, inS: 0.16, flare: 0.9, flareS: 0.3, tick: 0.3, tickS: 0.22, winS: 0.32, winK: 0.6, missS: 0.22, pulse: 0.0052, run: 9, bolt: 7 },
@@ -104,12 +104,13 @@ export const spinLook = /* @__PURE__ */ skinned({
      *  frame is so much wider and only a little taller; the shadow it throws on its neighbour. It ends with a blow (`hit` nearer, back in s) or drops back (`miss`). */
     step: { k: 0.065, s: 0.24, w: 24, damp: 9, more: 0.05, hang: 0.012, tall: 0.1, /** its symbols keep to the middle of the frame */ dx: -10, /** it shivers in it: so far at the end, as it hangs, rad a s */ shiver: 4, edge: 3, hz: 190, hit: 0.075, hitS: 0.26, miss: 0.12, shadow: { w: 150, a: 0.75 } },
     /** What stands on the line steps back from the frame as it grows: each reel so far (units), so much smaller */
-    push: { x: [0, 16, 46, 0], k: [0.01, 0.045, 0.09, 0] },
+    push: { x: [0, 20, 62, 0], k: [0.01, 0.045, 0.09, 0], /** it swells with the beat away from the frame: half its width */ half: 146 },
     /** the theatre round it goes dark: at once `at` of it, the rest till the end */ room: { tint: 0x5c5896, at: 0.35, inS: 0.3, outS: 0.3 },
     /** with every beat a light runs through the three into the frame: s of its way, a light of it every so much of the way, how high it leaps between two, how big at first and at last, how the frame flares */
     charge: { s: 0.17, step: 0.035, up: 34, size: [90, 190], life: 0.2, fade: 5, tint: 0xffc873, flare: 0.7, flareS: 0.09 },
-    /** what it draws in: s from one to the next at first and at last, how far it comes from, how much quicker it gets, how far it bends to the line */
-    inhale: { art: "rl_fm_streak", every: [0.05, 0.012], far: [120, 620], s: 0.42, pull: 6, bend: 0.4, size: [70, 190], fade: 9, rose: 0.45 },
+    /** what it draws out of the three: threads of their light along the line, into the frame; s from one to the next at first and at last, how far before the frame it leaves them, how far
+     *  from the line at the most, how much quicker it gets, how far it bends to the line */
+    inhale: { art: "rl_fm_streak", every: [0.05, 0.016], far: [60, 280], off: 120, s: 0.3, pull: 6, bend: 0.75, size: [120, 260], fade: 9 },
     /** what the last reel turns before: its own violet light, from the arch down */
     bed: { stops: [[0, "#05062a"], [0.2, "#150f58"], [0.42, "#3b23b4"], [0.5, "#4a2ed0"], [0.6, "#3820a8"], [0.82, "#140e54"], [1, "#05062a"]] as Stops, /** its dark over the frame */ lid: 0x05062a, inS: 0.14, outS: 0.24 },
     /** the glove that snaps its fingers over it: how long before the reel is let go it comes and it snaps; where its fingers are (x; units from the arch's foot down, or from the console up

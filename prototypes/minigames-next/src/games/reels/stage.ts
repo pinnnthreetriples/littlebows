@@ -351,6 +351,11 @@ export class Stage {
       this.shaft.visible = this.pit.visible = false;
     }
   }
+  /** the light on the running reels: they step back behind the clockwork, the one that is waited for burns */
+  private silk(): void {
+    const S = spinLook.reel.smear, dye = mixTint(S.tint, S.calm, this.wind.dim);
+    for (let i = 0; i < ROWS; i++) this.reels[i].dye = i < ROWS - 1 ? dye : mixTint(dye, S.lit, this.tense.lone);
+  }
   /** what comes is not known for long: the arch says so */
   late = false;
   private seeks = 0;
@@ -417,6 +422,7 @@ export class Stage {
     this.spin.lone = this.tense.lone;
     this.spin.push = this.tense.push;
     this.darken(this.tense.room);
+    this.silk();
     this.spin.step(dt, this.tense.beat, this.tense.on);
     this.magic.step(dt);
     this.seek(dt);

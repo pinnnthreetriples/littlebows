@@ -317,84 +317,76 @@ def velvet(a, satin, shade, lining):
 
 
 def face(name):
-    """a card for the small fan: what must be read at a glance stands alone on a clean enamel of its own colour, the scrolls round it are a relief in that enamel, gold only at the
-    border. (The great fan of the discount takes the cards as they were painted: there they are big.)"""
+    """a card for the small fan, read at a glance: its painted gold border with the rubies, inside of it one clean enamel lit from the upper left and its sign alone, whole, nearer
+    to the eye; on the two behind it stands in the corner that is seen. (The great fan of the discount takes the cards as they were painted: there they are big.)"""
     wide, x0, y0, x1, y1 = {"star": (1060, 90, 73, 969, 1386), "back": (1060, 65, 34, 994, 1401), "moon": (1254, 228, 0, 1025, 1216)}[name]
     a, k = original(f"p_card_{name}", wide)
     h, w = a.shape[:2]
     y, x = np.mgrid[0:h, 0:w] / k
-    u, v = (x - x0) / (x1 - x0), (y - y0) / (y1 - y0) * (y1 - y0) / (x1 - x0)  # shares of its width, both
-    tall = (y1 - y0) / (x1 - x0)
+    span = x1 - x0
+    u, v, tall = (x - x0) / span, (y - y0) / span, (y1 - y0) / span  # shares of its width, both
     # the panel inside of the border and of its corner rubies
-    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, tall - v)) - 0.105
-    corner = np.hypot(np.minimum(u, 1 - u) - 0.1, np.minimum(v, tall - v) - 0.1) - 0.135
-    panel = smooth(np.minimum(edge, corner), 0, 0.012)
-    gilt = smooth(np.minimum(edge, corner), 0.012, 0.1)  # the scrolls lose their gold away from the border
-    l, high, low = lum(a), a[..., :3].max(-1), a[..., :3].min(-1)
-    pale = 1 - low / np.maximum(high, 1)
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    ground = smooth(l, 0.62, 0.8) * (1 - smooth(pale, 0.26, 0.42)) if name != "back" else on((b - g * 1.3 - 6) / 26)
-    ground = blur(ground, 0.6)
-    lit_at = np.exp(-(((u - 0.36) / 0.55) ** 2 + ((v - 0.42 * tall) / 0.7) ** 2))[..., None]
-    deep, bright, relief = {
-        "star": ("#f1d9ae", "#fffaf0", [(0, "#8a5428"), (0.25, "#c99a5a"), (0.5, "#ecca8e"), (0.75, "#fff1d2"), (1, "#ffffff")]),
-        "moon": ("#3a0f92", "#7a34e6", [(0, "#1d0650"), (0.25, "#5a22bc"), (0.5, "#9a5cf4"), (0.75, "#cfa4ff"), (1, "#fff0ff")]),
-        "back": ("#0a2f98", "#1f74ec", [(0, "#06155a"), (0.25, "#1450c0"), (0.5, "#4c94ff"), (0.75, "#a4ccff"), (1, "#f0f8ff")]),
-    }[name]
-    enamel = ramp(np.zeros((1, 1)), [(0, deep)]) * (1 - lit_at) + ramp(np.zeros((1, 1)), [(0, bright)]) * lit_at
-    sign = np.zeros((h, w))
-    if name == "star":
-        pts = [(530, 432), (616, 618), (858, 652), (700, 796), (776, 1024), (530, 884), (286, 1024), (360, 796), (202, 652), (446, 618)]
-    elif name == "moon":
-        pts = [(382, 620), (400, 500), (470, 400), (580, 340), (700, 326), (832, 350), (832, 388), (720, 420), (650, 490), (622, 570), (640, 660), (700, 720), (790, 750), (930, 716), (936, 750), (860, 820), (740, 880), (600, 890), (480, 830), (406, 740)]
+    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, tall - v)) - 0.112
+    corner = np.hypot(np.minimum(u, 1 - u) - 0.1, np.minimum(v, tall - v) - 0.1) - 0.128
+    inner = np.minimum(edge, corner)
+    panel = smooth(inner, 0, 0.012)[..., None]
+    shine = np.exp(-(((u - 0.24) / 0.5) ** 2 + ((v - 0.26 * tall) / 0.52) ** 2))
+    enamel = ramp(on(0.24 + 0.72 * shine - 0.16 * smooth(v, 0.7 * tall, tall)), {
+        "star": [(0, "#eec898"), (0.3, "#fbe6c2"), (0.62, "#fff6e2"), (1, "#ffffff")],
+        "moon": [(0, "#86085e"), (0.3, "#c21e8e"), (0.68, "#ea3cb0"), (1, "#ff8cdc")],
+        "back": [(0, "#0648a4"), (0.3, "#0e7be0"), (0.68, "#2ea2ff"), (1, "#98dcff")],
+    }[name])
+    # the border's shadow falls into it, a thin gold line runs round it
+    mix(enamel, 0.55 * (1 - smooth(inner, 0, 0.055)) * (0.5 if name == "star" else 1), np.array([74, 20, 40.0]) if name == "star" else INK)
+    line = np.exp(-(((inner - 0.055) / 0.0075) ** 2))
+    mix(enamel, line * 0.85, np.array([232, 164, 52.0]) if name == "star" else np.array([255, 214, 120.0]))
+    out = a.copy()
+    curve(out, 0.06)
+    out[..., :3] = out[..., :3] * (1 - panel) + enamel * panel
+    # the sign
+    r, g, b, l = a[..., 0], a[..., 1], a[..., 2], lum(a)
     if name == "back":
         sign = on((262 - np.hypot(x - 530, y - 718)) * k * 0.5 + 0.5)
     else:
+        pts = {"star": [(530, 432), (616, 618), (858, 652), (700, 796), (776, 1024), (530, 884), (286, 1024), (360, 796), (202, 652), (446, 618)],
+               "moon": [(382, 620), (400, 500), (470, 400), (580, 340), (700, 326), (832, 350), (832, 388), (720, 420), (650, 490), (622, 570), (640, 660), (700, 720), (790, 750), (930, 716), (936, 750), (860, 820), (740, 880), (600, 890), (480, 830), (406, 740)]}[name]
         im = Image.new("L", (w, h))
         ImageDraw.Draw(im).polygon([(px * k, py * k) for px, py in pts], fill=255)
         sign = blur(np.asarray(im) / 255.0, 0.7)
-    inner = a.copy()
-    scroll = ramp(l, relief)
-    inner[..., :3] = scroll * 0.8 + enamel * 0.2
-    old = np.stack([a[..., i] * (0.82 if name != "star" else 0.95) for i in range(3)], -1)
-    inner[..., :3] = inner[..., :3] * gilt[..., None] + old * (1 - gilt[..., None])
-    inner[..., :3] = inner[..., :3] * (1 - ground[..., None]) + enamel * ground[..., None]
-    out = a.copy()
-    p = panel[..., None]
-    out[..., :3] = a[..., :3] * (1 - p) + inner[..., :3] * p
-    # the sign, nearer to the eye than it was painted, on a soft shadow
-    grow, (mx, my), aside = {"star": (1.16, (530, 736), 0), "moon": (1.0, (610, 610), -74), "back": (1.2, (530, 718), 96)}[name]  # those of the cards behind stand to the side that is seen
     top = a.copy()
-    if name == "moon":
-        gem = on((b - g * 1.2 - 4) / 24)[..., None]
-        top[..., :3] = top[..., :3] * (1 - gem) + ramp(l, [(0, "#9a86c8"), (0.16, "#d9cdf2"), (0.34, "#fff0d4"), (0.6, "#ffffff"), (1, "#ffffff")]) * gem
-    if name == "back":
-        curve(top, 0.2)
-    if name == "star":
+    if name == "moon":  # its facets in ivory
+        gem = blur(on((b - g * 1.2 - 4) / 24), 0.6)[..., None]
+        top[..., :3] = top[..., :3] * (1 - gem) + ramp(l, [(0, "#b48cc0"), (0.14, "#ecd6e6"), (0.3, "#fff4dc"), (0.6, "#ffffff"), (1, "#ffffff")]) * gem
+    elif name == "back":  # what is seen between its teeth and its spokes is the night of its works
+        metal = on((r - b * 1.25) / 40) * on((g - b) / 30)
+        mix(top, 0.8 * metal, ramp(on(l * 1.25), [(0, "#4a1c06"), (0.25, "#a85a10"), (0.45, "#f0a428"), (0.7, "#ffd766"), (1, "#fffbe0")]))
+        mix(top, smooth(0.26 - l, 0, 0.18) * 0.7, np.array([4, 20, 84.0]))
+    else:
         red = on((r - np.maximum(g, b) * 1.5 - 8) / 40)
-        curve(top, 0.2, red)
-        mix(top, 0.3 * red * smooth(lum(top), 0.05, 0.4), np.array([255, 30, 70.0]))
+        mix(top, 0.8 * red, ramp(l, [(0, "#5a0016"), (0.14, "#a80a2c"), (0.3, "#ec1c40"), (0.46, "#ff3c58"), (0.75, "#ff9aa0"), (1, "#ffffff")]))
     top[..., 3] *= sign
     top[..., :3] *= top[..., 3:] / 255
-    big = read(top, my * k + (y - my) * k / grow, mx * k + (x - mx - aside) * k / grow)
-    c = big[..., 3:] / 255
-    dark = np.roll(blur(c[..., 0], 0.03 * w), round(0.015 * w), 0)[..., None] * (0.6 if name != "star" else 0.5) * p
-    out[..., :3] = out[..., :3] * (1 - dark) + INK * dark
-    out[..., :3] = out[..., :3] * (1 - c) + big[..., :3]
+    # how much bigger than painted, its middle there, how far aside and up it stands (shares of the card's width), how it leans
+    grow, (mx, my), dx, dy, lean = {"star": (1.06, (530, 736), 0, 0, 0), "moon": (0.74, (640, 608), -0.17, -0.31, 0.24), "back": (0.9, (530, 718), 0.165, -0.31, 0)}[name]
+    c, s = np.cos(lean) / grow, np.sin(lean) / grow
+    qx, qy = x - (x0 + x1) / 2 - dx * span, y - (y0 + y1) / 2 - dy * span
+    big = read(top, (my + qy * c - qx * s) * k, (mx + qx * c + qy * s) * k)
+    cover = big[..., 3:] / 255
+    dark = np.roll(blur(cover[..., 0], 0.024 * w), (round(0.022 * w), round(0.01 * w)), (0, 1))[..., None] * (0.5 if name == "star" else 0.8) * panel
+    out[..., :3] = out[..., :3] * (1 - dark) + (np.array([96, 24, 40.0]) if name == "star" else INK) * dark
+    out[..., :3] = out[..., :3] * (1 - cover) + big[..., :3]
     return out, k
 
 
 def cards():
-    foot = (0, 128)
-    s = 0.152  # units a px of a card of 1060
-    out = []
-    for name, turn, reach in (("moon", -0.47, 146), ("back", 0.47, 146), ("star", 0.0, 174)):
+    foot, out = (0, 122), []
+    # [name, how it leans, how far its middle is from the foot, how wide it is, how much taller than painted]
+    for name, turn, reach, wide, tall in (("moon", -0.56, 127, 120, 1.0), ("back", 0.56, 127, 120, 1.0), ("star", 0.0, 176, 128, 1.05)):
         mid = (627, 608) if name == "moon" else (530, 730 if name == "star" else 718)
-        k = s * (880 / 798 if name == "moon" else 880 / 930 if name == "back" else 1.09)  # the one before them is the greatest
-        a = lay(face(name), k, mid, (foot[0] + np.sin(turn) * reach, foot[1] - np.cos(turn) * reach), turn)
+        a = lay(face(name), wide / {"moon": 797, "back": 929, "star": 879}[name], mid, (foot[0] + np.sin(turn) * reach, foot[1] - np.cos(turn) * reach), turn, tall)
         curve(a, 0.04)
-        out.append([name, lined(lit(a, rim=0.6, bounce=0.35, soft=2), 3.6)])
-    k, low = 0.186, 92
+        out.append([name, lined(lit(a, rim=0.6, bounce=0.3, soft=2), 3.4)])
+    k, low = 0.13, 90
     a = lay(original("s_cards"), k, (640, 906), (0, low))
 
     def at(*p):
@@ -405,7 +397,7 @@ def cards():
     curve(a, 0.08)
     a = lined(lit(a, rim=0.6, bounce=0.5), 3.6)
     moon, back, star = (p[1] for p in out)
-    return [["moon", shaded(shaded(moon, star), a)], ["back", shaded(shaded(back, star), a)], ["star", shaded(star, a)], ["clasp", a]]
+    return [["moon", shaded(shaded(moon, star, 0, 4, 6, 0.42), a)], ["back", shaded(shaded(back, star, 0, 4, 6, 0.42), a)], ["star", shaded(star, a)], ["clasp", a]]
 
 
 def orb():
@@ -673,62 +665,67 @@ def thrown(a, sid, w, h):
     return W, H
 
 
-SMEAR = {"near": 210, "far": 430, "more": 150, "ragged": 24}  # units: how far a reel at speed carries it while the eye looks, the tail of that; the room for it; how unevenly its threads end
-OWN = {"seven": "#ff2e4d", "hat": "#b03cff", "cards": "#8a3cff", "orb": "#1fd8f0", "horse": "#ffe2a0", "watch": "#3f86ff", "heart": "#ff4fa8", "jester": "#1fdc80"}  # the light of each
+SMEAR = {"near": 210, "more": 150}  # units: how far a reel at speed carries it while the eye looks, the room for its tail
+# the silk a symbol is seen as at speed, from the shade to the shine; it is woven of its own colours only: [the ground of it, then the threads in it: whose, where, how wide, how many]
+SILKS = {
+    "ruby": [(0, "#46001e"), (0.3, "#9c0430"), (0.55, "#e4183e"), (0.8, "#ff5450"), (1, "#ffc890")],
+    "violet": [(0, "#22086a"), (0.3, "#5212ba"), (0.55, "#8e2cee"), (0.8, "#c46cff"), (1, "#fbd8ff")],
+    "magenta": [(0, "#48084a"), (0.3, "#8c1078"), (0.55, "#d0229a"), (0.8, "#ff5ec0"), (1, "#ffdcf2")],
+    "teal": [(0, "#04246e"), (0.3, "#0660b4"), (0.55, "#0ca6dc"), (0.8, "#42e6f6"), (1, "#eafff6")],
+    "gold": [(0, "#5c1c04"), (0.3, "#b04a04"), (0.55, "#f08e10"), (0.8, "#ffc436"), (1, "#fff2c0")],
+    "royal": [(0, "#0a106a"), (0.3, "#1434b4"), (0.55, "#2a6cf6"), (0.8, "#64aaff"), (1, "#eef6ff")],
+    "rose": [(0, "#50063a"), (0.3, "#a60e62"), (0.55, "#ee2886"), (0.8, "#ff70b4"), (1, "#ffe0f0")],
+    "emerald": [(0, "#043028"), (0.3, "#06724a"), (0.55, "#0eb866"), (0.8, "#4eee94"), (1, "#e6ffe0")],
+    "ivory": [(0, "#7a2c50"), (0.3, "#d4688c"), (0.55, "#ffbc9c"), (0.8, "#ffe8c4"), (1, "#ffffff")],
+}
+WOVEN = {
+    "seven": ["ruby", ("gold", -0.7, 0.16, 0.6), ("gold", 0.72, 0.14, 0.5), ("rose", 0.1, 0.5, 0.28)],
+    "hat": ["violet", ("ruby", -0.08, 0.32, 0.36), ("magenta", 0.72, 0.25, 0.8), ("gold", -0.72, 0.1, 0.5)],
+    "cards": ["ruby", ("magenta", -0.72, 0.26, 1.3), ("royal", 0.72, 0.26, 1.3), ("ivory", -0.28, 0.12, 0.5), ("ivory", 0.28, 0.12, 0.5)],
+    "orb": ["teal", ("royal", -0.4, 0.4, 0.4), ("emerald", 0.36, 0.3, 0.3), ("gold", -0.8, 0.1, 0.6), ("gold", 0.8, 0.1, 0.6)],
+    "horse": ["gold", ("ivory", 0.24, 0.3, 0.5), ("ruby", -0.24, 0.16, 0.6), ("royal", 0.0, 0.12, 0.6)],
+    "watch": ["royal", ("teal", 0.0, 0.4, 0.4), ("ivory", -0.46, 0.06, 0.6), ("ivory", 0.46, 0.06, 0.6), ("gold", -0.78, 0.12, 0.7), ("gold", 0.76, 0.12, 0.7)],
+    "heart": ["rose", ("magenta", 0.3, 0.4, 0.4), ("ruby", -0.36, 0.3, 0.34), ("gold", 0.0, 0.08, 0.5)],
+    "jester": ["emerald", ("ruby", -0.34, 0.17, 1.2), ("ruby", 0.38, 0.13, 1.2), ("gold", 0.02, 0.09, 0.6)],
+}
 FINEST = (0.8, 0.36)  # px a unit across and down: its threads are thin, along them nothing is
 
 
 def smeared(im, sid, w, h):
-    """what the eye sees of it on a reel at speed: every column of its px run together along the reel's way, what is vivid and what shines counting for most and the dark lines of
-    the drawing for nothing, so the colours stay clean; a long faint tail closes the gap to the next one; not a px is blurred across: the gold stays sharp threads"""
-    rgb = np.asarray(im.convert("RGBA").resize((w, h), Image.LANCZOS)).astype(float)
+    """What the eye sees of it on a reel at speed: silk of its own colours. Run together px by px its drawing drips (a dial leaves a cup, gold goes khaki), so it is woven: threads
+    of one colour each, as wide as the symbol is, the light on them as on the folds of a cloth. It falls: its front is close, round and bright, its tail comes apart into threads,
+    each as long as it likes, and sinks into its own deep colour"""
+    solid = np.asarray(im.convert("RGBA").resize((w, h), Image.LANCZOS)).astype(float)[..., 3] / 255
     H = h + SMEAR["near"] + SMEAR["more"]
-    a = np.zeros((H, w, 4))
-    a[(H - h) // 2 : (H - h) // 2 + h] = rgb
-    solid, top = a[..., 3] / 255, a[..., :3].max(-1)
-    pure = 1 - a[..., :3].min(-1) / np.maximum(top, 1)
-    seen = solid * (0.004 + (top / 255) ** 2 * (0.24 + pure**1.5))
-    # all of them are set in gold: it counts for less than what is their own, or the eight would be one yellow drum
-    seen *= 1 - 0.86 * smooth((a[..., 1] - a[..., 2]) / np.maximum(top, 1), 0.2, 0.42) * smooth(a[..., 0] - a[..., 1], 8, 30) * smooth(a[..., 1] / np.maximum(top, 1), 0.36, 0.52)
-    x, y = np.arange(w), np.arange(H)[:, None]
-    knots = np.arange(0, w + 3, 3)
-    ends = np.interp(x, knots, np.random.default_rng(IDS.index(sid) + 5).uniform(-SMEAR["ragged"], SMEAR["ragged"], len(knots)))
-    at = np.clip(y + ends, 0, H - 1.001)
-    low, part = at.astype(int), at % 1
+    rnd = np.random.default_rng(IDS.index(sid) + 5)
+    x, y = np.arange(w), np.arange(H)[:, None] / H  # y 1: its front
+    xs = np.flatnonzero(solid.sum(0) > h * 0.12)
+    mid, half = (xs[0] + xs[-1]) / 2, (xs[-1] - xs[0]) / 2
+    side = (x - mid) / half
 
-    def run(n, gain):
-        def box(q):
-            c = np.cumsum(np.pad(q, ((n // 2 + 1, n - n // 2), (0, 0))), 0)
-            return blur((c[n:] - c[:-n])[:H] / n, (9, 0.3))
+    def noise(step, low=-1.0, high=1.0):
+        knots = np.arange(0, w + step, step)
+        return np.interp(x, knots, rnd.uniform(low, high, len(knots)))
 
-        weight = np.maximum(box(seen), 1e-5)
-        k = blur(on(box(solid) * gain), (14, 0.4))
-        return np.stack([box(seen * a[..., i]) / weight for i in range(3)], -1), k[low, x] * (1 - part) + k[low + 1, x] * part
-
-    (body, k), (tail, k2) = run(SMEAR["near"], 1.9), run(SMEAR["far"], 2.4)
-    tail += 0.42 * (ramp(np.zeros((1, 1)), [(0, OWN[sid])])[0] - tail)
-    k2 = k2 * 0.96 * smooth(np.minimum(y, H - 1 - y), 2, 76) * (1 - k)
-    full = k + k2
-    c = (body * k[..., None] + tail * k2[..., None]) / np.maximum(full, 1e-3)[..., None]
-    soft = np.stack([blur(c[..., i], (0, 4)) for i in range(3)], -1)
-    o = np.concatenate([np.clip(c + 0.8 * (c - soft), 0, 255), np.zeros((H, w, 1))], -1)
-    vivid(o, 1.4)
-    bright = blur(o[..., :3].max(-1), (0, 1.2))[..., None]
-    o[..., :3] = np.minimum(o[..., :3] * np.clip(244 / np.maximum(bright, 40), 1, 2.6), 255)
-    # gold run together goes brown: it is gold again
-    r, g, b = o[..., 0], o[..., 1], o[..., 2]
-    gilt = smooth((g - b) / np.maximum(r, 1), 0.16, 0.4) * smooth(r - g, 12, 40) * smooth(g / np.maximum(r, 1), 0.42, 0.6)
-    mix(o, 0.7 * gilt, ramp(lum(o), [(0.3, "#c86a0c"), (0.52, "#f0a01c"), (0.7, "#ffcc4a"), (0.9, "#fff0b0")]))
-    o[..., 3] = 255 * on(full)
-    # where its gold stands highest a hair of light runs down
-    gold = blur(((rgb[..., 0] > 200) & (rgb[..., 1] > 130) & (rgb[..., 2] < 140) & (rgb[..., 3] > 230)).sum(0)[None].astype(float), (0, 2))[0]
-    for _ in range(5):
-        i = int(gold.argmax())
-        if gold[i] < h * 0.12:
-            break
-        mix(o, np.exp(-(((x - i) / 1.1) ** 2))[None] * 0.75 * smooth(full, 0.3, 0.85), np.array([255, 233, 168.0]))
-        gold[max(0, i - 22) : i + 23] = 0
-    save(Image.fromarray(np.uint8(np.clip(o, 0, 255))).convert("RGBa").resize((round(w * FINEST[0]), round(H * FINEST[1])), Image.LANCZOS).convert("RGBA"), f"rl_s_{sid}_b")
+    # the light on the folds: broad ones, narrow ones, single threads; more of it to the front
+    fold = 0.47 + 0.15 * noise(30) + 0.11 * noise(9) + 0.13 * noise(2.6) + 0.1 * (1 - side**2)
+    v = on(fold[None] + 0.17 * smooth(y, 0.3, 0.8) - 0.12 * smooth(y, 0.5, 0.0))
+    ground, *threads = WOVEN[sid]
+    c = ramp(v, SILKS[ground])
+    for name, at, wide, many in threads:
+        k = blur(on((many * np.exp(-(((side - at) / wide) ** 2)) - noise(3.2, 0.04, 1)) * 5)[None], (0, 0.6))[0]
+        mix(c, np.repeat(k[None], H, 0), ramp(v, SILKS[name]))
+    # its sides turn away into its own deep colour: gold half seen through on the navy would be khaki
+    rim = 1 - smooth(np.minimum(x - xs[0], xs[-1] - x), 2, 22)
+    mix(c, 0.85 * np.repeat(rim[None], H, 0), ramp(np.full((1, 1), 0.26), SILKS[ground])[0, 0])
+    line = np.arange(H)[:, None]
+    front = H - 40 - 30 * np.abs(side) ** 2.4 + 24 * noise(16) + 56 * noise(2.6)
+    tail = 0.03 * H + 0.1 * H * noise(18) + 0.14 * H * noise(2.6)
+    k = smooth(front[None] - line, 0, 0.25 * H) * on((line - tail[None]) / (0.44 * H))
+    k = k * smooth(np.minimum(line, H - 1 - line), 0, 14) * smooth(np.minimum(x - xs[0], xs[-1] - x), -1, 12)[None]
+    mix(c, 0.5 * (1 - smooth(k, 0.1, 0.7)), ramp(np.full((1, 1), 0.36), SILKS[ground])[0, 0])
+    a = np.concatenate([np.clip(c, 0, 255), 255 * k[..., None]], -1)
+    save(Image.fromarray(np.uint8(a)).convert("RGBa").resize((round(w * FINEST[0]), round(H * FINEST[1])), Image.LANCZOS).convert("RGBA"), f"rl_s_{sid}_b")
     return w, H
 
 

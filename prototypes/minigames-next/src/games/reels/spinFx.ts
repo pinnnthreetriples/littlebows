@@ -481,7 +481,7 @@ export class SpinFx {
       const on = clamp01(3 * o.lit) * clamp01(1 - o.out), a = on * lerp(H.pair, 1, o.sure), k = 1 + H.breath * beat, grow = outCubic(o.lit); // not-look: it opens three times as long as it lights up
       o.dark.visible = o.halo.visible = o.rays.visible = true;
       const back = o.held && o.col < REELS - 1 ? this.push : 0, less = 1 - L.tense.push.k[o.col] * back;
-      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back;
+      if (back > 0) c.x = reelsLook.cols[o.col] - L.tense.push.x[o.col] * back - (o.col === REELS - 2 ? L.tense.push.half * L.tense.pulse * beat : 0); // not-look: the one beside the frame
       const wide = EDGES[1] * H.box.k * less, tall = this.cell * H.box.k * less, open = lerp(H.box.from, 1, grow);
       o.dark.setSize(wide * open, tall * open);
       o.dark.position.set(c.x, o.y);

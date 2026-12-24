@@ -226,7 +226,8 @@ export class Life {
       m.s.position.set(m.x + M.drift * Math.sin(this.clock * M.driftHz + m.phase), this.top + (M.from + M.fall * m.at) * this.tall);
       const lit = 0.5 + 0.5 * Math.sin(this.clock * M.blink + m.phase);
       if (m.spark) {
-        const k = bell(m.at) * lit ** M.spark.sharp;
+        // nothing stands still over a reel that runs
+        const over = this.host.reels[Math.max(0, Math.min(ROWS - 1, Math.floor((m.s.x / R.stage.w) * ROWS)))], k = bell(m.at) * lit ** M.spark.sharp * clamp01(1 - over.blur / M.spark.blur);
         m.s.alpha = M.spark.a * k;
         m.s.scale.set(m.size * k);
         m.s.rotation = M.spark.turn * Math.sin(this.clock * M.blink + m.phase);
