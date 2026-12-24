@@ -13,7 +13,6 @@ from shop_bot.handlers.admin.reels_common import (
     AMOUNT_ASKS,
     KIND_NAMES,
     PAID_ABOUT,
-    SYMBOL_NAMES,
     WEIGHT_ABOUT,
     line_text,
     parse_whole,
@@ -26,6 +25,7 @@ from shop_bot.keyboards.callbacks import AdmCb
 from shop_bot.services.games.reels import editor
 from shop_bot.services.games.reels.draw import EMPTY
 from shop_bot.services.games.reels.grid import LENGTHS, ROWS, SYMBOLS
+from shop_bot.services.games.reels.names import SYMBOL_NAMES
 from shop_bot.services.render import Rendered, Rows
 
 CANCEL = [[cb("Отмена", reel_cb("list"))]]

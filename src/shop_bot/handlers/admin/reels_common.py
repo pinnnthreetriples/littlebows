@@ -5,17 +5,8 @@ from shop_bot.handlers.admin.common import adm
 from shop_bot.handlers.admin.game_ask import plural
 from shop_bot.services.errors import Notice
 from shop_bot.services.games.reels.draw import EMPTY
+from shop_bot.services.games.reels.names import SYMBOL_NAMES
 
-SYMBOL_NAMES = {
-    "horse": "🐴 Лошадь",
-    "masks": "🎭 Маски",
-    "key": "🔑 Ключ",
-    "bird": "🐦 Соловей",
-    "seven": "7️⃣ Семёрка",
-    "rose": "🌹 Роза",
-    "fan": "🪭 Веер",
-    "gramophone": "📻 Граммофон",
-}
 KIND_NAMES = {
     "stars": "Звёзды",
     "videos": "Видео",
@@ -68,7 +59,7 @@ def amount_text(kind: str, amount: int) -> str:
 
 
 def line_text(symbol: str | None, length: int, rows: int) -> str:
-    """«🐴 Лошадь ×3», «🔑 Ключ ×4 в 2 ряда»."""
+    """«🐴 Лошадь ×3», «❤️ Сердце ×4 в 2 ряда»."""
     name = SYMBOL_NAMES.get(symbol or "", symbol or "?")
     return f"{name} ×{length}" + (" в 2 ряда" if rows == 2 else "")
 

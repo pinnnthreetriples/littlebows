@@ -60,7 +60,7 @@ async def test_the_page_lists_what_can_be_won(
     await shop(sessionmaker, prize("empty", 0), prize("stars", 7), prize("tries", 2, 0, 0))
     body = await (await web.get("/api/reels", headers=auth())).json()
     assert body == {
-        "prizes": [{"kind": "stars", "amount": 7, "symbol": "horse", "length": 3, "rows": 1}],
+        "prizes": [{"kind": "stars", "amount": 7, "symbol": "s1", "length": 3, "rows": 1}],
         "choice_seconds": 6,
         "waits": [],
     }
@@ -80,7 +80,7 @@ async def test_a_star_win_shows_its_line_and_a_repeat_is_the_same_spin(
     line = shown["lines"][0]
     assert (
         line["n"] == 3
-        and [shown["grid"][r][c] for c, r in enumerate(line["path"])][:3] == ["horse"] * 3
+        and [shown["grid"][r][c] for c, r in enumerate(line["path"])][:3] == ["s1"] * 3
     )
     assert await spin(web, "reel-0001") == (200, body)
     assert (shown["paid"], shown["ticket"], shown["cost"]) == (False, "free", 0)

@@ -46,6 +46,12 @@ def _threes(picture: Grid) -> list[set[tuple[int, int]]]:
     return [set(t) for t in THREES if len({picture[row][col] for row, col in t}) == 1]
 
 
+def _look_won(picture: Grid) -> list[set[tuple[int, int]]]:
+    """Three alike along a line's path, from its first reel or from its second."""
+    windows = [[(path[col], col) for col in range(at, at + 3)] for path in PATHS for at in (0, 1)]
+    return [set(w) for w in windows if len({picture[row][col] for row, col in w}) == 1]
+
+
 def _check_shape(picture: Grid) -> None:
     assert len(picture) == SIZE
     assert all(len(row) == SIZE and set(row) <= set(SYMBOLS) for row in picture)
@@ -64,7 +70,8 @@ def test_a_winning_picture_shows_exactly_the_prize(symbol: str, length: int, row
         assert lines(picture) == [Line(path, n) for path, n in paid]
         assert rows == 1 or all(path in STRAIGHT for path, _ in paid)
         won = {(path[col], col) for path, n in paid for col in range(n)}
-        assert all(three <= won for three in _threes(picture)), picture  # nothing that looks won
+        # nothing that looks won and is not
+        assert all(three <= won for three in _threes(picture) + _look_won(picture)), picture
 
 
 def test_a_losing_picture_has_no_line_at_all() -> None:
@@ -72,14 +79,15 @@ def test_a_losing_picture_has_no_line_at_all() -> None:
         picture = grid(None, 3, 1, seeded(seed))
         _check_shape(picture)
         assert (_paid(picture), _threes(picture), lines(picture)) == ([], [], []), picture
+        assert _look_won(picture) == [], picture
 
 
 def test_the_winning_lines_land_on_every_path() -> None:
     rng = seeded(11)
     one, two = Counter(), Counter()
     for _ in range(600):
-        one.update(path for path, _ in _paid(grid("key", 3, 1, rng)))
-        two[tuple(path[0] for path, _ in _paid(grid("key", 4, 2, rng)))] += 1
+        one.update(path for path, _ in _paid(grid("s2", 3, 1, rng)))
+        two[tuple(path[0] for path, _ in _paid(grid("s2", 4, 2, rng)))] += 1
     assert set(one) == set(PATHS) and len(PATHS) == 10
     assert set(two) == {(0, 2), (0, 3), (1, 3)}
 
@@ -97,12 +105,12 @@ def test_a_free_symbol_is_left_for_every_cell() -> None:
             if cell not in known:
                 worst = max(worst, sum(others <= known for others in sets) + (cell in ends))
                 known.add(cell)
-    assert worst < len(SYMBOLS)
+    assert worst == 6 < len(SYMBOLS)
 
 
 @pytest.mark.parametrize(
     ("symbol", "length", "rows"),
-    [("joker", 3, 1), ("", 3, 1), ("key", 2, 1), ("key", 5, 1), ("key", 3, 0), ("key", 3, 3)],
+    [("joker", 3, 1), ("", 3, 1), ("s2", 2, 1), ("s2", 5, 1), ("s2", 3, 0), ("s2", 3, 3)],
 )
 def test_a_line_outside_the_bounds_is_refused(symbol: str, length: int, rows: int) -> None:
     with pytest.raises(ValueError, match="no such winning line"):
@@ -111,9 +119,9 @@ def test_a_line_outside_the_bounds_is_refused(symbol: str, length: int, rows: in
 
 def test_lines_start_only_at_the_first_reel() -> None:
     picture = [
-        ["key", "key", "key", "key"],
-        ["fan", "fan", "rose", "rose"],
-        ["rose", "bird", "bird", "bird"],  # three, but not from the first reel
-        ["key", "fan", "rose", "bird"],
+        ["s2", "s2", "s2", "s2"],
+        ["s6", "s6", "s5", "s5"],
+        ["s5", "s3", "s3", "s3"],  # three, but not from the first reel
+        ["s2", "s6", "s5", "s3"],
     ]
     assert lines(picture) == [Line((0, 0, 0, 0), 4)]

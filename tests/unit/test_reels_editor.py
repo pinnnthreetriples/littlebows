@@ -38,7 +38,7 @@ async def refused(uow: Uow, match: str, action: Any) -> None:
 
 
 def stars(uow: Uow, amount: int = 5, paid_weight: int = 1, **kwargs: Any) -> Any:
-    values = {"symbol": "horse", "weight": 1} | kwargs
+    values = {"symbol": "s1", "weight": 1} | kwargs
     return editor.add_prize(uow, "stars", amount, paid_weight=paid_weight, **values)
 
 
@@ -49,18 +49,18 @@ def empty(uow: Uow, weight: int = 10, paid_weight: int = 10) -> Any:
 @pytest.mark.parametrize(
     ("kind", "values", "match"),
     [
-        ("gift", {"amount": 1, "symbol": "horse"}, "вида приза нет"),
+        ("gift", {"amount": 1, "symbol": "s1"}, "вида приза нет"),
         ("stars", {"amount": 1, "symbol": "cat"}, "выберите картинку"),
         ("stars", {"amount": 1, "symbol": None}, "выберите картинку"),
-        ("stars", {"amount": 1, "symbol": "horse", "length": 2}, "выберите картинку"),
-        ("stars", {"amount": 1, "symbol": "horse", "rows": 3}, "выберите картинку"),
-        ("stars", {"amount": 0, "symbol": "horse"}, "от 1 до 100000"),
-        ("stars", {"amount": 100_001, "symbol": "horse"}, "от 1 до 100000"),
-        ("videos", {"amount": 101, "symbol": "horse"}, "от 1 до 100"),
-        ("tries", {"amount": 101, "symbol": "horse"}, "от 1 до 100"),
-        ("discount", {"amount": 91, "symbol": "horse"}, "от 1 до 90"),
-        ("coupon", {"amount": 0, "symbol": "horse"}, "от 1 до 90"),
-        ("empty", {"symbol": "horse"}, "нет картинки"),
+        ("stars", {"amount": 1, "symbol": "s1", "length": 2}, "выберите картинку"),
+        ("stars", {"amount": 1, "symbol": "s1", "rows": 3}, "выберите картинку"),
+        ("stars", {"amount": 0, "symbol": "s1"}, "от 1 до 100000"),
+        ("stars", {"amount": 100_001, "symbol": "s1"}, "от 1 до 100000"),
+        ("videos", {"amount": 101, "symbol": "s1"}, "от 1 до 100"),
+        ("tries", {"amount": 101, "symbol": "s1"}, "от 1 до 100"),
+        ("discount", {"amount": 91, "symbol": "s1"}, "от 1 до 90"),
+        ("coupon", {"amount": 0, "symbol": "s1"}, "от 1 до 90"),
+        ("empty", {"symbol": "s1"}, "нет картинки"),
         ("empty", {"amount": 1}, "нет картинки"),
         ("empty", {"weight": -1}, "Вес"),
         ("empty", {"paid_weight": 1_000_001}, "Вес"),
@@ -95,9 +95,9 @@ async def test_a_return_above_85_percent_is_refused_by_its_number(uow: Uow) -> N
 
 async def test_videos_are_counted_at_the_rooms_average(uow: Uow) -> None:
     await empty(uow, paid_weight=0)
-    await editor.add_prize(uow, "videos", 4, "key", weight=1, paid_weight=1)  # 20 of 25
+    await editor.add_prize(uow, "videos", 4, "s2", weight=1, paid_weight=1)  # 20 of 25
     await refused(
-        uow, r"100\.0%", editor.add_prize(uow, "videos", 6, "fan", weight=1, paid_weight=1)
+        uow, r"100\.0%", editor.add_prize(uow, "videos", 6, "s6", weight=1, paid_weight=1)
     )
 
 
@@ -108,7 +108,7 @@ async def test_tries_that_never_end_are_refused(
     uow: Uow, weight: int, paid_weight: int, whose: str
 ) -> None:
     await empty(uow, weight=1, paid_weight=1)
-    action = editor.add_prize(uow, "tries", 2, "bird", weight=weight, paid_weight=paid_weight)
+    action = editor.add_prize(uow, "tries", 2, "s3", weight=weight, paid_weight=paid_weight)
     await refused(uow, rf"1\.00 билета \({whose}", action)
 
 
@@ -165,7 +165,7 @@ async def test_a_working_game_keeps_a_small_win_for_bought_tries(uow: Uow) -> No
     await empty(uow, paid_weight=10_000)
     big = await stars(uow, 500)
     await refused(uow, "некрупный", editor.set_switch(uow, True))
-    small = await stars(uow, 400, symbol="key")
+    small = await stars(uow, 400, symbol="s2")
     await editor.set_switch(uow, True)
     await refused(uow, "некрупный", editor.edit_prize(uow, small, amount=500))
     await refused(uow, "некрупный", editor.set_setting(uow, "reels_big_stars", 400))
@@ -179,7 +179,7 @@ async def test_a_working_game_keeps_a_small_win_for_bought_tries(uow: Uow) -> No
 async def _videos_game(uow: Uow, enabled: bool = True) -> None:
     """Each bought spin pays 4 videos in half of the cases: 10 stars of 25."""
     await empty(uow, weight=1, paid_weight=1)
-    await editor.add_prize(uow, "videos", 4, "key", weight=1, paid_weight=1)
+    await editor.add_prize(uow, "videos", 4, "s2", weight=1, paid_weight=1)
     await editor.set_switch(uow, enabled)
 
 

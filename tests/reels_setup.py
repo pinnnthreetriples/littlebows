@@ -22,7 +22,7 @@ LINKS = [f"https://mega.nz/{n}" for n in range(1, 11)]
 
 
 def prize(kind: str, amount: int = 1, weight: int = 1, paid_weight: int = 1) -> ReelPrize:
-    symbol = None if kind == "empty" else "horse"
+    symbol = None if kind == "empty" else "s1"
     return ReelPrize(
         kind=kind, amount=amount, symbol=symbol, weight=weight, paid_weight=paid_weight
     )

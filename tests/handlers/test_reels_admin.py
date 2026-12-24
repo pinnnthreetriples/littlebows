@@ -40,7 +40,7 @@ async def _add_empty(admin: Chatter) -> None:
     await admin.say("91")
 
 
-async def _add_horse(admin: Chatter) -> None:
+async def _add_s1(admin: Chatter) -> None:
     await admin.press("➕ Приз")
     await admin.press("Звёзды")
     await admin.say("5")
@@ -70,7 +70,7 @@ async def test_prizes_are_added_shown_and_the_game_is_turned_on(
     await _open(admin)
     await _add_empty(admin)
     await admin.press("⬅️ К барабанам")
-    await _add_horse(admin)
+    await _add_s1(admin)
     assert "🎰 🐴 Лошадь ×3 → 5 ⭐" in admin.text()
     await admin.press("⬅️ К барабанам")
     assert "🐴 Лошадь ×3 → 5 ⭐ · 9% / куп. 9%" in admin.buttons()
@@ -78,9 +78,9 @@ async def test_prizes_are_added_shown_and_the_game_is_turned_on(
     assert "Возвращает 1.8% его цены" in admin.text()
     await admin.press("✅ Включить")
     assert "Барабаны — ✅ включены" in admin.text()
-    empty_prize, horse = await _prizes(sessionmaker)
+    empty_prize, small = await _prizes(sessionmaker)
     assert (empty_prize.kind, empty_prize.symbol, empty_prize.amount) == ("empty", None, 0)
-    assert (horse.kind, horse.amount, horse.symbol, horse.weight) == ("stars", 5, "horse", 9)
+    assert (small.kind, small.amount, small.symbol, small.weight) == ("stars", 5, "s1", 9)
 
 
 async def test_a_refused_number_writes_nothing_and_can_be_typed_again(
@@ -94,8 +94,8 @@ async def test_a_refused_number_writes_nothing_and_can_be_typed_again(
     await admin.say("много")
     assert "целое число" in admin.text()
     await admin.say("100000")
-    await admin.press("🔑 Ключ")
-    await admin.press("🔑 Ключ ×4 в 2 ряда")
+    await admin.press("❤️ Сердце")
+    await admin.press("❤️ Сердце ×4 в 2 ряда")
     await admin.say("1")
     await admin.say("91")
     assert "а можно не больше 85%" in admin.text()
@@ -109,7 +109,7 @@ async def test_a_prize_is_changed_field_by_field(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open(admin)
-    await _add_horse(admin)
+    await _add_s1(admin)
     await admin.press("✏️ Количество")
     await admin.say("4")
     assert "→ 4 ⭐" in admin.text()
@@ -120,9 +120,9 @@ async def test_a_prize_is_changed_field_by_field(
     await admin.say("25")
     assert "→ скидка 25%" in admin.text()
     await admin.press("✏️ Картинка")
-    await admin.press("🌹 Роза")
+    await admin.press("⌚ Часы")
     await admin.press("✏️ Сколько в ряд")
-    await admin.press("🌹 Роза ×4")
+    await admin.press("⌚ Часы ×4")
     await admin.press("✏️ Вес")
     await admin.say("3")
     await admin.press("✏️ Вес для купленных")
@@ -131,7 +131,7 @@ async def test_a_prize_is_changed_field_by_field(
     assert (one.kind, one.amount, one.symbol, one.length, one.rows) == (
         "discount",
         25,
-        "rose",
+        "s5",
         4,
         1,
     )
@@ -140,7 +140,7 @@ async def test_a_prize_is_changed_field_by_field(
 
 async def test_a_taken_line_is_not_offered(admin: Chatter) -> None:
     await _open(admin)
-    await _add_horse(admin)
+    await _add_s1(admin)
     await admin.press("⬅️ К барабанам")
     await admin.press("➕ Приз")
     await admin.press("Видео")
@@ -153,7 +153,7 @@ async def test_a_prize_is_deleted_after_a_confirmation(
     admin: Chatter, sessionmaker: async_sessionmaker
 ) -> None:
     await _open(admin)
-    await _add_horse(admin)
+    await _add_s1(admin)
     await admin.press("🗑 Удалить приз")
     await admin.press("Нет")
     assert len(await _prizes(sessionmaker)) == 1
@@ -191,7 +191,7 @@ async def test_a_prize_free_tries_never_draw_says_so(
 ) -> None:
     async with sessionmaker() as session:
         uow = Uow(session)
-        for symbol, amount in (("horse", 5), ("key", 101), ("fan", 500)):
+        for symbol, amount in (("s1", 5), ("s2", 101), ("s6", 500)):
             await uow.reel_prizes.add(
                 ReelPrize(kind="stars", amount=amount, symbol=symbol, weight=1)
             )
@@ -216,7 +216,7 @@ async def test_the_statistics_open_and_change_their_period(
     async with sessionmaker() as session:
         uow = Uow(session)
         await uow.reel_prizes.add(
-            ReelPrize(kind="stars", amount=5, symbol="horse", weight=1, paid_weight=1)
+            ReelPrize(kind="stars", amount=5, symbol="s1", weight=1, paid_weight=1)
         )
         at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=2)
         await past(uow, "stars", 5, cost=25, at=at)

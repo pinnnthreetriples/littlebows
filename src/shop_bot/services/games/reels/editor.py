@@ -21,6 +21,7 @@ from shop_bot.services.games.reels.draw import EMPTY, weight_of
 from shop_bot.services.games.reels.economics import MAX_RTP, Average, average, returned
 from shop_bot.services.games.reels.givers import GIVERS
 from shop_bot.services.games.reels.grid import LENGTHS, ROWS, SYMBOLS
+from shop_bot.services.games.reels.names import SYMBOL_NAMES
 from shop_bot.services.games.reels.terms import SWITCH, terms_now
 
 FREE = "free"  # the source that stands for the day's free try and the won ones
@@ -161,14 +162,15 @@ async def _check_table(uow: Uow, before: list[ReelPrize], after: list[ReelPrize]
 
 
 def _terms(prize: ReelPrize) -> str:
-    """The prize for the admins' journal: «7 ⭐, 3 в ряд ×1 (horse), вес 5, для купленных 5»."""
+    """The prize for the admins' journal: «7 ⭐, 3 в ряд ×1 (🐴 Лошадь), вес 5, для купленных 5»."""
     n, kind = prize.amount, prize.kind
     gives = f"{n} ⭐"
     if kind != "stars":
         percent = n if kind in ("discount", "coupon") else 0
         videos, tries = (n if kind == name else 0 for name in ("videos", "tries"))
         gives = videos_word(videos, tries, percent, kind == "coupon")
-    line = f", {prize.length} в ряд ×{prize.rows} ({prize.symbol})" if prize.symbol else ""
+    symbol = SYMBOL_NAMES.get(prize.symbol or "", prize.symbol)
+    line = f", {prize.length} в ряд ×{prize.rows} ({symbol})" if symbol else ""
     return f"{gives}{line}, вес {prize.weight}, для купленных {prize.paid_weight}"
 
 

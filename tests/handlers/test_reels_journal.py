@@ -18,16 +18,16 @@ async def test_changes_of_the_reels_are_told(sessionmaker: async_sessionmaker) -
         await uow.wallet.set_sectors([(0, 1), (10, 1)])
         await uow.commit()
         watch(uow, ADMIN)
-        horse = await editor.add_prize(uow, "stars", 5, "masks", 3, 1, 9, 9)
-        rose = await editor.add_prize(uow, "coupon", 20, "rose", 4, 2, 1, 0)
-        await editor.edit_prize(uow, horse, weight=7)
-        await editor.edit_prize(uow, horse, weight=7)  # the same: no row
-        await editor.delete_prize(uow, rose)
+        joker = await editor.add_prize(uow, "stars", 5, "s7", 3, 1, 9, 9)
+        clock = await editor.add_prize(uow, "coupon", 20, "s5", 4, 2, 1, 0)
+        await editor.edit_prize(uow, joker, weight=7)
+        await editor.edit_prize(uow, joker, weight=7)  # the same: no row
+        await editor.delete_prize(uow, clock)
         await editor.set_setting(uow, "reels_big_stars", 300)
         await uow.commit()
-        number = horse.id
-    was, now = (f"5 ⭐, 3 в ряд ×1 (masks), вес {n}, для купленных 9" for n in (9, 7))
-    gone = "«Барабаны»: купон 20%, 4 в ряд ×2 (rose), вес 1, для купленных 0"
+        number = joker.id
+    was, now = (f"5 ⭐, 3 в ряд ×1 (🃏 Джокер), вес {n}, для купленных 9" for n in (9, 7))
+    gone = "«Барабаны»: купон 20%, 4 в ряд ×2 (⌚ Часы), вес 1, для купленных 0"
     assert await journal(sessionmaker) == [
         (ADMIN, "prize_add", f"«Барабаны»: {was}", "", ""),
         (ADMIN, "prize_add", gone, "", ""),

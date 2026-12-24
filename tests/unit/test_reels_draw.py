@@ -16,7 +16,7 @@ def _prize(
     kind: str = "stars",
     amount: int = 5,
     *,
-    symbol: str | None = "key",
+    symbol: str | None = "s2",
     length: int = 3,
     rows: int = 1,
     weight: int = 1,

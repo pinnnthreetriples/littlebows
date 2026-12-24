@@ -6,16 +6,18 @@ its first 3 reels or on all 4, always from the first reel. A prize of one line m
 one of two lines takes two straight ones that do not touch (side by side they would make a third).
 
 The winning cells are placed first, then every other cell, one by one, takes a random symbol among
-those that complete neither another line nor any three in a line (across, down, diagonally) with
-the cells already there. This always finds one, so there is no retrying: a set of three cells
-forbids at most the one symbol its other two share, and no cell is ever the last one of as many
-such sets as there are symbols (test_reels_grid.py counts them for every winning place)."""
+those that complete with the cells already there neither another line, nor three alike further along a
+line's path (reels 2 to 4: they look like a win and pay nothing), nor any three in a row across, down or
+diagonally. The reels are filled in the order 2, 3, 4, 1. This always finds a symbol, so there is no
+retrying: a set of three cells forbids at most the one symbol its other two share, and in this order no
+cell is ever forbidden more than 6 of the 8 (test_reels_grid.py counts them for every winning place)."""
 
 import random
 from dataclasses import dataclass
 
 SIZE = 4
-SYMBOLS: tuple[str, ...] = ("horse", "masks", "key", "bird", "seven", "rose", "fan", "gramophone")
+# Permanent ids that say nothing of the pictures, which are the page's own (the owner's names: names.py).
+SYMBOLS: tuple[str, ...] = ("s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8")
 LENGTHS, ROWS = (3, 4), (1, 2)  # what a prize may show
 Grid = list[list[str]]  # 4 rows of 4, top to bottom, left to right
 Cell = tuple[int, int]  # row, column
@@ -40,11 +42,15 @@ _THREES: frozenset[frozenset[Cell]] = frozenset(
     for row in range(SIZE)
     for col in range(SIZE)
     if 0 <= row + 2 * down < SIZE and 0 <= col + 2 * right < SIZE
-) | {frozenset((path[col], col) for col in range(3)) for path in PATHS}
+) | {
+    frozenset((path[col], col) for col in reels)
+    for path in PATHS
+    for reels in ((0, 1, 2), (1, 2, 3))
+}
 _THROUGH: dict[Cell, tuple[frozenset[Cell], ...]] = {
     (row, col): tuple(three - {(row, col)} for three in _THREES if (row, col) in three)
+    for col in (1, 2, 3, 0)  # the order the cells are filled in
     for row in range(SIZE)
-    for col in range(SIZE)
 }
 
 
