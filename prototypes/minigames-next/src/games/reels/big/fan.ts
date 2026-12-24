@@ -60,13 +60,13 @@ class Half extends Net {
   constructor(private readonly side: 1 | -1) {
     super(net(C.nx, C.ny, (i, j) => [i / C.nx, j / C.ny]), part("rl_bw_velvet"));
   }
-  /** `shut`: how far it has come in, 0..1; `torn`: how far it has been torn away; `t`: s since then; `tall`: its height; `wide`: half of the screen */
-  lay(shut: number, torn: number, t: number, tall: number, wide: number): void {
+  /** `shut`: how far it has come in, 0..1; `torn`: how far it has been torn away; `t`: s since then; `tall`: its height; `wide`: half of the screen; `flap`: how far a blast throws it out now, units */
+  lay(shut: number, torn: number, t: number, tall: number, wide: number, flap: number): void {
     const { side, pos } = this, { nx, ny } = C, far = wide + C.over, sway = torn > 0 ? Math.exp(-t * C.damp) : 1 - shut;
     for (let j = 0; j <= ny; j++) {
       // it is pulled by a rope at the height `pull`: the rest of it comes later
       const v = j / ny, late = Math.abs(v - C.pull) * C.late, u = inCubic(clamp01((torn - late) / (1 - C.late))), inner = lerp(lerp(-far, 0, outBack(shut, C.away)), -wide + C.left, u);
-      const wave = C.wave * (0.3 + sway * 3) * Math.sin(v * C.waveY - t * C.hz), bulge = C.bulge * bell(u) * bell(v), w = lerp(C.w, C.w * C.narrow, u); // not-look: shut it still breathes a little
+      const wave = C.wave * (0.3 + sway * 3) * Math.sin(v * C.waveY - t * C.hz), bulge = C.bulge * bell(u) * bell(v) + flap * u * Math.sin((v + 0.15) * 2.6), w = lerp(C.w, C.w * C.narrow, u); // not-look: shut it still breathes a little
       for (let i = 0; i <= nx; i++) {
         const p = j * (nx + 1) + i, q = i / nx;
         pos[2 * p] = side * (inner - (1 - q) * w + wave * (1 - q / 2) * (torn > 0 ? 1 : shut * (1 - q)) - bulge * q + (shut >= 1 && !torn ? 1 : 0)); // not-look: the two halves lie one unit over each other
@@ -84,6 +84,8 @@ export class Curtain {
   private readonly halves = [new Half(1), new Half(-1)] as const;
   private tall = 1;
   private wide = 1;
+  /** s since a rocket burst over it: what hangs torn at the sides flaps */
+  private flapped = Infinity;
   constructor() {
     this.body.addChild(...this.halves);
     this.slit.blendMode = "add";
@@ -96,14 +98,20 @@ export class Curtain {
   }
   hide(): void {
     this.body.visible = this.slit.visible = false;
+    this.flapped = Infinity;
   }
-  /** `t`: s since it began to shut; `at`: when it is shut, when it is torn, how long that takes; `away`: how far it has gone aside for good */
-  step(t: number, shutS: number, tear: number, torn: number, away: number): void {
+  flap(): void {
+    this.flapped = 0;
+  }
+  /** `dt`: s; `t`: s since it began to shut; `at`: when it is shut, when it is torn, how long that takes; `away`: how far it has gone aside for good */
+  step(dt: number, t: number, shutS: number, tear: number, torn: number, away: number): void {
     const shut = clamp01(t / shutS), u = clamp01((t - tear) / torn), { slit } = this;
     this.body.visible = away < 1;
     if (!this.body.visible) return;
+    this.flapped += dt;
+    const flap = this.flapped < C.flap.s ? C.flap.y * Math.sin(this.flapped * C.flap.w) * Math.exp(-this.flapped * C.flap.damp) : 0;
     this.body.tint = u > 0 ? C.tint : C.shut;
-    for (const h of this.halves) h.lay(inQuad(shut), u, Math.max(0, t - tear), this.tall, this.wide * (1 + away / 2));
+    for (const h of this.halves) h.lay(inQuad(shut), u, Math.max(0, t - tear), this.tall, this.wide * (1 + away / 2), flap);
     // it swells through the gap just before
     const s = clamp01((t - shutS) / (tear - shutS));
     slit.visible = s > 0 && u < 1;

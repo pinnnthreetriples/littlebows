@@ -3,7 +3,7 @@
 import { Container, Sprite, type Texture } from "pixi.js";
 import { reelsLook } from "../../../design/parts/reels";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { D2R, lerp, mixTint, mod, TAU } from "../../../fx/curves";
+import { bell, clamp01, D2R, lerp, mixTint, mod, TAU } from "../../../fx/curves";
 import { scaled } from "../../../fx/particles";
 import { part } from "../parts";
 import { rnd } from "./flying";
@@ -15,7 +15,7 @@ const edges = C.at.map((a, i) => ((a + (C.at[i + 1] ?? 180)) / 2) * D2R); // not
 class Coin {
   on = false;
   x = 0; y = 0; vx = 0; vy = 0; g = 0;
-  size = 1; grow = 0; spin = 0; vs = 0; tilt = 0; vt = 0;
+  size = 1; grow = 0; /** it came out of the hat at this height: it is small there at first, and may fall back into it */ born = Infinity; spin = 0; vs = 0; tilt = 0; vt = 0;
   star = false;
   /** how many times it has jumped off the console; its colour in full light, out of it */
   hops = 0; lit = 0; dark = 0;
@@ -23,7 +23,7 @@ class Coin {
 }
 
 export class Coins {
-  /** what flies behind the title and the plate, what flies over the whole machine */
+  /** what flies behind the title and the plate; what flies before them, but behind the arch and the console: it falls behind the console's crest and hides no number on it */
   readonly back = new Container({ label: "bigCoinsBack" });
   readonly front = new Container({ label: "bigCoins" });
   private readonly all: Coin[] = [];
@@ -42,6 +42,11 @@ export class Coins {
   private wide = 0;
   /** the show's colour on those behind */
   hue: number = C.back.tints[0];
+  /** the hat's mouth while the hat stands: what falls into it is gone */
+  mouth = Infinity;
+  /** those behind are darker round this height: the title is read there; half as high as it is */
+  dusk = 0;
+  deep = 0;
   constructor() {
     this.back.eventMode = this.front.eventMode = "none";
     for (let i = 0; i < C.most; i++) {
@@ -81,6 +86,7 @@ export class Coins {
     c.g = g;
     c.grow = grow;
     c.size = size * (c.behind ? C.back.k : 1);
+    c.born = Infinity;
     c.spin = Math.random() * TAU;
     c.vs = rnd(C.spin, C.spinMax) * (Math.random() < 0.5 ? -1 : 1);
     c.tilt = rnd(-C.tilt, C.tilt);
@@ -88,7 +94,7 @@ export class Coins {
     c.star = this.flown++ % C.starEvery === 0;
     c.hops = 0;
     c.lit = c.behind ? this.hue : 0xffffff; // not-look: no tint
-    c.dark = mixTint(C.shade, c.lit, c.behind ? 0.1 : 0); // not-look: those behind are a little nearer to one colour
+    c.dark = mixTint(C.shade, c.lit, c.behind ? C.back.flat : 0);
     return c;
   }
   /** a handful thrown out of a point */
@@ -99,12 +105,13 @@ export class Coins {
       this.put(behind || i % 2 === 0, x + Math.cos(a) * B.r, y + Math.sin(a) * B.r, Math.cos(a) * v, Math.sin(a) * v, rnd(B.size, B.sizeMax), C.g);
     }
   }
-  /** the fountain out of the hat's mouth at `y`: `n` coins at once, in a column that opens; `k`: how high */
-  jet(y: number, n: number, k: number): void {
+  /** the fountain out of the hat's mouth at `y`: `n` coins at once, in a column that opens; `k`: how high; `wide`: how much more they are thrown apart */
+  jet(y: number, n: number, k: number, wide = 1): void {
     const J = C.jet;
     for (; n >= 1; n--) {
-      const a = rnd(-J.lean, J.lean) * Math.random() ** 0.5 - HALF, v = rnd(J.v, J.vMax) * k; // not-look: more of them near the middle
-      this.put(true, rnd(-J.wide, J.wide), y, Math.cos(a) * v, Math.sin(a) * v, rnd(J.size, J.sizeMax), C.g);
+      const a = rnd(-J.lean, J.lean) * wide * Math.random() ** 0.5 - HALF, v = rnd(J.v / wide, J.vMax) * k; // not-look: more of them near the middle
+      const c = this.put(true, rnd(-J.wide, J.wide), y, Math.cos(a) * v, Math.sin(a) * v, rnd(J.size, J.sizeMax), C.g);
+      if (c) c.born = y;
     }
   }
   /** a beat: a handful out of both lower corners */
@@ -164,7 +171,8 @@ export class Coins {
         }
       }
       c.size *= 1 + c.grow * dt;
-      if ((c.y > low + c.size && c.vy > 0) || Math.abs(c.x) > W / 2 + c.size) {
+      const back = c.behind && c.vy > 0 && c.y - c.vy * dt <= this.mouth + C.well.y && c.y > this.mouth + C.well.y && Math.abs(c.x) < C.well.x;
+      if (back || (c.y > low + c.size && c.vy > 0) || Math.abs(c.x) > W / 2 + c.size) {
         c.on = s.visible = false;
         continue;
       }
@@ -178,8 +186,9 @@ export class Coins {
   }
   /** the picture of this moment of its turn, drawn out to the width the coin has just now */
   private turn(c: Coin): void {
-    const { s } = c, k = c.size / C.unit, facing = Math.abs(Math.cos(c.spin - C.from));
-    s.tint = mixTint(c.dark, c.lit, facing);
+    const { s } = c, J = C.jet, k = (c.size / C.unit) * (c.born < Infinity ? lerp(J.young, 1, clamp01((c.born - c.y) / J.grown)) : 1), facing = Math.abs(Math.cos(c.spin - C.from));
+    const lit = mixTint(c.dark, c.lit, facing);
+    s.tint = !c.behind || !this.deep ? lit : mixTint(lit, C.back.night, C.back.dim * bell((c.y - this.dusk) / this.deep / 2 + 0.5)); // not-look: half of it over the title's middle
     if (c.star) {
       s.texture = this.star;
       s.scale.set(k * C.starK * Math.cos(c.spin), k * C.starK);
@@ -195,6 +204,7 @@ export class Coins {
   }
   clear(): void {
     for (const c of this.all) c.on = c.s.visible = false;
-    this.owed.jet = this.owed.rain = 0;
+    this.owed.jet = this.owed.rain = this.deep = 0;
+    this.mouth = Infinity;
   }
 }

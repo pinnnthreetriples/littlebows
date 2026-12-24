@@ -22,6 +22,8 @@ export class Sum {
   private readonly sheen = new Sheen(part("rl_bw_case"), F.sheen.w, undefined, F.sheen.rows);
   private readonly rubies: Sprite[] = [];
   private readonly round = new Container({ label: "bigLamps" });
+  /** the lamps' own bodies: they lie on the violet glass and hide it, so that a light is warm, not lilac */
+  private readonly glass = new Container({ label: "bigLampGlass" });
   /** the digits and their light: they stand on the plate, but do not go with it; where they stand while the show lasts */
   readonly row = new Container({ label: "bigRow" });
   readonly glow = new Container({ label: "bigRowShine" });
@@ -33,7 +35,7 @@ export class Sum {
   private readonly shown: number[] = [];
   private readonly since: number[] = [];
   private readonly places = new Places(D.k * D.narrow, D.gap);
-  private readonly star = spr("rb_star", 0, 0, D.star);
+  private readonly star = spr("rl_bw_star", 0, 0, D.star);
   private readonly halos: Sprite[] = [];
   private readonly lamps: Sprite[] = [];
   private value = -1;
@@ -60,6 +62,9 @@ export class Sum {
   private grand = -1;
   private lit = -1;
   private flip = -1;
+  private turned = -1;
+  /** where the light is that runs round the frame's stones, 0..1 of a round from the top; below 0: none */
+  runs = -1;
   private count = 0;
   /** how much of the lamps' round the words of a title have lit; how hard it holds its breath; how much of the light is out */
   private share = 0;
@@ -69,7 +74,7 @@ export class Sum {
   private clock = 0;
   constructor() {
     this.plate.anchor.set(P.ax, P.ay);
-    this.body.addChild(this.plate, this.frame);
+    this.body.addChild(this.plate, this.glass, this.frame);
     this.seat.addChild(this.row);
     this.row.addChild(this.star);
     for (let i = 0; i < D.most; i++) {
@@ -85,10 +90,12 @@ export class Sum {
     }
     for (const [x, y] of L.at) {
       const h = middle(whiteLight(), x, y, L.halo), s = middle(whiteLight(), x, y, L.k);
-      h.blendMode = s.blendMode = "add";
+      h.blendMode = "add";
+      h.tint = L.haloTint;
       this.halos.push(h);
       this.lamps.push(s);
-      this.round.addChild(h, s);
+      this.round.addChild(h);
+      this.glass.addChild(s);
     }
     for (const [x, y] of Z.at) {
       const s = middle(whiteLight(), x, y);
@@ -105,7 +112,7 @@ export class Sum {
   hide(): void {
     this.body.visible = this.shine.visible = this.row.visible = this.glow.visible = this.flies = false;
     this.seat.addChild(this.row);
-    this.t = this.hit = this.hundred = this.stands = this.grand = this.lit = this.flip = this.value = -1;
+    this.t = this.hit = this.hundred = this.stands = this.grand = this.lit = this.flip = this.turned = this.runs = this.value = -1;
     this.share = this.shiver = this.hush = this.long = this.tier = 0;
     this.shown.fill(-1);
     this.places.clear();
@@ -143,7 +150,7 @@ export class Sum {
   }
   private dress(): void {
     const big = this.grand >= 0;
-    this.plate.visible = this.round.visible = !big;
+    this.plate.visible = this.round.visible = this.glass.visible = !big;
     this.frame.visible = big;
     this.hotFrame.visible = this.sheen.visible = false;
     for (const r of this.rubies) r.visible = big;
@@ -161,7 +168,11 @@ export class Sum {
     // a new place: the row is in its room at once, the blow may hold the picture still just now
     this.long = 0;
   }
-  /** the light runs round it once more */
+  /** its digits turn over one after another */
+  turn(): void {
+    this.turned = 0;
+  }
+  /** it strikes once more, the light runs round it */
   lap(): void {
     this.stands = 0;
   }
@@ -216,6 +227,7 @@ export class Sum {
     if (this.stands >= 0) this.stands += dt;
     if (this.lit >= 0) this.lit += dt;
     if (this.flip >= 0) this.flip += dt;
+    if (this.turned >= 0) this.turned += dt;
     const come = outBack(this.t / P.s, P.over), dip = this.hit < 0 ? 0 : P.dip * Math.sin(this.hit * P.dipHz) * Math.exp(-this.hit * P.dipDamp);
     this.y = lerp(this.y, P.y[tier] * this.stretch[tier], soft);
     this.k = lerp(this.k, P.step[tier], soft);
@@ -238,7 +250,8 @@ export class Sum {
   private stand(k: number, y: number, last: number, mouth: number): void {
     const { row, glow, size, clock, shiver: q } = this, a = D.shiver * q, w = D.shiverHz * (this.t + clock / TEN);
     row.position.set(a * Math.sin(w * 1.13), lerp(y + this.dy * k, mouth, last) + a * Math.sin(w)); // not-look: not on one line
-    row.scale.set(size * k * Math.pow(1 - last, S.thin), size * k * Math.pow(1 - last, S.tall));
+    const big = size * k * (1 + (this.turned < 0 ? 0 : D.turn.pop * (1 - outCubic(this.turned / D.turn.popS))));
+    row.scale.set(big * Math.pow(1 - last, S.thin), big * Math.pow(1 - last, S.tall));
     row.rotation = S.turn * last;
     row.alpha = this.body.alpha;
     row.tint = mixTint(WHITE, D.dark, this.hush);
@@ -250,7 +263,7 @@ export class Sum {
   private numbers(dt: number, punch: number, last: number): void {
     // the wide room is there once the grand frame has opened
     const { tier } = this, at = this.grand < F.s / 2 ? Math.min(tier, 1) : tier, soft = this.long ? 1 - Math.exp(-dt * D.fit) : 1, all = D.size[at];
-    this.wide = this.places.step(this.shown, soft) + D.starW;
+    this.wide = this.places.step(this.shown, this.long ? 1 - Math.exp(-dt * D.snug) : 1) + D.starW;
     // a new place makes the row longer: it moves over, it does not jump
     this.long = lerp(this.long, this.wide, soft);
     this.fit = lerp(this.fit, Math.min(all, D.room[at] / this.wide), soft);
@@ -266,14 +279,15 @@ export class Sum {
       s.x = h.x = end - this.places.x[i];
       s.y = h.y = this.hop(i);
       const late = (this.count - 1 - i) * D.lockLag, own = this.stands < 0 ? -1 : (this.stands - late) / D.lockS, lock = own < 0 || own >= 1 ? 0 : 1 - own, over = this.flip < 0 ? 1 : lerp(D.flip.from, 1, outBack((this.flip - i * D.flip.lag) / D.flip.s, 2)); // not-look: it goes a little too far back
-      s.scale.set(D.k * D.narrow * (1 + D.lock * lock * lock), D.k * high * (1 + D.lock * lock * lock) * over);
+      const round = this.turned < 0 ? 1 : Math.cos(TAU * smooth(0, 1, (this.turned - (this.count - 1 - i) * D.turn.lag) / D.turn.s));
+      s.scale.set(D.k * D.narrow * (1 + D.lock * lock * lock) * round, D.k * high * (1 + D.lock * lock * lock) * over);
       h.scale.copyFrom(s.scale);
       const sheen = run < 0 ? 0 : D.sheen.a * bell((run - (D.most - i) * D.sheen.lag) / D.sheen.s);
       h.alpha = Math.min(1, D.lit * punch * punch + D.white * lock * lock + sheen);
       h.visible = h.alpha > bigLook.few;
     }
     this.star.x = end + D.starW / 2; // the gap of the last digit stands before it
-    this.star.scale.set(D.star * (1 + D.punch * last)); // a hundred punches the digits alone
+    this.star.scale.set(D.star * (1 + D.punch * last) * lerp(1, high, D.starHigh)); // a hundred punches the digits alone
     this.star.rotation = Math.sin(this.t * D.breathHz) * D.punch + (this.stands < 0 ? 0 : TAU * outCubic(this.stands / D.spinS));
   }
   /** the grand frame springs open; a light runs over it, its rubies glow with the beats */
@@ -290,9 +304,9 @@ export class Sum {
       sheen.lay(smooth(0, 1, run));
     }
     for (let i = 0; i < this.rubies.length; i++) {
-      const r = this.rubies[i], on = this.lit < 0 ? 0 : bell((this.lit - i * Z.lag) / Z.litS), beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i); // not-look: it never goes out
-      r.scale.set(Z.k[i] * k * (1 + thump / 3 + on)); // not-look: a share of the beat
-      r.alpha = Math.min(1, Z.a * Math.min(1, beat + thump + last) + Z.lit * on);
+      const r = this.rubies[i], on = this.lit < 0 ? 0 : bell((this.lit - i * Z.lag) / Z.litS), beat = 0.6 + 0.4 * Math.sin(grand * Z.hz + i), far = Math.abs(this.runs - Z.phase[i]), by = this.runs < 0 ? 0 : clamp01(1 - Math.min(far, 1 - far) / Z.near); // not-look: it never goes out
+      r.scale.set(Z.k[i] * k * (1 + thump / 3 + Math.max(on, by))); // not-look: a share of the beat
+      r.alpha = Math.min(1, Z.a * Math.min(1, beat + thump + last) + Z.lit * Math.max(on, by));
     }
   }
   private blaze(heat: number, all: number): void {
@@ -301,8 +315,8 @@ export class Sum {
     for (let i = 0; i < n; i++) {
       const run = lap < i ? 0 : Math.max(0, 1 - (lap - i) / L.tail);
       const a = Math.max(run, i < this.share * n ? 1 : 0, lerp(L.dim, 1, flash(this.clock - i * L.step, L.pow)), all, whole), h = this.halos[i], s = this.lamps[i];
-      h.tint = tint;
-      s.alpha = a;
+      s.tint = tint;
+      s.alpha = a * (1 - this.hush);
       h.alpha = a * L.haloA;
     }
   }

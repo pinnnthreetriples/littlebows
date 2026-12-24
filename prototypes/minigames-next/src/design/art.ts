@@ -393,7 +393,7 @@ export const reelsArt = /* @__PURE__ */ (() => ({
   rl_bw_d0: a("rl_bw_d0.png", "reels", 76, DRUMS), rl_bw_d1: a("rl_bw_d1.png", "reels", 76, DRUMS), rl_bw_d2: a("rl_bw_d2.png", "reels", 76, DRUMS), rl_bw_d3: a("rl_bw_d3.png", "reels", 76, DRUMS), rl_bw_d4: a("rl_bw_d4.png", "reels", 76, DRUMS),
   rl_bw_d5: a("rl_bw_d5.png", "reels", 76, DRUMS), rl_bw_d6: a("rl_bw_d6.png", "reels", 76, DRUMS), rl_bw_d7: a("rl_bw_d7.png", "reels", 76, DRUMS), rl_bw_d8: a("rl_bw_d8.png", "reels", 76, DRUMS), rl_bw_d9: a("rl_bw_d9.png", "reels", 76, DRUMS),
   rl_bw_c0: a("rl_bw_c0.png", "reels", 60, GRAND), rl_bw_c1: a("rl_bw_c1.png", "reels", 60, GRAND), rl_bw_c2: a("rl_bw_c2.png", "reels", 60, GRAND), rl_bw_c3: a("rl_bw_c3.png", "reels", 60, GRAND), rl_bw_c4: a("rl_bw_c4.png", "reels", 60, GRAND), rl_bw_c5: a("rl_bw_c5.png", "reels", 60, GRAND), rl_bw_c6: a("rl_bw_c6.png", "reels", 60, GRAND), rl_bw_c7: a("rl_bw_c7.png", "reels", 60, GRAND),
-  rl_bw_plate: a("rl_bw_plate.png", "reels", 320, GRAND), rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, DRUMS),
+  rl_bw_plate: a("rl_bw_plate.png", "reels", 320, GRAND), rl_bw_rays: a("rl_bw_rays.png", "reels", 180, DRUMS), rl_bw_hoop: a("rl_bw_hoop.png", "reels", 84, DRUMS), rl_bw_star: a("rl_bw_star.png", "reels", 59, DRUMS),
   // «Лови шестерёнки» (games/reels/gears/): the crowned gear, the gears' gold side, the glove, the signs beside the big win's numbers
   rl_ct_gear1: a("rl_ct_gear1.png", "reels", 128, GEARS), rl_ct_rim: a("rl_ct_rim.png", "reels", 100, GEARS),
   rl_ct_plus: a("rl_ct_plus.png", "reels", 76, GEARS), rl_ct_pct: a("rl_ct_pct.png", "reels", 84, GEARS), rl_ct_glove: a("rl_ct_glove.png", "reels", 104, GEARS),

@@ -3,18 +3,18 @@
 // through its letters and its ornaments open. The word, its light and its pieces are meshes of the same picture: no mask, nothing made in a frame.
 import { Container, Mesh, MeshGeometry, type Sprite, type Texture } from "pixi.js";
 import { type BigWord, bigLook } from "../../../design/parts/reelsBig";
-import { bell, clamp01, lerp, outBack, smooth, TAU } from "../../../fx/curves";
+import { bell, clamp01, keyed, lerp, mod, outBack, smooth, TAU } from "../../../fx/curves";
 import { part, spr } from "../parts";
 
 const T = bigLook.title, S = T.sheen, X = T.shards, H = T.halo, N = T.nudge, V = T.wave, SWALLOW = bigLook.swallow;
 
-/** a slanted window through which a brighter copy of the picture is seen */
+/** A slanted window through which a brighter copy of the picture is seen. Its edges are soft: it is a few windows one in another, each a little narrower and a share of the light. */
 export class Sheen extends Mesh<MeshGeometry> {
   private readonly pos: Float32Array;
   private readonly uv: Float32Array;
   /** `rows`: which rows of the picture the light runs over, shares of its height: what lies between them stays dark */
   constructor(t: Texture, private readonly w: number, private readonly lean: number = S.lean, private readonly rows: readonly (readonly [number, number])[] = [[0, 1]]) {
-    const n = rows.length, geometry = new MeshGeometry({ positions: new Float32Array(8 * n), uvs: new Float32Array(8 * n), indices: new Uint32Array(rows.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((v) => v + 4 * i))) }); // not-look: a quad's corners
+    const n = rows.length * S.steps, geometry = new MeshGeometry({ positions: new Float32Array(8 * n), uvs: new Float32Array(8 * n), indices: new Uint32Array(Array.from({ length: n }, (_, i) => [0, 1, 2, 0, 2, 3].map((v) => v + 4 * i)).flat()) }); // not-look: a quad's corners
     geometry.batchMode = "batch";
     super({ geometry, texture: t, label: "sheen" });
     this.pos = geometry.getBuffer("aPosition").data as Float32Array;
@@ -26,7 +26,7 @@ export class Sheen extends Mesh<MeshGeometry> {
   lay(u: number): void {
     const { orig } = this.texture, { width: w, height: h } = orig, x = lerp(-this.w - this.lean, w, u), { pos, uv } = this;
     for (let i = 0; i < pos.length / 2; i++) {
-      const c = i % 4, right = c === 1 || c === 2, v = this.rows[(i - c) / 4][c > 1 ? 1 : 0], px = Math.max(0, Math.min(w, x + this.lean * (1 - v) + (right ? this.w : 0)));
+      const c = i % 4, q = (i - c) / 4, m = this.rows.length, right = c === 1 || c === 2, v = this.rows[q % m][c > 1 ? 1 : 0], soft = (((q - (q % m)) / m) * S.feather) / (S.steps - 1), px = Math.max(0, Math.min(w, x + this.lean * (1 - v) + (right ? this.w - soft : soft)));
       pos[2 * i] = px - w / 2;
       pos[2 * i + 1] = (v - 0.5) * h;
       uv[2 * i] = px / w;
@@ -193,6 +193,9 @@ export class Word {
   private high = 1;
   private nudged = -1;
   private aside = 1;
+  /** s since a whole hundred threw it out; when the light last began to run over it */
+  private popped = -1;
+  private shone = 0;
   constructor(readonly look: BigWord) {
     const name = look.art, t = part(name);
     this.word = new Bend(t);
@@ -205,6 +208,7 @@ export class Word {
       return s;
     });
     this.ghosts = Array.from({ length: T.ghosts.n }, () => spr(name));
+    for (const g of this.ghosts) g.tint = T.ghosts.tint;
     this.bands = [new Sheen(t, S.w), new Sheen(t, S.w * S.soft)];
     this.shards = new Shards(t, look.cut[0], look.cut[1]);
     this.hot.blendMode = "add";
@@ -217,7 +221,8 @@ export class Word {
   /** it will be thrown in `wait` s */
   throwIn(wait: number): void {
     this.t = -wait;
-    this.waved = this.nudged = -1;
+    this.waved = this.nudged = this.popped = -1;
+    this.shone = 0;
     this.word.wave(-1, 0, 0);
     for (const s of this.trims) s.visible = false;
     this.on = true;
@@ -227,12 +232,19 @@ export class Word {
     for (const s of this.under.children) s.visible = false;
     this.word.visible = true;
   }
-  /** a wave runs through its letters */
-  wave(k: number): void {
+  /** a wave runs through its letters; `along`: from its left end, a light with it */
+  wave(k: number, along = false): void {
     this.waved = 0;
     this.high = k;
+    this.along = along;
+    if (along) this.shone = this.t - this.look.hit - (S.every - S.s);
   }
-  /** another blow throws it aside: `d` 1 up, -1 down; it leans away from the middle */
+  private along = false;
+  /** a whole hundred: it swells for a moment */
+  pop(): void {
+    this.popped = 0;
+  }
+  /** another blow throws it aside: `d` 1 up, -1 down, more: farther; it leans away from the middle */
   nudge(d: number): void {
     this.nudged = 0;
     this.aside = d;
@@ -284,7 +296,8 @@ export class Word {
     this.body.visible = this.shine.visible = true;
     this.body.alpha = clamp01(t / T.inS);
     const since = Math.max(0, t - look.hit), still = smooth(0, 1, since), way = clamp01(t / look.hit), Q = T.tremble, shiver = smooth(Q.from, 1, heat);
-    const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * swell;
+    const swell = 1 + still * (T.breath * Math.sin(since * T.breathHz) + T.near * heat + T.thump * thump), k = T.k * swell * (1 + T.pop.k * keyed(T.pop.at, this.popped));
+    if (this.popped >= 0) this.popped += dt;
     let hop = 0, tilt = 0;
     if (this.nudged >= 0) {
       this.nudged += dt;
@@ -293,7 +306,7 @@ export class Word {
       tilt = Math.sign(look.x) * N.turn * swing;
     }
     if (this.waved >= 0) this.waved += dt;
-    word.wave(this.waved, look.wave, this.high);
+    word.wave(this.waved, this.along ? -1 : look.wave, this.high);
     // one that rises shoots up and slows down under its place
     const rise = (look.rise ?? 0) * (1 - way) * (1 - way);
     // the words of one title move apart as they swell: the space between them stays
@@ -315,10 +328,10 @@ export class Word {
     this.glow(since, thump, out);
     const hot = since > 0 ? clamp01(1 - since / T.hotS) : 0;
     this.follow(this.hot, T.hot * hot * hot);
-    const u = ((since % S.every) - (S.every - S.s)) / S.s;
+    const u = (mod(since - this.shone, S.every) - (S.every - S.s)) / S.s;
     for (let i = 0; i < this.bands.length; i++) {
       const b = this.bands[i];
-      this.follow(b, u > 0 && out <= 0 ? S.a * bell(u) : 0);
+      this.follow(b, u > 0 && out <= 0 ? (S.a * bell(u)) / S.steps : 0);
       if (b.visible) b.lay(smooth(0, 1, u));
     }
   }

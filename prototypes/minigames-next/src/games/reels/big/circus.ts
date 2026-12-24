@@ -1,10 +1,11 @@
 // The circus of «СУПЕРПРИЗ!»: a white glove in a spot of light that gives the sign, the horses of a carousel that go round the frame, the crown that falls on
 // the title, the ribbon of magic with cards in it. Each is a function of the time since it came; they go into the hat with all the rest.
-import { Container, Mesh, MeshGeometry, Sprite, type Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import { bigLook } from "../../../design/parts/reelsBig";
-import { bell, clamp01, inCubic, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
+import { clamp01, inCubic, lerp, mixTint, outBack, outCubic, smooth, TAU } from "../../../fx/curves";
 import { beam } from "../cut";
 import { middle, part, spr, whiteLight } from "../parts";
+import { Ribbon as Band, Way } from "../ribbon";
 import { CardFace } from "./flying";
 
 const G = bigLook.glove, H = bigLook.horses, X = bigLook.crown, R = bigLook.ribbon, V = bigLook.drape;
@@ -109,17 +110,18 @@ export class Horses {
   step(dt: number, t: number, rear: number, y: number): void {
     this.far.visible = this.near.visible = t >= 0;
     if (t < 0) return;
-    this.turn += dt * H.w;
-    const up = rear < 0 ? 0 : bell(rear / H.rear.s);
+    // they rear all together: the ring rises with them, nearly stands, and comes down again
+    const E = H.rear, up = rear < 0 ? 0 : outBack(rear / E.inS, E.over) * (1 - smooth(E.s - E.outS, E.s, rear));
+    this.turn += dt * H.w * lerp(1, E.slow, clamp01(up));
     for (let i = 0; i < H.n; i++) {
-      const a = this.turn + (i / H.n) * TAU, z = Math.cos(a), near = z > 0, s = this.all[i][near ? 1 : 0], way = Math.cos(a), come = outBack((t - i * H.lag) / H.inS), k = lerp(H.k[0], H.k[1], (z + 1) / 2);
+      const a = this.turn + (i / H.n) * TAU, z = Math.cos(a), near = z > 0, s = this.all[i][near ? 1 : 0], way = Math.cos(a), come = outBack((t - i * H.lag) / H.inS), k = lerp(H.k[0], H.k[1], (z + 1) / 2) * (1 + E.near * up);
       this.all[i][near ? 0 : 1].visible = false;
-      s.visible = t > i * H.lag;
-      // it looks where it runs; at the ends of the ring it is seen from its head or its tail
-      const thin = Math.sign(way || 1) * Math.max(H.thin, Math.min(1, Math.abs(way) * 1.6)); // not-look: for most of its way it is seen whole
-      s.position.set(H.rx * Math.sin(a), y + H.ry * z + H.leap * Math.sin(t * H.leapHz + i * 2) * k - H.rear.y * up * k + H.from * (1 - come));
+      s.visible = t > i * H.lag && Math.abs(way) * H.round > H.thin;
+      // it looks where it runs; at the ends of the ring it turns quickly: edge on it would be a thin noisy stick, and is not drawn
+      const thin = Math.sign(way || 1) * Math.min(1, Math.abs(way) * H.round);
+      s.position.set(H.rx * Math.sin(a), y + H.ry * z + H.leap * Math.sin(t * H.leapHz + i * 2) * k - E.y * up * (1 + i * E.apart) + H.from * (1 - come));
       s.scale.set(k * thin, k);
-      s.rotation = H.rear.turn * up * Math.sign(way || 1);
+      s.rotation = E.turn * up * Math.sign(way || 1);
       s.tint = mixTint(H.tint, 0xffffff, clamp01((z + 1) * 0.8)); // not-look: no tint for the near ones
     }
   }
@@ -145,67 +147,31 @@ export class Crown {
   }
 }
 
-/** a band of light along a way through the air: its points are laid anew every frame, nothing is made */
-class Band extends Mesh<MeshGeometry> {
-  private readonly pos: Float32Array;
-  constructor(t: Texture) {
-    const n = R.n, uvs = new Float32Array(4 * n), idx: number[] = [];
-    for (let i = 0; i < n; i++) {
-      // across the light's middle: soft at both edges, as bright all along
-      uvs[4 * i] = uvs[4 * i + 2] = 0.5;
-      uvs[4 * i + 3] = 1;
-      if (i < n - 1) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 2, 2 * i + 3);
-    }
-    const geometry = new MeshGeometry({ positions: new Float32Array(4 * n), uvs, indices: new Uint32Array(idx) });
-    geometry.batchMode = "batch";
-    super({ geometry, texture: t });
-    this.pos = geometry.getBuffer("aPosition").data as Float32Array;
-    this.blendMode = "add";
-    this.eventMode = "none";
-  }
-  point(i: number, x: number, y: number, nx: number, ny: number): void {
-    const o = 4 * i, p = this.pos;
-    p[o] = x + nx;
-    p[o + 1] = y + ny;
-    p[o + 2] = x - nx;
-    p[o + 3] = y - ny;
-  }
-  laid(): void {
-    this.geometry.getBuffer("aPosition").update();
-  }
-  override destroy(): void {
-    const g = this.geometry;
-    super.destroy();
-    g.destroy(true);
-  }
-}
-
+/** The ribbon of magic, the one that leaves the ruby at a spin (../ribbon): broad, with threads of gold, and a thin one that winds about it; cards fly in it. It goes before the frame and behind the letters. */
 export class Ribbon {
-  readonly shine = new Container({ label: "bigRibbon" });
-  /** the cards that fly in it, with the frame */
-  readonly body = new Container({ label: "bigRibbonCards" });
-  private readonly wide = new Band(whiteLight());
-  private readonly core = new Band(whiteLight());
+  readonly body = new Container({ label: "bigRibbon" });
+  private readonly way = new Way(R.fine);
+  private readonly bands = R.wear.map(() => new Band(R.n));
   private readonly cards: Sprite[];
   private readonly face = new CardFace();
   /** where its head is */
   readonly at = { x: 0, y: 0 };
   constructor() {
-    this.wide.tint = R.tint;
-    this.core.tint = R.core;
-    this.shine.addChild(this.wide, this.core);
+    const points: number[] = [];
+    for (let i = 0; i <= R.points; i++) points.push(this.x(i / R.points), this.y(i / R.points));
+    this.way.lay(points);
     this.cards = Array.from({ length: R.cards }, () => middle(part("rl_bw_k2")));
-    this.body.addChild(...this.cards);
+    this.body.addChild(...this.bands, ...this.cards);
     this.hide();
   }
   hide(): void {
-    this.shine.visible = this.body.visible = false;
+    this.body.visible = false;
   }
   /** a round way made more like a frame's: it keeps off the letters at the corners */
   private bent(s: number): number {
     return s * (1 + R.box * (1 - s * s));
   }
-  /** its way at the share `u`: once round the frame from its foot, then once round the title: it crosses neither the number nor a word */
+  /** its way at the share `u`: once round the frame from its foot, then once round the title: it never crosses the number, and passes behind the words */
   private x(u: number): number {
     return lerp(R.rx[0], R.rx[1], smooth(R.climb[0], R.climb[1], u)) * this.bent(Math.sin(u * R.turns * TAU));
   }
@@ -213,29 +179,27 @@ export class Ribbon {
     const c = this.bent(Math.cos(u * R.turns * TAU)), v = smooth(R.climb[0], R.climb[1], u);
     return lerp(R.y[0], R.y[1], v) + c * (c > 0 ? lerp(R.low[0], R.low[1], v) : lerp(R.high[0], R.high[1], v));
   }
-  /** `t`: s since it set off */
+  /** `t`: s since it set off; says whether its head still flies */
   step(t: number): boolean {
-    const u = t / R.s, on = t >= 0 && u < 1 + R.long, { wide, core, at } = this;
-    this.shine.visible = this.body.visible = on;
+    const u = t / R.s, on = t >= 0 && u < 1 + R.long, { way, at, bands } = this;
+    this.body.visible = on;
     if (!on) return false;
-    const len = R.long;
-    for (let i = 0; i < R.n; i++) {
-      const v = clamp01(u - (i / (R.n - 1)) * len * Math.min(1, u * 2)), x = this.x(v), y = this.y(v), dx = this.x(v + bigLook.faint) - x, dy = this.y(v + bigLook.faint) - y, d = Math.hypot(dx, dy) || 1, q = i / (R.n - 1), w = (lerp(R.w[0], R.w[1], q) * Math.min(1, i / 3) * (u < 1 ? 1 : 1 - clamp01((u - 1) / len))) / 2;
-      wide.point(i, x, y, (-dy / d) * w, (dx / d) * w);
-      core.point(i, x, y, (-dy / d) * w * R.coreK, (dx / d) * w * R.coreK);
-      if (!i) {
-        at.x = x;
-        at.y = y;
-      }
+    const head = clamp01(u), tail = clamp01(u - R.long * Math.min(1, u * 2)), left = clamp01((1 + R.long - u) * 3); // not-look: it grows out of its place, and goes out as its tail comes home
+    for (let i = 0; i < bands.length; i++) {
+      const W = R.wear[i], r = bands[i];
+      r.visible = head > tail;
+      r.alpha = W.a * left;
+      r.lay(way, tail, head, W, W.turnW * t, smooth(0, R.swell, u));
     }
-    wide.laid();
-    core.laid();
-    this.shine.alpha = R.a * clamp01((1 + len - u) * 3);
+    way.at(head);
+    at.x = way.x;
+    at.y = way.y;
     for (let i = 0; i < R.cards; i++) {
       const v = u - 0.05 - i * 0.075, c = this.cards[i]; // not-look: one after another behind its head
       c.visible = v > 0 && v < 1;
       if (!c.visible) continue;
-      c.position.set(this.x(v), this.y(v));
+      way.at(v);
+      c.position.set(way.x, way.y);
       c.rotation = v * TAU + i;
       this.face.turn(c, i, t * 8 + i, R.card * Math.min(1, v * 8) * clamp01((1 - v) * 6)); // not-look: they turn over and over; they grow in and go out
     }

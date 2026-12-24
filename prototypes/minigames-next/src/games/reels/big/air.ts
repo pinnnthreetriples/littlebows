@@ -21,6 +21,8 @@ export class Air {
   private salvo = 0;
   /** every second one opens before the words, but high at a side */
   private next = 0;
+  /** how many have opened */
+  opened = 0;
   /** rockets and paper that fly behind the words and the number: the show's own two emitters, about its middle */
   readonly fires = new Emitter(true);
   readonly papers = new Emitter();
@@ -73,6 +75,7 @@ export class Air {
     this.fires.add({ art: "rl_fm_streak", tint: r.tint, x: r.x, y: r.y + U.from, vy: -U.from / U.s, vx: 0, g: 0, size: U.size, life: U.s, fade: F.fade * 9, align: true }); // not-look: it is bright to its end
   }
   private open(px: number, py: number, tint: number, near: boolean): void {
+    this.opened++;
     const fires = near ? this.sparks : this.fires, turn = Math.random(), x = px + (near ? this.x : 0), y = py + (near ? this.y : 0);
     fires.add({ art: "rl_vd_burst", tint, alpha: F.flashA, x, y, g: 0, vr: 0, size: F.flash, grow: 0.5, life: 0.4, fade: 3 }); // not-look: a short flash
     for (let i = 0, n = scaled(F.n); i < n; i++) {
