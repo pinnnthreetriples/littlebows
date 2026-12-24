@@ -73,7 +73,7 @@ export class Knobs {
   private button(name: ButtonName, act: () => void): void {
     const K: Look = D.buttons[name], on = K.plate ? this.plates[K.plate] : null, art = K.art ?? (K.plate && D.plates[K.plate].art), plus = K.sign === "rl_i_plus";
     // without a picture of its own the whole plate is the key
-    const own = K.art ? new Container({ label: `key:${name}` }) : null, key = own ?? on;
+    const own = K.art ? new Container({ label: name }) : null, key = own ?? on;
     if (!art || !key) throw new Error(`no picture of ${name}`);
     const face = own ? spr(art) : (key.children[0] as Sprite), sign = K.sign ? spr(K.sign) : null, lit = K.lit ? spr(K.lit) : null;
     if (own) {
