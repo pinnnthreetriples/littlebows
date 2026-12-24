@@ -15,7 +15,8 @@ concurrency:
 jobs:
   # Which parts the change touches (scripts/ci_parts.py): only those are checked, anything unknown means all.
   # A pull request is compared with main. A commit on main is compared with the last main commit whose CI was
-  # green, not with its parent: a part left red there is checked again and cannot be deployed unchecked.
+  # green, not with its parent: a part left red there is checked again and cannot be deployed unchecked. What a pull
+  # request has already passed on exactly the same files is not checked there a second time: `proven`, scripts/ci_proven.py.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -45,10 +46,27 @@ jobs:
           fi
           echo "compared with: ${base:-nothing, everything is checked}"
           if [ -n "$base" ]; then
-            git diff --name-only --no-renames -z "$base" HEAD | python3 scripts/ci_parts.py | tee -a "$GITHUB_OUTPUT"
+            parts=$(git diff --name-only --no-renames -z "$base" HEAD | python3 scripts/ci_parts.py)
           else
-            python3 scripts/ci_parts.py --all < /dev/null | tee -a "$GITHUB_OUTPUT"
+            parts=$(python3 scripts/ci_parts.py --all < /dev/null)
           fi
+          tree=$(git rev-parse 'HEAD^{tree}')
+          if [ "$EVENT" = "push" ]; then
+            parts=$(python3 scripts/ci_proven.py "$tree" <<< "$parts")
+          fi
+          tee -a "$GITHUB_OUTPUT" <<< "$parts"
+          echo "$tree" > "$RUNNER_TEMP/tree.txt"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      # The files every job of this run checks out: the pull request merged with main as main is now. Without this note main
+      # checks everything itself, so its failure stops nobody.
+      - if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ steps.parts.outputs.tree }}
+          path: ${{ runner.temp }}/tree.txt
+          retention-days: 3
+          overwrite: true
 
   # No secret reaches the public repository: every commit a pull request adds (or a push to main brings) is
   # scanned by gitleaks: the release binary itself, its checksum pinned here, no third-party action. The history is
@@ -87,7 +105,7 @@ jobs:
 
   python-lint:
     needs: changes
-    if: needs.changes.outputs.bot != 'false'
+    if: needs.changes.outputs.bot != 'false' && needs.changes.outputs.bot != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -106,7 +124,7 @@ jobs:
   # folder is never left out (at worst it runs twice).
   python:
     needs: changes
-    if: needs.changes.outputs.bot != 'false'
+    if: needs.changes.outputs.bot != 'false' && needs.changes.outputs.bot != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -187,7 +205,7 @@ jobs:
   # (src/shop_bot/webapp/next, committed: the server has no Node) is exactly this build.
   game:
     needs: changes
-    if: needs.changes.outputs.game != 'false'
+    if: needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -222,7 +240,7 @@ jobs:
   # split over six machines, three browsers on each (see PW_WORKERS).
   game-bot:
     needs: changes
-    if: needs.changes.outputs.game != 'false'
+    if: needs.changes.outputs.game != 'false' && needs.changes.outputs.game != 'proven'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
