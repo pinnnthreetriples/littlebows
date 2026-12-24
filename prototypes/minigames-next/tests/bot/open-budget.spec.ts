@@ -9,6 +9,7 @@ import { install, mark, slowCpu, take, type Opening } from "../perf/recorder";
 import { demo } from "./demo";
 import { adminServer, openEditor, shows } from "./owner";
 import { openStudio, peekServer } from "./peekServer";
+import { tapBoard } from "./reelsPage";
 import { homeAtRest } from "./tg";
 import { backHome, frame, go, home, installTelegram, isReady, json, mockServer, openGame, playBody, settle, spinOnce, stateBody, stillness, tapLabel, tapText, texts, withdrawBody } from "./tg";
 
@@ -498,7 +499,7 @@ for (const [first, flag] of [[1, "film"], [2, "sale"]] as const)
     await settle(page);
     await tapLabel(page, "reels_sq");
     await expect.poll(async () => (await reels(page))?.board, { timeout: 60_000, message: "it calls without a press" }).toBe(flag === "film" ? "video" : "sale");
-    await tapLabel(page, "boardMain", 60_000);
+    await tapBoard(page);
     await expect.poll(async () => (await reels(page))?.[flag], { timeout: 60_000, message: "it came at a tap" }).toBe(true);
   });
 
@@ -511,7 +512,7 @@ test("«Барабаны»: a row of spins makes nothing and sends nothing to th
   await tapLabel(page, "auto");
   // nobody may be there: the row ends, the video waits for a tap; then he starts the next row
   await expect.poll(async () => (await reels(page))!.board, { timeout: 60_000, message: "the video calls" }).toBe("video");
-  await tapLabel(page, "boardMain", 60_000);
+  await tapBoard(page);
   await expect.poll(async () => (await reels(page))!.film, { timeout: 60_000, message: "the video opened" }).toBe(true);
   await expect.poll(async () => (await reels(page))!.quiet, { timeout: 60_000, message: "it is smoke, nothing spins on" }).toBe(true);
   await tapLabel(page, "auto");

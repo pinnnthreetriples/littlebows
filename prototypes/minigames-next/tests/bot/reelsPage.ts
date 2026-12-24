@@ -32,13 +32,21 @@ export async function enterAgain(page: Page): Promise<void> {
   await tapLabel(page, "reels_sq");
   await expect.poll(async () => !!(await reels(page)) && !(await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe.busy())), { timeout: 60_000, message: "the reels are on the screen" }).toBe(true);
 }
+/** The board that stands is answered by its button. It hears nothing in its first moments (design/parts/reelsStates.ts `deafS`), by the game's own clock,
+ *  which a slow machine makes run behind: he taps again until it goes, as a player does. */
+export async function tapBoard(page: Page, button: "boardMain" | "boardOther" = "boardMain"): Promise<void> {
+  const says = async (): Promise<string | null | undefined> => (await reels(page))?.board, board = await says();
+  expect(board, "a board stands").toBeTruthy();
+  await expect(async () => {
+    if ((await says()) !== board) return;
+    await tapLabel(page, button);
+    await expect.poll(says, { timeout: 3000, message: "the board is answered" }).not.toBe(board);
+  }).toPass({ timeout: 60_000 });
+}
 /** A prize that came by itself waits for one tap on its board: it is given. */
 export async function answerCall(page: Page, board: "video" | "sale" | "gears"): Promise<void> {
   await until(page, (r) => r.board === board, `the board calls: ${board}`);
-  await expect(async () => {
-    await tapLabel(page, "boardMain");
-    await until(page, (r) => r.board !== board, "it is answered");
-  }).toPass({ timeout: 30_000 });
+  await tapBoard(page);
 }
 /** From now on: did the star on the console leap while the reels ran, did it leap when they stood? A win that is told too soon moves it. */
 export async function watchStar(page: Page): Promise<() => Promise<{ running: boolean; standing: boolean }>> {

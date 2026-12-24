@@ -2,7 +2,7 @@
 // there, and nothing ends in silence. The scene plays against a made-up server (reelsPage.ts).
 import { expect, type Page, test } from "@playwright/test";
 import { reelsSale, reelsSpin, reelsStars, reelsTries, reelsVideos, refusal } from "./reels";
-import { answerCall, enter, enterAgain, reels, server, until } from "./reelsPage";
+import { answerCall, enter, enterAgain, reels, server, tapBoard, until } from "./reelsPage";
 import { backHome, downShown, errors, home, json, settle, tapLabel, tapText, texts, toasts, watch } from "./tg";
 
 test.beforeEach(() => test.setTimeout(300_000));
@@ -27,7 +27,7 @@ test("the prizes are over: the emerald sleeps, nothing more is asked, and the wa
   await settle(page);
   await tapLabel(page, "gem");
   await until(page, (r) => r.board === "over", "they are still over");
-  await tapLabel(page, "boardMain");
+  await tapBoard(page);
   await gone(page);
   await home(page);
   expect(await toasts(page), "no plate beside the board").toEqual([]);
@@ -81,7 +81,7 @@ test("five videos at once: one choice for all of them, without a clock; the keys
   await page.waitForTimeout(8000);
   expect((await reels(page))!.board, "it does not run out").toBe("many");
   expect(w.count("/api/play/choose")).toBe(0);
-  await tapLabel(page, "boardOther");
+  await tapBoard(page, "boardOther");
   await expect.poll(() => w.of("/api/play/choose").map((h) => h.body), { timeout: 30_000 }).toEqual([{ play_id: 492, sell: [1, 2, 3, 4, 5], burn: [] }]);
   await until(page, (r) => !r.busy, "the reels rest");
   expect(wrong).toEqual([]);
@@ -102,7 +102,7 @@ test("his stars open the withdrawal: when they can be taken out, once, and the w
   await tapLabel(page, "gem");
   await until(page, (r) => r.board === "window", "it is said");
   await says(page, "Вывод звёзд через 21 день, условия внутри");
-  await tapLabel(page, "boardMain");
+  await tapBoard(page);
   await says(page, "ВЫВОД ЗВЁЗД");
   await page.evaluate(() => (window as unknown as { __probe: { back(): void } }).__probe.back());
   await settle(page);
