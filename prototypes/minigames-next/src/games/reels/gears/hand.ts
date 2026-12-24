@@ -5,7 +5,7 @@ import { gearsLook } from "../../../design/parts/reelsGears";
 import { clamp01, inCubic, lerp, outBack, smooth } from "../../../fx/curves";
 import { spr } from "../parts";
 
-const H = gearsLook.hand, S = H.shadow;
+const H = gearsLook.hand, S = H.shadow, Y = H.fly;
 
 export class Hand extends Container {
   private readonly shade = spr("rl_ct_glove");
@@ -54,12 +54,14 @@ export class Hand extends Container {
     const u = (this.t % H.every) / H.every, down = inCubic((u - H.from) / (H.hit - H.from)), up = outBack((u - H.lift) / (1 - H.lift), H.over);
     // 1: high over the place, 0: the finger lies on it
     const high = u < H.lift ? 1 - down : up, press = smooth(H.hit, H.deep, u) * (1 - smooth(H.lift, H.free, u));
+    // its flight: thrown in quickly and caught, jerked away
+    const far = this.live ? (1 - this.a) ** 3 : 1 - this.a * this.a * this.a, fx = Y.x * far, fy = Y.y * far;
     this.position.set(x, y);
-    this.alpha = this.a;
-    this.glove.position.set(H.dx * high, H.dy * high + H.sink * press);
-    this.glove.rotation = H.swing * high - H.bend * press;
+    this.alpha = Math.min(1, this.a / Y.solid);
+    this.glove.position.set(H.dx * high + fx, H.dy * high + H.sink * press + fy);
+    this.glove.rotation = H.swing * high - H.bend * press + Y.turn * far;
     this.glove.scale.set(H.k * (1 + H.near * high), H.k * (1 + H.near * high - H.squash * press));
-    this.shade.position.set(H.dx * high + S.dx * lerp(S.least, 1, high), H.dy * high + S.dy * lerp(S.least, 1, high));
+    this.shade.position.set(H.dx * high + S.dx * lerp(S.least, 1, high) + fx, H.dy * high + S.dy * lerp(S.least, 1, high) + fy);
     this.shade.rotation = this.glove.rotation;
     this.shade.scale.copyFrom(this.glove.scale);
     this.shade.alpha = lerp(S.a, S.far, high);

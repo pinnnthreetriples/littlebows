@@ -93,15 +93,15 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** the words that are thrown on the stage (big/title.ts), where from the field's middle; the rule under the first ones, in the small gold letters */
   title: {
     intro: [
-      { art: "rl_ct_w0", halo: "rl_ct_h0", y: -112, at: 0, k: 1.2, grow: [1, 1.12], cuts: [0.2612, 0.5179, 0.7562] },
-      { art: "rl_ct_w1", halo: "rl_ct_h1", y: 112, at: 0.17, k: 0.95, grow: [1, 1.24], cuts: [0.1382, 0.2222, 0.3244, 0.4181, 0.5021, 0.5892, 0.6738, 0.7681, 0.8631, 0.9629] },
+      { art: "rl_ct_w0", halo: "rl_ct_h0", y: -116, at: 0, k: 1, grow: [1, 1], cuts: [0.2621, 0.5175, 0.7538] },
+      { art: "rl_ct_w1", halo: "rl_ct_h1", y: 100, at: 0.17, k: 1, grow: [1, 1], cuts: [0.1323, 0.2175, 0.3177, 0.4097, 0.4949, 0.5826, 0.6675, 0.7623, 0.8575, 0.9564] },
     ] as readonly LetterWord[],
     none: [
-      { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -92, at: 0, k: 0.6, from: 1.1, lean: 0.05, high: 90 },
-      { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 78, at: 0.2, k: 0.7, from: 1.15, lean: -0.05, high: 70 },
+      { ...bare, art: "rl_ct_w2", halo: "rl_ct_h2", y: -104, at: 0, k: 0.6, from: 1.04, lean: 0.05, high: 90 },
+      { ...bare, art: "rl_ct_w3", halo: "rl_ct_h3", y: 86, at: 0.2, k: 0.7, from: 1.15, lean: -0.05, high: 70 },
     ] as Words,
-    chance: [{ art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 0.95, grow: [1, 1.3], low: true, cuts: [0.1248, 0.2241, 0.3097, 0.4202, 0.5251, 0.6431, 0.7467, 0.825, 0.915] }] as readonly LetterWord[],
-    all: [{ art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 0.95, grow: [1, 1.15], low: true, cuts: [0.0777, 0.1596, 0.2445, 0.3556, 0.4484, 0.5322, 0.6122, 0.7136, 0.8016, 0.8783, 0.9703] }] as readonly LetterWord[],
+    chance: [{ art: "rl_ct_w4", halo: "rl_ct_h4", y: 0, at: 0, k: 1, grow: [1, 1], low: true, cuts: [0.1219, 0.2229, 0.3107, 0.4339, 0.5218, 0.653, 0.7402, 0.8217, 0.9134] }] as readonly LetterWord[],
+    all: [{ art: "rl_ct_w5", halo: "rl_ct_h5", y: 0, at: 0, k: 1, grow: [1, 1], low: true, cuts: [0.0778, 0.1598, 0.2572, 0.3624, 0.4396, 0.5232, 0.6042, 0.7034, 0.7926, 0.8702, 0.9628] }] as readonly LetterWord[],
     /** when the first ones are thrown, when they are blown away; the slam of both: its light, how hard it is; a letter's own blow */
     at: 0.14, y: 0.5, flash: 0.8, hoop: 3.6, streaks: 34, shake: 20, letter: { flash: 0.34, streaks: 3, shake: 4 }, /** the dial's quarters fly in behind them */ leaveAt: 1.18, ringAt: 1.2,
     /** the emerald's light flies up to the dial */ beam: 0.2,
@@ -109,12 +109,12 @@ export const gearsLook = /* @__PURE__ */ skinned({
   /** the words letter by letter (gears/letters.ts), units, s, rad */
   letters: {
     /** a letter's flight, how much later the next one is thrown, over which share of the way it comes out of the light */
-    s: 0.17, lag: 0.03, seen: 0.6, /** from where: aside, over or under, how near the player, how it is turned; how far its way is bent */ from: { x: 360, y: 440, k: 2.1, turn: 1.7, bow: 110 }, trail: { late: 0.13, a: 0.4 },
+    s: 0.17, lag: 0.03, seen: 0.12, /** from where: aside, over or under, how near the player, how it is turned; how far its way is bent */ from: { x: 360, y: 440, k: 2.1, turn: 1.7, bow: 110 },
     /** what a blow does: it is pressed and leans, lights up; those round it are thrown up and aside */
     hit: { k: 5.5, turn: 3, v: 420, push: 2.2, far: 420, lit: 0.85, out: 9 }, spring: { k: 620, damp: 13, /** how much a bigger letter moves out from the middle */ out: 0.4 },
     /** all are in: so long after the last one, how hard they leap, how bright the light behind them is then */ slam: { wait: 0.05, k: 5.5, light: 0.6 },
     /** the jump that runs through them: how long after the slam, how often, how much later the next one, how high, how much bigger, how bright (s after a blow) */ wave: { first: 0.12, every: 0.72, lag: 0.03, v: 620, k: 3.2, lit: 0.05 },
-    /** they go: pressed together, then flung out past the player; they are gone before they are big */ blow: { press: 0.05, squeeze: 0.12, s: 0.27, lag: 0, wide: 500, x: 1300, y: 1000, k: 1.7, turn: 1.8, melt: 0.8 },
+    /** they go: pressed together, then flung out past the player; they are gone before they are big */ blow: { press: 0.05, squeeze: 0.12, s: 0.27, lag: 0, wide: 500, x: 1300, y: 1000, k: 1.7, turn: 1.8, melt: 0.35 },
   },
   /** a caught one: it swells white, bursts, its light flies to the counter */
   take: {
@@ -161,7 +161,7 @@ export const gearsLook = /* @__PURE__ */ skinned({
     streaks: 28, /** a chance is no win: small gears and stars, never coins */ bits: 16, rain: 1, /** they fall at the sides, so wide */ side: 0.15, /** shares of `awayS`: first the words go out where they stand, then the sum dives, its gears run after it, the curtain opens */ dive: { words: 0.24, small: 0.85, from: 0.12, to: 0.78, gears: 0.3, curtain: 0.58, back: 0.1, spin: 0.5, end: 0.06 }, gem: { flash: 1.1, streaks: 16, turn: 6 },
   },
   /** the glove: where its finger tip is in the picture; a poke lasts `every` s and its shares: it hangs, drops, presses, lifts off */
-  hand: { k: 1, ax: 0.012, ay: 0.985, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, inS: 0.14, outS: 0.1,
+  hand: { k: 1, ax: 0.012, ay: 0.985, every: 0.7, from: 0.26, hit: 0.44, deep: 0.5, lift: 0.6, free: 0.74, dx: 118, dy: -132, sink: 12, swing: 0.1, bend: 0.08, near: 0.14, squash: 0.06, over: 1.5, /** it flies in from so far aside and over it, turned, and out again the same way; solid from `solid` of its way on */ inS: 0.13, outS: 0.09, fly: { x: 300, y: -200, turn: 0.55, solid: 0.35 },
     shadow: { color: 0x1c0a02, dx: 52, dy: 70, least: 0.14, a: 0.55, far: 0.25 },
     /** «Лови шестерёнки»: nobody has caught any so long after the burst: it shows how; how quickly it follows its gear */
     late: 0.95, again: 0.75, /** not so late in the game; only at a gear so far over or under the dial's middle: the number stays in sight */ until: 2, clear: 230, small: 0.72, follow: 22, turn: 0.52 },

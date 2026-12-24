@@ -1,11 +1,9 @@
-# «Лови шестерёнки» in white enamel and honey: python3 tools/make-gears.py [gears]   (numpy, Pillow, scipy, fontTools, brotli). What it makes, all in art/:
+# «Лови шестерёнки» in white enamel and honey: python3 tools/make-gears.py   (numpy, Pillow, scipy). What it makes, all in art/:
 #   rl_ct_gear1: the crowned gear (the plain one is rl_wd_gear, make-champagne.py's); rl_ct_glove: the glove's cuff. They are read as they were at the commit WAS,
-#   so it can be run again. rl_ct_w*: the words that stand on the stage, on make-letters.py; rl_ct_h*: the light in their shape.
-import importlib.util
+#   so it can be run again. The words that stand on the stage (rl_ct_w*, rl_ct_h*): make-words.py.
 import io
 import pathlib
 import subprocess
-import sys
 
 import numpy as np
 from PIL import Image
@@ -16,16 +14,6 @@ ART = HERE.parent / "art"
 WAS = "b66e2cfa9"
 IVORY = [(0, "#8a5a1e"), (0.07, "#d8b878"), (0.16, "#f4e4c0"), (0.36, "#fffaf0"), (0.7, "#ffffff")]
 HONEY = [(0, "#5e2e06"), (0.22, "#b4701a"), (0.45, "#eab652"), (0.7, "#ffdf92"), (1, "#fff8dc")]
-# a word, its picture, how wide it stands, units, how the letters are set; the drawing is half as big again
-WORDS = [
-    ("ЛОВИ", "0", 700, []),
-    ("ШЕСТЕРЁНКИ!", "1", 1080, ["--gap", ".17"]),
-    ("ШЕСТЕРЁНКИ", "2", 1070, ["--gap", ".17", "--arch", ".26"]),
-    ("УБЕЖАЛИ", "3", 960, ["--gap", ".19"]),
-    ("ШАНС НА ПРИЗ", "4", 1060, ["--gap", ".17"]),
-    ("ВСЕ 8 ПОЙМАНЫ!", "5", 1080, ["--gap", ".15"]),
-]
-FINE, HALO = 1.5, 6.7
 
 
 def ramp(v, stops):
@@ -73,26 +61,5 @@ def enamel(name, over=(0, 1e9, 0), stone=None):
     Image.fromarray(np.uint8(np.clip(a, 0, 255))).save(ART / f"{name}.png", optimize=True)
 
 
-def words():
-    spec = importlib.util.spec_from_file_location("letters", HERE / "make-letters.py")
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    for text, n, wide, how in WORDS:
-        name = f"rl_ct_w{n}"
-        # so high that the picture is as wide as it is to be
-        opt = dict(zip(how[::2], map(float, how[1::2])))
-        tall = round(200 * wide * FINE / m.line(text, 200, opt.get("--gap", 0.23)).shape[1])
-        subprocess.run([sys.executable, HERE / "make-letters.py", text, ART / f"{name}.png", "--height", str(tall), *how], check=True)
-        w = Image.open(ART / f"{name}.png")
-        size = (wide, round(wide * w.height / w.width))
-        a = np.asarray(w.resize((round(size[0] / HALO), round(size[1] / HALO)), Image.LANCZOS))[..., 3] / 255
-        p = np.pad(a, 18)
-        g = np.clip(blur(p, 3.2) * 1.5 + blur(p, 7) * 0.7, 0, 1)
-        Image.fromarray(np.uint8(np.dstack([np.full((*g.shape, 3), 255), g * 255]))).save(ART / f"rl_ct_h{n}.png", optimize=True)
-        print(f"{name}: {list(size)}, rl_ct_h{n}: {[round((s / HALO + 36) * HALO) for s in size]},")
-
-
 enamel("rl_ct_gear1", stone=((276, 355), 105, 88))
 enamel("rl_ct_glove", over=(232, 70, 0.574))
-if sys.argv[1:] != ["gears"]:
-    words()

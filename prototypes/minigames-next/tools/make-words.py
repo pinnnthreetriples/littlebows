@@ -1,6 +1,7 @@
 # The words of the reels' «Завод»: python3 tools/make-words.py [name ...]   (numpy, Pillow; the light: relief.py). Each is one picture, 1 px a unit of the stage.
 # Letters of gold cut like a title on a theatre's front: a broad face under a wide light, a bevel, a deep side, in enamel with a thin gold lip. The lines of a word
-# swell towards its middle like a lens, so it stands as one thing. It writes art/rl_ww_*.png; the sizes it prints go into design/parts/reelsDesk.ts `deskSize`.
+# swell towards its middle like a lens, so it stands as one thing. It writes art/rl_ww_*.png, «ВИДЕО!» (rl_vw_*), the words of «Лови шестерёнки» with the light in their
+# shape (rl_ct_w*, rl_ct_h*). The sizes it prints go into design/parts/reelsDesk.ts `deskSize`, those of rl_ct_* into reels.ts, their cuts into reelsGears.ts.
 import pathlib
 import sys
 
@@ -27,6 +28,14 @@ WORDS = {
     "rl_vw_0": (("ВИДЕО!",), 700, 138, VIOLET),
     "rl_vw_1": (("ТВОЁ ВИДЕО!",), 940, 116, VIOLET),
 }
+# «Лови шестерёнки»: their letters are thrown one by one (gears/letters.ts), so each lies in an enamel of its own and none reaches over the line between two of them:
+# the text, how wide it all is, how high its capitals are, units; the letters are drawn in till it fits. It prints where the lines are (`cuts` in reelsGears.ts)
+THROWN = {
+    "rl_ct_w0": ("ЛОВИ", 800, 168), "rl_ct_w1": ("ШЕСТЕРЁНКИ!", 1040, 104), "rl_ct_w4": ("ШАНС НА ПРИЗ", 1050, 106), "rl_ct_w5": ("ВСЕ 8 ПОЙМАНЫ!", 1056, 96),
+}
+# nobody caught any: two words that strike whole
+WORDS |= {"rl_ct_w2": (("ШЕСТЕРЁНКИ",), 1000, 116, VIOLET), "rl_ct_w3": (("УБЕЖАЛИ",), 900, 128, VIOLET)}
+FAR, SHAPE = 6.7, 36  # a light in a word's shape: units a px, how much wider and taller it is, px
 LIFT = 0.055  # the dots of Ё and the bow of Й stand so much clearer of their letter, a share of the capitals' height
 
 
@@ -119,6 +128,65 @@ def word(name):
     save(paint(cover, share, enamel, most / 116), picture(name))
 
 
+def thrown(name):
+    text, wide, cap = THROWN[name]
+    k = cap / 116
+    plate, lip = 7 * k, 3 * k
+    # so much stands round a letter's ink, units
+    side = plate + lip + 2
+    f, l = face(400)
+    box = f.getbbox("Н")
+    c = cap * S
+    row, space = [], 0
+    for ch in text:
+        if ch == " ":
+            space += 1
+            row[-1][1] += 1
+            continue
+        m, top = line(ch, c)
+        row.append([m, 0, top])
+    air = 0.3 * cap
+    free = wide - 2 * side * len(row) - air * space
+    thin = free * S / sum(m.shape[1] for m, _, _ in row)
+    up_, low, cells, cuts = round(0.46 * c + side * S), round(0.42 * c + side * S), [], []
+    for m, gap, top in row:
+        w = round(m.shape[1] * thin)
+        im = Image.fromarray(np.uint8(np.clip(m, 0, 1) * 255)).resize((w, m.shape[0]), Image.LANCZOS)
+        g = np.pad(np.asarray(im).astype(np.float32) / 255, ((c, c), (0, 0)))
+        a = round(top) + c - up_
+        g = g[a:a + up_ + c + low]
+        pad = 40 * S
+        sheet = np.pad(g, ((0, 0), (pad, pad)))
+        share = np.broadcast_to(((np.arange(sheet.shape[0]) - up_) / c)[:, None], sheet.shape).astype(np.float32)
+        sh = paint(sheet, share, VIOLET, k, plate, lip)
+        cut, right = pad - round(side * S), pad + w + round(side * S)
+        cells.append(np.dstack([sh.rgb, sh.a[..., None] * 255])[:, cut:right])
+        if gap:
+            cells.append(np.zeros((g.shape[0], round(air * S), 4), np.float32))
+        # what lies between two words goes with the letter before it
+        cuts.append(sum(q.shape[1] for q in cells))
+    a = np.concatenate(cells, 1)
+    print(f"  squeezed to {thin:.2f}; cuts: {[round(q / a.shape[1], 4) for q in cuts[:-1]]}")
+    im = Image.fromarray(np.uint8(np.clip(a, 0, 255)))
+    box = im.getchannel("A").point(lambda v: 255 * (v > 3)).getbbox()
+    put(im.crop((0, box[1], im.width, box[3])), name)
+    shape(name)
+
+
+def shape(name):
+    """the light in a word's shape: nothing of it is left where the screen ends"""
+    im = Image.open(ART / f"{name}.png")
+    w, h = im.size
+    a = np.asarray(im.resize((round(w / FAR), round(h / FAR)), Image.LANCZOS)).astype(np.float32)[..., 3] / 255
+    a = np.pad(a, SHAPE // 2)
+    g = np.clip(blur(a, 3.2) * 1.5 + blur(a, 7) * 0.7, 0, 1)
+    x = np.abs(np.arange(g.shape[1]) + 0.5 - g.shape[1] / 2) * FAR
+    g = g * (1 - smooth(x, 470, 572))
+    name = name.replace("_w", "_h")
+    Image.fromarray(np.uint8(np.dstack([np.full((*g.shape, 3), 255), g * 255]))).save(ART / f"{name}.png", optimize=True)
+    print(f"{name}: [{round((w / FAR + SHAPE) * FAR)}, {round((h / FAR + SHAPE) * FAR)}]", flush=True)
+
+
 def picture(name):
     return name if name.startswith("rl_") else f"rl_ww_{name}"
 
@@ -137,8 +205,8 @@ def holes(free, reach):
     return edt(~shut, reach + 1) <= reach if shut.any() else shut
 
 
-def paint(m, share, enamel, k):
-    """`k`: how thick its edges are"""
+def paint(m, share, enamel, k, plate=0, lip=0):
+    """`k`: how thick its edges are; `plate`, `lip`: how wide the enamel and the gold round it are, if not as ever"""
     s, k = S, max(0.62, min(1.2, k))
     solid = m > 0.5
     out = edt(~solid, round(26 * k * s))  # how far outside
@@ -150,7 +218,7 @@ def paint(m, share, enamel, k):
     for i in range(deep + 1):
         side = np.maximum(side, np.roll(m, i, 0))
     block = np.maximum(side, m)
-    plate, lip = 10 * k, 3.4 * k
+    plate, lip = plate or 10 * k, lip or 3.4 * k
     # the enamel fills every small gap between the letters and in them: no scraps of what is behind
     fill = round(21 * k * s)
     near = edt(edt(block <= 0.5, fill + 1) <= fill, fill + 1) > fill
@@ -198,12 +266,17 @@ def save(sh, name):
     box = Image.fromarray(np.uint8(np.clip(sh.a, 0, 1) * 255)).point(lambda v: 255 * (v > 3)).getbbox()
     # the middle of the letters stays the middle of the picture across
     side = min(box[0], sh.a.shape[1] - box[2])
-    im = sh.image().crop((side, box[1], sh.a.shape[1] - side, box[3]))
+    put(sh.image().crop((side, box[1], sh.a.shape[1] - side, box[3])), name)
+    if name.startswith("rl_ct_"):
+        shape(name)
+
+
+def put(im, name):
     w, h = round(im.width / S), round(im.height / S)
     shrunk(im, w, h).save(ART / f"{name}.png", optimize=True)
     print(f"{name}: [{w}, {h}]", flush=True)
 
 
 if __name__ == "__main__":
-    for n in sys.argv[1:] or WORDS:
-        word(n)
+    for n in sys.argv[1:] or [*WORDS, *THROWN]:
+        (thrown if n in THROWN else word)(n)
