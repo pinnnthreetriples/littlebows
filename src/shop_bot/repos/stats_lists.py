@@ -2,11 +2,12 @@
 active users. Each list is filtered exactly like its counter in repos/stats.py, so the counter
 and the length of the list always agree."""
 
-from sqlalchemy import Select, and_, distinct, func, literal, or_, select, union_all
+from sqlalchemy import Select, and_, case, distinct, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shop_bot.db.models.games import Game, GamePlay
 from shop_bot.db.models.invoices import CRYPTO_METHODS, Invoice
+from shop_bot.db.models.reels import ReelSpin
 from shop_bot.db.models.shop import PromoCode, PromoUse, User
 from shop_bot.repos.list_rows import (
     ActiveRow,
@@ -70,6 +71,7 @@ class StatsListRepo:
                 GamePlay.tries_count,
                 GamePlay.prize_title,  # the name as won, not as the prize is named now
                 GamePlay.discount_pct,
+                case((ReelSpin.kind == "stars", ReelSpin.amount), else_=0),
             ),
             span,
             free,
@@ -78,6 +80,7 @@ class StatsListRepo:
         stmt = (
             stmt.outerjoin(User, User.id == GamePlay.user_id)
             .outerjoin(Game, Game.id == GamePlay.game_id)
+            .outerjoin(ReelSpin, ReelSpin.play_id == GamePlay.id)
             .order_by(GamePlay.created_at.desc(), GamePlay.id.desc())
             .limit(limit)
             .offset(offset)
@@ -92,8 +95,9 @@ class StatsListRepo:
                 int(tries),
                 prize,
                 int(off or 0),
+                int(won),
             )
-            for uid, name, first, at, game, free, vids, tries, prize, off in (
+            for uid, name, first, at, game, free, vids, tries, prize, off, won in (
                 await self.session.execute(stmt)
             )
         ]
