@@ -31,6 +31,12 @@ export class Springs {
       this.late[i] = after;
     }
   }
+  /** nothing of what threw them is left */
+  still(): void {
+    this.x.fill(0);
+    this.v.fill(0);
+    this.late.fill(Infinity);
+  }
   step(dt: number): void {
     const { x, v, to, late, k } = this, h = Math.min(dt, LONG);
     for (let i = 0; i < this.n; i++) {

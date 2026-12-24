@@ -1,6 +1,6 @@
 // «Завод»: the player's taps on the turning reels. It leads the spin: how fast the reels run, when they brake, which of the 24 lamps are
 // alight, the gear's clicks. The prize is known before the reels start; nothing here reads or changes it.
-import { Container, type Sprite, Texture } from "pixi.js";
+import { Container, type Sprite } from "pixi.js";
 import { haptic } from "../../core/telegram";
 import { ONE, reelsLook } from "../../design/parts/reels";
 import { finaleLook } from "../../design/parts/reelsFinale";
@@ -15,7 +15,7 @@ import type { Acts } from "./acts";
 import type { Desk } from "./desk";
 import { Drumming } from "./drumming";
 import { ladder } from "./pace";
-import { bake, middle, round, spr } from "./parts";
+import { spr } from "./parts";
 import type { Reel } from "./reel";
 import { Stops } from "./stops";
 import { WindFx } from "./windFx";
@@ -30,18 +30,11 @@ const RUNGS = SIDE + ARCH / 2;
 const PAIRS: readonly (readonly [number, number])[] = Array.from({ length: RUNGS }, (_, n) =>
   n < SIDE ? [ARCH + SIDE - 1 - n, ARCH + SIDE + n] : [n - SIDE, ARCH - 1 - (n - SIDE)]);
 
-const coverTex = (r: number): Texture => bake(`rl:cover:${r}`, 2 * r, 2 * r, (c) => {
-  round(c, r, r, r, W.cover.color);
-  round(c, r + W.cover.sx * r, r + W.cover.sy * r, W.cover.sr * r, W.cover.shine);
-});
-
 /** the spins since the clockwork came by itself: they are counted on from one visit to the next */
 let turns = 0;
 
 export interface WindHost {
   acts: Acts; desk: Desk; reels: readonly Reel[]; sparks: Emitter; coins: Emitter; bulbs: readonly Sprite[];
-  /** under the lights, in the arch's units: the dark glasses of its lamps */
-  arch: Container;
   /** over the reels, under the arch and the console; what is added to the picture */
   over: Container; lights: Container;
   shake: (y: number, s: number) => void;
@@ -118,7 +111,6 @@ export class Wind {
   private clock = 0;
   private done: (() => void) | null = null;
   private readonly lamp = new Float32Array(RUNGS);
-  private readonly covers: Sprite[];
   private readonly glow: Sprite;
   private readonly streaks: Sprite[];
   private readonly fx: WindFx;
@@ -126,14 +118,6 @@ export class Wind {
   private spin = 0;
 
   constructor(private readonly h: WindHost) {
-    // a lamp that is painted lit has a dark glass over it: it says that it is out
-    this.covers = h.bulbs.map((b, i) => {
-      const c = middle(i < ARCH && W.cover.archR ? coverTex(W.cover.archR) : Texture.EMPTY, b.x, b.y);
-      c.alpha = 0;
-      // the console's own lamps are dark by themselves when their light is out
-      if (i < ARCH) h.arch.addChild(c);
-      return c;
-    });
     this.glow = spr("rl_glow", DESK.flash.x, DESK.flash.y, W.emerald.k);
     this.glow.tint = W.emerald.tint;
     this.glow.alpha = 0;
@@ -380,7 +364,7 @@ export class Wind {
       this.flash = W.flash.s;
       if (row && !this.told) {
         this.told = true;
-        acts.call(windLook.words.lasts.at, () => this.fx.words.say("lasts"));
+        acts.call(windLook.words.lasts.at, () => this.fx.words.row(0));
       }
       acts.fromTo(desk.gem.scale, { x: up, y: up }, { ...ONE, duration: H.upS, ease: ease.popStrong, overwrite: true });
       acts.fromTo(desk.arrow.scale, { x: k * up, y: k * up }, { x: k, y: k, duration: H.upS, ease: ease.popStrong, overwrite: true });
@@ -481,15 +465,9 @@ export class Wind {
       for (let k = 0; k < 2; k++) {
         const i = PAIRS[n][k];
         const own = Math.max(n === lit ? Math.max(on, lure) : on, blaze);
-        this.covers[i].alpha = dark * (1 - own);
         B[i].alpha = B[i].alpha * (1 - dark) + dark * own * Math.max(blaze, Math.min(1, W.lamp + run));
       }
     }
-  }
-  /** a lamp that something else has lit (a blow, the wait) shines through its dark glass */
-  glass(): void {
-    const B = this.h.bulbs;
-    for (let i = 0; i < B.length; i++) this.covers[i].alpha = Math.min(this.covers[i].alpha, Math.max(0, 1 - B[i].alpha));
   }
   /** a reel has struck its place */
   struck(): void {

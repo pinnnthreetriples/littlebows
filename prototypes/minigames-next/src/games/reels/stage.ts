@@ -131,9 +131,7 @@ export class Stage {
   /** outside of them it is dark: the light of a win stays between them */
   private readonly aside = [plain(R.stage.back), plain(R.stage.back)] as const;
   private readonly archBody = new Container({ label: "arch" });
-  /** the dark glasses over the arch's lamps (wind.ts) */
-  private readonly covers = new Container({ label: "archCovers" });
-  readonly arch = new ArchRig(this.counter, this.covers);
+  readonly arch = new ArchRig(this.counter);
   /** the console stands (0) or has sunk under the screen (1); how far that is */
   private down = 0;
   private depth = 0;
@@ -174,7 +172,7 @@ export class Stage {
     lights.eventMode = "none";
     lights.addChild(this.arch.lights, this.desk.lights, this.win.over, this.counter.light);
     this.wind = new Wind({
-      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, arch: this.covers, over, lights, quake: (a) => this.quake.hit(a),
+      acts, desk: this.desk, reels: this.reels, sparks: this.sparks, coins: this.coins, bulbs: this.bulbs, over, lights, quake: (a) => this.quake.hit(a),
       shake: (y, s) => this.shake(y, s), camera: (k, x, y) => this.nearer(k, x, y), rowGoes: on.rowGoes, tense: on.tense, hastened: () => this.tense.hurry(spinLook.tense.hastened.s), hurry: on.hurry,
     });
     this.sale = new Sale({ acts, sparks: this.sparks, coins: this.coins, shake: (y, s) => this.shake(y, s), quake: (a) => this.quake.hit(a), camera: (k, x, y) => this.nearer(k, x, y), lamps: on.lamps, hidden: on.hidden, buy: (_n, price) => on.buy(price), topup: on.topup, balance: on.balance, arch: (bare) => this.strip(bare) });
@@ -502,7 +500,6 @@ export class Stage {
     const now = this.moment;
     this.desk.feel(now, this.wind.pace, this.wind.stops.hits, this.tense.on ? this.tense.gone : 0);
     this.arch.step(dt, now, this.wind.pace, this.wind.stops.hits, 1 - this.darkened * archLook.dusk);
-    this.wind.glass();
     this.sky.step(dt);
     this.field.y = this.spin.sag;
     this.eyes.step(dt, this.reels[ROWS - 1].speed, this.wind.heat, this.win.glory, this.win.share, this.big.visible || this.film.visible || this.sale.on || this.gears.on);

@@ -133,6 +133,12 @@ export class WindFx {
         this.punch = 0;
         fly(h.sparks, L.streak, this.gemX, this.gemY, Z.stone.streaks);
       },
+      board: (x, y, k) => {
+        const S = L.sign.land;
+        haptic("tick");
+        fly(h.sparks, L.streak, x, y, Math.round(S.streaks * k));
+        h.shake(S.y * k, S.s);
+      },
     });
     this.watch = new Watch(h.sparks);
     this.salvo = new Salvo(h.coins, h.sparks, this.watch);
@@ -192,7 +198,7 @@ export class WindFx {
     this.watch.place(this.x, this.y, fit, this.gemX, this.gemY);
     this.finale.place(this.x, this.y, fit, top, desk);
     this.rush.place(top, desk);
-    this.words.place(this.x, this.y, top + tall - rest / 2, clamp01(rest / S.words));
+    this.words.place(this.x, this.y, top + tall - rest / 2, clamp01(rest / S.words), clamp01(rest / L.sign.tall));
     this.veil.position.set(0, top);
     this.veil.setSize(STAGE, tall + reelsLook.field.down);
     this.pool.position.set(this.x, this.y + L.pool.y * fit);
@@ -269,7 +275,7 @@ export class WindFx {
     // it holds its breath: nothing moves it
     if (this.mood === "breath") return;
     this.watch.hit(h);
-    this.words.hop(poke < 0 ? lerp(L.words.hop[0], L.words.hop[1], h) : L.words.poke);
+    this.words.hop(poke < 0 ? lerp(L.words.hop[0], L.words.hop[1], h) : L.words.poke, h, x - this.x);
   }
   /** a tap that counts: the console's stone is punched; a light runs from the finger to each lamp of the dial it has earned (`level`: how far it is wound now) */
   wound(level: number): void {

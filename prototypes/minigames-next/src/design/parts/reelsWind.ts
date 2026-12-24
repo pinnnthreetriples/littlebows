@@ -80,5 +80,26 @@ export const windLook = /* @__PURE__ */ skinned({
       letter: { streaks: 4 }, slam: { burst: 1.5, hoop: 5, streaks: 16, quick: 3, soft: 0.6, quake: 14, y: 10, s: 0.2 }, stone: { streaks: 3 },
     },
     /** the ribbon of a row stands under it, and is pressed flat and thrown down before the first letter on its way into the stone */ lasts: { y: 392, at: 0.6 }, struck: { outS: 0.08, flat: 0.45, wide: 1.12, down: 170 } },
+  /** The capsule a word stands in (windSign.ts): the half of its height, its width and how much of the picture is an end (the middle between them is stretched); where its bulbs stand, from the top one round to the right; how big the
+   *  word is in it and how much lower; the picture of the word itself */
+  sign: {
+    width: 948, tall: 392, one: { art: "rl_cp_one", end: 170, bulbs: [[0, -117], [340, -117], [457, 0], [340, 117], [0, 117], [-340, 117], [-457, 0], [-340, -117]] as readonly Pair[] },
+    two: { art: "rl_cp_two", end: 206, bulbs: [[0, -171], [340, -171], [457, 0], [340, 171], [0, 171], [-340, 171], [-457, 0], [-340, -171]] as readonly Pair[] },
+    words: { hint: { board: "two", k: 0.78, y: 4 }, more: { board: "one", k: 0.78, y: 2 }, go: { board: "one", k: 0.73, y: 2 } } as const,
+    /** the soft dark it throws on what is behind it: how much wider and taller than it, how far down; how dark; how far up it is thrown from the light as it falls */
+    shade: { tint: 0x05021c, wide: 1.42, tall: 2.3, y: 40, a: 1, far: 60 },
+    bulb: 0.8, /** the light over a burning bulb */ glow: { k: 1.05, tint: 0xffae3c, a: 0.8, hot: 0.55 },
+    /** it falls out of the clockwork: from so high, so small, s; drawn out on its way; one that turns over (another word stood there) comes on edge */
+    fall: { y: -190, k: 0.55, s: 0.13, long: 0.24, thin: 0.12 }, flip: { s: 0.15, over: 2.2, y: 26, /** so thick is its edge, a share of its height */ edge: 0.1 },
+    /** it strikes its place: how fast it is pressed flat, sinks (units a s) and rocks (rad a s); the springs that bring it back; how much of that a turned one has */
+    land: { flat: 5.6, down: 520, rock: 0.9, soft: 0.45, streaks: 8, y: 7, s: 0.1 }, flat: { stiff: 900, damp: 17 }, sway: { stiff: 620, damp: 13 }, tilt: { stiff: 480, damp: 9 }, most: { flat: 0.2, y: 46, tilt: 0.09 },
+    /** the word is thrown on it so long after it stands */ word: { late: 0.05, turned: -0.05 },
+    /** the bulbs light up one after another round it, each with a flare that is gone at `cool` a s; then a light runs round it: how low it is between, how many of them, rounds a s, how sharp */
+    lamps: { every: 0.032, rate: 34, cool: 5, run: { low: 0.22, n: 2, hz: 0.62, sharp: 1.6 }, flare: 1 },
+    /** a tap knocks it (at first, wound to the top): flat, down, and over to the side of the finger, `reach` units out all of it */
+    tap: { flat: [2.6, 4.6] as Pair, down: [300, 560] as Pair, rock: [0.55, 1.15] as Pair, reach: 330, flare: 1 },
+    /** it goes: thrown up a little first (`up`, for `lift` of the time), then it turns over its long side and falls */
+    out: { s: 0.17, lift: 0.3, up: 26, down: 120, k: 0.9, tilt: 0.07 },
+  },
   /** where the glove touches the gear, from its middle: its rim up on the right, clear of the key at rest and turned; how big it is; what each next poke throws on the fire */ glove: { x: 170, y: -150, k: 0.8, fire: [0.26, 0.4, 0.56] as readonly number[], /** a ring runs out of the clockwork from under its poke */ hoop: 3.2 },
 } as const, home.wind);

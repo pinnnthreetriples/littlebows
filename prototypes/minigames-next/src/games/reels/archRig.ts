@@ -47,7 +47,7 @@ export class ArchRig {
   /** from the back: the shadow and the velvet, the swags, the band and what runs along it; its middle, which gives under a blow: the plate with the counter, the board, the crest */
   readonly body = new Container({ label: "archBody" });
   private readonly core = new Container({ label: "archCore" });
-  /** the bulbs as they burn, with the dark glasses over them: beside the arch, so that they keep their light as the room goes dark round the last reel */
+  /** the bulbs as they burn: beside the arch, so that they keep their light as the room goes dark round the last reel */
   readonly lamps = new Container({ label: "archLamps" });
   /** the lights over it, all added: its bulbs' first (the lamps of the theatre play them), then the sparks */
   readonly lights = new Container({ label: "archLights" });
@@ -104,7 +104,7 @@ export class ArchRig {
   private burnT = 0;
   private readonly bow = (u: number): number => this.moves.string(u);
 
-  constructor(counter: Container, /** what lies over its bulbs and is not its own */ covers: Container) {
+  constructor(counter: Container) {
     const { body, core, lights } = this;
     core.addChild(
       ...sprites(this.wings), this.plate, ...sprites(this.orns), counter, this.board, ...sprites(this.sides), stand("rl_ar_shade_front", L.shadeFront), this.crown, this.crest, this.ruby, this.word, this.fire,
@@ -112,7 +112,7 @@ export class ArchRig {
     body.addChild(
       this.shade, this.cloth, ...sprites(this.swags), this.band, ...this.tips, this.beads, this.rope, ...sprites(this.stars), ...sprites(this.drops), ...sprites(this.scrolls), ...sprites(this.palms), core,
     );
-    this.lamps.addChild(...this.lit, covers);
+    this.lamps.addChild(...this.lit);
     for (const s of this.tips) s.visible = false;
     this.fire.visible = false;
     const spark = (art: ArtName, k: number, tint: number, x = 0, y = 0) => (on: Piece): Spark => {

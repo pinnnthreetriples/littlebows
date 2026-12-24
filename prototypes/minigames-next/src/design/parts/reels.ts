@@ -110,7 +110,6 @@ export const reelsLook = /* @__PURE__ */ skinned({
     tick: 0.25, follow: 12, darkRate: 9, onRate: 22, offRate: 10, glowRate: 8, glow: 0.5, dim: 0.35, lamp: 0.5,
     /** the emerald in a row ends it, but not right after the start nor when a finger slipped off the reels; no new spin and no window under a drumming finger: one that has wound so many times (`least`) and pauses no longer than `again` */
     guard: { start: 0.3, slip: 0.35, least: 3, again: 0.4, /** so long after the reels stand at the most */ over: 0.35, hands: 0.5, handsMost: 1.5 }, rowPause: 0.5,
-    cover: { archR: 13, color: "rgba(42,8,6,.85)", shine: "rgba(255,217,160,.35)", sx: -0.3, sy: -0.35, sr: 0.22 },
     emerald: { k: 5, tint: 0x9e6d2b }, zoneFoot: 120, wave: { s: 0.35, span: 13, k: 0.5 },
     streak: { x: [295, 586, 876], w: 0.75, h: 0.01, tint: 0xffc040, stage: 0.9, rest: 0.18, stageS: 0.5, full: 0.55, fullS: 0.6, offS: 0.3 },
     ring: { r: 100, line: 12, pad: 8, color: "#ffe9a8" },
