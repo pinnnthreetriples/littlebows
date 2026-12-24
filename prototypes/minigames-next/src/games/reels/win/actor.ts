@@ -143,9 +143,9 @@ export class Actor {
     this.lamp.tint = this.echo.tint = rigs[id].light;
     this.prize.visible = false;
     if (o.prize) this.prize.texture = part(o.prize);
-    this.hoop.tint = o.hue;
+    this.hoop.tint = V.hues[id].ring;
     this.burst.tint = mixTint(N.white, o.hue, H.burst.tint);
-    this.ring.place(cell.x, o.rest, o.w, o.h, o.hue, V.hues[id].velvet, o.order);
+    this.ring.place(cell.x, o.rest, o.w, o.h, o.hue, V.hues[id].velvet, V.hues[id].gold, o.order);
   }
   private hide(): void {
     this.burst.visible = this.body.visible = this.over.visible = this.shadow.visible = false;

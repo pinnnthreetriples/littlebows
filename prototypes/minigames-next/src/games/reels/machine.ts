@@ -667,7 +667,7 @@ export class Machine {
       flock.rush();
     };
     counter.say([]);
-    const whole = tally.count(stars, y, s, k, win.hue);
+    const whole = tally.count(stars, y, s, k, win.hue, win.ring);
     if (hasty) tally.hurry();
     else flock.pour(Math.round(Math.min(P.most, s / T.every) * win.strength), s, (n) => win.give(n), () => tally.tap(), tally.at, T.pour);
     await whole;

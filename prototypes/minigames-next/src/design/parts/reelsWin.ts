@@ -7,12 +7,13 @@ import { home } from "./reelsHome";
 export const winLook = /* @__PURE__ */ skinned({
   colors: { gold: 0xffb43c, warm: 0xffd98a, amber: 0xff8f2a, rose: 0xff9a78, white: 0xffffff },
   /** The light of each symbol's win; the velvet it stands on in its frame: always another hue than its own, so that it is clear of it; what lies nearest to the winners on the cloth (`heart`) and far from them (`far`);
-   *  `shine`: the light that runs over the symbol itself: it wakes its stones and leaves its gold as it is */
+   *  `shine`: the light that runs over the symbol itself: it wakes its stones and leaves its gold as it is;
+   *  `gold`: the tone of its frame, quieter than its own gold; `ring`: the light that runs out of a blow, added to a violet cloth */
   hues: {
-    seven: { light: 0xff1f3d, velvet: 0x5c2468, heart: 0xb80a26, far: 0x4a0e52, shine: 0xff2038 }, horse: { light: 0xffb43c, velvet: 0x7a5cff, heart: 0xc86808, far: 0x6a1c98, shine: 0xffb450 },
-    hat: { light: 0xa64cff, velvet: 0x5a78e0, heart: 0x7a1ee0, far: 0x3a1ab0, shine: 0xb070ff }, orb: { light: 0x1fd2ff, velvet: 0x5a50d8, heart: 0x0784b8, far: 0x1c3cb0, shine: 0x40c8ff },
-    cards: { light: 0xffdca0, velvet: 0x8a2cc8, heart: 0x98305c, far: 0x4a1a98, shine: 0xb07840 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff },
-    jester: { light: 0x1fd67c, velvet: 0x6a48e0, heart: 0x0a8a4c, far: 0x1a4c90, shine: 0x50e090 }, heart: { light: 0xff4a9c, velvet: 0x5a48d8, heart: 0xc01468, far: 0x6a1a9c, shine: 0xff60a8 },
+    seven: { light: 0xfa1a2e, velvet: 0x5c2468, heart: 0xb80a26, far: 0x4a0e52, shine: 0xff2038, gold: 0xdcb092, ring: 0xff6418 }, horse: { light: 0xffb43c, velvet: 0x7a5cff, heart: 0xc86808, far: 0x6a1c98, shine: 0xffb450, gold: 0xe2c0a4, ring: 0xffb43c },
+    hat: { light: 0xa64cff, velvet: 0x5a78e0, heart: 0x7a1ee0, far: 0x3a1ab0, shine: 0xb070ff, gold: 0xf4dcd0, ring: 0xa64cff }, orb: { light: 0x1fd2ff, velvet: 0x5a50d8, heart: 0x0784b8, far: 0x1c3cb0, shine: 0x40c8ff, gold: 0xf0d8c8, ring: 0x1fd2ff },
+    cards: { light: 0xffdca0, velvet: 0x8a2cc8, heart: 0x98305c, far: 0x4a1a98, shine: 0xb07840, gold: 0xe4c4b0, ring: 0xffdca0 }, watch: { light: 0x3f8cff, velvet: 0x7a50e0, heart: 0x1450d0, far: 0x2a28b0, shine: 0x5090ff, gold: 0xf0d8c8, ring: 0x3f8cff },
+    jester: { light: 0x1fd67c, velvet: 0x6a48e0, heart: 0x0a8a4c, far: 0x1a4c90, shine: 0x50e090, gold: 0xf0d8c0, ring: 0x1fd67c }, heart: { light: 0xff4a9c, velvet: 0x5a48d8, heart: 0xc01468, far: 0x6a1a9c, shine: 0xff60a8, gold: 0xf0d0c4, ring: 0xff4a9c },
   },
   /** the losers and the drums while the win stands: dimmed, but still jewels; how much of the winner's light the drums take; what is `dark` in a line shown alone; how far apart (a share of the change) the cells
    *  near the winners and the far ones go dark and light up again */
@@ -110,7 +111,7 @@ export const winLook = /* @__PURE__ */ skinned({
   /** the link of a line's winners: one ribbon of light through the middles of their cells, gently bent: a wide glow in their colour, a bright heart, two thin threads wound about it; waves of light run along it */
   line: {
     points: 120, past: 30, /** how far the bend reaches from cell to cell, a share of the way */ bend: 0.5, runOff: 0.1,
-    glow: { w: 150, a: 0.95 }, /** the heart is no white hose: so much of the winners' light in it */ core: { w: 18, tint: 0xfff0d0, a: 1, hue: 0.3 }, strand: { w: 13, amp: 30, k: 0.17, k2: 0.29, hz: 9, hz2: 7, swell: 0.6 },
+    glow: { w: 150, a: 0.95 }, /** the heart and its threads are gold, not a white hose: so much of the winners' light in it */ core: { w: 18, tint: 0xffdc94, a: 1, hue: 0.12 }, strand: { w: 12, amp: 30, k: 0.17, k2: 0.29, hz: 9, hz2: 7, swell: 0.6 },
     /** it hangs and sways a little */ sway: { y: 7, k: 0.09, hz: 3.2 },
     /** how fast the waves run, pictures a second; so many pictures lie on it */ run: 0.9, tiles: 3.2,
     /** narrower behind a symbol, so that it is clear of it; how far from its middle */ neck: { k: 0.3, from: 70, to: 225 },

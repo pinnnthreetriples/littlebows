@@ -85,8 +85,8 @@ export class Tally {
   get at(): { x: number; y: number } {
     return { x: MID, y: this.y };
   }
-  /** Springs up at the height `y` in the light `hue` and runs up to `sum` in `s` s, then holds its breath and its last number falls; resolves as that strikes. `share`: how big a win it is, 0..1. */
-  count(sum: number, y: number, s: number, share: number, hue: number): Promise<void> {
+  /** Springs up at the height `y` in the light `hue` (`ring`: of its blow) and runs up to `sum` in `s` s, then holds its breath and its last number falls; resolves as that strikes. `share`: how big a win it is, 0..1. */
+  count(sum: number, y: number, s: number, share: number, hue: number, ring: number): Promise<void> {
     this.y = y;
     this.sum = sum;
     this.share = share;
@@ -96,7 +96,7 @@ export class Tally {
     this.hangs = this.falls = this.punch = this.knock = this.stands = this.flight = this.left = NEVER;
     this.body.alpha = this.shine.alpha = 1;
     this.body.visible = this.shine.visible = true;
-    this.hoop.tint = hue;
+    this.hoop.tint = ring;
     this.glow.tint = mixTint(T.glow.tint, deep(hue), T.glow.hue);
     this.rays.tint = mixTint(winLook.colors.white, hue, T.rays.tint);
     const first = Math.min(sum - 1, Math.ceil(sum * T.open.first));

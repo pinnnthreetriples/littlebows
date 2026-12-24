@@ -115,11 +115,11 @@ export class Room {
     this.step(0);
   }
   private dye(id: Sym): void {
-    const { light: hue, heart, far } = HUES[id];
+    const { light: hue, heart, far, ring } = HUES[id];
     this.heart.tint = heart;
     this.wide.tint = far;
     this.rays.tint = mixTint(deep(hue), N.white, Y.tint);
-    this.wave.tint = hue;
+    this.wave.tint = ring;
   }
   /** another line is shown now: the light goes over to it */
   move(x: number, y: number, id: Sym): void {

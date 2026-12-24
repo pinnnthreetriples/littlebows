@@ -182,6 +182,10 @@ export class WinShow {
   get hue(): number {
     return this.ids.length ? V.hues[this.ids[0]].light : V.colors.warm;
   }
+  /** the light of the ring that its sum strikes */
+  get ring(): number {
+    return V.hues[this.ids[0] ?? "horse"].ring;
+  }
   /** from the count's moment on a big win's line has so many s of its own before its show */
   get finale(): number {
     return this.grand ? this.slam + G.after - B.count : B.big;
