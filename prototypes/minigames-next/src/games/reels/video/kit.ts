@@ -399,10 +399,11 @@ export class Kit {
     this.starT = 0;
     this.h.sparks.add({ art: "fx_glint", x, y, g: 0, size: Z.size, grow: Z.grow, life: Z.life, fade: Z.fade, vr: Z.turn });
   }
-  bang(x: number, y: number, power: number, color: number, lights: Flight = V.streak, low = 0): void {
+  /** a blow of light at (x, y); `lights`: the streaks it throws, none where a word is to be read */
+  bang(x: number, y: number, power: number, color: number, lights: Flight | null = V.streak): void {
     this.blow = 0;
     this.wave(x, y, power);
-    fly(this.h.sparks, lights, x, y + low * this.fit, Math.round(B.streaks * power));
+    if (lights) fly(this.h.sparks, lights, x, y, Math.round(B.streaks * power));
     this.power = power;
     this.flare.position.set(x, y);
     this.flash.tint = color;

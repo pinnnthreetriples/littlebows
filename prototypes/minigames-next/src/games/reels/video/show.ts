@@ -37,8 +37,8 @@ export interface Choice {
 /** the winning place (from the left) where it all goes on */
 export const MID = 1;
 const EXACT = { exact: true };
-/** the streaks of the prize's blow, over the words; those of the words' own, under them */
-const UP: Flight = { ...V.streak, aMin: Math.PI / 2 + V.clear.up, aMax: Math.PI * 2.5 - V.clear.up }, DOWN: Flight = { ...V.streak, aMin: V.clear.down, aMax: Math.PI - V.clear.down };
+/** the streaks of the prize's blow: none flies over the words under it */
+const UP: Flight = { ...V.streak, aMin: Math.PI / 2 + V.clear, aMax: Math.PI / 2 + TAU - V.clear };
 type Act = "none" | "show" | "hold" | Fate;
 
 export class Show extends Container {
@@ -488,7 +488,7 @@ export class Show extends Container {
     this.say(this.yours[side], strike + L.s, L.yours.y, L.yours.k, clamp01((b - Q.hold) / L.outS), L.yours.from);
     if (side < 0) this.tell(b - L.yours.at - L.chat.at, clamp01((b - Q.hold) / L.outS));
     if (this.at(Q.at + L.yours.at)) {
-      kit.bang(x0, kit.goalY + L.yours.y * kit.fit, L.yours.power, N.gold, DOWN, V.clear.y);
+      kit.bang(x0, kit.goalY + L.yours.y * kit.fit, L.yours.power, N.gold, null);
       kit.h.quake(L.yours.quake);
       kit.h.lamps(F.lamps);
       kit.feast(true, x0, y0, many);

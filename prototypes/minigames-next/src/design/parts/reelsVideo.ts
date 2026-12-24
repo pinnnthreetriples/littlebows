@@ -39,7 +39,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   camera: { run: 0.06, hold: 0.025, punch: 0.055, s: 0.5 },
   /** lights that fly out of a blow with a tail, and those that are drawn into what is about to happen */
   streak: { arts: ["rl_fm_streak"], vMin: 1300, vMax: 3000, sizeMin: 190, sizeMax: 460, lifeMin: 0.28, lifeMax: 0.55, fade: 5, g: 0, drag: 2.6, align: true },
-  /** the streaks of the prize's blow leave the words under it free, those of the words' own blow fly down from under them: so far from straight down, from the level, rad; so far under their middle */ clear: { up: 0.9, down: 0.5, y: 170 },
+  /** the streaks of the prize's blow leave the words under it free: so far from straight down, rad */ clear: 0.9,
   gather: { r: 620, near: 0.55, life: 0.42, size: 150, sizeMax: 280, fade: 6 },
   /** the gold catches the light, now here, now there */
   twinkle: { every: 0.24, size: 16, grow: 8, life: 0.55, fade: 3.2, turn: 2.4 },
