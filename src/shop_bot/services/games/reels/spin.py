@@ -51,10 +51,9 @@ class SpinResult:
     source: str
     streak: int  # bonus tries the daily streak gave with this spin
     held: bool  # the videos wait for the player's choice (deck.py)
-    # what only the answer that made the spin tells, and a repeat of it does not:
-    replayed: bool = field(default=False, compare=False)  # nothing new happened
-    # its stars started the withdrawal window
-    opened_now: bool = field(default=False, compare=False)
+    # its stars started the withdrawal window; a repeat says so too: the first answer may be lost
+    opened_now: bool = False
+    replayed: bool = field(default=False, compare=False)  # a repeat: nothing new happened
 
 
 @dataclass(frozen=True)
@@ -150,7 +149,7 @@ async def _replay(uow: Uow, play: GamePlay, request: _Request) -> SpinResult:
     if play.user_id != request.user_id or made is None or user is None:
         raise Notice(_unavailable())
     await uow.refresh(user)  # the answer has the balances as they are now
-    return replace(_result(play, made, request.utc), replayed=True)
+    return replace(_result(play, made, request.utc), opened_now=_opened(user, made), replayed=True)
 
 
 async def _open(uow: Uow, request: _Request) -> tuple[Game, User]:
@@ -209,7 +208,7 @@ async def _settle(
     """Records the spin, gives its prize and decides whether gears fly out after it."""
     held = user.tries_balance  # its own is taken; the day's gift and the prize are still to come
     row = await _journal(uow, user, game, request, spent)
-    prize, catch, windowless = draw.drawn.prize, request.catch, user.withdraw_started_at is None
+    prize, catch = draw.drawn.prize, request.catch
     symbol = None if prize.kind == EMPTY else prize.symbol  # no line is ever shown for no win
     made = ReelSpin(
         play_id=row.id,
@@ -234,8 +233,11 @@ async def _settle(
         await GIVERS[prize.kind].give(Win(uow, user, row, prize.amount, request.utc))
     made.offers = await gears.offer(uow, made, draw.shut.rules, held)
     await uow.flush()
-    opened = windowless and user.withdraw_started_at is not None
-    return replace(_result(row, made, request.utc), opened_now=opened)
+    return replace(_result(row, made, request.utc), opened_now=_opened(user, made))
+
+
+def _opened(user: User, made: ReelSpin) -> bool:
+    return made.kind == "stars" and user.withdraw_started_at == made.created_at
 
 
 def _result(play: GamePlay, made: ReelSpin, now: datetime) -> SpinResult:

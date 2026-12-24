@@ -27,7 +27,7 @@ POST /api/reels/spin  {request_id, round, caught (0 to 8): the round of gears th
                       gears: offered (after this spin), used (caught in the round it used, or null),
                       added (they brought the prize), next (`gears_next` as it is now, in every answer
                       with a spin). Won stars add `withdraw` and `opened_now`, as a spin of
-                      the secret room does (withdraw.py).
+                      the secret room does (withdraw.py); a repeat says `opened_now` as the first did.
                       The page adds them up into one `reels_visit` (events.py). `sector` is null and
                       `product_name` says nothing of won stars. One request is one spin: ten in a row
                       are ten requests, each with its own id, and a repeated id answers the same spin
