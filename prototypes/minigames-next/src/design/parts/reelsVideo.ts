@@ -72,7 +72,7 @@ export const videoLook = /* @__PURE__ */ skinned({
     lamp: { heart: { tint: 0x7a50ff, a: 0.36, cut: 0.94 }, wide: { tint: 0x5a34d8, a: 0.46, cut: 0.5 }, /** a piece so bright (0..255) needs all of it, so bright `least` of it */ dark: [40, 120], least: 0.25, hot: 0xff3e6c, hotA: 0.5 },
     flood: { a: 0.45, from: 0.2, to: 0.95, stops: [[0, "rgba(255,255,255,.4)"], [1, "rgba(255,255,255,.95)"]] as Stops },
     shade: { from: 0.55, to: 1.35, stops: [[0, "rgba(20,4,50,0)"], [0.6, "rgba(20,4,50,.18)"], [1, "rgba(20,4,50,.6)"]] as Stops },
-    glint: { w: 190, lean: 220, a: 0.5, s: 0.9, stops: [[0, "rgba(255,255,255,0)"], [0.5, "rgba(255,250,235,.9)"], [1, "rgba(255,255,255,0)"]] as Stops },
+    glint: { w: 190, lean: 220, a: 0.5, s: 0.9, /** while the choice stands it comes again, s */ every: 2.2, stops: [[0, "rgba(255,255,255,0)"], [0.5, "rgba(255,250,235,.9)"], [1, "rgba(255,255,255,0)"]] as Stops },
     /** the line of the time in the frame's enamel: the middle of its bars (half across, half down), how wide its light and its heart are; it runs under the rubies (their middles, so near none of it is seen, how softly
      *  it goes in) and the scrolls; the spark at its end comes up in `sparkIn` of the time; the comet: a share of the way long, rounds a s */
     line: { x: 392, y: 400, points: 128, halo: 84, haloA: 1.1, core: 22, gem: { x: 385, y: 397, r: 50, soft: 36, /** its light while its share of the time lasts; as the spark goes by */ glow: 1.7, a: 0.5, beat: 0.35, flash: 1.6, wide: 0.035, tint: 0xff3a6c }, scroll: { x: 196, soft: 30 }, white: 0xffdf8c, dye: 0.6, spark: 1.1, sparkIn: 0.02, beat: 0.35, calm: 0xffb648, warm: 0xff9a3a, hot: 0xff6a1e,
@@ -85,6 +85,7 @@ export const videoLook = /* @__PURE__ */ skinned({
   /** the medals under the window, what each does under it (capitals `cap` high) */
   sign: { x: 292, y: 532, from: 0.3, over: 2, k: 0.98, label: { y: 164, k: 0.4 }, s: 0.55, outS: 0.32, glow: 3.4, hit: 150, sway: 7, hz: 4.2, near: 0.13, ding: 0.1, beat: 0.05, shrink: 0.12, away: 0.25, low: 0.7,
     /** «ЗАБРАТЬ» leads: how much bigger each is, the colour of the light behind it and how strong it is */ lead: [1.12, 0.98], halo: [0x3cff9e, 0xff5a7c], haloA: [0.5, 0.26],
+    /** while the choice stands each calls in its turn: when, how much later the other one, how often, how long; how much bigger it and its light grow */ call: { at: 0.25, lag: 0.5, every: 2.2, s: 0.42, k: 0.1, glow: 0.3 },
     /** under the finger: how much smaller, how quickly, a s */ dip: 0.16, dipRate: 45 },
   /** the last seconds strike over the window: a number so high (units), from how big it falls, how long, how it goes; the blow, the lamps for 3, 2, 1; less of it over a choice that is being made */
   count: { from: 3, h: 430, fall: 1.7, s: 0.12, pow: 4, a: 0.9, stay: 0.1, outS: 0.3, out: 0.86, quake: [12, 8, 5], lamps: [1, 0.75, 0.55], hoop: 0.4, less: 0.75, y: 0 },

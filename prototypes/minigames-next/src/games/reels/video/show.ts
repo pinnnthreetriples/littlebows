@@ -280,8 +280,8 @@ export class Show extends Container {
     kit.twinkle(this.dt, kit.mid.x + pose.px * kit.k, kit.mid.y + pose.py * kit.k);
   }
   /** the medals come out from under the window */
-  private signs(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number): void {
-    this.kit.signsAt(come, side, near, ding, beat);
+  private signs(come: number, side: -1 | 0 | 1, near: number, ding: number, beat: number, asked = -1): void {
+    this.kit.signsAt(come, side, near, ding, beat, asked);
   }
   /** The lamps are out: a ray from the crown finds one clapper after another, each leaps in it. They draw back, strike the middle one together and are one with it: it lifts its arm and snaps it. */
   private clap(t: number): void {
@@ -365,9 +365,9 @@ export class Show extends Container {
     return amp * (at ? Math.cos(a * 1.37) * H.upright : Math.sin(a) * 0.7 + Math.sin(a * 1.73) * 0.3); // not-look: the sways' ratios
   }
   hold(c: Choice): void {
-    const { kit, pose, letAt } = this, gone = 1 - c.left / V.think, heat = smooth(H.warmAt, 1, gone), end = c.left < 1 ? hump((c.u - H.last.again) / H.last.s) * H.last.k : 0, beat = Math.max(hump(c.u / H.beatS), end) * heat;
+    const { kit, pose, letAt } = this, asked = V.think - c.left, gone = asked / V.think, heat = smooth(H.warmAt, 1, gone), end = c.left < 1 ? hump((c.u - H.last.again) / H.last.s) * H.last.k : 0, beat = Math.max(hump(c.u / H.beatS), end) * heat;
     this.play();
-    this.say(this.title, V.think - c.left + R.end - R.s + L.s, L.y, L.k, 0);
+    this.say(this.title, asked + R.end - R.s + L.s, L.y, L.k, 0);
     // it trembles from nothing, more and more till the very end
     const amp = H.shiver * Math.pow(clamp01((gone - H.shiverAt) / (1 - H.shiverAt)), H.shiverPow);
     letAt.x = c.dx * H.follow;
@@ -381,7 +381,8 @@ export class Show extends Container {
     letAt.amp = amp;
     letAt.left = 1 - gone;
     pose.set(letAt.x + this.tremble(amp, 0), letAt.y + this.tremble(amp, 1), letAt.k, letAt.rx, letAt.ry, letAt.rz + this.tremble(amp, 0) * H.shiverTurn);
-    this.draw(1, 0, heat, beat);
+    // the gleam that began as the pictures stopped goes on over the glass and comes again
+    this.draw(1, ((asked + R.end - R.s) % G.glint.every) / G.glint.s, heat, beat);
     this.window.light.show(pose, 1 - gone, heat, beat, 1);
     this.glitter();
     kit.near(M.hold + M.run * heat * heat);
@@ -390,7 +391,7 @@ export class Show extends Container {
     this.dial.hang(pose, 1 + H.dial * beat);
     kit.dark(lerp(V.veil.a, V.veil.hot, heat));
     kit.danger(heat * lerp(H.redLow, 1, beat));
-    this.signs(1, c.side, c.near, c.ding, beat);
+    this.signs(1, c.side, c.near, c.ding, beat, asked);
     this.beams(Infinity, 0, heat, beat);
     this.count(c);
     kit.light(lerp(1, H.bright, Math.max(c.near, beat)), mixTint(N.gold, N.ember, heat), kit.mid.x + pose.x * kit.k, kit.mid.y + pose.y * kit.k, H.fan);
